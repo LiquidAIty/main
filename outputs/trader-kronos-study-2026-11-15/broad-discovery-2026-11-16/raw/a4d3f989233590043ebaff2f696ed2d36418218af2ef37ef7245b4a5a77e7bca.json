@@ -1,0 +1,82 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "1b80d1979370deb16b43721c2db79325d938cf76a20d20f9f98aa786d64bf3d1",
+  "candidate": "kronos-small-direction-sample_distribution-zero_shot",
+  "tf": "4Hour",
+  "symbol": "SPY",
+  "window": "4Hour-01",
+  "h": 18,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-03-06T22:00:00+00:00",
+  "prediction": [
+    0.0,
+    0.4,
+    0.6
+  ],
+  "actual": 0,
+  "baseline": [
+    0.2541636495293266,
+    0.2715423606082549,
+    0.47429398986241855
+  ],
+  "loss": 1.52,
+  "baselineLoss": 0.8549619041077288,
+  "policyMatchedBaseline": [
+    0.31796723132463206,
+    0.2152179950013885,
+    0.46681477367397944
+  ],
+  "task": "direction",
+  "method": "kronos-small",
+  "inputs": "sample_distribution",
+  "policy": "zero_shot",
+  "trainingCount": 5400,
+  "latestTrainingTarget": 1772834400.0,
+  "labelEnd": 1773950400.0,
+  "targetTimestamps": [
+    "2026-03-09T12:00:00+00:00",
+    "2026-03-09T16:00:00+00:00",
+    "2026-03-10T12:00:00+00:00",
+    "2026-03-10T16:00:00+00:00",
+    "2026-03-11T12:00:00+00:00",
+    "2026-03-11T16:00:00+00:00",
+    "2026-03-12T12:00:00+00:00",
+    "2026-03-12T16:00:00+00:00",
+    "2026-03-13T12:00:00+00:00",
+    "2026-03-13T16:00:00+00:00",
+    "2026-03-16T12:00:00+00:00",
+    "2026-03-16T16:00:00+00:00",
+    "2026-03-17T12:00:00+00:00",
+    "2026-03-17T16:00:00+00:00",
+    "2026-03-18T12:00:00+00:00",
+    "2026-03-18T16:00:00+00:00",
+    "2026-03-19T12:00:00+00:00",
+    "2026-03-19T16:00:00+00:00"
+  ],
+  "origin": 672.24,
+  "sigma": 0.006031447123471927,
+  "threshold": 0.006397315742062642,
+  "momentum": -0.024422637713812798,
+  "detail": {
+    "cached": true,
+    "source": "C:\\Projects\\LiquidAIty\\main\\outputs\\trader-kronos-study-2026-11-15\\trials\\d4cc161742d86211ad2410dfad10ace795852efde154e45c3c95a266658b4720.json",
+    "prefixOfLongerForecast": false,
+    "modelRevision": "901c26c1332695a2a8f243eb2f37243a37bea320",
+    "aggregation": "arithmetic_mean_of_samples",
+    "quality": {
+      "status": "available",
+      "validPaths": 10,
+      "requestedPaths": 10,
+      "validPathFraction": 1.0,
+      "reason": null
+    },
+    "retainedValidPaths": 10,
+    "storedTotalPaths": 10
+  },
+  "warnings": [],
+  "processRssMiB": 407.8515625,
+  "seconds": 0.042905100010102615
+}

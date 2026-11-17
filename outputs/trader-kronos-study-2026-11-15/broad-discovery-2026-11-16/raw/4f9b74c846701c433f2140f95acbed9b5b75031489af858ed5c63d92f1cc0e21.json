@@ -1,0 +1,68 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "86aa049f82e2a12fd5fb1d403213dc924eb5f546052ea0bc48d84c2ede9eb436",
+  "candidate": "logistic-time_event-candle-pooled",
+  "tf": "1Week",
+  "symbol": "AAPL",
+  "window": "1Week-09",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2025-06-06T20:00:00-04:00",
+  "prediction": [
+    0.9060319881108257,
+    0.7943692057909288,
+    0.6672468052190312,
+    0.5303113168608716,
+    0.39283102684748644
+  ],
+  "actual": 6,
+  "baseline": [
+    0.9405405405405406,
+    0.8540540540540541,
+    0.7081081081081081,
+    0.6054054054054054,
+    0.5135135135135135
+  ],
+  "loss": 0.15022006409008898,
+  "baselineLoss": 0.10048210372534697,
+  "policyMatchedBaseline": [
+    0.9493554327808471,
+    0.850828729281768,
+    0.7421731123388582,
+    0.6353591160220995,
+    0.5386740331491713
+  ],
+  "task": "time_event",
+  "method": "logistic",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 1086,
+  "latestTrainingTarget": 1749254400.0,
+  "labelEnd": 1752278400.0,
+  "targetTimestamps": [
+    "2025-06-09T04:00:00+00:00",
+    "2025-06-16T04:00:00+00:00",
+    "2025-06-23T04:00:00+00:00",
+    "2025-06-30T04:00:00+00:00",
+    "2025-07-07T04:00:00+00:00"
+  ],
+  "origin": 203.96,
+  "sigma": 0.0413660292767878,
+  "threshold": 0.023124313355535997,
+  "momentum": -0.006597135857718005,
+  "detail": {
+    "implementation": "sklearn LogisticRegression discrete-time hazard",
+    "trainingRows": 1086,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "atRiskTrainingRows": 4537,
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 337.921875,
+  "seconds": 0.21285969999735244
+}

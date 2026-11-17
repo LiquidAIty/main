@@ -1,0 +1,79 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "f7b495838f9e6bd4af4073d793c067d1bd0eab6332dcbdc0df973c0e6a07a452",
+  "candidate": "catboost-tail-market-pooled",
+  "tf": "2Hour",
+  "symbol": "XOM",
+  "window": "2Hour-01",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-08-20T20:00:00+00:00",
+  "prediction": [
+    0.8437616776713519,
+    0.15623832232864812
+  ],
+  "actual": 1,
+  "baseline": [
+    0.8926073926073926,
+    0.10739260739260739
+  ],
+  "loss": 1.4238675374135488,
+  "baselineLoss": 1.593495914674736,
+  "policyMatchedBaseline": [
+    0.8804584239585076,
+    0.11954157604149239
+  ],
+  "task": "tail",
+  "method": "catboost",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 5976,
+  "latestTrainingTarget": 1787256000.0,
+  "labelEnd": 1787688000.0,
+  "targetTimestamps": [
+    "2026-08-21T12:00:00+00:00",
+    "2026-08-21T14:00:00+00:00",
+    "2026-08-21T16:00:00+00:00",
+    "2026-08-21T18:00:00+00:00",
+    "2026-08-24T12:00:00+00:00",
+    "2026-08-24T14:00:00+00:00",
+    "2026-08-24T16:00:00+00:00",
+    "2026-08-24T18:00:00+00:00",
+    "2026-08-25T12:00:00+00:00",
+    "2026-08-25T14:00:00+00:00",
+    "2026-08-25T16:00:00+00:00",
+    "2026-08-25T18:00:00+00:00"
+  ],
+  "origin": 166.235,
+  "sigma": 0.009042283294500781,
+  "threshold": 0.007830847041253322,
+  "momentum": 0.02871156597581606,
+  "detail": {
+    "implementation": "catboost",
+    "trainingRows": 5976,
+    "features": 30,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 5262,
+      "1": 714
+    },
+    "parameters": {
+      "iterations": 64,
+      "learning_rate": 0.05,
+      "depth": 4,
+      "loss_function": "Logloss",
+      "thread_count": 1,
+      "random_seed": 443,
+      "verbose": false,
+      "allow_writing_files": false
+    },
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 328.640625,
+  "seconds": 0.0639660000015283
+}

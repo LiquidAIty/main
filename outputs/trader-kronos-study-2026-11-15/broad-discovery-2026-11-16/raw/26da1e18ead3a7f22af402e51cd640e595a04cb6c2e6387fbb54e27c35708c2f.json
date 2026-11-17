@@ -1,0 +1,83 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "367fa2d5962404338102811f4436cc7aa9853f79d912087abbfabfffcb8249b5",
+  "candidate": "catboost-barrier-candle-pooled",
+  "tf": "1Hour",
+  "symbol": "JNJ",
+  "window": "1Hour-09",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-10-05T19:00:00+00:00",
+  "prediction": [
+    0.2430874665034448,
+    0.3710157559063394,
+    0.38589677759021584
+  ],
+  "actual": 1,
+  "baseline": [
+    0.30104842735896153,
+    0.2890664003994009,
+    0.40988517224163756
+  ],
+  "loss": 0.6036290186436495,
+  "baselineLoss": 0.7640625930799257,
+  "policyMatchedBaseline": [
+    0.2773193298324581,
+    0.28932233058264567,
+    0.4333583395848962
+  ],
+  "task": "barrier",
+  "method": "catboost",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 5997,
+  "latestTrainingTarget": 1791226800.0,
+  "labelEnd": 1791392400.0,
+  "targetTimestamps": [
+    "2026-10-05T19:00:00+00:00",
+    "2026-10-06T13:00:00+00:00",
+    "2026-10-06T14:00:00+00:00",
+    "2026-10-06T15:00:00+00:00",
+    "2026-10-06T16:00:00+00:00",
+    "2026-10-06T17:00:00+00:00",
+    "2026-10-06T18:00:00+00:00",
+    "2026-10-06T19:00:00+00:00",
+    "2026-10-07T13:00:00+00:00",
+    "2026-10-07T14:00:00+00:00",
+    "2026-10-07T15:00:00+00:00",
+    "2026-10-07T16:00:00+00:00"
+  ],
+  "origin": 253.58,
+  "sigma": 0.004129453868539036,
+  "threshold": 0.0035762119539107305,
+  "momentum": -0.012735032322701985,
+  "detail": {
+    "implementation": "catboost",
+    "trainingRows": 5997,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 1663,
+      "1": 1735,
+      "2": 2599
+    },
+    "parameters": {
+      "iterations": 64,
+      "learning_rate": 0.05,
+      "depth": 4,
+      "loss_function": "MultiClass",
+      "thread_count": 1,
+      "random_seed": 443,
+      "verbose": false,
+      "allow_writing_files": false
+    },
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 333.0703125,
+  "seconds": 0.09203650000563357
+}

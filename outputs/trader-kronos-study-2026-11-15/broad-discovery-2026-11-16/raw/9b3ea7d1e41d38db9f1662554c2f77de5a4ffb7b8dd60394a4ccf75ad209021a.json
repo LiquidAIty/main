@@ -1,0 +1,83 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "fc7f2582e029bb3d82691e4fa27a4c653b14dbca8187e6912768493cebd7b384",
+  "candidate": "logistic-direction-returns-single",
+  "tf": "1Week",
+  "symbol": "RDW",
+  "window": "1Week-01",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-08-30T20:00:00-04:00",
+  "prediction": [
+    0.47564092279952436,
+    0.3992798610868024,
+    0.1250792161136732
+  ],
+  "actual": 2,
+  "baseline": [
+    0.39591836734693875,
+    0.24081632653061225,
+    0.363265306122449
+  ],
+  "loss": 1.1511450729873438,
+  "baselineLoss": 0.6201749271137026,
+  "policyMatchedBaseline": [
+    0.39591836734693875,
+    0.24081632653061225,
+    0.363265306122449
+  ],
+  "task": "direction",
+  "method": "logistic",
+  "inputs": "returns",
+  "policy": "single",
+  "trainingCount": 121,
+  "latestTrainingTarget": 1725062400.0,
+  "labelEnd": 1728086400.0,
+  "targetTimestamps": [
+    "2024-09-02T04:00:00+00:00",
+    "2024-09-09T04:00:00+00:00",
+    "2024-09-16T04:00:00+00:00",
+    "2024-09-23T04:00:00+00:00",
+    "2024-09-30T04:00:00+00:00"
+  ],
+  "origin": 6.74,
+  "sigma": 0.0958980476045287,
+  "threshold": 0.05360863833830926,
+  "momentum": -0.06740902637264201,
+  "detail": {
+    "implementation": "logistic",
+    "trainingRows": 121,
+    "features": 11,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 48,
+      "1": 29,
+      "2": 44
+    },
+    "parameters": {
+      "C": 1,
+      "class_weight": null,
+      "dual": false,
+      "fit_intercept": true,
+      "intercept_scaling": 1,
+      "l1_ratio": null,
+      "max_iter": 300,
+      "multi_class": "deprecated",
+      "n_jobs": null,
+      "penalty": "l2",
+      "random_state": 443,
+      "solver": "lbfgs",
+      "tol": 0.0001,
+      "verbose": 0,
+      "warm_start": false
+    },
+    "fitReused": false
+  },
+  "warnings": [],
+  "processRssMiB": 307.578125,
+  "seconds": 0.11125310001079924
+}

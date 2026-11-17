@@ -1,0 +1,90 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "937a84b9b5ab49f7b4f56039f2bc983eb8170f47aaecec68b6332b2086abd592",
+  "candidate": "logistic-barrier-candle-pooled",
+  "tf": "2Hour",
+  "symbol": "AAPL",
+  "window": "2Hour-01",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-08-20T20:00:00+00:00",
+  "prediction": [
+    0.24075018188473732,
+    0.17665630882647596,
+    0.5825935092887867
+  ],
+  "actual": 2,
+  "baseline": [
+    0.2271592611083375,
+    0.3180229655516725,
+    0.45481777333999
+  ],
+  "loss": 0.2633962800135795,
+  "baselineLoss": 0.4499635967915325,
+  "policyMatchedBaseline": [
+    0.2598582742809504,
+    0.3303876615256357,
+    0.4097540641934139
+  ],
+  "task": "barrier",
+  "method": "logistic",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 5996,
+  "latestTrainingTarget": 1787256000.0,
+  "labelEnd": 1787688000.0,
+  "targetTimestamps": [
+    "2026-08-21T12:00:00+00:00",
+    "2026-08-21T14:00:00+00:00",
+    "2026-08-21T16:00:00+00:00",
+    "2026-08-21T18:00:00+00:00",
+    "2026-08-24T12:00:00+00:00",
+    "2026-08-24T14:00:00+00:00",
+    "2026-08-24T16:00:00+00:00",
+    "2026-08-24T18:00:00+00:00",
+    "2026-08-25T12:00:00+00:00",
+    "2026-08-25T14:00:00+00:00",
+    "2026-08-25T16:00:00+00:00",
+    "2026-08-25T18:00:00+00:00"
+  ],
+  "origin": 311.29,
+  "sigma": 0.01421116105030964,
+  "threshold": 0.012307226486840092,
+  "momentum": 0.01826793865690903,
+  "detail": {
+    "implementation": "logistic",
+    "trainingRows": 5996,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 1558,
+      "1": 1981,
+      "2": 2457
+    },
+    "parameters": {
+      "C": 1,
+      "class_weight": null,
+      "dual": false,
+      "fit_intercept": true,
+      "intercept_scaling": 1,
+      "l1_ratio": null,
+      "max_iter": 300,
+      "multi_class": "deprecated",
+      "n_jobs": null,
+      "penalty": "l2",
+      "random_state": 443,
+      "solver": "lbfgs",
+      "tol": 0.0001,
+      "verbose": 0,
+      "warm_start": false
+    },
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 307.640625,
+  "seconds": 0.07482819999859203
+}

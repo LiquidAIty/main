@@ -1,0 +1,83 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "937a84b9b5ab49f7b4f56039f2bc983eb8170f47aaecec68b6332b2086abd592",
+  "candidate": "logistic-barrier-candle-pooled",
+  "tf": "1Week",
+  "symbol": "JPM",
+  "window": "1Week-09",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2025-06-06T20:00:00-04:00",
+  "prediction": [
+    0.38942848640995065,
+    0.29522246133392566,
+    0.3153490522561237
+  ],
+  "actual": 1,
+  "baseline": [
+    0.28150134048257375,
+    0.36193029490616624,
+    0.35656836461126007
+  ],
+  "loss": 0.7478109497945905,
+  "baselineLoss": 0.6135169518935664,
+  "policyMatchedBaseline": [
+    0.30326737229636447,
+    0.30510814542107684,
+    0.3916244822825587
+  ],
+  "task": "barrier",
+  "method": "logistic",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 1085,
+  "latestTrainingTarget": 1749254400.0,
+  "labelEnd": 1752278400.0,
+  "targetTimestamps": [
+    "2025-06-09T04:00:00+00:00",
+    "2025-06-16T04:00:00+00:00",
+    "2025-06-23T04:00:00+00:00",
+    "2025-06-30T04:00:00+00:00",
+    "2025-07-07T04:00:00+00:00"
+  ],
+  "origin": 265.75,
+  "sigma": 0.03992972376403378,
+  "threshold": 0.022321394164792077,
+  "momentum": 0.05106556372263232,
+  "detail": {
+    "implementation": "logistic",
+    "trainingRows": 1085,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 329,
+      "1": 331,
+      "2": 425
+    },
+    "parameters": {
+      "C": 1,
+      "class_weight": null,
+      "dual": false,
+      "fit_intercept": true,
+      "intercept_scaling": 1,
+      "l1_ratio": null,
+      "max_iter": 300,
+      "multi_class": "deprecated",
+      "n_jobs": null,
+      "penalty": "l2",
+      "random_state": 443,
+      "solver": "lbfgs",
+      "tol": 0.0001,
+      "verbose": 0,
+      "warm_start": false
+    },
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 307.640625,
+  "seconds": 0.017326300003333017
+}

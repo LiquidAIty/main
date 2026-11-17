@@ -1,0 +1,67 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "0cd72d3bc565b273d6ba8b28eb6d92ce2893d251e4dece4f19313fa36f8eb99d",
+  "candidate": "bolt-quantiles-levels-zero_shot",
+  "tf": "1Hour",
+  "symbol": "AAPL",
+  "window": "1Hour-01",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-09-16T14:00:00+00:00",
+  "prediction": [
+    -0.026248123041914494,
+    0.005505360132020556,
+    0.036047369365869025
+  ],
+  "actual": 0.006176082167989751,
+  "baseline": [
+    -0.023118447672076513,
+    0.004919287284138078,
+    0.029039573173571146
+  ],
+  "loss": 0.0021883034195876497,
+  "baselineLoss": 0.0019480665088302009,
+  "policyMatchedBaseline": [
+    -0.03011760508146239,
+    0.0016476046411601673,
+    0.03224031134413664
+  ],
+  "task": "quantiles",
+  "method": "bolt",
+  "inputs": "levels",
+  "policy": "zero_shot",
+  "trainingCount": 5901,
+  "latestTrainingTarget": 1789567200.0,
+  "labelEnd": 1789671600.0,
+  "targetTimestamps": [
+    "2026-09-16T14:00:00+00:00",
+    "2026-09-16T15:00:00+00:00",
+    "2026-09-16T16:00:00+00:00",
+    "2026-09-16T17:00:00+00:00",
+    "2026-09-16T18:00:00+00:00",
+    "2026-09-16T19:00:00+00:00",
+    "2026-09-17T13:00:00+00:00",
+    "2026-09-17T14:00:00+00:00",
+    "2026-09-17T15:00:00+00:00",
+    "2026-09-17T16:00:00+00:00",
+    "2026-09-17T17:00:00+00:00",
+    "2026-09-17T18:00:00+00:00"
+  ],
+  "origin": 334.13,
+  "sigma": 0.006200237521397433,
+  "threshold": 0.005369563203027639,
+  "momentum": -0.0027197888756465664,
+  "detail": {
+    "cached": true,
+    "source": "C:\\Projects\\LiquidAIty\\main\\outputs\\trader-kronos-study-2026-11-15\\bolt\\AAPL-1Hour-01.json",
+    "prefixOfLongerForecast": false,
+    "statistic": "marginal median, not arithmetic mean",
+    "modelRevision": "a0e552de83495b5c28c14c71c374f3e33280b340"
+  },
+  "warnings": [],
+  "processRssMiB": 443.28515625,
+  "seconds": 0.0561362000007648
+}

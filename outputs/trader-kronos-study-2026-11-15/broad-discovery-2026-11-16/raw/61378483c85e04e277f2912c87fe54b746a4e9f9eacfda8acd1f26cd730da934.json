@@ -1,0 +1,89 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "367fa2d5962404338102811f4436cc7aa9853f79d912087abbfabfffcb8249b5",
+  "candidate": "catboost-barrier-candle-pooled",
+  "tf": "4Hour",
+  "symbol": "SPY",
+  "window": "4Hour-09",
+  "h": 18,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-06-18T20:00:00+00:00",
+  "prediction": [
+    0.2748882291320981,
+    0.43902597901143414,
+    0.28608579185646776
+  ],
+  "actual": 0,
+  "baseline": [
+    0.310964649490713,
+    0.22708208508088676,
+    0.46195326542840026
+  ],
+  "loss": 0.8003759708002751,
+  "baselineLoss": 0.7397368070561011,
+  "policyMatchedBaseline": [
+    0.27103928479326056,
+    0.32433594085790424,
+    0.4046247743488352
+  ],
+  "task": "barrier",
+  "method": "catboost",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 5815,
+  "latestTrainingTarget": 1781812800.0,
+  "labelEnd": 1783022400.0,
+  "targetTimestamps": [
+    "2026-06-22T12:00:00+00:00",
+    "2026-06-22T16:00:00+00:00",
+    "2026-06-23T12:00:00+00:00",
+    "2026-06-23T16:00:00+00:00",
+    "2026-06-24T12:00:00+00:00",
+    "2026-06-24T16:00:00+00:00",
+    "2026-06-25T12:00:00+00:00",
+    "2026-06-25T16:00:00+00:00",
+    "2026-06-26T12:00:00+00:00",
+    "2026-06-26T16:00:00+00:00",
+    "2026-06-29T12:00:00+00:00",
+    "2026-06-29T16:00:00+00:00",
+    "2026-06-30T12:00:00+00:00",
+    "2026-06-30T16:00:00+00:00",
+    "2026-07-01T12:00:00+00:00",
+    "2026-07-01T16:00:00+00:00",
+    "2026-07-02T12:00:00+00:00",
+    "2026-07-02T16:00:00+00:00"
+  ],
+  "origin": 746.75,
+  "sigma": 0.006412420051840488,
+  "threshold": 0.006801398553709502,
+  "momentum": 0.01253216779070779,
+  "detail": {
+    "implementation": "catboost",
+    "trainingRows": 5815,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 1576,
+      "1": 1886,
+      "2": 2353
+    },
+    "parameters": {
+      "iterations": 64,
+      "learning_rate": 0.05,
+      "depth": 4,
+      "loss_function": "MultiClass",
+      "thread_count": 1,
+      "random_seed": 443,
+      "verbose": false,
+      "allow_writing_files": false
+    },
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 333.6328125,
+  "seconds": 0.07756130000052508
+}

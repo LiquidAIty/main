@@ -1,0 +1,83 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "d251eda4c36e792656471b9d31a6760e27f3d77441103ad9fd4b4a36012cd304",
+  "candidate": "logistic-direction-market-pooled",
+  "tf": "1Week",
+  "symbol": "SPY",
+  "window": "1Week-09",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2025-06-06T20:00:00-04:00",
+  "prediction": [
+    0.6802342619503272,
+    0.08810511646914004,
+    0.2316606215805327
+  ],
+  "actual": 2,
+  "baseline": [
+    0.3297587131367292,
+    0.14745308310991956,
+    0.5227882037533512
+  ],
+  "loss": 1.0608265631091605,
+  "baselineLoss": 0.35821431908516554,
+  "policyMatchedBaseline": [
+    0.36367816091954025,
+    0.1871264367816092,
+    0.4491954022988506
+  ],
+  "task": "direction",
+  "method": "logistic",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 1086,
+  "latestTrainingTarget": 1749254400.0,
+  "labelEnd": 1752278400.0,
+  "targetTimestamps": [
+    "2025-06-09T04:00:00+00:00",
+    "2025-06-16T04:00:00+00:00",
+    "2025-06-23T04:00:00+00:00",
+    "2025-06-30T04:00:00+00:00",
+    "2025-07-07T04:00:00+00:00"
+  ],
+  "origin": 598.975,
+  "sigma": 0.024078790184722816,
+  "threshold": 0.013460452917248735,
+  "momentum": 0.055636872653830154,
+  "detail": {
+    "implementation": "logistic",
+    "trainingRows": 1086,
+    "features": 30,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 395,
+      "1": 203,
+      "2": 488
+    },
+    "parameters": {
+      "C": 1,
+      "class_weight": null,
+      "dual": false,
+      "fit_intercept": true,
+      "intercept_scaling": 1,
+      "l1_ratio": null,
+      "max_iter": 300,
+      "multi_class": "deprecated",
+      "n_jobs": null,
+      "penalty": "l2",
+      "random_state": 443,
+      "solver": "lbfgs",
+      "tol": 0.0001,
+      "verbose": 0,
+      "warm_start": false
+    },
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 307.640625,
+  "seconds": 0.018928899997263215
+}

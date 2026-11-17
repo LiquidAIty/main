@@ -1,0 +1,19 @@
+{
+  "status": "research-only; production rule unchanged",
+  "reason": "Owner requested evaluation of a useful, forgiving recent-replay gate during study execution. These definitions are frozen before confirmation forecasts.",
+  "comparison": [
+    "No historical gate: current forecast must still satisfy existing output quality.",
+    "Existing terminal_wick_trend_v2 gate applied to the immediately preceding H-bar replay.",
+    "Direction gate: preceding replay has adequate output quality and correct meaningful terminal direction.",
+    "Loose OR gate: preceding replay has adequate output quality and either correct meaningful terminal direction OR close MAE below unchanged-origin price."
+  ],
+  "alignment": "Apply each replay gate only to a later adjacent forecast with identical model parameters. The replay's final target timestamp must equal the later forecast origin. Never use the forecast's own target outcome to decide whether it was eligible.",
+  "statistics": "Report emitted forecasts, abstentions, usable directional accuracy, all-scheduled correct-output yield and paired baseline differences. Seeds are repetitions within market windows. For coverage-adjusted directional value also compare the offline hybrid policy: use an admitted usable Kronos direction, otherwise the predefined pre-cutoff trend-continuation direction. Compare with always-baseline and ungated usable-Kronos with the same baseline completion. This is a research comparator, not a production fallback or trading rule. A gate cannot increase all-scheduled Kronos hits merely by deleting predictions.",
+  "regimes": {
+    "trend": "Sign of the completed pre-cutoff H-bar close movement, with the existing quote-tick flat convention.",
+    "choppiness": "Pre-cutoff efficiency ratio = abs(C0-C[-H]) / sum(abs(step close differences)); 0 for a completely flat history. Descriptive bins: below 0.3 choppy, 0.3 through 0.6 intermediate, above 0.6 directional.",
+    "volatility": "Pre-cutoff Wilder ATR14 divided by origin close; continuous diagnostic, not an outcome-selected gate.",
+    "restriction": "No regime is defined using target prices. Any discovered association is exploratory until independently confirmed."
+  },
+  "deployment": "No new gate is automatically applied to normal Forecast clicks. A proposed production change must be supported by confirmation evidence and reported explicitly."
+}

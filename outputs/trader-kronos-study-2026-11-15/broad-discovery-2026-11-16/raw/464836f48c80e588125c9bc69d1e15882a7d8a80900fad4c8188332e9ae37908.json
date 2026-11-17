@@ -1,0 +1,76 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "367fa2d5962404338102811f4436cc7aa9853f79d912087abbfabfffcb8249b5",
+  "candidate": "catboost-barrier-candle-pooled",
+  "tf": "1Week",
+  "symbol": "JNJ",
+  "window": "1Week-09",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2025-06-06T20:00:00-04:00",
+  "prediction": [
+    0.28362470251302635,
+    0.24403518305428704,
+    0.4723401144326866
+  ],
+  "actual": 2,
+  "baseline": [
+    0.38337801608579086,
+    0.2868632707774799,
+    0.3297587131367292
+  ],
+  "loss": 0.4184210972808523,
+  "baselineLoss": 0.6784926219551639,
+  "policyMatchedBaseline": [
+    0.30326737229636447,
+    0.30510814542107684,
+    0.3916244822825587
+  ],
+  "task": "barrier",
+  "method": "catboost",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 1085,
+  "latestTrainingTarget": 1749254400.0,
+  "labelEnd": 1752278400.0,
+  "targetTimestamps": [
+    "2025-06-09T04:00:00+00:00",
+    "2025-06-16T04:00:00+00:00",
+    "2025-06-23T04:00:00+00:00",
+    "2025-06-30T04:00:00+00:00",
+    "2025-07-07T04:00:00+00:00"
+  ],
+  "origin": 155.02,
+  "sigma": 0.022088463611903874,
+  "threshold": 0.0123478265386869,
+  "momentum": -0.007070801459048815,
+  "detail": {
+    "implementation": "catboost",
+    "trainingRows": 1085,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 329,
+      "1": 331,
+      "2": 425
+    },
+    "parameters": {
+      "iterations": 64,
+      "learning_rate": 0.05,
+      "depth": 4,
+      "loss_function": "MultiClass",
+      "thread_count": 1,
+      "random_seed": 443,
+      "verbose": false,
+      "allow_writing_files": false
+    },
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 329.88671875,
+  "seconds": 0.02347649999137502
+}

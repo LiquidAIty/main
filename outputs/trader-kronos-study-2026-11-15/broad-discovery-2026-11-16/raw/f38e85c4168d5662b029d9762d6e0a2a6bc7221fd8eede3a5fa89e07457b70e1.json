@@ -1,0 +1,69 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "f305b64cac628479dfb088ec591fa58a847ea8dc79fc60597efa9730e09f41f3",
+  "candidate": "kronos-small-barrier-sample_distribution-zero_shot",
+  "tf": "1Week",
+  "symbol": "JPM",
+  "window": "1Week-09",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2025-06-06T20:00:00-04:00",
+  "prediction": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "actual": 1,
+  "baseline": [
+    0.28150134048257375,
+    0.36193029490616624,
+    0.35656836461126007
+  ],
+  "loss": 2.0,
+  "baselineLoss": 0.6135169518935664,
+  "policyMatchedBaseline": [
+    0.30326737229636447,
+    0.30510814542107684,
+    0.3916244822825587
+  ],
+  "task": "barrier",
+  "method": "kronos-small",
+  "inputs": "sample_distribution",
+  "policy": "zero_shot",
+  "trainingCount": 1085,
+  "latestTrainingTarget": 1749254400.0,
+  "labelEnd": 1752278400.0,
+  "targetTimestamps": [
+    "2025-06-09T04:00:00+00:00",
+    "2025-06-16T04:00:00+00:00",
+    "2025-06-23T04:00:00+00:00",
+    "2025-06-30T04:00:00+00:00",
+    "2025-07-07T04:00:00+00:00"
+  ],
+  "origin": 265.75,
+  "sigma": 0.03992972376403378,
+  "threshold": 0.022321394164792077,
+  "momentum": 0.05106556372263232,
+  "detail": {
+    "cached": true,
+    "source": "C:\\Projects\\LiquidAIty\\main\\outputs\\trader-kronos-study-2026-11-15\\trials\\0956cdca861c18d1fb3970e01e7608511f8a02c0ba78a5014855443b6247c87e.json",
+    "prefixOfLongerForecast": false,
+    "modelRevision": "901c26c1332695a2a8f243eb2f37243a37bea320",
+    "aggregation": "arithmetic_mean_of_samples",
+    "quality": {
+      "status": "available",
+      "validPaths": 16,
+      "requestedPaths": 16,
+      "validPathFraction": 1.0,
+      "reason": null
+    },
+    "retainedValidPaths": 16,
+    "storedTotalPaths": 16
+  },
+  "warnings": [],
+  "processRssMiB": 407.9765625,
+  "seconds": 0.011876799995661713
+}

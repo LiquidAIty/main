@@ -1,0 +1,82 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "1b80d1979370deb16b43721c2db79325d938cf76a20d20f9f98aa786d64bf3d1",
+  "candidate": "kronos-small-direction-sample_distribution-zero_shot",
+  "tf": "4Hour",
+  "symbol": "JPM",
+  "window": "4Hour-07",
+  "h": 18,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-05-22T20:00:00+00:00",
+  "prediction": [
+    0.14285714285714285,
+    0.42857142857142855,
+    0.42857142857142855
+  ],
+  "actual": 2,
+  "baseline": [
+    0.3180229655516725,
+    0.23315027458811782,
+    0.4488267598602097
+  ],
+  "loss": 0.5306122448979591,
+  "baselineLoss": 0.45928959780498996,
+  "policyMatchedBaseline": [
+    0.3224823744451214,
+    0.21211593698320133,
+    0.46540168857167724
+  ],
+  "task": "direction",
+  "method": "kronos-small",
+  "inputs": "sample_distribution",
+  "policy": "zero_shot",
+  "trainingCount": 5743,
+  "latestTrainingTarget": 1779480000.0,
+  "labelEnd": 1780689600.0,
+  "targetTimestamps": [
+    "2026-05-26T12:00:00+00:00",
+    "2026-05-26T16:00:00+00:00",
+    "2026-05-27T12:00:00+00:00",
+    "2026-05-27T16:00:00+00:00",
+    "2026-05-28T12:00:00+00:00",
+    "2026-05-28T16:00:00+00:00",
+    "2026-05-29T12:00:00+00:00",
+    "2026-05-29T16:00:00+00:00",
+    "2026-06-01T12:00:00+00:00",
+    "2026-06-01T16:00:00+00:00",
+    "2026-06-02T12:00:00+00:00",
+    "2026-06-02T16:00:00+00:00",
+    "2026-06-03T12:00:00+00:00",
+    "2026-06-03T16:00:00+00:00",
+    "2026-06-04T12:00:00+00:00",
+    "2026-06-04T16:00:00+00:00",
+    "2026-06-05T12:00:00+00:00",
+    "2026-06-05T16:00:00+00:00"
+  ],
+  "origin": 306.34,
+  "sigma": 0.008728948114410209,
+  "threshold": 0.009258447606487478,
+  "momentum": 0.02154665555381488,
+  "detail": {
+    "cached": true,
+    "source": "C:\\Projects\\LiquidAIty\\main\\outputs\\trader-kronos-study-2026-11-15\\trials\\702723bc8ca7b03772734a491f749284733acc6ccd06eec0648f68a9941e2e90.json",
+    "prefixOfLongerForecast": false,
+    "modelRevision": "901c26c1332695a2a8f243eb2f37243a37bea320",
+    "aggregation": "arithmetic_mean_of_samples",
+    "quality": {
+      "status": "unavailable",
+      "validPaths": 7,
+      "requestedPaths": 10,
+      "validPathFraction": 0.7,
+      "reason": "Only 7/10 requested paths passed existing validity; at least 75% and existing cohort quality are required."
+    },
+    "retainedValidPaths": 7,
+    "storedTotalPaths": 10
+  },
+  "warnings": [],
+  "processRssMiB": 407.86328125,
+  "seconds": 0.038973400005488656
+}

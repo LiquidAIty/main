@@ -1,0 +1,67 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "0cd72d3bc565b273d6ba8b28eb6d92ce2893d251e4dece4f19313fa36f8eb99d",
+  "candidate": "bolt-quantiles-levels-zero_shot",
+  "tf": "1Day",
+  "symbol": "SPY",
+  "window": "1Day-09",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-03-17T20:00:00-04:00",
+  "prediction": [
+    -0.021298561458735512,
+    0.0068423218218154605,
+    0.028254063512087018
+  ],
+  "actual": -0.022601620960958288,
+  "baseline": [
+    -0.039753171542985084,
+    0.010270421761248896,
+    0.04253219089096835
+  ],
+  "loss": 0.006993431130230634,
+  "baselineLoss": 0.008221519201499645,
+  "policyMatchedBaseline": [
+    -0.06766329341579584,
+    0.008471648354608688,
+    0.07978736859198304
+  ],
+  "task": "quantiles",
+  "method": "bolt",
+  "inputs": "levels",
+  "policy": "zero_shot",
+  "trainingCount": 6000,
+  "latestTrainingTarget": 1773792000.0,
+  "labelEnd": 1775174400.0,
+  "targetTimestamps": [
+    "2026-03-18T04:00:00+00:00",
+    "2026-03-19T04:00:00+00:00",
+    "2026-03-20T04:00:00+00:00",
+    "2026-03-23T04:00:00+00:00",
+    "2026-03-24T04:00:00+00:00",
+    "2026-03-25T04:00:00+00:00",
+    "2026-03-26T04:00:00+00:00",
+    "2026-03-27T04:00:00+00:00",
+    "2026-03-30T04:00:00+00:00",
+    "2026-03-31T04:00:00+00:00",
+    "2026-04-01T04:00:00+00:00",
+    "2026-04-02T04:00:00+00:00"
+  ],
+  "origin": 670.75,
+  "sigma": 0.007285119663685021,
+  "threshold": 0.006309098698360774,
+  "momentum": -0.022714347376432544,
+  "detail": {
+    "cached": true,
+    "source": "C:\\Projects\\LiquidAIty\\main\\outputs\\trader-kronos-study-2026-11-15\\bolt\\SPY-1Day-09.json",
+    "prefixOfLongerForecast": false,
+    "statistic": "marginal median, not arithmetic mean",
+    "modelRevision": "a0e552de83495b5c28c14c71c374f3e33280b340"
+  },
+  "warnings": [],
+  "processRssMiB": 443.296875,
+  "seconds": 0.0420911000110209
+}

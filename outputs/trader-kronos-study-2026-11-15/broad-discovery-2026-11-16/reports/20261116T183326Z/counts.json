@@ -1,0 +1,17 @@
+{
+  "candidateSpecifications": 100,
+  "candidatesWithReceipts": 86,
+  "successfulCandidates": 70,
+  "receiptCount": 4951,
+  "statuses": {
+    "ok": 4606,
+    "failed": 345
+  },
+  "uniqueScheduledSymbolWindows": 120,
+  "uniqueTimeframeDateWindows": 20,
+  "modelFitOrInferenceReceipts": 1961,
+  "seeds": [
+    443
+  ],
+  "cachedEvaluations": 874
+}

@@ -1,0 +1,66 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "b4d4f9df26f4b42f61f151089627bc2bfff3f1f3512e00c2ca34257856c99622",
+  "candidate": "markov-return-returns-single",
+  "tf": "1Week",
+  "symbol": "XOM",
+  "window": "1Week-04",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-12-13T20:00:00-05:00",
+  "prediction": 0.021307823303915795,
+  "actual": 0.013444676838297472,
+  "baseline": 0.019042193591809742,
+  "loss": 0.007863146465618323,
+  "baselineLoss": 0.00559751675351227,
+  "policyMatchedBaseline": 0.019042193591809742,
+  "task": "return",
+  "method": "markov",
+  "inputs": "returns",
+  "policy": "single",
+  "trainingCount": 160,
+  "latestTrainingTarget": 1734138000.0,
+  "labelEnd": 1737162000.0,
+  "targetTimestamps": [
+    "2024-12-16T05:00:00+00:00",
+    "2024-12-23T05:00:00+00:00",
+    "2024-12-30T05:00:00+00:00",
+    "2025-01-06T05:00:00+00:00",
+    "2025-01-13T05:00:00+00:00"
+  ],
+  "origin": 110.82,
+  "sigma": 0.030071590930703152,
+  "threshold": 0.016810530378154605,
+  "momentum": -0.08920472271983294,
+  "detail": {
+    "implementation": "statsmodels",
+    "observations": 229,
+    "maxIterations": 200,
+    "filteredStateOnly": true,
+    "transition": [
+      [
+        0.4060979882594412,
+        0.608614005024091
+      ],
+      [
+        0.5939020117405588,
+        0.391385994975909
+      ]
+    ],
+    "stepForecasts": [
+      0.004320342208602962,
+      0.004235554793096196,
+      0.004252725602756396,
+      0.004249248238779388,
+      0.004249952460680852
+    ],
+    "method": "markov",
+    "converged": true
+  },
+  "warnings": [],
+  "processRssMiB": 289.703125,
+  "seconds": 1.419619899999816
+}

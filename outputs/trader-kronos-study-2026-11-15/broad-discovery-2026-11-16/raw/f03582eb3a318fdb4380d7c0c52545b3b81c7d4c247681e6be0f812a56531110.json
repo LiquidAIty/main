@@ -1,0 +1,166 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "26031f6a30acfcb3f6b14d7ea858b5e54d5f48b880c747d6a8f1733be44287c1",
+  "candidate": "analogue-barrier-shape-pooled",
+  "tf": "1Hour",
+  "symbol": "SPY",
+  "window": "1Hour-01",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-09-16T14:00:00+00:00",
+  "prediction": [
+    0.2558139534883721,
+    0.20930232558139536,
+    0.5348837209302325
+  ],
+  "actual": 0,
+  "baseline": [
+    0.29750692520775623,
+    0.27977839335180055,
+    0.4227146814404432
+  ],
+  "loss": 0.8837209302325579,
+  "baselineLoss": 0.7504601714228712,
+  "policyMatchedBaseline": [
+    0.28132147395171536,
+    0.2921643371452774,
+    0.4265141889030072
+  ],
+  "task": "barrier",
+  "method": "analogue",
+  "inputs": "shape",
+  "policy": "pooled",
+  "trainingCount": 5901,
+  "latestTrainingTarget": 1789567200.0,
+  "labelEnd": 1789671600.0,
+  "targetTimestamps": [
+    "2026-09-16T14:00:00+00:00",
+    "2026-09-16T15:00:00+00:00",
+    "2026-09-16T16:00:00+00:00",
+    "2026-09-16T17:00:00+00:00",
+    "2026-09-16T18:00:00+00:00",
+    "2026-09-16T19:00:00+00:00",
+    "2026-09-17T13:00:00+00:00",
+    "2026-09-17T14:00:00+00:00",
+    "2026-09-17T15:00:00+00:00",
+    "2026-09-17T16:00:00+00:00",
+    "2026-09-17T17:00:00+00:00",
+    "2026-09-17T18:00:00+00:00"
+  ],
+  "origin": 760.23,
+  "sigma": 0.002601686166637753,
+  "threshold": 0.0022531263129828482,
+  "momentum": -0.0020105263705839393,
+  "detail": {
+    "implementation": "scipy cdist past-only kNN",
+    "donors": [
+      {
+        "symbol": "RDW",
+        "origin": 1784037600.0,
+        "labelEnd": 1784142000.0
+      },
+      {
+        "symbol": "JPM",
+        "origin": 1788966000.0,
+        "labelEnd": 1789070400.0
+      },
+      {
+        "symbol": "RDW",
+        "origin": 1777474800.0,
+        "labelEnd": 1777579200.0
+      },
+      {
+        "symbol": "JNJ",
+        "origin": 1784214000.0,
+        "labelEnd": 1784318400.0
+      },
+      {
+        "symbol": "JPM",
+        "origin": 1773151200.0,
+        "labelEnd": 1773255600.0
+      },
+      {
+        "symbol": "XOM",
+        "origin": 1772722800.0,
+        "labelEnd": 1772827200.0
+      },
+      {
+        "symbol": "JNJ",
+        "origin": 1778252400.0,
+        "labelEnd": 1778529600.0
+      },
+      {
+        "symbol": "JNJ",
+        "origin": 1772204400.0,
+        "labelEnd": 1772481600.0
+      },
+      {
+        "symbol": "JNJ",
+        "origin": 1782136800.0,
+        "labelEnd": 1782241200.0
+      },
+      {
+        "symbol": "RDW",
+        "origin": 1788361200.0,
+        "labelEnd": 1788465600.0
+      },
+      {
+        "symbol": "JNJ",
+        "origin": 1774364400.0,
+        "labelEnd": 1774468800.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1773673200.0,
+        "labelEnd": 1773777600.0
+      },
+      {
+        "symbol": "AAPL",
+        "origin": 1784901600.0,
+        "labelEnd": 1785178800.0
+      },
+      {
+        "symbol": "JNJ",
+        "origin": 1788184800.0,
+        "labelEnd": 1788289200.0
+      },
+      {
+        "symbol": "RDW",
+        "origin": 1787169600.0,
+        "labelEnd": 1787335200.0
+      },
+      {
+        "symbol": "JPM",
+        "origin": 1773345600.0,
+        "labelEnd": 1773684000.0
+      },
+      {
+        "symbol": "RDW",
+        "origin": 1780412400.0,
+        "labelEnd": 1780516800.0
+      },
+      {
+        "symbol": "RDW",
+        "origin": 1787752800.0,
+        "labelEnd": 1787857200.0
+      },
+      {
+        "symbol": "XOM",
+        "origin": 1785528000.0,
+        "labelEnd": 1785866400.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1788962400.0,
+        "labelEnd": 1789066800.0
+      }
+    ],
+    "queryPatternStart": 1789142400.0
+  },
+  "warnings": [],
+  "processRssMiB": 229.0546875,
+  "seconds": 0.3326928000024054
+}

@@ -45,10 +45,10 @@ from app.python_models.test_mcp_contract_support import (
 TEST_SECRET = "http-contract-only-not-a-product-secret" * 2
 
 
-def signed(profile="main", **changes):
+def signed(**changes):
     claims = {"iss": mcp_auth.INTERNAL_MCP_ISSUER, "aud": mcp_auth.INTERNAL_MCP_AUDIENCE,
-        "sub": f"card:{profile}", "iat": int(time.time()), "principal": {"kind": "card-runtime",
-            "ownerUserId": "owner", "projectId": "project-1", "deckId": "deck_builder", "profile": profile}}
+        "sub": "project-runtime", "iat": int(time.time()), "principal": {"kind": "project-runtime",
+            "ownerUserId": "owner", "projectId": "project-1", "deckId": "deck_builder"}}
     claims.update(changes)
     return jwt.encode(claims, TEST_SECRET, algorithm="HS256")
 
@@ -118,7 +118,7 @@ def test_authenticated_streamable_http_is_stateless_across_fresh_official_sdk_cl
             "deckId": "deck_builder",
             "conversationId": "card-session-two",
             "callerCardId": "card-two",
-            "grantedTools": ["cbm.search_graph"],
+            "grantedTools": ["cbm.search_graph", "get_market_snapshot"],
         },
     }
 
@@ -139,6 +139,8 @@ def test_authenticated_streamable_http_is_stateless_across_fresh_official_sdk_cl
         return []
 
     monkeypatch.setattr(mcp_host, "MCP_TRANSPORT", "streamable-http")
+    monkeypatch.setattr(mcp_auth, "OAUTH_ENFORCED", False)
+    monkeypatch.setattr(mcp_auth, "PUBLIC_MCP_RESOURCE_URL", "")
     monkeypatch.setattr(mcp_transport, "HTTP_MCP_PORT", port)
     monkeypatch.setattr(mcp_auth, "INTERNAL_MCP_SECRET", TEST_SECRET)
     monkeypatch.setattr(mcp_auth, "_resolve_internal_card_context_sync", lambda principal: project_contexts.get(principal['profile']))
@@ -148,6 +150,8 @@ def test_authenticated_streamable_http_is_stateless_across_fresh_official_sdk_cl
     monkeypatch.setattr(mcp_catalog_runtime, "_CATALOG_FAILURE", None)
     monkeypatch.setattr(mcp_catalog_runtime, "_CATALOG_TOOLS", None)
     monkeypatch.setattr(mcp_catalog_runtime, "_CATALOG_INITIALIZATION_TASK", None)
+
+    stack_bearer = signed()
 
     async def check():
         server_task = asyncio.create_task(mcp_host.main())
@@ -198,7 +202,7 @@ def test_authenticated_streamable_http_is_stateless_across_fresh_official_sdk_cl
                     response_session_ids.append(response.headers.get("mcp-session-id"))
 
                 async with httpx2.AsyncClient(
-                    headers={"Authorization": f"Bearer {signed(profile)}", "X-LiquidAIty-Hermes-Profile": profile},
+                    headers={"Authorization": f"Bearer {stack_bearer}", "X-LiquidAIty-Hermes-Profile": profile},
                     event_hooks={"response": [observe]},
                     timeout=60,
                 ) as http_client:
@@ -285,8 +289,8 @@ def test_authenticated_streamable_http_is_stateless_across_fresh_official_sdk_cl
             assert first_catalog == [
                 "calculator", "cbm.search_graph", "main.context",
             ]
-            assert card_one[0] == card_two[0]
             assert card_one[0] == ["cbm.search_graph"]
+            assert card_two[0] == ["cbm.search_graph", "get_market_snapshot"]
             assert len(first_catalog) == len(set(first_catalog))
             assert not any(name.startswith("liquidaity.") for name in first_catalog)
             assert not any(name.startswith("liquidaity_liquidaity_") for name in first_catalog)
@@ -296,7 +300,7 @@ def test_authenticated_streamable_http_is_stateless_across_fresh_official_sdk_cl
                 if key not in {"grantedTools", "mainEntryAuthorized"}
             }
             assert first_identity == second_identity
-            assert card_one[2] == card_two[2]
+            assert card_one[2] != card_two[2]
             assert first_cbm_client == card_one[3] == card_two[3] == second_cbm_client
             assert first_protocol == "2026-07-28"
             assert second_protocol in {
@@ -351,20 +355,69 @@ def test_signed_token_verifier_enforces_identity_grants_clock_and_rotation(monke
         assert verifier._verify_sync(signed(aud="wrong")) is None
         assert verifier._verify_sync(signed(iat=int(time.time())+300)) is None
         assert verifier._verify_sync(signed(nbf=int(time.time())+300)) is None
-        assert verifier._verify_sync(signed("other-profile")) is None
+        assert verifier._verify_sync(signed(principal={"kind": "card-runtime", "ownerUserId": "owner",
+            "projectId": "project-1", "deckId": "deck_builder", "profile": "main"})) is None
         assert verifier._verify_sync(signed(principal={"kind": "unknown"})) is None
         unsupported = jwt.decode(signed(), TEST_SECRET, algorithms=["HS256"], audience=mcp_auth.INTERNAL_MCP_AUDIENCE)
         assert verifier._verify_sync(jwt.encode(unsupported, TEST_SECRET, algorithm="HS384")) is None
         for grants in (["main.context", "main.context"], [" main.context"], [None], "main.context"):
             assert verifier._verify_sync(signed(principal={"kind": "graph-read", "projectId": "project-1",
                 "deckId": "deck_builder", "callerCardId": "main", "grantedTools": grants})) is None
-        for field in ("ownerUserId", "projectId", "deckId", "profile"):
+        for extra in ({"profile": "main"}, {"grantedTools": ["calculator"]}):
+            claims = jwt.decode(signed(), TEST_SECRET, algorithms=["HS256"], audience=mcp_auth.INTERNAL_MCP_AUDIENCE)
+            claims['principal'].update(extra)
+            assert verifier._verify_sync(jwt.encode(claims, TEST_SECRET, algorithm="HS256")) is None
+        for field in ("ownerUserId", "projectId", "deckId"):
             claims = jwt.decode(signed(), TEST_SECRET, algorithms=["HS256"], audience=mcp_auth.INTERNAL_MCP_AUDIENCE)
             claims['principal'].pop(field)
             assert verifier._verify_sync(jwt.encode(claims, TEST_SECRET, algorithm="HS256")) is None
+        for setter, resetter, foreign in (
+            (mcp_auth.set_requested_project_id, mcp_auth.reset_requested_project_id, "other-project"),
+            (mcp_auth.set_requested_deck_id, mcp_auth.reset_requested_deck_id, "other-deck"),
+        ):
+            scope_token = setter(foreign)
+            try:
+                assert verifier._verify_sync(signed()) is None
+            finally:
+                resetter(scope_token)
         monkeypatch.setattr(mcp_auth, "_resolve_internal_card_context_sync", lambda _: None)
         assert verifier._verify_sync(signed()) is None
         monkeypatch.setattr(mcp_auth, "INTERNAL_MCP_SECRET", "rotated-secret" * 4)
         assert verifier._verify_sync(signed()) is None
     finally:
         mcp_auth.reset_requested_card_profile(profile_token)
+
+
+def test_public_oauth_verifies_pinned_issuer_resource_client_scope_and_signature(monkeypatch):
+    from types import SimpleNamespace
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    foreign_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    config = mcp_auth.OAuthConfig("https://public.example/mcp", "https://issuer.example/",
+        "https://public.example/mcp", "saved-gpt-client", "liquidaity.main")
+    verifier = mcp_auth.McpTokenVerifier(config, SimpleNamespace(
+        get_signing_key_from_jwt=lambda _: SimpleNamespace(key=key.public_key())))
+    monkeypatch.setattr(mcp_auth, "OAUTH_ENFORCED", True)
+    context = {"projectId": "project-1", "deckId": "deck_builder", "conversationId": "project-1",
+               "callerCardId": "main", "grantedTools": ["main.context"], "mainEntryAuthorized": True}
+    monkeypatch.setattr(verifier, "_principal_context", lambda _: context)
+    now = int(time.time())
+    claims = {"iss": config.issuer_url, "aud": config.audience, "azp": config.client_id,
+              "sub": "existing-owner", "scope": "openid liquidaity.main", "iat": now, "exp": now + 300}
+    accepted = verifier._verify_sync(jwt.encode(claims, key, algorithm="RS256"))
+    assert accepted is not None and accepted.claims['project'] == context
+    assert 'internal' not in accepted.claims
+    assert accepted.resource == config.resource_url
+    for changes in ({"iss": "https://foreign.example/"}, {"aud": "other-resource"},
+        {"azp": "other-client"}, {"scope": "openid"}, {"sub": ""}, {"exp": now - 60},
+        {"iat": now + 60}, {"nbf": now + 60}):
+        assert verifier._verify_sync(jwt.encode({**claims, **changes}, key, algorithm="RS256")) is None
+    assert verifier._verify_sync(jwt.encode(claims, foreign_key, algorithm="RS256")) is None
+    assert verifier._verify_sync(jwt.encode({**claims, "iat": now + 2}, key, algorithm="RS256")) is not None
+    for field in ('exp', 'iat', 'sub'):
+        incomplete = {k: v for k, v in claims.items() if k != field}
+        assert verifier._verify_sync(jwt.encode(incomplete, key, algorithm="RS256")) is None
+    monkeypatch.setattr(verifier, "_principal_context", lambda _: None)
+    unbound = verifier._verify_sync(jwt.encode(claims, key, algorithm="RS256"))
+    assert unbound is not None and 'project' not in unbound.claims

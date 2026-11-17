@@ -1,0 +1,15 @@
+{
+  "symbol": "XOM",
+  "timeframe": "4Hour",
+  "window": "4Hour-00",
+  "split": "development",
+  "cutoff": "2026-02-26T22:00:00+00:00",
+  "status": "unavailable",
+  "historyReturns": 600,
+  "units": "squared percent log returns per individual bar",
+  "returnConvention": "100*log(C_t/C_previous); overnight/session gaps retained in consecutive close returns",
+  "proxy": "(observed_return - pre-cutoff fitted mean)^2",
+  "lowerSource": "ac5cb26dc317d6cff705bd361c701e6c2536ad827bf23747798907a77294fd35",
+  "lowerTimeframe": "2Hour",
+  "reason": "Observed calendar gaps; no irregular intervals substituted."
+}

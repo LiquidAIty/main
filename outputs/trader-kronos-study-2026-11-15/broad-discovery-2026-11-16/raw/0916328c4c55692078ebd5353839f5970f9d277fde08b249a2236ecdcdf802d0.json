@@ -1,0 +1,69 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "1b80d1979370deb16b43721c2db79325d938cf76a20d20f9f98aa786d64bf3d1",
+  "candidate": "kronos-small-direction-sample_distribution-zero_shot",
+  "tf": "1Week",
+  "symbol": "SPY",
+  "window": "1Week-09",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2025-06-06T20:00:00-04:00",
+  "prediction": [
+    0.13333333333333333,
+    0.7333333333333333,
+    0.13333333333333333
+  ],
+  "actual": 2,
+  "baseline": [
+    0.3297587131367292,
+    0.14745308310991956,
+    0.5227882037533512
+  ],
+  "loss": 1.3066666666666666,
+  "baselineLoss": 0.35821431908516554,
+  "policyMatchedBaseline": [
+    0.36367816091954025,
+    0.1871264367816092,
+    0.4491954022988506
+  ],
+  "task": "direction",
+  "method": "kronos-small",
+  "inputs": "sample_distribution",
+  "policy": "zero_shot",
+  "trainingCount": 1086,
+  "latestTrainingTarget": 1749254400.0,
+  "labelEnd": 1752278400.0,
+  "targetTimestamps": [
+    "2025-06-09T04:00:00+00:00",
+    "2025-06-16T04:00:00+00:00",
+    "2025-06-23T04:00:00+00:00",
+    "2025-06-30T04:00:00+00:00",
+    "2025-07-07T04:00:00+00:00"
+  ],
+  "origin": 598.975,
+  "sigma": 0.024078790184722816,
+  "threshold": 0.013460452917248735,
+  "momentum": 0.055636872653830154,
+  "detail": {
+    "cached": true,
+    "source": "C:\\Projects\\LiquidAIty\\main\\outputs\\trader-kronos-study-2026-11-15\\trials\\8efb56fbeabef0c1c6cc1f8196c878414fb91ab3aa3b904fcb374f2b9c13b95b.json",
+    "prefixOfLongerForecast": false,
+    "modelRevision": "901c26c1332695a2a8f243eb2f37243a37bea320",
+    "aggregation": "arithmetic_mean_of_samples",
+    "quality": {
+      "status": "available",
+      "validPaths": 15,
+      "requestedPaths": 16,
+      "validPathFraction": 0.9375,
+      "reason": null
+    },
+    "retainedValidPaths": 15,
+    "storedTotalPaths": 16
+  },
+  "warnings": [],
+  "processRssMiB": 407.875,
+  "seconds": 0.01881419999699574
+}

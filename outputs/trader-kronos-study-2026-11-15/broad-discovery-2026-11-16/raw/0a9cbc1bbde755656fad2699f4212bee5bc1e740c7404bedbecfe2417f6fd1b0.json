@@ -1,0 +1,76 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "f305b64cac628479dfb088ec591fa58a847ea8dc79fc60597efa9730e09f41f3",
+  "candidate": "kronos-small-barrier-sample_distribution-zero_shot",
+  "tf": "2Hour",
+  "symbol": "RDW",
+  "window": "2Hour-09",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-09-24T20:00:00+00:00",
+  "prediction": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "actual": 0,
+  "baseline": [
+    0.2670993509735397,
+    0.32401397903145285,
+    0.4088866699950075
+  ],
+  "loss": 2.0,
+  "baselineLoss": 0.8093167288508076,
+  "policyMatchedBaseline": [
+    0.2706823294176456,
+    0.32250270765641925,
+    0.40681496292593516
+  ],
+  "task": "barrier",
+  "method": "kronos-small",
+  "inputs": "sample_distribution",
+  "policy": "zero_shot",
+  "trainingCount": 6000,
+  "latestTrainingTarget": 1790280000.0,
+  "labelEnd": 1790712000.0,
+  "targetTimestamps": [
+    "2026-09-25T12:00:00+00:00",
+    "2026-09-25T14:00:00+00:00",
+    "2026-09-25T16:00:00+00:00",
+    "2026-09-25T18:00:00+00:00",
+    "2026-09-28T12:00:00+00:00",
+    "2026-09-28T14:00:00+00:00",
+    "2026-09-28T16:00:00+00:00",
+    "2026-09-28T18:00:00+00:00",
+    "2026-09-29T12:00:00+00:00",
+    "2026-09-29T14:00:00+00:00",
+    "2026-09-29T16:00:00+00:00",
+    "2026-09-29T18:00:00+00:00"
+  ],
+  "origin": 11.605,
+  "sigma": 0.02181323835709742,
+  "threshold": 0.018890818556051497,
+  "momentum": 0.00043094161408149833,
+  "detail": {
+    "cached": true,
+    "source": "C:\\Projects\\LiquidAIty\\main\\outputs\\trader-kronos-study-2026-11-15\\trials\\f12aca88fa5d3ac54f67097a93623e04a43f75371a081b4e1fcee2ab81defd7c.json",
+    "prefixOfLongerForecast": false,
+    "modelRevision": "901c26c1332695a2a8f243eb2f37243a37bea320",
+    "aggregation": "arithmetic_mean_of_samples",
+    "quality": {
+      "status": "available",
+      "validPaths": 10,
+      "requestedPaths": 10,
+      "validPathFraction": 1.0,
+      "reason": null
+    },
+    "retainedValidPaths": 10,
+    "storedTotalPaths": 10
+  },
+  "warnings": [],
+  "processRssMiB": 407.96484375,
+  "seconds": 0.04066980000061449
+}

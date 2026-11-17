@@ -1,0 +1,72 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "b5b6eaf9630f5836586ff130ab3e7bf9acda834f0bddb8cf4c4095c5fe4d2626",
+  "candidate": "catboost-reversal-candle-pooled",
+  "tf": "1Week",
+  "symbol": "JPM",
+  "window": "1Week-09",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2025-06-06T20:00:00-04:00",
+  "prediction": [
+    0.44192605818729214,
+    0.5580739418127079
+  ],
+  "actual": 0,
+  "baseline": [
+    0.6155913978494624,
+    0.3844086021505376
+  ],
+  "loss": 0.6228930490607473,
+  "baselineLoss": 0.2955399468146606,
+  "policyMatchedBaseline": [
+    0.5745170193192273,
+    0.4254829806807728
+  ],
+  "task": "reversal",
+  "method": "catboost",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 1086,
+  "latestTrainingTarget": 1749254400.0,
+  "labelEnd": 1752278400.0,
+  "targetTimestamps": [
+    "2025-06-09T04:00:00+00:00",
+    "2025-06-16T04:00:00+00:00",
+    "2025-06-23T04:00:00+00:00",
+    "2025-06-30T04:00:00+00:00",
+    "2025-07-07T04:00:00+00:00"
+  ],
+  "origin": 265.75,
+  "sigma": 0.03992972376403378,
+  "threshold": 0.022321394164792077,
+  "momentum": 0.05106556372263232,
+  "detail": {
+    "implementation": "catboost",
+    "trainingRows": 1086,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 624,
+      "1": 462
+    },
+    "parameters": {
+      "iterations": 64,
+      "learning_rate": 0.05,
+      "depth": 4,
+      "loss_function": "Logloss",
+      "thread_count": 1,
+      "random_seed": 443,
+      "verbose": false,
+      "allow_writing_files": false
+    },
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 328.12109375,
+  "seconds": 0.01835489999211859
+}

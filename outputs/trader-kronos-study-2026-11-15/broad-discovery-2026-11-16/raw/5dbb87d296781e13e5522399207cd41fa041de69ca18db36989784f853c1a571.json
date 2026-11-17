@@ -1,0 +1,92 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "069c70117b8d7cb6d29249ba111b4903cf1114316c495acd052b345cc85a578c",
+  "candidate": "logistic-reversal-candle-pooled",
+  "tf": "4Hour",
+  "symbol": "RDW",
+  "window": "4Hour-07",
+  "h": 18,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-05-22T20:00:00+00:00",
+  "prediction": [
+    0.6686724686343233,
+    0.3313275313656768
+  ],
+  "actual": 0,
+  "baseline": [
+    0.6066525871172123,
+    0.39334741288278774
+  ],
+  "loss": 0.21955586608174701,
+  "baselineLoss": 0.3094443744431646,
+  "policyMatchedBaseline": [
+    0.6163823119777159,
+    0.38361768802228413
+  ],
+  "task": "reversal",
+  "method": "logistic",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 5743,
+  "latestTrainingTarget": 1779480000.0,
+  "labelEnd": 1780689600.0,
+  "targetTimestamps": [
+    "2026-05-26T12:00:00+00:00",
+    "2026-05-26T16:00:00+00:00",
+    "2026-05-27T12:00:00+00:00",
+    "2026-05-27T16:00:00+00:00",
+    "2026-05-28T12:00:00+00:00",
+    "2026-05-28T16:00:00+00:00",
+    "2026-05-29T12:00:00+00:00",
+    "2026-05-29T16:00:00+00:00",
+    "2026-06-01T12:00:00+00:00",
+    "2026-06-01T16:00:00+00:00",
+    "2026-06-02T12:00:00+00:00",
+    "2026-06-02T16:00:00+00:00",
+    "2026-06-03T12:00:00+00:00",
+    "2026-06-03T16:00:00+00:00",
+    "2026-06-04T12:00:00+00:00",
+    "2026-06-04T16:00:00+00:00",
+    "2026-06-05T12:00:00+00:00",
+    "2026-06-05T16:00:00+00:00"
+  ],
+  "origin": 17.465,
+  "sigma": 0.05216572805437505,
+  "threshold": 0.05533011007917288,
+  "momentum": 0.3620470017207743,
+  "detail": {
+    "implementation": "logistic",
+    "trainingRows": 5743,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 3540,
+      "1": 2203
+    },
+    "parameters": {
+      "C": 1,
+      "class_weight": null,
+      "dual": false,
+      "fit_intercept": true,
+      "intercept_scaling": 1,
+      "l1_ratio": null,
+      "max_iter": 300,
+      "multi_class": "deprecated",
+      "n_jobs": null,
+      "penalty": "l2",
+      "random_state": 443,
+      "solver": "lbfgs",
+      "tol": 0.0001,
+      "verbose": 0,
+      "warm_start": false
+    },
+    "fitReused": false
+  },
+  "warnings": [],
+  "processRssMiB": 307.74609375,
+  "seconds": 0.2365767000010237
+}

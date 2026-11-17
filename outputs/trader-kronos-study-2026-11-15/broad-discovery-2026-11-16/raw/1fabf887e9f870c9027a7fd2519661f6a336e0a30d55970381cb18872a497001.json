@@ -1,0 +1,83 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "d251eda4c36e792656471b9d31a6760e27f3d77441103ad9fd4b4a36012cd304",
+  "candidate": "logistic-direction-market-pooled",
+  "tf": "1Week",
+  "symbol": "XOM",
+  "window": "1Week-04",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-12-13T20:00:00-05:00",
+  "prediction": [
+    0.3211895452610142,
+    0.21725543836824526,
+    0.46155501637074065
+  ],
+  "actual": 1,
+  "baseline": [
+    0.3065015479876161,
+    0.2755417956656347,
+    0.4179566563467492
+  ],
+  "loss": 0.9288848058860597,
+  "baselineLoss": 0.7934706553307326,
+  "policyMatchedBaseline": [
+    0.3525333333333333,
+    0.19466666666666665,
+    0.4528
+  ],
+  "task": "direction",
+  "method": "logistic",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 936,
+  "latestTrainingTarget": 1734138000.0,
+  "labelEnd": 1737162000.0,
+  "targetTimestamps": [
+    "2024-12-16T05:00:00+00:00",
+    "2024-12-23T05:00:00+00:00",
+    "2024-12-30T05:00:00+00:00",
+    "2025-01-06T05:00:00+00:00",
+    "2025-01-13T05:00:00+00:00"
+  ],
+  "origin": 110.82,
+  "sigma": 0.030071590930703152,
+  "threshold": 0.016810530378154605,
+  "momentum": -0.08920472271983294,
+  "detail": {
+    "implementation": "logistic",
+    "trainingRows": 936,
+    "features": 30,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 330,
+      "1": 182,
+      "2": 424
+    },
+    "parameters": {
+      "C": 1,
+      "class_weight": null,
+      "dual": false,
+      "fit_intercept": true,
+      "intercept_scaling": 1,
+      "l1_ratio": null,
+      "max_iter": 300,
+      "multi_class": "deprecated",
+      "n_jobs": null,
+      "penalty": "l2",
+      "random_state": 443,
+      "solver": "lbfgs",
+      "tol": 0.0001,
+      "verbose": 0,
+      "warm_start": false
+    },
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 307.640625,
+  "seconds": 0.06055680000281427
+}

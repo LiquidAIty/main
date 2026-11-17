@@ -1,6 +1,6 @@
 """Bounded statistical comparisons for the existing Trading tools."""
 # Entity: Trading
-# Relationship: Calculates GARCH conditional variance and constrained classical stock-allocation comparisons from explicit observations, preserving assumptions and unavailable results without orders or another forecasting runtime.
+# Relationship: Calculates price-comparison errors, per-step GARCH variance and constrained stock-allocation comparisons from explicit observations without orders or another forecasting runtime.
 
 from __future__ import annotations
 
@@ -9,6 +9,19 @@ from time import perf_counter
 from typing import Any
 
 import numpy as np
+
+
+def price_prediction_metrics(predicted: list[float], actual: list[float], origin: float) -> dict:
+    """Like-for-like price and terminal-return errors, including flat direction explicitly."""
+    if not predicted or len(predicted) != len(actual) or origin <= 0 or not all(
+            math.isfinite(value) for value in [origin, *predicted, *actual]):
+        raise ValueError("prediction_metrics_require_aligned_finite_prices")
+    predicted_return, actual_return = 100 * (predicted[-1] / origin - 1), 100 * (actual[-1] / origin - 1)
+    sign = lambda value: int(value > 0) - int(value < 0)
+    return {"priceMae": float(np.mean(np.abs(np.asarray(predicted) - actual))),
+        "terminalReturnPercent": predicted_return, "actualReturnPercent": actual_return,
+        "terminalReturnError": abs(predicted_return - actual_return),
+        "terminalDirectionCorrect": sign(predicted_return) == sign(actual_return)}
 
 
 def _fit_garch(returns: np.ndarray) -> dict | None:
@@ -65,6 +78,30 @@ def _variance_forecast(fit: dict, horizon: int) -> list[float]:
     return result
 
 
+def _garch_price_shadow(origin: dict, timestamps: list[str], variances: list[float], closes: list[float]) -> dict:
+    """Per-step volatility scales centered on the Kronos ensemble mean, not price-confidence intervals."""
+    points = []
+    if len(timestamps) != len(variances) or len(closes) != len(timestamps):
+        return {"status": "unavailable", "reason": "Target timestamps, closes and variance horizon differ."}
+    try:
+        for timestamp, variance, close in zip(timestamps, variances, closes):
+            if not math.isfinite(variance) or variance < 0 or close is None or not math.isfinite(close) or close <= 0:
+                raise ValueError()
+            sigma = math.sqrt(variance) / 100
+            low, high = close * math.exp(-sigma), close * math.exp(sigma)
+            if not all(math.isfinite(value) and value > 0 for value in (low, high)):
+                raise ValueError()
+            points.append({"timestamp": timestamp, "center": close, "low": low, "high": high,
+                           "volatilityPercentPerBar": sigma * 100})
+    except (ValueError, OverflowError):
+        return {"status": "unavailable", "reason": "Nonfinite price projection; no clipped shadow was substituted."}
+    return {"status": "available", "mode": "per_step", "originTimestamp": origin["timestamp"], "originClose": origin["close"],
+            "standardDeviations": 1, "points": points,
+            "method": "Kronos_ensemble_mean[h] * exp(+/- sqrt(variance[h]) / 100)",
+            "meaning": "Each local width shows that step's GARCH log-return standard deviation, centered on its Kronos ensemble mean for display only. Not cumulative uncertainty, calibrated coverage, or intrabar high/low.",
+            "assumptions": "GARCH is fitted only to observed returns. Kronos means supply display centers, never fitting observations."}
+
+
 def volatility_comparison(history: list[dict], horizon: int, timeframe: str) -> dict:
     """Gaussian GARCH(1,1); held-out comparison fits no observations after its origin."""
     started = perf_counter()
@@ -76,8 +113,8 @@ def volatility_comparison(history: list[dict], horizon: int, timeframe: str) -> 
             "Historical corrected/raw prices are not a point-in-time vintage; splits and dividends can distort returns."],
         "executionAuthorized": False}
     closes = np.asarray([bar["close"] for bar in history], dtype=float)
-    if len(closes) < 101 or len(closes) > 400 or not np.all(np.isfinite(closes)) or np.any(closes <= 0):
-        return {**result, "reason": "Requires 101–400 valid observed closes; no input window was expanded."}
+    if len(closes) < 101 or len(closes) > 1000 or not np.all(np.isfinite(closes)) or np.any(closes <= 0):
+        return {**result, "reason": "Requires 101–1000 valid observed closes; no input window was expanded."}
     returns = np.diff(np.log(closes)) * 100
     holdout_count = min(20, len(returns) - 80)
     try:
@@ -95,6 +132,8 @@ def volatility_comparison(history: list[dict], horizon: int, timeframe: str) -> 
     future = _variance_forecast(current_fit, horizon)
     result.update(status="available", parameters={key: current_fit[key] for key in ("mean", "omega", "alpha", "beta")},
         observations=len(returns), informationCutoff=history[-1].get("availableAfter"),
+        inputCloses=len(history), firstObservedAt=history[0]["timestamp"],
+        inputHistory=[{key: bar.get(key) for key in ("timestamp", "availableAfter", "close")} for bar in history],
         lastObservedAt=history[-1]["timestamp"],
         varianceForecast=future, volatilityPercentPerBar=[math.sqrt(value) for value in future],
         heldOut={"bars": holdout_count, "trainingReturns": len(training),

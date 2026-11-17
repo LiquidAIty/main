@@ -3,6 +3,7 @@
  * Relationship: Authenticates Project-scoped Trading state, forecasts and comparisons, readiness, and bounded interventions while Python rails retains domain authority.
  */
 import { Router } from 'express';
+import { Agent } from 'undici';
 
 import { PythonRailsHttpError, requestPythonRailsJson } from '../services/pythonRailsClient';
 import { requireOwnedProject } from './projectAccess';
@@ -12,6 +13,8 @@ type Dependencies = {
 };
 
 const TRADING_TIMEFRAMES = new Set(['1Min', '5Min', '15Min', '1Hour', '1Day']);
+// One explicit click runs bounded recent fits and one forward forecast; no background job or retry.
+const forecastTransport = { timeoutMs: 1_800_000, dispatcher: new Agent({ headersTimeout: 1_800_000, bodyTimeout: 1_800_000 }) };
 
 function requiredText(value: unknown, error: string): string {
   const text = String(value || '').trim();
@@ -59,7 +62,7 @@ export function createTradingRouter(deps: Dependencies = {
       return res.json(await deps.requestRails('/trading/forecast', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...req.body, projectId }),
-      }));
+      }, req.body?.select_recent_fit ? forecastTransport : undefined));
     } catch (error) {
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
         .json({ ok: false, error: error instanceof Error ? error.message : 'trading_forecast_failed' });
@@ -93,6 +96,9 @@ export function createTradingRouter(deps: Dependencies = {
         cardId: requiredText(req.query.cardId, 'card_id_required'),
       });
       if (req.query.forecastId) params.set('forecastId', String(req.query.forecastId));
+      for (const key of ['neutralReturnPercent', 'directionSharePercent', 'kind', 'limit', 'offset', 'symbol', 'timeframe'] as const) {
+        if (req.query[key] != null) params.set(key, String(req.query[key]));
+      }
       if (req.query.compare === 'true') params.set('compare', 'true');
       return res.json(await deps.requestRails('/trading/forecasts?' + params, { method: 'GET' }));
     } catch (error) {
@@ -111,6 +117,12 @@ export function createTradingRouter(deps: Dependencies = {
         symbol: requiredText(req.query.symbol, 'symbol_required'),
         timeframe: requiredText(req.query.timeframe, 'timeframe_required'),
       });
+      if (req.query.end) params.set('end', String(req.query.end));
+      if (req.query.context === 'true') params.set('context', 'true');
+      for (const key of ['currentWindow', 'higherWindow', 'profileWindow'] as const) {
+        if (req.query[key] != null) params.set(key, String(req.query[key]));
+      }
+      if (req.query.forecastId) params.set('forecastId', String(req.query.forecastId));
       return res.json(await deps.requestRails('/trading/forecast/history?' + params, { method: 'GET' }));
     } catch (error) {
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))

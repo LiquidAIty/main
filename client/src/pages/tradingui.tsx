@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Presents market and forecast candles, retained paper portfolio and decision evidence, the Trader's selected Markdown journal, and bounded interventions for the selected Trading Card.
+ * Relationship: Presents market candles and the forecast chart, retained paper portfolio and decision evidence, the Trader's selected Markdown journal, and bounded interventions for the selected Trading Card.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './tradingui.css';
@@ -19,8 +19,9 @@ const DARK = { bg: '#0a0f1a', panel: '#111827', edge: '#1f2937', ink: '#e5e7eb' 
 const GREEN = '#34d399';
 const RED = '#fb7185';
 const MUTED = '#94a3b8';
-const CHART_INTERVALS = { '1Min': '1', '5Min': '5', '15Min': '15', '1Hour': '60', '1Day': 'D' } as const;
-function TVChart({ symbol, timeframe, compact = false, locked = false }: { symbol: string; timeframe: TradingSettings['defaultTimeframe']; compact?: boolean; locked?: boolean }) {
+const CHART_INTERVALS = { '1Hour': '60', '2Hour': '120', '4Hour': '240', '1Day': 'D', '1Week': 'W' } as const;
+type ChartTimeframe = keyof typeof CHART_INTERVALS;
+function TVChart({ symbol, timeframe, compact = false, locked = false }: { symbol: string; timeframe: ChartTimeframe | TradingSettings['defaultTimeframe']; compact?: boolean; locked?: boolean }) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [navigation, setNavigation] = useState<'loading' | 'navigated' | 'failed'>('loading');
   const [attempt, setAttempt] = useState({ key: 0, retries: 0 });
@@ -32,7 +33,7 @@ function TVChart({ symbol, timeframe, compact = false, locked = false }: { symbo
   url.searchParams.set('enabled_features', '[]');
   url.searchParams.set('disabled_features', JSON.stringify(locked ? ['header_resolutions', 'show_interval_dialog_on_key_press'] : []));
   url.hash = encodeURIComponent(JSON.stringify({
-    symbol, interval: CHART_INTERVALS[timeframe], style: '1',
+    symbol, interval: timeframe === '1Min' ? '1' : timeframe === '5Min' ? '5' : timeframe === '15Min' ? '15' : CHART_INTERVALS[timeframe], style: '1',
     timezone: 'Etc/UTC', theme: 'dark',
     hide_top_toolbar: compact ? '1' : '0', hide_legend: compact ? '1' : '0',
     allow_symbol_change: compact || locked ? '0' : '1',
@@ -186,10 +187,11 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const cardId = card?.id || 'card_trading_workbench';
   const settings = readTradingConfiguration(card?.runtimeOptions?.configuration).trading;
   const timeframe = settings.defaultTimeframe;
+  const initialChartTimeframe = timeframe === '1Min' || timeframe === '5Min' || timeframe === '15Min' ? '' : timeframe;
   const initialSymbol = (symbol || new URLSearchParams(window.location.search).get('symbol') || '').trim().toUpperCase();
-  const [market, setMarket] = useState({ symbol: initialSymbol, timeframe });
+  const [market, setMarket] = useState<{ symbol: string; timeframe: ChartTimeframe | '' }>({ symbol: initialSymbol, timeframe: initialChartTimeframe });
   const [symbolDraft, setSymbolDraft] = useState(initialSymbol);
-  useEffect(() => { setMarket({ symbol: initialSymbol, timeframe }); setSymbolDraft(initialSymbol); }, [initialSymbol, timeframe, projectId, deckId, cardId]);
+  useEffect(() => { setMarket({ symbol: initialSymbol, timeframe: initialChartTimeframe }); setSymbolDraft(initialSymbol); }, [initialSymbol, initialChartTimeframe, projectId, deckId, cardId]);
   const showingChart = view === 'ticker' || (view === 'portfolio' && chartOpen);
   const query = useMemo(() => {
     if (!projectId) return null;
@@ -219,10 +221,11 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const selectedJob = jobs.find(job => job.jobId === selectedJobId) || null;
   const chartSymbol = selectedJob?.symbol || resolveInstrument(market.symbol)?.tradingViewSymbol || market.symbol;
   const chartTimeframe = selectedJob ? timeframe : market.timeframe;
-  const openForecastMarket = (selected: { symbol: string; timeframe: string }) => {
-    if (!Object.hasOwn(CHART_INTERVALS, selected.timeframe)) return;
-    setMarket({ symbol: selected.symbol, timeframe: selected.timeframe as TradingSettings['defaultTimeframe'] });
-    setSymbolDraft(selected.symbol);
+  const applyForecastMarket = (nextTimeframe = market.timeframe) => {
+    const nextSymbol = symbolDraft.trim().toUpperCase();
+    if (!nextSymbol) { setSymbolDraft(market.symbol); return; }
+    setSymbolDraft(nextSymbol);
+    setMarket({ symbol: nextSymbol, timeframe: nextTimeframe });
   };
   const visibleJobs = jobs.filter(job => ['completed', 'fail_safe'].includes(job.state) === history);
   const availableAction = selectedJob?.state === 'monitoring' ? 'PAUSE' : selectedJob?.state === 'paused' ? 'RESUME' : null;
@@ -268,18 +271,27 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
       {showingChart && selectedJob ? <span>{selectedJob.symbol}</span> : null}
       {stateError ? <span role="alert" style={{ color: RED, fontSize: 12 }}>Connection unavailable</span> : null}
     </div>}
-    {view === 'forecast' || (view === 'ticker' && !chartSymbol) ? <form className="trading-market-controls" onSubmit={event => { event.preventDefault(); if (symbolDraft.trim()) setMarket(value => ({ ...value, symbol: symbolDraft.trim().toUpperCase() })); }}>
+    {view === 'ticker' && (!chartSymbol || !market.timeframe) ? <form className="trading-market-controls" onSubmit={event => { event.preventDefault(); if (symbolDraft.trim()) setMarket(value => ({ ...value, symbol: symbolDraft.trim().toUpperCase() })); }}>
       <label>Ticker<input aria-label="Trading ticker" required maxLength={32} value={symbolDraft} onChange={event => setSymbolDraft(event.target.value.toUpperCase())} /></label>
       <button type="submit">Load ticker</button>
-      <label>Timeframe<select aria-label="Trading timeframe" value={market.timeframe} onChange={event => setMarket(value => ({ ...value, timeframe: event.target.value as TradingSettings['defaultTimeframe'] }))}>{Object.keys(CHART_INTERVALS).map(value => <option key={value}>{value}</option>)}</select></label>
+      <label>Timeframe<select aria-label="Trading timeframe" value={market.timeframe} onChange={event => setMarket(value => ({ ...value, timeframe: event.target.value as ChartTimeframe }))}>
+        {!market.timeframe && <option value="" disabled>Select timeframe</option>}{Object.keys(CHART_INTERVALS).map(value => <option key={value}>{value}</option>)}</select></label>
     </form> : null}
     <main className={'trading-layout min-h-0 flex-1' + (showingChart ? ' trading-layout-chart' : '') + (view === 'forecast' ? ' trading-layout-forecast' : '')}>
       <section aria-label={showingChart ? 'Market chart' : view === 'portfolio' ? 'Portfolio' : view === 'forecast' ? 'Forecast' : 'Journal'} className={'trading-content relative min-h-0 flex-1 ' + (view === 'forecast' ? 'trading-forecast-content' : 'overflow-auto')}>
         <div hidden={!showingChart} className="trading-main-chart">
-          {chartSymbol ? <TVChart key={`${chartSymbol}:${chartTimeframe}`} symbol={chartSymbol} timeframe={chartTimeframe} locked={!!selectedJob} /> : <p>Choose a ticker to open its chart.</p>}
+          {chartSymbol && chartTimeframe ? <TVChart key={`${chartSymbol}:${chartTimeframe}`} symbol={chartSymbol} timeframe={chartTimeframe} locked={!!selectedJob} /> : <p>Choose a ticker and supported timeframe to open its chart.</p>}
         </div>
         {view === 'forecast' && <div className="trading-forecast-section">
-          {projectId && forecastCard ? <KronosForecastPanel key={`${projectId}:${deckId}:${forecastCard.id}`} projectId={projectId} deckId={deckId} cardId={forecastCard.id} symbol={market.symbol} timeframe={market.timeframe} onOpenForecast={openForecastMarket} /> : <p>Select a Project with one enabled forecast Card.</p>}
+          {projectId && forecastCard ? <KronosForecastPanel key={`${projectId}:${deckId}:${forecastCard.id}`} projectId={projectId} deckId={deckId} cardId={forecastCard.id} symbol={market.symbol} timeframe={market.timeframe}
+            marketPending={symbolDraft.trim().toUpperCase() !== market.symbol}
+            marketControls={<form className="forecast-market-controls" onSubmit={event => { event.preventDefault(); applyForecastMarket(); }}>
+              <input aria-label="Trading ticker" title="Ticker — press Enter or leave the field to apply; this does not run a forecast." required maxLength={32} value={symbolDraft} onChange={event => setSymbolDraft(event.target.value.toUpperCase())} onBlur={() => applyForecastMarket()} />
+              <select aria-label="Trading timeframe" title="Timeframe — duration of each candle. Changing it loads observed candles, not a new forecast." value={market.timeframe} onChange={event => applyForecastMarket(event.target.value as ChartTimeframe)}>
+                {!market.timeframe && <option value="" disabled>Select timeframe</option>}
+                {Object.keys(CHART_INTERVALS).map(value => <option key={value} value={value}>{{ '1Hour': '1H', '2Hour': '2H', '4Hour': '4H', '1Day': '1D', '1Week': '1W' }[value]}</option>)}
+              </select>
+            </form>} /> : <p>Select a Project with one enabled forecast Card.</p>}
         </div>}
         {!showingChart && view === 'portfolio' ? <div className="grid gap-3 p-3" data-testid="trading-portfolio">
           {state?.allocation && <PortfolioAllocationPanel allocation={state.allocation} positions={state.positions}

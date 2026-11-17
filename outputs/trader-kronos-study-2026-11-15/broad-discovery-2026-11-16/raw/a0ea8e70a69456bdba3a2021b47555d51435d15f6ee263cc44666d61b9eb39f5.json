@@ -1,0 +1,79 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "b5b6eaf9630f5836586ff130ab3e7bf9acda834f0bddb8cf4c4095c5fe4d2626",
+  "candidate": "catboost-reversal-candle-pooled",
+  "tf": "1Day",
+  "symbol": "JNJ",
+  "window": "1Day-07",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-02-10T20:00:00-05:00",
+  "prediction": [
+    0.7015232148341357,
+    0.2984767851658643
+  ],
+  "actual": 0,
+  "baseline": [
+    0.6138861138861139,
+    0.38611388611388614
+  ],
+  "loss": 0.178176782565899,
+  "baselineLoss": 0.29816786609993406,
+  "policyMatchedBaseline": [
+    0.6046725841567576,
+    0.3953274158432423
+  ],
+  "task": "reversal",
+  "method": "catboost",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 5970,
+  "latestTrainingTarget": 1770771600.0,
+  "labelEnd": 1772240400.0,
+  "targetTimestamps": [
+    "2026-02-11T05:00:00+00:00",
+    "2026-02-12T05:00:00+00:00",
+    "2026-02-13T05:00:00+00:00",
+    "2026-02-17T05:00:00+00:00",
+    "2026-02-18T05:00:00+00:00",
+    "2026-02-19T05:00:00+00:00",
+    "2026-02-20T05:00:00+00:00",
+    "2026-02-23T05:00:00+00:00",
+    "2026-02-24T05:00:00+00:00",
+    "2026-02-25T05:00:00+00:00",
+    "2026-02-26T05:00:00+00:00",
+    "2026-02-27T05:00:00+00:00"
+  ],
+  "origin": 238.38,
+  "sigma": 0.01038327079368814,
+  "threshold": 0.00899217628170694,
+  "momentum": 0.07951148430958378,
+  "detail": {
+    "implementation": "catboost",
+    "trainingRows": 5970,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 3610,
+      "1": 2360
+    },
+    "parameters": {
+      "iterations": 64,
+      "learning_rate": 0.05,
+      "depth": 4,
+      "loss_function": "Logloss",
+      "thread_count": 1,
+      "random_seed": 443,
+      "verbose": false,
+      "allow_writing_files": false
+    },
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 327.76171875,
+  "seconds": 0.07200210000155494
+}

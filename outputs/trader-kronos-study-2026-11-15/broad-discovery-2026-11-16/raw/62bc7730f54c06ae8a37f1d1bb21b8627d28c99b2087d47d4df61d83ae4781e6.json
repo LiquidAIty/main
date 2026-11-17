@@ -1,0 +1,82 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "f305b64cac628479dfb088ec591fa58a847ea8dc79fc60597efa9730e09f41f3",
+  "candidate": "kronos-small-barrier-sample_distribution-zero_shot",
+  "tf": "4Hour",
+  "symbol": "SPY",
+  "window": "4Hour-04",
+  "h": 18,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-04-15T20:00:00+00:00",
+  "prediction": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "actual": 2,
+  "baseline": [
+    0.32840832773673606,
+    0.2008059100067159,
+    0.470785762256548
+  ],
+  "loss": 0.0,
+  "baselineLoss": 0.42824275265084766,
+  "policyMatchedBaseline": [
+    0.27436790851424997,
+    0.3131421424104351,
+    0.41248994907531494
+  ],
+  "task": "barrier",
+  "method": "kronos-small",
+  "inputs": "sample_distribution",
+  "policy": "zero_shot",
+  "trainingCount": 5595,
+  "latestTrainingTarget": 1776283200.0,
+  "labelEnd": 1777406400.0,
+  "targetTimestamps": [
+    "2026-04-16T12:00:00+00:00",
+    "2026-04-16T16:00:00+00:00",
+    "2026-04-17T12:00:00+00:00",
+    "2026-04-17T16:00:00+00:00",
+    "2026-04-20T12:00:00+00:00",
+    "2026-04-20T16:00:00+00:00",
+    "2026-04-21T12:00:00+00:00",
+    "2026-04-21T16:00:00+00:00",
+    "2026-04-22T12:00:00+00:00",
+    "2026-04-22T16:00:00+00:00",
+    "2026-04-23T12:00:00+00:00",
+    "2026-04-23T16:00:00+00:00",
+    "2026-04-24T12:00:00+00:00",
+    "2026-04-24T16:00:00+00:00",
+    "2026-04-27T12:00:00+00:00",
+    "2026-04-27T16:00:00+00:00",
+    "2026-04-28T12:00:00+00:00",
+    "2026-04-28T16:00:00+00:00"
+  ],
+  "origin": 699.75,
+  "sigma": 0.007106680739119371,
+  "threshold": 0.007537773213538699,
+  "momentum": 0.06581312135312654,
+  "detail": {
+    "cached": true,
+    "source": "C:\\Projects\\LiquidAIty\\main\\outputs\\trader-kronos-study-2026-11-15\\trials\\0ea8fa6066ab83469ea005e40957fbed10bb8d32561cbbb1984396ace5c700e3.json",
+    "prefixOfLongerForecast": false,
+    "modelRevision": "901c26c1332695a2a8f243eb2f37243a37bea320",
+    "aggregation": "arithmetic_mean_of_samples",
+    "quality": {
+      "status": "unavailable",
+      "validPaths": 5,
+      "requestedPaths": 10,
+      "validPathFraction": 0.5,
+      "reason": "Only 5/10 requested paths passed existing validity; at least 75% and existing cohort quality are required."
+    },
+    "retainedValidPaths": 5,
+    "storedTotalPaths": 10
+  },
+  "warnings": [],
+  "processRssMiB": 407.96484375,
+  "seconds": 0.04186240000126418
+}

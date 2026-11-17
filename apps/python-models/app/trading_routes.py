@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 from typing import Any
 from app.python_models.trading_broker_observation import lumibot_readiness
 from app.python_models.trading_contract import TradingBoundaryError
+from app.application_tool_error import ApplicationToolError
 from app.python_models.trading_jobs import intervene_trade_job, read_trading_state
 from app.python_models.trading_forecast import TradingForecastError, forecast_market_bars, read_forecast_history
 from app.python_models.trading_forecast_store import read_forecasts, compare_forecast, retain_comparison
@@ -24,15 +25,19 @@ class ForecastRequest(BaseModel):
     timeframe: str = "1Day"
     start: str | None = None
     end: str | None = None
-    history_limit: int = 128
-    horizon: int = 5
+    history_limit: int | None = None
+    horizon: int | None = None
+    horizon_mode: str = "manual"
+    garch_returns: int = 200
     model_variant: str = "mini"
-    sample_count: int = 4
+    sample_count: int | None = None
     seed: int = 443
-    temperature: float = 1.0
-    top_p: float = 0.9
+    temperature: float = 0.6
+    top_p: float | None = None
     top_k: int = 0
     include_volatility: bool = False
+    include_replay: bool = False
+    select_recent_fit: bool = False
 
 
 @router.post("/trading/forecast")
@@ -41,18 +46,22 @@ async def trading_forecast(payload: ForecastRequest):
     args["_callerCardId"] = args.pop("cardId")
     try:
         return await forecast_market_bars(**args)
-    except (TradingBoundaryError, TradingForecastError) as err:
+    except (TradingBoundaryError, TradingForecastError, ApplicationToolError) as err:
         raise HTTPException(status_code=400, detail=str(err)) from err
 
 
 @router.get("/trading/forecasts")
-def trading_forecasts(projectId: str, deckId: str, cardId: str, forecastId: str | None = None, compare: bool = False):
+def trading_forecasts(projectId: str, deckId: str, cardId: str, forecastId: str | None = None, compare: bool = False,
+                      neutralReturnPercent: float = 0., directionSharePercent: float = 50., kind: str = "forecast",
+                      limit: int = 20, offset: int = 0, symbol: str | None = None, timeframe: str | None = None):
     try:
         if compare:
             if not forecastId:
                 raise TradingBoundaryError("trading_forecast_id_required")
             return compare_forecast(projectId, deckId, cardId, forecastId)
-        return read_forecasts(projectId, deckId, cardId, forecastId)
+        return read_forecasts(projectId, deckId, cardId, forecastId,
+            neutral_return_percent=neutralReturnPercent, direction_share_percent=directionSharePercent, kind=kind,
+            limit=limit,offset=offset,symbol=symbol,timeframe=timeframe)
     except (TradingBoundaryError, TradingForecastError) as err:
         raise HTTPException(status_code=400, detail=str(err)) from err
 
@@ -74,9 +83,13 @@ def trading_compare_forecast(payload: ForecastComparisonRequest):
 
 
 @router.get("/trading/forecast/history")
-def trading_forecast_history(projectId: str, deckId: str, cardId: str, symbol: str, timeframe: str):
+def trading_forecast_history(projectId: str, deckId: str, cardId: str, symbol: str, timeframe: str,
+                             end: str | None = None, context: bool = False, forecastId: str | None = None,
+                             currentWindow: int = 1, higherWindow: int = 1, profileWindow: int | None = None):
     try:
-        return read_forecast_history(projectId, deckId, cardId, symbol, timeframe)
+        return read_forecast_history(projectId, deckId, cardId, symbol, timeframe, end=end,
+                                     context=context, forecast_id=forecastId, current_window=currentWindow,
+                                     higher_window=higherWindow, profile_window=profileWindow)
     except (TradingBoundaryError, TradingForecastError) as err:
         raise HTTPException(status_code=400, detail=str(err)) from err
 

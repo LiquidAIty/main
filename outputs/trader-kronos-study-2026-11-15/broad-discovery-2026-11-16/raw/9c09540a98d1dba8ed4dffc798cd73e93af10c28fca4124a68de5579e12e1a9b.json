@@ -1,0 +1,73 @@
+{
+  "version": "offline-discovery-v2",
+  "recipeHash": "fa9c923ed707b871809c0b9a1f62221bf206f819db68e3f8a0162ec0337a3734",
+  "candidate": "logistic-tail-market-pooled",
+  "tf": "1Week",
+  "symbol": "SPY",
+  "window": "1Week-01",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-08-30T20:00:00-04:00",
+  "prediction": [
+    0.8825080579382065,
+    0.1174919420617935
+  ],
+  "actual": 0,
+  "baseline": [
+    0.8789846517119244,
+    0.12101534828807556
+  ],
+  "loss": 0.027608712898903674,
+  "baselineLoss": 0.029289429042568472,
+  "task": "tail",
+  "method": "logistic",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 846,
+  "latestTrainingTarget": 1725062400.0,
+  "targetTimestamps": [
+    "2024-09-02T04:00:00+00:00",
+    "2024-09-09T04:00:00+00:00",
+    "2024-09-16T04:00:00+00:00",
+    "2024-09-23T04:00:00+00:00",
+    "2024-09-30T04:00:00+00:00"
+  ],
+  "origin": 563.57,
+  "sigma": 0.016802728118720304,
+  "threshold": 0.00939301057022644,
+  "momentum": 0.034708312349030455,
+  "detail": {
+    "implementation": "logistic",
+    "trainingRows": 846,
+    "features": 30,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 744,
+      "1": 102
+    },
+    "parameters": {
+      "C": 1,
+      "class_weight": null,
+      "dual": false,
+      "fit_intercept": true,
+      "intercept_scaling": 1,
+      "l1_ratio": null,
+      "max_iter": 300,
+      "multi_class": "deprecated",
+      "n_jobs": null,
+      "penalty": "l2",
+      "random_state": 443,
+      "solver": "lbfgs",
+      "tol": 0.0001,
+      "verbose": 0,
+      "warm_start": false
+    }
+  },
+  "warnings": [],
+  "processRssMiB": 216.08984375,
+  "seconds": 0.048078000007080846
+}

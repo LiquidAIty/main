@@ -1,0 +1,92 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "3d2034198efa716a15583d03d7191db6a60f71a3568e48575da0d9c6852d5f8b",
+  "candidate": "lightgbm-direction-market-pooled",
+  "tf": "4Hour",
+  "symbol": "JNJ",
+  "window": "4Hour-01",
+  "h": 18,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-03-06T22:00:00+00:00",
+  "prediction": [
+    0.21844910542091148,
+    0.16485114750175917,
+    0.6166997470773293
+  ],
+  "actual": 0,
+  "baseline": [
+    0.31221719457013575,
+    0.19457013574660634,
+    0.49321266968325794
+  ],
+  "loss": 1.0183162796952623,
+  "baselineLoss": 0.7541614627055139,
+  "policyMatchedBaseline": [
+    0.3200338532221013,
+    0.2155724821666062,
+    0.46439366461129244
+  ],
+  "task": "direction",
+  "method": "lightgbm",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 4134,
+  "latestTrainingTarget": 1772834400.0,
+  "labelEnd": 1773950400.0,
+  "targetTimestamps": [
+    "2026-03-09T12:00:00+00:00",
+    "2026-03-09T16:00:00+00:00",
+    "2026-03-10T12:00:00+00:00",
+    "2026-03-10T16:00:00+00:00",
+    "2026-03-11T12:00:00+00:00",
+    "2026-03-11T16:00:00+00:00",
+    "2026-03-12T12:00:00+00:00",
+    "2026-03-12T16:00:00+00:00",
+    "2026-03-13T12:00:00+00:00",
+    "2026-03-13T16:00:00+00:00",
+    "2026-03-16T12:00:00+00:00",
+    "2026-03-16T16:00:00+00:00",
+    "2026-03-17T12:00:00+00:00",
+    "2026-03-17T16:00:00+00:00",
+    "2026-03-18T12:00:00+00:00",
+    "2026-03-18T16:00:00+00:00",
+    "2026-03-19T12:00:00+00:00",
+    "2026-03-19T16:00:00+00:00"
+  ],
+  "origin": 240.48,
+  "sigma": 0.007890154961075025,
+  "threshold": 0.008368773116383245,
+  "momentum": -0.01219250085666452,
+  "detail": {
+    "implementation": "lightgbm",
+    "trainingRows": 4134,
+    "features": 30,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 1323,
+      "1": 891,
+      "2": 1920
+    },
+    "parameters": {
+      "num_threads": 1,
+      "num_leaves": 7,
+      "min_data_in_leaf": 20,
+      "learning_rate": 0.05,
+      "seed": 443,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbosity": -1,
+      "objective": "multiclass",
+      "num_class": 3
+    },
+    "rounds": 64,
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 208.20703125,
+  "seconds": 0.04703509999671951
+}

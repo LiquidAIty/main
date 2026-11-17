@@ -1,0 +1,83 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "9b209b458d2640e719259cce834eedd4e712b6ee741281107ddd0e1758ce49a3",
+  "candidate": "change_logistic-direction-market-pooled",
+  "tf": "1Week",
+  "symbol": "SPY",
+  "window": "1Week-01",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-08-30T20:00:00-04:00",
+  "prediction": [
+    0.4446300847527012,
+    0.12441661562526908,
+    0.43095329962202966
+  ],
+  "actual": 2,
+  "baseline": [
+    0.3378839590443686,
+    0.15358361774744028,
+    0.5085324232081911
+  ],
+  "loss": 0.5369895537218958,
+  "baselineLoss": 0.3792938764575009,
+  "policyMatchedBaseline": [
+    0.36519174041297936,
+    0.1905604719764012,
+    0.44424778761061945
+  ],
+  "task": "direction",
+  "method": "change_logistic",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 846,
+  "latestTrainingTarget": 1725062400.0,
+  "labelEnd": 1728086400.0,
+  "targetTimestamps": [
+    "2024-09-02T04:00:00+00:00",
+    "2024-09-09T04:00:00+00:00",
+    "2024-09-16T04:00:00+00:00",
+    "2024-09-23T04:00:00+00:00",
+    "2024-09-30T04:00:00+00:00"
+  ],
+  "origin": 563.57,
+  "sigma": 0.016802728118720304,
+  "threshold": 0.00939301057022644,
+  "momentum": 0.034708312349030455,
+  "detail": {
+    "implementation": "change_logistic",
+    "trainingRows": 846,
+    "features": 34,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 309,
+      "1": 161,
+      "2": 376
+    },
+    "parameters": {
+      "C": 1,
+      "class_weight": null,
+      "dual": false,
+      "fit_intercept": true,
+      "intercept_scaling": 1,
+      "l1_ratio": null,
+      "max_iter": 300,
+      "multi_class": "deprecated",
+      "n_jobs": null,
+      "penalty": "l2",
+      "random_state": 443,
+      "solver": "lbfgs",
+      "tol": 0.0001,
+      "verbose": 0,
+      "warm_start": false
+    },
+    "fitReused": false
+  },
+  "warnings": [],
+  "processRssMiB": 338.08984375,
+  "seconds": 0.10793900000862777
+}

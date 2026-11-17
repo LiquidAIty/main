@@ -1,0 +1,60 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "0cd72d3bc565b273d6ba8b28eb6d92ce2893d251e4dece4f19313fa36f8eb99d",
+  "candidate": "bolt-quantiles-levels-zero_shot",
+  "tf": "1Week",
+  "symbol": "RDW",
+  "window": "1Week-09",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2025-06-06T20:00:00-04:00",
+  "prediction": [
+    -0.3892837441269583,
+    0.037182820009683905,
+    0.4044714060981143
+  ],
+  "actual": -0.09889870040165659,
+  "baseline": [
+    -0.27717074776909467,
+    0.02787636952825487,
+    0.33496646421021875
+  ],
+  "loss": 0.049138758409392504,
+  "baselineLoss": 0.041533752054295686,
+  "policyMatchedBaseline": [
+    -0.09073724809429184,
+    0.00902078947459041,
+    0.11635803435927039
+  ],
+  "task": "quantiles",
+  "method": "bolt",
+  "inputs": "levels",
+  "policy": "zero_shot",
+  "trainingCount": 1086,
+  "latestTrainingTarget": 1749254400.0,
+  "labelEnd": 1752278400.0,
+  "targetTimestamps": [
+    "2025-06-09T04:00:00+00:00",
+    "2025-06-16T04:00:00+00:00",
+    "2025-06-23T04:00:00+00:00",
+    "2025-06-30T04:00:00+00:00",
+    "2025-07-07T04:00:00+00:00"
+  ],
+  "origin": 18.425,
+  "sigma": 0.13704375652611048,
+  "threshold": 0.07660978887107837,
+  "momentum": 0.4151454618399144,
+  "detail": {
+    "cached": true,
+    "source": "C:\\Projects\\LiquidAIty\\main\\outputs\\trader-kronos-study-2026-11-15\\bolt\\RDW-1Week-09.json",
+    "prefixOfLongerForecast": false,
+    "statistic": "marginal median, not arithmetic mean",
+    "modelRevision": "a0e552de83495b5c28c14c71c374f3e33280b340"
+  },
+  "warnings": [],
+  "processRssMiB": 443.296875,
+  "seconds": 0.014289699989603832
+}

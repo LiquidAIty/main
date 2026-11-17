@@ -1,0 +1,76 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "f305b64cac628479dfb088ec591fa58a847ea8dc79fc60597efa9730e09f41f3",
+  "candidate": "kronos-small-barrier-sample_distribution-zero_shot",
+  "tf": "1Day",
+  "symbol": "JPM",
+  "window": "1Day-09",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-03-17T20:00:00-04:00",
+  "prediction": [
+    0.0,
+    0.0,
+    1.0
+  ],
+  "actual": 2,
+  "baseline": [
+    0.25911133300049927,
+    0.3619570644033949,
+    0.37893160259610587
+  ],
+  "loss": 0.0,
+  "baselineLoss": 0.5838775536146604,
+  "policyMatchedBaseline": [
+    0.27634757977172375,
+    0.3123385820211614,
+    0.41131383820711487
+  ],
+  "task": "barrier",
+  "method": "kronos-small",
+  "inputs": "sample_distribution",
+  "policy": "zero_shot",
+  "trainingCount": 6000,
+  "latestTrainingTarget": 1773792000.0,
+  "labelEnd": 1775174400.0,
+  "targetTimestamps": [
+    "2026-03-18T04:00:00+00:00",
+    "2026-03-19T04:00:00+00:00",
+    "2026-03-20T04:00:00+00:00",
+    "2026-03-23T04:00:00+00:00",
+    "2026-03-24T04:00:00+00:00",
+    "2026-03-25T04:00:00+00:00",
+    "2026-03-26T04:00:00+00:00",
+    "2026-03-27T04:00:00+00:00",
+    "2026-03-30T04:00:00+00:00",
+    "2026-03-31T04:00:00+00:00",
+    "2026-04-01T04:00:00+00:00",
+    "2026-04-02T04:00:00+00:00"
+  ],
+  "origin": 286.94,
+  "sigma": 0.015267356838896193,
+  "threshold": 0.013221918871126186,
+  "momentum": -0.04450933998595713,
+  "detail": {
+    "cached": true,
+    "source": "C:\\Projects\\LiquidAIty\\main\\outputs\\trader-kronos-study-2026-11-15\\trials\\9c598aa0deac0771e78e42b0128ea346c1173bccb363257cf9d4786e2971ecaf.json",
+    "prefixOfLongerForecast": false,
+    "modelRevision": "901c26c1332695a2a8f243eb2f37243a37bea320",
+    "aggregation": "arithmetic_mean_of_samples",
+    "quality": {
+      "status": "unavailable",
+      "validPaths": 5,
+      "requestedPaths": 10,
+      "validPathFraction": 0.5,
+      "reason": "Only 5/10 requested paths passed existing validity; at least 75% and existing cohort quality are required."
+    },
+    "retainedValidPaths": 5,
+    "storedTotalPaths": 10
+  },
+  "warnings": [],
+  "processRssMiB": 407.9765625,
+  "seconds": 0.042275499989045784
+}

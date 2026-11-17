@@ -1,0 +1,72 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "f7b495838f9e6bd4af4073d793c067d1bd0eab6332dcbdc0df973c0e6a07a452",
+  "candidate": "catboost-tail-market-pooled",
+  "tf": "1Week",
+  "symbol": "AAPL",
+  "window": "1Week-04",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-12-13T20:00:00-05:00",
+  "prediction": [
+    0.940943190258828,
+    0.05905680974117201
+  ],
+  "actual": 1,
+  "baseline": [
+    0.8726708074534162,
+    0.12732919254658384
+  ],
+  "loss": 1.770748174588922,
+  "baselineLoss": 1.5231086763627948,
+  "policyMatchedBaseline": [
+    0.884204909284952,
+    0.11579509071504802
+  ],
+  "task": "tail",
+  "method": "catboost",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 936,
+  "latestTrainingTarget": 1734138000.0,
+  "labelEnd": 1737162000.0,
+  "targetTimestamps": [
+    "2024-12-16T05:00:00+00:00",
+    "2024-12-23T05:00:00+00:00",
+    "2024-12-30T05:00:00+00:00",
+    "2025-01-06T05:00:00+00:00",
+    "2025-01-13T05:00:00+00:00"
+  ],
+  "origin": 248.08,
+  "sigma": 0.03048586079463948,
+  "threshold": 0.01704211427235241,
+  "momentum": 0.08809665978296184,
+  "detail": {
+    "implementation": "catboost",
+    "trainingRows": 936,
+    "features": 30,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 828,
+      "1": 108
+    },
+    "parameters": {
+      "iterations": 64,
+      "learning_rate": 0.05,
+      "depth": 4,
+      "loss_function": "Logloss",
+      "thread_count": 1,
+      "random_seed": 443,
+      "verbose": false,
+      "allow_writing_files": false
+    },
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 330.8203125,
+  "seconds": 0.015431299994816072
+}

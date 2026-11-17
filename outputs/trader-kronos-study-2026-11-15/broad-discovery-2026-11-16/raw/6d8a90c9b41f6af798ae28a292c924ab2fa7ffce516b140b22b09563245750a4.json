@@ -1,0 +1,88 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "9acc7cf38125e3f52bb12e3244ceab06380a1a097816705fb43cdd6d1b966283",
+  "candidate": "lightgbm-reversal-candle-pooled",
+  "tf": "4Hour",
+  "symbol": "JPM",
+  "window": "4Hour-01",
+  "h": 18,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-03-06T22:00:00+00:00",
+  "prediction": [
+    0.49466833136396704,
+    0.505331668636033
+  ],
+  "actual": 0,
+  "baseline": [
+    0.6225937183383992,
+    0.3774062816616008
+  ],
+  "loss": 0.5107201906529548,
+  "baselineLoss": 0.2848710028752711,
+  "policyMatchedBaseline": [
+    0.6166172656539459,
+    0.3833827343460541
+  ],
+  "task": "reversal",
+  "method": "lightgbm",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 5397,
+  "latestTrainingTarget": 1772834400.0,
+  "labelEnd": 1773950400.0,
+  "targetTimestamps": [
+    "2026-03-09T12:00:00+00:00",
+    "2026-03-09T16:00:00+00:00",
+    "2026-03-10T12:00:00+00:00",
+    "2026-03-10T16:00:00+00:00",
+    "2026-03-11T12:00:00+00:00",
+    "2026-03-11T16:00:00+00:00",
+    "2026-03-12T12:00:00+00:00",
+    "2026-03-12T16:00:00+00:00",
+    "2026-03-13T12:00:00+00:00",
+    "2026-03-13T16:00:00+00:00",
+    "2026-03-16T12:00:00+00:00",
+    "2026-03-16T16:00:00+00:00",
+    "2026-03-17T12:00:00+00:00",
+    "2026-03-17T16:00:00+00:00",
+    "2026-03-18T12:00:00+00:00",
+    "2026-03-18T16:00:00+00:00",
+    "2026-03-19T12:00:00+00:00",
+    "2026-03-19T16:00:00+00:00"
+  ],
+  "origin": 289.39,
+  "sigma": 0.01191004813852865,
+  "threshold": 0.012632513704517737,
+  "momentum": -0.05602223834526269,
+  "detail": {
+    "implementation": "lightgbm",
+    "trainingRows": 5397,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 3328,
+      "1": 2069
+    },
+    "parameters": {
+      "num_threads": 1,
+      "num_leaves": 7,
+      "min_data_in_leaf": 20,
+      "learning_rate": 0.05,
+      "seed": 443,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbosity": -1,
+      "objective": "multiclass",
+      "num_class": 2
+    },
+    "rounds": 64,
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 302.57421875,
+  "seconds": 0.08762600000773091
+}

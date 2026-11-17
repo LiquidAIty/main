@@ -1,0 +1,25 @@
+{
+  "purpose": "Actual upstream predictor versus application raw aggregate on the same frozen 4H benchmark; not forecast-accuracy evidence",
+  "case": "16_4Hour_baseline_",
+  "checkpoint": "NeoQuasar/Kronos-mini",
+  "revision": "f4e68697d9d5aed55cef5c96aabc3376bcad9f81",
+  "historyLimit": 90,
+  "horizon": 18,
+  "temperature": 0.6,
+  "topP": 0.9,
+  "topK": 0,
+  "sampleCount": 10,
+  "seed": 443,
+  "maxAbsoluteDifference": {
+    "open": 8.106231685900411e-7,
+    "high": 5.722045894884786e-7,
+    "low": 6.198883060193339e-7,
+    "close": 5.245208738458018e-7,
+    "volume": 0.015625,
+    "amount": 0.125
+  },
+  "relativeTolerance": 0.000001,
+  "absoluteTolerance": 0.000001,
+  "allclose": true,
+  "note": "Application retains each draw before averaging; upstream single-series predictor averages before affine denormalization. Differences are floating-point rounding. No values were shifted, stretched, clamped or repaired."
+}

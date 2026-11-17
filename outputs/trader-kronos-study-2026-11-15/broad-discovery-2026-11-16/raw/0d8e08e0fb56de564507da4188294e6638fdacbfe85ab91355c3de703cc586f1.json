@@ -1,0 +1,86 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "c0726019152879896bc9c9642daf26cba255b2ff89cf05e4f47721801d3e5658",
+  "candidate": "lightgbm-barrier-candle-pooled",
+  "tf": "1Hour",
+  "symbol": "SPY",
+  "window": "1Hour-09",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-10-05T19:00:00+00:00",
+  "prediction": [
+    0.2714960817079024,
+    0.2684822437580226,
+    0.46002167453407505
+  ],
+  "actual": 2,
+  "baseline": [
+    0.2939409113670506,
+    0.27491236855282924,
+    0.43114672008012017
+  ],
+  "loss": 0.43736942956907066,
+  "baselineLoss": 0.485572123834224,
+  "policyMatchedBaseline": [
+    0.2773193298324581,
+    0.28932233058264567,
+    0.4333583395848962
+  ],
+  "task": "barrier",
+  "method": "lightgbm",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 5997,
+  "latestTrainingTarget": 1791226800.0,
+  "labelEnd": 1791392400.0,
+  "targetTimestamps": [
+    "2026-10-05T19:00:00+00:00",
+    "2026-10-06T13:00:00+00:00",
+    "2026-10-06T14:00:00+00:00",
+    "2026-10-06T15:00:00+00:00",
+    "2026-10-06T16:00:00+00:00",
+    "2026-10-06T17:00:00+00:00",
+    "2026-10-06T18:00:00+00:00",
+    "2026-10-06T19:00:00+00:00",
+    "2026-10-07T13:00:00+00:00",
+    "2026-10-07T14:00:00+00:00",
+    "2026-10-07T15:00:00+00:00",
+    "2026-10-07T16:00:00+00:00"
+  ],
+  "origin": 775.565,
+  "sigma": 0.0022822813069151935,
+  "threshold": 0.002,
+  "momentum": 0.006487250415095099,
+  "detail": {
+    "implementation": "lightgbm",
+    "trainingRows": 5997,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 1663,
+      "1": 1735,
+      "2": 2599
+    },
+    "parameters": {
+      "num_threads": 1,
+      "num_leaves": 7,
+      "min_data_in_leaf": 20,
+      "learning_rate": 0.05,
+      "seed": 443,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbosity": -1,
+      "objective": "multiclass",
+      "num_class": 3
+    },
+    "rounds": 64,
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 299.02734375,
+  "seconds": 0.08607980000670068
+}

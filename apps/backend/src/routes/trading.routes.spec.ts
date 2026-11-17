@@ -44,6 +44,30 @@ async function serve(
 }
 
 describe('authenticated Trading presentation transport', () => {
+  it('keeps recent-fit selection on the same authenticated forecast route with its own bounded timeout', async () => {
+    const { base, requestRails } = await serve();
+    const payload = { projectId: 'project-1', deckId: 'deck_builder', cardId: 'trader', symbol: 'RDW', timeframe: '1Day',
+      select_recent_fit: true };
+    expect((await fetch(base + '/forecast', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })).status).toBe(200);
+    expect(JSON.parse(String(requestRails.mock.calls[0][1]?.body))).toEqual(payload);
+    expect(requestRails.mock.calls[0][2]).toEqual(expect.objectContaining({ timeoutMs: 1_800_000, dispatcher: expect.any(Object) }));
+    await fetch(base + '/forecasts?projectId=project-1&deckId=deck_builder&cardId=trader&kind=validation');
+    expect(requestRails.mock.calls[1][0]).toContain('kind=validation');
+  });
+  it('forwards read-only saved chart context without running a forecast', async () => {
+    const { base, requestRails } = await serve();
+    const params = new URLSearchParams({ projectId: 'project-1', deckId: 'deck_builder', cardId: 'trader',
+      symbol: 'RDW', timeframe: '1Month', context: 'true', forecastId: 'run-1' });
+    expect((await fetch(base + '/forecast/history?' + params)).status).toBe(200);
+    expect(requestRails).toHaveBeenCalledExactlyOnceWith('/trading/forecast/history?' + params, { method: 'GET' });
+  });
+  it('forwards a saved-run cutoff for weekly chart history without running a forecast', async () => {
+    const { base, requestRails } = await serve();
+    const params = new URLSearchParams({ projectId: 'project-1', deckId: 'deck_builder', cardId: 'trader',
+      symbol: 'RDW', timeframe: '1Week', end: '2026-11-10T21:00:00Z' });
+    expect((await fetch(base + '/forecast/history?' + params)).status).toBe(200);
+    expect(requestRails).toHaveBeenCalledExactlyOnceWith('/trading/forecast/history?' + params, { method: 'GET' });
+  });
   it('retains an explicit comparison only for an owned Project and forwards no supplied result', async () => {
     const { base, requestRails } = await serve();
     const body = { projectId: 'project-1', deckId: 'deck', cardId: 'trader', forecastId: 'forecast-1' };

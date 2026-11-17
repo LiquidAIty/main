@@ -1,0 +1,79 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "f7b495838f9e6bd4af4073d793c067d1bd0eab6332dcbdc0df973c0e6a07a452",
+  "candidate": "catboost-tail-market-pooled",
+  "tf": "1Hour",
+  "symbol": "JNJ",
+  "window": "1Hour-04",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-09-23T15:00:00+00:00",
+  "prediction": [
+    0.8641217720683356,
+    0.13587822793166443
+  ],
+  "actual": 0,
+  "baseline": [
+    0.8546453546453546,
+    0.14535464535464535
+  ],
+  "loss": 0.03692578565169869,
+  "baselineLoss": 0.04225594585234945,
+  "policyMatchedBaseline": [
+    0.8656411168415437,
+    0.13435888315845634
+  ],
+  "task": "tail",
+  "method": "catboost",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 5622,
+  "latestTrainingTarget": 1790175600.0,
+  "labelEnd": 1790280000.0,
+  "targetTimestamps": [
+    "2026-09-23T15:00:00+00:00",
+    "2026-09-23T16:00:00+00:00",
+    "2026-09-23T17:00:00+00:00",
+    "2026-09-23T18:00:00+00:00",
+    "2026-09-23T19:00:00+00:00",
+    "2026-09-24T13:00:00+00:00",
+    "2026-09-24T14:00:00+00:00",
+    "2026-09-24T15:00:00+00:00",
+    "2026-09-24T16:00:00+00:00",
+    "2026-09-24T17:00:00+00:00",
+    "2026-09-24T18:00:00+00:00",
+    "2026-09-24T19:00:00+00:00"
+  ],
+  "origin": 270.09,
+  "sigma": 0.005717008790712623,
+  "threshold": 0.0049510748464160845,
+  "momentum": -0.002643767890101454,
+  "detail": {
+    "implementation": "catboost",
+    "trainingRows": 5622,
+    "features": 30,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 4867,
+      "1": 755
+    },
+    "parameters": {
+      "iterations": 64,
+      "learning_rate": 0.05,
+      "depth": 4,
+      "loss_function": "Logloss",
+      "thread_count": 1,
+      "random_seed": 443,
+      "verbose": false,
+      "allow_writing_files": false
+    },
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 328.359375,
+  "seconds": 0.08963200000289362
+}

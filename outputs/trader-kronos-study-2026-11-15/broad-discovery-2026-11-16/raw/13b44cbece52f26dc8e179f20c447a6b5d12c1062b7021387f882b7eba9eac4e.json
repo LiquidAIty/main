@@ -1,0 +1,82 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "9acc7cf38125e3f52bb12e3244ceab06380a1a097816705fb43cdd6d1b966283",
+  "candidate": "lightgbm-reversal-candle-pooled",
+  "tf": "1Hour",
+  "symbol": "JNJ",
+  "window": "1Hour-07",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-09-30T16:00:00+00:00",
+  "prediction": [
+    0.5637843687956977,
+    0.4362156312043023
+  ],
+  "actual": 1,
+  "baseline": [
+    0.5999000999000998,
+    0.4000999000999001
+  ],
+  "loss": 0.6357056289967266,
+  "baselineLoss": 0.7197602597202996,
+  "policyMatchedBaseline": [
+    0.5942574920475473,
+    0.4057425079524527
+  ],
+  "task": "reversal",
+  "method": "lightgbm",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 5972,
+  "latestTrainingTarget": 1790784000.0,
+  "labelEnd": 1790949600.0,
+  "targetTimestamps": [
+    "2026-09-30T16:00:00+00:00",
+    "2026-09-30T17:00:00+00:00",
+    "2026-09-30T18:00:00+00:00",
+    "2026-09-30T19:00:00+00:00",
+    "2026-10-01T13:00:00+00:00",
+    "2026-10-01T14:00:00+00:00",
+    "2026-10-01T15:00:00+00:00",
+    "2026-10-01T16:00:00+00:00",
+    "2026-10-01T17:00:00+00:00",
+    "2026-10-01T18:00:00+00:00",
+    "2026-10-01T19:00:00+00:00",
+    "2026-10-02T13:00:00+00:00"
+  ],
+  "origin": 267.755,
+  "sigma": 0.005096088462726596,
+  "threshold": 0.00441334206865402,
+  "momentum": -0.016538179614107817,
+  "detail": {
+    "implementation": "lightgbm",
+    "trainingRows": 5972,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 3549,
+      "1": 2423
+    },
+    "parameters": {
+      "num_threads": 1,
+      "num_leaves": 7,
+      "min_data_in_leaf": 20,
+      "learning_rate": 0.05,
+      "seed": 443,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbosity": -1,
+      "objective": "multiclass",
+      "num_class": 2
+    },
+    "rounds": 64,
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 300.81640625,
+  "seconds": 0.07454169999982696
+}

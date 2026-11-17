@@ -1,0 +1,4 @@
+{
+  "maxKronosExecutions": 1000,
+  "reason": "Latest owner instruction: approximately400 existing plus600 more; no configuration optimization."
+}

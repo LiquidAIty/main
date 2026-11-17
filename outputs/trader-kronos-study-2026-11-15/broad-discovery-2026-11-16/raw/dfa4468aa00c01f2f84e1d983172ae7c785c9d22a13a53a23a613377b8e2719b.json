@@ -1,0 +1,83 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "fc7f2582e029bb3d82691e4fa27a4c653b14dbca8187e6912768493cebd7b384",
+  "candidate": "logistic-direction-returns-single",
+  "tf": "1Week",
+  "symbol": "XOM",
+  "window": "1Week-04",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-12-13T20:00:00-05:00",
+  "prediction": [
+    0.12450055480350404,
+    0.42475033600264,
+    0.45074910919385597
+  ],
+  "actual": 1,
+  "baseline": [
+    0.3065015479876161,
+    0.2755417956656347,
+    0.4179566563467492
+  ],
+  "loss": 0.5495873235145106,
+  "baselineLoss": 0.7934706553307326,
+  "policyMatchedBaseline": [
+    0.3065015479876161,
+    0.2755417956656347,
+    0.4179566563467492
+  ],
+  "task": "direction",
+  "method": "logistic",
+  "inputs": "returns",
+  "policy": "single",
+  "trainingCount": 160,
+  "latestTrainingTarget": 1734138000.0,
+  "labelEnd": 1737162000.0,
+  "targetTimestamps": [
+    "2024-12-16T05:00:00+00:00",
+    "2024-12-23T05:00:00+00:00",
+    "2024-12-30T05:00:00+00:00",
+    "2025-01-06T05:00:00+00:00",
+    "2025-01-13T05:00:00+00:00"
+  ],
+  "origin": 110.82,
+  "sigma": 0.030071590930703152,
+  "threshold": 0.016810530378154605,
+  "momentum": -0.08920472271983294,
+  "detail": {
+    "implementation": "logistic",
+    "trainingRows": 160,
+    "features": 11,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 49,
+      "1": 44,
+      "2": 67
+    },
+    "parameters": {
+      "C": 1,
+      "class_weight": null,
+      "dual": false,
+      "fit_intercept": true,
+      "intercept_scaling": 1,
+      "l1_ratio": null,
+      "max_iter": 300,
+      "multi_class": "deprecated",
+      "n_jobs": null,
+      "penalty": "l2",
+      "random_state": 443,
+      "solver": "lbfgs",
+      "tol": 0.0001,
+      "verbose": 0,
+      "warm_start": false
+    },
+    "fitReused": false
+  },
+  "warnings": [],
+  "processRssMiB": 307.578125,
+  "seconds": 0.08832609999808483
+}

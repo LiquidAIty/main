@@ -1,0 +1,59 @@
+{
+  "version": "offline-discovery-v2",
+  "recipeHash": "fa9c923ed707b871809c0b9a1f62221bf206f819db68e3f8a0162ec0337a3734",
+  "candidate": "logistic-time_event-candle-pooled",
+  "tf": "1Week",
+  "symbol": "SPY",
+  "window": "1Week-01",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-08-30T20:00:00-04:00",
+  "prediction": [
+    0.9487570637865205,
+    0.8834550367978051,
+    0.8022954602737685,
+    0.7047309223471689,
+    0.5924765955317238
+  ],
+  "actual": 1,
+  "baseline": [
+    0.9574468085106383,
+    0.8735224586288416,
+    0.776595744680851,
+    0.6678486997635934,
+    0.5791962174940898
+  ],
+  "loss": 0.6343969925738564,
+  "baselineLoss": 0.6128673943295945,
+  "task": "time_event",
+  "method": "logistic",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 846,
+  "latestTrainingTarget": 1725062400.0,
+  "targetTimestamps": [
+    "2024-09-02T04:00:00+00:00",
+    "2024-09-09T04:00:00+00:00",
+    "2024-09-16T04:00:00+00:00",
+    "2024-09-23T04:00:00+00:00",
+    "2024-09-30T04:00:00+00:00"
+  ],
+  "origin": 563.57,
+  "sigma": 0.016802728118720304,
+  "threshold": 0.00939301057022644,
+  "momentum": 0.034708312349030455,
+  "detail": {
+    "implementation": "sklearn LogisticRegression discrete-time hazard",
+    "trainingRows": 846,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "atRiskTrainingRows": 3617
+  },
+  "warnings": [],
+  "processRssMiB": 223.546875,
+  "seconds": 0.13301589999173302
+}

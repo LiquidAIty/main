@@ -1,0 +1,70 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "966320685d8a73ea0f09518af13c2dfcd696f8575754c411b6810c41c71047f8",
+  "candidate": "quantile-quantiles-returns-pooled",
+  "tf": "2Hour",
+  "symbol": "JPM",
+  "window": "2Hour-09",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-09-24T20:00:00+00:00",
+  "prediction": [
+    -0.03992845534864577,
+    0.005182461498968861,
+    0.056356016588596944
+  ],
+  "actual": -0.010486075171851567,
+  "baseline": [
+    -0.02695449270152892,
+    0.001681729839551555,
+    0.03137299415515468
+  ],
+  "loss": 0.005820905176378161,
+  "baselineLoss": 0.003972217063789973,
+  "policyMatchedBaseline": [
+    -0.03761515554205099,
+    0.0026521794497611773,
+    0.04120198948815654
+  ],
+  "task": "quantiles",
+  "method": "quantile",
+  "inputs": "returns",
+  "policy": "pooled",
+  "trainingCount": 6000,
+  "latestTrainingTarget": 1790280000.0,
+  "labelEnd": 1790712000.0,
+  "targetTimestamps": [
+    "2026-09-25T12:00:00+00:00",
+    "2026-09-25T14:00:00+00:00",
+    "2026-09-25T16:00:00+00:00",
+    "2026-09-25T18:00:00+00:00",
+    "2026-09-28T12:00:00+00:00",
+    "2026-09-28T14:00:00+00:00",
+    "2026-09-28T16:00:00+00:00",
+    "2026-09-28T18:00:00+00:00",
+    "2026-09-29T12:00:00+00:00",
+    "2026-09-29T14:00:00+00:00",
+    "2026-09-29T16:00:00+00:00",
+    "2026-09-29T18:00:00+00:00"
+  ],
+  "origin": 338.405,
+  "sigma": 0.007390558975662323,
+  "threshold": 0.00640041182109067,
+  "momentum": -0.03972862355608106,
+  "detail": {
+    "implementation": "sklearn QuantileRegressor",
+    "trainingRows": 6000,
+    "features": 11,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "alpha": 0.001,
+    "crossedQuantiles": false,
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 309.859375,
+  "seconds": 0.0713469000038458
+}

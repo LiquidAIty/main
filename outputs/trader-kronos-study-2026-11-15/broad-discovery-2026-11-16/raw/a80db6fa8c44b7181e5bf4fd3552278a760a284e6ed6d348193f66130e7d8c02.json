@@ -1,0 +1,73 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "0cd72d3bc565b273d6ba8b28eb6d92ce2893d251e4dece4f19313fa36f8eb99d",
+  "candidate": "bolt-quantiles-levels-zero_shot",
+  "tf": "4Hour",
+  "symbol": "XOM",
+  "window": "4Hour-04",
+  "h": 18,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-04-15T20:00:00+00:00",
+  "prediction": [
+    -0.02009733294281326,
+    0.014855278807878956,
+    0.07780299910150061
+  ],
+  "actual": 0.010382506592313868,
+  "baseline": [
+    -0.03950098390321981,
+    0.0023228959196501145,
+    0.05294116657605221
+  ],
+  "loss": 0.004008806437404643,
+  "baselineLoss": 0.004424673461419692,
+  "policyMatchedBaseline": [
+    -0.047387204696539884,
+    0.006018575385719861,
+    0.06563174968064828
+  ],
+  "task": "quantiles",
+  "method": "bolt",
+  "inputs": "levels",
+  "policy": "zero_shot",
+  "trainingCount": 5595,
+  "latestTrainingTarget": 1776283200.0,
+  "labelEnd": 1777406400.0,
+  "targetTimestamps": [
+    "2026-04-16T12:00:00+00:00",
+    "2026-04-16T16:00:00+00:00",
+    "2026-04-17T12:00:00+00:00",
+    "2026-04-17T16:00:00+00:00",
+    "2026-04-20T12:00:00+00:00",
+    "2026-04-20T16:00:00+00:00",
+    "2026-04-21T12:00:00+00:00",
+    "2026-04-21T16:00:00+00:00",
+    "2026-04-22T12:00:00+00:00",
+    "2026-04-22T16:00:00+00:00",
+    "2026-04-23T12:00:00+00:00",
+    "2026-04-23T16:00:00+00:00",
+    "2026-04-24T12:00:00+00:00",
+    "2026-04-24T16:00:00+00:00",
+    "2026-04-27T12:00:00+00:00",
+    "2026-04-27T16:00:00+00:00",
+    "2026-04-28T12:00:00+00:00",
+    "2026-04-28T16:00:00+00:00"
+  ],
+  "origin": 148.995,
+  "sigma": 0.015023040588747547,
+  "threshold": 0.0159343408115162,
+  "momentum": -0.07559541004720205,
+  "detail": {
+    "cached": true,
+    "source": "C:\\Projects\\LiquidAIty\\main\\outputs\\trader-kronos-study-2026-11-15\\bolt\\XOM-4Hour-04.json",
+    "prefixOfLongerForecast": false,
+    "statistic": "marginal median, not arithmetic mean",
+    "modelRevision": "a0e552de83495b5c28c14c71c374f3e33280b340"
+  },
+  "warnings": [],
+  "processRssMiB": 443.296875,
+  "seconds": 0.04138039999816101
+}

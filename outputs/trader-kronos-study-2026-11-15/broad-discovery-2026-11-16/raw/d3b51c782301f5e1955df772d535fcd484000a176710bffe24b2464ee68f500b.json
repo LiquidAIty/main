@@ -1,0 +1,71 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "238a2c6a959970b083b95ee497a40a09e65b0a9533d296e63d64abbf66faddc2",
+  "candidate": "student_t-tail-returns-single",
+  "tf": "1Hour",
+  "symbol": "SPY",
+  "window": "1Hour-01",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-09-16T14:00:00+00:00",
+  "prediction": [
+    0.7735,
+    0.2265
+  ],
+  "actual": 0,
+  "baseline": [
+    0.8497782705099778,
+    0.15022172949002216
+  ],
+  "loss": 0.10260450000000002,
+  "baselineLoss": 0.04513313602194681,
+  "policyMatchedBaseline": [
+    0.8497782705099778,
+    0.15022172949002216
+  ],
+  "task": "tail",
+  "method": "student_t",
+  "inputs": "returns",
+  "policy": "single",
+  "trainingCount": 901,
+  "latestTrainingTarget": 1789567200.0,
+  "labelEnd": 1789671600.0,
+  "targetTimestamps": [
+    "2026-09-16T14:00:00+00:00",
+    "2026-09-16T15:00:00+00:00",
+    "2026-09-16T16:00:00+00:00",
+    "2026-09-16T17:00:00+00:00",
+    "2026-09-16T18:00:00+00:00",
+    "2026-09-16T19:00:00+00:00",
+    "2026-09-17T13:00:00+00:00",
+    "2026-09-17T14:00:00+00:00",
+    "2026-09-17T15:00:00+00:00",
+    "2026-09-17T16:00:00+00:00",
+    "2026-09-17T17:00:00+00:00",
+    "2026-09-17T18:00:00+00:00"
+  ],
+  "origin": 760.23,
+  "sigma": 0.002601686166637753,
+  "threshold": 0.0022531263129828482,
+  "momentum": -0.0020105263705839393,
+  "detail": {
+    "observations": 600,
+    "units": "dimensionless probability",
+    "gapPolicy": "overnight return included in next bar close-to-close increment",
+    "implementation": "scipy.stats.t.fit/rvs",
+    "df": 2.0039342599508343,
+    "loc": -4.562354593721277e-05,
+    "scale": 0.0015336649464781343,
+    "finiteFittedVariance": true,
+    "monteCarloSE": 0.009359427065798419,
+    "iidAssumption": true,
+    "draws": 2000,
+    "seed": 443
+  },
+  "warnings": [],
+  "processRssMiB": 245.21875,
+  "seconds": 0.44147720000182744
+}

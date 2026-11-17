@@ -1,0 +1,86 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "fd5495ba03b0c2e76378a13d1b5933295408bf85d900ec23094cbfd958b5df6b",
+  "candidate": "logistic-tail-market-pooled",
+  "tf": "2Hour",
+  "symbol": "SPY",
+  "window": "2Hour-01",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-08-20T20:00:00+00:00",
+  "prediction": [
+    0.9483217239615152,
+    0.05167827603848486
+  ],
+  "actual": 0,
+  "baseline": [
+    0.8891675025075225,
+    0.11083249749247744
+  ],
+  "loss": 0.005341288428619676,
+  "baselineLoss": 0.024567685000840042,
+  "policyMatchedBaseline": [
+    0.8804584239585076,
+    0.11954157604149239
+  ],
+  "task": "tail",
+  "method": "logistic",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 5976,
+  "latestTrainingTarget": 1787256000.0,
+  "labelEnd": 1787688000.0,
+  "targetTimestamps": [
+    "2026-08-21T12:00:00+00:00",
+    "2026-08-21T14:00:00+00:00",
+    "2026-08-21T16:00:00+00:00",
+    "2026-08-21T18:00:00+00:00",
+    "2026-08-24T12:00:00+00:00",
+    "2026-08-24T14:00:00+00:00",
+    "2026-08-24T16:00:00+00:00",
+    "2026-08-24T18:00:00+00:00",
+    "2026-08-25T12:00:00+00:00",
+    "2026-08-25T14:00:00+00:00",
+    "2026-08-25T16:00:00+00:00",
+    "2026-08-25T18:00:00+00:00"
+  ],
+  "origin": 762.62,
+  "sigma": 0.003303476341077694,
+  "threshold": 0.00286089443217415,
+  "momentum": -0.013027463365469068,
+  "detail": {
+    "implementation": "logistic",
+    "trainingRows": 5976,
+    "features": 30,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 5262,
+      "1": 714
+    },
+    "parameters": {
+      "C": 1,
+      "class_weight": null,
+      "dual": false,
+      "fit_intercept": true,
+      "intercept_scaling": 1,
+      "l1_ratio": null,
+      "max_iter": 300,
+      "multi_class": "deprecated",
+      "n_jobs": null,
+      "penalty": "l2",
+      "random_state": 443,
+      "solver": "lbfgs",
+      "tol": 0.0001,
+      "verbose": 0,
+      "warm_start": false
+    },
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 307.75,
+  "seconds": 0.07396570000855718
+}

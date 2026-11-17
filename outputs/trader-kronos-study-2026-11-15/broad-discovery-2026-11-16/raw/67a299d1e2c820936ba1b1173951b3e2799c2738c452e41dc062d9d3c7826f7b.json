@@ -1,0 +1,69 @@
+{
+  "version": "offline-discovery-v2",
+  "recipeHash": "fa9c923ed707b871809c0b9a1f62221bf206f819db68e3f8a0162ec0337a3734",
+  "candidate": "lightgbm-reversal-candle-pooled",
+  "tf": "1Week",
+  "symbol": "SPY",
+  "window": "1Week-01",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-08-30T20:00:00-04:00",
+  "prediction": [
+    0.7125656067678112,
+    0.2874343932321888
+  ],
+  "actual": 0,
+  "baseline": [
+    0.5838252656434475,
+    0.41617473435655256
+  ],
+  "loss": 0.16523706082551307,
+  "baselineLoss": 0.3464028190334941,
+  "task": "reversal",
+  "method": "lightgbm",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 846,
+  "latestTrainingTarget": 1725062400.0,
+  "targetTimestamps": [
+    "2024-09-02T04:00:00+00:00",
+    "2024-09-09T04:00:00+00:00",
+    "2024-09-16T04:00:00+00:00",
+    "2024-09-23T04:00:00+00:00",
+    "2024-09-30T04:00:00+00:00"
+  ],
+  "origin": 563.57,
+  "sigma": 0.016802728118720304,
+  "threshold": 0.00939301057022644,
+  "momentum": 0.034708312349030455,
+  "detail": {
+    "implementation": "lightgbm",
+    "trainingRows": 846,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 494,
+      "1": 352
+    },
+    "parameters": {
+      "num_threads": 1,
+      "num_leaves": 7,
+      "min_data_in_leaf": 20,
+      "learning_rate": 0.05,
+      "seed": 443,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbosity": -1,
+      "objective": "multiclass",
+      "num_class": 2
+    },
+    "rounds": 64
+  },
+  "warnings": [],
+  "processRssMiB": 207.05859375,
+  "seconds": 0.21009579999372363
+}

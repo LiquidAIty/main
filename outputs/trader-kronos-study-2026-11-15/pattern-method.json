@@ -1,0 +1,15 @@
+{
+  "model": "sklearn GaussianNB",
+  "parameters": {
+    "var_smoothing": 1e-09
+  },
+  "input": "20 completed log-close observations, each subsequence z-normalized using its own values only.",
+  "labels": "Direction of the following H-bar realized return using the existing origin quote-tick flat convention.",
+  "historyPolicy": "At most1000 completed bars. Labeled origins spaced H bars. Labels finish before the current20-bar query begins; chronological fitting only.",
+  "caveats": "Gaussian conditional feature distributions with naive conditional independence; normalized curve features are correlated. Scores are uncalibrated, not market probabilities. No predicted prices, OHLC, projected Supertrend or parameter tuning.",
+  "unavailableAlternatives": "Public kNN and DecisionTree imports blocked by Windows Application Control dependencies. No policy bypass or alternative binary loading attempted.",
+  "sources": [
+    "https://scikit-learn.org/stable/modules/generated/sklearn.naive_bayes.GaussianNB.html",
+    "https://scikit-learn.org/stable/modules/naive_bayes.html"
+  ]
+}

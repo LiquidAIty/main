@@ -1,0 +1,15 @@
+{
+  "symbol": "RDW",
+  "timeframe": "1Week",
+  "window": "1Week-02",
+  "split": "development",
+  "cutoff": "2024-10-04T20:00:00-04:00",
+  "status": "unavailable",
+  "historyReturns": 200,
+  "units": "squared percent log returns per individual bar",
+  "returnConvention": "100*log(C_t/C_previous); overnight/session gaps retained in consecutive close returns",
+  "proxy": "(observed_return - pre-cutoff fitted mean)^2",
+  "lowerSource": "500c406a72998b517f0c149ade61dc0f5ac3b2749a214dc4e40c632a9c034c2b",
+  "lowerTimeframe": "1Day",
+  "reason": "Required observed returns or aligned target candles unavailable."
+}

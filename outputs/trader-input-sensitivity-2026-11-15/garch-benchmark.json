@@ -1,0 +1,561 @@
+{
+  "method": "Same H-bar historical cutoff; existing Gaussian GARCH(1,1), unchanged 600/200 histories. QLIKE = log(forecast variance) + observed squared residual / forecast variance. Lower is better.",
+  "units": "squared percent log returns per individual bar",
+  "proxy": "Squared realized return minus the pre-cutoff fitted mean; noisy conditional-variance proxy, not exact latent volatility.",
+  "limitations": "One window per timeframe; no inference of general forecasting skill. No lower-timeframe realized-variance calculation or coefficient retuning.",
+  "results": [
+    {
+      "timeframe": "1Week",
+      "historyReturns": 200,
+      "horizon": 5,
+      "cutoff": "2026-10-10T00:00:00+00:00",
+      "status": "available",
+      "reason": null,
+      "garch": {
+        "varianceMAE": 142.88284142266792,
+        "varianceMSE": 29236.315306836776,
+        "QLIKE": 5.881067190081528
+      },
+      "constantVariance": {
+        "varianceMAE": 119.26838507496886,
+        "varianceMSE": 17101.313765413197,
+        "QLIKE": 5.7337947373874965
+      },
+      "constantVarianceValue": 172.33139698011067,
+      "parameters": {
+        "mean": 1.0864598405066574,
+        "omega": 2.3281939718383655,
+        "alpha": 0.02873532085345455,
+        "beta": 0.9605140815499363
+      },
+      "steps": [
+        {
+          "timestamp": "2026-10-12T04:00:00Z",
+          "predictedVariance": 232.46019008573992,
+          "predictedSigmaPercent": 15.246645207577302,
+          "observedReturnPercent": -13.166620761704406,
+          "observedSquaredResidual": 203.1503066531253
+        },
+        {
+          "timestamp": "2026-10-19T04:00:00Z",
+          "predictedVariance": 232.28929809673525,
+          "predictedSigmaPercent": 15.241039928322976,
+          "observedReturnPercent": -0.179051077378789,
+          "observedSquaredResidual": 1.6015178832872652
+        },
+        {
+          "timestamp": "2026-10-26T04:00:00Z",
+          "predictedVariance": 232.12024329873685,
+          "predictedSigmaPercent": 15.235492880072401,
+          "observedReturnPercent": 0,
+          "observedSquaredResidual": 1.1803949850337516
+        },
+        {
+          "timestamp": "2026-11-02T05:00:00Z",
+          "predictedVariance": 231.9530059408435,
+          "predictedSigmaPercent": 15.230003478031234,
+          "observedReturnPercent": -15.05728584793744,
+          "observedSquaredResidual": 260.62052485315735
+        },
+        {
+          "timestamp": "2026-11-09T05:00:00Z",
+          "predictedVariance": 231.78756648448797,
+          "predictedSigmaPercent": 15.224571142875847,
+          "observedReturnPercent": 7.167445800301997,
+          "observedSquaredResidual": 36.97839024322804
+        }
+      ],
+      "beatsConstantQLIKE": false
+    },
+    {
+      "timeframe": "1Day",
+      "historyReturns": 600,
+      "horizon": 12,
+      "cutoff": "2026-10-29T00:00:00+00:00",
+      "status": "available",
+      "reason": null,
+      "garch": {
+        "varianceMAE": 82.4760726188569,
+        "varianceMSE": 22551.30760281881,
+        "QLIKE": 6.150965094860756
+      },
+      "constantVariance": {
+        "varianceMAE": 83.84576816112993,
+        "varianceMSE": 21452.32006732748,
+        "QLIKE": 5.809796582570986
+      },
+      "constantVarianceValue": 46.10313320440674,
+      "parameters": {
+        "mean": 0.1448726235951149,
+        "omega": 1.7600135370400527,
+        "alpha": 0.02845373577662878,
+        "beta": 0.9335156273129464
+      },
+      "steps": [
+        {
+          "timestamp": "2026-10-29T04:00:00Z",
+          "predictedVariance": 32.857067996324474,
+          "predictedSigmaPercent": 5.732108512260081,
+          "observedReturnPercent": 1.4309545212897845,
+          "observedSquaredResidual": 1.6540066475779225
+        },
+        {
+          "timestamp": "2026-10-30T04:00:00Z",
+          "predictedVariance": 33.36750631045517,
+          "predictedSigmaPercent": 5.776461400412468,
+          "observedReturnPercent": -8.909999478604602,
+          "observedSquaredResidual": 81.99070878719472
+        },
+        {
+          "timestamp": "2026-11-02T05:00:00Z",
+          "predictedVariance": 33.85853233039599,
+          "predictedSigmaPercent": 5.818808497484342,
+          "observedReturnPercent": -6.669137449867213,
+          "observedSquaredResidual": 46.43073328124607
+        },
+        {
+          "timestamp": "2026-11-03T05:00:00Z",
+          "predictedVariance": 34.33088431805887,
+          "predictedSigmaPercent": 5.85925629393858,
+          "observedReturnPercent": 3.7598413557007326,
+          "observedSquaredResidual": 13.067998934101297
+        },
+        {
+          "timestamp": "2026-11-04T05:00:00Z",
+          "predictedVariance": 34.78527245878503,
+          "predictedSigmaPercent": 5.897904073379376,
+          "observedReturnPercent": -5.174655952303464,
+          "observedSquaredResidual": 28.29738426980156
+        },
+        {
+          "timestamp": "2026-11-05T05:00:00Z",
+          "predictedVariance": 35.22237992911483,
+          "predictedSigmaPercent": 5.93484455812575,
+          "observedReturnPercent": -22.16873581922334,
+          "observedSquaredResidual": 497.8971217394191
+        },
+        {
+          "timestamp": "2026-11-06T05:00:00Z",
+          "predictedVariance": 35.64286392394968,
+          "predictedSigmaPercent": 5.97016448047704,
+          "observedReturnPercent": 15.195402017755843,
+          "observedSquaredResidual": 226.5184350444961
+        },
+        {
+          "timestamp": "2026-11-09T05:00:00Z",
+          "predictedVariance": 36.04735664465032,
+          "predictedSigmaPercent": 6.0039450900762175,
+          "observedReturnPercent": 12.455021005096768,
+          "observedSquaredResidual": 151.5397531745878
+        },
+        {
+          "timestamp": "2026-11-10T05:00:00Z",
+          "predictedVariance": 36.436466249557085,
+          "predictedSigmaPercent": 6.036262606079783,
+          "observedReturnPercent": -0.24554954019762043,
+          "observedSquaredResidual": 0.15242946598060145
+        },
+        {
+          "timestamp": "2026-11-11T05:00:00Z",
+          "predictedVariance": 36.810777768361284,
+          "predictedSigmaPercent": 6.067188621458977,
+          "observedReturnPercent": 3.2651026189577603,
+          "observedSquaredResidual": 9.735835223960773
+        },
+        {
+          "timestamp": "2026-11-12T05:00:00Z",
+          "predictedVariance": 37.17085398170245,
+          "predictedSigmaPercent": 6.096790465622257,
+          "observedReturnPercent": -4.688834498215577,
+          "observedSquaredResidual": 23.3647245394434
+        },
+        {
+          "timestamp": "2026-11-13T05:00:00Z",
+          "predictedVariance": 37.517236267313955,
+          "predictedSigmaPercent": 6.125131530613359,
+          "observedReturnPercent": -3.6182937853393327,
+          "observedSquaredResidual": 14.161421421332587
+        }
+      ],
+      "beatsConstantQLIKE": false
+    },
+    {
+      "timeframe": "4Hour",
+      "historyReturns": 600,
+      "horizon": 18,
+      "cutoff": "2026-11-05T21:00:00+00:00",
+      "status": "available",
+      "reason": null,
+      "garch": {
+        "varianceMAE": 31.335621341812367,
+        "varianceMSE": 1362.4574233254943,
+        "QLIKE": 4.1186761054748136
+      },
+      "constantVariance": {
+        "varianceMAE": 25.531834861102084,
+        "varianceMSE": 1213.3346169518745,
+        "QLIKE": 4.024089692946001
+      },
+      "constantVarianceValue": 20.62494754471663,
+      "parameters": {
+        "mean": -0.08408566636759275,
+        "omega": 0.7547247000950181,
+        "alpha": 0.059724872813178634,
+        "beta": 0.9070446073463918
+      },
+      "steps": [
+        {
+          "timestamp": "2026-11-06T12:00:00Z",
+          "predictedVariance": 38.95312760569121,
+          "predictedSigmaPercent": 6.241244075157709,
+          "observedReturnPercent": 8.6674483815268,
+          "observedSquaredResidual": 76.5893481914548
+        },
+        {
+          "timestamp": "2026-11-06T16:00:00Z",
+          "predictedVariance": 38.41341962603852,
+          "predictedSigmaPercent": 6.197856050767759,
+          "observedReturnPercent": 6.040657162041607,
+          "observedSquaredResidual": 37.51247471414993
+        },
+        {
+          "timestamp": "2026-11-06T20:00:00Z",
+          "predictedVariance": 37.891646423111716,
+          "predictedSigmaPercent": 6.155619093406585,
+          "observedReturnPercent": 0.4872964741874375,
+          "observedSquaredResidual": 0.3264775505452483
+        },
+        {
+          "timestamp": "2026-11-09T12:00:00Z",
+          "predictedVariance": 37.38721201495698,
+          "predictedSigmaPercent": 6.114508321603379,
+          "observedReturnPercent": 11.592946700706076,
+          "observedSquaredResidual": 136.35308490168606
+        },
+        {
+          "timestamp": "2026-11-09T16:00:00Z",
+          "predictedVariance": 36.89954022441062,
+          "predictedSigmaPercent": 6.074499174780636,
+          "observedReturnPercent": 1.2903404835907573,
+          "observedSquaredResidual": 1.8890472416893331
+        },
+        {
+          "timestamp": "2026-11-09T20:00:00Z",
+          "predictedVariance": 36.428074020975636,
+          "predictedSigmaPercent": 6.035567414997171,
+          "observedReturnPercent": -0.42826617920006527,
+          "observedSquaredResidual": 0.11846022541362379
+        },
+        {
+          "timestamp": "2026-11-10T12:00:00Z",
+          "predictedVariance": 35.97227488456799,
+          "predictedSigmaPercent": 5.997689128703486,
+          "observedReturnPercent": -3.3035101215194373,
+          "observedSquaredResidual": 10.364693822429752
+        },
+        {
+          "timestamp": "2026-11-10T16:00:00Z",
+          "predictedVariance": 35.53162219040598,
+          "predictedSigmaPercent": 5.960840728488389,
+          "observedReturnPercent": 0.253164692177954,
+          "observedSquaredResidual": 0.11373780433909983
+        },
+        {
+          "timestamp": "2026-11-10T20:00:00Z",
+          "predictedVariance": 35.10561261434007,
+          "predictedSigmaPercent": 5.924998954796538,
+          "observedReturnPercent": 2.804795889143863,
+          "observedSquaredResidual": 8.345636641774288
+        },
+        {
+          "timestamp": "2026-11-11T12:00:00Z",
+          "predictedVariance": 34.69375955794382,
+          "predictedSigmaPercent": 5.890140877597396,
+          "observedReturnPercent": 6.3693050121449435,
+          "observedSquaredResidual": 41.646251249512495
+        },
+        {
+          "timestamp": "2026-11-11T16:00:00Z",
+          "predictedVariance": 34.2955925927095,
+          "predictedSigmaPercent": 5.8562438979869595,
+          "observedReturnPercent": -1.8039476677798927,
+          "observedSquaredResidual": 2.9579253039019218
+        },
+        {
+          "timestamp": "2026-11-11T20:00:00Z",
+          "predictedVariance": 33.910656922713194,
+          "predictedSigmaPercent": 5.823285749704645,
+          "observedReturnPercent": -1.3002547254072905,
+          "observedSquaredResidual": 1.4790671801655035
+        },
+        {
+          "timestamp": "2026-11-12T12:00:00Z",
+          "predictedVariance": 33.53851286513599,
+          "predictedSigmaPercent": 5.791244500548737,
+          "observedReturnPercent": -1.9826422939198451,
+          "observedSquaredResidual": 3.6045172680225814
+        },
+        {
+          "timestamp": "2026-11-12T16:00:00Z",
+          "predictedVariance": 33.1787353480476,
+          "predictedSigmaPercent": 5.760098553674894,
+          "observedReturnPercent": -0.7919627138063046,
+          "observedSquaredResidual": 0.5010899142905483
+        },
+        {
+          "timestamp": "2026-11-12T20:00:00Z",
+          "predictedVariance": 32.830913424878965,
+          "predictedSigmaPercent": 5.729826648763378,
+          "observedReturnPercent": -1.9142294904894275,
+          "observedSquaredResidual": 3.349426416971293
+        },
+        {
+          "timestamp": "2026-11-13T12:00:00Z",
+          "predictedVariance": 32.49464980502912,
+          "predictedSigmaPercent": 5.700407863041829,
+          "observedReturnPercent": -6.437228391667471,
+          "observedSquaredResidual": 40.36242248803076
+        },
+        {
+          "timestamp": "2026-11-13T16:00:00Z",
+          "predictedVariance": 32.16956040007031,
+          "predictedSigmaPercent": 5.671821612151629,
+          "observedReturnPercent": 1.8445845790751925,
+          "observedSquaredResidual": 3.7197689156563336
+        },
+        {
+          "timestamp": "2026-11-13T20:00:00Z",
+          "predictedVariance": 31.855273885032894,
+          "predictedSigmaPercent": 5.64404765084712,
+          "observedReturnPercent": 0.974350027252946,
+          "observedSquaredResidual": 1.120286117529991
+        }
+      ],
+      "beatsConstantQLIKE": false
+    },
+    {
+      "timeframe": "2Hour",
+      "historyReturns": 600,
+      "horizon": 12,
+      "cutoff": "2026-11-10T21:00:00+00:00",
+      "status": "available",
+      "reason": null,
+      "garch": {
+        "varianceMAE": 21.319161547213834,
+        "varianceMSE": 459.93729807388036,
+        "QLIKE": 3.5206523163356898
+      },
+      "constantVariance": {
+        "varianceMAE": 13.237704095154761,
+        "varianceMSE": 227.9742488206815,
+        "QLIKE": 3.1694736199759888
+      },
+      "constantVarianceValue": 11.778496536223209,
+      "parameters": {
+        "mean": -0.08025585222139058,
+        "omega": 0.28918734735906765,
+        "alpha": 0.08642915591787775,
+        "beta": 0.8993798218174991
+      },
+      "steps": [
+        {
+          "timestamp": "2026-11-11T14:00:00Z",
+          "predictedVariance": 24.226643104653355,
+          "predictedSigmaPercent": 4.922056796162896,
+          "observedReturnPercent": 6.3693050121449435,
+          "observedSquaredResidual": 41.596835343165814
+        },
+        {
+          "timestamp": "2026-11-11T16:00:00Z",
+          "predictedVariance": 24.17202962031721,
+          "predictedSigmaPercent": 4.916505834463863,
+          "observedReturnPercent": -1.276860063879992,
+          "observedSquaredResidual": 1.4318616393591033
+        },
+        {
+          "timestamp": "2026-11-11T18:00:00Z",
+          "predictedVariance": 24.118191157153227,
+          "predictedSigmaPercent": 4.911027505232813,
+          "observedReturnPercent": -0.5270876038999006,
+          "observedSquaredResidual": 0.19965861430808565
+        },
+        {
+          "timestamp": "2026-11-11T20:00:00Z",
+          "predictedVariance": 24.065116716818697,
+          "predictedSigmaPercent": 4.905620930811787,
+          "observedReturnPercent": -1.3002547254072905,
+          "observedSquaredResidual": 1.4883972505748655
+        },
+        {
+          "timestamp": "2026-11-12T14:00:00Z",
+          "predictedVariance": 24.012795457048636,
+          "predictedSigmaPercent": 4.900285242416878,
+          "observedReturnPercent": -1.9826422939198451,
+          "observedSquaredResidual": 3.619074173558108
+        },
+        {
+          "timestamp": "2026-11-12T16:00:00Z",
+          "predictedVariance": 23.961216689440885,
+          "predictedSigmaPercent": 4.89501958008759,
+          "observedReturnPercent": 0.6049625225823085,
+          "observedSquaredResidual": 0.46952422116862264
+        },
+        {
+          "timestamp": "2026-11-12T18:00:00Z",
+          "predictedVariance": 23.91036987727264,
+          "predictedSigmaPercent": 4.889823092635626,
+          "observedReturnPercent": -1.396925236388613,
+          "observedSquaredResidual": 1.7336182672032932
+        },
+        {
+          "timestamp": "2026-11-12T20:00:00Z",
+          "predictedVariance": 23.860244633347957,
+          "predictedSigmaPercent": 4.884694937593131,
+          "observedReturnPercent": -1.9142294904894275,
+          "observedSquaredResidual": 3.3634593058621003
+        },
+        {
+          "timestamp": "2026-11-13T14:00:00Z",
+          "predictedVariance": 23.81083071787583,
+          "predictedSigmaPercent": 4.879634281160405,
+          "observedReturnPercent": -6.437228391667471,
+          "observedSquaredResidual": 40.41109986727155
+        },
+        {
+          "timestamp": "2026-11-13T16:00:00Z",
+          "predictedVariance": 23.76211803637835,
+          "predictedSigmaPercent": 4.874640298153121,
+          "observedReturnPercent": -0.06651147568104143,
+          "observedSquaredResidual": 0.00018890788648289988
+        },
+        {
+          "timestamp": "2026-11-13T18:00:00Z",
+          "predictedVariance": 23.714096637628572,
+          "predictedSigmaPercent": 4.8697121719490335,
+          "observedReturnPercent": 1.911096054756234,
+          "observedSquaredResidual": 3.9654824174234213
+        },
+        {
+          "timestamp": "2026-11-13T20:00:00Z",
+          "predictedVariance": 23.66675671161763,
+          "predictedSigmaPercent": 4.864849094434239,
+          "observedReturnPercent": 0.974350027252946,
+          "observedSquaredResidual": 1.1121935610218388
+        }
+      ],
+      "beatsConstantQLIKE": false
+    },
+    {
+      "timeframe": "1Hour",
+      "historyReturns": 600,
+      "horizon": 12,
+      "cutoff": "2026-11-12T16:00:00+00:00",
+      "status": "available",
+      "reason": null,
+      "garch": {
+        "varianceMAE": 5.3050813137014385,
+        "varianceMSE": 55.29640225367515,
+        "QLIKE": 2.21593579267409
+      },
+      "constantVariance": {
+        "varianceMAE": 4.724968846764669,
+        "varianceMSE": 53.438924427845535,
+        "QLIKE": 2.169131986033461
+      },
+      "constantVarianceValue": 4.049243965772627,
+      "parameters": {
+        "mean": -0.06816970064408229,
+        "omega": 0.23250992094960973,
+        "alpha": 0.038424880390810046,
+        "beta": 0.9052346689438985
+      },
+      "steps": [
+        {
+          "timestamp": "2026-11-12T16:00:00Z",
+          "predictedVariance": 4.962441358937181,
+          "predictedSigmaPercent": 2.227653778965031,
+          "observedReturnPercent": 0.24242436115065047,
+          "observedSquaredResidual": 0.09646867122215028
+        },
+        {
+          "timestamp": "2026-11-12T17:00:00Z",
+          "predictedVariance": 4.915365097324188,
+          "predictedSigmaPercent": 2.2170622673538487,
+          "observedReturnPercent": 0.36253816143165807,
+          "observedSquaredResidual": 0.185509262453855
+        },
+        {
+          "timestamp": "2026-11-12T18:00:00Z",
+          "predictedVariance": 4.870941133506109,
+          "predictedSigmaPercent": 2.207020872920351,
+          "observedReturnPercent": -0.7263954458224919,
+          "observedSquaredResidual": 0.43326113161567276
+        },
+        {
+          "timestamp": "2026-11-12T19:00:00Z",
+          "predictedVariance": 4.8290200358298785,
+          "predictedSigmaPercent": 2.197503136705356,
+          "observedReturnPercent": -0.6705297905661212,
+          "observedSquaredResidual": 0.36283767793088684
+        },
+        {
+          "timestamp": "2026-11-12T20:00:00Z",
+          "predictedVariance": 4.789460791689111,
+          "predictedSigmaPercent": 2.1884836740741545,
+          "observedReturnPercent": -1.9142294904894275,
+          "observedSquaredResidual": 3.40793674768384
+        },
+        {
+          "timestamp": "2026-11-13T14:00:00Z",
+          "predictedVariance": 4.752130333191212,
+          "predictedSigmaPercent": 2.1799381489370773,
+          "observedReturnPercent": -5.247525000482822,
+          "observedSquaredResidual": 26.82572132196764
+        },
+        {
+          "timestamp": "2026-11-13T15:00:00Z",
+          "predictedVariance": 4.716903089548627,
+          "predictedSigmaPercent": 2.1718432470021005,
+          "observedReturnPercent": -1.1897033911846489,
+          "observedSquaredResidual": 1.2578378190175434
+        },
+        {
+          "timestamp": "2026-11-13T16:00:00Z",
+          "predictedVariance": 4.6836605646885605,
+          "predictedSigmaPercent": 2.164176648217183,
+          "observedReturnPercent": -0.26631174194835516,
+          "observedSquaredResidual": 0.039260268532224175
+        },
+        {
+          "timestamp": "2026-11-13T17:00:00Z",
+          "predictedVariance": 4.652290938660363,
+          "predictedSigmaPercent": 2.1569169985561247,
+          "observedReturnPercent": 0.19980026626731373,
+          "observedSquaredResidual": 0.07180790316649467
+        },
+        {
+          "timestamp": "2026-11-13T18:00:00Z",
+          "predictedVariance": 4.622688691499795,
+          "predictedSigmaPercent": 2.150043881296332,
+          "observedReturnPercent": 0.06651147568104143,
+          "observedSquaredResidual": 0.018139019256319066
+        },
+        {
+          "timestamp": "2026-11-13T19:00:00Z",
+          "predictedVariance": 4.59475424828496,
+          "predictedSigmaPercent": 2.1435377879302617,
+          "observedReturnPercent": 1.8445845790751925,
+          "observedSquaredResidual": 3.658628934584401
+        },
+        {
+          "timestamp": "2026-11-13T20:00:00Z",
+          "predictedVariance": 4.568393644189932,
+          "predictedSigmaPercent": 2.1373800888447363,
+          "observedReturnPercent": 0.974350027252946,
+          "observedSquaredResidual": 1.0868473830544936
+        }
+      ],
+      "beatsConstantQLIKE": false
+    }
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "937a84b9b5ab49f7b4f56039f2bc983eb8170f47aaecec68b6332b2086abd592",
+  "candidate": "logistic-barrier-candle-pooled",
+  "tf": "1Week",
+  "symbol": "AAPL",
+  "window": "1Week-04",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-12-13T20:00:00-05:00",
+  "prediction": [
+    0.1293107834194102,
+    0.3507913159502024,
+    0.5198979006303874
+  ],
+  "actual": 0,
+  "baseline": [
+    0.3188854489164087,
+    0.28792569659442724,
+    0.3931888544891641
+  ],
+  "loss": 1.15144808629568,
+  "baselineLoss": 0.7014157137516893,
+  "policyMatchedBaseline": [
+    0.27573333333333333,
+    0.30133333333333334,
+    0.42293333333333333
+  ],
+  "task": "barrier",
+  "method": "logistic",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 936,
+  "latestTrainingTarget": 1734138000.0,
+  "labelEnd": 1737162000.0,
+  "targetTimestamps": [
+    "2024-12-16T05:00:00+00:00",
+    "2024-12-23T05:00:00+00:00",
+    "2024-12-30T05:00:00+00:00",
+    "2025-01-06T05:00:00+00:00",
+    "2025-01-13T05:00:00+00:00"
+  ],
+  "origin": 248.08,
+  "sigma": 0.03048586079463948,
+  "threshold": 0.01704211427235241,
+  "momentum": 0.08809665978296184,
+  "detail": {
+    "implementation": "logistic",
+    "trainingRows": 936,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 258,
+      "1": 282,
+      "2": 396
+    },
+    "parameters": {
+      "C": 1,
+      "class_weight": null,
+      "dual": false,
+      "fit_intercept": true,
+      "intercept_scaling": 1,
+      "l1_ratio": null,
+      "max_iter": 300,
+      "multi_class": "deprecated",
+      "n_jobs": null,
+      "penalty": "l2",
+      "random_state": 443,
+      "solver": "lbfgs",
+      "tol": 0.0001,
+      "verbose": 0,
+      "warm_start": false
+    },
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 307.640625,
+  "seconds": 0.017829199990956113
+}

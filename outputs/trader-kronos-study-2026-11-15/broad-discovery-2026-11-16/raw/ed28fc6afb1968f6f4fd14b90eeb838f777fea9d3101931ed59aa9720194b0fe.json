@@ -1,0 +1,80 @@
+{
+  "version": "offline-discovery-v2",
+  "recipeHash": "fa9c923ed707b871809c0b9a1f62221bf206f819db68e3f8a0162ec0337a3734",
+  "candidate": "randomforest-direction-market-pooled",
+  "tf": "1Week",
+  "symbol": "SPY",
+  "window": "1Week-01",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-08-30T20:00:00-04:00",
+  "prediction": [
+    0.33845154111157666,
+    0.1743928414046111,
+    0.4871556174838123
+  ],
+  "actual": 2,
+  "baseline": [
+    0.36519174041297936,
+    0.1905604719764012,
+    0.44424778761061945
+  ],
+  "loss": 0.40797166949238495,
+  "baselineLoss": 0.47853882232142086,
+  "task": "direction",
+  "method": "randomforest",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 846,
+  "latestTrainingTarget": 1725062400.0,
+  "targetTimestamps": [
+    "2024-09-02T04:00:00+00:00",
+    "2024-09-09T04:00:00+00:00",
+    "2024-09-16T04:00:00+00:00",
+    "2024-09-23T04:00:00+00:00",
+    "2024-09-30T04:00:00+00:00"
+  ],
+  "origin": 563.57,
+  "sigma": 0.016802728118720304,
+  "threshold": 0.00939301057022644,
+  "momentum": 0.034708312349030455,
+  "detail": {
+    "implementation": "randomforest",
+    "trainingRows": 846,
+    "features": 30,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 309,
+      "1": 161,
+      "2": 376
+    },
+    "parameters": {
+      "bootstrap": true,
+      "ccp_alpha": 0.0,
+      "class_weight": null,
+      "criterion": "gini",
+      "max_depth": 4,
+      "max_features": "sqrt",
+      "max_leaf_nodes": null,
+      "max_samples": null,
+      "min_impurity_decrease": 0.0,
+      "min_samples_leaf": 10,
+      "min_samples_split": 2,
+      "min_weight_fraction_leaf": 0.0,
+      "monotonic_cst": null,
+      "n_estimators": 64,
+      "n_jobs": 1,
+      "oob_score": false,
+      "random_state": 443,
+      "verbose": 0,
+      "warm_start": false
+    }
+  },
+  "warnings": [],
+  "processRssMiB": 227.40625,
+  "seconds": 1.2958920000091894
+}

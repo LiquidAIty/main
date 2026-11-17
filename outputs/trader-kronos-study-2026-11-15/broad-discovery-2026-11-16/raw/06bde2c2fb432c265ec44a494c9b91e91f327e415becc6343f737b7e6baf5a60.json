@@ -1,0 +1,86 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "fd5495ba03b0c2e76378a13d1b5933295408bf85d900ec23094cbfd958b5df6b",
+  "candidate": "logistic-tail-market-pooled",
+  "tf": "1Day",
+  "symbol": "JNJ",
+  "window": "1Day-01",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2025-10-27T20:00:00-04:00",
+  "prediction": [
+    0.8536723263798108,
+    0.14632767362018914
+  ],
+  "actual": 0,
+  "baseline": [
+    0.8446553446553446,
+    0.15534465534465536
+  ],
+  "loss": 0.0428235761341932,
+  "baselineLoss": 0.04826392388829952,
+  "policyMatchedBaseline": [
+    0.8704299255247122,
+    0.12957007447528773
+  ],
+  "task": "tail",
+  "method": "logistic",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 5907,
+  "latestTrainingTarget": 1761609600.0,
+  "labelEnd": 1762995600.0,
+  "targetTimestamps": [
+    "2025-10-28T04:00:00+00:00",
+    "2025-10-29T04:00:00+00:00",
+    "2025-10-30T04:00:00+00:00",
+    "2025-10-31T04:00:00+00:00",
+    "2025-11-03T05:00:00+00:00",
+    "2025-11-04T05:00:00+00:00",
+    "2025-11-05T05:00:00+00:00",
+    "2025-11-06T05:00:00+00:00",
+    "2025-11-07T05:00:00+00:00",
+    "2025-11-10T05:00:00+00:00",
+    "2025-11-11T05:00:00+00:00",
+    "2025-11-12T05:00:00+00:00"
+  ],
+  "origin": 190.27,
+  "sigma": 0.008081639963417438,
+  "threshold": 0.006998905512559042,
+  "momentum": -0.0041433987895529495,
+  "detail": {
+    "implementation": "logistic",
+    "trainingRows": 5907,
+    "features": 30,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 5142,
+      "1": 765
+    },
+    "parameters": {
+      "C": 1,
+      "class_weight": null,
+      "dual": false,
+      "fit_intercept": true,
+      "intercept_scaling": 1,
+      "l1_ratio": null,
+      "max_iter": 300,
+      "multi_class": "deprecated",
+      "n_jobs": null,
+      "penalty": "l2",
+      "random_state": 443,
+      "solver": "lbfgs",
+      "tol": 0.0001,
+      "verbose": 0,
+      "warm_start": false
+    },
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 308.70703125,
+  "seconds": 0.08933040000556502
+}

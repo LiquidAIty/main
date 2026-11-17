@@ -1,0 +1,99 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "5cf26e2c73cacfd37ab87ab284ea8f8bc1914df803f473f2302ff4e1503b1e92",
+  "candidate": "mlp-tail-market-pooled",
+  "tf": "1Hour",
+  "symbol": "SPY",
+  "window": "1Hour-01",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-09-16T14:00:00+00:00",
+  "prediction": [
+    0.7085485172731287,
+    0.2914514827268712
+  ],
+  "actual": 0,
+  "baseline": [
+    0.8497782705099778,
+    0.15022172949002216
+  ],
+  "loss": 0.16988793356738346,
+  "baselineLoss": 0.04513313602194681,
+  "policyMatchedBaseline": [
+    0.8647124098390975,
+    0.13528759016090253
+  ],
+  "task": "tail",
+  "method": "mlp",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 5406,
+  "latestTrainingTarget": 1789567200.0,
+  "labelEnd": 1789671600.0,
+  "targetTimestamps": [
+    "2026-09-16T14:00:00+00:00",
+    "2026-09-16T15:00:00+00:00",
+    "2026-09-16T16:00:00+00:00",
+    "2026-09-16T17:00:00+00:00",
+    "2026-09-16T18:00:00+00:00",
+    "2026-09-16T19:00:00+00:00",
+    "2026-09-17T13:00:00+00:00",
+    "2026-09-17T14:00:00+00:00",
+    "2026-09-17T15:00:00+00:00",
+    "2026-09-17T16:00:00+00:00",
+    "2026-09-17T17:00:00+00:00",
+    "2026-09-17T18:00:00+00:00"
+  ],
+  "origin": 760.23,
+  "sigma": 0.002601686166637753,
+  "threshold": 0.0022531263129828482,
+  "momentum": -0.0020105263705839393,
+  "detail": {
+    "implementation": "mlp",
+    "trainingRows": 5406,
+    "features": 30,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 4675,
+      "1": 731
+    },
+    "parameters": {
+      "activation": "relu",
+      "alpha": 0.01,
+      "batch_size": 64,
+      "beta_1": 0.9,
+      "beta_2": 0.999,
+      "early_stopping": false,
+      "epsilon": 1e-08,
+      "hidden_layer_sizes": [
+        32,
+        16
+      ],
+      "learning_rate": "constant",
+      "learning_rate_init": 0.001,
+      "max_fun": 15000,
+      "max_iter": 100,
+      "momentum": 0.9,
+      "n_iter_no_change": 10,
+      "nesterovs_momentum": true,
+      "power_t": 0.5,
+      "random_state": 443,
+      "shuffle": false,
+      "solver": "adam",
+      "tol": 0.0001,
+      "validation_fraction": 0.1,
+      "verbose": false,
+      "warm_start": false
+    },
+    "fitReused": false
+  },
+  "warnings": [
+    "Stochastic Optimizer: Maximum iterations (100) reached and the optimization hasn't converged yet."
+  ],
+  "processRssMiB": 200.4296875,
+  "seconds": 40.510316899992176
+}

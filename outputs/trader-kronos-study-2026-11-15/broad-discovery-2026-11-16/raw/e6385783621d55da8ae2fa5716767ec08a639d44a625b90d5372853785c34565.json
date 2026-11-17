@@ -1,0 +1,77 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "7725b3a64e2ecf70e81408d99839952c94e311860be140b68c43da215b24bb28",
+  "candidate": "matrixprofile-return-shape-single",
+  "tf": "1Week",
+  "symbol": "SPY",
+  "window": "1Week-01",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-08-30T20:00:00-04:00",
+  "prediction": -0.042820487726045964,
+  "actual": 0.016480722867579862,
+  "baseline": 0.005845187254321457,
+  "loss": 0.05930121059362582,
+  "baselineLoss": 0.010635535613258404,
+  "policyMatchedBaseline": 0.005845187254321457,
+  "task": "return",
+  "method": "matrixprofile",
+  "inputs": "shape",
+  "policy": "single",
+  "trainingCount": 145,
+  "latestTrainingTarget": 1725062400.0,
+  "labelEnd": 1728086400.0,
+  "targetTimestamps": [
+    "2024-09-02T04:00:00+00:00",
+    "2024-09-09T04:00:00+00:00",
+    "2024-09-16T04:00:00+00:00",
+    "2024-09-23T04:00:00+00:00",
+    "2024-09-30T04:00:00+00:00"
+  ],
+  "origin": 563.57,
+  "sigma": 0.016802728118720304,
+  "threshold": 0.00939301057022644,
+  "momentum": 0.034708312349030455,
+  "detail": {
+    "implementation": "stumpy MASS",
+    "donors": [
+      {
+        "symbol": "SPY",
+        "origin": 1635552000.0,
+        "labelEnd": 1638579600.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1694822400.0,
+        "labelEnd": 1697846400.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1709946000.0,
+        "labelEnd": 1712966400.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1675472400.0,
+        "labelEnd": 1678496400.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1663372800.0,
+        "labelEnd": 1666396800.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1648857600.0,
+        "labelEnd": 1651881600.0
+      }
+    ],
+    "queryPatternStart": 1713571200.0
+  },
+  "warnings": [],
+  "processRssMiB": 334.78125,
+  "seconds": 1.0525478000054136
+}

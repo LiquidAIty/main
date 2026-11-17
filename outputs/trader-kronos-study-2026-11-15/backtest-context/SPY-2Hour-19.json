@@ -1,0 +1,602 @@
+{
+  "symbol": "SPY",
+  "timeframe": "2Hour",
+  "window": "2Hour-19",
+  "cutoff": "2026-11-05T22:00:00+00:00",
+  "context": {
+    "current": {
+      "status": "available",
+      "timeframe": "2Hour",
+      "timestamp": "2026-11-05T20:00:00Z",
+      "firstTimestamp": "2026-11-05T14:00:00Z",
+      "requestedBars": 4,
+      "barsUsed": 4,
+      "availableAfter": "2026-11-05T22:00:00+00:00",
+      "high": 765.955,
+      "low": 730.52,
+      "feed": "iex"
+    },
+    "higher": {
+      "status": "available",
+      "timeframe": "4Hour",
+      "timestamp": "2026-11-05T20:00:00Z",
+      "firstTimestamp": "2026-11-05T20:00:00Z",
+      "requestedBars": 1,
+      "barsUsed": 1,
+      "availableAfter": "2026-11-05T22:00:00+00:00",
+      "high": 739.79,
+      "low": 730.52,
+      "feed": "iex"
+    },
+    "profile": {
+      "status": "available",
+      "bins": [
+        {
+          "low": 730.52,
+          "high": 731.21,
+          "volume": 13352.721238939164,
+          "upVolume": 0.0,
+          "downVolume": 13352.721238939164,
+          "estimatedDelta": -13352.721238939164
+        },
+        {
+          "low": 731.21,
+          "high": 731.9,
+          "volume": 13352.721238936963,
+          "upVolume": 0.0,
+          "downVolume": 13352.721238936963,
+          "estimatedDelta": -13352.721238936963
+        },
+        {
+          "low": 731.9,
+          "high": 732.59,
+          "volume": 13352.721238939164,
+          "upVolume": 0.0,
+          "downVolume": 13352.721238939164,
+          "estimatedDelta": -13352.721238939164
+        },
+        {
+          "low": 732.59,
+          "high": 733.28,
+          "volume": 69689.61611272712,
+          "upVolume": 0.0,
+          "downVolume": 69689.61611272712,
+          "estimatedDelta": -69689.61611272712
+        },
+        {
+          "low": 733.28,
+          "high": 733.97,
+          "volume": 87116.8501727052,
+          "upVolume": 1175.683979516135,
+          "downVolume": 85941.16619318907,
+          "estimatedDelta": -84765.48221367293
+        },
+        {
+          "low": 733.97,
+          "high": 734.66,
+          "volume": 163224.842796856,
+          "upVolume": 77283.67660368112,
+          "downVolume": 85941.1661931749,
+          "estimatedDelta": -8657.48958949378
+        },
+        {
+          "low": 734.66,
+          "high": 735.35,
+          "volume": 186832.21521067823,
+          "upVolume": 100891.04901748915,
+          "downVolume": 85941.16619318907,
+          "estimatedDelta": 14949.882824300075
+        },
+        {
+          "low": 735.35,
+          "high": 736.04,
+          "volume": 186832.2152106474,
+          "upVolume": 100891.04901747251,
+          "downVolume": 85941.1661931749,
+          "estimatedDelta": 14949.882824297616
+        },
+        {
+          "low": 736.04,
+          "high": 736.73,
+          "volume": 186832.21521067823,
+          "upVolume": 100891.04901748915,
+          "downVolume": 85941.16619318907,
+          "estimatedDelta": 14949.882824300075
+        },
+        {
+          "low": 736.73,
+          "high": 737.42,
+          "volume": 226178.1665851447,
+          "upVolume": 100891.04901747251,
+          "downVolume": 125287.11756767219,
+          "estimatedDelta": -24396.068550199678
+        },
+        {
+          "low": 737.42,
+          "high": 738.11,
+          "volume": 250271.36981964667,
+          "upVolume": 100891.04901748915,
+          "downVolume": 149380.3208021575,
+          "estimatedDelta": -48489.271784668366
+        },
+        {
+          "low": 738.11,
+          "high": 738.8,
+          "volume": 231910.08016443986,
+          "upVolume": 82529.75936230696,
+          "downVolume": 149380.3208021329,
+          "estimatedDelta": -66850.56143982593
+        },
+        {
+          "low": 738.8,
+          "high": 739.49,
+          "volume": 225771.50047228075,
+          "upVolume": 76391.17967012324,
+          "downVolume": 149380.3208021575,
+          "estimatedDelta": -72989.14113203427
+        },
+        {
+          "low": 739.49,
+          "high": 740.18,
+          "volume": 197554.06006131665,
+          "upVolume": 96749.18102054595,
+          "downVolume": 100804.8790407707,
+          "estimatedDelta": -4055.6980202247505
+        },
+        {
+          "low": 740.18,
+          "high": 740.87,
+          "volume": 155191.67871658006,
+          "upVolume": 91752.52410761162,
+          "downVolume": 63439.15460896844,
+          "estimatedDelta": 28313.36949864318
+        },
+        {
+          "low": 740.87,
+          "high": 741.56,
+          "volume": 119627.23833616386,
+          "upVolume": 56188.08372720587,
+          "downVolume": 63439.15460895799,
+          "estimatedDelta": -7251.070881752123
+        },
+        {
+          "low": 741.56,
+          "high": 742.25,
+          "volume": 107158.25588004166,
+          "upVolume": 56188.08372721513,
+          "downVolume": 50970.17215282653,
+          "estimatedDelta": 5217.9115743886
+        },
+        {
+          "low": 742.25,
+          "high": 742.94,
+          "volume": 80519.9751782857,
+          "upVolume": 56188.08372721513,
+          "downVolume": 24331.891451070576,
+          "estimatedDelta": 31856.192276144557
+        },
+        {
+          "low": 742.94,
+          "high": 743.63,
+          "volume": 80519.97517827243,
+          "upVolume": 56188.08372720587,
+          "downVolume": 24331.89145106657,
+          "estimatedDelta": 31856.1922761393
+        },
+        {
+          "low": 743.63,
+          "high": 744.32,
+          "volume": 80519.9751782857,
+          "upVolume": 56188.08372721513,
+          "downVolume": 24331.891451070576,
+          "estimatedDelta": 31856.192276144557
+        },
+        {
+          "low": 744.32,
+          "high": 745.01,
+          "volume": 80519.97517827243,
+          "upVolume": 56188.08372720587,
+          "downVolume": 24331.89145106657,
+          "estimatedDelta": 31856.1922761393
+        },
+        {
+          "low": 745.01,
+          "high": 745.7,
+          "volume": 80519.9751782857,
+          "upVolume": 56188.08372721513,
+          "downVolume": 24331.891451070576,
+          "estimatedDelta": 31856.192276144557
+        },
+        {
+          "low": 745.7,
+          "high": 746.39,
+          "volume": 80519.97517827243,
+          "upVolume": 56188.08372720587,
+          "downVolume": 24331.89145106657,
+          "estimatedDelta": 31856.1922761393
+        },
+        {
+          "low": 746.39,
+          "high": 747.08,
+          "volume": 29624.97180218907,
+          "upVolume": 5293.080351118494,
+          "downVolume": 24331.891451070576,
+          "estimatedDelta": -19038.811099952083
+        },
+        {
+          "low": 747.08,
+          "high": 747.77,
+          "volume": 24331.89145106657,
+          "upVolume": 0.0,
+          "downVolume": 24331.89145106657,
+          "estimatedDelta": -24331.89145106657
+        },
+        {
+          "low": 747.77,
+          "high": 748.46,
+          "volume": 24331.891451070576,
+          "upVolume": 0.0,
+          "downVolume": 24331.891451070576,
+          "estimatedDelta": -24331.891451070576
+        },
+        {
+          "low": 748.46,
+          "high": 749.15,
+          "volume": 24331.89145106657,
+          "upVolume": 0.0,
+          "downVolume": 24331.89145106657,
+          "estimatedDelta": -24331.89145106657
+        },
+        {
+          "low": 749.15,
+          "high": 749.84,
+          "volume": 24331.891451070576,
+          "upVolume": 0.0,
+          "downVolume": 24331.891451070576,
+          "estimatedDelta": -24331.891451070576
+        },
+        {
+          "low": 749.84,
+          "high": 750.53,
+          "volume": 38284.90821084083,
+          "upVolume": 0.0,
+          "downVolume": 38284.90821084083,
+          "estimatedDelta": -38284.90821084083
+        },
+        {
+          "low": 750.53,
+          "high": 751.22,
+          "volume": 88741.35783176131,
+          "upVolume": 225.58928571432716,
+          "downVolume": 88515.76854604698,
+          "estimatedDelta": -88290.17926033265
+        },
+        {
+          "low": 751.22,
+          "high": 751.91,
+          "volume": 226760.2803775181,
+          "upVolume": 103209.18715616636,
+          "downVolume": 123551.09322135174,
+          "estimatedDelta": -20341.90606518538
+        },
+        {
+          "low": 751.91,
+          "high": 752.6,
+          "volume": 331678.45907749014,
+          "upVolume": 162581.44377819027,
+          "downVolume": 169097.01529930002,
+          "estimatedDelta": -6515.571521109756
+        },
+        {
+          "low": 752.6,
+          "high": 753.29,
+          "volume": 414228.35258425254,
+          "upVolume": 226123.4943193145,
+          "downVolume": 188104.85826493797,
+          "estimatedDelta": 38018.63605437652
+        },
+        {
+          "low": 753.29,
+          "high": 753.98,
+          "volume": 596268.129186677,
+          "upVolume": 330462.72640275967,
+          "downVolume": 265805.4027839175,
+          "estimatedDelta": 64657.32361884217
+        },
+        {
+          "low": 753.98,
+          "high": 754.67,
+          "volume": 683503.0550899336,
+          "upVolume": 414518.48026248073,
+          "downVolume": 268984.57482745295,
+          "estimatedDelta": 145533.9054350278
+        },
+        {
+          "low": 754.67,
+          "high": 755.36,
+          "volume": 562719.9403365111,
+          "upVolume": 278580.80221215746,
+          "downVolume": 284139.1381243536,
+          "estimatedDelta": -5558.33591219614
+        },
+        {
+          "low": 755.36,
+          "high": 756.05,
+          "volume": 566583.206674071,
+          "upVolume": 250241.26886847615,
+          "downVolume": 316341.93780559493,
+          "estimatedDelta": -66100.66893711878
+        },
+        {
+          "low": 756.05,
+          "high": 756.74,
+          "volume": 335410.7185051858,
+          "upVolume": 172882.44927318612,
+          "downVolume": 162528.26923199964,
+          "estimatedDelta": 10354.180041186482
+        },
+        {
+          "low": 756.74,
+          "high": 757.43,
+          "volume": 160074.0255222851,
+          "upVolume": 22841.558441554436,
+          "downVolume": 137232.46708073065,
+          "estimatedDelta": -114390.90863917622
+        },
+        {
+          "low": 757.43,
+          "high": 758.12,
+          "volume": 199833.27130498987,
+          "upVolume": 0.0,
+          "downVolume": 199833.27130498987,
+          "estimatedDelta": -199833.27130498987
+        },
+        {
+          "low": 758.12,
+          "high": 758.81,
+          "volume": 179063.6246280535,
+          "upVolume": 11682.512414005116,
+          "downVolume": 167381.1122140484,
+          "estimatedDelta": -155698.59980004327
+        },
+        {
+          "low": 758.81,
+          "high": 759.5,
+          "volume": 279252.85655451805,
+          "upVolume": 116153.01438954326,
+          "downVolume": 163099.84216497478,
+          "estimatedDelta": -46946.82777543152
+        },
+        {
+          "low": 759.5,
+          "high": 760.19,
+          "volume": 563336.6043993902,
+          "upVolume": 171472.86340737063,
+          "downVolume": 391863.7409920196,
+          "estimatedDelta": -220390.87758464896
+        },
+        {
+          "low": 760.19,
+          "high": 760.88,
+          "volume": 597249.5095008041,
+          "upVolume": 165917.4303167086,
+          "downVolume": 431332.07918409555,
+          "estimatedDelta": -265414.648867387
+        },
+        {
+          "low": 760.88,
+          "high": 761.57,
+          "volume": 415371.49212840915,
+          "upVolume": 184995.0569383173,
+          "downVolume": 230376.43519009178,
+          "estimatedDelta": -45381.37825177447
+        },
+        {
+          "low": 761.57,
+          "high": 762.26,
+          "volume": 364517.87416067277,
+          "upVolume": 270123.1342758856,
+          "downVolume": 94394.73988478725,
+          "estimatedDelta": 175728.39439109835
+        },
+        {
+          "low": 762.26,
+          "high": 762.95,
+          "volume": 536646.5892499601,
+          "upVolume": 350064.97465458146,
+          "downVolume": 186581.61459537855,
+          "estimatedDelta": 163483.3600592029
+        },
+        {
+          "low": 762.95,
+          "high": 763.64,
+          "volume": 548031.872080825,
+          "upVolume": 382998.8574854743,
+          "downVolume": 165033.01459535075,
+          "estimatedDelta": 217965.84289012357
+        },
+        {
+          "low": 763.64,
+          "high": 764.33,
+          "volume": 389307.51692275173,
+          "upVolume": 288446.86622533563,
+          "downVolume": 100860.65069741604,
+          "estimatedDelta": 187586.2155279196
+        },
+        {
+          "low": 764.33,
+          "high": 765.02,
+          "volume": 426943.5613157269,
+          "upVolume": 291427.9927271808,
+          "downVolume": 135515.5685885462,
+          "estimatedDelta": 155912.42413863464
+        },
+        {
+          "low": 765.02,
+          "high": 765.71,
+          "volume": 512636.19589141745,
+          "upVolume": 298966.67929183284,
+          "downVolume": 213669.51659958463,
+          "estimatedDelta": 85297.16269224821
+        },
+        {
+          "low": 765.71,
+          "high": 766.4,
+          "volume": 566440.9819672426,
+          "upVolume": 279815.41923793236,
+          "downVolume": 286625.5627293101,
+          "estimatedDelta": -6810.143491377763
+        },
+        {
+          "low": 766.4,
+          "high": 767.09,
+          "volume": 521473.6573518123,
+          "upVolume": 213707.61768835408,
+          "downVolume": 307766.03966345824,
+          "estimatedDelta": -94058.42197510417
+        },
+        {
+          "low": 767.09,
+          "high": 767.78,
+          "volume": 747621.6073900824,
+          "upVolume": 323103.35844159406,
+          "downVolume": 424518.2489484884,
+          "estimatedDelta": -101414.89050689433
+        },
+        {
+          "low": 767.78,
+          "high": 768.47,
+          "volume": 682974.4304232217,
+          "upVolume": 251042.08329008336,
+          "downVolume": 431932.3471331383,
+          "estimatedDelta": -180890.2638430549
+        },
+        {
+          "low": 768.47,
+          "high": 769.16,
+          "volume": 557962.054766472,
+          "upVolume": 274033.8617136994,
+          "downVolume": 283928.1930527725,
+          "estimatedDelta": -9894.331339073076
+        },
+        {
+          "low": 769.16,
+          "high": 769.85,
+          "volume": 531501.7120217738,
+          "upVolume": 315345.781286651,
+          "downVolume": 216155.9307351229,
+          "estimatedDelta": 99189.85055152807
+        },
+        {
+          "low": 769.85,
+          "high": 770.54,
+          "volume": 641836.9468255771,
+          "upVolume": 431278.0022731117,
+          "downVolume": 210558.94455246525,
+          "estimatedDelta": 220719.05772064647
+        },
+        {
+          "low": 770.54,
+          "high": 771.23,
+          "volume": 674143.7087781699,
+          "upVolume": 481779.1796549912,
+          "downVolume": 192364.52912317865,
+          "estimatedDelta": 289414.6505318126
+        },
+        {
+          "low": 771.23,
+          "high": 771.92,
+          "volume": 380443.8555119608,
+          "upVolume": 322236.479220077,
+          "downVolume": 58207.37629188385,
+          "estimatedDelta": 264029.10292819317
+        },
+        {
+          "low": 771.92,
+          "high": 772.61,
+          "volume": 353340.5045147798,
+          "upVolume": 314984.2148254213,
+          "downVolume": 38356.28968935847,
+          "estimatedDelta": 276627.9251360628
+        },
+        {
+          "low": 772.61,
+          "high": 773.3,
+          "volume": 233247.84088702773,
+          "upVolume": 194963.99022206583,
+          "downVolume": 38283.85066496193,
+          "estimatedDelta": 156680.1395571039
+        },
+        {
+          "low": 773.3,
+          "high": 773.99,
+          "volume": 200333.742769012,
+          "upVolume": 162204.64820160475,
+          "downVolume": 38129.094567407235,
+          "estimatedDelta": 124075.55363419751
+        },
+        {
+          "low": 773.99,
+          "high": 774.68,
+          "volume": 47427.69811596282,
+          "upVolume": 24494.98181817824,
+          "downVolume": 22932.716297784584,
+          "estimatedDelta": 1562.2655203936556
+        }
+      ],
+      "maximum": 747621.6073900824,
+      "totalVolume": 18199513.0,
+      "sourceTotalVolume": 18199513.0,
+      "allocationDifference": 0.0,
+      "allocationMethod": "Estimated price-overlap allocation of lower-timeframe OHLCV volume; not trade-price reconstruction.",
+      "deltaMethod": "Estimated Delta: source-bar close >= open versus close < open; not classified aggressor flow.",
+      "pocIndex": 53,
+      "maximumAbsoluteDelta": 289414.6505318126,
+      "rowCount": 64,
+      "requestedRows": 64,
+      "priceIncrement": 0.01,
+      "ticksPerRow": 69,
+      "valueAreaPercent": 70,
+      "levels": [
+        {
+          "label": "POC",
+          "price": 767.435
+        },
+        {
+          "label": "VAH 70%",
+          "price": 773.99
+        },
+        {
+          "label": "VAL 70%",
+          "price": 754.67
+        }
+      ],
+      "source": {
+        "symbol": "SPY",
+        "chartTimeframe": "2Hour",
+        "feed": "iex",
+        "start": "2026-10-21T12:00:00+00:00",
+        "end": "2026-11-05T22:00:00+00:00",
+        "adjustment": "raw",
+        "method": "fixed_lower_timeframe_volume_profile",
+        "timeframe": "1Hour",
+        "resolutionPolicy": "explicit_lower_timeframe_ladder",
+        "priceGrid": "chart USD 0.01 increment",
+        "session": "Provider observations within the input window; extended-hours prints included when supplied.",
+        "barCount": 107,
+        "firstTimestamp": "2026-10-21T12:00:00Z",
+        "lastTimestamp": "2026-11-05T21:00:00Z",
+        "lastAvailableAfter": "2026-11-05T22:00:00+00:00",
+        "excludedBoundaryBars": 0,
+        "fetchedAt": "2026-11-16T10:27:41.469093+00:00",
+        "truncated": false
+      },
+      "referenceBars": 48
+    },
+    "referenceClose": 730.52
+  },
+  "currentBars": 4,
+  "higherBars": 1,
+  "profileBars": 48,
+  "provenance": "Existing numerical owner; frozen lower-source adapter, no future rows admitted. Source defaults fixed for this experiment, not inferred user preferences."
+}

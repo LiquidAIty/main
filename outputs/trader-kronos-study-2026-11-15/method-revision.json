@@ -1,0 +1,35 @@
+{
+  "version": "study-audit-v2",
+  "windowsHash": "1cef594e8d32b5c97f907d7e9e6101837a45032893a9a686e3dc9d93aac46372",
+  "owners": {
+    "trading_forecast.py": {
+      "original": "99b8df8733decafb0561e6517e77e9f90293e6249f894da245e93078985683ee",
+      "current": "c2497f516ad55518702d9d525e874c3a260829b1b88f43ee94bb3aa2d43523d4",
+      "reviewedOriginalReconstruction": true
+    },
+    "trading_forecast_validation.py": {
+      "original": "1955ae0556efac28810c3281c30167a89e60736289b5c5e8f80d149d28b960e8",
+      "current": "3037a4a4b5605a132a3763eccea65a75b488a94b216c525d9af53af2345c3e53",
+      "reviewedOriginalReconstruction": true
+    },
+    "trading_chart_context.py": {
+      "original": "b4f9f2b02e03d73d68abc5cdfd20a35a461252d3715488489cbb65729477bc35",
+      "current": "b4f9f2b02e03d73d68abc5cdfd20a35a461252d3715488489cbb65729477bc35",
+      "reviewedOriginalReconstruction": true
+    },
+    "trading_statistics.py": {
+      "original": "ba591c0f89ac62f3e5817f468ff054a5ff1f90fe8674757dd291afeb683e2356",
+      "current": "ba591c0f89ac62f3e5817f468ff054a5ff1f90fe8674757dd291afeb683e2356",
+      "reviewedOriginalReconstruction": true
+    }
+  },
+  "changes": "Study-only read context and saved replay cutoff recheck. Removing exactly those additions in memory reproduces each original owner SHA256. Neither changes raw inference or study metrics. Ranking now weights seed clusters equally and includes unavailable scheduled outcomes.",
+  "legacyProvenance": "Initial trials did not record this revision. Their original checkpoint, exact frozen model inputs and targets are individually verified; no retrospective claim of a pre-inference function hash.",
+  "helperHashes": {
+    "measurements": "236ab5107b539cb23faf5d2c812da641d6fab22ae7690f57cab82cc021c55afd",
+    "validity": "5e22ede2da8f332154e70529e205c09ab8997b1a39e554c254c64ce0a30c7cc2",
+    "events": "a33fa89457885e88e3aec2a0815c611550b08f5ebba7afe5cd4d4c20100eb882",
+    "frozen_outcome": "1a926899d4b09e2ebbb265a99321af836f409eed8d2285e086efc140e953c4d5",
+    "rank_trials": "e3e6d946b805047fa11329cce04ee65483a9367bf9c813fe9b47df262915c7ac"
+  }
+}

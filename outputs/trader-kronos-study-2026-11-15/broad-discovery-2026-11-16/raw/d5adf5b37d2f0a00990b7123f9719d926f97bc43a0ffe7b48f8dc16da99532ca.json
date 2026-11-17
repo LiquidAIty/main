@@ -1,0 +1,76 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "f305b64cac628479dfb088ec591fa58a847ea8dc79fc60597efa9730e09f41f3",
+  "candidate": "kronos-small-barrier-sample_distribution-zero_shot",
+  "tf": "1Hour",
+  "symbol": "RDW",
+  "window": "1Hour-07",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-09-30T16:00:00+00:00",
+  "prediction": [
+    0.0,
+    0.14285714285714285,
+    0.8571428571428571
+  ],
+  "actual": 2,
+  "baseline": [
+    0.2890664003994009,
+    0.2760858711932102,
+    0.4348477284073889
+  ],
+  "loss": 0.040816326530612256,
+  "baselineLoss": 0.47917988219866914,
+  "policyMatchedBaseline": [
+    0.27542053728345467,
+    0.2903171813540882,
+    0.4342622813624571
+  ],
+  "task": "barrier",
+  "method": "kronos-small",
+  "inputs": "sample_distribution",
+  "policy": "zero_shot",
+  "trainingCount": 5973,
+  "latestTrainingTarget": 1790784000.0,
+  "labelEnd": 1790949600.0,
+  "targetTimestamps": [
+    "2026-09-30T16:00:00+00:00",
+    "2026-09-30T17:00:00+00:00",
+    "2026-09-30T18:00:00+00:00",
+    "2026-09-30T19:00:00+00:00",
+    "2026-10-01T13:00:00+00:00",
+    "2026-10-01T14:00:00+00:00",
+    "2026-10-01T15:00:00+00:00",
+    "2026-10-01T16:00:00+00:00",
+    "2026-10-01T17:00:00+00:00",
+    "2026-10-01T18:00:00+00:00",
+    "2026-10-01T19:00:00+00:00",
+    "2026-10-02T13:00:00+00:00"
+  ],
+  "origin": 10.81,
+  "sigma": 0.01637070358053944,
+  "threshold": 0.014177445178572024,
+  "momentum": -0.053141723749332806,
+  "detail": {
+    "cached": true,
+    "source": "C:\\Projects\\LiquidAIty\\main\\outputs\\trader-kronos-study-2026-11-15\\trials\\48719d4f62c3f53f3b947f324dd6ef260f028333a1e0c30c1afd790bca3e984f.json",
+    "prefixOfLongerForecast": false,
+    "modelRevision": "901c26c1332695a2a8f243eb2f37243a37bea320",
+    "aggregation": "arithmetic_mean_of_samples",
+    "quality": {
+      "status": "unavailable",
+      "validPaths": 7,
+      "requestedPaths": 10,
+      "validPathFraction": 0.7,
+      "reason": "Only 7/10 requested paths passed existing validity; at least 75% and existing cohort quality are required."
+    },
+    "retainedValidPaths": 7,
+    "storedTotalPaths": 10
+  },
+  "warnings": [],
+  "processRssMiB": 407.96484375,
+  "seconds": 0.04498740000417456
+}

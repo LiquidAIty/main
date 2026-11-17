@@ -1,0 +1,79 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "069c70117b8d7cb6d29249ba111b4903cf1114316c495acd052b345cc85a578c",
+  "candidate": "logistic-reversal-candle-pooled",
+  "tf": "1Week",
+  "symbol": "JNJ",
+  "window": "1Week-04",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-12-13T20:00:00-05:00",
+  "prediction": [
+    0.38815964657572377,
+    0.6118403534242762
+  ],
+  "actual": 0,
+  "baseline": [
+    0.5124223602484472,
+    0.48757763975155277
+  ],
+  "loss": 0.7486972361566865,
+  "baselineLoss": 0.47546390957138995,
+  "policyMatchedBaseline": [
+    0.5864461045891142,
+    0.41355389541088583
+  ],
+  "task": "reversal",
+  "method": "logistic",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 936,
+  "latestTrainingTarget": 1734138000.0,
+  "labelEnd": 1737162000.0,
+  "targetTimestamps": [
+    "2024-12-16T05:00:00+00:00",
+    "2024-12-23T05:00:00+00:00",
+    "2024-12-30T05:00:00+00:00",
+    "2025-01-06T05:00:00+00:00",
+    "2025-01-13T05:00:00+00:00"
+  ],
+  "origin": 146.585,
+  "sigma": 0.021585481291725578,
+  "threshold": 0.012066650873837091,
+  "momentum": -0.05987593023535392,
+  "detail": {
+    "implementation": "logistic",
+    "trainingRows": 936,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 549,
+      "1": 387
+    },
+    "parameters": {
+      "C": 1,
+      "class_weight": null,
+      "dual": false,
+      "fit_intercept": true,
+      "intercept_scaling": 1,
+      "l1_ratio": null,
+      "max_iter": 300,
+      "multi_class": "deprecated",
+      "n_jobs": null,
+      "penalty": "l2",
+      "random_state": 443,
+      "solver": "lbfgs",
+      "tol": 0.0001,
+      "verbose": 0,
+      "warm_start": false
+    },
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 307.74609375,
+  "seconds": 0.033293200001935475
+}

@@ -1,0 +1,83 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "fc7f2582e029bb3d82691e4fa27a4c653b14dbca8187e6912768493cebd7b384",
+  "candidate": "logistic-direction-returns-single",
+  "tf": "1Week",
+  "symbol": "AAPL",
+  "window": "1Week-09",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2025-06-06T20:00:00-04:00",
+  "prediction": [
+    0.2620083547312666,
+    0.03235533474026459,
+    0.7056363105284689
+  ],
+  "actual": 2,
+  "baseline": [
+    0.38337801608579086,
+    0.16353887399463807,
+    0.45308310991957107
+  ],
+  "loss": 0.15634522731443182,
+  "baselineLoss": 0.47284175118055893,
+  "policyMatchedBaseline": [
+    0.38337801608579086,
+    0.16353887399463807,
+    0.45308310991957107
+  ],
+  "task": "direction",
+  "method": "logistic",
+  "inputs": "returns",
+  "policy": "single",
+  "trainingCount": 185,
+  "latestTrainingTarget": 1749254400.0,
+  "labelEnd": 1752278400.0,
+  "targetTimestamps": [
+    "2025-06-09T04:00:00+00:00",
+    "2025-06-16T04:00:00+00:00",
+    "2025-06-23T04:00:00+00:00",
+    "2025-06-30T04:00:00+00:00",
+    "2025-07-07T04:00:00+00:00"
+  ],
+  "origin": 203.96,
+  "sigma": 0.0413660292767878,
+  "threshold": 0.023124313355535997,
+  "momentum": -0.006597135857718005,
+  "detail": {
+    "implementation": "logistic",
+    "trainingRows": 185,
+    "features": 11,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 71,
+      "1": 30,
+      "2": 84
+    },
+    "parameters": {
+      "C": 1,
+      "class_weight": null,
+      "dual": false,
+      "fit_intercept": true,
+      "intercept_scaling": 1,
+      "l1_ratio": null,
+      "max_iter": 300,
+      "multi_class": "deprecated",
+      "n_jobs": null,
+      "penalty": "l2",
+      "random_state": 443,
+      "solver": "lbfgs",
+      "tol": 0.0001,
+      "verbose": 0,
+      "warm_start": false
+    },
+    "fitReused": false
+  },
+  "warnings": [],
+  "processRssMiB": 307.578125,
+  "seconds": 0.06337059999350458
+}

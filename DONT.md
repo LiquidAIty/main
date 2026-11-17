@@ -222,9 +222,10 @@ is separate and must not be removed as a side effect of deleting the rejected la
 7. A missing/expired credential is an exact authentication problem to report. Hermes can use supported
    configured credentials/OAuth; it does not magically mint LiquidAIty's custom bearer or extend its
    expiry. Do not resurrect automatic provisioning or weaken authorization to conceal that limitation.
-   The owner's later explicit saved-Card **Connect app tools** operation is the sole approved setup
-   exception: authenticated, revision-bound, user-invoked, and limited to that Card's profile. It must
-   never run on Project open, Card movement, ordinary save, Send, a timer, or a refresh loop.
+   The Project stack uses one shared internal credential; profile identity and saved tool grants
+   remain separate request context. The per-Card **Connect app tools** issuer is rejected too.
+   Do not mint or copy separate credentials on Project open, Card creation, ordinary save, Send,
+   a timer, or a refresh loop. The public GPT plugin retains its separate established OAuth contract.
 8. Remove exclusive callers, imports, mounts, types, tests and stale normative documentation with a
    rejected path. Preserve live authorization and unrelated working behavior. No replacement is implied.
 

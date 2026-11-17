@@ -1,0 +1,154 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "1edde9cd77f07da417fe68357f3bfb7c4694cafe10fa2adc90d18da861eb74cf",
+  "candidate": "analogue-return-market-pooled",
+  "tf": "1Hour",
+  "symbol": "SPY",
+  "window": "1Hour-01",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-09-16T14:00:00+00:00",
+  "prediction": 0.0030165014741399135,
+  "actual": 0.002902797785247549,
+  "baseline": 0.00157502782944966,
+  "loss": 0.00011370368889236432,
+  "baselineLoss": 0.0013277699557978893,
+  "policyMatchedBaseline": 0.0019513824856095187,
+  "task": "return",
+  "method": "analogue",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 5406,
+  "latestTrainingTarget": 1789567200.0,
+  "labelEnd": 1789671600.0,
+  "targetTimestamps": [
+    "2026-09-16T14:00:00+00:00",
+    "2026-09-16T15:00:00+00:00",
+    "2026-09-16T16:00:00+00:00",
+    "2026-09-16T17:00:00+00:00",
+    "2026-09-16T18:00:00+00:00",
+    "2026-09-16T19:00:00+00:00",
+    "2026-09-17T13:00:00+00:00",
+    "2026-09-17T14:00:00+00:00",
+    "2026-09-17T15:00:00+00:00",
+    "2026-09-17T16:00:00+00:00",
+    "2026-09-17T17:00:00+00:00",
+    "2026-09-17T18:00:00+00:00"
+  ],
+  "origin": 760.23,
+  "sigma": 0.002601686166637753,
+  "threshold": 0.0022531263129828482,
+  "momentum": -0.0020105263705839393,
+  "detail": {
+    "implementation": "scipy cdist past-only kNN",
+    "donors": [
+      {
+        "symbol": "SPY",
+        "origin": 1779285600.0,
+        "labelEnd": 1779390000.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1782313200.0,
+        "labelEnd": 1782417600.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1783605600.0,
+        "labelEnd": 1783710000.0
+      },
+      {
+        "symbol": "AAPL",
+        "origin": 1776866400.0,
+        "labelEnd": 1776970800.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1784646000.0,
+        "labelEnd": 1784750400.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1774458000.0,
+        "labelEnd": 1774623600.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1787666400.0,
+        "labelEnd": 1787770800.0
+      },
+      {
+        "symbol": "AAPL",
+        "origin": 1780592400.0,
+        "labelEnd": 1780930800.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1784037600.0,
+        "labelEnd": 1784142000.0
+      },
+      {
+        "symbol": "AAPL",
+        "origin": 1779289200.0,
+        "labelEnd": 1779393600.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1785250800.0,
+        "labelEnd": 1785355200.0
+      },
+      {
+        "symbol": "JNJ",
+        "origin": 1777989600.0,
+        "labelEnd": 1778094000.0
+      },
+      {
+        "symbol": "JPM",
+        "origin": 1773410400.0,
+        "labelEnd": 1773687600.0
+      },
+      {
+        "symbol": "JPM",
+        "origin": 1774882800.0,
+        "labelEnd": 1774987200.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1773669600.0,
+        "labelEnd": 1773774000.0
+      },
+      {
+        "symbol": "AAPL",
+        "origin": 1773756000.0,
+        "labelEnd": 1773860400.0
+      },
+      {
+        "symbol": "AAPL",
+        "origin": 1787677200.0,
+        "labelEnd": 1787842800.0
+      },
+      {
+        "symbol": "JPM",
+        "origin": 1787673600.0,
+        "labelEnd": 1787839200.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1777485600.0,
+        "labelEnd": 1777651200.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1778684400.0,
+        "labelEnd": 1778788800.0
+      }
+    ],
+    "queryPatternStart": 1788292800.0
+  },
+  "warnings": [],
+  "processRssMiB": 229.15234375,
+  "seconds": 0.1345346000016434
+}

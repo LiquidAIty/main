@@ -1,0 +1,11 @@
+﻿candidate,timeframe,horizon,stage,scheduled,attempted,notAttempted,outputs,coverage,marketDateClusters,baselineLoss,meanLoss,pairedImprovement,seconds,confirmation
+analogue-time_event-shape-single,1Day,12,A,24,0,24,0,0.0,0,,,,0,not evaluated
+analogue-time_event-shape-single,1Hour,12,A,24,1,23,1,0.041666666666666664,1,0.07657059221820782,0.09937499999999999,-0.02280440778179217,0.046162300001014955,not evaluated
+analogue-time_event-shape-single,1Week,5,A,24,1,23,1,0.041666666666666664,1,0.606268727705113,0.6555555555555557,-0.049286827850442694,0.019378000011784025,not evaluated
+analogue-time_event-shape-single,2Hour,12,A,24,0,24,0,0.0,0,,,,0,not evaluated
+analogue-time_event-shape-single,4Hour,18,A,24,0,24,0,0.0,0,,,,0,not evaluated
+logistic-time_event-candle-pooled,1Day,12,A,24,24,0,24,1.0,4,0.15711200297928463,0.15542176019131174,0.0016902427879728608,93.05036080001446,not evaluated
+logistic-time_event-candle-pooled,1Hour,12,A,24,24,0,24,1.0,4,0.13505558526381004,0.1327071338141584,0.0023484514496516394,57.727159400034,not evaluated
+logistic-time_event-candle-pooled,1Week,5,A,24,24,0,24,1.0,4,0.273233830319695,0.2635181154297874,0.009715714889907573,4.8953848999371985,not evaluated
+logistic-time_event-candle-pooled,2Hour,12,A,24,24,0,24,1.0,4,0.16683132079550914,0.15225983205944035,0.014571488736068772,62.20204470001045,not evaluated
+logistic-time_event-candle-pooled,4Hour,18,A,24,24,0,24,1.0,4,0.1642861949903973,0.18394052445411965,-0.01965432946372238,95.79275209998013,not evaluated

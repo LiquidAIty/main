@@ -1,0 +1,17 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "fdcd3de8ef9fe5146acf71ddf900634be038e485ca815d0cda1d3c7bb5ee0f23",
+  "candidate": "frozen_inversion-direction-oos_predictions-pooled",
+  "tf": "1Hour",
+  "symbol": "SPY",
+  "window": "1Hour-01",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "failed",
+  "stage": "A",
+  "cutoff": "2026-09-16T14:00:00+00:00",
+  "reason": "ValueError: missing_current_component_forecasts",
+  "traceback": "Traceback (most recent call last):\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery.py\", line 309, in evaluate\n    warnings.simplefilter('always');prediction,detail=module.predict(candidate,training,safequery,h,seed,ablation,CONTROL,asof)\n                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery-models.py\", line 300, in predict\n    if m in ['equal','shrinkage','stack','bias','regime_combo','frozen_inversion']:return combination(c,q,h,control)\n                                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery-models.py\", line 327, in combination\n    if len(current)!=1:raise ValueError('missing_current_component_forecasts')\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nValueError: missing_current_component_forecasts\n",
+  "seconds": 2.459721499995794
+}

@@ -1,0 +1,22 @@
+{
+  "candidateSpecifications": 100,
+  "additionalDirectRankingSpecifications": 1,
+  "candidatesWithReceipts": 91,
+  "successfulCandidates": 75,
+  "receiptCount": 5966,
+  "scheduledMainOpportunities": 12000,
+  "notAttemptedMainOpportunities": 6034,
+  "directRankingReceipts": 16,
+  "directRankingDateWindows": 4,
+  "statuses": {
+    "ok": 5615,
+    "failed": 351
+  },
+  "uniqueScheduledSymbolWindows": 120,
+  "uniqueTimeframeDateWindows": 20,
+  "successfulUncachedComputationReceipts": 2416,
+  "seeds": [
+    443
+  ],
+  "cachedEvaluations": 874
+}

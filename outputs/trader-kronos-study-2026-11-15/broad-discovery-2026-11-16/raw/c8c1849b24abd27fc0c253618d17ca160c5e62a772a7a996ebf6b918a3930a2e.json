@@ -1,0 +1,75 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "8b8196d36df08a15ee444bbf59fb4244d44895eb626a7a09cc81a2d7962f1407",
+  "candidate": "lightgbm-tail-market-pooled",
+  "tf": "1Week",
+  "symbol": "AAPL",
+  "window": "1Week-04",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-12-13T20:00:00-05:00",
+  "prediction": [
+    0.9666209923560727,
+    0.03337900764392724
+  ],
+  "actual": 1,
+  "baseline": [
+    0.8726708074534162,
+    0.12732919254658384
+  ],
+  "loss": 1.8687122857268776,
+  "baselineLoss": 1.5231086763627948,
+  "policyMatchedBaseline": [
+    0.884204909284952,
+    0.11579509071504802
+  ],
+  "task": "tail",
+  "method": "lightgbm",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 936,
+  "latestTrainingTarget": 1734138000.0,
+  "labelEnd": 1737162000.0,
+  "targetTimestamps": [
+    "2024-12-16T05:00:00+00:00",
+    "2024-12-23T05:00:00+00:00",
+    "2024-12-30T05:00:00+00:00",
+    "2025-01-06T05:00:00+00:00",
+    "2025-01-13T05:00:00+00:00"
+  ],
+  "origin": 248.08,
+  "sigma": 0.03048586079463948,
+  "threshold": 0.01704211427235241,
+  "momentum": 0.08809665978296184,
+  "detail": {
+    "implementation": "lightgbm",
+    "trainingRows": 936,
+    "features": 30,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 828,
+      "1": 108
+    },
+    "parameters": {
+      "num_threads": 1,
+      "num_leaves": 7,
+      "min_data_in_leaf": 20,
+      "learning_rate": 0.05,
+      "seed": 443,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbosity": -1,
+      "objective": "multiclass",
+      "num_class": 2
+    },
+    "rounds": 64,
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 300.515625,
+  "seconds": 0.01532039999437984
+}

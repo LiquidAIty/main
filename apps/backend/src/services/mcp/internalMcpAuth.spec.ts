@@ -1,6 +1,6 @@
 /**
  * Entity: MCP Host
- * Relationship: Verifies loopback-only MCP transport and exact scoped issuance for catalog reads and explicitly requested saved-Card setup.
+ * Relationship: Verifies loopback-only MCP transport and shared Project-stack issuance without per-profile credentials.
  * Entity: Credentials
  * Relationship: This file verifies missing, short, or foreign internal process secrets are rejected without weakening timing-safe comparison.
  * Entity: Authentication
@@ -47,18 +47,26 @@ describe('internal MCP catalog authentication', () => {
     expect(() => createInternalMcpBearer({ kind: 'unknown' } as any, env))
       .toThrow('internal_mcp_principal_kind_invalid');
     expect(() => createInternalMcpBearer({ kind: 'card-runtime' } as any, env))
-      .toThrow('internal_mcp_card_principal_invalid');
+      .toThrow('internal_mcp_principal_kind_invalid');
   });
 
-  it('binds a Card credential to the exact owner, Project, deck and stable profile without embedding grants', () => {
+  it('refuses the removed per-profile credential scheme even with complete Card fields', () => {
     const principal = { kind: 'card-runtime' as const, ownerUserId: 'owner',
       projectId: 'project', deckId: 'deck', profile: 'research' };
-    const claims = verifyBearer(createInternalMcpBearer(principal, env, 1000));
-    expect(claims.principal).toEqual(principal);
-    expect(claims).not.toHaveProperty('exp');
-    for (const bad of [ { ...principal, profile: '../main' }, { ...principal, ownerUserId: '' },
-      { ...principal, projectId: ' project' }, { ...principal, grantedTools: ['*'] } ]) {
-      expect(() => createInternalMcpBearer(bad as any, env)).toThrow('internal_mcp_card_principal_invalid');
+    expect(() => createInternalMcpBearer(principal as any, env, 1000)).toThrow('internal_mcp_principal_kind_invalid');
+  });
+
+  it('signs one Project-stack scope without a profile or embedded grants', () => {
+    const principal = { kind: 'project-runtime' as const, ownerUserId: 'owner',
+      projectId: 'project', deckId: 'deck' };
+    expect(verifyBearer(createInternalMcpBearer(principal, env, 1000)).principal).toEqual(principal);
+    for (const extra of [{ profile: 'main' }, { grantedTools: ['calculator'] }]) {
+      expect(() => createInternalMcpBearer({ ...principal, ...extra } as any, env))
+        .toThrow('internal_mcp_project_scope_invalid');
+    }
+    for (const field of ['ownerUserId', 'projectId', 'deckId']) {
+      expect(() => createInternalMcpBearer({ ...principal, [field]: '' }, env))
+        .toThrow('internal_mcp_project_scope_invalid');
     }
   });
 

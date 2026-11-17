@@ -1,0 +1,79 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "3d2034198efa716a15583d03d7191db6a60f71a3568e48575da0d9c6852d5f8b",
+  "candidate": "lightgbm-direction-market-pooled",
+  "tf": "1Week",
+  "symbol": "SPY",
+  "window": "1Week-04",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-12-13T20:00:00-05:00",
+  "prediction": [
+    0.15154436373006397,
+    0.14276225830609807,
+    0.7056933779638379
+  ],
+  "actual": 0,
+  "baseline": [
+    0.3065015479876161,
+    0.15170278637770898,
+    0.541795665634675
+  ],
+  "loss": 1.2382611728168913,
+  "baselineLoss": 0.7974963816388541,
+  "policyMatchedBaseline": [
+    0.3525333333333333,
+    0.19466666666666665,
+    0.4528
+  ],
+  "task": "direction",
+  "method": "lightgbm",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 936,
+  "latestTrainingTarget": 1734138000.0,
+  "labelEnd": 1737162000.0,
+  "targetTimestamps": [
+    "2024-12-16T05:00:00+00:00",
+    "2024-12-23T05:00:00+00:00",
+    "2024-12-30T05:00:00+00:00",
+    "2025-01-06T05:00:00+00:00",
+    "2025-01-13T05:00:00+00:00"
+  ],
+  "origin": 604.26,
+  "sigma": 0.017572856582066105,
+  "threshold": 0.009823525469088606,
+  "momentum": 0.009995842099625627,
+  "detail": {
+    "implementation": "lightgbm",
+    "trainingRows": 936,
+    "features": 30,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 330,
+      "1": 182,
+      "2": 424
+    },
+    "parameters": {
+      "num_threads": 1,
+      "num_leaves": 7,
+      "min_data_in_leaf": 20,
+      "learning_rate": 0.05,
+      "seed": 443,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbosity": -1,
+      "objective": "multiclass",
+      "num_class": 3
+    },
+    "rounds": 64,
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 241.109375,
+  "seconds": 0.016895300010219216
+}

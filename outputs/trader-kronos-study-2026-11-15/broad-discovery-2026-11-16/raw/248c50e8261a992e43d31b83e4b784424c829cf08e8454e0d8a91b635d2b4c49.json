@@ -1,0 +1,69 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "1b80d1979370deb16b43721c2db79325d938cf76a20d20f9f98aa786d64bf3d1",
+  "candidate": "kronos-small-direction-sample_distribution-zero_shot",
+  "tf": "1Week",
+  "symbol": "RDW",
+  "window": "1Week-09",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2025-06-06T20:00:00-04:00",
+  "prediction": [
+    0.6875,
+    0.3125,
+    0.0
+  ],
+  "actual": 0,
+  "baseline": [
+    0.3476923076923077,
+    0.2,
+    0.4523076923076923
+  ],
+  "loss": 0.1953125,
+  "baselineLoss": 0.6700875739644969,
+  "policyMatchedBaseline": [
+    0.36367816091954025,
+    0.1871264367816092,
+    0.4491954022988506
+  ],
+  "task": "direction",
+  "method": "kronos-small",
+  "inputs": "sample_distribution",
+  "policy": "zero_shot",
+  "trainingCount": 1086,
+  "latestTrainingTarget": 1749254400.0,
+  "labelEnd": 1752278400.0,
+  "targetTimestamps": [
+    "2025-06-09T04:00:00+00:00",
+    "2025-06-16T04:00:00+00:00",
+    "2025-06-23T04:00:00+00:00",
+    "2025-06-30T04:00:00+00:00",
+    "2025-07-07T04:00:00+00:00"
+  ],
+  "origin": 18.425,
+  "sigma": 0.13704375652611048,
+  "threshold": 0.07660978887107837,
+  "momentum": 0.4151454618399144,
+  "detail": {
+    "cached": true,
+    "source": "C:\\Projects\\LiquidAIty\\main\\outputs\\trader-kronos-study-2026-11-15\\trials\\dc7927c73e90981cf141a2b8ae49069a0e3830b5b85b46f711f146449933ef34.json",
+    "prefixOfLongerForecast": false,
+    "modelRevision": "901c26c1332695a2a8f243eb2f37243a37bea320",
+    "aggregation": "arithmetic_mean_of_samples",
+    "quality": {
+      "status": "available",
+      "validPaths": 16,
+      "requestedPaths": 16,
+      "validPathFraction": 1.0,
+      "reason": null
+    },
+    "retainedValidPaths": 16,
+    "storedTotalPaths": 16
+  },
+  "warnings": [],
+  "processRssMiB": 407.875,
+  "seconds": 0.013799299995298497
+}

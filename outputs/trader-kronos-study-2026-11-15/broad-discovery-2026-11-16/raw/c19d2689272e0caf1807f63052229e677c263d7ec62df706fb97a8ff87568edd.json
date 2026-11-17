@@ -1,0 +1,79 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "b5b6eaf9630f5836586ff130ab3e7bf9acda834f0bddb8cf4c4095c5fe4d2626",
+  "candidate": "catboost-reversal-candle-pooled",
+  "tf": "2Hour",
+  "symbol": "JPM",
+  "window": "2Hour-09",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-09-24T20:00:00+00:00",
+  "prediction": [
+    0.5804896017305293,
+    0.4195103982694707
+  ],
+  "actual": 0,
+  "baseline": [
+    0.5539460539460539,
+    0.44605394605394605
+  ],
+  "loss": 0.3519779485124198,
+  "baselineLoss": 0.39792824558059325,
+  "policyMatchedBaseline": [
+    0.6083152807865356,
+    0.3916847192134644
+  ],
+  "task": "reversal",
+  "method": "catboost",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 6000,
+  "latestTrainingTarget": 1790280000.0,
+  "labelEnd": 1790712000.0,
+  "targetTimestamps": [
+    "2026-09-25T12:00:00+00:00",
+    "2026-09-25T14:00:00+00:00",
+    "2026-09-25T16:00:00+00:00",
+    "2026-09-25T18:00:00+00:00",
+    "2026-09-28T12:00:00+00:00",
+    "2026-09-28T14:00:00+00:00",
+    "2026-09-28T16:00:00+00:00",
+    "2026-09-28T18:00:00+00:00",
+    "2026-09-29T12:00:00+00:00",
+    "2026-09-29T14:00:00+00:00",
+    "2026-09-29T16:00:00+00:00",
+    "2026-09-29T18:00:00+00:00"
+  ],
+  "origin": 338.405,
+  "sigma": 0.007390558975662323,
+  "threshold": 0.00640041182109067,
+  "momentum": -0.03972862355608106,
+  "detail": {
+    "implementation": "catboost",
+    "trainingRows": 6000,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 3650,
+      "1": 2350
+    },
+    "parameters": {
+      "iterations": 64,
+      "learning_rate": 0.05,
+      "depth": 4,
+      "loss_function": "Logloss",
+      "thread_count": 1,
+      "random_seed": 443,
+      "verbose": false,
+      "allow_writing_files": false
+    },
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 328.7265625,
+  "seconds": 0.205018900000141
+}

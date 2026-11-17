@@ -1,0 +1,623 @@
+{
+  "symbol": "RDW",
+  "timeframe": "1Week",
+  "window": "1Week-00",
+  "split": "development",
+  "cutoff": "2024-07-26T20:00:00-04:00",
+  "snapshot": "1dd9461e80bf954d79850d7347b749601ef1b0649682d75e6d379889db343d4a",
+  "model": "amazon/chronos-bolt-tiny",
+  "revision": "a0e552de83495b5c28c14c71c374f3e33280b340",
+  "history": [
+    {
+      "timestamp": "2023-08-28T04:00:00Z",
+      "open": 3.195,
+      "high": 3.345,
+      "low": 3.195,
+      "close": 3.31,
+      "volume": 4202.0,
+      "availableAfter": "2023-09-01T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2023-09-04T04:00:00Z",
+      "open": 3.31,
+      "high": 3.32,
+      "low": 3.22,
+      "close": 3.225,
+      "volume": 2726.0,
+      "availableAfter": "2023-09-08T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2023-09-11T04:00:00Z",
+      "open": 3.19,
+      "high": 4.225,
+      "low": 3.08,
+      "close": 3.47,
+      "volume": 31736.0,
+      "availableAfter": "2023-09-15T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2023-09-18T04:00:00Z",
+      "open": 3.4,
+      "high": 3.67,
+      "low": 2.92,
+      "close": 2.94,
+      "volume": 76848.0,
+      "availableAfter": "2023-09-22T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2023-09-25T04:00:00Z",
+      "open": 2.86,
+      "high": 3.03,
+      "low": 2.65,
+      "close": 2.89,
+      "volume": 17781.0,
+      "availableAfter": "2023-09-29T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2023-10-02T04:00:00Z",
+      "open": 2.91,
+      "high": 2.92,
+      "low": 2.68,
+      "close": 2.855,
+      "volume": 20438.0,
+      "availableAfter": "2023-10-06T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2023-10-09T04:00:00Z",
+      "open": 2.82,
+      "high": 2.96,
+      "low": 2.61,
+      "close": 2.64,
+      "volume": 21659.0,
+      "availableAfter": "2023-10-13T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2023-10-16T04:00:00Z",
+      "open": 2.74,
+      "high": 2.945,
+      "low": 2.63,
+      "close": 2.63,
+      "volume": 11325.0,
+      "availableAfter": "2023-10-20T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2023-10-23T04:00:00Z",
+      "open": 2.62,
+      "high": 2.86,
+      "low": 2.59,
+      "close": 2.61,
+      "volume": 7568.0,
+      "availableAfter": "2023-10-27T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2023-10-30T04:00:00Z",
+      "open": 2.61,
+      "high": 2.95,
+      "low": 2.61,
+      "close": 2.92,
+      "volume": 5760.0,
+      "availableAfter": "2023-11-03T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2023-11-06T05:00:00Z",
+      "open": 2.96,
+      "high": 2.96,
+      "low": 2.4,
+      "close": 2.46,
+      "volume": 18082.0,
+      "availableAfter": "2023-11-10T20:00:00-05:00"
+    },
+    {
+      "timestamp": "2023-11-13T05:00:00Z",
+      "open": 2.4,
+      "high": 2.69,
+      "low": 2.4,
+      "close": 2.46,
+      "volume": 30202.0,
+      "availableAfter": "2023-11-17T20:00:00-05:00"
+    },
+    {
+      "timestamp": "2023-11-20T05:00:00Z",
+      "open": 2.43,
+      "high": 2.58,
+      "low": 2.43,
+      "close": 2.525,
+      "volume": 11012.0,
+      "availableAfter": "2023-11-24T20:00:00-05:00"
+    },
+    {
+      "timestamp": "2023-11-27T05:00:00Z",
+      "open": 2.52,
+      "high": 2.68,
+      "low": 2.51,
+      "close": 2.68,
+      "volume": 16400.0,
+      "availableAfter": "2023-12-01T20:00:00-05:00"
+    },
+    {
+      "timestamp": "2023-12-04T05:00:00Z",
+      "open": 2.68,
+      "high": 3.02,
+      "low": 2.65,
+      "close": 3.0,
+      "volume": 20354.0,
+      "availableAfter": "2023-12-08T20:00:00-05:00"
+    },
+    {
+      "timestamp": "2023-12-11T05:00:00Z",
+      "open": 3.005,
+      "high": 3.08,
+      "low": 2.695,
+      "close": 2.76,
+      "volume": 12302.0,
+      "availableAfter": "2023-12-15T20:00:00-05:00"
+    },
+    {
+      "timestamp": "2023-12-18T05:00:00Z",
+      "open": 2.88,
+      "high": 3.26,
+      "low": 2.74,
+      "close": 2.935,
+      "volume": 5729.0,
+      "availableAfter": "2023-12-22T20:00:00-05:00"
+    },
+    {
+      "timestamp": "2023-12-25T05:00:00Z",
+      "open": 2.9,
+      "high": 3.065,
+      "low": 2.76,
+      "close": 2.83,
+      "volume": 11161.0,
+      "availableAfter": "2023-12-29T20:00:00-05:00"
+    },
+    {
+      "timestamp": "2024-01-01T05:00:00Z",
+      "open": 2.84,
+      "high": 3.12,
+      "low": 2.84,
+      "close": 2.95,
+      "volume": 8435.0,
+      "availableAfter": "2024-01-05T20:00:00-05:00"
+    },
+    {
+      "timestamp": "2024-01-08T05:00:00Z",
+      "open": 2.975,
+      "high": 3.11,
+      "low": 2.9,
+      "close": 2.9,
+      "volume": 4709.0,
+      "availableAfter": "2024-01-12T20:00:00-05:00"
+    },
+    {
+      "timestamp": "2024-01-15T05:00:00Z",
+      "open": 2.8,
+      "high": 2.86,
+      "low": 2.68,
+      "close": 2.76,
+      "volume": 6850.0,
+      "availableAfter": "2024-01-19T20:00:00-05:00"
+    },
+    {
+      "timestamp": "2024-01-22T05:00:00Z",
+      "open": 2.87,
+      "high": 2.985,
+      "low": 2.82,
+      "close": 2.86,
+      "volume": 19105.0,
+      "availableAfter": "2024-01-26T20:00:00-05:00"
+    },
+    {
+      "timestamp": "2024-01-29T05:00:00Z",
+      "open": 2.85,
+      "high": 3.02,
+      "low": 2.79,
+      "close": 2.91,
+      "volume": 10345.0,
+      "availableAfter": "2024-02-02T20:00:00-05:00"
+    },
+    {
+      "timestamp": "2024-02-05T05:00:00Z",
+      "open": 2.88,
+      "high": 3.11,
+      "low": 2.88,
+      "close": 3.05,
+      "volume": 10439.0,
+      "availableAfter": "2024-02-09T20:00:00-05:00"
+    },
+    {
+      "timestamp": "2024-02-12T05:00:00Z",
+      "open": 3.16,
+      "high": 3.16,
+      "low": 2.915,
+      "close": 3.005,
+      "volume": 12341.0,
+      "availableAfter": "2024-02-16T20:00:00-05:00"
+    },
+    {
+      "timestamp": "2024-02-19T05:00:00Z",
+      "open": 2.915,
+      "high": 3.12,
+      "low": 2.89,
+      "close": 3.03,
+      "volume": 11051.0,
+      "availableAfter": "2024-02-23T20:00:00-05:00"
+    },
+    {
+      "timestamp": "2024-02-26T05:00:00Z",
+      "open": 3.1,
+      "high": 3.42,
+      "low": 3.055,
+      "close": 3.055,
+      "volume": 8329.0,
+      "availableAfter": "2024-03-01T20:00:00-05:00"
+    },
+    {
+      "timestamp": "2024-03-04T05:00:00Z",
+      "open": 2.99,
+      "high": 3.15,
+      "low": 2.95,
+      "close": 3.02,
+      "volume": 7752.0,
+      "availableAfter": "2024-03-08T20:00:00-05:00"
+    },
+    {
+      "timestamp": "2024-03-11T04:00:00Z",
+      "open": 3.065,
+      "high": 3.35,
+      "low": 3.035,
+      "close": 3.335,
+      "volume": 12642.0,
+      "availableAfter": "2024-03-15T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-03-18T04:00:00Z",
+      "open": 3.39,
+      "high": 4.48,
+      "low": 3.39,
+      "close": 4.48,
+      "volume": 31512.0,
+      "availableAfter": "2024-03-22T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-03-25T04:00:00Z",
+      "open": 4.64,
+      "high": 4.71,
+      "low": 4.13,
+      "close": 4.38,
+      "volume": 46745.0,
+      "availableAfter": "2024-03-28T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-04-01T04:00:00Z",
+      "open": 4.315,
+      "high": 4.43,
+      "low": 4.235,
+      "close": 4.36,
+      "volume": 12262.0,
+      "availableAfter": "2024-04-05T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-04-08T04:00:00Z",
+      "open": 4.36,
+      "high": 4.45,
+      "low": 3.75,
+      "close": 3.87,
+      "volume": 21783.0,
+      "availableAfter": "2024-04-12T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-04-15T04:00:00Z",
+      "open": 3.825,
+      "high": 3.825,
+      "low": 3.425,
+      "close": 3.53,
+      "volume": 7744.0,
+      "availableAfter": "2024-04-19T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-04-22T04:00:00Z",
+      "open": 3.555,
+      "high": 3.97,
+      "low": 3.555,
+      "close": 3.97,
+      "volume": 12587.0,
+      "availableAfter": "2024-04-26T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-04-29T04:00:00Z",
+      "open": 3.98,
+      "high": 4.195,
+      "low": 3.78,
+      "close": 4.19,
+      "volume": 10643.0,
+      "availableAfter": "2024-05-03T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-05-06T04:00:00Z",
+      "open": 4.16,
+      "high": 4.665,
+      "low": 4.035,
+      "close": 4.66,
+      "volume": 13170.0,
+      "availableAfter": "2024-05-10T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-05-13T04:00:00Z",
+      "open": 4.89,
+      "high": 5.07,
+      "low": 4.8,
+      "close": 4.87,
+      "volume": 26744.0,
+      "availableAfter": "2024-05-17T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-05-20T04:00:00Z",
+      "open": 4.85,
+      "high": 5.085,
+      "low": 4.73,
+      "close": 5.03,
+      "volume": 24541.0,
+      "availableAfter": "2024-05-24T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-05-27T04:00:00Z",
+      "open": 5.04,
+      "high": 5.29,
+      "low": 5.015,
+      "close": 5.13,
+      "volume": 52428.0,
+      "availableAfter": "2024-05-31T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-06-03T04:00:00Z",
+      "open": 5.19,
+      "high": 5.42,
+      "low": 4.85,
+      "close": 5.255,
+      "volume": 25113.0,
+      "availableAfter": "2024-06-07T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-06-10T04:00:00Z",
+      "open": 5.44,
+      "high": 6.99,
+      "low": 5.43,
+      "close": 6.11,
+      "volume": 59029.0,
+      "availableAfter": "2024-06-14T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-06-17T04:00:00Z",
+      "open": 5.98,
+      "high": 6.25,
+      "low": 5.685,
+      "close": 5.79,
+      "volume": 20889.0,
+      "availableAfter": "2024-06-21T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-06-24T04:00:00Z",
+      "open": 6.23,
+      "high": 7.35,
+      "low": 6.23,
+      "close": 7.14,
+      "volume": 83445.0,
+      "availableAfter": "2024-06-28T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-07-01T04:00:00Z",
+      "open": 7.04,
+      "high": 7.155,
+      "low": 6.715,
+      "close": 6.85,
+      "volume": 38578.0,
+      "availableAfter": "2024-07-05T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-07-08T04:00:00Z",
+      "open": 6.87,
+      "high": 7.735,
+      "low": 6.87,
+      "close": 7.73,
+      "volume": 66578.0,
+      "availableAfter": "2024-07-12T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-07-15T04:00:00Z",
+      "open": 7.85,
+      "high": 8.18,
+      "low": 6.91,
+      "close": 6.96,
+      "volume": 71551.0,
+      "availableAfter": "2024-07-19T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-07-22T04:00:00Z",
+      "open": 6.955,
+      "high": 7.335,
+      "low": 6.71,
+      "close": 7.21,
+      "volume": 32539.0,
+      "availableAfter": "2024-07-26T20:00:00-04:00"
+    }
+  ],
+  "horizon": 5,
+  "targets": [
+    "2024-07-29T04:00:00+00:00",
+    "2024-08-05T04:00:00+00:00",
+    "2024-08-12T04:00:00+00:00",
+    "2024-08-19T04:00:00+00:00",
+    "2024-08-26T04:00:00+00:00"
+  ],
+  "status": "available",
+  "reason": null,
+  "pointStatistic": "median",
+  "coldLoadSeconds": 33.84377279999899,
+  "outcome": {
+    "status": "available",
+    "actualDirection": -1,
+    "trendBaselineDirection": 1,
+    "trendBaselineCorrect": false
+  },
+  "seconds": 0.2156396999998833,
+  "quantileLevels": [
+    0.1,
+    0.2,
+    0.3,
+    0.4,
+    0.5,
+    0.6,
+    0.7,
+    0.8,
+    0.9
+  ],
+  "quantiles": [
+    [
+      6.059632301330566,
+      5.828433036804199,
+      5.661349296569824,
+      5.505021095275879,
+      5.346149444580078
+    ],
+    [
+      6.446401596069336,
+      6.321783065795898,
+      6.223118782043457,
+      6.107141494750977,
+      5.9937872886657715
+    ],
+    [
+      6.708774566650391,
+      6.646385669708252,
+      6.595289707183838,
+      6.514538764953613,
+      6.437574863433838
+    ],
+    [
+      6.90899658203125,
+      6.896605968475342,
+      6.891918659210205,
+      6.852840900421143,
+      6.803593635559082
+    ],
+    [
+      7.080069541931152,
+      7.116754055023193,
+      7.159449577331543,
+      7.1523637771606445,
+      7.143838882446289
+    ],
+    [
+      7.248598098754883,
+      7.339797019958496,
+      7.418123245239258,
+      7.4532880783081055,
+      7.478905200958252
+    ],
+    [
+      7.434983253479004,
+      7.583780288696289,
+      7.714560508728027,
+      7.7937235832214355,
+      7.86417293548584
+    ],
+    [
+      7.700884819030762,
+      7.923030853271484,
+      8.116462707519531,
+      8.255048751831055,
+      8.382527351379395
+    ],
+    [
+      8.2149658203125,
+      8.61172103881836,
+      8.93470287322998,
+      9.17670726776123,
+      9.411591529846191
+    ]
+  ],
+  "actual": [
+    {
+      "timestamp": "2024-07-29T04:00:00Z",
+      "open": 7.29,
+      "high": 7.29,
+      "low": 6.12,
+      "close": 6.28,
+      "volume": 45051.0,
+      "availableAfter": "2024-08-02T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-08-05T04:00:00Z",
+      "open": 5.5,
+      "high": 6.255,
+      "low": 4.88,
+      "close": 5.39,
+      "volume": 58773.0,
+      "availableAfter": "2024-08-09T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-08-12T04:00:00Z",
+      "open": 5.365,
+      "high": 6.84,
+      "low": 5.29,
+      "close": 6.76,
+      "volume": 47205.0,
+      "availableAfter": "2024-08-16T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-08-19T04:00:00Z",
+      "open": 6.87,
+      "high": 7.0,
+      "low": 6.24,
+      "close": 6.73,
+      "volume": 40135.0,
+      "availableAfter": "2024-08-23T20:00:00-04:00"
+    },
+    {
+      "timestamp": "2024-08-26T04:00:00Z",
+      "open": 6.715,
+      "high": 6.985,
+      "low": 6.48,
+      "close": 6.74,
+      "volume": 33953.0,
+      "availableAfter": "2024-08-30T20:00:00-04:00"
+    }
+  ],
+  "quality": {
+    "finite": true,
+    "positive": true,
+    "orderedQuantiles": true
+  },
+  "median": [
+    7.080069541931152,
+    7.116754055023193,
+    7.159449577331543,
+    7.1523637771606445,
+    7.143838882446289
+  ],
+  "metrics": {
+    "priceMae": 0.7504951667785644,
+    "terminalReturnPercent": -0.9176299244620045,
+    "actualReturnPercent": -6.518723994452147,
+    "terminalReturnError": 5.601094069990142,
+    "terminalDirectionCorrect": true,
+    "directionMatches": 2,
+    "comparableDirections": 4,
+    "excludedFlatSteps": 1,
+    "bars": 5,
+    "directionFitFraction": 0.5,
+    "unchangedCloseMae": 0.8299999999999998,
+    "absoluteImprovementFraction": 0.09578895568847645,
+    "actualDirection": -1,
+    "predictedDirection": -1,
+    "priceMatches": 4,
+    "priceMatchFraction": 0.8,
+    "priceMatchBasis": "actual_low_high_plus_frozen_ATR_allowance",
+    "priceTolerance": 0.3232111582510071,
+    "flatTolerance": 0.01,
+    "baselinePass": true,
+    "curveIC": 0.5500471821950687,
+    "curvePass": true,
+    "fitPass": true
+  }
+}

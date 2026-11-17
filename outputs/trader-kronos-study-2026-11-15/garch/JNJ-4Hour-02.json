@@ -1,0 +1,15 @@
+{
+  "symbol": "JNJ",
+  "timeframe": "4Hour",
+  "window": "4Hour-02",
+  "split": "development",
+  "cutoff": "2026-03-19T20:00:00+00:00",
+  "status": "unavailable",
+  "historyReturns": 600,
+  "units": "squared percent log returns per individual bar",
+  "returnConvention": "100*log(C_t/C_previous); overnight/session gaps retained in consecutive close returns",
+  "proxy": "(observed_return - pre-cutoff fitted mean)^2",
+  "lowerSource": "4d339a5089747b4cc4eb5a372d18500813409b88fafe9c618d9ce4fab4057218",
+  "lowerTimeframe": "2Hour",
+  "reason": "Observed calendar gaps; no irregular intervals substituted."
+}

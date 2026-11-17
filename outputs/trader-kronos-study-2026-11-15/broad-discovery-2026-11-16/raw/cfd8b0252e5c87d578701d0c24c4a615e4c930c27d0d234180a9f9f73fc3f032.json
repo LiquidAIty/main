@@ -1,0 +1,83 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "fc7f2582e029bb3d82691e4fa27a4c653b14dbca8187e6912768493cebd7b384",
+  "candidate": "logistic-direction-returns-single",
+  "tf": "1Week",
+  "symbol": "XOM",
+  "window": "1Week-07",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2025-03-28T20:00:00-04:00",
+  "prediction": [
+    0.41385358955087553,
+    0.23573871008976485,
+    0.35040770035935975
+  ],
+  "actual": 0,
+  "baseline": [
+    0.3031161473087819,
+    0.2747875354107649,
+    0.42209631728045327
+  ],
+  "loss": 0.5219259103883146,
+  "baselineLoss": 0.7393205948205988,
+  "policyMatchedBaseline": [
+    0.3031161473087819,
+    0.2747875354107649,
+    0.42209631728045327
+  ],
+  "task": "direction",
+  "method": "logistic",
+  "inputs": "returns",
+  "policy": "single",
+  "trainingCount": 175,
+  "latestTrainingTarget": 1743206400.0,
+  "labelEnd": 1746230400.0,
+  "targetTimestamps": [
+    "2025-03-31T04:00:00+00:00",
+    "2025-04-07T04:00:00+00:00",
+    "2025-04-14T04:00:00+00:00",
+    "2025-04-21T04:00:00+00:00",
+    "2025-04-28T04:00:00+00:00"
+  ],
+  "origin": 117.71,
+  "sigma": 0.02801876453491808,
+  "threshold": 0.01566296553640928,
+  "momentum": 0.061580817505664076,
+  "detail": {
+    "implementation": "logistic",
+    "trainingRows": 175,
+    "features": 11,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 53,
+      "1": 48,
+      "2": 74
+    },
+    "parameters": {
+      "C": 1,
+      "class_weight": null,
+      "dual": false,
+      "fit_intercept": true,
+      "intercept_scaling": 1,
+      "l1_ratio": null,
+      "max_iter": 300,
+      "multi_class": "deprecated",
+      "n_jobs": null,
+      "penalty": "l2",
+      "random_state": 443,
+      "solver": "lbfgs",
+      "tol": 0.0001,
+      "verbose": 0,
+      "warm_start": false
+    },
+    "fitReused": false
+  },
+  "warnings": [],
+  "processRssMiB": 307.578125,
+  "seconds": 0.06259269999281969
+}

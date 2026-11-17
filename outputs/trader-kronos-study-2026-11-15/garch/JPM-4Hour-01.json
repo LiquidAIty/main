@@ -1,0 +1,15 @@
+{
+  "symbol": "JPM",
+  "timeframe": "4Hour",
+  "window": "4Hour-01",
+  "split": "development",
+  "cutoff": "2026-03-06T22:00:00+00:00",
+  "status": "unavailable",
+  "historyReturns": 600,
+  "units": "squared percent log returns per individual bar",
+  "returnConvention": "100*log(C_t/C_previous); overnight/session gaps retained in consecutive close returns",
+  "proxy": "(observed_return - pre-cutoff fitted mean)^2",
+  "lowerSource": "85477b31b8238f313962a070c8e4360d764a27fa2b72dd03cdb1b8becd9d0068",
+  "lowerTimeframe": "2Hour",
+  "reason": "Observed calendar gaps; no irregular intervals substituted."
+}

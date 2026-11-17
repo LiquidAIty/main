@@ -1,0 +1,88 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "8b8196d36df08a15ee444bbf59fb4244d44895eb626a7a09cc81a2d7962f1407",
+  "candidate": "lightgbm-tail-market-pooled",
+  "tf": "4Hour",
+  "symbol": "XOM",
+  "window": "4Hour-04",
+  "h": 18,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-04-15T20:00:00+00:00",
+  "prediction": [
+    0.8888941890483959,
+    0.11110581095160411
+  ],
+  "actual": 0,
+  "baseline": [
+    0.8876123876123876,
+    0.11238761238761238
+  ],
+  "loss": 0.02468900245442718,
+  "baselineLoss": 0.025261950836376418,
+  "policyMatchedBaseline": [
+    0.8870823054496524,
+    0.11291769455034761
+  ],
+  "task": "tail",
+  "method": "lightgbm",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 4458,
+  "latestTrainingTarget": 1776283200.0,
+  "labelEnd": 1777406400.0,
+  "targetTimestamps": [
+    "2026-04-16T12:00:00+00:00",
+    "2026-04-16T16:00:00+00:00",
+    "2026-04-17T12:00:00+00:00",
+    "2026-04-17T16:00:00+00:00",
+    "2026-04-20T12:00:00+00:00",
+    "2026-04-20T16:00:00+00:00",
+    "2026-04-21T12:00:00+00:00",
+    "2026-04-21T16:00:00+00:00",
+    "2026-04-22T12:00:00+00:00",
+    "2026-04-22T16:00:00+00:00",
+    "2026-04-23T12:00:00+00:00",
+    "2026-04-23T16:00:00+00:00",
+    "2026-04-24T12:00:00+00:00",
+    "2026-04-24T16:00:00+00:00",
+    "2026-04-27T12:00:00+00:00",
+    "2026-04-27T16:00:00+00:00",
+    "2026-04-28T12:00:00+00:00",
+    "2026-04-28T16:00:00+00:00"
+  ],
+  "origin": 148.995,
+  "sigma": 0.015023040588747547,
+  "threshold": 0.0159343408115162,
+  "momentum": -0.07559541004720205,
+  "detail": {
+    "implementation": "lightgbm",
+    "trainingRows": 4458,
+    "features": 30,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 3955,
+      "1": 503
+    },
+    "parameters": {
+      "num_threads": 1,
+      "num_leaves": 7,
+      "min_data_in_leaf": 20,
+      "learning_rate": 0.05,
+      "seed": 443,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbosity": -1,
+      "objective": "multiclass",
+      "num_class": 2
+    },
+    "rounds": 64,
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 300.45703125,
+  "seconds": 0.06693430000450462
+}

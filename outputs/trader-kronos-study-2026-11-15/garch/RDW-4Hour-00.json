@@ -1,0 +1,15 @@
+{
+  "symbol": "RDW",
+  "timeframe": "4Hour",
+  "window": "4Hour-00",
+  "split": "development",
+  "cutoff": "2026-02-26T22:00:00+00:00",
+  "status": "unavailable",
+  "historyReturns": 600,
+  "units": "squared percent log returns per individual bar",
+  "returnConvention": "100*log(C_t/C_previous); overnight/session gaps retained in consecutive close returns",
+  "proxy": "(observed_return - pre-cutoff fitted mean)^2",
+  "lowerSource": "275dc47c64cab5a40b432e9b0503c7fa1586817d725c12cf3ace4925493f80cd",
+  "lowerTimeframe": "2Hour",
+  "reason": "Observed calendar gaps; no irregular intervals substituted."
+}

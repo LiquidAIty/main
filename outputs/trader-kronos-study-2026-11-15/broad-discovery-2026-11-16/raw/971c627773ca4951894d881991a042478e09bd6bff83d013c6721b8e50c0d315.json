@@ -1,0 +1,79 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "b5b6eaf9630f5836586ff130ab3e7bf9acda834f0bddb8cf4c4095c5fe4d2626",
+  "candidate": "catboost-reversal-candle-pooled",
+  "tf": "2Hour",
+  "symbol": "SPY",
+  "window": "2Hour-07",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-09-16T20:00:00+00:00",
+  "prediction": [
+    0.5122533076454494,
+    0.48774669235455065
+  ],
+  "actual": 1,
+  "baseline": [
+    0.5889110889110889,
+    0.4110889110889111
+  ],
+  "loss": 0.5248069023874069,
+  "baselineLoss": 0.6936325412848889,
+  "policyMatchedBaseline": [
+    0.6094817530411598,
+    0.3905182469588402
+  ],
+  "task": "reversal",
+  "method": "catboost",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 6000,
+  "latestTrainingTarget": 1789588800.0,
+  "labelEnd": 1790020800.0,
+  "targetTimestamps": [
+    "2026-09-17T12:00:00+00:00",
+    "2026-09-17T14:00:00+00:00",
+    "2026-09-17T16:00:00+00:00",
+    "2026-09-17T18:00:00+00:00",
+    "2026-09-18T12:00:00+00:00",
+    "2026-09-18T14:00:00+00:00",
+    "2026-09-18T16:00:00+00:00",
+    "2026-09-18T18:00:00+00:00",
+    "2026-09-21T12:00:00+00:00",
+    "2026-09-21T14:00:00+00:00",
+    "2026-09-21T16:00:00+00:00",
+    "2026-09-21T18:00:00+00:00"
+  ],
+  "origin": 754.05,
+  "sigma": 0.002972868205612125,
+  "threshold": 0.00257457938816316,
+  "momentum": -0.01329233964561418,
+  "detail": {
+    "implementation": "catboost",
+    "trainingRows": 6000,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 3657,
+      "1": 2343
+    },
+    "parameters": {
+      "iterations": 64,
+      "learning_rate": 0.05,
+      "depth": 4,
+      "loss_function": "Logloss",
+      "thread_count": 1,
+      "random_seed": 443,
+      "verbose": false,
+      "allow_writing_files": false
+    },
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 326.16796875,
+  "seconds": 0.4311457000003429
+}

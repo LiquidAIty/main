@@ -1,0 +1,92 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "3d2034198efa716a15583d03d7191db6a60f71a3568e48575da0d9c6852d5f8b",
+  "candidate": "lightgbm-direction-market-pooled",
+  "tf": "4Hour",
+  "symbol": "AAPL",
+  "window": "4Hour-09",
+  "h": 18,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-06-18T20:00:00+00:00",
+  "prediction": [
+    0.28019606612364156,
+    0.18822399138522034,
+    0.531579942491138
+  ],
+  "actual": 2,
+  "baseline": [
+    0.3140289565651523,
+    0.19520718921617575,
+    0.49076385421867197
+  ],
+  "loss": 0.33335545668075317,
+  "baselineLoss": 0.3960414844533001,
+  "policyMatchedBaseline": [
+    0.32973297329732976,
+    0.20412041204120412,
+    0.4661466146614662
+  ],
+  "task": "direction",
+  "method": "lightgbm",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 4998,
+  "latestTrainingTarget": 1781812800.0,
+  "labelEnd": 1783022400.0,
+  "targetTimestamps": [
+    "2026-06-22T12:00:00+00:00",
+    "2026-06-22T16:00:00+00:00",
+    "2026-06-23T12:00:00+00:00",
+    "2026-06-23T16:00:00+00:00",
+    "2026-06-24T12:00:00+00:00",
+    "2026-06-24T16:00:00+00:00",
+    "2026-06-25T12:00:00+00:00",
+    "2026-06-25T16:00:00+00:00",
+    "2026-06-26T12:00:00+00:00",
+    "2026-06-26T16:00:00+00:00",
+    "2026-06-29T12:00:00+00:00",
+    "2026-06-29T16:00:00+00:00",
+    "2026-06-30T12:00:00+00:00",
+    "2026-06-30T16:00:00+00:00",
+    "2026-07-01T12:00:00+00:00",
+    "2026-07-01T16:00:00+00:00",
+    "2026-07-02T12:00:00+00:00",
+    "2026-07-02T16:00:00+00:00"
+  ],
+  "origin": 297.86,
+  "sigma": 0.01079684478236436,
+  "threshold": 0.011451783241542649,
+  "momentum": -0.032144149892387903,
+  "detail": {
+    "implementation": "lightgbm",
+    "trainingRows": 4998,
+    "features": 30,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 1648,
+      "1": 1020,
+      "2": 2330
+    },
+    "parameters": {
+      "num_threads": 1,
+      "num_leaves": 7,
+      "min_data_in_leaf": 20,
+      "learning_rate": 0.05,
+      "seed": 443,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbosity": -1,
+      "objective": "multiclass",
+      "num_class": 3
+    },
+    "rounds": 64,
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 209.53515625,
+  "seconds": 0.1005829000059748
+}

@@ -1,0 +1,82 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "8b8196d36df08a15ee444bbf59fb4244d44895eb626a7a09cc81a2d7962f1407",
+  "candidate": "lightgbm-tail-market-pooled",
+  "tf": "2Hour",
+  "symbol": "RDW",
+  "window": "2Hour-09",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-09-24T20:00:00+00:00",
+  "prediction": [
+    0.8481919668872193,
+    0.1518080331127807
+  ],
+  "actual": 1,
+  "baseline": [
+    0.8616383616383616,
+    0.13836163836163837
+  ],
+  "loss": 1.4388592253840196,
+  "baselineLoss": 1.48484133249368,
+  "policyMatchedBaseline": [
+    0.8762706215630728,
+    0.12372937843692718
+  ],
+  "task": "tail",
+  "method": "lightgbm",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 6000,
+  "latestTrainingTarget": 1790280000.0,
+  "labelEnd": 1790712000.0,
+  "targetTimestamps": [
+    "2026-09-25T12:00:00+00:00",
+    "2026-09-25T14:00:00+00:00",
+    "2026-09-25T16:00:00+00:00",
+    "2026-09-25T18:00:00+00:00",
+    "2026-09-28T12:00:00+00:00",
+    "2026-09-28T14:00:00+00:00",
+    "2026-09-28T16:00:00+00:00",
+    "2026-09-28T18:00:00+00:00",
+    "2026-09-29T12:00:00+00:00",
+    "2026-09-29T14:00:00+00:00",
+    "2026-09-29T16:00:00+00:00",
+    "2026-09-29T18:00:00+00:00"
+  ],
+  "origin": 11.605,
+  "sigma": 0.02181323835709742,
+  "threshold": 0.018890818556051497,
+  "momentum": 0.00043094161408149833,
+  "detail": {
+    "implementation": "lightgbm",
+    "trainingRows": 6000,
+    "features": 30,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 5258,
+      "1": 742
+    },
+    "parameters": {
+      "num_threads": 1,
+      "num_leaves": 7,
+      "min_data_in_leaf": 20,
+      "learning_rate": 0.05,
+      "seed": 443,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbosity": -1,
+      "objective": "multiclass",
+      "num_class": 2
+    },
+    "rounds": 64,
+    "fitReused": false
+  },
+  "warnings": [],
+  "processRssMiB": 300.71484375,
+  "seconds": 1.0701282999943942
+}

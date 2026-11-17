@@ -1,0 +1,76 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "51de5caf0c9dc8c67a3e09f8a4eb556deaa337243640ed82dbf0755f267bfe91",
+  "candidate": "catboost-direction-market-pooled",
+  "tf": "1Week",
+  "symbol": "JNJ",
+  "window": "1Week-01",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-08-30T20:00:00-04:00",
+  "prediction": [
+    0.3767388067312188,
+    0.1774613469007877,
+    0.4457998463679935
+  ],
+  "actual": 0,
+  "baseline": [
+    0.42662116040955633,
+    0.16040955631399317,
+    0.4129692832764505
+  ],
+  "loss": 0.6186845477003934,
+  "baselineLoss": 0.5250381483768011,
+  "policyMatchedBaseline": [
+    0.36519174041297936,
+    0.1905604719764012,
+    0.44424778761061945
+  ],
+  "task": "direction",
+  "method": "catboost",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 846,
+  "latestTrainingTarget": 1725062400.0,
+  "labelEnd": 1728086400.0,
+  "targetTimestamps": [
+    "2024-09-02T04:00:00+00:00",
+    "2024-09-09T04:00:00+00:00",
+    "2024-09-16T04:00:00+00:00",
+    "2024-09-23T04:00:00+00:00",
+    "2024-09-30T04:00:00+00:00"
+  ],
+  "origin": 165.81,
+  "sigma": 0.02397447647793963,
+  "threshold": 0.013402139782410689,
+  "momentum": 0.03142774502219982,
+  "detail": {
+    "implementation": "catboost",
+    "trainingRows": 846,
+    "features": 30,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 309,
+      "1": 161,
+      "2": 376
+    },
+    "parameters": {
+      "iterations": 64,
+      "learning_rate": 0.05,
+      "depth": 4,
+      "loss_function": "MultiClass",
+      "thread_count": 1,
+      "random_seed": 443,
+      "verbose": false,
+      "allow_writing_files": false
+    },
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 334.69140625,
+  "seconds": 0.028639700001804158
+}

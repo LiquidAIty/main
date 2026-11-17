@@ -1,0 +1,15 @@
+{
+  "symbol": "SPY",
+  "timeframe": "4Hour",
+  "window": "4Hour-00",
+  "split": "development",
+  "cutoff": "2026-02-26T22:00:00+00:00",
+  "status": "unavailable",
+  "historyReturns": 600,
+  "units": "squared percent log returns per individual bar",
+  "returnConvention": "100*log(C_t/C_previous); overnight/session gaps retained in consecutive close returns",
+  "proxy": "(observed_return - pre-cutoff fitted mean)^2",
+  "lowerSource": "e3b82eef68960c0bba088664d07f2dbc53279936cd8cf68f05e1cbb0697e8a76",
+  "lowerTimeframe": "2Hour",
+  "reason": "Observed calendar gaps; no irregular intervals substituted."
+}

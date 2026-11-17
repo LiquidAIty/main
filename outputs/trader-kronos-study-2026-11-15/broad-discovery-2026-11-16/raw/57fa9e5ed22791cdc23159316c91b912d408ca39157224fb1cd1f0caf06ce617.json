@@ -1,0 +1,67 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "0cd72d3bc565b273d6ba8b28eb6d92ce2893d251e4dece4f19313fa36f8eb99d",
+  "candidate": "bolt-quantiles-levels-zero_shot",
+  "tf": "1Hour",
+  "symbol": "XOM",
+  "window": "1Hour-07",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-09-30T16:00:00+00:00",
+  "prediction": [
+    -0.019058929249556232,
+    0.004606609672323962,
+    0.03591975968743559
+  ],
+  "actual": 9.161284418489118e-05,
+  "baseline": [
+    -0.029133065305451008,
+    0.0021196814354083318,
+    0.030602549808519744
+  ],
+  "loss": 0.0025851224359229054,
+  "baselineLoss": 0.002329198602336265,
+  "policyMatchedBaseline": [
+    -0.029263361965079802,
+    0.0018407826884389868,
+    0.03174751961131336
+  ],
+  "task": "quantiles",
+  "method": "bolt",
+  "inputs": "levels",
+  "policy": "zero_shot",
+  "trainingCount": 5973,
+  "latestTrainingTarget": 1790784000.0,
+  "labelEnd": 1790949600.0,
+  "targetTimestamps": [
+    "2026-09-30T16:00:00+00:00",
+    "2026-09-30T17:00:00+00:00",
+    "2026-09-30T18:00:00+00:00",
+    "2026-09-30T19:00:00+00:00",
+    "2026-10-01T13:00:00+00:00",
+    "2026-10-01T14:00:00+00:00",
+    "2026-10-01T15:00:00+00:00",
+    "2026-10-01T16:00:00+00:00",
+    "2026-10-01T17:00:00+00:00",
+    "2026-10-01T18:00:00+00:00",
+    "2026-10-01T19:00:00+00:00",
+    "2026-10-02T13:00:00+00:00"
+  ],
+  "origin": 163.725,
+  "sigma": 0.005807417032229343,
+  "threshold": 0.0050293706802810425,
+  "momentum": 0.009049835519917856,
+  "detail": {
+    "cached": true,
+    "source": "C:\\Projects\\LiquidAIty\\main\\outputs\\trader-kronos-study-2026-11-15\\bolt\\XOM-1Hour-07.json",
+    "prefixOfLongerForecast": false,
+    "statistic": "marginal median, not arithmetic mean",
+    "modelRevision": "a0e552de83495b5c28c14c71c374f3e33280b340"
+  },
+  "warnings": [],
+  "processRssMiB": 443.296875,
+  "seconds": 0.038790799997514114
+}

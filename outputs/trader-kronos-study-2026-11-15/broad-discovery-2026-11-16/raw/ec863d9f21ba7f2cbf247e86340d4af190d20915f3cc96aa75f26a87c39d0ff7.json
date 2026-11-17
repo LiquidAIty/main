@@ -1,0 +1,83 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "fc7f2582e029bb3d82691e4fa27a4c653b14dbca8187e6912768493cebd7b384",
+  "candidate": "logistic-direction-returns-single",
+  "tf": "1Week",
+  "symbol": "JNJ",
+  "window": "1Week-01",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-08-30T20:00:00-04:00",
+  "prediction": [
+    0.6397065011111371,
+    0.15819801737274458,
+    0.2020954815161183
+  ],
+  "actual": 0,
+  "baseline": [
+    0.42662116040955633,
+    0.16040955631399317,
+    0.4129692832764505
+  ],
+  "loss": 0.19568060169147794,
+  "baselineLoss": 0.5250381483768011,
+  "policyMatchedBaseline": [
+    0.42662116040955633,
+    0.16040955631399317,
+    0.4129692832764505
+  ],
+  "task": "direction",
+  "method": "logistic",
+  "inputs": "returns",
+  "policy": "single",
+  "trainingCount": 145,
+  "latestTrainingTarget": 1725062400.0,
+  "labelEnd": 1728086400.0,
+  "targetTimestamps": [
+    "2024-09-02T04:00:00+00:00",
+    "2024-09-09T04:00:00+00:00",
+    "2024-09-16T04:00:00+00:00",
+    "2024-09-23T04:00:00+00:00",
+    "2024-09-30T04:00:00+00:00"
+  ],
+  "origin": 165.81,
+  "sigma": 0.02397447647793963,
+  "threshold": 0.013402139782410689,
+  "momentum": 0.03142774502219982,
+  "detail": {
+    "implementation": "logistic",
+    "trainingRows": 145,
+    "features": 11,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 62,
+      "1": 23,
+      "2": 60
+    },
+    "parameters": {
+      "C": 1,
+      "class_weight": null,
+      "dual": false,
+      "fit_intercept": true,
+      "intercept_scaling": 1,
+      "l1_ratio": null,
+      "max_iter": 300,
+      "multi_class": "deprecated",
+      "n_jobs": null,
+      "penalty": "l2",
+      "random_state": 443,
+      "solver": "lbfgs",
+      "tol": 0.0001,
+      "verbose": 0,
+      "warm_start": false
+    },
+    "fitReused": false
+  },
+  "warnings": [],
+  "processRssMiB": 307.578125,
+  "seconds": 0.10570059999008663
+}

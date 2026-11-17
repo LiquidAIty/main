@@ -1,0 +1,69 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "1b80d1979370deb16b43721c2db79325d938cf76a20d20f9f98aa786d64bf3d1",
+  "candidate": "kronos-small-direction-sample_distribution-zero_shot",
+  "tf": "1Week",
+  "symbol": "AAPL",
+  "window": "1Week-04",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-12-13T20:00:00-05:00",
+  "prediction": [
+    0.0,
+    0.75,
+    0.25
+  ],
+  "actual": 0,
+  "baseline": [
+    0.3560371517027864,
+    0.17027863777089783,
+    0.47368421052631576
+  ],
+  "loss": 1.625,
+  "baselineLoss": 0.6680596957701118,
+  "policyMatchedBaseline": [
+    0.3525333333333333,
+    0.19466666666666665,
+    0.4528
+  ],
+  "task": "direction",
+  "method": "kronos-small",
+  "inputs": "sample_distribution",
+  "policy": "zero_shot",
+  "trainingCount": 936,
+  "latestTrainingTarget": 1734138000.0,
+  "labelEnd": 1737162000.0,
+  "targetTimestamps": [
+    "2024-12-16T05:00:00+00:00",
+    "2024-12-23T05:00:00+00:00",
+    "2024-12-30T05:00:00+00:00",
+    "2025-01-06T05:00:00+00:00",
+    "2025-01-13T05:00:00+00:00"
+  ],
+  "origin": 248.08,
+  "sigma": 0.03048586079463948,
+  "threshold": 0.01704211427235241,
+  "momentum": 0.08809665978296184,
+  "detail": {
+    "cached": true,
+    "source": "C:\\Projects\\LiquidAIty\\main\\outputs\\trader-kronos-study-2026-11-15\\trials\\7466777a1d3b8aa44db6b77f81881f2c98ac32ffd1fedf7367865e9957b2d5d0.json",
+    "prefixOfLongerForecast": false,
+    "modelRevision": "901c26c1332695a2a8f243eb2f37243a37bea320",
+    "aggregation": "arithmetic_mean_of_samples",
+    "quality": {
+      "status": "available",
+      "validPaths": 16,
+      "requestedPaths": 16,
+      "validPathFraction": 1.0,
+      "reason": null
+    },
+    "retainedValidPaths": 16,
+    "storedTotalPaths": 16
+  },
+  "warnings": [],
+  "processRssMiB": 407.875,
+  "seconds": 0.01086159999249503
+}

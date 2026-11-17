@@ -1,0 +1,61 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "45a6d2c5e6db2d63f65fff249bdfbd639853ed0e4fbb4abedbce951f1ee1b5a8",
+  "candidate": "historical-variance-returns-single",
+  "tf": "1Week",
+  "symbol": "SPY",
+  "window": "1Week-01",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-08-30T20:00:00-04:00",
+  "prediction": 0.00029578797977617766,
+  "actual": 0.0006851115679961258,
+  "baseline": 0.0005695939778746977,
+  "loss": -5.809642460448876,
+  "baselineLoss": -6.267779868349535,
+  "policyMatchedBaseline": 0.0005695939778746977,
+  "task": "variance",
+  "method": "historical",
+  "inputs": "returns",
+  "policy": "single",
+  "trainingCount": 145,
+  "latestTrainingTarget": 1725062400.0,
+  "labelEnd": 1728086400.0,
+  "targetTimestamps": [
+    "2024-09-02T04:00:00+00:00",
+    "2024-09-09T04:00:00+00:00",
+    "2024-09-16T04:00:00+00:00",
+    "2024-09-23T04:00:00+00:00",
+    "2024-09-30T04:00:00+00:00"
+  ],
+  "origin": 563.57,
+  "sigma": 0.016802728118720304,
+  "threshold": 0.00939301057022644,
+  "momentum": 0.034708312349030455,
+  "detail": {
+    "observations": 213,
+    "units": "decimal_log_return_squared_per_observed_step",
+    "gapPolicy": "overnight return included in next bar close-to-close increment",
+    "stepVariance": [
+      0.00029578797977617766,
+      0.00029578797977617766,
+      0.00029578797977617766,
+      0.00029578797977617766,
+      0.00029578797977617766
+    ],
+    "implementation": "historical",
+    "observedSquaredLogReturns": [
+      0.0017531739899572449,
+      0.0015120799644320368,
+      0.00011811631553599545,
+      3.499024844512062e-05,
+      7.1973216102310705e-06
+    ]
+  },
+  "warnings": [],
+  "processRssMiB": 126.78125,
+  "seconds": 5.8782762000046205
+}

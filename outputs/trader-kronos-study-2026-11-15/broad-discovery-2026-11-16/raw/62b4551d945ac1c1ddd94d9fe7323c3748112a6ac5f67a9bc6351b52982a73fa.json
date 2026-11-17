@@ -1,0 +1,90 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "d251eda4c36e792656471b9d31a6760e27f3d77441103ad9fd4b4a36012cd304",
+  "candidate": "logistic-direction-market-pooled",
+  "tf": "1Day",
+  "symbol": "SPY",
+  "window": "1Day-04",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2025-12-17T20:00:00-05:00",
+  "prediction": [
+    0.3500238377932321,
+    0.17664978146595864,
+    0.4733263807408093
+  ],
+  "actual": 2,
+  "baseline": [
+    0.2930604093859211,
+    0.16525212181727408,
+    0.5416874687968047
+  ],
+  "loss": 0.43110693353904883,
+  "baselineLoss": 0.3232430435724347,
+  "policyMatchedBaseline": [
+    0.3383800151400454,
+    0.19959626545546302,
+    0.46202371940449155
+  ],
+  "task": "direction",
+  "method": "logistic",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 5943,
+  "latestTrainingTarget": 1766019600.0,
+  "labelEnd": 1767747600.0,
+  "targetTimestamps": [
+    "2025-12-18T05:00:00+00:00",
+    "2025-12-19T05:00:00+00:00",
+    "2025-12-22T05:00:00+00:00",
+    "2025-12-23T05:00:00+00:00",
+    "2025-12-24T05:00:00+00:00",
+    "2025-12-26T05:00:00+00:00",
+    "2025-12-29T05:00:00+00:00",
+    "2025-12-30T05:00:00+00:00",
+    "2025-12-31T05:00:00+00:00",
+    "2026-01-02T05:00:00+00:00",
+    "2026-01-05T05:00:00+00:00",
+    "2026-01-06T05:00:00+00:00"
+  ],
+  "origin": 671.43,
+  "sigma": 0.00778362411879482,
+  "threshold": 0.006740816220385579,
+  "momentum": -0.013057961575078018,
+  "detail": {
+    "implementation": "logistic",
+    "trainingRows": 5943,
+    "features": 30,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 2011,
+      "1": 1186,
+      "2": 2746
+    },
+    "parameters": {
+      "C": 1,
+      "class_weight": null,
+      "dual": false,
+      "fit_intercept": true,
+      "intercept_scaling": 1,
+      "l1_ratio": null,
+      "max_iter": 300,
+      "multi_class": "deprecated",
+      "n_jobs": null,
+      "penalty": "l2",
+      "random_state": 443,
+      "solver": "lbfgs",
+      "tol": 0.0001,
+      "verbose": 0,
+      "warm_start": false
+    },
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 307.640625,
+  "seconds": 0.09118479999597184
+}

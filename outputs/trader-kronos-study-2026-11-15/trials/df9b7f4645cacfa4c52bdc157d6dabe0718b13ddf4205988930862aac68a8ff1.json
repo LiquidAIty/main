@@ -1,0 +1,24 @@
+{
+  "case": "df9b7f4645cacfa4c52bdc157d6dabe0718b13ddf4205988930862aac68a8ff1",
+  "arm": "parameter-mixed",
+  "symbol": "SPY",
+  "timeframe": "1Week",
+  "window": "1Week-09",
+  "configuration": {
+    "history_limit": 256,
+    "horizon": 5,
+    "temperature": 0.5,
+    "top_p": 1.0,
+    "sample_count": 1,
+    "top_k": 0,
+    "seed": 443,
+    "model_variant": "small"
+  },
+  "snapshot": "ae21228b2f270c46ebcf2b2c85ebb3d5bc23a6152db8f589ee4aa6e2ab894bc2",
+  "split": "development",
+  "cutoff": "2025-06-06T20:00:00-04:00",
+  "status": "unavailable",
+  "reason": "Full requested context unavailable or model context capacity exceeded; no truncation.",
+  "record": null,
+  "metrics": null
+}

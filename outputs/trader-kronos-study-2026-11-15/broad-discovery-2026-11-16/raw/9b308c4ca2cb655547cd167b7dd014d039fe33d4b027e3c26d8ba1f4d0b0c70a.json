@@ -1,0 +1,55 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "f4d87dda867bcdb277f55dcae5a7a11b7bc31916419e78ffaf8fb7bafa557177",
+  "candidate": "mlp-excess-market-pooled",
+  "tf": "1Week",
+  "symbol": "SPY",
+  "window": "1Week-01",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-08-30T20:00:00-04:00",
+  "prediction": -0.04790884578637729,
+  "actual": 0.0,
+  "baseline": 0.0,
+  "loss": 0.04790884578637729,
+  "baselineLoss": 0.0,
+  "policyMatchedBaseline": 0.0020479063833698696,
+  "task": "excess",
+  "method": "mlp",
+  "inputs": "market",
+  "policy": "pooled",
+  "trainingCount": 846,
+  "latestTrainingTarget": 1725062400.0,
+  "labelEnd": 1728086400.0,
+  "targetTimestamps": [
+    "2024-09-02T04:00:00+00:00",
+    "2024-09-09T04:00:00+00:00",
+    "2024-09-16T04:00:00+00:00",
+    "2024-09-23T04:00:00+00:00",
+    "2024-09-30T04:00:00+00:00"
+  ],
+  "origin": 563.57,
+  "sigma": 0.016802728118720304,
+  "threshold": 0.00939301057022644,
+  "momentum": 0.034708312349030455,
+  "detail": {
+    "implementation": "sklearn MLPRegressor",
+    "trainingRows": 846,
+    "features": 30,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "hidden": [
+      32,
+      16
+    ],
+    "fitReused": false
+  },
+  "warnings": [
+    "Stochastic Optimizer: Maximum iterations (100) reached and the optimization hasn't converged yet."
+  ],
+  "processRssMiB": 200.890625,
+  "seconds": 4.384325599996373
+}

@@ -1,0 +1,6 @@
+﻿candidate,timeframe,horizon,stage,scheduled,attempted,notAttempted,outputs,coverage,marketDateClusters,baselineLoss,meanLoss,pairedImprovement,seconds,confirmation
+logistic-breakout-candle-pooled,1Day,12,A,24,24,0,3,0.125,2,0.3244790173724325,0.13448064279985772,0.21864160290689438,0.2330558999965433,not evaluated
+logistic-breakout-candle-pooled,1Hour,12,A,24,24,0,4,0.16666666666666666,2,0.3453893062377308,0.45679541314939953,-0.11140610691166873,0.2869337999727577,not evaluated
+logistic-breakout-candle-pooled,1Week,5,A,24,24,0,0,0.0,0,,,,0.2959909999772208,not evaluated
+logistic-breakout-candle-pooled,2Hour,12,A,24,24,0,3,0.125,2,0.6046273048062503,0.13497198903753863,0.44875947341850186,0.3280970999476267,not evaluated
+logistic-breakout-candle-pooled,4Hour,18,A,24,24,0,2,0.08333333333333333,1,0.39637020613909335,0.11564307944790879,0.28072712669118455,0.1995982000225922,not evaluated

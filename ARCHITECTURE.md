@@ -300,20 +300,19 @@ prompts, deliver Bots, start a Gateway, proxy a terminal, or duplicate session/t
 LiquidAIty executes inside the authenticated Hermes dashboard origin. The dashboard SDK supplies
 authenticated HTTP/WebSocket requests. Profile-scoped Hermes connections remain Hermes-owned.
 
-Each profile's `liquidaity` MCP connection uses the existing signed owner/Project/deck/profile scope.
-Saved-Card, catalog-reader and graph-read credentials have no expiry claim or renewal cycle.
-The MCP host verifies the existing signature and rechecks saved Card grants. It has no OAuth verifier,
-discovery metadata/challenge, external issuer lookup or host/origin allowlist. The former external
-OAuth connector is not served; remote requests still need a signed credential. Rotating the existing
-signing key revokes old credentials. Model-provider logins and Hermes dashboard authentication remain
-unchanged; internal backend routes are not exposed by MCP.
+The Project stack uses one signed owner/Project/deck MCP credential, shared through Hermes's managed
+environment rather than copied into individual profile environments. Each profile keeps its existing
+connection and tool selection; the MCP host resolves its request profile to an enabled saved Card in
+the authenticated Project and rechecks that Card's exact grants. Credentials contain neither profile
+identity nor tool grants. Legacy per-Card credentials are rejected. Catalog-reader and graph-read
+credentials retain their infrastructure roles. The per-Card **Connect app tools** issuer and secret
+writes are removed; opening, creating, moving or saving a Card must not issue credentials or run
+credential-refresh/reload loops.
 
-The explicitly invoked saved-Card **Connect app tools** control is the approved credential-setup
-exception. Its authenticated route resolves the owned Project, exact current Card revision and unique
-Hermes profile, then signs that saved scope. The browser stores the bearer through Hermes's environment
-API, configures only that profile's existing HTTP MCP connection and tests it. Grants remain saved-Card
-authority and are checked on calls. Opening a Project, moving a Card or ordinary saves do not issue
-credentials, create an unconfigured MCP connection or run credential-refresh/reload loops.
+The public GPT plugin retains separate Auth0 authentication: pinned issuer, resource/audience, client,
+scope, signature and expiry verification plus the existing external identity/Project grant lookup.
+The shared stack credential is not exposed to browser code or the public GPT connector. Model-provider
+logins, Hermes browser sign-in, Bot Mode, and internal backend route protection remain unchanged.
 
 No source test proves a loaded secret, provider credential, remote connector, or deployed topology.
 
@@ -352,6 +351,20 @@ execution-reference projection described below. Direct Bot delivery,
 recipient execution, queues, retries, receipts, PTY, MCP, and ordinary task behavior remain Hermes-owned.
 The application projects enabled wires into the profile roster and never maintains target sessions,
 delivery queues, task rows, workers, or a scheduler.
+
+The Webapp cold-start readiness allowance is a bounded local Hermes change in
+`HermesLatest/hermes_cli/webapp_launcher.py::_ensure`. **VENDORED PROJECT:** the same
+NousResearch/hermes-agent baseline below. **PURPOSE:** avoid a false startup failure when
+the observed profile-roster boot exceeds the generic 60-second ensure deadline.
+**EXTERNAL ALTERNATIVE CHECK:** Webapp exposes no timeout flag/configuration; a separate
+Gateway starter would duplicate the existing launch boundary. **CONTRACTS / UPSTREAM
+BEHAVIOR PRESERVED:** the same `ensure_gateway_runtime` and attachable readiness check,
+with a finite 180-second wait; timeout and nonready outcomes still fail. No authentication,
+profile, session or process authority changes. **TESTS:**
+`tests/hermes_cli/test_webapp_startup_deadline.py` covers the forwarded budget and continued
+refusal of an unready Gateway; loaded startup is a separate proof. **FORK COST:** one
+keyword argument and focused tests. **ROLLBACK:** remove this argument/test when upstream
+Webapp exposes a sufficient supported readiness budget. No state migration.
 
 `TaskGraph` is the LiquidAIty product name for this bounded use of the upstream SQLite substrate
 that Hermes source names Kanban. Application prompts and UI use TaskGraph. Exact vendor files and tests
@@ -477,12 +490,60 @@ The controlled Kronos import has one package-compatibility divergence:
 
 Trading's `forecast_market_bars` retains model output in the Trading-owned PostgreSQL
 `trading_forecasts` table, not ThinkGraph or KnowGraph. It uses pinned lazy CPU Kronos models,
-bounded raw IEX history and explicit information cutoffs. The chart offers only mini for new
-forecasts; existing tool/API model capabilities and stored forecast history remain unchanged.
-Predictions retain raw invalid candles
-as invalid rather than clamping them. Saved forecast reads never rerun inference; later actuals
-are explicitly fetched and compared separately. The Forecast tab uses an owned candle renderer,
-not the external TradingView iframe. These paths do not submit orders or implement a complete
+bounded raw IEX history and explicit information cutoffs. The chart exposes the existing mini,
+small and base variants with their existing path/context limits. Manual
+horizons support 1–64 bars within each pinned model's context capacity. The chart timeframes are 1H, 2H, 4H, 1D and custom 1W; 15m was removed from the chart
+by the owner. Lower-timeframe volume data and retained shared-tool/research records remain.
+Paper price starts (Table 6/8) use input/horizon 80/12, 60/12, 90/18 and 40/12 respectively,
+temperature 0.6, top-p 0.90 and 10 samples. A versioned one-time browser preference update
+replaces the five old operational starts while preserving checkpoint, seed, GARCH and weekly
+custom values. Later user edits remain independent by timeframe; immutable study records are unchanged. Settings contains only compact operational model inputs saved independently per timeframe.
+Theme selectors, research controls, historical-run selectors, regression, paths, median and
+mean–median display layers are removed; existing immutable forecasts and study records remain intact.
+The chart renders actual green/red candles, forward blue/amber Kronos OHLC candles,
+the authentic Kronos ensemble mean close and selected mean-only historical replay,
+purple per-step GARCH centered on that mean, Supertrend (Wilder ATR 10, multiplier 3) solid over actual history with a dashed continuation
+through forecast OHLC using the same carried ATR/trend state (not an independent forecast).
+Each contiguous trend segment has its own native line series, so inactive intervals never bridge;
+small (B)/(S) markers identify confirmed historical flips only, excluding initial warm-up. The chart retains
+two observed reference zones and one fixed-width stacked green/red volume profile.
+The retained ensemble close is reused when every path is valid; otherwise the existing validity
+rule takes one arithmetic mean over valid paths without changing stored raw samples. Forward OHLC uses arithmetic means over
+the identical valid cohort, with the line at the candle close, never a body midpoint. Wicks are
+predicted mean highs/lows, not sampled-close ranges or GARCH bounds.
+GARCH has an independent observed-return count; weekly fits use weekly returns, not relabeled daily
+variance. No variance accumulation or forward price adjustment is applied.
+Forecast tests current saved settings at the cutoff H completed candles before the latest actual,
+then one alternative context (Balanced48 context when the current context differs; otherwise
+80/64/60/90/40/32 for 15m/1H/2H/4H/1D/1W), a modest temperature change, alternative top-p, and a sample-count
+increase only when current-ensemble validity or terminal-mean Monte Carlo stability warrants it.
+At most five candidates run; top-k is zero and seed, model and H remain fixed. Each alternative
+changes one factor from current settings. It stops on the first aligned candidate with existing
+path validity, at least 75% of the requested paths, correct non-flat terminal direction,
+more than 50% of mean closes inside actual wick ranges plus a frozen max(quote tick, 0.5*ATR14)
+allowance, same-timestamp close-series Pearson IC at least 0.5 over at least three targets,
+and whole-window close MAE strictly below the unchanged-origin-price baseline. IC 0.5 is a
+provisional local curve-fit threshold, not 50% prediction accuracy or a paper-prescribed threshold.
+ATR uses the frozen observed history ending at the historical cutoff. Terminal moves within one
+quote tick are flat; flat actual terminal moves are inconclusive. Step agreement is diagnostic only:
+actual-flat moves are excluded and predicted-flat moves against moving actuals count as misses.
+The wick-range acceptance is the owner's explicit correction to the close-only rule, not a paper metric.
+Among passing candidates the deterministic rank prioritizes direction fraction, terminal return
+error, price MAE, valid fraction and attempt order. Failed fits never authorize forecasting.
+The selected complete configuration is reused unchanged forward, and forward cohort quality is
+checked independently. The selected configuration never overwrites the user's starting settings.
+Saved acceptance is recomputed read-only from retained data and checkpoint/settings agreement;
+missing/currently rejected acceptance cannot activate chart overlays. Failed clicks clear prior overlays
+and report only No recent fit or Forecast unavailable. These are recent-fit rules, not calibrated future accuracy.
+Only the Forecast click requests this fitting path; shared Quant/Trader tools retain ordinary
+forecast execution, without a separate validation tool or research UI.
+Candidate lengths, predictions, cutoff, actual targets, errors and selection rule are retained in
+the existing forecast record. This recent-fit check is not proof of future or out-of-sample accuracy.
+Initial visible history (30/30/30/30/24 bars respectively), the existing reference/profile windows,
+Kronos inputs and GARCH inputs remain independent. Saved numerical preferences are preserved;
+obsolete visualization/research browser preferences are removed. The chart uses manual selected H;
+shared tools retain existing supported calendar-aware adaptive mode.
+These paths do not submit orders or implement a complete
 Basic Perfect strategy. For deployment, install the declared Python inference dependencies, use
 a CPU Torch wheel where appropriate, and retain a writable service-owned `HF_HUB_CACHE` across
 releases. Ordinary application startup does not load or download Kronos weights.

@@ -78,6 +78,8 @@ afterEach(() => {
 });
 
 describe('Trading agent UI', () => {
+  // The retained fixture defaults to retired 5m. Select an offered interval explicitly; no fallback.
+  const selectInitialTimeframe = () => fireEvent.change(screen.getByLabelText('Trading timeframe'), { target: { value: '1Hour' } });
   const visibleChart = () => screen.getAllByTestId('trading-candles').find(frame => !frame.closest('[hidden]'))!;
   const chartOptions = () => JSON.parse(decodeURIComponent(
     new URL(visibleChart().getAttribute('src')!).hash.slice(1),
@@ -94,8 +96,9 @@ describe('Trading agent UI', () => {
       disconnect = disconnect;
     });
     render(<TradingUI symbol="RDW" projectId="project-one" forecastCard={trader} />);
+    selectInitialTimeframe();
     expect(screen.getByRole('tab', { name: 'Add trade' }).getAttribute('aria-selected')).toBe('true');
-    expect(chartOptions()).toMatchObject({ symbol: 'NYSE:RDW', hide_top_toolbar: '0', interval: '5', theme: 'dark', allow_symbol_change: '1' });
+    expect(chartOptions()).toMatchObject({ symbol: 'NYSE:RDW', hide_top_toolbar: '0', interval: '60', theme: 'dark', allow_symbol_change: '1' });
     expect(JSON.parse(new URL(visibleChart().getAttribute('src')!).searchParams.get('disabled_features')!)).toEqual([]);
     expect(screen.queryByRole('button', { name: 'Load ticker' })).toBeNull();
     expect(document.querySelector('#tv-script')).toBeNull();
@@ -116,6 +119,7 @@ describe('Trading agent UI', () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string | URL | Request) => readResponse(url)));
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     render(<TradingUI symbol="RDW" projectId="project-one" card={trader} forecastCard={trader} />);
+    selectInitialTimeframe();
 
     fireEvent.click(screen.getByRole('tab', { name: 'Portfolio' }));
     await waitFor(() => expect(screen.getAllByText('$100,000.00').length).toBeGreaterThan(0));
@@ -157,10 +161,13 @@ describe('Trading agent UI', () => {
   it('keeps explicit forecast ticker/timeframe and preserves TradingView controls across tabs without inference', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string | URL | Request) => readResponse(url)));
     render(<TradingUI symbol="RDW" projectId="project-one" forecastCard={trader} />);
+    selectInitialTimeframe();
     const chart = visibleChart();
     expect(screen.queryByRole('region', { name: 'Interactive forecast candle chart' })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Forecast' }));
     await screen.findByRole('button', { name: 'Forecast' });
+    expect(Array.from((screen.getByLabelText('Trading timeframe') as HTMLSelectElement).options, option => option.value))
+      .toEqual(['1Hour', '2Hour', '4Hour', '1Day', '1Week']);
     expect(screen.getByRole('region', { name: 'Interactive forecast candle chart' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Enter trade' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Exit trade' })).toBeNull();
@@ -171,7 +178,7 @@ describe('Trading agent UI', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Forecast' }));
     fireEvent.change(screen.getByLabelText('Trading ticker'), { target: { value: 'SPY' } });
     expect(screen.getByTestId('trading-candles')).toBe(chart); // Typing does not reload the embed.
-    fireEvent.click(screen.getByRole('button', { name: 'Load ticker' }));
+    fireEvent.submit(screen.getByLabelText('Trading ticker').closest('form')!);
     fireEvent.change(screen.getByLabelText('Trading timeframe'), { target: { value: '1Day' } });
     fireEvent.click(screen.getByRole('tab', { name: 'Add trade' }));
     expect(chartOptions()).toMatchObject({ symbol: 'SPY', interval: 'D' });
@@ -184,9 +191,26 @@ describe('Trading agent UI', () => {
     expect(vi.mocked(fetch).mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(true);
   });
 
+  it.each(['1Hour', '2Hour', '4Hour', '1Day', '1Week'])('uses only supported %s selections without history/research controls or automatic forecasting', async timeframe => {
+    const fetcher = vi.fn(async (url: string | URL | Request) => new Response(JSON.stringify(String(url).includes('/history?') ? { history: [], status: 'available' } : snapshot)));
+    vi.stubGlobal('fetch', fetcher);
+    render(<TradingUI symbol="RDW" projectId="project-one" forecastCard={trader} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Forecast' }));
+    fireEvent.change(screen.getByLabelText('Trading timeframe'), { target: { value: timeframe } });
+    expect((screen.getByLabelText('Trading timeframe') as HTMLSelectElement).value).toBe(timeframe);
+    expect(Array.from((screen.getByLabelText('Trading timeframe') as HTMLSelectElement).options).filter(option => option.value).map(option => option.value)).toEqual(['1Hour', '2Hour', '4Hour', '1Day', '1Week']);
+    expect(screen.queryByRole('button', { name: 'Data' })).toBeNull();
+    expect(screen.queryByLabelText('Saved forecast')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Trading ticker'), { target: { value: 'SPY' } });
+    fireEvent.blur(screen.getByLabelText('Trading ticker'));
+    await waitFor(() => expect(fetcher.mock.calls.some(([url]) => String(url).includes('symbol=SPY'))).toBe(true));
+    expect(vi.mocked(fetch).mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(true);
+  });
+
   it('retries a genuinely blank frame once, then exposes recovery instead of an endless blank or reload loop', () => {
     vi.useFakeTimers();
     const { unmount } = render(<TradingUI symbol="RDW" />);
+    selectInitialTimeframe();
     const blank = () => vi.spyOn(visibleChart() as HTMLIFrameElement, 'contentWindow', 'get').mockReturnValue({ location: { href: 'about:blank' } } as Window);
     blank();
     const first = visibleChart();
@@ -255,6 +279,7 @@ describe('Trading agent UI', () => {
   it('does not reload a frame that has navigated cross-origin, and clears old timers on ticker change', () => {
     vi.useFakeTimers();
     const { rerender } = render(<TradingUI symbol="RDW" />);
+    selectInitialTimeframe();
     const chart = visibleChart();
     vi.spyOn(chart as HTMLIFrameElement, 'contentWindow', 'get').mockReturnValue({ get location() { throw new DOMException('Cross-origin', 'SecurityError'); } } as unknown as Window);
     fireEvent.load(chart);
@@ -262,6 +287,7 @@ describe('Trading agent UI', () => {
     expect(visibleChart()).toBe(chart);
     expect(screen.queryByRole('alert')).toBeNull();
     rerender(<TradingUI symbol="SPY" />);
+    selectInitialTimeframe();
     expect(visibleChart()).not.toBe(chart);
     expect(vi.getTimerCount()).toBe(1);
   });

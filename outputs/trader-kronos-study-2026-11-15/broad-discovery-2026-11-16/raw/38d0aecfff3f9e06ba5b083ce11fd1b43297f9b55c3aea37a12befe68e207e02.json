@@ -1,0 +1,81 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "f7a0a36357e8b409f671703bde8d3c1b66416f4622d293814357721a0ed233d8",
+  "candidate": "markov-variance-returns-single",
+  "tf": "1Week",
+  "symbol": "SPY",
+  "window": "1Week-01",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-08-30T20:00:00-04:00",
+  "prediction": 0.000406894992946586,
+  "actual": 0.0006851115679961258,
+  "baseline": 0.0005695939778746977,
+  "loss": -6.044704895424073,
+  "baselineLoss": -6.267779868349535,
+  "policyMatchedBaseline": 0.0005695939778746977,
+  "task": "variance",
+  "method": "markov",
+  "inputs": "returns",
+  "policy": "single",
+  "trainingCount": 145,
+  "latestTrainingTarget": 1725062400.0,
+  "labelEnd": 1728086400.0,
+  "targetTimestamps": [
+    "2024-09-02T04:00:00+00:00",
+    "2024-09-09T04:00:00+00:00",
+    "2024-09-16T04:00:00+00:00",
+    "2024-09-23T04:00:00+00:00",
+    "2024-09-30T04:00:00+00:00"
+  ],
+  "origin": 563.57,
+  "sigma": 0.016802728118720304,
+  "threshold": 0.00939301057022644,
+  "momentum": 0.034708312349030455,
+  "detail": {
+    "implementation": "statsmodels",
+    "observations": 214,
+    "maxIterations": 200,
+    "filteredStateOnly": true,
+    "transition": [
+      [
+        0.9506192148614171,
+        0.062099403418079804
+      ],
+      [
+        0.049380785138582906,
+        0.9379005965819202
+      ]
+    ],
+    "stepForecasts": [
+      0.0003809074445252987,
+      0.0003954321977016717,
+      0.0004083377286552035,
+      0.00041980454858461173,
+      0.00042999304526614423
+    ],
+    "stepVariance": [
+      0.0003809074445252987,
+      0.0003954321977016717,
+      0.0004083377286552035,
+      0.00041980454858461173,
+      0.00042999304526614423
+    ],
+    "quantity": "conditional raw second moment, aligned with squared-return proxy",
+    "method": "markov",
+    "converged": true,
+    "observedSquaredLogReturns": [
+      0.0017531739899572449,
+      0.0015120799644320368,
+      0.00011811631553599545,
+      3.499024844512062e-05,
+      7.1973216102310705e-06
+    ]
+  },
+  "warnings": [],
+  "processRssMiB": 207.59765625,
+  "seconds": 1.9781810999993468
+}

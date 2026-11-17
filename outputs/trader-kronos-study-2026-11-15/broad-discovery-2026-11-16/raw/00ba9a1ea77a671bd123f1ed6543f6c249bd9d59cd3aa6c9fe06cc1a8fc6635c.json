@@ -1,0 +1,17 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "5a113878a7c97972828d829884eb462cc96963d496e1b2277ccfc3cf74a6baee",
+  "candidate": "kronos-small-mfe-sample_distribution-zero_shot",
+  "tf": "2Hour",
+  "symbol": "RDW",
+  "window": "2Hour-04",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "failed",
+  "stage": "A",
+  "cutoff": "2026-09-02T20:00:00+00:00",
+  "reason": "ValueError: no_fully_valid_sample_paths",
+  "traceback": "Traceback (most recent call last):\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery.py\", line 309, in evaluate\n    warnings.simplefilter('always');prediction,detail=module.predict(candidate,training,safequery,h,seed,ablation,CONTROL,asof)\n                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery-models.py\", line 301, in predict\n    if m.startswith('kronos') or (m=='bolt' and c['inputs']=='levels'):return foundation(c,q,h,control)\n                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery-models.py\", line 254, in foundation\n    if not paths:raise ValueError('no_fully_valid_sample_paths')\n                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nValueError: no_fully_valid_sample_paths\n",
+  "seconds": 0.03279159999510739
+}

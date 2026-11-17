@@ -1,0 +1,17 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "439aa0b569b4cf791dc090fbdb4a31b2d19ce2a087ba73d93c3d03adaf502b5e",
+  "candidate": "logistic-breakout-candle-pooled",
+  "tf": "2Hour",
+  "symbol": "AAPL",
+  "window": "2Hour-01",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "failed",
+  "stage": "A",
+  "cutoff": "2026-08-20T20:00:00+00:00",
+  "reason": "ValueError: target_not_applicable_at_origin",
+  "traceback": "Traceback (most recent call last):\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery.py\", line 301, in evaluate\n    if truth is None:raise ValueError('target_not_applicable_at_origin')\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nValueError: target_not_applicable_at_origin\n",
+  "seconds": 0.004007300012744963
+}

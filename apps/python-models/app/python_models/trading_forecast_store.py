@@ -1,6 +1,6 @@
 """Trading-owned immutable forecasts and explicitly requested outcome comparisons."""
 # Entity: Trading
-# Relationship: Retains exact Card-scoped predictions and separately appended actual-bar comparisons in existing PostgreSQL without overwriting forecasts, blocking calculations on optional retention, or writing graph knowledge.
+# Relationship: Retains immutable Card-scoped predictions, labeled study and validation results, and appended actual-bar comparisons in existing PostgreSQL without rewriting results or graph knowledge.
 
 from __future__ import annotations
 
@@ -53,7 +53,13 @@ def save_forecast(project_id: str, deck_id: str, card_id: str, result: dict[str,
         )
 
 
-def read_forecasts(project_id: str, deck_id: str, card_id: str, forecast_id: str | None = None) -> dict[str, Any]:
+def read_forecasts(project_id: str, deck_id: str, card_id: str, forecast_id: str | None = None, *,
+                   neutral_return_percent: float = 0., direction_share_percent: float = 50., kind: str = "forecast",
+                   limit: int = 20, offset: int = 0, symbol: str | None = None, timeframe: str | None = None) -> dict[str, Any]:
+    if kind not in {"forecast", "validation", "study"}:
+        raise TradingBoundaryError("trading_forecast_kind_invalid")
+    if type(limit) is not int or not 1 <= limit <= 100 or type(offset) is not int or offset < 0:
+        raise TradingBoundaryError("trading_forecast_page_invalid")
     if forecast_id:
         try:
             forecast_id = str(UUID(forecast_id))
@@ -61,22 +67,40 @@ def read_forecasts(project_id: str, deck_id: str, card_id: str, forecast_id: str
             raise TradingBoundaryError("trading_forecast_id_invalid") from None
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         _require_forecast_card(cursor, project_id, deck_id, card_id, write=False)
+        if not forecast_id and kind == 'study':
+            cursor.execute("""SELECT jsonb_build_object(
+                'forecastId',forecast_id,'generatedAt',payload->'generatedAt','marketData',payload->'marketData',
+                'cutoff',payload->'cutoff','modelRef',payload->'modelRef','status',payload->'status',
+                'kind',payload->'kind','parameters',payload->'parameters','studySummary',payload->'studySummary') AS summary
+                FROM ag_catalog.trading_forecasts
+                WHERE project_id=%s AND deck_id=%s AND card_id=%s AND payload->>'kind'='study'
+                  AND (%s::text IS NULL OR payload->'marketData'->>'symbol'=%s)
+                  AND (%s::text IS NULL OR payload->'marketData'->>'timeframe'=%s)
+                ORDER BY created_at DESC,forecast_id DESC LIMIT %s OFFSET %s""",
+                (project_id,deck_id,card_id,symbol,symbol,timeframe,timeframe,limit+1,offset))
+            summaries=[row['summary'] for row in cursor.fetchall()]
+            return {'forecasts':summaries[:limit], 'nextOffset':offset+limit if len(summaries)>limit else None}
         cursor.execute(
             """SELECT payload FROM ag_catalog.trading_forecasts
                WHERE project_id=%s AND deck_id=%s AND card_id=%s
                  AND (%s::uuid IS NULL OR forecast_id=%s::uuid)
+                 AND (%s::uuid IS NOT NULL OR COALESCE(payload->>'kind','forecast')=%s)
                ORDER BY created_at DESC LIMIT 20""",
-            (project_id, deck_id, card_id, forecast_id, forecast_id),
+            (project_id, deck_id, card_id, forecast_id, forecast_id, forecast_id, kind),
         )
         payloads = [row["payload"] for row in cursor.fetchall()]
     if forecast_id:
         if not payloads:
             raise TradingBoundaryError("trading_forecast_not_found")
         result = dict(payloads[0])
+        if result.get("kind") == "validation":
+            return result
         result['comparisonHistory'] = read_comparisons(project_id, deck_id, card_id, forecast_id)
-        return result
+        from app.python_models.trading_forecast import forecast_presentation
+        return forecast_presentation(result, neutral_return_percent=neutral_return_percent,
+                                      direction_share_percent=direction_share_percent)
     return {"forecasts": [{key: payload.get(key) for key in
-                          ("forecastId", "generatedAt", "marketData", "cutoff", "modelRef", "status")}
+                          ("forecastId", "generatedAt", "marketData", "cutoff", "modelRef", "status", "kind")}
                          for payload in payloads]}
 
 
@@ -122,6 +146,10 @@ def compare_forecast(project_id: str, deck_id: str, card_id: str, forecast_id: s
     from app.python_models.trading_forecast import _bar_windows, _timestamp, _valid_bar
     import pandas as pd
     forecast = read_forecasts(project_id, deck_id, card_id, forecast_id)
+    if forecast.get("kind") == "validation":
+        raise TradingBoundaryError("validation_has_its_own_held_out_comparison")
+    if not forecast.get("points") or not forecast.get("history"):
+        raise TradingBoundaryError("forecast_has_no_forward_output")
     points = forecast["points"]
     data = forecast["marketData"]
     first, last = _timestamp(points[0]["timestamp"]), _timestamp(points[-1]["timestamp"])

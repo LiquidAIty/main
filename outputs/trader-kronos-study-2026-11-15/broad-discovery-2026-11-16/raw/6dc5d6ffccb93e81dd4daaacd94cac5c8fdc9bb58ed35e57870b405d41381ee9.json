@@ -1,0 +1,69 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "cd6d36dffb811a3766025568540cbded1bc554ece3b1b745b86c26db476230ae",
+  "candidate": "egarch-variance-returns-single",
+  "tf": "1Week",
+  "symbol": "SPY",
+  "window": "1Week-01",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-08-30T20:00:00-04:00",
+  "prediction": 0.0003054719339590116,
+  "actual": 0.0006851115679961258,
+  "baseline": 0.0005695939778746977,
+  "loss": -5.41323731525919,
+  "baselineLoss": -6.267779868349535,
+  "policyMatchedBaseline": 0.0005695939778746977,
+  "task": "variance",
+  "method": "egarch",
+  "inputs": "returns",
+  "policy": "single",
+  "trainingCount": 145,
+  "latestTrainingTarget": 1725062400.0,
+  "labelEnd": 1728086400.0,
+  "targetTimestamps": [
+    "2024-09-02T04:00:00+00:00",
+    "2024-09-09T04:00:00+00:00",
+    "2024-09-16T04:00:00+00:00",
+    "2024-09-23T04:00:00+00:00",
+    "2024-09-30T04:00:00+00:00"
+  ],
+  "origin": 563.57,
+  "sigma": 0.016802728118720304,
+  "threshold": 0.00939301057022644,
+  "momentum": 0.034708312349030455,
+  "detail": {
+    "observations": 213,
+    "units": "decimal_log_return_squared_per_observed_step",
+    "gapPolicy": "overnight return included in next bar close-to-close increment",
+    "implementation": "arch.arch_model",
+    "parameters": {
+      "omega": 0.17113787296584662,
+      "alpha[1]": -0.03790889137206007,
+      "gamma[1]": -0.34170098883601774,
+      "beta[1]": 0.8993822632848145
+    },
+    "simulation": true,
+    "seed": 443,
+    "stepVariance": [
+      0.0002375805676426365,
+      0.00027097072610335506,
+      0.00030987981858664215,
+      0.0003392446613926414,
+      0.00036968389606978287
+    ],
+    "observedSquaredLogReturns": [
+      0.0017531739899572449,
+      0.0015120799644320368,
+      0.00011811631553599545,
+      3.499024844512062e-05,
+      7.1973216102310705e-06
+    ]
+  },
+  "warnings": [],
+  "processRssMiB": 244.859375,
+  "seconds": 0.17410379998909775
+}

@@ -1,0 +1,68 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "86aa049f82e2a12fd5fb1d403213dc924eb5f546052ea0bc48d84c2ede9eb436",
+  "candidate": "logistic-time_event-candle-pooled",
+  "tf": "1Week",
+  "symbol": "RDW",
+  "window": "1Week-04",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-12-13T20:00:00-05:00",
+  "prediction": [
+    0.9521874495515558,
+    0.8908166501285776,
+    0.813887355082528,
+    0.72045671160126,
+    0.6116324000048909
+  ],
+  "actual": 2,
+  "baseline": [
+    0.9485294117647058,
+    0.8897058823529411,
+    0.8014705882352942,
+    0.6838235294117647,
+    0.5882352941176471
+  ],
+  "loss": 0.4702810073833925,
+  "baselineLoss": 0.4500432525951557,
+  "policyMatchedBaseline": [
+    0.9561965811965812,
+    0.8685897435897436,
+    0.7745726495726496,
+    0.6666666666666666,
+    0.5737179487179487
+  ],
+  "task": "time_event",
+  "method": "logistic",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 936,
+  "latestTrainingTarget": 1734138000.0,
+  "labelEnd": 1737162000.0,
+  "targetTimestamps": [
+    "2024-12-16T05:00:00+00:00",
+    "2024-12-23T05:00:00+00:00",
+    "2024-12-30T05:00:00+00:00",
+    "2025-01-06T05:00:00+00:00",
+    "2025-01-13T05:00:00+00:00"
+  ],
+  "origin": 12.025,
+  "sigma": 0.0972116309514615,
+  "threshold": 0.05434295375277262,
+  "momentum": 0.28698931177288023,
+  "detail": {
+    "implementation": "sklearn LogisticRegression discrete-time hazard",
+    "trainingRows": 936,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "atRiskTrainingRows": 3993,
+    "fitReused": false
+  },
+  "warnings": [],
+  "processRssMiB": 337.91015625,
+  "seconds": 0.2474789999978384
+}

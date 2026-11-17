@@ -28,6 +28,9 @@ _PUBLIC_MCP_NAME = "LiquidAIty"
 
 _MCP_IMPLEMENTATION_VERSION = mcp_observability.STARTUP_CATALOG_VERSION
 _PUBLIC_MCP_DESCRIPTION = (
+    "Use LiquidAIty when working with your saved Projects, Cards, graphs, and supported runtimes."
+)
+_PUBLIC_MCP_INSTRUCTIONS = (
     "Use LiquidAIty when the user asks to inspect or operate an authenticated Project, "
     "saved Card, AgentGraph, CodeGraph, ThinkGraph, KnowGraph, WorldView, or supported "
     "runtime. Use only tools advertised for this connection; main.context resolves the "
@@ -64,7 +67,7 @@ async def _server_call_tool(_context: Any, params: CallToolRequestParams) -> Cal
 
 server = ToolChangeNotificationServer(
     _PUBLIC_MCP_NAME, version=_MCP_IMPLEMENTATION_VERSION,
-    description=_PUBLIC_MCP_DESCRIPTION, instructions=_PUBLIC_MCP_DESCRIPTION,
+    description=_PUBLIC_MCP_DESCRIPTION, instructions=_PUBLIC_MCP_INSTRUCTIONS,
     get_tool_input_schema=mcp_catalog_runtime.listed_tool_input_schema,
     on_list_resources=_server_list_resources, on_list_tools=_server_list_tools,
     on_call_tool=_server_call_tool,

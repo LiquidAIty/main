@@ -1,0 +1,60 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "0cd72d3bc565b273d6ba8b28eb6d92ce2893d251e4dece4f19313fa36f8eb99d",
+  "candidate": "bolt-quantiles-levels-zero_shot",
+  "tf": "1Week",
+  "symbol": "AAPL",
+  "window": "1Week-09",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2025-06-06T20:00:00-04:00",
+  "prediction": [
+    -0.09895106088764012,
+    0.0006328972803071494,
+    0.09563040721399912
+  ],
+  "actual": 0.03431331235051216,
+  "baseline": [
+    -0.10481043005848331,
+    0.011680266776161298,
+    0.1128095252493781
+  ],
+  "loss": 0.012099451448422142,
+  "baselineLoss": 0.011026172772653858,
+  "policyMatchedBaseline": [
+    -0.09073724809429184,
+    0.00902078947459041,
+    0.11635803435927039
+  ],
+  "task": "quantiles",
+  "method": "bolt",
+  "inputs": "levels",
+  "policy": "zero_shot",
+  "trainingCount": 1086,
+  "latestTrainingTarget": 1749254400.0,
+  "labelEnd": 1752278400.0,
+  "targetTimestamps": [
+    "2025-06-09T04:00:00+00:00",
+    "2025-06-16T04:00:00+00:00",
+    "2025-06-23T04:00:00+00:00",
+    "2025-06-30T04:00:00+00:00",
+    "2025-07-07T04:00:00+00:00"
+  ],
+  "origin": 203.96,
+  "sigma": 0.0413660292767878,
+  "threshold": 0.023124313355535997,
+  "momentum": -0.006597135857718005,
+  "detail": {
+    "cached": true,
+    "source": "C:\\Projects\\LiquidAIty\\main\\outputs\\trader-kronos-study-2026-11-15\\bolt\\AAPL-1Week-09.json",
+    "prefixOfLongerForecast": false,
+    "statistic": "marginal median, not arithmetic mean",
+    "modelRevision": "a0e552de83495b5c28c14c71c374f3e33280b340"
+  },
+  "warnings": [],
+  "processRssMiB": 443.296875,
+  "seconds": 0.01487299999280367
+}

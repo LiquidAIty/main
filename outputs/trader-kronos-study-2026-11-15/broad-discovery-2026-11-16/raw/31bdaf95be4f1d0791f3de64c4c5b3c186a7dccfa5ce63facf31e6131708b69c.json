@@ -1,0 +1,17 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "95503b30ea2b7a50e1fd211b85a8f97e055f4f31767a1487555f6988569b95d5",
+  "candidate": "har_rv-variance-realized_variance-single",
+  "tf": "1Week",
+  "symbol": "SPY",
+  "window": "1Week-01",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "failed",
+  "stage": "A",
+  "cutoff": "2024-08-30T20:00:00-04:00",
+  "reason": "ValueError: unavailable: no certified complete lower-timeframe realized-variance dataset; squared-return proxy not relabeled HAR-RV",
+  "traceback": "Traceback (most recent call last):\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery.py\", line 309, in evaluate\n    warnings.simplefilter('always');prediction,detail=module.predict(candidate,training,safequery,h,seed,ablation,CONTROL,asof)\n                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery-models.py\", line 283, in predict\n    if m in ['historical','ewma','garch','gjr','egarch','student_t','har_rv']:return volatility(c,q,h,all_data,seed)\n                                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery-models.py\", line 187, in volatility\n    elif m=='har_rv':raise ValueError('unavailable: no certified complete lower-timeframe realized-variance dataset; squared-return proxy not relabeled HAR-RV')\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nValueError: unavailable: no certified complete lower-timeframe realized-variance dataset; squared-return proxy not relabeled HAR-RV\n",
+  "seconds": 0.022305099992081523
+}

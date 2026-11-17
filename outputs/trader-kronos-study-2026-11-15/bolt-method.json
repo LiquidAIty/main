@@ -1,0 +1,18 @@
+{
+  "model": "amazon/chronos-bolt-tiny",
+  "revision": "a0e552de83495b5c28c14c71c374f3e33280b340",
+  "package": "2.3.2",
+  "output": "Native 0.5 quantile: median close, not an ensemble mean. Other quantiles are not sampled paths or OHLC.",
+  "input": "Identical frozen completed close history, input counts and target timestamps as fixed-small Kronos.",
+  "contextLimit": 2048,
+  "horizonLimit": 64,
+  "temperature": null,
+  "seedSearch": false,
+  "device": "cpu",
+  "dtype": "float32",
+  "limitation": "Training-set overlap for this comparator is not independently established. Retrospective comparison, not a guaranteed post-training holdout.",
+  "sources": [
+    "https://huggingface.co/amazon/chronos-bolt-tiny/blob/a0e552de83495b5c28c14c71c374f3e33280b340/config.json",
+    "https://github.com/amazon-science/chronos-forecasting/blob/v2.3.2/src/chronos/chronos_bolt.py"
+  ]
+}

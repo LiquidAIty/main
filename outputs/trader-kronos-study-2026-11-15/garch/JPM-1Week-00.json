@@ -1,0 +1,1197 @@
+{
+  "symbol": "JPM",
+  "timeframe": "1Week",
+  "window": "1Week-00",
+  "split": "development",
+  "cutoff": "2024-07-26T20:00:00-04:00",
+  "status": "available",
+  "historyReturns": 200,
+  "units": "squared percent log returns per individual bar",
+  "returnConvention": "100*log(C_t/C_previous); overnight/session gaps retained in consecutive close returns",
+  "proxy": "(observed_return - pre-cutoff fitted mean)^2",
+  "lowerSource": "9821e2ac161194dfb8c97e12557e70a99ae70c209b53d0758af6857cf81ed4ce",
+  "lowerTimeframe": "1Day",
+  "forecast": {
+    "model": "GARCH(1,1)",
+    "status": "available",
+    "varianceUnits": "squared percent log returns per bar",
+    "timeframe": "1Week",
+    "assumptions": [
+      "Constant fitted mean; Gaussian quasi-likelihood; alpha + beta <= 0.999.",
+      "Initial variance uses a bounded exponentially weighted backcast.",
+      "Forecasts conditional volatility, not price direction or options implied volatility.",
+      "Historical corrected/raw prices are not a point-in-time vintage; splits and dividends can distort returns."
+    ],
+    "executionAuthorized": false,
+    "parameters": {
+      "mean": 0.522234298755867,
+      "omega": 3.549269045869869,
+      "alpha": 0.24696030170693878,
+      "beta": 0.47638943898748626
+    },
+    "observations": 200,
+    "informationCutoff": "2024-07-26T20:00:00-04:00",
+    "inputCloses": 201,
+    "firstObservedAt": "2020-09-21T04:00:00Z",
+    "inputHistory": [
+      {
+        "timestamp": "2020-09-21T04:00:00Z",
+        "availableAfter": "2020-09-25T20:00:00-04:00",
+        "close": 93.505
+      },
+      {
+        "timestamp": "2020-09-28T04:00:00Z",
+        "availableAfter": "2020-10-02T20:00:00-04:00",
+        "close": 97.89
+      },
+      {
+        "timestamp": "2020-10-05T04:00:00Z",
+        "availableAfter": "2020-10-09T20:00:00-04:00",
+        "close": 101.21
+      },
+      {
+        "timestamp": "2020-10-12T04:00:00Z",
+        "availableAfter": "2020-10-16T20:00:00-04:00",
+        "close": 101.52
+      },
+      {
+        "timestamp": "2020-10-19T04:00:00Z",
+        "availableAfter": "2020-10-23T20:00:00-04:00",
+        "close": 103.75
+      },
+      {
+        "timestamp": "2020-10-26T04:00:00Z",
+        "availableAfter": "2020-10-30T20:00:00-04:00",
+        "close": 98.02
+      },
+      {
+        "timestamp": "2020-11-02T05:00:00Z",
+        "availableAfter": "2020-11-06T20:00:00-05:00",
+        "close": 102.92
+      },
+      {
+        "timestamp": "2020-11-09T05:00:00Z",
+        "availableAfter": "2020-11-13T20:00:00-05:00",
+        "close": 114.15
+      },
+      {
+        "timestamp": "2020-11-16T05:00:00Z",
+        "availableAfter": "2020-11-20T20:00:00-05:00",
+        "close": 114.575
+      },
+      {
+        "timestamp": "2020-11-23T05:00:00Z",
+        "availableAfter": "2020-11-27T20:00:00-05:00",
+        "close": 121.18
+      },
+      {
+        "timestamp": "2020-11-30T05:00:00Z",
+        "availableAfter": "2020-12-04T20:00:00-05:00",
+        "close": 122.38
+      },
+      {
+        "timestamp": "2020-12-07T05:00:00Z",
+        "availableAfter": "2020-12-11T20:00:00-05:00",
+        "close": 119.53
+      },
+      {
+        "timestamp": "2020-12-14T05:00:00Z",
+        "availableAfter": "2020-12-18T20:00:00-05:00",
+        "close": 118.8
+      },
+      {
+        "timestamp": "2020-12-21T05:00:00Z",
+        "availableAfter": "2020-12-24T20:00:00-05:00",
+        "close": 124.52
+      },
+      {
+        "timestamp": "2020-12-28T05:00:00Z",
+        "availableAfter": "2020-12-31T20:00:00-05:00",
+        "close": 127.11
+      },
+      {
+        "timestamp": "2021-01-04T05:00:00Z",
+        "availableAfter": "2021-01-08T20:00:00-05:00",
+        "close": 136.05
+      },
+      {
+        "timestamp": "2021-01-11T05:00:00Z",
+        "availableAfter": "2021-01-15T20:00:00-05:00",
+        "close": 138.88
+      },
+      {
+        "timestamp": "2021-01-18T05:00:00Z",
+        "availableAfter": "2021-01-22T20:00:00-05:00",
+        "close": 133.79
+      },
+      {
+        "timestamp": "2021-01-25T05:00:00Z",
+        "availableAfter": "2021-01-29T20:00:00-05:00",
+        "close": 128.48
+      },
+      {
+        "timestamp": "2021-02-01T05:00:00Z",
+        "availableAfter": "2021-02-05T20:00:00-05:00",
+        "close": 138.01
+      },
+      {
+        "timestamp": "2021-02-08T05:00:00Z",
+        "availableAfter": "2021-02-12T20:00:00-05:00",
+        "close": 141.2
+      },
+      {
+        "timestamp": "2021-02-15T05:00:00Z",
+        "availableAfter": "2021-02-19T20:00:00-05:00",
+        "close": 147.995
+      },
+      {
+        "timestamp": "2021-02-22T05:00:00Z",
+        "availableAfter": "2021-02-26T20:00:00-05:00",
+        "close": 147.38
+      },
+      {
+        "timestamp": "2021-03-01T05:00:00Z",
+        "availableAfter": "2021-03-05T20:00:00-05:00",
+        "close": 151.02
+      },
+      {
+        "timestamp": "2021-03-08T05:00:00Z",
+        "availableAfter": "2021-03-12T20:00:00-05:00",
+        "close": 156.105
+      },
+      {
+        "timestamp": "2021-03-15T04:00:00Z",
+        "availableAfter": "2021-03-19T20:00:00-04:00",
+        "close": 154.94
+      },
+      {
+        "timestamp": "2021-03-22T04:00:00Z",
+        "availableAfter": "2021-03-26T20:00:00-04:00",
+        "close": 155.08
+      },
+      {
+        "timestamp": "2021-03-29T04:00:00Z",
+        "availableAfter": "2021-04-01T20:00:00-04:00",
+        "close": 153.74
+      },
+      {
+        "timestamp": "2021-04-05T04:00:00Z",
+        "availableAfter": "2021-04-09T20:00:00-04:00",
+        "close": 156.39
+      },
+      {
+        "timestamp": "2021-04-12T04:00:00Z",
+        "availableAfter": "2021-04-16T20:00:00-04:00",
+        "close": 153.33
+      },
+      {
+        "timestamp": "2021-04-19T04:00:00Z",
+        "availableAfter": "2021-04-23T20:00:00-04:00",
+        "close": 150.215
+      },
+      {
+        "timestamp": "2021-04-26T04:00:00Z",
+        "availableAfter": "2021-04-30T20:00:00-04:00",
+        "close": 153.83
+      },
+      {
+        "timestamp": "2021-05-03T04:00:00Z",
+        "availableAfter": "2021-05-07T20:00:00-04:00",
+        "close": 161.28
+      },
+      {
+        "timestamp": "2021-05-10T04:00:00Z",
+        "availableAfter": "2021-05-14T20:00:00-04:00",
+        "close": 164.01
+      },
+      {
+        "timestamp": "2021-05-17T04:00:00Z",
+        "availableAfter": "2021-05-21T20:00:00-04:00",
+        "close": 162.58
+      },
+      {
+        "timestamp": "2021-05-24T04:00:00Z",
+        "availableAfter": "2021-05-28T20:00:00-04:00",
+        "close": 164.235
+      },
+      {
+        "timestamp": "2021-05-31T04:00:00Z",
+        "availableAfter": "2021-06-04T20:00:00-04:00",
+        "close": 166.45
+      },
+      {
+        "timestamp": "2021-06-07T04:00:00Z",
+        "availableAfter": "2021-06-11T20:00:00-04:00",
+        "close": 160.31
+      },
+      {
+        "timestamp": "2021-06-14T04:00:00Z",
+        "availableAfter": "2021-06-18T20:00:00-04:00",
+        "close": 147.93
+      },
+      {
+        "timestamp": "2021-06-21T04:00:00Z",
+        "availableAfter": "2021-06-25T20:00:00-04:00",
+        "close": 154.03
+      },
+      {
+        "timestamp": "2021-06-28T04:00:00Z",
+        "availableAfter": "2021-07-02T20:00:00-04:00",
+        "close": 156.04
+      },
+      {
+        "timestamp": "2021-07-05T04:00:00Z",
+        "availableAfter": "2021-07-09T20:00:00-04:00",
+        "close": 155.77
+      },
+      {
+        "timestamp": "2021-07-12T04:00:00Z",
+        "availableAfter": "2021-07-16T20:00:00-04:00",
+        "close": 151.915
+      },
+      {
+        "timestamp": "2021-07-19T04:00:00Z",
+        "availableAfter": "2021-07-23T20:00:00-04:00",
+        "close": 150.61
+      },
+      {
+        "timestamp": "2021-07-26T04:00:00Z",
+        "availableAfter": "2021-07-30T20:00:00-04:00",
+        "close": 151.75
+      },
+      {
+        "timestamp": "2021-08-02T04:00:00Z",
+        "availableAfter": "2021-08-06T20:00:00-04:00",
+        "close": 157.505
+      },
+      {
+        "timestamp": "2021-08-09T04:00:00Z",
+        "availableAfter": "2021-08-13T20:00:00-04:00",
+        "close": 159.95
+      },
+      {
+        "timestamp": "2021-08-16T04:00:00Z",
+        "availableAfter": "2021-08-20T20:00:00-04:00",
+        "close": 154.75
+      },
+      {
+        "timestamp": "2021-08-23T04:00:00Z",
+        "availableAfter": "2021-08-27T20:00:00-04:00",
+        "close": 163.08
+      },
+      {
+        "timestamp": "2021-08-30T04:00:00Z",
+        "availableAfter": "2021-09-03T20:00:00-04:00",
+        "close": 159.52
+      },
+      {
+        "timestamp": "2021-09-06T04:00:00Z",
+        "availableAfter": "2021-09-10T20:00:00-04:00",
+        "close": 157.36
+      },
+      {
+        "timestamp": "2021-09-13T04:00:00Z",
+        "availableAfter": "2021-09-17T20:00:00-04:00",
+        "close": 157.73
+      },
+      {
+        "timestamp": "2021-09-20T04:00:00Z",
+        "availableAfter": "2021-09-24T20:00:00-04:00",
+        "close": 163.05
+      },
+      {
+        "timestamp": "2021-09-27T04:00:00Z",
+        "availableAfter": "2021-10-01T20:00:00-04:00",
+        "close": 167.18
+      },
+      {
+        "timestamp": "2021-10-04T04:00:00Z",
+        "availableAfter": "2021-10-08T20:00:00-04:00",
+        "close": 170.2
+      },
+      {
+        "timestamp": "2021-10-11T04:00:00Z",
+        "availableAfter": "2021-10-15T20:00:00-04:00",
+        "close": 166.59
+      },
+      {
+        "timestamp": "2021-10-18T04:00:00Z",
+        "availableAfter": "2021-10-22T20:00:00-04:00",
+        "close": 171.81
+      },
+      {
+        "timestamp": "2021-10-25T04:00:00Z",
+        "availableAfter": "2021-10-29T20:00:00-04:00",
+        "close": 169.89
+      },
+      {
+        "timestamp": "2021-11-01T04:00:00Z",
+        "availableAfter": "2021-11-05T20:00:00-04:00",
+        "close": 168.12
+      },
+      {
+        "timestamp": "2021-11-08T05:00:00Z",
+        "availableAfter": "2021-11-12T20:00:00-05:00",
+        "close": 166.86
+      },
+      {
+        "timestamp": "2021-11-15T05:00:00Z",
+        "availableAfter": "2021-11-19T20:00:00-05:00",
+        "close": 160.91
+      },
+      {
+        "timestamp": "2021-11-22T05:00:00Z",
+        "availableAfter": "2021-11-26T20:00:00-05:00",
+        "close": 162.13
+      },
+      {
+        "timestamp": "2021-11-29T05:00:00Z",
+        "availableAfter": "2021-12-03T20:00:00-05:00",
+        "close": 158.2
+      },
+      {
+        "timestamp": "2021-12-06T05:00:00Z",
+        "availableAfter": "2021-12-10T20:00:00-05:00",
+        "close": 159.81
+      },
+      {
+        "timestamp": "2021-12-13T05:00:00Z",
+        "availableAfter": "2021-12-17T20:00:00-05:00",
+        "close": 156.785
+      },
+      {
+        "timestamp": "2021-12-20T05:00:00Z",
+        "availableAfter": "2021-12-23T20:00:00-05:00",
+        "close": 157.26
+      },
+      {
+        "timestamp": "2021-12-27T05:00:00Z",
+        "availableAfter": "2021-12-31T20:00:00-05:00",
+        "close": 158.32
+      },
+      {
+        "timestamp": "2022-01-03T05:00:00Z",
+        "availableAfter": "2022-01-07T20:00:00-05:00",
+        "close": 167.2
+      },
+      {
+        "timestamp": "2022-01-10T05:00:00Z",
+        "availableAfter": "2022-01-14T20:00:00-05:00",
+        "close": 157.87
+      },
+      {
+        "timestamp": "2022-01-17T05:00:00Z",
+        "availableAfter": "2022-01-21T20:00:00-05:00",
+        "close": 145.13
+      },
+      {
+        "timestamp": "2022-01-24T05:00:00Z",
+        "availableAfter": "2022-01-28T20:00:00-05:00",
+        "close": 146.61
+      },
+      {
+        "timestamp": "2022-01-31T05:00:00Z",
+        "availableAfter": "2022-02-04T20:00:00-05:00",
+        "close": 152.59
+      },
+      {
+        "timestamp": "2022-02-07T05:00:00Z",
+        "availableAfter": "2022-02-11T20:00:00-05:00",
+        "close": 153.9
+      },
+      {
+        "timestamp": "2022-02-14T05:00:00Z",
+        "availableAfter": "2022-02-18T20:00:00-05:00",
+        "close": 152.11
+      },
+      {
+        "timestamp": "2022-02-21T05:00:00Z",
+        "availableAfter": "2022-02-25T20:00:00-05:00",
+        "close": 147.97
+      },
+      {
+        "timestamp": "2022-02-28T05:00:00Z",
+        "availableAfter": "2022-03-04T20:00:00-05:00",
+        "close": 134.41
+      },
+      {
+        "timestamp": "2022-03-07T05:00:00Z",
+        "availableAfter": "2022-03-11T20:00:00-05:00",
+        "close": 128.86
+      },
+      {
+        "timestamp": "2022-03-14T04:00:00Z",
+        "availableAfter": "2022-03-18T20:00:00-04:00",
+        "close": 140.07
+      },
+      {
+        "timestamp": "2022-03-21T04:00:00Z",
+        "availableAfter": "2022-03-25T20:00:00-04:00",
+        "close": 141.92
+      },
+      {
+        "timestamp": "2022-03-28T04:00:00Z",
+        "availableAfter": "2022-04-01T20:00:00-04:00",
+        "close": 135.29
+      },
+      {
+        "timestamp": "2022-04-04T04:00:00Z",
+        "availableAfter": "2022-04-08T20:00:00-04:00",
+        "close": 133.54
+      },
+      {
+        "timestamp": "2022-04-11T04:00:00Z",
+        "availableAfter": "2022-04-14T20:00:00-04:00",
+        "close": 126.1
+      },
+      {
+        "timestamp": "2022-04-18T04:00:00Z",
+        "availableAfter": "2022-04-22T20:00:00-04:00",
+        "close": 126.86
+      },
+      {
+        "timestamp": "2022-04-25T04:00:00Z",
+        "availableAfter": "2022-04-29T20:00:00-04:00",
+        "close": 119.42
+      },
+      {
+        "timestamp": "2022-05-02T04:00:00Z",
+        "availableAfter": "2022-05-06T20:00:00-04:00",
+        "close": 123.81
+      },
+      {
+        "timestamp": "2022-05-09T04:00:00Z",
+        "availableAfter": "2022-05-13T20:00:00-04:00",
+        "close": 119.06
+      },
+      {
+        "timestamp": "2022-05-16T04:00:00Z",
+        "availableAfter": "2022-05-20T20:00:00-04:00",
+        "close": 117.37
+      },
+      {
+        "timestamp": "2022-05-23T04:00:00Z",
+        "availableAfter": "2022-05-27T20:00:00-04:00",
+        "close": 131.23
+      },
+      {
+        "timestamp": "2022-05-30T04:00:00Z",
+        "availableAfter": "2022-06-03T20:00:00-04:00",
+        "close": 130.0
+      },
+      {
+        "timestamp": "2022-06-06T04:00:00Z",
+        "availableAfter": "2022-06-10T20:00:00-04:00",
+        "close": 119.46
+      },
+      {
+        "timestamp": "2022-06-13T04:00:00Z",
+        "availableAfter": "2022-06-17T20:00:00-04:00",
+        "close": 112.91
+      },
+      {
+        "timestamp": "2022-06-20T04:00:00Z",
+        "availableAfter": "2022-06-24T20:00:00-04:00",
+        "close": 117.26
+      },
+      {
+        "timestamp": "2022-06-27T04:00:00Z",
+        "availableAfter": "2022-07-01T20:00:00-04:00",
+        "close": 114.07
+      },
+      {
+        "timestamp": "2022-07-04T04:00:00Z",
+        "availableAfter": "2022-07-08T20:00:00-04:00",
+        "close": 114.38
+      },
+      {
+        "timestamp": "2022-07-11T04:00:00Z",
+        "availableAfter": "2022-07-15T20:00:00-04:00",
+        "close": 112.92
+      },
+      {
+        "timestamp": "2022-07-18T04:00:00Z",
+        "availableAfter": "2022-07-22T20:00:00-04:00",
+        "close": 114.79
+      },
+      {
+        "timestamp": "2022-07-25T04:00:00Z",
+        "availableAfter": "2022-07-29T20:00:00-04:00",
+        "close": 115.4
+      },
+      {
+        "timestamp": "2022-08-01T04:00:00Z",
+        "availableAfter": "2022-08-05T20:00:00-04:00",
+        "close": 115.76
+      },
+      {
+        "timestamp": "2022-08-08T04:00:00Z",
+        "availableAfter": "2022-08-12T20:00:00-04:00",
+        "close": 122.14
+      },
+      {
+        "timestamp": "2022-08-15T04:00:00Z",
+        "availableAfter": "2022-08-19T20:00:00-04:00",
+        "close": 118.63
+      },
+      {
+        "timestamp": "2022-08-22T04:00:00Z",
+        "availableAfter": "2022-08-26T20:00:00-04:00",
+        "close": 114.61
+      },
+      {
+        "timestamp": "2022-08-29T04:00:00Z",
+        "availableAfter": "2022-09-02T20:00:00-04:00",
+        "close": 113.71
+      },
+      {
+        "timestamp": "2022-09-05T04:00:00Z",
+        "availableAfter": "2022-09-09T20:00:00-04:00",
+        "close": 119.28
+      },
+      {
+        "timestamp": "2022-09-12T04:00:00Z",
+        "availableAfter": "2022-09-16T20:00:00-04:00",
+        "close": 117.11
+      },
+      {
+        "timestamp": "2022-09-19T04:00:00Z",
+        "availableAfter": "2022-09-23T20:00:00-04:00",
+        "close": 109.24
+      },
+      {
+        "timestamp": "2022-09-26T04:00:00Z",
+        "availableAfter": "2022-09-30T20:00:00-04:00",
+        "close": 104.62
+      },
+      {
+        "timestamp": "2022-10-03T04:00:00Z",
+        "availableAfter": "2022-10-07T20:00:00-04:00",
+        "close": 105.99
+      },
+      {
+        "timestamp": "2022-10-10T04:00:00Z",
+        "availableAfter": "2022-10-14T20:00:00-04:00",
+        "close": 111.56
+      },
+      {
+        "timestamp": "2022-10-17T04:00:00Z",
+        "availableAfter": "2022-10-21T20:00:00-04:00",
+        "close": 122.25
+      },
+      {
+        "timestamp": "2022-10-24T04:00:00Z",
+        "availableAfter": "2022-10-28T20:00:00-04:00",
+        "close": 126.0
+      },
+      {
+        "timestamp": "2022-10-31T04:00:00Z",
+        "availableAfter": "2022-11-04T20:00:00-04:00",
+        "close": 130.78
+      },
+      {
+        "timestamp": "2022-11-07T05:00:00Z",
+        "availableAfter": "2022-11-11T20:00:00-05:00",
+        "close": 135.44
+      },
+      {
+        "timestamp": "2022-11-14T05:00:00Z",
+        "availableAfter": "2022-11-18T20:00:00-05:00",
+        "close": 133.9
+      },
+      {
+        "timestamp": "2022-11-21T05:00:00Z",
+        "availableAfter": "2022-11-25T20:00:00-05:00",
+        "close": 136.78
+      },
+      {
+        "timestamp": "2022-11-28T05:00:00Z",
+        "availableAfter": "2022-12-02T20:00:00-05:00",
+        "close": 135.18
+      },
+      {
+        "timestamp": "2022-12-05T05:00:00Z",
+        "availableAfter": "2022-12-09T20:00:00-05:00",
+        "close": 132.16
+      },
+      {
+        "timestamp": "2022-12-12T05:00:00Z",
+        "availableAfter": "2022-12-16T20:00:00-05:00",
+        "close": 129.22
+      },
+      {
+        "timestamp": "2022-12-19T05:00:00Z",
+        "availableAfter": "2022-12-23T20:00:00-05:00",
+        "close": 131.29
+      },
+      {
+        "timestamp": "2022-12-26T05:00:00Z",
+        "availableAfter": "2022-12-30T20:00:00-05:00",
+        "close": 134.1
+      },
+      {
+        "timestamp": "2023-01-02T05:00:00Z",
+        "availableAfter": "2023-01-06T20:00:00-05:00",
+        "close": 137.92
+      },
+      {
+        "timestamp": "2023-01-09T05:00:00Z",
+        "availableAfter": "2023-01-13T20:00:00-05:00",
+        "close": 143.01
+      },
+      {
+        "timestamp": "2023-01-16T05:00:00Z",
+        "availableAfter": "2023-01-20T20:00:00-05:00",
+        "close": 135.06
+      },
+      {
+        "timestamp": "2023-01-23T05:00:00Z",
+        "availableAfter": "2023-01-27T20:00:00-05:00",
+        "close": 140.26
+      },
+      {
+        "timestamp": "2023-01-30T05:00:00Z",
+        "availableAfter": "2023-02-03T20:00:00-05:00",
+        "close": 141.04
+      },
+      {
+        "timestamp": "2023-02-06T05:00:00Z",
+        "availableAfter": "2023-02-10T20:00:00-05:00",
+        "close": 141.03
+      },
+      {
+        "timestamp": "2023-02-13T05:00:00Z",
+        "availableAfter": "2023-02-17T20:00:00-05:00",
+        "close": 142.27
+      },
+      {
+        "timestamp": "2023-02-20T05:00:00Z",
+        "availableAfter": "2023-02-24T20:00:00-05:00",
+        "close": 140.87
+      },
+      {
+        "timestamp": "2023-02-27T05:00:00Z",
+        "availableAfter": "2023-03-03T20:00:00-05:00",
+        "close": 143.67
+      },
+      {
+        "timestamp": "2023-03-06T05:00:00Z",
+        "availableAfter": "2023-03-10T20:00:00-05:00",
+        "close": 133.67
+      },
+      {
+        "timestamp": "2023-03-13T04:00:00Z",
+        "availableAfter": "2023-03-17T20:00:00-04:00",
+        "close": 125.765
+      },
+      {
+        "timestamp": "2023-03-20T04:00:00Z",
+        "availableAfter": "2023-03-24T20:00:00-04:00",
+        "close": 124.92
+      },
+      {
+        "timestamp": "2023-03-27T04:00:00Z",
+        "availableAfter": "2023-03-31T20:00:00-04:00",
+        "close": 130.25
+      },
+      {
+        "timestamp": "2023-04-03T04:00:00Z",
+        "availableAfter": "2023-04-06T20:00:00-04:00",
+        "close": 127.48
+      },
+      {
+        "timestamp": "2023-04-10T04:00:00Z",
+        "availableAfter": "2023-04-14T20:00:00-04:00",
+        "close": 138.78
+      },
+      {
+        "timestamp": "2023-04-17T04:00:00Z",
+        "availableAfter": "2023-04-21T20:00:00-04:00",
+        "close": 140.55
+      },
+      {
+        "timestamp": "2023-04-24T04:00:00Z",
+        "availableAfter": "2023-04-28T20:00:00-04:00",
+        "close": 138.2
+      },
+      {
+        "timestamp": "2023-05-01T04:00:00Z",
+        "availableAfter": "2023-05-05T20:00:00-04:00",
+        "close": 136.69
+      },
+      {
+        "timestamp": "2023-05-08T04:00:00Z",
+        "availableAfter": "2023-05-12T20:00:00-04:00",
+        "close": 134.08
+      },
+      {
+        "timestamp": "2023-05-15T04:00:00Z",
+        "availableAfter": "2023-05-19T20:00:00-04:00",
+        "close": 139.2
+      },
+      {
+        "timestamp": "2023-05-22T04:00:00Z",
+        "availableAfter": "2023-05-26T20:00:00-04:00",
+        "close": 136.94
+      },
+      {
+        "timestamp": "2023-05-29T04:00:00Z",
+        "availableAfter": "2023-06-02T20:00:00-04:00",
+        "close": 140.4
+      },
+      {
+        "timestamp": "2023-06-05T04:00:00Z",
+        "availableAfter": "2023-06-09T20:00:00-04:00",
+        "close": 141.03
+      },
+      {
+        "timestamp": "2023-06-12T04:00:00Z",
+        "availableAfter": "2023-06-16T20:00:00-04:00",
+        "close": 143.26
+      },
+      {
+        "timestamp": "2023-06-19T04:00:00Z",
+        "availableAfter": "2023-06-23T20:00:00-04:00",
+        "close": 138.815
+      },
+      {
+        "timestamp": "2023-06-26T04:00:00Z",
+        "availableAfter": "2023-06-30T20:00:00-04:00",
+        "close": 145.42
+      },
+      {
+        "timestamp": "2023-07-03T04:00:00Z",
+        "availableAfter": "2023-07-07T20:00:00-04:00",
+        "close": 144.32
+      },
+      {
+        "timestamp": "2023-07-10T04:00:00Z",
+        "availableAfter": "2023-07-14T20:00:00-04:00",
+        "close": 149.82
+      },
+      {
+        "timestamp": "2023-07-17T04:00:00Z",
+        "availableAfter": "2023-07-21T20:00:00-04:00",
+        "close": 154.955
+      },
+      {
+        "timestamp": "2023-07-24T04:00:00Z",
+        "availableAfter": "2023-07-28T20:00:00-04:00",
+        "close": 156.92
+      },
+      {
+        "timestamp": "2023-07-31T04:00:00Z",
+        "availableAfter": "2023-08-04T20:00:00-04:00",
+        "close": 156.04
+      },
+      {
+        "timestamp": "2023-08-07T04:00:00Z",
+        "availableAfter": "2023-08-11T20:00:00-04:00",
+        "close": 154.5
+      },
+      {
+        "timestamp": "2023-08-14T04:00:00Z",
+        "availableAfter": "2023-08-18T20:00:00-04:00",
+        "close": 149.05
+      },
+      {
+        "timestamp": "2023-08-21T04:00:00Z",
+        "availableAfter": "2023-08-25T20:00:00-04:00",
+        "close": 147.08
+      },
+      {
+        "timestamp": "2023-08-28T04:00:00Z",
+        "availableAfter": "2023-09-01T20:00:00-04:00",
+        "close": 146.84
+      },
+      {
+        "timestamp": "2023-09-04T04:00:00Z",
+        "availableAfter": "2023-09-08T20:00:00-04:00",
+        "close": 143.83
+      },
+      {
+        "timestamp": "2023-09-11T04:00:00Z",
+        "availableAfter": "2023-09-15T20:00:00-04:00",
+        "close": 148.77
+      },
+      {
+        "timestamp": "2023-09-18T04:00:00Z",
+        "availableAfter": "2023-09-22T20:00:00-04:00",
+        "close": 145.79
+      },
+      {
+        "timestamp": "2023-09-25T04:00:00Z",
+        "availableAfter": "2023-09-29T20:00:00-04:00",
+        "close": 145.03
+      },
+      {
+        "timestamp": "2023-10-02T04:00:00Z",
+        "availableAfter": "2023-10-06T20:00:00-04:00",
+        "close": 145.11
+      },
+      {
+        "timestamp": "2023-10-09T04:00:00Z",
+        "availableAfter": "2023-10-13T20:00:00-04:00",
+        "close": 148.06
+      },
+      {
+        "timestamp": "2023-10-16T04:00:00Z",
+        "availableAfter": "2023-10-20T20:00:00-04:00",
+        "close": 142.89
+      },
+      {
+        "timestamp": "2023-10-23T04:00:00Z",
+        "availableAfter": "2023-10-27T20:00:00-04:00",
+        "close": 135.68
+      },
+      {
+        "timestamp": "2023-10-30T04:00:00Z",
+        "availableAfter": "2023-11-03T20:00:00-04:00",
+        "close": 143.0
+      },
+      {
+        "timestamp": "2023-11-06T05:00:00Z",
+        "availableAfter": "2023-11-10T20:00:00-05:00",
+        "close": 146.445
+      },
+      {
+        "timestamp": "2023-11-13T05:00:00Z",
+        "availableAfter": "2023-11-17T20:00:00-05:00",
+        "close": 152.85
+      },
+      {
+        "timestamp": "2023-11-20T05:00:00Z",
+        "availableAfter": "2023-11-24T20:00:00-05:00",
+        "close": 153.47
+      },
+      {
+        "timestamp": "2023-11-27T05:00:00Z",
+        "availableAfter": "2023-12-01T20:00:00-05:00",
+        "close": 156.8
+      },
+      {
+        "timestamp": "2023-12-04T05:00:00Z",
+        "availableAfter": "2023-12-08T20:00:00-05:00",
+        "close": 158.48
+      },
+      {
+        "timestamp": "2023-12-11T05:00:00Z",
+        "availableAfter": "2023-12-15T20:00:00-05:00",
+        "close": 164.84
+      },
+      {
+        "timestamp": "2023-12-18T05:00:00Z",
+        "availableAfter": "2023-12-22T20:00:00-05:00",
+        "close": 167.39
+      },
+      {
+        "timestamp": "2023-12-25T05:00:00Z",
+        "availableAfter": "2023-12-29T20:00:00-05:00",
+        "close": 170.25
+      },
+      {
+        "timestamp": "2024-01-01T05:00:00Z",
+        "availableAfter": "2024-01-05T20:00:00-05:00",
+        "close": 172.25
+      },
+      {
+        "timestamp": "2024-01-08T05:00:00Z",
+        "availableAfter": "2024-01-12T20:00:00-05:00",
+        "close": 169.05
+      },
+      {
+        "timestamp": "2024-01-15T05:00:00Z",
+        "availableAfter": "2024-01-19T20:00:00-05:00",
+        "close": 170.39
+      },
+      {
+        "timestamp": "2024-01-22T05:00:00Z",
+        "availableAfter": "2024-01-26T20:00:00-05:00",
+        "close": 172.245
+      },
+      {
+        "timestamp": "2024-01-29T05:00:00Z",
+        "availableAfter": "2024-02-02T20:00:00-05:00",
+        "close": 174.75
+      },
+      {
+        "timestamp": "2024-02-05T05:00:00Z",
+        "availableAfter": "2024-02-09T20:00:00-05:00",
+        "close": 174.98
+      },
+      {
+        "timestamp": "2024-02-12T05:00:00Z",
+        "availableAfter": "2024-02-16T20:00:00-05:00",
+        "close": 178.99
+      },
+      {
+        "timestamp": "2024-02-19T05:00:00Z",
+        "availableAfter": "2024-02-23T20:00:00-05:00",
+        "close": 183.99
+      },
+      {
+        "timestamp": "2024-02-26T05:00:00Z",
+        "availableAfter": "2024-03-01T20:00:00-05:00",
+        "close": 185.33
+      },
+      {
+        "timestamp": "2024-03-04T05:00:00Z",
+        "availableAfter": "2024-03-08T20:00:00-05:00",
+        "close": 188.24
+      },
+      {
+        "timestamp": "2024-03-11T04:00:00Z",
+        "availableAfter": "2024-03-15T20:00:00-04:00",
+        "close": 190.52
+      },
+      {
+        "timestamp": "2024-03-18T04:00:00Z",
+        "availableAfter": "2024-03-22T20:00:00-04:00",
+        "close": 196.55
+      },
+      {
+        "timestamp": "2024-03-25T04:00:00Z",
+        "availableAfter": "2024-03-28T20:00:00-04:00",
+        "close": 200.48
+      },
+      {
+        "timestamp": "2024-04-01T04:00:00Z",
+        "availableAfter": "2024-04-05T20:00:00-04:00",
+        "close": 197.47
+      },
+      {
+        "timestamp": "2024-04-08T04:00:00Z",
+        "availableAfter": "2024-04-12T20:00:00-04:00",
+        "close": 182.89
+      },
+      {
+        "timestamp": "2024-04-15T04:00:00Z",
+        "availableAfter": "2024-04-19T20:00:00-04:00",
+        "close": 185.68
+      },
+      {
+        "timestamp": "2024-04-22T04:00:00Z",
+        "availableAfter": "2024-04-26T20:00:00-04:00",
+        "close": 193.54
+      },
+      {
+        "timestamp": "2024-04-29T04:00:00Z",
+        "availableAfter": "2024-05-03T20:00:00-04:00",
+        "close": 190.56
+      },
+      {
+        "timestamp": "2024-05-06T04:00:00Z",
+        "availableAfter": "2024-05-10T20:00:00-04:00",
+        "close": 198.75
+      },
+      {
+        "timestamp": "2024-05-13T04:00:00Z",
+        "availableAfter": "2024-05-17T20:00:00-04:00",
+        "close": 204.79
+      },
+      {
+        "timestamp": "2024-05-20T04:00:00Z",
+        "availableAfter": "2024-05-24T20:00:00-04:00",
+        "close": 200.595
+      },
+      {
+        "timestamp": "2024-05-27T04:00:00Z",
+        "availableAfter": "2024-05-31T20:00:00-04:00",
+        "close": 203.07
+      },
+      {
+        "timestamp": "2024-06-03T04:00:00Z",
+        "availableAfter": "2024-06-07T20:00:00-04:00",
+        "close": 199.89
+      },
+      {
+        "timestamp": "2024-06-10T04:00:00Z",
+        "availableAfter": "2024-06-14T20:00:00-04:00",
+        "close": 193.85
+      },
+      {
+        "timestamp": "2024-06-17T04:00:00Z",
+        "availableAfter": "2024-06-21T20:00:00-04:00",
+        "close": 196.51
+      },
+      {
+        "timestamp": "2024-06-24T04:00:00Z",
+        "availableAfter": "2024-06-28T20:00:00-04:00",
+        "close": 202.25
+      },
+      {
+        "timestamp": "2024-07-01T04:00:00Z",
+        "availableAfter": "2024-07-05T20:00:00-04:00",
+        "close": 204.73
+      },
+      {
+        "timestamp": "2024-07-08T04:00:00Z",
+        "availableAfter": "2024-07-12T20:00:00-04:00",
+        "close": 204.965
+      },
+      {
+        "timestamp": "2024-07-15T04:00:00Z",
+        "availableAfter": "2024-07-19T20:00:00-04:00",
+        "close": 209.85
+      },
+      {
+        "timestamp": "2024-07-22T04:00:00Z",
+        "availableAfter": "2024-07-26T20:00:00-04:00",
+        "close": 212.37
+      }
+    ],
+    "lastObservedAt": "2024-07-22T04:00:00Z",
+    "varianceForecast": [
+      7.430543011304822,
+      8.924150406315984,
+      10.004550928196585,
+      10.786058365545038,
+      11.351361567701806
+    ],
+    "volatilityPercentPerBar": [
+      2.7259022380314417,
+      2.987331653217631,
+      3.162997143248249,
+      3.2842135079109944,
+      3.3691781739323026
+    ],
+    "heldOut": {
+      "bars": 20,
+      "trainingReturns": 180,
+      "trainingLastObservedAt": "2024-03-04T05:00:00Z",
+      "trainingInformationCutoff": "2024-03-08T20:00:00-05:00",
+      "comparisonLastObservedAt": "2024-07-22T04:00:00Z",
+      "comparisonInformationCutoff": "2024-07-26T20:00:00-04:00",
+      "varianceMae": 10.313807386396515,
+      "constantVarianceMae": 10.534887662274745,
+      "varianceRmse": 15.138493841093977,
+      "note": "Multi-step variance forecast versus held-out squared residuals; noisy proxies, not a directional accuracy score."
+    },
+    "fit": {
+      "converged": true,
+      "iterations": 27,
+      "negativeLogLikelihood": 528.3949203347967
+    },
+    "computeSeconds": 0.422,
+    "targetTimestamps": [
+      "2024-07-29T04:00:00+00:00",
+      "2024-08-05T04:00:00+00:00",
+      "2024-08-12T04:00:00+00:00",
+      "2024-08-19T04:00:00+00:00",
+      "2024-08-26T04:00:00+00:00"
+    ]
+  },
+  "observedReturns": [
+    -6.444748919628296,
+    3.3070865826444695,
+    3.9232860205495435,
+    1.963818069640677,
+    2.938666403326451
+  ],
+  "observedSquaredResidual": [
+    48.53885516524655,
+    7.755402243079565,
+    11.56715281431573,
+    2.0781637684784684,
+    5.83914411599942
+  ],
+  "constantVariance": 12.132350379225363,
+  "garchScore": {
+    "QLIKE": 4.113926256109922,
+    "MSE": 359.98259892359175,
+    "MAE": 11.611954850413252
+  },
+  "baselineScore": {
+    "QLIKE": 3.7450764201534517,
+    "MSE": 297.1203654967404,
+    "MAE": 11.539208672209892
+  },
+  "lowerRealized": [
+    {
+      "timestamp": "2024-07-29T04:00:00Z",
+      "status": "available",
+      "bars": 5,
+      "rawRV": 29.332771466600875,
+      "meanAdjustedRV": 30.73358477224017,
+      "lowerReturns": [
+        -0.6780007309443725,
+        1.9692467417829818,
+        -1.1406790036139647,
+        -2.311526869547187,
+        -4.2837890573057535
+      ],
+      "returnReconciliation": 5.417888360170764e-14
+    },
+    {
+      "timestamp": "2024-08-05T04:00:00Z",
+      "status": "available",
+      "bars": 5,
+      "rawRV": 16.26901645929754,
+      "meanAdjustedRV": 15.632732574892037,
+      "lowerReturns": [
+        -2.1293329282618956,
+        2.750157512187279,
+        -0.014974543304369092,
+        1.8620025360944759,
+        0.8392340059289793
+      ],
+      "returnReconciliation": -1.1102230246251565e-14
+    },
+    {
+      "timestamp": "2024-08-12T04:00:00Z",
+      "status": "available",
+      "bars": 5,
+      "rawRV": 3.683152862301705,
+      "meanAdjustedRV": 2.9181487853569568,
+      "lowerReturns": [
+        0.19901470054284331,
+        0.8546441532711668,
+        1.0188794463251938,
+        0.6404348368133306,
+        1.210312883597009
+      ],
+      "returnReconciliation": -5.329070518200751e-15
+    },
+    {
+      "timestamp": "2024-08-19T04:00:00Z",
+      "status": "available",
+      "bars": 5,
+      "rawRV": 2.1806594358323133,
+      "meanAdjustedRV": 1.8249759073985596,
+      "lowerReturns": [
+        0.6449757500471165,
+        -0.44195368626320786,
+        0.023309480071098676,
+        1.041036053480937,
+        0.6964504723047327
+      ],
+      "returnReconciliation": -4.884981308350689e-15
+    },
+    {
+      "timestamp": "2024-08-26T04:00:00Z",
+      "status": "available",
+      "bars": 5,
+      "rawRV": 2.079865034824355,
+      "meanAdjustedRV": 1.5205418120163152,
+      "lowerReturns": [
+        0.4114479608989363,
+        0.5005926536368221,
+        0.49358218258488407,
+        0.41921222564225147,
+        1.113831380563557
+      ],
+      "returnReconciliation": -4.3520742565306136e-14
+    }
+  ],
+  "lowerMeanTreatment": "Pre-cutoff fitted parent-bar mean allocated equally across retained lower increments. Includes overnight bridge. This is an explicit drift-allocation approximation, not intrabar risk-neutral variance.",
+  "lowerGarchScore": {
+    "QLIKE": 3.5575346897858013,
+    "MSE": 163.03998824899048,
+    "MAE": 11.1779856572366
+  },
+  "lowerBaselineScore": {
+    "QLIKE": 3.3634729627581876,
+    "MSE": 132.40251140832447,
+    "MAE": 10.447000244317147
+  }
+}

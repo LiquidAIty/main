@@ -1,0 +1,17 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "cd6d36dffb811a3766025568540cbded1bc554ece3b1b745b86c26db476230ae",
+  "candidate": "egarch-variance-returns-single",
+  "tf": "1Hour",
+  "symbol": "SPY",
+  "window": "1Hour-01",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "failed",
+  "stage": "A",
+  "cutoff": "2026-09-16T14:00:00+00:00",
+  "reason": "ValueError: volatility_optimizer_failed:9",
+  "traceback": "Traceback (most recent call last):\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery.py\", line 309, in evaluate\n    warnings.simplefilter('always');prediction,detail=module.predict(candidate,training,safequery,h,seed,ablation,CONTROL,asof)\n                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery-models.py\", line 283, in predict\n    if m in ['historical','ewma','garch','gjr','egarch','student_t','har_rv']:return volatility(c,q,h,all_data,seed)\n                                                                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery-models.py\", line 174, in volatility\n    if fit.convergence_flag!=0:raise ValueError(f'volatility_optimizer_failed:{fit.convergence_flag}')\n                               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nValueError: volatility_optimizer_failed:9\n",
+  "seconds": 2.21978329999547
+}

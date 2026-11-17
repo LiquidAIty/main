@@ -1,0 +1,24 @@
+{
+  "baselineId": "caff4da9-b1db-4808-981d-9749a2c931e8",
+  "symbol": "RDW",
+  "checkpoint": [
+    "NeoQuasar/Kronos-mini",
+    "f4e68697d9d5aed55cef5c96aabc3376bcad9f81",
+    "NeoQuasar/Kronos-Tokenizer-2k",
+    "26966d0035065a0cae0ebad7af8ece35bc1fb51c"
+  ],
+  "seed": 443,
+  "fitRule": "terminal_wick_atr_v1",
+  "parameterOrder": [
+    "history_limit",
+    "temperature",
+    "top_p",
+    "sample_count"
+  ],
+  "boundsMeaning": "Context and sample bounds use supported/data-available limits; temperature 0.3\u20131.1 follows paper sensitivity range; top-p 0.5\u20131.0 is a declared engineering bracket.",
+  "transferRule": "Among usable weekly results, identify worse terminal direction or lower same-timestamp mean-close IC. Reflect the most adverse feasible additive delta per factor around each other timeframe baseline, followed by an exact baseline restoration. Price MAE alone never selects a harmful change. No clipping of infeasible reflections.",
+  "acceptedFieldMeaning": "The existing UI acceptance gate, reported separately from trend fitness. IC/RankIC are correlations, not direction-hit percentages.",
+  "maximumModelCalls": 46,
+  "unchanged": "Checkpoint, seed, per-frame horizon, snapshots and tolerance. GARCH and application preferences are never retuned.",
+  "limitations": "One fixed historical window per timeframe; conditional sensitivity, not statistical evidence of transferable causality or future trading edge. No parameter search beyond this declared matrix."
+}

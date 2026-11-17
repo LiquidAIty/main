@@ -1,0 +1,64 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "238a2c6a959970b083b95ee497a40a09e65b0a9533d296e63d64abbf66faddc2",
+  "candidate": "student_t-tail-returns-single",
+  "tf": "1Week",
+  "symbol": "SPY",
+  "window": "1Week-01",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-08-30T20:00:00-04:00",
+  "prediction": [
+    0.847,
+    0.153
+  ],
+  "actual": 0,
+  "baseline": [
+    0.8595890410958904,
+    0.1404109589041096
+  ],
+  "loss": 0.046818000000000005,
+  "baselineLoss": 0.03943047476074311,
+  "policyMatchedBaseline": [
+    0.8595890410958904,
+    0.1404109589041096
+  ],
+  "task": "tail",
+  "method": "student_t",
+  "inputs": "returns",
+  "policy": "single",
+  "trainingCount": 145,
+  "latestTrainingTarget": 1725062400.0,
+  "labelEnd": 1728086400.0,
+  "targetTimestamps": [
+    "2024-09-02T04:00:00+00:00",
+    "2024-09-09T04:00:00+00:00",
+    "2024-09-16T04:00:00+00:00",
+    "2024-09-23T04:00:00+00:00",
+    "2024-09-30T04:00:00+00:00"
+  ],
+  "origin": 563.57,
+  "sigma": 0.016802728118720304,
+  "threshold": 0.00939301057022644,
+  "momentum": 0.034708312349030455,
+  "detail": {
+    "observations": 213,
+    "units": "dimensionless probability",
+    "gapPolicy": "overnight return included in next bar close-to-close increment",
+    "implementation": "scipy.stats.t.fit/rvs",
+    "df": 7.506886851461495,
+    "loc": 0.002866473606278375,
+    "scale": 0.01948854338202198,
+    "finiteFittedVariance": true,
+    "monteCarloSE": 0.008049565205649308,
+    "iidAssumption": true,
+    "draws": 2000,
+    "seed": 443
+  },
+  "warnings": [],
+  "processRssMiB": 245.22265625,
+  "seconds": 0.8103614999999991
+}

@@ -1,0 +1,24 @@
+{
+  "case": "e86283e14fc804ea2b2855458640a6afb6fcfc41737e092e26f5529c21e0e924",
+  "arm": "parameter-mixed",
+  "symbol": "RDW",
+  "timeframe": "1Week",
+  "window": "1Week-09",
+  "configuration": {
+    "history_limit": 256,
+    "horizon": 5,
+    "temperature": 1.0,
+    "top_p": 1.0,
+    "sample_count": 16,
+    "top_k": 2,
+    "seed": 443,
+    "model_variant": "small"
+  },
+  "snapshot": "1dd9461e80bf954d79850d7347b749601ef1b0649682d75e6d379889db343d4a",
+  "split": "development",
+  "cutoff": "2025-06-06T20:00:00-04:00",
+  "status": "unavailable",
+  "reason": "Full requested context unavailable or model context capacity exceeded; no truncation.",
+  "record": null,
+  "metrics": null
+}

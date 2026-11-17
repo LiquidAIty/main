@@ -1,11 +1,11 @@
 """Kronos forecasts: model output, never broker orders or sourced Knows."""
 # Entity: Trading
-# Relationship: Fetches completed Alpaca history and returns pinned Kronos samples plus optional same-input GARCH comparison, reporting retention separately so storage failure does not discard completed calculations.
+# Relationship: Runs pinned Kronos forecasts and per-step GARCH through one Card-authorized owner, retaining bounded early-stop recent-fit selection, replay and immutable forecast records.
 
 from __future__ import annotations
 
 import asyncio
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 import hashlib
@@ -35,7 +35,16 @@ _MODELS = {
 _KRONOS_ROOT = Path(__file__).resolve().parents[4] / "agent-products" / "kronos"
 _KRONOS_PACKAGE_NAME = "_liquidaity_kronos_model"
 _PREDICTION_LOCK = Lock()
-_INTERVALS = {"1Min": 1, "5Min": 5, "15Min": 15, "1Hour": 60, "1Day": 0}
+_INTERVALS = {"1Min": 1, "5Min": 5, "15Min": 15, "1Hour": 60, "2Hour": 120, "4Hour": 240, "1Day": 0, "1Week": 0, "1Month": 0, "3Month": 0}
+# Kronos paper Table 8 (lookback/horizon), Table 6 (price inference). Not fitted winners.
+PAPER_PRICE_WINDOWS = {"15Min": (160, 32), "1Hour": (80, 12), "2Hour": (60, 12), "4Hour": (90, 18), "1Day": (40, 12)}
+
+
+def price_forecast_defaults(timeframe: str) -> dict[str, Any]:
+    paper = timeframe in PAPER_PRICE_WINDOWS
+    history, horizon = PAPER_PRICE_WINDOWS.get(timeframe, (48, 5))
+    return {"history_limit": history, "horizon": horizon, "temperature": .6,
+            "top_p": .9 if paper else .75, "sample_count": 10 if paper else 16}
 
 
 class TradingForecastError(ValueError):
@@ -85,12 +94,33 @@ def _timestamp(value: str) -> Any:
         raise TradingForecastError("trading_forecast_timestamp_invalid") from None
 
 
-def _bar_windows(start: Any, end: Any, timeframe: str) -> list[tuple[Any, Any]]:
-    """Provider bar-start labels and exchange closes, including early closes/DST."""
+def _bar_windows(start: Any, end: Any, timeframe: str, *, include_extended: bool = False) -> list[tuple[Any, Any]]:
+    """IEX provider buckets and availability, including early closes/DST.
+
+    Model labels overlap regular trading; profile sources may include the full
+    IEX session. IEX closes at 17:00 ET normally and 14:00 on 13:00 early closes.
+    A native aggregate includes post-market prints even when its label overlaps
+    regular trading. Daily/weekly conservative completion remains unchanged.
+    """
     import pandas as pd
     import pandas_market_calendars as calendars
     if timeframe not in _INTERVALS:
         raise TradingForecastError("trading_forecast_timeframe_unsupported")
+    if timeframe in {"1Week", "1Month", "3Month"}:
+        def period(stamp):
+            local = stamp.tz_convert("America/New_York").normalize()
+            if timeframe == "1Week":
+                return local - pd.DateOffset(days=local.weekday())
+            month = local.month if timeframe == "1Month" else (local.month - 1) // 3 * 3 + 1
+            return local.replace(month=month, day=1)
+        offset = pd.DateOffset(weeks=1) if timeframe == "1Week" else pd.DateOffset(months=1 if timeframe == "1Month" else 3)
+        schedule = calendars.get_calendar("NYSE").schedule(start_date=period(start).date(),
+            end_date=(period(end) + offset - pd.Timedelta(days=1)).date())
+        periods = {}
+        for day in schedule.index:
+            local = pd.Timestamp(day.date()).tz_localize("America/New_York")
+            periods[period(local).tz_convert("UTC")] = local + pd.Timedelta(hours=20)
+        return list(periods.items())
     schedule = calendars.get_calendar("NYSE").schedule(
         start_date=start.tz_convert("America/New_York").date(),
         end_date=end.tz_convert("America/New_York").date(),
@@ -104,9 +134,13 @@ def _bar_windows(start: Any, end: Any, timeframe: str) -> list[tuple[Any, Any]]:
             windows.append((label, label.tz_convert("America/New_York") + pd.Timedelta(hours=20)))
         else:
             step = pd.Timedelta(minutes=_INTERVALS[timeframe])
-            label = row.market_open.floor(f"{_INTERVALS[timeframe]}min")
-            while label < row.market_close:
-                windows.append((label, min(label + step, row.market_close)))
+            provider_close = row.market_close + pd.Timedelta(hours=1)
+            provider_open = pd.Timestamp(day.date()).tz_localize("America/New_York") + pd.Timedelta(hours=8)
+            first = provider_open if include_extended else row.market_open
+            last = provider_close if include_extended else row.market_close
+            label = first.tz_convert("UTC").floor(f"{_INTERVALS[timeframe]}min")
+            while label < last:
+                windows.append((label, min(label + step, provider_close)))
                 label += step
     return windows
 
@@ -114,10 +148,67 @@ def _bar_windows(start: Any, end: Any, timeframe: str) -> list[tuple[Any, Any]]:
 def _future_timestamps(last_timestamp: str, timeframe: str, horizon: int) -> Any:
     import pandas as pd
     last = _timestamp(last_timestamp)
-    future = [label for label, _ in _bar_windows(last, last + pd.Timedelta(days=60), timeframe) if label > last]
+    days = max(60, horizon * {"1Day": 2, "1Week": 7, "1Month": 32, "3Month": 93}.get(timeframe, 1) + 40)
+    future = [label for label, _ in _bar_windows(last, last + pd.Timedelta(days=days), timeframe) if label > last]
     if len(future) < horizon:
         raise TradingForecastError("trading_forecast_calendar_unavailable")
     return pd.Series(future[:horizon])
+
+
+def _forecast_window(last_timestamp: str, timeframe: str, cutoff: Any, horizon: int, mode: str) -> tuple[Any, int, dict]:
+    """Native target labels, retaining every intervening model step before a full-session target."""
+    import pandas as pd
+    import pandas_market_calendars as calendars
+    if mode not in {"manual", "adaptive"}:
+        raise TradingForecastError("trading_forecast_horizon_mode_invalid")
+    if mode == "manual":
+        count = horizon
+        future = _future_timestamps(last_timestamp, timeframe, count)
+        description = "Explicit future bar count"
+        return future, 0, {"mode": mode, "targetBars": count, "bridgeBars": 0, "modelBars": count,
+            "firstTarget": future.iloc[0].isoformat(), "lastTarget": future.iloc[-1].isoformat(), "description": description}
+    if timeframe not in {"15Min", "1Hour", "1Day", "1Week"}:
+        raise TradingForecastError("trading_forecast_adaptive_timeframe_unsupported")
+    future = _future_timestamps(last_timestamp, timeframe, 64)
+    schedule = calendars.get_calendar("NYSE").schedule(start_date=cutoff.tz_convert("America/New_York").date(),
+        end_date=(cutoff + pd.Timedelta(days=80)).date())
+    if timeframe in {"15Min", "1Hour", "1Day"}:
+        upcoming = schedule[schedule.market_open >= cutoff]
+        if upcoming.empty:
+            raise TradingForecastError("trading_forecast_calendar_unavailable")
+        first_session = upcoming.iloc[0]
+        if timeframe in {"15Min", "1Hour"}:
+            start = first_session.market_open.floor(f"{_INTERVALS[timeframe]}min")
+            end = first_session.market_close
+            description = ("Next complete regular session; provider-aligned bars (normally "
+                           + ("26 quarter-hour" if timeframe == "15Min" else "7 hourly") + ", fewer on early closes).")
+        else:
+            start = pd.Timestamp(upcoming.index[0].date()).tz_localize("America/New_York").tz_convert("UTC")
+            end = start + pd.DateOffset(days=7)
+            description = "One trading week: scheduled sessions in the 7-calendar-day window starting with the next complete session."
+    else:
+        # Start at a week whose first actual session has not opened, including Monday holidays.
+        first_by_week = {}
+        full_schedule = calendars.get_calendar("NYSE").schedule(start_date=(cutoff - pd.Timedelta(days=7)).date(),
+            end_date=(cutoff + pd.Timedelta(days=80)).date())
+        for day, session in full_schedule.iterrows():
+            local = pd.Timestamp(day.date()).tz_localize("America/New_York")
+            week = (local - pd.DateOffset(days=local.weekday())).tz_convert("UTC")
+            first_by_week.setdefault(week, session.market_open)
+        weeks = [week for week, opened in first_by_week.items() if opened >= cutoff and week > _timestamp(last_timestamp)]
+        if not weeks:
+            raise TradingForecastError("trading_forecast_calendar_unavailable")
+        start = weeks[0]
+        end = (start.tz_convert("America/New_York") + pd.DateOffset(months=1)).tz_convert("UTC")
+        description = "Weekly starts within one calendar month from the next complete trading week (4–5 bars)."
+    selected = [index for index, timestamp in enumerate(future) if start <= timestamp < end]
+    if not selected or selected != list(range(selected[0], selected[-1] + 1)):
+        raise TradingForecastError("trading_forecast_target_window_unsupported")
+    offset, finish = selected[0], selected[-1] + 1
+    return future.iloc[:finish].reset_index(drop=True), offset, {"mode": mode, "targetBars": len(selected),
+        "bridgeBars": offset, "modelBars": finish, "firstTarget": future.iloc[offset].isoformat(),
+        "lastTarget": future.iloc[finish - 1].isoformat(), "description": description,
+        "calendar": "NYSE", "windowStart": start.isoformat(), "windowEndExclusive": end.isoformat()}
 
 
 def _valid_bar(bar: dict[str, Any]) -> bool:
@@ -150,20 +241,72 @@ def _prepare_history(bars: HistoricalBars, cutoff: Any, history_limit: int, *, r
     return completed[-history_limit:], warnings
 
 
-def read_forecast_history(project_id: str, deck_id: str, card_id: str, symbol: str, timeframe: str) -> dict[str, Any]:
+def read_forecast_history(project_id: str, deck_id: str, card_id: str, symbol: str, timeframe: str,
+                          end: str | None = None, *, context: bool = False, forecast_id: str | None = None,
+                          current_window: int = 1, higher_window: int = 1, profile_window: int | None = None) -> dict[str, Any]:
     from app.python_models.trading_forecast_store import require_forecast_card
     require_forecast_card(project_id, deck_id, card_id)
     if timeframe not in _INTERVALS:
         raise TradingForecastError("trading_forecast_timeframe_unsupported")
-    cutoff = _timestamp(datetime.now(timezone.utc).isoformat())
-    bars = get_historical_bars(AlpacaInstrumentRef(symbol=symbol), timeframe,
-                              start=(cutoff - timedelta(days=1214)).isoformat(), end=cutoff.isoformat(),
-                              limit=1000, feed="iex", sort="desc")
+    now = _timestamp(datetime.now(timezone.utc).isoformat())
+    cutoff = _timestamp(end) if end else now
+    if cutoff > now:
+        raise TradingForecastError("trading_forecast_cutoff_in_future")
+    if context and forecast_id:
+        from app.python_models.trading_forecast_store import read_forecasts
+        saved = read_forecasts(project_id, deck_id, card_id, forecast_id)
+        if saved["marketData"]["symbol"] != symbol or saved["marketData"]["timeframe"] != timeframe:
+            raise TradingForecastError("trading_forecast_context_mismatch")
+        if saved.get('kind') == 'study':
+            from app.python_models.trading_chart_context import read_chart_context, supertrend
+            frozen = saved.get('studyData', {}).get('indicatorHistory', [])
+            if not frozen:
+                return {'status':'unavailable','history':[], 'diagnostics':'Study has no observed context.'}
+            if any(_timestamp(row['availableAfter']) > _timestamp(saved['cutoff']) for row in frozen):
+                raise TradingForecastError('study_context_after_cutoff')
+            context = read_chart_context(frozen,symbol,timeframe,saved['marketData']['feed'],
+                lambda higher,at:read_forecast_history(project_id,deck_id,card_id,symbol,higher,end=at),
+                current_window=current_window,higher_window=higher_window,profile_window=profile_window)
+            context['supertrend'] = supertrend(frozen,forecast_rows=saved.get('chart',{}).get('candles',[]))
+            return {'status':'available','history':saved.get('history',[]),'contextHistory':frozen,
+                    'feed':saved['marketData']['feed'],'symbol':symbol,'timeframe':timeframe,
+                    'forecastId':forecast_id,'chartContext':context}
+        if not saved.get("history") or not saved.get("points"):
+            raise TradingForecastError("forecast_has_no_forward_output")
+        from app.python_models.trading_chart_context import read_chart_context, supertrend
+        # Read-only context for panning before the immutable model input window.
+        # It never becomes an input to the saved model or its reference calculations.
+        try:
+            preceding = read_forecast_history(project_id, deck_id, card_id, symbol, timeframe, end=saved["cutoff"])
+        except TradingForecastError as error:
+            preceding = {"history": [], "diagnostics": str(error)}
+        frozen = [*saved.get("recentReplay", {}).get("actual", []), *saved["history"]]
+        rows = {row["timestamp"]: row for row in preceding.get("history", [])
+                if _timestamp(row["timestamp"]) <= _timestamp(saved["history"][-1]["timestamp"])}
+        rows.update({row["timestamp"]: row for row in frozen})
+        indicator_history = sorted(rows.values(), key=lambda row: _timestamp(row["timestamp"]))
+        return {"status": "available", "history": saved["history"], "feed": saved["marketData"]["feed"],
+                "contextHistory": preceding.get("history", []),
+                "contextHistoryReason": preceding.get("diagnostics"),
+                "symbol": symbol, "timeframe": timeframe, "forecastId": forecast_id,
+                "chartContext": {**read_chart_context(saved["history"], symbol, timeframe, saved["marketData"]["feed"],
+                    lambda higher, at: read_forecast_history(project_id, deck_id, card_id, symbol, higher, end=at),
+                    current_window=current_window, higher_window=higher_window, profile_window=profile_window),
+                    "supertrend": supertrend(indicator_history, forecast_rows=saved.get("chart", {}).get("candles", []))}}
+    days = max(1214, 400 * {"1Week": 8, "1Month": 32, "3Month": 93}.get(timeframe, 1))
+    bars = _read_completed_pool(symbol, timeframe, cutoff - timedelta(days=days), cutoff, 400)
     if bars.status != STATUS_AVAILABLE:
         return {"status": bars.status, "history": [], "diagnostics": bars.diagnostics}
     history, warnings = _prepare_history(bars, cutoff, 400, require_full_window=False)
-    return {"status": "available", "history": history, "warnings": warnings, "symbol": bars.symbol,
-            "timeframe": bars.timeframe, "fetchedAt": bars.fetchedAt, "feed": bars.feed}
+    result = {"status": "available", "history": history, "warnings": warnings, "symbol": bars.symbol,
+              "timeframe": timeframe, "fetchedAt": bars.fetchedAt, "feed": bars.feed, "cutoff": cutoff.isoformat()}
+    if context:
+        from app.python_models.trading_chart_context import read_chart_context, supertrend
+        result["chartContext"] = read_chart_context(history, symbol, timeframe, bars.feed,
+            lambda higher, at: read_forecast_history(project_id, deck_id, card_id, symbol, higher, end=at),
+            current_window=current_window, higher_window=higher_window, profile_window=profile_window)
+        result["chartContext"]["supertrend"] = supertrend(history)
+    return result
 
 
 def _serialize_prediction(prediction: Any, future: Any) -> list[dict[str, Any]]:
@@ -195,8 +338,185 @@ def _summarize_paths(paths: list[dict[str, Any]], last_close: float) -> dict[str
             "terminalUnchanged": sum(value == last_close for value in terminals), "steps": steps}
 
 
+def forecast_presentation(record: dict[str, Any], *, neutral_return_percent: float = 0.,
+                          direction_share_percent: float = 50.) -> dict[str, Any]:
+    """Read-only close-distribution projection; never changes model samples or stored study values."""
+    import numpy as np
+    from app.python_models.trading_statistics import _garch_price_shadow
+    if (not math.isfinite(neutral_return_percent) or not 0 <= neutral_return_percent <= 100
+            or not math.isfinite(direction_share_percent) or not 50 <= direction_share_percent < 100):
+        raise TradingForecastError("forecast_view_threshold_invalid")
+    result = dict(record)
+    result.pop("fitAcceptance", None)  # Cached/legacy flags never authorize current chart rendering.
+    history, points, paths = record.get("history", []), record.get("points", []), record.get("samplePaths", [])
+    chart: dict[str, Any] = {"status": "unavailable", "steps": [], "generatedPaths": len(paths),
+        "requestedPaths": record.get("parameters", {}).get("sampleCount", len(paths)), "returnedPaths": len(paths),
+        "contributingPaths": 0, "flaggedPaths": sum(path.get("valid") is False for path in paths),
+        "rejectedPaths": [], "trajectories": [], "quantileMethod": "numpy.linear, axis=paths",
+        "basis": "Complete timestamp-aligned paths with finite positive OHLC, low <= open/close <= high and nonnegative volume. Intervening bridge steps must also pass. No return-size or outlier filter.",
+        "limitations": "Model-sample statistics, not calibrated probabilities. Percentiles interpolate the retained sample count; small samples give coarse tails. The pointwise median need not be a sampled trajectory."}
+    result["chart"] = chart
+    if not history or not points or not paths:
+        chart["reason"] = "Retained individual paths and an observed forecast origin are required; no quantiles were fabricated from the average."
+    else:
+        anchor = history[-1]["close"]
+        try:
+            target_times = [_timestamp(point["timestamp"]) for point in points]
+            if target_times != sorted(set(target_times)) or target_times[0] <= _timestamp(history[-1]["timestamp"]):
+                raise TradingForecastError("invalid target sequence")
+        except (TradingForecastError, KeyError):
+            chart["reason"] = "Saved target timestamps are invalid; raw result is unchanged."
+            return result
+        usable = []
+        issues: dict[str, int] = {}
+        for path in paths:
+            rows = path.get("points", [])
+            reasons = []
+            if len(rows) != len(points):
+                reasons.append("missing or extra forecast steps")
+            else:
+                try:
+                    if [_timestamp(row["timestamp"]) for row in rows] != target_times:
+                        reasons.append("target timestamp mismatch")
+                except (TradingForecastError, KeyError):
+                    reasons.append("invalid target timestamp")
+            bridge = record.get("bridge", {})
+            bridge_rows = next((item["points"] for item in bridge.get("samplePaths", []) if item.get("sampleIndex") == path.get("sampleIndex")), [])
+            if bridge.get("points"):
+                try:
+                    if [_timestamp(row["timestamp"]) for row in bridge_rows] != [_timestamp(row["timestamp"]) for row in bridge["points"]]:
+                        reasons.append("missing or misaligned intervening steps")
+                except (TradingForecastError, KeyError):
+                    reasons.append("invalid intervening timestamp")
+            for index, row in enumerate([*bridge_rows, *rows]):
+                if not _valid_bar(row):
+                    values = [row.get(key) for key in ("open", "high", "low", "close", "volume")]
+                    if any(not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value) for value in values):
+                        issues["nonfinite or missing OHLCV"] = issues.get("nonfinite or missing OHLCV", 0) + 1
+                        reasons.append(f"model step {index + 1}: nonfinite or missing OHLCV")
+                        continue
+                    for label, failed in (("low above open/close", row["low"] > min(row["open"], row["close"])),
+                        ("high below open/close", row["high"] < max(row["open"], row["close"])),
+                        ("nonpositive price", min(values[:4]) <= 0), ("negative volume", row["volume"] < 0)):
+                        if failed:
+                            issues[label] = issues.get(label, 0) + 1
+                            reasons.append(f"model step {index + 1}: {label}")
+            if reasons:
+                chart["rejectedPaths"].append({"sampleIndex": path.get("sampleIndex"), "reasons": reasons})
+            else:
+                usable.append(path)
+        chart["qualityIssues"] = issues
+        chart["contributingPaths"] = len(usable)
+        chart["validPaths"], chart["excludedPaths"] = len(usable), len(paths) - len(usable)
+        chart["quality"] = "unavailable" if not usable else "degraded" if len(usable) < 2 and chart["requestedPaths"] > 1 else "available"
+        chart["qualityRule"] = "Zero valid paths: unavailable. Fewer than two valid paths when multiple were requested: degraded. Other exclusions are counted in Data; no extreme-return filter."
+        if not usable:
+            chart["reason"] = "No complete coherent sampled-close trajectories; raw flagged outputs remain inspectable."
+        else:
+            closes = np.asarray([[row["close"] for row in path["points"]] for path in usable], dtype=float)
+            quantiles = np.quantile(closes, [.1, .25, .5, .75, .9], axis=0, method="linear")
+            use_retained_mean = (len(usable) == len(paths)
+                and record.get("aggregation") in {"sample", "arithmetic_mean_of_samples"}
+                and all(isinstance(point.get("close"), (float, int)) and not isinstance(point["close"], bool)
+                        and math.isfinite(point["close"]) and point["close"] > 0 for point in points))
+            # predict_batch retains one draw per identical input. Its adapter already averages
+            # that ensemble once. Reuse the returned aggregate when its cohort is unchanged;
+            # otherwise exclude failed paths and take one mean over the surviving draws.
+            means = np.asarray([point["close"] for point in points]) if use_retained_mean else np.mean(closes, axis=0)
+            chart["meanSource"] = "retained_model_ensemble_mean" if use_retained_mean else "arithmetic_mean_of_valid_kronos_paths"
+            chart["primary"] = "ensemble_mean"
+            chart.update(status="available", anchorPrice=anchor, anchorTimestamp=history[-1]["timestamp"],
+                steps=[{"timestamp": point["timestamp"], "step": index + 1, "mean": float(means[index]),
+                        "meanMedianAbs": float(abs(means[index] - quantiles[2, index])),
+                        "meanMedianPercent": float(100 * abs(means[index] - quantiles[2, index]) / quantiles[2, index]),
+                        **{key: float(quantiles[q, index]) for q, key in enumerate(("p10", "p25", "median", "p75", "p90"))}}
+                       for index, point in enumerate(points)])
+            # Same cohort and arithmetic ensemble rule for optional forward OHLC rendering.
+            # These are predicted OHLC means, not sampled-close quantiles or volatility bounds.
+            chart["candles"] = [{"timestamp": point["timestamp"], "valid": True,
+                **{field: (point[field] if use_retained_mean else float(np.mean([
+                    path["points"][index][field] for path in usable])))
+                   for field in ("open", "high", "low", "volume")},
+                "close": float(means[index])} for index, point in enumerate(points)]
+            # Every actual aligned trajectory stays intact; there is no rank-based path mixing or thinning.
+            chart["uniqueTrajectories"] = len({tuple(row["close"] for row in path["points"]) for path in usable})
+            chart["trajectories"] = [{"sampleIndex": path["sampleIndex"],
+                "terminalDirection": "up" if path["points"][-1]["close"] > anchor else "down" if path["points"][-1]["close"] < anchor else "unchanged",
+                "points": [{"timestamp": row["timestamp"], "close": row["close"]} for row in path["points"]]} for path in usable]
+            terminal = chart["steps"][-1]
+            above, below = int(np.sum(closes[:, -1] > anchor)), int(np.sum(closes[:, -1] < anchor))
+            projected = 100 * (terminal["mean"] / anchor - 1)
+            tendency = ("Bullish tendency" if projected > neutral_return_percent and 100 * above / len(usable) > direction_share_percent
+                        else "Bearish tendency" if projected < -neutral_return_percent and 100 * below / len(usable) > direction_share_percent else "Neutral or mixed")
+            chart["summary"] = {"terminalMean": terminal["mean"], "meanReturnPercent": projected,
+                "terminalMedian": terminal["median"], "medianReturnPercent": 100 * (terminal["median"] / anchor - 1),
+                "pathsAbove": above, "pathsBelow": below, "pathsUnchanged": len(usable) - above - below,
+                "aboveFraction": above / len(usable), "belowFraction": below / len(usable),
+                "terminalRange80": terminal["p90"] - terminal["p10"], "terminalRange50": terminal["p75"] - terminal["p25"],
+                "meanMedianAvgPercent": sum(step["meanMedianPercent"] for step in chart["steps"]) / len(points),
+                "meanMedianMaxPercent": max(step["meanMedianPercent"] for step in chart["steps"]),
+                "tendency": tendency, "neutralReturnPercent": neutral_return_percent, "directionSharePercent": direction_share_percent}
+            volatility = record.get("volatilityComparison", {})
+            variances = volatility.get("varianceForecast", [])
+            if (volatility.get("status") == "available" and volatility.get("timeframe") == record["marketData"]["timeframe"]
+                    and volatility.get("varianceUnits") == "squared percent log returns per bar"
+                    and volatility.get("lastObservedAt")
+                    and _timestamp(volatility["lastObservedAt"]) == _timestamp(history[-1]["timestamp"])):
+                chart["haze"] = _garch_price_shadow(history[-1], [point["timestamp"] for point in points], variances,
+                                                    [step["mean"] for step in chart["steps"]])
+                if chart["haze"]["status"] == "available":
+                    sigmas = [point["volatilityPercentPerBar"] for point in chart["haze"]["points"]]
+                    chart["summary"].update(volatilityMin=min(sigmas), volatilityMax=max(sigmas))
+            else:
+                chart["haze"] = {"status": "unavailable", "reason": volatility.get("reason") or "No aligned per-step GARCH variance with known log-return units."}
+    replay = record.get("recentReplay", {})
+    if replay.get("forecast"):
+        prior = forecast_presentation(replay["forecast"], neutral_return_percent=neutral_return_percent,
+                                       direction_share_percent=direction_share_percent)
+        result["recentReplay"] = {**replay, "forecast": prior}
+        actual, pc = replay.get("actual", []), prior["chart"]
+        if pc["status"] == "available" and len(actual) == len(pc["steps"]) and all(
+                _timestamp(row["timestamp"]) == _timestamp(step["timestamp"]) and _valid_bar(row)
+                for row, step in zip(actual, pc["steps"])):
+            anchor, previous_actual, previous_mean = pc["anchorPrice"], pc["anchorPrice"], pc["anchorPrice"]
+            errors, median_errors, matches, comparable, inside80, inside50, inside_garch = [], [], 0, 0, 0, 0, 0
+            haze = pc.get("haze", {})
+            for index, (step, row) in enumerate(zip(pc["steps"], actual)):
+                error = step["mean"] - row["close"]
+                predicted_move, actual_move = step["mean"] - previous_mean, row["close"] - previous_actual
+                if predicted_move != 0 and actual_move != 0:
+                    comparable += 1
+                    matches += (predicted_move > 0) == (actual_move > 0)
+                inside80 += step["p10"] <= row["close"] <= step["p90"]
+                inside50 += step["p25"] <= row["close"] <= step["p75"]
+                actual_return = 100 * math.log(row["close"] / previous_actual)
+                sigma = haze["points"][index]["volatilityPercentPerBar"] if haze.get("status") == "available" else None
+                if sigma is not None:
+                    inside_garch += haze["points"][index]["low"] <= row["close"] <= haze["points"][index]["high"]
+                step.update(actualClose=row["close"], meanError=error, medianError=step["median"] - row["close"], actualLogReturnPercent=actual_return,
+                    absoluteActualLogReturnPercent=abs(actual_return), volatilityPercentPerBar=sigma,
+                    actualMagnitudeInSigma=abs(actual_return) / sigma if sigma else None)
+                errors.append(abs(error))
+                median_errors.append(abs(step["median"] - row["close"]))
+                previous_actual, previous_mean = row["close"], step["mean"]
+            predicted_return = pc["summary"]["meanReturnPercent"]
+            actual_return = 100 * (actual[-1]["close"] / anchor - 1)
+            pc["replayMetrics"] = {"bars": len(actual), "meanMae": sum(errors) / len(errors),
+                "medianMae": sum(median_errors) / len(median_errors), "directionBasis": "ensemble_mean_step_to_step; zero moves excluded",
+                "terminalPredictedReturnPercent": predicted_return, "terminalActualReturnPercent": actual_return,
+                "terminalDirectionCorrect": (predicted_return > 0) == (actual_return > 0) if predicted_return != 0 and actual_return != 0 else None,
+                "directionMatches": matches, "directionComparable": comparable, "directionFlatSteps": len(actual) - comparable,
+                "directionHitRate": matches / comparable if comparable else None, "inside80": inside80, "inside50": inside50,
+                "insideGarchDisplay": inside_garch if haze.get("status") == "available" else None}
+    from app.python_models.trading_forecast_validation import recheck_fit, sample_quality
+    result["fitAcceptance"] = recheck_fit(result)
+    if replay.get("forecast"):
+        result["forwardQuality"] = sample_quality(result)
+    return result
+
+
 def _predict_history(history: list[dict[str, Any]], future: Any, model_variant: str, sample_count: int, seed: int,
-                     *, temperature: float = 1.0, top_p: float = 0.9, top_k: int = 0) -> dict[str, Any]:
+                     *, temperature: float = 0.6, top_p: float = 0.75, top_k: int = 0) -> dict[str, Any]:
     import numpy as np
     import pandas as pd
     import torch
@@ -215,24 +535,59 @@ def _predict_history(history: list[dict[str, Any]], future: Any, model_variant: 
             y_timestamp_list=[future] * sample_count, pred_len=len(future),
             T=temperature, top_p=top_p, top_k=top_k, sample_count=1, verbose=False,
         )
-    if len(predictions) != sample_count or any(len(prediction) != len(future) for prediction in predictions):
-        raise RuntimeError("kronos_sample_shape_mismatch")
-    paths = []
+    fields = ["open", "high", "low", "close", "volume", "amount"]
+    paths, shaped = [], []
     for index, prediction in enumerate(predictions):
+        if len(prediction) != len(future) or len(prediction.columns) != len(fields) or set(prediction.columns) != set(fields):
+            paths.append({"sampleIndex": index + 1, "valid": False, "points": [],
+                "diagnostics": "kronos_sample_shape_mismatch", "rawPrediction": json.loads(prediction.to_json(orient="split"))})
+            continue
         points = _serialize_prediction(prediction, future)
         paths.append({"sampleIndex": index + 1, "valid": all(point["valid"] for point in points), "points": points})
-    # Mean uses every raw draw, without silently dropping invalid samples.
-    mean = pd.DataFrame(np.mean(np.stack([prediction.to_numpy(dtype=float) for prediction in predictions]), axis=0),
-                        columns=predictions[0].columns)
-    return {"points": _serialize_prediction(mean, future), "samplePaths": paths,
+        shaped.append(prediction[fields])
+    # Preserve raw OHLC averaging separately from the valid-path chart projection.
+    # An invalid shape cannot enter an array mean; retain its exact returned matrix above.
+    mean = pd.DataFrame(np.mean(np.stack([row.to_numpy(dtype=float) for row in shaped]), axis=0), columns=shaped[0].columns) if shaped else None
+    mean_points = _serialize_prediction(mean, future) if mean is not None else [
+        {"timestamp": stamp.isoformat(), "step": i + 1, "valid": False,
+         **{key: None for key in ("open", "high", "low", "close", "volume", "amount")}} for i, stamp in enumerate(future)]
+    return {"points": mean_points, "samplePaths": paths, "returnedSampleCount": len(predictions),
+            "aggregation": "sample" if len(shaped) == 1 and sample_count == 1 else "arithmetic_mean_of_samples" if len(shaped) == sample_count else "arithmetic_mean_of_dimensionally_complete_samples",
             "distribution": _summarize_paths(paths, history[-1]["close"])}
 
 
-def _forecast_market_bars(symbol: str, timeframe: str, *, start: str | None = None, end: str | None = None,
-                          history_limit: int = 128, horizon: int = 5, model_variant: str = "mini",
-                          sample_count: int = 4, seed: int = 443, temperature: float = 1.0,
-                          top_p: float = 0.9, top_k: int = 0) -> dict[str, Any]:
-    for value, lo, hi, field in ((history_limit, 16, 400, "history_limit"), (horizon, 1, 20, "horizon"),
+def _read_completed_pool(symbol: str, timeframe: str, begin: Any, cutoff: Any, count: int) -> HistoricalBars:
+    """Bounded older pages when session filtering leaves too few completed bars."""
+    # Large multi-hour aggregate requests can exhaust the provider's ten-page allowance.
+    # Fetch smaller pages through the same reader, preserving the required completed count.
+    page_limit = min(400, count + 1)
+    bars = get_historical_bars(AlpacaInstrumentRef(symbol=symbol), timeframe,
+        start=begin.isoformat(), end=cutoff.isoformat(), limit=page_limit, feed="iex", sort="desc")
+    for _ in range(3):
+        if bars.status != STATUS_AVAILABLE or bars.diagnostics or not bars.truncated or not bars.bars:
+            break
+        try:
+            _prepare_history(bars, cutoff, count)
+            break
+        except TradingForecastError as error:
+            if not str(error).startswith("trading_forecast_insufficient_history"):
+                break
+        import pandas as pd
+        older_end = min(_timestamp(row.timestamp) for row in bars.bars) - pd.Timedelta(microseconds=1)
+        if older_end <= begin:
+            break
+        page = get_historical_bars(AlpacaInstrumentRef(symbol=symbol), timeframe,
+            start=begin.isoformat(), end=older_end.isoformat(), limit=page_limit, feed="iex", sort="desc")
+        if page.status != STATUS_AVAILABLE or page.diagnostics:
+            return replace(bars, diagnostics=page.diagnostics or page.status)
+        bars = replace(bars, bars=[*bars.bars, *page.bars], truncated=page.truncated)
+    return bars
+
+
+def _validate_forecast_parameters(timeframe, history_limit, horizon, model_variant, sample_count, seed,
+                                  temperature, top_p, top_k, garch_returns, horizon_mode):
+    for value, lo, hi, field in ((history_limit, 16, 400, "history_limit"), (horizon, 1, 64, "horizon"),
+                                (garch_returns, 100, 999, "garch_returns"),
                                 (sample_count, 1, 64 if model_variant == "mini" else 16, "sample_count"),
                                 (seed, 0, 2**31-1, "seed")):
         if isinstance(value, bool) or not isinstance(value, int) or not lo <= value <= hi:
@@ -246,16 +601,37 @@ def _forecast_market_bars(symbol: str, timeframe: str, *, start: str | None = No
         raise TradingForecastError("trading_forecast_top_k_invalid")
     if model_variant not in _MODELS or timeframe not in _INTERVALS:
         raise TradingForecastError("trading_forecast_model_or_timeframe_invalid")
+    if horizon_mode not in {"manual", "adaptive"}:
+        raise TradingForecastError("trading_forecast_horizon_mode_invalid")
+
+
+def _forecast_market_bars(symbol: str, timeframe: str, *, start: str | None = None, end: str | None = None,
+                          history_limit: int | None = None, horizon: int | None = None, model_variant: str = "mini",
+                          sample_count: int | None = None, seed: int = 443, temperature: float = 0.6,
+                          top_p: float | None = None, top_k: int = 0, include_volatility: bool = False,
+                          include_replay: bool = False, horizon_mode: str = "manual",
+                          garch_returns: int = 200, _bars: HistoricalBars | None = None) -> dict[str, Any]:
+    defaults = price_forecast_defaults(timeframe)
+    history_limit = defaults["history_limit"] if history_limit is None else history_limit
+    horizon = defaults["horizon"] if horizon is None else horizon
+    sample_count = defaults["sample_count"] if sample_count is None else sample_count
+    top_p = defaults["top_p"] if top_p is None else top_p
+    _validate_forecast_parameters(timeframe, history_limit, horizon, model_variant, sample_count, seed,
+                                  temperature, top_p, top_k, garch_returns, horizon_mode)
     now = datetime.now(timezone.utc)
     cutoff = _timestamp(end or now.isoformat())
     if cutoff > now:
         raise TradingForecastError("trading_forecast_cutoff_in_future")
-    begin = _timestamp(start) if start else cutoff - timedelta(days=history_limit * 3 + 14)
+    days_per_bar = {"1Week": 8, "1Month": 32, "3Month": 93}.get(timeframe, 3)
+    volatility_limit = garch_returns + 1
+    fetch_count = max(history_limit, volatility_limit if include_volatility else 0)
+    if include_replay:
+        fetch_count = max(fetch_count, 65)
+    begin = _timestamp(start) if start else cutoff - timedelta(days=fetch_count * days_per_bar + 14)
     if begin >= cutoff:
         raise TradingForecastError("trading_forecast_window_invalid")
     started = perf_counter()
-    bars = get_historical_bars(AlpacaInstrumentRef(symbol=symbol), timeframe,
-                               start=begin.isoformat(), end=cutoff.isoformat(), limit=1000, feed="iex", sort="desc")
+    bars = _bars if _bars is not None else _read_completed_pool(symbol, timeframe, begin, cutoff, fetch_count)
     model_ref, revision, tokenizer_ref, tokenizer_revision, _ = _MODELS[model_variant]
     result: dict[str, Any] = {
         "schemaVersion": "trading.forecast.v1", "status": bars.status, "model": "kronos", "modelExecution": "not_attempted",
@@ -263,7 +639,8 @@ def _forecast_market_bars(symbol: str, timeframe: str, *, start: str | None = No
         "tokenizerRevision": tokenizer_revision, "sourceRevision": KRONOS_SOURCE_REVISION,
         "generatedAt": now.isoformat(), "cutoff": cutoff.isoformat(), "horizon": horizon,
         "parameters": {"historyLimit": history_limit, "sampleCount": sample_count, "seed": seed,
-                       "temperature": temperature, "topP": top_p, "topK": top_k},
+                       "temperature": temperature, "topP": top_p, "topK": top_k, "horizonMode": horizon_mode,
+                       "modelVariant": model_variant},
         "aggregation": "sample" if sample_count == 1 else "arithmetic_mean_of_samples",
         "marketData": {"provider": bars.provider, "feed": bars.feed, "adjustment": "raw", "calendar": "NYSE",
                        "symbol": bars.symbol, "timeframe": timeframe, "fetchedAt": bars.fetchedAt},
@@ -272,13 +649,25 @@ def _forecast_market_bars(symbol: str, timeframe: str, *, start: str | None = No
     }
     if bars.status != STATUS_AVAILABLE:
         return result
+    future, bridge_count = None, 0
     try:
         history, warnings = _prepare_history(bars, cutoff, history_limit)
-        future = _future_timestamps(history[-1]["timestamp"], timeframe, horizon)
+        future, bridge_count, window = _forecast_window(history[-1]["timestamp"], timeframe, cutoff, horizon, horizon_mode)
+        if history_limit + len(future) > _MODELS[model_variant][4]:
+            raise TradingForecastError("trading_forecast_model_context_exceeded")
+        horizon = len(future) - bridge_count
+        result.update(horizon=horizon, forecastWindow=window)
         result.update(history=history, warnings=warnings, lastObservedAt=history[-1]["timestamp"],
                       inputSha256=hashlib.sha256(json.dumps(history, sort_keys=True).encode()).hexdigest())
         prediction = _predict_history(history, future, model_variant, sample_count, seed,
                                       temperature=temperature, top_p=top_p, top_k=top_k)
+        if bridge_count:
+            # These are real intervening autoregressive outputs, not skipped or relabeled future prices.
+            result["bridge"] = {"points": prediction["points"][:bridge_count],
+                "samplePaths": [{**path, "points": path["points"][:bridge_count]} for path in prediction["samplePaths"]]}
+            prediction["points"] = prediction["points"][bridge_count:]
+            prediction["samplePaths"] = [{**path, "points": path["points"][bridge_count:]} for path in prediction["samplePaths"]]
+            prediction["distribution"] = _summarize_paths(prediction["samplePaths"], history[-1]["close"])
         result["modelExecution"] = "completed"
         valid = all(point["valid"] for point in prediction["points"]) and all(path["valid"] for path in prediction["samplePaths"])
         result.update(status="available" if valid else "invalid_prediction", **prediction,
@@ -295,36 +684,95 @@ def _forecast_market_bars(symbol: str, timeframe: str, *, start: str | None = No
         result.update(status="model_unavailable", modelExecution="unavailable", diagnostics=f"kronos_model_unavailable:{type(error).__name__}")
     except Exception as error:
         result.update(status="model_error", modelExecution="failed", diagnostics=f"kronos_model_error:{type(error).__name__}")
+    if include_volatility:
+        from app.python_models.trading_statistics import volatility_comparison
+        result["parameters"].update(includeVolatility=True, volatilityHistoryLimit=volatility_limit,
+                                    garchReturns=garch_returns)
+        unavailable = {"model": "GARCH(1,1)", "status": "unavailable", "timeframe": timeframe,
+                       "requestedCloses": volatility_limit, "executionAuthorized": False}
+        if future is None:
+            result["volatilityComparison"] = {**unavailable, "reason": "No valid observed origin/calendar targets are available."}
+        else:
+            try:
+                volatility_history, _ = _prepare_history(bars, cutoff, volatility_limit)
+                expected = _future_timestamps(volatility_history[0]["timestamp"], timeframe, garch_returns)
+                if list(expected) != [_timestamp(row["timestamp"]) for row in volatility_history[1:]]:
+                    raise TradingForecastError("garch_observed_calendar_gaps: no irregular intervals substituted")
+            except TradingForecastError as error:
+                result["volatilityComparison"] = {**unavailable, "reason": str(error)}
+            else:
+                volatility = volatility_comparison(volatility_history, len(future), timeframe)
+                volatility["targetTimestamps"] = [stamp.isoformat() for stamp in future.iloc[bridge_count:]]
+                volatility["historyPolicy"] = "Independent completed same-timeframe returns; overnight gaps are part of consecutive observed bar returns."
+                if timeframe == "1Week":
+                    volatility["historyPolicy"] = "Native weekly-return fit. Daily-to-weekly variance aggregation is not implemented; no daily variance is labeled weekly."
+                if bridge_count and volatility["status"] == "available":
+                    volatility["interveningSteps"] = {"timestamps": [stamp.isoformat() for stamp in future.iloc[:bridge_count]],
+                        "varianceForecast": volatility["varianceForecast"][:bridge_count]}
+                    volatility["varianceForecast"] = volatility["varianceForecast"][bridge_count:]
+                    volatility["volatilityPercentPerBar"] = volatility["volatilityPercentPerBar"][bridge_count:]
+                result["volatilityComparison"] = {**volatility, "marketData": dict(result["marketData"])}
+    if include_replay and future is not None:
+        result["parameters"]["includeReplay"] = True
+        try:
+            observed, _ = _prepare_history(bars, cutoff, horizon + 1)
+            replay_origin, actual = observed[0], observed[1:]
+            expected = _future_timestamps(replay_origin["timestamp"], timeframe, horizon)
+            if list(expected) != [_timestamp(bar["timestamp"]) for bar in actual]:
+                raise TradingForecastError("replay_target_calendar_gaps")
+            # Reuse the real forecast owner at an earlier completed cutoff. This child
+            # calculation is never independently saved and cannot recursively replay.
+            replay = _forecast_market_bars(symbol, timeframe, start=start, end=replay_origin["availableAfter"],
+                history_limit=history_limit, horizon=horizon, model_variant=model_variant, sample_count=sample_count,
+                seed=seed, temperature=temperature, top_p=top_p, top_k=top_k,
+                include_volatility=include_volatility, include_replay=False, garch_returns=garch_returns,
+                _bars=_bars)
+            if not replay["points"]:
+                raise TradingForecastError(replay.get("diagnostics") or replay["status"])
+            if replay["lastObservedAt"] != replay_origin["timestamp"] or [
+                    _timestamp(point["timestamp"]) for point in replay["points"]] != list(expected):
+                raise TradingForecastError("replay_origin_or_targets_mismatch")
+            result["recentReplay"] = {"status": replay["status"], "forecast": replay, "actual": actual,
+                "kind": "retrospective_holdout", "note": "Recomputed from currently retrieved history using only observations completed by the earlier cutoff. Not a forecast recorded at that past time."}
+        except (TradingForecastError, KeyError) as error:
+            result["recentReplay"] = {"status": "unavailable", "reason": str(error)}
     result["completedAt"] = datetime.now(timezone.utc).isoformat()
     result["runtime"]["seconds"] = round(perf_counter() - started, 3)
-    return result
+    return forecast_presentation(result)
 
 
 async def forecast_market_bars(symbol: str, timeframe: str, start: str | None = None, end: str | None = None,
-                               history_limit: int = 128, horizon: int = 5, model_variant: str = "mini",
-                               sample_count: int = 4, seed: int = 443, temperature: float = 1.0,
-                               top_p: float = 0.9, top_k: int = 0, include_volatility: bool = False, *, projectId: str, deckId: str,
+                               history_limit: int | None = None, horizon: int | None = None, model_variant: str = "mini",
+                               sample_count: int | None = None, seed: int = 443, temperature: float = 0.6,
+                               top_p: float | None = None, top_k: int = 0, include_volatility: bool = False,
+                               include_replay: bool = False, horizon_mode: str = "manual", garch_returns: int = 200,
+                               select_recent_fit: bool = False,
+                               *, projectId: str, deckId: str,
                                _callerCardId: str) -> dict[str, Any]:
     from app.python_models.trading_forecast_store import require_forecast_card, save_forecast
     if type(include_volatility) is not bool:
         raise ApplicationToolError("trading_forecast_include_volatility_invalid")
+    if type(include_replay) is not bool:
+        raise ApplicationToolError("trading_forecast_include_replay_invalid")
+    if type(select_recent_fit) is not bool:
+        raise ApplicationToolError("trading_forecast_select_recent_fit_invalid")
     card = await asyncio.to_thread(require_forecast_card, projectId, deckId, _callerCardId)
     try:
-        result = await asyncio.to_thread(_forecast_market_bars, symbol, timeframe, start=start, end=end,
+        owner = _forecast_market_bars
+        if select_recent_fit:
+            from app.python_models.trading_forecast_validation import recent_fit_forecast
+            owner = recent_fit_forecast
+        result = await asyncio.to_thread(owner, symbol, timeframe, start=start, end=end,
                                         history_limit=history_limit, horizon=horizon, model_variant=model_variant,
                                         sample_count=sample_count, seed=seed, temperature=temperature,
-                                        top_p=top_p, top_k=top_k)
+                                        top_p=top_p, top_k=top_k, include_volatility=include_volatility,
+                                        include_replay=include_replay, horizon_mode=horizon_mode, garch_returns=garch_returns)
     except TradingForecastError as error:
         guidance = ("; omit end to use invocation time, or supply a timezone-qualified cutoff no later than now. "
                     "Do not repeat the same future cutoff for other symbols."
                     if str(error) == "trading_forecast_cutoff_in_future" else "")
         raise ApplicationToolError(str(error) + guidance) from None
-    if include_volatility and result["history"]:
-        from app.python_models.trading_statistics import volatility_comparison
-        result["parameters"]["includeVolatility"] = True
-        result["volatilityComparison"] = await asyncio.to_thread(
-            volatility_comparison, result["history"], horizon, timeframe)
-    if result["points"]:
+    if result.get("points") or result.get("recentFit"):
         import psycopg
         forecast_id = str(uuid4())
         try:

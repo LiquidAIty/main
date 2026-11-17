@@ -1,0 +1,70 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "733a3bd8ffb9b2eba9a16ab186a0ba46a838084c97e5705cdd64886ae34d8b1f",
+  "candidate": "hmm-direction-returns-single",
+  "tf": "1Hour",
+  "symbol": "SPY",
+  "window": "1Hour-01",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-09-16T14:00:00+00:00",
+  "prediction": [
+    0.368,
+    0.1965,
+    0.4355
+  ],
+  "actual": 2,
+  "baseline": [
+    0.3506925207756233,
+    0.20443213296398893,
+    0.4448753462603878
+  ],
+  "loss": 0.4926965,
+  "baselineLoss": 0.4729411223056913,
+  "policyMatchedBaseline": [
+    0.3506925207756233,
+    0.20443213296398893,
+    0.4448753462603878
+  ],
+  "task": "direction",
+  "method": "hmm",
+  "inputs": "returns",
+  "policy": "single",
+  "trainingCount": 901,
+  "latestTrainingTarget": 1789567200.0,
+  "labelEnd": 1789671600.0,
+  "targetTimestamps": [
+    "2026-09-16T14:00:00+00:00",
+    "2026-09-16T15:00:00+00:00",
+    "2026-09-16T16:00:00+00:00",
+    "2026-09-16T17:00:00+00:00",
+    "2026-09-16T18:00:00+00:00",
+    "2026-09-16T19:00:00+00:00",
+    "2026-09-17T13:00:00+00:00",
+    "2026-09-17T14:00:00+00:00",
+    "2026-09-17T15:00:00+00:00",
+    "2026-09-17T16:00:00+00:00",
+    "2026-09-17T17:00:00+00:00",
+    "2026-09-17T18:00:00+00:00"
+  ],
+  "origin": 760.23,
+  "sigma": 0.002601686166637753,
+  "threshold": 0.0022531263129828482,
+  "momentum": -0.0020105263705839393,
+  "detail": {
+    "implementation": "hmmlearn GaussianHMM",
+    "states": 2,
+    "filteredEndpoint": [
+      0.5024184370909746,
+      0.4975815629090244
+    ],
+    "draws": 2000,
+    "seed": 443
+  },
+  "warnings": [],
+  "processRssMiB": 225.6015625,
+  "seconds": 13.525478199997451
+}

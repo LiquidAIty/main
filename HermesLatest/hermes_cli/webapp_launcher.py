@@ -75,7 +75,9 @@ def _build(args):
 
 def _ensure(home) -> None:
     from hermes_cli.gateway_runtime import attachable, ensure_gateway_runtime
-    result = ensure_gateway_runtime(home, idle_exit=False)
+    # The browser launch waits for the same real readiness fence. A cold profile
+    # roster can exceed the generic 60-second ensure budget on this host.
+    result = ensure_gateway_runtime(home, idle_exit=False, timeout=180.0)
     if not attachable(result):
         cause = ": ".join(part for part in (result.state, result.detail or result.reason_code) if part)
         raise GatewayUnreachable(f"The gateway did not start ({cause}).")

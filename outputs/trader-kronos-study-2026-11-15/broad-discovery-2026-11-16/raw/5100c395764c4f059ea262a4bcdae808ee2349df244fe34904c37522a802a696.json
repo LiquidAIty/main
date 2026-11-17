@@ -1,0 +1,17 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "38dd96130530bccc96b2ab71f97972f61930186b2de9426a36118d4fa29f5712",
+  "candidate": "kronos-mini-return-ohlcv-zero_shot",
+  "tf": "4Hour",
+  "symbol": "JPM",
+  "window": "4Hour-01",
+  "h": 18,
+  "seed": 443,
+  "ablation": null,
+  "status": "failed",
+  "stage": "A",
+  "cutoff": "2026-03-06T22:00:00+00:00",
+  "reason": "ValueError: no_compatible_saved_control",
+  "traceback": "Traceback (most recent call last):\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery.py\", line 309, in evaluate\n    warnings.simplefilter('always');prediction,detail=module.predict(candidate,training,safequery,h,seed,ablation,CONTROL,asof)\n                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery-models.py\", line 301, in predict\n    if m.startswith('kronos') or (m=='bolt' and c['inputs']=='levels'):return foundation(c,q,h,control)\n                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery-models.py\", line 233, in foundation\n    if not matches:raise ValueError('no_compatible_saved_control')\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nValueError: no_compatible_saved_control\n",
+  "seconds": 0.02140339999459684
+}

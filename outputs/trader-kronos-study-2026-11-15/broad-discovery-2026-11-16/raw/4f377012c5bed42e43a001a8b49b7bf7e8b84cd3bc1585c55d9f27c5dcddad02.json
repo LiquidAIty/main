@@ -1,0 +1,83 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "fc7f2582e029bb3d82691e4fa27a4c653b14dbca8187e6912768493cebd7b384",
+  "candidate": "logistic-direction-returns-single",
+  "tf": "1Week",
+  "symbol": "JNJ",
+  "window": "1Week-07",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2025-03-28T20:00:00-04:00",
+  "prediction": [
+    0.7789863183124909,
+    0.12532837244759296,
+    0.09568530923991608
+  ],
+  "actual": 0,
+  "baseline": [
+    0.43342776203966005,
+    0.16147308781869688,
+    0.40509915014164305
+  ],
+  "loss": 0.07370992683776856,
+  "baselineLoss": 0.511182980362574,
+  "policyMatchedBaseline": [
+    0.43342776203966005,
+    0.16147308781869688,
+    0.40509915014164305
+  ],
+  "task": "direction",
+  "method": "logistic",
+  "inputs": "returns",
+  "policy": "single",
+  "trainingCount": 175,
+  "latestTrainingTarget": 1743206400.0,
+  "labelEnd": 1746230400.0,
+  "targetTimestamps": [
+    "2025-03-31T04:00:00+00:00",
+    "2025-04-07T04:00:00+00:00",
+    "2025-04-14T04:00:00+00:00",
+    "2025-04-21T04:00:00+00:00",
+    "2025-04-28T04:00:00+00:00"
+  ],
+  "origin": 163.7,
+  "sigma": 0.020169591029537342,
+  "threshold": 0.011275144155103866,
+  "momentum": 0.008835497410170227,
+  "detail": {
+    "implementation": "logistic",
+    "trainingRows": 175,
+    "features": 11,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 76,
+      "1": 28,
+      "2": 71
+    },
+    "parameters": {
+      "C": 1,
+      "class_weight": null,
+      "dual": false,
+      "fit_intercept": true,
+      "intercept_scaling": 1,
+      "l1_ratio": null,
+      "max_iter": 300,
+      "multi_class": "deprecated",
+      "n_jobs": null,
+      "penalty": "l2",
+      "random_state": 443,
+      "solver": "lbfgs",
+      "tol": 0.0001,
+      "verbose": 0,
+      "warm_start": false
+    },
+    "fitReused": false
+  },
+  "warnings": [],
+  "processRssMiB": 307.578125,
+  "seconds": 0.035516899995855056
+}

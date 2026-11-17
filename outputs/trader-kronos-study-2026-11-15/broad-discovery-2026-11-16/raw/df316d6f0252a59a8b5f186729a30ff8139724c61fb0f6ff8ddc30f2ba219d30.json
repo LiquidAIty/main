@@ -1,0 +1,17 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "95f6dc4638360c74966f40b374ee53d0a5feede8ba8dee079e2f355fb697fc29",
+  "candidate": "tcn-return-market-pooled",
+  "tf": "1Week",
+  "symbol": "SPY",
+  "window": "1Week-01",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "failed",
+  "stage": "A",
+  "cutoff": "2024-08-30T20:00:00-04:00",
+  "reason": "ModuleNotFoundError: No module named 'pyarrow'",
+  "traceback": "Traceback (most recent call last):\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery.py\", line 309, in evaluate\n    warnings.simplefilter('always');prediction,detail=module.predict(candidate,training,safequery,h,seed,ablation,CONTROL,asof)\n                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery-models.py\", line 305, in predict\n    return module.trained(c,q,h,seed,all_data)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery-neural.py\", line 66, in trained\n    from neuralforecast import NeuralForecast\n  File \"C:\\Projects\\LiquidAIty\\main\\outputs\\trader-kronos-study-2026-11-15\\broad-discovery-2026-11-16\\.venv\\Lib\\site-packages\\neuralforecast\\__init__.py\", line 24, in <module>\n    from .core import NeuralForecast  # noqa: E402\n    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nModuleNotFoundError: No module named 'pyarrow'\n",
+  "seconds": 0.018939199988381006
+}

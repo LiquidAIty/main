@@ -96,6 +96,11 @@ try {
 }
 
 $env:HERMES_HOME = $hermesHome
+# Hermes's supported managed environment supplies the one shared stack MCP
+# credential to its profiles; startup never mints or copies per-Card credentials.
+if ([string]::IsNullOrWhiteSpace($env:HERMES_MANAGED_DIR)) {
+  $env:HERMES_MANAGED_DIR = Join-Path $hermesHome 'managed'
+}
 $webappDist = (Resolve-Path -LiteralPath $webappDist).Path
 $env:HERMES_WEBAPP_DIST = $webappDist
 Write-Output "LiquidAIty Webapp renderer: $webappDist"
@@ -104,34 +109,13 @@ Push-Location $hermesRoot
 try {
   # The official webapp launcher starts/attaches its own host. No separate
   # application Gateway management command belongs in this launch path.
-  # Mint only after build/readiness. The raw application URL cannot authorize
-  # a fresh Preview tab; Hermes's one-use fragment must reach that same tab.
-  $launchOutput = & $hermesPython -X utf8 -m hermes_cli.main webapp --no-open --skip-build
+  # Hermes opens its own authenticated launch link after build/readiness.
+  # Keep its normal browser-opening behavior for every application start.
+  $launchOutput = & $hermesPython -X utf8 -m hermes_cli.main webapp --skip-build
   if ($LASTEXITCODE -ne 0) {
     throw ('Hermes Webapp sign-in failed: ' + ($launchOutput -join [Environment]::NewLine))
   }
-  $launchUrl = @($launchOutput | ForEach-Object {
-    if ($_ -match '(https?://\S+)') { $Matches[1] }
-  }) | Select-Object -Last 1
-  if ([string]::IsNullOrWhiteSpace($launchUrl)) {
-    throw 'Hermes Webapp did not return a sign-in URL. Preview is not ready.'
-  }
-  $launchUri = [Uri]$launchUrl
-  if ($launchUri.AbsolutePath.EndsWith('/webapp/launch') -and
-      $launchUri.Fragment -notmatch '(^#|&)ticket=[A-Za-z0-9_-]{43}(&|$)') {
-    throw 'Hermes Webapp returned an incomplete launch link. Preview is not ready.'
-  }
-  if ($launchUri.AbsolutePath.EndsWith('/webapp/launch')) {
-    # A fragment-only change in an already-open launch page does not execute
-    # Hermes's handoff script again. Force a fresh document in that same tab;
-    # Hermes still owns and consumes the unchanged one-use ticket.
-    $freshPage = [UriBuilder]$launchUri
-    $freshPage.Query = 'launch=' + [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
-    $launchUrl = $freshPage.Uri.AbsoluteUri
-  }
-  Write-Output 'Open this fresh Hermes sign-in link in the SAME visible Codex Preview tab; keep its complete fragment.'
-  Write-Output 'For an expired or used link, refresh sign-in without rebuilding: npm run dev:hermes-webapp -- -SignInOnly'
-  Write-Output $launchUrl
+  Write-Output $launchOutput
   exit 0
 } finally {
   Pop-Location

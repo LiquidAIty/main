@@ -1,0 +1,68 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "86aa049f82e2a12fd5fb1d403213dc924eb5f546052ea0bc48d84c2ede9eb436",
+  "candidate": "logistic-time_event-candle-pooled",
+  "tf": "1Week",
+  "symbol": "XOM",
+  "window": "1Week-07",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2025-03-28T20:00:00-04:00",
+  "prediction": [
+    0.9386119993151408,
+    0.8610826426375251,
+    0.7661220793616556,
+    0.6544497516846229,
+    0.5299593709292537
+  ],
+  "actual": 1,
+  "baseline": [
+    0.9714285714285714,
+    0.9028571428571428,
+    0.8342857142857143,
+    0.76,
+    0.6742857142857143
+  ],
+  "loss": 0.5837120511022422,
+  "baselineLoss": 0.6974236734693877,
+  "policyMatchedBaseline": [
+    0.9551656920077972,
+    0.8615984405458089,
+    0.7592592592592593,
+    0.6491228070175439,
+    0.5526315789473685
+  ],
+  "task": "time_event",
+  "method": "logistic",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 1026,
+  "latestTrainingTarget": 1743206400.0,
+  "labelEnd": 1746230400.0,
+  "targetTimestamps": [
+    "2025-03-31T04:00:00+00:00",
+    "2025-04-07T04:00:00+00:00",
+    "2025-04-14T04:00:00+00:00",
+    "2025-04-21T04:00:00+00:00",
+    "2025-04-28T04:00:00+00:00"
+  ],
+  "origin": 117.71,
+  "sigma": 0.02801876453491808,
+  "threshold": 0.01566296553640928,
+  "momentum": 0.061580817505664076,
+  "detail": {
+    "implementation": "sklearn LogisticRegression discrete-time hazard",
+    "trainingRows": 1026,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "atRiskTrainingRows": 4335,
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 337.921875,
+  "seconds": 0.1803341999911936
+}

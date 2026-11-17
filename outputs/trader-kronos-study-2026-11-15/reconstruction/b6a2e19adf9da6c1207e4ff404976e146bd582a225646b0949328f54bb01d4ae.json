@@ -1,0 +1,2367 @@
+{
+  "kind": "observed_tokenizer_round_trip_not_forecast",
+  "case": "b6a2e19adf9da6c1207e4ff404976e146bd582a225646b0949328f54bb01d4ae",
+  "symbol": "SPY",
+  "timeframe": "4Hour",
+  "window": "4Hour-07",
+  "model": "mini",
+  "validity": {
+    "totalBars": 90,
+    "invalidBars": 36,
+    "invalidPaths": 1,
+    "totalPaths": 1,
+    "numericalBoundaryBars": 0,
+    "firstInvalidSteps": [
+      1
+    ],
+    "violations": [
+      {
+        "path": 1,
+        "bar": 1,
+        "reasons": [
+          {
+            "condition": "high_below_body",
+            "size": 0.763427734375,
+            "ticks": 76.3427734375,
+            "atr": 0.14593958248644234
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006272915052250028
+      },
+      {
+        "path": 1,
+        "bar": 2,
+        "reasons": [
+          {
+            "condition": "high_below_body",
+            "size": 1.094970703125,
+            "ticks": 109.4970703125,
+            "atr": 0.20931852492858774
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006264071562327445
+      },
+      {
+        "path": 1,
+        "bar": 9,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 0.5966796875,
+            "ticks": 59.66796875,
+            "atr": 0.11406342807702752
+          },
+          {
+            "condition": "high_below_body",
+            "size": 2.81890869140625,
+            "ticks": 281.890869140625,
+            "atr": 0.5388726908487639
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006272580358199775
+      },
+      {
+        "path": 1,
+        "bar": 10,
+        "reasons": [
+          {
+            "condition": "high_below_body",
+            "size": 1.0771484375,
+            "ticks": 107.71484375,
+            "atr": 0.2059115567413443
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006210209685377777
+      },
+      {
+        "path": 1,
+        "bar": 11,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 1.24139404296875,
+            "ticks": 124.139404296875,
+            "atr": 0.23730933548063243
+          },
+          {
+            "condition": "high_below_body",
+            "size": 1.19635009765625,
+            "ticks": 119.635009765625,
+            "atr": 0.22869857341835276
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.000614667369518429
+      },
+      {
+        "path": 1,
+        "bar": 15,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 1.1611328125,
+            "ticks": 116.11328125,
+            "atr": 0.2219663109387655
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006142154452390969
+      },
+      {
+        "path": 1,
+        "bar": 17,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 0.34930419921875,
+            "ticks": 34.930419921875,
+            "atr": 0.06677424293011748
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006289007142186165
+      },
+      {
+        "path": 1,
+        "bar": 21,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 0.17578125,
+            "ticks": 17.578125,
+            "atr": 0.033602973901579306
+          },
+          {
+            "condition": "high_below_body",
+            "size": 0.4029541015625,
+            "ticks": 40.29541015625,
+            "atr": 0.077030150589662
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006248107529245317
+      },
+      {
+        "path": 1,
+        "bar": 23,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 0.1070556640625,
+            "ticks": 10.70556640625,
+            "atr": 0.020465144522003507
+          },
+          {
+            "condition": "high_below_body",
+            "size": 0.716064453125,
+            "ticks": 71.6064453125,
+            "atr": 0.13688544785185014
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006242410163395107
+      },
+      {
+        "path": 1,
+        "bar": 25,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 2.29803466796875,
+            "ticks": 229.803466796875,
+            "atr": 0.43930054526679246
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006441299919970334
+      },
+      {
+        "path": 1,
+        "bar": 27,
+        "reasons": [
+          {
+            "condition": "high_below_body",
+            "size": 0.26171875,
+            "ticks": 26.171875,
+            "atr": 0.05003109447568474
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006461256416514516
+      },
+      {
+        "path": 1,
+        "bar": 29,
+        "reasons": [
+          {
+            "condition": "high_below_body",
+            "size": 0.578857421875,
+            "ticks": 57.8857421875,
+            "atr": 0.11065645988978406
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006474594119936228
+      },
+      {
+        "path": 1,
+        "bar": 31,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 0.0301513671875,
+            "ticks": 3.01513671875,
+            "atr": 0.005763843440062561
+          },
+          {
+            "condition": "high_below_body",
+            "size": 0.85540771484375,
+            "ticks": 85.540771484375,
+            "atr": 0.16352280528841456
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006475723930634558
+      },
+      {
+        "path": 1,
+        "bar": 32,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 0.890625,
+            "ticks": 89.0625,
+            "atr": 0.1702550677680018
+          },
+          {
+            "condition": "high_below_body",
+            "size": 1.11572265625,
+            "ticks": 111.572265625,
+            "atr": 0.21328554268085753
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006551387486979365
+      },
+      {
+        "path": 1,
+        "bar": 33,
+        "reasons": [
+          {
+            "condition": "high_below_body",
+            "size": 0.21343994140625,
+            "ticks": 21.343994140625,
+            "atr": 0.040801944352021814
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006603334913961589
+      },
+      {
+        "path": 1,
+        "bar": 36,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 1.28900146484375,
+            "ticks": 128.900146484375,
+            "atr": 0.24641014091231017
+          },
+          {
+            "condition": "high_below_body",
+            "size": 0.6121826171875,
+            "ticks": 61.21826171875,
+            "atr": 0.11702702369195847
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006704735569655895
+      },
+      {
+        "path": 1,
+        "bar": 37,
+        "reasons": [
+          {
+            "condition": "high_below_body",
+            "size": 0.284912109375,
+            "ticks": 28.4912109375,
+            "atr": 0.054464820198809785
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006704831612296402
+      },
+      {
+        "path": 1,
+        "bar": 39,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 0.977783203125,
+            "ticks": 97.7783203125,
+            "atr": 0.18691654232753488
+          },
+          {
+            "condition": "high_below_body",
+            "size": 0.4058837890625,
+            "ticks": 40.58837890625,
+            "atr": 0.07759020015468832
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006788774626329541
+      },
+      {
+        "path": 1,
+        "bar": 40,
+        "reasons": [
+          {
+            "condition": "high_below_body",
+            "size": 0.1846923828125,
+            "ticks": 18.46923828125,
+            "atr": 0.03530645799520103
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006788442260585725
+      },
+      {
+        "path": 1,
+        "bar": 41,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 0.575439453125,
+            "ticks": 57.5439453125,
+            "atr": 0.11000306873058668
+          },
+          {
+            "condition": "high_below_body",
+            "size": 1.7401123046875,
+            "ticks": 174.01123046875,
+            "atr": 0.33264610622709234
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006759184179827571
+      },
+      {
+        "path": 1,
+        "bar": 42,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 1.49365234375,
+            "ticks": 149.365234375,
+            "atr": 0.285531936569253
+          },
+          {
+            "condition": "high_below_body",
+            "size": 1.12994384765625,
+            "ticks": 112.994384765625,
+            "atr": 0.21600411661108945
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006756302900612354
+      },
+      {
+        "path": 1,
+        "bar": 43,
+        "reasons": [
+          {
+            "condition": "high_below_body",
+            "size": 0.0799560546875,
+            "ticks": 7.99560546875,
+            "atr": 0.01528468604551003
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006758731906302273
+      },
+      {
+        "path": 1,
+        "bar": 45,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 0.65423583984375,
+            "ticks": 65.423583984375,
+            "atr": 0.12506606848994048
+          },
+          {
+            "condition": "high_below_body",
+            "size": 0.44757080078125,
+            "ticks": 44.757080078125,
+            "atr": 0.08555923875704202
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006795836961828172
+      },
+      {
+        "path": 1,
+        "bar": 49,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 0.38873291015625,
+            "ticks": 38.873291015625,
+            "atr": 0.07431157665943006
+          },
+          {
+            "condition": "high_below_body",
+            "size": 0.3370361328125,
+            "ticks": 33.70361328125,
+            "atr": 0.06442903537656976
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006804704898968339
+      },
+      {
+        "path": 1,
+        "bar": 52,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 0.002197265625,
+            "ticks": 0.2197265625,
+            "atr": 0.0004200371737697413
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006815265514887869
+      },
+      {
+        "path": 1,
+        "bar": 56,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 0.833251953125,
+            "ticks": 83.3251953125,
+            "atr": 0.159287430452903
+          },
+          {
+            "condition": "high_below_body",
+            "size": 0.37628173828125,
+            "ticks": 37.628173828125,
+            "atr": 0.0719313660080682
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006807116442359984
+      },
+      {
+        "path": 1,
+        "bar": 58,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 0.41241455078125,
+            "ticks": 41.241455078125,
+            "atr": 0.07883864397672616
+          },
+          {
+            "condition": "high_below_body",
+            "size": 1.6954345703125,
+            "ticks": 169.54345703125,
+            "atr": 0.3241053503604409
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006870035431347787
+      },
+      {
+        "path": 1,
+        "bar": 63,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 0.4814453125,
+            "ticks": 48.14453125,
+            "atr": 0.09203481185265887
+          },
+          {
+            "condition": "high_below_body",
+            "size": 0.31634521484375,
+            "ticks": 31.634521484375,
+            "atr": 0.06047368532357136
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006893759709782898
+      },
+      {
+        "path": 1,
+        "bar": 65,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 0.01690673828125,
+            "ticks": 1.690673828125,
+            "atr": 0.0032319526981727316
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0006962305051274598
+      },
+      {
+        "path": 1,
+        "bar": 66,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 0.86639404296875,
+            "ticks": 86.639404296875,
+            "atr": 0.16562299115726326
+          },
+          {
+            "condition": "high_below_body",
+            "size": 0.94500732421875,
+            "ticks": 94.500732421875,
+            "atr": 0.1806509878188029
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0007002538768574595
+      },
+      {
+        "path": 1,
+        "bar": 67,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 1.25994873046875,
+            "ticks": 125.994873046875,
+            "atr": 0.2408563160591325
+          },
+          {
+            "condition": "high_below_body",
+            "size": 1.56365966796875,
+            "ticks": 156.365966796875,
+            "atr": 0.29891478763352786
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0007072108564898372
+      },
+      {
+        "path": 1,
+        "bar": 77,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 1.30712890625,
+            "ticks": 130.712890625,
+            "atr": 0.24987544759591054
+          },
+          {
+            "condition": "high_below_body",
+            "size": 0.069091796875,
+            "ticks": 6.9091796875,
+            "atr": 0.013207835575204087
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0007139936788007617
+      },
+      {
+        "path": 1,
+        "bar": 84,
+        "reasons": [
+          {
+            "condition": "high_below_body",
+            "size": 0.50018310546875,
+            "ticks": 50.018310546875,
+            "atr": 0.09561679552897305
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0007004330400377512
+      },
+      {
+        "path": 1,
+        "bar": 86,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 0.1033935546875,
+            "ticks": 10.33935546875,
+            "atr": 0.019765082565720606
+          },
+          {
+            "condition": "high_below_body",
+            "size": 0.2618408203125,
+            "ticks": 26.18408203125,
+            "atr": 0.0500544298742275
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0007081162766553462
+      },
+      {
+        "path": 1,
+        "bar": 87,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 0.03863525390625,
+            "ticks": 3.863525390625,
+            "atr": 0.007385653638784618
+          },
+          {
+            "condition": "high_below_body",
+            "size": 1.5411376953125,
+            "ticks": 154.11376953125,
+            "atr": 0.294609406602388
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.0007084381068125367
+      },
+      {
+        "path": 1,
+        "bar": 89,
+        "reasons": [
+          {
+            "condition": "low_above_body",
+            "size": 2.34613037109375,
+            "ticks": 234.613037109375,
+            "atr": 0.4484946922926413
+          },
+          {
+            "condition": "high_below_body",
+            "size": 1.886962890625,
+            "ticks": 188.6962890625,
+            "atr": 0.3607185906740367
+          }
+        ],
+        "numericalBoundaryOnly": false,
+        "tolerance": 0.000712470558937639
+      }
+    ],
+    "prefixSurvival": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "observed": [
+    {
+      "timestamp": "2026-03-20T12:00:00Z",
+      "open": 656.14,
+      "high": 656.87,
+      "low": 651.22,
+      "close": 652.95,
+      "volume": 527271.0,
+      "availableAfter": "2026-03-20T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-03-20T16:00:00Z",
+      "open": 652.96,
+      "high": 653.9,
+      "low": 644.75,
+      "close": 648.48,
+      "volume": 1609788.0,
+      "availableAfter": "2026-03-20T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-03-23T12:00:00Z",
+      "open": 655.52,
+      "high": 662.605,
+      "low": 655.36,
+      "close": 656.07,
+      "volume": 935086.0,
+      "availableAfter": "2026-03-23T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-03-23T16:00:00Z",
+      "open": 655.97,
+      "high": 659.65,
+      "low": 653.94,
+      "close": 655.37,
+      "volume": 1383198.0,
+      "availableAfter": "2026-03-23T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-03-24T12:00:00Z",
+      "open": 655.02,
+      "high": 657.03,
+      "low": 649.92,
+      "close": 655.03,
+      "volume": 628503.0,
+      "availableAfter": "2026-03-24T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-03-24T16:00:00Z",
+      "open": 655.0,
+      "high": 656.59,
+      "low": 652.415,
+      "close": 653.2,
+      "volume": 1114945.0,
+      "availableAfter": "2026-03-24T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-03-25T12:00:00Z",
+      "open": 659.97,
+      "high": 660.83,
+      "low": 654.27,
+      "close": 656.99,
+      "volume": 653883.0,
+      "availableAfter": "2026-03-25T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-03-25T16:00:00Z",
+      "open": 656.99,
+      "high": 659.32,
+      "low": 655.59,
+      "close": 656.74,
+      "volume": 724824.0,
+      "availableAfter": "2026-03-25T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-03-26T12:00:00Z",
+      "open": 650.67,
+      "high": 654.82,
+      "low": 650.31,
+      "close": 651.45,
+      "volume": 304585.0,
+      "availableAfter": "2026-03-26T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-03-26T16:00:00Z",
+      "open": 651.46,
+      "high": 651.63,
+      "low": 644.83,
+      "close": 645.11,
+      "volume": 589381.0,
+      "availableAfter": "2026-03-26T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-03-27T12:00:00Z",
+      "open": 642.3,
+      "high": 642.83,
+      "low": 638.37,
+      "close": 640.29,
+      "volume": 506890.0,
+      "availableAfter": "2026-03-27T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-03-27T16:00:00Z",
+      "open": 640.24,
+      "high": 640.41,
+      "low": 633.105,
+      "close": 634.04,
+      "volume": 1132312.0,
+      "availableAfter": "2026-03-27T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-03-30T12:00:00Z",
+      "open": 637.86,
+      "high": 640.28,
+      "low": 634.69,
+      "close": 637.31,
+      "volume": 704199.0,
+      "availableAfter": "2026-03-30T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-03-30T16:00:00Z",
+      "open": 637.415,
+      "high": 637.42,
+      "low": 629.29,
+      "close": 632.02,
+      "volume": 1107270.0,
+      "availableAfter": "2026-03-30T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-03-31T12:00:00Z",
+      "open": 638.96,
+      "high": 642.95,
+      "low": 637.03,
+      "close": 639.79,
+      "volume": 808867.0,
+      "availableAfter": "2026-03-31T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-03-31T16:00:00Z",
+      "open": 639.7,
+      "high": 651.5,
+      "low": 639.59,
+      "close": 650.12,
+      "volume": 2011976.0,
+      "availableAfter": "2026-03-31T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-01T12:00:00Z",
+      "open": 655.7,
+      "high": 658.08,
+      "low": 652.32,
+      "close": 657.83,
+      "volume": 590932.0,
+      "availableAfter": "2026-04-01T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-01T16:00:00Z",
+      "open": 657.885,
+      "high": 658.52,
+      "low": 653.68,
+      "close": 655.18,
+      "volume": 951144.0,
+      "availableAfter": "2026-04-01T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-02T12:00:00Z",
+      "open": 644.42,
+      "high": 658.1,
+      "low": 644.36,
+      "close": 654.09,
+      "volume": 886398.0,
+      "availableAfter": "2026-04-02T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-02T16:00:00Z",
+      "open": 653.995,
+      "high": 656.1,
+      "low": 652.33,
+      "close": 655.76,
+      "volume": 618057.0,
+      "availableAfter": "2026-04-02T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-06T12:00:00Z",
+      "open": 656.27,
+      "high": 659.4,
+      "low": 655.52,
+      "close": 657.87,
+      "volume": 362275.0,
+      "availableAfter": "2026-04-06T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-06T16:00:00Z",
+      "open": 657.88,
+      "high": 658.92,
+      "low": 655.55,
+      "close": 658.885,
+      "volume": 876471.0,
+      "availableAfter": "2026-04-06T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-07T12:00:00Z",
+      "open": 655.58,
+      "high": 657.54,
+      "low": 651.06,
+      "close": 653.71,
+      "volume": 480249.0,
+      "availableAfter": "2026-04-07T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-07T16:00:00Z",
+      "open": 653.935,
+      "high": 659.54,
+      "low": 653.42,
+      "close": 659.23,
+      "volume": 1330189.0,
+      "availableAfter": "2026-04-07T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-08T12:00:00Z",
+      "open": 677.57,
+      "high": 677.89,
+      "low": 671.55,
+      "close": 674.9,
+      "volume": 941288.0,
+      "availableAfter": "2026-04-08T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-08T16:00:00Z",
+      "open": 674.925,
+      "high": 676.605,
+      "low": 672.83,
+      "close": 676.0,
+      "volume": 1205156.0,
+      "availableAfter": "2026-04-08T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-09T12:00:00Z",
+      "open": 673.67,
+      "high": 678.86,
+      "low": 673.67,
+      "close": 678.83,
+      "volume": 575134.0,
+      "availableAfter": "2026-04-09T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-09T16:00:00Z",
+      "open": 678.84,
+      "high": 681.1,
+      "low": 678.54,
+      "close": 679.87,
+      "volume": 809098.0,
+      "availableAfter": "2026-04-09T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-10T12:00:00Z",
+      "open": 680.38,
+      "high": 682.03,
+      "low": 679.12,
+      "close": 679.46,
+      "volume": 359754.0,
+      "availableAfter": "2026-04-10T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-10T16:00:00Z",
+      "open": 679.44,
+      "high": 680.1,
+      "low": 678.47,
+      "close": 679.35,
+      "volume": 599341.0,
+      "availableAfter": "2026-04-10T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-13T12:00:00Z",
+      "open": 674.44,
+      "high": 680.64,
+      "low": 674.44,
+      "close": 679.43,
+      "volume": 354654.0,
+      "availableAfter": "2026-04-13T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-13T16:00:00Z",
+      "open": 679.52,
+      "high": 686.28,
+      "low": 679.03,
+      "close": 686.0,
+      "volume": 976732.0,
+      "availableAfter": "2026-04-13T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-14T12:00:00Z",
+      "open": 687.91,
+      "high": 693.28,
+      "low": 687.69,
+      "close": 692.86,
+      "volume": 609346.0,
+      "availableAfter": "2026-04-14T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-14T16:00:00Z",
+      "open": 692.84,
+      "high": 694.58,
+      "low": 692.15,
+      "close": 694.36,
+      "volume": 949283.0,
+      "availableAfter": "2026-04-14T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-15T12:00:00Z",
+      "open": 694.33,
+      "high": 697.55,
+      "low": 694.18,
+      "close": 697.0,
+      "volume": 522520.0,
+      "availableAfter": "2026-04-15T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-15T16:00:00Z",
+      "open": 697.02,
+      "high": 700.28,
+      "low": 695.73,
+      "close": 699.75,
+      "volume": 1129332.0,
+      "availableAfter": "2026-04-15T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-16T12:00:00Z",
+      "open": 700.72,
+      "high": 702.33,
+      "low": 698.54,
+      "close": 702.21,
+      "volume": 603077.0,
+      "availableAfter": "2026-04-16T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-16T16:00:00Z",
+      "open": 702.25,
+      "high": 702.78,
+      "low": 699.5,
+      "close": 701.53,
+      "volume": 791418.0,
+      "availableAfter": "2026-04-16T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-17T12:00:00Z",
+      "open": 704.57,
+      "high": 711.34,
+      "low": 704.44,
+      "close": 710.735,
+      "volume": 644363.0,
+      "availableAfter": "2026-04-17T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-17T16:00:00Z",
+      "open": 710.665,
+      "high": 712.345,
+      "low": 709.0,
+      "close": 710.06,
+      "volume": 667974.0,
+      "availableAfter": "2026-04-17T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-20T12:00:00Z",
+      "open": 706.86,
+      "high": 709.905,
+      "low": 706.15,
+      "close": 707.6,
+      "volume": 454156.0,
+      "availableAfter": "2026-04-20T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-20T16:00:00Z",
+      "open": 707.58,
+      "high": 708.79,
+      "low": 707.06,
+      "close": 708.79,
+      "volume": 520936.0,
+      "availableAfter": "2026-04-20T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-21T12:00:00Z",
+      "open": 711.46,
+      "high": 711.51,
+      "low": 706.09,
+      "close": 706.73,
+      "volume": 439761.0,
+      "availableAfter": "2026-04-21T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-21T16:00:00Z",
+      "open": 706.99,
+      "high": 707.86,
+      "low": 702.67,
+      "close": 703.91,
+      "volume": 832169.0,
+      "availableAfter": "2026-04-21T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-22T12:00:00Z",
+      "open": 708.67,
+      "high": 710.68,
+      "low": 708.14,
+      "close": 709.6,
+      "volume": 428218.0,
+      "availableAfter": "2026-04-22T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-22T16:00:00Z",
+      "open": 709.66,
+      "high": 711.44,
+      "low": 708.82,
+      "close": 711.2,
+      "volume": 668455.0,
+      "availableAfter": "2026-04-22T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-23T12:00:00Z",
+      "open": 710.27,
+      "high": 712.35,
+      "low": 709.16,
+      "close": 711.06,
+      "volume": 415732.0,
+      "availableAfter": "2026-04-23T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-23T16:00:00Z",
+      "open": 711.105,
+      "high": 711.21,
+      "low": 702.34,
+      "close": 708.41,
+      "volume": 1053641.0,
+      "availableAfter": "2026-04-23T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-24T12:00:00Z",
+      "open": 711.47,
+      "high": 714.1,
+      "low": 709.02,
+      "close": 713.79,
+      "volume": 421368.0,
+      "availableAfter": "2026-04-24T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-24T16:00:00Z",
+      "open": 713.77,
+      "high": 714.46,
+      "low": 712.73,
+      "close": 713.97,
+      "volume": 638446.0,
+      "availableAfter": "2026-04-24T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-27T12:00:00Z",
+      "open": 713.99,
+      "high": 714.4,
+      "low": 712.33,
+      "close": 713.39,
+      "volume": 534920.0,
+      "availableAfter": "2026-04-27T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-27T16:00:00Z",
+      "open": 713.42,
+      "high": 715.59,
+      "low": 713.23,
+      "close": 715.165,
+      "volume": 787668.0,
+      "availableAfter": "2026-04-27T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-28T12:00:00Z",
+      "open": 710.6,
+      "high": 712.88,
+      "low": 709.27,
+      "close": 709.92,
+      "volume": 580426.0,
+      "availableAfter": "2026-04-28T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-28T16:00:00Z",
+      "open": 709.97,
+      "high": 712.17,
+      "low": 709.37,
+      "close": 711.68,
+      "volume": 641451.0,
+      "availableAfter": "2026-04-28T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-29T12:00:00Z",
+      "open": 711.87,
+      "high": 712.19,
+      "low": 709.25,
+      "close": 710.095,
+      "volume": 349621.0,
+      "availableAfter": "2026-04-29T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-29T16:00:00Z",
+      "open": 710.01,
+      "high": 711.59,
+      "low": 708.435,
+      "close": 711.59,
+      "volume": 536523.0,
+      "availableAfter": "2026-04-29T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-30T12:00:00Z",
+      "open": 714.52,
+      "high": 715.66,
+      "low": 710.465,
+      "close": 714.6,
+      "volume": 598453.0,
+      "availableAfter": "2026-04-30T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-04-30T16:00:00Z",
+      "open": 714.575,
+      "high": 719.71,
+      "low": 713.92,
+      "close": 718.41,
+      "volume": 1378244.0,
+      "availableAfter": "2026-04-30T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-01T12:00:00Z",
+      "open": 720.66,
+      "high": 724.85,
+      "low": 720.66,
+      "close": 723.39,
+      "volume": 580108.0,
+      "availableAfter": "2026-05-01T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-01T16:00:00Z",
+      "open": 723.48,
+      "high": 723.59,
+      "low": 720.485,
+      "close": 720.49,
+      "volume": 846861.0,
+      "availableAfter": "2026-05-01T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-04T12:00:00Z",
+      "open": 719.73,
+      "high": 722.12,
+      "low": 716.99,
+      "close": 717.58,
+      "volume": 504081.0,
+      "availableAfter": "2026-05-04T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-04T16:00:00Z",
+      "open": 717.54,
+      "high": 718.995,
+      "low": 715.01,
+      "close": 718.09,
+      "volume": 567987.0,
+      "availableAfter": "2026-05-04T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-05T12:00:00Z",
+      "open": 721.2,
+      "high": 723.65,
+      "low": 721.2,
+      "close": 723.04,
+      "volume": 487643.0,
+      "availableAfter": "2026-05-05T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-05T16:00:00Z",
+      "open": 723.14,
+      "high": 725.03,
+      "low": 723.01,
+      "close": 723.75,
+      "volume": 788865.0,
+      "availableAfter": "2026-05-05T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-06T12:00:00Z",
+      "open": 729.24,
+      "high": 732.46,
+      "low": 727.82,
+      "close": 731.715,
+      "volume": 493202.0,
+      "availableAfter": "2026-05-06T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-06T16:00:00Z",
+      "open": 731.66,
+      "high": 734.59,
+      "low": 730.62,
+      "close": 733.77,
+      "volume": 1253529.0,
+      "availableAfter": "2026-05-06T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-07T12:00:00Z",
+      "open": 734.69,
+      "high": 736.1,
+      "low": 733.55,
+      "close": 734.0,
+      "volume": 371587.0,
+      "availableAfter": "2026-05-07T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-07T16:00:00Z",
+      "open": 733.985,
+      "high": 734.0,
+      "low": 729.75,
+      "close": 731.53,
+      "volume": 880154.0,
+      "availableAfter": "2026-05-07T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-08T12:00:00Z",
+      "open": 735.23,
+      "high": 737.52,
+      "low": 734.6,
+      "close": 736.78,
+      "volume": 481110.0,
+      "availableAfter": "2026-05-08T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-08T16:00:00Z",
+      "open": 736.905,
+      "high": 737.95,
+      "low": 736.135,
+      "close": 737.54,
+      "volume": 944144.0,
+      "availableAfter": "2026-05-08T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-11T12:00:00Z",
+      "open": 736.49,
+      "high": 740.29,
+      "low": 736.12,
+      "close": 740.22,
+      "volume": 608052.0,
+      "availableAfter": "2026-05-11T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-11T16:00:00Z",
+      "open": 740.22,
+      "high": 740.73,
+      "low": 738.17,
+      "close": 739.2,
+      "volume": 721576.0,
+      "availableAfter": "2026-05-11T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-12T12:00:00Z",
+      "open": 736.32,
+      "high": 737.43,
+      "low": 731.84,
+      "close": 732.51,
+      "volume": 620614.0,
+      "availableAfter": "2026-05-12T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-12T16:00:00Z",
+      "open": 732.5,
+      "high": 738.84,
+      "low": 731.83,
+      "close": 738.19,
+      "volume": 882298.0,
+      "availableAfter": "2026-05-12T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-13T12:00:00Z",
+      "open": 738.82,
+      "high": 740.22,
+      "low": 735.505,
+      "close": 739.75,
+      "volume": 473741.0,
+      "availableAfter": "2026-05-13T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-13T16:00:00Z",
+      "open": 739.7,
+      "high": 743.9,
+      "low": 739.65,
+      "close": 742.3,
+      "volume": 618548.0,
+      "availableAfter": "2026-05-13T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-14T12:00:00Z",
+      "open": 744.84,
+      "high": 749.28,
+      "low": 743.6,
+      "close": 749.26,
+      "volume": 396178.0,
+      "availableAfter": "2026-05-14T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-14T16:00:00Z",
+      "open": 749.26,
+      "high": 749.47,
+      "low": 746.35,
+      "close": 748.1,
+      "volume": 614782.0,
+      "availableAfter": "2026-05-14T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-15T12:00:00Z",
+      "open": 740.1,
+      "high": 742.66,
+      "low": 737.96,
+      "close": 740.29,
+      "volume": 554803.0,
+      "availableAfter": "2026-05-15T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-15T16:00:00Z",
+      "open": 740.43,
+      "high": 743.43,
+      "low": 738.55,
+      "close": 739.1,
+      "volume": 760604.0,
+      "availableAfter": "2026-05-15T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-18T12:00:00Z",
+      "open": 738.2,
+      "high": 741.38,
+      "low": 735.23,
+      "close": 736.305,
+      "volume": 502131.0,
+      "availableAfter": "2026-05-18T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-18T16:00:00Z",
+      "open": 736.38,
+      "high": 738.74,
+      "low": 733.42,
+      "close": 738.4,
+      "volume": 865825.0,
+      "availableAfter": "2026-05-18T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-19T12:00:00Z",
+      "open": 735.19,
+      "high": 736.27,
+      "low": 731.57,
+      "close": 732.89,
+      "volume": 551060.0,
+      "availableAfter": "2026-05-19T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-19T16:00:00Z",
+      "open": 733.04,
+      "high": 737.62,
+      "low": 732.32,
+      "close": 733.8,
+      "volume": 1236393.0,
+      "availableAfter": "2026-05-19T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-20T12:00:00Z",
+      "open": 736.5,
+      "high": 741.8,
+      "low": 733.9,
+      "close": 740.26,
+      "volume": 512867.0,
+      "availableAfter": "2026-05-20T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-20T16:00:00Z",
+      "open": 740.26,
+      "high": 741.56,
+      "low": 738.55,
+      "close": 741.31,
+      "volume": 737564.0,
+      "availableAfter": "2026-05-20T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-21T12:00:00Z",
+      "open": 739.44,
+      "high": 740.54,
+      "low": 737.2,
+      "close": 739.28,
+      "volume": 425873.0,
+      "availableAfter": "2026-05-21T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-21T16:00:00Z",
+      "open": 739.31,
+      "high": 744.84,
+      "low": 738.1,
+      "close": 742.71,
+      "volume": 917869.0,
+      "availableAfter": "2026-05-21T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-22T12:00:00Z",
+      "open": 744.7,
+      "high": 748.09,
+      "low": 744.52,
+      "close": 747.61,
+      "volume": 381460.0,
+      "availableAfter": "2026-05-22T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-05-22T16:00:00Z",
+      "open": 747.6,
+      "high": 748.92,
+      "low": 744.96,
+      "close": 745.67,
+      "volume": 763209.0,
+      "availableAfter": "2026-05-22T20:00:00+00:00"
+    }
+  ],
+  "reconstruction": [
+    {
+      "timestamp": "2026-03-20T12:00:00Z",
+      "open": 652.6466674804688,
+      "high": 656.9993896484375,
+      "low": 650.8566284179688,
+      "close": 657.7628173828125,
+      "volume": 530034.6875,
+      "amount": 357797376.0
+    },
+    {
+      "timestamp": "2026-03-20T16:00:00Z",
+      "open": 656.8355102539062,
+      "high": 655.7405395507812,
+      "low": 649.5579833984375,
+      "close": 653.1126708984375,
+      "volume": 1638453.0,
+      "amount": 1038475392.0
+    },
+    {
+      "timestamp": "2026-03-23T12:00:00Z",
+      "open": 657.0838012695312,
+      "high": 660.5426635742188,
+      "low": 656.4356689453125,
+      "close": 658.2184448242188,
+      "volume": 882588.625,
+      "amount": 561676736.0
+    },
+    {
+      "timestamp": "2026-03-23T16:00:00Z",
+      "open": 657.1301879882812,
+      "high": 658.5477905273438,
+      "low": 652.1370849609375,
+      "close": 656.3753051757812,
+      "volume": 1402006.375,
+      "amount": 891004288.0
+    },
+    {
+      "timestamp": "2026-03-24T12:00:00Z",
+      "open": 654.776611328125,
+      "high": 655.6134643554688,
+      "low": 651.7371826171875,
+      "close": 654.1468505859375,
+      "volume": 665102.8125,
+      "amount": 431278528.0
+    },
+    {
+      "timestamp": "2026-03-24T16:00:00Z",
+      "open": 655.88916015625,
+      "high": 657.1616821289062,
+      "low": 652.1822509765625,
+      "close": 652.795654296875,
+      "volume": 1124981.5,
+      "amount": 719734208.0
+    },
+    {
+      "timestamp": "2026-03-25T12:00:00Z",
+      "open": 654.9189453125,
+      "high": 657.9136352539062,
+      "low": 653.2623901367188,
+      "close": 656.6207885742188,
+      "volume": 685814.125,
+      "amount": 449123840.0
+    },
+    {
+      "timestamp": "2026-03-25T16:00:00Z",
+      "open": 657.4825439453125,
+      "high": 660.1004638671875,
+      "low": 656.156005859375,
+      "close": 658.45263671875,
+      "volume": 737486.625,
+      "amount": 482175072.0
+    },
+    {
+      "timestamp": "2026-03-26T12:00:00Z",
+      "open": 657.7277221679688,
+      "high": 654.9088134765625,
+      "low": 650.8054809570312,
+      "close": 650.2088012695312,
+      "volume": 352451.5,
+      "amount": 222169120.0
+    },
+    {
+      "timestamp": "2026-03-26T16:00:00Z",
+      "open": 651.1876831054688,
+      "high": 650.1105346679688,
+      "low": 644.61474609375,
+      "close": 645.3482055664062,
+      "volume": 636225.0,
+      "amount": 392672192.0
+    },
+    {
+      "timestamp": "2026-03-27T12:00:00Z",
+      "open": 644.5254516601562,
+      "high": 643.3291015625,
+      "low": 641.1852416992188,
+      "close": 639.94384765625,
+      "volume": 530963.5,
+      "amount": 331053760.0
+    },
+    {
+      "timestamp": "2026-03-27T16:00:00Z",
+      "open": 639.4668579101562,
+      "high": 641.3102416992188,
+      "low": 631.200927734375,
+      "close": 634.3930053710938,
+      "volume": 1144251.5,
+      "amount": 673825664.0
+    },
+    {
+      "timestamp": "2026-03-30T12:00:00Z",
+      "open": 634.9854125976562,
+      "high": 637.900390625,
+      "low": 632.9608154296875,
+      "close": 635.3688354492188,
+      "volume": 720820.125,
+      "amount": 441633280.0
+    },
+    {
+      "timestamp": "2026-03-30T16:00:00Z",
+      "open": 634.4666137695312,
+      "high": 636.3623657226562,
+      "low": 628.7791748046875,
+      "close": 630.8643188476562,
+      "volume": 1105894.0,
+      "amount": 653687424.0
+    },
+    {
+      "timestamp": "2026-03-31T12:00:00Z",
+      "open": 635.361328125,
+      "high": 644.0515747070312,
+      "low": 636.5224609375,
+      "close": 643.069580078125,
+      "volume": 878709.5,
+      "amount": 541784192.0
+    },
+    {
+      "timestamp": "2026-03-31T16:00:00Z",
+      "open": 647.0303955078125,
+      "high": 654.8534545898438,
+      "low": 644.6572265625,
+      "close": 652.4580078125,
+      "volume": 1955121.25,
+      "amount": 1243935744.0
+    },
+    {
+      "timestamp": "2026-04-01T12:00:00Z",
+      "open": 655.5738525390625,
+      "high": 659.4501953125,
+      "low": 655.9231567382812,
+      "close": 658.7576904296875,
+      "volume": 596416.0,
+      "amount": 393213856.0
+    },
+    {
+      "timestamp": "2026-04-01T16:00:00Z",
+      "open": 657.1451416015625,
+      "high": 660.0619506835938,
+      "low": 654.1375122070312,
+      "close": 658.377197265625,
+      "volume": 957768.9375,
+      "amount": 625514560.0
+    },
+    {
+      "timestamp": "2026-04-02T12:00:00Z",
+      "open": 657.374267578125,
+      "high": 658.6087646484375,
+      "low": 652.55224609375,
+      "close": 654.03076171875,
+      "volume": 949488.75,
+      "amount": 622014272.0
+    },
+    {
+      "timestamp": "2026-04-02T16:00:00Z",
+      "open": 653.847412109375,
+      "high": 655.1860961914062,
+      "low": 651.625,
+      "close": 653.9021606445312,
+      "volume": 641331.5625,
+      "amount": 421817504.0
+    },
+    {
+      "timestamp": "2026-04-06T12:00:00Z",
+      "open": 655.1615600585938,
+      "high": 654.7586059570312,
+      "low": 654.8050537109375,
+      "close": 654.6292724609375,
+      "volume": 325069.78125,
+      "amount": 208155904.0
+    },
+    {
+      "timestamp": "2026-04-06T16:00:00Z",
+      "open": 655.4431762695312,
+      "high": 657.5621337890625,
+      "low": 652.8933715820312,
+      "close": 655.013671875,
+      "volume": 900964.0,
+      "amount": 575260032.0
+    },
+    {
+      "timestamp": "2026-04-07T12:00:00Z",
+      "open": 654.5641479492188,
+      "high": 653.8480834960938,
+      "low": 652.2142333984375,
+      "close": 652.107177734375,
+      "volume": 460671.53125,
+      "amount": 297086560.0
+    },
+    {
+      "timestamp": "2026-04-07T16:00:00Z",
+      "open": 652.8312377929688,
+      "high": 657.4170532226562,
+      "low": 651.3766479492188,
+      "close": 656.3697509765625,
+      "volume": 1340843.875,
+      "amount": 847981184.0
+    },
+    {
+      "timestamp": "2026-04-08T12:00:00Z",
+      "open": 662.9738159179688,
+      "high": 675.4192504882812,
+      "low": 665.2718505859375,
+      "close": 675.1226806640625,
+      "volume": 927470.8125,
+      "amount": 616227456.0
+    },
+    {
+      "timestamp": "2026-04-08T16:00:00Z",
+      "open": 674.8604736328125,
+      "high": 676.2228393554688,
+      "low": 670.5961303710938,
+      "close": 672.7718505859375,
+      "volume": 1167801.25,
+      "amount": 787786368.0
+    },
+    {
+      "timestamp": "2026-04-09T12:00:00Z",
+      "open": 674.545654296875,
+      "high": 677.2501220703125,
+      "low": 673.73583984375,
+      "close": 677.5118408203125,
+      "volume": 612082.5,
+      "amount": 413301632.0
+    },
+    {
+      "timestamp": "2026-04-09T16:00:00Z",
+      "open": 676.8360595703125,
+      "high": 678.1968383789062,
+      "low": 673.594482421875,
+      "close": 675.4780883789062,
+      "volume": 829507.125,
+      "amount": 560182720.0
+    },
+    {
+      "timestamp": "2026-04-10T12:00:00Z",
+      "open": 678.0662841796875,
+      "high": 678.33154296875,
+      "low": 678.0220947265625,
+      "close": 678.910400390625,
+      "volume": 347188.9375,
+      "amount": 233356448.0
+    },
+    {
+      "timestamp": "2026-04-10T16:00:00Z",
+      "open": 680.1724243164062,
+      "high": 680.2556762695312,
+      "low": 677.9747314453125,
+      "close": 679.2501220703125,
+      "volume": 618303.125,
+      "amount": 417344512.0
+    },
+    {
+      "timestamp": "2026-04-13T12:00:00Z",
+      "open": 679.0288696289062,
+      "high": 678.1734619140625,
+      "low": 677.046875,
+      "close": 677.0167236328125,
+      "volume": 305769.65625,
+      "amount": 202126208.0
+    },
+    {
+      "timestamp": "2026-04-13T16:00:00Z",
+      "open": 678.9078369140625,
+      "high": 685.8470458984375,
+      "low": 679.7984619140625,
+      "close": 686.9627685546875,
+      "volume": 995757.5,
+      "amount": 671154624.0
+    },
+    {
+      "timestamp": "2026-04-14T12:00:00Z",
+      "open": 690.3726196289062,
+      "high": 692.1964111328125,
+      "low": 690.2378540039062,
+      "close": 692.4098510742188,
+      "volume": 614664.8125,
+      "amount": 427934912.0
+    },
+    {
+      "timestamp": "2026-04-14T16:00:00Z",
+      "open": 692.9169921875,
+      "high": 694.19580078125,
+      "low": 691.0850830078125,
+      "close": 693.2081909179688,
+      "volume": 931155.75,
+      "amount": 640768640.0
+    },
+    {
+      "timestamp": "2026-04-15T12:00:00Z",
+      "open": 695.4931640625,
+      "high": 696.51953125,
+      "low": 694.769287109375,
+      "close": 696.3401489257812,
+      "volume": 495096.15625,
+      "amount": 351095488.0
+    },
+    {
+      "timestamp": "2026-04-15T16:00:00Z",
+      "open": 697.1253662109375,
+      "high": 702.4302978515625,
+      "low": 698.4143676757812,
+      "close": 703.04248046875,
+      "volume": 1109655.0,
+      "amount": 782492288.0
+    },
+    {
+      "timestamp": "2026-04-16T12:00:00Z",
+      "open": 703.0525512695312,
+      "high": 702.7676391601562,
+      "low": 700.6817626953125,
+      "close": 702.0623168945312,
+      "volume": 553901.1875,
+      "amount": 399891328.0
+    },
+    {
+      "timestamp": "2026-04-16T16:00:00Z",
+      "open": 701.9827270507812,
+      "high": 703.0472412109375,
+      "low": 700.2300415039062,
+      "close": 702.0265502929688,
+      "volume": 777831.0,
+      "amount": 551797440.0
+    },
+    {
+      "timestamp": "2026-04-17T12:00:00Z",
+      "open": 705.090087890625,
+      "high": 711.44873046875,
+      "low": 706.06787109375,
+      "close": 711.8546142578125,
+      "volume": 599532.6875,
+      "amount": 436844768.0
+    },
+    {
+      "timestamp": "2026-04-17T16:00:00Z",
+      "open": 711.8197631835938,
+      "high": 711.6350708007812,
+      "low": 708.6257934570312,
+      "close": 709.4623413085938,
+      "volume": 650818.0,
+      "amount": 474224768.0
+    },
+    {
+      "timestamp": "2026-04-20T12:00:00Z",
+      "open": 708.7518310546875,
+      "high": 707.01171875,
+      "low": 703.9345703125,
+      "close": 703.359130859375,
+      "volume": 424640.0625,
+      "amount": 306818336.0
+    },
+    {
+      "timestamp": "2026-04-20T16:00:00Z",
+      "open": 704.1582641601562,
+      "high": 707.3197631835938,
+      "low": 705.6519165039062,
+      "close": 708.44970703125,
+      "volume": 468181.4375,
+      "amount": 341346240.0
+    },
+    {
+      "timestamp": "2026-04-21T12:00:00Z",
+      "open": 708.7044067382812,
+      "high": 708.6244506835938,
+      "low": 707.934814453125,
+      "close": 708.51220703125,
+      "volume": 418352.3125,
+      "amount": 303678912.0
+    },
+    {
+      "timestamp": "2026-04-21T16:00:00Z",
+      "open": 705.868896484375,
+      "high": 706.6141357421875,
+      "low": 703.5173950195312,
+      "close": 704.4140625,
+      "volume": 824297.625,
+      "amount": 588603584.0
+    },
+    {
+      "timestamp": "2026-04-22T12:00:00Z",
+      "open": 708.0195922851562,
+      "high": 712.1475830078125,
+      "low": 708.673828125,
+      "close": 712.5951538085938,
+      "volume": 456490.5,
+      "amount": 331480544.0
+    },
+    {
+      "timestamp": "2026-04-22T16:00:00Z",
+      "open": 711.1389770507812,
+      "high": 711.7220458984375,
+      "low": 708.7174072265625,
+      "close": 709.6441650390625,
+      "volume": 633328.4375,
+      "amount": 460948416.0
+    },
+    {
+      "timestamp": "2026-04-23T12:00:00Z",
+      "open": 710.4392700195312,
+      "high": 710.7780151367188,
+      "low": 709.1467895507812,
+      "close": 710.1033935546875,
+      "volume": 445043.03125,
+      "amount": 319633024.0
+    },
+    {
+      "timestamp": "2026-04-23T16:00:00Z",
+      "open": 707.5324096679688,
+      "high": 708.9857177734375,
+      "low": 704.1732788085938,
+      "close": 706.0000610351562,
+      "volume": 1026164.9375,
+      "amount": 737330688.0
+    },
+    {
+      "timestamp": "2026-04-24T12:00:00Z",
+      "open": 709.4548950195312,
+      "high": 713.18798828125,
+      "low": 709.8436279296875,
+      "close": 713.5250244140625,
+      "volume": 458855.625,
+      "amount": 333321856.0
+    },
+    {
+      "timestamp": "2026-04-24T16:00:00Z",
+      "open": 712.231201171875,
+      "high": 713.6278686523438,
+      "low": 710.4864501953125,
+      "close": 711.9773559570312,
+      "volume": 610496.375,
+      "amount": 443430656.0
+    },
+    {
+      "timestamp": "2026-04-27T12:00:00Z",
+      "open": 711.4383544921875,
+      "high": 712.4454345703125,
+      "low": 710.2340087890625,
+      "close": 711.533203125,
+      "volume": 507300.125,
+      "amount": 368627328.0
+    },
+    {
+      "timestamp": "2026-04-27T16:00:00Z",
+      "open": 710.9415893554688,
+      "high": 714.6323852539062,
+      "low": 710.9437866210938,
+      "close": 714.1851806640625,
+      "volume": 799825.0625,
+      "amount": 583049408.0
+    },
+    {
+      "timestamp": "2026-04-28T12:00:00Z",
+      "open": 712.895263671875,
+      "high": 713.4822387695312,
+      "low": 710.573974609375,
+      "close": 711.7530517578125,
+      "volume": 523890.9375,
+      "amount": 381917408.0
+    },
+    {
+      "timestamp": "2026-04-28T16:00:00Z",
+      "open": 711.2127685546875,
+      "high": 712.1555786132812,
+      "low": 709.1464233398438,
+      "close": 710.5130615234375,
+      "volume": 645157.25,
+      "amount": 466514336.0
+    },
+    {
+      "timestamp": "2026-04-29T12:00:00Z",
+      "open": 708.8397827148438,
+      "high": 709.4991455078125,
+      "low": 708.0911254882812,
+      "close": 708.30712890625,
+      "volume": 304644.1875,
+      "amount": 223189312.0
+    },
+    {
+      "timestamp": "2026-04-29T16:00:00Z",
+      "open": 709.205078125,
+      "high": 713.401611328125,
+      "low": 710.038330078125,
+      "close": 713.7778930664062,
+      "volume": 498827.5625,
+      "amount": 364951936.0
+    },
+    {
+      "timestamp": "2026-04-30T12:00:00Z",
+      "open": 713.7463989257812,
+      "high": 716.8125610351562,
+      "low": 713.4951782226562,
+      "close": 716.2223510742188,
+      "volume": 579541.375,
+      "amount": 421972896.0
+    },
+    {
+      "timestamp": "2026-04-30T16:00:00Z",
+      "open": 715.9562377929688,
+      "high": 718.6799926757812,
+      "low": 716.36865234375,
+      "close": 720.3754272460938,
+      "volume": 1384410.25,
+      "amount": 990229120.0
+    },
+    {
+      "timestamp": "2026-05-01T12:00:00Z",
+      "open": 720.317138671875,
+      "high": 723.3593139648438,
+      "low": 720.1196899414062,
+      "close": 722.8170776367188,
+      "volume": 599639.3125,
+      "amount": 439767168.0
+    },
+    {
+      "timestamp": "2026-05-01T16:00:00Z",
+      "open": 721.2455444335938,
+      "high": 722.452880859375,
+      "low": 718.1798095703125,
+      "close": 720.256591796875,
+      "volume": 841209.5,
+      "amount": 615707776.0
+    },
+    {
+      "timestamp": "2026-05-04T12:00:00Z",
+      "open": 719.5709228515625,
+      "high": 719.67236328125,
+      "low": 716.2964477539062,
+      "close": 717.20263671875,
+      "volume": 457463.5,
+      "amount": 334822272.0
+    },
+    {
+      "timestamp": "2026-05-04T16:00:00Z",
+      "open": 716.4710693359375,
+      "high": 718.265869140625,
+      "low": 715.3871459960938,
+      "close": 717.4798583984375,
+      "volume": 517860.8125,
+      "amount": 380354816.0
+    },
+    {
+      "timestamp": "2026-05-05T12:00:00Z",
+      "open": 718.9630126953125,
+      "high": 722.5467529296875,
+      "low": 719.4444580078125,
+      "close": 722.8630981445312,
+      "volume": 478266.21875,
+      "amount": 352347456.0
+    },
+    {
+      "timestamp": "2026-05-05T16:00:00Z",
+      "open": 721.4835815429688,
+      "high": 723.483154296875,
+      "low": 720.7380981445312,
+      "close": 723.1559448242188,
+      "volume": 791639.3125,
+      "amount": 584011136.0
+    },
+    {
+      "timestamp": "2026-05-06T12:00:00Z",
+      "open": 725.6754150390625,
+      "high": 730.0505981445312,
+      "low": 725.6923217773438,
+      "close": 729.8553466796875,
+      "volume": 523911.15625,
+      "amount": 387547328.0
+    },
+    {
+      "timestamp": "2026-05-06T16:00:00Z",
+      "open": 728.8606567382812,
+      "high": 733.3244018554688,
+      "low": 729.72705078125,
+      "close": 734.2694091796875,
+      "volume": 1270367.625,
+      "amount": 930627712.0
+    },
+    {
+      "timestamp": "2026-05-07T12:00:00Z",
+      "open": 737.8041381835938,
+      "high": 740.0006713867188,
+      "low": 739.0640869140625,
+      "close": 741.5643310546875,
+      "volume": 344097.21875,
+      "amount": 261286096.0
+    },
+    {
+      "timestamp": "2026-05-07T16:00:00Z",
+      "open": 736.694091796875,
+      "high": 736.69677734375,
+      "low": 731.0794677734375,
+      "close": 733.0000610351562,
+      "volume": 870866.5625,
+      "amount": 651579520.0
+    },
+    {
+      "timestamp": "2026-05-08T12:00:00Z",
+      "open": 733.9793090820312,
+      "high": 736.342041015625,
+      "low": 733.2659912109375,
+      "close": 735.9953002929688,
+      "volume": 505516.625,
+      "amount": 376694016.0
+    },
+    {
+      "timestamp": "2026-05-08T16:00:00Z",
+      "open": 735.183837890625,
+      "high": 739.3291625976562,
+      "low": 734.746337890625,
+      "close": 738.8896484375,
+      "volume": 934472.625,
+      "amount": 700819712.0
+    },
+    {
+      "timestamp": "2026-05-11T12:00:00Z",
+      "open": 740.1359252929688,
+      "high": 741.7013549804688,
+      "low": 738.6424560546875,
+      "close": 741.1742553710938,
+      "volume": 552552.1875,
+      "amount": 417102944.0
+    },
+    {
+      "timestamp": "2026-05-11T16:00:00Z",
+      "open": 739.5567626953125,
+      "high": 740.5897827148438,
+      "low": 736.9553833007812,
+      "close": 739.543701171875,
+      "volume": 693207.6875,
+      "amount": 522363392.0
+    },
+    {
+      "timestamp": "2026-05-12T12:00:00Z",
+      "open": 735.9402465820312,
+      "high": 736.6925659179688,
+      "low": 732.0079345703125,
+      "close": 734.0264892578125,
+      "volume": 604015.125,
+      "amount": 451483296.0
+    },
+    {
+      "timestamp": "2026-05-12T16:00:00Z",
+      "open": 734.0891723632812,
+      "high": 736.9760131835938,
+      "low": 733.063720703125,
+      "close": 736.8477172851562,
+      "volume": 872059.0,
+      "amount": 656094656.0
+    },
+    {
+      "timestamp": "2026-05-13T12:00:00Z",
+      "open": 737.4091186523438,
+      "high": 739.448486328125,
+      "low": 736.6707153320312,
+      "close": 738.7156372070312,
+      "volume": 504687.875,
+      "amount": 378541280.0
+    },
+    {
+      "timestamp": "2026-05-13T16:00:00Z",
+      "open": 740.0928955078125,
+      "high": 742.5586547851562,
+      "low": 739.60498046875,
+      "close": 742.4867553710938,
+      "volume": 618438.125,
+      "amount": 465588768.0
+    },
+    {
+      "timestamp": "2026-05-14T12:00:00Z",
+      "open": 744.894287109375,
+      "high": 748.6075439453125,
+      "low": 746.201416015625,
+      "close": 748.6766357421875,
+      "volume": 378414.09375,
+      "amount": 281707680.0
+    },
+    {
+      "timestamp": "2026-05-14T16:00:00Z",
+      "open": 747.3658447265625,
+      "high": 747.6912841796875,
+      "low": 744.1271362304688,
+      "close": 745.4757080078125,
+      "volume": 595495.3125,
+      "amount": 453928128.0
+    },
+    {
+      "timestamp": "2026-05-15T12:00:00Z",
+      "open": 742.478759765625,
+      "high": 742.571044921875,
+      "low": 739.5413208007812,
+      "close": 740.9027709960938,
+      "volume": 553657.625,
+      "amount": 416459936.0
+    },
+    {
+      "timestamp": "2026-05-15T16:00:00Z",
+      "open": 739.3829956054688,
+      "high": 741.3396606445312,
+      "low": 737.5542602539062,
+      "close": 740.827392578125,
+      "volume": 731988.5,
+      "amount": 551234304.0
+    },
+    {
+      "timestamp": "2026-05-18T12:00:00Z",
+      "open": 740.5994262695312,
+      "high": 742.4136352539062,
+      "low": 739.8084106445312,
+      "close": 741.2946166992188,
+      "volume": 489283.125,
+      "amount": 365939968.0
+    },
+    {
+      "timestamp": "2026-05-18T16:00:00Z",
+      "open": 739.248291015625,
+      "high": 739.3966064453125,
+      "low": 735.1844482421875,
+      "close": 736.932861328125,
+      "volume": 845126.125,
+      "amount": 630893248.0
+    },
+    {
+      "timestamp": "2026-05-19T12:00:00Z",
+      "open": 734.7528686523438,
+      "high": 735.3805541992188,
+      "low": 730.447998046875,
+      "close": 731.524169921875,
+      "volume": 576718.5,
+      "amount": 426136704.0
+    },
+    {
+      "timestamp": "2026-05-19T16:00:00Z",
+      "open": 731.4827880859375,
+      "high": 733.9570922851562,
+      "low": 730.7847900390625,
+      "close": 734.457275390625,
+      "volume": 1240115.5,
+      "amount": 903799040.0
+    },
+    {
+      "timestamp": "2026-05-20T12:00:00Z",
+      "open": 735.216064453125,
+      "high": 737.7286376953125,
+      "low": 734.6051635742188,
+      "close": 737.421630859375,
+      "volume": 512331.75,
+      "amount": 377406464.0
+    },
+    {
+      "timestamp": "2026-05-20T16:00:00Z",
+      "open": 738.1721801757812,
+      "high": 742.2518920898438,
+      "low": 738.2755737304688,
+      "close": 742.5137329101562,
+      "volume": 731137.125,
+      "amount": 545381888.0
+    },
+    {
+      "timestamp": "2026-05-21T12:00:00Z",
+      "open": 741.2852783203125,
+      "high": 741.31005859375,
+      "low": 741.3239135742188,
+      "close": 742.8511962890625,
+      "volume": 383242.375,
+      "amount": 284975360.0
+    },
+    {
+      "timestamp": "2026-05-21T16:00:00Z",
+      "open": 741.5765380859375,
+      "high": 744.3247680664062,
+      "low": 739.9156494140625,
+      "close": 743.3148193359375,
+      "volume": 921771.625,
+      "amount": 689042112.0
+    },
+    {
+      "timestamp": "2026-05-22T12:00:00Z",
+      "open": 744.4202880859375,
+      "high": 745.1925659179688,
+      "low": 746.7664184570312,
+      "close": 747.0795288085938,
+      "volume": 281324.125,
+      "amount": 220064032.0
+    },
+    {
+      "timestamp": "2026-05-22T16:00:00Z",
+      "open": 747.2002563476562,
+      "high": 749.6746826171875,
+      "low": 743.7266235351562,
+      "close": 748.8292846679688,
+      "volume": 726250.75,
+      "amount": 556293568.0
+    }
+  ],
+  "closeMae": 1.593664526939392
+}

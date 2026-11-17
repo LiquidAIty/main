@@ -128,10 +128,10 @@ Source-default grants are:
 Saved Project configuration remains the runtime ceiling. The MCP host publishes one canonical catalog.
 Catalog version includes the root package version and source-manifest hash.
 
-MCP uses existing signed credentials without expiry for saved Cards, catalog reads and graph reads.
-The host has no OAuth provider, discovery challenge, host/origin allowlist or token-renewal loop.
-Signature, owner/Project/profile and saved-grant checks remain; key rotation revokes prior credentials.
-The former external OAuth connector is no longer served by this host. Model-provider logins and
+MCP uses one shared internal Project-stack credential, separate from each saved profile's tool grants.
+Per-Card issuance and credential overrides are removed; signature, Project ownership and saved-grant
+checks remain. Public GPT requests use the established Auth0 issuer/resource/client/scope verification
+and discovery contract, independently of the internal stack credential. Model-provider logins and
 Hermes dashboard authentication are unchanged. Loaded connection and real graph proof remain separate.
 
 ### Shared graph navigation map

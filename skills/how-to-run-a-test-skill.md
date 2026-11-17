@@ -51,14 +51,14 @@ startup is authorized and needed, `npm run dev:fresh` owns the full application 
 repair a failing component by introducing a second process. If Docker is down, stop and tell
 the owner as requested. Do not restart Docker or reset its data.
 
-### Codex Preview: Hermes Webapp sign-in handoff
+### Normal startup and browser sign-in
 
-- `npm run dev:fresh` already includes `scripts/start-hermes-webapp.ps1`. Wait for its client
-  build and official Hermes one-use sign-in URL; a plain `http://127.0.0.1:9120/agentbuilder`
-  URL does not authenticate a fresh tab.
-- Use Codex's in-app Preview, not Windows desktop automation or an external browser. Reuse the
-  existing Preview tab and navigate it through the complete launch URL, including `#ticket=...`.
-  Hermes exchanges that ticket and stores the credential in that tab's session storage. Never
+- `npm run dev:fresh` includes `scripts/start-hermes-webapp.ps1`, which builds the client and lets
+  the official Hermes launcher open its authenticated browser link normally. Do not suppress that
+  behavior with `--no-open` or replace it with Preview-only instructions. Browser opening and a usable
+  authenticated app are separate checks. A plain `http://127.0.0.1:9120/agentbuilder` URL does not sign in a fresh tab.
+- Keep an already authenticated Preview tab when the owner requests it. For an explicitly requested
+  alternate browser handoff, use the complete official one-use link, including its fragment. Never
   copy credentials between tabs, bypass the exchange, or add an application token issuer.
 - After the handoff, navigate the same tab to the exact requested Project/workspace URL. The
   current application root redirect does not preserve the launch page's query string.
@@ -66,9 +66,8 @@ the owner as requested. Do not restart Docker or reset its data.
   graph alone does not establish Hermes chat authentication. Do not submit a prompt just to check sign-in.
 - Keep that authenticated tab open with `markDeliverable()` when handing it to the owner. Closing it
   and opening a new raw URL loses the tab-scoped sign-in even while the host remains healthy.
-- If the one-use link expired or the tab lost its credential, and sign-in repair is authorized, use
-  `npm run dev:hermes-webapp -- -SignInOnly` for a fresh official handoff. Do not rebuild, run a second
-  host, restart the Gateway, or rewrite saved profiles merely to repair a Preview tab.
+- The owner's prescribed application launch command is `npm run dev:fresh`. Do not directly launch
+  Python rails, backend, Vite, or individual application services, or rewrite profiles to repair a tab.
 - Never commit or retain the one-use URL in documentation, source, or a handoff file. Do not claim
   that printing the URL automatically delivered it to Preview; the same-tab navigation is required.
 

@@ -1,0 +1,12 @@
+{
+  "model": "Existing Gaussian GARCH(1,1); no retuning",
+  "histories": {
+    "1Week": 200,
+    "other": 600
+  },
+  "schedule": "Exactly the frozen Kronos origins and targets; per-step, never cumulative.",
+  "primaryProxy": "Squared percent log return minus fitted pre-cutoff mean, then squared.",
+  "lowerProxy": "Sum of squared aligned lower log-return residuals; fitted parent mean divided equally among observed increments; raw RV also retained.",
+  "baseline": "Constant sample variance of the identical pre-cutoff returns; both comparators scored against the identical proxy.",
+  "loss": "QLIKE log(v)+proxy/v; MSE and MAE supplementary; paired differences clustered by frozen market window."
+}

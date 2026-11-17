@@ -92,40 +92,56 @@
 .trading-workspace [hidden] { display: none; }
 .trading-layout-forecast { padding: 0; gap: 0; }
 .trading-forecast-content, .trading-forecast-section { display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
-.kronos-panel { position: relative; display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; background: #0b111a; }
-.kronos-panel input, .kronos-panel select, .kronos-panel button { background: #101b27; color: #dce5ee; border: 1px solid #2a394a; border-radius: 4px; padding: 5px 8px; font: inherit; max-width: 100%; }
+.trading-workspace:has(.kronos-panel) .trading-toolbar { background: #08171b !important; padding: 0 20px; }
+.trading-workspace:has(.kronos-panel) .trading-tabs { gap: 32px; }
+.trading-workspace:has(.kronos-panel) .trading-tabs button { font-size: 16px; padding: 12px 2px 10px; }
+.trading-workspace:has(.kronos-panel) .trading-tabs button[aria-selected=true] { color: #71e3e5; border-bottom-color: #71cdd1; }
+.kronos-panel { position: relative; display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; color: #dce7e9; background: #071519; }
+.kronos-panel input, .kronos-panel select, .kronos-panel button { background: #101f24; color: #dce7e9; border: 1px solid #3a5158; border-radius: 6px; padding: 6px 9px; font: inherit; max-width: 100%; }
 .kronos-panel button { cursor: pointer; }
 .kronos-panel button:disabled { opacity: .45; cursor: default; }
-.kronos-panel button[aria-pressed=true], .kronos-panel button[aria-expanded=true] { border-color: #72d7c7; color: #72d7c7; }
-.forecast-actions { display: flex; flex-shrink: 0; align-items: center; flex-wrap: wrap; gap: 6px; padding: 5px 10px; border-bottom: 1px solid #1f2937; font-size: 12px; }
-.forecast-actions select { width: clamp(130px, 20cqw, 220px); min-width: 0; }
-.forecast-actions .forecast-run { color: #72d7c7; border-color: #315f62; }
-.forecast-actions .forecast-warning { color: #efb666; }
-.forecast-window { color: #a7b5c4; font-size: 11px; white-space: nowrap; }
-.forecast-action-spacer { flex: 1; }
-.forecast-price-view { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
-.kronos-chart-toolbar { display: flex; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 10px; min-height: 32px; font-size: 12px; font-variant-numeric: tabular-nums; color: #c1cbd6; }
-.kronos-chart-toolbar > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kronos-chart-toolbar > div { display: flex; flex-shrink: 0; gap: 5px; }
-.forecast-indicators { position: relative; align-self: center; }
-.forecast-indicators summary { cursor: pointer; padding: 5px 8px; border: 1px solid #2a394a; border-radius: 4px; }
-.forecast-indicators > div { position: absolute; z-index: 4; right: 0; top: 100%; min-width: 180px; display: grid; gap: 8px; padding: 12px; background: #101a27; border: 1px solid #344658; border-radius: 5px; }
-.forecast-indicators label { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.kronos-panel button[aria-pressed=true], .kronos-panel button[aria-expanded=true] { border-color: #72d7d8; color: #72d7d8; }
+.forecast-topbar { display: flex; flex-shrink: 0; align-items: center; gap: 6px; padding: 6px 12px; font-size: 12px; min-width: 0; }
+.forecast-market-controls { display: flex; flex: 0 1 220px; min-width: 0; align-items: center; gap: 6px; }
+.forecast-market-controls input { width: clamp(54px, 18cqw, 110px); min-width: 0; flex: 1; }
+.forecast-market-controls select { min-width: 0; width: 68px; padding: 6px; }
+.forecast-topbar > button { flex-shrink: 0; padding: 6px 8px; white-space: nowrap; }
+.forecast-instrument { flex: 1; min-width: 0; }
+.forecast-topbar .forecast-run { color: #72d7d8; border-color: #315f62; }
+.forecast-price-view { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; overflow: hidden; padding: 0 12px; }
+.forecast-chart-frame { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 140px; border: 1px solid #30474c; border-radius: 4px; overflow: hidden; }
+.forecast-profile-status { position: absolute; z-index: 2; top: 38px; right: 76px; max-width: 148px; color: #a8b8bd; font-size: 11px; padding: 6px; background: #08161b; pointer-events: none; }
 .kronos-candles { flex: 1; min-height: 0; width: 100%; }
-.forecast-attribution { display: flex; flex-shrink: 0; justify-content: space-between; gap: 8px; padding: 2px 10px; color: #8795a6; font-size: 10px; }
+.forecast-hover { position: absolute; top: 3px; left: 8px; right: 78px; z-index: 2; color: #b6c9cd; font-size: 10px; line-height: 1.35; pointer-events: none; background: #071519ed; max-width: 610px; padding: 3px 5px; font-variant-numeric: tabular-nums; }
+.forecast-status-row { display: flex; flex-wrap: wrap; gap: 3px 18px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.kronos-panel .forecast-reset { position: absolute; top: 6px; right: 74px; z-index: 3; display: grid; place-items: center; padding: 5px; color: #91b5bd; background: #0d2027d9; border-color: #30474c; }
+.forecast-empty { position: absolute; inset: 0; display: grid; place-items: center; color: #829ba3; pointer-events: none; }
+.forecast-attribution { display: flex; flex-shrink: 0; justify-content: space-between; gap: 8px; padding: 2px 20px 5px; color: #617d86; font-size: 9px; }
 .forecast-attribution a { color: inherit; }
-.forecast-error { color: #ffb79d; padding: 4px 10px; font-size: 12px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.forecast-detail { position: absolute; z-index: 3; top: 44px; right: 8px; width: min(440px, calc(100% - 16px)); max-height: calc(100% - 66px); overflow: auto; background: #101a27; border: 1px solid #344658; border-radius: 6px; padding: 12px; box-shadow: 0 12px 30px #0008; font-size: 12px; }
+.forecast-error { color: #efb77b; padding: 4px 12px; font-size: 11px; overflow-wrap: anywhere; }
+.forecast-status { color: #9bb5bd; padding: 2px 12px 5px; font-size: 11px; }
+.forecast-detail { position: absolute; z-index: 5; top: 48px; right: 12px; width: min(440px, calc(100% - 24px)); max-height: calc(100% - 60px); overflow: auto; background: #0d2027; border: 1px solid #3a5158; border-radius: 6px; padding: 12px; box-shadow: 0 12px 30px #0008; font-size: 12px; box-sizing: border-box; }
 .forecast-detail header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-.forecast-detail dl { display: grid; grid-template-columns: 115px minmax(0, 1fr); gap: 8px; }
-.forecast-detail dt { color: #a7b5c4; }
-.forecast-detail dd { margin: 0; overflow-wrap: anywhere; }
-.forecast-detail [role=alert] { color: #ffb79d; }
-.forecast-detail details { margin-top: 12px; }
-.forecast-detail pre { overflow: auto; max-height: 320px; font-size: 11px; }
 .forecast-settings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .forecast-settings label { display: grid; gap: 4px; }
-.forecast-settings label:last-child { grid-column: 1 / -1; }
+.forecast-settings select { min-width: 0; width: 100%; box-sizing: border-box; }
+.forecast-settings-note { grid-column: 1 / -1; margin: 0; color: #8ba4ae; font-size: 11px; }
+.forecast-detail-compact { padding: 8px 10px; }
+.forecast-detail-compact header { margin-bottom: 4px; }
+.forecast-detail-compact header button { padding: 2px 6px; line-height: 18px; }
+.forecast-detail-compact .forecast-settings { gap: 6px 10px; }
+ .forecast-model-controls { border: 0; margin: 0; padding: 0; min-width: 0; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+.forecast-model-controls label { gap: 2px; font-size: 11px; }
+.forecast-model-controls input, .forecast-model-controls select { min-width: 0; width: 100%; height: 26px; padding: 3px 6px; box-sizing: border-box; font-size: 12px; }
+@container trading (max-width: 700px) {
+  .forecast-topbar { gap: 6px; padding: 6px 8px; }
+  .forecast-price-view { padding: 0 8px; }
+  .trading-workspace:has(.kronos-panel) .trading-toolbar { padding: 0 8px; }
+}
+@container trading (max-width: 600px) {
+  .forecast-topbar { justify-content: flex-end; }
+  .forecast-market-controls { flex-basis: 148px; }
+}
 .trading-chart-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 480px), 1fr));

@@ -1,9 +1,9 @@
-"""Signed MCP credentials and saved Project/profile context without OAuth or expiry."""
+"""Shared stack and public OAuth authentication with saved Project/profile grants."""
 
 # Entity: Authentication
-# Relationship: Verifies signed MCP principals without a timed login cutoff.
+# Relationship: Verifies shared stack credentials and the established public Auth0 contract without issuing per-profile credentials.
 # Entity: MCP Host
-# Relationship: Supplies the MCP host's credential verifier and saved request context without an external login provider.
+# Relationship: Supplies the MCP host's internal verifier, public OAuth resource contract, and saved request context.
 # Entity: Projects
 # Relationship: This file validates owner-scoped Project bindings from verified tokens and exposes their exact saved Card grants to MCP dispatch.
 # Entity: Card Profiles
@@ -17,6 +17,7 @@ import asyncio
 from contextvars import ContextVar, Token
 import json
 import os
+from dataclasses import dataclass
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.request import Request
@@ -34,9 +35,27 @@ BACKEND = validated_backend_origin(
     os.environ.get("MAIN_BACKEND_URL", "http://127.0.0.1:4000")
 )
 HTTP_MCP_PATH = "/mcp"
+PUBLIC_MCP_RESOURCE_URL = os.environ.get("MCP_PUBLIC_RESOURCE_URL", "").strip()
+AUTH0_ISSUER_URL = os.environ.get("MCP_AUTH0_ISSUER_URL", "").strip()
+AUTH0_AUDIENCE = os.environ.get("MCP_AUTH0_AUDIENCE", "").strip()
+AUTH0_CLIENT_ID = os.environ.get("MCP_AUTH0_CLIENT_ID", "").strip()
+AUTH0_REQUIRED_SCOPE = os.environ.get(
+    "MCP_AUTH0_REQUIRED_SCOPE", "liquidaity.main"
+).strip()
+AUTH0_CLOCK_SKEW_SECONDS = 30
 INTERNAL_MCP_SECRET = os.environ.get("LIQUIDAITY_INTERNAL_MCP_SECRET", "").strip()
 INTERNAL_MCP_ISSUER = "liquidaity-runtime"
 INTERNAL_MCP_AUDIENCE = "liquidaity-internal-mcp"
+OAUTH_SCOPES = (
+    "openid",
+    "profile",
+    "email",
+    "offline_access",
+    "liquidaity.main",
+)
+OAUTH_ENFORCED = os.environ.get("MCP_OAUTH_ENFORCED", "false").strip().lower() in {
+    "1", "true", "yes", "on",
+}
 _MAIN_CONTEXT_TIMEOUT_SECONDS = 30.0
 PROJECT_CONTEXT_FIELDS = frozenset(
     {"projectId", "deckId", "conversationId", "callerCardId"}
@@ -125,6 +144,54 @@ def access_token_available() -> bool:
     return get_access_token() is not None
 
 
+@dataclass(frozen=True)
+class OAuthConfig:
+    resource_url: str
+    issuer_url: str
+    audience: str
+    client_id: str
+    required_scope: str
+
+
+def oauth_config() -> OAuthConfig:
+    issuer = AUTH0_ISSUER_URL.rstrip("/") + "/" if AUTH0_ISSUER_URL else ""
+    config = OAuthConfig(
+        resource_url=PUBLIC_MCP_RESOURCE_URL.rstrip("/"),
+        issuer_url=issuer,
+        audience=AUTH0_AUDIENCE.rstrip("/"),
+        client_id=AUTH0_CLIENT_ID,
+        required_scope=AUTH0_REQUIRED_SCOPE,
+    )
+    if not OAUTH_ENFORCED:
+        if config.resource_url:
+            raise RuntimeError("public_mcp_resource_requires_oauth")
+        return config
+    missing = [
+        name
+        for name, value in (
+            ("MCP_PUBLIC_RESOURCE_URL", config.resource_url),
+            ("MCP_AUTH0_ISSUER_URL", config.issuer_url),
+            ("MCP_AUTH0_AUDIENCE", config.audience),
+            ("MCP_AUTH0_CLIENT_ID", config.client_id),
+        )
+        if not value
+    ]
+    if missing:
+        raise RuntimeError(f"oauth_config_missing: {','.join(missing)}")
+    if (
+        not config.resource_url.startswith("https://")
+        or not config.resource_url.endswith(HTTP_MCP_PATH)
+    ):
+        raise RuntimeError("oauth_resource_url_must_be_canonical_https_mcp")
+    if config.audience != config.resource_url:
+        raise RuntimeError("oauth_audience_must_equal_resource_url")
+    if not config.issuer_url.startswith("https://"):
+        raise RuntimeError("oauth_issuer_must_be_https")
+    if config.required_scope not in OAUTH_SCOPES:
+        raise RuntimeError("oauth_required_scope_not_supported")
+    return config
+
+
 def validated_principal_tool_names(value: Any) -> frozenset[str] | None:
     """Validate one exact normalized tool-name set from a signed principal."""
     if not isinstance(value, list):
@@ -172,6 +239,40 @@ def internal_mcp_principal() -> dict[str, Any] | None:
     return dict(principal) if isinstance(principal, dict) else None
 
 
+def _resolve_external_project_context_sync(
+    issuer: str,
+    subject: str,
+) -> dict[str, Any] | None:
+    try:
+        headers = {"Content-Type": "application/json"}
+        if INTERNAL_MCP_SECRET:
+            headers["X-LiquidAIty-Internal-MCP-Secret"] = INTERNAL_MCP_SECRET
+        request = Request(
+            f"{BACKEND}/api/mcp/context",
+            data=json.dumps({
+                "issuer": issuer,
+                "subject": subject,
+                "projectId": requested_project_id(),
+                "profile": requested_card_profile(),
+            }).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+        with open_backend_request(
+            request,
+            timeout_seconds=_MAIN_CONTEXT_TIMEOUT_SECONDS,
+        ) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TypeError, ValueError):
+        return None
+    context = (
+        payload.get("context")
+        if isinstance(payload, dict) and payload.get("ok") is True
+        else None
+    )
+    return _validated_project_context(context)
+
+
 def _resolve_internal_card_context_sync(principal: dict[str, Any]) -> dict[str, Any] | None:
     try:
         request = Request(
@@ -205,7 +306,18 @@ def _resolve_internal_card_context_sync(principal: dict[str, Any]) -> dict[str, 
 
 
 class McpTokenVerifier:
-    """Verify the existing signed credential and resolve its saved Card grants."""
+    """Verify one stack credential, then resolve the requesting saved Card's grants."""
+
+    def __init__(self, config: OAuthConfig | None = None, jwk_client: Any | None = None):
+        from jwt import PyJWKClient
+
+        self.config = config or oauth_config()
+        self.jwk_client = jwk_client or (PyJWKClient(
+            f"{self.config.issuer_url}.well-known/jwks.json"
+        ) if self.config.issuer_url else None)
+
+    def _principal_context(self, subject: str) -> dict[str, Any] | None:
+        return _resolve_external_project_context_sync(self.config.issuer_url, subject)
 
     def _verify_sync(self, token: str) -> AccessToken | None:
         import jwt
@@ -225,7 +337,7 @@ class McpTokenVerifier:
                 )
                 principal = claims.get("principal")
                 if not isinstance(principal, dict) or principal.get("kind") not in {
-                    "catalog-reader", "graph-read", "card-runtime",
+                    "catalog-reader", "graph-read", "project-runtime",
                 }:
                     return None
                 if principal.get("kind") == "graph-read":
@@ -240,13 +352,24 @@ class McpTokenVerifier:
                     ) is None:
                         return None
                 card_context = None
-                if principal.get("kind") == "card-runtime":
-                    if any(not isinstance(principal.get(field), str) or not principal[field].strip()
-                           for field in ("ownerUserId", "projectId", "deckId", "profile")):
+                request_principal = principal
+                if principal.get("kind") == "project-runtime":
+                    if set(principal) != {"kind", "ownerUserId", "projectId", "deckId"} or any(
+                        not isinstance(principal.get(field), str) or not principal[field].strip()
+                        or principal[field] != principal[field].strip()
+                        for field in ("ownerUserId", "projectId", "deckId")
+                    ):
                         return None
-                    if requested_card_profile() != principal["profile"]:
+                    profile = requested_card_profile()
+                    if not profile or profile == "__invalid__":
                         return None
-                    card_context = _resolve_internal_card_context_sync(principal)
+                    if (requested_project_id() and requested_project_id() != principal["projectId"]
+                        or requested_deck_id() and requested_deck_id() != principal["deckId"]):
+                        return None
+                    # Profile is request context, never credential identity. The existing
+                    # backend resolves it inside the signed Project and re-reads saved grants.
+                    request_principal = {**principal, "kind": "card-runtime", "profile": profile}
+                    card_context = _resolve_internal_card_context_sync(request_principal)
                     if card_context is None:
                         return None
                 access_token = AccessToken(
@@ -261,12 +384,62 @@ class McpTokenVerifier:
                     "claims",
                     {
                         **claims,
-                        "internal": principal,
+                        "internal": request_principal,
                         **({"project": card_context} if card_context is not None else {}),
                     },
                 )
                 return access_token
-            return None
+            if not OAUTH_ENFORCED or self.jwk_client is None:
+                return None
+            if header.get("alg") != "RS256":
+                return None
+            signing_key = self.jwk_client.get_signing_key_from_jwt(token).key
+            claims = jwt.decode(
+                token,
+                signing_key,
+                algorithms=["RS256"],
+                audience=self.config.audience,
+                issuer=self.config.issuer_url,
+                options={"require": ["exp", "iat", "sub"]},
+                leeway=AUTH0_CLOCK_SKEW_SECONDS,
+            )
+            client_id = str(
+                claims.get("azp") or claims.get("client_id") or ""
+            ).strip()
+            raw_scope = claims.get("scope") or ""
+            scopes = (
+                raw_scope.split()
+                if isinstance(raw_scope, str)
+                else [str(value) for value in raw_scope]
+            )
+            if client_id != self.config.client_id:
+                return None
+            if self.config.required_scope not in scopes:
+                return None
+            subject = str(claims.get("sub") or "").strip()
+            if not subject:
+                return None
+            # Project context is optional enrichment after the OAuth/JWT
+            # contract has already been verified. A transient backend lookup
+            # failure must not turn a valid access token into an invalid one;
+            # context-dependent tools fail closed when no binding is present.
+            try:
+                context = self._principal_context(subject)
+            except Exception:
+                context = None
+            access_token = AccessToken(
+                token=token,
+                client_id=client_id,
+                scopes=scopes,
+                expires_at=int(claims["exp"]),
+                resource=self.config.resource_url,
+            )
+            object.__setattr__(access_token, "subject", subject)
+            verified_claims = dict(claims)
+            if context is not None:
+                verified_claims["project"] = context
+            object.__setattr__(access_token, "claims", verified_claims)
+            return access_token
         except Exception:
             return None
 

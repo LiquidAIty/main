@@ -1,0 +1,79 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "c0726019152879896bc9c9642daf26cba255b2ff89cf05e4f47721801d3e5658",
+  "candidate": "lightgbm-barrier-candle-pooled",
+  "tf": "1Week",
+  "symbol": "XOM",
+  "window": "1Week-07",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2025-03-28T20:00:00-04:00",
+  "prediction": [
+    0.4233622016690095,
+    0.27715534809003894,
+    0.2994824502409516
+  ],
+  "actual": 0,
+  "baseline": [
+    0.21246458923512748,
+    0.26912181303116145,
+    0.5184135977337111
+  ],
+  "loss": 0.49901597544124676,
+  "baselineLoss": 0.9613912317729859,
+  "policyMatchedBaseline": [
+    0.2895377128953771,
+    0.30608272506082723,
+    0.4043795620437956
+  ],
+  "task": "barrier",
+  "method": "lightgbm",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 1026,
+  "latestTrainingTarget": 1743206400.0,
+  "labelEnd": 1746230400.0,
+  "targetTimestamps": [
+    "2025-03-31T04:00:00+00:00",
+    "2025-04-07T04:00:00+00:00",
+    "2025-04-14T04:00:00+00:00",
+    "2025-04-21T04:00:00+00:00",
+    "2025-04-28T04:00:00+00:00"
+  ],
+  "origin": 117.71,
+  "sigma": 0.02801876453491808,
+  "threshold": 0.01566296553640928,
+  "momentum": 0.061580817505664076,
+  "detail": {
+    "implementation": "lightgbm",
+    "trainingRows": 1026,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "trainingClasses": {
+      "0": 297,
+      "1": 314,
+      "2": 415
+    },
+    "parameters": {
+      "num_threads": 1,
+      "num_leaves": 7,
+      "min_data_in_leaf": 20,
+      "learning_rate": 0.05,
+      "seed": 443,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbosity": -1,
+      "objective": "multiclass",
+      "num_class": 3
+    },
+    "rounds": 64,
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 299.6015625,
+  "seconds": 0.03873250000469852
+}

@@ -275,12 +275,14 @@ eager schema is not proof of a broken MCP connection. Inspect the saved grants, 
 description and call result before changing anything.
 See the [official Tool Search guide](https://github.com/NousResearch/hermes-agent/blob/v0.23.0/website/docs/user-guide/features/tool-search.md).
 
-**MCP has no OAuth dependency or timed expiry:** saved Hermes Cards keep their existing signed
-owner/Project/deck/profile credentials. Catalog and graph-read credentials also have no expiry.
-The server verifies signatures and rereads saved Card grants; key rotation invalidates old credentials.
-There is no OAuth discovery/challenge, host/origin allowlist, renewal loop or separate public login path.
-The former external OAuth connector is not served. Model-provider logins and Hermes dashboard
-authentication are unchanged. Do not restore startup provisioning or a second issuer.
+**Internal connection and profile permissions are separate:** the Project stack shares one signed
+owner/Project/deck credential through Hermes's supported managed environment. No credential contains
+a profile identity or tool grants. Each existing profile connection names its profile; the server
+resolves that saved Card inside the authenticated Project and rechecks its exact tool grants.
+There is no per-Card issuer, provisioning, refresh loop or secret-writing Card control. Internal
+catalog and graph-read credentials retain their existing contract. The public GPT plugin separately
+uses the established Auth0 issuer/resource/client/scope verification and OAuth discovery; its access
+token never becomes the internal stack secret. Model-provider logins and Hermes browser sign-in are unchanged.
 
 The approved shape is ordinary Hermes Bot Mode plus saved wire control, using real profile-scoped MCP
 tools. Application-owned startup synchronization/provisioning and forced-refresh helpers are rejected.

@@ -1,0 +1,4400 @@
+{
+  "symbol": "XOM",
+  "timeframe": "1Hour",
+  "window": "1Hour-00",
+  "split": "development",
+  "cutoff": "2026-09-14T16:00:00+00:00",
+  "status": "available",
+  "reason": null,
+  "predictedDirection": 1,
+  "actualDirection": 1,
+  "terminalDirectionCorrect": true,
+  "trendBaselineDirection": 1,
+  "trendBaselineCorrect": true,
+  "trainingExamples": 80,
+  "classScores": {
+    "-1": 0.06160841727660649,
+    "1": 0.9383915827233941
+  },
+  "classCounts": {
+    "-1": 37,
+    "1": 43
+  },
+  "trainingOrigins": [
+    {
+      "origin": "2026-02-23T16:00:00Z",
+      "targetEnd": "2026-02-25T14:00:00Z",
+      "availableAfter": "2026-02-25T15:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-02-25T14:00:00Z",
+      "targetEnd": "2026-02-26T19:00:00Z",
+      "availableAfter": "2026-02-26T20:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-02-26T19:00:00Z",
+      "targetEnd": "2026-03-02T17:00:00Z",
+      "availableAfter": "2026-03-02T18:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-03-02T17:00:00Z",
+      "targetEnd": "2026-03-04T15:00:00Z",
+      "availableAfter": "2026-03-04T16:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-03-04T15:00:00Z",
+      "targetEnd": "2026-03-05T20:00:00Z",
+      "availableAfter": "2026-03-05T21:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-03-05T20:00:00Z",
+      "targetEnd": "2026-03-09T17:00:00Z",
+      "availableAfter": "2026-03-09T18:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-03-09T17:00:00Z",
+      "targetEnd": "2026-03-11T15:00:00Z",
+      "availableAfter": "2026-03-11T16:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-03-11T15:00:00Z",
+      "targetEnd": "2026-03-13T13:00:00Z",
+      "availableAfter": "2026-03-13T14:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-03-13T13:00:00Z",
+      "targetEnd": "2026-03-16T18:00:00Z",
+      "availableAfter": "2026-03-16T19:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-03-16T18:00:00Z",
+      "targetEnd": "2026-03-18T16:00:00Z",
+      "availableAfter": "2026-03-18T17:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-03-18T16:00:00Z",
+      "targetEnd": "2026-03-20T14:00:00Z",
+      "availableAfter": "2026-03-20T15:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-03-20T14:00:00Z",
+      "targetEnd": "2026-03-23T19:00:00Z",
+      "availableAfter": "2026-03-23T20:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-03-23T19:00:00Z",
+      "targetEnd": "2026-03-25T17:00:00Z",
+      "availableAfter": "2026-03-25T18:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-03-25T17:00:00Z",
+      "targetEnd": "2026-03-27T15:00:00Z",
+      "availableAfter": "2026-03-27T16:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-03-27T15:00:00Z",
+      "targetEnd": "2026-03-31T13:00:00Z",
+      "availableAfter": "2026-03-31T14:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-03-31T13:00:00Z",
+      "targetEnd": "2026-04-01T18:00:00Z",
+      "availableAfter": "2026-04-01T19:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-04-01T18:00:00Z",
+      "targetEnd": "2026-04-06T16:00:00Z",
+      "availableAfter": "2026-04-06T17:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-04-06T16:00:00Z",
+      "targetEnd": "2026-04-08T14:00:00Z",
+      "availableAfter": "2026-04-08T15:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-04-08T14:00:00Z",
+      "targetEnd": "2026-04-09T19:00:00Z",
+      "availableAfter": "2026-04-09T20:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-04-09T19:00:00Z",
+      "targetEnd": "2026-04-13T17:00:00Z",
+      "availableAfter": "2026-04-13T18:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-04-13T17:00:00Z",
+      "targetEnd": "2026-04-15T15:00:00Z",
+      "availableAfter": "2026-04-15T16:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-04-15T15:00:00Z",
+      "targetEnd": "2026-04-17T13:00:00Z",
+      "availableAfter": "2026-04-17T14:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-04-17T13:00:00Z",
+      "targetEnd": "2026-04-20T18:00:00Z",
+      "availableAfter": "2026-04-20T19:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-04-20T18:00:00Z",
+      "targetEnd": "2026-04-22T16:00:00Z",
+      "availableAfter": "2026-04-22T17:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-04-22T16:00:00Z",
+      "targetEnd": "2026-04-24T14:00:00Z",
+      "availableAfter": "2026-04-24T15:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-04-24T14:00:00Z",
+      "targetEnd": "2026-04-27T19:00:00Z",
+      "availableAfter": "2026-04-27T20:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-04-27T19:00:00Z",
+      "targetEnd": "2026-04-29T17:00:00Z",
+      "availableAfter": "2026-04-29T18:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-04-29T17:00:00Z",
+      "targetEnd": "2026-05-01T15:00:00Z",
+      "availableAfter": "2026-05-01T16:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-05-01T15:00:00Z",
+      "targetEnd": "2026-05-05T13:00:00Z",
+      "availableAfter": "2026-05-05T14:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-05-05T13:00:00Z",
+      "targetEnd": "2026-05-06T18:00:00Z",
+      "availableAfter": "2026-05-06T19:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-05-06T18:00:00Z",
+      "targetEnd": "2026-05-08T16:00:00Z",
+      "availableAfter": "2026-05-08T17:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-05-08T16:00:00Z",
+      "targetEnd": "2026-05-12T14:00:00Z",
+      "availableAfter": "2026-05-12T15:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-05-12T14:00:00Z",
+      "targetEnd": "2026-05-13T19:00:00Z",
+      "availableAfter": "2026-05-13T20:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-05-13T19:00:00Z",
+      "targetEnd": "2026-05-15T17:00:00Z",
+      "availableAfter": "2026-05-15T18:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-05-15T17:00:00Z",
+      "targetEnd": "2026-05-19T15:00:00Z",
+      "availableAfter": "2026-05-19T16:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-05-19T15:00:00Z",
+      "targetEnd": "2026-05-21T13:00:00Z",
+      "availableAfter": "2026-05-21T14:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-05-21T13:00:00Z",
+      "targetEnd": "2026-05-22T18:00:00Z",
+      "availableAfter": "2026-05-22T19:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-05-22T18:00:00Z",
+      "targetEnd": "2026-05-27T16:00:00Z",
+      "availableAfter": "2026-05-27T17:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-05-27T16:00:00Z",
+      "targetEnd": "2026-05-29T14:00:00Z",
+      "availableAfter": "2026-05-29T15:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-05-29T14:00:00Z",
+      "targetEnd": "2026-06-01T19:00:00Z",
+      "availableAfter": "2026-06-01T20:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-06-01T19:00:00Z",
+      "targetEnd": "2026-06-03T17:00:00Z",
+      "availableAfter": "2026-06-03T18:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-06-03T17:00:00Z",
+      "targetEnd": "2026-06-05T15:00:00Z",
+      "availableAfter": "2026-06-05T16:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-06-05T15:00:00Z",
+      "targetEnd": "2026-06-09T13:00:00Z",
+      "availableAfter": "2026-06-09T14:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-06-09T13:00:00Z",
+      "targetEnd": "2026-06-10T18:00:00Z",
+      "availableAfter": "2026-06-10T19:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-06-10T18:00:00Z",
+      "targetEnd": "2026-06-12T16:00:00Z",
+      "availableAfter": "2026-06-12T17:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-06-12T16:00:00Z",
+      "targetEnd": "2026-06-16T14:00:00Z",
+      "availableAfter": "2026-06-16T15:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-06-16T14:00:00Z",
+      "targetEnd": "2026-06-17T19:00:00Z",
+      "availableAfter": "2026-06-17T20:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-06-17T19:00:00Z",
+      "targetEnd": "2026-06-22T17:00:00Z",
+      "availableAfter": "2026-06-22T18:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-06-22T17:00:00Z",
+      "targetEnd": "2026-06-24T15:00:00Z",
+      "availableAfter": "2026-06-24T16:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-06-24T15:00:00Z",
+      "targetEnd": "2026-06-26T13:00:00Z",
+      "availableAfter": "2026-06-26T14:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-06-26T13:00:00Z",
+      "targetEnd": "2026-06-29T18:00:00Z",
+      "availableAfter": "2026-06-29T19:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-06-29T18:00:00Z",
+      "targetEnd": "2026-07-01T16:00:00Z",
+      "availableAfter": "2026-07-01T17:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-07-01T16:00:00Z",
+      "targetEnd": "2026-07-06T14:00:00Z",
+      "availableAfter": "2026-07-06T15:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-07-06T14:00:00Z",
+      "targetEnd": "2026-07-07T19:00:00Z",
+      "availableAfter": "2026-07-07T20:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-07-07T19:00:00Z",
+      "targetEnd": "2026-07-09T17:00:00Z",
+      "availableAfter": "2026-07-09T18:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-07-09T17:00:00Z",
+      "targetEnd": "2026-07-13T15:00:00Z",
+      "availableAfter": "2026-07-13T16:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-07-13T15:00:00Z",
+      "targetEnd": "2026-07-15T13:00:00Z",
+      "availableAfter": "2026-07-15T14:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-07-15T13:00:00Z",
+      "targetEnd": "2026-07-16T18:00:00Z",
+      "availableAfter": "2026-07-16T19:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-07-16T18:00:00Z",
+      "targetEnd": "2026-07-20T16:00:00Z",
+      "availableAfter": "2026-07-20T17:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-07-20T16:00:00Z",
+      "targetEnd": "2026-07-22T14:00:00Z",
+      "availableAfter": "2026-07-22T15:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-07-22T14:00:00Z",
+      "targetEnd": "2026-07-23T19:00:00Z",
+      "availableAfter": "2026-07-23T20:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-07-23T19:00:00Z",
+      "targetEnd": "2026-07-27T17:00:00Z",
+      "availableAfter": "2026-07-27T18:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-07-27T17:00:00Z",
+      "targetEnd": "2026-07-29T15:00:00Z",
+      "availableAfter": "2026-07-29T16:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-07-29T15:00:00Z",
+      "targetEnd": "2026-07-31T13:00:00Z",
+      "availableAfter": "2026-07-31T14:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-07-31T13:00:00Z",
+      "targetEnd": "2026-08-03T18:00:00Z",
+      "availableAfter": "2026-08-03T19:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-08-03T18:00:00Z",
+      "targetEnd": "2026-08-05T16:00:00Z",
+      "availableAfter": "2026-08-05T17:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-08-05T16:00:00Z",
+      "targetEnd": "2026-08-07T14:00:00Z",
+      "availableAfter": "2026-08-07T15:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-08-07T14:00:00Z",
+      "targetEnd": "2026-08-10T19:00:00Z",
+      "availableAfter": "2026-08-10T20:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-08-10T19:00:00Z",
+      "targetEnd": "2026-08-12T17:00:00Z",
+      "availableAfter": "2026-08-12T18:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-08-12T17:00:00Z",
+      "targetEnd": "2026-08-14T15:00:00Z",
+      "availableAfter": "2026-08-14T16:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-08-14T15:00:00Z",
+      "targetEnd": "2026-08-18T13:00:00Z",
+      "availableAfter": "2026-08-18T14:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-08-18T13:00:00Z",
+      "targetEnd": "2026-08-19T18:00:00Z",
+      "availableAfter": "2026-08-19T19:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-08-19T18:00:00Z",
+      "targetEnd": "2026-08-21T16:00:00Z",
+      "availableAfter": "2026-08-21T17:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-08-21T16:00:00Z",
+      "targetEnd": "2026-08-25T14:00:00Z",
+      "availableAfter": "2026-08-25T15:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-08-25T14:00:00Z",
+      "targetEnd": "2026-08-26T19:00:00Z",
+      "availableAfter": "2026-08-26T20:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-08-26T19:00:00Z",
+      "targetEnd": "2026-08-28T17:00:00Z",
+      "availableAfter": "2026-08-28T18:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-08-28T17:00:00Z",
+      "targetEnd": "2026-09-01T15:00:00Z",
+      "availableAfter": "2026-09-01T16:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-09-01T15:00:00Z",
+      "targetEnd": "2026-09-03T13:00:00Z",
+      "availableAfter": "2026-09-03T14:00:00+00:00",
+      "direction": 1
+    },
+    {
+      "origin": "2026-09-03T13:00:00Z",
+      "targetEnd": "2026-09-04T18:00:00Z",
+      "availableAfter": "2026-09-04T19:00:00+00:00",
+      "direction": -1
+    },
+    {
+      "origin": "2026-09-04T18:00:00Z",
+      "targetEnd": "2026-09-09T16:00:00Z",
+      "availableAfter": "2026-09-09T17:00:00+00:00",
+      "direction": 1
+    }
+  ],
+  "queryHistory": [
+    {
+      "timestamp": "2026-09-09T17:00:00Z",
+      "open": 163.84,
+      "high": 164.83,
+      "low": 163.785,
+      "close": 164.675,
+      "volume": 24814.0,
+      "availableAfter": "2026-09-09T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-09T18:00:00Z",
+      "open": 164.75,
+      "high": 165.03,
+      "low": 164.44,
+      "close": 164.75,
+      "volume": 37707.0,
+      "availableAfter": "2026-09-09T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-09T19:00:00Z",
+      "open": 164.67,
+      "high": 165.17,
+      "low": 163.985,
+      "close": 164.16,
+      "volume": 195485.0,
+      "availableAfter": "2026-09-09T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-10T13:00:00Z",
+      "open": 167.03,
+      "high": 167.34,
+      "low": 164.4,
+      "close": 164.4,
+      "volume": 73514.0,
+      "availableAfter": "2026-09-10T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-10T14:00:00Z",
+      "open": 164.47,
+      "high": 164.64,
+      "low": 163.33,
+      "close": 164.1,
+      "volume": 44721.0,
+      "availableAfter": "2026-09-10T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-10T15:00:00Z",
+      "open": 164.185,
+      "high": 165.19,
+      "low": 163.85,
+      "close": 165.17,
+      "volume": 51189.0,
+      "availableAfter": "2026-09-10T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-10T16:00:00Z",
+      "open": 165.08,
+      "high": 165.53,
+      "low": 164.74,
+      "close": 165.15,
+      "volume": 53587.0,
+      "availableAfter": "2026-09-10T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-10T17:00:00Z",
+      "open": 165.3,
+      "high": 165.65,
+      "low": 165.22,
+      "close": 165.25,
+      "volume": 36173.0,
+      "availableAfter": "2026-09-10T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-10T18:00:00Z",
+      "open": 165.35,
+      "high": 165.795,
+      "low": 165.11,
+      "close": 165.27,
+      "volume": 28943.0,
+      "availableAfter": "2026-09-10T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-10T19:00:00Z",
+      "open": 165.42,
+      "high": 165.64,
+      "low": 165.22,
+      "close": 165.27,
+      "volume": 97072.0,
+      "availableAfter": "2026-09-10T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-11T13:00:00Z",
+      "open": 165.14,
+      "high": 166.4,
+      "low": 164.24,
+      "close": 166.375,
+      "volume": 85907.0,
+      "availableAfter": "2026-09-11T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-11T14:00:00Z",
+      "open": 166.54,
+      "high": 167.04,
+      "low": 164.21,
+      "close": 164.87,
+      "volume": 47202.0,
+      "availableAfter": "2026-09-11T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-11T15:00:00Z",
+      "open": 165.03,
+      "high": 165.78,
+      "low": 164.23,
+      "close": 165.75,
+      "volume": 38169.0,
+      "availableAfter": "2026-09-11T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-11T16:00:00Z",
+      "open": 165.79,
+      "high": 166.15,
+      "low": 165.42,
+      "close": 165.61,
+      "volume": 44766.0,
+      "availableAfter": "2026-09-11T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-11T17:00:00Z",
+      "open": 165.59,
+      "high": 165.63,
+      "low": 165.025,
+      "close": 165.305,
+      "volume": 25260.0,
+      "availableAfter": "2026-09-11T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-11T18:00:00Z",
+      "open": 165.24,
+      "high": 165.685,
+      "low": 165.12,
+      "close": 165.47,
+      "volume": 37261.0,
+      "availableAfter": "2026-09-11T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-11T19:00:00Z",
+      "open": 165.53,
+      "high": 166.16,
+      "low": 165.06,
+      "close": 165.985,
+      "volume": 94038.0,
+      "availableAfter": "2026-09-11T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-14T13:00:00Z",
+      "open": 168.7,
+      "high": 169.44,
+      "low": 168.0,
+      "close": 168.12,
+      "volume": 94092.0,
+      "availableAfter": "2026-09-14T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-14T14:00:00Z",
+      "open": 168.07,
+      "high": 168.365,
+      "low": 167.1,
+      "close": 167.4,
+      "volume": 42539.0,
+      "availableAfter": "2026-09-14T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-14T15:00:00Z",
+      "open": 167.37,
+      "high": 167.565,
+      "low": 165.7,
+      "close": 165.82,
+      "volume": 76551.0,
+      "availableAfter": "2026-09-14T16:00:00+00:00"
+    }
+  ],
+  "actual": [
+    {
+      "timestamp": "2026-09-14T16:00:00Z",
+      "open": 166.0,
+      "high": 166.33,
+      "low": 164.685,
+      "close": 165.07,
+      "volume": 41051.0,
+      "availableAfter": "2026-09-14T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-14T17:00:00Z",
+      "open": 165.155,
+      "high": 165.72,
+      "low": 164.965,
+      "close": 165.44,
+      "volume": 34958.0,
+      "availableAfter": "2026-09-14T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-14T18:00:00Z",
+      "open": 165.4,
+      "high": 165.805,
+      "low": 164.57,
+      "close": 164.65,
+      "volume": 38283.0,
+      "availableAfter": "2026-09-14T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-14T19:00:00Z",
+      "open": 164.665,
+      "high": 165.06,
+      "low": 164.1,
+      "close": 165.05,
+      "volume": 131011.0,
+      "availableAfter": "2026-09-14T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-15T13:00:00Z",
+      "open": 165.48,
+      "high": 167.695,
+      "low": 165.22,
+      "close": 167.6,
+      "volume": 31381.0,
+      "availableAfter": "2026-09-15T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-15T14:00:00Z",
+      "open": 167.58,
+      "high": 168.04,
+      "low": 167.02,
+      "close": 167.685,
+      "volume": 42556.0,
+      "availableAfter": "2026-09-15T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-15T15:00:00Z",
+      "open": 167.76,
+      "high": 169.415,
+      "low": 167.685,
+      "close": 168.89,
+      "volume": 40683.0,
+      "availableAfter": "2026-09-15T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-15T16:00:00Z",
+      "open": 168.79,
+      "high": 169.405,
+      "low": 168.55,
+      "close": 168.9,
+      "volume": 24984.0,
+      "availableAfter": "2026-09-15T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-15T17:00:00Z",
+      "open": 168.8,
+      "high": 169.57,
+      "low": 168.7,
+      "close": 169.53,
+      "volume": 38150.0,
+      "availableAfter": "2026-09-15T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-15T18:00:00Z",
+      "open": 169.55,
+      "high": 169.63,
+      "low": 168.585,
+      "close": 168.66,
+      "volume": 27931.0,
+      "availableAfter": "2026-09-15T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-15T19:00:00Z",
+      "open": 168.58,
+      "high": 169.36,
+      "low": 168.52,
+      "close": 169.27,
+      "volume": 51968.0,
+      "availableAfter": "2026-09-15T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-16T13:00:00Z",
+      "open": 167.02,
+      "high": 167.23,
+      "low": 165.55,
+      "close": 166.01,
+      "volume": 121054.0,
+      "availableAfter": "2026-09-16T14:00:00+00:00"
+    }
+  ],
+  "indicatorHistory": [
+    {
+      "timestamp": "2026-06-23T15:00:00Z",
+      "open": 139.28,
+      "high": 140.125,
+      "low": 139.185,
+      "close": 139.82,
+      "volume": 56367.0,
+      "availableAfter": "2026-06-23T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-23T16:00:00Z",
+      "open": 139.84,
+      "high": 140.02,
+      "low": 139.595,
+      "close": 139.915,
+      "volume": 43043.0,
+      "availableAfter": "2026-06-23T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-23T17:00:00Z",
+      "open": 139.985,
+      "high": 140.28,
+      "low": 139.87,
+      "close": 139.975,
+      "volume": 29776.0,
+      "availableAfter": "2026-06-23T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-23T18:00:00Z",
+      "open": 140.025,
+      "high": 140.34,
+      "low": 139.965,
+      "close": 140.13,
+      "volume": 35606.0,
+      "availableAfter": "2026-06-23T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-23T19:00:00Z",
+      "open": 140.085,
+      "high": 140.33,
+      "low": 139.69,
+      "close": 139.74,
+      "volume": 167722.0,
+      "availableAfter": "2026-06-23T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-24T13:00:00Z",
+      "open": 137.02,
+      "high": 137.64,
+      "low": 135.71,
+      "close": 136.745,
+      "volume": 59514.0,
+      "availableAfter": "2026-06-24T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-24T14:00:00Z",
+      "open": 136.75,
+      "high": 137.08,
+      "low": 135.86,
+      "close": 135.93,
+      "volume": 61731.0,
+      "availableAfter": "2026-06-24T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-24T15:00:00Z",
+      "open": 136.02,
+      "high": 136.47,
+      "low": 135.625,
+      "close": 135.845,
+      "volume": 64120.0,
+      "availableAfter": "2026-06-24T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-24T16:00:00Z",
+      "open": 135.78,
+      "high": 136.53,
+      "low": 135.78,
+      "close": 136.33,
+      "volume": 32674.0,
+      "availableAfter": "2026-06-24T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-24T17:00:00Z",
+      "open": 136.34,
+      "high": 136.56,
+      "low": 135.93,
+      "close": 136.04,
+      "volume": 46249.0,
+      "availableAfter": "2026-06-24T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-24T18:00:00Z",
+      "open": 136.08,
+      "high": 136.52,
+      "low": 136.07,
+      "close": 136.28,
+      "volume": 56288.0,
+      "availableAfter": "2026-06-24T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-24T19:00:00Z",
+      "open": 136.29,
+      "high": 136.95,
+      "low": 136.245,
+      "close": 136.89,
+      "volume": 103624.0,
+      "availableAfter": "2026-06-24T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-25T13:00:00Z",
+      "open": 136.35,
+      "high": 137.06,
+      "low": 135.025,
+      "close": 137.04,
+      "volume": 67748.0,
+      "availableAfter": "2026-06-25T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-25T14:00:00Z",
+      "open": 137.04,
+      "high": 137.55,
+      "low": 136.66,
+      "close": 136.87,
+      "volume": 76844.0,
+      "availableAfter": "2026-06-25T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-25T15:00:00Z",
+      "open": 136.845,
+      "high": 138.06,
+      "low": 136.72,
+      "close": 137.11,
+      "volume": 120934.0,
+      "availableAfter": "2026-06-25T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-25T16:00:00Z",
+      "open": 137.07,
+      "high": 137.19,
+      "low": 136.675,
+      "close": 137.095,
+      "volume": 67953.0,
+      "availableAfter": "2026-06-25T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-25T17:00:00Z",
+      "open": 136.99,
+      "high": 137.13,
+      "low": 136.54,
+      "close": 137.13,
+      "volume": 50305.0,
+      "availableAfter": "2026-06-25T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-25T18:00:00Z",
+      "open": 137.15,
+      "high": 137.7,
+      "low": 137.15,
+      "close": 137.64,
+      "volume": 45771.0,
+      "availableAfter": "2026-06-25T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-25T19:00:00Z",
+      "open": 137.64,
+      "high": 137.655,
+      "low": 136.91,
+      "close": 137.44,
+      "volume": 87357.0,
+      "availableAfter": "2026-06-25T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-26T13:00:00Z",
+      "open": 136.97,
+      "high": 137.31,
+      "low": 136.29,
+      "close": 136.8,
+      "volume": 46377.0,
+      "availableAfter": "2026-06-26T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-26T14:00:00Z",
+      "open": 136.845,
+      "high": 136.88,
+      "low": 136.13,
+      "close": 136.455,
+      "volume": 82674.0,
+      "availableAfter": "2026-06-26T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-26T15:00:00Z",
+      "open": 136.44,
+      "high": 136.8,
+      "low": 136.12,
+      "close": 136.64,
+      "volume": 60847.0,
+      "availableAfter": "2026-06-26T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-26T16:00:00Z",
+      "open": 136.645,
+      "high": 136.77,
+      "low": 135.995,
+      "close": 136.19,
+      "volume": 42378.0,
+      "availableAfter": "2026-06-26T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-26T17:00:00Z",
+      "open": 136.2,
+      "high": 136.51,
+      "low": 136.12,
+      "close": 136.255,
+      "volume": 50963.0,
+      "availableAfter": "2026-06-26T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-26T18:00:00Z",
+      "open": 136.265,
+      "high": 136.64,
+      "low": 136.055,
+      "close": 136.115,
+      "volume": 46593.0,
+      "availableAfter": "2026-06-26T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-26T19:00:00Z",
+      "open": 136.15,
+      "high": 136.75,
+      "low": 135.925,
+      "close": 136.4,
+      "volume": 147313.0,
+      "availableAfter": "2026-06-26T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-29T13:00:00Z",
+      "open": 136.645,
+      "high": 137.36,
+      "low": 136.105,
+      "close": 136.38,
+      "volume": 30525.0,
+      "availableAfter": "2026-06-29T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-29T14:00:00Z",
+      "open": 136.39,
+      "high": 136.75,
+      "low": 135.41,
+      "close": 135.52,
+      "volume": 119760.0,
+      "availableAfter": "2026-06-29T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-29T15:00:00Z",
+      "open": 135.48,
+      "high": 136.04,
+      "low": 135.48,
+      "close": 135.8,
+      "volume": 56756.0,
+      "availableAfter": "2026-06-29T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-29T16:00:00Z",
+      "open": 135.77,
+      "high": 136.45,
+      "low": 135.77,
+      "close": 136.28,
+      "volume": 46138.0,
+      "availableAfter": "2026-06-29T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-29T17:00:00Z",
+      "open": 136.23,
+      "high": 137.135,
+      "low": 136.23,
+      "close": 136.785,
+      "volume": 48618.0,
+      "availableAfter": "2026-06-29T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-29T18:00:00Z",
+      "open": 136.84,
+      "high": 136.93,
+      "low": 136.55,
+      "close": 136.585,
+      "volume": 24464.0,
+      "availableAfter": "2026-06-29T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-29T19:00:00Z",
+      "open": 136.62,
+      "high": 136.625,
+      "low": 135.91,
+      "close": 136.03,
+      "volume": 106447.0,
+      "availableAfter": "2026-06-29T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-30T13:00:00Z",
+      "open": 137.09,
+      "high": 137.26,
+      "low": 135.535,
+      "close": 136.195,
+      "volume": 43241.0,
+      "availableAfter": "2026-06-30T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-30T14:00:00Z",
+      "open": 136.17,
+      "high": 136.245,
+      "low": 135.33,
+      "close": 135.975,
+      "volume": 88205.0,
+      "availableAfter": "2026-06-30T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-30T15:00:00Z",
+      "open": 135.91,
+      "high": 136.46,
+      "low": 135.77,
+      "close": 136.37,
+      "volume": 47987.0,
+      "availableAfter": "2026-06-30T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-30T16:00:00Z",
+      "open": 136.4,
+      "high": 136.9,
+      "low": 135.72,
+      "close": 135.72,
+      "volume": 41057.0,
+      "availableAfter": "2026-06-30T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-30T17:00:00Z",
+      "open": 135.715,
+      "high": 136.41,
+      "low": 135.715,
+      "close": 136.255,
+      "volume": 52789.0,
+      "availableAfter": "2026-06-30T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-30T18:00:00Z",
+      "open": 136.26,
+      "high": 136.81,
+      "low": 136.19,
+      "close": 136.8,
+      "volume": 46932.0,
+      "availableAfter": "2026-06-30T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-06-30T19:00:00Z",
+      "open": 136.84,
+      "high": 137.02,
+      "low": 136.19,
+      "close": 136.48,
+      "volume": 147460.0,
+      "availableAfter": "2026-06-30T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-01T13:00:00Z",
+      "open": 136.825,
+      "high": 137.48,
+      "low": 136.745,
+      "close": 137.03,
+      "volume": 50009.0,
+      "availableAfter": "2026-07-01T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-01T14:00:00Z",
+      "open": 136.99,
+      "high": 136.99,
+      "low": 135.67,
+      "close": 135.86,
+      "volume": 78577.0,
+      "availableAfter": "2026-07-01T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-01T15:00:00Z",
+      "open": 135.89,
+      "high": 136.92,
+      "low": 135.76,
+      "close": 136.76,
+      "volume": 39172.0,
+      "availableAfter": "2026-07-01T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-01T16:00:00Z",
+      "open": 136.77,
+      "high": 137.055,
+      "low": 136.57,
+      "close": 136.77,
+      "volume": 33288.0,
+      "availableAfter": "2026-07-01T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-01T17:00:00Z",
+      "open": 136.67,
+      "high": 136.82,
+      "low": 136.33,
+      "close": 136.42,
+      "volume": 30856.0,
+      "availableAfter": "2026-07-01T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-01T18:00:00Z",
+      "open": 136.41,
+      "high": 136.685,
+      "low": 136.115,
+      "close": 136.41,
+      "volume": 63060.0,
+      "availableAfter": "2026-07-01T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-01T19:00:00Z",
+      "open": 136.365,
+      "high": 136.42,
+      "low": 135.64,
+      "close": 136.255,
+      "volume": 101258.0,
+      "availableAfter": "2026-07-01T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-02T13:00:00Z",
+      "open": 137.34,
+      "high": 139.09,
+      "low": 136.61,
+      "close": 138.095,
+      "volume": 62434.0,
+      "availableAfter": "2026-07-02T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-02T14:00:00Z",
+      "open": 138.06,
+      "high": 138.78,
+      "low": 137.665,
+      "close": 138.405,
+      "volume": 84483.0,
+      "availableAfter": "2026-07-02T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-02T15:00:00Z",
+      "open": 138.47,
+      "high": 139.04,
+      "low": 136.71,
+      "close": 136.93,
+      "volume": 127819.0,
+      "availableAfter": "2026-07-02T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-02T16:00:00Z",
+      "open": 136.945,
+      "high": 137.44,
+      "low": 136.82,
+      "close": 137.11,
+      "volume": 112712.0,
+      "availableAfter": "2026-07-02T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-02T17:00:00Z",
+      "open": 137.105,
+      "high": 137.55,
+      "low": 136.89,
+      "close": 136.94,
+      "volume": 64721.0,
+      "availableAfter": "2026-07-02T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-02T18:00:00Z",
+      "open": 136.945,
+      "high": 137.22,
+      "low": 136.765,
+      "close": 136.8,
+      "volume": 52985.0,
+      "availableAfter": "2026-07-02T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-02T19:00:00Z",
+      "open": 136.8,
+      "high": 137.37,
+      "low": 136.35,
+      "close": 136.97,
+      "volume": 160095.0,
+      "availableAfter": "2026-07-02T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-06T13:00:00Z",
+      "open": 136.795,
+      "high": 137.13,
+      "low": 136.27,
+      "close": 136.965,
+      "volume": 51471.0,
+      "availableAfter": "2026-07-06T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-06T14:00:00Z",
+      "open": 136.815,
+      "high": 137.125,
+      "low": 136.25,
+      "close": 136.485,
+      "volume": 65332.0,
+      "availableAfter": "2026-07-06T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-06T15:00:00Z",
+      "open": 136.495,
+      "high": 136.84,
+      "low": 136.27,
+      "close": 136.35,
+      "volume": 32478.0,
+      "availableAfter": "2026-07-06T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-06T16:00:00Z",
+      "open": 136.33,
+      "high": 136.545,
+      "low": 136.04,
+      "close": 136.545,
+      "volume": 30664.0,
+      "availableAfter": "2026-07-06T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-06T17:00:00Z",
+      "open": 136.555,
+      "high": 137.015,
+      "low": 136.37,
+      "close": 136.87,
+      "volume": 60325.0,
+      "availableAfter": "2026-07-06T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-06T18:00:00Z",
+      "open": 136.94,
+      "high": 137.18,
+      "low": 136.7,
+      "close": 137.005,
+      "volume": 65213.0,
+      "availableAfter": "2026-07-06T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-06T19:00:00Z",
+      "open": 136.965,
+      "high": 137.055,
+      "low": 136.25,
+      "close": 136.45,
+      "volume": 209114.0,
+      "availableAfter": "2026-07-06T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-07T13:00:00Z",
+      "open": 138.585,
+      "high": 140.83,
+      "low": 138.585,
+      "close": 139.955,
+      "volume": 78660.0,
+      "availableAfter": "2026-07-07T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-07T14:00:00Z",
+      "open": 139.92,
+      "high": 141.385,
+      "low": 139.885,
+      "close": 140.885,
+      "volume": 104830.0,
+      "availableAfter": "2026-07-07T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-07T15:00:00Z",
+      "open": 140.925,
+      "high": 140.925,
+      "low": 140.07,
+      "close": 140.07,
+      "volume": 79973.0,
+      "availableAfter": "2026-07-07T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-07T16:00:00Z",
+      "open": 140.075,
+      "high": 140.19,
+      "low": 139.24,
+      "close": 139.81,
+      "volume": 50688.0,
+      "availableAfter": "2026-07-07T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-07T17:00:00Z",
+      "open": 139.85,
+      "high": 140.19,
+      "low": 139.39,
+      "close": 139.78,
+      "volume": 68031.0,
+      "availableAfter": "2026-07-07T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-07T18:00:00Z",
+      "open": 139.78,
+      "high": 140.97,
+      "low": 139.555,
+      "close": 140.715,
+      "volume": 92741.0,
+      "availableAfter": "2026-07-07T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-07T19:00:00Z",
+      "open": 140.785,
+      "high": 141.74,
+      "low": 140.495,
+      "close": 141.635,
+      "volume": 133179.0,
+      "availableAfter": "2026-07-07T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-08T13:00:00Z",
+      "open": 143.435,
+      "high": 143.52,
+      "low": 140.76,
+      "close": 141.26,
+      "volume": 121224.0,
+      "availableAfter": "2026-07-08T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-08T14:00:00Z",
+      "open": 141.3,
+      "high": 142.95,
+      "low": 141.18,
+      "close": 142.41,
+      "volume": 142032.0,
+      "availableAfter": "2026-07-08T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-08T15:00:00Z",
+      "open": 142.38,
+      "high": 143.405,
+      "low": 142.28,
+      "close": 142.66,
+      "volume": 112535.0,
+      "availableAfter": "2026-07-08T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-08T16:00:00Z",
+      "open": 142.61,
+      "high": 142.72,
+      "low": 140.145,
+      "close": 140.44,
+      "volume": 136183.0,
+      "availableAfter": "2026-07-08T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-08T17:00:00Z",
+      "open": 140.455,
+      "high": 140.565,
+      "low": 139.815,
+      "close": 140.53,
+      "volume": 163531.0,
+      "availableAfter": "2026-07-08T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-08T18:00:00Z",
+      "open": 140.57,
+      "high": 141.275,
+      "low": 140.495,
+      "close": 141.25,
+      "volume": 114517.0,
+      "availableAfter": "2026-07-08T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-08T19:00:00Z",
+      "open": 141.155,
+      "high": 141.22,
+      "low": 140.54,
+      "close": 140.96,
+      "volume": 113821.0,
+      "availableAfter": "2026-07-08T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-09T13:00:00Z",
+      "open": 139.52,
+      "high": 139.81,
+      "low": 137.97,
+      "close": 138.1,
+      "volume": 53578.0,
+      "availableAfter": "2026-07-09T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-09T14:00:00Z",
+      "open": 138.16,
+      "high": 138.58,
+      "low": 137.97,
+      "close": 138.12,
+      "volume": 90005.0,
+      "availableAfter": "2026-07-09T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-09T15:00:00Z",
+      "open": 138.12,
+      "high": 138.45,
+      "low": 137.73,
+      "close": 137.995,
+      "volume": 51715.0,
+      "availableAfter": "2026-07-09T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-09T16:00:00Z",
+      "open": 137.96,
+      "high": 138.42,
+      "low": 137.71,
+      "close": 137.775,
+      "volume": 27745.0,
+      "availableAfter": "2026-07-09T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-09T17:00:00Z",
+      "open": 137.865,
+      "high": 137.93,
+      "low": 137.61,
+      "close": 137.7,
+      "volume": 41126.0,
+      "availableAfter": "2026-07-09T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-09T18:00:00Z",
+      "open": 137.71,
+      "high": 138.15,
+      "low": 137.4,
+      "close": 137.52,
+      "volume": 37026.0,
+      "availableAfter": "2026-07-09T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-09T19:00:00Z",
+      "open": 137.48,
+      "high": 137.55,
+      "low": 137.12,
+      "close": 137.27,
+      "volume": 82120.0,
+      "availableAfter": "2026-07-09T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-10T13:00:00Z",
+      "open": 138.095,
+      "high": 138.69,
+      "low": 137.56,
+      "close": 137.57,
+      "volume": 39615.0,
+      "availableAfter": "2026-07-10T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-10T14:00:00Z",
+      "open": 137.73,
+      "high": 138.49,
+      "low": 137.15,
+      "close": 137.985,
+      "volume": 45111.0,
+      "availableAfter": "2026-07-10T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-10T15:00:00Z",
+      "open": 138.06,
+      "high": 138.09,
+      "low": 137.46,
+      "close": 137.675,
+      "volume": 46133.0,
+      "availableAfter": "2026-07-10T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-10T16:00:00Z",
+      "open": 137.73,
+      "high": 137.9,
+      "low": 137.39,
+      "close": 137.78,
+      "volume": 28506.0,
+      "availableAfter": "2026-07-10T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-10T17:00:00Z",
+      "open": 137.77,
+      "high": 138.17,
+      "low": 137.73,
+      "close": 137.85,
+      "volume": 26078.0,
+      "availableAfter": "2026-07-10T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-10T18:00:00Z",
+      "open": 137.865,
+      "high": 138.12,
+      "low": 137.76,
+      "close": 137.96,
+      "volume": 27101.0,
+      "availableAfter": "2026-07-10T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-10T19:00:00Z",
+      "open": 138.0,
+      "high": 138.955,
+      "low": 137.86,
+      "close": 138.83,
+      "volume": 96566.0,
+      "availableAfter": "2026-07-10T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-13T13:00:00Z",
+      "open": 141.04,
+      "high": 143.55,
+      "low": 140.96,
+      "close": 142.7,
+      "volume": 78565.0,
+      "availableAfter": "2026-07-13T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-13T14:00:00Z",
+      "open": 142.72,
+      "high": 143.31,
+      "low": 142.26,
+      "close": 143.17,
+      "volume": 79659.0,
+      "availableAfter": "2026-07-13T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-13T15:00:00Z",
+      "open": 143.205,
+      "high": 143.66,
+      "low": 142.88,
+      "close": 143.64,
+      "volume": 68770.0,
+      "availableAfter": "2026-07-13T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-13T16:00:00Z",
+      "open": 143.645,
+      "high": 144.4,
+      "low": 143.645,
+      "close": 144.24,
+      "volume": 79078.0,
+      "availableAfter": "2026-07-13T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-13T17:00:00Z",
+      "open": 144.22,
+      "high": 145.175,
+      "low": 143.92,
+      "close": 145.145,
+      "volume": 90223.0,
+      "availableAfter": "2026-07-13T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-13T18:00:00Z",
+      "open": 145.055,
+      "high": 145.21,
+      "low": 144.655,
+      "close": 145.02,
+      "volume": 106535.0,
+      "availableAfter": "2026-07-13T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-13T19:00:00Z",
+      "open": 145.04,
+      "high": 145.06,
+      "low": 144.075,
+      "close": 144.54,
+      "volume": 272966.0,
+      "availableAfter": "2026-07-13T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-14T13:00:00Z",
+      "open": 145.505,
+      "high": 145.505,
+      "low": 144.52,
+      "close": 144.895,
+      "volume": 31918.0,
+      "availableAfter": "2026-07-14T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-14T14:00:00Z",
+      "open": 144.92,
+      "high": 145.465,
+      "low": 144.29,
+      "close": 144.42,
+      "volume": 224262.0,
+      "availableAfter": "2026-07-14T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-14T15:00:00Z",
+      "open": 144.57,
+      "high": 144.935,
+      "low": 143.925,
+      "close": 144.93,
+      "volume": 63325.0,
+      "availableAfter": "2026-07-14T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-14T16:00:00Z",
+      "open": 144.88,
+      "high": 145.11,
+      "low": 144.32,
+      "close": 144.44,
+      "volume": 56466.0,
+      "availableAfter": "2026-07-14T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-14T17:00:00Z",
+      "open": 144.45,
+      "high": 144.75,
+      "low": 144.29,
+      "close": 144.635,
+      "volume": 40957.0,
+      "availableAfter": "2026-07-14T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-14T18:00:00Z",
+      "open": 144.68,
+      "high": 145.13,
+      "low": 144.65,
+      "close": 145.12,
+      "volume": 32210.0,
+      "availableAfter": "2026-07-14T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-14T19:00:00Z",
+      "open": 145.105,
+      "high": 145.295,
+      "low": 144.755,
+      "close": 145.1,
+      "volume": 134949.0,
+      "availableAfter": "2026-07-14T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-15T13:00:00Z",
+      "open": 144.7,
+      "high": 145.01,
+      "low": 144.26,
+      "close": 144.535,
+      "volume": 67069.0,
+      "availableAfter": "2026-07-15T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-15T14:00:00Z",
+      "open": 144.56,
+      "high": 144.63,
+      "low": 142.83,
+      "close": 142.905,
+      "volume": 106581.0,
+      "availableAfter": "2026-07-15T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-15T15:00:00Z",
+      "open": 142.865,
+      "high": 143.17,
+      "low": 142.055,
+      "close": 143.17,
+      "volume": 98946.0,
+      "availableAfter": "2026-07-15T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-15T16:00:00Z",
+      "open": 142.985,
+      "high": 143.57,
+      "low": 142.9,
+      "close": 143.225,
+      "volume": 44574.0,
+      "availableAfter": "2026-07-15T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-15T17:00:00Z",
+      "open": 143.1,
+      "high": 143.17,
+      "low": 142.86,
+      "close": 143.09,
+      "volume": 81254.0,
+      "availableAfter": "2026-07-15T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-15T18:00:00Z",
+      "open": 143.06,
+      "high": 143.705,
+      "low": 143.06,
+      "close": 143.705,
+      "volume": 26304.0,
+      "availableAfter": "2026-07-15T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-15T19:00:00Z",
+      "open": 143.73,
+      "high": 144.84,
+      "low": 143.5,
+      "close": 144.47,
+      "volume": 178410.0,
+      "availableAfter": "2026-07-15T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-16T13:00:00Z",
+      "open": 145.13,
+      "high": 146.455,
+      "low": 145.13,
+      "close": 145.53,
+      "volume": 47343.0,
+      "availableAfter": "2026-07-16T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-16T14:00:00Z",
+      "open": 145.57,
+      "high": 146.29,
+      "low": 145.415,
+      "close": 146.0,
+      "volume": 72158.0,
+      "availableAfter": "2026-07-16T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-16T15:00:00Z",
+      "open": 146.08,
+      "high": 146.6,
+      "low": 146.065,
+      "close": 146.13,
+      "volume": 45725.0,
+      "availableAfter": "2026-07-16T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-16T16:00:00Z",
+      "open": 146.15,
+      "high": 146.81,
+      "low": 145.59,
+      "close": 145.66,
+      "volume": 30332.0,
+      "availableAfter": "2026-07-16T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-16T17:00:00Z",
+      "open": 145.675,
+      "high": 145.99,
+      "low": 145.55,
+      "close": 145.98,
+      "volume": 55702.0,
+      "availableAfter": "2026-07-16T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-16T18:00:00Z",
+      "open": 146.01,
+      "high": 146.35,
+      "low": 145.84,
+      "close": 145.98,
+      "volume": 67442.0,
+      "availableAfter": "2026-07-16T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-16T19:00:00Z",
+      "open": 146.0,
+      "high": 146.24,
+      "low": 145.65,
+      "close": 145.95,
+      "volume": 106619.0,
+      "availableAfter": "2026-07-16T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-17T13:00:00Z",
+      "open": 149.62,
+      "high": 149.64,
+      "low": 148.08,
+      "close": 148.75,
+      "volume": 60722.0,
+      "availableAfter": "2026-07-17T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-17T14:00:00Z",
+      "open": 148.69,
+      "high": 148.88,
+      "low": 147.915,
+      "close": 148.0,
+      "volume": 82592.0,
+      "availableAfter": "2026-07-17T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-17T15:00:00Z",
+      "open": 147.98,
+      "high": 148.415,
+      "low": 147.32,
+      "close": 147.96,
+      "volume": 58348.0,
+      "availableAfter": "2026-07-17T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-17T16:00:00Z",
+      "open": 147.97,
+      "high": 148.76,
+      "low": 147.7,
+      "close": 148.165,
+      "volume": 81908.0,
+      "availableAfter": "2026-07-17T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-17T17:00:00Z",
+      "open": 148.17,
+      "high": 148.255,
+      "low": 147.64,
+      "close": 147.83,
+      "volume": 78895.0,
+      "availableAfter": "2026-07-17T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-17T18:00:00Z",
+      "open": 147.77,
+      "high": 148.22,
+      "low": 147.69,
+      "close": 147.965,
+      "volume": 54264.0,
+      "availableAfter": "2026-07-17T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-17T19:00:00Z",
+      "open": 147.915,
+      "high": 147.935,
+      "low": 147.185,
+      "close": 147.39,
+      "volume": 157653.0,
+      "availableAfter": "2026-07-17T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-20T13:00:00Z",
+      "open": 146.75,
+      "high": 147.9,
+      "low": 146.38,
+      "close": 147.735,
+      "volume": 38852.0,
+      "availableAfter": "2026-07-20T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-20T14:00:00Z",
+      "open": 147.765,
+      "high": 148.79,
+      "low": 147.51,
+      "close": 148.49,
+      "volume": 30347.0,
+      "availableAfter": "2026-07-20T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-20T15:00:00Z",
+      "open": 148.52,
+      "high": 148.855,
+      "low": 147.8,
+      "close": 148.83,
+      "volume": 45587.0,
+      "availableAfter": "2026-07-20T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-20T16:00:00Z",
+      "open": 148.8,
+      "high": 148.9,
+      "low": 148.38,
+      "close": 148.82,
+      "volume": 79455.0,
+      "availableAfter": "2026-07-20T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-20T17:00:00Z",
+      "open": 148.86,
+      "high": 149.06,
+      "low": 148.63,
+      "close": 148.89,
+      "volume": 40751.0,
+      "availableAfter": "2026-07-20T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-20T18:00:00Z",
+      "open": 148.93,
+      "high": 148.93,
+      "low": 148.58,
+      "close": 148.69,
+      "volume": 59223.0,
+      "availableAfter": "2026-07-20T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-20T19:00:00Z",
+      "open": 148.695,
+      "high": 148.895,
+      "low": 148.29,
+      "close": 148.4,
+      "volume": 74042.0,
+      "availableAfter": "2026-07-20T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-21T13:00:00Z",
+      "open": 148.79,
+      "high": 150.56,
+      "low": 148.49,
+      "close": 149.675,
+      "volume": 55458.0,
+      "availableAfter": "2026-07-21T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-21T14:00:00Z",
+      "open": 149.745,
+      "high": 151.105,
+      "low": 149.745,
+      "close": 151.105,
+      "volume": 104657.0,
+      "availableAfter": "2026-07-21T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-21T15:00:00Z",
+      "open": 151.13,
+      "high": 151.465,
+      "low": 150.7,
+      "close": 151.02,
+      "volume": 61681.0,
+      "availableAfter": "2026-07-21T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-21T16:00:00Z",
+      "open": 151.03,
+      "high": 151.225,
+      "low": 150.555,
+      "close": 150.615,
+      "volume": 59458.0,
+      "availableAfter": "2026-07-21T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-21T17:00:00Z",
+      "open": 150.66,
+      "high": 151.14,
+      "low": 150.63,
+      "close": 151.12,
+      "volume": 38764.0,
+      "availableAfter": "2026-07-21T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-21T18:00:00Z",
+      "open": 151.04,
+      "high": 151.33,
+      "low": 150.72,
+      "close": 151.29,
+      "volume": 43307.0,
+      "availableAfter": "2026-07-21T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-21T19:00:00Z",
+      "open": 151.27,
+      "high": 151.745,
+      "low": 151.0,
+      "close": 151.7,
+      "volume": 113971.0,
+      "availableAfter": "2026-07-21T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-22T13:00:00Z",
+      "open": 153.86,
+      "high": 154.01,
+      "low": 152.975,
+      "close": 153.7,
+      "volume": 46928.0,
+      "availableAfter": "2026-07-22T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-22T14:00:00Z",
+      "open": 153.655,
+      "high": 154.635,
+      "low": 153.46,
+      "close": 154.635,
+      "volume": 65107.0,
+      "availableAfter": "2026-07-22T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-22T15:00:00Z",
+      "open": 154.63,
+      "high": 154.8,
+      "low": 153.355,
+      "close": 153.825,
+      "volume": 71402.0,
+      "availableAfter": "2026-07-22T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-22T16:00:00Z",
+      "open": 153.815,
+      "high": 154.45,
+      "low": 153.73,
+      "close": 154.45,
+      "volume": 43878.0,
+      "availableAfter": "2026-07-22T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-22T17:00:00Z",
+      "open": 154.43,
+      "high": 154.49,
+      "low": 154.16,
+      "close": 154.4,
+      "volume": 30502.0,
+      "availableAfter": "2026-07-22T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-22T18:00:00Z",
+      "open": 154.37,
+      "high": 154.56,
+      "low": 153.94,
+      "close": 154.425,
+      "volume": 39462.0,
+      "availableAfter": "2026-07-22T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-22T19:00:00Z",
+      "open": 154.41,
+      "high": 154.715,
+      "low": 154.075,
+      "close": 154.485,
+      "volume": 115018.0,
+      "availableAfter": "2026-07-22T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-23T13:00:00Z",
+      "open": 156.58,
+      "high": 157.625,
+      "low": 156.425,
+      "close": 156.98,
+      "volume": 64177.0,
+      "availableAfter": "2026-07-23T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-23T14:00:00Z",
+      "open": 156.83,
+      "high": 158.155,
+      "low": 156.79,
+      "close": 157.755,
+      "volume": 85420.0,
+      "availableAfter": "2026-07-23T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-23T15:00:00Z",
+      "open": 157.73,
+      "high": 158.56,
+      "low": 157.49,
+      "close": 157.67,
+      "volume": 82726.0,
+      "availableAfter": "2026-07-23T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-23T16:00:00Z",
+      "open": 157.67,
+      "high": 157.705,
+      "low": 157.185,
+      "close": 157.305,
+      "volume": 52985.0,
+      "availableAfter": "2026-07-23T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-23T17:00:00Z",
+      "open": 157.325,
+      "high": 157.81,
+      "low": 157.09,
+      "close": 157.76,
+      "volume": 49737.0,
+      "availableAfter": "2026-07-23T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-23T18:00:00Z",
+      "open": 157.76,
+      "high": 157.91,
+      "low": 157.14,
+      "close": 157.59,
+      "volume": 66989.0,
+      "availableAfter": "2026-07-23T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-23T19:00:00Z",
+      "open": 157.6,
+      "high": 157.77,
+      "low": 156.42,
+      "close": 156.865,
+      "volume": 163885.0,
+      "availableAfter": "2026-07-23T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-24T13:00:00Z",
+      "open": 156.39,
+      "high": 157.3,
+      "low": 155.89,
+      "close": 157.025,
+      "volume": 49128.0,
+      "availableAfter": "2026-07-24T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-24T14:00:00Z",
+      "open": 157.19,
+      "high": 158.66,
+      "low": 157.06,
+      "close": 158.23,
+      "volume": 71981.0,
+      "availableAfter": "2026-07-24T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-24T15:00:00Z",
+      "open": 158.21,
+      "high": 158.52,
+      "low": 156.585,
+      "close": 156.84,
+      "volume": 44114.0,
+      "availableAfter": "2026-07-24T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-24T16:00:00Z",
+      "open": 156.83,
+      "high": 157.08,
+      "low": 156.6,
+      "close": 156.815,
+      "volume": 47350.0,
+      "availableAfter": "2026-07-24T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-24T17:00:00Z",
+      "open": 156.79,
+      "high": 156.875,
+      "low": 156.3,
+      "close": 156.47,
+      "volume": 55391.0,
+      "availableAfter": "2026-07-24T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-24T18:00:00Z",
+      "open": 156.48,
+      "high": 157.135,
+      "low": 156.46,
+      "close": 156.94,
+      "volume": 58254.0,
+      "availableAfter": "2026-07-24T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-24T19:00:00Z",
+      "open": 156.94,
+      "high": 157.22,
+      "low": 156.245,
+      "close": 156.93,
+      "volume": 138109.0,
+      "availableAfter": "2026-07-24T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-27T13:00:00Z",
+      "open": 151.78,
+      "high": 155.03,
+      "low": 151.78,
+      "close": 154.89,
+      "volume": 67906.0,
+      "availableAfter": "2026-07-27T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-27T14:00:00Z",
+      "open": 154.875,
+      "high": 155.4,
+      "low": 154.06,
+      "close": 154.49,
+      "volume": 75680.0,
+      "availableAfter": "2026-07-27T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-27T15:00:00Z",
+      "open": 154.5,
+      "high": 155.1,
+      "low": 154.11,
+      "close": 155.08,
+      "volume": 44325.0,
+      "availableAfter": "2026-07-27T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-27T16:00:00Z",
+      "open": 155.09,
+      "high": 155.125,
+      "low": 154.2,
+      "close": 154.4,
+      "volume": 36752.0,
+      "availableAfter": "2026-07-27T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-27T17:00:00Z",
+      "open": 154.41,
+      "high": 154.845,
+      "low": 154.405,
+      "close": 154.41,
+      "volume": 35419.0,
+      "availableAfter": "2026-07-27T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-27T18:00:00Z",
+      "open": 154.43,
+      "high": 155.24,
+      "low": 154.295,
+      "close": 154.74,
+      "volume": 40014.0,
+      "availableAfter": "2026-07-27T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-27T19:00:00Z",
+      "open": 154.73,
+      "high": 155.09,
+      "low": 154.25,
+      "close": 154.91,
+      "volume": 147894.0,
+      "availableAfter": "2026-07-27T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-28T13:00:00Z",
+      "open": 154.17,
+      "high": 155.67,
+      "low": 154.17,
+      "close": 155.5,
+      "volume": 56641.0,
+      "availableAfter": "2026-07-28T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-28T14:00:00Z",
+      "open": 155.55,
+      "high": 156.18,
+      "low": 155.3,
+      "close": 155.49,
+      "volume": 96980.0,
+      "availableAfter": "2026-07-28T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-28T15:00:00Z",
+      "open": 155.52,
+      "high": 155.6,
+      "low": 152.56,
+      "close": 152.59,
+      "volume": 115644.0,
+      "availableAfter": "2026-07-28T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-28T16:00:00Z",
+      "open": 152.68,
+      "high": 152.925,
+      "low": 151.875,
+      "close": 152.81,
+      "volume": 60302.0,
+      "availableAfter": "2026-07-28T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-28T17:00:00Z",
+      "open": 152.83,
+      "high": 153.39,
+      "low": 151.955,
+      "close": 153.275,
+      "volume": 50535.0,
+      "availableAfter": "2026-07-28T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-28T18:00:00Z",
+      "open": 153.21,
+      "high": 153.59,
+      "low": 153.04,
+      "close": 153.42,
+      "volume": 42782.0,
+      "availableAfter": "2026-07-28T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-28T19:00:00Z",
+      "open": 153.38,
+      "high": 153.755,
+      "low": 153.16,
+      "close": 153.2,
+      "volume": 147849.0,
+      "availableAfter": "2026-07-28T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-29T13:00:00Z",
+      "open": 158.27,
+      "high": 158.66,
+      "low": 156.815,
+      "close": 157.2,
+      "volume": 41288.0,
+      "availableAfter": "2026-07-29T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-29T14:00:00Z",
+      "open": 157.18,
+      "high": 159.055,
+      "low": 157.04,
+      "close": 158.0,
+      "volume": 85845.0,
+      "availableAfter": "2026-07-29T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-29T15:00:00Z",
+      "open": 157.925,
+      "high": 158.165,
+      "low": 157.585,
+      "close": 158.14,
+      "volume": 72001.0,
+      "availableAfter": "2026-07-29T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-29T16:00:00Z",
+      "open": 158.145,
+      "high": 158.25,
+      "low": 157.09,
+      "close": 157.64,
+      "volume": 42908.0,
+      "availableAfter": "2026-07-29T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-29T17:00:00Z",
+      "open": 157.63,
+      "high": 157.68,
+      "low": 156.46,
+      "close": 156.47,
+      "volume": 37620.0,
+      "availableAfter": "2026-07-29T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-29T18:00:00Z",
+      "open": 156.5,
+      "high": 156.965,
+      "low": 155.855,
+      "close": 156.45,
+      "volume": 62757.0,
+      "availableAfter": "2026-07-29T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-29T19:00:00Z",
+      "open": 156.47,
+      "high": 157.16,
+      "low": 155.87,
+      "close": 156.86,
+      "volume": 90139.0,
+      "availableAfter": "2026-07-29T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-30T13:00:00Z",
+      "open": 155.16,
+      "high": 156.2,
+      "low": 154.58,
+      "close": 154.8,
+      "volume": 28346.0,
+      "availableAfter": "2026-07-30T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-30T14:00:00Z",
+      "open": 154.835,
+      "high": 155.845,
+      "low": 154.54,
+      "close": 154.99,
+      "volume": 68249.0,
+      "availableAfter": "2026-07-30T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-30T15:00:00Z",
+      "open": 154.92,
+      "high": 155.4,
+      "low": 154.59,
+      "close": 155.3,
+      "volume": 49787.0,
+      "availableAfter": "2026-07-30T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-30T16:00:00Z",
+      "open": 155.43,
+      "high": 156.29,
+      "low": 155.23,
+      "close": 156.205,
+      "volume": 44287.0,
+      "availableAfter": "2026-07-30T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-30T17:00:00Z",
+      "open": 156.19,
+      "high": 156.53,
+      "low": 156.02,
+      "close": 156.49,
+      "volume": 46578.0,
+      "availableAfter": "2026-07-30T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-30T18:00:00Z",
+      "open": 156.47,
+      "high": 156.89,
+      "low": 156.45,
+      "close": 156.86,
+      "volume": 43118.0,
+      "availableAfter": "2026-07-30T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-30T19:00:00Z",
+      "open": 156.885,
+      "high": 157.78,
+      "low": 156.845,
+      "close": 157.09,
+      "volume": 117439.0,
+      "availableAfter": "2026-07-30T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-31T13:00:00Z",
+      "open": 154.93,
+      "high": 155.37,
+      "low": 152.65,
+      "close": 153.33,
+      "volume": 76792.0,
+      "availableAfter": "2026-07-31T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-31T14:00:00Z",
+      "open": 153.235,
+      "high": 153.815,
+      "low": 152.19,
+      "close": 153.79,
+      "volume": 89119.0,
+      "availableAfter": "2026-07-31T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-31T15:00:00Z",
+      "open": 153.98,
+      "high": 154.1,
+      "low": 153.035,
+      "close": 153.45,
+      "volume": 82174.0,
+      "availableAfter": "2026-07-31T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-31T16:00:00Z",
+      "open": 153.535,
+      "high": 154.32,
+      "low": 153.535,
+      "close": 153.91,
+      "volume": 54829.0,
+      "availableAfter": "2026-07-31T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-31T17:00:00Z",
+      "open": 154.0,
+      "high": 154.77,
+      "low": 153.86,
+      "close": 154.4,
+      "volume": 55806.0,
+      "availableAfter": "2026-07-31T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-31T18:00:00Z",
+      "open": 154.39,
+      "high": 155.005,
+      "low": 154.27,
+      "close": 154.66,
+      "volume": 46902.0,
+      "availableAfter": "2026-07-31T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-07-31T19:00:00Z",
+      "open": 154.53,
+      "high": 156.15,
+      "low": 154.5,
+      "close": 155.41,
+      "volume": 149958.0,
+      "availableAfter": "2026-07-31T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-03T13:00:00Z",
+      "open": 153.455,
+      "high": 154.99,
+      "low": 152.73,
+      "close": 153.95,
+      "volume": 48026.0,
+      "availableAfter": "2026-08-03T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-03T14:00:00Z",
+      "open": 154.07,
+      "high": 155.14,
+      "low": 154.06,
+      "close": 154.905,
+      "volume": 64359.0,
+      "availableAfter": "2026-08-03T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-03T15:00:00Z",
+      "open": 155.045,
+      "high": 155.87,
+      "low": 155.045,
+      "close": 155.27,
+      "volume": 104043.0,
+      "availableAfter": "2026-08-03T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-03T16:00:00Z",
+      "open": 155.25,
+      "high": 155.375,
+      "low": 154.57,
+      "close": 155.21,
+      "volume": 120459.0,
+      "availableAfter": "2026-08-03T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-03T17:00:00Z",
+      "open": 155.3,
+      "high": 155.44,
+      "low": 154.92,
+      "close": 154.98,
+      "volume": 101047.0,
+      "availableAfter": "2026-08-03T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-03T18:00:00Z",
+      "open": 154.96,
+      "high": 154.99,
+      "low": 153.885,
+      "close": 154.35,
+      "volume": 94284.0,
+      "availableAfter": "2026-08-03T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-03T19:00:00Z",
+      "open": 154.19,
+      "high": 155.21,
+      "low": 154.06,
+      "close": 155.07,
+      "volume": 114541.0,
+      "availableAfter": "2026-08-03T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-04T13:00:00Z",
+      "open": 151.95,
+      "high": 151.95,
+      "low": 149.34,
+      "close": 151.14,
+      "volume": 58087.0,
+      "availableAfter": "2026-08-04T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-04T14:00:00Z",
+      "open": 151.31,
+      "high": 153.76,
+      "low": 151.31,
+      "close": 153.76,
+      "volume": 96343.0,
+      "availableAfter": "2026-08-04T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-04T15:00:00Z",
+      "open": 153.74,
+      "high": 153.76,
+      "low": 152.54,
+      "close": 153.07,
+      "volume": 52900.0,
+      "availableAfter": "2026-08-04T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-04T16:00:00Z",
+      "open": 153.12,
+      "high": 154.38,
+      "low": 152.88,
+      "close": 154.31,
+      "volume": 32308.0,
+      "availableAfter": "2026-08-04T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-04T17:00:00Z",
+      "open": 154.435,
+      "high": 154.66,
+      "low": 154.14,
+      "close": 154.66,
+      "volume": 38439.0,
+      "availableAfter": "2026-08-04T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-04T18:00:00Z",
+      "open": 154.62,
+      "high": 154.82,
+      "low": 154.06,
+      "close": 154.405,
+      "volume": 54808.0,
+      "availableAfter": "2026-08-04T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-04T19:00:00Z",
+      "open": 154.43,
+      "high": 154.66,
+      "low": 153.53,
+      "close": 153.97,
+      "volume": 115667.0,
+      "availableAfter": "2026-08-04T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-05T13:00:00Z",
+      "open": 155.035,
+      "high": 155.035,
+      "low": 152.15,
+      "close": 153.08,
+      "volume": 23991.0,
+      "availableAfter": "2026-08-05T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-05T14:00:00Z",
+      "open": 153.11,
+      "high": 153.43,
+      "low": 151.54,
+      "close": 151.84,
+      "volume": 47951.0,
+      "availableAfter": "2026-08-05T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-05T15:00:00Z",
+      "open": 151.7,
+      "high": 152.14,
+      "low": 151.265,
+      "close": 151.87,
+      "volume": 55446.0,
+      "availableAfter": "2026-08-05T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-05T16:00:00Z",
+      "open": 151.85,
+      "high": 152.565,
+      "low": 151.82,
+      "close": 152.0,
+      "volume": 32791.0,
+      "availableAfter": "2026-08-05T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-05T17:00:00Z",
+      "open": 152.04,
+      "high": 152.21,
+      "low": 151.74,
+      "close": 152.045,
+      "volume": 41282.0,
+      "availableAfter": "2026-08-05T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-05T18:00:00Z",
+      "open": 152.085,
+      "high": 152.415,
+      "low": 152.01,
+      "close": 152.1,
+      "volume": 29483.0,
+      "availableAfter": "2026-08-05T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-05T19:00:00Z",
+      "open": 152.09,
+      "high": 152.125,
+      "low": 151.37,
+      "close": 151.595,
+      "volume": 82311.0,
+      "availableAfter": "2026-08-05T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-06T13:00:00Z",
+      "open": 153.505,
+      "high": 153.575,
+      "low": 151.86,
+      "close": 152.34,
+      "volume": 33133.0,
+      "availableAfter": "2026-08-06T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-06T14:00:00Z",
+      "open": 152.35,
+      "high": 152.72,
+      "low": 152.075,
+      "close": 152.375,
+      "volume": 44421.0,
+      "availableAfter": "2026-08-06T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-06T15:00:00Z",
+      "open": 152.315,
+      "high": 153.76,
+      "low": 152.02,
+      "close": 153.76,
+      "volume": 101129.0,
+      "availableAfter": "2026-08-06T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-06T16:00:00Z",
+      "open": 153.76,
+      "high": 154.1,
+      "low": 153.24,
+      "close": 153.975,
+      "volume": 71573.0,
+      "availableAfter": "2026-08-06T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-06T17:00:00Z",
+      "open": 153.83,
+      "high": 154.305,
+      "low": 153.52,
+      "close": 153.955,
+      "volume": 58554.0,
+      "availableAfter": "2026-08-06T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-06T18:00:00Z",
+      "open": 153.95,
+      "high": 154.33,
+      "low": 153.655,
+      "close": 154.31,
+      "volume": 47682.0,
+      "availableAfter": "2026-08-06T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-06T19:00:00Z",
+      "open": 154.29,
+      "high": 154.86,
+      "low": 154.15,
+      "close": 154.855,
+      "volume": 81273.0,
+      "availableAfter": "2026-08-06T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-07T13:00:00Z",
+      "open": 152.4,
+      "high": 153.415,
+      "low": 151.545,
+      "close": 152.04,
+      "volume": 24930.0,
+      "availableAfter": "2026-08-07T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-07T14:00:00Z",
+      "open": 151.985,
+      "high": 152.94,
+      "low": 151.98,
+      "close": 152.93,
+      "volume": 83008.0,
+      "availableAfter": "2026-08-07T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-07T15:00:00Z",
+      "open": 152.91,
+      "high": 153.17,
+      "low": 152.36,
+      "close": 153.065,
+      "volume": 77385.0,
+      "availableAfter": "2026-08-07T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-07T16:00:00Z",
+      "open": 153.06,
+      "high": 153.66,
+      "low": 153.055,
+      "close": 153.39,
+      "volume": 32633.0,
+      "availableAfter": "2026-08-07T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-07T17:00:00Z",
+      "open": 153.3,
+      "high": 153.365,
+      "low": 153.03,
+      "close": 153.03,
+      "volume": 33197.0,
+      "availableAfter": "2026-08-07T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-07T18:00:00Z",
+      "open": 152.985,
+      "high": 153.37,
+      "low": 152.59,
+      "close": 152.67,
+      "volume": 26016.0,
+      "availableAfter": "2026-08-07T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-07T19:00:00Z",
+      "open": 152.57,
+      "high": 153.055,
+      "low": 152.17,
+      "close": 152.93,
+      "volume": 72181.0,
+      "availableAfter": "2026-08-07T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-10T13:00:00Z",
+      "open": 154.5,
+      "high": 158.06,
+      "low": 154.5,
+      "close": 157.675,
+      "volume": 30922.0,
+      "availableAfter": "2026-08-10T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-10T14:00:00Z",
+      "open": 157.655,
+      "high": 158.15,
+      "low": 157.335,
+      "close": 157.975,
+      "volume": 42958.0,
+      "availableAfter": "2026-08-10T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-10T15:00:00Z",
+      "open": 157.98,
+      "high": 158.43,
+      "low": 157.855,
+      "close": 158.18,
+      "volume": 107013.0,
+      "availableAfter": "2026-08-10T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-10T16:00:00Z",
+      "open": 158.15,
+      "high": 159.065,
+      "low": 158.04,
+      "close": 159.06,
+      "volume": 39534.0,
+      "availableAfter": "2026-08-10T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-10T17:00:00Z",
+      "open": 158.965,
+      "high": 159.78,
+      "low": 158.78,
+      "close": 159.74,
+      "volume": 58052.0,
+      "availableAfter": "2026-08-10T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-10T18:00:00Z",
+      "open": 159.755,
+      "high": 160.37,
+      "low": 159.745,
+      "close": 159.84,
+      "volume": 90256.0,
+      "availableAfter": "2026-08-10T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-10T19:00:00Z",
+      "open": 159.76,
+      "high": 159.81,
+      "low": 159.24,
+      "close": 159.785,
+      "volume": 99600.0,
+      "availableAfter": "2026-08-10T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-11T13:00:00Z",
+      "open": 159.655,
+      "high": 160.625,
+      "low": 159.5,
+      "close": 160.23,
+      "volume": 29340.0,
+      "availableAfter": "2026-08-11T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-11T14:00:00Z",
+      "open": 160.39,
+      "high": 161.09,
+      "low": 160.38,
+      "close": 161.09,
+      "volume": 46142.0,
+      "availableAfter": "2026-08-11T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-11T15:00:00Z",
+      "open": 161.065,
+      "high": 161.67,
+      "low": 160.87,
+      "close": 160.96,
+      "volume": 70177.0,
+      "availableAfter": "2026-08-11T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-11T16:00:00Z",
+      "open": 160.91,
+      "high": 160.98,
+      "low": 159.915,
+      "close": 160.055,
+      "volume": 77823.0,
+      "availableAfter": "2026-08-11T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-11T17:00:00Z",
+      "open": 160.09,
+      "high": 160.09,
+      "low": 159.29,
+      "close": 159.705,
+      "volume": 52761.0,
+      "availableAfter": "2026-08-11T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-11T18:00:00Z",
+      "open": 159.715,
+      "high": 159.99,
+      "low": 159.53,
+      "close": 159.7,
+      "volume": 42914.0,
+      "availableAfter": "2026-08-11T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-11T19:00:00Z",
+      "open": 159.73,
+      "high": 160.18,
+      "low": 159.32,
+      "close": 159.785,
+      "volume": 130652.0,
+      "availableAfter": "2026-08-11T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-12T13:00:00Z",
+      "open": 158.14,
+      "high": 159.12,
+      "low": 157.6,
+      "close": 158.885,
+      "volume": 32193.0,
+      "availableAfter": "2026-08-12T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-12T14:00:00Z",
+      "open": 158.925,
+      "high": 159.32,
+      "low": 158.345,
+      "close": 158.975,
+      "volume": 98443.0,
+      "availableAfter": "2026-08-12T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-12T15:00:00Z",
+      "open": 159.005,
+      "high": 159.2,
+      "low": 158.7,
+      "close": 159.19,
+      "volume": 34022.0,
+      "availableAfter": "2026-08-12T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-12T16:00:00Z",
+      "open": 159.23,
+      "high": 159.4,
+      "low": 158.95,
+      "close": 159.12,
+      "volume": 23571.0,
+      "availableAfter": "2026-08-12T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-12T17:00:00Z",
+      "open": 159.14,
+      "high": 159.715,
+      "low": 159.14,
+      "close": 159.715,
+      "volume": 21296.0,
+      "availableAfter": "2026-08-12T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-12T18:00:00Z",
+      "open": 159.775,
+      "high": 160.17,
+      "low": 159.635,
+      "close": 159.635,
+      "volume": 46401.0,
+      "availableAfter": "2026-08-12T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-12T19:00:00Z",
+      "open": 159.655,
+      "high": 160.0,
+      "low": 159.48,
+      "close": 159.77,
+      "volume": 74018.0,
+      "availableAfter": "2026-08-12T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-13T13:00:00Z",
+      "open": 158.045,
+      "high": 159.21,
+      "low": 157.475,
+      "close": 158.03,
+      "volume": 28449.0,
+      "availableAfter": "2026-08-13T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-13T14:00:00Z",
+      "open": 158.065,
+      "high": 158.89,
+      "low": 157.44,
+      "close": 158.7,
+      "volume": 50793.0,
+      "availableAfter": "2026-08-13T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-13T15:00:00Z",
+      "open": 158.63,
+      "high": 159.72,
+      "low": 158.58,
+      "close": 159.705,
+      "volume": 24868.0,
+      "availableAfter": "2026-08-13T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-13T16:00:00Z",
+      "open": 159.71,
+      "high": 159.71,
+      "low": 158.7,
+      "close": 158.785,
+      "volume": 24243.0,
+      "availableAfter": "2026-08-13T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-13T17:00:00Z",
+      "open": 158.84,
+      "high": 159.09,
+      "low": 158.61,
+      "close": 158.635,
+      "volume": 26298.0,
+      "availableAfter": "2026-08-13T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-13T18:00:00Z",
+      "open": 158.68,
+      "high": 158.78,
+      "low": 158.24,
+      "close": 158.255,
+      "volume": 29465.0,
+      "availableAfter": "2026-08-13T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-13T19:00:00Z",
+      "open": 158.255,
+      "high": 158.85,
+      "low": 158.255,
+      "close": 158.63,
+      "volume": 64403.0,
+      "availableAfter": "2026-08-13T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-14T13:00:00Z",
+      "open": 159.685,
+      "high": 160.58,
+      "low": 159.28,
+      "close": 160.43,
+      "volume": 50119.0,
+      "availableAfter": "2026-08-14T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-14T14:00:00Z",
+      "open": 160.54,
+      "high": 161.14,
+      "low": 160.465,
+      "close": 160.5,
+      "volume": 73109.0,
+      "availableAfter": "2026-08-14T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-14T15:00:00Z",
+      "open": 160.44,
+      "high": 160.84,
+      "low": 160.345,
+      "close": 160.74,
+      "volume": 66900.0,
+      "availableAfter": "2026-08-14T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-14T16:00:00Z",
+      "open": 160.86,
+      "high": 161.09,
+      "low": 160.745,
+      "close": 161.01,
+      "volume": 48644.0,
+      "availableAfter": "2026-08-14T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-14T17:00:00Z",
+      "open": 161.03,
+      "high": 161.255,
+      "low": 160.53,
+      "close": 160.53,
+      "volume": 30588.0,
+      "availableAfter": "2026-08-14T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-14T18:00:00Z",
+      "open": 160.43,
+      "high": 160.84,
+      "low": 160.23,
+      "close": 160.38,
+      "volume": 39616.0,
+      "availableAfter": "2026-08-14T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-14T19:00:00Z",
+      "open": 160.35,
+      "high": 160.35,
+      "low": 159.795,
+      "close": 160.1,
+      "volume": 127867.0,
+      "availableAfter": "2026-08-14T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-17T13:00:00Z",
+      "open": 160.11,
+      "high": 160.54,
+      "low": 159.205,
+      "close": 160.05,
+      "volume": 25611.0,
+      "availableAfter": "2026-08-17T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-17T14:00:00Z",
+      "open": 160.21,
+      "high": 161.065,
+      "low": 160.14,
+      "close": 160.24,
+      "volume": 71042.0,
+      "availableAfter": "2026-08-17T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-17T15:00:00Z",
+      "open": 160.225,
+      "high": 160.855,
+      "low": 160.035,
+      "close": 160.855,
+      "volume": 47457.0,
+      "availableAfter": "2026-08-17T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-17T16:00:00Z",
+      "open": 160.755,
+      "high": 161.225,
+      "low": 160.735,
+      "close": 161.105,
+      "volume": 26274.0,
+      "availableAfter": "2026-08-17T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-17T17:00:00Z",
+      "open": 161.085,
+      "high": 162.125,
+      "low": 161.085,
+      "close": 162.12,
+      "volume": 52185.0,
+      "availableAfter": "2026-08-17T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-17T18:00:00Z",
+      "open": 162.115,
+      "high": 162.51,
+      "low": 161.96,
+      "close": 162.285,
+      "volume": 48659.0,
+      "availableAfter": "2026-08-17T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-17T19:00:00Z",
+      "open": 162.25,
+      "high": 162.25,
+      "low": 161.18,
+      "close": 161.53,
+      "volume": 188789.0,
+      "availableAfter": "2026-08-17T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-18T13:00:00Z",
+      "open": 164.35,
+      "high": 165.26,
+      "low": 163.595,
+      "close": 164.09,
+      "volume": 92325.0,
+      "availableAfter": "2026-08-18T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-18T14:00:00Z",
+      "open": 164.135,
+      "high": 164.52,
+      "low": 163.26,
+      "close": 163.42,
+      "volume": 64027.0,
+      "availableAfter": "2026-08-18T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-18T15:00:00Z",
+      "open": 163.43,
+      "high": 165.36,
+      "low": 163.43,
+      "close": 164.585,
+      "volume": 104144.0,
+      "availableAfter": "2026-08-18T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-18T16:00:00Z",
+      "open": 164.735,
+      "high": 165.025,
+      "low": 164.355,
+      "close": 164.475,
+      "volume": 51493.0,
+      "availableAfter": "2026-08-18T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-18T17:00:00Z",
+      "open": 164.48,
+      "high": 165.105,
+      "low": 164.475,
+      "close": 165.105,
+      "volume": 44251.0,
+      "availableAfter": "2026-08-18T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-18T18:00:00Z",
+      "open": 165.105,
+      "high": 165.25,
+      "low": 164.84,
+      "close": 165.24,
+      "volume": 38037.0,
+      "availableAfter": "2026-08-18T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-18T19:00:00Z",
+      "open": 165.225,
+      "high": 165.65,
+      "low": 165.12,
+      "close": 165.61,
+      "volume": 107464.0,
+      "availableAfter": "2026-08-18T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-19T13:00:00Z",
+      "open": 166.34,
+      "high": 167.905,
+      "low": 165.945,
+      "close": 167.385,
+      "volume": 112444.0,
+      "availableAfter": "2026-08-19T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-19T14:00:00Z",
+      "open": 167.35,
+      "high": 168.175,
+      "low": 167.245,
+      "close": 167.585,
+      "volume": 79828.0,
+      "availableAfter": "2026-08-19T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-19T15:00:00Z",
+      "open": 167.645,
+      "high": 168.02,
+      "low": 166.66,
+      "close": 166.75,
+      "volume": 38315.0,
+      "availableAfter": "2026-08-19T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-19T16:00:00Z",
+      "open": 166.855,
+      "high": 166.975,
+      "low": 166.31,
+      "close": 166.6,
+      "volume": 31659.0,
+      "availableAfter": "2026-08-19T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-19T17:00:00Z",
+      "open": 166.55,
+      "high": 166.71,
+      "low": 165.93,
+      "close": 166.12,
+      "volume": 26178.0,
+      "availableAfter": "2026-08-19T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-19T18:00:00Z",
+      "open": 166.14,
+      "high": 166.235,
+      "low": 165.46,
+      "close": 165.77,
+      "volume": 39466.0,
+      "availableAfter": "2026-08-19T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-19T19:00:00Z",
+      "open": 165.72,
+      "high": 165.93,
+      "low": 164.675,
+      "close": 164.8,
+      "volume": 94622.0,
+      "availableAfter": "2026-08-19T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-20T13:00:00Z",
+      "open": 166.97,
+      "high": 168.055,
+      "low": 166.95,
+      "close": 167.48,
+      "volume": 61989.0,
+      "availableAfter": "2026-08-20T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-20T14:00:00Z",
+      "open": 167.57,
+      "high": 168.335,
+      "low": 167.44,
+      "close": 168.02,
+      "volume": 83445.0,
+      "availableAfter": "2026-08-20T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-20T15:00:00Z",
+      "open": 168.065,
+      "high": 168.64,
+      "low": 167.64,
+      "close": 168.255,
+      "volume": 33663.0,
+      "availableAfter": "2026-08-20T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-20T16:00:00Z",
+      "open": 168.25,
+      "high": 168.41,
+      "low": 167.35,
+      "close": 167.54,
+      "volume": 25243.0,
+      "availableAfter": "2026-08-20T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-20T17:00:00Z",
+      "open": 167.57,
+      "high": 167.745,
+      "low": 167.28,
+      "close": 167.38,
+      "volume": 34818.0,
+      "availableAfter": "2026-08-20T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-20T18:00:00Z",
+      "open": 167.375,
+      "high": 167.395,
+      "low": 167.0,
+      "close": 167.0,
+      "volume": 30189.0,
+      "availableAfter": "2026-08-20T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-20T19:00:00Z",
+      "open": 166.98,
+      "high": 167.07,
+      "low": 166.1,
+      "close": 166.235,
+      "volume": 85348.0,
+      "availableAfter": "2026-08-20T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-21T13:00:00Z",
+      "open": 166.54,
+      "high": 167.68,
+      "low": 166.055,
+      "close": 166.095,
+      "volume": 51040.0,
+      "availableAfter": "2026-08-21T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-21T14:00:00Z",
+      "open": 166.12,
+      "high": 166.96,
+      "low": 165.88,
+      "close": 166.02,
+      "volume": 82479.0,
+      "availableAfter": "2026-08-21T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-21T15:00:00Z",
+      "open": 165.94,
+      "high": 166.12,
+      "low": 165.335,
+      "close": 166.05,
+      "volume": 45756.0,
+      "availableAfter": "2026-08-21T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-21T16:00:00Z",
+      "open": 166.14,
+      "high": 166.22,
+      "low": 165.54,
+      "close": 165.54,
+      "volume": 60067.0,
+      "availableAfter": "2026-08-21T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-21T17:00:00Z",
+      "open": 165.575,
+      "high": 165.91,
+      "low": 164.815,
+      "close": 164.86,
+      "volume": 92867.0,
+      "availableAfter": "2026-08-21T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-21T18:00:00Z",
+      "open": 164.83,
+      "high": 165.575,
+      "low": 164.825,
+      "close": 165.535,
+      "volume": 91983.0,
+      "availableAfter": "2026-08-21T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-21T19:00:00Z",
+      "open": 165.575,
+      "high": 165.58,
+      "low": 164.71,
+      "close": 165.085,
+      "volume": 121829.0,
+      "availableAfter": "2026-08-21T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-24T13:00:00Z",
+      "open": 163.87,
+      "high": 165.2,
+      "low": 163.87,
+      "close": 164.305,
+      "volume": 26816.0,
+      "availableAfter": "2026-08-24T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-24T14:00:00Z",
+      "open": 163.98,
+      "high": 164.6,
+      "low": 163.36,
+      "close": 163.455,
+      "volume": 21685.0,
+      "availableAfter": "2026-08-24T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-24T15:00:00Z",
+      "open": 163.57,
+      "high": 163.77,
+      "low": 162.435,
+      "close": 162.67,
+      "volume": 27474.0,
+      "availableAfter": "2026-08-24T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-24T16:00:00Z",
+      "open": 162.58,
+      "high": 162.9,
+      "low": 162.32,
+      "close": 162.79,
+      "volume": 16420.0,
+      "availableAfter": "2026-08-24T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-24T17:00:00Z",
+      "open": 162.68,
+      "high": 163.44,
+      "low": 162.615,
+      "close": 163.4,
+      "volume": 48015.0,
+      "availableAfter": "2026-08-24T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-24T18:00:00Z",
+      "open": 163.39,
+      "high": 163.795,
+      "low": 163.3,
+      "close": 163.58,
+      "volume": 49272.0,
+      "availableAfter": "2026-08-24T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-24T19:00:00Z",
+      "open": 163.57,
+      "high": 164.07,
+      "low": 163.38,
+      "close": 164.07,
+      "volume": 87553.0,
+      "availableAfter": "2026-08-24T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-25T13:00:00Z",
+      "open": 161.45,
+      "high": 161.91,
+      "low": 160.865,
+      "close": 161.81,
+      "volume": 76038.0,
+      "availableAfter": "2026-08-25T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-25T14:00:00Z",
+      "open": 161.77,
+      "high": 162.805,
+      "low": 160.82,
+      "close": 161.635,
+      "volume": 82049.0,
+      "availableAfter": "2026-08-25T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-25T15:00:00Z",
+      "open": 161.625,
+      "high": 161.99,
+      "low": 161.025,
+      "close": 161.99,
+      "volume": 38488.0,
+      "availableAfter": "2026-08-25T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-25T16:00:00Z",
+      "open": 161.83,
+      "high": 162.33,
+      "low": 161.535,
+      "close": 162.215,
+      "volume": 32074.0,
+      "availableAfter": "2026-08-25T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-25T17:00:00Z",
+      "open": 162.22,
+      "high": 162.24,
+      "low": 161.56,
+      "close": 161.62,
+      "volume": 38131.0,
+      "availableAfter": "2026-08-25T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-25T18:00:00Z",
+      "open": 161.63,
+      "high": 161.895,
+      "low": 161.12,
+      "close": 161.3,
+      "volume": 62929.0,
+      "availableAfter": "2026-08-25T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-25T19:00:00Z",
+      "open": 161.29,
+      "high": 161.655,
+      "low": 160.49,
+      "close": 160.62,
+      "volume": 156821.0,
+      "availableAfter": "2026-08-25T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-26T13:00:00Z",
+      "open": 158.78,
+      "high": 160.275,
+      "low": 157.83,
+      "close": 159.475,
+      "volume": 46707.0,
+      "availableAfter": "2026-08-26T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-26T14:00:00Z",
+      "open": 159.425,
+      "high": 160.4,
+      "low": 159.425,
+      "close": 159.86,
+      "volume": 39505.0,
+      "availableAfter": "2026-08-26T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-26T15:00:00Z",
+      "open": 159.965,
+      "high": 160.97,
+      "low": 159.965,
+      "close": 160.9,
+      "volume": 29145.0,
+      "availableAfter": "2026-08-26T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-26T16:00:00Z",
+      "open": 160.985,
+      "high": 161.105,
+      "low": 159.785,
+      "close": 159.785,
+      "volume": 29705.0,
+      "availableAfter": "2026-08-26T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-26T17:00:00Z",
+      "open": 159.81,
+      "high": 159.9,
+      "low": 159.26,
+      "close": 159.32,
+      "volume": 27803.0,
+      "availableAfter": "2026-08-26T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-26T18:00:00Z",
+      "open": 159.28,
+      "high": 159.295,
+      "low": 158.02,
+      "close": 158.43,
+      "volume": 40434.0,
+      "availableAfter": "2026-08-26T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-26T19:00:00Z",
+      "open": 158.49,
+      "high": 158.84,
+      "low": 158.095,
+      "close": 158.19,
+      "volume": 118973.0,
+      "availableAfter": "2026-08-26T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-27T13:00:00Z",
+      "open": 157.59,
+      "high": 157.97,
+      "low": 156.295,
+      "close": 156.71,
+      "volume": 27358.0,
+      "availableAfter": "2026-08-27T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-27T14:00:00Z",
+      "open": 156.495,
+      "high": 157.15,
+      "low": 156.195,
+      "close": 156.56,
+      "volume": 79125.0,
+      "availableAfter": "2026-08-27T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-27T15:00:00Z",
+      "open": 156.65,
+      "high": 157.19,
+      "low": 156.61,
+      "close": 157.19,
+      "volume": 47197.0,
+      "availableAfter": "2026-08-27T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-27T16:00:00Z",
+      "open": 157.24,
+      "high": 157.65,
+      "low": 157.07,
+      "close": 157.54,
+      "volume": 26794.0,
+      "availableAfter": "2026-08-27T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-27T17:00:00Z",
+      "open": 157.55,
+      "high": 157.71,
+      "low": 157.0,
+      "close": 157.65,
+      "volume": 63186.0,
+      "availableAfter": "2026-08-27T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-27T18:00:00Z",
+      "open": 157.7,
+      "high": 157.87,
+      "low": 157.14,
+      "close": 157.14,
+      "volume": 102103.0,
+      "availableAfter": "2026-08-27T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-27T19:00:00Z",
+      "open": 157.02,
+      "high": 157.04,
+      "low": 156.15,
+      "close": 156.44,
+      "volume": 130563.0,
+      "availableAfter": "2026-08-27T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-28T13:00:00Z",
+      "open": 156.9,
+      "high": 157.405,
+      "low": 155.945,
+      "close": 156.02,
+      "volume": 37548.0,
+      "availableAfter": "2026-08-28T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-28T14:00:00Z",
+      "open": 156.15,
+      "high": 156.385,
+      "low": 155.32,
+      "close": 155.53,
+      "volume": 65229.0,
+      "availableAfter": "2026-08-28T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-28T15:00:00Z",
+      "open": 155.56,
+      "high": 156.43,
+      "low": 155.56,
+      "close": 155.915,
+      "volume": 46343.0,
+      "availableAfter": "2026-08-28T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-28T16:00:00Z",
+      "open": 155.97,
+      "high": 156.455,
+      "low": 155.865,
+      "close": 156.26,
+      "volume": 43231.0,
+      "availableAfter": "2026-08-28T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-28T17:00:00Z",
+      "open": 156.27,
+      "high": 156.42,
+      "low": 155.43,
+      "close": 155.525,
+      "volume": 31773.0,
+      "availableAfter": "2026-08-28T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-28T18:00:00Z",
+      "open": 155.695,
+      "high": 155.9,
+      "low": 155.6,
+      "close": 155.77,
+      "volume": 28628.0,
+      "availableAfter": "2026-08-28T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-28T19:00:00Z",
+      "open": 155.8,
+      "high": 157.015,
+      "low": 155.64,
+      "close": 156.695,
+      "volume": 115208.0,
+      "availableAfter": "2026-08-28T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-31T13:00:00Z",
+      "open": 160.32,
+      "high": 161.425,
+      "low": 159.67,
+      "close": 160.6,
+      "volume": 34527.0,
+      "availableAfter": "2026-08-31T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-31T14:00:00Z",
+      "open": 160.62,
+      "high": 160.925,
+      "low": 159.77,
+      "close": 159.77,
+      "volume": 34436.0,
+      "availableAfter": "2026-08-31T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-31T15:00:00Z",
+      "open": 159.72,
+      "high": 159.72,
+      "low": 158.92,
+      "close": 159.0,
+      "volume": 41170.0,
+      "availableAfter": "2026-08-31T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-31T16:00:00Z",
+      "open": 159.05,
+      "high": 159.38,
+      "low": 158.77,
+      "close": 158.895,
+      "volume": 32816.0,
+      "availableAfter": "2026-08-31T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-31T17:00:00Z",
+      "open": 158.895,
+      "high": 160.33,
+      "low": 158.895,
+      "close": 160.15,
+      "volume": 29490.0,
+      "availableAfter": "2026-08-31T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-31T18:00:00Z",
+      "open": 160.2,
+      "high": 160.54,
+      "low": 159.87,
+      "close": 159.95,
+      "volume": 33199.0,
+      "availableAfter": "2026-08-31T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-08-31T19:00:00Z",
+      "open": 159.95,
+      "high": 161.09,
+      "low": 159.85,
+      "close": 161.01,
+      "volume": 72398.0,
+      "availableAfter": "2026-08-31T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-01T13:00:00Z",
+      "open": 163.52,
+      "high": 163.9,
+      "low": 162.33,
+      "close": 163.08,
+      "volume": 33814.0,
+      "availableAfter": "2026-09-01T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-01T14:00:00Z",
+      "open": 163.19,
+      "high": 164.065,
+      "low": 162.445,
+      "close": 163.24,
+      "volume": 34483.0,
+      "availableAfter": "2026-09-01T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-01T15:00:00Z",
+      "open": 163.22,
+      "high": 163.41,
+      "low": 162.76,
+      "close": 162.81,
+      "volume": 20804.0,
+      "availableAfter": "2026-09-01T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-01T16:00:00Z",
+      "open": 162.745,
+      "high": 163.5,
+      "low": 162.55,
+      "close": 163.25,
+      "volume": 22174.0,
+      "availableAfter": "2026-09-01T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-01T17:00:00Z",
+      "open": 163.285,
+      "high": 164.265,
+      "low": 163.285,
+      "close": 164.205,
+      "volume": 31285.0,
+      "availableAfter": "2026-09-01T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-01T18:00:00Z",
+      "open": 164.08,
+      "high": 164.655,
+      "low": 163.915,
+      "close": 164.45,
+      "volume": 33821.0,
+      "availableAfter": "2026-09-01T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-01T19:00:00Z",
+      "open": 164.53,
+      "high": 164.685,
+      "low": 164.18,
+      "close": 164.52,
+      "volume": 80009.0,
+      "availableAfter": "2026-09-01T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-02T13:00:00Z",
+      "open": 163.9,
+      "high": 164.64,
+      "low": 162.84,
+      "close": 163.0,
+      "volume": 21679.0,
+      "availableAfter": "2026-09-02T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-02T14:00:00Z",
+      "open": 162.83,
+      "high": 163.51,
+      "low": 162.83,
+      "close": 163.38,
+      "volume": 37934.0,
+      "availableAfter": "2026-09-02T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-02T15:00:00Z",
+      "open": 163.39,
+      "high": 163.47,
+      "low": 162.89,
+      "close": 163.16,
+      "volume": 33842.0,
+      "availableAfter": "2026-09-02T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-02T16:00:00Z",
+      "open": 163.055,
+      "high": 163.34,
+      "low": 163.0,
+      "close": 163.0,
+      "volume": 19806.0,
+      "availableAfter": "2026-09-02T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-02T17:00:00Z",
+      "open": 163.05,
+      "high": 163.895,
+      "low": 163.05,
+      "close": 163.61,
+      "volume": 22364.0,
+      "availableAfter": "2026-09-02T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-02T18:00:00Z",
+      "open": 163.82,
+      "high": 164.09,
+      "low": 163.74,
+      "close": 163.86,
+      "volume": 19845.0,
+      "availableAfter": "2026-09-02T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-02T19:00:00Z",
+      "open": 163.92,
+      "high": 165.01,
+      "low": 163.875,
+      "close": 164.145,
+      "volume": 84219.0,
+      "availableAfter": "2026-09-02T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-03T13:00:00Z",
+      "open": 164.2,
+      "high": 165.015,
+      "low": 163.765,
+      "close": 164.79,
+      "volume": 17971.0,
+      "availableAfter": "2026-09-03T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-03T14:00:00Z",
+      "open": 164.645,
+      "high": 165.565,
+      "low": 164.3,
+      "close": 164.91,
+      "volume": 56354.0,
+      "availableAfter": "2026-09-03T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-03T15:00:00Z",
+      "open": 164.69,
+      "high": 165.24,
+      "low": 163.71,
+      "close": 163.735,
+      "volume": 73167.0,
+      "availableAfter": "2026-09-03T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-03T16:00:00Z",
+      "open": 163.75,
+      "high": 164.105,
+      "low": 163.405,
+      "close": 163.58,
+      "volume": 51543.0,
+      "availableAfter": "2026-09-03T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-03T17:00:00Z",
+      "open": 163.6,
+      "high": 163.89,
+      "low": 162.98,
+      "close": 163.11,
+      "volume": 55773.0,
+      "availableAfter": "2026-09-03T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-03T18:00:00Z",
+      "open": 163.13,
+      "high": 163.3,
+      "low": 162.83,
+      "close": 163.025,
+      "volume": 44874.0,
+      "availableAfter": "2026-09-03T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-03T19:00:00Z",
+      "open": 163.055,
+      "high": 163.12,
+      "low": 162.125,
+      "close": 162.23,
+      "volume": 94898.0,
+      "availableAfter": "2026-09-03T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-04T13:00:00Z",
+      "open": 160.76,
+      "high": 160.76,
+      "low": 159.16,
+      "close": 159.425,
+      "volume": 91497.0,
+      "availableAfter": "2026-09-04T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-04T14:00:00Z",
+      "open": 159.73,
+      "high": 161.42,
+      "low": 159.645,
+      "close": 161.27,
+      "volume": 45130.0,
+      "availableAfter": "2026-09-04T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-04T15:00:00Z",
+      "open": 161.24,
+      "high": 161.255,
+      "low": 160.31,
+      "close": 160.41,
+      "volume": 59089.0,
+      "availableAfter": "2026-09-04T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-04T16:00:00Z",
+      "open": 160.26,
+      "high": 160.555,
+      "low": 159.97,
+      "close": 160.525,
+      "volume": 26903.0,
+      "availableAfter": "2026-09-04T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-04T17:00:00Z",
+      "open": 160.57,
+      "high": 160.57,
+      "low": 159.855,
+      "close": 159.88,
+      "volume": 21898.0,
+      "availableAfter": "2026-09-04T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-04T18:00:00Z",
+      "open": 159.815,
+      "high": 160.23,
+      "low": 159.795,
+      "close": 159.97,
+      "volume": 32970.0,
+      "availableAfter": "2026-09-04T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-04T19:00:00Z",
+      "open": 159.99,
+      "high": 160.005,
+      "low": 159.3,
+      "close": 159.46,
+      "volume": 121645.0,
+      "availableAfter": "2026-09-04T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-08T13:00:00Z",
+      "open": 160.35,
+      "high": 163.01,
+      "low": 160.32,
+      "close": 160.45,
+      "volume": 49020.0,
+      "availableAfter": "2026-09-08T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-08T14:00:00Z",
+      "open": 160.55,
+      "high": 161.63,
+      "low": 160.265,
+      "close": 160.3,
+      "volume": 63303.0,
+      "availableAfter": "2026-09-08T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-08T15:00:00Z",
+      "open": 160.305,
+      "high": 160.475,
+      "low": 159.465,
+      "close": 159.55,
+      "volume": 44409.0,
+      "availableAfter": "2026-09-08T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-08T16:00:00Z",
+      "open": 159.61,
+      "high": 159.78,
+      "low": 158.85,
+      "close": 159.23,
+      "volume": 26056.0,
+      "availableAfter": "2026-09-08T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-08T17:00:00Z",
+      "open": 159.205,
+      "high": 159.875,
+      "low": 158.76,
+      "close": 159.825,
+      "volume": 24443.0,
+      "availableAfter": "2026-09-08T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-08T18:00:00Z",
+      "open": 159.88,
+      "high": 160.77,
+      "low": 159.88,
+      "close": 160.63,
+      "volume": 39054.0,
+      "availableAfter": "2026-09-08T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-08T19:00:00Z",
+      "open": 160.58,
+      "high": 161.25,
+      "low": 160.46,
+      "close": 160.695,
+      "volume": 70179.0,
+      "availableAfter": "2026-09-08T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-09T13:00:00Z",
+      "open": 162.875,
+      "high": 165.01,
+      "low": 162.825,
+      "close": 163.92,
+      "volume": 82823.0,
+      "availableAfter": "2026-09-09T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-09T14:00:00Z",
+      "open": 163.84,
+      "high": 163.9,
+      "low": 162.755,
+      "close": 163.45,
+      "volume": 116662.0,
+      "availableAfter": "2026-09-09T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-09T15:00:00Z",
+      "open": 163.405,
+      "high": 163.695,
+      "low": 162.77,
+      "close": 163.525,
+      "volume": 39454.0,
+      "availableAfter": "2026-09-09T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-09T16:00:00Z",
+      "open": 163.505,
+      "high": 164.16,
+      "low": 163.36,
+      "close": 163.79,
+      "volume": 36680.0,
+      "availableAfter": "2026-09-09T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-09T17:00:00Z",
+      "open": 163.84,
+      "high": 164.83,
+      "low": 163.785,
+      "close": 164.675,
+      "volume": 24814.0,
+      "availableAfter": "2026-09-09T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-09T18:00:00Z",
+      "open": 164.75,
+      "high": 165.03,
+      "low": 164.44,
+      "close": 164.75,
+      "volume": 37707.0,
+      "availableAfter": "2026-09-09T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-09T19:00:00Z",
+      "open": 164.67,
+      "high": 165.17,
+      "low": 163.985,
+      "close": 164.16,
+      "volume": 195485.0,
+      "availableAfter": "2026-09-09T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-10T13:00:00Z",
+      "open": 167.03,
+      "high": 167.34,
+      "low": 164.4,
+      "close": 164.4,
+      "volume": 73514.0,
+      "availableAfter": "2026-09-10T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-10T14:00:00Z",
+      "open": 164.47,
+      "high": 164.64,
+      "low": 163.33,
+      "close": 164.1,
+      "volume": 44721.0,
+      "availableAfter": "2026-09-10T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-10T15:00:00Z",
+      "open": 164.185,
+      "high": 165.19,
+      "low": 163.85,
+      "close": 165.17,
+      "volume": 51189.0,
+      "availableAfter": "2026-09-10T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-10T16:00:00Z",
+      "open": 165.08,
+      "high": 165.53,
+      "low": 164.74,
+      "close": 165.15,
+      "volume": 53587.0,
+      "availableAfter": "2026-09-10T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-10T17:00:00Z",
+      "open": 165.3,
+      "high": 165.65,
+      "low": 165.22,
+      "close": 165.25,
+      "volume": 36173.0,
+      "availableAfter": "2026-09-10T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-10T18:00:00Z",
+      "open": 165.35,
+      "high": 165.795,
+      "low": 165.11,
+      "close": 165.27,
+      "volume": 28943.0,
+      "availableAfter": "2026-09-10T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-10T19:00:00Z",
+      "open": 165.42,
+      "high": 165.64,
+      "low": 165.22,
+      "close": 165.27,
+      "volume": 97072.0,
+      "availableAfter": "2026-09-10T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-11T13:00:00Z",
+      "open": 165.14,
+      "high": 166.4,
+      "low": 164.24,
+      "close": 166.375,
+      "volume": 85907.0,
+      "availableAfter": "2026-09-11T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-11T14:00:00Z",
+      "open": 166.54,
+      "high": 167.04,
+      "low": 164.21,
+      "close": 164.87,
+      "volume": 47202.0,
+      "availableAfter": "2026-09-11T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-11T15:00:00Z",
+      "open": 165.03,
+      "high": 165.78,
+      "low": 164.23,
+      "close": 165.75,
+      "volume": 38169.0,
+      "availableAfter": "2026-09-11T16:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-11T16:00:00Z",
+      "open": 165.79,
+      "high": 166.15,
+      "low": 165.42,
+      "close": 165.61,
+      "volume": 44766.0,
+      "availableAfter": "2026-09-11T17:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-11T17:00:00Z",
+      "open": 165.59,
+      "high": 165.63,
+      "low": 165.025,
+      "close": 165.305,
+      "volume": 25260.0,
+      "availableAfter": "2026-09-11T18:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-11T18:00:00Z",
+      "open": 165.24,
+      "high": 165.685,
+      "low": 165.12,
+      "close": 165.47,
+      "volume": 37261.0,
+      "availableAfter": "2026-09-11T19:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-11T19:00:00Z",
+      "open": 165.53,
+      "high": 166.16,
+      "low": 165.06,
+      "close": 165.985,
+      "volume": 94038.0,
+      "availableAfter": "2026-09-11T20:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-14T13:00:00Z",
+      "open": 168.7,
+      "high": 169.44,
+      "low": 168.0,
+      "close": 168.12,
+      "volume": 94092.0,
+      "availableAfter": "2026-09-14T14:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-14T14:00:00Z",
+      "open": 168.07,
+      "high": 168.365,
+      "low": 167.1,
+      "close": 167.4,
+      "volume": 42539.0,
+      "availableAfter": "2026-09-14T15:00:00+00:00"
+    },
+    {
+      "timestamp": "2026-09-14T15:00:00Z",
+      "open": 167.37,
+      "high": 167.565,
+      "low": 165.7,
+      "close": 165.82,
+      "volume": 76551.0,
+      "availableAfter": "2026-09-14T16:00:00+00:00"
+    }
+  ],
+  "seconds": 0.19242269999813288
+}

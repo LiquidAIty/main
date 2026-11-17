@@ -1,0 +1,45 @@
+{
+  "candidate": "lightgbm-ranking-market-pooled",
+  "sourceHash": "95d81f98eb73f8cf007971d0e394a0c81dcfbbd87fa49f233bc27770a68cd61d",
+  "timeframe": "1Hour",
+  "window": "1Hour-01",
+  "horizon": 12,
+  "seed": 443,
+  "blockShift": false,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-09-16T14:00:00+00:00",
+  "symbols": [
+    "RDW",
+    "SPY",
+    "AAPL",
+    "JPM",
+    "XOM",
+    "JNJ"
+  ],
+  "scores": [
+    -0.23952190680717259,
+    0.045428064616881536,
+    0.09755690888980213,
+    -0.19399619674991853,
+    -0.2842245102471879,
+    -0.014411159267288785
+  ],
+  "actualLogReturns": [
+    0.07530438306413058,
+    0.002902797785247549,
+    0.006176082167989751,
+    -0.0009562481550185543,
+    -0.019064992060975405,
+    0.009370498617529779
+  ],
+  "rankIC": 0.2571428571428572,
+  "baselineRankIC": -0.8285714285714287,
+  "top": "AAPL",
+  "bottom": "XOM",
+  "topMinusBottomLogReturn": 0.025241074228965155,
+  "trainingDateGroups": 901,
+  "latestTrainingLabel": 1789567200.0,
+  "meaning": "unconstrained ranking scores, not prices or probabilities; six-asset pilot, no trading-edge claim",
+  "seconds": 1.2364993999945
+}

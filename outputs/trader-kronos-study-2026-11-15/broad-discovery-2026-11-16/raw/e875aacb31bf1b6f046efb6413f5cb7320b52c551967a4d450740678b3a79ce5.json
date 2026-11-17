@@ -1,0 +1,17 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "439aa0b569b4cf791dc090fbdb4a31b2d19ce2a087ba73d93c3d03adaf502b5e",
+  "candidate": "logistic-breakout-candle-pooled",
+  "tf": "1Week",
+  "symbol": "AAPL",
+  "window": "1Week-04",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "failed",
+  "stage": "A",
+  "cutoff": "2024-12-13T20:00:00-05:00",
+  "reason": "ValueError: insufficient_training_origins:19<80",
+  "traceback": "Traceback (most recent call last):\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery.py\", line 317, in evaluate\n    commontraining=train_set({**candidate,'policy':'single','inputs':'returns'},query,h)\n                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery.py\", line 261, in train_set\n    if len(kept)<80: raise ValueError(f'insufficient_training_origins:{len(kept)}<80')\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nValueError: insufficient_training_origins:19<80\n",
+  "seconds": 0.035290999992867
+}

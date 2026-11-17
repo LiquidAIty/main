@@ -1,0 +1,56 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "fff7755e073db76632b8fafed4ca96bd7ef48d8eaebd2ec8def8e5a65a5e9cea",
+  "candidate": "empirical-quantiles-returns-single",
+  "tf": "1Week",
+  "symbol": "SPY",
+  "window": "1Week-01",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-08-30T20:00:00-04:00",
+  "prediction": [
+    -0.06032961015609618,
+    0.014643946072679787,
+    0.06103645815071196
+  ],
+  "actual": 0.016480722867579862,
+  "baseline": [
+    -0.06032961015609618,
+    0.014643946072679787,
+    0.06103645815071196
+  ],
+  "loss": 0.004351665076043617,
+  "baselineLoss": 0.004351665076043617,
+  "policyMatchedBaseline": [
+    -0.06032961015609618,
+    0.014643946072679787,
+    0.06103645815071196
+  ],
+  "task": "quantiles",
+  "method": "empirical",
+  "inputs": "returns",
+  "policy": "single",
+  "trainingCount": 145,
+  "latestTrainingTarget": 1725062400.0,
+  "labelEnd": 1728086400.0,
+  "targetTimestamps": [
+    "2024-09-02T04:00:00+00:00",
+    "2024-09-09T04:00:00+00:00",
+    "2024-09-16T04:00:00+00:00",
+    "2024-09-23T04:00:00+00:00",
+    "2024-09-30T04:00:00+00:00"
+  ],
+  "origin": 563.57,
+  "sigma": 0.016802728118720304,
+  "threshold": 0.00939301057022644,
+  "momentum": 0.034708312349030455,
+  "detail": {
+    "implementation": "numpy empirical past-target quantiles"
+  },
+  "warnings": [],
+  "processRssMiB": 245.3046875,
+  "seconds": 0.011169200006406754
+}

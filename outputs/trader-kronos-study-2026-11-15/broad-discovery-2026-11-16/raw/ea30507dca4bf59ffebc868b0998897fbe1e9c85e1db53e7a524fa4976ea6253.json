@@ -1,0 +1,166 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "9dbf97944e37fdf5e1cc06e5c7ca312d362bc204e894f6b0960e2908b99f6a6e",
+  "candidate": "analogue-quantiles-shape-single",
+  "tf": "1Hour",
+  "symbol": "SPY",
+  "window": "1Hour-01",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2026-09-16T14:00:00+00:00",
+  "prediction": [
+    -0.009078876289523667,
+    0.0018992226815786571,
+    0.015870231779750464
+  ],
+  "actual": 0.002902797785247549,
+  "baseline": [
+    -0.011725427470315476,
+    0.0012314701733063787,
+    0.01568551973195318
+  ],
+  "loss": 0.0009988994529206196,
+  "baselineLoss": 0.0011922528420658168,
+  "policyMatchedBaseline": [
+    -0.011725427470315476,
+    0.0012314701733063787,
+    0.01568551973195318
+  ],
+  "task": "quantiles",
+  "method": "analogue",
+  "inputs": "shape",
+  "policy": "single",
+  "trainingCount": 901,
+  "latestTrainingTarget": 1789567200.0,
+  "labelEnd": 1789671600.0,
+  "targetTimestamps": [
+    "2026-09-16T14:00:00+00:00",
+    "2026-09-16T15:00:00+00:00",
+    "2026-09-16T16:00:00+00:00",
+    "2026-09-16T17:00:00+00:00",
+    "2026-09-16T18:00:00+00:00",
+    "2026-09-16T19:00:00+00:00",
+    "2026-09-17T13:00:00+00:00",
+    "2026-09-17T14:00:00+00:00",
+    "2026-09-17T15:00:00+00:00",
+    "2026-09-17T16:00:00+00:00",
+    "2026-09-17T17:00:00+00:00",
+    "2026-09-17T18:00:00+00:00"
+  ],
+  "origin": 760.23,
+  "sigma": 0.002601686166637753,
+  "threshold": 0.0022531263129828482,
+  "momentum": -0.0020105263705839393,
+  "detail": {
+    "implementation": "scipy cdist past-only kNN",
+    "donors": [
+      {
+        "symbol": "SPY",
+        "origin": 1788966000.0,
+        "labelEnd": 1789070400.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1773673200.0,
+        "labelEnd": 1773777600.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1788361200.0,
+        "labelEnd": 1788465600.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1782396000.0,
+        "labelEnd": 1782500400.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1774274400.0,
+        "labelEnd": 1774378800.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1783605600.0,
+        "labelEnd": 1783710000.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1781193600.0,
+        "labelEnd": 1781532000.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1777561200.0,
+        "labelEnd": 1777665600.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1776870000.0,
+        "labelEnd": 1776974400.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1779289200.0,
+        "labelEnd": 1779393600.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1780603200.0,
+        "labelEnd": 1780941600.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1781809200.0,
+        "labelEnd": 1782234000.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1787072400.0,
+        "labelEnd": 1787238000.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1787598000.0,
+        "labelEnd": 1787763600.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1784134800.0,
+        "labelEnd": 1784300400.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1774972800.0,
+        "labelEnd": 1775138400.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1785506400.0,
+        "labelEnd": 1785783600.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1784563200.0,
+        "labelEnd": 1784728800.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1786129200.0,
+        "labelEnd": 1786467600.0
+      },
+      {
+        "symbol": "SPY",
+        "origin": 1778007600.0,
+        "labelEnd": 1778173200.0
+      }
+    ],
+    "queryPatternStart": 1789142400.0
+  },
+  "warnings": [],
+  "processRssMiB": 226.453125,
+  "seconds": 0.10317940000095405
+}

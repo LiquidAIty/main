@@ -18,7 +18,6 @@ vi.mock('./hermesHost', () => ({
 import {
   configureHermesBotRoster,
   configureHermesProfile,
-  connectHermesApplicationTools,
   createHermesProfile,
   createHermesSkill,
   loadHermesProfile,
@@ -33,7 +32,7 @@ describe('Hermes profile skill binding', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     config = {
-      mcp_servers: { liquidaity: { headers: { Authorization: 'Bearer ${MCP_LIQUIDAITY_API_KEY}' } } },
+      mcp_servers: { liquidaity: { headers: { Authorization: 'Bearer ${EXISTING_HERMES_MCP_SECRET}' } } },
       skills: { auto_load: ['research'] },
       memory: {
         provider: 'holographic',
@@ -419,73 +418,15 @@ describe('Hermes profile skill binding', () => {
     expect(host.applicationFetch).not.toHaveBeenCalled();
   });
 
-  function mockSetup(profile = 'trading') {
-    const receipt = { ok: true, cardId: 'trading-card', cardRevisionId: 'revision', profile,
-      serverName: 'liquidaity', url: 'http://127.0.0.1:8765/mcp',
-      bearerToken: 'test-card-token', tools: ['trading.get_state'] };
-    host.applicationFetch.mockImplementation(async (path: string) => new Response(JSON.stringify(
-      path.endsWith('/app-tools') ? receipt : {
-        deck: { nodes: [{ id: 'trading-card', _cardRevisionId: 'revision', runtime: { profile: 'trading' } }] },
-      }), { status: 200 }));
-    return receipt;
-  }
-
-  const setupInput = { projectId: 'p', deckId: 'd', cardId: 'trading-card', profile: 'trading' };
-
-  it('connects only on an explicit action through owned Card and native Hermes credential APIs', async () => {
-    servers = [];
-    delete config.mcp_servers;
-    const receipt = mockSetup();
-    const result = await connectHermesApplicationTools(setupInput);
-    expect(host.applicationFetch).toHaveBeenCalledWith('/api/projects/p/decks/d/cards/trading-card/app-tools', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ expectedCardRevisionId: 'revision' }),
-    });
-    expect(host.fetchJSON).toHaveBeenCalledWith('/api/env?profile=trading', expect.objectContaining({
-      body: JSON.stringify({ key: 'MCP_LIQUIDAITY_API_KEY', value: receipt.bearerToken }),
-    }));
-    expect(JSON.stringify(config)).not.toContain(receipt.bearerToken);
-    expect(config.mcp_servers.liquidaity.headers).toEqual({
-      Authorization: 'Bearer ${MCP_LIQUIDAITY_API_KEY}', 'X-LiquidAIty-Hermes-Profile': 'trading',
-    });
-    expect(host.request).toHaveBeenCalledWith('trading', 'mcp.servers.test', { name: 'liquidaity' });
-    expect(result.applicationConnectionConfigured).toBe(true);
-    expect(result.applicationTools).toEqual(['trading.get_state']);
-  });
-
-  it('rejects a credential for another profile before writing any secret', async () => {
-    mockSetup('main');
-    await expect(connectHermesApplicationTools(setupInput)).rejects.toThrow('mismatched saved identity');
+  it('preserves Hermes-owned authentication and Bot Mode without issuing profile credentials', async () => {
+    const headers = structuredClone(config.mcp_servers.liquidaity.headers);
+    await loadHermesProfile('trading');
+    await configureHermesBotRoster('trading', ['research']);
+    expect(host.request).toHaveBeenCalledWith('trading', 'profiles.configure', { name: 'trading', bot_mode_roster: ['research'] });
+    expect(config.mcp_servers.liquidaity.headers).toEqual(headers);
+    expect(host.applicationFetch).not.toHaveBeenCalled();
     expect(host.fetchJSON.mock.calls.some(([path]) => path.startsWith('/api/env'))).toBe(false);
-  });
-
-  it('verifies saved header references rather than mistaking effective env expansion for a failed save', async () => {
-    mockSetup();
-    const original = host.fetchJSON.getMockImplementation()!;
-    host.fetchJSON.mockImplementation(async (path: string, init?: RequestInit) => {
-      const result = await original(path, init);
-      if (path.startsWith('/api/config') && !init?.method && !path.includes('include_defaults=false')) {
-        const effective = structuredClone(result);
-        if (effective.mcp_servers?.liquidaity?.headers) {
-          effective.mcp_servers.liquidaity.headers.Authorization = 'Bearer resolved-test-credential';
-        }
-        return effective;
-      }
-      return result;
-    });
-    const result = await connectHermesApplicationTools(setupInput);
-    expect(host.fetchJSON).toHaveBeenCalledWith('/api/config?profile=trading&include_defaults=false');
-    expect(host.request).toHaveBeenCalledWith('trading', 'mcp.servers.test', { name: 'liquidaity' });
-    expect(result.applicationConnectionConfigured).toBe(true);
-    expect(JSON.stringify(result)).not.toContain('resolved-test-credential');
-  });
-
-  it('does not report a failed native probe as a working connection', async () => {
-    mockSetup();
-    const original = host.request.getMockImplementation()!;
-    host.request.mockImplementation(async (...args) => args[1] === 'mcp.servers.test'
-      ? { ok: false, error: 'unauthorized' } : original(...args));
-    await expect(connectHermesApplicationTools(setupInput)).rejects.toThrow('tool-access test failed');
+    expect(host.request.mock.calls.some(([, method]) => method === 'mcp.servers.test')).toBe(false);
   });
 
   it('clears an existing connection selection without removing its credentials or re-enabling it', async () => {
@@ -497,7 +438,7 @@ describe('Hermes profile skill binding', () => {
     expect(profile.applicationTools).toEqual([]);
     expect(config.mcp_servers.liquidaity).toMatchObject({
       url: 'http://127.0.0.1:8765/mcp',
-      headers: { Authorization: 'Bearer ${MCP_LIQUIDAITY_API_KEY}' },
+      headers: { Authorization: 'Bearer ${EXISTING_HERMES_MCP_SECRET}' },
       tools: { include: [] },
     });
   });

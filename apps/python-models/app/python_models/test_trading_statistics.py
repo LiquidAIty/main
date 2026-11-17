@@ -14,6 +14,24 @@ import pytest
 from app.python_models import trading_statistics as stats
 
 
+def test_price_errors_preserve_terminal_direction_and_flat_baseline():
+    metrics = stats.price_prediction_metrics([12., 14.], [11., 15.], 10.)
+    assert metrics['priceMae'] == 1 and metrics['terminalReturnError'] == pytest.approx(10)
+    assert metrics['terminalDirectionCorrect'] is True
+    flat = stats.price_prediction_metrics([10., 10.], [11., 15.], 10.)
+    assert flat['priceMae'] == 3 and flat['terminalDirectionCorrect'] is False
+
+
+def test_garch_accepts_600_returns_without_changing_variance_recursion(monkeypatch):
+    fit = {'mean': 0., 'omega': .1, 'alpha': .1, 'beta': .8,
+        'lastVariance': 1., 'lastResidual': 1., 'iterations': 3, 'negativeLogLikelihood': 2.}
+    monkeypatch.setattr(stats, '_fit_garch', lambda values: fit)
+    history = [{'timestamp': str(i), 'close': 100. + i / 100} for i in range(601)]
+    result = stats.volatility_comparison(history, 13, '15Min')
+    assert result['observations'] == 600 and result['inputCloses'] == 601
+    assert result['varianceForecast'] == stats._variance_forecast(fit, 13)
+
+
 def test_variance_recursion_uses_squared_residual_and_then_expected_variance():
     fit = {'omega': 1., 'alpha': .1, 'beta': .8, 'lastVariance': 4., 'lastResidual': 2.}
     assert stats._variance_forecast(fit, 3) == pytest.approx([4.6, 5.14, 5.626])
@@ -39,6 +57,36 @@ def test_garch_held_out_fit_does_not_receive_future_observations(monkeypatch):
 def test_garch_has_no_fabricated_result_for_short_or_constant_history():
     assert stats.volatility_comparison([{'close': 100.}] * 100, 5, '1Day')['status'] == 'unavailable'
     assert stats.volatility_comparison([{'close': 100.}] * 128, 5, '1Day')['status'] == 'unavailable'
+
+
+def test_garch_shadow_uses_each_steps_variance_without_accumulation_and_kronos_only_as_display_center():
+    result = stats._garch_price_shadow({'timestamp': 'origin', 'close': 100.}, ['first', 'second'], [4., 9.], [110., 90.])
+    assert result['status'] == 'available'
+    assert result['mode'] == 'per_step'
+    first, second = result['points']
+    assert first['center'] == 110.
+    assert first['low'] == pytest.approx(110 * np.exp(-.02))
+    assert first['high'] == pytest.approx(110 * np.exp(.02))
+    assert second['volatilityPercentPerBar'] == 3.
+    assert second['low'] == pytest.approx(90 * np.exp(-.03))
+    assert second['high'] == pytest.approx(90 * np.exp(.03))
+    assert 'reference' not in second
+    assert second['timestamp'] == 'second'
+    assert 'cumulativeVolatilityPercent' not in second
+
+
+def test_per_step_shadows_can_shrink_and_constant_variance_does_not_expand_them():
+    origin = {'timestamp': 'origin', 'close': 100.}
+    points = stats._garch_price_shadow(origin, ['a', 'b', 'c'], [9., 4., 4.], [100.] * 3)['points']
+    assert points[1]['high'] < points[0]['high']
+    assert points[1]['low'] > points[0]['low']
+    assert points[2]['high'] == points[1]['high'] and points[2]['low'] == points[1]['low']
+
+
+@pytest.mark.parametrize('variances,timestamps', [([float('nan')], ['x']), ([-1.], ['x']),
+    ([1e18], ['x']), ([1.], [])])
+def test_garch_shadow_refuses_nonfinite_or_misaligned_values(variances, timestamps):
+    assert stats._garch_price_shadow({'timestamp': 'origin', 'close': 100.}, timestamps, variances, [100.])['status'] == 'unavailable'
 
 
 def test_portfolio_calculation_survives_failed_optional_assessment_store(monkeypatch):

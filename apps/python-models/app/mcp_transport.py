@@ -3,7 +3,7 @@
 # Entity: MCP Host
 # Relationship: This file owns the MCP host's stdio and Streamable HTTP lifecycles, readiness endpoints, request context, transport security, and provider cleanup.
 # Entity: Authentication
-# Relationship: Resolves the existing signed MCP credential without OAuth discovery, timed expiry, or host/origin restrictions.
+# Relationship: Enforces stack credentials and the established public OAuth resource contract before MCP dispatch.
 # Entity: Tool Catalog
 # Relationship: This file initializes the canonical tool catalog before accepting requests and exposes catalog health and readiness without rebuilding the catalog per client.
 # Entity: Card Profiles
@@ -174,6 +174,10 @@ async def run_streamable_http(
 
     from mcp.server.auth.middleware.auth_context import AuthContextMiddleware
     from mcp.server.auth.middleware.bearer_auth import BearerAuthBackend
+    from mcp.server.auth.routes import create_protected_resource_routes
+    from pydantic import AnyHttpUrl
+
+    public_auth = mcp_auth.oauth_config()
 
     session_manager = StreamableHTTPSessionManager(
         app=server,
@@ -189,6 +193,12 @@ async def run_streamable_http(
             await PlainTextResponse("not_found", status_code=404)(scope, receive, send)
             return
         if not mcp_auth.access_token_available():
+            if mcp_auth.OAUTH_ENFORCED:
+                metadata_url = public_auth.resource_url.removesuffix('/mcp') + '/.well-known/oauth-protected-resource/mcp'
+                await JSONResponse({"error": "invalid_token"}, status_code=401, headers={
+                    "WWW-Authenticate": f'Bearer resource_metadata="{metadata_url}", scope="{public_auth.required_scope}"',
+                })(scope, receive, send)
+                return
             await JSONResponse({"error": "mcp_credential_required"}, status_code=403)(scope, receive, send)
             return
         await session_manager.handle_request(scope, receive, send)
@@ -259,9 +269,15 @@ async def run_streamable_http(
 
     credential_endpoint = AuthenticationMiddleware(
         AuthContextMiddleware(endpoint),
-        backend=BearerAuthBackend(mcp_auth.McpTokenVerifier()),
+        backend=BearerAuthBackend(mcp_auth.McpTokenVerifier(public_auth)),
     )
-    routes = [*health_routes, Mount("/", app=credential_endpoint)]
+    resource_routes = create_protected_resource_routes(
+        resource_url=AnyHttpUrl(public_auth.resource_url),
+        authorization_servers=[AnyHttpUrl(public_auth.issuer_url)],
+        scopes_supported=list(mcp_auth.OAUTH_SCOPES),
+        resource_name=public_name,
+    ) if mcp_auth.OAUTH_ENFORCED else []
+    routes = [*health_routes, *resource_routes, Mount("/", app=credential_endpoint)]
     http_app = _SafeRequestTraceMiddleware(_CardProfileContextMiddleware(
         Starlette(routes=routes, lifespan=lifespan)
     ))

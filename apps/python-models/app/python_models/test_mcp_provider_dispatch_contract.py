@@ -131,7 +131,7 @@ def test_card_runtime_uses_only_backend_resolved_saved_grants(monkeypatch):
     assert mcp_request_dispatch.request_tool_is_allowed("trading.accept_assignment") is False
 
 
-def test_card_runtime_bearer_requires_exact_saved_card_context(monkeypatch):
+def test_shared_project_bearer_requires_exact_saved_card_context(monkeypatch):
     import jwt
 
     secret = "s" * 32
@@ -149,14 +149,14 @@ def test_card_runtime_bearer_requires_exact_saved_card_context(monkeypatch):
         mcp_auth, "_resolve_internal_card_context_sync", lambda principal: context,
     )
     principal = {
-        "kind": "card-runtime", "ownerUserId": "owner-one",
-        "projectId": "project-one", "deckId": "deck_builder", "profile": "trading",
+        "kind": "project-runtime", "ownerUserId": "owner-one",
+        "projectId": "project-one", "deckId": "deck_builder",
     }
     now = int(__import__("time").time())
     token = jwt.encode({
         "iss": mcp_auth.INTERNAL_MCP_ISSUER,
         "aud": mcp_auth.INTERNAL_MCP_AUDIENCE,
-        "sub": "card-runtime",
+        "sub": "project-runtime",
         "iat": now,
         "scope": "liquidaity.main",
         "principal": principal,
@@ -168,7 +168,8 @@ def test_card_runtime_bearer_requires_exact_saved_card_context(monkeypatch):
     finally:
         mcp_auth.reset_requested_card_profile(profile_context)
     assert verified is not None
-    assert verified.claims["internal"] == principal
+    assert verified.claims["principal"] == principal
+    assert verified.claims["internal"] == {**principal, "kind": "card-runtime", "profile": "trading"}
     assert verified.claims["project"] == context
     monkeypatch.setattr(
         mcp_auth, "_resolve_internal_card_context_sync", lambda principal: None,

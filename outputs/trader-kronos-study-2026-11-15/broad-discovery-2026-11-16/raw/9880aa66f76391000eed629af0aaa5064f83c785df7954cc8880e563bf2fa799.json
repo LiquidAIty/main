@@ -1,0 +1,68 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "86aa049f82e2a12fd5fb1d403213dc924eb5f546052ea0bc48d84c2ede9eb436",
+  "candidate": "logistic-time_event-candle-pooled",
+  "tf": "1Week",
+  "symbol": "JPM",
+  "window": "1Week-09",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2025-06-06T20:00:00-04:00",
+  "prediction": [
+    0.9336185659747728,
+    0.8515568946785419,
+    0.7531836272894723,
+    0.6399064871503474,
+    0.516084880126073
+  ],
+  "actual": 4,
+  "baseline": [
+    0.9351351351351351,
+    0.827027027027027,
+    0.7243243243243244,
+    0.5675675675675675,
+    0.5027027027027027
+  ],
+  "loss": 0.1526368175861092,
+  "baselineLoss": 0.13699342585829072,
+  "policyMatchedBaseline": [
+    0.9493554327808471,
+    0.850828729281768,
+    0.7421731123388582,
+    0.6353591160220995,
+    0.5386740331491713
+  ],
+  "task": "time_event",
+  "method": "logistic",
+  "inputs": "candle",
+  "policy": "pooled",
+  "trainingCount": 1086,
+  "latestTrainingTarget": 1749254400.0,
+  "labelEnd": 1752278400.0,
+  "targetTimestamps": [
+    "2025-06-09T04:00:00+00:00",
+    "2025-06-16T04:00:00+00:00",
+    "2025-06-23T04:00:00+00:00",
+    "2025-06-30T04:00:00+00:00",
+    "2025-07-07T04:00:00+00:00"
+  ],
+  "origin": 265.75,
+  "sigma": 0.03992972376403378,
+  "threshold": 0.022321394164792077,
+  "momentum": 0.05106556372263232,
+  "detail": {
+    "implementation": "sklearn LogisticRegression discrete-time hazard",
+    "trainingRows": 1086,
+    "features": 20,
+    "seed": 443,
+    "probabilityCalibration": "none",
+    "atRiskTrainingRows": 4537,
+    "fitReused": true
+  },
+  "warnings": [],
+  "processRssMiB": 337.921875,
+  "seconds": 0.2857623000018066
+}

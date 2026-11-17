@@ -1,0 +1,17 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "e592b1c1b626d49a3da54daf0f58b53e66797129bd956f9c72e68930337fe353",
+  "candidate": "ridge-return-returns-single",
+  "tf": "2Hour",
+  "symbol": "JNJ",
+  "window": "2Hour-07",
+  "h": 12,
+  "seed": 443,
+  "ablation": null,
+  "status": "failed",
+  "stage": "A",
+  "cutoff": "2026-09-16T20:00:00+00:00",
+  "reason": "ImportError: DLL load failed while importing lib: An Application Control policy has blocked this file.",
+  "traceback": "Traceback (most recent call last):\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery.py\", line 309, in evaluate\n    warnings.simplefilter('always');prediction,detail=module.predict(candidate,training,safequery,h,seed,ablation,CONTROL,asof)\n                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery-models.py\", line 281, in predict\n    return supervised(c,training,q,h,seed,ablation)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery-models.py\", line 63, in supervised\n    from sklearn.linear_model import Ridge,ElasticNet,LogisticRegression,QuantileRegressor\n  File \"C:\\Projects\\LiquidAIty\\main\\outputs\\trader-kronos-study-2026-11-15\\broad-discovery-2026-11-16\\.venv\\Lib\\site-packages\\sklearn\\__init__.py\", line 73, in <module>\n    from .base import clone  # noqa: E402\n    ^^^^^^^^^^^^^^^^^^^^^^^\nImportError: DLL load failed while importing lib: An Application Control policy has blocked this file.\n",
+  "seconds": 0.75793039999553
+}

@@ -1,0 +1,297 @@
+{
+  "studyId": "trader-kronos-study-2026-11-15",
+  "asOf": "2026-11-14T01:00:00Z",
+  "symbols": [
+    "RDW",
+    "SPY",
+    "AAPL",
+    "JPM",
+    "XOM",
+    "JNJ"
+  ],
+  "timeframes": [
+    "1Hour",
+    "2Hour",
+    "4Hour",
+    "1Day",
+    "1Week"
+  ],
+  "checkpoint": {
+    "mini": [
+      "NeoQuasar/Kronos-mini",
+      "f4e68697d9d5aed55cef5c96aabc3376bcad9f81",
+      "NeoQuasar/Kronos-Tokenizer-2k",
+      "26966d0035065a0cae0ebad7af8ece35bc1fb51c"
+    ],
+    "small": [
+      "NeoQuasar/Kronos-small",
+      "901c26c1332695a2a8f243eb2f37243a37bea320",
+      "NeoQuasar/Kronos-Tokenizer-base",
+      "0e0117387f39004a9016484a186a908917e22426"
+    ]
+  },
+  "productionRule": "terminal_wick_trend_v2",
+  "workingWeeklyRecord": "caff4da9-b1db-4808-981d-9749a2c931e8",
+  "weeklySettings": {
+    "historyLimit": 48,
+    "sampleCount": 16,
+    "temperature": 0.5,
+    "topP": 0.75,
+    "topK": 0,
+    "seed": 443,
+    "modelVariant": "mini",
+    "garchReturns": 200
+  },
+  "settings": {
+    "1Hour": {
+      "history_limit": 80,
+      "horizon": 12,
+      "temperature": 0.6,
+      "top_p": 0.9,
+      "sample_count": 10,
+      "top_k": 0,
+      "seed": 443,
+      "model_variant": "small"
+    },
+    "2Hour": {
+      "history_limit": 60,
+      "horizon": 12,
+      "temperature": 0.6,
+      "top_p": 0.9,
+      "sample_count": 10,
+      "top_k": 0,
+      "seed": 443,
+      "model_variant": "small"
+    },
+    "4Hour": {
+      "history_limit": 90,
+      "horizon": 18,
+      "temperature": 0.6,
+      "top_p": 0.9,
+      "sample_count": 10,
+      "top_k": 0,
+      "seed": 443,
+      "model_variant": "small"
+    },
+    "1Day": {
+      "history_limit": 40,
+      "horizon": 12,
+      "temperature": 0.6,
+      "top_p": 0.9,
+      "sample_count": 10,
+      "top_k": 0,
+      "seed": 443,
+      "model_variant": "small"
+    },
+    "1Week": {
+      "history_limit": 48,
+      "horizon": 5,
+      "temperature": 0.5,
+      "top_p": 0.75,
+      "sample_count": 16,
+      "top_k": 0,
+      "seed": 443,
+      "model_variant": "small"
+    }
+  },
+  "seeds": [
+    443,
+    444,
+    445,
+    446,
+    447
+  ],
+  "modelThreads": 4,
+  "contextBounds": [
+    16,
+    400
+  ],
+  "temperatureBounds": [
+    0.3,
+    1.5
+  ],
+  "topPBounds": [
+    0.5,
+    1.0
+  ],
+  "topKValues": [
+    0,
+    1,
+    2,
+    5,
+    10,
+    50
+  ],
+  "sampleCounts": [
+    1,
+    4,
+    8,
+    10,
+    16
+  ],
+  "mixedBudgetPerTimeframe": 64,
+  "refinementBudgetPerTimeframe": 0,
+  "parameterBudgetNote": "Two endpoint OFAT probes per factor plus active top-k modes; 32 seeded mixed configurations per RDW/SPY/timeframe. No outcome-driven budget extension.",
+  "modelPolicy": "Small primary; mini paired fixed-settings control on RDW/SPY. Weekly settings custom. No normal Forecast-click retries in this study.",
+  "protection": {
+    "outputs\\trader-input-sensitivity-2026-11-15\\datasets.json": "9ceb2ec6ab8b7e599897adef76cbed12ab1da6e8942ffb78080ce0850162335d",
+    "outputs\\trader-input-sensitivity-2026-11-15\\design.json": "342d8ee8909b8e9691db80c20aa57800a5f20aaaab8fa46f1daaf307e018b26e",
+    "outputs\\trader-input-sensitivity-2026-11-15\\garch-benchmark.json": "079ef5ffa034d8ebd67d8fa8a773814cbc661eadccf56a854d626b4f968fe6f6",
+    "outputs\\trader-input-sensitivity-2026-11-15\\results.jsonl": "4c9e2db9ebe641acc38864d9b6da160dd566ac50535e56cb951450ea81eb3262",
+    "outputs\\trader-input-sensitivity-2026-11-15\\summary.json": "ec27d233484f9a9bdceb35ee7dc11343100d20754dda9c017f709c262237109c",
+    "outputs\\trader-input-sensitivity-2026-11-15\\upstream-parity.json": "b02f40f3a918728dfdef65d6b6b4839d660389f916290a331c9aae20f4392766",
+    "outputs\\trader-input-sensitivity-2026-11-15\\direction-transfer\\datasets.json": "9ceb2ec6ab8b7e599897adef76cbed12ab1da6e8942ffb78080ce0850162335d",
+    "outputs\\trader-input-sensitivity-2026-11-15\\direction-transfer\\design.json": "474b139604a836c603f0395652d970557a58ef4eda596c8a6120eb1dbd216b5c",
+    "outputs\\trader-input-sensitivity-2026-11-15\\direction-transfer\\results.jsonl": "fc04b4a6e427bfaf00f3a537d6122627fa80e0904d28ed4b2b6bf4c343ee71bd",
+    "outputs\\trader-input-sensitivity-2026-11-15\\direction-transfer\\summary.json": "fa44f110674fe3cd7854d7fb137d45cf4aba4089e1f25642886d8accd698ba38",
+    "outputs\\01a1a895-17eb-70f2-aaa7-825737e1b728\\lumibot-dependency-plan.json": "d6caa0d4b17c03561ec56509d84f06c39ed300f6112407d4c059b8013c2aa01e",
+    "outputs\\01a1a895-17eb-70f2-aaa7-825737e1b728\\round2\\datasets.json": "1aa0a089b64ab49191bcc6a3a7107c9aad324afb43097a2ec51f9f2366bef6de",
+    "outputs\\01a1a895-17eb-70f2-aaa7-825737e1b728\\round2\\predictions.jsonl": "7eabd2e58ddf388348289651a7b3b301f64ba95ea3023ec28cb65202165a7814",
+    "outputs\\01a1a895-17eb-70f2-aaa7-825737e1b728\\round2\\summary.json": "7cacb9d2d9568af78fefbdaabeeb53e8da32162aa67ce90fb72a2be04843918a",
+    "outputs\\01a1a895-17eb-70f2-aaa7-825737e1b728\\round2\\trials.jsonl": "76ff231b471336db69cb89747a2679ede5c933f3b71178378d85d570220023fc",
+    "outputs\\01a1a895-17eb-70f2-aaa7-825737e1b728\\round2\\verification.json": "f22924033b24e8d817569abfe6a8bc5c1ad3b8064577a336096fd9f5cfd79435",
+    "outputs\\01a1a895-17eb-70f2-aaa7-825737e1b728\\Kronos_Cross_Market_Study.xlsx": "e5433fafbec7dcbea13e718e0324c63df69c62bc533b256b4da21f3d4cd43bca",
+    "outputs\\01a1a895-17eb-70f2-aaa7-825737e1b728\\Kronos_Settings_Study.xlsx": "0bd7b1970118e3a09e403b3a35c3e60d3b1f0ab770f23aa1872cc1dfe1ac73ab"
+  },
+  "protectedRecords": {
+    "c974b24d-fb54-4175-9a86-869d14c0995b": "2f7785c39f77cc681fa024ea3b1bcb573eb2c885abaa493590c5113a771d6ee9",
+    "2a830b21-ea69-454f-a19e-35808b61b3cc": "864fe9b9a3981e16de417716c9986b62c4ff3aa1125e5ff0177b69d9c0100abb",
+    "595fa2fe-9a01-43b2-bf86-bb7292251bd2": "d453a11188b5e689bcd62e72fc652a60debc22994827c16f40965deb9d4aa285",
+    "b55979e3-6931-4fac-88a3-fad284f768cb": "d74c986c9479e9a52c50be8fd367aa16cb620148b474959318676e61428620f0",
+    "d31d7772-e008-4562-8be0-6a484724cd67": "e6b048fb6650ee51786e6198baa904e9e2f85f5ec59442d733faf3a37f0c769d",
+    "6ceae69e-2b83-42d4-b40d-2f94c9ebf9c0": "5678fb363e59d81dab47b44265340f1b228f9a0221ff8a34619f8e87a3c56629",
+    "6c1327a1-361f-4c7c-a67c-35f10c907953": "26a670f9b74171d5b8dbd4ee13bf6a6b78e184a915c89e9d2274ddbb8c62138f",
+    "d6598ecb-b298-4a52-8d6c-95cc3a5f4975": "6e09c2765b198d57369924493c920483a789c1dfff13b20c77ca518304d7ae0d",
+    "4405fb19-3630-427e-a5c3-119050c8f13f": "c365d10c549aaab96f151d9b33fce13d4271d1f4cc96334a01618c21daf23492",
+    "7a8b537a-ea6b-4053-810a-de6553c4ee4d": "18610bc83dd678709aa439bda590e4f5a28148b789eefd6e5ceb9f144afd7b4e",
+    "0a78a7be-fde3-4f78-8ea5-7000cb7b8872": "286143c77dd645a723c80a0f274a799defb34c239f92aaba5ebd1c35bcae1953",
+    "a821fc5d-d6e7-418c-adb1-82e7c7451009": "194f31f46dbacf4f1214831fa0d60a6148416b3d2108758a5845148350463082",
+    "030a5415-e7d0-4a16-9585-131c6b51d93a": "3cfd38e71449df57837187852a562d69db4bbc29bb59d4554d5cac126ca45928",
+    "6ef73383-aa64-4de6-869e-f6c6580a0dbe": "6e2400e85adab5bbd7f367132000aa06d294f74264851098fd5c7bc7e4cbbbd0",
+    "602b085a-7562-47ef-8b52-4653a22732d7": "7d7d07b3bb3a0d7fc4c0c8733cafd621ac9ede2b4d8ce62c0be5d8a28ebae5cf",
+    "996a66b5-bdad-43df-94db-39ed4300afe3": "4fac98f0316836b099543f4f7e7c236022a5eec740a598d898bda36e26358c10",
+    "1e73c139-d06d-48b2-ae77-ce5991592e7f": "bdd80d71fd72560c4853bffca70dbe4b786abe681d31825ae47278cce5d30f7c",
+    "449df9a6-d2a8-4d05-a7b1-96af1b07fac3": "9e1eaf0b166df8506f4b95817972dd66590cc32df19971d0367f95c44e82b16d",
+    "292ef9d4-11ce-4436-b53e-3cf1d2d09262": "f8a4cb756c8bea6a27c2505a1db2e6ba74b7fcf21d0a94c3c237213ad400f021",
+    "b856871b-89c6-470d-9a39-91bdbc25a9b9": "9e71dd8fcfcf2cf9b5abb3cc3fad0a98add99c7076241beb4567c3c2a5502796",
+    "2a506f7c-ccc9-418f-932e-40f5c69da75d": "ddb6dd0b440247e8a8c537bb6e4e04b4a83be443a1c4dceb74d2d09fa864da57",
+    "85b69bc3-b234-49c1-9e55-d7cb730f171b": "e7aa6e917cbe9d7841c4656fab9f1ad2cba83c84121044bcf8675946710d917b",
+    "6e7d0239-9660-4f36-a58d-f5c64fc199da": "951aafb5efafdb07fd8e04412fd1b8b956d1de66f797d495a27df5a635483632",
+    "2b922278-2942-4d12-8f46-3ea962883634": "cb62759b4bd6746116e5044bf5c9e4f8b745af82e6966ad9efca4a39babba497",
+    "01cc87c3-2108-4c8f-8db4-d0f844a60b1e": "2771c9f24b41a35b6619a4884c018f2cbfdf2d772cfb4cacb95cf56b6c7a41e1",
+    "57234ab9-7872-4a32-99a9-5ccfc5449e50": "93fecbdbeb1e4599f24a78fe15a8b99f3f717baa97ebf9b31dcbaa595e809f0e",
+    "85cf10e6-d4fe-41e1-ae2b-6866624ea47b": "ad360df4ac3f446743583c7671b8521609933fc91ec939b0c1135b81d03fc413",
+    "dcb73b3d-fee6-4cb1-8ca2-d69c16499bc5": "ae0114705a050cbfbe0a62802bab3e43ea4bd41243eb86c48b6c6c80c57091d0",
+    "2a84bef9-a2d4-4197-ae31-2b7e4cb2dcf8": "e5014f90b9586e212d0cfac2e343171de66b3fc45780056c5362ac9ccb38f6fa",
+    "3e2ab612-0699-4470-9964-ed61be73d5e7": "511a44567d43143cf3b218c82c99f2f118287a8881b948c171678657e29643a6",
+    "fbb8d474-b0ea-4695-96d1-4cab77b381c6": "0cca5e56fce717d42d456814b764f0dd58c0b87aa068e40e302921435915baea",
+    "afc99e20-2d6c-4dad-aab0-7a402e4f2fc1": "61a06de6ff8d8ecf7734f184cd371f715bc4ef2097c208a78a164c0acaa41319",
+    "cb0d1569-4da1-47ea-a031-f71c8d9a8ca5": "f8faf86c283582c8f6ee769ddffa6f92b760cba6e46ff4f9d67f452c0d1302dd",
+    "f43aa144-04e9-4bd9-b4d4-657bf384971a": "8fc13c95033b3c328b42a265cbc54c7c41e9dad43f64b8f661532577f77d7356",
+    "7d217cd2-2730-4942-a7ed-f446ce0cc042": "a685a3129b97ee5ffaecec0fa1ca4d0cd519ccc9c38061c79b72f708dbe25cbd",
+    "9ddf899f-cf10-4017-819a-3170ba936f76": "e33ba6547826f5532a05c05b652249c53853de5a1cace0b5d31eff18c2aab637",
+    "3cad724c-7f2b-4ad0-b4c2-255229bd08c8": "7e02a37dd652e12dd46e592dfe5c323b1937341c69c22c6f8df9eb8800d55756",
+    "0b3f5445-3600-4039-b8a0-2be6957b2bf6": "07cbf49a18a987612cf4623ee695537efd78d3a298a8ed854ec91dcbce18a570",
+    "f4489fe8-d23c-466f-ae14-6bba452eb370": "7ec44b13e89d081bd29fd51e8e3c0e28ed9f3e73f2b31a74d27d2d08f43ac13d",
+    "77578f0a-7d04-437e-ba6a-2e952a3a0be3": "244fea3dbf08c4260da5aa997b1c6b5862d1f8e97dc75f46ea01b351e0de0884",
+    "2fbd4c85-5a9d-4339-af86-3bbbd1ff5347": "85a03f715f6191c21db6cacfc801445ea9bdbccd577a0330186d04cce4f4e4a8",
+    "e0f7a053-78a1-434a-af08-14517921130e": "cf4015c36ed0c2453852304e007b1c8e2bfa6129ada0727c06ce1fd2ce400601",
+    "e214add0-50fc-4596-95aa-4cf52d31ae4c": "1ccdf60efbb3e6b502bcaa64f44976e044716c5f0d22006da419703a30ccecbc",
+    "5ca95019-884b-4643-8a27-3583e0161acc": "a04a58ac82f92c0167199ccff4a2db6fc85466276b86f9346cc61616583314b9",
+    "692cea53-d112-4c18-b706-3035fa3f596f": "f48324bd58a0a2ca8e4ec8623a9b82a45972e8e7acb4da012a50e746b5f6adcb",
+    "b68de68c-1311-4e97-9fe2-ef31a4161644": "7d4a4246caa2d9f1cac4b087b38e7e61aae5fbf77783143180efe5beb7c1c251",
+    "6493c94b-2f4b-4ebe-a0c7-a6ced99bf88c": "3baf3ba82609dc7f3b834e79db1f986f2443ac3aeb50a2619bccb86f60cb0744",
+    "c1652e02-a6c3-483a-91e0-d0779089e154": "672d2a6e274c7e24232f12e698a8408d110098904a66dbb97a8b60a013d9d087",
+    "a386507a-8728-4515-b0f7-9b7cc0ca55be": "33903a5c9e3d0abed1f3c1263997b8c2af03f2bb3d3e39306d7feca95f4adfe6",
+    "ae7b5e8d-dadc-4611-8273-0aa8f85fc5e7": "52bc19490fc1fd2772d3d19a418d43e4647bb6c591cbc2255df1483f6c90c9e5",
+    "f200edd5-d39e-443d-8f7d-0d442b9a9de9": "69e3e8e168cdfd0d7140894c929ce0972af8221e18315c0cf4e02d72743983f7",
+    "54b438b6-d455-40c7-bba7-fb3de8fbaea0": "6325bcbd2b3d85e415705b9482c3b2a6ed6b1d23a601932697b3d96c03d0298f",
+    "fc3c349a-55b7-4364-aec0-9f2191aa228a": "a0148415096fd348c3f478e432ff7f4cc0638a6ce028051ddf3122d54fe77f0f",
+    "cea33691-aaed-4829-8317-3f0d635183e1": "eedf82edebb72344e9c3de407035c092ac6bb811a25a2df433a64049b9511f56",
+    "dd03c5e2-2c54-487d-b993-75c9ffbdb1a6": "688df6af865bd9fefa5506fe2815e50761016dc275c5bce2c80765e7a65f5e75",
+    "82d112ba-13f4-498c-8483-0da32ac40006": "f1d4ba1507a1670601169db1ed240555841478a275e7c5aad3d41e302a140564",
+    "b672a980-8ffb-4de3-a7b4-d875a62061b8": "41417ce62a7ba9f16823ed7192429063b1c1ffb071463bd92d0ec6c29e4465b7",
+    "6fd72f1b-7df8-427d-878b-e6dc94ae6977": "2bdc8c9f6ede106ead619b5330cd0a2c77aed20a74116d1338641c9bba7b83e0",
+    "1dab514b-b6c7-41f3-bcca-2f19778b7bc2": "04ed00b1d9eac63723ca03bf2f61995719afcc3effad4b6b83d38f3452d77e27",
+    "01b73b69-da34-4455-ba56-7a469a4c1f9c": "fa993be2747706d63e481053d14f57a6b4bbdc8308589df0892feddc83b602a3",
+    "d5b9b621-c4e5-490a-be9d-ac59c3daaf99": "891970d98230adbe72d62e799c5cace5376c9c317d2aa59d91290cbadabd41be",
+    "133f93d1-3ed6-4a5d-9575-85537f268471": "ae40df7ebfe4631fa9b7dc1fb24981fe3a99db41c99cb468875f1ef65bb83551",
+    "235738ae-eb79-4711-8a1c-d5dbd0c07877": "57563ca895df87f80de28a45829959bac4fccd2015f82e09cf17c3074e08ea89",
+    "a2b37b03-14cb-4f6d-a5d4-e02567454905": "31c4f560c04c3534a80912f5ed1091e47141bd9cb9e06078c436216b8f8f8b5b",
+    "4a2e58d5-bcb9-40f7-ace6-0f2856b5ae34": "34e8af7fed87eb8629478007ef85cd3586b716eaf463b6e3930548fa741a8645",
+    "60d84348-b47a-45ef-b091-008628c2b6f3": "0ee485f684b5be60debfc715bea8f5350f0b903f1643a29d34342d1aff870931",
+    "0ceb5e49-4ce8-4001-9ee5-dfb18413902b": "9bb1d4316ad83c051f13dabaf1e9c8a7674ebacf1c1a505c4feee1928bd3eb8c",
+    "b1c713d9-ab77-49c1-84b5-f099048e551b": "2f70c493d0ed7d425e2f3251de17540446479b9a09abfc0c752be00d96733f3f",
+    "ea2bcf3c-f92a-4d2d-97f1-22f2bffe1492": "95682d8634610d065dc89c0336ae6377ae839a324d14475121eda894427ebebc",
+    "b90c510d-bcbe-4524-b0a4-9a10266374e8": "c294b410c8a619a362ea3786e56a653bb7eaad2250e20d34dee1f64ef308cf6c",
+    "3f59ac23-1efb-43af-bae4-255ef7ea9dc8": "230f661068f55fe2ca3e78beea5a849c9dbcaef3697f4656166314ad0211287a",
+    "78ae9ee0-fc62-4014-874c-3475c3ffbc76": "222c61c396b0407fa3b072bc78352a279052ebbc78a02cf4669b4e1e505ea7d4",
+    "7e71a6de-ede4-4bb6-b0e4-5b36e7d42d4d": "fb9e9d07018d7335a8096676e265fa7bdb7aee9fe4135f8be3ece096fac97a17",
+    "311ebfdd-1cf3-4ce3-a1a4-e0f5821783e4": "3783f3bec0e08e7a378d57d5fcf01c2cd37a2959c01d5cae82ae5f7b411c76f9",
+    "caff4da9-b1db-4808-981d-9749a2c931e8": "6b57320b8d6e7be516d6f5a207a593254e449f3a31a1ed616d65b57e75f219da",
+    "441ac0d6-b5d1-4de3-a325-087cdf622005": "c62a6f2578402702dc6c04ea5330ff04d05f0d2079520d4f7dd87446e99ddde9",
+    "d9003306-3a2a-4885-b169-ca656944eb73": "f626725f85d7acd726b8b3dffea55ab0c8473e4fb7594889694cbf15d6afaced",
+    "ff118858-72ab-42aa-a25e-bccbbafb66c7": "5eb179f1cb61f544cb0790d0d9e602d595e8321734b6f39eae9c0009f4843339",
+    "ba60014f-0322-4dfd-9bd5-989a63793fa6": "185ce569ebf98e84e7df4bfb7520fcd7c8f3600f98300d452cb686c72ffd3182",
+    "e7354c3d-a00c-4892-bc73-180c9343df68": "adee49f0f73d10e2fc7b3931ace3d7a1fea29a9bf426cf7dba4cf8440c3b9be0",
+    "0dd9264d-1b55-4b68-b895-997ea01ff3bc": "bd0277a80610bc0d8136a03e038135842ff487ed7755ed00a9ab6d5df4234d2e"
+  },
+  "ownerHashes": {
+    "trading_forecast.py": "99b8df8733decafb0561e6517e77e9f90293e6249f894da245e93078985683ee",
+    "trading_forecast_validation.py": "1955ae0556efac28810c3281c30167a89e60736289b5c5e8f80d149d28b960e8",
+    "trading_chart_context.py": "b4f9f2b02e03d73d68abc5cdfd20a35a461252d3715488489cbb65729477bc35",
+    "trading_statistics.py": "ba591c0f89ac62f3e5817f468ff054a5ff1f90fe8674757dd291afeb683e2356"
+  },
+  "numericalTolerance": "Diagnostic only: 8 * float32 epsilon * max(1, abs(all OHLC)). Production strict validity unchanged.",
+  "eventMatching": "Same direction, one-to-one within +/-2 bars; maximize matches then minimize absolute lag then chronological tie-break. Signed lag=projected-actual.",
+  "directionBaseline": "sign(origin close - close H completed bars before origin), with the same origin quote-tick flat threshold.",
+  "metricPolicy": "All scheduled windows and usable-only separately; actual flat excluded and reported; predicted flat abstention. Strict fit diagnostic only. No fitting thresholds changed.",
+  "selectionRule": "Development only: rank by usable terminal hit rate over all scheduled nonflat windows, usable coverage, negative terminal-return error, negative normalized MAE, stable config hash. Mixed initial screen on dev09; top2 per ticker/TF rechecked dev07/08/09 at seed443, then winner checked seeds443-447. Lock before confirmation. One winner per RDW/SPY/TF; best pooled RDW/SPY winner perTF transfers to other four symbols.",
+  "confirmationPolicy": "Latest10 previously-unscored nonoverlapping windows; preceding10 development. Known scored intervals union excluded across all symbols. Retrospective confirmation, not prospectively collected blind data. Confirmation uses seed443; finalist seed robustness is separate development evidence.",
+  "exposedIntervals": {
+    "1Hour": [
+      [
+        "2026-10-23T13:00:00Z",
+        "2026-10-26T15:00:00Z"
+      ],
+      [
+        "2026-11-06T14:00:00Z",
+        "2026-11-09T16:00:00Z"
+      ],
+      [
+        "2026-11-10T14:00:00Z",
+        "2026-11-13T20:00:00Z"
+      ]
+    ],
+    "2Hour": [
+      [
+        "2026-11-11T14:00:00Z",
+        "2026-11-13T20:00:00Z"
+      ]
+    ],
+    "4Hour": [
+      [
+        "2026-11-06T12:00:00Z",
+        "2026-11-13T20:00:00Z"
+      ]
+    ],
+    "1Day": [
+      [
+        "2026-10-01T00:00:00Z",
+        "2026-10-14T23:59:59Z"
+      ],
+      [
+        "2026-10-19T00:00:00Z",
+        "2026-11-13T23:59:59Z"
+      ]
+    ],
+    "1Week": [
+      [
+        "2026-06-29T00:00:00Z",
+        "2026-11-13T23:59:59Z"
+      ]
+    ]
+  },
+  "postTrainingOnly": true,
+  "publishedToApp": false
+}

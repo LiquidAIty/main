@@ -1,0 +1,60 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "0cd72d3bc565b273d6ba8b28eb6d92ce2893d251e4dece4f19313fa36f8eb99d",
+  "candidate": "bolt-quantiles-levels-zero_shot",
+  "tf": "1Week",
+  "symbol": "JPM",
+  "window": "1Week-04",
+  "h": 5,
+  "seed": 443,
+  "ablation": null,
+  "status": "ok",
+  "stage": "A",
+  "cutoff": "2024-12-13T20:00:00-05:00",
+  "prediction": [
+    -0.09253714797209626,
+    0.005360085508179676,
+    0.08927678106925505
+  ],
+  "actual": 0.07795216544909296,
+  "baseline": [
+    -0.0815785151271427,
+    0.015215779533886212,
+    0.09908218924457068
+  ],
+  "loss": 0.01815914429153059,
+  "baselineLoss": 0.016478087798258236,
+  "policyMatchedBaseline": [
+    -0.08800496113234049,
+    0.010517291152718539,
+    0.11172693925361603
+  ],
+  "task": "quantiles",
+  "method": "bolt",
+  "inputs": "levels",
+  "policy": "zero_shot",
+  "trainingCount": 936,
+  "latestTrainingTarget": 1734138000.0,
+  "labelEnd": 1737162000.0,
+  "targetTimestamps": [
+    "2024-12-16T05:00:00+00:00",
+    "2024-12-23T05:00:00+00:00",
+    "2024-12-30T05:00:00+00:00",
+    "2025-01-06T05:00:00+00:00",
+    "2025-01-13T05:00:00+00:00"
+  ],
+  "origin": 239.975,
+  "sigma": 0.028112828623571957,
+  "threshold": 0.015715548960527185,
+  "momentum": 0.01201058277071452,
+  "detail": {
+    "cached": true,
+    "source": "C:\\Projects\\LiquidAIty\\main\\outputs\\trader-kronos-study-2026-11-15\\bolt\\JPM-1Week-04.json",
+    "prefixOfLongerForecast": false,
+    "statistic": "marginal median, not arithmetic mean",
+    "modelRevision": "a0e552de83495b5c28c14c71c374f3e33280b340"
+  },
+  "warnings": [],
+  "processRssMiB": 443.296875,
+  "seconds": 0.022804499996709637
+}

@@ -1,0 +1,17 @@
+{
+  "version": "offline-discovery-v4",
+  "recipeHash": "bd349e6f63fd247b5dac4a9eac62751d05e4e7e841453de4fc5e2097201e2d23",
+  "candidate": "localtrend-return-levels-single",
+  "tf": "4Hour",
+  "symbol": "JNJ",
+  "window": "4Hour-07",
+  "h": 18,
+  "seed": 443,
+  "ablation": null,
+  "status": "failed",
+  "stage": "A",
+  "cutoff": "2026-05-22T20:00:00+00:00",
+  "reason": "ValueError: localtrend_optimizer_not_converged",
+  "traceback": "Traceback (most recent call last):\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery.py\", line 309, in evaluate\n    warnings.simplefilter('always');prediction,detail=module.predict(candidate,training,safequery,h,seed,ablation,CONTROL,asof)\n                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery-models.py\", line 282, in predict\n    if m in ['ar','arima','ets','locallevel','localtrend','markov']:return statistical(c,q,h,all_data)\n                                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"C:\\Projects\\LiquidAIty\\main\\scripts\\trading-model-discovery-models.py\", line 157, in statistical\n    if not convergence:raise ValueError(f'{m}_optimizer_not_converged')\n                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nValueError: localtrend_optimizer_not_converged\n",
+  "seconds": 1.8520533999981126
+}

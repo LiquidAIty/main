@@ -1,0 +1,15 @@
+{
+  "version": "offline-ablation-v1",
+  "position": "Long/flat, no leverage; isolated nonoverlapping windows per ticker/frame, not one combined portfolio.",
+  "entry": "First target bar start strictly later than cutoff plus sum of saved Kronos and Chronos runtime; same latency for every variant. Host pauses are retained, not trimmed.",
+  "exit": "Next eligible opening after realized Supertrend down, otherwise predeclared horizon-end close. No intrabar stops or invented event order.",
+  "costsBpsPerLeg": [
+    0,
+    10,
+    25
+  ],
+  "primaryCost": "10bps per leg or one quote tick, whichever is larger. Assumption, not measured bid/ask.",
+  "garchWeight": "min(1,sqrt(precutoff constant variance / per-step forecast variance)); rebalance turnover charged.",
+  "limitations": "Retrospective raw IEX price-only bars; no dividends, financing, tax, actual fills or continuous-equity claim. Strategy rules introduced after development inspection, so development is exploratory.",
+  "liveOrders": false
+}

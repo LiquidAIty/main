@@ -1,0 +1,67 @@
+{
+  "version": "fixed-factor-evidence-v1",
+  "configurations": {
+    "1Hour": {
+      "history_limit": 80,
+      "horizon": 12,
+      "temperature": 0.6,
+      "top_p": 0.9,
+      "sample_count": 10,
+      "top_k": 0,
+      "seed": 443,
+      "model_variant": "small"
+    },
+    "2Hour": {
+      "history_limit": 60,
+      "horizon": 12,
+      "temperature": 0.6,
+      "top_p": 0.9,
+      "sample_count": 10,
+      "top_k": 0,
+      "seed": 443,
+      "model_variant": "small"
+    },
+    "4Hour": {
+      "history_limit": 90,
+      "horizon": 18,
+      "temperature": 0.6,
+      "top_p": 0.9,
+      "sample_count": 10,
+      "top_k": 0,
+      "seed": 443,
+      "model_variant": "small"
+    },
+    "1Day": {
+      "history_limit": 40,
+      "horizon": 12,
+      "temperature": 0.6,
+      "top_p": 0.9,
+      "sample_count": 10,
+      "top_k": 0,
+      "seed": 443,
+      "model_variant": "small"
+    },
+    "1Week": {
+      "history_limit": 48,
+      "horizon": 5,
+      "temperature": 0.5,
+      "top_p": 0.75,
+      "sample_count": 16,
+      "top_k": 0,
+      "seed": 443,
+      "model_variant": "small"
+    }
+  },
+  "controlModels": [
+    "small",
+    "mini"
+  ],
+  "controlSymbols": [
+    "RDW",
+    "SPY"
+  ],
+  "windowsHash": "1cef594e8d32b5c97f907d7e9e6101837a45032893a9a686e3dc9d93aac46372",
+  "seed": 443,
+  "decision": "Owner replaced best-configuration optimization with bounded factor characterization. No winner is selected or promoted.",
+  "confirmation": "Fixed baseline settings on all remaining windows, including failures. GaussianNB unchanged. No confirmation-driven parameter edits."
+}

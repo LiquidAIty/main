@@ -1,0 +1,3 @@
+﻿candidate,timeframe,horizon,stage,scheduled,outputs,coverage,marketDateClusters,baselineLoss,meanLoss,pairedImprovement,seconds,confirmation
+analogue-time_event-shape-single,1Hour,12,A,1,1,1.0,1,0.07657059221820782,0.09937499999999999,-0.02280440778179217,0.046162300001014955,not evaluated
+analogue-time_event-shape-single,1Week,5,A,1,1,1.0,1,0.606268727705113,0.6555555555555557,-0.049286827850442694,0.019378000011784025,not evaluated

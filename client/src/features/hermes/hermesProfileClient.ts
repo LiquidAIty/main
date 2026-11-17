@@ -1,8 +1,6 @@
 /**
  * Entity: Card Profiles
  * Relationship: Reads and configures one Hermes profile through profiles.describe/configure and authenticated Hermes Webapp APIs, initializing new-Card memory defaults and preserving each existing profile's memory and learning choices alongside model, skills, and exact tool-selection readback.
- * Entity: Credentials
- * Relationship: Connects one saved Card to application tools only on explicit user action, using owner-scoped issuance and Hermes credential storage without startup provisioning.
  */
 
 import type {
@@ -10,7 +8,6 @@ import type {
   ProfilesDescribeResult,
 } from '../../../../HermesLatest/apps/shared/src/gateway-contract.generated';
 import { hermesRequest, hermesWebappHost } from './hermesHost';
-import { applicationFetch } from '../../lib/applicationApi';
 
 const APPLICATION_MCP_SERVER = 'liquidaity';
 const KNOWGRAPH_PROFILE = 'knowgraph';
@@ -139,11 +136,11 @@ async function mcpServers(profile: string): Promise<McpServerDetails[]> {
   return Array.isArray(result?.servers) ? result.servers : [];
 }
 
-async function profileConfig(profile: string, includeDefaults = true): Promise<ProfileConfig> {
+async function profileConfig(profile: string): Promise<ProfileConfig> {
   const fetchJSON = hermesWebappHost().fetchJSON;
   if (!fetchJSON) throw new Error('Hermes Webapp fetchJSON is unavailable.');
   return fetchJSON<ProfileConfig>(
-    `/api/config?profile=${encodeURIComponent(profile)}${includeDefaults ? '' : '&include_defaults=false'}`,
+    `/api/config?profile=${encodeURIComponent(profile)}`,
   );
 }
 
@@ -318,8 +315,8 @@ export async function configureHermesProfile(input: {
   } | null;
 }): Promise<HermesProfileView> {
   const before = await loadHermesProfile(input.profile);
-  // Saved grants do not create a transport or issue credentials. Explicit
-  // Connect app tools owns first setup; ordinary saves only update an existing connection.
+  // Saved grants do not create a transport or issue credentials. Hermes owns
+  // the shared connection authentication; saves only update its tool selections.
   const updateApplicationTools = input.applicationTools !== undefined
     && before.applicationConnectionConfigured;
   const enabledMcpServers = (input.enabledMcpServers === undefined
@@ -513,84 +510,6 @@ export async function configureHermesProfile(input: {
     throw new Error('Hermes subagent-model readback mismatch.');
   }
   return after;
-}
-
-/** Explicit Card action only: authenticate its saved identity, let Hermes store
- * the credential, configure this one connection, then test it. Never called on mount/save. */
-export async function connectHermesApplicationTools(input: {
-  projectId: string; deckId: string; cardId: string; profile: string;
-}): Promise<HermesProfileView> {
-  const path = `/api/projects/${encodeURIComponent(input.projectId)}/decks/${encodeURIComponent(input.deckId)}`;
-  const loaded = await applicationFetch(path);
-  if (!loaded.ok) throw new Error('Unable to read the owned saved Card.');
-  const deck = await loaded.json() as { deck?: { nodes?: Array<{
-    id: string; _cardRevisionId?: string; runtime?: { profile?: string };
-  }> } };
-  const card = deck.deck?.nodes?.find(node => node.id === input.cardId);
-  if (!card?._cardRevisionId || card.runtime?.profile !== input.profile) {
-    throw new Error('Saved Card identity changed. Reopen it before connecting app tools.');
-  }
-  const servers = await mcpServers(input.profile);
-  const existing = servers.find(server => server.name === APPLICATION_MCP_SERVER);
-  if (existing && (existing.source === 'plugin' || existing.transport === 'stdio' || existing.auth === 'oauth')) {
-    throw new Error('The existing app connection needs explicit repair in Hermes. It was not replaced.');
-  }
-  const response = await applicationFetch(`${path}/cards/${encodeURIComponent(input.cardId)}/app-tools`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ expectedCardRevisionId: card._cardRevisionId }),
-  });
-  if (!response.ok) throw new Error('App-tool setup was refused. Check ownership and reopen the saved Card.');
-  const setup = await response.json() as { ok?: boolean; profile?: string; cardId?: string;
-    cardRevisionId?: string; serverName?: string; url?: string; bearerToken?: string; tools?: string[] };
-  if (!setup.ok || setup.profile !== input.profile || setup.cardId !== input.cardId
-    || setup.cardRevisionId !== card._cardRevisionId || setup.serverName !== APPLICATION_MCP_SERVER
-    || !setup.bearerToken || !setup.url || !Array.isArray(setup.tools)
-    || setup.tools.some(tool => typeof tool !== 'string')) {
-    throw new Error('App-tool setup returned a mismatched saved identity. Nothing was connected.');
-  }
-  const url = new URL(setup.url);
-  if (url.protocol !== 'http:' || !['127.0.0.1', 'localhost'].includes(url.hostname)
-    || url.pathname !== '/mcp' || url.username || url.password || url.search || url.hash) {
-    throw new Error('App-tool setup returned an invalid internal endpoint. Nothing was connected.');
-  }
-  const fetchJSON = hermesWebappHost().fetchJSON;
-  if (!fetchJSON) throw new Error('Hermes Webapp fetchJSON is unavailable.');
-  const profileQuery = `?profile=${encodeURIComponent(input.profile)}`;
-  const headers = { Authorization: 'Bearer ${MCP_LIQUIDAITY_API_KEY}',
-    'X-LiquidAIty-Hermes-Profile': input.profile };
-  try {
-    // Keep the bearer out of React state, browser storage and config.yaml.
-    await fetchJSON(`/api/env${profileQuery}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ key: 'MCP_LIQUIDAITY_API_KEY', value: setup.bearerToken }) });
-    await fetchJSON(`/api/config${profileQuery}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ config: { mcp_servers: { [APPLICATION_MCP_SERVER]: {
-        url: setup.url, enabled: true, headers, include_execution_context: true,
-        tools: { include: setup.tools },
-      } } } }) });
-    const enabled = [...new Set([...servers.filter(server => server.enabled).map(server => server.name), APPLICATION_MCP_SERVER])];
-    const configured = await hermesRequest(input.profile, 'profiles.configure', {
-      name: input.profile, enabled_mcp_servers: enabled,
-    });
-    if (configured.ok !== true || configured.applied?.mcp_servers !== true) {
-      throw new Error('Hermes did not enable the selected app connection.');
-    }
-  } catch {
-    // Hermes may have saved the credential before a later config failure. Never
-    // claim atomic setup or expose an error body containing credential input.
-    throw new Error('Hermes app-tool setup did not finish. The credential may be saved; retry this explicit action.');
-  }
-  // Effective config expands ${ENV} references. Verify the saved reference through
-  // Hermes's public raw-values option, then prove the resolved credential by probing.
-  const config = await profileConfig(input.profile, false);
-  const actual = config.mcp_servers?.[APPLICATION_MCP_SERVER];
-  if (actual?.url !== setup.url || actual.include_execution_context !== true
-    || Object.entries(headers).some(([key, value]) => actual.headers?.[key] !== value)
-    || canonicalJson(strings(actual.tools?.include).sort()) !== canonicalJson([...setup.tools].sort())) {
-    throw new Error('Hermes app-tool configuration readback did not match.');
-  }
-  const probe = await hermesRequest(input.profile, 'mcp.servers.test', { name: APPLICATION_MCP_SERVER });
-  if (probe.ok !== true) throw new Error('The app connection was saved but its tool-access test failed.');
-  return loadHermesProfile(input.profile);
 }
 
 export async function loadHermesSkill(profile: string, name: string): Promise<{
