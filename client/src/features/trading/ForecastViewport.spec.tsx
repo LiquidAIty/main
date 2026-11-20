@@ -9,6 +9,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { CandlestickSeries, LineSeries, LineStyle, LineType } from 'lightweight-charts';
 import { DEFAULT_VISIBLE_HISTORY, ForecastCandles, forecastDefaults, forecastFitRange, supertrendDrawing, type Forecast } from './KronosForecastPanel';
 import { ChartIndicators } from './ChartIndicators';
+import type { ComponentResult } from './ForecastWorkbench';
 
 const harness = vi.hoisted(() => ({ series: [] as any[], ranges: [] as any[], size: (() => {}) as () => void, width: 700, markers: [] as any[] }));
 vi.mock('lightweight-charts', async importOriginal => {
@@ -157,27 +158,49 @@ it.each([['15Min', 26], ['1Hour', 7], ['1Day', 5], ['1Week', 5]] as const)('fits
   expect(record).toEqual(before);
 });
 
-it('keeps the origin and realized candles framed while resizing, recoloring and hiding the forecast', () => {
+it('keeps native candle layers attached through color, display and visibility changes', () => {
   vi.stubGlobal('matchMedia', () => ({}));
   const record = fixture('1Day', 5);
   const actual = record.points.map(bar => ({ ...bar, close: 99 }));
   const props = { history: record.history, actual, origin: record.history.at(-1), targets: actual.map(bar => bar.timestamp),
     symbol: 'SPY', timeframe: '1Day', runKey: 'historical-origin' };
-  const { rerender } = render(<ForecastCandles {...props} forecast={record} />);
+  const id = 'kronos-small.ohlc';
+  const overlays:ComponentResult[] = [{
+    component:id,family:'Kronos Small',use:'Candles',task:'ohlc',status:'complete',phase:'backtest',cutoff:record.cutoff,
+    history:record.history,actual,origin:record.history.at(-1)!,targets:props.targets,seconds:1,
+    native:{label:'Candles',candles:record,value:0,detail:{},levels:[],lines:[],bands:[]},
+  }];
+  const chartProps = {...props,overlays};
+  const shown = new Set([id]);
+  const { rerender } = render(<ForecastCandles {...chartProps} shownModels={shown} />);
   const chart = screen.getByRole('region');
   const before = harness.ranges.at(-1);
   const placements = harness.ranges.length;
   harness.width = 900;
   harness.size();
   expect(harness.ranges).toHaveLength(placements);
-  rerender(<ForecastCandles {...props} forecast={record} primaryColor="#eb9db0" />);
-  expect(harness.series.some(series => series.kind === LineSeries && series.options.color === '#eb9db0')).toBe(true);
+  const candles = harness.series.find(series => series.kind === CandlestickSeries && series.options.upColor === '#79cbd188');
+  expect(candles.options.visible).toBe(true);
+  const originalData = candles.data;
+  const optional = harness.series.filter(series => series.kind === LineSeries && series.data.length);
+  expect(optional).toHaveLength(4);
+  expect(optional.every(series => !series.options.visible)).toBe(true);
+  const colors = {[id]:'#eb9db0'};
+  rerender(<ForecastCandles {...chartProps} colors={colors} shownModels={new Set()} />);
+  expect(candles.data).toBe(originalData);
+  expect(candles.options.visible).toBe(false);
+  rerender(<ForecastCandles {...chartProps} colors={colors} shownModels={shown} display={{[id]:{mean:true}}} />);
+  expect(candles.data).toBe(originalData);
+  expect(candles.options.visible).toBe(true);
+  expect(candles.options.upColor).toBe('#eb9db088');
+  expect(optional.filter(series => series.options.visible)).toHaveLength(1);
+  expect(harness.ranges.at(-1)).toEqual(before);
   expect(harness.ranges.at(-1)).toEqual(before);
   harness.width = 700;
   fireEvent.wheel(chart);
   const trend = [{ timestamp: '2024-01-01T00:00:00Z', value: 75, direction: 'up' },
     { timestamp: props.origin!.timestamp, value: 100, direction: 'up' }];
-  rerender(<ForecastCandles {...props} context={{ current: { status: 'unavailable', timeframe: '1Day' },
+  rerender(<ForecastCandles {...chartProps} shownModels={shown} context={{ current: { status: 'unavailable', timeframe: '1Day' },
     higher: { status: 'unavailable', timeframe: '1Week' }, profile: { status: 'unavailable' },
     supertrend: { status: 'available', direction: 'up', points: trend } }} />);
   expect(screen.getByRole('region')).toBe(chart);

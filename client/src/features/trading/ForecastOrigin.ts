@@ -7,12 +7,13 @@ import type { IPrimitivePaneRenderer, IPrimitivePaneView, ISeriesPrimitive, Logi
 export class ForecastOrigin implements ISeriesPrimitive {
   private owner?: SeriesAttachedParameter;
   private boundary: number | null = null;
+  private label?: string;
   private views: IPrimitivePaneView[] = [{ zOrder: () => 'top', renderer: () => ({ draw: target => this.draw(target) }) }];
   constructor(private time: UTCTimestamp | null, private visible = true) {}
   attached(owner: SeriesAttachedParameter) { this.owner = owner; owner.requestUpdate(); }
   detached() { this.owner = undefined; }
   setVisible(visible: boolean) { this.visible = visible; this.owner?.requestUpdate(); }
-  setData(time: UTCTimestamp | null) { this.time = time; this.owner?.requestUpdate(); }
+  setData(time: UTCTimestamp | null,label?:string) { this.time = time; this.label = label; this.owner?.requestUpdate(); }
   paneViews() { return this.views; }
   updateAllViews() {
     if (!this.owner) return;
@@ -28,7 +29,14 @@ export class ForecastOrigin implements ISeriesPrimitive {
       const x = this.boundary!;
       if (x < 0 || x > mediaSize.width) return;
       ctx.save(); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(167,184,190,.55)'; ctx.setLineDash([4, 5]);
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, mediaSize.height); ctx.stroke(); ctx.restore();
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, mediaSize.height); ctx.stroke();
+      if(this.label){
+        ctx.font='10px sans-serif';
+        ctx.fillStyle='#a7b8be';
+        const width=ctx.measureText(this.label).width;
+        ctx.fillText(this.label,Math.max(2,x-width-4),13);
+      }
+      ctx.restore();
     });
   }
 }

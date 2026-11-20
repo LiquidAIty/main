@@ -1,9 +1,10 @@
 # Entity: Trading
-# Relationship: Defines the local daily Turtle and Supertrend strategy rules and binds decision-time forecast inputs to LumiBot's execution lifecycle.
+# Relationship: Composes indicator and direction conditions with the daily LumiBot order lifecycle.
 
 from dataclasses import dataclass, field
 from typing import Literal
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field
+from app.python_models.indicator_bot_rules import RuleGroup, StrategyRules, TEMPLATES, evaluate
 
 
 class BotSettings(BaseModel):
@@ -16,6 +17,9 @@ class BotSettings(BaseModel):
     maxUnits: int = Field(4,ge=1,le=8)
     trendLength: int = Field(10,ge=2,le=60)
     trendMultiplier: float = Field(3,gt=0,le=12)
+    targetPercent: float = Field(50,gt=0,lt=100)
+    driftPercent: float = Field(5,gt=0,lt=100)
+    strategy: StrategyRules | None = None
 
 
 @dataclass
@@ -23,10 +27,22 @@ class ForecastContext:
     results: dict = field(default_factory=dict)
     required: tuple[str,...] = ()
 
-    def entry(self):
-        missing=[key for key in self.required if self.results.get(key,{}).get('status')!='complete']
+    def entry(self, direction='BUY'):
+        missing=[key for key in self.required if self.results.get(key,{}).get('status')!='complete'
+                 or self.results[key].get('normalized',{}).get('direction') not in ('BUY','SELL','NO_TRADE')]
         if missing: return False,missing
-        return all(self.results[key]['normalized'].get('direction')=='BUY' for key in self.required),[]
+        return all(self.results[key]['normalized']['direction']==direction for key in self.required),[]
+
+
+def true_range_average(prefix, length):
+    ranges=[max(current['high']-current['low'],abs(current['high']-prior['close']),abs(current['low']-prior['close']))
+            for current,prior in zip(prefix[1:],prefix)]
+    if len(ranges)<length:
+        raise ValueError('Insufficient ATR warm-up.')
+    average=sum(ranges[:length])/length
+    for value in ranges[length:]:
+        average+=(value-average)/length
+    return average
 
 
 def base_signal(bot, prefix, settings):
@@ -40,11 +56,7 @@ def base_signal(bot, prefix, settings):
     entry,exit=(20,10) if settings.system==1 else (55,20)
     if len(prefix)<=max(entry,settings.atrLength):
         raise ValueError('Insufficient Turtle channel or N warm-up.')
-    tr=[]
-    for current,prior in zip(prefix[1:],prefix):
-        tr.append(max(current['high']-current['low'],abs(current['high']-prior['close']),abs(current['low']-prior['close'])))
-    n=sum(tr[:settings.atrLength])/settings.atrLength
-    for v in tr[settings.atrLength:]: n+=(v-n)/settings.atrLength
+    n=true_range_average(prefix,settings.atrLength)
     last=prefix[-1]['close']
     upper=max(r['high'] for r in prefix[-entry-1:-1])
     lower=min(r['low'] for r in prefix[-exit-1:-1])
@@ -55,7 +67,11 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace):
     from app.python_models.trading_forecast import _timestamp
     from bisect import bisect_left
     sessions=[_timestamp(r['timestamp']).tz_convert('America/New_York').date() for r in bars]
-    own_rules=bot in ('channel_20_10','supertrend_long')
+    named=bot in ('channel_20_10','supertrend_long')
+    own_rules=named or bot in TEMPLATES
+    rules=settings.strategy
+    atr_stop=rules.atrStop if rules and rules.atrStop is not None else bot=='channel_20_10'
+    pyramid=rules.pyramid if rules and rules.pyramid is not None else bot=='channel_20_10'
 
     class ComposedStrategy(base):
         def initialize(self):
@@ -66,19 +82,34 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace):
             self.stop_order=None
             self.unit_n=None
             self.position_stop=None
+            self.entry_order=self.close_order=None
+            self.intents={}
+            self.filled_units=set()
+
+        def submit_intent(self, quantity, side, intent, **options):
+            order=self.create_order(symbol,quantity,side,**options)
+            identifier=str(order.identifier)
+            self.intents[identifier]=intent
+            self.submit_order(order)
+            return order
 
         def on_filled_order(self,position,order,price,quantity,multiplier):
             if not own_rules: return super().on_filled_order(position,order,price,quantity,multiplier)
-            if str(order.side).lower()=='buy':
-                self.units+=1
+            identifier=str(order.identifier)
+            intent=self.intents.get(identifier)
+            held=float(position.quantity)
+            if intent in ('ENTER','SHORT','ADD','ADD_SHORT'):
+                if identifier not in self.filled_units:
+                    self.filled_units.add(identifier)
+                    self.units+=1
                 self.last_fill=float(price)
-                if bot=='channel_20_10' and self.unit_n:
-                    self.position_stop=round(self.last_fill-settings.stopN*self.unit_n,2)
+                if atr_stop and self.unit_n and held:
+                    self.position_stop=round(self.last_fill+(-1 if held>0 else 1)*settings.stopN*self.unit_n,2)
                     if self.stop_order and self.stop_order.is_active(): self.cancel_order(self.stop_order)
                     if self.position_stop>0:
-                        self.stop_order=self.create_order(symbol,float(position.quantity),'sell',stop_price=self.position_stop)
-                        self.submit_order(self.stop_order)
-            else:
+                        self.stop_order=self.submit_intent(abs(held),'sell' if held>0 else 'buy_to_cover',
+                                                           'STOP',stop_price=self.position_stop)
+            elif not held:
                 self.units=0
                 self.last_fill=self.position_stop=self.stop_order=None
 
@@ -88,34 +119,62 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace):
             if not index:return
             prefix=bars[:index]
             cutoff=prefix[-1]['availableAfter']
-            context=context_at(cutoff) if context_at else ForecastContext()
-            allowed,missing=context.entry()
             row=dict(session=day.isoformat(),cutoff=cutoff,barTimestamp=bars[index]['timestamp'] if index<len(bars) else None,
-                     consumed=list(context.required),missing=missing,entryPermitted=allowed,
-                     forecasts={k:v.get('normalized',{}) for k,v in context.results.items()},action='HOLD')
+                     indicatorTimestamp=prefix[-1]['timestamp'],consumed=[],missing=[],entryPermitted=True,forecasts={},action='HOLD')
             trace.append(row)
             if not own_rules:
                 row['action']='STRATEGY_ITERATION'
                 return super().on_trading_iteration()
-            signal=base_signal(bot,prefix,settings)
-            row.update(signal=signal,units=self.units,stop=self.position_stop)
+            signal=base_signal(bot,prefix,settings) if named else {'entry':False,'exit':False,'n':true_range_average(prefix,settings.atrLength)}
+            readings={}
+            if bot=='channel_20_10':
+                readings={'Turtle entry channel':dict(value=signal['entryChannel'],onPrice=True),
+                          'Turtle exit channel':dict(value=signal['exitChannel'],onPrice=True)}
+            if bot=='supertrend_long':
+                readings={'Bot Supertrend':dict(value=signal['stop'],onPrice=True)}
+            entry,short,exit=None,None,None
+            if rules and (rules.entry.rules or rules.short.rules or rules.exit.rules or rules.indicators):
+                (entry,short,exit,_),additional=evaluate((rules.entry,rules.short,rules.exit,RuleGroup(rules=rules.indicators)),
+                                                        prefix,settings.trendMultiplier)
+                readings.update(additional)
+            row.update(signal=signal,units=self.units,stop=self.position_stop,indicators=readings)
             position=self.get_position(symbol)
             held=float(position.quantity) if position else 0
-            if held and signal['exit']:
-                if self.stop_order and self.stop_order.is_active(): self.cancel_order(self.stop_order)
-                self.submit_order(self.create_order(symbol,held,'sell'))
-                row['action']='EXIT'
+            row['positionDirection']='long' if held>0 else 'short' if held<0 else 'flat'
+            if self.close_order and self.close_order.is_active():
                 return
-            add=(bot=='channel_20_10' and held>0 and self.units<settings.maxUnits and self.last_fill is not None
-                 and prefix[-1]['close']>=self.last_fill+settings.addN*(self.unit_n or signal['n']))
-            if not allowed or not ((not held and signal['entry']) or add):return
-            price=float(self.get_last_price(symbol))
-            cap=int(self.get_cash()/price) if price>0 else 0
+            if held and (exit or (held>0 and signal['exit'])):
+                if self.stop_order and self.stop_order.is_active(): self.cancel_order(self.stop_order)
+                action='EXIT' if held>0 else 'COVER'
+                self.close_order=self.submit_intent(abs(held),'sell' if held>0 else 'buy_to_cover',action)
+                row.update(action=action,orderId=str(self.close_order.identifier))
+                return
+            if self.entry_order and self.entry_order.is_active():
+                return
+            add=(pyramid and held and self.units<settings.maxUnits and self.last_fill is not None
+                 and (prefix[-1]['close']-self.last_fill)*(1 if held>0 else -1)>=settings.addN*(self.unit_n or signal['n']))
+            long_entry=bool(signal['entry'] and entry is not False) if named else bool(entry)
+            if not add and (held or long_entry==bool(short)):
+                return
+            long=held>0 if add else long_entry
+            action=('ADD' if long else 'ADD_SHORT') if add else ('ENTER' if long else 'SHORT')
+            price=float(prefix[-1]['close'])
+            if price<=0:
+                return
+            equity=self.get_cash()+held*price
+            cap=int(max(0,min(self.get_cash(),equity-abs(held)*price))/price)
             self.unit_n=signal['n'] if not held else self.unit_n
-            if bot=='channel_20_10':
-                risk=self.get_portfolio_value()*settings.unitRiskPercent/100
+            if bot=='channel_20_10' or bot in TEMPLATES or not long:
+                risk=equity*settings.unitRiskPercent/100
                 cap=min(cap,int(risk/self.unit_n)) if self.unit_n and self.unit_n>0 else 0
-            if cap>0:
-                self.submit_order(self.create_order(symbol,cap,'buy'))
-                row['action']='ADD' if held else 'ENTER'
+            if cap<=0:
+                return
+            row['eligibleAction']=action
+            context=context_at(cutoff) if context_at else ForecastContext()
+            allowed,missing=context.entry('BUY' if long else 'SELL')
+            row.update(entryPermitted=allowed, missing=missing, consumed=[key for key in context.required if key not in missing],
+                       forecasts={key:value.get('normalized',{}) for key,value in context.results.items()})
+            if allowed:
+                self.entry_order=self.submit_intent(cap,'buy' if long else 'sell_short',action)
+                row.update(action=action,orderId=str(self.entry_order.identifier))
     return ComposedStrategy

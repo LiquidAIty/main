@@ -6,8 +6,9 @@
 import React from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
-import { ForecastMiniVisual } from './ForecastMiniVisual';
+import { ForecastMiniVisual, inspectForecastCandle } from './ForecastMiniVisual';
 import type { ComponentResult } from './ForecastWorkbench';
+import type { Forecast } from './KronosForecastPanel';
 
 const origin = {timestamp:'2026-11-10T00:00:00Z',close:100,open:100,high:101,low:99,volume:100};
 const first = '2026-11-11T00:00:00Z';
@@ -51,4 +52,27 @@ it('draws a volatility trajectory only from supplied variance steps', () => {
 it('shows a neutral glyph when no forecast has been returned', () => {
   render(<ForecastMiniVisual task="sequence" color="#79cbd1" />);
   expect(screen.getByRole('img',{name:'sequence output'}).querySelector('polyline')).toBeNull();
+});
+
+it('draws native Kronos candle bodies and wicks instead of a mean-only line', () => {
+  const value = result('ohlc', { candles: { chart: { candles: [
+    { ...origin, timestamp:first, close:101, high:102 },
+    { ...origin, timestamp:last, close:99, low:98 },
+  ] } } as Forecast });
+  render(<ForecastMiniVisual result={value} task="ohlc" color="#79cbd1" />);
+  const glyph=screen.getByRole('img',{name:'Forecast candles'});
+  expect(glyph.querySelectorAll('line')).toHaveLength(2);
+  expect(glyph.querySelectorAll('rect')).toHaveLength(2);
+  expect(glyph.querySelector('polyline')).toBeNull();
+  expect(inspectForecastCandle(value,Date.parse(last))).toBe('O 100.00 H 101.00 L 98.00 C 99.00');
+});
+
+it('inspects price and risk by candle without carrying an endpoint or width forward', () => {
+  const price = result('sequence',{lines:[[{timestamp:first,value:102},{timestamp:last,value:104}]]});
+  const risk = result('variance',{bands:[[{timestamp:first,low:98,high:102},{timestamp:last,low:94,high:106}]]});
+  const terminal = result('return',{levels:[105]},{predictedReturn:.05});
+  expect(inspectForecastCandle(price,Date.parse(last))).toBe('Price 104.00');
+  expect(inspectForecastCandle(risk,Date.parse(last))).toBe('Risk width 12.00');
+  expect(inspectForecastCandle(terminal,Date.parse(first))).toBeNull();
+  expect(inspectForecastCandle(terminal,Date.parse(last))).toBe('Endpoint 105.00');
 });

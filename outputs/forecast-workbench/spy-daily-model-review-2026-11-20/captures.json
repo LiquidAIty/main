@@ -1,0 +1,1127 @@
+[
+  {
+    "name": "GARCH Volatility",
+    "file": "03-garch-volatility.jpg",
+    "available": true,
+    "glyph": "Predicted volatility by bar",
+    "detail": "Forecast complete\nBacktest 1/3\n\nCurrent forecast · 1.28% volatility per bar\n\n1.31% volatility per bar\n\nPer-step QLIKE -7.528\n\n2026-11-12T20:00:00-05:00 · 5 bars · 3.171s\n\nPer-bar volatility · band centered on last observed close.\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "LightGBM Direction",
+    "file": "13-lightgbm-direction.jpg",
+    "available": true,
+    "glyph": "Direction BUY",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Bullish · 78.3%\n\nBullish · 57.2%\n\nSell 29.8% · No trade 12.9% · Buy 57.2%\n\nBrier loss 0.8368\n\n2026-11-12T20:00:00-05:00 · 5 bars · 3.447s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "LightGBM Return",
+    "file": "14-lightgbm-return.jpg",
+    "available": true,
+    "glyph": "Forecast endpoint",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 727.80 · +1.67%\n\n768.60 · +1.51%\n\nPredicted 1.51% · realized -5.46%\n\nAbsolute log error 0.07111\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.395s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "LightGBM Barrier order",
+    "file": "15-lightgbm-barrier-order.jpg",
+    "available": true,
+    "glyph": "Upper and lower barriers, Upper",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Upper first · 46.1%\n\nUpper first · 36.2%\n\nBrier loss 0.7633\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.5s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "LightGBM Downside tail",
+    "file": "16-lightgbm-downside-tail.jpg",
+    "available": true,
+    "glyph": "tail output",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · No tail · 94.1%\n\nNo tail · 95.6%\n\nBrier loss 1.828\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.745s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "LightGBM Reversal",
+    "file": "17-lightgbm-reversal.jpg",
+    "available": true,
+    "glyph": "reversal output",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Reversal · 66.1%\n\nContinuation · 83.2%\n\nBrier loss 1.384\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.914s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "CatBoost Direction",
+    "file": "18-catboost-direction.jpg",
+    "available": true,
+    "glyph": "Direction BUY",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Bullish · 58.3%\n\nBullish · 53.2%\n\nSell 31.0% · No trade 15.8% · Buy 53.2%\n\nBrier loss 0.7834\n\n2026-11-12T20:00:00-05:00 · 5 bars · 4.409s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "CatBoost Return",
+    "file": "19-catboost-return.jpg",
+    "available": true,
+    "glyph": "Forecast endpoint",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 720.54 · +0.66%\n\n769.56 · +1.64%\n\nPredicted 1.64% · realized -5.46%\n\nAbsolute log error 0.07237\n\n2026-11-12T20:00:00-05:00 · 5 bars · 1.443s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "CatBoost Barrier order",
+    "file": "20-catboost-barrier-order.jpg",
+    "available": true,
+    "glyph": "Upper and lower barriers, Upper",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Upper first · 41.5%\n\nUpper first · 41.3%\n\nBrier loss 0.7510\n\n2026-11-12T20:00:00-05:00 · 5 bars · 4.744s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "CatBoost Downside tail",
+    "file": "21-catboost-downside-tail.jpg",
+    "available": true,
+    "glyph": "tail output",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · No tail · 84.1%\n\nNo tail · 90.7%\n\nBrier loss 1.647\n\n2026-11-12T20:00:00-05:00 · 5 bars · 2.99s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "CatBoost Reversal",
+    "file": "22-catboost-reversal.jpg",
+    "available": true,
+    "glyph": "reversal output",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Reversal · 57.7%\n\nContinuation · 65.4%\n\nBrier loss 0.8543\n\n2026-11-12T20:00:00-05:00 · 5 bars · 1.544s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Random Forest Direction",
+    "file": "23-random-forest-direction.jpg",
+    "available": true,
+    "glyph": "Direction BUY",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Bullish · 62.3%\n\nBullish · 57.0%\n\nSell 27.8% · No trade 15.2% · Buy 57.0%\n\nBrier loss 0.8699\n\n2026-11-12T20:00:00-05:00 · 5 bars · 2.225s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Random Forest Return",
+    "file": "24-random-forest-return.jpg",
+    "available": true,
+    "glyph": "Forecast endpoint",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 718.59 · +0.38%\n\n767.38 · +1.35%\n\nPredicted 1.35% · realized -5.46%\n\nAbsolute log error 0.06952\n\n2026-11-12T20:00:00-05:00 · 5 bars · 2.479s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Random Forest Barrier order",
+    "file": "25-random-forest-barrier-order.jpg",
+    "available": true,
+    "glyph": "Upper and lower barriers, Upper",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Upper first · 45.5%\n\nUpper first · 37.7%\n\nBrier loss 0.7223\n\n2026-11-12T20:00:00-05:00 · 5 bars · 2.469s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Random Forest Downside tail",
+    "file": "26-random-forest-downside-tail.jpg",
+    "available": true,
+    "glyph": "tail output",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · No tail · 82.3%\n\nNo tail · 89.4%\n\nBrier loss 1.597\n\n2026-11-12T20:00:00-05:00 · 5 bars · 3.357s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Random Forest Reversal",
+    "file": "27-random-forest-reversal.jpg",
+    "available": true,
+    "glyph": "reversal output",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Reversal · 57.9%\n\nContinuation · 66.6%\n\nBrier loss 0.8880\n\n2026-11-12T20:00:00-05:00 · 5 bars · 1.5s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Extra Trees Direction",
+    "file": "28-extra-trees-direction.jpg",
+    "available": true,
+    "glyph": "Direction BUY",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Bullish · 54.5%\n\nBullish · 51.2%\n\nSell 30.6% · No trade 18.2% · Buy 51.2%\n\nBrier loss 0.7761\n\n2026-11-12T20:00:00-05:00 · 5 bars · 1.771s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Extra Trees Return",
+    "file": "29-extra-trees-return.jpg",
+    "available": true,
+    "glyph": "Forecast endpoint",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 723.34 · +1.05%\n\n766.58 · +1.24%\n\nPredicted 1.24% · realized -5.46%\n\nAbsolute log error 0.06848\n\n2026-11-12T20:00:00-05:00 · 5 bars · 1.758s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Extra Trees Barrier order",
+    "file": "30-extra-trees-barrier-order.jpg",
+    "available": true,
+    "glyph": "Upper and lower barriers, Neither",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Upper first · 38.9%\n\nNeither · 37.5%\n\nBrier loss 0.8354\n\n2026-11-12T20:00:00-05:00 · 5 bars · 1.615s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Extra Trees Downside tail",
+    "file": "31-extra-trees-downside-tail.jpg",
+    "available": true,
+    "glyph": "tail output",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · No tail · 86.1%\n\nNo tail · 89.3%\n\nBrier loss 1.594\n\n2026-11-12T20:00:00-05:00 · 5 bars · 2.034s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Extra Trees Reversal",
+    "file": "32-extra-trees-reversal.jpg",
+    "available": true,
+    "glyph": "reversal output",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Continuation · 50.9%\n\nContinuation · 63.9%\n\nBrier loss 0.8163\n\n2026-11-12T20:00:00-05:00 · 5 bars · 2.715s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "MLP Direction",
+    "file": "33-mlp-direction.jpg",
+    "available": true,
+    "glyph": "Direction BUY",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Bullish · 77.2%\n\nBullish · 75.0%\n\nSell 6.2% · No trade 18.8% · Buy 75.0%\n\nBrier loss 1.479\n\n2026-11-12T20:00:00-05:00 · 5 bars · 37.658s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "MLP Return",
+    "file": "34-mlp-return.jpg",
+    "available": true,
+    "glyph": "Forecast endpoint",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 738.55 · +3.17%\n\n785.45 · +3.74%\n\nPredicted 3.74% · realized -5.46%\n\nAbsolute log error 0.09280\n\n2026-11-12T20:00:00-05:00 · 5 bars · 28.239s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "MLP Barrier order",
+    "file": "35-mlp-barrier-order.jpg",
+    "available": true,
+    "glyph": "Upper and lower barriers, Upper",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Upper first · 64.8%\n\nUpper first · 50.7%\n\nBrier loss 0.7240\n\n2026-11-12T20:00:00-05:00 · 5 bars · 44.573s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "MLP Downside tail",
+    "file": "36-mlp-downside-tail.jpg",
+    "available": true,
+    "glyph": "tail output",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · No tail · 98.1%\n\nNo tail · 99.5%\n\nBrier loss 1.982\n\n2026-11-12T20:00:00-05:00 · 5 bars · 65.418s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "MLP Excess return",
+    "file": "37-mlp-excess-return.jpg",
+    "available": true,
+    "glyph": "excess output",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · +1.14% excess return\n\n+1.00% excess return\n\nAbsolute log error 0.009962\n\n2026-11-12T20:00:00-05:00 · 5 bars · 89.445s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Ridge Return",
+    "file": "38-ridge-return.jpg",
+    "available": true,
+    "glyph": "Forecast endpoint",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 731.17 · +2.14%\n\n764.90 · +1.02%\n\nPredicted 1.02% · realized -5.46%\n\nAbsolute log error 0.06628\n\n2026-11-12T20:00:00-05:00 · 5 bars · 2.261s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Ridge Excess return",
+    "file": "39-ridge-excess-return.jpg",
+    "available": true,
+    "glyph": "excess output",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · -0.21% excess return\n\n+2.72% excess return\n\nAbsolute log error 0.02684\n\n2026-11-12T20:00:00-05:00 · 5 bars · 1.002s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Ridge Favorable excursion",
+    "file": "40-ridge-favorable-excursion.jpg",
+    "available": true,
+    "glyph": "Favorable excursion extent",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 729.09 · +1.85%\n\n776.79 · +2.59%\n\nAbsolute log error 0.02176\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.808s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Ridge Adverse excursion",
+    "file": "41-ridge-adverse-excursion.jpg",
+    "available": true,
+    "glyph": "Adverse excursion extent",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 712.39 · -0.48%\n\n759.15 · +0.26%\n\nAbsolute log error 0.05893\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.777s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Ridge Volatility",
+    "file": "42-ridge-volatility.jpg",
+    "available": true,
+    "glyph": "Predicted variance",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 0.96% volatility per bar\n\n1.01% volatility per bar\n\nQLIKE -7.444\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.979s\n\nPer-bar volatility · band centered on last observed close.\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Ridge Range width",
+    "file": "43-ridge-range-width.jpg",
+    "available": true,
+    "glyph": "Predicted range width",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · +3.62% range width\n\n+4.02% range width\n\nAbsolute log error 0.02072\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.784s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Elastic Net Return",
+    "file": "44-elastic-net-return.jpg",
+    "available": true,
+    "glyph": "Forecast endpoint",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 730.63 · +2.07%\n\n764.46 · +0.96%\n\nPredicted 0.96% · realized -5.46%\n\nAbsolute log error 0.06572\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.67s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Logistic Regression Direction",
+    "file": "45-logistic-regression-direction.jpg",
+    "available": true,
+    "glyph": "Direction BUY",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Bullish · 80.4%\n\nBullish · 62.7%\n\nSell 26.7% · No trade 10.5% · Buy 62.7%\n\nBrier loss 0.9414\n\n2026-11-12T20:00:00-05:00 · 5 bars · 1.015s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Logistic Regression Downside tail",
+    "file": "46-logistic-regression-downside-tail.jpg",
+    "available": true,
+    "glyph": "tail output",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · No tail · 87.2%\n\nNo tail · 92.6%\n\nBrier loss 1.714\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.883s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Logistic Regression Barrier order",
+    "file": "47-logistic-regression-barrier-order.jpg",
+    "available": true,
+    "glyph": "Upper and lower barriers, Upper",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Upper first · 47.8%\n\nUpper first · 57.5%\n\nBrier loss 1.021\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.574s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Logistic Regression Breakout",
+    "file": "48-logistic-regression-breakout.jpg",
+    "available": true,
+    "glyph": "breakout output",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Breakout held · 65.6%\n\nBreakout held · 52.1%\n\nTarget unresolved at this origin —\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.59s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Logistic Regression Reversal",
+    "file": "49-logistic-regression-reversal.jpg",
+    "available": true,
+    "glyph": "reversal output",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Reversal · 66.4%\n\nContinuation · 60.3%\n\nBrier loss 0.7275\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.761s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Logistic Regression Time to event",
+    "file": "50-logistic-regression-time-to-event.jpg",
+    "available": true,
+    "glyph": "time_event output",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Event by horizon: 64.3%\n\nEvent by horizon: 56.9%\n\nSurvival Brier loss 0.3207\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.795s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Quantile Regression Return quantiles",
+    "file": "51-quantile-regression-return-quantiles.jpg",
+    "available": true,
+    "glyph": "Terminal forecast quantiles",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 10–90%: 666.64 – 765.67\n\n10–90%: 731.34 – 812.77\n\nPinball loss 0.02304\n\n2026-11-12T20:00:00-05:00 · 5 bars · 5.519s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Autoregression Return",
+    "file": "52-autoregression-return.jpg",
+    "available": true,
+    "glyph": "Forecast path and realized closes",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 722.25 · +0.90%\n\n758.04 · +0.12%\n\nPredicted 0.12% · realized -5.46%\n\nAbsolute log error 0.05727\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.904s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "ARIMA Return",
+    "file": "53-arima-return.jpg",
+    "available": true,
+    "glyph": "Forecast path and realized closes",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 718.28 · +0.34%\n\n759.43 · +0.30%\n\nPredicted 0.30% · realized -5.46%\n\nAbsolute log error 0.05911\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.737s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "ETS Return",
+    "file": "54-ets-return.jpg",
+    "available": true,
+    "glyph": "Forecast path and realized closes",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 716.63 · +0.11%\n\n757.29 · +0.02%\n\nPredicted 0.02% · realized -5.46%\n\nAbsolute log error 0.05628\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.564s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Local Level Return",
+    "file": "55-local-level-return.jpg",
+    "available": true,
+    "glyph": "Forecast path and realized closes",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 716.63 · +0.11%\n\n757.28 · +0.02%\n\nPredicted 0.02% · realized -5.46%\n\nAbsolute log error 0.05628\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.694s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Local Trend Return",
+    "file": "56-local-trend-return.jpg",
+    "available": true,
+    "glyph": "Forecast path and realized closes",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 718.24 · +0.34%\n\n759.39 · +0.30%\n\nPredicted 0.30% · realized -5.46%\n\nAbsolute log error 0.05907\n\n2026-11-12T20:00:00-05:00 · 5 bars · 1.631s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Markov switching Return",
+    "file": "57-markov-switching-return.jpg",
+    "available": true,
+    "glyph": "Forecast path and realized closes",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 712.85 · -0.42% · Regime 2 (95%)\n\n758.49 · +0.18% · Regime 1 (70%)\n\nPredicted 0.18% · realized -5.46%\n\nAbsolute log error 0.05787\n\n2026-11-12T20:00:00-05:00 · 5 bars · 3.851s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Markov switching Volatility",
+    "file": "58-markov-switching-volatility.jpg",
+    "available": true,
+    "glyph": "Predicted volatility by bar",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 1.56% volatility per bar · Regime 2 (95%)\n\n1.13% volatility per bar · Regime 1 (70%)\n\nPer-step QLIKE -7.533\n\n2026-11-12T20:00:00-05:00 · 5 bars · 3.114s\n\nPer-bar volatility · band centered on last observed close.\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Hidden Markov Model Direction",
+    "file": "59-hidden-markov-model-direction.jpg",
+    "available": true,
+    "glyph": "Direction BUY, native regime distribution",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Bearish · 46.2% · Regime 1 (94%)\n\nBullish · 46.0% · Regime 2 (71%)\n\nSell 34.4% · No trade 19.6% · Buy 46.0%\n\nBrier loss 0.6792\n\n2026-11-12T20:00:00-05:00 · 5 bars · 1.944s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Gaussian naive Bayes Direction",
+    "file": "60-gaussian-naive-bayes-direction.jpg",
+    "available": true,
+    "glyph": "Direction BUY",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Bullish\n\nBullish\n\nDirection matched 0.000\n\n2026-11-12T20:00:00-05:00 · 5 bars · 1.72s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Historical Analogue Direction",
+    "file": "61-historical-analogue-direction.jpg",
+    "available": true,
+    "glyph": "Direction BUY",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Bullish · 67.4%\n\nBullish · 44.2%\n\nSell 25.6% · No trade 30.2% · Buy 44.2%\n\nBrier loss 0.8405\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.528s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Historical Analogue Return quantiles",
+    "file": "62-historical-analogue-return-quantiles.jpg",
+    "available": true,
+    "glyph": "Terminal forecast quantiles",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 10–90%: 702.78 – 748.87\n\n10–90%: 747.59 – 770.97\n\nPinball loss 0.02561\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.445s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Historical Analogue Time to event",
+    "file": "63-historical-analogue-time-to-event.jpg",
+    "available": true,
+    "glyph": "time_event output",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Event by horizon: 50.0%\n\nEvent by horizon: 30.0%\n\nSurvival Brier loss 0.5170\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.349s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Historical Analogue Barrier order",
+    "file": "64-historical-analogue-barrier-order.jpg",
+    "available": true,
+    "glyph": "Upper and lower barriers, Neither",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Neither · 48.8%\n\nNeither · 48.8%\n\nBrier loss 1.061\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.364s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Historical Analogue Return",
+    "file": "65-historical-analogue-return.jpg",
+    "available": true,
+    "glyph": "Forecast endpoint",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 725.96 · +1.41%\n\n769.14 · +1.58%\n\nPredicted 1.58% · realized -5.46%\n\nAbsolute log error 0.07182\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.355s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Historical Analogue Excess return",
+    "file": "66-historical-analogue-excess-return.jpg",
+    "available": true,
+    "glyph": "excess output",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · -0.83% excess return\n\n+0.74% excess return\n\nAbsolute log error 0.007414\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.36s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Matrix Profile Return",
+    "file": "67-matrix-profile-return.jpg",
+    "available": true,
+    "glyph": "Forecast endpoint",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 728.81 · +1.81%\n\n760.24 · +0.41%\n\nPredicted 0.41% · realized -5.46%\n\nAbsolute log error 0.06018\n\n2026-11-12T20:00:00-05:00 · 5 bars · 5.796s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Matrix Profile Reversal",
+    "file": "68-matrix-profile-reversal.jpg",
+    "available": true,
+    "glyph": "reversal output",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · Reversal · 59.5%\n\nContinuation · 64.3%\n\nBrier loss 0.8265\n\n2026-11-12T20:00:00-05:00 · 5 bars · 9.221s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "EGARCH Volatility",
+    "file": "69-egarch-volatility.jpg",
+    "available": true,
+    "glyph": "Predicted volatility by bar",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 1.53% volatility per bar\n\n1.27% volatility per bar\n\nPer-step QLIKE -7.625\n\n2026-11-12T20:00:00-05:00 · 5 bars · 3.62s\n\nPer-bar volatility · band centered on last observed close.\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "GJR-GARCH Volatility",
+    "file": "70-gjr-garch-volatility.jpg",
+    "available": true,
+    "glyph": "Predicted volatility by bar",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 1.55% volatility per bar\n\n1.47% volatility per bar\n\nPer-step QLIKE -7.600\n\n2026-11-12T20:00:00-05:00 · 5 bars · 2.5s\n\nPer-bar volatility · band centered on last observed close.\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "EWMA Volatility",
+    "file": "71-ewma-volatility.jpg",
+    "available": true,
+    "glyph": "Predicted volatility by bar",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 1.32% volatility per bar\n\n1.30% volatility per bar\n\nPer-step QLIKE -7.627\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.672s\n\nPer-bar volatility · band centered on last observed close.\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "HAR-RV Volatility",
+    "file": "72-har-rv-volatility.jpg",
+    "available": true,
+    "glyph": "Predicted volatility by bar",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · 1.46% modeled intraday volatility\n\n0.84% modeled intraday volatility\n\nPer-step QLIKE -7.576\n\n2026-11-12T20:00:00-05:00 · 5 bars · 0.687s\n\nPer-bar volatility · band centered on last observed close.\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Jev Direction",
+    "file": "74-jev-direction.jpg",
+    "available": true,
+    "glyph": "Direction SELL",
+    "detail": "Forecast complete\nBacktest 2/3\n\nCurrent forecast · SELL\n\nSELL\n\nDirection matched 1.000\n\n2026-11-12T20:00:00-05:00 · 5 bars · 2.906s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "TCN Return quantiles",
+    "file": "12-tcn-return-quantiles.jpg",
+    "available": true,
+    "glyph": "Forecast path and realized closes with uncertainty band",
+    "detail": "Forecast complete\nBacktest 3/3\n\nCurrent forecast · 10–90%: 744.89 – 784.97\n\n10–90%: 753.09 – 782.48\n\nPinball loss 0.03038\n\n2026-11-12T20:00:00-05:00 · 5 bars · 78.415s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Chronos-Bolt Price path",
+    "file": "02-chronos-bolt-price-path.jpg",
+    "available": true,
+    "glyph": "Forecast path and realized closes with uncertainty band",
+    "detail": "Forecast complete\nBacktest 3/3\n\nCurrent forecast · 716.08 · +0.03%\n\n754.62 · -0.34%\n\nPredicted -0.34% · realized -5.46%\n\nAbsolute log error 0.05276\n\n2026-11-12T20:00:00-05:00 · 5 bars · 15.635s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Chronos-2 Price path",
+    "file": "04-chronos-2-price-path.jpg",
+    "available": true,
+    "glyph": "Forecast path and realized closes with uncertainty band",
+    "detail": "Forecast complete\nBacktest 3/3\n\nCurrent forecast · 710.22 · -0.79%\n\n757.59 · +0.06%\n\nPredicted 0.06% · realized -5.46%\n\nAbsolute log error 0.05668\n\n2026-11-12T20:00:00-05:00 · 5 bars · 9.579s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "TimesFM Price path",
+    "file": "05-timesfm-price-path.jpg",
+    "available": true,
+    "glyph": "Forecast path and realized closes with uncertainty band",
+    "detail": "Forecast complete\nBacktest 3/3\n\nCurrent forecast · 715.37 · -0.07%\n\n753.02 · -0.55%\n\nPredicted -0.55% · realized -5.46%\n\nAbsolute log error 0.05064\n\n2026-11-12T20:00:00-05:00 · 5 bars · 9.346s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Student-t Downside tail",
+    "file": "73-student-t-downside-tail.jpg",
+    "available": true,
+    "glyph": "tail output",
+    "detail": "Forecast complete\nBacktest 3/3\n\nCurrent forecast · No tail · 89.6%\n\nNo tail · 89.2%\n\nBrier loss 1.593\n\n2026-11-12T20:00:00-05:00 · 5 bars · 23.628s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "LightGBM ranker Relative rank",
+    "file": "75-lightgbm-ranker-relative-rank.jpg",
+    "available": false,
+    "glyph": "ranking output",
+    "detail": "Forecast unavailable · Requires a simultaneous multi-instrument universe and a ranking target.\nBacktest 0/3 · 3 unsuccessful\nRequires a simultaneous multi-instrument universe and a ranking target.\n\nRequires a simultaneous multi-instrument universe and a ranking target.",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "Kronos Small Candles and paths",
+    "file": "01-kronos-small-candles-and-paths.jpg",
+    "available": true,
+    "glyph": "Forecast candles and realized closes",
+    "detail": "Forecast complete\nBacktest 3/3\n\nCurrent forecast · 727.87 · +1.68%\n\n754.06 · -0.41%\n\nPredicted -0.41% · realized -5.46%\n\nAbsolute log error 0.05201\n\n2026-11-12T20:00:00-05:00 · 5 bars · 24.348s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "PatchTST Return",
+    "file": "06-patchtst-return.jpg",
+    "available": true,
+    "glyph": "Forecast path and realized closes",
+    "detail": "Forecast complete\nBacktest 3/3\n\nCurrent forecast · 715.09 · -0.11%\n\n755.41 · -0.23%\n\nPredicted -0.23% · realized -5.46%\n\nAbsolute log error 0.05380\n\n2026-11-12T20:00:00-05:00 · 5 bars · 34.11s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "N-BEATS Return",
+    "file": "07-n-beats-return.jpg",
+    "available": true,
+    "glyph": "Forecast path and realized closes",
+    "detail": "Forecast complete\nBacktest 3/3\n\nCurrent forecast · 716.82 · +0.14%\n\n760.54 · +0.45%\n\nPredicted 0.45% · realized -5.46%\n\nAbsolute log error 0.06057\n\n2026-11-12T20:00:00-05:00 · 5 bars · 33.933s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "N-HiTS Return",
+    "file": "08-n-hits-return.jpg",
+    "available": true,
+    "glyph": "Forecast path and realized closes",
+    "detail": "Forecast complete\nBacktest 3/3\n\nCurrent forecast · 716.50 · +0.09%\n\n758.25 · +0.14%\n\nPredicted 0.14% · realized -5.46%\n\nAbsolute log error 0.05756\n\n2026-11-12T20:00:00-05:00 · 5 bars · 18.142s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "DLinear Return",
+    "file": "09-dlinear-return.jpg",
+    "available": true,
+    "glyph": "Forecast path and realized closes",
+    "detail": "Forecast complete\nBacktest 3/3\n\nCurrent forecast · 761.31 · +6.35%\n\n764.46 · +0.96%\n\nPredicted 0.96% · realized -5.46%\n\nAbsolute log error 0.06571\n\n2026-11-12T20:00:00-05:00 · 5 bars · 12.45s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "NLinear Return",
+    "file": "10-nlinear-return.jpg",
+    "available": true,
+    "glyph": "Forecast path and realized closes",
+    "detail": "Forecast complete\nBacktest 3/3\n\nCurrent forecast · 728.70 · +1.80%\n\n757.15 · -0.00%\n\nPredicted -0.00% · realized -5.46%\n\nAbsolute log error 0.05611\n\n2026-11-12T20:00:00-05:00 · 5 bars · 7.729s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  },
+  {
+    "name": "TCN Return",
+    "file": "11-tcn-return.jpg",
+    "available": true,
+    "glyph": "Forecast path and realized closes",
+    "detail": "Forecast complete\nBacktest 3/3\n\nCurrent forecast · 742.53 · +3.73%\n\n759.46 · +0.30%\n\nPredicted 0.30% · realized -5.46%\n\nAbsolute log error 0.05915\n\n2026-11-12T20:00:00-05:00 · 5 bars · 9.672s\n\nNative details",
+    "frame": {
+      "forecast": "5",
+      "from": "2026-10-08T04:00:00Z",
+      "height": 534,
+      "origin": "true",
+      "realized": "5",
+      "to": "2026-11-19T05:00:00Z"
+    }
+  }
+]

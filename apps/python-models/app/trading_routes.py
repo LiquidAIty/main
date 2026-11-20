@@ -1,7 +1,7 @@
 """Trading boundary routes."""
 
 # Entity: Trading
-# Relationship: Exposes Trading readiness, Project-scoped fixed-profile forecasts, comparisons and state reads through the existing Python owners.
+# Relationship: Exposes Project-scoped forecasts, daily LumiBot simulations, comparisons, readiness and state reads through their Python owners.
 
 from fastapi import APIRouter, HTTPException
 from datetime import timedelta
@@ -11,7 +11,8 @@ from app.application_tool_error import ApplicationToolError
 from app.python_models.trading_jobs import read_trading_state
 from app.python_models.trading_forecast import TradingForecastError, forecast_market_bars, read_forecast_history
 from app.python_models.trading_forecast_store import read_forecasts, compare_forecast, retain_comparison
-from pydantic import BaseModel, ConfigDict
+from app.python_models.workbench_bots import BotSettings
+from pydantic import BaseModel, ConfigDict, Field
 
 router = APIRouter()
 
@@ -35,9 +36,15 @@ def forecast_models(projectId: str, deckId: str, cardId: str):
     from app.python_models.trading_forecast_store import require_forecast_card
     from app.python_models.forecast_components import catalog
     require_forecast_card(projectId,deckId,cardId)
-    from app.python_models.trading_backtest import _BOTS
+    from app.python_models.trading_backtest import _BOTS, INDICATOR_BOTS, TWO_SYMBOL_BOTS
+    from app.python_models.indicator_bot_rules import discover_indicators
+    from importlib.metadata import files
+    shipped=sorted(item.stem for item in files('lumibot') or [] if item.parent.as_posix()=='lumibot/example_strategies'
+                   and item.suffix=='.py' and not item.name.startswith('_'))
     return {'market':'US equities · IEX','models':catalog(),
-            'bots':[dict(id=k,**v) for k,v in _BOTS.items()]}
+            'bots':[dict(id=k,composable=k in INDICATOR_BOTS,secondTicker=k in TWO_SYMBOL_BOTS or k=='momentum_rotation',**v)
+                    for k,v in _BOTS.items()],
+            'indicators':list(discover_indicators().values()),'shippedBotExamples':shipped}
 
 
 class WorkspaceBotRequest(BaseModel):
@@ -55,6 +62,8 @@ class WorkspaceBotRequest(BaseModel):
     feeBps: float = 0
     slippage: float = 0
     secondSymbol: str | None = None
+    settings: BotSettings = Field(default_factory=BotSettings)
+    forecastComponents: list[str] = Field(default_factory=list,max_length=100)
     forecastIds: list[str] = []
     condition: str = 'all'
 
@@ -62,8 +71,10 @@ class WorkspaceBotRequest(BaseModel):
 @router.post('/trading/forecast/bot-backtest')
 def workspace_bot_backtest(payload: WorkspaceBotRequest):
     """Manual owned-project simulation; never creates a fictitious agent execution or broker order."""
-    from app.python_models.trading_backtest import _run
-    from app.python_models.forecast_workbench import series
+    from app.python_models.trading_backtest import _run, INDICATOR_BOTS, TWO_SYMBOL_BOTS
+    from app.python_models.forecast_workbench import run_component, series
+    from app.python_models.forecast_components import COMPONENTS
+    from app.python_models.workbench_bots import ForecastContext
     from app.python_models.trading_forecast import _timestamp
     from app.python_models.trading_forecast_store import require_forecast_card
     try:
@@ -71,7 +82,10 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
         if payload.timeframe!='1Day' or not 1<=payload.horizon<=64 or not 1<=payload.offset<=10:
             raise ValueError('LumiBot strategies in this library require daily bars and a completed window.')
         symbols=[payload.symbol.strip().upper()]
-        if payload.bot=='momentum_rotation': symbols.append((payload.secondSymbol or '').strip().upper())
+        if payload.bot in ('momentum_rotation',*TWO_SYMBOL_BOTS):
+            second=(payload.secondSymbol or '').strip().upper()
+            if not second or second==symbols[0]: raise ValueError('Select a distinct second ticker.')
+            symbols.append(second)
         end=_timestamp(payload.end)
         from datetime import datetime,timezone
         if end>datetime.now(timezone.utc): raise ValueError('Historical anchor must be completed.')
@@ -84,13 +98,35 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
         last=(_timestamp(actual[-1]['timestamp']).tz_convert('America/New_York').date()+timedelta(days=1)).isoformat()
         args=(payload.bot,symbols,first,last,payload.capital,payload.feeBps,payload.slippage)
         if payload.forecastIds:
-            raise ValueError('Forecast-driven strategy rules are deferred; this simulation runs the selected bot alone.')
-        result=_run(*args,market_rows=material)
+            raise ValueError('Select an explicit decision-cutoff forecast condition in the strategy editor.')
+        strategy=payload.settings.strategy
+        if strategy is not None and payload.bot not in INDICATOR_BOTS:
+            raise ValueError('Indicator rules are available on the composable strategy templates.')
+        condition=strategy.forecast if strategy else None
+        if condition:
+            component=COMPONENTS.get(condition.component)
+            if condition.component not in payload.forecastComponents or component is None or component.task not in ('direction','return','sequence','ohlc'):
+                raise ValueError('Direction agreement requires a selected forecast with a supported direction output.')
+        def context_at(cutoff):
+            record=run_component(symbols[0],'1Day',payload.horizon,condition.component,'current',end.isoformat(),
+                                 decision_cutoff=cutoff)
+            if record['status']=='complete' and _timestamp(record['cutoff'])!=_timestamp(cutoff):
+                record={'status':'unavailable','reason':'Forecast cutoff did not match the strategy decision.'}
+            return ForecastContext({condition.component:record},(condition.component,))
+        result=_run(*args,market_rows=material,settings=payload.settings)
+        conditioned=_run(*args,market_rows=material,settings=payload.settings,context_at=context_at) if condition else None
         def summary(run):
-            return {k:run[k] for k in ('equity','metrics','costs','orders','fills','decisions')} | dict(endingValue=run['endingPortfolioValue'])
+            return {k:run[k] for k in ('equity','metrics','costs','orders','fills','decisions','computeSeconds')} | dict(endingValue=run['endingPortfolioValue'])
+        comparison={}
+        if conditioned:
+            baseline_actions={row['cutoff']:row['action'] for row in result['decisions']}
+            comparison=dict(conditioned=summary(conditioned),condition=condition.model_dump(),
+                blockedDecisions=[dict(cutoff=row['cutoff'],action=row['eligibleAction'],forecasts=row['forecasts'])
+                                  for row in conditioned['decisions'] if row.get('eligibleAction')==baseline_actions.get(row['cutoff'])
+                                  and not row['entryPermitted'] and row['consumed']])
         return dict(bot=payload.bot,engine='LumiBot',source='manual-workspace',start=first,endExclusive=last,
-                    cutoff=rows[index]['availableAfter'],history=rows[max(0,index-149):index+1],actual=actual,
-                    baseline=summary(result),capital=payload.capital,brokerOrdersSubmitted=False)
+                    cutoff=rows[index]['availableAfter'],origin=rows[index],history=rows[max(0,index-149):index+1],actual=actual,
+                    baseline=summary(result),capital=payload.capital,brokerOrdersSubmitted=False,**comparison)
     except (ValueError, TradingBoundaryError, TradingForecastError, ApplicationToolError) as exc:
         raise HTTPException(status_code=400,detail=str(exc)) from exc
 

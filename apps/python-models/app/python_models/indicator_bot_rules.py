@@ -1,0 +1,253 @@
+# Entity: Trading
+# Relationship: Defines editable indicator strategy templates and evaluates typed comparisons on a completed market prefix.
+
+from functools import lru_cache
+from inspect import Parameter, signature
+from math import isfinite
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class IndicatorRule(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    indicator: str = Field(pattern=r'^[a-z][a-z0-9_]{0,59}$')
+    comparison: Literal['above', 'below', 'at_least', 'at_most', 'equals', 'crosses_above', 'crosses_below', 'changes']
+    length: int = Field(20, ge=2, le=120)
+    fastLength: int = Field(0, ge=0, le=119)
+    level: float = Field(0, ge=-100000, le=100000, allow_inf_nan=False)
+    output: int = Field(0, ge=0, le=63)
+    inverted: bool = False
+
+
+class RuleGroup(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    match: Literal['all', 'any'] = 'all'
+    rules: list[IndicatorRule] = Field(default_factory=list, max_length=12)
+
+
+class DirectionCondition(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    kind: Literal['direction_agrees'] = 'direction_agrees'
+    component: str = Field(min_length=1, max_length=96)
+
+
+class StrategyRules(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    entry: RuleGroup = Field(default_factory=RuleGroup)
+    short: RuleGroup = Field(default_factory=RuleGroup)
+    exit: RuleGroup = Field(default_factory=RuleGroup)
+    atrStop: bool | None = None
+    pyramid: bool | None = None
+    forecast: DirectionCondition | None = None
+    indicators: list[IndicatorRule] = Field(default_factory=list, max_length=12)
+
+
+INDICATORS = {
+    'supertrend': 'Supertrend', 'donchian': 'Donchian high/low', 'sma': 'SMA', 'ema': 'EMA', 'rsi': 'RSI',
+    'macd': 'MACD', 'bands': 'Bollinger Bands', 'atr': 'ATR', 'obv': 'On-Balance Volume', 'adx': 'ADX trend strength',
+}
+
+_COLUMNS = {'open_':'open','open':'open','high':'high','low':'low','close':'close','volume':'volume','real':'close'}
+
+
+@lru_cache(maxsize=1)
+def discover_indicators():
+    """Use the installed library categories and signatures without importing strategy examples."""
+    import pandas_ta_classic as ta
+    from pandas_ta_classic.candles.cdl_pattern import ALL_PATTERNS
+
+    catalog = {}
+    for category, names in ta.Category.items():
+        for name in names:
+            function = getattr(ta,name,None)
+            if not callable(function):
+                continue
+            parameters = signature(function).parameters
+            columns = [key for key in parameters if key in _COLUMNS]
+            missing = [key for key,value in parameters.items() if key not in _COLUMNS and key!='length'
+                       and value.default is Parameter.empty and value.kind in (Parameter.POSITIONAL_ONLY,Parameter.POSITIONAL_OR_KEYWORD,Parameter.KEYWORD_ONLY)]
+            description = next((line.strip() for line in (function.__doc__ or '').splitlines() if line.strip()),name)
+            supported = bool(columns) and not missing
+            catalog[name] = dict(id=name,label=INDICATORS.get(name,name.upper()),category=category,
+                                 description=description,fields=sorted({_COLUMNS[key] for key in columns}),
+                                 parameters=[key for key,value in parameters.items() if key not in _COLUMNS and value.kind not in
+                                             (Parameter.VAR_POSITIONAL,Parameter.VAR_KEYWORD)],
+                                 configurableLength='length' in parameters,
+                                 enabled=supported,reason=None if supported else 'Additional inputs: '+', '.join(missing or ['non-OHLCV source']),
+                                 warmup=parameters['length'].default if 'length' in parameters and isinstance(parameters['length'].default,int) else None)
+    for pattern in ALL_PATTERNS:
+        key='cdl_'+pattern
+        catalog[key]=dict(id=key,label=pattern.replace('_',' ').title(),category='candlestick pattern',
+                          description='Installed candlestick pattern',fields=['open','high','low','close'],
+                          parameters=[],configurableLength=False,enabled=True,reason=None,warmup=None)
+    for name,label in INDICATORS.items():
+        if name not in catalog:
+            catalog[name]=dict(id=name,label=label,category='workbench',description=label,fields=['high','low','close'],
+                               parameters=['length'],configurableLength=True,enabled=True,reason=None,warmup=None)
+    return catalog
+
+
+def configured_indicator(bars, rule, catalog):
+    import pandas as pd
+    import pandas_ta_classic as ta
+
+    item = catalog.get(rule.indicator)
+    if not item or not item['enabled']:
+        return None,None,None,rule.indicator,False
+    if item['category']=='candlestick pattern':
+        result = ta.cdl_pattern(bars.open,bars.high,bars.low,bars.close,name=rule.indicator[4:])
+    else:
+        function = getattr(ta,rule.indicator)
+        params = signature(function).parameters
+        arguments = {key:bars[_COLUMNS[key]] for key in params if key in _COLUMNS}
+        if item['configurableLength']:
+            arguments['length']=rule.length
+        for option in ('talib','lookahead'):
+            if option in params or any(p.kind==Parameter.VAR_KEYWORD for p in params.values()):
+                arguments[option]=False
+        try:
+            result = function(**arguments)
+        except (TypeError, ValueError, ImportError, ArithmeticError, IndexError):
+            return None,None,None,item['label'],False
+    # Some APIs return a pair of output frames and some return a scalar metric.
+    # Only an aligned series can become a rule operand.
+    if isinstance(result,tuple):
+        result=result[0]
+    if isinstance(result,pd.DataFrame) and result.shape[1]>rule.output:
+        result=result.iloc[:,rule.output]
+    if not isinstance(result,pd.Series) or len(result)!=len(bars) or not result.index.equals(bars.index):
+        return None,None,None,item['label'],False
+    return result,rule.level,result,str(result.name or item['label']),False
+
+
+def _preset(name, entry=None, exit=None):
+    def group(rule):
+        return {'rules': [rule]} if rule else {}
+    return dict(name=name, implementation='LumiBot indicator strategy', symbols='One US stock/ETF.',
+                rules='Editable daily indicator rules.', template=dict(entry=group(entry),exit=group(exit)))
+
+
+def _rule(indicator, comparison, **values):
+    return dict(indicator=indicator,comparison=comparison,**values)
+
+
+TEMPLATES = {
+    'ema_crossover': _preset('EMA crossover', _rule('ema','crosses_above',length=26,fastLength=12),
+                            _rule('ema','crosses_below',length=26,fastLength=12)),
+    'sma_crossover': _preset('SMA crossover', _rule('sma','crosses_above',length=50,fastLength=20),
+                            _rule('sma','crosses_below',length=50,fastLength=20)),
+    'rsi_mean_reversion': _preset('RSI mean reversion', _rule('rsi','below',length=14,level=30),
+                                 _rule('rsi','above',length=14,level=55)),
+    'macd_trend': _preset('MACD crossover', _rule('macd','crosses_above'), _rule('macd','crosses_below')),
+    'bollinger_reversion': _preset('Bollinger mean reversion', _rule('bands','below',length=20,level=2),
+                                  _rule('sma','above',length=20)),
+    'donchian_breakout': _preset('Donchian breakout', _rule('donchian','above',length=20), _rule('donchian','below',length=10)),
+    'volume_trend': _preset('Volume trend', _rule('obv','crosses_above',length=20), _rule('obv','crosses_below',length=20)),
+    'custom_indicator': _preset('Custom indicator bot'),
+}
+
+
+def evaluate(groups, prefix, trend_multiplier):
+    """Return matches and inspection values from the same completed candles."""
+    import pandas as pd
+    from pandas_ta_classic import adx, atr, bbands, ema, macd, obv, rsi, sma
+
+    bars = pd.DataFrame(prefix)
+    if 'timestamp' in bars:
+        times=pd.to_datetime(bars['timestamp'],utc=True,errors='coerce')
+        if times.notna().all():
+            bars.index=pd.DatetimeIndex(times)
+    close = bars['close']
+    readings, cache = {}, {}
+
+    def values(rule):
+        name, length = rule.indicator, rule.length
+        high, low = bars['high'], bars['low']
+        above = rule.comparison in ('above','at_least','crosses_above')
+        if name not in INDICATORS or (name=='macd' and rule.output):
+            return configured_indicator(bars,rule,discover_indicators())
+        label, line = INDICATORS[name], None
+        if name == 'supertrend':
+            from app.python_models.trading_chart_context import supertrend
+            points = supertrend(prefix, length, trend_multiplier).get('points', [])
+            return (pd.Series([1 if p['direction']=='up' else -1 for p in points]), 0.,
+                    pd.Series([p['value'] for p in points]), f'{label} {length}', True)
+        if name == 'donchian':
+            line = (high.rolling(length).max() if above else low.rolling(length).min()).shift(1)
+            return close, line, line, f'{label} {length} '+('high' if above else 'low'), True
+        if name in ('sma','ema'):
+            average = ema if name == 'ema' else sma
+            if rule.fastLength and not 2 <= rule.fastLength < length:
+                return None, None, None, label, True
+            line = average(close,length=length,talib=False)
+            left = average(close,length=rule.fastLength,talib=False) if rule.fastLength else close
+            return left, line, line, f'{label} {length}', True
+        if name == 'macd':
+            result = macd(close,fast=12,slow=26,signal=9,talib=False)
+            if result is not None:
+                return result['MACD_12_26_9'],result['MACDs_12_26_9'],result['MACD_12_26_9'],label,False
+            return None,None,None,label,False
+        if name == 'bands':
+            width = rule.level if rule.level>0 else 2.
+            result = bbands(close,length=length,std=width,ddof=0,mamode='sma',talib=False)
+            if result is not None:
+                line = result.iloc[:,2 if above else 0]
+            return close,line,line,f'{label} {length}/{width:g} '+('upper' if above else 'lower'),True
+        if name == 'obv':
+            line = obv(close,bars['volume'],talib=False)
+            return line,sma(line,length=length,talib=False),line,f'{label} / SMA {length}',False
+        if name == 'rsi':
+            line = rsi(close,length=length,talib=False)
+        elif name == 'adx':
+            result = adx(high,low,close,length=length,talib=False)
+            line = result.iloc[:,0] if result is not None else None
+        else:
+            line = atr(high,low,close,length=length,mamode='rma',talib=False)
+        return line, rule.level, line, f'{label} {length}', False
+
+    def number(value, step):
+        if isinstance(value, pd.Series):
+            value = value.iloc[step] if len(value)>=-step else None
+        if value is None:
+            return None
+        result = float(value)
+        return result if isfinite(result) else None
+
+    def match(rule):
+        above = rule.comparison in ('above','at_least','crosses_above')
+        key = (rule.indicator,rule.length,rule.fastLength,rule.level,rule.output,above)
+        if key not in cache:
+            cache[key] = values(rule)
+        left, right, line, label, on_price = cache[key]
+        observation = number(line,-1)
+        if observation is not None:
+            readings[label] = dict(value=observation,onPrice=on_price)
+        a,b = number(left,-1),number(right,-1)
+        if a is None or b is None:
+            return False
+        if rule.comparison=='equals':
+            result = a==b
+        elif rule.comparison=='at_least':
+            result = a>=b
+        elif rule.comparison=='at_most':
+            result = a<=b
+        else:
+            result = a>b if above else a<b
+        if rule.comparison=='changes':
+            previous = number(left,-2)
+            if previous is None:
+                return False
+            result = a!=previous
+        if rule.comparison.startswith('crosses'):
+            previous_a,previous_b = number(left,-2),number(right,-2)
+            if previous_a is None or previous_b is None:
+                return False
+            result = result and (previous_a<=previous_b if above else previous_a>=previous_b)
+        return not result if rule.inverted else result
+
+    matches = []
+    for group in groups:
+        values_now = [match(rule) for rule in group.rules]
+        matches.append((all(values_now) if group.match=='all' else any(values_now)) if values_now else None)
+    return matches, readings

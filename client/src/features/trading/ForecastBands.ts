@@ -13,8 +13,8 @@ export class ForecastBands implements ISeriesPrimitive {
   attached(owner: SeriesAttachedParameter) { this.owner = owner; owner.requestUpdate(); }
   detached() { this.owner = undefined; }
   setData(points: ForecastBandPoint[]) { this.points = points; this.owner?.requestUpdate(); }
-  setOptions(visible: boolean, profile: boolean, color = this.color) {
-    this.visible = visible; this.profile = profile; this.color = color; this.owner?.requestUpdate();
+  setOptions(visible: boolean, profile: boolean, color = this.color, outline = this.outline) {
+    this.visible = visible; this.profile = profile; this.color = color; this.outline = outline; this.owner?.requestUpdate();
   }
   autoscaleInfo() {
     return this.visible && this.points.length ? { priceRange: {

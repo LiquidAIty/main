@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
 from importlib.metadata import version
 import json
 import hashlib
@@ -25,6 +26,7 @@ from app.python_models.alpaca_market_data import AlpacaInstrumentRef, get_histor
 from app.python_models.postgres import connect_postgres
 from app.python_models.trading_jobs import _execution_reference
 from app.python_models.trading_contract import TradingBoundaryError
+from app.python_models.indicator_bot_rules import StrategyRules, TEMPLATES
 
 _RUN_LOCK = Lock()
 _BOTS = {
@@ -46,7 +48,18 @@ _BOTS = {
         'rules': 'Upstream example compares two-day price momentum, holding the stronger asset and reevaluating every two trading days.',
         'symbols': 'Two to five US stocks/ETFs; all require complete daily history.',
     },
+    'classic_60_40': {
+        'name':'Classic 60/40', 'implementation':'LumiBot DriftRebalancer',
+        'rules':'Rebalance two stock or ETF positions toward a 60/40 target.',
+        'symbols':'Two US stocks/ETFs.'},
+    'drift_rebalancer': {
+        'name':'Drift Rebalancer', 'implementation':'LumiBot DriftRebalancer',
+        'rules':'Rebalance two stock or ETF positions when portfolio weights drift beyond the configured threshold.',
+        'symbols':'Two US stocks/ETFs.'},
+    **TEMPLATES,
 }
+TWO_SYMBOL_BOTS = ('classic_60_40','drift_rebalancer')
+INDICATOR_BOTS = ('channel_20_10','supertrend_long',*TEMPLATES)
 
 
 async def trading_list_bots() -> dict:
@@ -64,7 +77,8 @@ def _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share, comp
     names = [value.strip().upper() for value in symbols]
     if len(set(names)) != len(names) or not all(names) or not (1 <= len(names) <= 5):
         raise ApplicationToolError('backtest_requires_one_to_five_distinct_symbols')
-    if (bot != 'momentum_rotation' and len(names) != 1) or (bot == 'momentum_rotation' and len(names) < 2):
+    required=2 if bot in TWO_SYMBOL_BOTS else 1
+    if (bot != 'momentum_rotation' and len(names) != required) or (bot == 'momentum_rotation' and len(names) < 2):
         raise ApplicationToolError('backtest_symbol_count_does_not_match_bot')
     try:
         first, last = date.fromisoformat(start), date.fromisoformat(end)
@@ -86,6 +100,8 @@ def _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share, comp
 def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, market_rows=None, context_at=None, settings=None) -> dict:
     from app.python_models.workbench_bots import BotSettings, strategy_for
     settings = settings or BotSettings()
+    if bot in TEMPLATES and settings.strategy is None:
+        settings = settings.model_copy(update={'strategy':StrategyRules.model_validate(TEMPLATES[bot]['template'])})
     trace = []
     names, first, last = _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share,market_rows is not None)
     if not _RUN_LOCK.acquire(blocking=market_rows is not None):
@@ -110,7 +126,7 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
         started = perf_counter()
         started_at = datetime.now(timezone.utc).isoformat()
         zone = 'America/New_York'
-        indicator_bot = bot in ('supertrend_long','channel_20_10')
+        indicator_bot = bot in INDICATOR_BOTS
         data_start = first - timedelta(days=150 if indicator_bot else 14)
         begin = pd.Timestamp(first, tz=zone).to_pydatetime()
         finish = pd.Timestamp(last, tz=zone).to_pydatetime()
@@ -153,6 +169,17 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                 frame.reset_index(names='timestamp').to_json(orient='records', date_format='iso'))})
         strategy_class = BuyAndHold if bot == 'buy_and_hold' else PandasMomentum
         parameters = {'buy_symbol': names[0]} if bot == 'buy_and_hold' else {'symbols': names}
+        public_parameters=parameters
+        if bot in TWO_SYMBOL_BOTS:
+            from lumibot.example_strategies.drift_rebalancer import DriftRebalancer
+            strategy_class=DriftRebalancer
+            weight=Decimal(str(settings.targetPercent))/100 if bot=='drift_rebalancer' else Decimal('0.60')
+            weights=[weight,1-weight]
+            threshold=Decimal(str(settings.driftPercent))/100
+            parameters=dict(market='NYSE',sleeptime='1D',drift_type='absolute',drift_threshold=str(threshold),
+                order_type='market',portfolio_weights=[dict(base_asset=Asset(symbol=name,asset_type='stock'),weight=value)
+                                                       for name,value in zip(names,weights,strict=True)])
+            public_parameters=dict(weights=dict(zip(names,map(float,weights),strict=True)),driftThreshold=float(threshold))
         if indicator_bot or context_at:
             from lumibot.strategies import Strategy
             if market_rows:
@@ -161,7 +188,7 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                 signal_bars=[dict(timestamp=t.isoformat(),availableAfter=(t+pd.Timedelta(hours=20)).isoformat(),**r)
                              for t,r in frame.to_dict('index').items()]
             strategy_class = strategy_for(Strategy if indicator_bot else strategy_class,bot,names[0],signal_bars,settings,context_at,trace)
-            if indicator_bot: parameters={}
+            if indicator_bot: parameters=public_parameters={}
         with TemporaryDirectory(prefix='trading-backtest-') as scratch:
             root = Path(scratch)
             fees = [TradingFee(percent_fee=fee_bps / 10000)]
@@ -191,14 +218,15 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                 stamp=pd.Timestamp(event['time'])
                 stamp=stamp.tz_localize(zone) if stamp.tzinfo is None else stamp.tz_convert(zone)
                 receipt=dict(id=int(ordinal),orderId=str(event['identifier']),timestamp=stamp.isoformat(),
-                    session=stamp.date().isoformat(),symbol=event['symbol'],side=event['side'],status=event['status'])
+                    session=stamp.date().isoformat(),symbol=event['symbol'],side=event['side'],status=event['status'],
+                    orderType=str(event.get('type') or ''))
                 orders.append(receipt)
                 if event['status'] in ('fill','partial_fill') and float(event['price'])>0 and float(event['filled_quantity'])>0:
                     fills.append(dict(receipt,price=float(event['price']),quantity=float(event['filled_quantity'])))
             return {'engine': 'LumiBot', 'version': version('lumibot'), 'bot': bot, 'mode': 'historical_simulation_only',
                 'orders':orders,'fills':fills,'decisions':trace,'botSettings':settings.model_dump() if indicator_bot else {},
                 'symbols': names, 'start': start, 'endExclusive': end, 'initialCapital': capital,
-                'parameters': parameters, 'startedAt': started_at,
+                'parameters': public_parameters, 'startedAt': started_at,
                 'completedAt': datetime.now(timezone.utc).isoformat(),
                 'dataCutoffExclusive': finish.isoformat(),
                 'inputSnapshotSha256': hashlib.sha256(json.dumps(input_snapshot, sort_keys=True,

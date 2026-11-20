@@ -10,6 +10,26 @@ const percent = (value: number) => `${value > 0 ? '+' : ''}${(value * 100).toFix
 const width = 64;
 const height = 20;
 
+export function inspectForecastCandle(result: ComponentResult, timestamp: number): string | null {
+  const native = result.native;
+  if (!native) return null;
+  const atTime = (point: { timestamp: string }) => Date.parse(point.timestamp) === timestamp;
+  const candle = native.candles?.chart?.candles?.find(atTime);
+  if (candle && candle.valid !== false && [candle.open,candle.high,candle.low,candle.close].every(finite)) {
+    return `O ${candle.open!.toFixed(2)} H ${candle.high!.toFixed(2)} L ${candle.low!.toFixed(2)} C ${candle.close!.toFixed(2)}`;
+  }
+  const band = native.bands[0]?.find(atTime);
+  if (result.task === 'variance' && band && finite(band.high) && finite(band.low)) {
+    return `Risk width ${(band.high - band.low).toFixed(2)}`;
+  }
+  const point = native.lines[0]?.find(atTime);
+  if (point && finite(point.value)) return `Price ${point.value.toFixed(2)}`;
+  if (result.task === 'return' && Date.parse(result.targets.at(-1) || '') === timestamp && finite(native.levels[0])) {
+    return `Endpoint ${native.levels[0].toFixed(2)}`;
+  }
+  return null;
+}
+
 export function forecastRowValue(result?: ComponentResult) {
   if (!result?.native) return '';
   const { normalized, native, task } = result;
@@ -29,8 +49,10 @@ function MiniIcon({ label, color, children }: { label: string; color: string; ch
     style={{ color }} fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">{children}</svg>;
 }
 
-function MiniPath({ values, actual, label, color }: { values: number[]; actual?: (number | null)[]; label: string; color: string }) {
-  const joined = [...values, ...(actual || []).filter(finite)];
+function MiniPath({ values, actual, band, label, color }: {
+  values: number[]; actual?: (number | null)[]; band?: {low:number;high:number}[]; label: string; color: string;
+}) {
+  const joined = [...values, ...(actual || []).filter(finite), ...(band || []).flatMap(p=>[p.low,p.high])];
   const low = Math.min(...joined), high = Math.max(...joined);
   const x = (index: number) => values.length === 1 ? width / 2 : 3 + index * (width - 6) / (values.length - 1);
   const y = (value: number) => high === low ? height / 2 : height - 3 - (value - low) * (height - 6) / (high - low);
@@ -38,6 +60,8 @@ function MiniPath({ values, actual, label, color }: { values: number[]; actual?:
   const realized = actual?.flatMap((value, index) => finite(value)
     ? [`${index > 0 && finite(actual[index - 1]) ? 'L' : 'M'}${x(index)},${y(value)}`] : []).join(' ');
   return <MiniIcon label={label} color={color}>
+    {band && <polygon points={[...band.map((p,i)=>`${x(i)},${y(p.high)}`),
+      ...band.map((p,i)=>`${x(i)},${y(p.low)}`).reverse()].join(' ')} fill="currentColor" fillOpacity=".18" stroke="none" />}
     {realized && <path d={realized} stroke="#cbd5df" strokeDasharray="2 2" />}
     {values.length > 1 ? <polyline points={points} /> : <circle cx={x(0)} cy={y(values[0])} r="2" fill="currentColor" />}
   </MiniIcon>;
@@ -76,13 +100,42 @@ export function ForecastMiniVisual({ result, color, task: outputType }: { result
     </MiniIcon>;
     return neutral;
   }
+  const candles = native.candles?.chart?.candles;
+  if (candles?.length && candles.every(bar => bar.valid !== false && [bar.open, bar.high, bar.low, bar.close].every(finite))) {
+    const realized = new Map(actual.map(bar => [Date.parse(bar.timestamp), bar.close]));
+    const closes = candles.map(bar => realized.get(Date.parse(bar.timestamp)));
+    const actuals = closes.filter(finite);
+    const low = Math.min(...candles.map(bar => bar.low!), ...actuals);
+    const high = Math.max(...candles.map(bar => bar.high!), ...actuals);
+    const x = (index: number) => 3 + (index + .5) * (width - 6) / candles.length;
+    const y = (value: number) => high === low ? height / 2 : height - 3 - (value - low) * (height - 6) / (high - low);
+    const bodyWidth = Math.min(7, (width - 6) / candles.length * .68);
+    const realizedPath = closes.flatMap((value, index) => finite(value)
+      ? [`${index > 0 && finite(closes[index - 1]) ? 'L' : 'M'}${x(index)},${y(value)}`] : []).join(' ');
+    return <MiniIcon label={actuals.length ? 'Forecast candles and realized closes' : 'Forecast candles'} color={color}>
+      {realizedPath && <path d={realizedPath} stroke="#cbd5df" strokeDasharray="2 2" />}
+      {candles.map((bar, index) => {
+        const top = y(Math.max(bar.open!, bar.close!));
+        const body = Math.abs(y(bar.open!) - y(bar.close!));
+        return <g key={bar.timestamp}>
+          <line x1={x(index)} x2={x(index)} y1={y(bar.low!)} y2={y(bar.high!)} strokeWidth="1" />
+          {body > 0 ? <rect x={x(index) - bodyWidth / 2} y={top} width={bodyWidth} height={body}
+            fill={bar.close! >= bar.open! ? 'currentColor' : '#071519'} strokeWidth="1" />
+            : <path d={`M${x(index) - bodyWidth / 2} ${top}h${bodyWidth}`} strokeWidth="1" />}
+        </g>;
+      })}
+    </MiniIcon>;
+  }
   const path = native.candles?.chart?.steps.map(p => ({ timestamp: p.timestamp, value: p.mean })) || native.lines[0];
   if (path?.length && path.every(p => finite(p.value))) {
     const prices = new Map(actual.map(bar => [Date.parse(bar.timestamp), bar.close]));
     const matched = path.map(point => prices.get(Date.parse(point.timestamp)) ?? null);
     const compare = matched.some(finite);
-    return <MiniPath values={path.map(p => p.value)} actual={compare ? matched : undefined}
-      label={compare ? 'Forecast path and realized closes' : 'Forecast path'} color={color} />;
+    const interval = native.bands[0];
+    const band = interval?.length === path.length && interval.every((p,i)=>finite(p.low)&&finite(p.high)&&
+      p.low<=p.high&&Date.parse(p.timestamp)===Date.parse(path[i].timestamp)) ? interval : undefined;
+    return <MiniPath values={path.map(p => p.value)} actual={compare ? matched : undefined} band={band}
+      label={(compare ? 'Forecast path and realized closes' : 'Forecast path')+(band?' with uncertainty band':'')} color={color} />;
   }
   if (task === 'barrier' && native.levels.length >= 2 && finite(origin.close) && native.levels.every(finite)) {
     const low = Math.min(...native.levels), high = Math.max(...native.levels);

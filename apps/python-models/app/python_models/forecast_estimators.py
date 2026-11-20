@@ -177,7 +177,7 @@ def volatility(c,q,h,all_data,seed):
         details.update(implementation='arch.arch_model',parameters=fit.params.to_dict(),simulation=m=='egarch',seed=seed)
     elif m=='student_t':
         from scipy.stats import t
-        df,loc,scale=t.fit(r)
+        df,loc,scale=map(float,t.fit(r))
         # Terminal distribution is Monte Carlo convolution of fitted independent returns, not a fake candle path.
         samples=t.rvs(df,loc=loc,scale=scale,size=(2000,h),random_state=np.random.default_rng(seed)).sum(axis=1)
         probability=float(np.mean(samples< -q['barrier']))

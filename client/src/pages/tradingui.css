@@ -178,24 +178,53 @@
   .trading-layout-chart { flex-direction: column; }
   .trading-controls { width: 100%; max-height: 30%; }
 }
-.forecast-topbar:has(.wb-horizon) { flex-wrap: wrap; gap: 6px; }
+.forecast-topbar:has(.wb-horizon) { flex-wrap: nowrap; gap: 6px; overflow-x: auto; justify-content: flex-start; }
 .wb-horizon { display: inline-flex; align-items: center; gap: 5px; color: #adbec1; font-size: 12px; }
-.wb-horizon input { width: 48px; }
-.wb-split { display: grid; flex: 1; min-height: 225px; min-width: 0;
-  grid-template-rows: minmax(140px, var(--wb-chart-weight)) 9px minmax(76px, var(--wb-result-weight)); }
+.wb-horizon input { width: 44px; }
+.wb-run-controls { display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px 8px; }
+.wb-run-controls label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.wb-run-controls input { margin: 0; accent-color: #79cbd1; }
+.wb-run-status { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-left: auto; font-size: 11px; color: #aebfc3; }
+.wb-run-status strong { color: #dce7e9; font-weight: 600; }
+.wb-split { --wb-min-results: 156px; display: grid; flex: 1; min-height: calc(149px + var(--wb-min-results)); min-width: 0;
+  grid-template-rows: minmax(140px, var(--wb-chart-weight)) 9px minmax(var(--wb-min-results), var(--wb-result-weight)); }
+@container (max-width: 440px) {
+  .wb-split { --wb-min-results: 180px; }
+}
 .wb-split .forecast-price-view { height: auto; min-height: 0; }
-.wb-chart-expanded .wb-split { grid-template-rows: minmax(140px, 1fr) auto; }
+.wb-chart-expanded .wb-split { min-height: 170px; grid-template-rows: minmax(140px, 1fr) auto; }
 .wb-divider { display: grid; place-items: center; margin: 0 12px; cursor: row-resize; touch-action: none; }
 .wb-divider span { width: 27px; height: 3px; border-radius: 2px; background: #365660; }
 .wb-divider:is(:hover,:focus-visible) span { background: #79cbd1; }
-.wb-panel-handle { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0 4px; }
+.wb-panel-handle { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 0 4px; }
+.wb-panel-tabs { display: flex; align-items: center; gap: 3px; }
+.kronos-panel .wb-panel-tabs button { border-color: transparent; background: transparent; white-space: nowrap; }
+.kronos-panel .wb-panel-tabs button[aria-selected=true] { color: #83dce0; border-bottom-color: #79cbd1; border-radius: 0; }
+.wb-panel-tabs small { margin-left: 3px; color: #8ba3a9; }
+.wb-view-row { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; gap: 4px; padding: 2px 0 3px; }
 .wb-results { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 12px 5px; color: #bdcbce; font-size: 12px; }
-#forecast-model-results:not([hidden]) { overflow: auto; min-height: 0; }
+.wb-panel-content:not([hidden]) { flex: 1; overflow: auto; min-height: 0; }
 .wb-results header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 0 5px;
   border-bottom: 1px solid #294047; background: #071519; position: sticky; top: 0; z-index: 1; }
 .wb-results header strong { color: #e0ecee; }
 .wb-results header input { flex: 1; min-width: 76px; max-width: 190px; padding: 3px 6px; }
-.wb-results header select { margin-left: auto; max-width: 100%; }
+.wb-chart-view { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-left: auto; max-width: 100%; }
+.wb-bot-panel { padding: 4px 0; border-top: 1px solid #294047; }
+.wb-bot-panel p { margin: 4px 0; color: #8ba3a9; }
+.wb-bot-selector, .wb-bot-overlays, .wb-bot-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0; }
+.wb-bot-selector label, .wb-bot-fields label { display: inline-flex; align-items: center; gap: 4px; }
+.wb-bot-fields input, .wb-bot-selector input:not([type=checkbox]) { width: 78px; padding: 3px 5px; }
+.wb-bot-selector input[type=checkbox] { accent-color: #79cbd1; }
+.wb-strategy-rules { padding: 4px 0; margin: 0; border: 0; min-width: 0; }
+.wb-strategy-rules section { padding: 4px 0; border-bottom: 1px solid #263f45; }
+.wb-bot-panel summary { cursor: pointer; color: #b9d1d5; }
+.wb-bot-panel header { position: static; }
+.wb-rule { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 5px 0; }
+.wb-rule input { width: 58px; padding: 3px 4px; }
+.wb-indicator-catalog { max-height: 170px; overflow: auto; padding: 4px 0; }
+.wb-indicator-catalog > div { padding: 3px 0; border-bottom: 1px solid #263f45; }
+.wb-indicator-catalog small { display: block; color: #9bb1b5; }
+.wb-indicator-catalog button { margin-left: 6px; }
 .wb-result { border-bottom: 1px solid #1b3036; }
 .wb-model-row { display: grid; align-items: center; gap: 2px; min-height: 28px;
   grid-template-columns: 24px 24px minmax(0,1fr) minmax(35px,64px) 10px repeat(4,24px); }
@@ -225,6 +254,13 @@
 .wb-model-error { color: #f4ac98; }
 .wb-profile { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; }
 .wb-profile dd { margin: 0; }
+.wb-layer-settings { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 7px; margin: 0 0 7px; border: 0; }
+.wb-layer-settings legend { padding: 0 0 4px; color: #dce7e9; }
+.wb-layer-settings label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; cursor: pointer; }
+.wb-layer-settings input { accent-color: #79cbd1; }
+.wb-candle-inspector { display: flex; gap: 12px; overflow-x: auto; white-space: nowrap;
+  padding: 4px 2px; border-bottom: 1px solid #294047; font-size: 11px; font-variant-numeric: tabular-nums; }
+.wb-candle-inspector time { color: #8ba3a9; }
 .wb-results button,.wb-results select {padding:3px 6px;}
 .forecast-detail fieldset { display:grid; gap:5px; border:0; padding:5px 0 12px; margin:0; }
 .forecast-detail legend { color:#77cbd1; padding:9px 0 5px;font-weight:600; }

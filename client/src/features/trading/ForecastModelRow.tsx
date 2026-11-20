@@ -9,13 +9,14 @@ import type { ComponentResult } from './ForecastWorkbench';
 
 type Props = {
   name: string; use: string; task: string; color: string; result?: ComponentResult;
-  status?: { status: string; message?: string }; complete: number; windows: number; failed: number; started: boolean;
+  status?: { status: string; message?: string }; inspectedStatus?: { status: string; message?: string }; historical: boolean;
+  complete: number; windows: number; failed: number; backtestStarted: boolean;
   selected: boolean; shown: boolean; focused: boolean; canFocus: boolean;
   onSelect: () => void; onShow: () => void; onFocus: () => void; onColor: (color: string) => void;
   children: React.ReactNode; settings: React.ReactNode;
 };
 
-export function ForecastModelRow({ name, use, task, color, result, status, complete, windows, failed, started,
+export function ForecastModelRow({ name, use, task, color, result, status, inspectedStatus, historical, complete, windows, failed, backtestStarted,
   selected, shown, focused, canFocus, onSelect, onShow, onFocus, onColor, children, settings }: Props) {
   const [expanded, setExpanded] = useState(false);
   const [palette, setPalette] = useState(false);
@@ -23,10 +24,15 @@ export function ForecastModelRow({ name, use, task, color, result, status, compl
   const id = useId();
   const title = `${name} ${use}`;
   const failedStatus = status?.status === 'error' || status?.status === 'unavailable';
-  const execution = status ? `Forecast ${status.status}${status.message ? ' · ' + status.message : ''}` : 'Not run';
+  const execution = `Forecast ${status?.status || 'not run'}${status?.message ? ' · ' + status.message : ''}`;
+  const activeStatus = historical ? inspectedStatus : status;
+  const activeLabel = historical
+    ? `Backtest ${activeStatus?.status || 'not run'}${activeStatus?.message ? ' · ' + activeStatus.message : ''}`
+    : execution;
+  const activeFailed = activeStatus?.status === 'error' || activeStatus?.status === 'unavailable';
   return <div className="wb-result" role="group" aria-label={title}>
     <div className="wb-model-row">
-      <label className="wb-icon wb-selected" title="Selected">
+      <label className="wb-icon wb-selected" title="Select model for Run">
         <input type="checkbox" checked={selected} aria-label={`Selected ${title}`} onChange={onSelect} />
       </label>
       <button type="button" className="wb-icon wb-model-color" title="Model color" aria-label={`Model color for ${title}`}
@@ -35,8 +41,8 @@ export function ForecastModelRow({ name, use, task, color, result, status, compl
       </button>
       <strong className="wb-model-name" title={`${name} · ${use}`}>{name}<small>{use}</small></strong>
       <span className="wb-mini-slot"><ForecastMiniVisual result={result} color={color} task={task} /></span>
-      <span className="wb-model-status" data-status={failedStatus || failed ? 'failed' : status?.status || 'idle'}
-        role="img" aria-label={execution} title={execution} />
+      <span className="wb-model-status" data-status={activeFailed ? 'failed' : activeStatus?.status || 'idle'}
+        role="img" aria-label={activeLabel} title={activeLabel} />
       <button type="button" className="wb-icon" title="Show on chart" aria-label={`Show on chart ${title}`}
         aria-pressed={shown} onClick={onShow}>
         <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -72,8 +78,10 @@ export function ForecastModelRow({ name, use, task, color, result, status, compl
     </div>}
     {profile && <div className="wb-row-details" id={id + '-profile'}>{settings}</div>}
     <div className="wb-row-details" id={id} hidden={!expanded}>{expanded && <>
-      <div className={failedStatus || failed ? 'wb-model-error' : undefined}>{execution}</div>
-      {started && <div>Backtest {complete}/{windows}{failed ? ` · ${failed} unsuccessful` : ''}</div>}
+      <div className={failedStatus ? 'wb-model-error' : undefined}>{execution}</div>
+      <div className={failed ? 'wb-model-error' : undefined}>
+        {backtestStarted ? `Backtest ${complete}/${windows} complete${failed ? ` · ${failed} unsuccessful` : ''}` : 'Backtest not run'}
+      </div>
       {children}
     </>}</div>
   </div>;
