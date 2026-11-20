@@ -41,16 +41,27 @@ def require_forecast_card(project_id: str, deck_id: str, card_id: str) -> dict[s
         return _require_forecast_card(cursor, project_id, deck_id, card_id)
 
 
-def save_forecast(project_id: str, deck_id: str, card_id: str, result: dict[str, Any], card_revision_id: str) -> None:
+def save_forecast(project_id: str, deck_id: str, card_id: str, result: dict[str, Any], card_revision_id: str,
+                  *, immutable_cache: bool = False) -> None:
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         _require_forecast_card(cursor, project_id, deck_id, card_id)
         cursor.execute(
             """INSERT INTO ag_catalog.trading_forecasts
                (forecast_id, project_id, deck_id, card_id, card_revision_id, payload)
-               VALUES (%s,%s,%s,%s,%s,%s::jsonb)""",
+               VALUES (%s,%s,%s,%s,%s,%s::jsonb)""" + (" ON CONFLICT (forecast_id) DO NOTHING" if immutable_cache else ""),
             (result["forecastId"], project_id, deck_id, card_id, card_revision_id,
              json.dumps(result, allow_nan=False)),
         )
+
+
+def read_qualification_forecast(project_id: str, deck_id: str, forecast_id: str) -> dict[str, Any] | None:
+    """Internal lookup of exact immutable forecast evidence in the caller's authenticated scope."""
+    with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("""SELECT payload FROM ag_catalog.trading_forecasts
+            WHERE project_id=%s AND deck_id=%s AND forecast_id=%s AND payload->>'kind'='qualification'""",
+            (project_id, deck_id, forecast_id))
+        row = cursor.fetchone()
+        return row['payload'] if row else None
 
 
 def read_forecasts(project_id: str, deck_id: str, card_id: str, forecast_id: str | None = None, *,
@@ -93,7 +104,7 @@ def read_forecasts(project_id: str, deck_id: str, card_id: str, forecast_id: str
         if not payloads:
             raise TradingBoundaryError("trading_forecast_not_found")
         result = dict(payloads[0])
-        if result.get("kind") == "validation":
+        if result.get("kind") in ("validation", "workbench"):
             return result
         result['comparisonHistory'] = read_comparisons(project_id, deck_id, card_id, forecast_id)
         from app.python_models.trading_forecast import forecast_presentation

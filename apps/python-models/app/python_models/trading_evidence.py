@@ -224,7 +224,7 @@ def record_assessment(*, project_id, deck_id, card_id, source_execution, candida
 
 def read_evidence(*, project_id, deck_id, card_id, proposal_id=None, decision_id=None,
                   assessment_id=None, job_id=None, forecast_id=None, candidate_id=None, underlying=None,
-                  asset_class=None, limit=50, offset=0):
+                  asset_class=None, limit=50, offset=0, forecast_view='full'):
     book = bool(candidate_id or underlying)
     if sum(map(bool, (proposal_id, decision_id, assessment_id, job_id, forecast_id, book))) != 1:
         raise TradingBoundaryError("trading_evidence_choose_one_source")
@@ -234,10 +234,26 @@ def read_evidence(*, project_id, deck_id, card_id, proposal_id=None, decision_id
         raise TradingBoundaryError("trading_evidence_asset_filter_requires_candidate_search")
     if type(limit) is not int or not 1 <= limit <= 100 or type(offset) is not int or not 0 <= offset <= 10000:
         raise TradingBoundaryError("trading_evidence_page_invalid")
+    if forecast_view not in {'full', 'counts'} or (forecast_view != 'full' and not forecast_id):
+        raise TradingBoundaryError('trading_forecast_evidence_view_invalid')
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         require_evidence_card(cursor, project_id, deck_id, card_id, "trading.read_evidence")
         if forecast_id:
-            return {"receipts": validate_receipt_references(cursor, project_id, deck_id, [{"forecastId": forecast_id}])}
+            receipts = validate_receipt_references(cursor, project_id, deck_id, [{'forecastId': forecast_id}])
+            if forecast_view == 'counts':
+                r = receipts[0]['receipt']
+                evaluation = r.get('evaluation')
+                summary = {k: v for k, v in r.items() if k in ('forecastId', 'marketData', 'cutoff', 'horizon', 'status', 'parameters')}
+                if evaluation is None:
+                    summary['reason'] = 'This historical record has no Count evaluation.'
+                else:
+                    summary['evaluation'] = {k: v for k, v in evaluation.items() if k not in {'contributions', 'qualifications', 'nativeForecasts'}}
+                    summary['evaluation']['contributions'] = [
+                        {**row, 'qualification': {k: v for k, v in row['qualification'].items() if k != 'receipts'}}
+                        for row in evaluation['contributions']
+                    ]
+                receipts = [{k: v for k, v in receipts[0].items() if k not in {'receipt', 'comparisonHistory'}} | {'receipt': summary}]
+            return {'receipts': receipts}
         if assessment_id:
             cursor.execute("""SELECT * FROM ag_catalog.trading_assessments
                 WHERE project_id=%s AND deck_id=%s AND assessment_id=%s""",

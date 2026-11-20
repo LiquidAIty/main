@@ -1,0 +1,38 @@
+[
+  {
+    "bot": "buy_and_hold",
+    "status": "complete",
+    "endingValue": 9610.26,
+    "engine": "LumiBot",
+    "engineVersion": "4.6.48+mcp2.1",
+    "days": 54,
+    "brokerOrdersSubmitted": false
+  },
+  {
+    "bot": "supertrend_long",
+    "status": "complete",
+    "endingValue": 9848.74,
+    "engine": "LumiBot",
+    "engineVersion": "4.6.48+mcp2.1",
+    "days": 54,
+    "brokerOrdersSubmitted": false
+  },
+  {
+    "bot": "channel_20_10",
+    "status": "complete",
+    "endingValue": 9898.36,
+    "engine": "LumiBot",
+    "engineVersion": "4.6.48+mcp2.1",
+    "days": 54,
+    "brokerOrdersSubmitted": false
+  },
+  {
+    "bot": "momentum_rotation",
+    "status": "complete",
+    "endingValue": 9854.08,
+    "engine": "LumiBot",
+    "engineVersion": "4.6.48+mcp2.1",
+    "days": 54,
+    "brokerOrdersSubmitted": false
+  }
+]

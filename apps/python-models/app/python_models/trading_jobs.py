@@ -1,7 +1,7 @@
 """PostgreSQL Trade Job, decision, and readback ownership."""
 
 # Entity: Trading
-# Relationship: Owns Project-scoped paper Trade Jobs and research decisions with actual Hermes provenance, joins retained simulation evidence and broker observations, and keeps unapproved execution unavailable.
+# Relationship: Reads historical Trade Jobs and simulations, records position-management decisions as evidence, and projects actual broker observations.
 
 from __future__ import annotations
 
@@ -20,12 +20,9 @@ from app.python_models.trading_broker_observation import (
 from app.python_models.trading_contract import (
     TRADE_ACTIONS,
     TradingBoundaryError,
-    deterministic_client_order_id,
-    normalize_trade_plan,
     normalize_trading_configuration,
     required_trade_text,
     utc_now_text,
-    validate_plan_against_configuration,
 )
 
 
@@ -66,64 +63,6 @@ def require_trading_card(
     return result
 
 
-def accept_trade_assignment(
-    *, project_id: str, deck_id: str, card_id: str, source_execution: dict[str, Any],
-    plan: Any, idempotency_key: str,
-) -> dict[str, Any]:
-    normalized = normalize_trade_plan(plan)
-    key = required_trade_text(idempotency_key, "idempotency_key", 160)
-    job_id = str(uuid4())
-    with connect_postgres(autocommit=False) as connection:
-        with connection.cursor(row_factory=dict_row) as cursor:
-            card = require_trading_card(cursor, project_id, deck_id, card_id)
-            execution = _execution_reference(source_execution, card["runtime_profile"])
-            _lock_card(cursor, project_id, deck_id, card_id)
-            cursor.execute(
-                "SELECT * FROM ag_catalog.trading_jobs WHERE project_id=%s AND deck_id=%s AND card_id=%s AND idempotency_key=%s",
-                (project_id, deck_id, card_id, key),
-            )
-            existing = cursor.fetchone()
-            if existing:
-                if existing["plan"] != normalized:
-                    raise TradingBoundaryError("trading_assignment_idempotency_conflict")
-                return _public_job(dict(existing))
-            cursor.execute(
-                """
-                SELECT COUNT(*) AS active_job_count
-                FROM ag_catalog.trading_jobs
-                WHERE project_id=%s AND deck_id=%s AND card_id=%s
-                  AND state IN ('monitoring', 'paused')
-                """,
-                (project_id, deck_id, card_id),
-            )
-            active_job_count = int(cursor.fetchone()["active_job_count"])
-            validate_plan_against_configuration(
-                normalized, card["configuration"], active_job_count=active_job_count,
-            )
-            cursor.execute(
-                """
-                INSERT INTO ag_catalog.trading_jobs (
-                  job_id, project_id, deck_id, card_id, card_revision_id,
-                  source_execution, idempotency_key, symbol, asset_class, plan,
-                  state, current_action, execution_state, budget_ceiling_usd, max_loss_usd
-                ) VALUES (
-                  %s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s::jsonb,
-                  'monitoring','WAIT','blocked_pending_separate_approval',%s,%s
-                )
-                RETURNING *
-                """,
-                (
-                    job_id, project_id, deck_id, card_id, card["current_revision_id"],
-                    json.dumps(execution), key, normalized["instrument"]["symbol"],
-                    normalized["assetClass"], json.dumps(normalized),
-                    normalized["budgetCeilingUsd"], normalized["maxLossUsd"],
-                ),
-            )
-            row = dict(cursor.fetchone())
-        connection.commit()
-    return _public_job(row)
-
-
 def record_trade_decision(
     *, project_id: str, deck_id: str, card_id: str, source_execution: dict[str, Any],
     action: str, rationale: str, confidence: Any,
@@ -141,8 +80,6 @@ def record_trade_decision(
         not isinstance(item, str) or not item.strip() for item in missing_terms
     ):
         raise TradingBoundaryError("trading_decision_missing_terms_invalid")
-    if normalized_action in {"ENTER", "HOLD", "REDUCE", "EXIT"} and missing_terms:
-        raise TradingBoundaryError("trading_decision_missing_terms_fail_closed")
     if job_id is not None and subject is not None:
         raise TradingBoundaryError("trading_decision_choose_job_or_research_subject")
     try:
@@ -158,9 +95,6 @@ def record_trade_decision(
         raise TradingBoundaryError("trading_decision_evidence_invalid") from None
     decision_id = str(uuid4())
     key = required_trade_text(idempotency_key, "idempotency_key", 160)
-    state = {
-        "PAUSE": "paused", "FAIL_SAFE": "fail_safe", "EXIT": "completed",
-    }.get(normalized_action, "monitoring")
     with connect_postgres(autocommit=False) as connection:
         with connection.cursor(row_factory=dict_row) as cursor:
             card = require_trading_card(cursor, project_id, deck_id, card_id)
@@ -170,7 +104,7 @@ def record_trade_decision(
             if normalized_job_id:
                 cursor.execute(
                     """SELECT * FROM ag_catalog.trading_jobs
-                       WHERE job_id=%s AND project_id=%s AND deck_id=%s AND card_id=%s FOR UPDATE""",
+                       WHERE job_id=%s AND project_id=%s AND deck_id=%s AND card_id=%s""",
                     (normalized_job_id, project_id, deck_id, card_id),
                 )
                 job = cursor.fetchone()
@@ -225,19 +159,12 @@ def record_trade_decision(
                 ),
             )
             decision = dict(cursor.fetchone())
-            if job is not None:
-                cursor.execute(
-                    """UPDATE ag_catalog.trading_jobs SET state=%s, current_action=%s, updated_at=NOW()
-                       WHERE job_id=%s RETURNING *""",
-                    (state, normalized_action, normalized_job_id),
-                )
-                job = dict(cursor.fetchone())
         connection.commit()
     return {"job": _public_job(job) if job else None, "decision": _public_decision(decision)}
 
 
 def _lock_card(cursor: Any, project_id: str, deck_id: str, card_id: str) -> None:
-    # Serialize admissions and retries for this Card before checking its remaining capacity.
+    # Serialize evidence writes with the same Card-scoped idempotency key.
     cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))",
                    (json.dumps([project_id, deck_id, card_id]),))
 
@@ -252,26 +179,11 @@ def _execution_reference(value: Any, profile: str) -> dict[str, str]:
     return dict(value)
 
 
-def intervene_trade_job(
-    *, project_id: str, deck_id: str, card_id: str, job_id: str,
-    action: str, reason: str, actor: str,
-) -> dict[str, Any]:
-    normalized_action = str(action or "").strip().upper()
-    if normalized_action not in {"PAUSE", "RESUME"}:
-        raise TradingBoundaryError("trading_intervention_action_invalid")
-    raise TradingBoundaryError("trading_intervention_lifecycle_unavailable")
-
-
 def _allocation_context(cursor, project_id: str, deck_id: str, card_id: str) -> dict:
     card = require_trading_card(cursor, project_id, deck_id, card_id)
-    cursor.execute(
-        """SELECT COALESCE(SUM(budget_ceiling_usd),0) AS reserved
-           FROM ag_catalog.trading_jobs WHERE project_id=%s AND deck_id=%s AND card_id=%s
-           AND state IN ('monitoring','paused')""", (project_id, deck_id, card_id),
-    )
     return {"configuration": card["configuration"],
             "cardRevisionId": str(card["current_revision_id"]),
-            "reservedCapitalUsd": float(cursor.fetchone()["reserved"])}
+            "reservedCapitalUsd": 0.}
 
 
 def read_portfolio_context(*, project_id: str, deck_id: str, card_id: str) -> dict:
@@ -507,13 +419,9 @@ def read_trading_state(
         "positions": broker_state["positions"],
         "connection": broker_state["connection"],
         "commands": {
-            "pauseResume": {
-                "available": False,
-                "reason": "No approved LumiBot Trader lifecycle is running for this Card.",
-            },
             "exit": {
                 "available": False,
-                "reason": "Paper order execution is blocked pending separate broker/risk approval.",
+                "reason": "Broker order submission is not exposed.",
             },
             "cancel": {
                 "available": False,

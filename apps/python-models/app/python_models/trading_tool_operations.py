@@ -9,7 +9,7 @@ from typing import Any
 
 from app.application_tool_error import ApplicationToolError
 from app.python_models.operation_definition import OperationDefinition
-from app.python_models.trading_contract import TradingBoundaryError
+from app.python_models.trading_contract import TRADE_ACTIONS, TradingBoundaryError
 from app.python_models.trading_forecast import forecast_market_bars
 from app.python_models.trading_backtest import trading_list_bots, trading_backtest, trading_get_backtest
 from app.python_models import trading_evidence
@@ -43,12 +43,12 @@ async def trading_record_assessment_tool(candidateId, kind, proposalIds, content
 
 async def trading_read_evidence_tool(proposalId=None, decisionId=None, assessmentId=None, jobId=None, forecastId=None,
                                      candidateId=None, underlying=None,
-                                     assetClass=None, limit=50, offset=0,
+                                     assetClass=None, limit=50, offset=0, forecastView='full',
                                      *, projectId, deckId, _callerCardId):
     return await _evidence_call(trading_evidence.read_evidence, dict(project_id=projectId, deck_id=deckId,
         card_id=_callerCardId, proposal_id=proposalId, decision_id=decisionId, assessment_id=assessmentId,
         job_id=jobId, forecast_id=forecastId, candidate_id=candidateId,
-        underlying=underlying, asset_class=assetClass, limit=limit, offset=offset))
+        underlying=underlying, asset_class=assetClass, limit=limit, offset=offset, forecast_view=forecastView))
 
 
 async def trading_compare_proposals_tool(originalId, opposingId, underlyingPrices, portfolioCardId=None,
@@ -96,8 +96,10 @@ def _evidence_definitions():
               "required": ["summary", "uncertainty", "recommendation", "evidence_references"], "additionalProperties": False},
           "idempotencyKey": key}, ["candidateId", "kind", "proposalIds", "content", "idempotencyKey"]),
         ("read_evidence", trading_read_evidence_tool, True,
-         "Read existing Project/deck calculation and proposal evidence by one proposalId, decisionId, jobId, assessmentId or forecastId, or search retained candidates by candidateId/underlying. A forecast reference needs no intermediary assessment or decision. Producer identity and raw validity flags remain intact. No journal, agent memory, private chat or broker execution is created. Use next_offset for bounded results.",
+         "Read existing Project/deck evidence by one proposalId, decisionId, jobId, assessmentId or forecastId, or search by candidateId/underlying. "
+         "Use forecastView=counts for the compact Count and contribution summary, then full for native forecasts and qualification receipts. Producer identity remains intact.",
          {"proposalId": uuid, "decisionId": uuid, "assessmentId": uuid, "jobId": uuid, "forecastId": uuid,
+          "forecastView": {"type": "string", "enum": ["full", "counts"], "default": "full"},
           "candidateId": key,
           "underlying": {"type": "string", "minLength": 1, "maxLength": 80},
           "assetClass": {"type": "string", "enum": ["equity", "option", "future", "forex", "crypto", "prediction_market"]},
@@ -134,27 +136,6 @@ async def trading_get_state_tool(
         deck_id=deckId,
         card_id=_callerCardId,
     )
-
-
-async def trading_accept_assignment_tool(
-    plan: dict[str, Any],
-    idempotencyKey: str,
-    *,
-    projectId: str,
-    deckId: str,
-    _callerCardId: str,
-    _sourceExecution: dict[str, Any],
-) -> dict[str, Any]:
-    from app.python_models.trading_jobs import accept_trade_assignment
-
-    try:
-        return await asyncio.to_thread(
-            accept_trade_assignment, project_id=projectId, deck_id=deckId,
-            card_id=_callerCardId, source_execution=_sourceExecution,
-            plan=plan, idempotency_key=idempotencyKey,
-        )
-    except TradingBoundaryError as error:
-        raise ApplicationToolError(str(error)) from None
 
 
 async def trading_record_decision_tool(
@@ -237,7 +218,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                         "Returns a backtestId, native metrics, equity and actual data/cost assumptions; not proof of profitable execution. "
                         "Inspect trading.list_bots before choosing a bot. No background queue or arbitrary code.",
             parameters_schema={"type": "object", "properties": {
-                "bot": {"type": "string", "enum": ["buy_and_hold", "momentum_rotation"]},
+                "bot": {"type": "string", "enum": ["buy_and_hold", "momentum_rotation", "supertrend_long", "channel_20_10"]},
                 "symbols": {"type": "array", "minItems": 1, "maxItems": 5, "uniqueItems": True,
                             "items": {"type": "string", "minLength": 1}},
                 "start": {"type": "string", "format": "date"}, "end": {"type": "string", "format": "date"},
@@ -265,9 +246,8 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             canonical_id="trading.get_state",
             title="Read paper trading state",
             description=(
-                "Read this authenticated Trading Card's durable paper Trade Jobs, typed "
-                "decisions, cited backtests, allocation policy and current broker/account observations. "
-                "The optional stored decisions are not the Trader's Markdown journal."
+                "Read this authenticated Trading Card's current broker positions and account observations, "
+                "portfolio allocation policy, historical trade receipts, recorded decisions and cited backtests."
             ),
             parameters_schema={"type": "object", "properties": {}, "required": []},
             output_schema={"type": "object"},
@@ -284,40 +264,11 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             }),
         ),
         OperationDefinition(
-            canonical_id="trading.accept_assignment",
-            title="Accept a paper trade assignment",
-            description=(
-                "Validate and persist one complete structured paper trade assignment as a "
-                "Trade Job. Missing execution terms fail closed. This never submits an order."
-            ),
-            parameters_schema={
-                "type": "object",
-                "properties": {
-                    "plan": {"type": "object"},
-                    "idempotencyKey": {"type": "string", "minLength": 1, "maxLength": 160},
-                },
-                "required": ["plan", "idempotencyKey"],
-                "additionalProperties": False,
-            },
-            output_schema={"type": "object"},
-            handler=trading_accept_assignment_tool,
-            available=True,
-            publishers=internal,
-            access="write",
-            namespace="python",
-            grant_eligible=True,
-            external_source_id="python_runtime",
-            annotations=write_closed,
-            dispatcher_context_arguments=frozenset({
-                "projectId", "deckId", "_callerCardId", "_sourceExecution",
-            }),
-        ),
-        OperationDefinition(
             canonical_id="trading.record_decision",
             title="Record a paper trading decision",
             description=(
-                "Optionally record one WAIT, ENTER, HOLD, REDUCE, EXIT, PAUSE, or FAIL_SAFE decision "
-                "with evidence. Specify an owned jobId OR a research subject without inventing a funded job. "
+                "Record one OPEN, ADD, HOLD, REDUCE, or CLOSE decision as evidence. Specify the subject "
+                "or reference an owned historical job. Cite the Count evaluation by forecastId. "
                 "Use evidence entries with backtestId for exact saved simulation references. "
                 "Reuse an idempotencyKey only for the exact same decision. A decision is not an order; executionRequested is always false."
             ),
@@ -327,7 +278,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                     "jobId": {"type": "string", "format": "uuid"},
                     "subject": {"type": "string", "minLength": 1, "maxLength": 500,
                                 "description": "Research idea or instrument being assessed; use instead of jobId for an unfunded decision."},
-                    "action": {"type": "string", "enum": ["WAIT", "ENTER", "HOLD", "REDUCE", "EXIT", "PAUSE", "FAIL_SAFE"]},
+                    "action": {"type": "string", "enum": list(TRADE_ACTIONS)},
                     "rationale": {"type": "string", "minLength": 1, "maxLength": 8000},
                     "confidence": {"type": "number", "minimum": 0, "maximum": 1},
                     "evidence": {"type": "array", "maxItems": 64, "items": {"type": "object"}},
@@ -352,43 +303,23 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
         ),
         OperationDefinition(
             canonical_id="forecast_market_bars",
-            title="Forecast market bars",
+            title="Run a market forecast or forecast backtest",
             description=(
-                "Fetch one bounded real Alpaca paper-data history window and use Kronos "
-                "to forecast and retain the next OHLCV bars without creating a trade or order. "
-                "Omit end for a current forecast: the server uses invocation time. An explicit end "
-                "is a historical information cutoff (timezone required) and must not be in the future. "
-                "Daily bars are accepted only "
-                "after 20:00 New York time. Invalid model candles remain flagged, not repaired."
+                "Run one selected model use on completed observations with a fixed profile. Backtest uses the same "
+                "model at an earlier origin and compares its native output with subsequent realized bars. "
+                "Quant can share the retained forecastId with Trader through trading.read_evidence. "
+                "An explicit end is a historical information cutoff with a timezone."
             ),
             parameters_schema={
                 "type": "object",
                 "properties": {
                     "symbol": {"type": "string", "minLength": 1},
-                    "timeframe": {"type": "string", "enum": ["1Min", "5Min", "15Min", "1Hour", "2Hour", "4Hour", "1Day", "1Week"]},
-                    "start": {"type": ["string", "null"]},
+                    "timeframe": {"type": "string", "enum": ["1Hour", "2Hour", "4Hour", "1Day", "1Week"]},
                     "end": {"type": ["string", "null"]},
-                    "history_limit": {"type": "integer", "minimum": 16, "maximum": 400,
-                        "description": "Omitted: paper lookbacks 15m=160, 1H=80, 2H=60, 4H=90, 1D=40. Other supported frequencies retain custom 48."},
-                    "horizon": {"type": "integer", "minimum": 1, "maximum": 64,
-                        "description": "Omitted: paper horizons 15m=32, 1H=12, 2H=12, 4H=18, 1D=12. Weekly remains custom (5), not a paper default."},
-                    "horizon_mode": {"type": "string", "enum": ["manual", "adaptive"], "default": "manual",
-                        "description": "Manual uses horizon. Adaptive: 15m and 1H next complete session; 1D one trading week; 1W one calendar month. Native calendar labels; any intervening model steps are retained separately."},
-                    "garch_returns": {"type": "integer", "minimum": 100, "maximum": 999, "default": 200,
-                        "description": "Independent count of completed same-timeframe observed returns for GARCH; requires one additional close. Weekly fits weekly returns, not daily variances relabeled weekly."},
-                    "model_variant": {"type": "string", "enum": ["mini", "small", "base"], "default": "mini"},
-                    "sample_count": {"type": "integer", "minimum": 1, "maximum": 64,
-                                     "description": "Omitted: 10 for the five paper price timeframes, otherwise custom 16. Capacity: 64 for mini, 16 for small/base."},
-                    "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647, "default": 443},
-                    "temperature": {"type": "number", "exclusiveMinimum": 0, "default": 0.6},
-                    "top_p": {"type": "number", "exclusiveMinimum": 0, "maximum": 1,
-                              "description": "Omitted: 0.90 for the five paper price timeframes; other supported custom frequencies retain 0.75."},
-                    "top_k": {"type": "integer", "minimum": 0, "default": 0,
-                              "description": "0 uses top-p; positive top-k replaces top-p. 1 is greedy and collapses repeated paths."},
-                    "include_volatility": {"type": "boolean", "default": False,
-                        "description": "Also fit GARCH(1,1) using garch_returns at the same origin, independently of Kronos history, with a held-out variance comparison and per-step volatility haze centered on the valid-path ensemble mean for display. No cumulative band, calibrated coverage or trading signal."},
-                    "include_replay": {"type": "boolean", "default": False,
-                        "description": "Also forecast the latest horizon completed bars from an earlier cutoff using the same model settings, retaining predictions and actuals in this result. Excludes those target observations from both model fits; not a forecast issued in the past."},
+                    "component": {"type": "string", "description": "Model use from the Forecast workbench catalogue."},
+                    "operation": {"type": "string", "enum": ["current", "backtest"]},
+                    "horizon": {"type": "integer", "minimum": 1, "maximum": 64},
+                    "offset": {"type": "integer", "minimum": 1, "maximum": 10, "description": "Completed horizon windows before the anchor."},
                 },
                 "required": ["symbol", "timeframe"],
                 "additionalProperties": False,

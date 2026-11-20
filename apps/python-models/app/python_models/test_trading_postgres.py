@@ -23,7 +23,7 @@ from app.application_tool_error import ApplicationToolError
 from app.python_models import trading_backtest as backtest, trading_jobs as jobs
 from app.python_models.postgres import connect_postgres
 from app.python_models.test_trading import _configuration, _plan
-from app.python_models.trading_contract import TradingBoundaryError
+from app.python_models.trading_contract import TradingBoundaryError, normalize_trade_plan
 
 pytestmark = pytest.mark.skipif(os.getenv('TRADING_POSTGRES_TESTS') != '1',
                                 reason='explicit isolated PostgreSQL test opt-in required')
@@ -54,7 +54,7 @@ def database():
                 revision_id uuid, grant_kind text, grant_id text)''')
             for filename in ['032_paper_trade_jobs.sql', '033_trading_lifecycle_runs.sql',
                              '062_trading_forecasts.sql', '063_trading_hermes_evidence.sql',
-                             '064_trading_proposal_evidence.sql']:
+                             '064_trading_proposal_evidence.sql', '067_trading_position_decision_actions.sql']:
                 owner.execute((MIGRATIONS / filename).read_text(encoding='utf-8'))
             owner.execute(sql.SQL('GRANT USAGE ON SCHEMA ag_catalog TO {}').format(sql.Identifier(role)))
             owner.execute(sql.SQL('GRANT SELECT ON ALL TABLES IN SCHEMA ag_catalog TO {}').format(sql.Identifier(role)))
@@ -101,7 +101,7 @@ def execution(profile='trading', call='test-call'):
 
 def decision(scope, **changes):
     values = dict(**scope[0], source_execution=execution(), subject='RDW evidence review',
-                  action='WAIT', rationale='Await current filing evidence.', confidence=.5,
+                  action='HOLD', rationale='Await current filing evidence.', confidence=.5,
                   evidence=[], missing_terms=['Current filing'], idempotency_key='review-one')
     values.update(changes)
     return jobs.record_trade_decision(**values)
@@ -117,7 +117,22 @@ def fund(scope, concurrency=3):
                       (json.dumps({'configuration': config}), scope[2]))
 
 
-def test_research_wait_needs_no_funding_and_is_inspectable(scope):
+def historical_job(scope, key):
+    """Seed a legacy receipt in the isolated test database, without a live job writer."""
+    plan = normalize_trade_plan(_plan())
+    job_id = str(uuid4())
+    ids, params, revision, _ = scope
+    with psycopg.connect(**params, autocommit=True) as owner:
+        owner.execute('''INSERT INTO ag_catalog.trading_jobs
+            (job_id,project_id,deck_id,card_id,card_revision_id,source_execution,idempotency_key,symbol,asset_class,plan,
+             state,current_action,execution_state,budget_ceiling_usd,max_loss_usd)
+            VALUES (%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s::jsonb,'monitoring','WAIT','blocked_pending_separate_approval',%s,%s)''',
+            (job_id, ids['project_id'], ids['deck_id'], ids['card_id'], revision, json.dumps(execution()), key,
+             plan['instrument']['symbol'], plan['assetClass'], json.dumps(plan), plan['budgetCeilingUsd'], plan['maxLossUsd']))
+    return job_id
+
+
+def test_recorded_hold_needs_no_funding_and_is_inspectable(scope):
     saved = decision(scope)
     assert saved['job'] is None
     assert saved['decision']['executionRequested'] is False
@@ -132,24 +147,22 @@ def test_research_wait_needs_no_funding_and_is_inspectable(scope):
         assert connection.execute('SELECT rolsuper FROM pg_roles WHERE rolname=current_user').fetchone() == (False,)
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             connection.execute('UPDATE ag_catalog.trading_decisions SET confidence=0')
-    with pytest.raises(TradingBoundaryError, match='risk_configuration_incomplete'):
-        jobs.accept_trade_assignment(**scope[0], source_execution=execution(), plan=_plan(), idempotency_key='job')
 
 
-def test_policy_and_all_active_reservations_are_read_even_outside_visible_history(scope, monkeypatch):
+def test_historical_jobs_do_not_reserve_observed_portfolio_capital(scope, monkeypatch):
     from app.python_models.portfolio_policy import DEFAULT_POLICY
     from app.python_models.trading_broker_observation import read_lumibot_paper_snapshot
     from app.python_models.test_trading import _PublicObserver
     fund(scope)
-    active = jobs.accept_trade_assignment(**scope[0], source_execution=execution(), plan=_plan(), idempotency_key='active')
+    active = historical_job(scope, 'active')
     with scope[3]() as connection:
-        connection.execute("UPDATE ag_catalog.trading_jobs SET updated_at=NOW()-INTERVAL '2 years' WHERE job_id=%s", (active['jobId'],))
+        connection.execute("UPDATE ag_catalog.trading_jobs SET updated_at=NOW()-INTERVAL '2 years' WHERE job_id=%s", (active,))
         connection.execute('''INSERT INTO ag_catalog.trading_jobs
           (job_id,project_id,deck_id,card_id,card_revision_id,source_execution,idempotency_key,symbol,asset_class,plan,
            state,current_action,execution_state,budget_ceiling_usd,max_loss_usd)
           SELECT gen_random_uuid(),project_id,deck_id,card_id,card_revision_id,source_execution,
                  'closed-'||series::text,symbol,asset_class,plan,'completed','EXIT',execution_state,budget_ceiling_usd,max_loss_usd
-          FROM ag_catalog.trading_jobs CROSS JOIN generate_series(1,101) series WHERE job_id=%s''', (active['jobId'],))
+          FROM ag_catalog.trading_jobs CROSS JOIN generate_series(1,101) series WHERE job_id=%s''', (active,))
     config = _configuration()
     config['trading']['allocationPolicy'] = deepcopy(DEFAULT_POLICY)
     config['trading']['allocationPolicy']['positionCategories'] = {'RDW': 'core'}
@@ -161,8 +174,8 @@ def test_policy_and_all_active_reservations_are_read_even_outside_visible_histor
     monkeypatch.setattr(jobs, 'lumibot_readiness', lambda: {'status': 'not_started'})
     state = jobs.read_trading_state(**scope[0])
     assert len(state['jobs']) == 100
-    assert active['jobId'] not in [row['jobId'] for row in state['jobs']]
-    assert state['allocation']['reservedCapitalUsd'] == active['budgetCeilingUsd']
+    assert active not in [row['jobId'] for row in state['jobs']]
+    assert state['allocation']['reservedCapitalUsd'] == 0
     assert state['allocation']['policy'] == config['trading']['allocationPolicy']
     assert state['allocation']['policySaved'] is True
     assert state['allocation']['executionAuthorized'] is False
@@ -178,32 +191,16 @@ def test_retry_is_exact_and_concurrent_retries_write_one_decision(scope):
     assert len(jobs._read_trading_history(**scope[0])[3]) == 1
 
 
-def test_replaying_an_old_decision_does_not_rewind_completed_job(scope):
+def test_recording_and_retrying_a_close_never_mutates_historical_job(scope):
     fund(scope)
-    plan = _plan()
-    created = jobs.accept_trade_assignment(**scope[0], source_execution=execution(), plan=plan, idempotency_key='job')
-    again = jobs.accept_trade_assignment(**scope[0], source_execution=execution(call='retry'), plan=plan, idempotency_key='job')
-    assert again['jobId'] == created['jobId']
-    values = dict(job_id=created['jobId'], subject=None, missing_terms=[])
+    job_id = historical_job(scope, 'job')
+    values = dict(job_id=job_id, subject=None, missing_terms=[])
     first = decision(scope, **values)
-    decision(scope, **values, action='EXIT', idempotency_key='exit')
+    close = decision(scope, **values, action='CLOSE', idempotency_key='close')
+    assert close['decision']['action'] == 'CLOSE' and close['decision']['executionRequested'] is False
     replay = decision(scope, **values)
     assert replay['decision']['decisionId'] == first['decision']['decisionId']
-    assert replay['job']['state'] == 'completed' and replay['job']['action'] == 'EXIT'
-
-
-def test_concurrent_admissions_respect_card_capacity(scope):
-    fund(scope, concurrency=1)
-    plan = _plan()
-    def admit(key):
-        try:
-            return jobs.accept_trade_assignment(**scope[0], source_execution=execution(), plan=plan, idempotency_key=key)
-        except TradingBoundaryError as error:
-            return str(error)
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        results = list(pool.map(admit, ['one', 'two']))
-    assert sum(isinstance(result, dict) for result in results) == 1
-    assert 'trading_max_concurrent_jobs_reached' in results
+    assert replay['job']['state'] == 'monitoring' and replay['job']['action'] == 'WAIT'
 
 
 @pytest.mark.parametrize('field,value', [('project_id', str(uuid4())), ('deck_id', 'elsewhere'), ('card_id', 'other')])

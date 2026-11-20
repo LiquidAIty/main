@@ -14,6 +14,23 @@ import pytest
 from app.python_models import trading_statistics as stats
 
 
+def test_har_uses_only_completed_realized_variance_at_forecast_origin(monkeypatch):
+    from app.python_models import forecast_workbench as workbench
+    days = pd.bdate_range('2025-01-01', periods=65, tz='America/New_York')
+    rows = [dict(timestamp=day.isoformat()) for day in days]
+    realized = {day.date(): float(i + 1) for i, day in enumerate(days)}
+    monkeypatch.setattr(workbench, '_daily_realized_variance', lambda symbol, end: realized)
+    fit = Mock(return_value=np.asarray([.1, .2]))
+    monkeypatch.setattr(workbench.estimators, 'har_realized_variance', fit)
+    steps, actuals, samples = workbench._har_at_origin('SPY', '1Day', 2, rows, 59, '2025-04-18T00:00:00Z')
+    assert fit.call_args.args == (list(range(1, 61)), 2)
+    assert samples == 60 and actuals[days[60].date()] == 61
+    assert steps.tolist() == [.1, .2]
+    del realized[days[42].date()]
+    with pytest.raises(ValueError, match='17 consecutive complete'):
+        workbench._har_at_origin('SPY', '1Day', 2, rows, 59, '2025-04-18T00:00:00Z')
+
+
 def test_price_errors_preserve_terminal_direction_and_flat_baseline():
     metrics = stats.price_prediction_metrics([12., 14.], [11., 15.], 10.)
     assert metrics['priceMae'] == 1 and metrics['terminalReturnError'] == pytest.approx(10)

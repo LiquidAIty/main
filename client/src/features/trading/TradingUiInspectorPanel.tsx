@@ -19,7 +19,7 @@ const MUTED = '#80969F';
 const CYAN = '#72D7C7';
 const RED = '#ff786e';
 
-type InspectorTab = 'risk' | 'lifecycle' | 'integration';
+type InspectorTab = 'risk' | 'strategy' | 'integration';
 type NumericSetting = {
   [K in keyof TradingSettings]-?: TradingSettings[K] extends number ? K : never
 }[keyof TradingSettings];
@@ -35,22 +35,12 @@ type SliderSpec = {
 
 const RISK_SLIDERS: SliderSpec[] = [
   { field: 'paperBudgetUsd', label: 'Budget', min: 0, max: 1_000_000, step: 5_000, suffix: ' USD' },
-  { field: 'allocationPerJobPercent', label: 'Allocation', min: 0, max: 100, step: 1, suffix: '%' },
-  { field: 'maxConcurrentJobs', label: 'Concurrent monitored jobs', min: 1, max: 20, step: 1 },
   { field: 'maxOpenPositions', label: 'Positions · advisory, not enforced', min: 0, max: 20, step: 1 },
   { field: 'maxPlanLossPercent', label: 'Maximum plan loss', min: 0, max: 20, step: .25, suffix: '%' },
   { field: 'maxDailyLossPercent', label: 'Maximum daily loss · advisory, not enforced', min: 0, max: 20, step: .25, suffix: '%' },
   { field: 'maxPortfolioDrawdownPercent', label: 'Maximum drawdown · advisory, not enforced', min: 0, max: 50, step: .25, suffix: '%' },
   { field: 'defaultStopLossPercent', label: 'Default stop loss · advisory, not enforced', min: 0, max: 25, step: .25, suffix: '%' },
-  { field: 'minimumConfidencePercent', label: 'Minimum ENTER confidence · advisory, not enforced', min: 0, max: 100, step: 1, suffix: '%' },
   { field: 'minimumRiskReward', label: 'Minimum risk / reward', min: 0, max: 10, step: .25, suffix: 'x' },
-];
-
-const LIFECYCLE_SLIDERS: SliderSpec[] = [
-  { field: 'evaluationCadenceSeconds', label: 'Evaluation interval', min: 15, max: 3600, step: 15, suffix: ' sec' },
-  { field: 'heartbeatSeconds', label: 'Heartbeat', min: 15, max: 3600, step: 15, suffix: ' sec' },
-  { field: 'failSafeCooldownMinutes', label: 'Fail-safe cooldown', min: 1, max: 1440, step: 1, suffix: ' min' },
-  { field: 'staleDataSeconds', label: 'Stale-data threshold · advisory, not enforced', min: 15, max: 3600, step: 15, suffix: ' sec' },
 ];
 
 const cardStyle: CSSProperties = {
@@ -130,7 +120,7 @@ export default function TradingUiInspectorPanel({ configuration, onSave }: {
       </select>
     </label>
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
-      {(['risk', 'lifecycle', 'integration'] as InspectorTab[]).map((entry) =>
+      {(['risk', 'strategy', 'integration'] as InspectorTab[]).map((entry) =>
         <button key={entry} type="button" aria-pressed={tab === entry} onClick={() => setTab(entry)}
           style={{ background: tab === entry ? `${CYAN}22` : FIELD, border: `1px solid ${tab === entry ? CYAN : EDGE}`,
             borderRadius: 8, color: tab === entry ? CYAN : MUTED, cursor: 'pointer', fontSize: 10,
@@ -138,9 +128,7 @@ export default function TradingUiInspectorPanel({ configuration, onSave }: {
     </div>
 
     {tab === 'risk' ? renderSliders(RISK_SLIDERS) : null}
-    {tab === 'lifecycle' ? <div style={{ display: 'grid', gap: 9 }}>
-      <p style={{ color: MUTED, fontSize: 10.5, margin: 0 }}>Saved configuration only; no approved automated Trader lifecycle is running. Cadence, heartbeat and cooldown are not active controls.</p>
-      {renderSliders(LIFECYCLE_SLIDERS)}
+    {tab === 'strategy' ? <div style={{ display: 'grid', gap: 9 }}>
       <label style={cardStyle}><span style={{ color: INK, fontSize: 10.5 }}>Market session</span>
         <select value={draft.trading.marketSession}
           onChange={(event) => update('marketSession', event.target.value as TradingSettings['marketSession'])}

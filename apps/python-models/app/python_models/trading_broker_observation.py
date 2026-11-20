@@ -61,7 +61,7 @@ def lumibot_readiness() -> dict[str, Any]:
             "strategyClassAvailable": False,
             "traderClassAvailable": False,
             "paperOnly": True,
-            "orderSubmission": "blocked_pending_separate_approval",
+            "orderSubmission": "not_exposed",
             "diagnostics": type(error).__name__,
             "lifecycle": {
                 "status": "dependency_unavailable",
@@ -76,13 +76,13 @@ def lumibot_readiness() -> dict[str, Any]:
         "strategyClassAvailable": isinstance(Strategy, type),
         "traderClassAvailable": isinstance(Trader, type),
         "paperOnly": True,
-        "orderSubmission": "blocked_pending_separate_approval",
+        "orderSubmission": "not_exposed",
         "diagnostics": None,
         "lifecycle": {
             "status": "not_started",
             "activeStrategies": 0,
             "scheduler": "not_started",
-            "diagnostics": "No continuous Trader starts before separate execution approval.",
+            "diagnostics": "LumiBot is used for observation and historical simulation.",
         },
     }
 

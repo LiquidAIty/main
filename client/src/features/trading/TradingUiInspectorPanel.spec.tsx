@@ -13,16 +13,17 @@ import { DEFAULT_TRADING_CONFIGURATION, type TradingConfiguration } from './trad
 
 afterEach(cleanup);
 
-it('distinguishes advisory settings from monitored-job admission and an unavailable lifecycle', () => {
+it('removes monitored-job admission and cadence controls and keeps strategy settings', () => {
   const save = vi.fn();
   render(<TradingUiInspectorPanel configuration={DEFAULT_TRADING_CONFIGURATION} onSave={save} />);
-  expect(screen.getByRole('slider', { name: 'Concurrent monitored jobs' })).toBeTruthy();
-  for (const label of ['Positions', 'Maximum daily loss', 'Maximum drawdown', 'Default stop loss', 'Minimum ENTER confidence']) {
+  expect(screen.queryByRole('slider', { name: 'Concurrent monitored jobs' })).toBeNull();
+  for (const label of ['Positions', 'Maximum daily loss', 'Maximum drawdown', 'Default stop loss']) {
     expect(screen.getByRole('slider', { name: `${label} · advisory, not enforced` })).toBeTruthy();
   }
-  fireEvent.click(screen.getByRole('button', { name: 'lifecycle' }));
-  expect(screen.getByText(/no approved automated Trader lifecycle is running/)).toBeTruthy();
-  expect(screen.getByRole('slider', { name: 'Stale-data threshold · advisory, not enforced' })).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'lifecycle' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'strategy' }));
+  expect(screen.getByRole('textbox', { name: 'Strategy parameters' })).toBeTruthy();
+  expect(screen.queryByRole('slider', { name: 'Heartbeat' })).toBeNull();
   expect(save).not.toHaveBeenCalled();
 });
 
@@ -43,18 +44,18 @@ it('persists setting edits without Save and preserves invalid strategy text unti
   expect(changed).toHaveBeenLastCalledWith(expect.objectContaining({ trading: expect.objectContaining({
     defaultTimeframe: '15Min', strategyParameters: { period: 20 }, paperBudgetUsd: 10000,
   }) }));
-  fireEvent.click(screen.getByRole('button', { name: 'lifecycle' }));
+  fireEvent.click(screen.getByRole('button', { name: 'strategy' }));
   const strategy = screen.getByRole('textbox', { name: 'Strategy parameters' });
   expect((strategy as HTMLTextAreaElement).value).toContain('20');
   changed.mockClear();
   fireEvent.change(strategy, { target: { value: '{' } });
   fireEvent.blur(strategy);
   expect(changed).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByRole('slider', { name: 'Heartbeat' }), { target: { value: '120' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Market session' }), { target: { value: 'extended' } });
   expect((strategy as HTMLTextAreaElement).value).toBe('{');
   fireEvent.change(strategy, { target: { value: '{"period":30}' } });
   fireEvent.blur(strategy);
   expect(changed).toHaveBeenLastCalledWith(expect.objectContaining({ trading: expect.objectContaining({
-    paperBudgetUsd: 10000, heartbeatSeconds: 120, strategyParameters: { period: 30 },
+    paperBudgetUsd: 10000, marketSession: 'extended', strategyParameters: { period: 30 },
   }) }));
 });

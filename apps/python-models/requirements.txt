@@ -48,3 +48,14 @@ einops==0.8.1
 huggingface-hub==1.31.0
 safetensors==0.8.0
 pandas-market-calendars==5.4.0
+# Fixed CPU forecasting families shared with the market workbench.
+chronos-forecasting==2.3.2
+scikit-learn==1.9.1
+statsmodels==0.15.0
+arch==9.0.0
+lightgbm==4.6.0
+catboost==1.2.8
+hmmlearn==0.3.3
+stumpy==1.14.1
+neuralforecast==3.3.1
+timesfm==3.0.2

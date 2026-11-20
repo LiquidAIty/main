@@ -136,6 +136,7 @@ def volatility_comparison(history: list[dict], horizon: int, timeframe: str) -> 
         inputHistory=[{key: bar.get(key) for key in ("timestamp", "availableAfter", "close")} for bar in history],
         lastObservedAt=history[-1]["timestamp"],
         varianceForecast=future, volatilityPercentPerBar=[math.sqrt(value) for value in future],
+        constantVariance=float(np.var(returns, ddof=1)),
         heldOut={"bars": holdout_count, "trainingReturns": len(training),
             "trainingLastObservedAt": history[-holdout_count - 1]["timestamp"],
             "trainingInformationCutoff": history[-holdout_count - 1].get("availableAfter"),

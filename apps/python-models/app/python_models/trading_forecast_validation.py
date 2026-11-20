@@ -1,6 +1,6 @@
-"""Bounded recent-fit selection through the shared forecast owner."""
+"""Historical recent-fit research utilities and shared path-quality diagnostics."""
 # Entity: Trading
-# Relationship: Tests current Kronos settings and ordered one-factor alternatives on one completed holdout, retaining rejection evidence and reusing the first acceptable configuration unchanged forward.
+# Relationship: Preserves historical recent-fit research calculations and supplies the shared valid-path quality check for forecast evaluation.
 
 from datetime import datetime, timedelta, timezone
 from dataclasses import asdict
@@ -334,4 +334,7 @@ def recent_fit_forecast(symbol: str, timeframe: str, *, start=None, end=None,
     forward["recentReplay"] = {"status": winner["forecast"]["status"], "forecast": winner["forecast"],
                               "actual": actual, "kind": "recent_fit_selection"}
     forward["forwardQuality"] = sample_quality(forward)
-    return forecast_presentation(forward)
+    result = forecast_presentation(forward)
+    result['fitAcceptance'] = recheck_fit(result)
+    result['forwardQuality'] = sample_quality(result)
+    return result

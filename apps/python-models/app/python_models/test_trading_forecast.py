@@ -306,9 +306,11 @@ def test_completed_forecast_survives_optional_retention_failure_without_claiming
     from app.python_models import trading_forecast_store
     from app.python_models.trading_contract import TradingBoundaryError
 
-    calculated = {'status': 'available', 'history': [], 'points': [{'close': 100.}], 'warnings': []}
+    from app.python_models import forecast_workbench
+
+    calculated = {'status': 'complete', 'history': [], 'points': [{'close': 100.}], 'warnings': []}
     monkeypatch.setattr(trading_forecast_store, 'require_forecast_card', lambda *_: {'current_revision_id': 'revision'})
-    monkeypatch.setattr(forecast, '_forecast_market_bars', lambda *args, **kwargs: dict(calculated))
+    monkeypatch.setattr(forecast_workbench, 'run_component', lambda *args, **kwargs: dict(calculated))
     save = Mock(side_effect=psycopg.OperationalError('commit acknowledgement unavailable'))
     monkeypatch.setattr(trading_forecast_store, 'save_forecast', save)
 
@@ -316,7 +318,7 @@ def test_completed_forecast_survives_optional_retention_failure_without_claiming
         return asyncio.run(forecast.forecast_market_bars('RDW', '1Day', projectId='project', deckId='deck', _callerCardId='quant'))
 
     result = run()
-    assert result['points'] == calculated['points'] and result['status'] == 'available'
+    assert result['points'] == calculated['points'] and result['status'] == 'complete'
     assert 'forecastId' not in result
     assert result['persistence']['status'] == 'unconfirmed'
     assert result['persistence']['reference'] == save.call_args.args[3]['forecastId']

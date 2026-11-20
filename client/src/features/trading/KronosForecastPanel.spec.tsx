@@ -4,9 +4,9 @@
  * Relationship: Verifies explicit forecast submission and activation, stale-response and failure handling, direction-fit requests, compact settings, fixed colors and read-only view actions.
  */
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import KronosForecastPanel, { candleColorOptions, observedPriceReadout, forecastDefaults, forecastFitRange, forecastCandleData, forecastObservedHistory, garchShadowPoints, recentReplayForecast, type Forecast } from './KronosForecastPanel';
+import KronosForecastPanel, { candleColorOptions, observedPriceReadout, forecastDefaults, forecastFitRange, forecastCandleData, forecastObservedHistory, garchShadowPoints, type Forecast } from './KronosForecastPanel';
 import { ChartIndicators, OBSERVED_CANDLE_COLORS, profileStripGeometry, timeframeZones, type ChartContext } from './ChartIndicators';
 import { ForecastBands } from './ForecastBands';
 import { applicationFetch } from '../../lib/applicationApi';
@@ -14,8 +14,6 @@ vi.mock('../../lib/applicationApi', () => ({ applicationFetch: vi.fn() }));
 
 // Presentation protocol only; never used as broker/model/persistence acceptance.
 const forecast: Forecast = {
-  fitAcceptance: { rule: 'terminal_wick_trend_v2', status: 'accepted' },
-  forwardQuality: { status: 'available' },
   chart: { status: 'available', quality: 'available' } as Forecast['chart'],
   forecastId: 'forecast-one', status: 'invalid_prediction', generatedAt: '2026-11-06T21:00:00Z',
   cutoff: '2026-11-06T21:00:00Z', modelRef: 'Kronos-mini', modelRevision: 'pinned', horizon: 1, aggregation: 'sample',
@@ -28,106 +26,91 @@ const forecast: Forecast = {
 afterEach(() => { cleanup(); window.localStorage.clear(); vi.resetAllMocks(); });
 const openSettings = () => { const button = screen.getByRole('button', { name: 'Settings' }); if (button.getAttribute('aria-expanded') !== 'true') fireEvent.click(button); };
 describe('Kronos forecast presentation', () => {
-  it.each([['1Hour',80,12],['2Hour',60,12],['4Hour',90,18],['1Day',40,12]] as const)(
-    'migrates old %s operational starts once and sends exact paper parameters, preserving model/seed/GARCH', async (timeframe, input, horizon) => {
-      const key='trading.forecast.p.d.c';
-      window.localStorage.setItem(key,JSON.stringify({[timeframe]:{historyLimit:'48',horizon:'5',topP:'.75',samples:'16',
-        temperature:'.5',topK:'1',seed:'999',modelVariant:'mini',garchReturns:'345'},'1Week':{historyLimit:'57',horizon:'6',samples:'17',topP:'.8'}}));
-      vi.mocked(applicationFetch).mockImplementation(async (_url,init)=>new Response(JSON.stringify(init?.method==='POST'
-        ? {status:'recent_fit_unavailable'} : {history:[],status:'available'})));
-      render(<KronosForecastPanel projectId="p" deckId="d" cardId="c" symbol="RDW" timeframe={timeframe} />);
-      openSettings();
-      expect((screen.getByLabelText('Input lookback') as HTMLInputElement).value).toBe(String(input));
-      expect((screen.getByLabelText('Forecast length') as HTMLInputElement).value).toBe(String(horizon));
-      expect((screen.getByLabelText('Forecast top-k') as HTMLInputElement).disabled).toBe(true);
-      fireEvent.click(screen.getByRole('button',{name:'Forecast'}));
-      await waitFor(()=>expect(screen.getByRole('status',{name:'Forecast fit status'}).textContent).toBe('No recent fit'));
-      const post=vi.mocked(applicationFetch).mock.calls.find(([,init])=>init?.method==='POST')!;
-      expect(JSON.parse(String(post[1]?.body))).toMatchObject({timeframe,history_limit:input,horizon,temperature:.6,top_p:.9,top_k:0,sample_count:10,
-        seed:999,model_variant:'mini',garch_returns:345,horizon_mode:'manual'});
-      expect(JSON.parse(window.localStorage.getItem(key)!)['1Week']).toMatchObject({historyLimit:'57',horizon:'6',samples:'17',topP:'.8'});
-      fireEvent.change(screen.getByLabelText('Input lookback'),{target:{value:'77'}});
-      cleanup();
-      render(<KronosForecastPanel projectId="p" deckId="d" cardId="c" symbol="RDW" timeframe={timeframe} />); openSettings();
-      expect((screen.getByLabelText('Input lookback') as HTMLInputElement).value).toBe('77');
+  it('runs selected current and historical models, isolates an error, and preserves selection when changing layers or saving a setup', async () => {
+    const models=[{id:'kronos-small.ohlc',family:'Kronos Small',group:'Foundation',use:'Candles',task:'ohlc'},
+      {id:'bolt.sequence',family:'Chronos-Bolt',group:'Foundation',use:'Price path',task:'sequence'},
+      {id:'failure',family:'Unavailable model',group:'Foundation',use:'Price path',task:'sequence'}];
+    const calls:any[]=[];
+    const bar={...forecast.history[0],availableAfter:'2026-11-06T21:00:00Z'};
+    let release!:()=>void;
+    const pending=new Promise<void>(done=>{release=done;});
+    vi.mocked(applicationFetch).mockImplementation(async (url,init)=>{
+      if(String(url).includes('/models?')) return new Response(JSON.stringify({models}));
+      if(String(url).includes('/history?')) return new Response(JSON.stringify({history:[bar],status:'available',feed:'iex'}));
+      const args=JSON.parse(String(init?.body));calls.push(args);
+      if(args.operation==='backtest') await pending;
+      return new Response(JSON.stringify({status:args.component==='failure'?'error':'complete',reason:args.component==='failure'?'Test dependency':undefined,
+        component:args.component,task:'ohlc',family:'Kronos Small',cutoff:bar.availableAfter,origin:bar,history:[bar],actual:[],targets:[forecast.points[0].timestamp],
+        native:{label:'Ensemble mean',lines:[],levels:[],bands:[]},seconds:1}));
     });
-  it.each(['15Min', '1Hour', '1Day', '1Week'])('cleans only obsolete %s browser preferences and keeps compact settings', async timeframe => {
-    vi.mocked(applicationFetch).mockImplementation(async () => new Response(JSON.stringify({ history: [], status: 'available' })));
-    const pref = { ...forecastDefaults(timeframe), historyLimit: '57', seed: '445', temperature: '.65',
-      regressionLookback: '40', configuration: 'baseline', colors: { up: '#fff' }, validationContexts: '1,2,3', layers: { paths: true } };
-    const key = 'trading.forecast.project-1.deck_builder.trader';
-    window.localStorage.setItem(key, JSON.stringify({ [timeframe]: pref }));
-    render(<KronosForecastPanel projectId="project-1" deckId="deck_builder" cardId="trader" symbol="RDW" timeframe={timeframe} />);
-    openSettings();
-    expect(screen.getByRole('group', { name: 'Model settings' }).querySelectorAll('input,select')).toHaveLength(9);
-    expect(screen.getByRole('complementary').querySelectorAll('p,details,table,input[type=color],input[type=checkbox]')).toHaveLength(0);
-    expect(screen.queryByRole('button', { name: 'Data' })).toBeNull();
-    expect(screen.queryByLabelText('Saved forecast')).toBeNull();
-    expect(screen.queryByLabelText('Saved validation')).toBeNull();
-    const saved = JSON.parse(window.localStorage.getItem(key)!)[timeframe];
-    expect(saved.historyLimit).toBe('57'); expect(saved.seed).toBe('445'); expect(saved.temperature).toBe('.65');
-    for (const key of ['regressionLookback', 'configuration', 'colors', 'validationContexts', 'layers']) expect(saved).not.toHaveProperty(key);
-    expect(screen.getByLabelText('Saved test run')).toBeTruthy();
-    expect(vi.mocked(applicationFetch).mock.calls.every(([url, init]) =>
-      (String(url).includes('/forecast/history?') || String(url).includes('/forecasts?') && String(url).includes('kind=study')) && init?.method !== 'POST')).toBe(true);
-  });
-  it('submits one direction-fit action, guards double clicks and never overwrites starting settings with a selected candidate', async () => {
-    let complete!: (response: Response) => void;
-    const response = new Promise<Response>(resolve => { complete = resolve; });
-    vi.mocked(applicationFetch).mockImplementation(async (_url, init) => init?.method === 'POST' ? response
-      : new Response(JSON.stringify({ history: [], status: 'available' })));
-    const props = { projectId: 'project-1', deckId: 'deck_builder', cardId: 'trader', symbol: 'SPY' };
-    const { rerender } = render(<KronosForecastPanel {...props} timeframe="1Day" />);
-    openSettings();
-    fireEvent.click(screen.getByRole('button', { name: 'Forecast' }));
-    expect((screen.getByRole('group', { name: 'Model settings' }) as HTMLFieldSetElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Running…' }));
-    const posts = vi.mocked(applicationFetch).mock.calls.filter(([, init]) => init?.method === 'POST');
-    expect(posts).toHaveLength(1);
-    expect(JSON.parse(String(posts[0][1]?.body))).toMatchObject({ select_recent_fit: true, horizon_mode: 'manual', include_replay: true,
-      include_volatility: true, seed: 443, temperature: .6, top_p: .9, top_k: 0, history_limit: 40 });
-    await act(async () => complete(new Response(JSON.stringify({ ...forecast, status: 'available',
-      parameters: { ...forecast.parameters, historyLimit: 48, temperature: .5, topP: .9, sampleCount: 32 }, forwardQuality: { status: 'available' }, chart: { status: 'available', quality: 'available', steps: [] } }))));
-    expect((screen.getByLabelText('Input lookback') as HTMLInputElement).value).toBe('40');
-    expect((screen.getByLabelText('Forecast temperature') as HTMLInputElement).value).toBe('0.6');
-    expect((screen.getByLabelText('Forecast top-p') as HTMLInputElement).value).toBe('0.90');
-    expect((screen.getByLabelText('Forecast samples') as HTMLInputElement).value).toBe('10');
-    expect(screen.getByRole('status', { name: 'Forecast summary' })).toBeTruthy();
-    rerender(<KronosForecastPanel {...props} timeframe="1Hour" />);
-    expect((screen.getByLabelText('Input lookback') as HTMLInputElement).value).toBe('80');
-    expect(screen.queryByRole('status', { name: 'Forecast summary' })).toBeNull();
-    expect(screen.getByRole('region').title).not.toContain('103');
-  });
-  it('reports no acceptable fit without plotting an invented forward forecast', async () => {
-    vi.mocked(applicationFetch).mockImplementation(async (_url, init) => new Response(JSON.stringify(init?.method === 'POST'
-      ? { status: 'recent_fit_unavailable', history: [], points: [], diagnostics: 'No tested context matched direction; no forward forecast was run.' }
-      : { history: [], status: 'available' })));
-    render(<KronosForecastPanel projectId="p" deckId="d" cardId="c" symbol="RDW" timeframe="1Day" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Forecast' }));
-    await waitFor(() => expect(screen.getByRole('status', {name: 'Forecast fit status'}).textContent).toBe('No recent fit'));
-    expect(screen.queryByRole('status', { name: 'Forecast summary' })).toBeNull();
-  });
-  it('loads a rejected saved study only as research, without forecasting or changing live settings', async () => {
-    const study: Forecast = { ...forecast, forecastId: 'study-one', kind: 'study',
-      fitAcceptance: {rule:'terminal_wick_trend_v2',status:'rejected'},
-      parameters:{...forecast.parameters,historyLimit:48,temperature:.5,topP:.75,sampleCount:16,seed:445},
-      studySummary:{studyId:'test-study',window:'1Day-04',arm:'fixed',split:'development',validPaths:4,requestedPaths:16},
-      studyData:{actual:[],indicatorHistory:forecast.history} };
-    vi.mocked(applicationFetch).mockImplementation(async url => new Response(JSON.stringify(
-      String(url).includes('forecastId=study-one') && String(url).includes('/forecasts?') ? study
-      : String(url).includes('kind=study') ? {forecasts:[study],nextOffset:null} : {history:[],status:'available'})));
-    render(<KronosForecastPanel projectId="p" deckId="d" cardId="c" symbol="SPY" timeframe="1Day" />);
-    openSettings();
-    await waitFor(()=>expect(screen.getByRole('option',{name:/1Day-04/})).toBeTruthy());
-    const before=window.localStorage.getItem('trading.forecast.p.d.c');
-    fireEvent.change(screen.getByLabelText('Saved test run'),{target:{value:'study-one'}});
-    await waitFor(()=>expect(screen.getByRole('status',{name:'Forecast summary'}).textContent).toContain('Research'));
-    expect(screen.getByRole('status',{name:'Forecast summary'}).textContent).toContain('not live acceptance');
-    expect((screen.getByLabelText('Input lookback') as HTMLInputElement).value).toBe('40');
-    expect(window.localStorage.getItem('trading.forecast.p.d.c')).toBe(before);
-    expect(vi.mocked(applicationFetch).mock.calls.some(([,init])=>init?.method==='POST')).toBe(false);
-    fireEvent.change(screen.getByLabelText('Saved test run'),{target:{value:''}});
-    expect(screen.queryByRole('status',{name:'Forecast summary'})).toBeNull();
+    render(<KronosForecastPanel projectId="p" deckId="d" cardId="c" symbol="SPY" timeframe="1Day"/>);
+    await waitFor(()=>expect((screen.getByRole('button',{name:'Run'}) as HTMLButtonElement).disabled).toBe(false));
+    const extra = screen.getByRole('checkbox',{name:'Selected Unavailable model Price path'});
+    expect((extra as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(extra);
+    fireEvent.click(screen.getByRole('button',{name:'Run'}));
+    const kronos = within(screen.getByRole('group',{name:'Kronos Small Candles'}));
+    const bolt = within(screen.getByRole('group',{name:'Chronos-Bolt Price path'}));
+    await waitFor(()=>expect(kronos.getByRole('img',{name:'Forecast complete'})).toBeTruthy());
+    await screen.findByRole('img',{name:'Forecast error · Test dependency'});
+    await waitFor(()=>expect(bolt.getByRole('img',{name:'Forecast complete'})).toBeTruthy());
+    expect(screen.getByRole('button',{name:'Running…'})).toBeTruthy();
+    const count=calls.length;
+    const chart = screen.getByRole('region',{name:'Interactive forecast candle chart'});
+    const show = kronos.getByRole('button',{name:'Show on chart Kronos Small Candles'});
+    const showBolt = bolt.getByRole('button',{name:'Show on chart Chronos-Bolt Price path'});
+    fireEvent.click(show);
+    expect(show.getAttribute('aria-pressed')).toBe('false');
+    expect((kronos.getByRole('checkbox',{name:'Selected Kronos Small Candles'}) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(kronos.getByRole('button',{name:'Focus this model Kronos Small Candles'}));
+    expect(show.getAttribute('aria-pressed')).toBe('true');
+    expect(showBolt.getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(bolt.getByRole('button',{name:'Focus this model Chronos-Bolt Price path'}));
+    expect(screen.getAllByRole('button',{name:/Exit Focus/})).toHaveLength(1);
+    fireEvent.click(bolt.getByRole('button',{name:'Exit Focus for Chronos-Bolt Price path'}));
+    expect(show.getAttribute('aria-pressed')).toBe('false');
+    expect(showBolt.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(kronos.getByRole('button',{name:'Model color for Kronos Small Candles'}));
+    expect(kronos.getByRole('group',{name:'Color palette for Kronos Small Candles'})).toBeTruthy();
+    fireEvent.click(kronos.getByRole('button',{name:'Rose for Kronos Small Candles'}));
+    fireEvent.click(kronos.getByRole('button',{name:'Model settings for Kronos Small Candles'}));
+    expect(kronos.getByText('12 bars · shared run setting')).toBeTruthy();
+    fireEvent.click(kronos.getByRole('button',{name:'Expand details for Kronos Small Candles'}));
+    expect(kronos.getByText('Ensemble mean')).toBeTruthy();
+    const divider=screen.getByRole('separator',{name:'Resize chart and model palette'});
+    fireEvent.keyDown(divider,{key:'ArrowDown'});
+    expect(divider.getAttribute('aria-valuenow')).toBe('79');
+    fireEvent.keyDown(divider,{key:'ArrowUp'});
+    expect(divider.getAttribute('aria-valuenow')).toBe('75');
+    fireEvent.click(screen.getByRole('button',{name:/Expand chart/}));
+    expect(screen.queryByRole('combobox',{name:'Forecast view'})).toBeNull();
+    expect(screen.getByRole('region',{name:'Interactive forecast candle chart'})).toBe(chart);
+    fireEvent.click(screen.getByRole('button',{name:/Show model results/}));
+    expect(screen.getByRole('combobox',{name:'Forecast view'})).toBeTruthy();
+    expect(calls).toHaveLength(count);
+    fireEvent.click(kronos.getByRole('button',{name:'Focus this model Kronos Small Candles'}));
+    fireEvent.click(screen.getByRole('button',{name:'Setups'}));
+    fireEvent.change(screen.getByLabelText('Setup name'),{target:{value:'Daily'}});
+    fireEvent.click(screen.getByRole('button',{name:'Save setup'}));
+    const setup=JSON.parse(localStorage.getItem('trading.forecast.setups.projectId=p&deckId=d&cardId=c')!).Daily;
+    expect(setup.models).toContain('kronos-small.ohlc');expect(setup.visible).not.toContain('kronos-small.ohlc');
+    expect(setup.colors).toEqual({'kronos-small.ohlc':'#eb9db0'});
+    expect(setup.chartShare).toBe(0.75);
+    expect(calls).toHaveLength(count);
+    await act(async()=>release());
+    await waitFor(()=>expect(screen.getByRole('button',{name:'Run'})).toBeTruthy());
+    expect(calls.filter(r=>r.operation==='current')).toHaveLength(3);
+    expect(calls.filter(r=>r.operation==='backtest')).toHaveLength(9);
+    expect(new Set(calls.map(r=>r.end)).size).toBe(1);
+    fireEvent.change(screen.getByLabelText('Forecast view'),{target:{value:'1'}});
+    expect(screen.getByRole('region',{name:'Interactive forecast candle chart'})).toBeTruthy();
+    expect(calls).toHaveLength(12);
+    fireEvent.click(screen.getByRole('button',{name:'Setups'}));
+    fireEvent.click(screen.getByRole('button',{name:'Daily · SPY · 1Day'}));
+    expect(kronos.getByRole('button',{name:'Show on chart Kronos Small Candles'}).getAttribute('aria-pressed')).toBe('false');
+    fireEvent.click(kronos.getByRole('button',{name:'Model color for Kronos Small Candles'}));
+    expect(kronos.getByRole('button',{name:'Rose for Kronos Small Candles'}).getAttribute('aria-pressed')).toBe('true');
+    expect(calls).toHaveLength(12);
   });
   it('stacks both estimated components to exactly the total profile width', () => {
     const rectangles: { fill: string; rect: number[] }[] = [];
@@ -155,36 +138,6 @@ describe('Kronos forecast presentation', () => {
       { label: 'Reference high zone', low: 20, high: 25 }, { label: 'Support zone', low: 5, high: 10 },
     ]);
     expect(timeframeZones({ ...data, referenceClose: 1 })[1].label).toBe('Reference low zone');
-  });
-  it('persists independent timeframe overrides across remount without a model request', async () => {
-    vi.mocked(applicationFetch).mockImplementation(async () => new Response(JSON.stringify({ history: [], forecasts: [], status: 'available' })));
-    const props = { projectId: 'project-1', deckId: 'deck_builder', cardId: 'trader', symbol: 'RDW' };
-    const { unmount, rerender } = render(<KronosForecastPanel {...props} timeframe="15Min" />);
-    openSettings();
-    expect((screen.getByLabelText('Input lookback') as HTMLInputElement).value).toBe('160');
-    fireEvent.change(screen.getByLabelText('Input lookback'), { target: { value: '57' } });
-    fireEvent.change(screen.getByLabelText('GARCH returns'), { target: { value: '175' } });
-    fireEvent.change(screen.getByLabelText('Forecast length'), { target: { value: '25' } });
-    rerender(<KronosForecastPanel {...props} timeframe="1Day" />);
-    expect((screen.getByLabelText('Input lookback') as HTMLInputElement).value).toBe('40');
-    expect((screen.getByLabelText('GARCH returns') as HTMLInputElement).value).toBe('600');
-    unmount();
-    render(<KronosForecastPanel {...props} timeframe="15Min" />); openSettings();
-    expect((screen.getByLabelText('Input lookback') as HTMLInputElement).value).toBe('57');
-    expect((screen.getByLabelText('GARCH returns') as HTMLInputElement).value).toBe('175');
-    expect((screen.getByLabelText('Forecast length') as HTMLInputElement).value).toBe('25');
-    expect(vi.mocked(applicationFetch).mock.calls.every(([, init]) => init?.method !== 'POST')).toBe(true);
-  });
-  it('requires an equal-horizon same-market replay ending at the current origin', () => {
-    const past: Forecast = { ...forecast, history: [{ ...forecast.history[0], timestamp: '2026-11-05T05:00:00Z' }],
-      points: [{ ...forecast.points[0], timestamp: forecast.history[0].timestamp }] };
-    const current: Forecast = { ...forecast, recentReplay: { status: 'available', forecast: past, actual: forecast.history } };
-    const before = structuredClone(current);
-    expect(recentReplayForecast(current)).toBe(past);
-    expect(recentReplayForecast({ ...current, horizon: 2 })).toBeNull();
-    expect(recentReplayForecast({ ...current, recentReplay: { ...current.recentReplay!, forecast: { ...past, marketData: { ...past.marketData, timeframe: '1Hour' } } } })).toBeNull();
-    expect(recentReplayForecast({ ...current, recentReplay: { ...current.recentReplay!, actual: [{ ...forecast.history[0], timestamp: '2026-11-07T05:00:00Z' }] } })).toBeNull();
-    expect(current).toEqual(before);
   });
   it('uses only aligned per-step GARCH prices centered on the ensemble mean', () => {
     const retained: Forecast = { ...forecast, volatilityComparison: { status: 'available', timeframe: '1Day' },
@@ -251,23 +204,6 @@ describe('Kronos forecast presentation', () => {
     ] : [{ coordinates: [0, 75, 540, 5], alpha: .12 }, { coordinates: [0, 90, 540, 5], alpha: .12 }]);
     expect(context).toEqual(before);
   });
-  it.each([['5Min', '1Min'], ['15Min', '5Min'], ['1Hour', '15Min'], ['1Day', '1Hour'], ['1Week', '1Day'], ['1Month', '1Week']])(
-    'shows loading then the required profile source for %s without forecasting', async (timeframe, sourceFrame) => {
-      let complete!: (response: Response) => void;
-      const contextResponse = new Promise<Response>(resolve => { complete = resolve; });
-      vi.mocked(applicationFetch).mockImplementation(async url => String(url).includes('context=true') ? contextResponse
-        : new Response(JSON.stringify(String(url).includes('/history?') ? { history: forecast.history, status: 'available', feed: 'iex' } : { forecasts: [] })));
-      render(<KronosForecastPanel projectId="project-1" deckId="deck_builder" cardId="trader" symbol="RDW" timeframe={timeframe} />);
-      await waitFor(() => expect(vi.mocked(applicationFetch).mock.calls.some(([url]) => String(url).includes('context=true'))).toBe(true));
-      expect(screen.getByRole('status', { name: 'Volume profile status' }).textContent).toBe('Loading volume profile…');
-      await act(async () => { complete(new Response(JSON.stringify({ chartContext: {
-        current: { status: 'available', timeframe, high: 105, low: 99 }, higher: { status: 'unavailable', timeframe: 'higher' },
-        profile: { status: 'available', maximum: 100, bins: [], source: { timeframe: sourceFrame, barCount: 123, feed: 'iex' } },
-      } }))); });
-      expect(screen.queryByRole('status', { name: 'Volume profile status' })).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Data' })).toBeNull();
-      expect(vi.mocked(applicationFetch).mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(true);
-    });
   it('highlights only the spans between the two observed highs and lows without changing their values', () => {
     const context: ChartContext = { referenceClose: 7.735, current: { status: 'available', timeframe: '1Day', high: 8.04, low: 7.46 },
       higher: { status: 'available', timeframe: '1Week', high: 8.71, low: 7.06 }, profile: { status: 'unavailable' } };
@@ -302,44 +238,6 @@ describe('Kronos forecast presentation', () => {
     expect(forecastCandleData(points)).toEqual(points.map(({ timestamp, open, high, low, close }) => ({
       time: Date.parse(timestamp) / 1000, open, high, low, close,
     })));
-  });
-  it.each([
-    ['Forecast length', '20'], ['Input lookback', '38'], ['Forecast samples', '40'],
-    ['Forecast temperature', '0.65'], ['Forecast top-p', '0.8'], ['Forecast seed', '446'],
-  ])('lets %s be cleared and replaced without forcing zero or running a model', async (label, replacement) => {
-    vi.mocked(applicationFetch).mockResolvedValue(new Response(JSON.stringify({ history: [], forecasts: [], status: 'available' })));
-    render(<KronosForecastPanel projectId="project-1" deckId="deck_builder" cardId="trader" symbol="RDW" timeframe="1Day" />);
-    openSettings();
-    const input = screen.getByLabelText(label) as HTMLInputElement;
-    fireEvent.change(input, { target: { value: '' } });
-    expect(input.value).toBe('');
-    const button = screen.getByRole('button', { name: 'Forecast' });
-    expect(button.hasAttribute('disabled')).toBe(true);
-    fireEvent.click(button);
-    fireEvent.change(input, { target: { value: replacement } });
-    expect(input.value).toBe(replacement);
-    expect(button.hasAttribute('disabled')).toBe(false);
-    expect(vi.mocked(applicationFetch).mock.calls.every(([, init]) => init?.method !== 'POST')).toBe(true);
-  });
-  it('removes integer leading zeros and sends edited settings as numbers only on Forecast', async () => {
-    vi.mocked(applicationFetch).mockImplementation(async (_url, init) => new Response(JSON.stringify(
-      init?.method === 'POST' ? forecast : { history: [], forecasts: [], status: 'available' })));
-    render(<KronosForecastPanel projectId="project-1" deckId="deck_builder" cardId="trader" symbol="SPY" timeframe="1Day" />);
-    openSettings();
-    fireEvent.change(screen.getByLabelText('Forecast length'), { target: { value: '020' } });
-    fireEvent.change(screen.getByLabelText('Forecast samples'), { target: { value: '040' } });
-    expect((screen.getByLabelText('Forecast length') as HTMLInputElement).value).toBe('20');
-    expect((screen.getByLabelText('Forecast samples') as HTMLInputElement).value).toBe('40');
-    for (const invalid of ['0', '65', '1.5']) {
-      fireEvent.change(screen.getByLabelText('Forecast length'), { target: { value: invalid } });
-      expect(screen.getByRole('button', { name: 'Forecast' }).hasAttribute('disabled')).toBe(true);
-    }
-    fireEvent.change(screen.getByLabelText('Forecast length'), { target: { value: '20' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Forecast' }));
-    await waitFor(() => expect(vi.mocked(applicationFetch).mock.calls.some(([, init]) => init?.method === 'POST')).toBe(true));
-    const [, init] = vi.mocked(applicationFetch).mock.calls.find(([, init]) => init?.method === 'POST')!;
-    expect(JSON.parse(String(init?.body))).toMatchObject({ horizon: 20, sample_count: 40, history_limit: 40,
-      temperature: .6, top_p: .9, top_k: 0, seed: 443, include_volatility: true, include_replay: true });
   });
   it('pins the profile strip and fits only the displayed endpoint with an eight-pixel gutter', () => {
     for (const width of [420, 700, 1200]) {
@@ -395,25 +293,5 @@ describe('Kronos forecast presentation', () => {
     const colors = { up: '#12ab34', down: '#ef1234' };
     expect(candleColorOptions(OBSERVED_CANDLE_COLORS)).toMatchObject({ upColor: '#26a65b', downColor: '#ef5350', borderUpColor: '#26a65b', wickDownColor: '#ef5350' });
     expect(candleColorOptions(colors)).toEqual({ upColor: '#12ab34', downColor: '#ef1234', borderUpColor: '#12ab34', borderDownColor: '#ef1234', wickUpColor: '#12ab34', wickDownColor: '#ef1234' });
-  });
-  it('captures edited next-run parameters and ignores a late response after ticker/timeframe changes', async () => {
-    let complete!: (response: Response) => void;
-    const response = new Promise<Response>(resolve => { complete = resolve; });
-    vi.mocked(applicationFetch).mockImplementation(async (url, init) => init?.method === 'POST' ? response
-      : new Response(JSON.stringify(String(url).includes('/history?') ? { history: [], status: 'available' } : { forecasts: [] })));
-    const { rerender } = render(<KronosForecastPanel projectId="project-1" deckId="deck_builder" cardId="trader" symbol="SPY" timeframe="1Day" />);
-    openSettings();
-    fireEvent.change(screen.getByLabelText('Input lookback'), { target: { value: '48' } });
-    fireEvent.change(screen.getByLabelText('Forecast samples'), { target: { value: '8' } });
-    fireEvent.change(screen.getByLabelText('Forecast temperature'), { target: { value: '0.6' } });
-    fireEvent.change(screen.getByLabelText('Forecast length'), { target: { value: '10' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Forecast' }));
-    const post = vi.mocked(applicationFetch).mock.calls.find(([, init]) => init?.method === 'POST')!;
-    expect(JSON.parse(String(post[1]?.body))).toMatchObject({ history_limit: 48, sample_count: 8, temperature: .6, horizon: 10 });
-    rerender(<KronosForecastPanel projectId="project-1" deckId="deck_builder" cardId="trader" symbol="RDW" timeframe="1Hour" />);
-    await act(async () => { complete(new Response(JSON.stringify(forecast))); });
-    expect(screen.queryByText(/Forecast complete/)).toBeNull();
-    expect(screen.getByRole('region', { name: 'Interactive forecast candle chart' }).title).not.toContain('103');
-    expect(screen.getByRole('button', { name: 'Forecast' }).hasAttribute('disabled')).toBe(false);
   });
 });

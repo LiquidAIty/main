@@ -200,7 +200,7 @@ def test_calculator_keeps_one_internal_card_profile_definition():
 def test_forecast_market_bars_has_one_literal_trading_definition():
     definition = operation_definition("forecast_market_bars")
     assert definition is not None
-    assert definition.title == "Forecast market bars"
+    assert definition.title == "Run a market forecast or forecast backtest"
     assert definition.external_source_id == "python_runtime"
     assert definition.namespace == "trading"
     assert definition.dispatcher_owner == (
@@ -217,35 +217,13 @@ def test_forecast_market_bars_has_one_literal_trading_definition():
             "symbol": {"type": "string", "minLength": 1},
             "timeframe": {
                 "type": "string",
-                "enum": ["1Min", "5Min", "15Min", "1Hour", "2Hour", "4Hour", "1Day", "1Week"],
+                "enum": ["1Hour", "2Hour", "4Hour", "1Day", "1Week"],
             },
-            "start": {"type": ["string", "null"]},
             "end": {"type": ["string", "null"]},
-            "history_limit": {
-                "type": "integer", "minimum": 16, "maximum": 400,
-                "description": "Omitted: paper lookbacks 15m=160, 1H=80, 2H=60, 4H=90, 1D=40. Other supported frequencies retain custom 48.",
-            },
-            "horizon": {
-                "type": "integer", "minimum": 1, "maximum": 64,
-                "description": "Omitted: paper horizons 15m=32, 1H=12, 2H=12, 4H=18, 1D=12. Weekly remains custom (5), not a paper default.",
-            },
-            "horizon_mode": {"type": "string", "enum": ["manual", "adaptive"], "default": "manual",
-                "description": "Manual uses horizon. Adaptive: 15m and 1H next complete session; 1D one trading week; 1W one calendar month. Native calendar labels; any intervening model steps are retained separately."},
-            "garch_returns": {"type": "integer", "minimum": 100, "maximum": 999, "default": 200,
-                "description": "Independent count of completed same-timeframe observed returns for GARCH; requires one additional close. Weekly fits weekly returns, not daily variances relabeled weekly."},
-            "model_variant": {"type": "string", "enum": ["mini", "small", "base"], "default": "mini"},
-            "sample_count": {"type": "integer", "minimum": 1, "maximum": 64,
-                             "description": "Omitted: 10 for the five paper price timeframes, otherwise custom 16. Capacity: 64 for mini, 16 for small/base."},
-            "seed": {"type": "integer", "minimum": 0, "maximum": 2147483647, "default": 443},
-            "temperature": {"type": "number", "exclusiveMinimum": 0, "default": 0.6},
-            "top_p": {"type": "number", "exclusiveMinimum": 0, "maximum": 1,
-                      "description": "Omitted: 0.90 for the five paper price timeframes; other supported custom frequencies retain 0.75."},
-            "top_k": {"type": "integer", "minimum": 0, "default": 0,
-                      "description": "0 uses top-p; positive top-k replaces top-p. 1 is greedy and collapses repeated paths."},
-            "include_volatility": {"type": "boolean", "default": False,
-                "description": "Also fit GARCH(1,1) using garch_returns at the same origin, independently of Kronos history, with a held-out variance comparison and per-step volatility haze centered on the valid-path ensemble mean for display. No cumulative band, calibrated coverage or trading signal."},
-            "include_replay": {"type": "boolean", "default": False,
-                "description": "Also forecast the latest horizon completed bars from an earlier cutoff using the same model settings, retaining predictions and actuals in this result. Excludes those target observations from both model fits; not a forecast issued in the past."},
+            "component": {"type": "string", "description": "Model use from the Forecast workbench catalogue."},
+            "operation": {"type": "string", "enum": ["current", "backtest"]},
+            "horizon": {"type": "integer", "minimum": 1, "maximum": 64},
+            "offset": {"type": "integer", "minimum": 1, "maximum": 10, "description": "Completed horizon windows before the anchor."},
         },
         "required": ["symbol", "timeframe"],
         "additionalProperties": False,

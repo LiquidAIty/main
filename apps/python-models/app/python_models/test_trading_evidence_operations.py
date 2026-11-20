@@ -60,11 +60,12 @@ def test_sdk_exact_forecast_read_needs_no_assessment_or_execution_reference(disp
     reader = Mock(return_value={'receipts': []})
     monkeypatch.setattr(records, 'read_evidence', reader)
     forecast_id = '00000000-0000-0000-0000-000000000001'
-    result = call('trading.read_evidence', {'forecastId': forecast_id})
+    result = call('trading.read_evidence', {'forecastId': forecast_id, 'forecastView': 'counts'})
     assert result['isError'] is False
     assert reader.call_args.kwargs['forecast_id'] == forecast_id
     assert reader.call_args.kwargs['assessment_id'] is None
     assert reader.call_args.kwargs['card_id'] == 'designer-card'
+    assert reader.call_args.kwargs['forecast_view'] == 'counts'
 
 
 def test_completed_backtest_is_not_discarded_when_optional_retention_fails(monkeypatch):

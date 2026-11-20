@@ -17,6 +17,9 @@ export const TRADE_ACTIONS = [
   'EXIT',
   'PAUSE',
   'FAIL_SAFE',
+  'OPEN',
+  'ADD',
+  'CLOSE',
 ] as const;
 
 export type TradeAction = (typeof TRADE_ACTIONS)[number];
@@ -331,7 +334,6 @@ export type TradingState = {
     diagnostics: string | null;
   };
   commands: {
-    pauseResume: { available: boolean; reason: string | null };
     exit: { available: boolean; reason: string | null };
     cancel: { available: boolean; reason: string | null };
   };

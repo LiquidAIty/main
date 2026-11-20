@@ -96,7 +96,7 @@
 .trading-workspace:has(.kronos-panel) .trading-tabs { gap: 32px; }
 .trading-workspace:has(.kronos-panel) .trading-tabs button { font-size: 16px; padding: 12px 2px 10px; }
 .trading-workspace:has(.kronos-panel) .trading-tabs button[aria-selected=true] { color: #71e3e5; border-bottom-color: #71cdd1; }
-.kronos-panel { position: relative; display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: hidden; color: #dce7e9; background: #071519; }
+.kronos-panel { position: relative; display: flex; flex-direction: column; flex: 1; min-width: 0; min-height: 0; overflow: auto; container-type: size; color: #dce7e9; background: #071519; }
 .kronos-panel input, .kronos-panel select, .kronos-panel button { background: #101f24; color: #dce7e9; border: 1px solid #3a5158; border-radius: 6px; padding: 6px 9px; font: inherit; max-width: 100%; }
 .kronos-panel button { cursor: pointer; }
 .kronos-panel button:disabled { opacity: .45; cursor: default; }
@@ -108,7 +108,7 @@
 .forecast-topbar > button { flex-shrink: 0; padding: 6px 8px; white-space: nowrap; }
 .forecast-instrument { flex: 1; min-width: 0; }
 .forecast-topbar .forecast-run { color: #72d7d8; border-color: #315f62; }
-.forecast-price-view { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; overflow: hidden; padding: 0 12px; }
+.forecast-price-view { display: flex; flex-direction: column; flex: 0 0 auto; height: max(320px, calc(100cqh - 114px)); min-width: 0; overflow: hidden; padding: 0 12px; }
 .forecast-chart-frame { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 140px; border: 1px solid #30474c; border-radius: 4px; overflow: hidden; }
 .forecast-profile-status { position: absolute; z-index: 2; top: 38px; right: 76px; max-width: 148px; color: #a8b8bd; font-size: 11px; padding: 6px; background: #08161b; pointer-events: none; }
 .kronos-candles { flex: 1; min-height: 0; width: 100%; }
@@ -178,3 +178,58 @@
   .trading-layout-chart { flex-direction: column; }
   .trading-controls { width: 100%; max-height: 30%; }
 }
+.forecast-topbar:has(.wb-horizon) { flex-wrap: wrap; gap: 6px; }
+.wb-horizon { display: inline-flex; align-items: center; gap: 5px; color: #adbec1; font-size: 12px; }
+.wb-horizon input { width: 48px; }
+.wb-split { display: grid; flex: 1; min-height: 225px; min-width: 0;
+  grid-template-rows: minmax(140px, var(--wb-chart-weight)) 9px minmax(76px, var(--wb-result-weight)); }
+.wb-split .forecast-price-view { height: auto; min-height: 0; }
+.wb-chart-expanded .wb-split { grid-template-rows: minmax(140px, 1fr) auto; }
+.wb-divider { display: grid; place-items: center; margin: 0 12px; cursor: row-resize; touch-action: none; }
+.wb-divider span { width: 27px; height: 3px; border-radius: 2px; background: #365660; }
+.wb-divider:is(:hover,:focus-visible) span { background: #79cbd1; }
+.wb-panel-handle { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 0 4px; }
+.wb-results { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0 12px 5px; color: #bdcbce; font-size: 12px; }
+#forecast-model-results:not([hidden]) { overflow: auto; min-height: 0; }
+.wb-results header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 2px 0 5px;
+  border-bottom: 1px solid #294047; background: #071519; position: sticky; top: 0; z-index: 1; }
+.wb-results header strong { color: #e0ecee; }
+.wb-results header input { flex: 1; min-width: 76px; max-width: 190px; padding: 3px 6px; }
+.wb-results header select { margin-left: auto; max-width: 100%; }
+.wb-result { border-bottom: 1px solid #1b3036; }
+.wb-model-row { display: grid; align-items: center; gap: 2px; min-height: 28px;
+  grid-template-columns: 24px 24px minmax(0,1fr) minmax(35px,64px) 10px repeat(4,24px); }
+.wb-model-row:hover { background: #101f24; }
+.wb-model-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #dce7e9; font-size: 11px; }
+.wb-model-name small { margin-left: 6px; color: #8ba3a9; font-weight: 400; font-size: 10px; }
+.wb-results .wb-icon { display: grid; place-items: center; height: 24px; width: 24px; padding: 2px; color: #88a1a7;
+  background: transparent; border: 1px solid transparent; border-radius: 4px; }
+.wb-results .wb-icon[aria-pressed=true] { color: #8ddce0; border-color: transparent; background: #132d34; }
+.wb-results .wb-icon:is(:hover,:focus-visible) { background: #132d34; border-color: #3a5158; outline: none; }
+.wb-icon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; }
+.wb-icon .wb-chevron-open { transform: rotate(90deg); }
+.wb-icon .wb-slider-knobs { stroke: #d0e4e8; stroke-width: 1.7; }
+.wb-selected { cursor: pointer; }
+.wb-results .wb-selected input { margin: 0; width: 12px; height: 12px; padding: 0; accent-color: #79cbd1; cursor: pointer; }
+.wb-model-color span { width: 8px; height: 8px; border-radius: 50%; }
+.wb-model-status { width: 5px; height: 5px; border-radius: 50%; justify-self: center; background: #344b54; }
+.wb-model-status[data-status=complete] { background: #70a78c; }
+.wb-model-status[data-status=running], .wb-model-status[data-status=queued] { background: #e9b55e; }
+.wb-model-status[data-status=failed] { background: #fb917c; }
+.wb-mini-visual { display: block; width: 100%; height: 18px; }
+.wb-palette { display: flex; padding: 2px 0 3px 24px; }
+.wb-palette .wb-model-color span { width: 11px; height: 11px; }
+.wb-row-details { padding: 6px 12px 7px 26px; color: #aebfc3; overflow-wrap: anywhere; background: #101f24; }
+.wb-row-details p { margin: 3px 0; }
+.wb-row-details pre { white-space: pre-wrap; max-height: 120px; overflow: auto; }
+.wb-model-error { color: #f4ac98; }
+.wb-profile { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; }
+.wb-profile dd { margin: 0; }
+.wb-results button,.wb-results select {padding:3px 6px;}
+.forecast-detail fieldset { display:grid; gap:5px; border:0; padding:5px 0 12px; margin:0; }
+.forecast-detail legend { color:#77cbd1; padding:9px 0 5px;font-weight:600; }
+.forecast-detail fieldset label {display:block;font-size:13px;cursor:pointer;}
+.forecast-detail fieldset input {margin-right:8px;}
+.forecast-detail fieldset small {display:block;color:#aabcc1;margin-left:24px;}
+@container (max-width: 520px) { .forecast-evidence-row { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); } }
+

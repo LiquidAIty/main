@@ -20,7 +20,7 @@ from app.python_models.trading_contract import (
     normalize_trading_configuration,
     validate_plan_against_configuration,
 )
-from app.python_models.trading_jobs import intervene_trade_job, require_trading_card
+from app.python_models.trading_jobs import require_trading_card
 
 
 def _plan() -> dict:
@@ -293,19 +293,6 @@ output.emit({"state": state, "agent": {"run": True, "prompt": input.mission}})
     assert compiled["toolHandles"] == ["trading.get_state"]
     assert compiled["scriptToolIds"] == ["trading.get_state"]
     assert compiled["maxToolCalls"] == 1
-
-
-def test_pause_resume_fails_closed_until_a_real_trader_lifecycle_exists() -> None:
-    with pytest.raises(TradingBoundaryError, match="trading_intervention_lifecycle_unavailable"):
-        intervene_trade_job(
-            project_id="project-1",
-            deck_id="deck_builder",
-            card_id="card_trading_workbench",
-            job_id=str(uuid4()),
-            action="PAUSE",
-            reason="User requested pause.",
-            actor="authenticated-user:user-1",
-        )
 
 
 def test_kronos_package_load_is_namespaced_without_mutating_import_paths() -> None:

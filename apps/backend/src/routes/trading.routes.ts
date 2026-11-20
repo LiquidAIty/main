@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Authenticates Project-scoped Trading state, forecasts and comparisons, readiness, and bounded interventions while Python rails retains domain authority.
+ * Relationship: Authenticates Project-scoped Trading state, fixed-profile forecasts, comparisons and readiness while Python rails retains domain authority.
  */
 import { Router } from 'express';
 import { Agent } from 'undici';
@@ -13,8 +13,8 @@ type Dependencies = {
 };
 
 const TRADING_TIMEFRAMES = new Set(['1Min', '5Min', '15Min', '1Hour', '1Day']);
-// One explicit click runs bounded recent fits and one forward forecast; no background job or retry.
-const forecastTransport = { timeoutMs: 1_800_000, dispatcher: new Agent({ headersTimeout: 1_800_000, bodyTimeout: 1_800_000 }) };
+// One explicit evaluation runs a fixed model profile and historical receipt checks.
+const forecastTransport = { timeoutMs: 300_000, dispatcher: new Agent({ headersTimeout: 300_000, bodyTimeout: 300_000 }) };
 
 function requiredText(value: unknown, error: string): string {
   const text = String(value || '').trim();
@@ -55,6 +55,19 @@ export function createTradingRouter(deps: Dependencies = {
 }) {
   const router = Router();
 
+  router.get('/forecast/models', async (req, res) => {
+    try {
+      const projectId = requiredText(req.query.projectId, 'project_id_required');
+      if (!await requireOwnedProject(req, res, projectId)) return undefined;
+      const params = new URLSearchParams({ projectId, deckId: requiredText(req.query.deckId, 'deck_id_required'),
+        cardId: requiredText(req.query.cardId, 'card_id_required') });
+      return res.json(await deps.requestRails('/trading/forecast/models?' + params, { method: 'GET' }));
+    } catch (error) {
+      return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
+        .json({ error: error instanceof Error ? error.message : 'forecast_catalog_failed' });
+    }
+  });
+
   router.post('/forecast', async (req, res) => {
     try {
       const projectId = requiredText(req.body?.projectId, 'project_id_required');
@@ -62,10 +75,23 @@ export function createTradingRouter(deps: Dependencies = {
       return res.json(await deps.requestRails('/trading/forecast', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...req.body, projectId }),
-      }, req.body?.select_recent_fit ? forecastTransport : undefined));
+      }, forecastTransport));
     } catch (error) {
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
         .json({ ok: false, error: error instanceof Error ? error.message : 'trading_forecast_failed' });
+    }
+  });
+
+  router.post('/forecast/bot-backtest', async (req, res) => {
+    try {
+      const projectId = requiredText(req.body?.projectId,'project_id_required');
+      if (!await requireOwnedProject(req,res,projectId)) return undefined;
+      return res.json(await deps.requestRails('/trading/forecast/bot-backtest',{
+        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...req.body,projectId}),
+      },forecastTransport));
+    } catch(error) {
+      return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
+        .json({error:error instanceof Error ? error.message : 'bot_backtest_failed'});
     }
   });
 
@@ -152,41 +178,6 @@ export function createTradingRouter(deps: Dependencies = {
       return res.status(inputStatus(error)).json({
         ok: false,
         error: error instanceof Error ? error.message : 'trading_state_failed',
-      });
-    }
-  });
-
-  router.post('/intervene', async (req, res) => {
-    try {
-      const action = requiredText(
-        req.body?.action,
-        'trading_intervention_action_required',
-      ).toUpperCase();
-      if (!['PAUSE', 'RESUME'].includes(action)) {
-        return res.status(400).json({ ok: false, error: 'trading_intervention_action_invalid' });
-      }
-      const body = {
-        projectId: requiredText(req.body?.projectId, 'project_id_required'),
-        deckId: requiredText(req.body?.deckId, 'deck_id_required'),
-        cardId: requiredText(req.body?.cardId, 'card_id_required'),
-        jobId: requiredText(req.body?.jobId, 'trading_job_id_required'),
-        action,
-        reason: requiredText(req.body?.reason, 'trading_intervention_reason_required'),
-        actor: `authenticated-user:${requiredText(
-          (req as any).userId,
-          'authenticated_user_required',
-        )}`,
-      };
-      if (!await requireOwnedProject(req, res, body.projectId)) return undefined;
-      return res.json(await deps.requestRails('/trading/intervene', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      }));
-    } catch (error) {
-      return res.status(inputStatus(error)).json({
-        ok: false,
-        error: error instanceof Error ? error.message : 'trading_intervention_failed',
       });
     }
   });

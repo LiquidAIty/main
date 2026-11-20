@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Verifies authenticated Trading routes forward exact saved Card selectors, stream normalized state, record bounded interventions with actor lineage, and reject order-shaped actions.
+ * Relationship: Verifies authenticated Trading routes scope evaluations and historical reads and reject retired intervention requests.
  */
 
 import express from 'express';
@@ -44,13 +44,12 @@ async function serve(
 }
 
 describe('authenticated Trading presentation transport', () => {
-  it('keeps recent-fit selection on the same authenticated forecast route with its own bounded timeout', async () => {
+  it('forwards fixed-profile evaluation on the existing authenticated route with a bounded timeout', async () => {
     const { base, requestRails } = await serve();
-    const payload = { projectId: 'project-1', deckId: 'deck_builder', cardId: 'trader', symbol: 'RDW', timeframe: '1Day',
-      select_recent_fit: true };
+    const payload = { projectId: 'project-1', deckId: 'deck_builder', cardId: 'trader', symbol: 'RDW', timeframe: '1Day' };
     expect((await fetch(base + '/forecast', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })).status).toBe(200);
     expect(JSON.parse(String(requestRails.mock.calls[0][1]?.body))).toEqual(payload);
-    expect(requestRails.mock.calls[0][2]).toEqual(expect.objectContaining({ timeoutMs: 1_800_000, dispatcher: expect.any(Object) }));
+    expect(requestRails.mock.calls[0][2]).toEqual(expect.objectContaining({ timeoutMs: 300_000, dispatcher: expect.any(Object) }));
     await fetch(base + '/forecasts?projectId=project-1&deckId=deck_builder&cardId=trader&kind=validation');
     expect(requestRails.mock.calls[1][0]).toContain('kind=validation');
   });
@@ -99,8 +98,7 @@ describe('authenticated Trading presentation transport', () => {
 
   it('forwards one explicit forecast and scopes later reads to the same Project and Card', async () => {
     const { base, requestRails } = await serve();
-    const payload = { projectId: 'project-1', deckId: 'deck_builder', cardId: 'trader', symbol: 'SPY', timeframe: '1Day',
-      temperature: .6, top_p: .95, top_k: 0, seed: 444, sample_count: 16 };
+    const payload = { projectId: 'project-1', deckId: 'deck_builder', cardId: 'trader', symbol: 'SPY', timeframe: '1Day' };
     expect((await fetch(base + '/forecast', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })).status).toBe(200);
     expect(JSON.parse(String(requestRails.mock.calls[0][1]?.body))).toEqual(payload);
     await fetch(base + '/forecasts?projectId=project-1&deckId=deck_builder&cardId=trader&forecastId=f-1&compare=true');
@@ -119,44 +117,12 @@ describe('authenticated Trading presentation transport', () => {
     );
   });
 
-  it('records only bounded user interventions with authenticated actor lineage', async () => {
+  it.each(['RESUME', 'ENTER'])('rejects the retired intervention route for %s without calling Python rails', async action => {
     const { base, requestRails } = await serve();
     const response = await fetch(`${base}/intervene`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        projectId: 'project-1',
-        deckId: 'deck_builder',
-        cardId: 'card_trading_workbench',
-        jobId: 'job-1',
-        action: 'resume',
-        reason: 'Required evidence is fresh again.',
-      }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action }),
     });
-
-    expect(response.status).toBe(200);
-    const call = requestRails.mock.calls[0];
-    expect(call[0]).toBe('/trading/intervene');
-    expect(JSON.parse(String(call[1]?.body))).toEqual({
-      projectId: 'project-1',
-      deckId: 'deck_builder',
-      cardId: 'card_trading_workbench',
-      jobId: 'job-1',
-      action: 'RESUME',
-      reason: 'Required evidence is fresh again.',
-      actor: 'authenticated-user:user-123',
-    });
-  });
-
-  it('rejects an order-shaped or unsupported intervention before Python rails', async () => {
-    const { base, requestRails } = await serve();
-    const response = await fetch(`${base}/intervene`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'ENTER' }),
-    });
-
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(404);
     expect(requestRails).not.toHaveBeenCalled();
   });
 

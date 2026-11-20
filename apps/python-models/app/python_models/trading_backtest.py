@@ -28,6 +28,14 @@ from app.python_models.trading_contract import TradingBoundaryError
 
 _RUN_LOCK = Lock()
 _BOTS = {
+    'supertrend_long': {
+        'name':'Supertrend · long/flat', 'implementation':'LumiBot historical daily strategy',
+        'rules':'Hold long after an up-state on a completed ATR(10), multiplier 3 Supertrend bar; exit after a down-state.',
+        'symbols':'One US stock/ETF.'},
+    'channel_20_10': {
+        'name':'Turtle', 'implementation':'Local LumiBot strategy',
+        'rules':'Long-only daily breakout. System 1 uses 20/10 channels; System 2 uses 55/20. N sizes units, sets the protective stop and spaces additions.',
+        'symbols':'One US stock/ETF.'},
     'buy_and_hold': {
         'name': 'Buy and hold', 'implementation': 'lumibot.example_strategies.stock_buy_and_hold.BuyAndHold',
         'rules': 'Buy one chosen stock/ETF and retain the position. Baseline, not an alpha claim.',
@@ -50,19 +58,20 @@ async def trading_list_bots() -> dict:
                             'No arbitrary Python, live broker run, options, or futures in this bounded tool.']}
 
 
-def _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share):
+def _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share, completed_window=False):
     if bot not in _BOTS or not isinstance(symbols, list) or any(not isinstance(value, str) for value in symbols):
         raise ApplicationToolError('backtest_bot_or_symbols_invalid')
     names = [value.strip().upper() for value in symbols]
     if len(set(names)) != len(names) or not all(names) or not (1 <= len(names) <= 5):
         raise ApplicationToolError('backtest_requires_one_to_five_distinct_symbols')
-    if (bot == 'buy_and_hold' and len(names) != 1) or (bot == 'momentum_rotation' and len(names) < 2):
+    if (bot != 'momentum_rotation' and len(names) != 1) or (bot == 'momentum_rotation' and len(names) < 2):
         raise ApplicationToolError('backtest_symbol_count_does_not_match_bot')
     try:
         first, last = date.fromisoformat(start), date.fromisoformat(end)
     except (TypeError, ValueError):
         raise ApplicationToolError('backtest_dates_require_YYYY_MM_DD') from None
-    if not 7 <= (last - first).days <= 366 or last > datetime.now(ZoneInfo('America/New_York')).date():
+    today = datetime.now(ZoneInfo('America/New_York')).date()
+    if not (1 if completed_window else 7) <= (last - first).days <= 366 or last > today + timedelta(days=int(completed_window)):
         raise ApplicationToolError('backtest_requires_7_to_366_historical_days_end_exclusive')
     for value, maximum in [(capital, 1000000), (fee_bps, 1000), (slippage_per_share, 100)]:
         if type(value) not in (int, float) or not math.isfinite(value) or not 0 <= value <= maximum:
@@ -74,9 +83,12 @@ def _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share):
     return names, first, last
 
 
-def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share) -> dict:
-    names, first, last = _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share)
-    if not _RUN_LOCK.acquire(blocking=False):
+def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, market_rows=None, context_at=None, settings=None) -> dict:
+    from app.python_models.workbench_bots import BotSettings, strategy_for
+    settings = settings or BotSettings()
+    trace = []
+    names, first, last = _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share,market_rows is not None)
+    if not _RUN_LOCK.acquire(blocking=market_rows is not None):
         raise ApplicationToolError('backtest_busy_no_request_queued')
     try:
         import pandas as pd
@@ -98,15 +110,22 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share) -> dict
         started = perf_counter()
         started_at = datetime.now(timezone.utc).isoformat()
         zone = 'America/New_York'
-        data_start = first - timedelta(days=14)
+        indicator_bot = bot in ('supertrend_long','channel_20_10')
+        data_start = first - timedelta(days=150 if indicator_bot else 14)
         begin = pd.Timestamp(first, tz=zone).to_pydatetime()
         finish = pd.Timestamp(last, tz=zone).to_pydatetime()
         expected = set(calendars.get_calendar('NYSE').valid_days(start_date=data_start,
                        end_date=last - timedelta(days=1)).date)
         pandas_data, sources, input_snapshot = {}, [], []
         for symbol in names:
-            history = get_historical_bars(AlpacaInstrumentRef(symbol=symbol), timeframe='1Day',
-                start=pd.Timestamp(data_start, tz=zone).isoformat(), end=finish.isoformat(), limit=1000)
+            if market_rows is None:
+                history = get_historical_bars(AlpacaInstrumentRef(symbol=symbol), timeframe='1Day',
+                    start=pd.Timestamp(data_start, tz=zone).isoformat(), end=finish.isoformat(), limit=1000)
+            else:
+                from app.python_models.alpaca_market_data import HistoricalBars, MarketBar
+                history = HistoricalBars('alpaca','iex',symbol,'1Day','available',started_at,
+                    bars=[MarketBar(**{field:r[field] for field in ('timestamp','open','high','low','close','volume')})
+                          for r in market_rows[symbol]])
             if history.status != 'available' or history.truncated:
                 raise ApplicationToolError(f'backtest_history_unavailable:{symbol}:{history.status}')
             frame = pd.DataFrame([{'datetime': row.timestamp, 'open': row.open, 'high': row.high,
@@ -134,6 +153,15 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share) -> dict
                 frame.reset_index(names='timestamp').to_json(orient='records', date_format='iso'))})
         strategy_class = BuyAndHold if bot == 'buy_and_hold' else PandasMomentum
         parameters = {'buy_symbol': names[0]} if bot == 'buy_and_hold' else {'symbols': names}
+        if indicator_bot or context_at:
+            from lumibot.strategies import Strategy
+            if market_rows:
+                signal_bars=market_rows[names[0]]
+            else:
+                signal_bars=[dict(timestamp=t.isoformat(),availableAfter=(t+pd.Timedelta(hours=20)).isoformat(),**r)
+                             for t,r in frame.to_dict('index').items()]
+            strategy_class = strategy_for(Strategy if indicator_bot else strategy_class,bot,names[0],signal_bars,settings,context_at,trace)
+            if indicator_bot: parameters={}
         with TemporaryDirectory(prefix='trading-backtest-') as scratch:
             root = Path(scratch)
             fees = [TradingFee(percent_fee=fee_bps / 10000)]
@@ -154,7 +182,21 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share) -> dict
                 raise ApplicationToolError('lumibot_backtest_did_not_produce_results')
             equity = [] if stats.empty else json.loads(stats[[key for key in
                 ['datetime', 'portfolio_value', 'cash', 'return'] if key in stats]].to_json(orient='records'))
+            event_file = root/'events.csv'
+            strategy.broker.export_trade_events_to_csv(str(event_file))
+            events = pd.read_csv(event_file) if event_file.exists() and event_file.stat().st_size else pd.DataFrame()
+            orders, fills = [], []
+            for ordinal,event in events.iterrows():
+                if event.get('event_kind')!='trade': continue
+                stamp=pd.Timestamp(event['time'])
+                stamp=stamp.tz_localize(zone) if stamp.tzinfo is None else stamp.tz_convert(zone)
+                receipt=dict(id=int(ordinal),orderId=str(event['identifier']),timestamp=stamp.isoformat(),
+                    session=stamp.date().isoformat(),symbol=event['symbol'],side=event['side'],status=event['status'])
+                orders.append(receipt)
+                if event['status'] in ('fill','partial_fill') and float(event['price'])>0 and float(event['filled_quantity'])>0:
+                    fills.append(dict(receipt,price=float(event['price']),quantity=float(event['filled_quantity'])))
             return {'engine': 'LumiBot', 'version': version('lumibot'), 'bot': bot, 'mode': 'historical_simulation_only',
+                'orders':orders,'fills':fills,'decisions':trace,'botSettings':settings.model_dump() if indicator_bot else {},
                 'symbols': names, 'start': start, 'endExclusive': end, 'initialCapital': capital,
                 'parameters': parameters, 'startedAt': started_at,
                 'completedAt': datetime.now(timezone.utc).isoformat(),

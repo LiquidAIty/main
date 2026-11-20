@@ -1,0 +1,345 @@
+# Entity: Trading
+# Relationship: Runs a selected fixed model on completed market observations and backtests the same inference function against subsequent actual bars.
+
+from dataclasses import asdict
+from datetime import datetime, timedelta, timezone
+from functools import lru_cache
+from threading import Lock
+from time import perf_counter
+import math
+
+import numpy as np
+import pandas as pd
+
+from app.python_models import forecast_estimators as estimators
+from app.python_models import forecast_neural as neural
+from app.python_models.forecast_components import COMPONENTS
+from app.python_models.forecast_features import make_example, loss
+from app.python_models.trading_forecast import (_MODELS, _PREDICTION_LOCK, _bar_windows, _future_timestamps,
+    _predict_history, _prepare_history, _read_completed_pool, _timestamp, forecast_presentation, price_forecast_defaults)
+from app.python_models.trading_statistics import volatility_comparison
+from app.python_models.alpaca_market_data import AlpacaInstrumentRef, get_historical_bars
+
+PEERS = ('SPY','AAPL','JPM','XOM','JNJ','RDW')
+FRAMES = ('1Hour','2Hour','4Hour','1Day','1Week')
+_LOAD_LOCKS = tuple(Lock() for _ in range(17))
+
+
+@lru_cache(maxsize=40)
+def _series(symbol, frame, end):
+    cutoff = _timestamp(end)
+    days = {'1Week': 4900,'1Day': 1050,'4Hour': 680,'2Hour': 390,'1Hour': 260}[frame]
+    start = cutoff - timedelta(days=days)
+    raw = _read_completed_pool(symbol, frame, start, cutoff, 640)
+    if raw.status != 'available':
+        raise ValueError(raw.diagnostics or raw.status)
+    rows, _ = _prepare_history(raw, cutoff, 640, require_full_window=False)
+    # Common exchange-calendar slot numbers for every instrument in this snapshot.
+    slot = {stamp:i for i,(stamp,_) in enumerate(_bar_windows(start,cutoff,frame))}
+    return dict(rows=rows, **{f:np.asarray([r[f] for r in rows]) for f in ('open','high','low','close','volume')},
+                available=np.asarray([_timestamp(r['availableAfter']).timestamp() for r in rows]),
+                slot=np.asarray([slot[_timestamp(r['timestamp'])] for r in rows]))
+
+
+def series(symbol, frame, end):
+    with _LOAD_LOCKS[hash((symbol,frame,end)) % len(_LOAD_LOCKS)]:
+        return _series(symbol,frame,end)
+
+
+def _prefix(dataset, timestamp):
+    result = {}
+    for key, item in dataset.items():
+        end = int(np.searchsorted(item['available'], timestamp, side='right'))
+        result[key] = {k:v[:end] for k,v in item.items()}
+    return result
+
+
+@lru_cache(maxsize=48)
+def _examples(ticker, frame, h, anchor, cutoff, with_spy):
+    source = {f'{ticker}/{frame}':series(ticker,frame,anchor)}
+    if with_spy:
+        source[f'SPY/{frame}']=series('SPY',frame,anchor)
+    data=_prefix(source,cutoff)
+    end=len(data[f'{ticker}/{frame}']['close'])
+    return [row for i in range(max(64,end-1000-h),end-h)
+            if (row:=make_example(data,ticker,frame,i,h)) and row['targets'] and row['labelEnd']<=cutoff]
+
+
+def _training(dataset, spec, symbol, frame, h, cutoff, anchor):
+    training = []
+    for key,d in dataset.items():
+        ticker = key.split('/')[0]
+        if spec.policy == 'single' and ticker != symbol:
+            continue
+        rows = _examples(ticker,frame,h,anchor,cutoff,spec.inputs=='market' or spec.task=='excess')
+        training.extend(row for row in rows if spec.inputs in row['features'] and estimators.yvalue(row,spec.task) is not None)
+    if len(training)<80:
+        raise ValueError(f'Fixed training profile requires 80 completed labeled windows; found {len(training)}.')
+    return training
+
+
+def _bands(stamps, low, high):
+    return [dict(timestamp=t,low=float(a),high=float(b)) for t,a,b in zip(stamps,low,high,strict=True)]
+
+
+def _line(stamps, values):
+    return [dict(timestamp=t,value=float(v)) for t,v in zip(stamps,values,strict=True)]
+
+
+@lru_cache(maxsize=8)
+def _daily_realized_variance(symbol, end):
+    cutoff = _timestamp(end)
+    begin = cutoff - timedelta(days=112)
+    slots_by_date = {}
+    for stamp, available in _bar_windows(begin, cutoff, '5Min'):
+        day = stamp.tz_convert('America/New_York').date()
+        slots_by_date.setdefault(day, []).append((stamp, available))
+    slots_by_date = {day: [stamp for stamp, _ in slots] for day, slots in slots_by_date.items()
+                     if slots[0][0] >= begin and slots[-1][1] <= cutoff}
+    expected = {stamp for slots in slots_by_date.values() for stamp in slots}
+    if not expected:
+        raise ValueError('HAR-RV has no completed daily sessions at this cutoff.')
+    seen = {}
+    cursor, end_stamp = min(expected), max(expected)
+    for _ in range(14):
+        batch = get_historical_bars(AlpacaInstrumentRef(symbol), '5Min', start=cursor.isoformat(),
+                                    end=end_stamp.isoformat(), limit=1000, feed='iex', sort='asc')
+        if batch.status not in ('available', 'empty') or batch.diagnostics:
+            raise ValueError(f'HAR-RV five-minute IEX source unavailable: {batch.diagnostics or batch.status}')
+        stamps = [_timestamp(bar.timestamp) for bar in batch.bars]
+        if stamps != sorted(set(stamps)) or any(not cursor <= stamp <= end_stamp for stamp in stamps):
+            raise ValueError('HAR-RV source returned duplicate, unordered or out-of-window bars.')
+        seen.update((stamp, bar) for stamp, bar in zip(stamps, batch.bars) if stamp in expected)
+        if not batch.truncated:
+            break
+        if not stamps:
+            raise ValueError('HAR-RV source returned an incomplete empty page.')
+        cursor = stamps[-1] + timedelta(microseconds=1)
+    else:
+        raise ValueError('HAR-RV five-minute IEX source exceeded its bounded history read.')
+    result = {}
+    for day, slots in slots_by_date.items():
+        if all(stamp in seen for stamp in slots):
+            prices = np.asarray([seen[slots[0]].open, *[seen[stamp].close for stamp in slots]])
+            if np.isfinite(prices).all() and (prices > 0).all():
+                result[day] = float(np.sum(np.diff(np.log(prices)) ** 2))
+    return result
+
+
+def _har_at_origin(symbol, frame, horizon, observations, origin_index, anchor):
+    if frame != '1Day':
+        raise ValueError(f'HAR-RV is unavailable for {symbol} {frame}. The supported source is five-minute IEX regular sessions for daily forecasts.')
+    realized = _daily_realized_variance(symbol, anchor)
+    past = []
+    for row in reversed(observations[:origin_index + 1]):
+        day = _timestamp(row['timestamp']).tz_convert('America/New_York').date()
+        if day not in realized:
+            break
+        past.append(realized[day])
+    if len(past) < 60:
+        raise ValueError(f'HAR-RV unavailable for {symbol} daily: {len(past)} consecutive complete five-minute sessions; requires 60.')
+    variance = estimators.har_realized_variance(past[::-1], horizon)
+    return variance, realized, len(past)
+
+
+def _inference(spec, data, symbol, frame, h, stamps, anchor):
+    key = f'{symbol}/{frame}'
+    item = data[key]
+    rows = item['rows']
+    origin = rows[-1]['close']
+    q = make_example(data,symbol,frame,len(rows)-1,h)
+    if not q:
+        raise ValueError('The origin lacks 65 consecutive completed market bars for this profile.')
+    if spec.inputs == 'market' and 'market' not in q['features']:
+        raise ValueError('Missing aligned SPY observations for market features.')
+    method,task = spec.method,spec.task
+    cfg = {**asdict(spec),'id':spec.id}
+    lines, bands, levels = [], [], []
+    detail = {}
+    candle = None
+    classes = {'direction':['Bearish','Neutral','Bullish'], 'barrier':['Lower first','Upper first','Neither'],
+               'reversal':['Continuation','Reversal'],'breakout':['Breakout failed','Breakout held'],'tail':['No tail','Downside tail']}
+    if method.startswith('kronos-'):
+        variant = method.split('-')[1]
+        params = price_forecast_defaults(frame)
+        window = rows[-params['history_limit']:]
+        if len(window)!=params['history_limit']:
+            raise ValueError('Insufficient observed input for the fixed Kronos profile.')
+        prediction = _predict_history(window,pd.Series(pd.to_datetime(stamps,utc=True)),variant,params['sample_count'],443,
+                temperature=.5 if frame=='1Week' else .6,top_p=params['top_p'],top_k=0)
+        candle = forecast_presentation(dict(**prediction,status='available',generatedAt=rows[-1]['availableAfter'],
+            cutoff=rows[-1]['availableAfter'],marketData=dict(symbol=symbol,timeframe=frame,feed='iex',adjustment='raw'),
+            modelRef=_MODELS[variant][0],modelRevision=_MODELS[variant][1],horizon=h,history=window,warnings=[],
+            parameters=dict(historyLimit=len(window),seed=443,sampleCount=params['sample_count'],modelVariant=variant),
+            runtime=dict(device='cpu',seconds=None)))
+        if candle['chart']['status']!='available':
+            raise ValueError(candle['chart'].get('reason') or 'No coherent forecast paths.')
+        value = math.log(candle['chart']['steps'][-1]['mean']/origin)
+        detail = dict(validPaths=candle['chart']['validPaths'],requestedPaths=params['sample_count'],statistic=candle['chart']['meanSource'])
+    elif method=='garch':
+        n = 200 if frame=='1Week' else 600
+        if len(estimators.contiguous(item,n+1)) != n+1:
+            raise ValueError(f'GARCH requires {n} consecutive completed returns.')
+        fitted = volatility_comparison(rows[-n-1:],h,frame)
+        if fitted['status']!='available': raise ValueError(fitted['reason'])
+        detail = dict(stepVariance=(np.asarray(fitted['varianceForecast'])/10000).tolist(),parameters=fitted['parameters'],
+                      meanPercentReturn=fitted['parameters']['mean'],units='squared decimal log return per bar')
+        value = float(np.mean(detail['stepVariance']))
+    elif method=='jev':
+        from app.python_models.forecast_jev import direction_choice
+        answer = direction_choice(symbol,frame,h,rows)
+        return dict(value={'BUY':2,'NO_TRADE':1,'SELL':0}[answer['choice']],detail=answer,label=answer['choice'],
+                    lines=[],bands=[],levels=[],scoreKind='class')
+    elif method=='gaussiannb':
+        signal, detail = estimators.pattern_current(rows,frame,h)
+        return dict(value=signal+1,detail=detail,label=classes[task][signal+1],lines=[],bands=[],levels=[],scoreKind='class')
+    elif spec.group in ('Neural','Foundation'):
+        capture = lambda c,q,h,seed,payload: payload
+        with _PREDICTION_LOCK:
+            if spec.group=='Foundation':
+                value,detail = neural.pretrained(cfg,q,h,data,capture)
+                raw = detail['nativeOutput']
+                lines.append(_line(stamps,raw['values']))
+                for lo,hi in [('.1','.9'),('.2','.8')]:
+                    quantiles = raw['quantiles']
+                    if str(float(lo)) in quantiles and str(float(hi)) in quantiles:
+                        bands.append(_bands(stamps,quantiles[str(float(lo))],quantiles[str(float(hi))]))
+            else:
+                value,detail = neural.trained(cfg,q,h,443,data,capture)
+                raw = detail['nativeOutput']
+                paths = np.asarray(raw['values']).T
+                if task=='quantiles':
+                    idx = [next(i for i,c in enumerate(raw['columns']) if part in c) for part in ('lo-80','median','hi-80')]
+                    bands.append(_bands(stamps,paths[idx[0]],paths[idx[2]])); lines.append(_line(stamps,paths[idx[1]]))
+                else:
+                    lines.append(_line(stamps,paths[0]))
+    elif spec.group=='Time series':
+        value,detail = estimators.statistical(cfg,q,h,data)
+        if 'logPricePath' in detail: lines.append(_line(stamps,np.exp(detail['logPricePath'])))
+        elif task=='return': lines.append(_line(stamps,origin*np.exp(np.cumsum(detail['stepForecasts']))))
+    elif spec.group=='Risk and distribution':
+        value,detail = estimators.volatility(cfg,q,h,data,443)
+    elif method=='hmm':
+        value,detail = estimators.hmm_direction(q,h,data,443)
+    else:
+        training = _training(data,spec,symbol,frame,h,q['cutoff'],anchor)
+        if method in ('analogue','matrixprofile'):
+            value,detail = estimators.analogue(cfg,training,q,h)
+        else:
+            value,detail = estimators.supervised(cfg,training,q,h,443,None)
+        detail['latestTrainingOutcome'] = max(r['labelEnd'] for r in training)
+    if not np.all(np.isfinite(value)): raise ValueError('Model returned nonfinite values.')
+    if task in classes:
+        label = classes[task][int(np.argmax(value))] + f' · {max(value):.1%}'
+        if task=='barrier':
+            levels = [origin*math.exp(-q['barrier']),origin*math.exp(q['barrier'])]
+    elif task=='variance':
+        variance = detail.get('stepVariance')
+        if variance is not None:
+            sigma = np.sqrt(variance)
+            bands.append(_bands(stamps,origin*np.exp(-sigma),origin*np.exp(sigma)))
+        label = f'{math.sqrt(value):.2%} volatility per bar'
+    elif task=='quantiles':
+        if not bands: levels = [origin*math.exp(v) for v in value]
+        label = f'10–90%: {origin*math.exp(value[0]):.2f} – {origin*math.exp(value[-1]):.2f}'
+    elif task=='time_event':
+        label = f'Event by horizon: {1-value[-1]:.1%}'
+    elif task in ('range','excess'):
+        label = f'{math.expm1(value):+.2%} {spec.use.lower()}'
+    else:
+        label = f'{origin*math.exp(value):.2f} · {math.expm1(value):+.2%}'
+        if not lines and not candle: levels = [origin*math.exp(value)]
+    state = detail.get('filteredEndpoint')
+    if state:
+        index = int(np.argmax(state))
+        label += f' · Regime {index + 1} ({state[index]:.0%})'
+    return dict(value=value,detail=detail,label=label,lines=lines,bands=bands,levels=levels,candles=candle)
+
+
+def normalized_result(spec, native):
+    value=native['value']
+    if spec.task in ('return','ohlc','sequence'):
+        return dict(predictedReturn=math.expm1(value), direction='BUY' if value>0 else 'SELL' if value<0 else 'NO_TRADE')
+    if spec.task=='direction':
+        index=int(np.argmax(value)) if isinstance(value,list) else int(value)
+        return dict(direction=('SELL','NO_TRADE','BUY')[index])
+    if spec.task=='variance': return dict(variance=value)
+    if spec.task=='barrier': return dict(lowerFirst=value[0],upperFirst=value[1],neither=value[2])
+    if spec.task=='tail': return dict(tailProbability=value[1])
+    return {spec.task:value}
+
+
+def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cutoff=None):
+    symbol=symbol.strip().upper()
+    if frame not in FRAMES or phase not in ('current','backtest') or not 1<=h<=64 or not 1<=offset<=10:
+        raise ValueError('Unsupported timeframe, horizon, phase or historical window.')
+    anchor = _timestamp(end or datetime.now(timezone.utc).isoformat())
+    if anchor > datetime.now(timezone.utc): raise ValueError('Forecast cutoff is in the future.')
+    spec = COMPONENTS[component]
+    result = dict(component=component,family=spec.family,use=spec.use,task=spec.task,type='forecast',symbol=symbol,
+                  timeframe=frame,horizon=h,phase=phase,profile=asdict(spec),status='error',cutoff=anchor.isoformat())
+    started = perf_counter()
+    try:
+        if spec.reason: raise ValueError(spec.reason)
+        symbols = list(dict.fromkeys([symbol,*(PEERS if spec.policy=='pooled' else ['SPY'] if spec.inputs=='market' else [])]))
+        dataset = {f'{s}/{frame}':series(s,frame,anchor.isoformat()) for s in symbols}
+        key=f'{symbol}/{frame}'
+        observations=dataset[key]['rows']
+        i=(len(observations)-1 if decision_cutoff is None else int(np.searchsorted(dataset[key]['available'],
+            _timestamp(decision_cutoff).timestamp(),side='right'))-1) - (offset*h if phase=='backtest' else 0)
+        if i<64: raise ValueError('Insufficient completed bars at this historical origin.')
+        cutoff=observations[i]['availableAfter']
+        result['cutoff'] = cutoff
+        stamps=[s.isoformat() for s in _future_timestamps(observations[i]['timestamp'],frame,h)]
+        actual=observations[i+1:i+1+h] if phase=='backtest' else []
+        if phase=='backtest' and [_timestamp(r['timestamp']) for r in actual] != [_timestamp(s) for s in stamps]:
+            raise ValueError('Observed market history is missing a target exchange bar.')
+        prefix=_prefix(dataset,_timestamp(cutoff).timestamp())
+        if spec.method == 'har_rv':
+            variance, realized_days, sessions = _har_at_origin(symbol,frame,h,observations,i,anchor.isoformat())
+            close = observations[i]['close']
+            sigma = np.sqrt(variance)
+            value = float(np.mean(variance))
+            native = dict(value=value,label=f'{math.sqrt(value):.2%} modeled intraday volatility',
+                detail=dict(stepVariance=variance.tolist(),source='IEX 5-minute regular-session bars',
+                            trainingSessions=sessions,referencePrice=close,components=[1,5,22]),
+                lines=[],bands=[_bands(stamps,close*np.exp(-sigma),close*np.exp(sigma))],levels=[])
+        else:
+            native=_inference(spec,prefix,symbol,frame,h,stamps,anchor.isoformat())
+        normalized = normalized_result(spec,native)
+        if native['detail'].get('filteredEndpoint'):
+            normalized['regimeProbabilities'] = native['detail']['filteredEndpoint']
+        result.update(origin=observations[i],history=observations[max(0,i-149):i+1],
+                      targets=stamps,actual=actual,native=native,normalized=normalized,status='complete')
+        if actual:
+            observation=make_example(dataset,symbol,frame,i,h)['targets']
+            target='return_' if spec.task in ('return','sequence','ohlc') else spec.task
+            truth=observation[target] if observation else None
+            if truth is None:
+                result['metrics']=dict(label='Target unresolved at this origin',value=None)
+            elif native.get('scoreKind')=='class':
+                result['metrics']=dict(label='Direction matched',value=int(native['value']==truth),actual=truth)
+            elif spec.task=='variance' and native['detail'].get('stepVariance'):
+                if spec.method=='har_rv':
+                    target_days = [_timestamp(bar['timestamp']).tz_convert('America/New_York').date() for bar in actual]
+                    if not all(day in realized_days for day in target_days):
+                        result['metrics'] = dict(label='Realized variance unavailable for incomplete target coverage',value=None)
+                        result['seconds']=round(perf_counter()-started,3)
+                        return result
+                    realized = [realized_days[day] for day in target_days]
+                elif spec.method=='garch':
+                    increments=np.diff(np.log([observations[i]['close']]+[b['close'] for b in actual]))
+                    realized=(increments-native['detail']['meanPercentReturn']/100)**2
+                else:
+                    realized=observation['varianceSteps']
+                score=np.mean([loss('variance',v,y,1) for v,y in zip(native['detail']['stepVariance'],realized,strict=True)])
+                result['metrics']=dict(label='Per-step QLIKE',value=float(score),actual=float(np.mean(realized)))
+            else:
+                label='Brier loss' if spec.task in estimators.CLASSES else {'quantiles':'Pinball loss','variance':'QLIKE',
+                    'time_event':'Survival Brier loss'}.get(spec.task,'Absolute log error')
+                result['metrics']=dict(label=label,value=loss(spec.task,native['value'],truth,h),actual=truth)
+    except Exception as exc:
+        result.update(status='unavailable' if isinstance(exc,(ValueError,ImportError,OSError)) else 'error',
+                      reason=str(exc).splitlines()[0][:280] if str(exc) else type(exc).__name__)
+    result['seconds']=round(perf_counter()-started,3)
+    return result

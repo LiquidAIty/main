@@ -23,9 +23,10 @@ describe('Trading Card state contracts', () => {
     expect(tradingForecastCard({ ...trader, runtimeOptions: { tools: [] } })).toBeNull();
     expect(tradingForecastCard(null)).toBeNull();
   });
-  it('exposes only the seven typed decision outcomes', () => {
+  it('reads current position decisions and retained legacy action values', () => {
     expect(TRADE_ACTIONS).toEqual([
       'WAIT', 'ENTER', 'HOLD', 'REDUCE', 'EXIT', 'PAUSE', 'FAIL_SAFE',
+      'OPEN', 'ADD', 'CLOSE',
     ]);
   });
 

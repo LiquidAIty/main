@@ -12,7 +12,7 @@ import PortfolioAllocationPanel from '../features/trading/PortfolioAllocationPan
 import MarkdownJournal from '../features/trading/MarkdownJournal';
 import {
   readTradingConfiguration, reconcileTradingState,
-  type TradeJob, type TradeDecision, type TradingBacktest, type TradingInterventionAction, type TradingState, type TradingSettings, type TradingConfiguration,
+  type TradeJob, type TradeDecision, type TradingBacktest, type TradingState, type TradingSettings, type TradingConfiguration,
 } from '../features/trading/tradingState';
 
 const DARK = { bg: '#0a0f1a', panel: '#111827', edge: '#1f2937', ink: '#e5e7eb' };
@@ -181,9 +181,6 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const [state, setState] = useState<TradingState | null>(null);
   const [stateError, setStateError] = useState(false);
   const [readRevision, setReadRevision] = useState(0);
-  const [busy, setBusy] = useState(false);
-  const [interventionError, setInterventionError] = useState(false);
-  const [reason, setReason] = useState('');
   const cardId = card?.id || 'card_trading_workbench';
   const settings = readTradingConfiguration(card?.runtimeOptions?.configuration).trading;
   const timeframe = settings.defaultTimeframe;
@@ -228,28 +225,10 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     setMarket({ symbol: nextSymbol, timeframe: nextTimeframe });
   };
   const visibleJobs = jobs.filter(job => ['completed', 'fail_safe'].includes(job.state) === history);
-  const availableAction = selectedJob?.state === 'monitoring' ? 'PAUSE' : selectedJob?.state === 'paused' ? 'RESUME' : null;
   const border = { borderColor: DARK.edge, background: DARK.panel };
   const button: React.CSSProperties = { border: `1px solid ${DARK.edge}`, borderRadius: 8, background: '#0b1220', color: DARK.ink, padding: '6px 10px', cursor: 'pointer' };
-  const openJob = (job: TradeJob) => { setSelectedJobId(job.jobId); setReason(''); setView('portfolio'); setChartOpen(true); };
+  const openJob = (job: TradeJob) => { setSelectedJobId(job.jobId); setView('portfolio'); setChartOpen(true); };
   const showPortfolio = () => { setView('portfolio'); setChartOpen(false); setSelectedJobId(null); };
-  const intervene = async (action: TradingInterventionAction) => {
-    if (!projectId || !selectedJob || !reason.trim() || !state?.commands.pauseResume.available) return;
-    setBusy(true); setInterventionError(false);
-    try {
-      const response = await applicationFetch('/api/trading/intervene', {
-        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId, deckId, cardId, jobId: selectedJob.jobId, action, reason }),
-      });
-      if (!response.ok) throw new Error('trading_intervention_failed');
-      setReason('');
-      const updated = await applicationFetch('/api/trading/state?' + query, { credentials: 'include' });
-      if (!updated.ok) throw new Error('trading_state_unavailable');
-      acceptSnapshot(await updated.json() as TradingState);
-    } catch { setInterventionError(true); }
-    finally { setBusy(false); }
-  };
-
   return <div data-testid="trading-agent-workspace" className="trading-workspace flex h-full min-h-0 flex-col"
     style={{ background: DARK.bg, color: DARK.ink, height: '100%', overflow: 'hidden', containerType: 'inline-size', containerName: 'trading' }}>
     <header className="trading-toolbar" style={border}>
@@ -285,6 +264,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
         {view === 'forecast' && <div className="trading-forecast-section">
           {projectId && forecastCard ? <KronosForecastPanel key={`${projectId}:${deckId}:${forecastCard.id}`} projectId={projectId} deckId={deckId} cardId={forecastCard.id} symbol={market.symbol} timeframe={market.timeframe}
             marketPending={symbolDraft.trim().toUpperCase() !== market.symbol}
+            restoreMarket={(ticker,frame)=>{setSymbolDraft(ticker);setMarket(v=>({...v,symbol:ticker,timeframe:frame as ChartTimeframe}));}}
             marketControls={<form className="forecast-market-controls" onSubmit={event => { event.preventDefault(); applyForecastMarket(); }}>
               <input aria-label="Trading ticker" title="Ticker — press Enter or leave the field to apply; this does not run a forecast." required maxLength={32} value={symbolDraft} onChange={event => setSymbolDraft(event.target.value.toUpperCase())} onBlur={() => applyForecastMarket()} />
               <select aria-label="Trading timeframe" title="Timeframe — duration of each candle. Changing it loads observed candles, not a new forecast." value={market.timeframe} onChange={event => applyForecastMarket(event.target.value as ChartTimeframe)}>
@@ -355,11 +335,6 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
           {selectedJob.decisions.map(decision => <article key={decision.decisionId}><strong>{decision.action}</strong><p>{decision.rationale}</p></article>)}
           {selectedJob.orders.map(order => <div key={order.orderId}>{order.side} {order.quantity} {order.symbol} · {order.status}</div>)}
           {selectedJob.fills.map(fill => <div key={fill.fillId}>{fill.side} {fill.quantity} @ {money(fill.price)}</div>)}
-          {availableAction ? <>
-            {state?.commands.pauseResume.available ? <input aria-label="Reason" value={reason} onChange={event => setReason(event.target.value)} style={button} /> : null}
-            <button type="button" style={button} disabled={busy || !reason.trim() || !state?.commands.pauseResume.available} onClick={() => void intervene(availableAction)}>{availableAction}</button>
-          </> : null}
-          {interventionError ? <span role="alert" style={{ color: RED }}>Action failed</span> : null}
         </div>
       </aside> : null}
     </main>

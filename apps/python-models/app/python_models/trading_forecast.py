@@ -1,6 +1,6 @@
 """Kronos forecasts: model output, never broker orders or sourced Knows."""
 # Entity: Trading
-# Relationship: Runs pinned Kronos forecasts and per-step GARCH through one Card-authorized owner, retaining bounded early-stop recent-fit selection, replay and immutable forecast records.
+# Relationship: Runs native Kronos and per-step GARCH forecasts and retains fixed-profile evaluations through the existing Card-authorized forecast receipt.
 
 from __future__ import annotations
 
@@ -72,7 +72,7 @@ def _kronos_module() -> Any:
     return module
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=2)
 def _kronos_predictor(model_variant: str = "mini") -> Any:
     module = _kronos_module()
     model_ref, revision, tokenizer_ref, tokenizer_revision, context = _MODELS[model_variant]
@@ -280,7 +280,7 @@ def read_forecast_history(project_id: str, deck_id: str, card_id: str, symbol: s
             preceding = read_forecast_history(project_id, deck_id, card_id, symbol, timeframe, end=saved["cutoff"])
         except TradingForecastError as error:
             preceding = {"history": [], "diagnostics": str(error)}
-        frozen = [*saved.get("recentReplay", {}).get("actual", []), *saved["history"]]
+        frozen = saved["history"]
         rows = {row["timestamp"]: row for row in preceding.get("history", [])
                 if _timestamp(row["timestamp"]) <= _timestamp(saved["history"][-1]["timestamp"])}
         rows.update({row["timestamp"]: row for row in frozen})
@@ -347,7 +347,6 @@ def forecast_presentation(record: dict[str, Any], *, neutral_return_percent: flo
             or not math.isfinite(direction_share_percent) or not 50 <= direction_share_percent < 100):
         raise TradingForecastError("forecast_view_threshold_invalid")
     result = dict(record)
-    result.pop("fitAcceptance", None)  # Cached/legacy flags never authorize current chart rendering.
     history, points, paths = record.get("history", []), record.get("points", []), record.get("samplePaths", [])
     chart: dict[str, Any] = {"status": "unavailable", "steps": [], "generatedPaths": len(paths),
         "requestedPaths": record.get("parameters", {}).get("sampleCount", len(paths)), "returnedPaths": len(paths),
@@ -508,10 +507,6 @@ def forecast_presentation(record: dict[str, Any], *, neutral_return_percent: flo
                 "directionMatches": matches, "directionComparable": comparable, "directionFlatSteps": len(actual) - comparable,
                 "directionHitRate": matches / comparable if comparable else None, "inside80": inside80, "inside50": inside50,
                 "insideGarchDisplay": inside_garch if haze.get("status") == "available" else None}
-    from app.python_models.trading_forecast_validation import recheck_fit, sample_quality
-    result["fitAcceptance"] = recheck_fit(result)
-    if replay.get("forecast"):
-        result["forwardQuality"] = sample_quality(result)
     return result
 
 
@@ -741,49 +736,30 @@ def _forecast_market_bars(symbol: str, timeframe: str, *, start: str | None = No
     return forecast_presentation(result)
 
 
-async def forecast_market_bars(symbol: str, timeframe: str, start: str | None = None, end: str | None = None,
-                               history_limit: int | None = None, horizon: int | None = None, model_variant: str = "mini",
-                               sample_count: int | None = None, seed: int = 443, temperature: float = 0.6,
-                               top_p: float | None = None, top_k: int = 0, include_volatility: bool = False,
-                               include_replay: bool = False, horizon_mode: str = "manual", garch_returns: int = 200,
-                               select_recent_fit: bool = False,
-                               *, projectId: str, deckId: str,
-                               _callerCardId: str) -> dict[str, Any]:
+async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = None, *,
+                               projectId: str, deckId: str, _callerCardId: str,
+                               component: str = 'kronos-small.ohlc', operation: str = 'current',
+                               horizon: int | None = None, offset: int = 1) -> dict[str, Any]:
     from app.python_models.trading_forecast_store import require_forecast_card, save_forecast
-    if type(include_volatility) is not bool:
-        raise ApplicationToolError("trading_forecast_include_volatility_invalid")
-    if type(include_replay) is not bool:
-        raise ApplicationToolError("trading_forecast_include_replay_invalid")
-    if type(select_recent_fit) is not bool:
-        raise ApplicationToolError("trading_forecast_select_recent_fit_invalid")
+    from app.python_models.forecast_workbench import COMPONENTS, FRAMES, run_component
     card = await asyncio.to_thread(require_forecast_card, projectId, deckId, _callerCardId)
-    try:
-        owner = _forecast_market_bars
-        if select_recent_fit:
-            from app.python_models.trading_forecast_validation import recent_fit_forecast
-            owner = recent_fit_forecast
-        result = await asyncio.to_thread(owner, symbol, timeframe, start=start, end=end,
-                                        history_limit=history_limit, horizon=horizon, model_variant=model_variant,
-                                        sample_count=sample_count, seed=seed, temperature=temperature,
-                                        top_p=top_p, top_k=top_k, include_volatility=include_volatility,
-                                        include_replay=include_replay, horizon_mode=horizon_mode, garch_returns=garch_returns)
-    except TradingForecastError as error:
-        guidance = ("; omit end to use invocation time, or supply a timezone-qualified cutoff no later than now. "
-                    "Do not repeat the same future cutoff for other symbols."
-                    if str(error) == "trading_forecast_cutoff_in_future" else "")
-        raise ApplicationToolError(str(error) + guidance) from None
-    if result.get("points") or result.get("recentFit"):
+    if timeframe not in FRAMES or component not in COMPONENTS or operation not in ('current','backtest'):
+        raise ApplicationToolError('Unsupported model, timeframe or operation.')
+    h = price_forecast_defaults(timeframe)['horizon'] if horizon is None else horizon
+    if type(h) is not int or not 1<=h<=64 or type(offset) is not int or not 1<=offset<=10:
+        raise ApplicationToolError('Invalid forecast horizon or historical offset.')
+    if end and _timestamp(end) > datetime.now(timezone.utc):
+        raise ApplicationToolError('trading_forecast_cutoff_in_future; omit end to use invocation time.')
+    result = await asyncio.to_thread(run_component,symbol,timeframe,h,component,operation,end,offset)
+    if result['status'] == 'complete':
         import psycopg
         forecast_id = str(uuid4())
+        result.update(kind='workbench',marketData=dict(symbol=symbol,timeframe=timeframe,feed='iex',adjustment='raw'))
         try:
             await asyncio.to_thread(save_forecast, projectId, deckId, _callerCardId,
-                                   {**result, "forecastId": forecast_id}, str(card["current_revision_id"]))
+                                   {**result,'forecastId':forecast_id}, str(card['current_revision_id']))
         except psycopg.Error:
-            # The calculation already completed under the saved Card's authority.
-            # A lost commit acknowledgement is not proof that no row exists.
-            result["persistence"] = {"status": "unconfirmed", "reference": forecast_id,
-                "reason": "Forecast calculation completed; PostgreSQL retention was not confirmed. Do not claim this result is saved."}
+            result['persistence'] = dict(status='unconfirmed',reference=forecast_id)
         else:
-            result["forecastId"] = forecast_id
-            result["persistence"] = {"status": "saved"}
+            result.update(forecastId=forecast_id,persistence=dict(status='saved'))
     return result

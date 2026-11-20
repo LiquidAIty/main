@@ -61,7 +61,6 @@ const snapshot: TradingState = {
     fetchedAt: '2026-09-03T00:01:00Z', diagnostics: null,
   },
   commands: {
-    pauseResume: { available: false, reason: 'lifecycle_not_started' },
     exit: { available: false, reason: 'order_submission_blocked' },
     cancel: { available: false, reason: 'order_submission_blocked' },
   },
@@ -135,7 +134,7 @@ describe('Trading agent UI', () => {
     expect(screen.getByTestId('active-trade-job-grid')).toBeTruthy();
     fireEvent.click(screen.getByTestId('trade-job-job-one'));
     expect(screen.getByTestId('selected-trade-job')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'PAUSE' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'PAUSE' })).toBeNull();
     expect(chartOptions()).toMatchObject({ symbol: 'RDW' });
     expect(screen.queryByRole('button', { name: /^Dark$/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Fullscreen$/ }));
@@ -165,7 +164,7 @@ describe('Trading agent UI', () => {
     const chart = visibleChart();
     expect(screen.queryByRole('region', { name: 'Interactive forecast candle chart' })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Forecast' }));
-    await screen.findByRole('button', { name: 'Forecast' });
+    await screen.findByRole('button', { name: 'Run' });
     expect(Array.from((screen.getByLabelText('Trading timeframe') as HTMLSelectElement).options, option => option.value))
       .toEqual(['1Hour', '2Hour', '4Hour', '1Day', '1Week']);
     expect(screen.getByRole('region', { name: 'Interactive forecast candle chart' })).toBeTruthy();
@@ -185,7 +184,7 @@ describe('Trading agent UI', () => {
     expect(screen.queryByRole('region', { name: 'Interactive forecast candle chart' })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Forecast' }));
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('symbol=SPY&timeframe=1Day'))).toBe(true));
-    expect(screen.getByRole('button', { name: 'Forecast' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Run' })).toBeTruthy();
     expect(screen.queryByText(/Forecasts belong to/)).toBeNull();
     expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/forecast')).every(([url]) => String(url).includes('cardId=card_trading_workbench'))).toBe(true);
     expect(vi.mocked(fetch).mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(true);
