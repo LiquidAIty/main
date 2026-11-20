@@ -21,7 +21,10 @@ def _require_forecast_card(cursor: Any, project_id: str, deck_id: str, card_id: 
                   revision.runtime_profile, revision.enabled,
                   EXISTS (SELECT 1 FROM ag_catalog.card_capability_grants grant_row
                           WHERE grant_row.revision_id=card.current_revision_id
-                            AND grant_row.grant_kind='tool' AND grant_row.grant_id='forecast_market_bars') AS can_forecast
+                            AND grant_row.grant_kind='tool' AND grant_row.grant_id='forecast_market_bars') AS can_forecast,
+                  EXISTS (SELECT 1 FROM ag_catalog.card_capability_grants grant_row
+                          WHERE grant_row.revision_id=card.current_revision_id
+                            AND grant_row.grant_kind='tool' AND grant_row.grant_id='trading.backtest') AS can_backtest
            FROM ag_catalog.agent_cards card
            JOIN ag_catalog.agent_card_revisions revision ON revision.revision_id=card.current_revision_id
            WHERE card.project_id=%s AND card.deck_id=%s AND card.card_id=%s""",
@@ -45,13 +48,16 @@ def save_forecast(project_id: str, deck_id: str, card_id: str, result: dict[str,
                   *, immutable_cache: bool = False) -> None:
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         _require_forecast_card(cursor, project_id, deck_id, card_id)
-        cursor.execute(
-            """INSERT INTO ag_catalog.trading_forecasts
-               (forecast_id, project_id, deck_id, card_id, card_revision_id, payload)
-               VALUES (%s,%s,%s,%s,%s,%s::jsonb)""" + (" ON CONFLICT (forecast_id) DO NOTHING" if immutable_cache else ""),
-            (result["forecastId"], project_id, deck_id, card_id, card_revision_id,
-             json.dumps(result, allow_nan=False)),
-        )
+        _insert_forecast(cursor,project_id,deck_id,card_id,result,card_revision_id,immutable_cache=immutable_cache)
+
+
+def _insert_forecast(cursor, project_id, deck_id, card_id, result, card_revision_id, *, immutable_cache=False):
+    cursor.execute(
+        """INSERT INTO ag_catalog.trading_forecasts
+           (forecast_id, project_id, deck_id, card_id, card_revision_id, payload)
+           VALUES (%s,%s,%s,%s,%s,%s::jsonb)""" + (" ON CONFLICT (forecast_id) DO NOTHING" if immutable_cache else ""),
+        (result["forecastId"],project_id,deck_id,card_id,card_revision_id,json.dumps(result,allow_nan=False)),
+    )
 
 
 def read_qualification_forecast(project_id: str, deck_id: str, forecast_id: str) -> dict[str, Any] | None:

@@ -344,7 +344,7 @@ def read_backtest(project_id: str, deck_id: str, backtest_id: str) -> dict:
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute(
             """SELECT * FROM ag_catalog.trading_lifecycle_runs
-               WHERE lifecycle_run_id=%s AND project_id=%s AND deck_id=%s AND status='completed'""",
+               WHERE lifecycle_run_id=%s AND project_id=%s AND deck_id=%s AND status='completed' AND mode='local_backtest'""",
             (identity, project_id, deck_id),
         )
         row = cursor.fetchone()

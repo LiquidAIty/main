@@ -54,7 +54,8 @@ def database():
                 revision_id uuid, grant_kind text, grant_id text)''')
             for filename in ['032_paper_trade_jobs.sql', '033_trading_lifecycle_runs.sql',
                              '062_trading_forecasts.sql', '063_trading_hermes_evidence.sql',
-                             '064_trading_proposal_evidence.sql', '067_trading_position_decision_actions.sql']:
+                             '064_trading_proposal_evidence.sql', '067_trading_position_decision_actions.sql',
+                             '068_trading_workbench_runs.sql']:
                 owner.execute((MIGRATIONS / filename).read_text(encoding='utf-8'))
             owner.execute(sql.SQL('GRANT USAGE ON SCHEMA ag_catalog TO {}').format(sql.Identifier(role)))
             owner.execute(sql.SQL('GRANT SELECT ON ALL TABLES IN SCHEMA ag_catalog TO {}').format(sql.Identifier(role)))
@@ -62,7 +63,7 @@ def database():
                 owner.execute(sql.SQL('GRANT INSERT, UPDATE ON ag_catalog.{} TO {}').format(
                     sql.Identifier(table), sql.Identifier(role)))
             owner.execute(sql.SQL('GRANT INSERT ON ag_catalog.trading_decisions TO {}').format(sql.Identifier(role)))
-            for table in ['trading_proposals', 'trading_assessments']:
+            for table in ['trading_proposals', 'trading_assessments', 'trading_forecasts']:
                 owner.execute(sql.SQL('GRANT INSERT ON ag_catalog.{} TO {}').format(sql.Identifier(table), sql.Identifier(role)))
         yield params, role
     finally:
@@ -132,8 +133,11 @@ def historical_job(scope, key):
     return job_id
 
 
-def test_recorded_hold_needs_no_funding_and_is_inspectable(scope):
-    saved = decision(scope)
+@pytest.mark.parametrize('action', ['WAIT', 'HOLD'])
+def test_research_decision_needs_no_funding_and_is_inspectable(scope, action):
+    saved = decision(scope, action=action)
+    assert saved['decision']['action'] == action
+    assert decision(scope, action=action)['decision']['decisionId'] == saved['decision']['decisionId']
     assert saved['job'] is None
     assert saved['decision']['executionRequested'] is False
     assert saved['decision']['sourceExecution'] == execution()
@@ -241,12 +245,12 @@ def test_retained_result_keeps_quant_authorship_and_exact_journal_reference(scop
         return deepcopy(result)
     monkeypatch.setattr(backtest, '_run', compute)
     args = [scope[0]['project_id'], 'deck', 'quant', execution('quant'),
-            'buy_and_hold', ['RDW'], '2026-10-01', '2026-10-14', 10000, 1, .01]
+            'buy_and_hold', ['RDW'], '2026-10-01', '2026-10-14', 10000, 1, 0]
     saved = backtest._run_and_retain(*args)
     assert backtest._run_and_retain(*args) == saved and len(calls) == 1
     assert saved['producerCardId'] == 'quant' and saved['sourceExecution']['profile'] == 'quant'
     changed = args.copy()
-    changed[-1] = .02
+    changed[-3] = 12000
     with pytest.raises(ApplicationToolError, match='reference_conflict'):
         backtest._run_and_retain(*changed)
     decision(scope, evidence=[{'backtestId': saved['backtestId']}])
@@ -267,3 +271,52 @@ def test_schema_has_no_obsolete_trading_run_ids(database):
     assert ('trading_jobs', 'source_run_id') not in columns
     assert ('trading_decisions', 'source_run_id') not in columns
     assert ('trading_lifecycle_runs', 'symbol') not in columns
+
+
+def test_manual_workbench_run_retains_partial_results_and_scopes_card_readback(scope, monkeypatch):
+    from app.python_models import trading_evidence, trading_workbench_runs
+    project,deck,reader = (scope[0][key] for key in ('project_id','deck_id','card_id'))
+    producer = 'quant'
+    revision, forecast_id = str(uuid4()),str(uuid4())
+    with psycopg.connect(**scope[1],autocommit=True) as owner:
+        owner.execute('INSERT INTO ag_catalog.agent_cards VALUES (%s,%s,%s,%s)',(project,deck,producer,revision))
+        owner.execute("INSERT INTO ag_catalog.agent_card_revisions VALUES (%s,'hermes','delegate','quant','{}',true)",(revision,))
+        for identity in ('forecast_market_bars','trading.backtest'):
+            owner.execute("INSERT INTO ag_catalog.card_capability_grants VALUES (%s,'tool',%s)",(revision,identity))
+        owner.execute("INSERT INTO ag_catalog.card_capability_grants VALUES (%s,'tool','trading.read_evidence')",(scope[2],))
+        owner.execute("""INSERT INTO ag_catalog.trading_forecasts
+              (forecast_id,project_id,deck_id,card_id,card_revision_id,payload)
+              VALUES (%s,%s,%s,%s,%s,%s::jsonb)""",
+            (forecast_id,project,deck,producer,revision,json.dumps({'forecastId':forecast_id,'native':{'value':42}})))
+    for owner in (trading_workbench_runs,trading_evidence):
+        monkeypatch.setattr(owner,'connect_postgres',scope[3])
+    end='2026-10-13T20:00:00-04:00'
+    from app.trading_routes import WorkspaceBotInputs
+    bot_inputs = WorkspaceBotInputs(feeBps=5).model_dump()
+    run=trading_workbench_runs.begin_run(project,deck,producer,'owner',symbol='RDW',timeframe='1Day',horizon=5,end=end,
+        current=['ewma.variance'],historical=[],bot='buy_and_hold',bot_inputs=bot_inputs,setup={})
+    run_id=run['workbenchRunId']
+    def settle(slot,result,bot=None,inputs=bot_inputs):
+        return trading_workbench_runs.settle_slot(project,deck,producer,run_id,slot=slot,symbol='RDW',
+            timeframe='1Day',horizon=5,end=end,result=result,bot=bot,bot_inputs=inputs if bot else None)
+    for different in (dict(capital=20000),dict(feeBps=0),dict(secondSymbol='SPY'),dict(forecastComponents=['ridge.return'])):
+        with pytest.raises(TradingBoundaryError,match='workbench_slot_mismatch'):
+            settle('bot@1',{'baseline':{'endingValue':99,'fills':[]}},'buy_and_hold',bot_inputs | different)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        calls=[pool.submit(settle,'ewma.variance@0',{'status':'complete','forecastId':forecast_id}),
+               pool.submit(settle,'bot@1',{'baseline':{'endingValue':99,'fills':[]}},'buy_and_hold')]
+        assert [call.result() for call in calls]==['saved','saved']
+    open_run=trading_evidence.read_evidence(**scope[0],workbench_run_id=run_id)
+    assert open_run['status']=='incomplete' and open_run['unresolvedSlots']==['bot@2','bot@3']
+    settle('bot@2',{'status':'error','reason':'Upstream data unavailable'},'buy_and_hold')
+    settle('bot@3',{'baseline':{'endingValue':101,'fills':[]}},'buy_and_hold')
+    assert settle('ewma.variance@0',{'status':'error'})=='already_saved'
+    evidence=trading_evidence.read_evidence(**scope[0],workbench_run_id=run_id)
+    assert evidence['status']=='partial' and evidence['producerCardId']==producer and evidence['recordedSlots']==4
+    with scope[3]() as connection, connection.cursor(row_factory=psycopg.rows.dict_row) as cursor:
+        native=trading_workbench_runs.read_run(cursor,project,deck,run_id,native=True)
+        assert next(slot['result']['native']['value'] for slot in native['slots'] if 'result' in slot)==42
+        with pytest.raises(TradingBoundaryError,match='not_found'):
+            trading_workbench_runs.read_run(cursor,str(uuid4()),deck,run_id)
+    with pytest.raises(ApplicationToolError,match='backtest_not_found'):
+        backtest.read_backtest(project,deck,run_id)

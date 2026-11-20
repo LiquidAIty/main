@@ -21,6 +21,7 @@ type RailVisibility = {
   showKnowledge: boolean;
   showWorldview: boolean;
   showTrading: boolean;
+  showQuant?: boolean;
 };
 
 type AgentBuilderRailProps = {
@@ -33,6 +34,7 @@ type AgentBuilderRailProps = {
   onOpenAddAgent: () => void;
   onShowKnowledgeWorkspace: () => void;
   onShowTradingWorkspace: () => void;
+  onShowQuantWorkspace?: () => void;
   onOpenNavigationDrawer: () => void;
 };
 
@@ -53,7 +55,8 @@ function Icon({ d, size = 22 }: { d: string; size?: number }) {
   );
 }
 
-export function WorkspaceIcon({ workspace, size = 22 }: { workspace: 'knowledge' | 'trading'; size?: number }) {
+export function WorkspaceIcon({ workspace, size = 22 }: { workspace: 'knowledge' | 'trading' | 'quant'; size?: number }) {
+  if (workspace === 'quant') return <Icon size={size} d="M18 4H6l7 8-7 8h12" />;
   return <Icon size={size} d={workspace === 'knowledge'
     ? 'M12 1v3M12 20v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M1 12h3M20 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'
     : 'M4 18h16M6 15l3-3 3 2 4-6 2 2'} />;
@@ -88,6 +91,7 @@ export default function AgentBuilderRail({
   onOpenAddAgent,
   onShowKnowledgeWorkspace,
   onShowTradingWorkspace,
+  onShowQuantWorkspace,
   onOpenNavigationDrawer,
 }: AgentBuilderRailProps) {
   return (
@@ -175,6 +179,13 @@ export default function AgentBuilderRail({
           }}
         >
           <WorkspaceIcon workspace="trading" />
+        </button>
+      ) : null}
+      {visibleRailItems.showQuant ? (
+        <button type="button" title="Quant" aria-label="Quant" data-testid="rail-quant-button"
+          onClick={onShowQuantWorkspace} className="p-2 rounded"
+          style={{ color: workspaceView === 'quant' ? colors.primary : colors.text }}>
+          <WorkspaceIcon workspace="quant" />
         </button>
       ) : null}
       <div className="flex-1" />

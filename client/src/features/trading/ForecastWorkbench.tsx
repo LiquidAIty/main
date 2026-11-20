@@ -8,7 +8,7 @@ import { ForecastCandles, forecastDefaults, observedPriceReadout, type Forecast,
 import { detailLayerShown, forecastPalette, layerColor, type ForecastDetailLayer, type ForecastDisplay } from './ForecastLayers';
 import { ForecastModelRow } from './ForecastModelRow';
 import { TradingBotPanel, botRunParameters, botTemplate, defaultBotDisplay, type Bot, type BotDisplay, type BotStrategy,
-  type IndicatorDefinition, type SimulationState } from './TradingBotPanel';
+  type IndicatorDefinition, type Simulation, type SimulationState } from './TradingBotPanel';
 import { inspectForecastCandle } from './ForecastMiniVisual';
 import type { ChartContext } from './ChartIndicators';
 import type { ForecastBandPoint } from './ForecastBands';
@@ -22,9 +22,13 @@ export type ComponentResult = {component:string; family:string; use:string; task
 type Setup = {symbol:string; timeframe:string; horizon:number; models:string[]; visible:string[]; bot?:string; second?:string;
   colors?:Record<string,string>; chartShare?:number; display?:ForecastDisplay; botSettings?:Record<string,string>;
   botDisplay?:BotDisplay; modelReplays?:boolean; botStrategy?:BotStrategy};
-type Props = {projectId:string;deckId:string;cardId:string;symbol:string;timeframe:string;marketControls?:React.ReactNode;marketPending?:boolean;
+type Props = {projectId:string;deckId:string;cardId:string;setupCardId?:string;operational?:boolean;symbol:string;timeframe:string;marketControls?:React.ReactNode;marketPending?:boolean;
   restoreMarket?:(symbol:string,frame:string)=>void};
 type State = {status:'queued'|'running'|'complete'|'unavailable'|'error'; result?:ComponentResult; message?:string};
+type SavedRun = {workbenchRunId:string;setupFingerprint?:string;status:string;configuration?:{
+  symbol:string;timeframe:string;horizon:number;dataCutoff:string;setup:Setup;setupFingerprint?:string};
+  slots?: {slot:string;status:State['status'];result?:ComponentResult;simulation?:Simulation;reason?:string}[];
+  unresolvedSlots?:string[]};
 const initial = ['kronos-small.ohlc','bolt.sequence','garch.variance'];
 const defaults: Record<string,number> = {'1Hour':12,'2Hour':12,'4Hour':18,'1Day':12,'1Week':5};
 const empty:ForecastBar[]=[];
@@ -81,9 +85,9 @@ function readSetups(key:string):Record<string,Setup> {
   } catch {return {};}
 }
 
-export default function ForecastWorkbench({projectId,deckId,cardId,symbol,timeframe,marketControls,marketPending,restoreMarket}:Props) {
+export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=cardId,operational=false,symbol,timeframe,marketControls,marketPending,restoreMarket}:Props) {
   const scope=new URLSearchParams({projectId,deckId,cardId}).toString();
-  const key='trading.forecast.setups.'+scope;
+  const key='trading.forecast.setups.'+new URLSearchParams({projectId,deckId,cardId:setupCardId});
   const [models,setModels]=useState<Model[]>([]);
   const [selected,setSelected]=useState<string[]>(initial),[visible,setVisible]=useState<string[]>(initial);
   const [focused,setFocused]=useState<string|null>(null), [colors,setColors]=useState<Record<string,string>>({});
@@ -107,9 +111,11 @@ export default function ForecastWorkbench({projectId,deckId,cardId,symbol,timefr
   const [view,setView]=useState(0),[results,setResults]=useState<Record<string,State>>({});
   const [includeForecast,setIncludeForecast]=useState(true),[includeBacktest,setIncludeBacktest]=useState(true);
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
+  const [runReceipt,setRunReceipt]=useState<SavedRun|null>(null),[runIdInput,setRunIdInput]=useState('');
+  const [runRetention,setRunRetention]=useState(''),[openedRun,setOpenedRun]=useState<SavedRun|null>(null);
   const [observed,setObserved]=useState<ForecastBar[]>(empty),[context,setContext]=useState<ChartContext|null>(null);
   const epoch=useRef(0),pending=useRef<AbortController|null>(null),restoring=useRef(false),priorFrame=useRef(timeframe);
-  const list=useMemo(()=>models.filter(m=>selected.includes(m.id)),[models,selected]);
+  const list=useMemo(()=>models.filter(m=>operational?m.id===selected[0]:selected.includes(m.id)),[models,operational,selected]);
   const activeBot=bots.find(item=>item.id===bot);
   const directions=list.filter(model=>['direction','return','sequence','ohlc'].includes(model.task))
     .map(model=>({id:model.id,name:model.family+' · '+model.use}));
@@ -132,9 +138,9 @@ export default function ForecastWorkbench({projectId,deckId,cardId,symbol,timefr
   const paletteModels=useMemo(()=>models.filter(m=>(m.family+' '+m.use+' '+m.group).toLowerCase().includes(search.trim().toLowerCase()))
     .sort((a,b)=>Number(initial.includes(b.id))-Number(initial.includes(a.id))),[models,search]);
   const end=viewCutoff || (view===0?observed.at(-1)?.availableAfter:undefined);
-  const runForecast=includeForecast&&list.length>0;
-  const runBot=includeBacktest&&!!bot;
-  const runModelBacktest=includeBacktest&&list.length>0&&(!bot||modelReplays);
+  const runForecast=(operational||includeForecast)&&list.length>0;
+  const runBot=!operational&&includeBacktest&&!!bot;
+  const runModelBacktest=!operational&&includeBacktest&&list.length>0&&(!bot||modelReplays);
   const runBacktest=runBot||runModelBacktest;
   const botBlocked=runBot&&(timeframe!=='1Day'
     ||((activeBot?.secondTicker||bot==='momentum_rotation')&&(!second.trim()||second.trim()===symbol))
@@ -147,11 +153,12 @@ export default function ForecastWorkbench({projectId,deckId,cardId,symbol,timefr
     setFocused(null);
     setInspectionTime(null);
     setResults({});setSimulations({});setBusy(false);setView(0);setCompareBot(false);setError('');
+    setRunReceipt(null);setRunRetention('');
   }
   function clearBacktest() {
     if(pending.current){clearRun();return;}
     setResults(previous=>Object.fromEntries(Object.entries(previous).filter(([key])=>key.endsWith('@0'))));
-    setSimulations({});setCompareBot(false);setError('');
+    setSimulations({});setCompareBot(false);setError('');setRunReceipt(null);
     if(view!==0){setView(0);setFocused(null);setInspectionTime(null);}
   }
   useEffect(()=>{
@@ -185,16 +192,21 @@ export default function ForecastWorkbench({projectId,deckId,cardId,symbol,timefr
     }
     return ()=>ac.abort();
   },[scope,symbol,timeframe,end]);
+  const captureSetup=():Setup=>({symbol,timeframe,horizon:Number(horizon),models:selected,visible,colors,chartShare,display,
+    bot,second,botSettings,botDisplay,modelReplays,botStrategy});
   const run=async()=>{
     if(pending.current || botBlocked || (!runForecast&&!runBacktest))return;
     const revision=++epoch.current, ac=new AbortController();
     const isCurrent=()=>epoch.current===revision&&!ac.signal.aborted;
     pending.current=ac;setBusy(true);setError('');
+    setRunReceipt(null);setRunRetention('');
     setFocused(null);setInspectionTime(null);setView(runForecast?0:backtestOffsets[0]);
     const offsets=[...(runForecast?[0]:[]),...(runModelBacktest?backtestOffsets:[])];
     const jobs=offsets.flatMap(offset=>list.map(model=>({id:model.id,offset})));
     const modelKeys=jobs.map(job=>slot(job.id,job.offset));
     const simulationOffsets=runBot?backtestOffsets:[];
+    const botInputs=runBot?{...botRunParameters(activeBot,botSettings,botStrategy),
+      secondSymbol:second||null,forecastComponents:list.map(model=>model.id)}:null;
     setResults(previous=>({
       ...Object.fromEntries(Object.entries(previous).filter(([key])=>key.endsWith('@0')?!runForecast:!runBacktest)),
       ...Object.fromEntries(modelKeys.map(key=>[key,{status:'queued'} as State])),
@@ -206,14 +218,26 @@ export default function ForecastWorkbench({projectId,deckId,cardId,symbol,timefr
       const cutoff=market.history?.at(-1)?.availableAfter;
       if(!cutoff)throw new Error(market.diagnostics || 'No completed market bar at this cutoff.');
       setObserved(market.history);
+      let runId:string|undefined;
+      if(!operational){
+        try{
+          const receipt:SavedRun=await request('/api/trading/forecast/workbench-runs',{method:'POST',signal:ac.signal,
+            headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,deckId,cardId,symbol,timeframe,
+              horizon:Number(horizon),end:cutoff,current:runForecast?list.map(model=>model.id):[],
+              historical:runModelBacktest?list.map(model=>model.id):[],bot:runBot?bot:null,botInputs,setup:captureSetup()})});
+          if(!isCurrent())return;
+          runId=receipt.workbenchRunId;setRunReceipt(receipt);
+        }catch{if(isCurrent())setRunRetention('Run history unavailable. Results can still be inspected here.');}
+        if(!isCurrent())return;
+      }
       async function simulate(offset:number) {
         const update=(state:SimulationState)=>{if(isCurrent())setSimulations(old=>isCurrent()?{...old,[offset]:state}:old);};
         update({status:'running'});
         try {
           const data=await request('/api/trading/forecast/bot-backtest',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},
             body:JSON.stringify({projectId,deckId,cardId,symbol,timeframe,end:cutoff,horizon:Number(horizon),offset,bot,
-              ...botRunParameters(activeBot,botSettings,botStrategy),secondSymbol:second||null,
-              forecastComponents:list.map(model=>model.id)})});
+              ...botInputs,workbenchRunId:runId})});
+          if(isCurrent()&&data.runRetention==='unconfirmed')setRunRetention('Some run results could not be retained.');
           update({status:'complete',data});
         }catch(e){update({status:'error',message:String(e)});}
       }
@@ -224,8 +248,9 @@ export default function ForecastWorkbench({projectId,deckId,cardId,symbol,timefr
           try {
             const r:ComponentResult=await request('/api/trading/forecast',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},
               body:JSON.stringify({projectId,deckId,cardId,symbol,timeframe,component:job.id,horizon:Number(horizon),end:cutoff,
-                operation:job.offset?'backtest':'current',offset:job.offset||1})});
+                operation:job.offset?'backtest':'current',offset:job.offset||1,workbenchRunId:runId})});
             if(!isCurrent())return;
+            if((r as ComponentResult & {runRetention?:string}).runRetention==='unconfirmed')setRunRetention('Some run results could not be retained.');
             const status=r.status==='complete'?'complete':r.status==='unavailable'?'unavailable':'error';
             setResults(old=>isCurrent()?{...old,[k]:{status,result:r,message:r.reason}}:old);
           }catch(e){if(isCurrent())setResults(old=>isCurrent()?{...old,[k]:{status:'error',message:String(e)}}:old);}
@@ -263,8 +288,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,symbol,timefr
     setSetupsOpen(false);
   };
   const save=()=>{
-    const next={...saved,[name.trim()]:{symbol,timeframe,horizon:Number(horizon),models:selected,visible,colors,chartShare,display,
-      bot,second,botSettings,botDisplay,modelReplays,botStrategy}};
+    const next={...saved,[name.trim()]:captureSetup()};
     try{localStorage.setItem(key,JSON.stringify(next));setSaved(next);setSetupsOpen(false);}catch{setError('Setup could not be saved in this browser.');}
   };
   const validH=Number.isInteger(Number(horizon))&&Number(horizon)>=1&&Number(horizon)<=64;
@@ -284,6 +308,75 @@ export default function ForecastWorkbench({projectId,deckId,cardId,symbol,timefr
     const bounds=split.current?.getBoundingClientRect();
     if(bounds?.height)setChartShare(clampShare((clientY-bounds.top)/bounds.height));
   };
+  async function openEvidence(){
+    const revision=epoch.current;
+    const identifier=runIdInput.trim();
+    setRunRetention('');
+    try{
+      const opened:SavedRun=await request('/api/trading/forecast/workbench-runs/'+encodeURIComponent(identifier)+'?'+scope);
+      if(revision!==epoch.current)return;
+      if(operational){setRunReceipt(opened);return;}
+      if(!opened.configuration?.setup)throw Error('Saved run has no setup snapshot.');
+      apply(opened.configuration.setup);
+      setOpenedRun(opened);
+    }catch(e){if(revision===epoch.current)setRunRetention(String(e));}
+  }
+  useEffect(()=>{
+    const config=openedRun?.configuration;
+    if(!config||config.symbol!==symbol||config.timeframe!==timeframe)return;
+    const savedSlots=openedRun.slots||[];
+    const models:Record<string,State>={};
+    const bots:Record<number,SimulationState>={};
+    for(const slot of savedSlots){
+      if(slot.slot.startsWith('bot@')){
+        bots[Number(slot.slot.slice(4))]={status:slot.status,data:slot.simulation,message:slot.reason};
+      }else models[slot.slot]={status:slot.status,result:slot.result,message:slot.reason};
+    }
+    setResults(models);setSimulations(bots);setRunReceipt(openedRun);
+    const first=savedSlots.find(slot=>slot.status==='complete');
+    setView(first?Number(first.slot.split('@').at(-1))||0:0);
+    setOpenedRun(null);
+  },[openedRun,symbol,timeframe]);
+  const evidenceControl=<form className="wb-bot-selector" onSubmit={event=>{event.preventDefault();void openEvidence();}}>
+    <label>Workbench run ID <input value={runIdInput} onChange={event=>setRunIdInput(event.target.value)} /></label>
+    <button disabled={busy||!runIdInput.trim()}>Open evidence</button>
+  </form>;
+  const evidenceSummary=<>
+    {runReceipt&&<p>Workbench run <code>{runReceipt.workbenchRunId}</code>{runReceipt.configuration&&
+      <> · {runReceipt.configuration.symbol} · {runReceipt.configuration.timeframe} · {runReceipt.status}
+        {' · '}{runReceipt.configuration.dataCutoff}</>}</p>}
+    {runRetention&&<p role="status">{runRetention}</p>}
+  </>;
+  if(operational){
+    const result=results[slot(selected[0],0)];
+    const setupModels=saved[name]?.models||[initial[0]];
+    return <div className="kronos-panel trading-current-forecast">
+      <div className="forecast-topbar" aria-label="Current forecast controls">
+        {marketControls}
+        <button className="forecast-run" disabled={busy||marketPending||!symbol||!validH||!defaults[timeframe]||!runForecast}
+          onClick={()=>void run()}>{busy?'Running…':'Run current forecast'}</button>
+      </div>
+      <div className="wb-bot-panel">
+        <div className="wb-bot-selector">
+          <label>Setup <select value={name} onChange={event=>{
+            const next=event.target.value;
+            setName(next);
+            if(saved[next])apply(saved[next]);
+            else{clearRun();setSelected([initial[0]]);setHorizon(String(defaults[timeframe]||5));}
+          }}><option value="">Default</option>{Object.keys(saved).map(value=><option key={value}>{value}</option>)}</select></label>
+          {setupModels.length>1&&<label>Model <select value={selected[0]} onChange={event=>{clearRun();setSelected([event.target.value]);}}>
+            {setupModels.map(id=><option key={id} value={id}>{models.find(model=>model.id===id)?.family||id}</option>)}
+          </select></label>}
+        </div>
+        <p>{list[0]?.family} · {horizon} bars · {runSummary(result?[result]:[])}</p>
+        {result?.result?.native&&<p>{result.result.native.label} · As of {result.result.cutoff}</p>}
+        {result?.result?.forecastId&&<p>Forecast ID <code>{result.result.forecastId}</code></p>}
+        {result?.message&&<p role="alert">{result.message}</p>}
+        {error&&<p role="alert">{error}</p>}
+        {evidenceControl}{evidenceSummary}
+      </div>
+    </div>;
+  }
   return <div className={'kronos-panel'+(chartExpanded?' wb-chart-expanded':'')}>
     <div className="forecast-topbar" role="group" aria-label="Forecast workbench controls">
       {marketControls||<span>{symbol} · {timeframe}</span>}
@@ -321,6 +414,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,symbol,timefr
         if(delta){event.preventDefault();setChartShare(previous=>clampShare(previous+delta));}
       }}><span /></div>}
     <div className="wb-results">
+      {evidenceSummary}
       <div className="wb-panel-handle">
         <div className="wb-panel-tabs" role="tablist" aria-label="Workbench panels">
           <button id="wb-model-tab" type="button" role="tab" aria-selected={panel==='models'} aria-controls="forecast-model-results"
@@ -428,6 +522,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,symbol,timefr
     {setupsOpen&&<aside className="forecast-detail forecast-detail-compact" aria-label="Saved setups">
       <header><strong>Setups</strong><button aria-label="Close drawer" onClick={()=>setSetupsOpen(false)}>×</button></header>
         <p>US equities · saved in this browser</p>{Object.entries(saved).map(([n,s])=><button key={n} onClick={()=>{setName(n);apply(s);}}>{n} · {s.symbol} · {s.timeframe}</button>)}
+        {evidenceControl}
           <label>Setup name<input value={name} onChange={e=>setName(e.target.value)}/></label>
           <button disabled={!name.trim()||!validH} onClick={save}>Save setup</button>
     </aside>}

@@ -140,6 +140,11 @@ def validate_receipt_references(cursor, project_id, deck_id, references):
         raise TradingBoundaryError("trading_evidence_references_invalid")
     receipts = []
     for item in references:
+        if 'workbenchRunId' in item:
+            from app.python_models.trading_workbench_runs import read_run
+            run=read_run(cursor,project_id,deck_id,item['workbenchRunId'])
+            receipts.append({'kind':'WORKBENCH_RUN','receipt':
+                             {key:value for key,value in run.items() if key!='slots'} | {'recordedSlots':len(run['slots'])}})
         for field, table, column in (
             ("backtestId", "trading_lifecycle_runs", "lifecycle_run_id"),
             ("forecastId", "trading_forecasts", "forecast_id"),
@@ -150,7 +155,8 @@ def validate_receipt_references(cursor, project_id, deck_id, references):
             if field not in item:
                 continue
             reference = identity(item[field])
-            cursor.execute(f"SELECT * FROM ag_catalog.{table} WHERE project_id=%s AND deck_id=%s AND {column}=%s",
+            legacy_mode=" AND mode='local_backtest'" if field=='backtestId' else ""
+            cursor.execute(f"SELECT * FROM ag_catalog.{table} WHERE project_id=%s AND deck_id=%s AND {column}=%s"+legacy_mode,
                            (project_id, deck_id, reference))
             row = cursor.fetchone()
             if not row or (field == "backtestId" and row["status"] != "completed"):
@@ -224,9 +230,9 @@ def record_assessment(*, project_id, deck_id, card_id, source_execution, candida
 
 def read_evidence(*, project_id, deck_id, card_id, proposal_id=None, decision_id=None,
                   assessment_id=None, job_id=None, forecast_id=None, candidate_id=None, underlying=None,
-                  asset_class=None, limit=50, offset=0, forecast_view='full'):
+                  asset_class=None, limit=50, offset=0, forecast_view='full', workbench_run_id=None):
     book = bool(candidate_id or underlying)
-    if sum(map(bool, (proposal_id, decision_id, assessment_id, job_id, forecast_id, book))) != 1:
+    if sum(map(bool, (proposal_id, decision_id, assessment_id, job_id, forecast_id, workbench_run_id, book))) != 1:
         raise TradingBoundaryError("trading_evidence_choose_one_source")
     if asset_class not in {None, "equity", "option", "future", "forex", "crypto", "prediction_market"}:
         raise TradingBoundaryError("trading_evidence_asset_class_invalid")
@@ -238,6 +244,10 @@ def read_evidence(*, project_id, deck_id, card_id, proposal_id=None, decision_id
         raise TradingBoundaryError('trading_forecast_evidence_view_invalid')
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         require_evidence_card(cursor, project_id, deck_id, card_id, "trading.read_evidence")
+        if workbench_run_id:
+            from app.python_models.trading_workbench_runs import read_run
+            run=read_run(cursor,project_id,deck_id,workbench_run_id)
+            return dict(run,recordedSlots=len(run['slots']),slots=run['slots'][offset:offset+limit])
         if forecast_id:
             receipts = validate_receipt_references(cursor, project_id, deck_id, [{'forecastId': forecast_id}])
             if forecast_view == 'counts':

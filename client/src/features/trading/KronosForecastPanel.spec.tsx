@@ -37,6 +37,7 @@ describe('Kronos forecast presentation', () => {
     vi.mocked(applicationFetch).mockImplementation(async (url,init)=>{
       if(String(url).includes('/models?')) return new Response(JSON.stringify({models}));
       if(String(url).includes('/history?')) return new Response(JSON.stringify({history:[bar],status:'available',feed:'iex'}));
+      if(String(url).endsWith('/workbench-runs'))return Response.json({workbenchRunId:'fixture-run',status:'running'});
       const args=JSON.parse(String(init?.body));calls.push(args);
       if(args.operation==='backtest') await pending;
       return new Response(JSON.stringify({status:args.component==='failure'?'error':'complete',reason:args.component==='failure'?'Test dependency':undefined,
@@ -140,6 +141,7 @@ describe('Kronos forecast presentation', () => {
       const path=String(url);
       if(path.includes('/models?'))return Response.json({models,bots:[{id:'turtle',name:'Turtle',rules:'Daily breakout'}]});
       if(path.includes('/history?'))return Response.json({history:[bar],status:'available'});
+      if(path.endsWith('/workbench-runs'))return Response.json({workbenchRunId:'fixture-run',status:'running'});
       const args=JSON.parse(String(init?.body));
       if(path.endsWith('/bot-backtest')){
         operations.push('bot');
@@ -222,6 +224,7 @@ describe('Kronos forecast presentation', () => {
         {id:'bolt.sequence',family:'Chronos-Bolt',group:'Foundation',use:'Price path',task:'sequence'},
       ]});
       if(String(url).includes('/history?'))return Response.json({history:[bar],status:'available'});
+      if(String(url).endsWith('/workbench-runs'))return Response.json({workbenchRunId:'fixture-run',status:'running'});
       const args=JSON.parse(String(init?.body));
       if(args.horizon===12){oldSignal=init?.signal;await oldResponse;}
       return Response.json({status:'complete',component:args.component,cutoff:bar.availableAfter,

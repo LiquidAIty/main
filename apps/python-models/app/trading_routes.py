@@ -5,6 +5,7 @@
 
 from fastapi import APIRouter, HTTPException
 from datetime import timedelta
+from typing import Any
 from app.python_models.trading_broker_observation import lumibot_readiness
 from app.python_models.trading_contract import TradingBoundaryError
 from app.application_tool_error import ApplicationToolError
@@ -29,6 +30,59 @@ class ForecastRequest(BaseModel):
     operation: str = 'current'
     horizon: int | None = None
     offset: int = 1
+    workbenchRunId: str | None = None
+
+
+class WorkspaceBotInputs(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True, allow_inf_nan=False)
+    capital: float = 10000
+    feeBps: float = 0
+    slippage: float = 0
+    secondSymbol: str | None = None
+    settings: BotSettings = Field(default_factory=BotSettings)
+    forecastComponents: list[str] = Field(default_factory=list,max_length=100)
+
+
+class WorkbenchRunRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid',strict=True)
+    projectId: str
+    deckId: str
+    cardId: str
+    ownerUserId: str
+    symbol: str
+    timeframe: str
+    horizon: int
+    end: str
+    current: list[str] = Field(max_length=100)
+    historical: list[str] = Field(max_length=100)
+    bot: str | None = None
+    botInputs: WorkspaceBotInputs | None = None
+    setup: dict[str,Any] = Field(default_factory=dict)
+
+
+@router.post('/trading/forecast/workbench-runs')
+def workbench_run_begin(payload: WorkbenchRunRequest):
+    from app.python_models.trading_workbench_runs import begin_run
+    data = payload.model_dump()
+    scope = [data.pop(field) for field in ('projectId','deckId','cardId','ownerUserId')]
+    try:
+        return begin_run(*scope,bot_inputs=data.pop('botInputs'),**data)
+    except (TradingBoundaryError,ValueError,TypeError) as error:
+        raise HTTPException(status_code=400,detail=str(error)) from error
+
+
+@router.get('/trading/forecast/workbench-runs/{run_id}')
+def workbench_run_get(run_id: str, projectId: str, deckId: str, cardId: str):
+    from psycopg.rows import dict_row
+    from app.python_models.postgres import connect_postgres
+    from app.python_models.trading_evidence import require_evidence_card
+    from app.python_models.trading_workbench_runs import read_run
+    try:
+        with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+            require_evidence_card(cursor,projectId,deckId,cardId,'trading.read_evidence')
+            return read_run(cursor,projectId,deckId,run_id,native=True)
+    except (TradingBoundaryError,ApplicationToolError) as error:
+        raise HTTPException(status_code=400,detail=str(error)) from error
 
 
 @router.get('/trading/forecast/models')
@@ -47,8 +101,7 @@ def forecast_models(projectId: str, deckId: str, cardId: str):
             'indicators':list(discover_indicators().values()),'shippedBotExamples':shipped}
 
 
-class WorkspaceBotRequest(BaseModel):
-    model_config = ConfigDict(extra='forbid',strict=True)
+class WorkspaceBotRequest(WorkspaceBotInputs):
     projectId: str
     deckId: str
     cardId: str
@@ -58,14 +111,9 @@ class WorkspaceBotRequest(BaseModel):
     horizon: int
     offset: int
     bot: str
-    capital: float = 10000
-    feeBps: float = 0
-    slippage: float = 0
-    secondSymbol: str | None = None
-    settings: BotSettings = Field(default_factory=BotSettings)
-    forecastComponents: list[str] = Field(default_factory=list,max_length=100)
     forecastIds: list[str] = []
     condition: str = 'all'
+    workbenchRunId: str | None = None
 
 
 @router.post('/trading/forecast/bot-backtest')
@@ -77,8 +125,16 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
     from app.python_models.workbench_bots import ForecastContext
     from app.python_models.trading_forecast import _timestamp
     from app.python_models.trading_forecast_store import require_forecast_card
+    from app.python_models.trading_workbench_runs import retain_slot
+    bot_inputs = payload.model_dump(include=set(WorkspaceBotInputs.model_fields))
+    def retain(result):
+        return retain_slot(payload.projectId,payload.deckId,payload.cardId,payload.workbenchRunId,
+                           slot=f'bot@{payload.offset}',symbol=payload.symbol,timeframe=payload.timeframe,
+                           horizon=payload.horizon,end=payload.end,result=result,bot=payload.bot,bot_inputs=bot_inputs)
     try:
-        require_forecast_card(payload.projectId,payload.deckId,payload.cardId)
+        card=require_forecast_card(payload.projectId,payload.deckId,payload.cardId)
+        if not card['can_backtest']:
+            raise ValueError('Bot simulations require the saved Card backtest grant.')
         if payload.timeframe!='1Day' or not 1<=payload.horizon<=64 or not 1<=payload.offset<=10:
             raise ValueError('LumiBot strategies in this library require daily bars and a completed window.')
         symbols=[payload.symbol.strip().upper()]
@@ -124,10 +180,16 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
                 blockedDecisions=[dict(cutoff=row['cutoff'],action=row['eligibleAction'],forecasts=row['forecasts'])
                                   for row in conditioned['decisions'] if row.get('eligibleAction')==baseline_actions.get(row['cutoff'])
                                   and not row['entryPermitted'] and row['consumed']])
-        return dict(bot=payload.bot,engine='LumiBot',source='manual-workspace',start=first,endExclusive=last,
+        receipt=dict(bot=payload.bot,engine='LumiBot',source='manual-workspace',start=first,endExclusive=last,
                     cutoff=rows[index]['availableAfter'],origin=rows[index],history=rows[max(0,index-149):index+1],actual=actual,
-                    baseline=summary(result),capital=payload.capital,brokerOrdersSubmitted=False,**comparison)
+                    baseline=summary(result),capital=payload.capital,settings=payload.settings.model_dump(),
+                    symbols=symbols,brokerOrdersSubmitted=False,**comparison)
+        status=retain(receipt)
+        if status:
+            receipt.update(workbenchRunId=payload.workbenchRunId,runRetention=status)
+        return receipt
     except (ValueError, TradingBoundaryError, TradingForecastError, ApplicationToolError) as exc:
+        retain(dict(status='error',reason=str(exc)))
         raise HTTPException(status_code=400,detail=str(exc)) from exc
 
 

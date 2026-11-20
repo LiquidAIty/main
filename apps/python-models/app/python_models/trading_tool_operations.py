@@ -43,12 +43,13 @@ async def trading_record_assessment_tool(candidateId, kind, proposalIds, content
 
 async def trading_read_evidence_tool(proposalId=None, decisionId=None, assessmentId=None, jobId=None, forecastId=None,
                                      candidateId=None, underlying=None,
-                                     assetClass=None, limit=50, offset=0, forecastView='full',
+                                     assetClass=None, limit=50, offset=0, forecastView='full', workbenchRunId=None,
                                      *, projectId, deckId, _callerCardId):
     return await _evidence_call(trading_evidence.read_evidence, dict(project_id=projectId, deck_id=deckId,
         card_id=_callerCardId, proposal_id=proposalId, decision_id=decisionId, assessment_id=assessmentId,
         job_id=jobId, forecast_id=forecastId, candidate_id=candidateId,
-        underlying=underlying, asset_class=assetClass, limit=limit, offset=offset, forecast_view=forecastView))
+        underlying=underlying, asset_class=assetClass, limit=limit, offset=offset, forecast_view=forecastView,
+        workbench_run_id=workbenchRunId))
 
 
 async def trading_compare_proposals_tool(originalId, opposingId, underlyingPrices, portfolioCardId=None,
@@ -96,9 +97,9 @@ def _evidence_definitions():
               "required": ["summary", "uncertainty", "recommendation", "evidence_references"], "additionalProperties": False},
           "idempotencyKey": key}, ["candidateId", "kind", "proposalIds", "content", "idempotencyKey"]),
         ("read_evidence", trading_read_evidence_tool, True,
-         "Read existing Project/deck evidence by one proposalId, decisionId, jobId, assessmentId or forecastId, or search by candidateId/underlying. "
+         "Read existing Project/deck evidence by one proposalId, decisionId, jobId, assessmentId, forecastId or workbenchRunId, or search by candidateId/underlying. "
          "Use forecastView=counts for the compact Count and contribution summary, then full for native forecasts and qualification receipts. Producer identity remains intact.",
-         {"proposalId": uuid, "decisionId": uuid, "assessmentId": uuid, "jobId": uuid, "forecastId": uuid,
+         {"proposalId": uuid, "decisionId": uuid, "assessmentId": uuid, "jobId": uuid, "forecastId": uuid, "workbenchRunId": uuid,
           "forecastView": {"type": "string", "enum": ["full", "counts"], "default": "full"},
           "candidateId": key,
           "underlying": {"type": "string", "minLength": 1, "maxLength": 80},
@@ -267,9 +268,10 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             canonical_id="trading.record_decision",
             title="Record a paper trading decision",
             description=(
-                "Record one OPEN, ADD, HOLD, REDUCE, or CLOSE decision as evidence. Specify the subject "
-                "or reference an owned historical job. Cite the Count evaluation by forecastId. "
-                "Use evidence entries with backtestId for exact saved simulation references. "
+                "Record a paper decision about the subject or an owned historical job. "
+                "Use WAIT to defer entry and HOLD to maintain an existing position. "
+                "Use forecastId to cite a saved forecast. "
+                "Use evidence entries with backtestId or workbenchRunId for exact saved simulation references. "
                 "Reuse an idempotencyKey only for the exact same decision. A decision is not an order; executionRequested is always false."
             ),
             parameters_schema={

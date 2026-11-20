@@ -20,9 +20,14 @@ export function isWorldViewCard(
   return card?.runtime.kind === 'hermes' && card.runtime.profile === 'worldview';
 }
 
-export function cardWorkspace(card: AgentCardInstance): 'worldview' | 'trading' | 'knowledge' | null {
+export function isQuantCard(card: AgentCardInstance | null | undefined): boolean {
+  return card?.runtime.kind === 'hermes' && card.runtime.profile === 'quant-analyst';
+}
+
+export function cardWorkspace(card: AgentCardInstance): 'worldview' | 'trading' | 'knowledge' | 'quant' | null {
   if (isWorldViewCard(card)) return 'worldview';
   if (isTradingAgentCard(card)) return 'trading';
+  if (isQuantCard(card)) return 'quant';
   if (card.runtime.kind === 'hermes' && ['thinkgraph', 'knowgraph'].includes(card.runtime.profile)) return 'knowledge';
   return null;
 }
@@ -31,6 +36,7 @@ type ProgressiveRailVisibility = {
   showKnowledge: boolean;
   showWorldview: boolean;
   showTrading: boolean;
+  showQuant: boolean;
 };
 
 function hasConnectedEnabledCard(
@@ -60,5 +66,6 @@ export function deriveVisibleRailItems({
       card => card.runtime.kind === 'hermes' && card.runtime.profile === 'thinkgraph'),
     showWorldview: hasConnectedEnabledCard(deck, isWorldViewCard),
     showTrading: hasConnectedEnabledCard(deck, isTradingAgentCard),
+    showQuant: hasConnectedEnabledCard(deck, isQuantCard),
   };
 }

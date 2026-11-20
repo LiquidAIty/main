@@ -164,10 +164,10 @@ describe('Trading agent UI', () => {
     const chart = visibleChart();
     expect(screen.queryByRole('region', { name: 'Interactive forecast candle chart' })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Forecast' }));
-    await screen.findByRole('button', { name: 'Run' });
+    await screen.findByRole('button', { name: 'Run current forecast' });
     expect(Array.from((screen.getByLabelText('Trading timeframe') as HTMLSelectElement).options, option => option.value))
       .toEqual(['1Hour', '2Hour', '4Hour', '1Day', '1Week']);
-    expect(screen.getByRole('region', { name: 'Interactive forecast candle chart' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Interactive forecast candle chart' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Enter trade' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Exit trade' })).toBeNull();
     expect(chart.closest('[hidden]')).toBeTruthy();
@@ -184,7 +184,7 @@ describe('Trading agent UI', () => {
     expect(screen.queryByRole('region', { name: 'Interactive forecast candle chart' })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Forecast' }));
     await waitFor(() => expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('symbol=SPY&timeframe=1Day'))).toBe(true));
-    expect(screen.getByRole('button', { name: 'Run' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Run current forecast' })).toBeTruthy();
     expect(screen.queryByText(/Forecasts belong to/)).toBeNull();
     expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/forecast')).every(([url]) => String(url).includes('cardId=card_trading_workbench'))).toBe(true);
     expect(vi.mocked(fetch).mock.calls.every(([, init]) => !init?.method || init.method === 'GET')).toBe(true);

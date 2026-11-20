@@ -64,7 +64,7 @@ def test_pinned_profiles_match_study_lock_and_request_has_no_tuning_controls():
             ForecastRequest(projectId='p', deckId='d', cardId='c', symbol='RDW', **{legacy: True})
     operations = {op.canonical_id: op for op in trading_tool_operation_definitions()}
     assert 'trading.accept_assignment' not in operations
-    assert operations['trading.record_decision'].parameters_schema['properties']['action']['enum'] == ['OPEN', 'ADD', 'HOLD', 'REDUCE', 'CLOSE']
+    assert operations['trading.record_decision'].parameters_schema['properties']['action']['enum'] == ['WAIT', 'OPEN', 'ADD', 'HOLD', 'REDUCE', 'CLOSE']
 
 
 def test_blind_contract_rejects_unrelated_evidence_and_wrong_slots():

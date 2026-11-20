@@ -86,7 +86,8 @@ foreach ($pluginHome in $(if ($SignInOnly) { @() } else { $pluginHomes | Convert
 Push-Location $repoRoot
 try {
   if (-not $SignInOnly) {
-    & npm.cmd --workspace client run build
+    # Already-open tabs can still request hashed lazy chunks from the previous build.
+    & npm.cmd --workspace client run build -- --no-emptyOutDir
     if ($LASTEXITCODE -ne 0) {
       throw "LiquidAIty UI builds failed with exit code $LASTEXITCODE."
     }

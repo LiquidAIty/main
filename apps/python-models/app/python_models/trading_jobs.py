@@ -134,7 +134,7 @@ def record_trade_decision(
                         raise TradingBoundaryError("trading_backtest_reference_invalid") from None
                     cursor.execute(
                         """SELECT lifecycle_run_id FROM ag_catalog.trading_lifecycle_runs
-                           WHERE lifecycle_run_id=%s AND project_id=%s AND deck_id=%s AND status='completed'""",
+                           WHERE lifecycle_run_id=%s AND project_id=%s AND deck_id=%s AND status='completed' AND mode='local_backtest'""",
                         (backtest_id, project_id, deck_id),
                     )
                     if cursor.fetchone() is None:
@@ -142,7 +142,7 @@ def record_trade_decision(
             from app.python_models.trading_evidence import validate_receipt_references
             validate_receipt_references(cursor, project_id, deck_id,
                 [item for item in evidence if any(field in item for field in
-                 ("forecastId", "proposalId", "assessmentId"))])
+                 ("forecastId", "proposalId", "assessmentId", "workbenchRunId"))])
             cursor.execute(
                 """
                 INSERT INTO ag_catalog.trading_decisions (
@@ -273,7 +273,7 @@ def _read_trading_history(
         if cited:
             cursor.execute(
                 """SELECT * FROM ag_catalog.trading_lifecycle_runs
-                   WHERE project_id=%s AND deck_id=%s AND status='completed'
+                   WHERE project_id=%s AND deck_id=%s AND status='completed' AND mode='local_backtest'
                      AND lifecycle_run_id=ANY(%s::uuid[]) ORDER BY created_at DESC""",
                 (project_id, deck_id, list(cited)),
             )

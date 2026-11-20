@@ -169,10 +169,11 @@ type TradingUIProps = {
   symbol?: string; projectId?: string | null; deckId?: string;
   card?: AgentCardInstance | null;
   forecastCard?: AgentCardInstance | null;
+  workspace?: 'quant' | 'trading';
   onSaveConfiguration?: (configuration: TradingConfiguration) => void;
 };
 
-export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', card, forecastCard, onSaveConfiguration }: TradingUIProps) {
+export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', card, forecastCard, workspace = 'trading', onSaveConfiguration }: TradingUIProps) {
   const [view, setView] = useState<'ticker' | 'portfolio' | 'journal' | 'forecast'>('ticker');
   const [chartOpen, setChartOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
@@ -191,11 +192,11 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   useEffect(() => { setMarket({ symbol: initialSymbol, timeframe: initialChartTimeframe }); setSymbolDraft(initialSymbol); }, [initialSymbol, initialChartTimeframe, projectId, deckId, cardId]);
   const showingChart = view === 'ticker' || (view === 'portfolio' && chartOpen);
   const query = useMemo(() => {
-    if (!projectId) return null;
+    if (!projectId || workspace === 'quant') return null;
     const params = new URLSearchParams({ projectId, deckId, cardId, timeframe });
     if (selectedJobId) params.set('selectedJobId', selectedJobId);
     return params.toString();
-  }, [projectId, deckId, cardId, timeframe, selectedJobId]);
+  }, [projectId, deckId, cardId, timeframe, selectedJobId, workspace]);
   const acceptSnapshot = useCallback((incoming: TradingState) => {
     if (incoming?.cardId !== cardId) throw new Error('trading_snapshot_card_identity_mismatch');
     setState(current => reconcileTradingState(current, incoming));
@@ -229,6 +230,23 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const button: React.CSSProperties = { border: `1px solid ${DARK.edge}`, borderRadius: 8, background: '#0b1220', color: DARK.ink, padding: '6px 10px', cursor: 'pointer' };
   const openJob = (job: TradeJob) => { setSelectedJobId(job.jobId); setView('portfolio'); setChartOpen(true); };
   const showPortfolio = () => { setView('portfolio'); setChartOpen(false); setSelectedJobId(null); };
+  const forecastSurface = projectId && forecastCard ? <KronosForecastPanel key={`${projectId}:${deckId}:${forecastCard.id}`}
+    projectId={projectId} deckId={deckId} cardId={forecastCard.id} setupCardId={cardId}
+    operational={workspace==='trading'} symbol={market.symbol} timeframe={market.timeframe}
+    marketPending={symbolDraft.trim().toUpperCase() !== market.symbol}
+    restoreMarket={(ticker,frame)=>{setSymbolDraft(ticker);setMarket({symbol:ticker,timeframe:frame as ChartTimeframe});}}
+    marketControls={<form className="forecast-market-controls" onSubmit={event => { event.preventDefault(); applyForecastMarket(); }}>
+      <input aria-label="Trading ticker" title="Ticker — press Enter or leave the field to apply; this does not run a forecast."
+        required maxLength={32} value={symbolDraft} onChange={event => setSymbolDraft(event.target.value.toUpperCase())} onBlur={() => applyForecastMarket()} />
+      <select aria-label="Trading timeframe" title="Timeframe — duration of each candle. Changing it loads observed candles, not a new forecast."
+        value={market.timeframe} onChange={event => applyForecastMarket(event.target.value as ChartTimeframe)}>
+        {!market.timeframe && <option value="" disabled>Select timeframe</option>}
+        {Object.keys(CHART_INTERVALS).map(value => <option key={value} value={value}>{{ '1Hour': '1H', '2Hour': '2H', '4Hour': '4H', '1Day': '1D', '1Week': '1W' }[value]}</option>)}
+      </select>
+    </form>} /> : <p>Select a Project with an enabled forecast Card.</p>;
+  if(workspace==='quant') return <div data-testid="quant-workspace" className="trading-workspace flex h-full min-h-0 flex-col">
+    {forecastSurface}
+  </div>;
   return <div data-testid="trading-agent-workspace" className="trading-workspace flex h-full min-h-0 flex-col"
     style={{ background: DARK.bg, color: DARK.ink, height: '100%', overflow: 'hidden', containerType: 'inline-size', containerName: 'trading' }}>
     <header className="trading-toolbar" style={border}>
@@ -262,16 +280,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
           {chartSymbol && chartTimeframe ? <TVChart key={`${chartSymbol}:${chartTimeframe}`} symbol={chartSymbol} timeframe={chartTimeframe} locked={!!selectedJob} /> : <p>Choose a ticker and supported timeframe to open its chart.</p>}
         </div>
         {view === 'forecast' && <div className="trading-forecast-section">
-          {projectId && forecastCard ? <KronosForecastPanel key={`${projectId}:${deckId}:${forecastCard.id}`} projectId={projectId} deckId={deckId} cardId={forecastCard.id} symbol={market.symbol} timeframe={market.timeframe}
-            marketPending={symbolDraft.trim().toUpperCase() !== market.symbol}
-            restoreMarket={(ticker,frame)=>{setSymbolDraft(ticker);setMarket(v=>({...v,symbol:ticker,timeframe:frame as ChartTimeframe}));}}
-            marketControls={<form className="forecast-market-controls" onSubmit={event => { event.preventDefault(); applyForecastMarket(); }}>
-              <input aria-label="Trading ticker" title="Ticker — press Enter or leave the field to apply; this does not run a forecast." required maxLength={32} value={symbolDraft} onChange={event => setSymbolDraft(event.target.value.toUpperCase())} onBlur={() => applyForecastMarket()} />
-              <select aria-label="Trading timeframe" title="Timeframe — duration of each candle. Changing it loads observed candles, not a new forecast." value={market.timeframe} onChange={event => applyForecastMarket(event.target.value as ChartTimeframe)}>
-                {!market.timeframe && <option value="" disabled>Select timeframe</option>}
-                {Object.keys(CHART_INTERVALS).map(value => <option key={value} value={value}>{{ '1Hour': '1H', '2Hour': '2H', '4Hour': '4H', '1Day': '1D', '1Week': '1W' }[value]}</option>)}
-              </select>
-            </form>} /> : <p>Select a Project with one enabled forecast Card.</p>}
+          {forecastSurface}
         </div>}
         {!showingChart && view === 'portfolio' ? <div className="grid gap-3 p-3" data-testid="trading-portfolio">
           {state?.allocation && <PortfolioAllocationPanel allocation={state.allocation} positions={state.positions}

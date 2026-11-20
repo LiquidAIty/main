@@ -11,7 +11,7 @@ from typing import Any
 from uuid import UUID
 
 
-TRADE_ACTIONS = ("OPEN", "ADD", "HOLD", "REDUCE", "CLOSE")
+TRADE_ACTIONS = ("WAIT", "OPEN", "ADD", "HOLD", "REDUCE", "CLOSE")
 _DIRECTIONS = frozenset({"long", "short"})
 _ORDER_TYPES = frozenset({"market", "limit", "stop", "stop_limit"})
 _REQUIRED_PLAN_FIELDS = frozenset({

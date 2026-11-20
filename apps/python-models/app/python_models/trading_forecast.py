@@ -739,27 +739,45 @@ def _forecast_market_bars(symbol: str, timeframe: str, *, start: str | None = No
 async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = None, *,
                                projectId: str, deckId: str, _callerCardId: str,
                                component: str = 'kronos-small.ohlc', operation: str = 'current',
-                               horizon: int | None = None, offset: int = 1) -> dict[str, Any]:
+                               horizon: int | None = None, offset: int = 1, workbenchRunId: str | None = None) -> dict[str, Any]:
     from app.python_models.trading_forecast_store import require_forecast_card, save_forecast
     from app.python_models.forecast_workbench import COMPONENTS, FRAMES, run_component
     card = await asyncio.to_thread(require_forecast_card, projectId, deckId, _callerCardId)
     if timeframe not in FRAMES or component not in COMPONENTS or operation not in ('current','backtest'):
         raise ApplicationToolError('Unsupported model, timeframe or operation.')
+    if operation=='backtest' and not card.get('can_backtest'):
+        raise ApplicationToolError('Historical forecasts require the saved Card backtest grant.')
     h = price_forecast_defaults(timeframe)['horizon'] if horizon is None else horizon
     if type(h) is not int or not 1<=h<=64 or type(offset) is not int or not 1<=offset<=10:
         raise ApplicationToolError('Invalid forecast horizon or historical offset.')
     if end and _timestamp(end) > datetime.now(timezone.utc):
         raise ApplicationToolError('trading_forecast_cutoff_in_future; omit end to use invocation time.')
-    result = await asyncio.to_thread(run_component,symbol,timeframe,h,component,operation,end,offset)
-    if result['status'] == 'complete':
+    def evaluate_and_retain():
         import psycopg
-        forecast_id = str(uuid4())
-        result.update(kind='workbench',marketData=dict(symbol=symbol,timeframe=timeframe,feed='iex',adjustment='raw'))
-        try:
-            await asyncio.to_thread(save_forecast, projectId, deckId, _callerCardId,
-                                   {**result,'forecastId':forecast_id}, str(card['current_revision_id']))
-        except psycopg.Error:
-            result['persistence'] = dict(status='unconfirmed',reference=forecast_id)
+        from app.python_models.trading_contract import TradingBoundaryError
+        from app.python_models.trading_workbench_runs import forecast_slot, retain_slot
+
+        result=run_component(symbol,timeframe,h,component,operation,end,offset)
+        slot_scope=dict(slot=forecast_slot(component,operation,offset),symbol=symbol,timeframe=timeframe,horizon=h,end=end)
+        if result['status']=='complete':
+            forecast_id=str(uuid4())
+            result.update(kind='workbench',marketData=dict(symbol=symbol,timeframe=timeframe,feed='iex',adjustment='raw'))
+            saved={**result,'forecastId':forecast_id}
+            status=retain_slot(projectId,deckId,_callerCardId,workbenchRunId,**slot_scope,result=saved,insert_forecast=True)
+            if status=='saved':
+                result.update(forecastId=forecast_id,persistence=dict(status='saved'))
+            elif status!='already_saved':
+                try:
+                    save_forecast(projectId,deckId,_callerCardId,saved,str(card['current_revision_id']))
+                except TradingBoundaryError:
+                    raise
+                except (psycopg.Error,ValueError,TypeError):
+                    result['persistence']=dict(status='unconfirmed',reference=forecast_id)
+                else:
+                    result.update(forecastId=forecast_id,persistence=dict(status='saved'))
         else:
-            result.update(forecastId=forecast_id,persistence=dict(status='saved'))
-    return result
+            status=retain_slot(projectId,deckId,_callerCardId,workbenchRunId,**slot_scope,result=result)
+        if status:
+            result.update(workbenchRunId=workbenchRunId,runRetention=status)
+        return result
+    return await asyncio.to_thread(evaluate_and_retain)

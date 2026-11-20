@@ -108,6 +108,7 @@ import {
 import {
   deriveVisibleRailItems,
   isWorldViewCard,
+  isQuantCard,
 } from '../features/agentbuilder/rail/railVisibility';
 import {
   BuilderRailMoonOrb,
@@ -251,11 +252,14 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     | 'canvas'
     | 'knowledge'
     | 'trading'
+    | 'quant'
     | 'worldview'
     | 'nrgsim'
   >(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('workspace') === 'knowledge') return 'knowledge';
+    if (params.get('workspace') === 'quant') return 'quant';
+    if (params.get('workspace') === 'trading') return 'trading';
     if (params.get('workspace') === 'worldview') return 'worldview';
     if (params.get('workspace') === 'nrgsim') return 'nrgsim';
     return params.get('projectId') ? 'canvas' : 'chat';
@@ -462,6 +466,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     [deck.nodes],
   );
   const forecastCard = tradingForecastCard(tradingCard);
+  const quantCard = tradingForecastCard(deck.nodes.find(isQuantCard) || null);
   const conversationId = canvasProjectId;
   const knowledgeGraphs = useAgentBuilderKnowledgeGraphs({
     projectId: activeProject,
@@ -1478,7 +1483,20 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     // same Card context instead of treating app navigation as a Card edit.
     setInspectorDrawerOpen(false);
     setWorkspaceView('trading');
+    const params = new URLSearchParams(window.location.search);
+    params.set('workspace', 'trading');
+    window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
   }, [setDeckStatusMessage, setInspectorDrawerOpen, tradingCard?.id]);
+
+  const showQuantWorkspace = useCallback(async () => {
+    if (cardLeaveRef.current && !(await cardLeaveRef.current())) return;
+    if (!quantCard?.id) return setDeckStatusMessage('Quant forecast Card is unavailable.');
+    setInspectorDrawerOpen(false);
+    setWorkspaceView('quant');
+    const params = new URLSearchParams(window.location.search);
+    params.set('workspace', 'quant');
+    window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
+  }, [quantCard?.id, setDeckStatusMessage, setInspectorDrawerOpen]);
 
   const showWorldviewWorkspace = useCallback(async () => {
     if (!(await closeInspectorDrawer())) return;
@@ -1510,6 +1528,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       onOpenAddAgent={handleOpenSavedCardChooser}
       onShowKnowledgeWorkspace={showKnowledgeWorkspace}
       onShowTradingWorkspace={showTradingWorkspace}
+      onShowQuantWorkspace={showQuantWorkspace}
       onOpenNavigationDrawer={() => setOpenDrawer('navigation')}
     />
   );
@@ -1531,7 +1550,8 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
           projectId={canvasProjectId || null}
           deckId={BUILDER_DECK_ID}
           card={tradingCard}
-          forecastCard={forecastCard}
+          workspace={workspaceView === 'quant' ? 'quant' : 'trading'}
+          forecastCard={workspaceView === 'quant' ? quantCard : forecastCard}
           onSaveConfiguration={tradingCard ? configuration => handleSaveCardConfiguration(tradingCard.id, configuration) : undefined}
         />
       }
