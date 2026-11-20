@@ -14,6 +14,38 @@ import pytest
 from app.python_models import trading_statistics as stats
 
 
+def test_workbench_rejects_invalid_intermediate_prices_and_crossed_intervals():
+    from app.python_models import forecast_workbench as workbench
+    with pytest.raises(ValueError,match='finite positive'):
+        workbench._line(['first','last'],[float('nan'),100])
+    with pytest.raises(ValueError,match='ordered bounds'):
+        workbench._bands(['first','last'],[101,99],[100,102])
+    assert workbench._bands(['a'],[99],[100])==[dict(timestamp='a',low=99,high=100)]
+
+
+def test_decision_cutoff_does_not_fall_back_to_an_earlier_bar(monkeypatch):
+    from app.python_models import forecast_workbench as workbench
+    dates=pd.date_range('2025-01-01',periods=80,tz='UTC')
+    source=dict(rows=[dict(availableAfter=d.isoformat()) for d in dates],available=np.asarray([d.timestamp() for d in dates]))
+    monkeypatch.setattr(workbench,'series',lambda *_:source)
+    infer=Mock()
+    monkeypatch.setattr(workbench,'_inference',infer)
+    result=workbench.run_component('SPY','1Day',5,'ewma.variance','current',dates[-1].isoformat(),
+                                   decision_cutoff=(dates[-2]+pd.Timedelta(minutes=1)).isoformat())
+    assert result['status']=='unavailable'
+    assert result['reason']=='Decision cutoff does not match a completed market bar.'
+    infer.assert_not_called()
+
+
+def test_long_garch_replay_requests_the_fit_window_plus_held_out_bars(monkeypatch):
+    from app.python_models import forecast_workbench as workbench
+    load=Mock(side_effect=ValueError('source unavailable'))
+    monkeypatch.setattr(workbench,'series',load)
+    result=workbench.run_component('SPY','1Day',64,'garch.variance','backtest','2025-04-18T00:00:00Z',3)
+    assert result['status']=='unavailable'
+    assert load.call_args.args[-1]==601+3*64
+
+
 def test_har_uses_only_completed_realized_variance_at_forecast_origin(monkeypatch):
     from app.python_models import forecast_workbench as workbench
     days = pd.bdate_range('2025-01-01', periods=65, tz='America/New_York')

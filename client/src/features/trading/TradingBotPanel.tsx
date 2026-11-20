@@ -16,15 +16,16 @@ export type BotStrategy = { entry: Group; short: Group; exit: Group; indicators?
 export function botTemplate(template?: Partial<BotStrategy>): BotStrategy {
   return { entry:{}, short:{}, exit:{}, ...template };
 }
-export type BotFill = { id: number; orderId: string; timestamp: string; session: string; symbol: string;
-  side: string; status: string; orderType?: string; price: number; quantity: number };
+type BotOrder = { id: number; orderId: string; timestamp: string; session: string; symbol: string;
+  side: string; status: string; orderType?: string };
+export type BotFill = BotOrder & {price: number; quantity: number; tradeCost?: number | null };
 export type BotDecision = { session: string; barTimestamp: string | null; action: string; orderId?: string;
   positionDirection?: 'long'|'short'|'flat'; stop?: number | null; indicatorTimestamp?: string;
   indicators?: Record<string,{value:number;onPrice:boolean}>;
   eligibleAction?: string; entryPermitted?: boolean; consumed?: string[]; missing?: string[];
   forecasts?: Record<string,{direction?:string}> };
 export type BotReplay = { endingValue: number; fills: BotFill[]; decisions: BotDecision[]; computeSeconds: number;
-  metrics?: Record<string,unknown>; equity?: {datetime:string;portfolio_value:number}[] };
+  orders?: BotOrder[]; metrics?: Record<string,unknown>; equity?: {datetime:string;portfolio_value:number}[] };
 export type Simulation = { cutoff: string; origin: ForecastBar; actual: ForecastBar[]; history: ForecastBar[]; capital: number;
   baseline: BotReplay; conditioned?: BotReplay; blockedDecisions?: {cutoff:string;action:string;forecasts:Record<string,{direction?:string}>}[] };
 export type SimulationState = { status: 'queued'|'running'|'complete'|'unavailable'|'error'; data?: Simulation; message?: string };
@@ -38,7 +39,7 @@ export const defaultBotDisplay: BotDisplay = { entries: true, exits: true, adds:
 const commonFields = [
   { key: 'capital', label: 'Capital', value: 10000, min: 1, max: 1000000, step: 1 },
   { key: 'feeBps', label: 'Fee per side (bps)', value: 0, min: 0, max: 1000, step: 0.1 },
-  { key: 'slippage', label: 'Slippage per share', value: 0, min: 0, max: 100, step: 0.01 },
+  { key: 'slippage', label: 'Slippage (zero for daily fills)', value: 0, min: 0, max: 0, step: 0.01 },
 ];
 const turtleFields = [
   { key: 'atrLength', label: 'ATR length', value: 20, min: 2, max: 60, step: 1 },
@@ -208,7 +209,8 @@ export function TradingBotPanel({ bots, bot, second, settings, disabled, timefra
               onClick={()=>onIndicator(label,display.indicators?.[label]===false)}>{label} {value.value.toPrecision(4)}</button>)}
           </div>}
           <details><summary>Fills and decisions</summary>
-            {fills.map(fill => <p key={fill.id}>{fill.session} · {fill.symbol} · {fill.side} {fill.quantity} @ {fill.price.toFixed(2)}</p>)}
+            {fills.map(fill => <p key={fill.id}>{fill.session} · {fill.symbol} · {fill.side} {fill.quantity} @ {fill.price.toFixed(2)}
+              {typeof fill.tradeCost==='number' ? ` · Fee ${fill.tradeCost.toFixed(2)}` : ''}</p>)}
             {(replay.decisions || []).map((decision,index) => <p key={decision.session+':'+index}>
               {decision.session} · {decision.action}{decision.positionDirection ? ` · ${decision.positionDirection}` : ''}
               {typeof decision.stop === 'number' ? ` · Stop ${decision.stop.toFixed(2)}` : ''}
@@ -216,6 +218,9 @@ export function TradingBotPanel({ bots, bot, second, settings, disabled, timefra
               {!!decision.missing?.length&&' · Forecast unavailable at decision cutoff'}
             </p>)}
           </details>
+          {!!replay.orders?.length&&<details><summary>Order events</summary>
+            {replay.orders.map(order=><p key={order.id}>{order.session} · {order.symbol} · {order.side} · {order.orderType} · {order.status}</p>)}
+          </details>}
           <details><summary>Equity and drawdown</summary><pre>{JSON.stringify(replay.metrics,null,2)}</pre>
             {replay.equity?.map((point,index)=><p key={index}>{point.datetime} · {point.portfolio_value?.toFixed(2)}</p>)}
           </details>

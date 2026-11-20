@@ -204,8 +204,43 @@ describe('Kronos forecast presentation', () => {
     expect(operations.slice(11)).toEqual(['bot','bot','bot']);
     expect(forecastStatus.textContent).toBe('Forecast · 2/2 complete');
     expect(backtestStatus.textContent).toBe('Backtest · 3/3 complete');
+    fireEvent.change(screen.getByLabelText('Capital'),{target:{value:'15000'}});
+    expect(forecastStatus.textContent).toBe('Forecast · 2/2 complete');
+    expect(backtestStatus.textContent).toBe('Backtest · Not run');
+    expect(view.value).toBe('0');
+    expect(operations).toHaveLength(14);
     fireEvent.click(screen.getByRole('tab',{name:/Forecast Models/}));
     expect(screen.getByRole('checkbox',{name:'Selected Chronos-Bolt Price path'})).toHaveProperty('checked',true);
+  });
+  it('keeps the newer result when a superseded request resolves after abort', async () => {
+    const bar={...forecast.history[0],availableAfter:'2026-11-06T21:00:00Z'};
+    let release!:()=>void;
+    let oldSignal:AbortSignal|null|undefined;
+    const oldResponse=new Promise<void>(done=>{release=done;});
+    vi.mocked(applicationFetch).mockImplementation(async (url,init)=>{
+      if(String(url).includes('/models?'))return Response.json({models:[
+        {id:'bolt.sequence',family:'Chronos-Bolt',group:'Foundation',use:'Price path',task:'sequence'},
+      ]});
+      if(String(url).includes('/history?'))return Response.json({history:[bar],status:'available'});
+      const args=JSON.parse(String(init?.body));
+      if(args.horizon===12){oldSignal=init?.signal;await oldResponse;}
+      return Response.json({status:'complete',component:args.component,cutoff:bar.availableAfter,
+        origin:bar,history:[bar],actual:[],targets:[forecast.points[0].timestamp],seconds:1,
+        native:{label:`Horizon ${args.horizon} output`,lines:[],levels:[],bands:[]}});
+    });
+    render(<KronosForecastPanel projectId="p" deckId="d" cardId="c" symbol="SPY" timeframe="1Day"/>);
+    await waitFor(()=>expect(screen.getByRole('button',{name:'Run'})).toHaveProperty('disabled',false));
+    fireEvent.click(screen.getByRole('checkbox',{name:'Backtest',exact:true}));
+    fireEvent.click(screen.getByRole('button',{name:'Run'}));
+    await waitFor(()=>expect(oldSignal).toBeDefined());
+    fireEvent.change(screen.getByLabelText('Forecast horizon'),{target:{value:'5'}});
+    expect(oldSignal?.aborted).toBe(true);
+    fireEvent.click(screen.getByRole('button',{name:'Run'}));
+    fireEvent.click(screen.getByRole('button',{name:'Expand details for Chronos-Bolt Price path'}));
+    await screen.findByText('Horizon 5 output');
+    await act(async()=>release());
+    expect(screen.queryByText('Horizon 12 output')).toBeNull();
+    expect(screen.getByText('Horizon 5 output')).toBeTruthy();
   });
   it('stacks both estimated components to exactly the total profile width', () => {
     const rectangles: { fill: string; rect: number[] }[] = [];

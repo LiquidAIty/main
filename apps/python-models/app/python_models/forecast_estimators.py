@@ -250,6 +250,12 @@ def hmm_direction(q,h,all_data,seed):
     return (np.bincount(labels,minlength=3)/len(labels)).tolist(),dict(implementation='hmmlearn GaussianHMM',states=2,filteredEndpoint=state.tolist(),draws=2000,seed=seed)
 
 
+def one_tick_direction(start, end):
+    move=end-start
+    tick=.01 if start>=1 else .0001
+    return 0 if abs(move)<=tick or math.isclose(abs(move),tick,abs_tol=1e-12) else (1 if move>0 else -1)
+
+
 def pattern_current(rows, timeframe, h):
     from sklearn.naive_bayes import GaussianNB
     from app.python_models.trading_forecast import _bar_windows, _timestamp
@@ -274,9 +280,7 @@ def pattern_current(rows, timeframe, h):
         vector = shape(closes[end-19:end+1])
         if vector is not None:
             x.append(vector)
-            move = closes[end+h] - closes[end]
-            tick = .01 if closes[end] >= 1 else .0001
-            y.append(0 if abs(move)<=tick or math.isclose(abs(move),tick,abs_tol=1e-12) else (1 if move>0 else -1))
+            y.append(one_tick_direction(closes[end],closes[end+h]))
     if query is None or not contiguous(len(rows)-20, len(rows)) or len(x) < 5:
         raise ValueError('Discontinuous query or fewer than five eligible labels.')
     estimator = GaussianNB(var_smoothing=1e-9).fit(x, y)

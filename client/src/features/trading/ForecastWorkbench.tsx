@@ -2,7 +2,7 @@
  * Entity: Trading
  * Relationship: Runs the chosen forecast and backtest operations, displays results for one cutoff, and saves model-layer setups.
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
 import { ForecastCandles, forecastDefaults, observedPriceReadout, type Forecast, type ForecastBar } from './KronosForecastPanel';
 import { detailLayerShown, forecastPalette, layerColor, type ForecastDetailLayer, type ForecastDisplay } from './ForecastLayers';
@@ -146,7 +146,13 @@ export default function ForecastWorkbench({projectId,deckId,cardId,symbol,timefr
     epoch.current++;pending.current?.abort();pending.current=null;
     setFocused(null);
     setInspectionTime(null);
-    setResults({});setSimulations({});setBusy(false);setView(0);setCompareBot(false);
+    setResults({});setSimulations({});setBusy(false);setView(0);setCompareBot(false);setError('');
+  }
+  function clearBacktest() {
+    if(pending.current){clearRun();return;}
+    setResults(previous=>Object.fromEntries(Object.entries(previous).filter(([key])=>key.endsWith('@0'))));
+    setSimulations({});setCompareBot(false);setError('');
+    if(view!==0){setView(0);setFocused(null);setInspectionTime(null);}
   }
   useEffect(()=>{
     const ac=new AbortController();
@@ -159,7 +165,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,symbol,timefr
       .catch(e=>{if(!ac.signal.aborted)setError(e.message);});
     return ()=>ac.abort();
   },[scope]);
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     clearRun();setError('');setObserved(empty);
     if(priorFrame.current!==timeframe && !restoring.current)setHorizon(String(defaults[timeframe]||5));
     restoring.current=false;priorFrame.current=timeframe;
@@ -169,7 +175,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,symbol,timefr
       .catch(e=>{if(!ac.signal.aborted)setError(e.message);});
     return ()=>{ac.abort();pending.current?.abort();epoch.current++;};
   },[scope,symbol,timeframe]);
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const ac=new AbortController();setContext(null);
     if(end) {
       const pref=forecastDefaults(timeframe);
@@ -182,6 +188,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,symbol,timefr
   const run=async()=>{
     if(pending.current || botBlocked || (!runForecast&&!runBacktest))return;
     const revision=++epoch.current, ac=new AbortController();
+    const isCurrent=()=>epoch.current===revision&&!ac.signal.aborted;
     pending.current=ac;setBusy(true);setError('');
     setFocused(null);setInspectionTime(null);setView(runForecast?0:backtestOffsets[0]);
     const offsets=[...(runForecast?[0]:[]),...(runModelBacktest?backtestOffsets:[])];
@@ -195,12 +202,12 @@ export default function ForecastWorkbench({projectId,deckId,cardId,symbol,timefr
     if(runBot){setSimulations(Object.fromEntries(simulationOffsets.map(offset=>[offset,{status:'queued'}])));setCompareBot(false);}
     try {
       const market=await request('/api/trading/forecast/history?'+scope+'&'+new URLSearchParams({symbol,timeframe}),{signal:ac.signal});
-      if(epoch.current!==revision)return;
+      if(!isCurrent())return;
       const cutoff=market.history?.at(-1)?.availableAfter;
       if(!cutoff)throw new Error(market.diagnostics || 'No completed market bar at this cutoff.');
       setObserved(market.history);
       async function simulate(offset:number) {
-        const update=(state:SimulationState)=>{if(epoch.current===revision)setSimulations(old=>({...old,[offset]:state}));};
+        const update=(state:SimulationState)=>{if(isCurrent())setSimulations(old=>isCurrent()?{...old,[offset]:state}:old);};
         update({status:'running'});
         try {
           const data=await request('/api/trading/forecast/bot-backtest',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},
@@ -211,33 +218,33 @@ export default function ForecastWorkbench({projectId,deckId,cardId,symbol,timefr
         }catch(e){update({status:'error',message:String(e)});}
       }
       const work=async(queue:typeof jobs)=>{
-        while(queue.length && epoch.current===revision) {
+        while(queue.length && isCurrent()) {
           const job=queue.shift()!, k=slot(job.id,job.offset);
-          setResults(old=>({...old,[k]:{status:'running'}}));
+          setResults(old=>isCurrent()?{...old,[k]:{status:'running'}}:old);
           try {
             const r:ComponentResult=await request('/api/trading/forecast',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},
               body:JSON.stringify({projectId,deckId,cardId,symbol,timeframe,component:job.id,horizon:Number(horizon),end:cutoff,
                 operation:job.offset?'backtest':'current',offset:job.offset||1})});
-            if(epoch.current!==revision)return;
+            if(!isCurrent())return;
             const status=r.status==='complete'?'complete':r.status==='unavailable'?'unavailable':'error';
-            setResults(old=>({...old,[k]:{status,result:r,message:r.reason}}));
-          }catch(e){if(epoch.current===revision)setResults(old=>({...old,[k]:{status:'error',message:String(e)}}));}
+            setResults(old=>isCurrent()?{...old,[k]:{status,result:r,message:r.reason}}:old);
+          }catch(e){if(isCurrent())setResults(old=>isCurrent()?{...old,[k]:{status:'error',message:String(e)}}:old);}
         }
       };
       const now=jobs.filter(j=>!j.offset),past=jobs.filter(j=>j.offset);
       await Promise.all([work(now),work(now),work(past),work(past),...simulationOffsets.map(simulate)]);
     }catch(e){
-      if(epoch.current!==revision)return;
+      if(!isCurrent())return;
       const message=String(e);
       setError(message);
       setResults(previous=>({...previous,...Object.fromEntries(modelKeys.map(key=>[key,{status:'error',message} as State]))}));
       if(simulationOffsets.length)setSimulations(Object.fromEntries(simulationOffsets.map(offset=>[offset,{status:'error',message}])));
     }finally{
-      if(epoch.current===revision){pending.current=null;setBusy(false);}
+      if(isCurrent()){pending.current=null;setBusy(false);}
     }
   };
   const toggleModel=(id:string)=>{
-    if(focused===id)setFocused(null);
+    clearRun();
     setSelected(previous=>change(previous,id));
   };
   const toggleVisible=(id:string)=>{
@@ -407,11 +414,13 @@ export default function ForecastWorkbench({projectId,deckId,cardId,symbol,timefr
         hidden={chartExpanded||panel!=='bots'}>
         <TradingBotPanel bots={bots} bot={bot} second={second} settings={botSettings} disabled={busy} timeframe={timeframe}
           modelReplays={modelReplays} display={botDisplay} run={simulations[view]} compare={compareBot} onCompare={setCompareBot}
-          catalog={indicators} examples={examples} directions={directions} strategy={botStrategy} onStrategy={setBotStrategy}
-          onBot={id=>{setBot(id);setBotStrategy(botTemplate(bots.find(item=>item.id===id)?.template));
-            setSimulations({});setView(0);setInspectionTime(null);setCompareBot(false);}}
-          onSecond={setSecond} onSetting={(field,value)=>setBotSettings(previous=>({...previous,[field]:value}))}
-          onModelReplays={setModelReplays} onLayer={(layer,show)=>setBotDisplay(previous=>({...previous,[layer]:show}))}
+          catalog={indicators} examples={examples} directions={directions} strategy={botStrategy}
+          onStrategy={value=>{clearBacktest();setBotStrategy(value);}}
+          onBot={id=>{clearBacktest();setBot(id);setBotStrategy(botTemplate(bots.find(item=>item.id===id)?.template));}}
+          onSecond={value=>{clearBacktest();setSecond(value);}}
+          onSetting={(field,value)=>{clearBacktest();setBotSettings(previous=>({...previous,[field]:value}));}}
+          onModelReplays={show=>{clearBacktest();setModelReplays(show);}}
+          onLayer={(layer,show)=>setBotDisplay(previous=>({...previous,[layer]:show}))}
           onIndicator={(label,visible)=>setBotDisplay(previous=>({...previous,indicators:{...previous.indicators,[label]:visible}}))}/>
       </div>
     </div>

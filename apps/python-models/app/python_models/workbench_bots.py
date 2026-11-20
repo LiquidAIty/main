@@ -83,6 +83,8 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace):
             self.unit_n=None
             self.position_stop=None
             self.entry_order=self.close_order=None
+            self.exit_requested=False
+            self.stop_draining=False
             self.intents={}
             self.filled_units=set()
 
@@ -93,8 +95,24 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace):
             self.submit_order(order)
             return order
 
-        def on_filled_order(self,position,order,price,quantity,multiplier):
-            if not own_rules: return super().on_filled_order(position,order,price,quantity,multiplier)
+        def cancel_pending(self, order):
+            if not order or not order.is_active():
+                return True
+            if str(order.status).lower() not in ('cancelling','canceling'):
+                self.cancel_order(order)
+            return not order.is_active()
+
+        def protect_position(self, held):
+            if not atr_stop or not held or not self.position_stop or self.exit_requested:
+                return
+            stop=self.stop_order
+            if stop and stop.is_active() and float(stop.quantity)==abs(held) and float(stop.stop_price)==self.position_stop:
+                return
+            if self.cancel_pending(stop):
+                self.stop_order=self.submit_intent(abs(held),'sell' if held>0 else 'buy_to_cover',
+                                                   'STOP',stop_price=self.position_stop)
+
+        def observe_fill(self,position,order,price):
             identifier=str(order.identifier)
             intent=self.intents.get(identifier)
             held=float(position.quantity)
@@ -104,14 +122,25 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace):
                     self.units+=1
                 self.last_fill=float(price)
                 if atr_stop and self.unit_n and held:
-                    self.position_stop=round(self.last_fill+(-1 if held>0 else 1)*settings.stopN*self.unit_n,2)
-                    if self.stop_order and self.stop_order.is_active(): self.cancel_order(self.stop_order)
-                    if self.position_stop>0:
-                        self.stop_order=self.submit_intent(abs(held),'sell' if held>0 else 'buy_to_cover',
-                                                           'STOP',stop_price=self.position_stop)
-            elif not held:
-                self.units=0
-                self.last_fill=self.position_stop=self.stop_order=None
+                    level=round(self.last_fill+(-1 if held>0 else 1)*settings.stopN*self.unit_n,2)
+                    if level>0:
+                        self.position_stop=level
+                    self.protect_position(held)
+            elif intent in ('EXIT','COVER','STOP'):
+                self.exit_requested=True
+                self.stop_draining=intent=='STOP' and bool(held)
+                self.cancel_pending(self.entry_order)
+                if not held:
+                    self.units=0
+                    self.last_fill=self.position_stop=None
+
+        def on_partially_filled_order(self,position,order,price,quantity,multiplier):
+            if own_rules: self.observe_fill(position,order,price)
+            else: super().on_partially_filled_order(position,order,price,quantity,multiplier)
+
+        def on_filled_order(self,position,order,price,quantity,multiplier):
+            if own_rules: self.observe_fill(position,order,price)
+            else: super().on_filled_order(position,order,price,quantity,multiplier)
 
         def on_trading_iteration(self):
             day=self.get_datetime().date()
@@ -137,18 +166,35 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace):
                 (entry,short,exit,_),additional=evaluate((rules.entry,rules.short,rules.exit,RuleGroup(rules=rules.indicators)),
                                                         prefix,settings.trendMultiplier)
                 readings.update(additional)
-            row.update(signal=signal,units=self.units,stop=self.position_stop,indicators=readings)
+            row.update(signal=signal,units=self.units,indicators=readings)
             position=self.get_position(symbol)
             held=float(position.quantity) if position else 0
+            row['stop']=float(self.stop_order.stop_price) if held and self.stop_order and self.stop_order.is_active() else None
             row['positionDirection']='long' if held>0 else 'short' if held<0 else 'flat'
             if self.close_order and self.close_order.is_active():
                 return
             if held and (exit or (held>0 and signal['exit'])):
-                if self.stop_order and self.stop_order.is_active(): self.cancel_order(self.stop_order)
-                action='EXIT' if held>0 else 'COVER'
-                self.close_order=self.submit_intent(abs(held),'sell' if held>0 else 'buy_to_cover',action)
-                row.update(action=action,orderId=str(self.close_order.identifier))
+                self.exit_requested=True
+            if self.exit_requested:
+                if not self.cancel_pending(self.entry_order):
+                    row['action']='WAIT_ENTRY_CANCEL'
+                    return
+                if self.stop_draining and self.stop_order and self.stop_order.is_active():
+                    row['action']='STOP_WORKING'
+                    return
+                if not self.cancel_pending(self.stop_order):
+                    row['action']='WAIT_STOP_CANCEL'
+                    return
+                position=self.get_position(symbol)
+                held=float(position.quantity) if position else 0
+                if held:
+                    action='EXIT' if held>0 else 'COVER'
+                    self.close_order=self.submit_intent(abs(held),'sell' if held>0 else 'buy_to_cover',action)
+                    row.update(action=action,orderId=str(self.close_order.identifier))
+                    return
+                self.exit_requested=self.stop_draining=False
                 return
+            self.protect_position(held)
             if self.entry_order and self.entry_order.is_active():
                 return
             add=(pyramid and held and self.units<settings.maxUnits and self.last_fill is not None

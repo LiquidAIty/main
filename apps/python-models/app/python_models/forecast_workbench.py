@@ -26,14 +26,14 @@ _LOAD_LOCKS = tuple(Lock() for _ in range(17))
 
 
 @lru_cache(maxsize=40)
-def _series(symbol, frame, end):
+def _series(symbol, frame, end, count=640):
     cutoff = _timestamp(end)
     days = {'1Week': 4900,'1Day': 1050,'4Hour': 680,'2Hour': 390,'1Hour': 260}[frame]
-    start = cutoff - timedelta(days=days)
-    raw = _read_completed_pool(symbol, frame, start, cutoff, 640)
+    start = cutoff - timedelta(days=math.ceil(days*count/640))
+    raw = _read_completed_pool(symbol, frame, start, cutoff, count)
     if raw.status != 'available':
         raise ValueError(raw.diagnostics or raw.status)
-    rows, _ = _prepare_history(raw, cutoff, 640, require_full_window=False)
+    rows, _ = _prepare_history(raw, cutoff, count, require_full_window=False)
     # Common exchange-calendar slot numbers for every instrument in this snapshot.
     slot = {stamp:i for i,(stamp,_) in enumerate(_bar_windows(start,cutoff,frame))}
     return dict(rows=rows, **{f:np.asarray([r[f] for r in rows]) for f in ('open','high','low','close','volume')},
@@ -41,9 +41,9 @@ def _series(symbol, frame, end):
                 slot=np.asarray([slot[_timestamp(r['timestamp'])] for r in rows]))
 
 
-def series(symbol, frame, end):
-    with _LOAD_LOCKS[hash((symbol,frame,end)) % len(_LOAD_LOCKS)]:
-        return _series(symbol,frame,end)
+def series(symbol, frame, end, count=640):
+    with _LOAD_LOCKS[hash((symbol,frame,end,count)) % len(_LOAD_LOCKS)]:
+        return _series(symbol,frame,end,count)
 
 
 def _prefix(dataset, timestamp):
@@ -79,11 +79,17 @@ def _training(dataset, spec, symbol, frame, h, cutoff, anchor):
 
 
 def _bands(stamps, low, high):
-    return [dict(timestamp=t,low=float(a),high=float(b)) for t,a,b in zip(stamps,low,high,strict=True)]
+    points=[dict(timestamp=t,low=float(a),high=float(b)) for t,a,b in zip(stamps,low,high,strict=True)]
+    if any(not math.isfinite(p['low']) or not math.isfinite(p['high']) or not 0<p['low']<=p['high'] for p in points):
+        raise ValueError('Price uncertainty requires finite, positive and ordered bounds.')
+    return points
 
 
 def _line(stamps, values):
-    return [dict(timestamp=t,value=float(v)) for t,v in zip(stamps,values,strict=True)]
+    points=[dict(timestamp=t,value=float(v)) for t,v in zip(stamps,values,strict=True)]
+    if any(not math.isfinite(point['value']) or point['value']<=0 for point in points):
+        raise ValueError('Price forecasts require a finite positive price at every target.')
+    return points
 
 
 @lru_cache(maxsize=8)
@@ -163,8 +169,8 @@ def _inference(spec, data, symbol, frame, h, stamps, anchor):
         variant = method.split('-')[1]
         params = price_forecast_defaults(frame)
         window = rows[-params['history_limit']:]
-        if len(window)!=params['history_limit']:
-            raise ValueError('Insufficient observed input for the fixed Kronos profile.')
+        if len(estimators.contiguous(item,params['history_limit']))!=params['history_limit']:
+            raise ValueError('The fixed Kronos profile requires consecutive observed bars across its entire input.')
         prediction = _predict_history(window,pd.Series(pd.to_datetime(stamps,utc=True)),variant,params['sample_count'],443,
                 temperature=.5 if frame=='1Week' else .6,top_p=params['top_p'],top_k=0)
         candle = forecast_presentation(dict(**prediction,status='available',generatedAt=rows[-1]['availableAfter'],
@@ -240,6 +246,8 @@ def _inference(spec, data, symbol, frame, h, stamps, anchor):
             bands.append(_bands(stamps,origin*np.exp(-sigma),origin*np.exp(sigma)))
         label = f'{math.sqrt(value):.2%} volatility per bar'
     elif task=='quantiles':
+        if len(value)!=3 or not value[0]<=value[1]<=value[2]:
+            raise ValueError('Model quantiles crossed. An ordered interval is unavailable.')
         if not bands: levels = [origin*math.exp(v) for v in value]
         label = f'10–90%: {origin*math.exp(value[0]):.2f} – {origin*math.exp(value[-1]):.2f}'
     elif task=='time_event':
@@ -282,11 +290,20 @@ def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cu
     try:
         if spec.reason: raise ValueError(spec.reason)
         symbols = list(dict.fromkeys([symbol,*(PEERS if spec.policy=='pooled' else ['SPY'] if spec.inputs=='market' else [])]))
-        dataset = {f'{s}/{frame}':series(s,frame,anchor.isoformat()) for s in symbols}
+        count=max(640,601+offset*h) if spec.method=='garch' and frame!='1Week' and phase=='backtest' else 640
+        dataset = {f'{s}/{frame}':series(s,frame,anchor.isoformat(),count) if count!=640 else series(s,frame,anchor.isoformat())
+                   for s in symbols}
         key=f'{symbol}/{frame}'
         observations=dataset[key]['rows']
-        i=(len(observations)-1 if decision_cutoff is None else int(np.searchsorted(dataset[key]['available'],
-            _timestamp(decision_cutoff).timestamp(),side='right'))-1) - (offset*h if phase=='backtest' else 0)
+        i=len(observations)-1
+        if decision_cutoff is not None:
+            requested=_timestamp(decision_cutoff).timestamp()
+            available=dataset[key]['available']
+            i=int(np.searchsorted(available,requested,side='right'))-1
+            if i<0 or available[i]!=requested:
+                raise ValueError('Decision cutoff does not match a completed market bar.')
+        if phase=='backtest':
+            i-=offset*h
         if i<64: raise ValueError('Insufficient completed bars at this historical origin.')
         cutoff=observations[i]['availableAfter']
         result['cutoff'] = cutoff
@@ -312,12 +329,15 @@ def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cu
         result.update(origin=observations[i],history=observations[max(0,i-149):i+1],
                       targets=stamps,actual=actual,native=native,normalized=normalized,status='complete')
         if actual:
-            observation=make_example(dataset,symbol,frame,i,h)['targets']
+            example=make_example(dataset,symbol,frame,i,h)
+            observation=example['targets'] if example else None
             target='return_' if spec.task in ('return','sequence','ohlc') else spec.task
             truth=observation[target] if observation else None
             if truth is None:
                 result['metrics']=dict(label='Target unresolved at this origin',value=None)
             elif native.get('scoreKind')=='class':
+                if spec.method=='gaussiannb':
+                    truth=estimators.one_tick_direction(observations[i]['close'],actual[-1]['close'])+1
                 result['metrics']=dict(label='Direction matched',value=int(native['value']==truth),actual=truth)
             elif spec.task=='variance' and native['detail'].get('stepVariance'):
                 if spec.method=='har_rv':

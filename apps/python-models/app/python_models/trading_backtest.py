@@ -60,14 +60,16 @@ _BOTS = {
 }
 TWO_SYMBOL_BOTS = ('classic_60_40','drift_rebalancer')
 INDICATOR_BOTS = ('channel_20_10','supertrend_long',*TEMPLATES)
+CARD_BACKTEST_BOTS = ('buy_and_hold','momentum_rotation','supertrend_long','channel_20_10')
 
 
 async def trading_list_bots() -> dict:
     return {'engine': 'LumiBot', 'version': version('lumibot'), 'mode': 'historical_simulation_only',
-            'bots': [{'id': key, **value} for key, value in _BOTS.items()],
+            'bots': [{'id': key, 'cardBacktest': key in CARD_BACKTEST_BOTS, **value} for key, value in _BOTS.items()],
             'orderSubmission': 'disabled', 'timeframes': ['1Day'],
             'parameters': ['symbols', 'start', 'end', 'capital', 'fee_bps', 'slippage_per_share'],
-            'limitations': ['These are installed upstream examples, not endorsed profitable strategies.',
+            'limitations': ['Entries with cardBacktest=false run in the manual Trading Workbench.',
+                            'The installed daily market and stop fills support fees but require zero configured slippage.',
                             'No arbitrary Python, live broker run, options, or futures in this bounded tool.']}
 
 
@@ -92,6 +94,8 @@ def _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share, comp
             raise ApplicationToolError('backtest_cost_or_capital_invalid')
     if capital <= 0:
         raise ApplicationToolError('backtest_capital_must_be_positive')
+    if slippage_per_share:
+        raise ApplicationToolError('Configured slippage requires an order type supported by the installed LumiBot slippage path. Use zero for daily market and stop replays.')
     if os.getenv('BACKTESTING_DATA_SOURCE', '').strip().lower() not in ('', 'none'):
         raise ApplicationToolError('backtest_external_data_override_not_allowed')
     return names, first, last
@@ -222,7 +226,9 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                     orderType=str(event.get('type') or ''))
                 orders.append(receipt)
                 if event['status'] in ('fill','partial_fill') and float(event['price'])>0 and float(event['filled_quantity'])>0:
-                    fills.append(dict(receipt,price=float(event['price']),quantity=float(event['filled_quantity'])))
+                    cost=event.get('trade_cost')
+                    fills.append(dict(receipt,price=float(event['price']),quantity=float(event['filled_quantity']),
+                                      tradeCost=float(cost) if pd.notna(cost) else None))
             return {'engine': 'LumiBot', 'version': version('lumibot'), 'bot': bot, 'mode': 'historical_simulation_only',
                 'orders':orders,'fills':fills,'decisions':trace,'botSettings':settings.model_dump() if indicator_bot else {},
                 'symbols': names, 'start': start, 'endExclusive': end, 'initialCapital': capital,

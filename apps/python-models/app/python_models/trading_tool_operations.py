@@ -11,7 +11,7 @@ from app.application_tool_error import ApplicationToolError
 from app.python_models.operation_definition import OperationDefinition
 from app.python_models.trading_contract import TRADE_ACTIONS, TradingBoundaryError
 from app.python_models.trading_forecast import forecast_market_bars
-from app.python_models.trading_backtest import trading_list_bots, trading_backtest, trading_get_backtest
+from app.python_models.trading_backtest import CARD_BACKTEST_BOTS, trading_list_bots, trading_backtest, trading_get_backtest
 from app.python_models import trading_evidence
 from app.python_models.trading_proposals import TradeProposal
 from app.python_models.trading_lumibot_tools import research_definitions
@@ -218,13 +218,13 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                         "Returns a backtestId, native metrics, equity and actual data/cost assumptions; not proof of profitable execution. "
                         "Inspect trading.list_bots before choosing a bot. No background queue or arbitrary code.",
             parameters_schema={"type": "object", "properties": {
-                "bot": {"type": "string", "enum": ["buy_and_hold", "momentum_rotation", "supertrend_long", "channel_20_10"]},
+                "bot": {"type": "string", "enum": list(CARD_BACKTEST_BOTS)},
                 "symbols": {"type": "array", "minItems": 1, "maxItems": 5, "uniqueItems": True,
                             "items": {"type": "string", "minLength": 1}},
                 "start": {"type": "string", "format": "date"}, "end": {"type": "string", "format": "date"},
                 "capital": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000000},
                 "fee_bps": {"type": "number", "minimum": 0, "maximum": 1000, "default": 0},
-                "slippage_per_share": {"type": "number", "minimum": 0, "maximum": 100, "default": 0},
+                "slippage_per_share": {"type": "number", "const": 0, "default": 0},
             }, "required": ["bot", "symbols", "start", "end", "capital"], "additionalProperties": False},
             output_schema={"type": "object"}, handler=trading_backtest, available=True, publishers=internal,
             access="write", namespace="trading", grant_eligible=True, external_source_id="python_runtime",
