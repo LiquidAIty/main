@@ -38,6 +38,8 @@ describe('Kronos forecast presentation', () => {
       if(String(url).includes('/models?')) return new Response(JSON.stringify({models}));
       if(String(url).includes('/history?')) return new Response(JSON.stringify({history:[bar],status:'available',feed:'iex'}));
       if(String(url).endsWith('/workbench-runs'))return Response.json({workbenchRunId:'fixture-run',status:'running'});
+      if(String(url).includes('/workbench-runs/fixture-run?')) return Response.json({workbenchRunId:'fixture-run',status:'partial',
+        configuration:{symbol:'SPY',timeframe:'1Day',dataCutoff:bar.availableAfter},unresolvedSlots:[]});
       const args=JSON.parse(String(init?.body));calls.push(args);
       if(args.operation==='backtest') await pending;
       return new Response(JSON.stringify({status:args.component==='failure'?'error':'complete',reason:args.component==='failure'?'Test dependency':undefined,
@@ -117,6 +119,7 @@ describe('Kronos forecast presentation', () => {
     expect(calls).toHaveLength(count);
     await act(async()=>release());
     await waitFor(()=>expect(screen.getByRole('button',{name:'Run'})).toBeTruthy());
+    expect(screen.getByText(/SPY · 1Day · partial/)).toBeTruthy();
     expect(calls.filter(r=>r.operation==='current')).toHaveLength(3);
     expect(calls.filter(r=>r.operation==='backtest')).toHaveLength(9);
     expect(new Set(calls.map(r=>r.end)).size).toBe(1);
@@ -142,6 +145,7 @@ describe('Kronos forecast presentation', () => {
       if(path.includes('/models?'))return Response.json({models,bots:[{id:'turtle',name:'Turtle',rules:'Daily breakout'}]});
       if(path.includes('/history?'))return Response.json({history:[bar],status:'available'});
       if(path.endsWith('/workbench-runs'))return Response.json({workbenchRunId:'fixture-run',status:'running'});
+      if(path.includes('/workbench-runs/fixture-run?'))return Response.json({workbenchRunId:'fixture-run',status:'completed'});
       const args=JSON.parse(String(init?.body));
       if(path.endsWith('/bot-backtest')){
         operations.push('bot');

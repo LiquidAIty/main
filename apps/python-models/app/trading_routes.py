@@ -72,7 +72,7 @@ def workbench_run_begin(payload: WorkbenchRunRequest):
 
 
 @router.get('/trading/forecast/workbench-runs/{run_id}')
-def workbench_run_get(run_id: str, projectId: str, deckId: str, cardId: str):
+def workbench_run_get(run_id: str, projectId: str, deckId: str, cardId: str, summary: bool = False):
     from psycopg.rows import dict_row
     from app.python_models.postgres import connect_postgres
     from app.python_models.trading_evidence import require_evidence_card
@@ -80,7 +80,7 @@ def workbench_run_get(run_id: str, projectId: str, deckId: str, cardId: str):
     try:
         with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
             require_evidence_card(cursor,projectId,deckId,cardId,'trading.read_evidence')
-            return read_run(cursor,projectId,deckId,run_id,native=True)
+            return read_run(cursor,projectId,deckId,run_id,native=not summary)
     except (TradingBoundaryError,ApplicationToolError) as error:
         raise HTTPException(status_code=400,detail=str(error)) from error
 

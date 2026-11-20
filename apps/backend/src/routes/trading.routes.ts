@@ -103,6 +103,7 @@ export function createTradingRouter(deps: Dependencies = {
       if (!scope) return undefined;
       const params = new URLSearchParams({projectId:scope.projectId,deckId:requiredText(req.query.deckId,'deck_id_required'),
         cardId:requiredText(req.query.cardId,'card_id_required')});
+      if (req.query.summary === 'true') params.set('summary', 'true');
       return res.json(await deps.requestRails('/trading/forecast/workbench-runs/'+encodeURIComponent(req.params.runId)+'?'+params,{method:'GET'}));
     } catch(error) {
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))

@@ -43,12 +43,12 @@ const setupColors = (colors?: Record<string,string>) => Object.fromEntries(
 const layerNames: Record<ForecastDetailLayer,string> = {
   candles:'Candles', mean:'Mean close', path:'Price path', uncertainty:'Uncertainty band', samples:'Sampled paths',
 };
-function runSummary(states: {status:State['status']}[]) {
-  if (!states.length) return 'Not run';
+function runSummary(states: {status:State['status']}[],unrecorded=0) {
+  if (!states.length && !unrecorded) return 'Not run';
   const complete=states.filter(state=>state.status==='complete').length;
   const unsuccessful=states.filter(state=>state.status==='error'||state.status==='unavailable').length;
   const running=complete+unsuccessful<states.length;
-  return [running?'Running':null,`${complete}/${states.length} complete`,
+  return [running?'Running':null,`${complete}/${states.length+unrecorded} complete`,unrecorded?`${unrecorded} unrecorded`:null,
     unsuccessful?`${unsuccessful} unsuccessful`:null].filter(Boolean).join(' · ');
 }
 function displayLayers(model: Model, result?: ComponentResult): ForecastDetailLayer[] {
@@ -146,8 +146,10 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     ||((activeBot?.secondTicker||bot==='momentum_rotation')&&(!second.trim()||second.trim()===symbol))
     ||(!!botStrategy.forecast&&!directions.some(model=>model.id===botStrategy.forecast?.component)));
   const entries=Object.entries(results);
-  const forecastStatus=runSummary(entries.filter(([key])=>key.endsWith('@0')).map(([,state])=>state));
-  const backtestStatus=runSummary([...entries.filter(([key])=>!key.endsWith('@0')).map(([,state])=>state),...Object.values(simulations)]);
+  const unrecorded=(runReceipt?.unresolvedSlots||[]).filter(key=>!results[key] &&
+    !(key.startsWith('bot@') && simulations[Number(key.slice(4))]));
+  const forecastStatus=runSummary(entries.filter(([key])=>key.endsWith('@0')).map(([,state])=>state),unrecorded.filter(key=>key.endsWith('@0')).length);
+  const backtestStatus=runSummary([...entries.filter(([key])=>!key.endsWith('@0')).map(([,state])=>state),...Object.values(simulations)],unrecorded.filter(key=>!key.endsWith('@0')).length);
   function clearRun() {
     epoch.current++;pending.current?.abort();pending.current=null;
     setFocused(null);
@@ -157,6 +159,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   }
   function clearBacktest() {
     if(pending.current){clearRun();return;}
+    epoch.current++;
     setResults(previous=>Object.fromEntries(Object.entries(previous).filter(([key])=>key.endsWith('@0'))));
     setSimulations({});setCompareBot(false);setError('');setRunReceipt(null);
     if(view!==0){setView(0);setFocused(null);setInspectionTime(null);}
@@ -258,6 +261,14 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       };
       const now=jobs.filter(j=>!j.offset),past=jobs.filter(j=>j.offset);
       await Promise.all([work(now),work(now),work(past),work(past),...simulationOffsets.map(simulate)]);
+      if(runId && isCurrent()){
+        try{
+          const saved=await request('/api/trading/forecast/workbench-runs/'+encodeURIComponent(runId)+'?'+scope+'&summary=true',{signal:ac.signal});
+          if(isCurrent())setRunReceipt(saved);
+        }catch{
+          if(isCurrent())setRunRetention('Saved run status could not be confirmed.');
+        }
+      }
     }catch(e){
       if(!isCurrent())return;
       const message=String(e);
@@ -309,7 +320,8 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     if(bounds?.height)setChartShare(clampShare((clientY-bounds.top)/bounds.height));
   };
   async function openEvidence(){
-    const revision=epoch.current;
+    if(pending.current)return;
+    const revision=++epoch.current;
     const identifier=runIdInput.trim();
     setRunRetention('');
     try{

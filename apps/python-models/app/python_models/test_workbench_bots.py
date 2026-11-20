@@ -56,6 +56,17 @@ def strategy(monkeypatch):
     return bot,trace
 
 
+@pytest.mark.parametrize(('quantity','expected'), [(0,'WAIT'),(4,'HOLD'),(-4,'HOLD')])
+def test_idle_action_describes_the_simulated_position(strategy,monkeypatch,quantity,expected):
+    bot,trace=strategy
+    monkeypatch.setattr(workbench_bots,'base_signal',
+                        lambda *_: dict(entry=False,exit=False,n=2,entryChannel=110,exitChannel=90))
+    bot.position.quantity=quantity
+    bot.on_trading_iteration()
+    assert trace[-1]['action']==expected
+    assert not bot.orders
+
+
 def test_partial_entry_arms_protection_and_close_waits_for_racing_orders(strategy):
     bot,trace=strategy
     opener=bot.entry_order=bot.submit_intent(10,'buy','ENTER')

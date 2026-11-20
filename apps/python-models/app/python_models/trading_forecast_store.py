@@ -165,7 +165,7 @@ def compare_forecast(project_id: str, deck_id: str, card_id: str, forecast_id: s
     forecast = read_forecasts(project_id, deck_id, card_id, forecast_id)
     if forecast.get("kind") == "validation":
         raise TradingBoundaryError("validation_has_its_own_held_out_comparison")
-    if not forecast.get("points") or not forecast.get("history"):
+    if not forecast.get("points"):
         raise TradingBoundaryError("forecast_has_no_forward_output")
     points = forecast["points"]
     data = forecast["marketData"]
@@ -177,6 +177,8 @@ def compare_forecast(project_id: str, deck_id: str, card_id: str, forecast_id: s
     if first > now:
         return {**provenance, "status": "pending", "actual": [], "metrics": None,
                 "diagnostics": "Forecast target bars have not occurred yet."}
+    if not forecast.get("history"):
+        raise TradingBoundaryError("forecast_has_no_forward_output")
     bars = get_historical_bars(AlpacaInstrumentRef(symbol=data["symbol"]), data["timeframe"],
                                start=first.isoformat(), end=min(now, last + pd.Timedelta(days=1)).isoformat(),
                                limit=1000, feed=data["feed"])

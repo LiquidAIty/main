@@ -149,7 +149,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace):
             prefix=bars[:index]
             cutoff=prefix[-1]['availableAfter']
             row=dict(session=day.isoformat(),cutoff=cutoff,barTimestamp=bars[index]['timestamp'] if index<len(bars) else None,
-                     indicatorTimestamp=prefix[-1]['timestamp'],consumed=[],missing=[],entryPermitted=True,forecasts={},action='HOLD')
+                     indicatorTimestamp=prefix[-1]['timestamp'],consumed=[],missing=[],entryPermitted=True,forecasts={})
             trace.append(row)
             if not own_rules:
                 row['action']='STRATEGY_ITERATION'
@@ -169,6 +169,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace):
             row.update(signal=signal,units=self.units,indicators=readings)
             position=self.get_position(symbol)
             held=float(position.quantity) if position else 0
+            row['action']='HOLD' if held else 'WAIT'
             row['stop']=float(self.stop_order.stop_price) if held and self.stop_order and self.stop_order.is_active() else None
             row['positionDirection']='long' if held>0 else 'short' if held<0 else 'flat'
             if self.close_order and self.close_order.is_active():

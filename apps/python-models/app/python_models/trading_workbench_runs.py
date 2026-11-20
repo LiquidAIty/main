@@ -140,35 +140,40 @@ def read_run(cursor, project_id, deck_id, run_id, *, native=False):
     row = cursor.fetchone()
     if not row:
         raise TradingBoundaryError('workbench_run_not_found')
-    events = row['lifecycle_events']
+    config = row['data_provenance']
+    by_slot = {event['slot']: event for event in row['lifecycle_events']}
+    events = [by_slot[key] for key in config['expectedSlots'] if key in by_slot]
     forecasts = {}
-    if native:
-        ids = [UUID(event['forecastId']) for event in events if event.get('forecastId')]
-        if ids:
-            cursor.execute("""SELECT forecast_id,payload FROM ag_catalog.trading_forecasts
-               WHERE project_id=%s AND deck_id=%s AND card_id=%s AND forecast_id=ANY(%s)""",
-               (project_id,deck_id,row['card_id'],ids))
-            forecasts = {str(child['forecast_id']):child['payload'] for child in cursor.fetchall()}
+    ids = [UUID(event['forecastId']) for event in events if event.get('forecastId')]
+    if ids:
+        cursor.execute("""SELECT forecast_id, CASE WHEN %s THEN payload ELSE
+            jsonb_strip_nulls(jsonb_build_object('cutoff',payload->'cutoff','label',payload->'native'->'label',
+              'normalized',payload->'normalized','metrics',payload->'metrics')) END AS result
+            FROM ag_catalog.trading_forecasts WHERE project_id=%s AND deck_id=%s AND card_id=%s AND forecast_id=ANY(%s)""",
+            (native,project_id,deck_id,row['card_id'],ids))
+        forecasts = {str(child['forecast_id']): child['result'] for child in cursor.fetchall()}
     slots = []
     for event in events:
         item = {key:value for key,value in event.items() if key!='simulation'}
-        if native:
-            if event.get('simulation'):
-                item['simulation'] = event['simulation']
-            if event.get('forecastId'):
-                item['result'] = forecasts.get(event['forecastId'])
-                if item['result'] is None:
-                    item.update(status='unavailable',reason='Forecast receipt unavailable.')
-        elif event.get('simulation'):
-            baseline = event['simulation']['baseline']
-            item['simulationSummary'] = dict(endingValue=baseline['endingValue'],fills=len(baseline.get('fills',[])))
+        if event.get('forecastId'):
+            result = forecasts.get(event['forecastId'])
+            if result is None:
+                item.update(status='unavailable',reason='Forecast receipt unavailable.')
+            else:
+                item['result' if native else 'forecastSummary'] = result
+        if simulation := event.get('simulation'):
+            if native:
+                item['simulation'] = simulation
+            else:
+                baseline = simulation['baseline']
+                item['simulationSummary'] = {key: simulation[key] for key in ('start','endExclusive','capital') if key in simulation}
+                item['simulationSummary'].update(endingValue=baseline['endingValue'],fills=len(baseline.get('fills',[])),costs=baseline.get('costs'))
         slots.append(item)
-    config = row['data_provenance']
     ok = sum(slot['status']=='complete' for slot in slots)
     status = ('incomplete' if row['status']=='running' else
               'completed' if ok==len(slots) else 'partial' if ok else 'failed')
     return dict(workbenchRunId=str(identifier),projectId=str(row['project_id']),deckId=row['deck_id'],
                 producerCardId=row['card_id'],cardRevisionId=str(row['card_revision_id']),
                 sourceExecution=row['source_execution'],configuration=config,slots=slots,status=status,
-                unresolvedSlots=sorted(set(config['expectedSlots'])-{slot['slot'] for slot in slots}),
+                unresolvedSlots=[key for key in config['expectedSlots'] if key not in by_slot],
                 createdAt=row['created_at'].isoformat())
