@@ -23,6 +23,9 @@ handoff/
 /runtime/trading/
 /db/constellation/*.sqlite*
 /db/constellation/.*.mimir-runtime.json
+# Preserve the generated forecasting study locally without recommitting its raw
+# 100+ MB append-only trial stream; reviewed reports and other outputs stay trackable.
+/outputs/trader-kronos-study-2026-11-15/trials.jsonl
 # Runtime copies of user-uploaded KnowGraph documents. The original user files
 # remain outside the repo and the service recreates these copies on ingestion.
 /services/knowgraph/uploads/
