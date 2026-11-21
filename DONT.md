@@ -72,11 +72,11 @@ A historical report is evidence, never permission to act.
 Engraphis owns ThinkGraph; Graphiti/Neo4j owns KnowGraph; CBM owns CodeGraph; AGE owns
 saved Card relationships and observed Run lineage. Do not resurrect Constellation or combine writers.
 
-Main and Bot Mode are not ThinkGraph processing owners. Hermes's plugin host may observe a completed Main
-session and run the one-way database-to-database intake through `ctx.spawn_task`; Main does not call,
-supervise, steer, approve, or settle it. The hook captures the exact User/Main `state.db` row IDs at the
-completed-turn boundary; Python rails reads only those rows, the registered auxiliary model extracts
-structured candidates, and Engraphis owns the pair marker plus zero-or-more settlement.
+Main and Bot Mode are not ThinkGraph processing owners. Hermes's plugin host qualifies the canonical
+human Main submission and correlates its exact literal pair with successful terminal outcome before
+scheduling the existing saved-Card intake through `ctx.spawn_task`. Engraphis owns source pointers
+and zero-or-more Think writes. Machine completion notices and saved Card identities do not enter
+substantive reasoning.
 Do not add Main tools, grants, prompt instructions, a Main session route, history polling, caller-supplied
 chat copies, a TypeScript conversation store, a minimum Think count, or a Python semantic validator.
 Do not migrate or replay old test conversations, fabricate a Run receipt, add an application/Hermes prompt
@@ -313,10 +313,12 @@ Hermes = protocol client contract, chat session, composer submission, history, S
          admission, execution, Bot Mode delivery, late replies, reply identity, and completion
 ```
 
-Cards configure Hermes profiles. Saved enabled wires define the exact authorized Bot roster. Main receives
-the user's original input, including literal `@mentions`; the UI must not parse a mention into a direct
-target, manufacture a recipient-specific prompt, or prepend a synthetic `@Card` identity to a reply.
-Hermes decides whether Main invokes `message_agent`, performs the delivery, and reports who replied.
+Cards configure Hermes profiles. Saved enabled wires define the exact authorized Bot roster. The composer
+resolves an explicit leading `@Card` at Send and submits the literal message through the addressed Card's
+canonical Hermes Bot Chat. The existing view renders that request and its exact Hermes reply in place.
+Main still owns the visible history, and the client omits recipient transcripts on attachment. A short public
+exchange may accompany direct input as model context. Main receives unaddressed input and independently
+uses Hermes `message_agent` for Bot-to-Bot delegation.
 
 The public Hermes entries are the directory-plugin and web-dashboard contracts Hermes itself discovers:
 

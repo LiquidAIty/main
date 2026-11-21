@@ -39,6 +39,7 @@ import time
 from collections import OrderedDict
 from dataclasses import dataclass
 from typing import Any, Annotated, Callable, List, Optional
+from typing_extensions import NotRequired, TypedDict
 
 try:
     from pydantic import BeforeValidator, Field, StrictBool, StrictInt
@@ -3693,6 +3694,27 @@ def smart_remember_entities(
     return result
 
 
+class _ThinkRelationshipInput(TypedDict):
+    target: str
+    relation: str
+    closeness: NotRequired[Annotated[
+        float | None,
+        BeforeValidator(lambda value: value if type(value) in (int, float) and 0 <= value <= 1 else None),
+        Field(ge=0, le=1, description="Evidence-grounded coupling. 0 is incidental, 0.5 direct, and 1 defining or tightly coupled."),
+    ]]
+
+
+class _ThinkInput(TypedDict):
+    entity_name: str
+    content: str
+    entity_id: NotRequired[str | None]
+    title: NotRequired[str]
+    detail: NotRequired[str]
+    relationships: NotRequired[list[_ThinkRelationshipInput]]
+    researchRequested: NotRequired[StrictBool]
+    researchQuestion: NotRequired[str]
+
+
 @smart_mcp.tool(
     name="engraphis_add_thinks",
     annotations={"title": "Add Thinks to Entities", "readOnlyHint": False,
@@ -3700,10 +3722,14 @@ def smart_remember_entities(
     structured_output=False,
 )
 def engraphis_add_thinks(
-    thinks: Annotated[List[dict], Field(
+    thinks: Annotated[List[_ThinkInput], Field(
         description="Thinks with entity_name and content; optional entity_id, title, detail and "
                     "relationships. Each relationship has target (Entity name) and relation "
                     "(authored prose explaining this Entity's directed relationship to that target). "
+                    "Include finite numeric closeness from 0 (incidental context), through 0.5 (meaningful direct relationship), "
+                    "to 1 (defining or tightly coupled), based on the source evidence for that edge. "
+                    "Omit closeness when unavailable. Closeness describes coupling in the evidence, independent of "
+                    "predicate certainty, sentiment, physical distance, mention frequency or conversation relevance. "
                     "entity_id may be an Engraphis ent_ ID or its thinkgraph: map reference. "
                     "Each Think has one owner. Text mentions are references, not extra owners. "
                     "Do not supply Jev labels or probabilities. Only for a genuine external evidence gap, "

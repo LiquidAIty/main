@@ -31,6 +31,29 @@ const empty = (authority: 'thinkgraph' | 'knowgraph'): GraphProjectionV1 => ({
   edges: [],
 });
 
+it('omits empty ThinkGraph shells while keeping supported isolates and existing links', () => {
+  const think = {
+    ...empty('thinkgraph'),
+    nodes: [
+      { id: 'shell', label: 'Retired subject', mentionCount: 0, properties: { evidence: [], references: [] } },
+      { id: 'standalone', label: 'Working reasoning', mentionCount: 0, properties: { evidence: [{ id: 'live' }], references: [] } },
+      { id: 'linked', label: 'Linked subject', mentionCount: 0, properties: { evidence: [], references: [] } },
+      { id: 'target', label: 'Relationship target' },
+    ],
+    edges: [{ id: 'link', source: 'linked', target: 'target', predicate: 'supports' }],
+  };
+  const know = {
+    ...empty('knowgraph'),
+    nodes: [{ id: 'know', label: 'Sourced subject', mentionCount: 0, properties: { evidence: [], references: [] } }],
+  };
+  const display = composeAuthorityThinkKnowPresentation(think, know);
+  expect(display.projection.nodes.map(node => node.label)).toEqual([
+    'Working reasoning', 'Linked subject', 'Relationship target', 'Sourced subject',
+  ]);
+  expect(display.projection.edges).toHaveLength(1);
+  expect(think.nodes).toHaveLength(4);
+});
+
 const currentProjections = (
   think: GraphProjectionV1,
   know: GraphProjectionV1,
@@ -109,6 +132,24 @@ const composeThinkKnowPresentation = (
 };
 
 describe('knowledge graph projection composition', () => {
+  it('counts distinct current links and supports and keeps the same importance when a layer is hidden', () => {
+    const { thinkgraph, knowgraph } = currentProjections({ ...empty('thinkgraph'),
+      nodes: [{ id: 'think-a', label: 'A', properties: { supportingRecordIds: ['t1', 't1'] } },
+        { id: 'think-b', label: 'B' }],
+      edges: [{ id: 'link', source: 'think-a', target: 'think-b', predicate: 'USES' }],
+    }, { ...empty('knowgraph'),
+      nodes: [{ id: 'know-a', label: 'A', properties: { supportingRecordIds: ['k1'] } },
+        { id: 'know-b', label: 'B' }],
+      edges: [{ id: 'old', source: 'know-a', target: 'know-b', predicate: 'USES', validTo: '2026-10-01' }],
+    });
+    const code = { ...empty('thinkgraph'), authority: 'codegraph' };
+    const importance = (knowgraphVisible: boolean) => composeVisibleGraphLayers(thinkgraph, knowgraph, code,
+      { thinkgraph: true, knowgraph: knowgraphVisible, codegraph: false })
+      .projection.nodes.find(node => node.label === 'A')?.nodeImportance;
+    expect(importance(true)).toEqual({ relationships: 1, records: 2,
+      value: 0.5 * Math.log(2) / Math.log(9) + 0.5 * Math.log(3) / Math.log(7) });
+    expect(importance(false)).toEqual(importance(true));
+  });
   it('publishes Entity identities without visual relationship evidence and respects all-off', () => {
     const think = { ...empty('thinkgraph'), nodes: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }],
       edges: [{ id: 'e', source: 'a', target: 'b', predicate: 'USES', properties: {

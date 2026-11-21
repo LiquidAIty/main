@@ -8,11 +8,12 @@ runtime, or restoration of historical overlay files.
 
 - Project: `NousResearch/hermes-agent`
 - Remote: `https://github.com/NousResearch/hermes-agent.git`
-- Release tag: `v0.23.0`
-- Package version: `0.23.0`
-- Release date: `2026.11.5`
-- Official source: `https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.0`
-- Imported into this working tree on `2026.11.7`, retaining the existing local overlays.
+- Release tag: `v0.23.3`
+- Package version: `0.23.3`
+- Release date: `2026.11.19`
+- Official source: `https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.3`
+- Upstream source commit: `caafe5389ae585ef77387a962aee05b1bcf17029`
+- Refreshed on `2026.11.20` with the existing LiquidAIty overlays.
 
 Production uses only `HermesLatest/`. There is no comparison runtime, fallback checkout, parallel
 Gateway, or application-owned task service.
@@ -68,7 +69,7 @@ SQLite ledger.
 | `hermes_cli/kanban_db.py` | Persists Team workflow fields and the nullable ceiling; inherits/narrows the creator tree; enforces assignment/review/specify fences; and builds same-root Team synthesis context. Ordinary null-ceiling tasks retain upstream semantics. |
 | `hermes_cli/kanban_db_graph.py` | Preserves workflow/ceiling fields through decomposition and marks Team worker structure for same-root synthesis. |
 | `hermes_cli/kanban_decompose.py` | Requires Team fanout and routes temporary workers through the saved Team profile without creating recursive teams. |
-| `hermes_cli/kanban_db_dispatch.py` | Enforces default-assignee ceilings while preserving ordinary unrestricted dispatch. |
+| `hermes_cli/kanban_db_default_assignee.py` | Enforces default-assignee ceilings within the upstream default-assignment transaction. Preserves the upstream concurrent-assignment check and ordinary unrestricted dispatch. |
 | `gateway/session_kanban.py` | Propagates taskgraph markers into an adopted worker's current Hermes context. |
 | `gateway/kanban_watchers_dispatcher.py` | Applies the decomposition-failure breaker only to marked Team roots. |
 | `tools/delegate_tool.py` | Prevents a temporary AutoTeam worker from opening another delegation tree. |
@@ -76,17 +77,22 @@ SQLite ledger.
 
 ## Wire-controlled Bot Mode and retained integration repairs
 
-The ordinary 0.23.0 single-final-reply Bot protocol, delivery process, outcome reporting, sender
+The ordinary single-final-reply Bot protocol, delivery process, outcome reporting, sender
 identity, and completion notification remain upstream-owned. LiquidAIty supplies the saved wire
 roster, not a second delivery or task system.
 
 | File | Local delta and preserved behavior |
 | --- | --- |
 | `tools/bot_mode_probe.py` | An explicit profile roster is the ordered local-target authority; an empty roster stays empty. Absent configuration retains upstream discovery. Live-profile resolution, Bot activation, prompt roster, and capability fingerprint use that same authority. Protocol epoch 4 advances the earlier local epoch 3 so retained Bot Chats adopt upstream's new single-reply instructions once. |
-| `tools/bot_mode_dm.py` | Resolves local targets through that roster and filters upstream friendly-name matching to authorized entries. Preserves upstream self-target handling and the 0.23.0 delivery/combined-reply implementation. |
+| `tools/bot_mode_dm.py` | Resolves local targets through that roster and filters upstream friendly-name matching to authorized entries. Preserves upstream self-target handling and the delivery/combined-reply implementation. |
+| `tools/bot_live_delivery.py` | Resolves the canonical Bot Chat through `store.bindings.handoff_head` on the new upstream read-only persistence handle. Follows reset and compression lineage into the actual live transcript. |
 | `tui_gateway/methods_profiles.py`, `tui_gateway/contracts/profiles_vault_complete_foreign_subagents.py` | Configure and read back `bot_mode_roster`; the shared TypeScript/OpenRPC contracts are regenerated from these schemas. |
 | `gateway/run.py` | Retains concurrent per-profile MCP discovery during startup. |
 | `hermes_cli/middleware.py` | Preserves the original value of a rewritten tool argument in its existing `original_*` field. |
+
+The refresh carries forward the additional MCP execution metadata, explicit MCP refresh, Webapp readiness,
+and native image integration hunks recorded in `ARCHITECTURE.md`. The merged Kanban creation path also
+applies upstream redaction to task titles and body text for both ordinary work and configured team roots.
 
 The corresponding existing Bot/profile contract tests are retained. No additional name aliases,
 fallback roster, delivery transport, reply formatter, or security-policy change is part of this update.

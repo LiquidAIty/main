@@ -21,6 +21,32 @@ beforeAll(async () => {
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('Engraphis graph renderer contracts', () => {
+  it('fits a graph in a pane narrower than the normal fit padding', () => {
+    const { fitScale } = (window as any).EngraphisGraph._internals;
+    const graph = { x: [0, 200], y: [0, 100] };
+    expect(fitScale(graph, 600, 400, 40)).toBeCloseTo(2.6);
+    expect(fitScale(graph, 60, 400, 40)).toBeCloseTo(0.15);
+    expect(fitScale(graph, 0, 400, 40)).toBeNull();
+  });
+
+  it('softens a Ctrl-wheel pinch and preserves the cursor and ordinary wheel events', () => {
+    const { softenTrackpadPinch } = (window as any).EngraphisGraph._internals;
+    const host = document.createElement('div');
+    const canvas = host.appendChild(document.createElement('canvas'));
+    const seen = vi.fn();
+    host.addEventListener('wheel', softenTrackpadPinch, true);
+    canvas.addEventListener('wheel', seen);
+
+    canvas.dispatchEvent(new WheelEvent('wheel', {
+      bubbles: true, cancelable: true, ctrlKey: true, deltaY: 20, clientX: 96, clientY: 42,
+    }));
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(seen.mock.calls[0][0]).toMatchObject({ ctrlKey: false, deltaY: 40, clientX: 96, clientY: 42 });
+
+    const wheel = new WheelEvent('wheel', { bubbles: true, deltaY: -120 });
+    canvas.dispatchEvent(wheel);
+    expect(seen).toHaveBeenLastCalledWith(wheel);
+  });
 
 
   it('keeps category attraction non-radial, reciprocal and independent of file count', () => {
@@ -107,6 +133,33 @@ describe('Engraphis graph renderer contracts', () => {
     expect(internals.semanticRelationshipSpring(edge, 0.5)).toBeCloseTo(0.1744);
     expect(internals.semanticRelationshipDistance({}, 30)).toBe(30);
     expect(internals.semanticRelationshipSpring({}, 0.5)).toBe(0.5);
+  });
+
+  it('moves only the semantic output bound and maps importance to the displayed radius', () => {
+    const { graphNodeRadius, semanticRelationshipWidth, semanticRelationshipDistance } = (window as any).EngraphisGraph._internals;
+    const edge = { relationship_strength: 0.5, visual_width: 1.6, semantic_width_bounds: [0.35, 2.85],
+      rest_length: 32, semantic_distance_bounds: [14, 38] };
+    expect(semanticRelationshipWidth(edge, 0.5)).toBeCloseTo(0.975);
+    expect(semanticRelationshipDistance(edge, 20, 20)).toBe(32);
+    expect(semanticRelationshipDistance(edge, 28, 20)).toBe(38);
+    expect(graphNodeRadius({ nodeImportance: { value: 0 } }, 5, 1)).toBe(2.5);
+    expect(graphNodeRadius({ nodeImportance: { value: 1 } }, 5, 0)).toBe(7);
+    expect(graphNodeRadius({ nodeImportance: { value: 1 } }, 8, 0)).toBe(10);
+  });
+
+  it('shortens crowded knowledge labels for display without changing the full name', () => {
+    const { fitEntityLabels } = (window as any).EngraphisGraph._internals;
+    const full = 'AST SpaceMobile investment evidence';
+    const labels = [
+      { x: 8, y: 24, text: 'Other', isHilite: false, rank: 0 },
+      { x: 8, y: 24, text: full, isHilite: true, rank: 2 },
+      { x: 12, y: 57, text: 'RDW', isHilite: false, rank: 1 },
+      { x: 10, y: 180, text: 'Off screen', isHilite: false, rank: 3 },
+    ];
+    const fitted = fitEntityLabels(labels, (x: number, y: number) => ({ x, y }),
+      (text: string) => text.length * 5, 135, 100, 12);
+    expect(fitted.map((label: { text: string }) => label.text)).toEqual(['AST Spac…', 'RDW']);
+    expect(labels[1].text).toBe(full);
   });
 
   it.each([

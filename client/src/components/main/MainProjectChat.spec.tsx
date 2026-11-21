@@ -170,7 +170,7 @@ describe('MainProjectChat', () => {
         <MainProjectChat
           messages={[{
             role: 'assistant',
-            text: '**Electron** and *Neutron* refine the Rocket Lab, thesis.',
+            text: '**Electron** and *Neutron* refine the Rocket Lab, thesis.\n```text\nexecution_requested: false\n```',
             status: 'complete',
           }]}
           onSend={vi.fn()}
@@ -193,6 +193,8 @@ describe('MainProjectChat', () => {
     expect(neutron.closest('em')).not.toBeNull();
     expect(rocket.parentElement?.textContent).toContain('Rocket Lab, thesis.');
     expect(screen.getByTestId('main-chat-message-frame').textContent).not.toContain('*');
+    expect(screen.getByText('execution_requested: false').closest('pre')).toBeTruthy();
+    expect(screen.getByTestId('main-chat-message-frame').textContent).not.toContain('```');
     fireEvent.click(rocket);
     expect(onEntityFocus).toHaveBeenCalledWith(targets.get('Rocket Lab'));
   });

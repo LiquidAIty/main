@@ -6,7 +6,7 @@
  * Entity: Project Knowledge Graph
  * Relationship: This file maps validated relationship evidence into bounded transient edge and node physics for the Project graph presentation without mutating provider data.
  * Entity: Jev Decisions
- * Relationship: This file consumes only validated live Jev winner probabilities and preserves historical, superseded, malformed, and non-Jev relationships unchanged.
+ * Relationship: This file preserves the Jev descriptor probability and uses the combined semantic weight when a live relationship has both measurements.
  */
 
 import type {
@@ -99,11 +99,11 @@ function record(value: unknown): Record<string, any> {
  */
 export function mapJevGraphPhysics(
   profile: JevGraphPhysicsProfile,
-  winnerProbability: number,
+  relationshipWeight: number,
   semanticMass: number,
 ) {
   const curve = TRANSFER_CURVES[profile];
-  const w = clamp(winnerProbability, 0, 1);
+  const w = clamp(relationshipWeight, 0, 1);
   const m = Math.max(0, Number.isFinite(semanticMass) ? semanticMass : 0);
   return {
     edgeWidth: curve.edgeWidthBase
@@ -181,8 +181,15 @@ function applyToRecords(
 ): { nodes: GraphProjectionNode[]; edges: GraphProjectionEdge[] } {
   const incidentMass = new Map(nodes.map((node) => [node.id, 0]));
   const mappedEdges = edges.map((edge) => {
-    const weight = currentLiveJevWinnerProbability(edge);
-    if (weight === null) return edge;
+    const probability = currentLiveJevWinnerProbability(edge);
+    if (probability === null) return edge;
+    const properties = record(edge.properties);
+    const closeness = properties.llm_closeness;
+    const combined = properties.combined_relationship_weight;
+    const scored = properties.relationship_weight_version === 'harmonic.v1'
+      && typeof closeness === 'number' && closeness >= 0 && closeness <= 1
+      && typeof combined === 'number' && combined >= 0 && combined <= 1;
+    const weight = scored ? combined : probability;
     const {
       relationship_strength: _oldWeight,
       label_confidence: _oldConfidence,
@@ -196,19 +203,22 @@ function applyToRecords(
     if (edge.target !== edge.source) {
       incidentMass.set(edge.target, (incidentMass.get(edge.target) || 0) + weight);
     }
-    // w is exactly P(winner) from a validated Jev classification. Its application
-    // and visual semantics are classification-derived, not physical, causal,
-    // financial, or ontological magnitude; compare only matching Jev vocabularies.
     const transfer = mapJevGraphPhysics(profile, weight, 0);
+    const low = scored ? mapJevGraphPhysics(profile, 0, 0) : null;
+    const high = scored ? mapJevGraphPhysics(profile, 1, 0) : null;
     return {
       ...unweightedEdge,
       relationship_strength: weight,
-      label_confidence: weight,
+      label_confidence: probability,
       strength: weight,
       spring_strength: transfer.springStrength,
       rest_length: transfer.preferredDistance,
       visual_width: transfer.edgeWidth,
-      properties: { ...record(edge.properties), relationship_strength: weight },
+      ...(low && high ? {
+        semantic_width_bounds: [low.edgeWidth, high.edgeWidth],
+        semantic_distance_bounds: [high.preferredDistance, low.preferredDistance],
+      } : {}),
+      properties: { ...properties, relationship_strength: weight },
     };
   });
   // One scale across the visible knowledge projection, never one per provider.

@@ -79,9 +79,9 @@ export function ForecastModelRow({ name, use, task, color, result, status, inspe
     {profile && <div className="wb-row-details" id={id + '-profile'}>{settings}</div>}
     <div className="wb-row-details" id={id} hidden={!expanded}>{expanded && <>
       <div className={failedStatus ? 'wb-model-error' : undefined}>{execution}</div>
-      <div className={failed ? 'wb-model-error' : undefined}>
+      {windows>0&&<div className={failed ? 'wb-model-error' : undefined}>
         {backtestStarted ? `Backtest ${complete}/${windows} complete${failed ? ` · ${failed} unsuccessful` : ''}` : 'Backtest not run'}
-      </div>
+      </div>}
       {children}
     </>}</div>
   </div>;

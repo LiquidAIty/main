@@ -112,6 +112,30 @@
      drag maps to a tiny world-space movement and reheating makes the rest of the layout look
      like it is racing away. Keep auto-fit useful without letting its scale become unstable. */
   const MAX_AUTO_FIT_ZOOM = 4;
+  const MIN_ZOOM_FIT_FRACTION = 1 / 3;
+
+  function fitScale(bbox, width, height, padding) {
+    if (!bbox || !bbox.x || !bbox.y || !Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return null;
+    const xSpan = bbox.x[1] - bbox.x[0], ySpan = bbox.y[1] - bbox.y[0];
+    if (!Number.isFinite(xSpan) || !Number.isFinite(ySpan)) return null;
+    const inset = Math.min(padding, width / 4, height / 4);
+    return Math.min(MAX_AUTO_FIT_ZOOM,
+      (width - 2 * inset) / Math.max(xSpan, 1e-12),
+      (height - 2 * inset) / Math.max(ySpan, 1e-12));
+  }
+
+  function softenTrackpadPinch(event) {
+    if (!event.ctrlKey || event.deltaMode !== 0 || !Number.isFinite(event.deltaY) || event.deltaY === 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    // D3 applies a 10x multiplier to Ctrl-wheel. Forward a smaller wheel step at the same cursor.
+    event.target.dispatchEvent(new WheelEvent('wheel', {
+      bubbles: true, cancelable: true,
+      clientX: event.clientX, clientY: event.clientY,
+      deltaY: Math.max(-120, Math.min(120, 2 * event.deltaY)),
+    }));
+  }
+
   const SETTINGS_ALPHA_TARGET = 0.12;
   const ALPHA_TARGET_HOLD_MS = 180;
 
@@ -179,6 +203,10 @@
      up to 50%, within the same bounds; material, degree and mass cannot replace it. */
   function graphNodeRadius(node, base, metric) {
     const size = Number.isFinite(+base) && +base > 0 ? +base : 3;
+    const importance = node && node.nodeImportance && node.nodeImportance.value;
+    if (Number.isFinite(importance)) {
+      return 2.5 + (Math.max(2.5, size + 2) - 2.5) * Math.max(0, Math.min(1, importance));
+    }
     const wordWeight = explicitVisualSizeWeight(node);
     if (wordWeight !== null || (node && ['thinkgraph', 'knowgraph', 'joined', 'engraphis'].includes(node.authority))) {
       const minimum = linearVisualNodeRadius(size, 0);
@@ -347,23 +375,73 @@
     const value = Number(link.relationship_strength);
     return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : null;
   }
+  function semanticOutputWithMaximum(value, bounds, maximum) {
+    const [low, high] = bounds;
+    return low + (Math.max(low, maximum) - low) * ((value - low) / (high - low));
+  }
   function semanticRelationshipWidth(link, multiplier = 1, focused = false, active = false) {
     const strength = semanticRelationshipStrength(link);
     if (strength === null) return null;
     const suppliedWidth = Number(link.visual_width);
-    const width = (Number.isFinite(suppliedWidth) && suppliedWidth > 0
-      ? suppliedWidth : 0.45 + 2.25 * strength)
-      * Math.max(0, Number(multiplier) || 0);
+    const bounds = link.semantic_width_bounds;
+    const setting = Math.max(0, Number(multiplier) || 0);
+    const width = bounds && Number.isFinite(suppliedWidth)
+      ? semanticOutputWithMaximum(suppliedWidth, bounds, bounds[0] + (bounds[1] - bounds[0]) * setting)
+      : (Number.isFinite(suppliedWidth) && suppliedWidth > 0 ? suppliedWidth : 0.45 + 2.25 * strength) * setting;
     if (!focused) return width;
     return active ? width * 1.7 : Math.max(0.25, width * 0.35);
   }
-  function semanticRelationshipDistance(link, fallback) {
+  function semanticRelationshipDistance(link, fallback, defaultControl = fallback) {
     const value = Number(link && link.rest_length);
+    const bounds = link && link.semantic_distance_bounds;
+    if (bounds && Number.isFinite(value)) {
+      return semanticOutputWithMaximum(value, bounds, bounds[1] + fallback - defaultControl);
+    }
     return Number.isFinite(value) && value > 0 ? value : fallback;
   }
   function semanticRelationshipSpring(link, fallback) {
     const value = Number(link && link.spring_strength);
     return Number.isFinite(value) && value >= 0 ? value : fallback;
+  }
+
+  function relationshipSpring(link, nodesById) {
+    const source = typeof link.source === 'object' ? link.source : nodesById.get(linkEndpoint(link, 'source'));
+    const target = typeof link.target === 'object' ? link.target : nodesById.get(linkEndpoint(link, 'target'));
+    return semanticRelationshipSpring(link, 1 / Math.max(1, Math.min(source?.degree || 1, target?.degree || 1)));
+  }
+
+  function fitEntityLabels(labels, project, measure, width, height, lineHeight) {
+    const placed = [];
+    const overlaps = (a, b) =>
+      a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+    const prioritized = [...labels].sort((a, b) =>
+      Number(b.isHilite) - Number(a.isHilite) || a.rank - b.rank);
+    for (const label of prioritized) {
+      const point = project(label.x, label.y);
+      const available = Math.min(width / 3, width - point.x);
+      if (point.x < 0 || point.y < lineHeight / 2 || point.y + lineHeight / 2 > height || available <= 0) continue;
+      let text = label.text;
+      if (measure(text) > available) {
+        const chars = Array.from(text);
+        let low = 0, high = chars.length;
+        while (low < high) {
+          const middle = Math.ceil((low + high) / 2);
+          if (measure(chars.slice(0, middle).join('').trimEnd() + '…') <= available) low = middle;
+          else high = middle - 1;
+        }
+        if (!low) continue;
+        const shortened = chars.slice(0, low).join('').trimEnd();
+        const wordEnd = shortened.lastIndexOf(' ');
+        text = (wordEnd > shortened.length / 2 ? shortened.slice(0, wordEnd) : shortened) + '…';
+      }
+      const box = {
+        left: point.x, right: point.x + measure(text), top: point.y - lineHeight / 2,
+        bottom: point.y + lineHeight / 2,
+      };
+      if (placed.some(({ box: prior }) => overlaps(box, prior))) continue;
+      placed.push({ label: { ...label, text }, box });
+    }
+    return placed.map(({ label }) => label);
   }
   function turnHeatIntensity(node) {
     if (!node || node.turn_heat_active !== true) return 0;
@@ -1376,7 +1454,7 @@
     let adj = Object.create(null), liveAdj = Object.create(null), hilite = null, hoverSet = null, maxDeg = 1;
     // The classic renderer treats label density as a hard ranked cap, not merely a looser
     // degree threshold. Keeping chosen IDs outside the paint callback bounds fillText work.
-    let labelIds = new Set();
+    let labelRanks = new Map();
     let pendingLabels = [];
     let zoom = 1, collapsed = false;
     /* Recomputed from the *rendered* data on every render, exactly as the classic path
@@ -1409,6 +1487,11 @@
     let betweennessReady = false;
     const fg = ForceGraph()(el);
     const api = {};
+    let knowledgePresentation = null;
+    const nodeOpacity = id => knowledgePresentation?.nodeOpacity.get(id) ?? 1;
+    const linkOpacity = id => knowledgePresentation?.linkOpacity.get(id) ?? 1;
+    const dimLink = (color, link) => color.replace(/,([\d.]+)\)$/, (_, opacity) => ',' + Number(opacity) * linkOpacity(link.id) + ')');
+    el.addEventListener('wheel', softenTrackpadPinch, { capture: true, passive: false });
 
     let activeDragNode = null;
 
@@ -1461,19 +1544,18 @@
       fg.d3Force('velocityGuard', velocityGuardForce);
     }
 
-    function autoFit(duration, padding) {
-      const bbox = fg.getGraphBbox && fg.getGraphBbox();
-      const width = el.clientWidth, height = el.clientHeight;
-      if (!bbox || !bbox.x || !bbox.y || !Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return;
+    function updateZoomFloor(bbox, padding = 40) {
+      const scale = fitScale(bbox, el.clientWidth, el.clientHeight, padding);
+      if (scale !== null) fg.minZoom(scale * MIN_ZOOM_FIT_FRACTION);
+      return scale;
+    }
 
-      const xSpan = bbox.x[1] - bbox.x[0], ySpan = bbox.y[1] - bbox.y[0];
-      if (!Number.isFinite(xSpan) || !Number.isFinite(ySpan)) return;
-      const zoom = Math.min(MAX_AUTO_FIT_ZOOM, Math.max(
-        1e-12,
-        Math.min((width - 2 * padding) / Math.max(xSpan, 1e-12), (height - 2 * padding) / Math.max(ySpan, 1e-12)),
-      ));
+    function autoFit(duration, padding) {
+      const bbox = fg.getGraphBbox();
+      const scale = updateZoomFloor(bbox, padding);
+      if (scale === null) return;
       fg.centerAt((bbox.x[0] + bbox.x[1]) / 2, (bbox.y[0] + bbox.y[1]) / 2, duration);
-      fg.zoom(zoom, duration);
+      fg.zoom(scale, duration);
     }
 
     function cancelAutoFit() {
@@ -1745,17 +1827,8 @@
       const baseRepel = mode === 'communities' ? Math.max(10, s.repel * 0.68) : s.repel;
       // Repulsion uses the saved control directly; pane width never retunes it.
       if (charge && charge.strength) charge.strength(-baseRepel);
-      if (link && link.distance) link.distance(edge =>
-        semanticRelationshipDistance(edge, PRESETS.compact.link)
-          * (s.link / PRESETS.compact.link));
-      if (link && link.strength) link.strength(edge => {
-        const source = typeof edge.source === 'object' ? edge.source : layoutById.get(linkEndpoint(edge, 'source'));
-        const target = typeof edge.target === 'object' ? edge.target : layoutById.get(linkEndpoint(edge, 'target'));
-        const base = 1 / Math.max(1, Math.min(
-          source && source.degree || 1, target && target.degree || 1
-        ));
-        return semanticRelationshipSpring(edge, base);
-      });
+      if (link && link.distance) link.distance(edge => semanticRelationshipDistance(edge, s.link, (PRESETS[mode] || PRESETS.compact).link));
+      if (link && link.strength) link.strength(edge => relationshipSpring(edge, layoutById));
       if (fg.d3VelocityDecay) fg.d3VelocityDecay(large ? 0.45 : 0.38);
       if (typeof d3 === 'undefined') {
         installVelocityGuard();
@@ -1952,7 +2025,7 @@
       const focus = hoverSet && hoverSet.size > 1, neighbor = focus && hoverSet.has(node.id), dim = focus && !neighbor;
       let r = nodePaintRadius(node);
       const col = node.color;
-      ctx.globalAlpha = (node.ghost ? 0.22 : (dim ? 0.12 : 1));
+      ctx.globalAlpha = (node.ghost ? 0.22 : (dim ? 0.12 : 1)) * nodeOpacity(node.id);
       if (node.ghost) {
         ctx.lineWidth = 1.1 / scale;
         ctx.strokeStyle = col;
@@ -2051,13 +2124,18 @@
 
     function paintNodeLabel(node, ctx, scale) {
       if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
+      const opacity = nodeOpacity(node.id);
+      if (!opacity) return;
       const focus = hoverSet && hoverSet.size > 1, neighbor = focus && hoverSet.has(node.id);
       const r = node.radius;
-      const showLabel = (state.settings.labels && labelIds.has(node.id)) || node.id === hilite || neighbor;
+      const showLabel = (state.settings.labels && labelRanks.has(node.id)) || node.id === hilite || neighbor;
       if (showLabel && scale > 0.35) {
         pendingLabels.push({
           x: node.x + r + 1.6, y: node.y, r, text: nodeName(node),
-          isHilite: node.id === hilite, scale,
+          isHilite: node.id === hilite,
+          opacity,
+          rank: labelRanks.get(node.id) ?? Infinity,
+          isKnowledge: ['thinkgraph', 'knowgraph', 'joined', 'engraphis'].includes(node.authority),
         });
       }
       ctx.globalAlpha = 1;
@@ -2277,14 +2355,14 @@
       });
       if (state.settings.labels) {
         const labelCap = Math.max(1, Math.round(Number(state.settings.labelDensity) || 40));
-        labelIds = new Set(data.nodes
+        labelRanks = new Map(data.nodes
           .filter(n => !n.cluster && !n.ghost)
           .sort((a, b) => (b.degree || 0) - (a.degree || 0)
             || (b.betweenness || 0) - (a.betweenness || 0)
             || String(a.id).localeCompare(String(b.id)))
           .slice(0, labelCap)
-          .map(n => n.id));
-      } else labelIds = new Set();
+          .map((n, rank) => [n.id, rank]));
+      } else labelRanks = new Map();
       applyChrome();
 
       if (!reused) {
@@ -2295,6 +2373,7 @@
         else if (!preservePositions) clearPinnedPositions(data);
 
         fg.graphData(data);
+        updateZoomFloor(fg.getGraphBbox());
         seeded = data;
       } else if (staticFullLayout && fullLayoutDirty) {
         pinFullGraphLayout(data);
@@ -2423,6 +2502,8 @@
 
     fg.backgroundColor('rgba(0,0,0,0)').nodeRelSize(1)
       .enableNodeDrag(false).autoPauseRedraw(true).linkHoverPrecision(12)
+      .nodeVisibility(node => nodeOpacity(node.id) > 0)
+      .linkVisibility(link => linkOpacity(link.id) > 0)
       /* force-graph's default `nodeLabel`/`linkLabel` is the literal accessor "name", and its
          tooltip renders a string label with innerHTML. Node names here are entity labels
          extracted from ingested memories — untrusted input — so both accessors are set
@@ -2447,7 +2528,17 @@
         if (!batch.length) return;
         ctx.save();
         ctx.textBaseline = 'middle';
-        for (const label of batch) {
+        const size = Math.max(2, state.settings.font / scale);
+        const font = '500 ' + size + 'px system-ui, sans-serif';
+        ctx.font = font;
+        const entityLabels = fitEntityLabels(
+          batch.filter(label => label.isKnowledge),
+          (x, y) => fg.graph2ScreenCoords(x, y),
+          text => ctx.measureText(text).width * scale,
+          fg.width(), fg.height(), size * scale,
+        );
+        for (const label of [...batch.filter(label => !label.isKnowledge), ...entityLabels]) {
+          ctx.globalAlpha = label.opacity ?? 1;
           if (label.cluster) {
             ctx.font = '500 ' + Math.max(2.6, label.r * 0.4) + 'px system-ui, sans-serif';
             ctx.textAlign = 'center';
@@ -2455,8 +2546,7 @@
             ctx.fillText(label.text, label.x, label.y);
             ctx.textAlign = 'left';
           } else {
-            const size = Math.max(2, state.settings.font / scale);
-            ctx.font = '500 ' + size + 'px system-ui, sans-serif';
+            ctx.font = font;
             ctx.textAlign = 'left';
             ctx.fillStyle = 'rgba(0,0,0,.5)';
             ctx.fillText(label.text, label.x + 0.3, label.y + 0.3);
@@ -2478,10 +2568,10 @@
         const s = linkEndpoint(l, 'source'), t = linkEndpoint(l, 'target');
         const active = !focus || s === hilite || t === hilite;
         const solarpunkColour = solarpunkLinkColour(l, active, focus);
-        if (solarpunkColour) return solarpunkColour;
-        if (l.suggested) return alpha('#ffffff', active ? 0.34 : 0.1);
-        if (l.ghost) return alpha(layerColor(l.layer), 0.12);
-        if (state.bridges && l.bridge) return alpha('#ff5c7a', active ? 0.95 : 0.5);
+        if (solarpunkColour) return dimLink(solarpunkColour, l);
+        if (l.suggested) return dimLink(alpha('#ffffff', active ? 0.34 : 0.1), l);
+        if (l.ghost) return dimLink(alpha(layerColor(l.layer), 0.12), l);
+        if (state.bridges && l.bridge) return dimLink(alpha('#ff5c7a', active ? 0.95 : 0.5), l);
         /* The reference boards use one coherent lighting system per visual style. Relation
            layers still affect behaviour and particles, but should not turn Galaxy green or
            Solar pink simply because the source relation has that semantic layer. */
@@ -2490,7 +2580,7 @@
         else if (state.styleName === 'solar') base = l.layer === 'causal' ? '#ffc06d' : '#ef913e';
         else if (state.styleName === 'cyber') base = l.layer === 'causal' ? '#ec71d2' : '#6edce6';
         else if (state.styleName === 'classic') base = l.layer === 'causal' ? '#b9c8da' : '#86c7d1';
-        return active ? alpha(base, focus ? 0.85 : 0.4) : alpha(base, 0.06);
+        return dimLink(active ? alpha(base, focus ? 0.85 : 0.4) : alpha(base, 0.06), l);
       })
       .linkLineDash(l => l.suggested ? [2, 2] : (l.ghost ? [1, 3]
         : l.layer === 'codegraph' && l.predicate === 'IMPORTS' ? [4, 3] : null))
@@ -2653,8 +2743,44 @@
       center: { ...fg.centerAt() }, zoom: fg.zoom(),
       positions: raw.nodes.map(({ id, x, y, vx, vy, fx, fy }) => ({ id, x, y, vx, vy, fx, fy }))
     });
-    api.setData = (data, restoredView) => {
+    api.setKnowledgePresentation = presentation => {
+      knowledgePresentation = presentation;
+      invalidate();
+    };
+    api.captureDepthScene = () => {
+      const { nodes, links } = fg.graphData();
+      const byId = new Map(nodes.map(node => [node.id, node]));
+      const settings = state.settings;
+      const width = state.settings.linkw || 1;
+      return {
+        nodes: nodes.map(node => ({ ...node })),
+        repel: settings.mode === 'communities' ? Math.max(10, settings.repel * 0.68) : settings.repel,
+        links: links.map(link => ({
+          ...link,
+          source: linkEndpoint(link, 'source'), target: linkEndpoint(link, 'target'),
+          visual_width: semanticRelationshipWidth(link, width) ?? 0.82 * width,
+          rest_length: semanticRelationshipDistance(link, settings.link, (PRESETS[settings.mode] || PRESETS.compact).link),
+          spring_strength: relationshipSpring(link, byId),
+        })),
+      };
+    };
+    api.setData = (data, restoredView, paintOnly = false) => {
       if (destroyed) return;
+      if (paintOnly && !restoredView) {
+        const nodes = new Map((data.nodes || []).map(node => [node.id, node]));
+        const links = new Map((data.links || data.edges || []).map(link => [link.id, link]));
+        for (const [records, byId] of [[raw.nodes, nodes], [raw.links, links]]) {
+          for (const record of records) {
+            const incoming = byId.get(record.id);
+            if (!incoming) continue;
+            for (const key of Object.keys(record)) if (key.startsWith('material_')) delete record[key];
+            for (const key of Object.keys(incoming)) if (key.startsWith('material_')) record[key] = incoming[key];
+          }
+        }
+        clearMaterialCache();
+        render(false, false);
+        return;
+      }
       const previousNodes = new Map((restoredView ? restoredView.positions : raw.nodes)
         .map(node => [node.id, node]));
       const preserveViewport = previousNodes.size > 0;
@@ -2948,7 +3074,7 @@
         })),
       };
     };
-    api.fit = () => { if (!destroyed) fg.zoomToFit(reduced() ? 0 : 500, 40); };
+    api.fit = () => { if (!destroyed) autoFit(reduced() ? 0 : 500, 40); };
     api.graphToScreen = (x, y) => {
       if (!fg.graph2ScreenCoords) return { x: Number(x) || 0, y: Number(y) || 0 };
       const point = fg.graph2ScreenCoords(Number(x) || 0, Number(y) || 0);
@@ -3137,6 +3263,7 @@
       physicsReheatPending = false;
       pendingRender = null;
       setActiveDragNode(null);
+      el.removeEventListener('wheel', softenTrackpadPinch, true);
       try {
         if (detachManualDrag) { detachManualDrag(); detachManualDrag = null; }
         if (api._ro) { api._ro.disconnect(); api._ro = null; }
@@ -3160,7 +3287,10 @@
     const measure = () => {
       if (destroyed) return;
       const w = el.clientWidth, h = el.clientHeight;
-      if (w > 0 && h > 0) fg.width(w).height(h);
+      if (w > 0 && h > 0) {
+        fg.width(w).height(h);
+        updateZoomFloor(fg.getGraphBbox());
+      }
     };
     measure();
     if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
@@ -3186,13 +3316,13 @@
        Nothing in the dashboard uses these; treat them as the engine's unit-test seam. */
     _internals: {
       esc, hexRgb, alpha, contrastOn, communities, betweenness, findBridges, maxOf,
-      createNodeClickArbiter,
+      createNodeClickArbiter, fitScale, softenTrackpadPinch,
       graphNodeRadius, explicitVisualSizeWeight, linearVisualNodeRadius,
       codeCategoryForce, sanitizeEvidenceMetrics, fallbackGravityMass,
       radiusFromGravityMass,
       communityKey, communityCenters,
       semanticRelationshipStrength, semanticRelationshipWidth,
-      semanticRelationshipDistance, semanticRelationshipSpring,
+      semanticRelationshipDistance, semanticRelationshipSpring, fitEntityLabels,
       turnHeatIntensity, preserveRefreshPosition,
       fallbackCommunityBridges, paintFlowArrow, solarpunkLinkColour,
       nodeName, linkEndpoint, asOfValue, materialRecipe, solarpunkMaterialRecipe, materialTier,

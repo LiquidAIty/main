@@ -4,12 +4,14 @@
 # Relationship: Exercises the actual installed Hermes request-only selection and compaction contracts in Hermes's managed Python runtime.
 """Run with Hermes's Python runtime; no provider calls or product data writes."""
 
+from contextlib import closing
 import copy
 import importlib.util
 import json
 import logging
 from pathlib import Path
 import tempfile
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -17,8 +19,11 @@ from unittest.mock import patch
 from agent.context_compressor import ContextCompressor
 from agent.conversation_loop import _apply_context_engine_selection
 from agent.conversation_compression import _commit_compaction
-from agent.session_persistence import _db_flush_row
 from hermes_state import SessionDB
+from hermes_cli.plugin_host_wire import decode, encode
+from persistence.conversation.messages import NewMessage, TranscriptRead
+from persistence.conversation.sessions import NewSession
+from persistence_assembly import open_persistence, open_persistence_reader, profile_scope
 
 spec = importlib.util.spec_from_file_location("graph_context_under_test", Path(__file__).parents[1] / "graph_context.py")
 module = importlib.util.module_from_spec(spec)
@@ -72,30 +77,29 @@ class GraphContextTests(unittest.TestCase):
         selected = self.engine.select_context(copy.deepcopy(history), conversation_messages=history, incoming_message=history[0])
         self.assertIn("Selected detail", json.dumps(selected))
         with tempfile.TemporaryDirectory(prefix="graph-context-proof-") as directory:
-            path = Path(directory) / "state.db"
-            db = SessionDB(db_path=path)
-            db.create_session(session_id="isolated", source="test")
-            agent = SimpleNamespace(session_id="isolated", _session_db=db, _persist_user_message_idx=0,
-                _persist_user_message_override=None, _active_session_turn_lease_holder=None,
-                context_compressor=self.engine, commit_memory_session=lambda _: None)
-            db.append_messages_batch("isolated", [_db_flush_row(agent, history[0], True)])
-            # The host compacts canonical messages, not select_context's request copy.
-            compressed = copy.deepcopy(history)
-            with patch("agent.conversation_compression._salvage_or_refuse_grown_transcript", return_value=(compressed, None)), \
-                 patch("agent.conversation_compression._held_watermark", return_value=None), \
-                 patch("agent.conversation_compression_archive.coverage_for_commit", return_value=(None, None)):
-                result = _commit_compaction(agent, history, compressed, in_place=True,
-                    lease=SimpleNamespace(watermark=None, holder=None), new_system_prompt="Existing instructions",
-                    system_message="Existing instructions", compressed_user_turn_outcome="already_present",
-                    messages_before_compression=copy.deepcopy(history), made_progress=True, attempt=SimpleNamespace(snapshot={}))
+            home = Path(directory)
+            with open_persistence(profile_scope(home=home)) as store:
+                store.sessions.create(NewSession(session_id="isolated", source="test"))
+                store.messages.append("isolated", NewMessage(role="user", content="Literal words"))
+                agent = SimpleNamespace(session_id="isolated", _session_db=store, persistence=store,
+                    _persist_user_message_idx=0, _active_session_turn_lease_holder=None,
+                    context_compressor=self.engine, commit_memory_session=lambda _: None)
+                # The host compacts canonical messages, not select_context's request copy.
+                compressed = copy.deepcopy(history)
+                with patch("agent.conversation_compression._salvage_or_refuse_grown_transcript", return_value=(compressed, None)), \
+                     patch("agent.conversation_compression._held_watermark", return_value=None), \
+                     patch("agent.conversation_compression_archive.coverage_for_commit", return_value=(None, None)):
+                    result = _commit_compaction(agent, history, compressed, in_place=True,
+                        lease=SimpleNamespace(watermark=None, holder=None), new_system_prompt="Existing instructions",
+                        system_message="Existing instructions", compressed_user_turn_outcome="already_present",
+                        messages_before_compression=copy.deepcopy(history), made_progress=True, attempt=SimpleNamespace(snapshot={}))
             self.assertTrue(result.session_commit_succeeded)
             self.assertNotIn("Selected detail", json.dumps(result.compressed))
-            db.close()
-            reopened = SessionDB(db_path=path, read_only=True)
-            rows = reopened.get_messages("isolated")
-            self.assertTrue(all(row["content"] == "Literal words" for row in rows))
-            self.assertTrue(all(not row.get("api_content") for row in rows))
-            reopened.close()
+            with open_persistence_reader(home) as reopened:
+                rows = [row.as_wire_row() for row in reopened.messages.read_transcript("isolated", TranscriptRead())]
+                self.assertTrue(rows)
+                self.assertTrue(all(row["content"] == "Literal words" for row in rows))
+                self.assertTrue(all(not row.get("api_content") for row in rows))
 
     def test_same_hermes_compactor_and_threshold_policy(self):
         from agent.agent_init import _build_context_engine, _parse_compression_config
@@ -109,6 +113,30 @@ class GraphContextTests(unittest.TestCase):
             self.assertEqual(getattr(self.engine, field), getattr(baseline, field), field)
         self.assertIs(type(self.engine).compress, ContextCompressor.compress)
         self.assertIs(type(self.engine).should_compress, ContextCompressor.should_compress)
+
+    def test_hosted_session_binding_and_compression_continuation(self):
+        with tempfile.TemporaryDirectory(prefix="graph-context-binding-") as directory:
+            home = Path(directory)
+            with closing(SessionDB(db_path=home / "state.db")) as db, open_persistence(profile_scope(home=home)) as store:
+                hosted = decode(encode({"session_db": db, "persistence": store}))
+                self.engine.bind_session_state(session_id="parent", **hosted)
+                self.assertIsNone(self.engine.get_active_compression_failure_cooldown())
+                self.engine.on_session_start(
+                    "child", boundary_reason="compression", old_session_id="parent", **hosted,
+                )
+                self.assertEqual(self.engine._session_id, "child")
+                self.assertIsNone(self.engine.get_active_compression_failure_cooldown())
+
+    def test_local_binding_retains_native_storage_across_session_start(self):
+        with tempfile.TemporaryDirectory(prefix="graph-context-binding-") as directory:
+            home = Path(directory)
+            with closing(SessionDB(db_path=home / "state.db")) as db, open_persistence(profile_scope(home=home)) as store:
+                db.create_session(session_id="local", source="test")
+                store.messages.record_compression_cooldown("local", time.time() + 60, "test cooldown")
+                self.engine.bind_session_state(db, "local", persistence=store)
+                self.engine.on_session_start("local")
+                self.assertEqual(self.engine.get_active_compression_failure_cooldown(refresh=True)["error"],
+                                 "test cooldown")
 
     def test_next_turn_reads_new_view_and_closed_node_has_no_details(self):
         incoming = {"role": "user", "content": "First"}

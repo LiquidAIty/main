@@ -50,8 +50,8 @@ const EXPECTED_PROMPT_CONTRACTS = [
     asset: 'main.md',
     templateId: 'prompt_main_chat',
     cardId: 'card_main_chat',
-    bytes: 8679,
-    sha256: '6645d23e30d05d1cd4e230d9d003d55d534274c6e1be93467b274630fbddc19a',
+    bytes: 9290,
+    sha256: '5b5d1a8b41592135d4852721d99970c707b919004b5072c672b70e049409b32b',
   },
   {
     asset: 'builder.md',

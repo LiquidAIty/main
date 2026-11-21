@@ -130,6 +130,13 @@ def _attach_entity_knows(
         if know is None:
             continue
         entity_properties = nodes[entity_id].setdefault("properties", {})
+        supporting_ids = entity_properties.setdefault("supportingRecordIds", [])
+        if episode_id in supporting_ids:
+            continue
+        supporting_ids.append(episode_id)
+        entity_properties.setdefault("supportingRecords", []).append({
+            "id": episode_id, "authority": "knowgraph", "acquiredAt": properties.get("created_at"),
+        })
         entity_properties["attachedWordCount"] = int(
             entity_properties.get("attachedWordCount") or 0
         ) + know_word_count(know)

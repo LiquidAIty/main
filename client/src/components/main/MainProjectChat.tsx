@@ -433,8 +433,20 @@ function renderChatMarkdown(
   entityMatcher: CanonicalEntityMatcher | null | undefined,
   onEntityFocus: ((target: CanonicalEntityFocusTarget) => void) | undefined,
 ): ReactNode[] {
-  const lines = text.split('\n');
-  return lines.flatMap((rawLine, index) => {
+  const lines = text.split(/\r?\n/);
+  const rendered: ReactNode[] = [];
+  for (let index = 0; index < lines.length; index++) {
+    const rawLine = lines[index];
+    const fence = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(rawLine);
+    if (fence && (fence[1][0] !== '`' || !fence[2].includes('`'))) {
+      const start = index;
+      const closing = new RegExp(`^ {0,3}${fence[1][0]}{${fence[1].length},}[ \\t]*$`);
+      while (++index < lines.length && !closing.test(lines[index])) { /* literal block content */ }
+      rendered.push(<pre key={`code:${start}`} style={{ margin: '4px 0', maxWidth: '100%', overflowX: 'auto' }}>
+        <code>{lines.slice(start + 1, index).join('\n')}</code>
+      </pre>);
+      continue;
+    }
     const heading = /^(#{1,6})\s+(.+)$/.exec(rawLine);
     const bullet = /^\s*[-*]\s+(.+)$/.exec(rawLine);
     const content = heading?.[2] ?? bullet?.[1] ?? rawLine;
@@ -446,8 +458,10 @@ function renderChatMarkdown(
       : bullet
         ? <span key={`line:${index}:bullet`}><span aria-hidden="true">• </span>{inline}</span>
         : <Fragment key={`line:${index}:plain`}>{inline}</Fragment>;
-    return index < lines.length - 1 ? [line, <br key={`line:${index}:break`} />] : [line];
-  });
+    rendered.push(line);
+    if (index < lines.length - 1) rendered.push(<br key={`line:${index}:break`} />);
+  }
+  return rendered;
 }
 
 function MainProjectChatMessageBubble({

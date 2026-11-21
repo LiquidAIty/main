@@ -152,9 +152,10 @@ tools and writers.
 
 ### ThinkGraph completed-turn intake
 
-Hermes's `post_llm_call` plugin hook supplies a completed User/Main pair. The hook captures the exact
-profile/session context, then the Hermes plugin host uses `ctx.spawn_task` plus `asyncio.to_thread`;
-Main returns without waiting. Main does not supervise, invoke, steer, approve, or settle the work.
+Hermes supplies the canonical Main submission marker at `pre_llm_call`, the literal pair at
+`post_llm_call`, and the outcome at `on_session_end`. The plugin correlates the same session and turn
+and dispatches only a successful human submission. Main returns without waiting and does not supervise
+or settle the work. Private deliveries and machine completion notices do not enter automatic intake.
 
 The completed-turn hook passes the exact User/Main exchange to Python rails. Automatic delivery sends
 that pair and its source reference to the saved ThinkGraph profile, which writes through

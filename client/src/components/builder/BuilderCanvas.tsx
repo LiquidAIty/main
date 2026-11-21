@@ -7,6 +7,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import {
   ConnectionMode,
   Controls,
+  ControlButton,
   ReactFlow,
   addEdge,
   applyEdgeChanges,
@@ -503,6 +504,7 @@ export default function BuilderCanvas({
   activeEdgeIds = [],
   inspectMode = false,
   focusZone = null,
+  presentationViewportKey,
 }: {
   document: DeckDocument;
   setDocument: Dispatch<SetStateAction<DeckDocument>>;
@@ -519,6 +521,7 @@ export default function BuilderCanvas({
   // Camera focus zone from the left rail (camera-only): pan/zoom to fit the
   // agent/bus nodes. Never hides any node.
   focusZone?: { zone: 'agents'; nonce: number } | null;
+  presentationViewportKey?: string;
 }) {
   const activeCardIdSet = useMemo(() => new Set(activeCardIds), [activeCardIds]);
   const activeEdgeIdSet = useMemo(() => new Set(activeEdgeIds), [activeEdgeIds]);
@@ -579,39 +582,30 @@ export default function BuilderCanvas({
     latestFlowEdgesRef.current = edges;
   }, [edges]);
 
-  // Left-rail camera: pan/zoom to fit the agent/bus nodes on the scene.
-  useEffect(() => {
-    if (!reactFlowInstance || !focusZone) return;
-    const frame = window.requestAnimationFrame(() => {
-      reactFlowInstance.fitView({ duration: 500, padding: 0.2 });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [focusZone, reactFlowInstance]);
-
-  useEffect(() => {
+  const restoreLanding = useCallback((fitCore = true) => {
     if (!reactFlowInstance) return;
-    if (flowNodes.length === 0) return;
-    if (initialViewportAppliedRef.current) return;
-    initialViewportAppliedRef.current = true;
     const landingViewport = buildPresentationLandingViewport(
-      document,
+      latestDocumentRef.current,
       canvasRef.current,
       GRAPH_WORKSPACE.landingBaselineZoom,
     );
+    if (landingViewport) void reactFlowInstance.setViewport(landingViewport, { duration: 0 });
+    else if (fitCore) fitBuilderCanvasView(reactFlowInstance);
+  }, [reactFlowInstance]);
+
+  const hasCards = flowNodes.length > 0;
+  useEffect(() => {
+    if (!reactFlowInstance || !hasCards) return;
     const frame = window.requestAnimationFrame(() => {
-      if (landingViewport) {
-        reactFlowInstance.setViewport(landingViewport, { duration: 0 });
-      } else {
-        // Core Projects deliberately have no workbench Card. Fit their saved
-        // Cards and rails instead of leaving negative seed coordinates outside
-        // the visible canvas until the user discovers the Fit View control.
-        fitBuilderCanvasView(reactFlowInstance);
-      }
+      restoreLanding(!initialViewportAppliedRef.current);
+      initialViewportAppliedRef.current = true;
     });
-    return () => {
-      window.cancelAnimationFrame(frame);
-    };
-  }, [document, flowNodes.length, reactFlowInstance]);
+    return () => window.cancelAnimationFrame(frame);
+  }, [hasCards, presentationViewportKey, reactFlowInstance, restoreLanding]);
+
+  useEffect(() => {
+    if (focusZone) restoreLanding();
+  }, [focusZone, restoreLanding]);
 
   const isPlainConnectionAllowed = (
     connection: Pick<Connection, 'source' | 'sourceHandle' | 'target' | 'targetHandle'>,
@@ -1004,7 +998,11 @@ export default function BuilderCanvas({
         }}
       >
         <GraphPaperBackground viewport={paperViewport} />
-        <Controls position="bottom-right" showInteractive={false} />
+        <Controls position="bottom-right" showInteractive={false} showFitView={false}>
+          <ControlButton aria-label="Fit View" title="Fit View" onClick={() => restoreLanding()}>
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" d="M6 2H2v4m8-4h4v4M2 10v4h4m8-4v4h-4" /></svg>
+          </ControlButton>
+        </Controls>
       </ReactFlow>
     </div>
   );

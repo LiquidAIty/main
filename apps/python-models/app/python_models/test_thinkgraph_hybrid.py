@@ -623,10 +623,12 @@ def test_one_pair_writes_one_think_and_only_jev_edge(
 ) -> None:
     completed = _completed()
     detail = "Technical Relationship reasoning remains available under More."
+    output = _structured_output(detail=detail)
+    output["facts"][0]["relations"][0]["closeness"] = 0.5
     settled = _settle(
         engraphis_service,
         monkeypatch,
-        payload=_settle_payload(completed, output=_structured_output(detail=detail)),
+        payload=_settle_payload(completed, output=output),
     )
 
     assert settled["intakeOperation"] == "add"
@@ -703,6 +705,9 @@ def test_one_pair_writes_one_think_and_only_jev_edge(
     assert edge.relation == "USES"
     assert edge.relation != think["relationships"][0]["relation"]
     assert edge.weight == pytest.approx(0.76)
+    assert edge.provenance["llm_closeness"] == 0.5
+    assert edge.provenance["combined_relationship_weight"] == pytest.approx(2 * 0.5 * 0.76 / 1.26)
+    assert edge.provenance["relationship_weight_version"] == "harmonic.v1"
     assert settled["relationships"][0]["choice_options"] == list(
         SHARED_JEV_RELATIONSHIPS
     )

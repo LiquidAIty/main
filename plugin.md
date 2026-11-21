@@ -216,16 +216,12 @@ bookkeeping remains. Engraphis, Graphiti, and CBM remain the deeper pointer-foll
 
 ## Completed Main turn to ThinkGraph
 
-The application does not poll Hermes history or accept caller-supplied chat copies. Hermes's
-`on_session_end` hook observes a successful, non-interrupted Main turn. It captures the exact Main
-profile, Hermes session, and validated loopback Python-rails origin, then the Hermes plugin host
-schedules blocking work with documented `ctx.spawn_task` plus `asyncio.to_thread`. Main can finish
-immediately. Hermes—not Main—owns background-task supervision and unload cancellation.
-
-At the session-end boundary the plugin captures the exact User/Main `state.db` row IDs. The task resolves
-authenticated Project context through MCP; Python rails reads only those two rows and refuses an already
-settled pair; the registered Hermes auxiliary ThinkGraph model performs structured extraction; Engraphis
-settlement records the pair outcome and stores zero or more Thinks.
+The plugin correlates the current user submission marker, exact User/Main pair, and successful
+terminal outcome through Hermes's native pre-response, post-response, and session-end hooks.
+Hermes's plugin host schedules the qualified pair through `ctx.spawn_task` and the existing
+loopback Python-rails endpoint. The saved ThinkGraph Card uses the existing Engraphis write tool.
+Coordination-only exchanges can produce zero Thinks. The write path excludes exact saved Card
+identities from Think owners and relationship targets.
 Main cannot start, stop, steer, approve, choose candidates for, or settle this work. Its completed turn
 is only the observed source event.
 
@@ -247,7 +243,7 @@ captured by Hermes and returned through the completion path; the recipient need 
 another `message_agent`. The sender can finish its foreground turn and receive the later outcome. Keep
 failures visible, avoid resending unknown deliveries, and retain `process_complete`. LiquidAIty supplies
 the saved wire-derived roster; it does not replace delivery, sessions, reply identity or completion.
-See the [official versioned Bot Mode guide](https://github.com/NousResearch/hermes-agent/blob/v0.23.0/website/docs/user-guide/bot-mode.md)
+See the [official versioned Bot Mode guide](https://github.com/NousResearch/hermes-agent/blob/v0.23.3/website/docs/user-guide/bot-mode.md)
 and local `HermesLatest/tools/bot_mode_dm.py` / `tools/bot_mode_probe.py`.
 
 **MCP configuration and authority:** the receiving Bot's profile selects its configured `mcp_servers`,
@@ -256,7 +252,7 @@ and configured authentication. The server's own authorization remains authoritat
 roster does not grant another Card's tools. LiquidAIty's MCP host still checks the saved owner, Project,
 profile and exact grants. An empty saved grant does not authorize broader access. Do not add a second
 toolset alias or a client-generated credential scheme to make an unavailable tool appear available.
-See the [official MCP configuration reference](https://github.com/NousResearch/hermes-agent/blob/v0.23.0/website/docs/reference/mcp-config-reference.md).
+See the [official MCP configuration reference](https://github.com/NousResearch/hermes-agent/blob/v0.23.3/website/docs/reference/mcp-config-reference.md).
 
 **Discovery and execution:** Hermes connects, obtains the server's tool schemas, applies exposure
 filters, registers the tools and dispatches actual calls. Use the names returned by the installed
@@ -264,7 +260,7 @@ runtime rather than guessing a prefix. Server tool-list-change notifications and
 configuration/reconnect mechanisms handle supported changes. Explicit `/reload-mcp` is a real reload,
 not a cheap availability query or a workspace-open requirement. It may invalidate prompt caches.
 Never call it once per Card just to load the canvas.
-See the [official MCP guide](https://github.com/NousResearch/hermes-agent/blob/v0.23.0/website/docs/user-guide/features/mcp.md)
+See the [official MCP guide](https://github.com/NousResearch/hermes-agent/blob/v0.23.3/website/docs/user-guide/features/mcp.md)
 and local `HermesLatest/tools/mcp_tool_discovery.py`, `mcp_tool_agent.py`,
 `mcp_tool_lifecycle.py`, and `tui_gateway/methods_tools.py`.
 
@@ -273,7 +269,7 @@ being eagerly placed in the initial model tool array. Hermes supplies `tool_sear
 and `tool_call`; execution still reaches the real registered tool with its normal checks. A missing
 eager schema is not proof of a broken MCP connection. Inspect the saved grants, actual deferred catalog,
 description and call result before changing anything.
-See the [official Tool Search guide](https://github.com/NousResearch/hermes-agent/blob/v0.23.0/website/docs/user-guide/features/tool-search.md).
+See the [official Tool Search guide](https://github.com/NousResearch/hermes-agent/blob/v0.23.3/website/docs/user-guide/features/tool-search.md).
 
 **Internal connection and profile permissions are separate:** the Project stack shares one signed
 owner/Project/deck credential through Hermes's supported managed environment. No credential contains
@@ -306,8 +302,10 @@ connector metadata are separate proof tiers.
 
 ## Memory
 
-Every retained Card profile selects Holographic. Built-in Markdown memory, user-profile Markdown,
-background review, curator behavior, and automatic skill creation are disabled for launch MVP.
+New Card profiles default to Holographic with built-in Markdown memory and automatic review disabled.
+Each saved profile owns its memory and learning settings. In the Trading Project, Trader and Learner
+use built-in Hermes memory, and Quant uses Holographic. Hermes serves the learning graph for the
+selected profile. Its on-demand review operates within that profile's session and tool grants.
 Holographic's per-profile SQLite memory remains independent of Project graphs.
 
 ```text

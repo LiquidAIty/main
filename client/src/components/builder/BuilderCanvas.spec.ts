@@ -320,7 +320,8 @@ describe('BuilderCanvas runtime-truth helpers', () => {
       getBoundingClientRect: () => ({ left: 484, top: 0, right: 1600, bottom: 900, width: 1116, height: 900 }),
     };
     const canvasElement = {
-      closest: (selector: string) => (selector === '[data-testid="workspace-canvas-region"]' ? canvasRegion : null),
+      closest: (selector: string) => (selector === '[data-testid="workspace-companion-clip"]' ? canvasRegion : null),
+      getBoundingClientRect: () => ({left: 384}),
     };
 
     const documentModel: DeckDocument = {
@@ -352,7 +353,7 @@ describe('BuilderCanvas runtime-truth helpers', () => {
     expect(
       buildPresentationLandingViewport(documentModel, canvasElement as HTMLDivElement, 1),
     ).toEqual({
-      x: -163,
+      x: -63,
       y: -48,
       zoom: 1,
     });

@@ -1,7 +1,7 @@
 """Contract proof for the plugin's retained hooks and removed context injection."""
 
 # Entity: Hermes Plugin
-# Relationship: Verifies automatic map injection is absent for all four Cards while Main's post-turn ThinkGraph hook stays intact.
+# Relationship: Verifies Main's authenticated human-turn extraction hooks and preservation of the request-only map boundary.
 
 from __future__ import annotations
 
@@ -51,10 +51,10 @@ def test_graph_map_injection_is_absent_for_all_four_profiles():
     for profile in ("main", "builder", "thinkgraph", "knowgraph"):
         context = Context(profile)
         plugin.register(context)
-        assert set(context.hooks) == {"post_llm_call"}
+        assert set(context.hooks) == ({"pre_llm_call", "post_llm_call", "on_session_end"} if profile == "main" else set())
         assert set(context.tools) == {"card_python", "taskgraph_start"}
     manifest = yaml.safe_load(Path(plugin.__file__).with_name("plugin.yaml").read_text(encoding="utf-8"))
-    assert manifest["provides_hooks"] == ["post_llm_call"]
+    assert manifest["provides_hooks"] == ["pre_llm_call", "post_llm_call", "on_session_end"]
 
 
 def test_post_llm_hook_schedules_only_its_supplied_pair_without_database_reads(monkeypatch):
@@ -84,13 +84,17 @@ def test_post_llm_hook_schedules_only_its_supplied_pair_without_database_reads(m
 
     context = Context()
     plugin.register(context)
-    assert set(hooks) == {"post_llm_call"}
+    assert set(hooks) == {"pre_llm_call", "post_llm_call", "on_session_end"}
     assert not hasattr(plugin, "_completed_pair_row_ids")
     monkeypatch.setattr(plugin, "_post_json",
                         lambda origin, path, payload, **kwargs: calls.append((path, payload)) or {"ok": True})
+    user_row = {"role": "user", "display_metadata": {"submission_id": "native-submission"}}
+    hooks["pre_llm_call"](session_id="session-one", turn_id="turn-one", conversation_history=[user_row])
     hooks["post_llm_call"](session_id="session-one", turn_id="turn-one",
         user_message="  Forecast versus backtest?\n", assistant_response="Exact final answer.",
         conversation_history=[{"role": "user", "content": "Never select this unrelated question."}])
+    assert not scheduled
+    hooks["on_session_end"](session_id="session-one", turn_id="turn-one", completed=True)
     assert len(scheduled) == 1
     assert calls == []  # The callback does not wait for extraction or transport.
     assert scheduled[0][0] == "liquidaity-thinkgraph:turn-one"
@@ -103,12 +107,38 @@ def test_post_llm_hook_schedules_only_its_supplied_pair_without_database_reads(m
     assert payload["sessionId"] == "session-one"
     assert payload["projectId"] == "project-one"
     assert "userRowIds" not in payload and "assistantRowId" not in payload
-    hooks["post_llm_call"](session_id="session-one", turn_id="turn-two",
-                          user_message="Question", assistant_response="")
-    context.profile_name = "thinkgraph"
-    hooks["post_llm_call"](session_id="child", turn_id="child-turn",
-                          user_message="Question", assistant_response="Answer")
+    for index, (row, flags) in enumerate((
+        ({**user_row, "display_kind": "process_complete"}, {"completed": True}),
+        ({**user_row, "display_kind": "internal_notification"}, {"completed": True}),
+        ({"role": "user"}, {"completed": True}),
+        (user_row, {"completed": True, "failed": True}),
+        (user_row, {"completed": True, "interrupted": True}),
+        (user_row, {"completed": False}),
+    )):
+        key = f"excluded-{index}"
+        hooks["pre_llm_call"](session_id="session-one", turn_id=key,
+                             conversation_history=[user_row, row])
+        hooks["post_llm_call"](session_id="session-one", turn_id=key,
+                              user_message="Question", assistant_response="Answer")
+        hooks["on_session_end"](session_id="session-one", turn_id=key, **flags)
     assert len(scheduled) == 1
+
+
+def test_think_entities_exclude_saved_card_owners_and_targets(monkeypatch):
+    from app.python_models import engraphis_operations, saved_cards
+    import pytest
+
+    monkeypatch.setattr(saved_cards, "load_deck", lambda *_args: {"deck": {"nodes": [
+        {"id": "card_knowgraph", "title": "KnowGraph", "runtime": {"kind": "hermes", "profile": "knowgraph"}},
+    ]}})
+    for item in (
+        {"entity_name": "KnowGraph"},
+        {"entity_name": "Space equities", "relationships": [{"target": "@KnowGraph"}]},
+        {"entity_name": "Trading", "entity_id": "card_knowgraph"},
+    ):
+        with pytest.raises(ValueError, match="thinkgraph_entity_is_saved_card"):
+            engraphis_operations._reject_card_entities("project-one", [item])
+    engraphis_operations._reject_card_entities("project-one", [{"entity_name": "KnowGraph citations"}])
 
 
 def test_automatic_thinkgraph_requires_saved_wire(monkeypatch):

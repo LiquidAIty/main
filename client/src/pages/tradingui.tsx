@@ -232,7 +232,8 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const showPortfolio = () => { setView('portfolio'); setChartOpen(false); setSelectedJobId(null); };
   const forecastSurface = projectId && forecastCard ? <KronosForecastPanel key={`${projectId}:${deckId}:${forecastCard.id}`}
     projectId={projectId} deckId={deckId} cardId={forecastCard.id} setupCardId={cardId}
-    operational={workspace==='trading'} symbol={market.symbol} timeframe={market.timeframe}
+    backtestEnabled={forecastCard.runtimeOptions?.tools?.includes('trading.backtest') === true}
+    symbol={market.symbol} timeframe={market.timeframe}
     marketPending={symbolDraft.trim().toUpperCase() !== market.symbol}
     restoreMarket={(ticker,frame)=>{setSymbolDraft(ticker);setMarket({symbol:ticker,timeframe:frame as ChartTimeframe});}}
     marketControls={<form className="forecast-market-controls" onSubmit={event => { event.preventDefault(); applyForecastMarket(); }}>

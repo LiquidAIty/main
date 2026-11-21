@@ -47,6 +47,20 @@ def _think_word_count(item: dict[str, Any]) -> int:
     return _text_word_count(item.get("summary") or item.get("content")) + _text_word_count(detail)
 
 
+def _think_support_time(item: dict[str, Any]) -> dict[str, Any]:
+    metadata = item.get("metadata") or {}
+    origin = metadata.get("thinkgraph_origin") or {}
+    pair = origin.get("source_pair") or {}
+    return {
+        "id": item["id"], "authority": "thinkgraph", "acquiredAt": item.get("ingestedAt"),
+        **({"source": {
+            "sessionId": pair["hermesSessionId"], "userHash": pair["user_sha256"], "replyHash": pair["main_sha256"],
+        }} if all(isinstance(pair.get(key), str) and pair[key] for key in (
+            "hermesSessionId", "user_sha256", "main_sha256",
+        )) else {}),
+    }
+
+
 def _projection_entity_directory(project: str) -> dict[str, Any] | None:
     """Attach one current cross-authority identity snapshot when both owners read."""
 
@@ -123,6 +137,8 @@ def _bounded_entity_nodes(
                     _think_word_count(item)
                     for item in evidence
                 ),
+                "supportingRecordIds": [item["id"] for item in evidence],
+                "supportingRecords": [_think_support_time(item) for item in evidence],
             },
         })
     return nodes, think_limit_hit
@@ -145,6 +161,7 @@ def _bounded_entity_edges(
         if strength is not None:
             label = f"{relation} · {strength:.2f}".replace(" 0.", " .")
         jev = {
+            "winner": relation,
             "distribution": deepcopy(engraphis_relationship.get("distribution") or {}),
             "label_confidence": engraphis_relationship.get("label_confidence"),
             "relationship_strength": strength,
@@ -162,6 +179,9 @@ def _bounded_entity_edges(
                 "relationship_strength": strength,
                 "label_confidence": engraphis_relationship.get("label_confidence"),
                 "jev": jev,
+                **{key: engraphis_relationship[key] for key in (
+                    "llm_closeness", "combined_relationship_weight", "relationship_weight_version",
+                ) if key in engraphis_relationship},
             },
         }
         if strength is not None:
@@ -271,6 +291,12 @@ def _apply_jev_scene_presentation(
     semantic_mass = {node["id"]: 0.0 for node in scene["nodes"]}
     for edge in scene["edges"]:
         edge_ids = edge.get("underlying_edge_ids") or [edge.get("id")]
+        acquired = [
+            engraphis_edges[edge_id].ingested_at for edge_id in edge_ids
+            if edge_id in engraphis_edges and getattr(engraphis_edges[edge_id], "ingested_at", None) is not None
+        ]
+        if acquired:
+            edge["acquiredAt"] = min(acquired)
         jev_edges = [
             engraphis_edges[edge_id]
             for edge_id in edge_ids
@@ -301,6 +327,9 @@ def _apply_jev_scene_presentation(
             "spring_strength": 0.035 + (0.17 * strength),
             "rest_length": max(14.0, min(34.0, 26.0 - (12.0 * strength))),
             "jev": jev,
+            **{key: chosen.provenance[key] for key in (
+                "llm_closeness", "combined_relationship_weight", "relationship_weight_version",
+            ) if key in chosen.provenance},
         })
         if edge.get("source") in semantic_mass:
             semantic_mass[edge["source"]] += strength
@@ -401,6 +430,7 @@ def _project_scene_nodes(
             if memory_id in supporting
         ]
         evidence = all_evidence[:2]
+        retained = [item for item in all_evidence if not item.get("validTo") and not item.get("expiredAt")]
         nodes.append({
             **node,
             "canonicalId": node["id"],
@@ -423,6 +453,8 @@ def _project_scene_nodes(
                 "attachedWordCount": sum(
                     _think_word_count(item) for item in all_evidence
                 ),
+                "supportingRecordIds": [item["id"] for item in retained],
+                "supportingRecords": [_think_support_time(item) for item in retained],
             },
         })
     return nodes
@@ -439,10 +471,14 @@ def _project_scene_edges(
         "properties": {
             **edge.get("properties", {}),
             "layer": edge.get("layer"),
+            "acquiredAt": edge.get("acquiredAt"),
             "strength": edge.get("strength"),
             "relationship_strength": edge.get("relationship_strength"),
             "label_confidence": edge.get("label_confidence"),
             "jev": edge.get("jev"),
+            **{key: edge[key] for key in (
+                "llm_closeness", "combined_relationship_weight", "relationship_weight_version",
+            ) if key in edge},
             "directed": edge.get("directed", True),
             "evidence": [
                 supporting[memory_id]

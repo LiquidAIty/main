@@ -1395,6 +1395,8 @@ class Graphiti:
                 target_node_uuid=named_targets[key].uuid,
                 name='RELATED_TO', fact=relationship.fact, group_id=group_id,
                 created_at=now, valid_at=reference_time,
+                attributes=({'llm_closeness': relationship.closeness}
+                            if relationship.closeness is not None else {}),
             )
             await edge.generate_embedding(clients.embedder)
             edges.append(edge)

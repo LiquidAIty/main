@@ -90,6 +90,15 @@ def test_blue_roster_is_the_complete_assignment_ceiling(magnetic_board):
                 creator_task_id=root.id,
             )
 
+        from hermes_cli.kanban_db_default_assignee import apply_default_assignee
+
+        with kb.write_txn(conn):
+            conn.execute("UPDATE tasks SET assignee = NULL WHERE id = ?", (child,))
+        assert not apply_default_assignee(conn, child, "worker-c", dry_run=False)
+        assert kb.get_task(conn, child).assignee is None
+        assert apply_default_assignee(conn, child, "worker-a", dry_run=False)
+        assert kb.get_task(conn, child).assignee == "worker-a"
+
 
 def test_missing_or_duplicate_blue_workers_fail_before_root_creation(magnetic_board):
     from hermes_cli.kanban_magnetic import create_magnetic_root

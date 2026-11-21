@@ -264,6 +264,24 @@ async def invoke_tool(project: str, name: str, arguments: dict) -> dict:
     return await asyncio.to_thread(_invoke_tool_sync, project, name, arguments)
 
 
+def _reject_card_entities(project: str, thinks: list[dict]) -> None:
+    """Keep exact saved Hermes identities out of Think owners and relationship targets."""
+    from .saved_cards import load_deck
+
+    cards = load_deck(project, "deck_builder")["deck"].get("nodes", [])
+    identities = {
+        str(value).strip().casefold()
+        for card in cards if (card.get("runtime") or {}).get("kind") == "hermes"
+        for value in (card.get("id"), card.get("title"), card["runtime"].get("profile"))
+        if value
+    }
+    for think in thinks:
+        names = [think.get("entity_name"), think.get("entity_id")]
+        names.extend(relationship.get("target") for relationship in think.get("relationships") or [])
+        if any(str(name or "").strip().removeprefix("@").casefold() in identities for name in names):
+            raise ValueError("thinkgraph_entity_is_saved_card")
+
+
 def _invoke_tool_sync(project: str, name: str, arguments: dict) -> dict:
     # MCP dispatches synchronous handlers on another worker. Holding SERVICE_LOCK
     # here deadlocks a handler that resolves its source pair through get_service.
@@ -281,6 +299,7 @@ async def _invoke_tool(project: str, name: str, arguments: dict) -> dict:
     server, tool = catalog[name]
     arguments = dict(arguments)
     if name == "engraphis_add_thinks" and "thinks" in arguments:
+        _reject_card_entities(project, arguments["thinks"])
         # Foreign-provider and joined canvas references are not Engraphis IDs.
         # Keep the authored subject name; Engraphis owns exact-name reuse/creation.
         arguments["thinks"] = [

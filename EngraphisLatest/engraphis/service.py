@@ -2512,6 +2512,8 @@ class MemoryService:
                 "source": entity_name,
                 "target": _clean_text(item["target"], field="target", max_chars=MAX_NAME_CHARS),
                 "relation": _clean_text(item["relation"], field="relation", max_chars=MAX_CONTENT_CHARS),
+                **({"closeness": item["closeness"]}
+                   if type(item.get("closeness")) in (int, float) and 0 <= item["closeness"] <= 1 else {}),
             } for item in think.get("relationships", [])]
             proposals.append(relationships)
             body = {"summary": content, "entity": entity_name, "relationships": relationships}

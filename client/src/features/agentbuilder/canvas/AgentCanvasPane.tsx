@@ -27,6 +27,7 @@ type AgentCanvasPaneProps = {
   onDeleteSelectedEdge: () => void;
   inspectMode?: boolean;
   focusZone?: { zone: 'agents'; nonce: number } | null;
+  presentationViewportKey?: string;
 };
 
 export default function AgentCanvasPane({
@@ -45,6 +46,7 @@ export default function AgentCanvasPane({
   onDeleteSelectedEdge,
   inspectMode = false,
   focusZone,
+  presentationViewportKey,
 }: AgentCanvasPaneProps) {
   return (
     <div
@@ -65,6 +67,7 @@ export default function AgentCanvasPane({
         onDeleteSelectedEdge={onDeleteSelectedEdge}
         inspectMode={inspectMode}
         focusZone={focusZone}
+        presentationViewportKey={presentationViewportKey}
       />
     </div>
   );

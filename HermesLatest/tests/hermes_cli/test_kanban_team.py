@@ -190,7 +190,7 @@ def test_public_helper_creates_one_readback_root_and_full_notification(team_boar
     assert subscriptions[0]["user_id_alt"] == "alt-1"
     assert subscriptions[0]["chat_type"] == "group"
     assert subscriptions[0]["delivery_mode"] == "notify+wake"
-    assert subscriptions[0]["delivery_metadata"] == {"scope_id": "scope-1"}
+    assert subscriptions[0]["delivery_metadata"] == {"scope_id": "scope-1", "chat_type": "group"}
 
 
 def test_public_helper_rejects_model_override_and_incomplete_notification(team_board):

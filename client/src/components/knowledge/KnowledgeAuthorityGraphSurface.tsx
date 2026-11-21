@@ -4,7 +4,7 @@
  * Use codebase-memory-mcp cli to search tags, trace structure both ways, check coverage, then read source.
  * Change the smallest existing path; remove what it replaces, never duplicate, and update tags when meaning changes.
  * Entity: Project Knowledge Graph
- * Relationship: This file owns the single renderer lifecycle, saved presentation, camera, source layers, selection and Inspector shared by the Project graph views.
+ * Relationship: This file owns the renderer switch, saved presentation, cameras, source layers, selection and Inspector shared by the Project graph views.
  * Entity: ThinkGraph
  * Relationship: This file renders exact Engraphis nodes, relationships, Think records, native mention references, Jev provenance, and confirmed removal actions.
  * Entity: KnowGraph
@@ -15,7 +15,7 @@
  * Relationship: This file presents validated relationship probabilities as transient physics without writing graph meaning.
  */
 
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
 import '../../vendor/engraphis/vendor/d3.min.js';
 import '../../vendor/engraphis/vendor/force-graph.min.js';
 import '../../vendor/engraphis/engraphis-graph.js';
@@ -23,6 +23,10 @@ import '../../vendor/engraphis/engraphis-graph.js';
 import RightGlassDrawer from '../graph/RightGlassDrawer';
 import { GraphNavigationControls, GraphPaperBackground } from '../graph/GraphCanvasChrome';
 import { GRAPH_THEME } from '../graph/graphVisualTokens';
+import { buildKnowledgeRange, graphEvidenceWasAvailable, knowledgePresentation, type KnowledgePresentation } from './knowledgeRange';
+import KnowledgeRangeSlider from './KnowledgeRangeSlider';
+import type { GraphDepthScene } from './knowledgeGraphSpatialLayout';
+import type { GraphMessageTimeline } from '../../features/hermes/graphMessageMetadata';
 import {
   applyJevGraphPhysics,
   JEV_GRAPH_PHYSICS_PROFILE_LABELS,
@@ -42,7 +46,7 @@ import {
   DEFAULT_GRAPH_LAYER_VISIBILITY,
   composeVisibleGraphLayers,
   displayedEntityMap,
-  linearAttachedWordSizeWeights,
+  graphNodeImportance,
   type GraphViewContext,
   providerMemberKey,
   solarpunkMaterialFields,
@@ -92,8 +96,11 @@ import { CodeGraphChangeReview } from './CodeGraphChangeReview';
 import { applicationFetch } from '../../lib/applicationApi';
 import './knowledgeAuthorityGraphSurface.css';
 
+const KnowledgeGraphDepthView = lazy(() => import('./KnowledgeGraphDepthView'));
+
 export function JoinedKnowledgeGraphSurface({
   projections,
+  messageTimeline,
   statuses,
   errors,
   codeGraph,
@@ -107,6 +114,7 @@ export function JoinedKnowledgeGraphSurface({
   onViewContext,
 }: {
   projections: Record<GraphAuthority, GraphProjectionV1>;
+  messageTimeline?: GraphMessageTimeline | null;
   statuses?: Partial<Record<GraphAuthority, 'idle' | 'loading' | 'ready' | 'error'>>;
   errors?: Partial<Record<GraphAuthority, string>>;
   codeGraph?: {
@@ -239,6 +247,7 @@ export function JoinedKnowledgeGraphSurface({
   return (
     <KnowledgeGraphProjectionSurface
       authority="joined"
+      messageTimeline={messageTimeline}
       canonicalEntityDirectory={
         projections.thinkgraph.canonicalEntityDirectory
       }
@@ -286,11 +295,15 @@ type GraphViewport = {
 };
 type EngraphisRenderer = {
   captureView: () => GraphViewport;
+  captureDepthScene: () => GraphDepthScene;
+  setKnowledgePresentation: (presentation: KnowledgePresentation) => void;
+  pause: () => void;
+  resume: () => void;
   nodeWeights: () => Record<string, number>;
   setPreset: (name: RendererLayout) => Record<string, number | boolean | string>;
   setStyle: (name: RendererStyle) => void;
   setSettings: (settings: Record<string, number | boolean | string>) => void;
-  setData: (data: { nodes: unknown[]; links?: unknown[]; edges?: unknown[] }, restoredView?: GraphViewport) => void;
+  setData: (data: { nodes: unknown[]; links?: unknown[]; edges?: unknown[] }, restoredView?: GraphViewport, paintOnly?: boolean) => void;
   setHighlight: (id: string | null) => void;
   setThemeColors: (colors: Record<string, string>) => void;
   setColorBy: (name: string) => void;
@@ -316,6 +329,7 @@ declare global {
 }
 
 export function KnowledgeGraphProjectionSurface({
+  messageTimeline,
   projection,
   status,
   error,
@@ -343,6 +357,7 @@ export function KnowledgeGraphProjectionSurface({
   onLoadCodeCategories,
   codeSelectionId,
 }: {
+  messageTimeline?: GraphMessageTimeline | null;
   projection: GraphProjectionV1 | null;
   status: 'idle' | 'loading' | 'ready' | 'error';
   error: string | null;
@@ -375,6 +390,10 @@ export function KnowledgeGraphProjectionSurface({
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<EngraphisRenderer | null>(null);
+  const [graphMode, setGraphMode] = useState<'2d' | '3d'>('2d');
+  const [depthScene, setDepthScene] = useState<GraphDepthScene | null>(null);
+  const [rangeIds, setRangeIds] = useState<{ start: string | null; end: string | null }>({ start: null, end: null });
+  const capturedDepth = useRef<{ graph: EngraphisRenderer; scene: unknown; settings: unknown } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [selectedAuthority, setSelectedAuthority] = useState<GraphAuthority | 'codegraph' | null>(null);
@@ -403,6 +422,7 @@ export function KnowledgeGraphProjectionSurface({
   const restoreViewport = useRef<GraphViewport | undefined>(undefined);
   const restoringSelection = useRef(false);
   const rendererData = useRef<{ nodes: unknown[]; links?: unknown[] } | null>(null);
+  const paintedProjection = useRef<{ graph: EngraphisRenderer; projection: GraphProjectionV1 | null } | null>(null);
   const savedPresentation = useMemo(
     () => safePresentationPreferences(authority),
     [authority],
@@ -440,6 +460,15 @@ export function KnowledgeGraphProjectionSurface({
   const displayProjection = useMemo(() => activeProjection
     ? applyCodeGraphPhysics(authority === 'codegraph' ? activeProjection : applyJevGraphPhysics(activeProjection, physicsProfile))
     : null, [authority, physicsProfile, activeProjection]);
+  const rangeModel = useMemo(() => buildKnowledgeRange(displayProjection, messageTimeline), [displayProjection, messageTimeline]);
+  const ticks = rangeModel.ticks;
+  const startIndex = Math.max(0, ticks.findIndex(tick => tick.id === rangeIds.start));
+  const selectedEnd = ticks.findIndex(tick => tick.id === rangeIds.end);
+  const endIndex = selectedEnd >= startIndex ? selectedEnd : ticks.length;
+  const rangeStart = startIndex === 0 && endIndex === ticks.length ? -Infinity : ticks[startIndex]?.time ?? -Infinity;
+  const rangeEnd = ticks[endIndex]?.time ?? Infinity;
+  const rangePresentation = useMemo(() => knowledgePresentation(rangeModel, { start: rangeStart, end: rangeEnd }),
+    [rangeEnd, rangeModel, rangeStart]);
   const selectedVisual = displayProjection?.nodes.find(node => node.id === selectedId);
   const availableCodeNode = authority === 'codegraph'
     ? selectedVisual
@@ -525,6 +554,7 @@ export function KnowledgeGraphProjectionSurface({
     return () => { evidenceRequestRef.current += 1; };
   }, [projection?.projectId]);
   const openResearchReference = async (targetAuthority: GraphAuthority, id: string) => {
+    if (rangeIds.end !== null) setRangeIds(current => ({ ...current, end: null }));
     if (!projection?.projectId) return;
     const requestId = ++evidenceRequestRef.current;
     setRemoveError(null);
@@ -648,6 +678,27 @@ export function KnowledgeGraphProjectionSurface({
       deltaY: key === '+' ? -120 : 120 }));
   };
 
+  const inspectEdge = (id: string) => {
+    evidenceRequestRef.current += 1; setPendingEvidence(null); setExactEvidence(null);
+    setControlsOpen(false);
+    setRemoveError(null);
+    setSelectedMemberKey(null);
+    setSelectedKnowEpisodeId(null);
+    setSelectedId(null);
+    setSelectedEdgeId(id);
+    setInspectorOpen(true);
+  };
+
+  const clearGraphSelection = () => {
+    evidenceRequestRef.current += 1; setPendingEvidence(null); setExactEvidence(null);
+    setSelectedMemberKey(null);
+    setSelectedKnowEpisodeId(null);
+    setSelectedId(null);
+    setSelectedEdgeId(null);
+    setInspectorOpen(false);
+    setControlsOpen(false);
+  };
+
   useEffect(() => {
     if (!hostRef.current) return;
     try {
@@ -656,25 +707,8 @@ export function KnowledgeGraphProjectionSurface({
       };
       const graph = window.EngraphisGraph.create(hostRef.current, {
         onNodeClick: inspectNode,
-        onLinkClick: link => {
-          evidenceRequestRef.current += 1; setPendingEvidence(null); setExactEvidence(null);
-          setControlsOpen(false);
-          setRemoveError(null);
-          setSelectedMemberKey(null);
-          setSelectedKnowEpisodeId(null);
-          setSelectedId(null);
-          setSelectedEdgeId(String(link.id));
-          setInspectorOpen(true);
-        },
-        onBackgroundClick: () => {
-          evidenceRequestRef.current += 1; setPendingEvidence(null); setExactEvidence(null);
-          setSelectedMemberKey(null);
-          setSelectedKnowEpisodeId(null);
-          setSelectedId(null);
-          setSelectedEdgeId(null);
-          setInspectorOpen(false);
-          setControlsOpen(false);
-        },
+        onLinkClick: link => inspectEdge(String(link.id)),
+        onBackgroundClick: clearGraphSelection,
       });
       graph.setCollapse(false);
       graphRef.current = graph;
@@ -783,7 +817,8 @@ export function KnowledgeGraphProjectionSurface({
     const projectionEdgesById = new Map((displayProjection?.edges || []).map(edge => [edge.id, edge]));
     const projectedNodes = displayProjection?.nodes || [];
     const projectionNodesById = new Map(projectedNodes.map(node => [node.id, node]));
-    const sizeWeights = linearAttachedWordSizeWeights(projectedNodes.filter(node => node.authority !== 'codegraph'));
+    const importance = authority === 'joined' || authority === 'codegraph'
+      ? null : graphNodeImportance(projectedNodes, displayProjection?.edges || []);
     const data = {
       ...(scene || {}),
       nodes: sceneNodes.map((rawNode) => {
@@ -794,8 +829,7 @@ export function KnowledgeGraphProjectionSurface({
           : {
             ...sourceNode,
             properties: { ...sourceNode.properties, ...projectedNode?.properties },
-            visual_size_weight: sizeWeights.get(sourceNode.id) || 0,
-            visual_jev_weight: projectedNode?.visual_jev_weight ?? sourceNode.visual_jev_weight ?? 0,
+            nodeImportance: projectedNode?.nodeImportance ?? importance?.get(sourceNode.id),
           };
         const codeNode = authority === 'joined'
           ? activeJoinedPresentation?.codeNodeVariants?.get(node.id)
@@ -887,7 +921,12 @@ export function KnowledgeGraphProjectionSurface({
     };
     const graph = graphRef.current;
     rendererData.current = data;
-    graph?.setData(data, restoreViewport.current);
+    const paintOnly = paintedProjection.current?.graph === graph
+      && paintedProjection.current?.projection === displayProjection && !restoreViewport.current;
+    if (graph) {
+      graph.setData(data, restoreViewport.current, paintOnly);
+      paintedProjection.current = { graph, projection: displayProjection };
+    }
     restoreViewport.current = undefined;
   }, [
     activeJoinedPresentation,
@@ -907,6 +946,30 @@ export function KnowledgeGraphProjectionSurface({
   useEffect(() => {
     graphRef.current?.setHighlight(selectedId);
   }, [selectedId]);
+  useEffect(() => {
+    graphRef.current?.setKnowledgePresentation?.(rangePresentation);
+  }, [authority, displayProjection, rangePresentation]);
+
+  function updateDepthScene() {
+    const graph = graphRef.current;
+    if (!graph) return;
+    const previous = capturedDepth.current;
+    if (previous?.graph === graph && previous.scene === rendererData.current && previous.settings === settings) return;
+    const captured = graph.captureDepthScene();
+    capturedDepth.current = { graph, scene: rendererData.current, settings };
+    setDepthScene(captured);
+  }
+
+  useEffect(() => {
+    if (graphMode !== '3d') { graphRef.current?.resume(); return undefined; }
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        updateDepthScene();
+        graphRef.current?.pause();
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [activeJoinedPresentation, authority, displayProjection, graphMode, layout, settings, solarpunkColors, style]);
 
 
   useEffect(() => {
@@ -1123,6 +1186,17 @@ export function KnowledgeGraphProjectionSurface({
       ? [focusedKnowItem, ...directKnowItems.filter(item => item !== focusedKnowItem)]
       : directKnowItems
   ).slice(0, INSPECTOR_RECORD_LIMIT);
+  const turnCutoff = Number.isFinite(rangeEnd) ? rangeEnd : null;
+  const shownThinks = turnCutoff === null ? visibleThinks : (
+    focusedThink && graphEvidenceWasAvailable(focusedThink, turnCutoff) ? [focusedThink]
+      : thinks.filter(item => graphEvidenceWasAvailable(item, turnCutoff))
+  ).slice(0, INSPECTOR_RECORD_LIMIT);
+  const currentKnowList = turnCutoff === null ? directKnowItems
+    : directKnowItems.filter(item => graphEvidenceWasAvailable(item.know, turnCutoff));
+  const shownKnowItems = turnCutoff === null ? visibleKnowItems : (
+    focusedKnowItem && currentKnowList.includes(focusedKnowItem)
+      ? [focusedKnowItem, ...currentKnowList.filter(item => item !== focusedKnowItem)] : currentKnowList
+  ).slice(0, INSPECTOR_RECORD_LIMIT);
   const viewContextText = activeJoinedPresentation ? JSON.stringify({
     selectionId: codeSelectionId,
     map: displayedEntityMap(activeJoinedPresentation),
@@ -1191,6 +1265,13 @@ export function KnowledgeGraphProjectionSurface({
         }
       }}>
       <GraphPaperBackground viewport={paperViewport} />
+      <div className="knowledge-view-switch" role="group" aria-label="Graph view">
+        <button type="button" aria-pressed={graphMode === '2d'} onClick={() => setGraphMode('2d')}>2D</button>
+        <button type="button" aria-pressed={graphMode === '3d'} onClick={() => {
+          updateDepthScene();
+          setGraphMode('3d');
+        }}>3D</button>
+      </div>
       {navigation.length > 0 ? <nav aria-label="Graph navigation" className="graph-breadcrumb">
         <button type="button" onClick={() => returnToView()}>Back</button>
         <button type="button" onClick={() => returnToView(true)}>Project graph</button>
@@ -1199,6 +1280,8 @@ export function KnowledgeGraphProjectionSurface({
       <div className="knowledge-authority-canvas">
         <div ref={hostRef} className="knowledge-authority-network graph-canvas"
           data-renderer="engraphis-1.7.1"
+          style={graphMode === '3d' ? { visibility: 'hidden' } : undefined}
+          aria-hidden={graphMode === '3d' || undefined}
           onWheelCapture={beginCameraGesture}
           onWheel={syncPaper}
           onPointerDown={beginCameraGesture}
@@ -1206,7 +1289,14 @@ export function KnowledgeGraphProjectionSurface({
           onKeyDownCapture={beginCameraGesture}
           onKeyDown={syncPaper}
         />
-        <GraphNavigationControls
+        {depthScene ? <Suspense fallback={graphMode === '3d'
+          ? <div className="knowledge-authority-empty" role="status">Loading 3D graph…</div> : null}>
+          <KnowledgeGraphDepthView scene={depthScene} active={graphMode === '3d'} selectedId={selectedId} selectedEdgeId={selectedEdgeId}
+            labels={settings.labels !== false} font={Number(settings.font) || 13}
+            labelDensity={Number(settings.labelDensity) || 40} presentation={rangePresentation}
+            onNode={id => inspectNodeRef.current(id)} onEdge={inspectEdge} onClear={clearGraphSelection} />
+        </Suspense> : null}
+        {graphMode === '2d' ? <GraphNavigationControls
           onZoomIn={() => zoom('+')}
           onZoomOut={() => zoom('-')}
           onFit={() => {
@@ -1214,7 +1304,9 @@ export function KnowledgeGraphProjectionSurface({
             setPaperViewport({ x: 0, y: 0, zoom: 1 });
             graphRef.current?.fit();
           }}
-        />
+        /> : null}
+        <KnowledgeRangeSlider ticks={ticks} start={startIndex} end={endIndex} unlinked={rangeModel.unlinked}
+          onChange={(start, end) => setRangeIds({ start: ticks[start]?.id ?? null, end: ticks[end]?.id ?? null })} />
         {status === 'error' || renderError ? <div className="knowledge-authority-empty">Graph failed: {renderError || error}</div> : null}
         {status !== 'error' && !renderError && warning ? (
           <div
@@ -1373,15 +1465,19 @@ export function KnowledgeGraphProjectionSurface({
             <label><input type="checkbox" checked={settings.labels === true}
               onChange={event => changeSettings({ labels: event.target.checked })} />Entity labels</label>
             {([
-              ['Node size', 'size', 1, 12, 1], ['Text size', 'font', 6, 24, 1],
+              [authority === 'codegraph' ? 'Node size' : 'Node max radius', 'size', 1, 12, 1], ['Text size', 'font', 6, 24, 1],
               ['Line width', 'linkw', 0.1, 2, 0.01], ['Label density', 'labelDensity', 1, 100, 1],
               ['Repel force', 'repel', 0, 400, 1], ['Link distance', 'link', 4, 80, 1],
               ['Center gravity', 'gravity', 0, 400, 1],
-            ] as const).map(([label, key, min, max, step]) => <label key={key}>
-              <span>{label}</span><input aria-label={label} type="range" min={min} max={max} step={step}
-                value={Number(settings[key] ?? min)} onChange={event => changeSettings({ [key]: Number(event.target.value) })} />
-              <output>{settings[key]}</output>
-            </label>)}
+            ] as const).map(([label, key, min, max, step]) => {
+              const offset = key === 'size' && authority !== 'codegraph' ? 2 : 0;
+              const value = Number(settings[key] ?? (key === 'size' ? 5 : min)) + offset;
+              return <label key={key}>
+                <span>{label}</span><input aria-label={label} type="range" min={min + offset} max={max + offset} step={step}
+                  value={value} onChange={event => changeSettings({ [key]: Number(event.target.value) - offset })} />
+                <output>{value}</output>
+              </label>;
+            })}
             <button type="button" onClick={() => {
               const defaults = graphRef.current?.setPreset(layout) || {};
               changeSettings({ ...defaults, labels: true, linkw: Math.max(1, Number(defaults.linkw) || 1) } as Record<string, number | boolean>);
@@ -1464,9 +1560,9 @@ export function KnowledgeGraphProjectionSurface({
             if (file) openCodeFile(file);
           }}
         /> : null}
-        {visibleThinks.length ? <section className="graph-inspector-records" data-testid="knowledge-think-records">
-          <h4>{visibleThinks.length > 1 ? 'Recent Thinks' : 'Recent Think'}</h4>
-          {visibleThinks.map(item => <ThinkRecordCard
+        {shownThinks.length ? <section className="graph-inspector-records" data-testid="knowledge-think-records">
+          <h4>{turnCutoff !== null ? 'Thinks through range end' : shownThinks.length > 1 ? 'Recent Thinks' : 'Recent Think'}</h4>
+          {shownThinks.map(item => <ThinkRecordCard
             key={item.id}
             item={item}
             projectId={projection?.projectId}
@@ -1479,8 +1575,8 @@ export function KnowledgeGraphProjectionSurface({
               : undefined}
           />)}
         </section> : null}
-        {inspectedAuthority === 'thinkgraph' && selected && !selectedEdge && !visibleThinks.length
-          ? <p>No Think is attached yet.</p>
+        {inspectedAuthority === 'thinkgraph' && selected && !selectedEdge && !shownThinks.length
+          ? <p>{turnCutoff === null ? 'No Think is attached yet.' : 'No loaded Think was available by the range end.'}</p>
           : null}
         {inspectedAuthority === 'thinkgraph' && selected && !selectedEdge
           && Array.isArray(selectedProperties.references) && selectedProperties.references.length > 0
@@ -1499,14 +1595,14 @@ export function KnowledgeGraphProjectionSurface({
             })}
           </section>
           : null}
-        {visibleKnowItems.length ? <section className="graph-inspector-records" data-testid="knowledge-know-records">
-          <h4>{visibleKnowItems.length > 1 ? 'Current Knows' : 'Current Know'}</h4>
-          {visibleKnowItems.map((record, index) => <KnowGraphKnow
+        {shownKnowItems.length ? <section className="graph-inspector-records" data-testid="knowledge-know-records">
+          <h4>{turnCutoff !== null ? 'Knows through range end' : shownKnowItems.length > 1 ? 'Current Knows' : 'Current Know'}</h4>
+          {shownKnowItems.map((record, index) => <KnowGraphKnow
             key={record.episodeId}
             projectId={projection?.projectId}
             record={record}
             onOpenResearchReference={(provider, id) => { void openResearchReference(provider, id); }}
-            heading={visibleKnowItems.length > 1 ? `Know ${index + 1}` : 'Know'}
+            heading={shownKnowItems.length > 1 ? `Know ${index + 1}` : 'Know'}
             renderText={text => renderLinkedText(text, record.know.mentions)}
             removing={removingId === record.episodeId}
             onRemove={onRemoveKnowEvidence
@@ -1514,11 +1610,11 @@ export function KnowledgeGraphProjectionSurface({
               : undefined}
           />)}
         </section> : null}
-        {inspectedAuthority === 'knowgraph' && selected && !selectedEdge && !visibleKnowItems.length
-          ? <p>No Know is attached yet.</p>
+        {inspectedAuthority === 'knowgraph' && selected && !selectedEdge && !shownKnowItems.length
+          ? <p>{turnCutoff === null ? 'No Know is attached yet.' : 'No loaded Know was available by the range end.'}</p>
           : null}
         {inspectedAuthority === 'knowgraph' && selected && !selectedEdge
-          ? <KnowSourceList records={directKnowItems} />
+          ? <KnowSourceList records={currentKnowList} />
           : null}
         {selectedEdge ? <article data-testid={`${inspectedAuthority}-edge-inspector`} data-provider-id={selectedEdge.id}>
           <h4 tabIndex={-1}>{providerNodeLabel(selectedEdge.source)} → {selectedEdge.predicate} → {providerNodeLabel(selectedEdge.target)}</h4>
@@ -1541,6 +1637,12 @@ export function KnowledgeGraphProjectionSurface({
               : null);
           }}>{providerNodeLabel(selectedEdge.target)}</button>
         </article> : null}
+        {selected && selectedVisual?.nodeImportance ? <dl className="graph-record-fields">
+          <div><dt>Relationships</dt><dd>{selectedVisual.nodeImportance.relationships}</dd></div>
+          <div><dt>Supporting records</dt><dd>{selectedVisual.nodeImportance.records}</dd></div>
+          {typeof selectedVisual.properties?.attachedWordCount === 'number'
+            ? <div><dt>Attached words</dt><dd>{selectedVisual.properties.attachedWordCount}</dd></div> : null}
+        </dl> : null}
         {selectedEdge ? <dl className="graph-record-fields graph-edge-meaning">
           <div><dt>Direction</dt><dd>{providerNodeLabel(selectedEdge.source)} → {providerNodeLabel(selectedEdge.target)}</dd></div>
           {selectedCodeEdge && typeof selectedCodeEdge.properties?.relationship === 'string'
@@ -1548,7 +1650,11 @@ export function KnowledgeGraphProjectionSurface({
           {selectedCodeEdge && typeof selectedCodeEdge.properties?.evidence === 'string'
             ? <div><dt>Relationship source</dt><dd>{selectedCodeEdge.properties.evidence}</dd></div> : null}
           {jevWinner ? <div><dt>Jev winner</dt><dd>{jevWinner}</dd></div> : null}
-          {jevWinnerProbability ? <div><dt>Probability</dt><dd>{jevWinnerProbability}</dd></div> : null}
+          {jevWinnerProbability ? <div><dt>Descriptor probability</dt><dd>{jevWinnerProbability}</dd></div> : null}
+          {jevWinner ? <>
+            <div><dt>Extracted closeness</dt><dd>{probabilityLabel(selectedEdge.properties?.llm_closeness) || 'Unavailable'}</dd></div>
+            <div><dt>Combined weight</dt><dd>{probabilityLabel(selectedEdge.properties?.combined_relationship_weight) || 'Unavailable'}</dd></div>
+          </> : null}
           {naturalRelationship ? <div><dt>Natural extracted relationship</dt><dd>{naturalRelationship}</dd></div> : null}
         </dl> : null}
         {jevDistribution.length ? <details className="graph-jev-distribution" open>

@@ -204,8 +204,9 @@ describe('shared knowledge inspector', () => {
     expect(screen.getByText('Rocket Lab reported one source-backed operating result.'))
       .toBeTruthy();
     expect(screen.getByText('Interpretation')).toBeTruthy();
-    const published = container.querySelector('time[datetime="2026-10-19T00:00:00.000Z"]');
-    expect(published?.textContent).toBe(new Date('2026-10-19').toLocaleString());
+    const published = container.querySelector('time[datetime="2026-10-19"]');
+    expect(published?.textContent).toBe(new Intl.DateTimeFormat(undefined,
+      { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date('2026-10-19')));
     expect(screen.getByText('The result informs demand but does not decide the thesis.'))
       .toBeTruthy();
     expect(screen.getByText((content, element) => (

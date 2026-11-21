@@ -4,7 +4,7 @@
  * Entity: Projects
  * Relationship: This file binds workspace selection, navigation, canonical deck load, and save scope to the active Project.
  * Entity: Main Chat
- * Relationship: Binds the conversation surface to the saved Main profile and supplies literal @Card completion while Hermes owns messages, submission, history, Stop, voice, and Bot Mode delivery.
+ * Relationship: Keeps the conversation bound to Main and supplies enabled saved Card addresses and profiles for direct Hermes messages.
  * Entity: Agent Input
  * Relationship: Maps Hermes approval and clarification requests plus their response callbacks into the Main conversation surface without creating another request owner.
  * Entity: Builder Card
@@ -430,7 +430,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       const card = cardById.get(cardId);
       if (!card || card.enabled === false || card.runtime.kind !== 'hermes') return [];
       const title = safeText(card.title || card.id).trim();
-      return title ? [{ cardId: card.id, title, address: title }] : [];
+      return title ? [{ cardId: card.id, title, address: title, profile: card.runtime.profile }] : [];
     });
   }, [deck.edges, deck.nodes, mainCardId]);
   const mainChatCard = deck.nodes.find((card) => card.id === mainCardId);
@@ -438,6 +438,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     mainChatCard ? canvasProjectId : '',
     mainChatCard?.runtime.kind === 'hermes' ? mainChatCard.runtime.profile : '',
     mainChatCard?.title || 'Main',
+    mainChatTargets,
   );
   const cardTitlesByProfile = useMemo(() => {
     const titles = new Map<string, string>();
@@ -1350,6 +1351,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
         onDeleteSelectedEdge={handleDeleteSelectedEdge}
         inspectMode={false}
         focusZone={canvasFocusZone}
+        presentationViewportKey={`${chatPanelWidth}:${companionVisibleWidth}`}
       />
     ) : persistenceFrozen ? (
       <div
@@ -1431,6 +1433,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
             minHeight={minHeight}
             surfaceRole={surfaceRole}
             projections={knowledgeGraphs.projections}
+            messageTimeline={mainChat.messageTimeline}
             onRemoveThinkGraphEvidence={knowledgeGraphs.removeThinkGraphEvidence}
             onRemoveKnowGraphEvidence={knowledgeGraphs.removeKnowGraphEvidence}
             errors={knowledgeGraphs.errors}

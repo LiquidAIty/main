@@ -14,7 +14,7 @@ import json
 from typing import Any, Literal
 
 from engraphis.core.interfaces import MemoryType
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from .thinkgraph_relationship_vocabulary import ThinkGraphIntakeError
 
@@ -62,6 +62,15 @@ class ThinkGraphStructuredRelation(_StructuredModel):
             "fact's entities list and different from source."
         ),
     )
+    closeness: float | None = Field(
+        default=None, ge=0, le=1,
+        description="Closeness supported by the extracted Think: 0 incidental, 0.5 meaningful and direct, 1 defining or tightly coupled. Omit when unavailable.",
+    )
+
+    @field_validator("closeness", mode="before")
+    @classmethod
+    def validate_closeness(cls, value: Any) -> float | None:
+        return value if type(value) in (int, float) and 0 <= value <= 1 else None
 
 
 class ThinkGraphStructuredFact(_StructuredModel):
@@ -227,8 +236,9 @@ def llm_structured_contract(
         "Entity-to-Entity edges: list each relationship exactly once, under the fact whose "
         "`entity` is its source. Return at most 20 relationships across the entire facts array. "
         "Use one direction per Entity pair in this extraction, not mirrored inverse copies. "
-        "Each relation object has exactly source, relation, and "
-        "target. Always include the `relations` array. A grounded Entity may exist "
+        "Each relation object has source, relation, target, and optional numeric closeness. "
+        "Judge closeness from the evidence, separately from predicate certainty, sentiment, "
+        "physical distance, frequency, and the current topic. Always include the `relations` array. A grounded Entity may exist "
         "without a relationship; do not invent an edge to qualify it. An existing Entity "
         "may receive a new Think without a new relationship. A Think is an Entity property, "
         "not a relationship; relationship prose separately states how its endpoints relate. "
@@ -240,7 +250,7 @@ def llm_structured_contract(
         "supports it. Preserve material explanation, negation, conditions and uncertainty; "
         "do not reduce the relationship to a technical classification label. "
         "This is free-form relationship language grounded in the pair, not a "
-        "normalized edge label. Jev alone chooses the durable relationship label and math. "
+        "normalized edge label. Jev alone chooses the durable relationship label. "
         "Use the current Entity directory to reuse exact canonical names. Its provider IDs "
         "and display weights are navigation context, not evidence or Jev classifications. "
         "Neither an Entity name nor a relationship label establishes sourced facts. Do not browse, "
@@ -301,7 +311,7 @@ def extract_saved_card_facts(
     ):
         raise ThinkGraphIntakeError("thinkgraph_card_entity_think_count_invalid")
     try:
-        ThinkGraphStructuredOutput.model_validate(value)
+        validated = ThinkGraphStructuredOutput.model_validate(value)
     except ValueError as error:
         raise ThinkGraphIntakeError("thinkgraph_card_llm_structured_invalid") from error
     if not value["facts"]:
@@ -323,6 +333,14 @@ def extract_saved_card_facts(
         for fact in facts
     ):
         raise ThinkGraphIntakeError("thinkgraph_card_llm_structured_invalid")
+    # Engraphis sanitizes each triplet in order and retains only the three text fields.
+    # Reattach the validated optional scalar only when all triplets survived.
+    for fact, original in zip(facts, validated.facts, strict=True):
+        relations = fact.metadata["structured_extraction"]["relations"]
+        if len(relations) == len(original.relations):
+            for relation, original_relation in zip(relations, original.relations, strict=True):
+                if original_relation.closeness is not None:
+                    relation["closeness"] = original_relation.closeness
     return facts
 
 

@@ -28,6 +28,7 @@ async def knowgraph_jev_classify(payload: dict[str, Any]):
         KnowGraphJevError,
         classify_knowgraph_facts,
     )
+    from app.python_models.thinkgraph_relationship_settlement import relationship_semantics
     from app.python_models.thinkgraph_relationship_vocabulary import (
         ThinkGraphIntakeError,
         promote_project_relationship_label,
@@ -55,9 +56,13 @@ async def knowgraph_jev_classify(payload: dict[str, Any]):
                 relationship_vocabulary=vocabulary,
             )
         )
+        closeness_by_fact = {fact.get("graphitiFactUuid"): fact.get("llm_closeness") for fact in facts}
         for result in results:
             if result.get("status") != "success":
                 continue
+            result.update(relationship_semantics(
+                closeness_by_fact.get(result.get("graphitiFactUuid")), result["label_confidence"],
+            ))
             winner = str(result.get("winner") or "")
             candidate = str(result.get("novel_relationship_candidate") or "")
             if not candidate or winner != candidate:

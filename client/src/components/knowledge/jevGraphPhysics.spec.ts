@@ -94,6 +94,22 @@ function projection(): GraphProjectionV1 {
 }
 
 describe('Jev graph physics transfer profiles', () => {
+  it('maps zero and nonzero combined weights while preserving the separate descriptor probability', () => {
+    const source = projection();
+    Object.assign(source.edges[0].properties!, {
+      llm_closeness: 0, combined_relationship_weight: 0, relationship_weight_version: 'harmonic.v1',
+    });
+    Object.assign(source.edges[1].properties!, {
+      llm_closeness: 0.3, combined_relationship_weight: 0.4, relationship_weight_version: 'harmonic.v1',
+    });
+    const { edges } = applyJevGraphPhysics(source, 'galaxy');
+    expect(edges[0]).toMatchObject({ label_confidence: 0.8, relationship_strength: 0,
+      visual_width: 0.35, spring_strength: 0.02, rest_length: 38 });
+    expect(edges[1].label_confidence).toBe(0.6);
+    expect(edges[1].visual_width).toBeCloseTo(1.35);
+    expect(edges[1].spring_strength).toBeCloseTo(0.0616);
+    expect(edges[1].rest_length).toBeCloseTo(34.16);
+  });
   it.each(JEV_GRAPH_PHYSICS_PROFILES)(
     '%s keeps weak edges visible and maps higher probability monotonically',
     profile => {

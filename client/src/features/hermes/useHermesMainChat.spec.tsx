@@ -7,16 +7,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const host = vi.hoisted(() => ({
   handlers: new Map<string, (event: any) => void>(),
+  recipientHandlers: new Map<string, (event: any) => void>(),
+  recipientProfile: '',
   stateHandlers: new Set<(state: string) => void>(),
   requestHandler: null as null | ((request: any) => boolean | void),
   request: vi.fn(),
 }));
 
 vi.mock('./hermesHost', () => ({
-  hermesGateway: async () => ({
+  hermesGateway: async (profile: string) => ({
     on: (name: string, handler: (event: any) => void) => {
-      host.handlers.set(name, handler);
-      return () => host.handlers.delete(name);
+      const handlers = profile === host.recipientProfile ? host.recipientHandlers : host.handlers;
+      handlers.set(name, handler);
+      return () => handlers.delete(name);
     },
     onRequest: (handler: (request: any) => boolean | void) => {
       host.requestHandler = handler;
@@ -38,9 +41,150 @@ const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 describe('Hermes Main chat binding', () => {
   beforeEach(() => {
     host.handlers.clear();
+    host.recipientHandlers.clear();
+    host.recipientProfile = '';
     host.stateHandlers.clear();
     host.requestHandler = null;
     host.request.mockReset();
+  });
+
+  it('keeps the original directed message and confirmed reply in Main across a history refresh', async () => {
+    host.recipientProfile = 'knowgraph';
+    const publicHistory = [
+      { role: 'user', text: 'What ASTS evidence should we check?', timestamp: 1 },
+      { role: 'assistant', text: 'Start with issuer filings.', timestamp: 2 },
+    ];
+    let completed = false;
+    const ref = { profile_id: 'knowgraph', session_id: 'knowgraph-canonical' };
+    host.request.mockImplementation(async (method: string, params: Record<string, unknown>) => {
+      if (method === 'session.list') return {
+        sessions: [{ id: params.profile === 'main' ? 'main-canonical' : ref.session_id }],
+      };
+      if (method === 'session.resume') return {
+        session_id: params.session_id, subscription_id: 'subscription', running: false,
+        messages: params.profile === 'main' ? publicHistory : [{ role: 'assistant', text: 'Private older reply.' }],
+      };
+      if (method === 'prompt.submit') return {
+        admission_id: 'knowgraph-delivery', ref, status: 'queued', execution_generation: null,
+      };
+      if (method === 'prompt.receipt') return {
+        admission_id: 'knowgraph-delivery', ref, status: completed ? 'terminal' : 'started',
+        outcome: completed ? 'completed' : null, execution_generation: 2,
+        result: completed ? { final_response: 'I can search saved evidence.', messages: [{ content: 'Private history.' }] } : null,
+      };
+      if (method === 'session.detach') return { detached: true };
+      if (method === 'session.history') return { messages: publicHistory };
+      throw new Error('Unexpected method ' + method);
+    });
+    const roster = [{ address: 'KnowGraph', title: 'KnowGraph', profile: 'knowgraph' }];
+    const literal = '@KnowGraph Which evidence tools can you use?';
+    const { result } = renderHook(() => useHermesMainChat('trading-project', 'main', 'Main', roster));
+    await waitFor(() => expect(result.current.messages).toHaveLength(2));
+    await act(async () => { expect(await result.current.send(literal)).toBe(true); });
+    expect(result.current.messages.at(-1)?.text).toBe(literal);
+    expect(result.current.busy).toBe(true);
+    expect(host.request).toHaveBeenCalledWith('session.resume', {
+      session_id: ref.session_id, profile: 'knowgraph', source: 'gui', omit_messages: true,
+    });
+    expect(host.request).toHaveBeenCalledWith('prompt.submit', expect.objectContaining({
+      text: literal, profile: 'knowgraph', session_id: ref.session_id,
+      api_text: expect.stringContaining('Start with issuer filings.'),
+    }));
+    await act(async () => { expect(await result.current.send(literal)).toBe(false); });
+    expect(host.request.mock.calls.filter(([method]) => method === 'prompt.submit')).toHaveLength(1);
+    await act(async () => {
+      completed = true;
+      host.recipientHandlers.get('message.complete')?.({
+        session_id: ref.session_id, admission_id: 'unrelated', payload: { text: 'Unrelated.' },
+      });
+    });
+    expect(result.current.busy).toBe(true);
+    await act(async () => {
+      host.recipientHandlers.get('message.complete')?.({
+        session_id: ref.session_id, admission_id: 'knowgraph-delivery',
+      });
+    });
+    await waitFor(() => expect(result.current.busy).toBe(false));
+    expect(result.current.error).toBeNull();
+    await act(async () => {
+      host.handlers.get('message.complete')?.({ session_id: 'main-canonical', payload: { status: 'complete' } });
+    });
+    expect(result.current.messages.map(({ text, speaker }) => [text, speaker])).toEqual([
+      ['What ASTS evidence should we check?', 'You'], ['Start with issuer filings.', 'Main'],
+      [literal, 'You'], ['I can search saved evidence.', 'KnowGraph'],
+    ]);
+    expect(host.request.mock.calls.filter(([method, params]) => method === 'session.history' && params.profile !== 'main')).toHaveLength(0);
+    await act(async () => { expect(await result.current.send('Explain order slippage.')).toBe(true); });
+    expect(host.request).toHaveBeenLastCalledWith('prompt.submit', expect.objectContaining({
+      profile: 'main', session_id: 'main-canonical', text: 'Explain order slippage.',
+    }));
+    expect(result.current.messages.at(-1)?.text).toBe('Explain order slippage.');
+  });
+
+  it.each([
+    ['explicit address', [
+      { role: 'user', text: '@KnowGraph Check the issuer filings.' },
+      { role: 'assistant', text: 'I have asked KnowGraph.' },
+    ]],
+    ['message_agent tool call', [
+      { role: 'user', text: 'Ask a specialist to check the filings.' },
+      { role: 'tool', name: 'message_agent', text: 'queued' },
+      { role: 'assistant', text: 'I have asked KnowGraph.' },
+    ]],
+    ['automation completion', [
+      { role: 'user', text: 'Check the issuer filings.' },
+      { role: 'user', display_kind: 'process_complete', text: 'KnowGraph finished.' },
+      { role: 'assistant', text: 'KnowGraph finished through the earlier handoff.' },
+    ]],
+  ])('omits context for a directed voice message after %s', async (_kind, recent) => {
+    host.recipientProfile = 'knowgraph';
+    const ref = { profile_id: 'knowgraph', session_id: 'knowgraph-canonical' };
+    host.request.mockImplementation(async (method: string, params: Record<string, unknown>) => {
+      if (method === 'session.list') return { sessions: [{ id: params.profile === 'main' ? 'main-canonical' : ref.session_id }] };
+      if (method === 'session.resume') return {
+        session_id: params.session_id, running: false,
+        messages: params.profile === 'main' ? [
+          { role: 'user', text: 'What is a filing?' },
+          { role: 'assistant', text: 'An older public exchange.' },
+          ...recent,
+        ] : [],
+      };
+      if (method === 'voice.record') return { status: 'recording' };
+      if (method === 'prompt.submit') return {
+        admission_id: 'voice-delivery', ref, status: 'queued', execution_generation: null,
+      };
+      if (method === 'prompt.receipt') return {
+        admission_id: 'voice-delivery', ref, status: 'terminal', outcome: 'completed',
+        result: { final_response: 'I can inspect the saved source.' },
+      };
+      throw new Error('Unexpected method ' + method);
+    });
+    const roster = [{ address: 'KnowGraph', title: 'KnowGraph', profile: 'knowgraph' }];
+    const { result } = renderHook(() => useHermesMainChat('trading-project', 'main', 'Main', roster));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+    await act(async () => { expect(await result.current.startVoice('@KnowGraph', {})).toBe(true); });
+    await act(async () => {
+      host.handlers.get('voice.transcript')?.({
+        session_id: 'main-canonical', payload: { text: 'Explain your evidence tools.' },
+      });
+    });
+    await waitFor(() => expect(result.current.messages.at(-1)?.speaker).toBe('KnowGraph'));
+    const submits = host.request.mock.calls.filter(([method]) => method === 'prompt.submit');
+    expect(submits).toHaveLength(1);
+    expect(submits[0][1]).toMatchObject({
+      text: '@KnowGraph\nExplain your evidence tools.', voice_turn: true,
+      profile: 'knowgraph', session_id: ref.session_id,
+    });
+    expect(submits[0][1]).not.toHaveProperty('api_text');
+  });
+
+  it('leaves the draft unsent when a Card address is unavailable', async () => {
+    host.request.mockResolvedValue({ sessions: [] });
+    const { result } = renderHook(() => useHermesMainChat('trading-project', 'main', 'Main', []));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+    await act(async () => { expect(await result.current.send('@Unavailable Explain your tools.')).toBe(false); });
+    expect(result.current.error).toMatch(/unavailable/);
+    expect(host.request.mock.calls.map(([method]) => method)).toEqual(['session.list']);
   });
 
   it('only reads on open, then creates the native Bot Chat on the first Send', async () => {

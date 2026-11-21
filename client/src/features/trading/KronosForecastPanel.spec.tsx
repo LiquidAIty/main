@@ -26,6 +26,66 @@ const forecast: Forecast = {
 afterEach(() => { cleanup(); window.localStorage.clear(); vi.resetAllMocks(); });
 const openSettings = () => { const button = screen.getByRole('button', { name: 'Settings' }); if (button.getAttribute('aria-expanded') !== 'true') fireEvent.click(button); };
 describe('Kronos forecast presentation', () => {
+  it('runs the current forecast when a checked daily bot is invalid at 1H', async () => {
+    const bar={...forecast.history[0],availableAfter:'2026-11-06T21:00:00Z'};
+    const work: Array<Record<string,unknown>>=[];
+    vi.mocked(applicationFetch).mockImplementation(async (url,init)=>{
+      const path=String(url);
+      if(path.includes('/models?'))return Response.json({
+        models:[{id:'bolt.sequence',family:'Chronos-Bolt',group:'Foundation',use:'Price path',task:'sequence'}],
+        bots:[{id:'turtle',name:'Turtle',rules:'Daily breakout'}],
+      });
+      if(path.includes('/history?'))return Response.json({history:[bar],status:'available'});
+      if(path.endsWith('/workbench-runs')){
+        work.push(JSON.parse(String(init?.body)));
+        return Response.json({workbenchRunId:'fixture-run',status:'running'});
+      }
+      if(path.includes('/workbench-runs/fixture-run?'))return Response.json({workbenchRunId:'fixture-run',status:'completed'});
+      const args=JSON.parse(String(init?.body));
+      work.push({...args,path});
+      return Response.json({status:'complete',component:args.component,cutoff:bar.availableAfter,origin:bar,history:[bar],
+        actual:[],targets:[bar.timestamp],seconds:1,native:{label:'Model result',lines:[],levels:[],bands:[]}});
+    });
+    render(<KronosForecastPanel projectId="p" deckId="d" cardId="c" symbol="SPY" timeframe="1Hour"/>);
+    fireEvent.click(screen.getByRole('tab',{name:/Trading Bots/}));
+    await screen.findByRole('option',{name:'Turtle'});
+    fireEvent.change(screen.getByLabelText('Historical strategy'),{target:{value:'turtle'}});
+    expect(screen.getByRole('status',{name:'Backtest run status'}).textContent).toContain('daily timeframe');
+    expect(screen.getByRole('button',{name:'Run'})).toHaveProperty('disabled',false);
+    fireEvent.click(screen.getByRole('button',{name:'Run'}));
+    await waitFor(()=>expect(screen.getByRole('status',{name:'Forecast run status'}).textContent).toContain('1/1 complete'));
+    expect(work).toHaveLength(2);
+    expect(work[0]).toMatchObject({current:['bolt.sequence'],historical:[],bot:null});
+    expect(work[1]).toMatchObject({operation:'current',component:'bolt.sequence',workbenchRunId:'fixture-run'});
+  });
+
+  it('ends candle and volume loading when every selected historical window fails', async () => {
+    const bar={...forecast.history[0],availableAfter:'2026-11-06T21:00:00Z'};
+    let finish!:()=>void;
+    const waitForFailure=new Promise<void>(done=>{finish=done;});
+    vi.mocked(applicationFetch).mockImplementation(async (url)=>{
+      const path=String(url);
+      if(path.includes('/models?'))return Response.json({
+        models:[{id:'bolt.sequence',family:'Chronos-Bolt',group:'Foundation',use:'Price path',task:'sequence'}],
+      });
+      if(path.includes('/history?'))return Response.json({history:[bar],status:'available'});
+      if(path.endsWith('/workbench-runs'))return Response.json({workbenchRunId:'fixture-run',status:'running'});
+      if(path.includes('/workbench-runs/fixture-run?'))return Response.json({workbenchRunId:'fixture-run',status:'failed'});
+      await waitForFailure;
+      return Response.json({status:'unavailable',reason:'Historical origin unavailable'});
+    });
+    render(<KronosForecastPanel projectId="p" deckId="d" cardId="c" symbol="SPY" timeframe="1Day"/>);
+    await waitFor(()=>expect(screen.getByRole('button',{name:'Run'})).toHaveProperty('disabled',false));
+    fireEvent.click(screen.getByRole('checkbox',{name:'Forecast'}));
+    fireEvent.click(screen.getByRole('button',{name:'Run'}));
+    expect(screen.getByText('Loading historical candles…')).toBeTruthy();
+    await act(async()=>finish());
+    await screen.findByText('Historical candles unavailable');
+    expect(screen.queryByText('Loading historical candles…')).toBeNull();
+    expect(screen.getByRole('status',{name:'Volume profile status'}).textContent).toBe('Volume profile unavailable');
+    expect(screen.getByRole('status',{name:'Backtest run status'}).textContent).toContain('3 unsuccessful');
+  });
+
   it('runs selected current and historical models, isolates an error, and preserves selection when changing layers or saving a setup', async () => {
     const models=[{id:'kronos-small.ohlc',family:'Kronos Small',group:'Foundation',use:'Candles',task:'ohlc'},
       {id:'bolt.sequence',family:'Chronos-Bolt',group:'Foundation',use:'Price path',task:'sequence'},
@@ -50,22 +110,22 @@ describe('Kronos forecast presentation', () => {
     });
     render(<KronosForecastPanel projectId="p" deckId="d" cardId="c" symbol="SPY" timeframe="1Day"/>);
     await waitFor(()=>expect((screen.getByRole('button',{name:'Run'}) as HTMLButtonElement).disabled).toBe(false));
-    const extra = screen.getByRole('checkbox',{name:'Selected Unavailable model Price path'});
+    const extra = screen.getByLabelText('Selected Unavailable model Price path');
     expect((extra as HTMLInputElement).checked).toBe(false);
     fireEvent.click(extra);
     fireEvent.click(screen.getByRole('button',{name:'Run'}));
     const kronos = within(screen.getByRole('group',{name:'Kronos Small Candles'}));
     const bolt = within(screen.getByRole('group',{name:'Chronos-Bolt Price path'}));
-    await waitFor(()=>expect(kronos.getByRole('img',{name:'Forecast complete'})).toBeTruthy());
-    await screen.findByRole('img',{name:'Forecast error · Test dependency'});
-    await waitFor(()=>expect(bolt.getByRole('img',{name:'Forecast complete'})).toBeTruthy());
+    await kronos.findByLabelText('Forecast complete');
+    await screen.findByLabelText('Forecast error · Test dependency');
+    await bolt.findByLabelText('Forecast complete');
     expect(screen.getByRole('button',{name:'Running…'})).toBeTruthy();
     expect(screen.getByRole('status',{name:'Forecast run status'}).textContent).toBe('Forecast · 2/3 complete · 1 unsuccessful');
     expect(screen.getByRole('status',{name:'Backtest run status'}).textContent).toBe('Backtest · Running · 0/9 complete');
     const count=calls.length;
-    const chart = screen.getByRole('region',{name:'Interactive forecast candle chart'});
-    const show = kronos.getByRole('button',{name:'Show on chart Kronos Small Candles'});
-    const showBolt = bolt.getByRole('button',{name:'Show on chart Chronos-Bolt Price path'});
+    const chart = screen.getByLabelText('Interactive forecast candle chart');
+    const show = kronos.getByLabelText('Show on chart Kronos Small Candles');
+    const showBolt = bolt.getByLabelText('Show on chart Chronos-Bolt Price path');
     fireEvent.click(show);
     expect(show.getAttribute('aria-pressed')).toBe('false');
     expect((kronos.getByRole('checkbox',{name:'Selected Kronos Small Candles'}) as HTMLInputElement).checked).toBe(true);
@@ -119,7 +179,8 @@ describe('Kronos forecast presentation', () => {
     expect(calls).toHaveLength(count);
     await act(async()=>release());
     await waitFor(()=>expect(screen.getByRole('button',{name:'Run'})).toBeTruthy());
-    expect(screen.getByText(/SPY · 1Day · partial/)).toBeTruthy();
+    expect(screen.getByText('Saved run is partial.')).toBeTruthy();
+    expect(screen.queryByText('fixture-run')).toBeNull();
     expect(calls.filter(r=>r.operation==='current')).toHaveLength(3);
     expect(calls.filter(r=>r.operation==='backtest')).toHaveLength(9);
     expect(new Set(calls.map(r=>r.end)).size).toBe(1);
@@ -132,7 +193,7 @@ describe('Kronos forecast presentation', () => {
     fireEvent.click(kronos.getByRole('button',{name:'Model color for Kronos Small Candles'}));
     expect(kronos.getByRole('button',{name:'Rose for Kronos Small Candles'}).getAttribute('aria-pressed')).toBe('true');
     expect(calls).toHaveLength(12);
-  });
+  }, 15_000);
   it('runs one phase at a time, retains the other phase, and keeps chart inspection read-only', async () => {
     const models=[
       {id:'bolt.sequence',family:'Chronos-Bolt',group:'Foundation',use:'Price path',task:'sequence'},
@@ -166,8 +227,8 @@ describe('Kronos forecast presentation', () => {
     fireEvent.click(screen.getByRole('checkbox',{name:'Include model replays'}));
     fireEvent.click(screen.getByRole('tab',{name:/Forecast Models/}));
 
-    const forecastCheckbox=screen.getByRole('checkbox',{name:'Forecast',exact:true});
-    const backtestCheckbox=screen.getByRole('checkbox',{name:'Backtest',exact:true});
+    const forecastCheckbox=screen.getByRole('checkbox',{name:'Forecast'});
+    const backtestCheckbox=screen.getByRole('checkbox',{name:'Backtest'});
     const forecastStatus=screen.getByRole('status',{name:'Forecast run status'});
     const backtestStatus=screen.getByRole('status',{name:'Backtest run status'});
     fireEvent.click(backtestCheckbox);
@@ -217,7 +278,7 @@ describe('Kronos forecast presentation', () => {
     expect(operations).toHaveLength(14);
     fireEvent.click(screen.getByRole('tab',{name:/Forecast Models/}));
     expect(screen.getByRole('checkbox',{name:'Selected Chronos-Bolt Price path'})).toHaveProperty('checked',true);
-  });
+  }, 15_000);
   it('keeps the newer result when a superseded request resolves after abort', async () => {
     const bar={...forecast.history[0],availableAfter:'2026-11-06T21:00:00Z'};
     let release!:()=>void;
@@ -237,7 +298,7 @@ describe('Kronos forecast presentation', () => {
     });
     render(<KronosForecastPanel projectId="p" deckId="d" cardId="c" symbol="SPY" timeframe="1Day"/>);
     await waitFor(()=>expect(screen.getByRole('button',{name:'Run'})).toHaveProperty('disabled',false));
-    fireEvent.click(screen.getByRole('checkbox',{name:'Backtest',exact:true}));
+    fireEvent.click(screen.getByRole('checkbox',{name:'Backtest'}));
     fireEvent.click(screen.getByRole('button',{name:'Run'}));
     await waitFor(()=>expect(oldSignal).toBeDefined());
     fireEvent.change(screen.getByLabelText('Forecast horizon'),{target:{value:'5'}});

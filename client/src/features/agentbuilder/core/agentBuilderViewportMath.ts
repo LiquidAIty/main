@@ -82,17 +82,14 @@ export function buildInitialWorkbenchLandingViewport(
 function resolveInitialBusSeamCenterX(
   canvasElement: HTMLDivElement | null,
 ): number {
-  const canvasRegion = canvasElement?.closest('[data-testid="workspace-canvas-region"]');
-  if (!isSeamRectHost(canvasRegion)) {
-    return LANDING_BUS_CENTER_X;
-  }
-  const seamHandle = canvasRegion.previousElementSibling;
-  if (!isSeamRectHost(seamHandle)) {
+  const clip = canvasElement?.closest('[data-testid="workspace-companion-clip"]');
+  const seamHandle = clip?.previousElementSibling;
+  if (!canvasElement || !isSeamRectHost(seamHandle)) {
     return LANDING_BUS_CENTER_X;
   }
   return (
     seamHandle.getBoundingClientRect().left -
-    canvasRegion.getBoundingClientRect().left
+    canvasElement.getBoundingClientRect().left
   );
 }
 

@@ -20,6 +20,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
 import type { CodeGraphFileSource } from './codeGraphProjection';
 import type { GraphProjectionNode } from './knowledgeGraphProjection';
+import { graphEntryTime } from './knowledgeGraphDates';
+export { graphEntryTime } from './knowledgeGraphDates';
 
 export function knowEvidenceIdentity(item: Record<string, unknown>): string | null {
   const providerEpisodeId = typeof item.graphitiEpisodeId === 'string'
@@ -115,46 +117,15 @@ export function sourceLinks(candidate: Record<string, unknown>): SourceLinkView[
   return [...links.values()];
 }
 
-export function graphEntryTime(value: unknown): { dateTime: string; label: string } | null {
-  if (value === null || value === undefined || value === '') return null;
-  if (typeof value === 'object' && !Array.isArray(value)) {
-    const parts = value as Record<string, unknown>;
-    const year = Number(parts.year);
-    const month = Number(parts.month);
-    const day = Number(parts.day);
-    if (Number.isInteger(year) && Number.isInteger(month) && Number.isInteger(day)) {
-      const milliseconds = Date.UTC(
-        year,
-        month - 1,
-        day,
-        Number(parts.hour || 0),
-        Number(parts.minute || 0),
-        Number(parts.second || 0),
-        Math.floor(Number(parts.nanosecond || 0) / 1_000_000),
-      ) - Number(parts.timeZoneOffsetSeconds || 0) * 1_000;
-      const date = new Date(milliseconds);
-      if (!Number.isNaN(date.getTime())) {
-        return { dateTime: date.toISOString(), label: date.toLocaleString() };
-      }
-    }
-  }
-  const numeric = Number(value);
-  const milliseconds = Number.isFinite(numeric)
-    ? numeric * (Math.abs(numeric) < 10_000_000_000 ? 1_000 : 1)
-    : Date.parse(String(value));
-  if (!Number.isFinite(milliseconds)) return null;
-  const date = new Date(milliseconds);
-  if (Number.isNaN(date.getTime())) return null;
-  return { dateTime: date.toISOString(), label: date.toLocaleString() };
-}
-
 export function probabilityLabel(value: unknown): string | null {
+  if (value === null || value === undefined || value === '') return null;
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return null;
   return `${(Math.max(0, Math.min(1, numeric)) * 100).toFixed(1)}%`;
 }
 
 export function compactProbability(value: unknown): string | null {
+  if (value === null || value === undefined || value === '') return null;
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return null;
   return Math.max(0, Math.min(1, numeric)).toFixed(2).replace(/^0/, '');

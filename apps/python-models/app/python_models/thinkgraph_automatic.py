@@ -197,6 +197,14 @@ def _saved_authority(project: str, saved: list[dict[str, Any]], *, require_targe
 def _delivery_message(source: dict[str, Any], reference: str) -> str:
     return (
         f"Completed Main exchange. Source reference: {reference}\n\n"
+        "Retain only substantive Project reasoning. If the exchange only requests, reports, or tests "
+        "agent coordination, tools, or execution, write nothing. Agent names, Card identities, and "
+        "handoff or execution status belong to operational provenance. For a mixed exchange retain "
+        "only the independently useful reasoning. Reuse a canonical Entity when it exists. Otherwise "
+        "use a short subject name and keep dates, IDs, run details, and long descriptions in the Think.\n\n"
+        "For every evidence-supported relationship you write, include its numeric closeness in the same tool call. "
+        "Use 0 for incidental context, 0.5 for a meaningful direct connection, and 1 for defining or tightly coupled. "
+        "Judge the connection from the exchange and omit the value if the evidence is insufficient.\n\n"
         f"USER:\n{source['userMessage']}\n\nMAIN:\n{source['mainResponse']}"
     )
 

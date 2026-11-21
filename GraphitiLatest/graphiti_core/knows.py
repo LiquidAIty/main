@@ -6,7 +6,7 @@ import hashlib
 import json
 import unicodedata
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID, uuid5
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -80,6 +80,15 @@ class KnowRelationship(BaseModel):
                     "generic related-to phrase or mirrored reverse paraphrase. The sentence and source/target "
                     "direction must agree; use source_entity_uuid if the Know's owner is not the source.",
     )
+    closeness: float | None = Field(
+        default=None, ge=0, le=1,
+        description='Closeness based on the Know evidence: 0 incidental, 0.5 meaningful and direct, 1 defining or tightly coupled. Omit when unavailable. Separate from predicate certainty, sentiment, distance, frequency and conversation relevance.',
+    )
+
+    @field_validator('closeness', mode='before')
+    @classmethod
+    def validate_closeness(cls, value: Any) -> float | None:
+        return value if type(value) in (int, float) and 0 <= value <= 1 else None
 
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
 

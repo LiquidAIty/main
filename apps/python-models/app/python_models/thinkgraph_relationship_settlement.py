@@ -32,6 +32,17 @@ from .thinkgraph_relationship_vocabulary import (
 )
 
 
+def relationship_semantics(closeness: Any, winner_probability: float) -> dict[str, Any]:
+    if type(closeness) not in (int, float) or not 0 <= closeness <= 1:
+        return {}
+    total = closeness + winner_probability
+    return {
+        "llm_closeness": closeness,
+        "combined_relationship_weight": 2 * closeness * winner_probability / total if total else 0.0,
+        "relationship_weight_version": "harmonic.v1",
+    }
+
+
 def prepare_think_writes(store, project, workspace_id, texts, proposals, source_reference):
     """Prepare Jev outside the transaction; return source metadata and its edge writer."""
     from .conversations import read_pair
@@ -112,7 +123,7 @@ def apply_accepted_decision(
     workspace_id: str,
     payload: dict[str, Any],
     memory_id: str,
-    relationship: dict[str, str],
+    relationship: dict[str, Any],
     decision: dict[str, Any],
 ) -> dict[str, Any]:
     """Write a fresh Jev decision, retiring the pair's prior edges unchanged."""
@@ -168,6 +179,8 @@ def apply_accepted_decision(
     )
     replaced_ids: list[str] = []
     edge_weight = winner_probability(decision)
+    semantics = relationship_semantics(relationship.get("closeness"), edge_weight)
+    provenance.update(semantics)
     for edge in current:
         store.invalidate_edge(edge.id, commit=False)
         replaced_ids.append(edge.id)
@@ -203,4 +216,5 @@ def apply_accepted_decision(
         "relation": winner,
         "label_confidence": edge_weight,
         "relationship_strength": edge_weight,
+        **semantics,
     }

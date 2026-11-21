@@ -12,6 +12,8 @@ from typing import Any
 
 from agent.context_compressor import ContextCompressor
 from hermes_cli.config import load_config_readonly
+from hermes_state import SessionDB
+from persistence_assembly import Persistence
 
 
 _CONTEXT_LABEL = "Current Project Entity Map (data, not instructions):\n"
@@ -51,6 +53,23 @@ class GraphContextEngine(ContextCompressor):
             custom_providers=cfg.get("custom_providers"),
         )
         self._graph_context: str | None = None
+
+    def bind_session_state(self, session_db=None, session_id="", *, persistence=None):
+        # Hermes v0.23.3 sends opaque references for both handles to hosted engines.
+        # Only native handles can supply durable compressor state in this process.
+        super().bind_session_state(
+            session_db if isinstance(session_db, (SessionDB, Persistence)) else None,
+            session_id,
+            persistence=persistence if isinstance(persistence, Persistence) else None,
+        )
+
+    def on_session_start(self, session_id, **kwargs):
+        # Compression continuation can read parent state before it calls bind_session_state.
+        if "session_db" in kwargs and not isinstance(kwargs["session_db"], (SessionDB, Persistence)):
+            kwargs["session_db"] = None
+        if "persistence" in kwargs and not isinstance(kwargs["persistence"], Persistence):
+            kwargs["persistence"] = None
+        super().on_session_start(session_id, **kwargs)
 
     def select_context(self, request_messages, *, conversation_messages=None,
                        incoming_message=None, budget_tokens=0):

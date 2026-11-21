@@ -43,6 +43,7 @@ async def read_episode_facts(
                toString(target.uuid) AS target_node_uuid,
                fact.name AS name,
                fact.fact AS fact,
+               fact.llm_closeness AS llm_closeness,
                fact.episodes AS episodes,
                fact.supporting_know_uuids AS supporting_know_uuids,
                fact.created_at AS created_at,
@@ -78,7 +79,7 @@ async def read_episode_facts(
             key: record.get(key)
             for key in (
                 "uuid", "source_node_uuid", "target_node_uuid", "name", "fact", "supporting_know_uuids",
-                "episodes", "created_at", "valid_at", "invalid_at", "expired_at",
+                "episodes", "created_at", "valid_at", "invalid_at", "expired_at", "llm_closeness",
             )
         })
     return edges, list(nodes.values())
@@ -92,7 +93,9 @@ def _sha256_hex(value: str) -> str:
 def graphiti_value(edge: Any, name: str) -> Any:
     if isinstance(edge, dict):
         return edge.get(name)
-    return getattr(edge, name, None)
+    if hasattr(edge, name):
+        return getattr(edge, name)
+    return (getattr(edge, "attributes", None) or {}).get(name)
 
 
 def _json_safe(value: Any) -> Any:
@@ -338,6 +341,8 @@ async def _persist_jev_metadata(
             fact.jev_vocabulary_after_hash = $vocabulary_after_hash,
               fact.jev_vocabulary_after_count = $vocabulary_after_count,
               fact.jev_choice_options_json = $choice_options_json,
+              fact.combined_relationship_weight = $combined_relationship_weight,
+              fact.relationship_weight_version = $relationship_weight_version,
               fact.jev_graphiti_signature = $graphiti_signature
         RETURN toString(fact.uuid) AS uuid,
                fact.jev_graphiti_signature AS graphiti_signature,
@@ -351,12 +356,16 @@ async def _persist_jev_metadata(
                fact.jev_ontology_version AS ontology_version,
                fact.jev_ontology_hash AS ontology_hash,
                fact.jev_vocabulary_count AS vocabulary_count,
-               fact.jev_choice_options_json AS choice_options_json
+               fact.jev_choice_options_json AS choice_options_json,
+               fact.combined_relationship_weight AS combined_relationship_weight,
+               fact.relationship_weight_version AS relationship_weight_version
         """,
         graphiti_fact_uuid=graphiti_fact_uuid,
         winner=winner,
         distribution_json=json.dumps(distribution, sort_keys=True, separators=(",", ":")),
         label_confidence=validated["label_confidence"],
+        combined_relationship_weight=decision.get("combined_relationship_weight"),
+        relationship_weight_version=decision.get("relationship_weight_version"),
         provider_confidence=validated["provider_confidence"],
         requested_model=str(decision.get("requested_model") or ""),
         resolved_model=str(decision.get("resolved_model") or ""),
@@ -389,6 +398,10 @@ async def _persist_jev_metadata(
     records = graphiti_runtime.graphiti_records(result)
     if len(records) != 1 or str(records[0].get("uuid") or "") != graphiti_fact_uuid:
         raise RuntimeError("knowgraph_jev_persist_readback_missing")
+    if any(records[0].get(key) != decision.get(key) for key in (
+        "combined_relationship_weight", "relationship_weight_version",
+    )):
+        raise RuntimeError("knowgraph_relationship_weight_readback_invalid")
     return dict(records[0])
 
 
@@ -553,6 +566,7 @@ async def classify_episode_facts_with_jev(
             continue
         facts.append({
             "graphitiFactUuid": graphiti_fact_id,
+            "llm_closeness": graphiti_value(edge, "llm_closeness"),
             "sourceEntity": {"uuid": source_id, "name": names.get(source_id, "")},
             "targetEntity": {"uuid": target_id, "name": names.get(target_id, "")},
             "graphitiRelation": str(graphiti_value(edge, "name") or ""),

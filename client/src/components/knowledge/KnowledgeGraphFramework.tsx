@@ -23,6 +23,7 @@ import type {
   GraphViewContext,
 } from './knowledgeGraphProjection';
 import type { CodeGraphFileSource } from './codeGraphProjection';
+import type { GraphMessageTimeline } from '../../features/hermes/graphMessageMetadata';
 
 const JoinedKnowledgeGraphSurface = lazy(async () => {
   const mod = await import('./KnowledgeAuthorityGraphSurface');
@@ -33,6 +34,7 @@ type Props = {
   minHeight?: number;
   surfaceRole?: 'large' | 'companion';
   projections: Record<KnowledgeGraphKind, GraphProjectionV1>;
+  messageTimeline?: GraphMessageTimeline | null;
   errors: Partial<Record<KnowledgeGraphKind, string>>;
   statuses?: Partial<Record<KnowledgeGraphKind, 'idle' | 'loading' | 'ready' | 'error'>>;
   onRemoveThinkGraphEvidence?: (memoryId: string) => Promise<void>;
@@ -59,6 +61,7 @@ export default function KnowledgeGraphFramework({
   minHeight = 280,
   surfaceRole = minHeight > 320 ? 'large' : 'companion',
   projections,
+  messageTimeline,
   errors,
   statuses,
   onRemoveThinkGraphEvidence,
@@ -92,6 +95,7 @@ export default function KnowledgeGraphFramework({
         }
       >
         <JoinedKnowledgeGraphSurface
+            messageTimeline={messageTimeline}
             projections={{
               thinkgraph: projections.thinkgraph,
               knowgraph: projections.knowgraph,

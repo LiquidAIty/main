@@ -221,7 +221,7 @@ def validated_think_metadata(memory: Any) -> dict[str, Any] | None:
         or (detail is not None and (not isinstance(detail, str) or not detail.strip()))
         or any(
             not isinstance(item, dict)
-            or set(item) != {"source", "relation", "target"}
+            or not {"source", "relation", "target"} <= set(item) <= {"source", "relation", "target", "closeness"}
             or any(
                 not isinstance(item[key], str) or not item[key].strip()
                 for key in ("source", "relation", "target")
@@ -439,6 +439,9 @@ def _bounded_snapshot_incident_edges(
             "relationship_strength": jev.get("relationship_strength", edge.weight),
             "label_confidence": jev.get("label_confidence"),
             "distribution": deepcopy(jev.get("distribution") or {}),
+            **{key: edge.provenance[key] for key in (
+                "llm_closeness", "combined_relationship_weight", "relationship_weight_version",
+            ) if key in edge.provenance},
         })
     return incident_edges
 

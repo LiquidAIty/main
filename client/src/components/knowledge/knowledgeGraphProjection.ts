@@ -7,7 +7,7 @@
  * Relationship: This file defines provider projection contracts and composes exact same-name ThinkGraph and KnowGraph Entities into one joined presentation without merging graph authority.
  *
  * Entity: ThinkGraph
- * Relationship: This file preserves exact Engraphis Entity and relationship identities as ThinkGraph members of the shared presentation.
+ * Relationship: This file presents exact Engraphis Entities and relationships with live support in the shared graph.
  * Entity: KnowGraph
  * Relationship: This file preserves exact Graphiti Entity and relationship identities as KnowGraph members of the shared presentation.
  * Entity: CodeGraph
@@ -87,6 +87,7 @@ export type GraphProjectionNode = {
   visual_radius?: number;
   visual_size_weight?: number;
   visual_jev_weight?: number;
+  nodeImportance?: { relationships: number; records: number; value: number };
   etype?: string;
   anchor_role?: 'global' | 'community' | null;
   system_anchor_id?: string;
@@ -115,6 +116,7 @@ export type GraphProjectionEdge = {
   properties?: Record<string, unknown>;
   provenance?: Record<string, unknown>;
   provenanceCount?: number;
+  underlying_edge_ids?: string[];
   validFrom?: string;
   validTo?: string | null;
   relationship_strength?: number;
@@ -158,17 +160,29 @@ function attachedWordCount(node: GraphProjectionNode): number {
   return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
-export function linearAttachedWordSizeWeights(
-  nodes: GraphProjectionNode[],
-): Map<string, number> {
-  if (!nodes.length) return new Map();
-  const counts = nodes.map(attachedWordCount);
-  const minimum = Math.min(...counts);
-  const maximum = Math.max(...counts);
-  return new Map(nodes.map((node, index) => [
-    node.id,
-    maximum === minimum ? (maximum > 0 ? 1 : 0) : (counts[index] - minimum) / (maximum - minimum),
-  ]));
+export function graphNodeImportance(nodes: GraphProjectionNode[], edges: GraphProjectionEdge[]) {
+  const incident = new Map(nodes.map(node => [node.id, new Set<string>()]));
+  for (const edge of edges) {
+    if (!edge.id || edge.layer === 'codegraph' || edge.validTo || edge.properties?.invalidAt
+      || edge.properties?.expiredAt || edge.properties?.validTo
+      || ['historical', 'invalidated', 'expired', 'superseded', 'closed'].includes(String(edge.properties?.temporalStatus))) continue;
+    for (const id of edge.underlying_edge_ids?.length ? edge.underlying_edge_ids : [edge.id]) {
+      if (!id) continue;
+      const key = `${edge.layer || ''}:${id}`;
+      incident.get(edge.source)?.add(key);
+      incident.get(edge.target)?.add(key);
+    }
+  }
+  // The inspected Project had 90th-percentile counts of 4 links and 3 records.
+  // Fixed caps above that range keep layers and outliers from rescaling other nodes.
+  return new Map(nodes.map(node => {
+    const ids = node.properties?.supportingRecordIds;
+    const records = Array.isArray(ids) ? new Set(ids.filter(id => typeof id === 'string' && id)).size : 0;
+    const relationships = incident.get(node.id)?.size || 0;
+    const value = 0.5 * Math.min(1, Math.log1p(relationships) / Math.log1p(8))
+      + 0.5 * Math.min(1, Math.log1p(records) / Math.log1p(6));
+    return [node.id, { relationships, records, value }];
+  }));
 }
 
 export type JoinedGraphEdgeVariant = {
@@ -325,6 +339,14 @@ function presentationNode(
     properties: {
       ...(primary.node.properties || {}),
       attachedWordCount: variants.reduce((total, variant) => total + attachedWordCount(variant.node), 0),
+      supportingRecordIds: variants.flatMap(variant => {
+        const ids = variant.node.properties?.supportingRecordIds;
+        return Array.isArray(ids) ? ids.map(id => providerMemberKey(variant.authority, id)) : [];
+      }),
+      supportingRecords: variants.flatMap(variant => {
+        const records = variant.node.properties?.supportingRecords;
+        return Array.isArray(records) ? records : [];
+      }),
     },
   } as GraphProjectionNode;
 }
@@ -347,6 +369,14 @@ export function composeThinkKnowPresentation(
     thinkgraph: thinkProjection,
     knowgraph: knowProjection,
   };
+  const thinkEndpoints = new Set(thinkProjection.edges.flatMap(edge => [edge.source, edge.target]));
+  // Engraphis retains the Entity after its final Think retires for historical readback.
+  const visibleThinkNodes = thinkProjection.nodes.filter(node => {
+    const { evidence, references } = node.properties || {};
+    return thinkEndpoints.has(node.id) || node.mentionCount !== 0
+      || !Array.isArray(evidence) || evidence.length > 0
+      || !Array.isArray(references) || references.length > 0;
+  });
   const entityIndex = canonicalEntityIndex(thinkProjection, knowProjection);
   const eligibleByName: Record<GraphAuthority, Map<string, GraphProjectionNode[]>> = {
     thinkgraph: new Map(),
@@ -360,7 +390,7 @@ export function composeThinkKnowPresentation(
     records.push(node);
     eligibleByName[authority].set(header.canonicalName, records);
   };
-  thinkProjection.nodes.forEach(node => registerEligible('thinkgraph', node));
+  visibleThinkNodes.forEach(node => registerEligible('thinkgraph', node));
   knowProjection.nodes.forEach(node => registerEligible('knowgraph', node));
   const pairedNames = new Set([...eligibleByName.thinkgraph.entries()]
     .filter(([name, records]) => records.length === 1
@@ -380,7 +410,7 @@ export function composeThinkKnowPresentation(
     nodeVariants.set(visualId, variants);
     visualNodeIdByProviderMember.set(memberKey, visualId);
   };
-  thinkProjection.nodes.forEach(node => addNode('thinkgraph', node));
+  visibleThinkNodes.forEach(node => addNode('thinkgraph', node));
   knowProjection.nodes.forEach(node => addNode('knowgraph', node));
 
   const nodes = [...nodeVariants.entries()]
@@ -414,6 +444,8 @@ export function composeThinkKnowPresentation(
   };
   addEdges('thinkgraph', thinkProjection);
   addEdges('knowgraph', knowProjection);
+  const importance = graphNodeImportance(nodes, edges);
+  for (const node of nodes) node.nodeImportance = importance.get(node.id);
 
   return {
     projection: {
@@ -457,7 +489,8 @@ export function composeVisibleGraphLayers(
   expandedCodeFeatureId?: string | null,
   expandedFileId?: string | null,
 ): JoinedGraphPresentation {
-  const joined = composeThinkKnowPresentation(
+  const full = composeThinkKnowPresentation(thinkProjection, knowProjection);
+  const joined = layerVisibility.thinkgraph && layerVisibility.knowgraph ? full : composeThinkKnowPresentation(
     layerVisibility.thinkgraph
       ? thinkProjection
       : hiddenProviderProjection(thinkProjection),
@@ -465,6 +498,15 @@ export function composeVisibleGraphLayers(
       ? knowProjection
       : hiddenProviderProjection(knowProjection),
   );
+  if (joined !== full) {
+    const importance = new Map(full.projection.nodes.map(node => [node.id, node.nodeImportance]));
+    for (const node of joined.projection.nodes) {
+      const member = joined.nodeVariants.get(node.id)?.[0];
+      if (!member) continue;
+      const fullId = full.visualNodeIdByProviderMember.get(providerMemberKey(member.authority, member.node.id));
+      if (fullId) node.nodeImportance = importance.get(fullId);
+    }
+  }
   if (layerVisibility.codegraph
     && codeProjection.projectId !== joined.projection.projectId) {
     throw new Error('codegraph_layer_project_mismatch');
