@@ -86,10 +86,10 @@ def _option_snapshot_fields(contract, snapshot, close, fetched):
 
 def option_underlying(symbol: str) -> tuple[dict | None, str | None]:
     cutoff = _timestamp(datetime.now(timezone.utc))
-    bars = _read_completed_pool(symbol, '1Day', cutoff - timedelta(days=21), cutoff, 10)
+    bars = _read_completed_pool(symbol, '1Day', cutoff - timedelta(days=21), cutoff, 1)
     if bars.status != 'available':
         return None, None
-    history, _ = _prepare_history(bars, cutoff, 10, require_full_window=False)
+    history, _ = _prepare_history(bars, cutoff, 1)
     return (history[-1], bars.feed) if history else (None, None)
 
 

@@ -110,7 +110,7 @@ describe('Trading agent UI', () => {
       const path = String(url);
       if (path.includes('/options/ideas?')) return new Response(JSON.stringify({ ideas: [{
         proposalId: 'saved', instrument: 'RKLB Dec 18 $45 call', side: 'long', quantity: 1,
-        contract: { expiration: expiry + 'T21:00:00Z', right: 'call', strike: 45, multiplier: 100, style: 'american' },
+        contract: { expiration: expiry + 'T00:00:00Z', right: 'call', strike: 45, multiplier: 100, style: 'american' },
         quote: { bid: 5.01, ask: 5.33, observed_at: '2026-11-20T21:00:00Z' }, scenarios: [],
       }] }));
       if (path.includes('/options/chain?')) return new Response(JSON.stringify({

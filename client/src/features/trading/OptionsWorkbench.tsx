@@ -87,7 +87,9 @@ export default function OptionsWorkbench({
   const chain = current?.chain;
   const contracts = chain?.contracts || [];
   const selectedExpiry = expiry || chain?.expiry || '';
-  const expiryDate = saved?.contract?.expiration ? localDate(saved.contract.expiration) : '';
+  // Contract expiry is the listed calendar date. A saved midnight UTC value
+  // still refers to that expiry, even though its New York display date differs.
+  const expiryDate = saved?.contract?.expiration.slice(0, 10) || '';
   const legs = draft ?? selectLegs(template, contracts, chain?.underlyingPrice);
   const allLegs = hedge ? [...legs, hedge] : legs;
   const matched = allLegs.map(leg => contracts.find(row => row.expiry === selectedExpiry && row.right === leg.right &&
@@ -179,7 +181,7 @@ export default function OptionsWorkbench({
 
   function openSaved(idea: Idea) {
     if (!idea.contract) return;
-    const date = localDate(idea.contract.expiration);
+    const date = idea.contract.expiration.slice(0, 10);
     setSaved(idea);
     setTemplate(idea.side === 'long' ? idea.contract.right : 'custom');
     setDraft([{ right: idea.contract.right, side: idea.side === 'long' ? 'buy' : 'sell',
