@@ -55,6 +55,22 @@ export function createTradingRouter(deps: Dependencies = {
 }) {
   const router = Router();
 
+  router.get('/portfolio/plans', async (req, res) => {
+    try {
+      const scope = await requireOwnedProject(req, res, requiredText(req.query.projectId, 'project_id_required'));
+      if (!scope) return undefined;
+      const query = new URLSearchParams({ projectId: scope.projectId,
+        deckId: requiredText(req.query.deckId, 'deck_id_required'), cardId: requiredText(req.query.cardId, 'card_id_required') });
+      const reader = optionalText(req.query.readerCardId);
+      if (reader) query.set('readerCardId', reader);
+      return res.json(await deps.requestRails('/trading/portfolio/plans?' + query, { method: 'GET' }));
+    } catch (error) {
+      return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
+        .json({ error: error instanceof Error ? error.message : 'portfolio_plan_read_failed' });
+    }
+  });
+
+
   router.post('/paper-orders/opening', async (req, res) => {
     try {
       const scope = await requireOwnedProject(req,res,requiredText(req.body?.projectId,'project_id_required'));
@@ -259,11 +275,12 @@ export function createTradingRouter(deps: Dependencies = {
     }
   });
 
-  router.post('/options/scenarios', async (req, res) => {
+  router.post(['/options/scenarios', '/options/review'], async (req, res) => {
     try {
       const projectId = requiredText(req.body?.projectId, 'project_id_required');
       if (!await requireOwnedProject(req, res, projectId)) return undefined;
-      return res.json(await deps.requestRails('/trading/options/scenarios', {
+      const path = req.path === '/options/review' ? '/trading/options/review' : '/trading/options/scenarios';
+      return res.json(await deps.requestRails(path, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...req.body, projectId }),
       }));
     } catch (error) {

@@ -148,6 +148,7 @@ def normalize_trading_configuration(value: Any) -> dict[str, Any]:
         "marketSession": "regular",
         "strategyParameters": {},
         "allocationPolicy": None,
+        "portfolioPlans": None,
         "journalPath": "",
     }
     if not required.issubset(settings) or set(settings) - required - set(optional_defaults):
@@ -213,6 +214,9 @@ def normalize_trading_configuration(value: Any) -> dict[str, Any]:
     if settings.get("allocationPolicy") is not None:
         from app.python_models.portfolio_policy import normalize_allocation_policy
         normalized["allocationPolicy"] = normalize_allocation_policy(settings["allocationPolicy"])
+    if settings.get("portfolioPlans") is not None:
+        from app.python_models.trading_portfolio_plans import normalize_portfolio_plans
+        normalized["portfolioPlans"] = normalize_portfolio_plans(settings["portfolioPlans"])
     return {"schemaVersion": "trading.card.v1", "trading": normalized}
 
 

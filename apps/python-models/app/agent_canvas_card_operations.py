@@ -108,7 +108,8 @@ def canvas_card_operation_definitions(
             title="Inspect the saved Canvas",
             description=(
                 "Read the saved deck; optionally inspect one exact Card with its editable "
-                "configuration, revisions and current IDD/catalog choices."
+                "configuration, revisions and current IDD/catalog choices. Use taskResult with an exact "
+                "taskId to read a completed Project Hermes handoff, optionally selecting commentId and offset."
             ),
             parameters_schema=saved_canvas_operation_schema("canvas.inspect"),
             handler=canvas_inspect_operation,

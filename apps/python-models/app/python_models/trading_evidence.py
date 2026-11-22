@@ -181,7 +181,7 @@ def validate_receipt_references(cursor, project_id, deck_id, references):
 
 
 def record_assessment(*, project_id, deck_id, card_id, source_execution, candidate_id,
-                      kind, proposal_ids, content, idempotency_key, _operation="trading.record_assessment"):
+                      kind, proposal_ids, content, idempotency_key, _operation="trading.record_assessment", portfolio_plan=None):
     if _operation not in {"trading.record_assessment", "portfolio.optimize"} or (_operation == "portfolio.optimize" and kind != "quant_initial"):
         raise TradingBoundaryError("trading_assessment_operation_invalid")
     if kind not in {"opportunity", "research", "contrarian", "quant_initial", "quant_comparison"}:
@@ -193,6 +193,12 @@ def record_assessment(*, project_id, deck_id, card_id, source_execution, candida
     if (not isinstance(content, dict) or set(content) != fields
             or not isinstance(content["evidence_references"], list) or len(content["evidence_references"]) > 64):
         raise TradingBoundaryError("trading_assessment_content_invalid")
+    if portfolio_plan is not None:
+        if kind not in {"quant_initial", "quant_comparison"} or not isinstance(portfolio_plan, dict):
+            raise TradingBoundaryError("portfolio_plan_quant_assessment_required")
+        if len(content["evidence_references"]) >= 64:
+            raise TradingBoundaryError("trading_assessment_content_invalid")
+        content = {**content, "evidence_references": [*content["evidence_references"], {"portfolioPlan": portfolio_plan}]}
     for field in ("summary", "uncertainty", "recommendation"):
         required_trade_text(content[field], field, 12000)
     try:
@@ -203,6 +209,8 @@ def record_assessment(*, project_id, deck_id, card_id, source_execution, candida
         raise TradingBoundaryError("trading_assessment_content_invalid") from None
     with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
         card = require_evidence_card(cursor, project_id, deck_id, card_id, _operation)
+        if portfolio_plan is not None:
+            require_evidence_card(cursor, project_id, deck_id, card_id, "trading.backtest")
         execution = _execution_reference(source_execution, card["runtime_profile"])
         _lock_card(cursor, project_id, deck_id, card_id)
         rows = validate_proposal_ids(cursor, project_id, deck_id, proposal_ids, candidate_id=candidate)
@@ -210,7 +218,7 @@ def record_assessment(*, project_id, deck_id, card_id, source_execution, candida
         if kind in {"contrarian", "quant_comparison"}:
             if len(rows) != 2 or rows[0]["original_proposal_id"] is not None or str(rows[1]["original_proposal_id"]) != str(rows[0]["proposal_id"]):
                 raise TradingBoundaryError("trading_assessment_original_opposing_pair_required")
-        if kind == "quant_comparison" and content["recommendation"] not in {
+        if portfolio_plan is None and kind == "quant_comparison" and content["recommendation"] not in {
             "SUPPORT_ORIGINAL", "SUPPORT_OPPOSING", "REVISE_STRUCTURE", "INSUFFICIENT_EVIDENCE", "WAIT"}:
             raise TradingBoundaryError("trading_quant_recommendation_invalid")
         cursor.execute("""SELECT * FROM ag_catalog.trading_assessments
@@ -222,6 +230,9 @@ def record_assessment(*, project_id, deck_id, card_id, source_execution, candida
                     or [str(value) for value in existing["proposal_ids"]] != [identity(value) for value in proposal_ids]):
                 raise TradingBoundaryError("trading_assessment_idempotency_conflict")
             return public_record(existing)
+        if portfolio_plan is not None:
+            from app.python_models.trading_portfolio_plans import validate_plan_assessment
+            validate_plan_assessment(cursor, project_id, deck_id, portfolio_plan, content["recommendation"], rows)
         cursor.execute("""INSERT INTO ag_catalog.trading_assessments
             (assessment_id,project_id,deck_id,card_id,card_revision_id,source_execution,idempotency_key,
              candidate_id,kind,proposal_ids,content) VALUES (%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s::uuid[],%s::jsonb) RETURNING *""",
@@ -234,9 +245,11 @@ def record_assessment(*, project_id, deck_id, card_id, source_execution, candida
 
 def read_evidence(*, project_id, deck_id, card_id, proposal_id=None, decision_id=None,
                   assessment_id=None, job_id=None, forecast_id=None, candidate_id=None, underlying=None,
-                  asset_class=None, limit=50, offset=0, forecast_view='full', workbench_run_id=None, count_context=None):
+                  asset_class=None, limit=50, offset=0, forecast_view='full', workbench_run_id=None, count_context=None,
+                  quote_snapshot=None, include_option_chart=False, portfolio_plan=None):
     book = bool(candidate_id or underlying)
-    if sum(map(bool, (proposal_id, decision_id, assessment_id, job_id, forecast_id, workbench_run_id, book))) + (count_context is not None) != 1:
+    if (sum(map(bool, (proposal_id, decision_id, assessment_id, job_id, forecast_id, workbench_run_id, book)))
+            + (count_context is not None) + (quote_snapshot is not None) + (portfolio_plan is not None) != 1):
         raise TradingBoundaryError("trading_evidence_choose_one_source")
     if asset_class not in {None, "equity", "option", "future", "forex", "crypto", "prediction_market"}:
         raise TradingBoundaryError("trading_evidence_asset_class_invalid")
@@ -248,6 +261,25 @@ def read_evidence(*, project_id, deck_id, card_id, proposal_id=None, decision_id
         raise TradingBoundaryError('trading_forecast_evidence_view_invalid')
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         require_evidence_card(cursor, project_id, deck_id, card_id, "trading.read_evidence")
+        if portfolio_plan is not None:
+            from app.python_models.trading_portfolio_plans import portfolio_plan_owners, read_portfolio_plans
+            owner = portfolio_plan.get('portfolioCardId')
+            if not owner:
+                owners = portfolio_plan_owners(cursor, project_id, deck_id)
+                if len(owners) != 1:
+                    return {'portfolioCardIds': owners, 'plans': [], 'note': 'Select a Portfolio Card when several are available.' if owners
+                            else 'No enabled Portfolio Card in this Project and deck has saved plans.'}
+                owner = owners[0]
+            result = read_portfolio_plans(project_id=project_id, deck_id=deck_id, reader_card_id=card_id,
+                                          portfolio_card_id=owner, plan_id=portfolio_plan.get('planId'))
+            for plan in result['plans']:
+                if plan['draft']['options']:
+                    plan['draft']['options'].pop('quoteSnapshot', None)
+            return result
+        if quote_snapshot is not None:
+            from app.python_models.trading_option_quotes import read_option_review
+            return {'optionQuoteReview': read_option_review(
+                project_id, deck_id, card_id, quote_snapshot, include_chart=include_option_chart)}
         if count_context is not None:
             from app.python_models.directional_count import DirectionalCountSetup
             from app.python_models.forecast_workbench import FRAMES

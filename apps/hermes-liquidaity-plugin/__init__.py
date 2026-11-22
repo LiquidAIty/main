@@ -17,9 +17,11 @@ import json
 import logging
 import os
 import re
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener, urlopen
 
@@ -98,6 +100,22 @@ def _project_id(ctx: Any) -> str:
     if not project_id:
         raise RuntimeError("project_context_unavailable")
     return project_id
+
+
+def _post_kanban_observation(origin: str, event: dict[str, Any], headers: dict[str, str]) -> dict:
+    # Keep the original committed attempt in the existing observer job while
+    # the delivery projection settles or Python rails is briefly unavailable.
+    for delay in (1, 3, 8, 20, 40, 60, None):
+        try:
+            return _post_json(origin, "/agentgraph/hermes-observation", event, timeout=12, headers=headers)
+        except HTTPError as error:
+            pending = error.code == 409 and b'"hermes_task_root_delivery_pending"' in error.read(4096)
+            if delay is None or (not pending and error.code not in (502, 503, 504)):
+                raise
+        except (URLError, OSError):
+            if delay is None:
+                raise
+        time.sleep(delay)
 
 
 def _run_completed_turn(ctx: Any, payload: dict[str, Any]) -> None:
@@ -206,19 +224,22 @@ def _register_agentgraph(ctx: Any) -> None:
             secret = _observer_secret()
             if len(secret) < 32:
                 raise RuntimeError("agentgraph_observer_credential_unavailable")
-            project = _project_id(ctx)
-
-            def send(event):
-                return _post_json(origin, "/agentgraph/hermes-observation",
-                                  {**event, "projectId": project}, timeout=12,
-                                  headers={"X-LiquidAIty-Internal-MCP-Secret": secret})
+            headers = {"X-LiquidAIty-Internal-MCP-Secret": secret}
 
             if payload.get("kind") == "kanban":
                 observed = task_lineage(payload["taskId"], payload.get("board"), payload["runId"])
                 if observed is not None:
-                    result = send(observed)
+                    if len(observed["lineage"]) == 1:
+                        observed["projectId"] = _project_id(ctx)
+                    result = _post_kanban_observation(origin, observed, headers)
                     _LOGGER.info("AgentGraph observed Hermes task %s as %s", identity, result["runId"])
                 return
+            project = _project_id(ctx)
+
+            def send(event):
+                return _post_json(origin, "/agentgraph/hermes-observation",
+                                  {**event, "projectId": project}, timeout=12, headers=headers)
+
             pending = payload["state"] == "pending"
             result = send(payload) if pending else None
             from hermes_constants import get_hermes_home

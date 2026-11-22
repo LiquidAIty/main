@@ -21,6 +21,7 @@ class ScenarioLeg(BaseModel):
     premium: float = Field(ge=0, le=1e6)
     style: Literal['american', 'european'] | None = None
     volatility: float | None = Field(default=None, gt=0, le=5)
+    contract: str | None = Field(default=None, max_length=40)
 
 
 class ScenarioDraft(BaseModel):
@@ -36,6 +37,9 @@ class ScenarioDraft(BaseModel):
     asOf: str | None = None
     rate: float | None = Field(default=None, ge=-.5, le=1)
     dividendYield: float | None = Field(default=None, ge=0, le=1)
+    underlying: str | None = Field(default=None, max_length=32)
+    quoteBasis: Literal['market', 'mid'] | None = None
+    quoteProofs: list[str] = Field(default_factory=list, max_length=5)
 
 
 def _units(leg):

@@ -10,26 +10,24 @@ export type Scenarios = {
   idea: Bounds; combined: Bounds | null; curve: Point[];
   heatmap: { dates: string[]; rows: { price: number; values: number[] }[] } | null;
   heatmapReason?: string;
+  reviewCode?: string;
 };
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 export const optionMoney = (value?: number | null) => value == null ? '—' : usd.format(Math.abs(value) < .005 ? 0 : value);
 const fraction = (value: number, total: number) => (value / total * 100).toFixed(2) + '%';
 
-function payoffAt(curve: Point[], price: number, field: 'idea' | 'combined') {
+export function payoffAt(curve: Point[], price: number, field: 'idea' | 'combined') {
   const i = Math.max(1, curve.findIndex(point => point.price >= price));
   const left = curve[i - 1], right = curve[i];
   if (left[field] == null || right[field] == null) return null;
   return left[field] + (right[field] - left[field]) * (price - left.price) / (right.price - left.price);
 }
 
-export default function OptionPayoff({ data, spot, strikes, allocation, portfolio, baseline }: {
-  data: Scenarios; spot?: number; strikes: number[]; allocation?: number; portfolio?: number; baseline?: boolean;
+export default function OptionPayoff({ data, spot, strikes, price, onPrice }: {
+  data: Scenarios; spot?: number; strikes: number[]; price: number; onPrice: (value: number) => void;
 }) {
-  const [selected, setSelected] = useState<number>();
-  const [scenarioCell, setScenarioCell] = useState<{ date: string; price: number }>();
-  const { curve, heatmap } = data;
+  const { curve } = data;
   const priceMin = curve[0].price, priceMax = curve[curve.length - 1].price;
-  const price = Math.min(priceMax, Math.max(priceMin, selected ?? spot ?? strikes[0]));
   const numbers = curve.flatMap(point => [point.idea, point.combined ?? 0]);
   const bottom = Math.min(0, ...numbers), top = Math.max(0, ...numbers);
   const pad = Math.max((top - bottom) * .09, 1);
@@ -37,10 +35,6 @@ export default function OptionPayoff({ data, spot, strikes, allocation, portfoli
   const x = (p: number) => left + (width - left - right) * (p - priceMin) / (priceMax - priceMin);
   const y = (p: number) => upper + (height - upper - lower) * (top + pad - p) / (top - bottom + 2 * pad);
   const xy = (field: 'idea' | 'combined') => curve.map(point => [x(point.price), y(point[field] ?? 0)].join(',')).join(' ');
-  const rows: [string, Bounds | null][] = [['Idea', data.idea], ...(data.combined
-    ? [['Idea + hedge', data.combined] as [string, Bounds]] : []), ['WAIT', null]];
-  const selectedPnl = scenarioCell && heatmap?.rows.find(row => row.price === scenarioCell.price)
-    ?.values[heatmap.dates.indexOf(scenarioCell.date)];
 
   return <section className="options-payoff" aria-label="Strategy payoff">
     <div className="options-payoff-head"><h3>Expiration P/L</h3><span>Net of stated costs</span></div>
@@ -54,7 +48,7 @@ export default function OptionPayoff({ data, spot, strikes, allocation, portfoli
         if (!matrix) return;
         const chartX = point.matrixTransform(matrix.inverse()).x;
         const ratio = Math.min(1, Math.max(0, (chartX - left) / (width - left - right)));
-        setSelected(priceMin + ratio * (priceMax - priceMin));
+        onPrice(priceMin + ratio * (priceMax - priceMin));
       }}>
       {[top, 0, bottom].filter((v, i, a) => a.indexOf(v) === i).map(value => <g key={value}>
         <line x1={left} y1={y(value)} x2={width - right} y2={y(value)} className={value === 0 ? 'options-wait-line' : 'options-grid-line'} />
@@ -76,10 +70,25 @@ export default function OptionPayoff({ data, spot, strikes, allocation, portfoli
     </svg>
     <label className="options-probe">Underlying at expiration
       <input type="range" aria-label="Underlying at expiration" min={priceMin} max={priceMax} step=".01" value={price}
-        onChange={event => setSelected(Number(event.target.value))} />
+        onChange={event => onPrice(Number(event.target.value))} />
       <output>{optionMoney(price)} · Idea {optionMoney(payoffAt(curve, price, 'idea'))}
         {data.combined && <> · Idea + hedge {optionMoney(payoffAt(curve, price, 'combined'))}</>}</output>
     </label>
+  </section>;
+}
+
+export function OptionRiskComparison({ data, spot, allocation, portfolio, baseline }: {
+  data: Scenarios; spot?: number; allocation?: number; portfolio?: number; baseline?: boolean;
+}) {
+  const rows: [string, Bounds | null][] = [['Idea', data.idea]];
+  if (data.combined) rows.push(['Idea + hedge', data.combined]);
+  const entry = (data.combined ?? data.idea).entryCost;
+  const shares = spot && entry > 0 ? Math.floor(entry / spot) : 0;
+  if (spot && shares > 0) rows.push(['Underlying · ' + shares + ' shares', {
+    netPremium: 0, entryCost: shares * spot, maxLoss: shares * spot, maxProfit: null, breakevens: [spot],
+  }]);
+  rows.push(['WAIT / cash', null]);
+  return <>
     <div className="options-table-wrap options-risk">
       <table className="options-table" aria-label="Strategy risk comparison"><thead><tr><th>Alternative</th><th>Net premium</th><th>Entry with costs</th>
         <th>Max loss</th><th>Max profit</th><th>Breakeven</th></tr></thead><tbody>
@@ -92,22 +101,36 @@ export default function OptionPayoff({ data, spot, strikes, allocation, portfoli
           <td>{result?.breakevens.map(optionMoney).join(' / ') || '—'}</td></tr>)}
       </tbody></table>
     </div>
+    {shares > 0 && <p className="options-status">Underlying uses whole shares within the modeled entry cost at the observed close. Share fees and cash yield are excluded.</p>}
     {portfolio != null && <p className="options-status">5% combined risk ceiling {optionMoney(portfolio * .05)}
       {' · '}{baseline ? 'Initial research baseline' : 'Reported portfolio value'} {optionMoney(portfolio)}
       {((data.combined ?? data.idea).maxLoss ?? Infinity) > portfolio * .05 && ' · Outside the research ceiling'}</p>}
-    <div className="options-payoff-head"><h3>Price × date P/L</h3><span>{data.combined ? 'Idea + hedge' : 'Idea'}</span></div>
-    {heatmap ? <div className="options-table-wrap options-heatmap">
-      <table className="options-table" aria-label="Modeled price by date P/L"><thead><tr><th>Price</th>
-        {heatmap.dates.map(date => <th key={date} scope="col">{date.slice(5)}</th>)}</tr></thead><tbody>
-        {heatmap.rows.map(row => <tr key={row.price}><th scope="row">{optionMoney(row.price)}</th>
-          {row.values.map((pnl, index) => <td key={heatmap.dates[index]} data-sign={pnl < 0 ? 'loss' : 'gain'}>
-            <button type="button" title={heatmap.dates[index] + ' at ' + optionMoney(row.price)}
-              aria-pressed={scenarioCell?.date === heatmap.dates[index] && scenarioCell.price === row.price}
-              onClick={() => setScenarioCell({ date: heatmap.dates[index], price: row.price })}>{optionMoney(pnl)}</button>
-          </td>)}</tr>)}
+  </>;
+}
+
+export type ModeledCell = { date: string; price: number; pnl: number };
+export function OptionHeatmap({ data, selected, onSelect }: {
+  data?: Scenarios; selected?: ModeledCell; onSelect: (cell: ModeledCell) => void;
+}) {
+  const [expiryOnly, setExpiryOnly] = useState(false);
+  const heatmap = data?.heatmap;
+  const dates = heatmap?.dates.map((date, index) => ({ date, index }));
+  const visibleDates = expiryOnly ? dates?.slice(-1) : dates;
+  return heatmap && visibleDates ? <div className="options-model-grid">
+      <label className="options-expiry-toggle"><input type="checkbox" checked={expiryOnly}
+        onChange={event => setExpiryOnly(event.target.checked)} /> Expiry only</label>
+      <table className="options-table options-heatmap" aria-label="Modeled price by date P/L"><thead><tr><th>Price</th>
+        {visibleDates.map(({ date }) => <th key={date} scope="col">{date.slice(5)}</th>)}</tr></thead><tbody>
+        {heatmap.rows.map((row, rowIndex) => <tr key={row.price}><th scope="row">{optionMoney(row.price)}</th>
+          {visibleDates.map(({ date, index }) => {
+            const pnl = row.values[index];
+            return <td key={date} data-sign={pnl < 0 ? 'loss' : pnl === 0 ? 'zero' : 'gain'}
+              data-zero-edge={rowIndex > 0 && (pnl < 0) !== (heatmap.rows[rowIndex - 1].values[index] < 0)}>
+              <button type="button" title={date + ' at ' + optionMoney(row.price)}
+                aria-pressed={selected?.date === date && selected.price === row.price}
+                onClick={() => onSelect({ date, price: row.price, pnl })}>{optionMoney(pnl)}</button>
+            </td>;
+          })}</tr>)}
       </tbody></table>
-      {scenarioCell && selectedPnl != null && <p className="options-status"><output>{scenarioCell.date} exit ·
-        {' '}{optionMoney(scenarioCell.price)} underlying · {optionMoney(selectedPnl)} modeled P/L</output></p>}
-    </div> : <p className="options-status">{data.heatmapReason || 'Pre-expiry scenario unavailable.'}</p>}
-  </section>;
+    </div> : <p className="options-status">{data?.heatmapReason || 'Price the legs and set valuation assumptions to model P/L before expiration.'}</p>;
 }

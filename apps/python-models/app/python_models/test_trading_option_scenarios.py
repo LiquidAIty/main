@@ -54,3 +54,114 @@ def test_unavailable_inputs_and_unbounded_short_call_are_explicit():
     assert result['heatmap'] is None and 'each leg' in result['heatmapReason']
     with pytest.raises(ValidationError):
         leg(quantity=0)
+
+
+def test_exact_frozen_vertical_is_readable_by_quant_and_rejects_changed_terms(monkeypatch):
+    from app.python_models import trading_option_quotes as quotes
+    from app.python_models.trading_contract import TradingBoundaryError
+
+    monkeypatch.setattr(quotes, "_key", lambda: b"shared-test-key-for-quote-evidence" * 2)
+    market = {
+        "symbol": "RKLB", "provider": "Alpaca", "quoteFeed": "indicative", "underlyingPrice": 45.47,
+        "underlyingAsOf": "2026-11-20T20:00:00Z", "contracts": [],
+    }
+    for strike, contract, bid, ask in ((45, "RKLB261218C00045000", 5.01, 5.33),
+                                        (50, "RKLB261218C00050000", 2.91, 3.08)):
+        market["contracts"].append({
+            "strike": strike, "contract": contract, "right": "call", "expiry": "2026-12-18",
+            "style": "american", "multiplier": 100, "bid": bid, "ask": ask, "bidSize": 10, "askSize": 20,
+            "latestQuoteAt": "2026-11-20T20:59:59Z", "deliverables": [{"symbol": "RKLB", "type": "equity", "amount": "100"}],
+        })
+    quotes.attest_option_chain("project", "deck", market)
+    legs = [leg(premium=5.33).model_copy(update={"contract": market["contracts"][0]["contract"]}),
+            leg(side="sell", strike=50, premium=2.91).model_copy(update={"contract": market["contracts"][1]["contract"]})]
+    intended = draft(legs, spot=45.47, underlying="RKLB", quoteBasis="market",
+                     quoteProofs=[row["quoteProof"] for row in market["contracts"]])
+    code = quotes.seal_option_review(intended)
+    quant = quotes.read_option_review("project", "deck", "quant", code)
+    assert [(row["contract"], row["bid"], row["ask"], row["bidSize"], row["latestQuoteAt"]) for row in quant["legs"]] == [
+        (row["contract"], row["bid"], row["ask"], 10, row["latestQuoteAt"]) for row in market["contracts"]
+    ]
+    assert quant["scenario"]["idea"]["maxLoss"] == pytest.approx(242)
+    assert quant["scenario"]["idea"]["maxProfit"] == pytest.approx(258)
+    trader = quotes.read_option_review("project", "deck", "trader", code, include_chart=True)
+    assert trader["scenario"] == option_scenarios(intended)
+    with pytest.raises(TradingBoundaryError, match="Project and deck"):
+        quotes.read_option_review("foreign-project", "deck", "quant", code)
+    changed = intended.model_copy(update={"legs": [legs[0], legs[1].model_copy(update={"premium": 3.10})]})
+    with pytest.raises(TradingBoundaryError, match="does not match"):
+        quotes.seal_option_review(changed)
+
+
+def test_historical_rklb_ask_can_be_watched_but_not_recommended(monkeypatch):
+    from datetime import datetime, timezone
+    from app.python_models import trading_option_quotes, trading_portfolio_plans
+    from app.python_models.trading_contract import TradingBoundaryError
+
+    plan_id = "11111111-a111-4111-8111-111111111111"
+    draft_row = {"planId": plan_id, "revision": 1, "kind": "plan",
+                 "draft": {"symbol": "RKLB", "options": None, "status": "watch"}}
+    sleeve = {"planId": "22222222-a222-4222-8222-222222222222", "revision": 1, "kind": "sleeve",
+              "draft": {"status": "OPEN"}}
+    settings = {"portfolioPlans": [draft_row, sleeve], "staleDataSeconds": 900}
+    monkeypatch.setattr(trading_portfolio_plans, "_portfolio_settings", lambda *_: settings)
+    original_check = trading_option_quotes.quote_time_preflight
+    monkeypatch.setattr(trading_portfolio_plans, "quote_time_preflight",
+                        lambda *args: original_check(*args, now=datetime(2026, 11, 22, tzinfo=timezone.utc)))
+    old = [{"proposal": {"asset_class": "equity", "instrument_identifier": "RKLB",
+                         "quote": {"ask": 47.86, "observed_at": "2026-11-20T20:59:59+00:00"}}}]
+    revision = {"portfolioCardId": "trading", "planId": plan_id, "expectedRevision": 1,
+                "rank": 1, "quantity": 30, "exposureUsd": 1435.80}
+    with pytest.raises(TradingBoundaryError, match="Refresh or choose a priced alternative"):
+        trading_portfolio_plans.validate_plan_assessment(None, "project", "deck", revision, "RECOMMEND", old)
+    trading_portfolio_plans.validate_plan_assessment(None, "project", "deck", revision, "WATCH", old)
+    trading_portfolio_plans.validate_plan_assessment(None, "project", "deck", revision, "NO_TRADE", [])
+    assert sleeve["draft"]["status"] == "OPEN"
+
+
+def test_two_priced_alternatives_keep_exact_size_and_combined_risk(monkeypatch):
+    from datetime import datetime, timezone
+    from app.python_models import trading_broker_observation, trading_option_quotes as quotes, trading_portfolio_plans as plans
+    from app.python_models.trading_contract import TradingBoundaryError
+
+    monkeypatch.setattr(quotes, "_key", lambda: b"test-key-for-two-signed-candidates" * 2)
+    monkeypatch.setattr(plans, "option_quote_preflight", lambda review, limit: quotes.option_quote_preflight(
+        review, limit, now=datetime(2026, 11, 20, 20, 59, tzinfo=timezone.utc)))
+    monkeypatch.setattr(trading_broker_observation, "read_lumibot_paper_snapshot", lambda: {
+        "connection": {"status": "available"}, "account": {"portfolioValueUsd": 100_000, "buyingPowerUsd": 100_000},
+    })
+    records, references = [], []
+    for rank, right, strike, units in ((1, "put", 42, 2), (2, "call", 50, 1)):
+        legs = [leg(right, strike=45, premium=4, quantity=units), leg(right, "sell", strike, 2, quantity=units)]
+        chain = {"symbol": "RKLB", "provider": "fixture", "quoteFeed": "indicative", "underlyingPrice": 45,
+                 "underlyingAsOf": "2026-11-20T20:58:30Z", "contracts": []}
+        for idx, item in enumerate(legs):
+            contract = f"RKLB261218{right[0].upper()}{int(item.strike * 1000):08}"
+            legs[idx] = item.model_copy(update={"contract": contract})
+            chain["contracts"].append({"strike": item.strike, "contract": contract, "right": right,
+                "expiry": "2026-12-18", "style": "american", "multiplier": 100,
+                "bid": item.premium - (0.2 if idx == 0 else 0), "ask": item.premium + (0 if idx == 0 else 0.2),
+                "bidSize": 10, "askSize": 15, "latestQuoteAt": "2026-11-20T20:58:31Z",
+                "deliverables": [{"symbol": "RKLB", "type": "equity", "amount": "100"}]})
+        quotes.attest_option_chain("project", "deck", chain)
+        hedge = legs[0].model_copy(update={"quantity": units}) if rank == 1 else None
+        sealed = quotes.seal_option_review(draft(legs, hedge=hedge, spot=45, underlying="RKLB", quoteBasis="market",
+            quoteProofs=[row["quoteProof"] for row in chain["contracts"]] + ([chain["contracts"][0]["quoteProof"]] if hedge else [])))
+        review = quotes.read_option_review("project", "deck", "quant", sealed)
+        assert [(row["contract"], row["quoteFeed"], row["askSize"]) for row in review["legs"]] == [
+            (item.contract, "indicative", 15) for item in ([*legs, hedge] if hedge else legs)]
+        plan_id = f"{rank}1111111-a111-4111-8111-111111111111"
+        records.append({"planId": plan_id, "revision": 2, "kind": "plan", "draft": {"symbol": "RKLB", "options": {
+            "quoteSnapshot": sealed, "expiry": "2026-12-18", "quoteBasis": "market", "feesPerContract": 0,
+            "legs": [item.model_dump() for item in legs], "hedge": hedge.model_dump() if hedge else None}}})
+        references.append({"portfolioCardId": "trading", "planId": plan_id, "expectedRevision": 2,
+                           "rank": rank, "quantity": units, "exposureUsd": 1200 if hedge else 200})
+    monkeypatch.setattr(plans, "_portfolio_settings", lambda *_: {"portfolioPlans": records, "staleDataSeconds": 900})
+    for reference in references:
+        plans.validate_plan_assessment(None, "project", "deck", reference, "RECOMMEND")
+    preferred = references[0]
+    for patch, reason in (({"quantity": 1}, "does_not_match_saved_legs"),
+                          ({"exposureUsd": 400}, "does_not_cover_saved_terms"),
+                          ({"exposureUsd": 5000.01}, "exposure_ceiling_exceeded")):
+        with pytest.raises(TradingBoundaryError, match=reason):
+            plans.validate_plan_assessment(None, "project", "deck", {**preferred, **patch}, "RECOMMEND")

@@ -68,6 +68,22 @@ def _link_native_root(cursor: Any, scope: dict[str, Any]) -> None:
         """, scope, "id agtype")
 
 
+def _kanban_delivery_project(cursor: Any, root_task: str, root_session: str) -> str:
+    rows = agentgraph_query.execute_fixed_agentgraph_query(cursor, """
+        MATCH (delivery:Run {deckId: $deckId, hermesRootId: $rootTaskId})
+        WHERE delivery.hermesDeliveryId IS NOT NULL
+          AND delivery.state = 'completed'
+          AND delivery.hermesTargetSessionId = $rootSessionId
+        RETURN DISTINCT delivery.projectId AS project
+        LIMIT 2
+        """, {"deckId": _DECK, "rootTaskId": root_task, "rootSessionId": root_session}, "project agtype")
+    if not rows:
+        raise CardDomainError("hermes_task_root_delivery_pending")
+    if len(rows) != 1:
+        raise CardDomainError("hermes_task_root_project_ambiguous")
+    return _ref(rows[0].get("project"), _REF, "project")
+
+
 def observe_bot_delivery(payload: dict[str, Any]) -> dict[str, Any]:
     project_ref = _ref(payload.get("projectId"), _REF, "project")
     delivery = _ref(payload.get("deliveryId"), _DELIVERY, "delivery")
@@ -162,7 +178,6 @@ def _native_time(value: Any) -> datetime:
 
 
 def observe_kanban_completion(payload: dict[str, Any]) -> dict[str, Any]:
-    project_ref = _ref(payload.get("projectId"), _REF, "project")
     board = _ref(payload.get("board"), _REF, "board")
     attempt = payload.get("attemptId")
     lineage = payload.get("lineage")
@@ -177,10 +192,15 @@ def observe_kanban_completion(payload: dict[str, Any]) -> dict[str, Any]:
     profiles = [_ref(task.get("profile"), _PROFILE, "profile") for task in lineage]
     if len(set(ids)) != len(ids) or lineage[0].get("workflow") not in ("auto-team-v1", "liquidaity-magnetic-v1"):
         raise CardDomainError("invalid_hermes_task_root")
+    root_session = _ref(lineage[0].get("sessionId"), _REF, "session") if len(ids) > 1 else None
 
     with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute("LOAD 'age'")
         cursor.execute("SET LOCAL search_path=ag_catalog,public")
+        # Descendants inherit the Project of the exact Bot delivery that
+        # admitted the root, even when their saved profile has no Project default.
+        project_ref = (_kanban_delivery_project(cursor, ids[0], root_session) if root_session else
+                       _ref(payload.get("projectId"), _REF, "project"))
         deck = saved_cards.load_saved_deck_with_cursor(cursor, project_ref, _DECK, include_internal=True)
         project = deck["projectId"]
         cards = {node["id"]: node for node in deck["deck"]["nodes"] if node.get("enabled") is not False}

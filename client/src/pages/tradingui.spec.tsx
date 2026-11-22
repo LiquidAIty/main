@@ -123,18 +123,24 @@ describe('Trading agent UI', () => {
       if (path.includes('/options/scenarios')) {
         calls.push(JSON.parse(String(init?.body)));
         return new Response(JSON.stringify({ idea: { netPremium: 533, entryCost: 533, maxLoss: 533, maxProfit: null, breakevens: [50.33] },
-          curve: [{ price: 35, idea: -533, combined: null }, { price: 60, idea: 967, combined: null }], combined: null, heatmap: null }));
+          curve: [{ price: 35, idea: -533, combined: null }, { price: 60, idea: 967, combined: null }], combined: null,
+          heatmap: { dates: ['2026-11-20', expiry], rows: [{ price: 35, values: [-410, -533] }] } }));
       }
       return readResponse(url);
     }));
     render(<TradingUI symbol="RKLB" projectId="project-one" card={trader} forecastCard={trader} />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Options' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Portfolio' }));
+    fireEvent.click(screen.getByText('Saved proposal evidence'));
     fireEvent.click(await screen.findByText(/RKLB Dec 18/));
     fireEvent.click(screen.getByRole('button', { name: 'Open in picker' }));
     await screen.findByRole('table', { name: 'Strategy risk comparison' });
     expect((screen.getByRole('combobox', { name: 'Expiration' }) as HTMLSelectElement).value).toBe(expiry);
     expect((screen.getByRole('combobox', { name: 'Leg 1 contract' }) as HTMLSelectElement).value).toBe(contract);
     expect(calls.at(-1)).toMatchObject({ expiry, legs: [{ strike: 45, side: 'buy', quantity: 1, premium: 5.33, multiplier: 100 }] });
+    expect(screen.getByRole('columnheader', { name: '11-20' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Expiry only' }));
+    expect(screen.queryByRole('columnheader', { name: '11-20' })).toBeNull();
+    expect(screen.getByRole('columnheader', { name: '12-18' })).toBeTruthy();
   });
   it('mounts visible Portfolio candles using TradingView and opens the selected chart', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string | URL | Request) => readResponse(url)));

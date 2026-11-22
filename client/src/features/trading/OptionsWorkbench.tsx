@@ -4,8 +4,10 @@
  */
 import { useEffect, useState } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
-import OptionsIdeas, { type Idea } from './OptionsIdeas';
-import OptionPayoff, { optionMoney as money, type Scenarios } from './OptionPayoff';
+import type { Idea } from './OptionsIdeas';
+import type { PortfolioPlan, PlanLeg, PlanOptions, SavePortfolioPlan } from './PortfolioPlans';
+import OptionPayoff, { OptionHeatmap, OptionRiskComparison, optionMoney as money, payoffAt,
+  type ModeledCell, type Scenarios } from './OptionPayoff';
 
 type Right = 'call' | 'put';
 type Style = 'american' | 'european';
@@ -14,7 +16,8 @@ type Contract = {
   contract: string; right: Right; expiry: string; strike: number; multiplier: number; style?: Style | null;
   rootSymbol?: string; deliverables?: { symbol?: string; amount?: string | number; type?: string; settlement_type?: string }[] | null;
   openInterest?: number; observedOn?: string; optionVolume?: number; optionVolumeBar?: string;
-  bid?: number; ask?: number; latestQuoteAt?: string; bidExchange?: string; askExchange?: string; impliedVolatility?: number;
+  bid?: number; ask?: number; bidSize?: number; askSize?: number; latestQuoteAt?: string;
+  bidExchange?: string; askExchange?: string; impliedVolatility?: number; quoteProof?: string;
 };
 type Chain = {
   status: 'available' | 'unavailable'; reason?: string; underlyingPrice?: number; underlyingAsOf?: string;
@@ -26,6 +29,10 @@ type Props = {
   onSymbolDraft: (value: string) => void; onLoadSymbol: () => void; expiry?: string; onExpiry: (value: string) => void;
   role?: 'designer' | 'quant' | 'trader'; portfolioValue?: number | null;
   count?: { signedCount: number; cutoff: string };
+  plan?: PortfolioPlan;
+  initialIdea?: Idea;
+  onSavePlan?: SavePortfolioPlan;
+  onReturnToPortfolio?: () => void;
 };
 const templates = {
   call: { label: 'Long call', right: 'call', vertical: false },
@@ -62,29 +69,39 @@ function shareDeliverable(row: Contract, symbol: string) {
 
 export default function OptionsWorkbench({
   active, projectId, deckId, cardId, symbol, symbolDraft, onSymbolDraft, onLoadSymbol, expiry, onExpiry,
-  role = 'trader', portfolioValue, count,
+  role = 'trader', portfolioValue, count, plan, initialIdea, onSavePlan, onReturnToPortfolio,
 }: Props) {
-  const [template, setTemplate] = useState<Template>('call');
-  const [draft, setDraft] = useState<Leg[]>();
-  const [hedge, setHedge] = useState<Leg>();
-  const [saved, setSaved] = useState<Idea>();
-  const [quoteBasis, setQuoteBasis] = useState<'market' | 'mid' | 'saved'>('market');
-  const [fees, setFees] = useState('0');
-  const [rate, setRate] = useState('');
-  const [dividend, setDividend] = useState('');
-  const [asOf, setAsOf] = useState('');
-  const [iv, setIv] = useState<Record<number, string>>({});
+  const planTerms = plan?.draft.options;
+  const saved = initialIdea;
+  const [template, setTemplate] = useState<Template>(planTerms?.strategy ??
+    (saved?.contract && saved.side === 'long' ? saved.contract.right : saved?.contract ? 'custom' : 'call'));
+  const [draft, setDraft] = useState<Leg[] | undefined>(planTerms?.legs ??
+    (saved?.contract ? [{ right: saved.contract.right, side: saved.side === 'long' ? 'buy' : 'sell',
+      quantity: saved.quantity, strike: saved.contract.strike }] : undefined));
+  const [hedge, setHedge] = useState<Leg | undefined>(planTerms?.hedge ?? undefined);
+  const [quoteBasis, setQuoteBasis] = useState<'market' | 'mid' | 'saved'>(planTerms?.quoteBasis ?? (saved?.quote ? 'saved' : 'market'));
+  const [fees, setFees] = useState(String(planTerms?.feesPerContract ?? (saved ? (saved.roundTripCost ?? 0) / saved.quantity : 0)));
+  const [rate, setRate] = useState(planTerms?.ratePct ?? '');
+  const [dividend, setDividend] = useState(planTerms?.dividendPct ?? '');
+  const [asOf, setAsOf] = useState(planTerms?.valuationDate ?? (saved?.quote ? localDate(saved.quote.observed_at) : ''));
+  const [iv, setIv] = useState<Record<number, string>>(planTerms?.ivPct ?? {});
   const [focusLeg, setFocusLeg] = useState(0);
   const [sort, setSort] = useState<'strike' | 'interest'>('strike');
   const [right, setRight] = useState<'all' | Right>('all');
   const [requestVersion, refresh] = useState(0);
   const [readback, setReadback] = useState<{ request: string; chain?: Chain; error?: boolean }>();
   const [scenario, setScenario] = useState<{ key: string; value?: Scenarios; error?: string }>();
+  const [useFrozen, setUseFrozen] = useState(!!planTerms?.quoteSnapshot);
+  const [frozen, setFrozen] = useState<{ chain?: Chain; reference?: string; error?: string }>();
+  const [saveStatus, setSaveStatus] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [probePrice, setProbePrice] = useState<number>();
+  const [modeledCell, setModeledCell] = useState<{ key: string; cell: ModeledCell }>();
 
   const params = new URLSearchParams({ projectId, deckId, cardId, symbol, ...(expiry ? { expiry } : {}) }).toString();
   const request = params + ':' + requestVersion;
   const current = readback?.request === request ? readback : undefined;
-  const chain = current?.chain;
+  const chain = useFrozen ? frozen?.chain : current?.chain;
   const contracts = chain?.contracts || [];
   const selectedExpiry = expiry || chain?.expiry || '';
   // Contract expiry is the listed calendar date. A saved midnight UTC value
@@ -109,6 +126,7 @@ export default function OptionsWorkbench({
     const premium = quoteBasis === 'mid' ? (quote.ask + quote.bid) / 2 : leg.side === 'buy' ? quote.ask : quote.bid;
     const volatility = number(iv[index] ?? '');
     return { right: leg.right, side: leg.side, quantity: leg.quantity, strike: term.strike, multiplier, premium,
+      ...(row && !frozen ? { contract: row.contract } : {}),
       style: term.style ?? null, volatility: volatility == null ? (frozen ? null : row?.impliedVolatility ?? null) : volatility / 100 };
   });
   const invalidShape = templates[template].vertical && (
@@ -125,18 +143,30 @@ export default function OptionsWorkbench({
     : priced.some(leg => !leg) ? 'Select every leg with a valid quantity, a quoted contract and verified share deliverable.'
     : templates[template].vertical && priced[0]!.premium <= priced[1]!.premium
       ? 'The selected quotes do not price this as a debit spread.' : '';
+  const proofs = matched.map(row => row?.quoteProof);
+  const quoteRequest = quoteBasis !== 'saved' && proofs.every(Boolean)
+    ? { underlying: symbol, quoteBasis, quoteProofs: proofs } : {};
   const key = !selectedExpiry || invalid || !symbol ? '' : JSON.stringify({
     projectId, deckId, cardId, legs: priced.slice(0, legs.length), hedge: hedge ? priced.at(-1) : null,
     expiry: selectedExpiry, spot: chain?.underlyingPrice ?? null, feesPerContract: feeValue,
     asOf: asOf || null, rate: number(rate) == null ? null : Number(rate) / 100,
     dividendYield: number(dividend) == null ? null : Number(dividend) / 100,
+    ...quoteRequest,
   });
   const result = scenario?.key === key ? scenario : undefined;
+  const valuation = result?.value;
+  const curve = valuation?.curve;
+  const selectedPrice = curve ? Math.min(curve.at(-1)!.price, Math.max(curve[0].price,
+    probePrice ?? chain?.underlyingPrice ?? priced.find(leg => leg)?.strike ?? curve[0].price)) : undefined;
+  const selectedCell = modeledCell?.key === key ? modeledCell.cell : undefined;
+  const risk = valuation?.combined ?? valuation?.idea;
+  const scenarioPnl = selectedCell?.pnl ?? (curve && selectedPrice != null ?
+    payoffAt(curve, selectedPrice, valuation?.combined ? 'combined' : 'idea') : null);
   const visibleContracts = contracts.filter(row => right === 'all' || row.right === right);
   if (sort === 'interest') visibleContracts.sort((a, b) => (b.openInterest ?? -1) - (a.openInterest ?? -1) || a.strike - b.strike);
 
   useEffect(() => {
-    if (!active || !symbol || current) return;
+    if (!active || !symbol || current || useFrozen) return;
     const controller = new AbortController();
     void applicationFetch('/api/trading/options/chain?' + params, { credentials: 'include', signal: controller.signal })
       .then(async response => {
@@ -147,7 +177,31 @@ export default function OptionsWorkbench({
         if (!controller.signal.aborted) setReadback({ request, error: true });
       });
     return () => controller.abort();
-  }, [active, current, params, request, symbol]);
+  }, [active, current, params, request, symbol, useFrozen]);
+
+  useEffect(() => {
+    if (!active || !useFrozen || !planTerms?.quoteSnapshot) return;
+    const controller = new AbortController();
+    void applicationFetch('/api/trading/options/review', {
+      method: 'POST', credentials: 'include', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ projectId, deckId, cardId, quoteSnapshot: planTerms.quoteSnapshot }),
+    }).then(async response => {
+      if (!response.ok) throw new Error('The saved quote snapshot could not be opened.');
+      const review: { symbol: string; expiry: string; spot: number; underlyingAsOf?: string; reference: string;
+        legs: (Contract & { deliverableShares: number; settlement?: string; provider?: string; quoteFeed?: string })[] } = await response.json();
+      if (controller.signal.aborted) return;
+      const unique = new Map(review.legs.map(row => [row.contract, { ...row, rootSymbol: review.symbol,
+        deliverables: [{ symbol: review.symbol, amount: row.deliverableShares, type: 'equity', settlement_type: row.settlement }] }]));
+      setFrozen({ reference: review.reference, chain: {
+        status: 'available', expiry: review.expiry, expirations: [review.expiry], underlyingPrice: review.spot,
+        underlyingAsOf: review.underlyingAsOf, provider: review.legs[0]?.provider, quoteFeed: review.legs[0]?.quoteFeed,
+        contracts: [...unique.values()],
+      } });
+    }).catch(() => {
+      if (!controller.signal.aborted) setFrozen({ error: 'The saved quote snapshot could not be opened. Refresh explicitly to use a different observation.' });
+    });
+    return () => controller.abort();
+  }, [active, cardId, deckId, planTerms?.quoteSnapshot, projectId, useFrozen]);
 
   useEffect(() => {
     if (!active || !key || result) return;
@@ -179,21 +233,34 @@ export default function OptionsWorkbench({
     updateLeg(index, { contract: row.contract, strike: row.strike, right: row.right });
   }
 
-  function openSaved(idea: Idea) {
-    if (!idea.contract) return;
-    const date = idea.contract.expiration.slice(0, 10);
-    setSaved(idea);
-    setTemplate(idea.side === 'long' ? idea.contract.right : 'custom');
-    setDraft([{ right: idea.contract.right, side: idea.side === 'long' ? 'buy' : 'sell',
-      quantity: idea.quantity, strike: idea.contract.strike }]);
-    setHedge(undefined); setFocusLeg(0); setIv({});
-    setQuoteBasis(idea.quote ? 'saved' : 'market');
-    setFees(String((idea.roundTripCost ?? 0) / idea.quantity));
-    setAsOf(idea.quote ? localDate(idea.quote.observed_at) : '');
-    onExpiry(date);
+  const planLegs = allLegs.map((leg, index): PlanLeg | null => {
+    const contract = matched[index];
+    if (!contract || !Number.isInteger(leg.quantity) || leg.quantity <= 0) return null;
+    return { contract: contract.contract, right: leg.right, side: leg.side, quantity: leg.quantity, strike: contract.strike };
+  });
+  const planReady = !!selectedExpiry && !invalidInputs && !invalidShape && planLegs.every(Boolean) && (!key || !!result);
+  async function saveToPortfolio() {
+    if (!plan || !onSavePlan || !planReady || saving) return;
+    setSaving(true);
+    setSaveStatus('');
+    const options: PlanOptions = {
+      strategy: template, expiry: selectedExpiry, legs: planLegs.slice(0, legs.length) as PlanLeg[],
+      hedge: hedge ? planLegs.at(-1)! : null, quoteBasis: quoteBasis === 'saved' ? 'market' : quoteBasis,
+      feesPerContract: feeValue!, valuationDate: asOf, ratePct: rate, dividendPct: dividend, ivPct: iv,
+      quoteSnapshot: result?.value?.reviewCode ?? null,
+    };
+    try {
+      await onSavePlan({ ...plan, draft: { ...plan.draft, options } });
+      onReturnToPortfolio?.();
+    } catch (error) {
+      setSaveStatus(error instanceof Error ? error.message : 'Could not save the Portfolio plan.');
+    } finally {
+      setSaving(false);
+    }
   }
 
   return <section className="options-workbench" aria-label="Options strategy workbench" hidden={!active}>
+    <div className="options-workspace-scroll">
     <header className="options-overview">
       <div><h2>{symbol ? symbol + ' options' : 'Options'}</h2>
         <p>{language} · Options execution unavailable</p>
@@ -202,9 +269,14 @@ export default function OptionsWorkbench({
         {count && chain?.underlyingAsOf && Date.parse(count.cutoff) === Date.parse(chain.underlyingAsOf) &&
           <p>Qualified Count <strong>{count.signedCount}</strong><time dateTime={count.cutoff}>{timestamp(count.cutoff)}</time></p>}
         {saved && <p>Designer idea · <strong>{saved.instrument}</strong></p>}
+        {plan && <p>Portfolio · <strong>{plan.draft.title}</strong> · Revision {plan.revision}</p>}
+        {useFrozen && frozen?.reference && <p>Frozen quote {frozen.reference}</p>}
       </div>
-      <button type="button" disabled={!symbol || !current} onClick={() => refresh(version => version + 1)}>Refresh chain</button>
+      <button type="button" disabled={!symbol || (!current && !useFrozen)} onClick={() => {
+        setUseFrozen(false); refresh(version => version + 1);
+      }}>{useFrozen ? 'Load updated chain' : 'Refresh chain'}</button>
     </header>
+    {useFrozen && frozen?.error && <p role="alert" className="options-status">{frozen.error}</p>}
     <form className="options-controls" onSubmit={event => { event.preventDefault(); onLoadSymbol(); }}>
       <label>Ticker<input aria-label="Options ticker" value={symbolDraft} maxLength={32} required
         onChange={event => onSymbolDraft(event.target.value.toUpperCase())} /></label><button type="submit">Load</button>
@@ -226,11 +298,18 @@ export default function OptionsWorkbench({
         <option value="market">Latest ask to buy / bid to sell</option><option value="mid">Latest midpoint scenario</option>
         {saved?.quote && selectedExpiry === expiryDate && <option value="saved">Original saved quote</option>}
       </select></label>
-      <label>Round-trip fees / contract<input aria-label="Round-trip fees per contract" type="number" min="0" step=".01" value={fees}
-        onChange={event => setFees(event.target.value)} /></label>
     </form>
     {saved?.quote && <p className="options-status">Saved indicative bid / ask {money(saved.quote.bid)} / {money(saved.quote.ask)}
       {' · '}{timestamp(saved.quote.observed_at)} · historical{saved.roundTripCost == null && ' · saved fees unknown'}</p>}
+    {valuation && selectedPrice != null ? <OptionPayoff data={valuation} spot={chain?.underlyingPrice}
+      strikes={priced.flatMap(leg => leg ? [leg.strike] : [])} price={selectedPrice}
+      onPrice={price => { setProbePrice(price); setModeledCell(undefined); }} />
+      : <p className="options-status" role={result?.error ? 'alert' : 'status'}>
+        {result?.error || invalid || (key ? 'Calculating strategy payoff…' : 'Choose an expiration to calculate payoff.')}
+      </p>}
+    <div className="options-dashboard" aria-label="Options dashboard">
+    <section className="options-dashboard-section" aria-label="Strategy builder">
+    <h3>Strategy builder</h3>
     <div className="options-legs">
       {allLegs.map((leg, index) => {
         const name = index === legs.length ? 'Hedge' : 'Leg ' + (index + 1);
@@ -261,7 +340,8 @@ export default function OptionsWorkbench({
               if (templates[template].vertical && index < legs.length) setDraft(legs.map(item => ({ ...item, quantity })));
               else updateLeg(index, { quantity });
             }} /></label>
-          {row && <span className="options-leg-quote">{money(row.bid)} / {money(row.ask)}
+          {row && <span className="options-leg-quote">Bid / ask {money(row.bid)} / {money(row.ask)}
+            {(row.bidSize != null || row.askSize != null) && ' · Size ' + (row.bidSize ?? '—') + ' / ' + (row.askSize ?? '—')}
             {row.bid != null && row.ask != null && ' · spread ' + money(row.ask - row.bid)}
             {' · '}{row.multiplier}×{shareDeliverable(row, symbol) ? ' · ' + row.multiplier + ' ' + symbol + ' shares' : ' · share deliverable unverified'}
           </span>}
@@ -281,9 +361,14 @@ export default function OptionsWorkbench({
         else setHedge(selectLegs(legs[0].right === 'call' ? 'put' : 'call', contracts, chain?.underlyingPrice)[0]);
       }}>{hedge ? 'Remove hedge' : 'Add same-expiry hedge'}</button>
     </div>
-    <details className="options-assumptions"><summary>Early-exit assumptions</summary>
+    </section>
+    <section className="options-dashboard-section" aria-label="Price by date">
+    <h3>Price × date P/L</h3>
+    <details className="options-assumptions"><summary>Valuation assumptions</summary>
       <p>American or European binomial model with constant IV, rate and dividend yield through exit. Scenarios use theoretical marks and the stated round-trip fees.</p>
       <div className="options-controls">
+        <label>Round-trip fees / contract<input aria-label="Round-trip fees per contract" type="number" min="0" step=".01" value={fees}
+          onChange={event => setFees(event.target.value)} /></label>
         <label>Valuation date<input type="date" value={asOf} onChange={event => setAsOf(event.target.value)} /></label>
         <label>Annual rate %<input type="number" step=".1" value={rate} onChange={event => setRate(event.target.value)} /></label>
         <label>Annual dividend yield %<input type="number" step=".1" value={dividend} onChange={event => setDividend(event.target.value)} /></label>
@@ -295,15 +380,9 @@ export default function OptionsWorkbench({
         </label>)}
       </div>
     </details>
-    {result?.value ? <OptionPayoff data={result.value} spot={chain?.underlyingPrice}
-      strikes={priced.flatMap(leg => leg ? [leg.strike] : [])} allocation={saved?.strategyAllocationUsd ?? 2500}
-      portfolio={portfolioValue != null && portfolioValue > 0 ? portfolioValue : 100000}
-      baseline={portfolioValue == null || portfolioValue <= 0} />
-      : <p className="options-status" role={result?.error ? 'alert' : 'status'}>
-        {result?.error || invalid || (key ? 'Calculating strategy payoff…' : 'Choose an expiration to calculate payoff.')}
-      </p>}
-    <OptionsIdeas active={active} projectId={projectId} deckId={deckId} cardId={cardId}
-      symbol={symbol} refresh={requestVersion} selectedIdea={saved} onOpen={openSaved} />
+    <OptionHeatmap data={valuation} selected={selectedCell} onSelect={cell => setModeledCell({ key, cell })} />
+    </section>
+    <section className="options-dashboard-section" aria-label="Options chain">
     <details className="options-chain"><summary>Listed option chain {contracts.length ? ' · ' + contracts.length + ' contracts' : ''}</summary>
       <p className="options-status" role={current?.error ? 'alert' : 'status'}>
         {!symbol ? 'Choose an underlying.' : !current ? 'Loading listed contracts…'
@@ -334,5 +413,38 @@ export default function OptionsWorkbench({
         </table></div>
       </>}
     </details>
+    </section>
+    <section className="options-dashboard-section" aria-label="Position alternatives">
+      <h3>Position alternatives</h3>
+      {valuation ? <OptionRiskComparison data={valuation} spot={chain?.underlyingPrice}
+        allocation={plan?.draft.budgetUsd ?? saved?.strategyAllocationUsd ?? 2500}
+        portfolio={portfolioValue != null && portfolioValue > 0 ? portfolioValue : 100000}
+        baseline={portfolioValue == null || portfolioValue <= 0} />
+        : <p className="options-status">WAIT / cash · No priced comparison.</p>}
+    </section>
+    {plan && <section className="options-plan-actions" aria-label="Portfolio plan actions">
+      <p className="options-status">Paper simulation · The current broker route does not submit option contracts or multi-leg orders.</p>
+      {onReturnToPortfolio && <button type="button" onClick={onReturnToPortfolio}>Return to Portfolio</button>}
+      {saveStatus && <p role="alert">{saveStatus}</p>}
+    </section>}
+    </div>
+    </div>
+    <section className="options-risk-footer" aria-label="Pinned risk summary">
+      <dl>
+        <div><dt>{risk && risk.entryCost < 0 ? 'Net credit' : 'Net cost'}</dt><dd>{risk ? money(Math.abs(risk.entryCost)) : '—'}</dd></div>
+        <div><dt>Max loss</dt><dd>{risk?.maxLoss === null ? 'Unbounded' : money(risk?.maxLoss)}</dd></div>
+        <div><dt>Max gain</dt><dd>{risk?.maxProfit === null ? 'Unbounded' : money(risk?.maxProfit)}</dd></div>
+        <div><dt>Breakeven</dt><dd>{risk?.breakevens.map(money).join(' / ') || '—'}</dd></div>
+        <div><dt>{selectedCell ? 'Modeled P/L' : 'Expiry P/L'}{valuation?.combined ? ' · Hedged' : ''}</dt>
+          <dd>{money(scenarioPnl)}<small>{selectedCell ? selectedCell.date + ' · ' + money(selectedCell.price) :
+            selectedPrice != null ? 'At ' + money(selectedPrice) : ''}</small></dd></div>
+      </dl>
+      {plan?.quotePreflight && useFrozen && <small className="options-quote-freshness" title={plan.quotePreflight.reason}>
+        Quote · {plan.quotePreflight.status}
+      </small>}
+      {onSavePlan && plan && <button type="button" disabled={!planReady || saving} onClick={() => void saveToPortfolio()}>
+        Apply to Portfolio draft
+      </button>}
+    </section>
   </section>;
 }

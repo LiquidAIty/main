@@ -37,6 +37,9 @@ def saved_canvas_operation_schema(name: str) -> dict[str, Any]:
                 "deckId": text,
                 "cardId": text,
                 "includeCatalog": {"type": "boolean"},
+                "taskResult": {"type": "object", "properties": {"taskId": {"type": "string", "pattern": "^t_[a-f0-9]{8}$"},
+                   "commentId": {"type": "integer", "minimum": 1}, "offset": {"type": "integer", "minimum": 0}},
+                   "required": ["taskId"], "additionalProperties": False},
             },
             "required": ["projectId", "deckId"],
             "additionalProperties": False,
@@ -82,6 +85,12 @@ async def canvas_inspect(args: dict[str, Any]) -> dict[str, Any]:
 
     project_id = str(args["projectId"]).strip()
     deck_id = str(args["deckId"]).strip()
+    if args.get("taskResult") is not None:
+        from app.python_models.native_task_result import read_completed_task
+        task = args["taskResult"]
+        return await asyncio.to_thread(
+            read_completed_task, project_id, deck_id, task_id=task.get("taskId"),
+            comment_id=task.get("commentId"), offset=task.get("offset", 0))
     deck, revision = await asyncio.to_thread(
         _load_saved_deck, project_id, deck_id
     )

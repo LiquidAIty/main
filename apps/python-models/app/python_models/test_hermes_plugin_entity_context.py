@@ -158,6 +158,76 @@ def test_agentgraph_dispatch_observer_ignores_refusals_and_isolates_unavailable_
                          "senderProfile": "main", "targetProfile": "team"}]
 
 
+def test_kanban_child_observation_uses_the_root_delivery_and_retries_same_attempt(monkeypatch):
+    import asyncio
+    import json
+    from io import BytesIO
+    from types import SimpleNamespace
+    from urllib.error import HTTPError, URLError
+
+    plugin = _load_plugin()
+    hooks, background, requests, sleeps = {}, [], [], []
+    root_id, child_id = "t_00000001", "t_00000002"
+    ledger = {
+        root_id: {"task": {"id": root_id, "assignee": "magnetic", "session_id": "bot-session",
+                           "created_at": 100, "workflow_template_id": "liquidaity-magnetic-v1"},
+                  "creation": {"creator_task_id": None}},
+        child_id: {"task": {"id": child_id, "assignee": "analyst", "created_at": 101},
+                   "creation": {"creator_task_id": root_id},
+                   "runs": [{"id": 7, "outcome": "completed", "profile": "analyst", "started_at": 102, "ended_at": 103}]},
+    }
+    ctx = SimpleNamespace(
+        profile_name="analyst", register_hook=lambda name, handler: hooks.update({name: handler}),
+        spawn_task=lambda task, **_: background.append(task), get_config=lambda name, default: default,
+        dispatch_tool=lambda _name, args: json.dumps(ledger[args["task_id"]]),
+    )
+    monkeypatch.setattr(plugin, "_observer_secret", lambda: "s" * 32)
+    monkeypatch.setattr(plugin.time, "sleep", sleeps.append)
+
+    def post(origin, path, event, **_):
+        requests.append(event)
+        if len(requests) == 1:
+            raise URLError("rails restarting")
+        if len(requests) == 2:
+            body = BytesIO(b'{"detail":"hermes_task_root_delivery_pending"}')
+            raise HTTPError(origin + path, 409, "pending", {}, body)
+        return {"runId": "observed"}
+
+    monkeypatch.setattr(plugin, "_post_json", post)
+    plugin._register_agentgraph(ctx)
+    hooks["gateway_platform_event"](
+        platform="local", event_type="kanban_attempt_finished",
+        payload={"targetProfile": "analyst", "taskId": child_id, "runId": 7, "board": "default"},
+    )
+    asyncio.run(background.pop())
+    assert sleeps == [1, 3]
+    assert len(requests) == 3 and requests[0] == requests[1] == requests[2]
+    assert requests[0]["attemptId"] == 7 and "projectId" not in requests[0]
+    assert requests[0]["lineage"][0]["sessionId"] == "bot-session"
+
+
+def test_kanban_delivery_project_matches_exact_root_session_and_rejects_ambiguity(monkeypatch):
+    import pytest
+    from app.python_models import agentgraph_observations as observer
+    from app.python_models.saved_card_contract import CardDomainError
+
+    def query(_cursor, query_text, scope, _result):
+        assert "delivery.hermesTargetSessionId = $rootSessionId" in query_text
+        assert "delivery.state = 'completed'" in query_text
+        assert scope == {"rootTaskId": "t_00000001", "rootSessionId": "bot-session", "deckId": "deck_builder"}
+        return rows
+
+    monkeypatch.setattr(observer.agentgraph_query, "execute_fixed_agentgraph_query", query)
+    rows = [{"project": "space"}]
+    assert observer._kanban_delivery_project(None, "t_00000001", "bot-session") == "space"
+    rows.append({"project": "other"})
+    with pytest.raises(CardDomainError, match="hermes_task_root_project_ambiguous"):
+        observer._kanban_delivery_project(None, "t_00000001", "bot-session")
+    rows.clear()
+    with pytest.raises(CardDomainError, match="hermes_task_root_delivery_pending"):
+        observer._kanban_delivery_project(None, "t_00000001", "bot-session")
+
+
 def test_bot_observation_rejects_settlement_before_admission():
     import pytest
     from app.python_models.agentgraph_observations import observe_bot_delivery

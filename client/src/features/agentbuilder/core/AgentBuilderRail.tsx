@@ -3,7 +3,7 @@
  * Relationship: Renders the persistent product rail, shares its workspace glyphs with Card identity marks, and routes destinations to existing workspace owners.
  */
 
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 
 import {
   GRAPH_THEME,
@@ -60,6 +60,38 @@ export function WorkspaceIcon({ workspace, size = 22 }: { workspace: 'knowledge'
   return <Icon size={size} d={workspace === 'knowledge'
     ? 'M12 1v3M12 20v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M1 12h3M20 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'
     : 'M4 18h16M6 15l3-3 3 2 4-6 2 2'} />;
+}
+
+function KnowledgeTriadIcon({ active }: { active: boolean }) {
+  const id = useId();
+  return (
+    <svg width={22} height={22} viewBox="0 0 32 32" aria-hidden="true">
+      {active && <defs>
+        <radialGradient id={`${id}-think`} cx="28%" cy="22%" r="78%">
+          <stop offset="0" stopColor="#B1EBEA" /><stop offset=".42" stopColor="#57C2CD" /><stop offset="1" stopColor="#318997" />
+        </radialGradient>
+        <radialGradient id={`${id}-know`} cx="28%" cy="22%" r="78%">
+          <stop offset="0" stopColor="#FFDEAA" /><stop offset=".42" stopColor="#F1B44D" /><stop offset="1" stopColor="#BA7931" />
+        </radialGradient>
+        <radialGradient id={`${id}-code`} cx="28%" cy="22%" r="78%">
+          <stop offset="0" stopColor="#D8F7E5" /><stop offset=".42" stopColor="#99D6B3" /><stop offset="1" stopColor="#568D74" />
+        </radialGradient>
+      </defs>}
+      <path d="M16 6.5L5.65 25H26.35Z" fill="none" stroke={active ? 'currentColor' : '#FFF'}
+        strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" opacity={active ? .86 : 1} />
+      {active && <g>
+        <circle cx="16" cy="6.5" r="5.3" fill="#57C2CD" opacity=".11" />
+        <circle cx="5.65" cy="25" r="5.3" fill="#F1B44D" opacity=".11" />
+        <circle cx="26.35" cy="25" r="5.3" fill="#99D6B3" opacity=".11" />
+      </g>}
+      <circle cx="16" cy="6.5" r="3.9" fill={active ? `url(#${id}-think)` : '#FFF'}
+        stroke={active ? '#B3E3E4' : undefined} strokeWidth=".45" />
+      <circle cx="5.65" cy="25" r="3.9" fill={active ? `url(#${id}-know)` : '#FFF'}
+        stroke={active ? '#FAD69F' : undefined} strokeWidth=".45" />
+      <circle cx="26.35" cy="25" r="3.9" fill={active ? `url(#${id}-code)` : '#FFF'}
+        stroke={active ? '#C0E5D0' : undefined} strokeWidth=".45" />
+    </svg>
+  );
 }
 
 function HexPlusIcon({ size = 32 }: { size?: number }) {
@@ -120,6 +152,7 @@ export default function AgentBuilderRail({
               height: 28,
               borderRadius: '50%',
               overflow: 'visible',
+              filter: workspaceView === 'worldview' ? undefined : 'grayscale(1) brightness(1.12)',
               animation: 'builder-orb-float 21s ease-in-out infinite',
               boxShadow: [
                 'inset 0 1px 1px rgba(255,255,255,0.12)',
@@ -161,7 +194,7 @@ export default function AgentBuilderRail({
             color: workspaceView === 'knowledge' ? colors.primary : colors.text,
           }}
         >
-          <WorkspaceIcon workspace="knowledge" />
+          <KnowledgeTriadIcon active={workspaceView === 'knowledge'} />
         </button>
       ) : null}
       {visibleRailItems.showTrading ? (

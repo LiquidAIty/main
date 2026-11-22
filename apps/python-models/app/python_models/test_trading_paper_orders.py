@@ -78,9 +78,17 @@ def test_opening_order_readback_and_exact_retry_after_lost_acknowledgement(broke
     assert broker.posts==1
     with pytest.raises(TradingBoundaryError,match='idempotency_conflict'):
         broker.submit(key,limit='51')
+    simulated = broker.orders[first['clientOrderId']]
+    simulated.update(status='filled', filled_qty='2', filled_avg_price='50.15', filled_at='2026-11-23T14:30:00Z')
+    filled = paper.read_opening_order('space','deck','trader',key,get=broker.get)
+    assert (filled['orderId'], filled['status'], filled['filledQuantity'], filled['averageFillPrice']) == (
+        first['orderId'], 'filled', 2, '50.15')
+    assert broker.posts==1
 
 
 def test_pending_order_conflict_and_portfolio_ceiling(broker):
+    with pytest.raises(TradingBoundaryError,match='invalid_equity_quantity'):
+        broker.submit(str(uuid4()),symbol='RKLB261218P00045000')
     broker.submit(str(uuid4()),quantity=20,limit='40')
     with pytest.raises(TradingBoundaryError,match='already_pending'):
         broker.submit(str(uuid4()))

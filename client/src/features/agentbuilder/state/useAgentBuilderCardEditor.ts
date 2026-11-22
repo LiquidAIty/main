@@ -188,7 +188,7 @@ export default function useAgentBuilderCardEditor({
   );
 
   const handleSaveCardConfiguration = useCallback(
-    (cardId: string, configuration: Record<string, unknown>) => {
+    async (cardId: string, configuration: Record<string, unknown>, commit = false) => {
       recordDeckWriteReason('card-subsystem-configuration');
       const update = (currentDeck: DeckDocument): DeckDocument => ({
         ...currentDeck,
@@ -203,9 +203,13 @@ export default function useAgentBuilderCardEditor({
             }
           : node),
       });
+      if (commit) {
+        const updated = update(deck);
+        await persistDeck(prepareDeckForCardSave ? prepareDeckForCardSave(updated, cardId) : updated);
+      }
       setDeck(update);
     },
-    [recordDeckWriteReason, setDeck],
+    [deck, persistDeck, prepareDeckForCardSave, recordDeckWriteReason, setDeck],
   );
 
   const handleWorkspaceEnabledChange = useCallback((enabled: boolean) => {

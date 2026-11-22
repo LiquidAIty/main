@@ -398,6 +398,10 @@ def read_trading_state(
     allocation = allocation_view(policy, broker_state, reserved_capital=allocation_context["reservedCapitalUsd"])
     allocation["policySaved"] = policy is not None
     from app.python_models.trading_paper_orders import paper_order_enabled
+    portfolio_plans = []
+    if allocation_context["configuration"]["trading"].get("portfolioPlans"):
+        from app.python_models.trading_portfolio_plans import read_portfolio_plans
+        portfolio_plans = read_portfolio_plans(project_id=project_id, deck_id=deck_id, portfolio_card_id=card_id)["plans"]
     return {
         "cardId": card_id,
         "paperOnly": True,
@@ -407,6 +411,7 @@ def read_trading_state(
         "researchDecisions": research,
         "backtests": backtests,
         "allocation": allocation,
+        "portfolioPlans": portfolio_plans,
         "portfolio": {
             **broker_state["account"],
             "realizedPnlUsd": recorded_realized,
@@ -418,6 +423,10 @@ def read_trading_state(
             "equityCurve": broker_state["equityCurve"],
         },
         "positions": broker_state["positions"],
+        "workingOrders": [
+            order for order in broker_state.get("orders", [])
+            if str(order.get("status") or "").lower() not in {"filled", "rejected", "canceled", "cancelled", "expired", "replaced"}
+        ] if broker_state["connection"]["status"] == "available" and "orders" in broker_state else None,
         "connection": broker_state["connection"],
         "commands": {
             "paperOpeningBuy": {

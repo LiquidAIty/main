@@ -130,18 +130,24 @@ describe('AgentBuilderRail product destinations', () => {
     expect(worldview.getAttribute('aria-label')).toBe('WorldView');
   });
 
-  it('uses the shared sea and sun palette for the WorldView moon without a purple rim', () => {
-    const host = render(
+  it('shows the WorldView orb in grayscale until its workspace is selected', () => {
+    const railAt = (workspaceView: string) => (
       <AgentBuilderRail
         {...baseProps}
+        workspaceView={workspaceView}
         moonOrb={<BuilderRailMoonOrb phase01={0.5} />}
         visibleRailItems={{ ...baseVisibility, showWorldview: true }}
-      />,
+      />
     );
+    const host = render(railAt('canvas'));
     const worldview = host.querySelector(
       '[data-testid="rail-worldview-button"]',
     ) as HTMLButtonElement;
     const wrapper = worldview.firstElementChild as HTMLDivElement;
+    expect(wrapper.style.filter).toBe('grayscale(1) brightness(1.12)');
+
+    act(() => mountedRoot?.render(railAt('worldview')));
+    expect(wrapper.style.filter).toBe('');
     const orb = wrapper.querySelector('svg') as SVGSVGElement;
     const rimColors = Array.from(orb.querySelectorAll('circle[stroke]')).map((circle) =>
       circle.getAttribute('stroke'),
@@ -206,14 +212,31 @@ describe('AgentBuilderRail product destinations', () => {
     expect((midnightView.longitude - oppositeView.longitude) * 180 / Math.PI).toBeCloseTo(180, 1);
   });
 
-  it('shows the graph launcher with the stable rail treatment', () => {
+  it('shows the Knowledge Triad in the existing combined graph launcher', () => {
+    const onOpen = vi.fn();
     const host = render(
-      <AgentBuilderRail {...baseProps} visibleRailItems={baseVisibility} />,
+      <AgentBuilderRail {...baseProps} workspaceView="knowledge" visibleRailItems={baseVisibility}
+        onShowKnowledgeWorkspace={onOpen} />,
     );
     const button = host.querySelector('[data-testid="rail-graphs-button"]') as HTMLButtonElement;
     expect(button).not.toBeNull();
     expect(button.getAttribute('aria-label')).toBe('Graphs');
     expect(button.getAttribute('title')).toBe('Graphs');
+    const triad = button.querySelector('svg');
+    expect(triad?.getAttribute('width')).toBe('22');
+    expect(triad?.getAttribute('height')).toBe('22');
+    expect(triad?.querySelector('path')?.getAttribute('stroke')).toBe('currentColor');
+    expect(Array.from(triad?.querySelectorAll('stop[offset=".42"]') ?? [], (stop) =>
+      stop.getAttribute('stop-color'))).toEqual(['#57C2CD', '#F1B44D', '#99D6B3']);
+    act(() => button.click());
+    expect(onOpen).toHaveBeenCalledOnce();
+
+    act(() => mountedRoot?.render(<AgentBuilderRail {...baseProps} workspaceView="canvas"
+      visibleRailItems={baseVisibility} />));
+    const inactiveTriad = host.querySelector('[data-testid="rail-graphs-button"] svg');
+    expect(inactiveTriad?.querySelector('path')?.getAttribute('stroke')).toBe('#FFF');
+    expect(Array.from(inactiveTriad?.querySelectorAll('circle') ?? [], (circle) =>
+      circle.getAttribute('fill'))).toEqual(['#FFF', '#FFF', '#FFF']);
   });
 
   it('shows the connected Trading Agent app icon', () => {

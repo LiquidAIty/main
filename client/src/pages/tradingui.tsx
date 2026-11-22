@@ -10,6 +10,8 @@ import { resolveInstrument } from '../features/trading/instrument';
 import KronosForecastPanel from '../features/trading/KronosForecastPanel';
 import PortfolioAllocationPanel from '../features/trading/PortfolioAllocationPanel';
 import OptionsWorkbench from '../features/trading/OptionsWorkbench';
+import OptionsIdeas, { type Idea } from '../features/trading/OptionsIdeas';
+import PortfolioPlans, { type PortfolioPlan, type SavePortfolioPlan } from '../features/trading/PortfolioPlans';
 import type { CountResult } from '../features/trading/DirectionalCountPanel';
 import PaperOpeningOrder from '../features/trading/PaperOpeningOrder';
 import MarkdownJournal from '../features/trading/MarkdownJournal';
@@ -173,10 +175,13 @@ type TradingUIProps = {
   card?: AgentCardInstance | null;
   forecastCard?: AgentCardInstance | null;
   workspace?: 'quant' | 'trading' | 'designer';
+  portfolioCardId?: string;
+  onPersistPortfolio?: (configuration: TradingConfiguration) => Promise<void>;
   onSaveConfiguration?: (configuration: TradingConfiguration) => void;
 };
 
-export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', card, forecastCard, workspace = 'trading', onSaveConfiguration }: TradingUIProps) {
+export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', card, forecastCard, workspace = 'trading',
+  portfolioCardId, onPersistPortfolio, onSaveConfiguration }: TradingUIProps) {
   const [view, setView] = useState<'ticker' | 'portfolio' | 'journal' | 'forecast' | 'options'>('ticker');
   const [quantOptions, setQuantOptions] = useState(false);
   const [optionExpiry, setOptionExpiry] = useState<{ market: string; expiry: string }>();
@@ -190,6 +195,18 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const [readRevision, setReadRevision] = useState(0);
   const [paperTicket, setPaperTicket] = useState(false);
   const cardId = card?.id || 'card_trading_workbench';
+  const [portfolioRecords, setPortfolioRecords] = useState<{ scope: string; plans: PortfolioPlan[]; error?: string }>();
+  const [openedPlan, setOpenedPlan] = useState<{ scope: string; plan: PortfolioPlan }>();
+  const [savedIdea, setSavedIdea] = useState<{ scope: string; idea: Idea }>();
+  const [evidenceSymbol, setEvidenceSymbol] = useState('');
+  const [evidenceOpen, setEvidenceOpen] = useState(false);
+  const portfolioOwner = portfolioCardId || (workspace === 'designer' ? '' : cardId);
+  const portfolioScope = projectId + ':' + deckId + ':' + portfolioOwner;
+  const activePlan = openedPlan?.scope === portfolioScope ? openedPlan.plan : undefined;
+  const evidenceIdea = savedIdea?.scope === portfolioScope ? savedIdea.idea : undefined;
+  const portfolioReader = workspace === 'quant' ? forecastCard?.id : workspace === 'designer' ? card?.id : undefined;
+  const planReadActive = !!projectId && !!portfolioOwner && workspace === 'quant' && quantOptions;
+  const records = portfolioRecords?.scope === portfolioScope ? portfolioRecords.plans : [];
   const settings = readTradingConfiguration(card?.runtimeOptions?.configuration).trading;
   const timeframe = settings.defaultTimeframe;
   const initialChartTimeframe = timeframe === '1Min' || timeframe === '5Min' || timeframe === '15Min' ? '' : timeframe;
@@ -208,8 +225,9 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const acceptSnapshot = useCallback((incoming: TradingState) => {
     if (incoming?.cardId !== cardId) throw new Error('trading_snapshot_card_identity_mismatch');
     setState(current => reconcileTradingState(current, incoming));
+    setPortfolioRecords({ scope: portfolioScope, plans: incoming.portfolioPlans ?? [] });
     setStateError(false);
-  }, [cardId]);
+  }, [cardId, portfolioScope]);
   useEffect(() => { setState(null); setSelectedJobId(null); setChartOpen(false); setOptionCount(null); }, [projectId, deckId, cardId, forecastCard?.id]);
   useEffect(() => {
     if (!query) return;
@@ -222,6 +240,41 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
       }).catch(() => { if (!controller.signal.aborted) setStateError(true); });
     return () => controller.abort();
   }, [acceptSnapshot, query, readRevision, card?._cardRevisionId]);
+  useEffect(() => {
+    if (!planReadActive || !projectId) return;
+    const ctrl = new AbortController();
+    const params = new URLSearchParams({ projectId, deckId, cardId: portfolioOwner });
+    if (portfolioReader) params.set('readerCardId', portfolioReader);
+    void applicationFetch('/api/trading/portfolio/plans?' + params, { credentials: 'include', signal: ctrl.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error('Portfolio plans are unavailable.');
+        const data = await response.json();
+        if (!ctrl.signal.aborted) setPortfolioRecords({ scope: portfolioScope, plans: data.plans ?? [] });
+      }).catch(() => {
+        if (!ctrl.signal.aborted) setPortfolioRecords({ scope: portfolioScope, plans: [], error: 'Portfolio plans are unavailable.' });
+      });
+    return () => ctrl.abort();
+  }, [deckId, planReadActive, portfolioOwner, portfolioReader, portfolioScope, projectId, readRevision]);
+
+  const savePlan: SavePortfolioPlan = async ({ planId, revision, kind, draft }) => {
+    if (!onPersistPortfolio || portfolioOwner !== cardId) throw new Error('The owning Portfolio is unavailable.');
+    const { title, symbol, thesis, sourceRefs, budgetUsd, sleeveId, watch, status, reason, options } = draft;
+    const current = settings.portfolioPlans || [];
+    const found = current.find(item => item.planId === planId);
+    if ((found?.revision ?? 0) !== revision) throw new Error('This plan was edited elsewhere. Open its latest revision before saving.');
+    const next = { planId, kind, revision: revision + 1,
+      draft: { title, symbol, thesis, sourceRefs, budgetUsd, sleeveId, watch: watch.map(s => s.trim()).filter(Boolean),
+        status, reason, options } };
+    await onPersistPortfolio({
+      schemaVersion: 'trading.card.v1',
+      trading: { ...settings, portfolioPlans: [next, ...current.filter(item => item.planId !== planId)] },
+    });
+    const saved: PortfolioPlan = { ...next, assessmentId: null };
+    setPortfolioRecords(prev => ({ scope: portfolioScope, plans: [saved,
+      ...(prev?.scope === portfolioScope ? prev.plans : []).filter(plan => plan.planId !== saved.planId)] }));
+    if (activePlan?.planId === saved.planId) setOpenedPlan({ scope: portfolioScope, plan: saved });
+    return saved;
+  };
 
   const jobs = state?.jobs || [];
   const selectedJob = jobs.find(job => job.jobId === selectedJobId) || null;
@@ -256,8 +309,28 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
       </select>
     </form>} /> : <p>Select a Project with an enabled forecast Card.</p>;
   const optionsMarket = `${projectId}:${deckId}:${market.symbol}`;
+  const openPlan = (plan: PortfolioPlan) => {
+    const ticker = plan.draft.symbol;
+    setSavedIdea(undefined);
+    setOpenedPlan({ scope: portfolioScope, plan });
+    setMarket({ symbol: ticker, timeframe: market.timeframe });
+    setSymbolDraft(ticker);
+    setOptionExpiry(plan.draft.options ? { market: `${projectId}:${deckId}:${ticker}`, expiry: plan.draft.options.expiry } : undefined);
+    if (workspace === 'quant') setQuantOptions(true);
+    else setView('options');
+  };
+  const openEvidenceIdea = (idea: Idea) => {
+    const ticker = evidenceSymbol || market.symbol;
+    setOpenedPlan(undefined);
+    setSavedIdea({ scope: portfolioScope, idea });
+    setMarket({ symbol: ticker, timeframe: market.timeframe });
+    setSymbolDraft(ticker);
+    setOptionExpiry(idea.contract ? { market: `${projectId}:${deckId}:${ticker}`, expiry: idea.contract.expiration.slice(0, 10) } : undefined);
+    setView('options');
+  };
   const optionsCard = workspace === 'designer' ? card : forecastCard;
-  const optionsSurface = projectId && optionsCard ? <OptionsWorkbench key={optionsMarket + ':' + optionsCard.id}
+  const optionsSurface = projectId && optionsCard ? <OptionsWorkbench
+    key={optionsMarket + ':' + optionsCard.id + ':' + (activePlan?.planId || evidenceIdea?.proposalId || '') + ':' + (activePlan?.revision || '')}
     active={isOptionsOpen} projectId={projectId} deckId={deckId} cardId={optionsCard.id}
     role={workspace === 'trading' ? 'trader' : workspace}
     portfolioValue={workspace === 'trading' ? state?.portfolio.portfolioValueUsd : undefined}
@@ -265,9 +338,12 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
       optionCount.signedCount != null && optionCount.cutoff && optionCount.qualifiedVotes === optionCount.admittedVotes &&
       optionCount.qualifiedVotes > 0 ? { signedCount: optionCount.signedCount, cutoff: optionCount.cutoff } : undefined}
     symbol={market.symbol} symbolDraft={symbolDraft} onSymbolDraft={setSymbolDraft}
-    onLoadSymbol={() => applyForecastMarket()}
+    onLoadSymbol={() => { setOpenedPlan(undefined); setSavedIdea(undefined); applyForecastMarket(); }}
     expiry={optionExpiry?.market === optionsMarket ? optionExpiry.expiry : undefined}
-    onExpiry={expiry => setOptionExpiry({ market: optionsMarket, expiry })} /> : null;
+    onExpiry={expiry => setOptionExpiry({ market: optionsMarket, expiry })}
+    plan={activePlan} initialIdea={evidenceIdea}
+    onSavePlan={workspace === 'trading' && activePlan && onPersistPortfolio ? savePlan : undefined}
+    onReturnToPortfolio={workspace === 'trading' ? () => setView('portfolio') : undefined} /> : null;
   if (workspace === 'designer') return <div data-testid="designer-options-workspace" className="trading-workspace flex h-full min-h-0 flex-col"
     style={{ background: DARK.bg, color: DARK.ink }}>{optionsSurface}</div>;
   if(workspace==='quant') return <div data-testid="quant-workspace" className="trading-workspace flex h-full min-h-0 flex-col"
@@ -278,6 +354,9 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
         <button type="button" role="tab" aria-selected={quantOptions} onClick={() => setQuantOptions(true)}>Options</button>
       </nav>
     </header>}
+    {quantOptions && <details className="quant-portfolio-plans"><summary>Open Portfolio plan</summary>
+      <PortfolioPlans records={records} onOpen={openPlan} error={portfolioRecords?.error} />
+    </details>}
     <div hidden={quantOptions && !!optionsSurface} className="trading-forecast-section">{forecastSurface}</div>
     {optionsSurface}
   </div>;
@@ -323,6 +402,21 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
           {forecastSurface}
         </div>}
         {!showingChart && view === 'portfolio' ? <div className="grid gap-3 p-3" data-testid="trading-portfolio">
+          <PortfolioPlans records={records} availableCash={state?.allocation?.availableUnreservedCashUsd ?? state?.portfolio.cashUsd}
+            onSave={projectId && portfolioOwner && onPersistPortfolio ? savePlan : undefined} onOpen={openPlan}
+            onWatch={ticker => { setEvidenceSymbol(ticker); setEvidenceOpen(true); }}
+            error={portfolioRecords?.scope === portfolioScope ? portfolioRecords.error : undefined} />
+          {projectId && optionsCard && <details open={evidenceOpen} onToggle={event => setEvidenceOpen(event.currentTarget.open)}><summary>Saved proposal evidence</summary>
+            <form className="options-controls" onSubmit={event => {
+              event.preventDefault();
+              setEvidenceSymbol(String(new FormData(event.currentTarget).get('evidenceSymbol') || '').trim().toUpperCase());
+            }}>
+              <label>Evidence ticker<input name="evidenceSymbol" defaultValue={evidenceSymbol || market.symbol} maxLength={32} /></label>
+              <button type="submit">Find proposals</button>
+            </form>
+            <OptionsIdeas active={view === 'portfolio' && evidenceOpen} projectId={projectId} deckId={deckId} cardId={optionsCard.id}
+              symbol={evidenceSymbol || market.symbol} refresh={readRevision} onOpen={openEvidenceIdea} />
+          </details>}
           {state?.allocation && <PortfolioAllocationPanel allocation={state.allocation} positions={state.positions}
             onSave={onSaveConfiguration ? policy => onSaveConfiguration({
               schemaVersion: 'trading.card.v1', trading: { ...settings, allocationPolicy: policy },
@@ -343,6 +437,16 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
               <div className="flex justify-between px-3 py-2 text-xs"><span>{job.position?.side} {job.position?.quantity}</span><span>{money(job.position?.unrealizedPnlUsd ?? job.realizedPnlUsd)}</span></div>
             </article>)}
           </div>
+          <section aria-label="Broker positions and orders">
+            <h3>Broker positions</h3>
+            {state?.positions.length ? state.positions.map(position => <div key={position.instrumentId || position.symbol}>
+              {position.symbol} · {position.side} {position.quantity} · {money(position.currentPrice)}
+            </div>) : <p className="options-status">{state?.connection.status === 'available' ? 'No open positions.' : 'Broker positions unavailable.'}</p>}
+            <h3>Working orders</h3>
+            {state?.workingOrders?.length ? state.workingOrders.map(order => <div key={order.orderId}>
+              {order.symbol} · {order.side} {order.quantity} · {order.status}
+            </div>) : <p className="options-status">{state?.workingOrders ? 'No working orders.' : 'Working orders unavailable.'}</p>}
+          </section>
           <div className="grid grid-cols-2 gap-2">
             {([
               ['Value', state?.portfolio.portfolioValueUsd], ['Cash', state?.portfolio.cashUsd],

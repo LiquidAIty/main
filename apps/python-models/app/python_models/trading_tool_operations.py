@@ -34,22 +34,24 @@ async def trading_invert_proposal_tool(proposalId, alternative=None, *, projectI
         card_id=_callerCardId, source_execution=_sourceExecution, proposal_id=proposalId, alternative=alternative))
 
 
-async def trading_record_assessment_tool(candidateId, kind, proposalIds, content, idempotencyKey,
+async def trading_record_assessment_tool(candidateId, kind, proposalIds, content, idempotencyKey, portfolioPlan=None,
                                          *, projectId, deckId, _callerCardId, _sourceExecution):
     return await _evidence_call(trading_evidence.record_assessment, dict(project_id=projectId, deck_id=deckId,
         card_id=_callerCardId, source_execution=_sourceExecution, candidate_id=candidateId, kind=kind,
-        proposal_ids=proposalIds, content=content, idempotency_key=idempotencyKey))
+        proposal_ids=proposalIds, content=content, idempotency_key=idempotencyKey, portfolio_plan=portfolioPlan))
 
 
 async def trading_read_evidence_tool(proposalId=None, decisionId=None, assessmentId=None, jobId=None, forecastId=None,
                                      candidateId=None, underlying=None,
                                      assetClass=None, limit=50, offset=0, forecastView='full', workbenchRunId=None, countContext=None,
+                                     quoteSnapshot=None, portfolioPlan=None,
                                      *, projectId, deckId, _callerCardId):
     return await _evidence_call(trading_evidence.read_evidence, dict(project_id=projectId, deck_id=deckId,
         card_id=_callerCardId, proposal_id=proposalId, decision_id=decisionId, assessment_id=assessmentId,
         job_id=jobId, forecast_id=forecastId, candidate_id=candidateId,
         underlying=underlying, asset_class=assetClass, limit=limit, offset=offset, forecast_view=forecastView,
-        workbench_run_id=workbenchRunId, count_context=countContext))
+        workbench_run_id=workbenchRunId, count_context=countContext, quote_snapshot=quoteSnapshot,
+        portfolio_plan=portfolioPlan))
 
 
 async def trading_compare_proposals_tool(originalId, opposingId, underlyingPrices, portfolioCardId=None,
@@ -90,16 +92,27 @@ def _evidence_definitions():
          "Read an exact saved original and persist its mechanical counterparty, separately from an optional supplied defined-risk opposing strategy. Reuses exact terms/cutoff; never invents quotes or borrow. Missing/unsafe terms remain visible. The Contrarian must independently assess this result, not claim the copied original thesis as its own.",
          {"proposalId": uuid, "alternative": proposal}, ["proposalId"]),
         ("record_assessment", trading_record_assessment_tool, False,
-         "Retain one explicit specialist work product, not hidden reasoning or a transcript. Contrarian and Quant comparison require original then opposing proposal IDs. Quant recommendations: SUPPORT_ORIGINAL, SUPPORT_OPPOSING, REVISE_STRUCTURE, INSUFFICIENT_EVIDENCE or WAIT. Keep calculations tied to actual tool receipts.",
+         "Retain one explicit specialist work product. Original/opposing comparisons require both proposal IDs. For a saved Portfolio draft, use quant_initial with portfolioPlan and exact plan revision; record RECOMMEND, WATCH, NO_TRADE, or WAIT. A recommendation requires rank, whole strategy units, and combined exposure. This does not authorize execution. Keep calculations tied to actual receipts.",
          {"candidateId": key, "kind": {"type": "string", "enum": ["opportunity", "research", "contrarian", "quant_initial", "quant_comparison"]},
           "proposalIds": ids, "content": {"type": "object", "properties": {"summary": text, "uncertainty": text,
               "recommendation": text, "evidence_references": {"type": "array", "maxItems": 64, "items": {"type": "object"}}},
               "required": ["summary", "uncertainty", "recommendation", "evidence_references"], "additionalProperties": False},
-          "idempotencyKey": key}, ["candidateId", "kind", "proposalIds", "content", "idempotencyKey"]),
+          "idempotencyKey": key,
+          "portfolioPlan": {"type": "object", "properties": {"portfolioCardId": key, "planId": uuid,
+            "expectedRevision": {"type":"integer","minimum":1}, "rank": {"type":"integer","minimum":1,"maximum":100},
+            "quantity": {"type":"number","exclusiveMinimum":0,"maximum":1e6},
+            "exposureUsd": {"type":"number","exclusiveMinimum":0,"maximum":1e8}},
+            "required": ["portfolioCardId", "planId", "expectedRevision"], "additionalProperties": False}},
+          ["candidateId", "kind", "proposalIds", "content", "idempotencyKey"]),
         ("read_evidence", trading_read_evidence_tool, True,
          "Read existing Project/deck evidence by one proposalId, decisionId, jobId, assessmentId, forecastId or workbenchRunId, or search by candidateId/underlying. "
+         "Use quoteSnapshot by itself to open the exact Options picker review code and read its frozen leg quotes and payoff. Do not substitute a market refresh. "
+         "Use portfolioPlan={} to discover saved Portfolio drafts in this Project. Use its returned portfolioCardId and planId to read exact leg quotes, valuation assumptions, and the plan revision. "
          "Use countContext to read the current qualified Count for a completed cutoff without running a forecast. Read a model-only qualification by workbenchRunId. Use forecastView=counts for older forecast evaluations. Producer identity remains intact.",
          {"proposalId": uuid, "decisionId": uuid, "assessmentId": uuid, "jobId": uuid, "forecastId": uuid, "workbenchRunId": uuid,
+          "quoteSnapshot": {"type": "string", "minLength": 1, "maxLength": 6500},
+          "portfolioPlan": {"type": "object", "properties": {"portfolioCardId": key, "planId": uuid},
+                            "additionalProperties": False},
           "countContext": {"type":"object","properties":{"symbol":key,"timeframe":key,
                            "horizon":{"type":"integer","minimum":1,"maximum":64},"cutoff":{"type":"string","format":"date-time"},
                            "setup":{"type":"object"}},"required":["symbol","timeframe","horizon","cutoff"],"additionalProperties":False},

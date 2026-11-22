@@ -136,7 +136,7 @@ def option_chain(symbol: str, close: float, session: date, expiry: date | None =
         if not isinstance(snapshot, dict):
             continue
         fields = _option_snapshot_fields(row, snapshot, close, snapshots['fetchedAt'])
-        for key in ('latestQuoteAt', 'impliedVolatility', 'optionVolume', 'optionVolumeBar'):
+        for key in ('latestQuoteAt', 'snapshotFetchedAt', 'impliedVolatility', 'optionVolume', 'optionVolumeBar'):
             if key in fields:
                 row[key] = fields[key]
         if 'latestQuoteAt' not in fields:
@@ -146,6 +146,10 @@ def option_chain(symbol: str, close: float, session: date, expiry: date | None =
                 and isfinite(bid) and isfinite(ask) and 0 <= bid <= ask and ask > 0):
             row.update(bid=bid, ask=ask)
             row.update(bidExchange=snapshot['latestQuote'].get('bx'), askExchange=snapshot['latestQuote'].get('ax'))
+            for name, field in (('bidSize', 'bs'), ('askSize', 'as')):
+                size = snapshot['latestQuote'].get(field)
+                if type(size) is int and size >= 0:
+                    row[name] = size
     return dict(symbol=symbol, underlyingPrice=close, provider='Alpaca', quoteFeed='indicative',
                 expirations=expirations, expiry=selected, contracts=sorted(rows, key=lambda row: (row['strike'], row['right'])),
                 limited=len(rows) < len(matching), status='available' if rows else 'unavailable',

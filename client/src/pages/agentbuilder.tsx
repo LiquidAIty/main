@@ -1578,9 +1578,11 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
           projectId={canvasProjectId || null}
           deckId={BUILDER_DECK_ID}
           card={workspaceView === 'designer' ? designerCard : tradingCard}
+          portfolioCardId={tradingCard?.id}
           workspace={workspaceView === 'quant' || workspaceView === 'designer' ? workspaceView : 'trading'}
           forecastCard={workspaceView === 'quant' ? quantCard : forecastCard}
           onSaveConfiguration={tradingCard ? configuration => handleSaveCardConfiguration(tradingCard.id, configuration) : undefined}
+          onPersistPortfolio={tradingCard ? configuration => handleSaveCardConfiguration(tradingCard.id, configuration, true) : undefined}
         />
       }
       worldviewSurface={

@@ -92,7 +92,26 @@
 .trading-workspace [hidden] { display: none; }
 .trading-layout-forecast { padding: 0; gap: 0; }
 .trading-forecast-content, .trading-forecast-section { display: flex; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
-.options-workbench { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 16px; color: #e5e7eb; }
+.options-workbench { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0;
+  overflow: hidden; container-type: inline-size; color: #e5e7eb; }
+.options-workspace-scroll { flex: 1; min-height: 0; min-width: 0; overflow: auto; padding: 12px 16px; }
+.options-risk-footer { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
+  padding: 8px 16px; border-top: 1px solid #304752; background: #101f28; }
+.options-risk-footer dl { flex: 1; display: grid; grid-template-columns: repeat(5,minmax(0,1fr));
+  gap: 6px 12px; margin: 0; min-width: min(100%, 360px); font-variant-numeric: tabular-nums; }
+.options-risk-footer dt { color: #a9bac5; font-size: 11px; }
+.options-risk-footer dd { margin: 2px 0 0; font-weight: 650; overflow-wrap: anywhere; }
+.options-risk-footer dl > div:nth-child(2) dd { color: #efb3b1; }
+.options-risk-footer dd small { display: block; font-weight: normal; color: #a9bac5; }
+.options-risk-footer > button { flex-shrink: 0; }
+.options-quote-freshness { color: #a9bac5; }
+.options-dashboard { display: grid; gap: 12px; margin: 16px 0 0; min-width: 0; }
+.options-dashboard-section { min-width: 0; border: 1px solid #273c47; border-radius: 8px; background: #0d1922; padding: 10px 12px; }
+.options-dashboard-section > h3 { margin: 0 0 7px; font-size: 15px; font-weight: 650; }
+.options-expiry-toggle { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 12px; }
+@container (max-width: 560px) {
+  .options-risk-footer dl { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
 .options-overview > div { min-width: 0; }
 .options-legs { display: flex; gap: 8px; align-items: start; flex-wrap: wrap; margin: 12px 0; }
 .options-legs fieldset { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: end; min-width: 0;
@@ -128,10 +147,16 @@
 .options-probe input { accent-color: #73e1c6; flex: 1; min-width: 98px; }
 .options-risk { margin: 10px 0; }
 .options-risk small { display: block; color: #9cb3c1; }
-.options-heatmap { margin-top: 8px; }
+.options-heatmap { margin-top: 8px; table-layout: fixed; white-space: normal; }
+.options-heatmap :is(th, td) { padding: 3px; overflow-wrap: anywhere; }
 .options-heatmap td[data-sign=gain] { background: #18453d; }
 .options-heatmap td[data-sign=loss] { background: #552e3e; }
-.options-heatmap button { width: 100%; border: 0; background: transparent; }
+.options-heatmap td[data-sign=zero] { background: #283640; }
+.options-heatmap td[data-zero-edge=true] { border-top: 1px solid #a7b8c2; }
+.options-workbench .options-heatmap button { width: 100%; border: 1px solid transparent; background: transparent;
+  padding: 4px 1px; font-size: clamp(8px, 1.55cqw, 12px); overflow-wrap: anywhere; }
+.options-workbench .options-heatmap button[aria-pressed=true] { border-color: #79cbd1; color: #d9f9f6; }
+.options-risk { max-height: none; }
 .options-chain .options-controls { margin: 8px 0; }
 .options-overview { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .options-overview h2 { margin: 0; font-size: 20px; font-weight: 650; }
@@ -162,6 +187,22 @@
 .options-ideas caption { padding: 8px 0 4px; color: #b4c6d4; }
 .options-passage a { color: #8ce1d4; text-decoration: underline; }
 .options-passage blockquote { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #a7b5c4; }
+.portfolio-plans { margin: 0 0 8px; border: 1px solid #2b3e4a; border-radius: 8px; background: #0e1b24; padding: 12px; }
+.portfolio-plans > header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
+.portfolio-plans h3 { margin: 0; font-size: 15px; }
+.portfolio-plans :is(button,input,textarea,select) { border: 1px solid #344658; border-radius: 5px;
+  padding: 5px 8px; color: #e5e7eb; background: #101b27; font: inherit; }
+.portfolio-plans button { margin: 3px 5px 3px 0; }
+.portfolio-plan-row { display: flex; flex-wrap: wrap; gap: 7px 16px; align-items: center; border-top: 1px solid #2a3d48; padding: 9px 0; margin-top: 5px; }
+.portfolio-plan-row > div:first-child { flex: 1 1 185px; }
+.portfolio-plan-row small { display: block; color: #9db1bd; }
+.portfolio-plan-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 8px; margin: 10px 0; }
+.portfolio-plan-form label { display: grid; gap: 4px; font-size: 12px; color: #a9bec9; }
+.portfolio-plan-wide { flex-basis: 100%; grid-column: 1 / -1; overflow-wrap: anywhere; }
+.quant-portfolio-plans > summary { cursor: pointer; padding: 5px 12px; color: #a9bec9; }
+.options-plan-actions { margin-top: 10px; }
+.options-plan-actions button + button { margin-inline-start: 6px; }
+.options-plan-actions textarea { display: block; width: 100%; min-height: 78px; margin: 6px 0; }
 .trading-workspace:has(.kronos-panel) .trading-toolbar { background: #08171b !important; padding: 0 20px; }
 .trading-workspace:has(.kronos-panel) .trading-tabs { gap: 32px; }
 .trading-workspace:has(.kronos-panel) .trading-tabs button { font-size: 16px; padding: 12px 2px 10px; }

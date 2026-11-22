@@ -16,9 +16,19 @@ from app.python_models.trading_forecast import TradingForecastError, forecast_ma
 from app.python_models.trading_forecast_store import read_forecasts, compare_forecast, retain_comparison
 from app.python_models.workbench_bots import BotSettings
 from app.python_models.trading_option_scenarios import ScenarioDraft, option_scenarios
+from app.python_models.trading_portfolio_plans import read_portfolio_plans
 from pydantic import BaseModel, ConfigDict, Field
 
 router = APIRouter()
+
+
+@router.get('/trading/portfolio/plans')
+def portfolio_plan_list(projectId: str, deckId: str, cardId: str, readerCardId: str | None = None):
+    try:
+        return read_portfolio_plans(project_id=projectId, deck_id=deckId, portfolio_card_id=cardId,
+                                    reader_card_id=readerCardId)
+    except TradingBoundaryError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 class ForecastRequest(BaseModel):
@@ -451,6 +461,7 @@ def workbench_option_chain(projectId: str, deckId: str, cardId: str, symbol: str
     from app.python_models.postgres import connect_postgres
     from app.python_models.trading_evidence import require_evidence_card
     from app.python_models.trading_market_evidence import option_chain, option_underlying
+    from app.python_models.trading_option_quotes import attest_option_chain
 
     symbol = symbol.strip().upper()
     try:
@@ -460,7 +471,7 @@ def workbench_option_chain(projectId: str, deckId: str, cardId: str, symbol: str
         if bar is None:
             return dict(symbol=symbol, status='unavailable', reason='No completed underlying candle.', expirations=[], contracts=[])
         chain = option_chain(symbol, bar['close'], datetime.now(ZoneInfo('America/New_York')).date(), expiry)
-        return {**chain, 'underlyingAsOf': bar['availableAfter'], 'underlyingFeed': feed}
+        return attest_option_chain(projectId, deckId, {**chain, 'underlyingAsOf': bar['availableAfter'], 'underlyingFeed': feed})
     except (TradingBoundaryError, ValueError, TradingForecastError, ApplicationToolError) as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
@@ -480,11 +491,34 @@ def workbench_option_scenarios(payload: ScenarioDraft):
     from psycopg.rows import dict_row
     from app.python_models.postgres import connect_postgres
     from app.python_models.trading_evidence import require_evidence_card
+    from app.python_models.trading_option_quotes import seal_option_review
 
     try:
         with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
             require_evidence_card(cursor, payload.projectId, payload.deckId, payload.cardId, 'trading.read_evidence')
-        return option_scenarios(payload)
+        result = option_scenarios(payload)
+        if payload.quoteProofs:
+            result['reviewCode'] = seal_option_review(payload)
+        return result
+    except TradingBoundaryError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+class OptionReviewRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    projectId: str
+    deckId: str
+    cardId: str
+    quoteSnapshot: str = Field(min_length=1, max_length=6500)
+
+
+@router.post('/trading/options/review')
+def workbench_option_review(payload: OptionReviewRequest):
+    from app.python_models.trading_evidence import read_evidence
+
+    try:
+        return read_evidence(project_id=payload.projectId, deck_id=payload.deckId, card_id=payload.cardId,
+                             quote_snapshot=payload.quoteSnapshot, include_option_chart=True)['optionQuoteReview']
     except TradingBoundaryError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
