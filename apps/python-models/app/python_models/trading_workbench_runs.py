@@ -24,6 +24,7 @@ def begin_run(project_id, deck_id, card_id, owner, *, symbol, timeframe, horizon
     from app.python_models.forecast_workbench import FRAMES
     from app.python_models.trading_backtest import _BOTS
     from app.python_models.trading_forecast import _timestamp
+    from app.python_models.directional_count import DirectionalCountSetup
 
     symbol = symbol.strip().upper()
     if (not symbol or len(symbol)>32 or timeframe not in FRAMES or not 1<=horizon<=64
@@ -41,6 +42,11 @@ def begin_run(project_id, deck_id, card_id, owner, *, symbol, timeframe, horizon
     ])
     if not slots or not owner:
         raise TradingBoundaryError('workbench_plan_empty')
+    if 'directionalCount' in setup:
+        count = DirectionalCountSetup.model_validate(setup['directionalCount'])
+        setup = {**setup, 'directionalCount': count.model_dump()}
+    if setup.get('qualifyForecasts') and (not historical or bot is not None):
+        raise TradingBoundaryError('model_qualification_requires_model_only_backtests')
     config = dict(symbol=symbol,timeframe=timeframe,horizon=horizon,dataCutoff=cutoff.isoformat(),
                   market={'assetClass':'US equity','feed':'iex','adjustment':'raw'},bot=bot,
                   current=list(current),historical=list(historical),botInputs=bot_inputs,setup=setup)
@@ -65,7 +71,7 @@ def begin_run(project_id, deck_id, card_id, owner, *, symbol, timeframe, horizon
 
 
 def settle_slot(project_id, deck_id, card_id, run_id, *, slot, symbol, timeframe, horizon, end, result, bot=None,
-                bot_inputs=None,insert_forecast=False):
+                bot_inputs=None,insert_forecast=False, source_forecasts=()):
     from app.python_models.trading_forecast import _timestamp
 
     with connect_postgres() as connection, connection.transaction(), connection.cursor(row_factory=dict_row) as cursor:
@@ -91,6 +97,8 @@ def settle_slot(project_id, deck_id, card_id, run_id, *, slot, symbol, timeframe
             raise TradingBoundaryError('workbench_run_closed')
         event = dict(slot=slot,status=result.get('status','complete' if bot else 'error'))
         if bot and event['status']=='complete':
+            for forecast in source_forecasts:
+                _insert_forecast(cursor, project_id, deck_id, card_id, forecast, card['current_revision_id'])
             event['simulation'] = result
         elif result.get('forecastId'):
             if insert_forecast:
@@ -106,14 +114,27 @@ def settle_slot(project_id, deck_id, card_id, run_id, *, slot, symbol, timeframe
         if bot and result.get('condition',{}).get('component')=='jev.direction':
             called_provider = any('jev.direction' in decision.get('consumed',[])
                                   for decision in result.get('conditioned',{}).get('decisions',[]))
+        called_provider |= any(forecast.get('component') == 'jev.direction' for forecast in source_forecasts)
+        snapshot = {'format': 'workbench.v1'}
+        count_setup = config['setup'].get('directionalCount')
+        if done and config['setup'].get('qualifyForecasts'):
+            from app.python_models.directional_count import DirectionalCountSetup
+            from app.python_models.trading_forecast_qualification import qualify_workbench_forecasts
+            archived = _run_forecasts(cursor, project_id, deck_id, card_id,
+                        [event for event in events if not event['slot'].endswith('@0')])
+            snapshot['forecastQualifications'] = qualify_workbench_forecasts(
+                list(archived.values()), DirectionalCountSetup.model_validate(count_setup or {}),
+                datetime.now(timezone.utc).isoformat())
+        if done and count_setup and count_setup.get('enabled'):
+            snapshot['directionalCounts'] = _calculate_counts(cursor, project_id, deck_id, card_id, config, events, count_setup)
         cursor.execute(
             """UPDATE ag_catalog.trading_lifecycle_runs SET lifecycle_events=%s::jsonb,
                  status=CASE WHEN %s THEN 'completed' ELSE 'running' END,
-                 snapshot=CASE WHEN %s THEN '{"format":"workbench.v1"}'::jsonb ELSE NULL END,
+                 snapshot=CASE WHEN %s THEN %s::jsonb ELSE NULL END,
                  finished_at=CASE WHEN %s THEN NOW() ELSE NULL END,
                  model_provider_calls=model_provider_calls OR %s
                WHERE lifecycle_run_id=%s""",
-            (json.dumps(events,allow_nan=False),done,done,done,called_provider,run_id),
+            (json.dumps(events,allow_nan=False),done,done,json.dumps(snapshot,allow_nan=False),done,called_provider,run_id),
         )
         return 'saved'
 
@@ -127,7 +148,97 @@ def retain_slot(project_id, deck_id, card_id, run_id, **slot_data):
         return 'unconfirmed'
 
 
-def read_run(cursor, project_id, deck_id, run_id, *, native=False):
+def _run_forecasts(cursor, project_id, deck_id, card_id, events):
+    ids = [UUID(event['forecastId']) for event in events if event.get('forecastId')]
+    if not ids:
+        return {}
+    cursor.execute("""SELECT forecast_id, payload FROM ag_catalog.trading_forecasts
+        WHERE project_id=%s AND deck_id=%s AND card_id=%s AND forecast_id=ANY(%s)""",
+        (project_id, deck_id, card_id, ids))
+    return {str(row['forecast_id']): row['payload'] for row in cursor.fetchall()}
+
+
+def read_count_qualifications(cursor, project_id, deck_id, symbol, timeframe, horizon, cutoff, as_of, band):
+    from app.python_models.directional_count import matching_qualification
+    from app.python_models.forecast_components import COMPONENTS
+    from app.python_models.trading_forecast import _timestamp
+    if not cutoff or not as_of:
+        return {}
+    origin, decision = _timestamp(cutoff), _timestamp(as_of)
+    cursor.execute("""SELECT lifecycle_run_id,snapshot->'forecastQualifications' AS reports
+        FROM ag_catalog.trading_lifecycle_runs WHERE project_id=%s AND deck_id=%s AND mode='workbench'
+        AND status='completed' AND finished_at<=%s AND snapshot ? 'forecastQualifications'
+        AND data_provenance->>'symbol'=%s AND data_provenance->>'timeframe'=%s AND data_provenance->>'horizon'=%s
+        ORDER BY finished_at DESC,lifecycle_run_id DESC""", (project_id,deck_id,decision,symbol,timeframe,str(horizon)))
+    matched = {}
+    for row in cursor.fetchall():
+        for evidence in row['reports']:
+            key = evidence['component']
+            if key in COMPONENTS and key not in matched and matching_qualification(
+                evidence, key, symbol, timeframe, horizon, origin, decision, band
+            ):
+                matched[key] = {**evidence, 'workbenchRunId':str(row['lifecycle_run_id'])}
+    return matched
+
+
+def read_live_count(cursor, project_id, deck_id, symbol, timeframe, horizon, cutoff, setup):
+    from app.python_models.directional_count import directional_count
+    from app.python_models.trading_forecast import _timestamp
+    as_of = datetime.now(timezone.utc)
+    qualifications = read_count_qualifications(cursor, project_id, deck_id, symbol, timeframe, horizon,
+                                               cutoff, as_of, setup.fixedLogReturnBand)
+    cursor.execute("""SELECT DISTINCT ON (payload->>'component') payload FROM ag_catalog.trading_forecasts
+        WHERE project_id=%s AND deck_id=%s AND payload->>'kind'='workbench' AND payload->>'evidenceMode'='issued'
+        AND payload->>'symbol'=%s AND payload->>'timeframe'=%s AND payload->>'horizon'=%s
+        AND (payload->>'cutoff')::timestamptz=%s AND created_at<=%s
+        ORDER BY payload->>'component', created_at DESC, forecast_id DESC""",
+        (project_id,deck_id,symbol,timeframe,str(horizon),_timestamp(cutoff),as_of))
+    forecasts = {row['payload']['component']:row['payload'] for row in cursor.fetchall()}
+    return directional_count(setup, forecasts, symbol=symbol, timeframe=timeframe, horizon=horizon,
+                             cutoff=cutoff, qualifications=qualifications, live_at=as_of)
+
+
+def _calculate_counts(cursor, project_id, deck_id, card_id, config, events, setup):
+    from app.python_models.directional_count import DirectionalCountSetup, directional_count
+    count = DirectionalCountSetup.model_validate(setup)
+    if not count.enabled:
+        return {}
+    retained = _run_forecasts(cursor, project_id, deck_id, card_id, events)
+    windows = {slot.rsplit('@',1)[1]: {} for slot in config['expectedSlots'] if not slot.startswith('bot@')}
+    known_cutoffs = {'0':config['dataCutoff']}
+    for event in events:
+        offset = event['slot'].rsplit('@', 1)[1]
+        if cutoff := (event.get('simulation') or {}).get('cutoff'):
+            known_cutoffs[offset] = cutoff
+        if forecast := retained.get(event.get('forecastId')):
+            windows.setdefault(offset, {})[forecast['component']] = forecast
+    results = {}
+    for offset, forecasts in windows.items():
+        origin = next(iter(forecasts.values()), {}).get('cutoff') or known_cutoffs.get(offset)
+        now = datetime.now(timezone.utc) if offset == '0' else None
+        identity = {field:config[field] for field in ('symbol','timeframe','horizon')}
+        qualifications = read_count_qualifications(cursor, project_id, deck_id, **identity,
+                                      cutoff=origin, as_of=now or origin, band=count.fixedLogReturnBand)
+        results[offset] = directional_count(count, forecasts, **identity, cutoff=origin,
+                                           qualifications=qualifications, live_at=now)
+    return results
+
+
+def _simulation_summary(simulation):
+    summary = {key: simulation[key] for key in ('start', 'endExclusive', 'cutoff', 'capital', 'condition',
+                                                  'brokerOrdersSubmitted') if key in simulation}
+    for branch in ('baseline', 'conditioned'):
+        if replay := simulation.get(branch):
+            summary[branch] = dict(endingValue=replay['endingValue'], fills=len(replay.get('fills', [])),
+                                   costs=replay.get('costs'))
+            if simulation.get('capital'):
+                summary[branch]['returnOnInitialCapital'] = replay['endingValue'] / simulation['capital'] - 1
+    if 'blockedDecisions' in simulation:
+        summary['blockedDecisions'] = simulation['blockedDecisions']
+    return summary
+
+
+def read_run(cursor, project_id, deck_id, run_id, *, native=False, count_preview=None):
     try:
         identifier = UUID(str(run_id))
     except (TypeError,ValueError) as error:
@@ -165,15 +276,21 @@ def read_run(cursor, project_id, deck_id, run_id, *, native=False):
             if native:
                 item['simulation'] = simulation
             else:
-                baseline = simulation['baseline']
-                item['simulationSummary'] = {key: simulation[key] for key in ('start','endExclusive','capital') if key in simulation}
-                item['simulationSummary'].update(endingValue=baseline['endingValue'],fills=len(baseline.get('fills',[])),costs=baseline.get('costs'))
+                item['simulationSummary'] = _simulation_summary(simulation)
         slots.append(item)
     ok = sum(slot['status']=='complete' for slot in slots)
     status = ('incomplete' if row['status']=='running' else
               'completed' if ok==len(slots) else 'partial' if ok else 'failed')
-    return dict(workbenchRunId=str(identifier),projectId=str(row['project_id']),deckId=row['deck_id'],
+    counts = (row.get('snapshot') or {}).get('directionalCounts')
+    if count_preview is not None:
+        counts = _calculate_counts(cursor, project_id, deck_id, row['card_id'], config, events, count_preview)
+    result = dict(workbenchRunId=str(identifier),projectId=str(row['project_id']),deckId=row['deck_id'],
                 producerCardId=row['card_id'],cardRevisionId=str(row['card_revision_id']),
                 sourceExecution=row['source_execution'],configuration=config,slots=slots,status=status,
                 unresolvedSlots=[key for key in config['expectedSlots'] if key not in by_slot],
                 createdAt=row['created_at'].isoformat())
+    if counts is not None:
+        result['directionalCounts'] = counts
+    if reports := (row.get('snapshot') or {}).get('forecastQualifications'):
+        result['forecastQualifications'] = reports
+    return result

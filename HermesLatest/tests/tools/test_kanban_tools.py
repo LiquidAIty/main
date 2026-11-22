@@ -84,6 +84,31 @@ def test_show_defaults_to_env_task_id(worker_env):
     assert "runs" in d
 
 
+def test_show_can_read_an_assignment_or_one_exact_handoff(worker_env):
+    from hermes_cli import kanban_db as kb
+    from hermes_cli import kanban_db_connect as kbc
+    from tools import kanban_tools as kt
+
+    conn = kbc.connect()
+    try:
+        kb.add_comment(conn, worker_env, author="research", body="A retained evidence passage.")
+        kb.add_comment(conn, worker_env, author="research", body="A separate finding.")
+        comment_id = kb.list_comments(conn, worker_env)[0].id
+    finally:
+        conn.close()
+    body = json.loads(kt._handle_show({"view": "body"}))
+    assert set(body) == {"task"}
+    assert body["task"]["id"] == worker_env and "body" in body["task"]
+    summary = json.loads(kt._handle_show({"view": "summary"}))
+    assert set(summary) == {"task", "summary", "parents", "children"}
+    exact = json.loads(kt._handle_show({"view": "comment", "comment_id": comment_id}))
+    assert exact["comment"]["id"] == comment_id and exact["comment"]["body"] == "A retained evidence passage."
+    assert set(exact) == {"task_id", "comment"}
+    page = json.loads(kt._handle_show({"view": "comment", "comment_id": comment_id, "offset": 2, "length": 8}))
+    assert page["comment"]["body"] == "retained"
+    assert page["range"] == {"offset": 2, "total": len(exact["comment"]["body"]), "next_offset": 10}
+
+
 def test_show_bare_call_outside_worker_returns_orientation_not_error(monkeypatch, worker_env):
     """#91431: chat profiles with the kanban toolset call kanban_show bare to orient
     themselves; with no dispatcher task in scope there is nothing to show, so the

@@ -47,16 +47,22 @@ def _schema(name: str, description: str, properties: dict[str, Any], required: l
 KANBAN_SHOW_SCHEMA = _schema(
     "kanban_show",
     (
-        "Read a task's full state: body, assignee, parent handoffs, attempts, comments. "
-        "It also carries the title and recent events. Use this to (re)orient yourself before "
-        "starting work, especially on retries. The response includes a "
-        "pre-formatted ``worker_context`` string suitable for inclusion "
-        "verbatim in your reasoning. Outside a dispatcher-spawned worker "
-        "there is no default task: a bare call returns a pointer to "
-        "``kanban_list`` instead of task state."
+        "Read task state. Use view=body for the exact assignment, view=summary for "
+        "the latest summary and dependency IDs, or view=comment with comment_id "
+        "for one exact handoff. The default full view includes the ledger, attempts, "
+        "events and assembled worker context for diagnostics. Outside a dispatcher-"
+        "spawned worker a bare call returns a pointer to kanban_list."
     ),
     {
         "task_id": _prop("string", _DESC_TASK_ID_DEFAULT),
+        "view": {
+            "type": "string",
+            "enum": ["full", "body", "summary", "comment"],
+            "description": "Select only the task evidence needed for this read.",
+        },
+        "comment_id": {"type": "integer", "minimum": 1, "description": "Exact ledger comment ID for view=comment."},
+        "offset": {"type": "integer", "minimum": 0, "description": "Starting character for a bounded body, summary or comment read."},
+        "length": {"type": "integer", "minimum": 1, "description": "Number of characters requested in a compact view. Omit to read the whole selected text."},
     },
     [],
 )

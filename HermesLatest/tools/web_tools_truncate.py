@@ -83,7 +83,7 @@ def _store_full_text(url: str, content: str) -> Optional[str]:
         return None
 
 
-def _truncate_with_footer(content: str, url: str, char_limit: int) -> tuple[str, bool]:
+def _truncate_with_footer(content: str, url: str, char_limit: int, *, source_truncated: bool = False) -> tuple[str, bool]:
     """Return (model_text, was_truncated). Pages over ``char_limit`` become a ~75% head / ~25% tail window cut
     on line boundaries, plus a footer saying how much is shown, where the full text is stored, and the
     read_file call that pages the omitted middle. Deterministic."""
@@ -112,10 +112,12 @@ def _truncate_with_footer(content: str, url: str, char_limit: int) -> tuple[str,
     if stored_path:
         # read_file is 1-indexed; +2 lands on the first line after the shown head.
         middle_start_line = head.count("\n") + 2
+        saved_label = "Provider's partial extract" if source_truncated else "Full text"
+        file_scope = "the file contains only the provider's extract" if source_truncated else "the file is the complete page"
         footer_lines += [
-            f"Full text saved to: {stored_path}",
+            f"{saved_label} saved to: {stored_path}",
             f'To read the omitted middle: read_file path="{stored_path}" '
-            f"offset={middle_start_line} limit=200  (the file is the complete page; "
+            f"offset={middle_start_line} limit=200  ({file_scope}; "
             f"raise/lower offset to page through it).",
         ]
     else:
@@ -173,14 +175,21 @@ def _truncate_results(results: list[dict], char_limit: int, debug_call_data: dic
                 "(curl -L -o) and use read_file (SQLite/Office/PDF auto-extract) or terminal utilities on the file.")
             logger.info("%s (binary payload: %s, %d chars dropped)", url, binary_kind, len(raw_content))
             continue
+        metadata = result.get("metadata")
+        source_truncated = isinstance(metadata, dict) and metadata.get("source_truncated") is True
         clean = convert_base64_images_to_links(raw_content)
-        model_text, truncated = _truncate_with_footer(clean, url, char_limit)
+        model_text, truncated = _truncate_with_footer(clean, url, char_limit, source_truncated=source_truncated)
+        if source_truncated:
+            model_text += "\n\n[The provider returned a partial page. Its omitted source text was not retrieved.]"
         result["content"] = model_text
-        if truncated:
+        if truncated or source_truncated:
             debug_call_data["pages_truncated"] += 1
             debug_call_data["truncation_metrics"].append(
                 {"url": url, "original_size": len(clean), "sent_size": len(model_text)}
             )
+        if source_truncated:
+            logger.info("%s (provider truncated: %d provider chars, %d sent)", url, len(clean), len(model_text))
+        elif truncated:
             logger.info("%s (truncated %d -> %d chars)", url, len(clean), len(model_text))
         else:
             logger.info("%s (%d chars, whole)", url, len(clean))

@@ -169,7 +169,8 @@ Main chooses the smallest native path:
 1. Direct specialist: one bounded task to one matching Card through `message_agent`.
 2. Team: a bounded job with no good saved specialist goes directly to protected Team.
 3. Magnetic: Builder prepares the exact PromptSpec from relevant ThinkGraph, KnowGraph, and sometimes
-   CodeGraph context; Main sends it to Magnetic.
+   CodeGraph context. Main sends the exact text when the user has authorized the mission. Magnetic selects
+   the specialists and execution plan within its saved roster.
 
 Team is a protected core blue worker and wildcard. Main may call it without Magnetic. Magnetic may
 assign one bounded blue child to Team, which then owns its same-profile AutoTeam boundary.

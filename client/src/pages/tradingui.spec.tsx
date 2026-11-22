@@ -2,7 +2,7 @@
 
 /**
  * Entity: Trading
- * Relationship: Verifies the Trading workspace mounts read-only charts, switches Portfolio and Journal views, preserves plan evidence, and keeps execution controls disabled.
+ * Relationship: Verifies Trading workspace views, scoped option reads, plan evidence and order-control boundaries.
  */
 
 import React from 'react';
@@ -84,6 +84,58 @@ describe('Trading agent UI', () => {
     new URL(visibleChart().getAttribute('src')!).hash.slice(1),
   ));
   const readResponse = (url: string | URL | Request) => new Response(JSON.stringify(String(url).includes('/forecasts?') ? { forecasts: [] } : String(url).includes('/history?') ? { history: [], status: 'available' } : snapshot), { status: 200 });
+  it('opens the shared options view on demand and keeps missing quotes visible', async () => {
+    const fetch = vi.fn(async (url: string | URL | Request) => String(url).includes('/options/chain?')
+      ? new Response(JSON.stringify({ status: 'available', expiry: '2026-12-18', expirations: ['2026-12-18'],
+        contracts: [{ contract: 'RDW261218C00005500', expiry: '2026-12-18', right: 'call', strike: 5.5, multiplier: 100 }] }))
+      : readResponse(url));
+    vi.stubGlobal('fetch', fetch);
+    render(<TradingUI symbol="RDW" projectId="project-one" card={trader} forecastCard={trader} />);
+    expect(fetch.mock.calls.some(([url]) => String(url).includes('/options/chain?'))).toBe(false);
+    fireEvent.click(screen.getByRole('tab', { name: 'Options' }));
+    await screen.findByText(/Select every leg with a valid quantity/);
+    expect(fetch.mock.calls.some(([url]) => String(url).includes('cardId=card_trading_workbench&symbol=RDW'))).toBe(true);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Leg 1 contract' }), { target: { value: 'RDW261218C00005500' } });
+    expect(screen.getByText(/share deliverable unverified/)).toBeTruthy();
+    expect(fetch.mock.calls.some(([url]) => String(url).includes('/options/scenarios'))).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Enter trade' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Add trade' }));
+    expect(screen.getByRole('button', { name: 'Enter trade' })).toBeTruthy();
+  });
+  it('opens a saved idea at its exact expiration and preserves historical pricing', async () => {
+    const expiry = '2026-12-18';
+    const contract = 'RKLB261218C00045000';
+    const calls: Record<string, unknown>[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      const path = String(url);
+      if (path.includes('/options/ideas?')) return new Response(JSON.stringify({ ideas: [{
+        proposalId: 'saved', instrument: 'RKLB Dec 18 $45 call', side: 'long', quantity: 1,
+        contract: { expiration: expiry + 'T21:00:00Z', right: 'call', strike: 45, multiplier: 100, style: 'american' },
+        quote: { bid: 5.01, ask: 5.33, observed_at: '2026-11-20T21:00:00Z' }, scenarios: [],
+      }] }));
+      if (path.includes('/options/chain?')) return new Response(JSON.stringify({
+        status: 'available', expiry: path.includes(expiry) ? expiry : '2026-11-27', expirations: ['2026-11-27', expiry],
+        contracts: path.includes(expiry) ? [{
+          contract, expiry, right: 'call', strike: 45, multiplier: 100, rootSymbol: 'RKLB',
+          bid: 5.2, ask: 5.7, deliverables: [{ symbol: 'RKLB', type: 'equity', amount: '100' }],
+        }] : [],
+      }));
+      if (path.includes('/options/scenarios')) {
+        calls.push(JSON.parse(String(init?.body)));
+        return new Response(JSON.stringify({ idea: { netPremium: 533, entryCost: 533, maxLoss: 533, maxProfit: null, breakevens: [50.33] },
+          curve: [{ price: 35, idea: -533, combined: null }, { price: 60, idea: 967, combined: null }], combined: null, heatmap: null }));
+      }
+      return readResponse(url);
+    }));
+    render(<TradingUI symbol="RKLB" projectId="project-one" card={trader} forecastCard={trader} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Options' }));
+    fireEvent.click(await screen.findByText(/RKLB Dec 18/));
+    fireEvent.click(screen.getByRole('button', { name: 'Open in picker' }));
+    await screen.findByRole('table', { name: 'Strategy risk comparison' });
+    expect((screen.getByRole('combobox', { name: 'Expiration' }) as HTMLSelectElement).value).toBe(expiry);
+    expect((screen.getByRole('combobox', { name: 'Leg 1 contract' }) as HTMLSelectElement).value).toBe(contract);
+    expect(calls.at(-1)).toMatchObject({ expiry, legs: [{ strike: 45, side: 'buy', quantity: 1, premium: 5.33, multiplier: 100 }] });
+  });
   it('mounts visible Portfolio candles using TradingView and opens the selected chart', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string | URL | Request) => readResponse(url)));
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
@@ -124,7 +176,7 @@ describe('Trading agent UI', () => {
     await waitFor(() => expect(screen.getAllByText('$100,000.00').length).toBeGreaterThan(0));
     expect(screen.getByRole('tab', { name: 'Portfolio' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByTestId('trading-candles').closest('[hidden]')).toBeTruthy();
-    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Add trade', 'Portfolio', 'Journal', 'Forecast']);
+    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Add trade', 'Portfolio', 'Journal', 'Forecast', 'Options']);
     expect(screen.queryByText('Run local proof')).toBeNull();
     expect(screen.queryByText('Paper only')).toBeNull();
     expect(screen.getByRole('button', { name: 'Enter trade' }).hasAttribute('disabled')).toBe(true);

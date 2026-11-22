@@ -334,6 +334,7 @@ export type TradingState = {
     diagnostics: string | null;
   };
   commands: {
+    paperOpeningBuy?: { available: boolean };
     exit: { available: boolean; reason: string | null };
     cancel: { available: boolean; reason: string | null };
   };

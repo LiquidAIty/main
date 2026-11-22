@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Presents market candles and the forecast chart, retained paper portfolio and decision evidence, the Trader's selected Markdown journal, and bounded interventions for the selected Trading Card.
+ * Relationship: Presents shared market and options views, retained paper portfolio and decision evidence, the Trader's selected Markdown journal, and bounded interventions for the selected Trading Card.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './tradingui.css';
@@ -9,6 +9,9 @@ import { applicationFetch } from '../lib/applicationApi';
 import { resolveInstrument } from '../features/trading/instrument';
 import KronosForecastPanel from '../features/trading/KronosForecastPanel';
 import PortfolioAllocationPanel from '../features/trading/PortfolioAllocationPanel';
+import OptionsWorkbench from '../features/trading/OptionsWorkbench';
+import type { CountResult } from '../features/trading/DirectionalCountPanel';
+import PaperOpeningOrder from '../features/trading/PaperOpeningOrder';
 import MarkdownJournal from '../features/trading/MarkdownJournal';
 import {
   readTradingConfiguration, reconcileTradingState,
@@ -169,12 +172,15 @@ type TradingUIProps = {
   symbol?: string; projectId?: string | null; deckId?: string;
   card?: AgentCardInstance | null;
   forecastCard?: AgentCardInstance | null;
-  workspace?: 'quant' | 'trading';
+  workspace?: 'quant' | 'trading' | 'designer';
   onSaveConfiguration?: (configuration: TradingConfiguration) => void;
 };
 
 export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', card, forecastCard, workspace = 'trading', onSaveConfiguration }: TradingUIProps) {
-  const [view, setView] = useState<'ticker' | 'portfolio' | 'journal' | 'forecast'>('ticker');
+  const [view, setView] = useState<'ticker' | 'portfolio' | 'journal' | 'forecast' | 'options'>('ticker');
+  const [quantOptions, setQuantOptions] = useState(false);
+  const [optionExpiry, setOptionExpiry] = useState<{ market: string; expiry: string }>();
+  const [optionCount, setOptionCount] = useState<CountResult | null>(null);
   const [chartOpen, setChartOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
@@ -182,6 +188,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const [state, setState] = useState<TradingState | null>(null);
   const [stateError, setStateError] = useState(false);
   const [readRevision, setReadRevision] = useState(0);
+  const [paperTicket, setPaperTicket] = useState(false);
   const cardId = card?.id || 'card_trading_workbench';
   const settings = readTradingConfiguration(card?.runtimeOptions?.configuration).trading;
   const timeframe = settings.defaultTimeframe;
@@ -191,8 +198,9 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const [symbolDraft, setSymbolDraft] = useState(initialSymbol);
   useEffect(() => { setMarket({ symbol: initialSymbol, timeframe: initialChartTimeframe }); setSymbolDraft(initialSymbol); }, [initialSymbol, initialChartTimeframe, projectId, deckId, cardId]);
   const showingChart = view === 'ticker' || (view === 'portfolio' && chartOpen);
+  const isOptionsOpen = workspace === 'designer' || (workspace === 'quant' ? quantOptions : view === 'options');
   const query = useMemo(() => {
-    if (!projectId || workspace === 'quant') return null;
+    if (!projectId || workspace !== 'trading') return null;
     const params = new URLSearchParams({ projectId, deckId, cardId, timeframe });
     if (selectedJobId) params.set('selectedJobId', selectedJobId);
     return params.toString();
@@ -202,7 +210,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     setState(current => reconcileTradingState(current, incoming));
     setStateError(false);
   }, [cardId]);
-  useEffect(() => { setState(null); setSelectedJobId(null); setChartOpen(false); }, [projectId, deckId, cardId]);
+  useEffect(() => { setState(null); setSelectedJobId(null); setChartOpen(false); setOptionCount(null); }, [projectId, deckId, cardId, forecastCard?.id]);
   useEffect(() => {
     if (!query) return;
     const controller = new AbortController();
@@ -233,6 +241,8 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const forecastSurface = projectId && forecastCard ? <KronosForecastPanel key={`${projectId}:${deckId}:${forecastCard.id}`}
     projectId={projectId} deckId={deckId} cardId={forecastCard.id} setupCardId={cardId}
     backtestEnabled={forecastCard.runtimeOptions?.tools?.includes('trading.backtest') === true}
+    paperPosition={workspace==='trading'&&forecastCard.id===cardId&&state?.commands.paperOpeningBuy?.available===true}
+    onCurrentCount={setOptionCount}
     symbol={market.symbol} timeframe={market.timeframe}
     marketPending={symbolDraft.trim().toUpperCase() !== market.symbol}
     restoreMarket={(ticker,frame)=>{setSymbolDraft(ticker);setMarket({symbol:ticker,timeframe:frame as ChartTimeframe});}}
@@ -245,8 +255,31 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
         {Object.keys(CHART_INTERVALS).map(value => <option key={value} value={value}>{{ '1Hour': '1H', '2Hour': '2H', '4Hour': '4H', '1Day': '1D', '1Week': '1W' }[value]}</option>)}
       </select>
     </form>} /> : <p>Select a Project with an enabled forecast Card.</p>;
-  if(workspace==='quant') return <div data-testid="quant-workspace" className="trading-workspace flex h-full min-h-0 flex-col">
-    {forecastSurface}
+  const optionsMarket = `${projectId}:${deckId}:${market.symbol}`;
+  const optionsCard = workspace === 'designer' ? card : forecastCard;
+  const optionsSurface = projectId && optionsCard ? <OptionsWorkbench key={optionsMarket + ':' + optionsCard.id}
+    active={isOptionsOpen} projectId={projectId} deckId={deckId} cardId={optionsCard.id}
+    role={workspace === 'trading' ? 'trader' : workspace}
+    portfolioValue={workspace === 'trading' ? state?.portfolio.portfolioValueUsd : undefined}
+    count={workspace !== 'designer' && optionCount?.symbol === market.symbol && optionCount.timeframe === '1Day' &&
+      optionCount.signedCount != null && optionCount.cutoff && optionCount.qualifiedVotes === optionCount.admittedVotes &&
+      optionCount.qualifiedVotes > 0 ? { signedCount: optionCount.signedCount, cutoff: optionCount.cutoff } : undefined}
+    symbol={market.symbol} symbolDraft={symbolDraft} onSymbolDraft={setSymbolDraft}
+    onLoadSymbol={() => applyForecastMarket()}
+    expiry={optionExpiry?.market === optionsMarket ? optionExpiry.expiry : undefined}
+    onExpiry={expiry => setOptionExpiry({ market: optionsMarket, expiry })} /> : null;
+  if (workspace === 'designer') return <div data-testid="designer-options-workspace" className="trading-workspace flex h-full min-h-0 flex-col"
+    style={{ background: DARK.bg, color: DARK.ink }}>{optionsSurface}</div>;
+  if(workspace==='quant') return <div data-testid="quant-workspace" className="trading-workspace flex h-full min-h-0 flex-col"
+    style={{ background: DARK.bg, color: DARK.ink }}>
+    {optionsSurface && <header className="trading-toolbar">
+      <nav aria-label="Quant views" role="tablist" className="trading-tabs">
+        <button type="button" role="tab" aria-selected={!quantOptions} onClick={() => setQuantOptions(false)}>Candles</button>
+        <button type="button" role="tab" aria-selected={quantOptions} onClick={() => setQuantOptions(true)}>Options</button>
+      </nav>
+    </header>}
+    <div hidden={quantOptions && !!optionsSurface} className="trading-forecast-section">{forecastSurface}</div>
+    {optionsSurface}
   </div>;
   return <div data-testid="trading-agent-workspace" className="trading-workspace flex h-full min-h-0 flex-col"
     style={{ background: DARK.bg, color: DARK.ink, height: '100%', overflow: 'hidden', containerType: 'inline-size', containerName: 'trading' }}>
@@ -256,26 +289,32 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
         <button type="button" role="tab" aria-selected={view === 'portfolio'} onClick={showPortfolio}>Portfolio</button>
         <button type="button" role="tab" aria-selected={view === 'journal'} onClick={() => setView('journal')}>Journal</button>
         <button type="button" role="tab" aria-selected={view === 'forecast'} onClick={() => setView('forecast')}>Forecast</button>
+        {optionsSurface && <button type="button" role="tab" aria-selected={view === 'options'}
+          onClick={() => setView('options')}>Options</button>}
       </nav>
       <div className="trading-toolbar-actions">
         {view === 'portfolio' && <button type="button" style={button} onClick={() => setReadRevision(value => value + 1)}>Refresh portfolio</button>}
         {showingChart ? <button type="button" style={button} aria-label={fullscreen ? 'Exit Fullscreen' : 'Fullscreen'} onClick={() => setFullscreen(value => !value)}>&#9974;</button> : null}
       </div>
     </header>
-    {view !== 'forecast' && <div className="flex shrink-0 items-center gap-2 border-b px-2 py-1" style={border}>
-      <button type="button" disabled style={{ ...button, color: GREEN, opacity: .6, fontSize: 13 }}>Enter trade</button>
+    {view !== 'forecast' && view !== 'options' && <div className="flex shrink-0 items-center gap-2 border-b px-2 py-1" style={border}>
+      <button type="button" disabled={!state?.commands.paperOpeningBuy?.available}
+        aria-expanded={paperTicket} onClick={()=>setPaperTicket(value=>!value)}
+        style={{ ...button, color: GREEN, opacity: state?.commands.paperOpeningBuy?.available?1:.6, fontSize: 13 }}>Enter trade</button>
       <button type="button" disabled style={{ ...button, color: RED, opacity: .6, fontSize: 13 }}>Exit trade</button>
       {showingChart && view === 'portfolio' ? <button type="button" style={button} onClick={showPortfolio}>Back</button> : null}
       {showingChart && selectedJob ? <span>{selectedJob.symbol}</span> : null}
       {stateError ? <span role="alert" style={{ color: RED, fontSize: 12 }}>Connection unavailable</span> : null}
     </div>}
+    {view!=='forecast'&&view!=='options'&&paperTicket&&projectId&&state?.commands.paperOpeningBuy?.available&&
+      <PaperOpeningOrder scope={{projectId,deckId,cardId}} symbol={market.symbol} onReceipt={()=>setReadRevision(value=>value+1)}/>}
     {view === 'ticker' && (!chartSymbol || !market.timeframe) ? <form className="trading-market-controls" onSubmit={event => { event.preventDefault(); if (symbolDraft.trim()) setMarket(value => ({ ...value, symbol: symbolDraft.trim().toUpperCase() })); }}>
       <label>Ticker<input aria-label="Trading ticker" required maxLength={32} value={symbolDraft} onChange={event => setSymbolDraft(event.target.value.toUpperCase())} /></label>
       <button type="submit">Load ticker</button>
       <label>Timeframe<select aria-label="Trading timeframe" value={market.timeframe} onChange={event => setMarket(value => ({ ...value, timeframe: event.target.value as ChartTimeframe }))}>
         {!market.timeframe && <option value="" disabled>Select timeframe</option>}{Object.keys(CHART_INTERVALS).map(value => <option key={value}>{value}</option>)}</select></label>
     </form> : null}
-    <main className={'trading-layout min-h-0 flex-1' + (showingChart ? ' trading-layout-chart' : '') + (view === 'forecast' ? ' trading-layout-forecast' : '')}>
+    <main hidden={view === 'options'} className={'trading-layout min-h-0 flex-1' + (showingChart ? ' trading-layout-chart' : '') + (view === 'forecast' ? ' trading-layout-forecast' : '')}>
       <section aria-label={showingChart ? 'Market chart' : view === 'portfolio' ? 'Portfolio' : view === 'forecast' ? 'Forecast' : 'Journal'} className={'trading-content relative min-h-0 flex-1 ' + (view === 'forecast' ? 'trading-forecast-content' : 'overflow-auto')}>
         <div hidden={!showingChart} className="trading-main-chart">
           {chartSymbol && chartTimeframe ? <TVChart key={`${chartSymbol}:${chartTimeframe}`} symbol={chartSymbol} timeframe={chartTimeframe} locked={!!selectedJob} /> : <p>Choose a ticker and supported timeframe to open its chart.</p>}
@@ -348,5 +387,6 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
         </div>
       </aside> : null}
     </main>
+    {optionsSurface}
   </div>;
 }

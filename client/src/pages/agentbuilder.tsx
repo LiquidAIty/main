@@ -106,14 +106,13 @@ import {
   resolveProjectDeckLoadResult,
 } from '../features/agentbuilder/deck/deckDocument';
 import {
+  cardRailWorkspace,
   deriveVisibleRailItems,
   isWorldViewCard,
   isQuantCard,
 } from '../features/agentbuilder/rail/railVisibility';
-import {
-  BuilderRailMoonOrb,
-  synodicPhaseFromDate,
-} from '../features/agentbuilder/core/BuilderRailMoonOrb';
+import { BuilderRailMoonOrb } from '../features/agentbuilder/core/BuilderRailMoonOrb';
+import { worldViewMoonPhase } from '../features/agentbuilder/core/BuilderRailWorldView';
 import type {
   AgentCardInstance,
   DeckEdge,
@@ -253,6 +252,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     | 'knowledge'
     | 'trading'
     | 'quant'
+    | 'designer'
     | 'worldview'
     | 'nrgsim'
   >(() => {
@@ -314,9 +314,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
   } = useAgentBuilderWorkspaceLayout({
     workspaceView,
   });
-  const [moonPhase01, setMoonPhase01] = useState(() =>
-    synodicPhaseFromDate(new Date()),
-  );
+  const [worldViewTime, setWorldViewTime] = useState(() => new Date());
   const {
     deck,
     setDeckState,
@@ -379,6 +377,21 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       }),
     [deck],
   );
+  useEffect(() => {
+    const visibility: Partial<Record<typeof workspaceView, boolean>> = {
+      knowledge: visibleRailItems.showKnowledge,
+      worldview: visibleRailItems.showWorldview,
+      trading: visibleRailItems.showTrading,
+      quant: visibleRailItems.showQuant,
+    };
+    if (!canonicalDeckReady || visibility[workspaceView] !== false) return;
+    setWorkspaceView('canvas');
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('workspace') !== workspaceView) return;
+    params.delete('workspace');
+    const query = params.toString();
+    window.history.replaceState({}, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash);
+  }, [canonicalDeckReady, visibleRailItems, workspaceView]);
   const {
     inspectorDrawerOpen,
     setInspectorDrawerOpen,
@@ -468,6 +481,9 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
   );
   const forecastCard = tradingForecastCard(tradingCard);
   const quantCard = tradingForecastCard(deck.nodes.find(isQuantCard) || null);
+  const designerCard = deck.nodes.find(node => node.enabled !== false &&
+    node.runtimeOptions?.tools?.includes('trading.record_proposal') &&
+    node.runtimeOptions.tools.includes('trading.options_get_chain'));
   const conversationId = canvasProjectId;
   const knowledgeGraphs = useAgentBuilderKnowledgeGraphs({
     projectId: activeProject,
@@ -538,7 +554,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     knowledgeGraphs.projections.thinkgraph.canonicalEntityDirectory,
   ]);
   useEffect(() => {
-    const tick = () => setMoonPhase01(synodicPhaseFromDate(new Date()));
+    const tick = () => setWorldViewTime(new Date());
     tick();
     const id = window.setInterval(tick, 120000);
     return () => window.clearInterval(id);
@@ -743,6 +759,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
   const {
     handleSaveCardConfiguration,
     handleSaveSelectedCardConfig,
+    handleWorkspaceEnabledChange,
     handleRenameSelectedCard,
     selectedCard,
     selectedCardConfig,
@@ -1080,8 +1097,8 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
           && hasTaskLedger(selectedCard)
         ) {
           return <MagneticTasksTab
+            key={selectedCard.id}
             profile={selectedCard.runtime.profile}
-            sessionId={cardRuntimeSnapshots[selectedCard.id]?.sessionId || ''}
             label={selectedCard.title}
             cardTitlesByProfile={cardTitlesByProfile}
           />;
@@ -1130,6 +1147,12 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
                     </div>
                   }
                 >
+                  {tab === 'Prompt' && selectedCard.id === designerCard?.id && <button type="button"
+                    style={graphDrawerButtonStyle({})} onClick={async () => {
+                      if (cardLeaveRef.current && !(await cardLeaveRef.current())) return;
+                      setInspectorDrawerOpen(false);
+                      setWorkspaceView('designer');
+                    }}>Open Options</button>}
                   <CardEditor
                     key="deck-card-editor"
                     cardId={selectedCard.id}
@@ -1140,6 +1163,8 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
                     onChangeCardName={handleRenameSelectedCard}
                     localConfig={selectedCardConfig}
                     onSaveLocalConfig={handleSaveSelectedCardConfig}
+                    workspaceEnabled={cardRailWorkspace(selectedCard) ? selectedCard.workspaceEnabled !== false : undefined}
+                    onWorkspaceEnabledChange={handleWorkspaceEnabledChange}
                     wiredConnections={selectedWiredConnections}
                     runtimeSnapshot={cardRuntimeSnapshots[selectedCard.id]}
                   />
@@ -1525,7 +1550,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       colors={C}
       workspaceView={workspaceView}
       visibleRailItems={visibleRailItems}
-      moonOrb={<BuilderRailMoonOrb phase01={moonPhase01} />}
+      moonOrb={<BuilderRailMoonOrb phase01={worldViewMoonPhase(worldViewTime)} worldViewTime={worldViewTime} />}
       onShowWorldviewWorkspace={showWorldviewWorkspace}
       onShowCanvasWorkspace={showCanvasWorkspace}
       onOpenAddAgent={handleOpenSavedCardChooser}
@@ -1552,8 +1577,8 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
           symbol="RDW"
           projectId={canvasProjectId || null}
           deckId={BUILDER_DECK_ID}
-          card={tradingCard}
-          workspace={workspaceView === 'quant' ? 'quant' : 'trading'}
+          card={workspaceView === 'designer' ? designerCard : tradingCard}
+          workspace={workspaceView === 'quant' || workspaceView === 'designer' ? workspaceView : 'trading'}
           forecastCard={workspaceView === 'quant' ? quantCard : forecastCard}
           onSaveConfiguration={tradingCard ? configuration => handleSaveCardConfiguration(tradingCard.id, configuration) : undefined}
         />

@@ -7,6 +7,7 @@
  * Relationship: This file validates authority-scoped saved layout, style, physics, material colors, and renderer settings without owning graph data.
  */
 
+import { SOLARPUNK_PALETTE } from '../graph/graphVisualTokens';
 import {
   JEV_GRAPH_PHYSICS_PROFILES,
   type JevGraphPhysicsProfile,
@@ -27,7 +28,7 @@ export type PresentationStyle = 'classic' | 'cyber' | 'galaxy' | 'solar' | 'sola
 export type RendererStyle = Exclude<PresentationStyle, 'solarpunk'>;
 
 export type GraphPresentationPreferences = {
-  schemaVersion?: 2 | 3 | 4 | 5 | 6 | 7;
+  schemaVersion?: 2 | 3 | 4 | 5 | 6 | 7 | 8;
   layout?: RendererLayout;
   physicsProfile?: JevGraphPhysicsProfile;
   style?: PresentationStyle;
@@ -84,13 +85,16 @@ export function safePresentationPreferences(
     const solarpunkColors = rawColors && typeof rawColors === 'object' && !Array.isArray(rawColors)
       ? Object.fromEntries(Object.entries(DEFAULT_SOLARPUNK_COLORS).map(([key, fallback]) => {
         const value = (rawColors as Record<string, unknown>)[key];
-        return [key, typeof value === 'string' && SOLARPUNK_HEX.test(value) ? value : fallback];
+        const previousDefault = key.startsWith('think') ? SOLARPUNK_PALETTE.sea : SOLARPUNK_PALETTE.sun;
+        const migrateDefault = source.schemaVersion !== 8 && typeof value === 'string'
+          && value.toLowerCase() === previousDefault.toLowerCase();
+        return [key, typeof value === 'string' && SOLARPUNK_HEX.test(value) && !migrateDefault ? value : fallback];
       })) as SolarpunkColors
       : undefined;
     return {
       ...(typeof source.schemaVersion === 'number'
-        && [2, 3, 4, 5, 6, 7].includes(source.schemaVersion)
-        ? { schemaVersion: source.schemaVersion as 2 | 3 | 4 | 5 | 6 | 7 }
+        && [2, 3, 4, 5, 6, 7, 8].includes(source.schemaVersion)
+        ? { schemaVersion: source.schemaVersion as GraphPresentationPreferences['schemaVersion'] }
         : {}),
       ...(KNOWLEDGE_PRESENTATION_LAYOUTS.has(source.layout as RendererLayout)
         ? { layout: source.layout as RendererLayout }

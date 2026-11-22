@@ -9,29 +9,35 @@ const host = vi.hoisted(() => ({
   handlers: new Map<string, (event: any) => void>(),
   recipientHandlers: new Map<string, (event: any) => void>(),
   recipientProfile: '',
+  recipientState: 'open',
+  recipientStateHandlers: new Set<(state: string) => void>(),
   stateHandlers: new Set<(state: string) => void>(),
   requestHandler: null as null | ((request: any) => boolean | void),
   request: vi.fn(),
 }));
 
 vi.mock('./hermesHost', () => ({
-  hermesGateway: async (profile: string) => ({
-    on: (name: string, handler: (event: any) => void) => {
-      const handlers = profile === host.recipientProfile ? host.recipientHandlers : host.handlers;
-      handlers.set(name, handler);
-      return () => handlers.delete(name);
-    },
-    onRequest: (handler: (request: any) => boolean | void) => {
-      host.requestHandler = handler;
-      return () => { if (host.requestHandler === handler) host.requestHandler = null; };
-    },
-    onState: (handler: (state: string) => void) => {
-      host.stateHandlers.add(handler);
-      handler('open');
-      return () => host.stateHandlers.delete(handler);
-    },
-    request: host.request,
-  }),
+  hermesGateway: async (profile: string) => {
+    return {
+      get connectionState() { return profile === host.recipientProfile ? host.recipientState : 'open'; },
+      on: (name: string, handler: (event: any) => void) => {
+        const handlers = profile === host.recipientProfile ? host.recipientHandlers : host.handlers;
+        handlers.set(name, handler);
+        return () => handlers.delete(name);
+      },
+      onRequest: (handler: (request: any) => boolean | void) => {
+        host.requestHandler = handler;
+        return () => { if (host.requestHandler === handler) host.requestHandler = null; };
+      },
+      onState: (handler: (state: string) => void) => {
+        const handlers = profile === host.recipientProfile ? host.recipientStateHandlers : host.stateHandlers;
+        handlers.add(handler);
+        handler('open');
+        return () => handlers.delete(handler);
+      },
+      request: host.request,
+    };
+  },
 }));
 
 import useHermesMainChat, { HERMES_MAIN_SESSION_TITLE } from './useHermesMainChat';
@@ -43,6 +49,8 @@ describe('Hermes Main chat binding', () => {
     host.handlers.clear();
     host.recipientHandlers.clear();
     host.recipientProfile = '';
+    host.recipientState = 'open';
+    host.recipientStateHandlers.clear();
     host.stateHandlers.clear();
     host.requestHandler = null;
     host.request.mockReset();
@@ -119,6 +127,76 @@ describe('Hermes Main chat binding', () => {
       profile: 'main', session_id: 'main-canonical', text: 'Explain order slippage.',
     }));
     expect(result.current.messages.at(-1)?.text).toBe('Explain order slippage.');
+  });
+
+  it.each(['completed', 'pending', 'failed', 'cancelled'] as const)('reconnects a %s directed admission without another submission', async (scenario) => {
+    host.recipientProfile = 'knowgraph';
+    const ref = { profile_id: 'knowgraph', session_id: 'knowgraph-canonical' };
+    const admissionId = 'accepted-knowgraph-message';
+    let outcome: string | null = null;
+    let rejectOldReceipt: ((error: Error) => void) | undefined;
+    host.request.mockImplementation(async (method: string, params: Record<string, unknown>) => {
+      if (method === 'session.list') return {
+        sessions: [{ id: params.profile === 'main' ? 'main-canonical' : ref.session_id }],
+      };
+      if (method === 'session.resume') return { session_id: params.session_id, messages: [] };
+      if (method === 'prompt.submit') return { admission_id: admissionId, ref, status: 'queued', execution_generation: null };
+      if (method === 'prompt.cancel') {
+        outcome = 'cancelled';
+        return { admission_id: admissionId, ref, status: 'terminal', outcome };
+      }
+      if (method === 'prompt.receipt') {
+        if (scenario === 'completed' && !outcome) return new Promise((_resolve, reject) => { rejectOldReceipt = reject; });
+        return {
+          admission_id: admissionId, ref, status: outcome ? 'terminal' : 'started',
+          outcome, execution_generation: 1,
+          result: outcome === 'completed' ? { final_response: 'I found the saved source.' } : null,
+        };
+      }
+      throw new Error('Unexpected method ' + method);
+    });
+    const roster = [{ address: 'KnowGraph', title: 'KnowGraph', profile: 'knowgraph' }];
+    const { result } = renderHook(() => useHermesMainChat('trading-project', 'main', 'Main', roster));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+    await act(async () => { expect(await result.current.send('@KnowGraph Read the saved source.')).toBe(true); });
+    expect(result.current.busy).toBe(true);
+
+    const socketState = (state: string) => act(() => {
+      host.recipientState = state;
+      for (const handler of host.recipientStateHandlers) handler(state);
+    });
+    socketState('closed');
+    expect(result.current.error).toContain('Waiting to confirm the original message.');
+    if (scenario === 'pending') act(() => result.current.stop());
+    if (scenario === 'completed' || scenario === 'failed') outcome = scenario;
+    socketState('open');
+    if (scenario === 'completed') {
+      expect(rejectOldReceipt).toBeDefined();
+      await act(async () => { rejectOldReceipt?.(new Error('Old socket disconnected')); });
+    }
+
+    if (scenario === 'pending' || scenario === 'cancelled') {
+      await waitFor(() => expect(host.request.mock.calls.filter(([method, params]) =>
+        method === 'session.resume' && params.profile === 'knowgraph',
+      )).toHaveLength(2));
+      expect(result.current.busy).toBe(true);
+      expect(result.current.error).toBeNull();
+      if (scenario === 'cancelled') act(() => result.current.stop());
+    }
+    if (scenario !== 'pending') await waitFor(() => expect(result.current.busy).toBe(false));
+    if (scenario === 'completed') {
+      expect(result.current.messages.at(-1)).toMatchObject({ text: 'I found the saved source.', speaker: 'KnowGraph' });
+      expect(result.current.error).toBeNull();
+    } else {
+      expect(result.current.messages.at(-1)?.speaker).toBe('You');
+      if (scenario !== 'pending') expect(result.current.error).toContain('(' + scenario + ')');
+    }
+    expect(host.request.mock.calls.filter(([method]) => method === 'prompt.submit')).toHaveLength(1);
+    expect(host.request.mock.calls.filter(([method]) => method === 'prompt.cancel')).toEqual(scenario === 'cancelled'
+      ? [['prompt.cancel', { session_id: ref.session_id, admission_id: admissionId }]] : []);
+    expect(host.request).toHaveBeenCalledWith('prompt.receipt', {
+      session_id: ref.session_id, admission_id: admissionId, include_result: true,
+    });
   });
 
   it.each([

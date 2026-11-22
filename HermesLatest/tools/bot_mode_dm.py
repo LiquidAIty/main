@@ -815,11 +815,13 @@ def _start_delivery(argv: list[str], content: str, label: str, *, stdin_file: bo
                 _unlink_dm_file(dm_file)
                 return json.dumps(_with_target_state(dict(
                     status=record["status"], delivery_id=record["delivery_id"], to=label, expects_reply=False,
+                    target_profile=Path(profile_home).name,
                     detail=_NOTIFY_ONLY_DETAIL), record, label))
             command = _delivery_command(argv, dm_file, stdin_file=False, profile_home=profile_home, author=author)
             notification = json.loads(_spawn_delivery(command, label, delivery_id=record["delivery_id"],
                                                       task_id=task_id, agent=agent, wake=wake))
             result = dict(status=record["status"], delivery_id=record["delivery_id"], to=label,
+                          target_profile=Path(profile_home).name,
                           detail="Durably queued for the live Bot Chat owner. Do NOT wait or resend; finish your turn.")
             if notification.get("error"):
                 result["notification_error"] = notification["error"]
@@ -844,7 +846,7 @@ _NOTIFY_ONLY_DETAIL = "Sent as notify-only: no reply comes back and nothing will
 _BLOCKED_DETAIL = {
     "waiting_approval": "is waiting for its user to approve a command in its own Bot Chat",
     "waiting_clarify": "is waiting for its user to answer a question in its own Bot Chat",
-    "paused": "is not starting new turns right now (its gateway is restarting or updating)",
+    "paused": "has saved the delivery but cannot start its queued turns yet",
 }
 
 

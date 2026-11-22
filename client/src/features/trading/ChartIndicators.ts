@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Renders Python-computed volume rows, two observed reference zones and Supertrend flip badges on the shared chart scale.
+ * Relationship: Renders volume rows, reference zones, profile-derived price levels and Supertrend badges on the shared chart scale.
  */
 import type { IPrimitivePaneRenderer, ISeriesPrimitive, Logical, SeriesAttachedParameter, UTCTimestamp } from 'lightweight-charts';
 
@@ -10,8 +10,20 @@ export const SUPERTREND_COLORS = { up: '#4caf50', down: '#ff5252' };
 export type TrendSignal = { time: UTCTimestamp; price: number; direction: 'up' | 'down'; text: 'Buy' | 'Sell'; projected?: boolean };
 export type ObservedLevels = { status: string; timeframe: string; timestamp?: string; firstTimestamp?: string; requestedBars?: number; barsUsed?: number; availableAfter?: string;
   high?: number; low?: number; feed?: string; reason?: string };
+type PriceLevel = {label:string;low:number;high:number;price:number;volume?:number;dependencyGroup:string;
+  openInterest?:number; grossGammaUsdPer1pct?:number; gammaCoverage?:number;
+  contributors?:{contract:string;expires:string;observedOn:string;openInterest:number;multiplier:number;
+    impliedVolatility?:number;optionVolume?:number;optionVolumeBar?:string;latestQuoteAt?:string;
+    gamma?:number;grossGammaUsdPer1pct?:number}[]};
+export type MarketEvidence = {cutoff:string;
+  options?:{status:string;reason?:string;method?:string;gammaMethod?:string;levels:PriceLevel[];fetchedAt?:string};
+  tape?:{status:string;reason?:string;method?:string;start?:string;cutoff?:string;feed?:string;delta?:number|null;
+    classifiedShare?:number;priceCount?:number;footprint?:{price:number;volume:number;buy:number;sell:number;unclassified:number}[]}};
 export type ChartContext = {
   referenceClose?: number;
+  marketEvidence?: MarketEvidence;
+  priceEvidence?: { status: string; reason?: string; method?: string; quality?: string;
+    levels: PriceLevel[] };
   supertrend?: { status: string; direction?: string; points: { timestamp: string; value: number; direction: string }[];
     projection?: { timestamp: string; value: number; direction: string }[]; projectionReason?: string | null };
   current: ObservedLevels; higher: ObservedLevels;
@@ -23,7 +35,7 @@ export type ChartContext = {
       start?: string; end?: string; firstTimestamp?: string; lastAvailableAfter?: string; excludedBoundaryBars?: number;
       fetchedAt?: string; priceGrid?: string; session?: string } };
 };
-export type IndicatorOptions = { profile: boolean; zones: boolean; poc?: boolean; valueArea?: boolean };
+export type IndicatorOptions = { profile: boolean; zones: boolean; poc?: boolean; valueArea?: boolean; priceEvidence?: boolean };
 export function timeframeZones(data: ChartContext | null) {
   const current = data?.current, higher = data?.higher;
   if (current?.status !== 'available' || higher?.status !== 'available'
@@ -65,12 +77,12 @@ export class ChartIndicators implements ISeriesPrimitive {
     return prices.length ? { priceRange: { minValue: Math.min(...prices), maxValue: Math.max(...prices) } } : null;
   }
   private drawZones(target: Parameters<IPrimitivePaneRenderer['draw']>[0]) {
-    if (!this.owner || !this.options.zones) return;
+    if (!this.owner || (!this.options.zones && !this.options.priceEvidence)) return;
     const series = this.owner.series;
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
       const right = this.options.profile ? profileStripGeometry(mediaSize.width)?.left ?? mediaSize.width : mediaSize.width;
       ctx.save();
-      const bands = timeframeZones(this.data).flatMap(zone => {
+      const bands = (this.options.zones ? timeframeZones(this.data) : []).flatMap(zone => {
         const top = series.priceToCoordinate(zone.high), bottom = series.priceToCoordinate(zone.low);
         if (top == null || bottom == null) return [];
         const collapsed = zone.high === zone.low;
@@ -89,6 +101,23 @@ export class ChartIndicators implements ISeriesPrimitive {
         ctx.fillStyle = band.color;
         ctx.fillRect(0, band.top, right, bottom - band.top);
       });
+      if (this.options.priceEvidence && this.data) {
+        ctx.font = '11px sans-serif';
+        const labeled: number[] = [];
+        const levels = [...(this.data.priceEvidence?.levels || []), ...(this.data.marketEvidence?.options?.levels || [])];
+        for (const level of levels) {
+          const y = series.priceToCoordinate(level.price);
+          if (y == null || y < 0 || y > mediaSize.height) continue;
+          ctx.globalAlpha = .7;
+          ctx.strokeStyle = level.label === 'POC' || level.openInterest!=null ? '#efb437' : '#80bdc8';
+          ctx.setLineDash(level.label === 'POC' ? [] : [4, 4]);
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(right, y); ctx.stroke();
+          if (labeled.some(previous => Math.abs(previous - y) < 14)) continue;
+          labeled.push(y);
+          ctx.fillStyle = ctx.strokeStyle;
+          ctx.fillText(level.label, 10, y - 4);
+        }
+      }
       ctx.restore();
     });
   }

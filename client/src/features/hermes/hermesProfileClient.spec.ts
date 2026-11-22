@@ -443,6 +443,17 @@ describe('Hermes profile skill binding', () => {
     });
   });
 
+  it('refuses profile publication before writing when Hermes explicitly disables LiquidAIty', async () => {
+    config.plugins.enabled.push('liquidaity');
+    config.plugins.disabled = ['liquidaity'];
+
+    await expect(configureHermesProfile({ profile: 'team', taskMode: 'team' }))
+      .rejects.toThrow('Hermes explicitly disables the LiquidAIty plugin for this profile.');
+
+    expect(host.request.mock.calls.some(([, method]) => method === 'profiles.configure')).toBe(false);
+    expect(host.fetchJSON.mock.calls.some(([, init]) => init?.method === 'PUT')).toBe(false);
+  });
+
   it('materializes structural Team mode and the saved parent model without a UI controller', async () => {
     const profile = await configureHermesProfile({
       profile: 'team',

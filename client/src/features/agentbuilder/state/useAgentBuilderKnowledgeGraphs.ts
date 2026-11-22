@@ -426,6 +426,16 @@ export default function useAgentBuilderKnowledgeGraphs({
       const warning = envelope.status === 'partial'
         ? codeGraphMessage(envelope, 'codegraph_projection_partial')
         : null;
+      const configured = await applicationFetch('/api/thinkgraph/code-categories', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId, categories: envelope.projection.nodes
+          .filter(node => node.properties?.recordKind === 'feature')
+          .map(node => ({ id: node.id, label: node.label, memberFilePaths: node.properties?.memberFilePaths || [] })) }),
+        signal: controller.signal,
+      });
+      const selection = await configured.json();
+      if (controller.signal.aborted || requestId !== codeProjectionRequestRef.current) return null;
+      if (!configured.ok || !selection.active) throw new Error(selection.error || 'codegraph_view_not_active');
       setCodeGraph(current => ({
         ...current,
         projection: mergeCodeGraphProjections({ ...current.projection,
@@ -437,14 +447,6 @@ export default function useAgentBuilderKnowledgeGraphs({
         warning,
         freshness: envelope.freshness.status,
       }));
-      const configured = await applicationFetch('/api/thinkgraph/code-categories', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId, categories: envelope.projection.nodes
-          .filter(node => node.properties?.recordKind === 'feature')
-          .map(node => ({ id: node.id, label: node.label, memberFilePaths: node.properties?.memberFilePaths || [] })) }),
-      });
-      const selection = await configured.json();
-      if (!configured.ok || !selection.active) throw new Error(selection.error || 'codegraph_view_not_active');
       applyCodeSelection(selection);
       return envelope.projection;
     } catch (error) {

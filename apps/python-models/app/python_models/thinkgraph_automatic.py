@@ -276,8 +276,8 @@ def process_completed_turn(
 
 
 def _bridge_deliver(payload: dict[str, Any]) -> dict[str, Any]:
-    from hermes_state import SessionDB
     from gateway.session_results import admission_result
+    from persistence_assembly import open_persistence_reader
     from tools.bot_live_delivery import authority_delivery, await_delivery
 
     home = Path(_required_text(payload.get("profileHome"), "thinkgraph_profile_home_missing")).resolve()
@@ -298,31 +298,28 @@ def _bridge_deliver(payload: dict[str, Any]) -> dict[str, Any]:
     session_id = _required_text(receipt.get("session_id"), "thinkgraph_session_unavailable")
     if not admission_id:
         raise AutomaticThinkGraphError("thinkgraph_admission_unavailable")
-    db = SessionDB(db_path=home / "state.db", read_only=True)
-    try:
-        saved = admission_result(db, admission_id)
-        result = saved.get("result") if isinstance(saved, dict) else None
-        if not isinstance(result, dict):
-            raise AutomaticThinkGraphError("thinkgraph_execution_result_unavailable")
-        if (
-            result.get("completed") is not True
-            or result.get("failed") is True
-            or result.get("interrupted") is True
-            or result.get("partial") is True
-        ):
-            raise AutomaticThinkGraphError("thinkgraph_execution_not_completed")
-        final = _required_text(result.get("final_response"), "thinkgraph_final_response_missing")
-        return {
-            "ok": True,
-            "deliveryId": delivery_id,
-            "admissionId": admission_id,
-            "sessionId": session_id,
-            "finalResponse": final,
-            "provider": _required_text(result.get("provider"), "thinkgraph_provider_missing"),
-            "model": _required_text(result.get("model"), "thinkgraph_model_missing"),
-        }
-    finally:
-        db.close()
+    with open_persistence_reader(home) as store:
+        saved = admission_result(store, admission_id)
+    result = saved.get("result") if isinstance(saved, dict) else None
+    if not isinstance(result, dict):
+        raise AutomaticThinkGraphError("thinkgraph_execution_result_unavailable")
+    if (
+        result.get("completed") is not True
+        or result.get("failed") is True
+        or result.get("interrupted") is True
+        or result.get("partial") is True
+    ):
+        raise AutomaticThinkGraphError("thinkgraph_execution_not_completed")
+    final = _required_text(result.get("final_response"), "thinkgraph_final_response_missing")
+    return {
+        "ok": True,
+        "deliveryId": delivery_id,
+        "admissionId": admission_id,
+        "sessionId": session_id,
+        "finalResponse": final,
+        "provider": _required_text(result.get("provider"), "thinkgraph_provider_missing"),
+        "model": _required_text(result.get("model"), "thinkgraph_model_missing"),
+    }
 
 
 def _bridge_main() -> int:

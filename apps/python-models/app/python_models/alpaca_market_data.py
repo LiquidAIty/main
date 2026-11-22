@@ -269,6 +269,78 @@ def _validated_timestamp(value: Optional[str], field: str) -> Optional[str]:
     return text
 
 
+def read_option_open_interest(instrument: AlpacaInstrumentRef, *, strike_low: float, strike_high: float,
+                              first_expiration: str, last_expiration: str, deliverables: bool = False,
+                              transport: Optional[Transport] = None):
+    """Read a bounded chain of dated interest from the existing paper credential."""
+    symbol = _validated_symbol(instrument)
+    creds, blocking = _resolve_paper_creds(None, None)
+    if blocking:
+        return dict(status=blocking, rows=[])
+    url = f'{creds.paper_trading_url}/v2/options/contracts'
+    params = dict(underlying_symbols=symbol, strike_price_gte=strike_low, strike_price_lte=strike_high,
+                  expiration_date_gte=first_expiration, expiration_date_lte=last_expiration, limit=500)
+    if deliverables:
+        params['show_deliverables'] = 'true'
+    return _read_evidence_pages(transport or _default_get, url, _auth_headers(creds), params, 'option_contracts', 3)
+
+
+def read_indicative_option_snapshots(contracts: list[str]):
+    creds, blocking = _resolve_paper_creds(None, None)
+    if blocking or not 1 <= len(contracts) <= 100 or not all(re.fullmatch(r'[A-Z0-9]+', code) for code in contracts):
+        return dict(status='unavailable', rows={})
+    url = f'{creds.data_url}/v1beta1/options/snapshots'
+    query = urllib.parse.urlencode(dict(symbols=','.join(contracts), feed='indicative'))
+    try:
+        payload = _default_get(f'{url}?{query}', _auth_headers(creds))
+        rows = payload.get('snapshots')
+        if not isinstance(rows, dict) or payload.get('next_page_token'):
+            return dict(status='unavailable', rows={})
+    except (urllib.error.URLError, TypeError, ValueError, AttributeError):
+        return dict(status='unavailable', rows={})
+    return dict(status='available' if rows else 'unavailable', rows=rows, feed='indicative', fetchedAt=_now_iso())
+
+
+def read_equity_tape(instrument: AlpacaInstrumentRef, *, start: str, end: str, feed: str,
+                     transport: Optional[Transport] = None):
+    """Read completed-window trades and quotes with separately reported completeness."""
+    symbol = urllib.parse.quote(_validated_symbol(instrument), safe='')
+    start, end = _validated_timestamp(start, 'start'), _validated_timestamp(end, 'end')
+    feed = _validated_feed(feed)
+    creds, blocking = _resolve_paper_creds(None, None)
+    if blocking:
+        return {name:dict(status=blocking, rows=[]) for name in ('trades', 'quotes')}
+    params = dict(start=start, end=end, feed=feed, sort='asc', limit=1000)
+    return {name: _read_evidence_pages(transport or _default_get, f'{creds.data_url}/v2/stocks/{symbol}/{name}',
+                    _auth_headers(creds), params, name, 4) for name in ('trades', 'quotes')}
+
+
+def _read_evidence_pages(send, url, headers, params, field, max_pages):
+    rows, seen, token = [], set(), None
+    fetched = _now_iso()
+    try:
+        for _ in range(max_pages):
+            query = {**params, **({'page_token':token} if token else {})}
+            payload = send(f'{url}?{urllib.parse.urlencode(query)}', headers)
+            page = payload.get(field)
+            if page is None and field in payload:
+                page = []
+            if not isinstance(page, list) or not all(isinstance(item, dict) for item in page):
+                raise ValueError('Unexpected market evidence response.')
+            rows.extend(page)
+            token = payload.get('next_page_token')
+            if not token:
+                return dict(status='available' if rows else 'empty', rows=rows, fetchedAt=fetched)
+            if token in seen:
+                raise ValueError('Repeated evidence page.')
+            seen.add(token)
+    except urllib.error.HTTPError as error:
+        return dict(status='unavailable', reason=f'Alpaca returned HTTP {error.code}.', rows=[])
+    except (urllib.error.URLError, TypeError, ValueError, AttributeError):
+        return dict(status='unavailable', reason='Alpaca market evidence response was unavailable.', rows=[])
+    return dict(status='incomplete', reason='Market evidence exceeded the bounded complete-page budget.', rows=[])
+
+
 def get_market_snapshot(
     instrument: AlpacaInstrumentRef,
     *,

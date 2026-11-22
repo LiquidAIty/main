@@ -232,8 +232,8 @@ describe('knowledge graph projection composition', () => {
     expect(presentation.projection.nodes.find(node => node.id === sharedVisualId)).toMatchObject({
       material_kind: 'joined-cyber',
       material_role: 'PAIRED_CYBER_MATERIAL',
-      material_blue: '#4FA2AD',
-      material_orange: '#F2A64A',
+      material_blue: '#57C2CD',
+      material_orange: '#F1B44D',
     });
     expect({ think, know }).toEqual(before);
   
@@ -394,14 +394,14 @@ describe('knowledge graph projection composition', () => {
       { ...DEFAULT_GRAPH_LAYER_VISIBILITY },
     );
     expect(defaultView.projection.nodes.map(node => node.label)).toEqual(['Shared']);
-    expect(defaultView.codeNodeVariants?.get('node-name:Shared')?.id).toBe('feature:shared');
-    expect(defaultView.projection.nodes[0].material_code_present).toBe(true);
+    expect(defaultView.codeNodeVariants).toEqual(new Map());
+    expect(defaultView.projection.nodes[0].material_code_present).toBe(false);
 
-    const codeOff = composeVisibleGraphLayers(current.thinkgraph, current.knowgraph, code,
-      { ...DEFAULT_GRAPH_LAYER_VISIBILITY, codegraph: false });
-    expect(codeOff.projection.nodes.map(node => node.label)).toEqual(['Shared']);
-    expect(codeOff.codeNodeVariants).toEqual(new Map());
-    expect(codeOff.projection.nodes[0].material_code_present).toBe(false);
+    const codeOn = composeVisibleGraphLayers(current.thinkgraph, current.knowgraph, code,
+      { ...DEFAULT_GRAPH_LAYER_VISIBILITY, codegraph: true });
+    expect(codeOn.projection.nodes.map(node => node.label)).toEqual(['Shared']);
+    expect(codeOn.codeNodeVariants?.get('node-name:Shared')?.id).toBe('feature:shared');
+    expect(codeOn.projection.nodes[0].material_code_present).toBe(true);
 
     const withCode = composeVisibleGraphLayers(
       current.thinkgraph,

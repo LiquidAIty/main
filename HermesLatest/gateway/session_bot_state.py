@@ -12,7 +12,7 @@ _WAITING_KINDS = ('approval', 'clarify')
 
 
 def bot_chat_state(authority, session_id):
-    """``paused`` (the owner admits nothing new: a drain for restart/update or retirement),
+    """``paused`` (an unresolved turn or a drain for restart/update or retirement),
     ``idle``, ``working``, or ``waiting_approval`` / ``waiting_clarify`` while the running turn
     waits on its user."""
     if authority.retiring or authority.runner._draining:
@@ -21,6 +21,8 @@ def bot_chat_state(authority, session_id):
     if live is None:
         return 'idle'
     handle = authority._handle(SessionRef(authority.profile_id, session_id))
+    if handle.execution_state == 'unknown':
+        return 'paused'
     if handle.execution_state != 'running':
         return 'idle'
     kinds = {prompt['kind'] for prompt in live.controls.snapshot(session_id, handle.execution_generation)}

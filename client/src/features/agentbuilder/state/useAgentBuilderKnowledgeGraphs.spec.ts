@@ -255,6 +255,8 @@ describe('KnowGraph route contracts', () => {
   it('loads CodeGraph on demand, accumulates file connections, and reads source explicitly', async () => {
     const codeBodies: Record<string, unknown>[] = [];
     const categoryBodies: Record<string, unknown>[] = [];
+    let confirmCategories!: (response: Response) => void;
+    const categoryResponse = new Promise<Response>(resolve => { confirmCategories = resolve; });
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.startsWith('/api/thinkgraph/projection?')) {
@@ -265,8 +267,7 @@ describe('KnowGraph route contracts', () => {
       }
       if (url === '/api/thinkgraph/code-categories') {
         categoryBodies.push(JSON.parse(String(init?.body || '{}')) as Record<string, unknown>);
-        return new Response(JSON.stringify({ ok: true, active: true, visible: true,
-          selectionId: 'selection-one', revision: 1, selectedIds: [], categories: [], selectedFiles: [] }), { status: 200 });
+        return categoryResponse;
       }
       if (url === '/api/codegraph/read') {
         const body = JSON.parse(String(init?.body || '{}')) as Record<string, unknown>;
@@ -333,8 +334,18 @@ describe('KnowGraph route contracts', () => {
     expect(codeBodies).toEqual([]);
     expect(categoryBodies).toEqual([]);
 
-    await act(async () => { await result.current.loadCodeGraph(); });
+    let loading!: ReturnType<typeof result.current.loadCodeGraph>;
+    act(() => { loading = result.current.loadCodeGraph(); });
+    await waitFor(() => expect(categoryBodies).toHaveLength(1));
+    expect(result.current.codeGraph.status).toBe('loading');
+    expect(result.current.codeGraph.projection.nodes).toHaveLength(0);
+    await act(async () => {
+      confirmCategories(new Response(JSON.stringify({ ok: true, active: true, visible: true,
+        selectionId: 'selection-one', revision: 1, selectedIds: [], categories: [], selectedFiles: [] }), { status: 200 }));
+      await loading;
+    });
     expect(result.current.codeGraph.status).toBe('ready');
+    expect(result.current.codeGraph.visible).toBe(true);
     expect(codeBodies).toEqual([{ projectId: 'project-one', mode: 'projection' }]);
     expect(categoryBodies).toHaveLength(1);
     expect(categoryBodies[0]).toMatchObject({ projectId: 'project-one', categories: [] });

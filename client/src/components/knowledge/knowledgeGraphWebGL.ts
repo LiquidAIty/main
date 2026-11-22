@@ -9,7 +9,7 @@ import {
   PerspectiveCamera, Quaternion, Raycaster, Scene, SphereGeometry, Spherical, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { SOLARPUNK_PALETTE } from '../graph/graphVisualTokens';
+import { CODE_GRAPH_LAYER_COLOR, DEFAULT_SOLARPUNK_COLORS } from './knowledgeGraphProjection';
 import type { KnowledgePresentation } from './knowledgeRange';
 import { createSpatialLayout, spatialLayoutSignature, type GraphDepthScene, type SpatialNode } from './knowledgeGraphSpatialLayout';
 
@@ -303,15 +303,16 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     layout = createSpatialLayout(scene, oldPositions);
     nodes = layout.nodes.map(node => {
       const isKnow = node.material_role === 'KNOW_MATERIAL' || node.authority === 'knowgraph' || node.authority === 'graphiti';
-      const color = isKnow ? node.material_orange || SOLARPUNK_PALETTE.sun
-        : node.material_blue || node.color || SOLARPUNK_PALETTE.sea;
+      const color = node.authority === 'codegraph' ? CODE_GRAPH_LAYER_COLOR
+        : isKnow ? node.material_orange || DEFAULT_SOLARPUNK_COLORS.know
+          : node.material_blue || node.color || DEFAULT_SOLARPUNK_COLORS.think;
       const mesh = new Mesh(sphere, material(color));
       mesh.scale.setScalar(node.radius);
       mesh.userData.node = node.id;
       content.add(mesh);
       const paired = node.material_role === 'PAIRED_CYBER_MATERIAL';
       const rim = isKnow || paired ? new Mesh(sphere, new MeshBasicMaterial({
-        color: node.material_orange || SOLARPUNK_PALETTE.sun, side: BackSide, transparent: true,
+        color: node.material_orange || DEFAULT_SOLARPUNK_COLORS.know, side: BackSide, transparent: true,
       })) : null;
       if (rim) { rim.scale.setScalar(node.radius * 1.055); content.add(rim); }
       return { node, mesh, rim };
@@ -319,7 +320,8 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     const byId = new Map(nodes.map(node => [node.node.id, node]));
     const parallel = new Map<string, number>();
     links = layout.links.map(({ edge }) => {
-      const color = edge.material_color || (edge.layer === 'knowgraph' ? SOLARPUNK_PALETTE.sun : SOLARPUNK_PALETTE.sea);
+      const color = edge.material_color || (edge.layer === 'codegraph' ? CODE_GRAPH_LAYER_COLOR
+        : edge.layer === 'knowgraph' ? DEFAULT_SOLARPUNK_COLORS.knowRelationship : DEFAULT_SOLARPUNK_COLORS.thinkRelationship);
       const mesh = new Mesh(cylinder, material(color)), arrow = new Mesh(cone, material(color));
       mesh.userData.edge = edge.id; arrow.userData.edge = edge.id;
       content.add(mesh, arrow);

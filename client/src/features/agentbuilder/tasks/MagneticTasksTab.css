@@ -1,0 +1,83 @@
+.magnetic-tasks {
+  color: rgba(239, 238, 231, 0.92);
+  font-size: 12px;
+  min-width: 0;
+}
+
+.magnetic-task-overview {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 5px 9px;
+  color: rgba(206, 215, 223, 0.75);
+}
+
+.magnetic-task-rows,
+.magnetic-task-attempts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.magnetic-task-rows .magnetic-task-rows {
+  margin-left: 10px;
+  border-left: 1px solid rgba(175, 199, 205, 0.19);
+  padding-left: 7px;
+}
+
+.magnetic-task-rows > li > details {
+  border-top: 1px solid rgba(175, 199, 205, 0.14);
+}
+
+.magnetic-task-row {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 5px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.magnetic-task-row::-webkit-details-marker { display: none; }
+.magnetic-task-row:hover { background: rgba(175, 199, 205, 0.06); }
+.magnetic-task-row:focus-visible { outline: 1px solid #93d8dd; outline-offset: -1px; }
+
+.magnetic-task-chevron {
+  width: 6px;
+  height: 6px;
+  margin-left: 1px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+details[open] > .magnetic-task-row .magnetic-task-chevron { transform: rotate(45deg); }
+
+.magnetic-task-description,
+.magnetic-task-status {
+  display: grid;
+  gap: 2px;
+}
+
+.magnetic-task-title { font-weight: 600; overflow-wrap: anywhere; }
+.magnetic-task-assignee { color: rgba(206, 215, 223, 0.78); }
+.magnetic-task-status { color: rgba(206, 215, 223, 0.82); text-align: right; }
+.magnetic-task-status[data-status='running'] { color: #a0ecee; }
+.magnetic-task-status[data-status='blocked'] { color: #f0c487; }
+.magnetic-task-status[data-failed='true'] { color: #ffacac; }
+.magnetic-task-failure { font-size: 10px; }
+
+.magnetic-task-details {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 1px 6px 9px 22px;
+  overflow-wrap: anywhere;
+}
+
+.magnetic-task-details dt { color: rgba(206, 215, 223, 0.78); font-weight: 600; }
+.magnetic-task-details dd { margin: 0 0 6px; white-space: pre-wrap; }
+.magnetic-task-details dd:last-child { margin-bottom: 0; }
+.magnetic-task-instructions { max-height: 16rem; overflow-y: auto; }
+.magnetic-task-attempts > li + li { margin-top: 4px; }

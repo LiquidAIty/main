@@ -13,7 +13,7 @@ import pandas as pd
 
 from app.python_models import forecast_estimators as estimators
 from app.python_models import forecast_neural as neural
-from app.python_models.forecast_components import COMPONENTS
+from app.python_models.forecast_components import COMPONENTS, forecast_recipe
 from app.python_models.forecast_features import make_example, loss
 from app.python_models.trading_forecast import (_MODELS, _PREDICTION_LOCK, _bar_windows, _future_timestamps,
     _predict_history, _prepare_history, _read_completed_pool, _timestamp, forecast_presentation, price_forecast_defaults)
@@ -326,8 +326,16 @@ def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cu
         normalized = normalized_result(spec,native)
         if native['detail'].get('filteredEndpoint'):
             normalized['regimeProbabilities'] = native['detail']['filteredEndpoint']
+        reconstructed = phase == 'backtest' or decision_cutoff is not None
+        target_windows = dict(_bar_windows(_timestamp(stamps[0]), _timestamp(stamps[-1]) + timedelta(days=8), frame))
+        target_availability = [target_windows[_timestamp(stamp)].isoformat() for stamp in stamps]
+        recipe = forecast_recipe(spec, frame)
         result.update(origin=observations[i],history=observations[max(0,i-149):i+1],
-                      targets=stamps,actual=actual,native=native,normalized=normalized,status='complete')
+                      targets=stamps,actual=actual,native=native,normalized=normalized,status='complete',
+                      marketData=dict(symbol=symbol,timeframe=frame,feed='iex',adjustment='raw'),
+                      modelRecipe=recipe, targetAvailability=target_availability,
+                      evidenceMode='reconstructed' if reconstructed else 'issued',
+                      issuedAt=datetime.now(timezone.utc).isoformat())
         if actual:
             example=make_example(dataset,symbol,frame,i,h)
             observation=example['targets'] if example else None

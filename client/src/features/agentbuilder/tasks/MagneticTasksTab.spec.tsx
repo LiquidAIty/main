@@ -2,55 +2,26 @@
 
 /**
  * Entity: Magnetic Tasks
- * Relationship: This file verifies inspect-only Magnetic status renders exact task states, deterministic dependency layers, saved Card assignees, bounded details, idle state, and timeout.
+ * Relationship: This file verifies inspect-only Magnetic status renders actual task hierarchy, concurrent statuses, and expandable receipt details.
  * Entity: Run Ledger
  * Relationship: This file verifies the task view requests status only, preserves the selected Run identity, and exposes no execute or stop mutation.
  */
 
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const hermesHost = vi.hoisted(() => ({ fetchJSON: vi.fn() }));
+const hermesHost = vi.hoisted(() => ({ fetchJSON: vi.fn(), request: vi.fn() }));
 
 vi.mock('../../hermes/hermesHost', () => ({
   hermesWebappHost: () => ({ fetchJSON: hermesHost.fetchJSON }),
-}));
-
-vi.mock('@xyflow/react', () => ({
-  Background: () => null,
-  Handle: () => null,
-  MarkerType: { ArrowClosed: 'arrowclosed' },
-  Position: { Bottom: 'bottom', Left: 'left', Right: 'right', Top: 'top' },
-  ReactFlow: ({ nodes, edges, nodeTypes, onNodeClick, children }: any) => (
-    <div data-testid="react-flow">
-      {nodes.map((node: any) => {
-        const NodeComponent = nodeTypes[node.type];
-        return (
-          <button
-            type="button"
-            key={node.id}
-            data-testid={`flow-node-${node.id}`}
-            onClick={(event) => onNodeClick?.(event, node)}
-          >
-            <NodeComponent data={node.data} selected={false} />
-          </button>
-        );
-      })}
-      {edges.map((edge: any) => (
-        <span key={edge.id} data-testid={`flow-edge-${edge.source}-${edge.target}`} />
-      ))}
-      {children}
-    </div>
-  ),
+  hermesRequest: hermesHost.request,
 }));
 
 import MagneticTasksTab, {
-  buildMagneticTaskLayout,
   readKanbanTaskgraphStatus,
   taskStatusLabel,
-  type MagneticTask,
 } from './MagneticTasksTab';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
@@ -59,7 +30,8 @@ import MagneticTasksTab, {
 const mounted = new Set<{ root: Root; container: HTMLDivElement }>();
 
 beforeEach(() => {
-  hermesHost.fetchJSON.mockImplementation(async (path: string, init?: RequestInit) => {
+  hermesHost.request.mockReset().mockResolvedValue({ sessions: [{ id: 'magnetic-session' }] });
+  hermesHost.fetchJSON.mockReset().mockImplementation(async (path: string, init?: RequestInit) => {
     const response = await fetch(path, init);
     return response.json();
   });
@@ -94,13 +66,11 @@ afterEach(() => {
 describe('MagneticTasksTab', () => {
   it('keeps exact status data while presenting calm task meanings', () => {
     expect(taskStatusLabel('todo')).toBe('Waiting');
-    expect(taskStatusLabel('todo', 2)).toBe('Waiting');
     expect(taskStatusLabel('ready')).toBe('Waiting');
     expect(taskStatusLabel('scheduled')).toBe('Waiting');
     expect(taskStatusLabel('triage')).toBe('Waiting');
     expect(taskStatusLabel('running')).toBe('Running');
     expect(taskStatusLabel('review')).toBe('Waiting');
-    expect(taskStatusLabel('blocked', 1)).toBe('Blocked');
     expect(taskStatusLabel('blocked')).toBe('Blocked');
     expect(taskStatusLabel('done')).toBe('Done');
     expect(taskStatusLabel('archived')).toBe('Stopped');
@@ -139,134 +109,115 @@ describe('MagneticTasksTab', () => {
     ], 'card_magentic', 'magnetic-session');
     expect(result?.rootTaskId).toBe('root-1');
     expect(result?.tasks.map((task) => task.taskId)).toEqual(['root-1', 'task-ready']);
-    expect(result?.tasks[1]?.latestAttempt).toEqual({
+    expect(result?.tasks[1]?.attempts[0]).toMatchObject({
       runId: 'runtime-run-2', status: 'waiting',
     });
     expect(result?.tasks[1]).toMatchObject({
-      handoffSummary: null,
+      result: '',
+      creatorId: 'root-1',
     });
   });
 
-  it('builds deterministic dependency layers and exact dependency edges', () => {
-    const task = (
-      taskId: string,
-      dependencyIds: string[],
-      status: MagneticTask['status'] = 'ready',
-    ): MagneticTask => ({
-      taskId, title: taskId, assignee: 'Magnetic', status, dependencyIds,
-      latestAttempt: null, resultAvailable: false,
-      handoffSummary: null,
-    });
-    const graph = buildMagneticTaskLayout([
-      task('root', []),
-      task('research', ['root'], 'running'),
-      task('summary', ['research'], 'blocked'),
-    ], { Magnetic: 'Magnetic' });
-    expect(graph.nodes.map((node) => [node.id, node.position.x, node.position.y])).toEqual([
-      ['root', 0, 0],
-      ['research', 176, 0],
-      ['summary', 352, 0],
-    ]);
-    expect(graph.edges.map((edge) => [edge.source, edge.target])).toEqual([
-      ['root', 'research'],
-      ['research', 'summary'],
-    ]);
-    expect(graph.nodes[0]?.data.assignmentLabel).toBe('Magnetic');
-    expect(graph.nodes.every((node) => node.draggable === false && node.connectable === false)).toBe(true);
-
-    const parallel = buildMagneticTaskLayout([
-      task('one', []),
-      task('two', []),
-      task('root', ['one', 'two']),
-    ]);
-    expect(parallel.nodes.map((node) => [node.id, node.position.x, node.position.y])).toEqual([
-      ['one', 0, 0],
-      ['two', 0, 88],
-      ['root', 176, 44],
-    ]);
-  });
-
-  it('shows the task graph and selected attempt details without a mutating action', async () => {
-    const publicTasks: Record<string, any> = {
-      'task-blocked': {
-        id: 'task-blocked', title: 'Synthesize', assignee: 'card_magentic', status: 'blocked',
+  it('shows the native hierarchy and independent expandable rows for concurrent tasks', async () => {
+    vi.useFakeTimers();
+    const publicTasks: Record<string, Record<string, unknown>> = {
+      'task-root': {
+        id: 'task-root', title: 'Synthesize', assignee: 'card_magentic', status: 'blocked',
         session_id: 'magnetic-session', workflow_template_id: 'liquidaity-magnetic-v1',
         current_step_key: 'magnetic-orchestration', created_at: 1,
+        body: 'Compare the available evidence before synthesis.',
       },
       'task-running': {
-        id: 'task-running', title: 'Collect evidence', assignee: 'liquidaity-signal', status: 'running',
+        id: 'task-running', title: 'Collect evidence', assignee: 'research', status: 'running',
         session_id: 'magnetic-session', created_at: 2,
-        latest_summary: 'Worker grounded the handoff in the saved Card result.',
+      },
+      'task-parallel': {
+        id: 'task-parallel', title: 'Check the denominator', assignee: 'signal', status: 'running',
+        session_id: 'magnetic-session', created_at: 3,
       },
       'task-done': {
         id: 'task-done', title: 'Scope mission', assignee: 'card_magentic', status: 'done',
-        session_id: 'magnetic-session', created_at: 3, result: 'Scoped.',
+        session_id: 'magnetic-session', created_at: 4, result: 'Scoped.',
+      },
+      'task-failed': {
+        id: 'task-failed', title: 'Read filing', assignee: 'research', status: 'blocked',
+        session_id: 'magnetic-session', created_at: 5, last_failure_error: 'Source unavailable.',
       },
     };
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const path = String(input);
       if (path === '/api/plugins/kanban/board?include_archived=true') {
-        return new Response(JSON.stringify({ columns: [{ name: 'active', tasks: Object.values(publicTasks) }] }), {
-          status: 200, headers: { 'Content-Type': 'application/json' },
-        });
+        return Response.json({ columns: [{ tasks: Object.values(publicTasks) }] });
       }
       const taskId = decodeURIComponent(path.split('/').pop() || '');
-      const task = publicTasks[taskId];
-      return new Response(JSON.stringify({
-        task,
-        events: taskId === 'task-blocked' ? [] : [{
-          kind: 'created', payload: { creator_task_id: 'task-blocked' },
-        }],
-        links: {
-          parents: taskId === 'task-blocked' ? ['task-running'] : [],
-          children: taskId === 'task-running' ? ['task-blocked'] : [],
-        },
-        runs: taskId === 'task-running'
-          ? [{ id: 'attempt-7', status: 'running' }]
-          : taskId === 'task-done' ? [{ id: 3, status: 'completed', summary: 'Scoped.' }] : [],
-      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      const attempts: Record<string, Array<Record<string, unknown>>> = {
+        'task-running': [{ id: 6, status: 'failed' }, { id: 7, status: 'running' }],
+        'task-done': [{ id: 3, status: 'done', outcome: 'completed', summary: 'Scoped.' }],
+        'task-failed': [{ id: 8, status: 'failed', outcome: 'failed', error: 'Provider refused the read.' }],
+      };
+      return Response.json({
+        task: publicTasks[taskId],
+        events: taskId === 'task-root' ? [] : [{ kind: 'created', payload: { creator_task_id: 'task-root' } }],
+        links: { parents: taskId === 'task-root' ? ['task-running', 'task-parallel'] : [] },
+        runs: attempts[taskId] ?? [],
+      });
     });
 
     const view = render(<MagneticTasksTab
       profile="card_magentic"
-      sessionId="magnetic-session"
-      cardTitlesByProfile={{
-        'liquidaity-signal': 'Signal',
-        card_magentic: 'Magnetic',
-      }}
+      label="Magnetic"
+      cardTitlesByProfile={{ research: 'Research', signal: 'Analyst', card_magentic: 'Magnetic' }}
     />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
 
-    expect(await screen.findByText('Collect evidence')).toBeTruthy();
-    expect(screen.getByText('Signal')).toBeTruthy();
-    expect(screen.getByText('Synthesize')).toBeTruthy();
-    expect(screen.getByText('Scope mission')).toBeTruthy();
-    expect(screen.getAllByText('Running').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Blocked').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Done').length).toBeGreaterThan(0);
-    expect(screen.getByTestId('flow-edge-task-running-task-blocked')).toBeTruthy();
-    expect(screen.getByTestId('magnetic-task-task-running').getAttribute('style')).toContain('box-shadow');
-    expect(screen.getByTestId('magnetic-task-task-done').getAttribute('style')).toContain('opacity: 0.58');
-    expect(screen.queryByLabelText('Task details')).toBeNull();
-    act(() => fireEvent.click(screen.getByTestId('flow-node-task-blocked')));
-    const details = screen.getByLabelText('Task details');
-    expect(details).toBeTruthy();
-    expect(screen.getAllByText('Magnetic').length).toBeGreaterThan(0);
-    expect(screen.getByText('Status · blocked')).toBeTruthy();
-    expect(screen.getByText('Profile · card_magentic')).toBeTruthy();
-    expect(screen.getByText('Depends · Collect evidence')).toBeTruthy();
-    act(() => fireEvent.click(screen.getByTestId('flow-node-task-running')));
-    expect(screen.getByText('Handoff · Worker grounded the handoff in the saved Card result.')).toBeTruthy();
-    expect(screen.queryByText(/worker session|tool|call|receipt/i)).toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(4);
-    expect(fetchMock.mock.calls[0][0]).toBe('/api/plugins/kanban/board?include_archived=true');
-    expect(fetchMock.mock.calls.slice(1).map(([path]) => String(path)).sort()).toEqual([
-      '/api/plugins/kanban/tasks/task-blocked',
-      '/api/plugins/kanban/tasks/task-done',
+    const panel = screen.getByRole('region', { name: 'Magnetic tasks' });
+    const row = (id: string) => panel.querySelector(`[data-task-id="${id}"]`) as HTMLLIElement;
+    const details = (id: string) => row(id).querySelector('details') as HTMLDetailsElement;
+    const expand = (id: string) => fireEvent.click(details(id).querySelector('summary')!);
+    expect(panel.querySelector('.react-flow, [data-testid=magnetic-task-layout], canvas')).toBeNull();
+    expect(panel.querySelectorAll('[data-task-id]')).toHaveLength(5);
+    expect(row('task-running').parentElement?.closest('[data-task-id]')).toBe(row('task-root'));
+    expect(row('task-parallel').parentElement?.closest('[data-task-id]')).toBe(row('task-root'));
+    expect(within(details('task-running')).getByText('Research')).toBeTruthy();
+    expect(within(details('task-parallel')).getByText('Analyst')).toBeTruthy();
+    expect(within(details('task-running')).getByText('Running')).toBeTruthy();
+    expect(within(details('task-parallel')).getByText('Running')).toBeTruthy();
+    expect(within(details('task-failed')).getByText('Failed attempt')).toBeTruthy();
+    expect([...panel.querySelectorAll('details')].every((entry) => !entry.open)).toBe(true);
+
+    expand('task-root');
+    expand('task-done');
+    expand('task-failed');
+    expect(details('task-root').open).toBe(true);
+    expect(details('task-done').open).toBe(true);
+    expect(details('task-failed').open).toBe(true);
+    expect(within(details('task-root')).getByText('Compare the available evidence before synthesis.')).toBeTruthy();
+    expect(within(details('task-root')).getByText('Collect evidence, Check the denominator')).toBeTruthy();
+    expect(within(details('task-done')).getByText('Scoped.')).toBeTruthy();
+    expect(within(details('task-done')).getByText('3')).toBeTruthy();
+    expect(within(details('task-failed')).getByText('Source unavailable.')).toBeTruthy();
+    expect(within(details('task-failed')).getByText('Provider refused the read.')).toBeTruthy();
+    expand('task-root');
+    expect(details('task-root').open).toBe(false);
+    expect(details('task-done').open).toBe(true);
+
+    expect(fetchMock.mock.calls.map(([path]) => String(path))).toEqual([
+      '/api/plugins/kanban/board?include_archived=true',
+      '/api/plugins/kanban/tasks/task-root',
       '/api/plugins/kanban/tasks/task-running',
+      '/api/plugins/kanban/tasks/task-parallel',
+      '/api/plugins/kanban/tasks/task-done',
+      '/api/plugins/kanban/tasks/task-failed',
     ]);
-    expect(fetchMock.mock.calls[0][1]).toEqual(expect.objectContaining({
-      signal: expect.any(AbortSignal),
-    }));
+    expect(fetchMock.mock.calls[0][1]).toEqual(expect.objectContaining({ signal: expect.any(AbortSignal) }));
+    expect(fetchMock.mock.calls.every(([, init]) => (init?.method ?? 'GET') === 'GET')).toBe(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2_000);
+    });
+    expect(details('task-done').open).toBe(true);
+    expect(panel.querySelectorAll('[data-task-id]')).toHaveLength(5);
     view.unmount();
   });
 
@@ -276,11 +227,39 @@ describe('MagneticTasksTab', () => {
     }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
     const view = render(<MagneticTasksTab
       profile="card_magentic"
-      sessionId="magnetic-session"
       cardTitlesByProfile={{ card_magentic: 'Magnetic' }}
     />);
     await waitFor(() => expect(screen.getByText('Idle')).toBeTruthy());
     view.unmount();
+  });
+
+  it('shows completed Team synthesis from its durable Bot Chat without a live session snapshot', async () => {
+    hermesHost.request.mockResolvedValue({ sessions: [{ id: 'team-original', resolved_id: 'team-bot-chat' }] });
+    const task = {
+      id: 'team-root', title: 'AutoTeam assignment', assignee: 'team', status: 'done',
+      session_id: 'team-bot-chat', workflow_template_id: 'auto-team-v1', current_step_key: 'synthesis',
+      created_at: 100,
+    };
+    hermesHost.fetchJSON.mockImplementation(async (path: string) => (
+      path === '/api/plugins/kanban/board?include_archived=true'
+        ? { columns: [{ tasks: [task, { ...task, id: 'different-session', session_id: 'worker-session', created_at: 200 }] }] }
+        : { task, events: [], runs: [{ id: 23, status: 'done', summary: 'Same-root synthesis.' }] }
+    ));
+    render(<MagneticTasksTab profile="team" cardTitlesByProfile={{ team: 'Team' }} />);
+    await waitFor(() => expect(screen.getByText('completed')).toBeTruthy());
+    expect(screen.getByText('AutoTeam assignment')).toBeTruthy();
+    expect(hermesHost.request).toHaveBeenCalledExactlyOnceWith('team', 'session.list', {
+      profile: 'team', title: 'Bot Chat', limit: 10, include_hidden: false,
+    }, 8_000);
+    expect(hermesHost.fetchJSON.mock.calls.map(([path]) => path)).toEqual([
+      '/api/plugins/kanban/board?include_archived=true', '/api/plugins/kanban/tasks/team-root',
+    ]);
+  });
+
+  it('shows Unavailable when the Bot Chat identity lookup fails', async () => {
+    hermesHost.request.mockRejectedValue(new Error('Hermes connection closed'));
+    render(<MagneticTasksTab profile="team" cardTitlesByProfile={{ team: 'Team' }} />);
+    await waitFor(() => expect(screen.getByText('Unavailable').getAttribute('title')).toBe('Hermes connection closed'));
   });
 
   it('bounds a stalled status read', async () => {
@@ -290,7 +269,6 @@ describe('MagneticTasksTab', () => {
     }));
     const view = render(<MagneticTasksTab
       profile="card_magentic"
-      sessionId="magnetic-session"
       cardTitlesByProfile={{ card_magentic: 'Magnetic' }}
     />);
     expect(screen.getByText('Loading…')).toBeTruthy();

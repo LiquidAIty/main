@@ -397,6 +397,7 @@ def read_trading_state(
     policy = allocation_context["configuration"]["trading"].get("allocationPolicy")
     allocation = allocation_view(policy, broker_state, reserved_capital=allocation_context["reservedCapitalUsd"])
     allocation["policySaved"] = policy is not None
+    from app.python_models.trading_paper_orders import paper_order_enabled
     return {
         "cardId": card_id,
         "paperOnly": True,
@@ -419,6 +420,9 @@ def read_trading_state(
         "positions": broker_state["positions"],
         "connection": broker_state["connection"],
         "commands": {
+            "paperOpeningBuy": {
+                "available": paper_order_enabled(project_id) and broker_state["connection"]["status"] == "available",
+            },
             "exit": {
                 "available": False,
                 "reason": "Broker order submission is not exposed.",

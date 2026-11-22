@@ -7,6 +7,13 @@ import numpy as np
 import pandas as pd
 
 
+PRETRAINED_MODELS = {
+    'bolt': ('amazon/chronos-bolt-tiny', 'a0e552de83495b5c28c14c71c374f3e33280b340'),
+    'chronos2': ('autogluon/chronos-2-small', 'ddec01313e50b6bc58ebaa92ede81bc24a3d9f9a'),
+    'timesfm': ('google/timesfm-2.5-200m-pytorch', '1d952420fba87f3c6dee4f240de0f1a0fbc790e3'),
+}
+
+
 def series(c,q,all_data):
     symbols=sorted({k.split('/')[0] for k in all_data}) if c['policy']=='pooled' else [q['symbol']]
     result=[];covariates=[]
@@ -95,20 +102,19 @@ def trained(c,q,h,seed,all_data,retain_native):
 def pipeline(kind):
     import torch
     torch.set_num_threads(1)
+    if kind not in PRETRAINED_MODELS:
+        raise NotImplementedError(kind)
+    ref, revision = PRETRAINED_MODELS[kind]
     if kind=='bolt':
         from chronos import ChronosBoltPipeline
-        ref='amazon/chronos-bolt-tiny';revision='a0e552de83495b5c28c14c71c374f3e33280b340'
         return ChronosBoltPipeline.from_pretrained(ref,revision=revision,device_map='cpu',dtype=torch.float32,use_safetensors=True),ref,revision
     if kind=='chronos2':
         from chronos import Chronos2Pipeline
-        ref='autogluon/chronos-2-small';revision='ddec01313e50b6bc58ebaa92ede81bc24a3d9f9a'
         return Chronos2Pipeline.from_pretrained(ref,revision=revision,device_map='cpu',dtype=torch.float32,use_safetensors=True),ref,revision
     if kind=='timesfm':
         import timesfm
-        ref='google/timesfm-2.5-200m-pytorch';revision='1d952420fba87f3c6dee4f240de0f1a0fbc790e3'
         model=timesfm.TimesFM_2p5_200M_torch.from_pretrained(ref,revision=revision,torch_compile=False)
         return model,ref,revision
-    raise NotImplementedError(kind)
 
 
 def pretrained(c,q,h,all_data,retain_native):

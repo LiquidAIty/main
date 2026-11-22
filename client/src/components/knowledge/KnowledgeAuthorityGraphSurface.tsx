@@ -143,10 +143,10 @@ export function JoinedKnowledgeGraphSurface({
   // when an unrelated parent render (such as typing in Main) occurs.
   const codeFeatureIds = useMemo(() => codeGraph?.selectedCategoryIds || [],
     [codeGraph?.selectedCategoryIds]);
+  const codeVisible = codeGraph?.visible ?? DEFAULT_GRAPH_LAYER_VISIBILITY.codegraph;
   useEffect(() => {
-    if (typeof codeGraph?.visible === 'boolean')
-      setLayerVisibility(current => ({ ...current, codegraph: codeGraph.visible! }));
-  }, [codeGraph?.visible]);
+    setLayerVisibility(current => current.codegraph === codeVisible ? current : { ...current, codegraph: codeVisible });
+  }, [codeVisible]);
   const [codeConnections, setCodeConnections] = useState('');
   const codeLayer = useMemo(() => codeGraph || {
     projection: {
@@ -240,9 +240,12 @@ export function JoinedKnowledgeGraphSurface({
     : null;
   const setLayerVisible = (layer: keyof GraphLayerVisibility, visible: boolean) => {
     if (layer !== 'codegraph') setLayerVisibility(current => ({ ...current, [layer]: visible }));
-    else if (visible && codeLayer.status !== 'ready' && onOpenCodeGraph)
-      void onOpenCodeGraph().then(() => onConfigureCodeCategories?.({ visible }));
-    else void onConfigureCodeCategories?.({ visible });
+    else if (codeLayer.status === 'loading') return;
+    else if (visible && codeLayer.status !== 'ready' && onOpenCodeGraph) {
+      void onOpenCodeGraph().then(loaded => {
+        if (loaded) void onConfigureCodeCategories?.({ visible });
+      });
+    } else void onConfigureCodeCategories?.({ visible });
   };
   return (
     <KnowledgeGraphProjectionSurface
@@ -273,8 +276,9 @@ export function JoinedKnowledgeGraphSurface({
       layerVisibility={layerVisibility}
       onLayerVisibilityChange={setLayerVisible}
       onResetLayerVisibility={() => {
-        void onConfigureCodeCategories?.({ disable: codeFeatureIds });
-        setLayerVisibility({ ...DEFAULT_GRAPH_LAYER_VISIBILITY });
+        if (codeLayer.status !== 'idle') void onConfigureCodeCategories?.({ disable: codeFeatureIds, visible: false });
+        setLayerVisibility(current => ({ ...DEFAULT_GRAPH_LAYER_VISIBILITY,
+          codegraph: onConfigureCodeCategories ? current.codegraph : false }));
       }}
       layerCounts={{
         thinkgraph: projections.thinkgraph.nodes.length,
@@ -304,7 +308,7 @@ type EngraphisRenderer = {
   setStyle: (name: RendererStyle) => void;
   setSettings: (settings: Record<string, number | boolean | string>) => void;
   setData: (data: { nodes: unknown[]; links?: unknown[]; edges?: unknown[] }, restoredView?: GraphViewport, paintOnly?: boolean) => void;
-  setHighlight: (id: string | null) => void;
+  setHighlight: (id: string | null, edgeId: string | null) => void;
   setThemeColors: (colors: Record<string, string>) => void;
   setColorBy: (name: string) => void;
   setTypeColors: (colors: Record<string, string>) => void;
@@ -677,6 +681,11 @@ export function KnowledgeGraphProjectionSurface({
       clientX: bounds.left + bounds.width / 2, clientY: bounds.top + bounds.height / 2,
       deltaY: key === '+' ? -120 : 120 }));
   };
+  const fitGraph = () => {
+    cameraRef.current = null;
+    setPaperViewport({ x: 0, y: 0, zoom: 1 });
+    graphRef.current?.fit();
+  };
 
   const inspectEdge = (id: string) => {
     evidenceRequestRef.current += 1; setPendingEvidence(null); setExactEvidence(null);
@@ -735,7 +744,7 @@ export function KnowledgeGraphProjectionSurface({
 
   const savePresentation = (patch: Record<string, unknown>) => {
     window.localStorage.setItem(presentationStorageKey(authority), JSON.stringify({
-      schemaVersion: 7, layout, style, physicsProfile, settings, solarpunkColors, ...patch,
+      schemaVersion: 8, layout, style, physicsProfile, settings, solarpunkColors, ...patch,
     }));
   };
   const changeSettings = (patch: Record<string, number | boolean>) => {
@@ -764,16 +773,16 @@ export function KnowledgeGraphProjectionSurface({
   }, [style]);
 
   useEffect(() => {
-    if (authority === 'codegraph') return;
-    graphRef.current?.setThemeColors(style === 'solarpunk' ? {
+    graphRef.current?.setThemeColors(style === 'solarpunk' && authority !== 'codegraph' ? {
       material_blue: solarpunkColors.think,
       material_orange: solarpunkColors.know,
+      material_code: CODE_GRAPH_LAYER_COLOR,
       material_surface: GRAPH_THEME.surface.base,
       accent: solarpunkColors.think,
       solar: solarpunkColors.know,
       surface: GRAPH_THEME.surface.base,
       label: GRAPH_THEME.surface.text,
-    } : {});
+    } : { material_code: CODE_GRAPH_LAYER_COLOR });
   }, [authority, solarpunkColors, style]);
 
   useEffect(() => {
@@ -873,7 +882,8 @@ export function KnowledgeGraphProjectionSurface({
             : activeJoinedPresentation?.edgeVariants.get(String(semanticEdge.id))?.authority
           : authority === 'codegraph' ? 'codegraph' : authority;
         const materialEdge = edgeAuthority === 'codegraph'
-          ? withoutSolarpunkEdgeMaterial(semanticEdge)
+          ? { ...semanticEdge, material_kind: 'solarpunk' as const, material_authority: edgeAuthority,
+            material_color: CODE_GRAPH_LAYER_COLOR }
           : style === 'solarpunk' && edgeAuthority
           ? { ...semanticEdge, ...solarpunkEdgeFields(edgeAuthority, solarpunkColors) }
           : withoutSolarpunkEdgeMaterial(semanticEdge);
@@ -944,8 +954,8 @@ export function KnowledgeGraphProjectionSurface({
   }, [navigation.length]);
 
   useEffect(() => {
-    graphRef.current?.setHighlight(selectedId);
-  }, [selectedId]);
+    graphRef.current?.setHighlight(selectedId, selectedEdgeId);
+  }, [authority, selectedId, selectedEdgeId]);
   useEffect(() => {
     graphRef.current?.setKnowledgePresentation?.(rangePresentation);
   }, [authority, displayProjection, rangePresentation]);
@@ -1282,12 +1292,23 @@ export function KnowledgeGraphProjectionSurface({
           data-renderer="engraphis-1.7.1"
           style={graphMode === '3d' ? { visibility: 'hidden' } : undefined}
           aria-hidden={graphMode === '3d' || undefined}
+          tabIndex={graphMode === '2d' ? 0 : -1}
+          role="region" aria-label="2D graph viewport" aria-keyshortcuts="Plus Minus Home"
           onWheelCapture={beginCameraGesture}
           onWheel={syncPaper}
           onPointerDown={beginCameraGesture}
           onPointerMove={event => { if (event.buttons) syncPaper(); }}
           onKeyDownCapture={beginCameraGesture}
-          onKeyDown={syncPaper}
+          onKeyDown={event => {
+            if (event.key === '+' || event.key === '=' || event.key === '-') {
+              event.preventDefault();
+              zoom(event.key === '-' ? '-' : '+');
+            } else if (event.key === 'Home') {
+              event.preventDefault();
+              fitGraph();
+            }
+            syncPaper();
+          }}
         />
         {depthScene ? <Suspense fallback={graphMode === '3d'
           ? <div className="knowledge-authority-empty" role="status">Loading 3D graph…</div> : null}>
@@ -1299,11 +1320,7 @@ export function KnowledgeGraphProjectionSurface({
         {graphMode === '2d' ? <GraphNavigationControls
           onZoomIn={() => zoom('+')}
           onZoomOut={() => zoom('-')}
-          onFit={() => {
-            cameraRef.current = null;
-            setPaperViewport({ x: 0, y: 0, zoom: 1 });
-            graphRef.current?.fit();
-          }}
+          onFit={fitGraph}
         /> : null}
         <KnowledgeRangeSlider ticks={ticks} start={startIndex} end={endIndex} unlinked={rangeModel.unlinked}
           onChange={(start, end) => setRangeIds({ start: ticks[start]?.id ?? null, end: ticks[end]?.id ?? null })} />
@@ -1337,15 +1354,12 @@ export function KnowledgeGraphProjectionSurface({
             setInspectorOpen(reopenInspector);
           }}
           collapsedLabel={null}
-          openAriaLabel="Open graph settings"
+          openAriaLabel={selectedId || selectedEdgeId ? 'Graph Inspector' : 'Open graph settings'}
           movable
           defaultWidth={340} minWidth={280} maxWidth={520}
           storageKey={`liquidaity.drawer.${authority}.width`}
           top={48} right={12} bottom={12} zIndex={6}
         >
-          {inspectorOpen ? <button type="button" onClick={() => {
-            setInspectorOpen(false); setControlsOpen(true);
-          }}>Graph settings</button> : null}
           {!inspectorOpen ? <div ref={panelBodyRef} className="knowledge-authority-controls" tabIndex={-1}>
             {authority === 'joined' && layerVisibility && onLayerVisibilityChange
               ? <fieldset className="graph-layer-controls" aria-label="Graph layers">
@@ -1355,20 +1369,26 @@ export function KnowledgeGraphProjectionSurface({
                     ['thinkgraph', 'Think', solarpunkColors.think],
                     ['knowgraph', 'Know', solarpunkColors.know],
                     ['codegraph', 'Code', CODE_GRAPH_LAYER_COLOR],
-                  ] as const).map(([layer, label, color]) => (
+                  ] as const).map(([layer, label, color]) => {
+                    const codeStatus = layer === 'codegraph' && codeLayerStatus !== 'ready'
+                      ? codeLayerStatus : undefined;
+                    const shown = !codeStatus && layerVisibility[layer];
+                    return (
                     <div key={layer} className="graph-layer-control">
                     <button
                       type="button"
                       role="switch"
                       aria-label={`${label} layer`}
-                      aria-checked={layerVisibility[layer]}
-                      title={`Turn ${label} ${layerVisibility[layer] ? 'off' : 'on'}`}
+                      aria-checked={shown}
+                      disabled={codeStatus === 'loading'}
+                      title={codeStatus === 'error' ? 'Retry loading Code' : `Turn ${label} ${shown ? 'off' : 'on'}`}
                       data-layer={layer}
-                      onClick={() => onLayerVisibilityChange(layer, !layerVisibility[layer])}
+                      onClick={() => onLayerVisibilityChange(layer, !shown)}
                     >
                       <span className="graph-layer-swatch" style={{ background: color }} aria-hidden="true" />
                       <span>{label}</span>
-                      <small>{layerCounts?.[layer] ?? 0}</small>
+                      <small>{codeStatus === 'loading' ? 'Loading…' : codeStatus === 'error' ? 'Retry'
+                        : codeStatus === 'idle' ? 'Not loaded' : layerCounts?.[layer] ?? 0}</small>
                     </button>
                     <button
                       type="button"
@@ -1380,18 +1400,20 @@ export function KnowledgeGraphProjectionSurface({
                       onClick={() => {
                         setConfigurationLayer(current => current === layer ? null : layer);
                         if (configurationLayer !== layer && layer === 'codegraph'
-                          && (!codeFeatures?.length || codeLayerStatus === 'error'))
+                           && (codeLayerStatus === 'idle' || codeLayerStatus === 'error'))
                           void onLoadCodeCategories?.();
                       }}
                     >
                       <span aria-hidden="true">⚙</span>
                     </button>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
                 {onResetLayerVisibility ? <button
                   type="button"
                   aria-label="Reset graph sources"
+                  disabled={codeLayerStatus === 'loading'}
                   onClick={onResetLayerVisibility}
                 >
                   Reset sources
@@ -1416,6 +1438,7 @@ export function KnowledgeGraphProjectionSurface({
                 {codeFeatures?.map(feature => (
                   <div key={feature.id} className="codegraph-category-row"><label>
                     <input type="checkbox" disabled={!layerVisibility?.codegraph} checked={selectedCodeFeatureIds?.includes(feature.id) || false}
+                      style={{ accentColor: CODE_GRAPH_LAYER_COLOR }}
                       onChange={() => onToggleCodeGraphFeature(feature.id)} />
                     {feature.label}
                   </label></div>

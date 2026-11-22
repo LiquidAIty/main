@@ -765,6 +765,10 @@ async def execute_managed(authority, ref, row, policy):
                 authority.pending_results[row['admission_id']] = {
                     'result': {**accepted, 'local_viewer': True}, 'usage': usage,
                     **await asyncio.to_thread(_settled_session_usage, authority, scope['session_id'], accepted, scope['execution_id'])}
+                if getattr(policy, 'kanban_json', None):
+                    from gateway.session_kanban import observe_finished_attempt
+
+                    observe_finished_attempt(authority.profile_id, policy)
                 return accepted['final_response']
             raise AuthorityRefusal('invalid_worker_frame')
     except (Exception, asyncio.CancelledError) as exc:

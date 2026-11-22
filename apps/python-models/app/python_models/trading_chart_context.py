@@ -1,6 +1,6 @@
 """Observed chart context; never model input, a forecast, or an order."""
 # Entity: Trading
-# Relationship: Builds reconciled lower-timeframe volume profiles and explicit bounded current/higher-timeframe extrema through the existing market-data reader, independently of chart zoom, and computes observed Supertrend plus an explicitly separate continuation through supplied forecast OHLC.
+# Relationship: Builds lower-timeframe volume profiles, profile-derived price evidence, observed extrema and Supertrend on the shared chart scale.
 
 from __future__ import annotations
 
@@ -146,6 +146,31 @@ def read_volume_profile(history: list[dict[str, Any]], symbol: str, timeframe: s
     return {"status": "unavailable", "reason": "The required lower-timeframe window exceeds 10,000 source bars; no substitute timeframe is used.", "source": provenance}
 
 
+def profile_price_evidence(profile: dict[str, Any]) -> dict[str, Any]:
+    if profile['status'] != 'available':
+        return dict(status='unavailable', reason=profile.get('reason'), levels=[])
+    from statistics import median
+    bins = profile['bins']
+    middle = median(row['volume'] for row in bins)
+    levels = [dict(label=item['label'], low=item['price'], high=item['price'], price=item['price'],
+                   dependencyGroup='volume-profile') for item in profile['levels']]
+    for high, label in ((True, 'High-volume node'), (False, 'Low-volume node')):
+        candidates = []
+        for index in range(1, len(bins) - 1):
+            row = bins[index]
+            volume = row['volume']
+            adjacent = (bins[index - 1]['volume'], bins[index + 1]['volume'])
+            if index != profile['pocIndex'] and volume > 0 and (
+                (high and volume > max(middle, *adjacent)) or (not high and volume < min(middle, *adjacent))
+            ):
+                candidates.append(row)
+        for row in sorted(candidates, key=lambda item: (-item['volume'] if high else item['volume'], item['low']))[:2]:
+            levels.append(dict(label=label, low=row['low'], high=row['high'], price=(row['low'] + row['high']) / 2,
+                               volume=row['volume'], dependencyGroup='volume-profile'))
+    return dict(status='available', kind='calculated', quality='estimated-price-allocation', levels=levels,
+                method=profile['allocationMethod'], priceIncrement=profile['priceIncrement'], source=profile.get('source'))
+
+
 def read_chart_context(history: list[dict[str, Any]], symbol: str, timeframe: str, feed: str,
                        higher_history: Any, *, current_window: int = 1, higher_window: int = 1,
                        profile_window: int | None = None) -> dict[str, Any]:
@@ -186,7 +211,7 @@ def read_chart_context(history: list[dict[str, Any]], symbol: str, timeframe: st
                if requested_profile and len(observed) >= requested_profile else {"status": "unavailable",
                "reason": f"Requires {requested_profile} completed profile reference bars; {len(observed)} available. No substitute window."})
     profile["referenceBars"] = requested_profile
-    return {"current": current, "higher": higher_levels, "profile": profile,
+    return {"current": current, "higher": higher_levels, "profile": profile, "priceEvidence": profile_price_evidence(profile),
             "referenceClose": history[-1]["close"] if history else None}
 
 

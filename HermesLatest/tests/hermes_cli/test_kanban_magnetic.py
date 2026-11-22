@@ -168,6 +168,42 @@ def test_public_kanban_create_admits_magnetic_from_the_saved_bot_roster(
     assert root.session_id == "main-session"
 
 
+def test_frozen_magnetic_worker_uses_selected_assignee_task_mode(magnetic_board, monkeypatch):
+    from hermes_cli import config
+    from hermes_cli.kanban_magnetic import create_magnetic_root
+    from hermes_cli.kanban_team import profile_task_mode
+    from tools import kanban_tools
+
+    db_path, magnetic_home = magnetic_board
+    _profile(db_path.parent, "worker-b", mode="team")
+    with kbc.connect_closing(db_path) as conn:
+        root = create_magnetic_root(
+            conn, assignee=MAGNETIC, worker_profiles=WORKERS, profile_home=magnetic_home,
+            title="One mission", body="Check one claim.", created_by="test", session_id="bot-chat",
+        )
+
+    monkeypatch.setenv("HERMES_HOME", str(magnetic_home))
+    monkeypatch.setenv("HERMES_KANBAN_TASK", root.id)
+    monkeypatch.setattr(config, "_worker_config_snapshot", lambda: {
+        "kanban": {"task_mode": "magnetic"}, "agent": {"max_turns": 7},
+    })
+    monkeypatch.setattr(kanban_tools, "_is_dispatcher_owned_worker", lambda: True)
+    monkeypatch.setattr(kanban_tools, "_persisted_identity", lambda: MAGNETIC)
+    monkeypatch.setattr(kanban_tools, "_maybe_auto_subscribe", lambda *_: False)
+
+    assert profile_task_mode(MAGNETIC) == "magnetic"
+    assert profile_task_mode("worker-a") is None
+    assert profile_task_mode("worker-b") == "team"
+    assert config.load_config_readonly()["agent"]["max_turns"] == 7
+    child = json.loads(kanban_tools._handle_create({"title": "Check the claim", "assignee": "worker-a"}))
+    assert child["ok"] is True
+    with kbc.connect_closing(db_path) as conn:
+        task = kb.get_task(conn, child["task_id"])
+        assert task.assignee == "worker-a"
+        assert task.workflow_template_id is None
+        assert task.allowed_assignees == ["worker-a"]
+
+
 def test_magnetic_root_is_idempotent_and_cannot_assign_itself_as_a_child(
     magnetic_board,
 ):

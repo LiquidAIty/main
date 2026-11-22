@@ -130,17 +130,18 @@ export const DEFAULT_VISIBLE_HISTORY: Record<string, number> = { '15Min': 32, '1
 export function visibleHistoryStart(history: ForecastBar[], timeframe: string, count = DEFAULT_VISIBLE_HISTORY[timeframe] || 60) {
   return history[Math.max(0, history.length - count)];
 }
-export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, actual = NO_ACTUALS, context = null, profileMessage = '', loadingHistory = false,
+export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, actual = NO_ACTUALS, context = null, profileMessage = '', loadingHistory = false, priceLevels = 'custom',
   symbol, timeframe, observedPrice, overlays, targets, origin, originLabel, runKey, colors, shownModels, display, onInspectTime, simulation, botDisplay,
   visibleHistory = DEFAULT_VISIBLE_HISTORY[timeframe] || 60 }: {
   forecast?: Forecast | null; history?: ForecastBar[]; actual?: ForecastBar[]; symbol: string; timeframe: string;
   observedPrice?: string; context?: ChartContext | null;
   profileMessage?: string; loadingHistory?: boolean; visibleHistory?: number; overlays?: ComponentResult[]; targets?: string[];
+  priceLevels?: 'custom'|'evidence'|'both';
   origin?: ForecastBar; originLabel?: string; runKey?: string; colors?: Record<string, string>; shownModels?: Set<string>; display?: ForecastDisplay;
   onInspectTime?: (timestamp: number|null) => void;
   simulation?: Simulation; botDisplay?: BotDisplay;
 }) {
-  const layers = CHART_LAYERS;
+  const layers = { ...CHART_LAYERS, zones: priceLevels!=='evidence', priceEvidence: priceLevels!=='custom' };
   const showKronos = forecast?.chart?.status === 'available';
   const showVolatility = garchShadowPoints(forecast).length > 0;
   if (!showKronos && !showVolatility) forecast = null;
@@ -267,6 +268,24 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
             labels.push(`${zone.label} · ${lower.timeframe} ${field} ${lower[field]} (${lower.barsUsed} bars) · ${higher.timeframe} ${field} ${higher[field]} (${higher.barsUsed} bars)`);
           }
         }
+        if (current.layers.priceEvidence) {
+          const evidence = current.context?.marketEvidence;
+          const levels = [...(current.context?.priceEvidence?.levels || []), ...(evidence?.options?.levels || [])];
+          for (const level of levels) {
+            const y = observed.priceToCoordinate(level.price);
+            if (y != null && Math.abs(event.point.y-y)<=5) {
+              labels.push(`${level.label} · ${level.price.toFixed(2)} · ${level.openInterest!=null?
+                level.openInterest.toLocaleString()+' published contracts':'estimated volume allocation'}`);
+              if (level.grossGammaUsdPer1pct!=null) {
+                labels.push(`Indicative gross gamma $${Math.round(level.grossGammaUsdPer1pct).toLocaleString()} per 1% move`);
+              }
+            }
+          }
+          const tape=evidence?.tape;
+          if (tape?.start && Date.parse(tape.start)===timestamp && tape.delta!=null) {
+            labels.push(`Inferred Delta ${tape.delta.toLocaleString()} · ${((tape.classifiedShare||0)*100).toFixed(0)}% of volume classified`);
+          }
+        }
       }
       setHover(labels.join(' · '));
     });
@@ -361,7 +380,7 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
     while (state.trendSegments.length > segments.length) state.api.removeSeries(state.trendSegments.pop()!);
     state.indicators.setTrendSignals([...observedTrend.markers, ...projectedTrend.markers.map(marker => ({ ...marker, projected: true }))]);
     state.indicators.setData(context); state.indicators.setOptions(layers);
-  }, [context, history, identity, showKronos]);
+  }, [context, history, identity, showKronos, priceLevels]);
   return <div className="forecast-price-view">
     <div className="forecast-chart-frame">
       <button type="button" className="forecast-reset" aria-label="Reset view" title="Reset view" onClick={fit}>

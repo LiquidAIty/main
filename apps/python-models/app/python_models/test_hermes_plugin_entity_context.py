@@ -10,6 +10,9 @@ from pathlib import Path
 import sys
 from typing import Any
 
+_OBSERVATION_HOOKS = {"gateway_platform_event", "post_tool_call"}
+_THINKGRAPH_HOOKS = {"pre_llm_call", "post_llm_call", "on_session_end"}
+
 
 def _load_plugin() -> Any:
     plugin_root = Path(__file__).resolve().parents[4] / "apps" / "hermes-liquidaity-plugin"
@@ -51,10 +54,10 @@ def test_graph_map_injection_is_absent_for_all_four_profiles():
     for profile in ("main", "builder", "thinkgraph", "knowgraph"):
         context = Context(profile)
         plugin.register(context)
-        assert set(context.hooks) == ({"pre_llm_call", "post_llm_call", "on_session_end"} if profile == "main" else set())
+        assert set(context.hooks) == (_OBSERVATION_HOOKS | (_THINKGRAPH_HOOKS if profile == "main" else set()))
         assert set(context.tools) == {"card_python", "taskgraph_start"}
     manifest = yaml.safe_load(Path(plugin.__file__).with_name("plugin.yaml").read_text(encoding="utf-8"))
-    assert manifest["provides_hooks"] == ["pre_llm_call", "post_llm_call", "on_session_end"]
+    assert set(manifest["provides_hooks"]) == _OBSERVATION_HOOKS | _THINKGRAPH_HOOKS
 
 
 def test_post_llm_hook_schedules_only_its_supplied_pair_without_database_reads(monkeypatch):
@@ -84,7 +87,7 @@ def test_post_llm_hook_schedules_only_its_supplied_pair_without_database_reads(m
 
     context = Context()
     plugin.register(context)
-    assert set(hooks) == {"pre_llm_call", "post_llm_call", "on_session_end"}
+    assert set(hooks) == _OBSERVATION_HOOKS | _THINKGRAPH_HOOKS
     assert not hasattr(plugin, "_completed_pair_row_ids")
     monkeypatch.setattr(plugin, "_post_json",
                         lambda origin, path, payload, **kwargs: calls.append((path, payload)) or {"ok": True})
@@ -122,6 +125,49 @@ def test_post_llm_hook_schedules_only_its_supplied_pair_without_database_reads(m
                               user_message="Question", assistant_response="Answer")
         hooks["on_session_end"](session_id="session-one", turn_id=key, **flags)
     assert len(scheduled) == 1
+
+
+def test_agentgraph_dispatch_observer_ignores_refusals_and_isolates_unavailable_sink(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+
+    plugin = _load_plugin()
+    hooks, background, requests = {}, [], []
+    ctx = SimpleNamespace(
+        profile_name="main", register_hook=lambda name, handler: hooks.update({name: handler}),
+        spawn_task=lambda task, **_: background.append(task),
+        get_config=lambda name, default: "project-one" if name == "project_id" else default,
+    )
+    monkeypatch.setattr(plugin, "_observer_secret", lambda: "s" * 32)
+
+    def unavailable(_origin, _path, payload, **_):
+        requests.append(payload)
+        raise ConnectionError("test sink offline")
+
+    monkeypatch.setattr(plugin, "_post_json", unavailable)
+    plugin._register_agentgraph(ctx)
+    source = {"session_id": "main-session", "tool_call_id": "call-one", "tool_name": "message_agent"}
+    hooks["post_tool_call"](**source, result={"status": "ambiguous", "delivery_id": "a" * 64})
+    assert background == requests == []
+    hooks["post_tool_call"](**source, result={"status": "claimed", "delivery_id": "a" * 64,
+                                               "target_profile": "team"})
+    assert len(background) == 1 and requests == []
+    asyncio.run(background.pop())
+    assert requests == [{"projectId": "project-one", "state": "pending", "deliveryId": "a" * 64,
+                         "sourceSessionId": "main-session", "toolCallId": "call-one",
+                         "senderProfile": "main", "targetProfile": "team"}]
+
+
+def test_bot_observation_rejects_settlement_before_admission():
+    import pytest
+    from app.python_models.agentgraph_observations import observe_bot_delivery
+    from app.python_models.saved_card_contract import CardDomainError
+
+    with pytest.raises(CardDomainError, match="invalid_hermes_delivery_time_order"):
+        observe_bot_delivery({"projectId": "project-one", "deliveryId": "a" * 64,
+                              "senderProfile": "main", "targetProfile": "team",
+                              "state": "completed", "sessionId": "test-chat", "admissionId": "test-admission",
+                              "acceptedAt": 1002.75, "finishedAt": 1000.25})
 
 
 def test_think_entities_exclude_saved_card_owners_and_targets(monkeypatch):

@@ -1,0 +1,56 @@
+# Entity: Trading
+# Relationship: Verifies payoff aggregation, fee treatment and early-exit modeling for the Options workbench.
+
+import pytest
+from pydantic import ValidationError
+
+from app.python_models.trading_option_scenarios import ScenarioDraft, ScenarioLeg, option_scenarios
+
+
+def leg(right='call', side='buy', strike=45, premium=5.33, quantity=1, multiplier=100, volatility=None):
+    return ScenarioLeg(right=right, side=side, strike=strike, premium=premium, quantity=quantity,
+                       multiplier=multiplier, style='american', volatility=volatility)
+
+
+def draft(legs, **kwargs):
+    return ScenarioDraft(projectId='project', deckId='deck', cardId='designer',
+                         expiry='2026-12-18', legs=legs,
+                         **{'feesPerContract': 0, **kwargs})
+
+
+@pytest.mark.parametrize(('spot', 'pnl'), [(48, -233), (60, 967)])
+def test_rklb_saved_call(spot, pnl):
+    result = option_scenarios(draft([leg()], spot=spot))
+    assert result['idea'] == dict(netPremium=533, entryCost=533, maxLoss=533,
+                                  maxProfit=None, breakevens=[50.33])
+    assert next(row['idea'] for row in result['curve'] if row['price'] == spot) == pnl
+    assert result['heatmap'] is None
+
+
+@pytest.mark.parametrize(('right', 'sell_strike', 'breakeven'), [('call', 50, 47.2), ('put', 40, 42.8)])
+def test_vertical_payoff_includes_both_legs_multiplier_and_fees(right, sell_strike, breakeven):
+    idea = [leg(right, strike=45, premium=3, quantity=2, multiplier=10),
+            leg(right, 'sell', sell_strike, 1, quantity=2, multiplier=10)]
+    result = option_scenarios(draft(idea, feesPerContract=1))
+    assert result['idea'] == dict(netPremium=40, entryCost=44, maxLoss=44, maxProfit=56, breakevens=[breakeven])
+
+
+def test_matched_hedge_uses_total_cost_and_modeled_expiry_matches_intrinsic():
+    idea = leg('put', premium=3, volatility=.4)
+    hedge = leg(strike=50, premium=2, volatility=.35)
+    result = option_scenarios(draft([idea], hedge=hedge, asOf='2026-11-20', rate=.04, dividendYield=0, feesPerContract=1))
+    assert result['combined']['maxLoss'] == 502
+    assert result['combined']['breakevens'] == pytest.approx([39.98, 55.02])
+    assert result['heatmap']['dates'][-1] == '2026-12-18'
+    for row in result['heatmap']['rows']:
+        price = row['price']
+        assert row['values'][-1] == pytest.approx(100 * (max(45-price, 0) + max(price-50, 0)) - 502)
+    assert any(row['values'][0] != row['values'][-1] for row in result['heatmap']['rows'])
+
+
+def test_unavailable_inputs_and_unbounded_short_call_are_explicit():
+    result = option_scenarios(draft([leg(side='sell')], asOf='2026-11-20', rate=.04, dividendYield=0))
+    assert result['idea']['maxLoss'] is None
+    assert result['heatmap'] is None and 'each leg' in result['heatmapReason']
+    with pytest.raises(ValidationError):
+        leg(quantity=0)

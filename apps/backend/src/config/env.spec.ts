@@ -27,6 +27,7 @@ for (const variable of [
   'CONFIG_TEST_VALUE_FILE',
   'CONFIG_PROBE_VARIABLE',
   'CONFIG_EXPECTED_VALUE',
+  'CONFIG_TEST_PATH_CASES',
 ]) {
   delete inheritedEnv[variable];
 }
@@ -36,10 +37,12 @@ function makeWorkspace(): string {
   const probe = [
     `const imported = await import(${JSON.stringify(envModuleUrl)});`,
     'const config = imported.default ?? imported;',
-    'const moduleDirectory = process.env.CONFIG_TEST_MODULE_DIRECTORY;',
-    'if (moduleDirectory) {',
-    '  const resolved = config.backendEnvPathFromModuleDirectory(moduleDirectory);',
-    "  console.log(resolved === process.env.CONFIG_EXPECTED_PATH ? 'CONFIG_MATCH' : 'CONFIG_MISMATCH');",
+    'const pathCases = process.env.CONFIG_TEST_PATH_CASES;',
+    'if (pathCases) {',
+    '  for (const { cwd, moduleDirectory } of JSON.parse(pathCases)) {',
+    '    process.chdir(cwd);',
+    '    console.log(config.backendEnvPathFromModuleDirectory(moduleDirectory));',
+    '  }',
     '} else {',
     "  const targetEnv = JSON.parse(process.env.CONFIG_TEST_TARGET_ENV || '{}');",
     '  config.loadBackendEnvironment(targetEnv, process.env.CONFIG_TEST_ENV_PATH);',
@@ -74,17 +77,14 @@ function runConfig(
 
 function runPathResolution(
   workspace: string,
-  moduleDirectory: string,
-  expectedPath: string,
-  cwd: string,
+  cases: { cwd: string; moduleDirectory: string }[],
 ) {
   return spawnSync(process.execPath, [tsxCli, path.join(workspace, 'probe.mts')], {
-    cwd,
+    cwd: workspace,
     env: {
       ...inheritedEnv,
       DATABASE_URL: 'postgresql://module-import.invalid/app',
-      CONFIG_TEST_MODULE_DIRECTORY: moduleDirectory,
-      CONFIG_EXPECTED_PATH: expectedPath,
+      CONFIG_TEST_PATH_CASES: JSON.stringify(cases),
     },
     encoding: 'utf8',
   });
@@ -133,7 +133,7 @@ describe('backend runtime configuration boundary', () => {
     expect(result.stdout.trim()).toBe('CONFIG_MATCH');
   });
 
-  it('resolves the same backend env from source and built layouts regardless of launcher cwd', () => {
+  it('resolves the same backend env from source and built layouts regardless of working directory', () => {
     const root = workspace();
     const backendRoot = path.join(root, 'apps/backend');
     const expectedPath = path.join(backendRoot, '.env');
@@ -141,14 +141,13 @@ describe('backend runtime configuration boundary', () => {
     const builtModuleDirectory = path.join(backendRoot, 'dist/src/config');
     mkdirSync(builtModuleDirectory, { recursive: true });
 
-    for (const cwd of [root, backendRoot]) {
-      for (const moduleDirectory of [sourceModuleDirectory, builtModuleDirectory]) {
-        const result = runPathResolution(root, moduleDirectory, expectedPath, cwd);
-        expect(result.status).toBe(0);
-        expect(result.stderr).toBe('');
-        expect(result.stdout.trim()).toBe('CONFIG_MATCH');
-      }
-    }
+    const cases = [root, backendRoot].flatMap(cwd =>
+      [sourceModuleDirectory, builtModuleDirectory].map(moduleDirectory => ({ cwd, moduleDirectory })),
+    );
+    const result = runPathResolution(root, cases);
+    expect(result.status).toBe(0);
+    expect(result.stderr).toBe('');
+    expect(result.stdout.trim().split(/\r?\n/)).toEqual(cases.map(() => expectedPath));
   });
 
   it('does not fall back to a repository-root env file', () => {

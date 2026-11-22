@@ -2,7 +2,7 @@
  * Entity: Agent Builder
  * Relationship: Identifies saved Cards' associated workspaces and derives optional rail visibility from enabled identities and wires without changing execution authority.
  * Entity: Saved Cards
- * Relationship: Requires a live saved connection for optional surfaces; ThinkGraph alone controls the combined Graphs icon.
+ * Relationship: Shows optional rail icons for enabled, connected Cards whose workspace is checked; ThinkGraph owns the combined Graphs icon.
  */
 
 import type {
@@ -32,6 +32,11 @@ export function cardWorkspace(card: AgentCardInstance): 'worldview' | 'trading' 
   return null;
 }
 
+export function cardRailWorkspace(card: AgentCardInstance) {
+  const workspace = cardWorkspace(card);
+  return workspace === 'knowledge' && card.runtime.profile !== 'thinkgraph' ? null : workspace;
+}
+
 type ProgressiveRailVisibility = {
   showKnowledge: boolean;
   showWorldview: boolean;
@@ -45,6 +50,7 @@ function hasConnectedEnabledCard(
 ): boolean {
   return deck.nodes.some((node) => (
     node.enabled !== false
+    && node.workspaceEnabled !== false
     && predicate(node)
     && deck.edges.some((edge) => (
       edge.enabled !== false
@@ -62,10 +68,9 @@ export function deriveVisibleRailItems({
   deck: Pick<DeckDocument, 'nodes' | 'edges'>;
 }): ProgressiveRailVisibility {
   return {
-    showKnowledge: hasConnectedEnabledCard(deck,
-      card => card.runtime.kind === 'hermes' && card.runtime.profile === 'thinkgraph'),
-    showWorldview: hasConnectedEnabledCard(deck, isWorldViewCard),
-    showTrading: hasConnectedEnabledCard(deck, isTradingAgentCard),
-    showQuant: hasConnectedEnabledCard(deck, isQuantCard),
+    showKnowledge: hasConnectedEnabledCard(deck, card => cardRailWorkspace(card) === 'knowledge'),
+    showWorldview: hasConnectedEnabledCard(deck, card => cardRailWorkspace(card) === 'worldview'),
+    showTrading: hasConnectedEnabledCard(deck, card => cardRailWorkspace(card) === 'trading'),
+    showQuant: hasConnectedEnabledCard(deck, card => cardRailWorkspace(card) === 'quant'),
   };
 }

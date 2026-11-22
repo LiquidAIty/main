@@ -22,9 +22,10 @@ from pathlib import Path
 from typing import Any, Optional
 
 from hermes_cli import kanban_db as kb
-from hermes_cli.config import load_config_readonly
+from hermes_cli.config import _load_config_impl, load_config_readonly
 from hermes_constants import (
     get_hermes_home,
+    hermes_home_key,
     named_profile_is_live,
     reset_hermes_home_override,
     set_hermes_home_override,
@@ -56,8 +57,8 @@ def _profile_config(
     from hermes_cli.profiles import normalize_profile_name
 
     canonical = normalize_profile_name(str(profile or ""))
+    active_home = get_hermes_home()
     if profile_home is None:
-        active_home = get_hermes_home()
         root = active_home.parent.parent if active_home.parent.name == "profiles" else active_home
         selected_home = root if canonical == "default" else root / "profiles" / canonical
     else:
@@ -74,7 +75,12 @@ def _profile_config(
 
     token = set_hermes_home_override(selected_home)
     try:
-        config = load_config_readonly()
+        if hermes_home_key(selected_home) == hermes_home_key(active_home):
+            config = load_config_readonly()
+        else:
+            # A managed worker's frozen config belongs to its own profile. The
+            # assignee's task mode and model policy come from the selected home.
+            config = _load_config_impl(want_deepcopy=False, use_worker_snapshot=False)
         if not isinstance(config, dict):
             raise RuntimeError(f"Profile {canonical!r} has no readable Hermes configuration")
         return canonical, config

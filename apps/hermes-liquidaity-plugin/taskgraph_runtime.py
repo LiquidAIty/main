@@ -124,13 +124,22 @@ def build_handler(ctx: Any):
         tool_call_id: str = "",
         **_: Any,
     ) -> str:
+        from tools.approval_context import get_current_observability_context
+
+        # Ordinary Hermes tool handlers get the session as a kwarg, while the
+        # dispatcher binds turn and call identity to the current tool context.
+        refs = get_current_observability_context()
+        supplied = (session_id, turn_id, tool_call_id)
+        bound = (refs["session_id"], refs["turn_id"], refs["tool_call_id"])
+        if any(value and native and value != native for value, native in zip(supplied, bound)):
+            raise ValueError("liquidaity_taskgraph_turn_identity_required")
         return json.dumps(
             execute_taskgraph(
                 ctx,
                 arguments,
-                session_id=session_id,
-                turn_id=turn_id,
-                tool_call_id=tool_call_id,
+                session_id=session_id or refs["session_id"],
+                turn_id=turn_id or refs["turn_id"],
+                tool_call_id=tool_call_id or refs["tool_call_id"],
             ),
             ensure_ascii=False,
             separators=(",", ":"),

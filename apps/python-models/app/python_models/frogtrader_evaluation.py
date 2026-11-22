@@ -1,6 +1,6 @@
 """One fixed-profile evaluation, independent of any bot or Card lifecycle."""
 # Entity: Trading
-# Relationship: Assembles current studied forecasts, primitive qualifications, and integer contributions for the existing Forecast tool.
+# Relationship: Assembles studied forecasts, primitive qualifications, and integer contributions for the Forecast tool and the daily replay entry filter.
 
 from typing import Literal
 import math
@@ -198,7 +198,7 @@ def _path_evidence(record):
     return evidence
 
 
-def evaluate_record(record, profile, returns, *, cache=None):
+def evaluate_record(record, profile, returns, *, cache=None, entry_only=False):
     historical, variances, scheduled, missing = study_evidence(record, profile, returns, cache=cache)
     market, horizon = record['marketData'], record['horizon']
     timeframe = market['timeframe']
@@ -235,6 +235,8 @@ def evaluate_record(record, profile, returns, *, cache=None):
     def add_path_model(model, profile_id, archive, active, total, native_id, unavailable, output=None):
         for primitive, labels in (('DIRECTION', (-1, 0, 1)), ('BARRIER', (0, 1, 2)),
                                   ('CONTINUATION', (0, 1)), ('EXCURSION_SIZE', None)):
+            if entry_only and labels is None:
+                continue
             cases = rated_paths(archive, primitive, outcomes, labels)
             signal, _ = active.get(primitive, (None, None))
             prediction, votes = None, None
@@ -261,7 +263,7 @@ def evaluate_record(record, profile, returns, *, cache=None):
 
     add_path_model('Kronos Small', candle_profile, historical, current_path, scheduled, 'kronos',
                    'The current path or completed context cannot resolve this primitive.',
-                   {'points': 'points', 'paths': 'samplePaths', 'pathEvidence': _path_evidence(record)})
+                   None if entry_only else {'points': 'points', 'paths': 'samplePaths', 'pathEvidence': _path_evidence(record)})
 
     volatility = record.get('volatilityComparison', {})
     forecast_variance = volatility.get('varianceForecast', [])
@@ -272,16 +274,17 @@ def evaluate_record(record, profile, returns, *, cache=None):
         mean_variance = sum(forecast_variance) / len(forecast_variance)
         garch_vote = primitive_votes('VOLATILITY_SIZE', mean_variance, constant)[0]
     size_text = {-1: 'Unfavorable both sides', 0: 'Near constant variance', 1: 'Favorable both sides'}
-    add('GARCH', variance_profile, 'VOLATILITY_SIZE', variances, scheduled, native_id='garch',
-        prediction=size_text.get(garch_vote), votes=(garch_vote, garch_vote) if garch_vote is not None else None,
-        reason=volatility.get('reason') if garch_vote is None else None, data='Per-target conditional variance')
+    if not entry_only:
+        add('GARCH', variance_profile, 'VOLATILITY_SIZE', variances, scheduled, native_id='garch',
+            prediction=size_text.get(garch_vote), votes=(garch_vote, garch_vote) if garch_vote is not None else None,
+            reason=volatility.get('reason') if garch_vote is None else None, data='Per-target conditional variance')
 
     mini_profile = {**profile, 'model_variant': 'mini'}
     model_ref, model_rev, tokenizer_ref, tokenizer_rev, _ = _MODELS['mini']
     mini_identity = {**record, 'modelRef': model_ref, 'modelRevision': model_rev, 'tokenizerRef': tokenizer_ref, 'tokenizerRevision': tokenizer_rev}
     mini_rows, _, mini_scheduled, _ = study_evidence(mini_identity, mini_profile, returns)
     mini_live, mini_output, mini_reason = {}, None, 'The fixed Mini profile needs complete inputs and forecast target timestamps.'
-    if record.get('points') and len(record.get('history', [])) == profile['history_limit']:
+    if (not entry_only or mini_rows) and record.get('points') and len(record.get('history', [])) == profile['history_limit']:
         try:
             import pandas as pd
             future = pd.Series([_timestamp(r['timestamp']) for r in record['points']])
@@ -298,6 +301,8 @@ def evaluate_record(record, profile, returns, *, cache=None):
 
     comparators, comparator_total = comparator_cases(record, profile)
     for name, model, data in (('bolt', 'Chronos-Bolt', 'Marginal median close path'), ('pattern', 'GaussianNB', 'Direction class')):
+        if entry_only and not comparators.get(name):
+            continue
         signal, value = None, None
         reason = None
         try:
@@ -318,6 +323,8 @@ def evaluate_record(record, profile, returns, *, cache=None):
         role = study_use(candidate)
         primitive = next(iter(role['supportedPrimitives']), 'EVIDENCE')
         cases, total, archive_reason = archived.get(identifier, ([], 0, 'No exact saved outcomes for this market.'))
+        if entry_only and (PRIMITIVE_SLOTS.get(primitive) != 'count' or not cases):
+            continue
         prediction, effect, raw = None, None, None
         reason = discovery_inference_reason(candidate)
         # The frozen broad Bolt level arm reused the original median forecast.
@@ -355,6 +362,9 @@ def evaluate_record(record, profile, returns, *, cache=None):
             rows[-1]['qualification']['reason'] = archive_reason
             if archive_reason.startswith('Archived execution:'):
                 rows[-1]['qualification']['status'] = 'UNAVAILABLE'
+    if entry_only:
+        return {**contribution_totals(rows), 'contributions': rows, 'qualificationRule': QUALIFICATION_RULE,
+                'profileVersion': PROFILE_VERSION}
     add('LightGBM LambdaRank', 'lightgbm-ranking-market-pooled', 'EVIDENCE', [], 0, applicable=False,
         reason='Research-only relative ranking model.', data='Relative ranking score')
     eligible = sorted({row['primitive'] for row in rows if row['applicable'] and row['currentInference'] == 'AVAILABLE'})
@@ -375,3 +385,29 @@ def evaluate(symbol, timeframe, end=None, *, cache=None):
     returns = 200 if timeframe == '1Week' else 600
     record = _forecast_market_bars(symbol, timeframe, end=end, **profile, include_volatility=True, garch_returns=returns)
     return {**record, 'evaluation': evaluate_record(record, profile, returns, cache=cache)}
+
+
+def daily_entry_count(symbol, cutoff):
+    """Apply the existing directional Count qualifications to one completed daily origin."""
+    profile = dict(PROFILES['1Day'])
+    record = _forecast_market_bars(symbol, '1Day', end=cutoff, **profile)
+    history = record['history']
+    if not history or _timestamp(history[-1]['availableAfter']) != _timestamp(cutoff):
+        return dict(status='unavailable', normalized=dict(reason='No completed Count origin at the decision cutoff.'))
+    evaluation = evaluate_record(record, profile, 600, entry_only=True)
+    bull, bear = evaluation['bullCount'], evaluation['bearCount']
+    covered = bool(evaluation['bullCountCoverage'] and evaluation['bearCountCoverage'])
+    signal = 'NO_TRADE'
+    if covered and bull > max(0, bear):
+        signal = 'BUY'
+    elif covered and bear > max(0, bull):
+        signal = 'SELL'
+    evidence = {key: evaluation[key] for key in ('bullCount', 'bearCount', 'bullCountCoverage', 'bearCountCoverage',
+                                                 'qualificationRule', 'profileVersion')}
+    evidence.update(direction=signal, horizonBars=record['horizon'], cutoff=record['cutoff'],
+                    sources=[{key: row[key] for key in ('nativeSourceId', 'primitive', 'votes')}
+                             for row in evaluation['contributions'] if row['votes'] is not None])
+    if signal == 'NO_TRADE':
+        evidence['reason'] = ('Qualified Count has no positive leading side.' if covered
+                              else 'No qualified directional Count coverage.')
+    return dict(status='complete', normalized=evidence)

@@ -19,6 +19,32 @@ def contribution(model, primitive, votes, status='PASS', score=0., availability=
                 applicable=applicable, currentInference=availability, qualification=dict(status=status, score=score))
 
 
+@pytest.mark.parametrize(('votes', 'signal'), [([1, -1], 'BUY'), ([-1, 1], 'SELL'),
+                                                ([0, 0], 'NO_TRADE'), (None, 'NO_TRADE')])
+def test_daily_entry_count_uses_only_qualified_direction_at_its_cutoff(monkeypatch, votes, signal):
+    cutoff = '2026-10-08T20:00:00-04:00'
+    record = dict(cutoff=cutoff, horizon=12, history=[dict(availableAfter=cutoff)])
+    row = contribution('kronos', 'DIRECTION', votes)
+
+    def produce(symbol, frame, *, end, **profile):
+        assert (symbol, frame, end, profile['horizon']) == ('AAPL', '1Day', cutoff, 12)
+        return record
+
+    def score(observed, profile, returns, *, entry_only):
+        assert observed is record and entry_only
+        return {**frog.contribution_totals([row]), 'contributions': [row],
+                'qualificationRule': 'rule', 'profileVersion': 'profile'}
+
+    monkeypatch.setattr(frog, '_forecast_market_bars', produce)
+    monkeypatch.setattr(frog, 'evaluate_record', score)
+    result = frog.daily_entry_count('AAPL', cutoff)
+    assert result['normalized']['direction'] == signal
+    assert result['normalized']['bullCountCoverage'] == int(votes is not None)
+    assert result['normalized']['sources'] == ([dict(nativeSourceId='kronos', primitive='DIRECTION', votes=votes)] if votes else [])
+    record['history'][0]['availableAfter'] = '2026-10-07T20:00:00-04:00'
+    assert frog.daily_entry_count('AAPL', cutoff)['status'] == 'unavailable'
+
+
 def test_unweighted_counts_and_independent_sides():
     rows = [contribution(model, 'DIRECTION', votes, score=index / 3)
             for index, (model, votes) in enumerate([('a', [1, -1]), ('b', [1, 1]), ('c', [-1, 0]), ('d', [0, 1])])]

@@ -190,6 +190,8 @@ interface CardEditorProps {
   onChangeCardName?: (value: string) => void;
   localConfig?: CardEditorConfig | null;
   onSaveLocalConfig?: (config: CardEditorConfig) => void | Promise<void>;
+  workspaceEnabled?: boolean;
+  onWorkspaceEnabledChange?: (enabled: boolean) => void;
   wiredConnections?: Array<{
     cardId: string;
     cardRevisionId: string;
@@ -398,6 +400,8 @@ export function CardEditor({
   onChangeCardName,
   localConfig,
   onSaveLocalConfig,
+  workspaceEnabled,
+  onWorkspaceEnabledChange,
   wiredConnections = [],
   runtimeSnapshot,
 }: CardEditorProps) {
@@ -1153,6 +1157,14 @@ export function CardEditor({
         && (runtimeMode === 'main' || orchestratorEnabled);
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          {onWorkspaceEnabledChange && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#E0DED5', fontSize: 12 }}
+              title={workspaceEnabled === undefined ? 'No workspace assigned' : 'Show this workspace when the Card is enabled and wired'}>
+              <input type="checkbox" checked={workspaceEnabled ?? false} disabled={workspaceEnabled === undefined}
+                onChange={event => onWorkspaceEnabledChange(event.target.checked)} />
+              Show workspace
+            </label>
+          )}
           {runtimeKind === 'hermes' && runtimeMode !== 'magentic_one' ? (
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#E0DED5', fontSize: 12 }}>
               <input

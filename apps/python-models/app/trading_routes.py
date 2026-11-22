@@ -1,11 +1,13 @@
 """Trading boundary routes."""
 
 # Entity: Trading
-# Relationship: Exposes Project-scoped forecasts, daily LumiBot simulations, comparisons, readiness and state reads through their Python owners.
+# Relationship: Exposes Project-scoped forecasts, daily LumiBot simulations, comparisons, options evidence, readiness and state reads through their Python owners.
 
 from fastapi import APIRouter, HTTPException
-from datetime import timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
+from uuid import UUID
+from zoneinfo import ZoneInfo
 from app.python_models.trading_broker_observation import lumibot_readiness
 from app.python_models.trading_contract import TradingBoundaryError
 from app.application_tool_error import ApplicationToolError
@@ -13,6 +15,7 @@ from app.python_models.trading_jobs import read_trading_state
 from app.python_models.trading_forecast import TradingForecastError, forecast_market_bars, read_forecast_history
 from app.python_models.trading_forecast_store import read_forecasts, compare_forecast, retain_comparison
 from app.python_models.workbench_bots import BotSettings
+from app.python_models.trading_option_scenarios import ScenarioDraft, option_scenarios
 from pydantic import BaseModel, ConfigDict, Field
 
 router = APIRouter()
@@ -85,18 +88,121 @@ def workbench_run_get(run_id: str, projectId: str, deckId: str, cardId: str, sum
         raise HTTPException(status_code=400,detail=str(error)) from error
 
 
+class CountPreviewRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    projectId: str
+    deckId: str
+    cardId: str
+    setup: dict[str, Any]
+
+
+class CurrentCountRequest(CountPreviewRequest):
+    symbol: str
+    timeframe: str
+    horizon: int = Field(ge=1, le=64)
+    cutoff: str
+    paperPosition: bool = False
+
+
+def _read_paper_rsi(payload, count):
+    from psycopg.rows import dict_row
+    from app.python_models.forecast_workbench import series
+    from app.python_models.postgres import connect_postgres
+    from app.python_models.trading_broker_observation import read_lumibot_paper_snapshot
+    from app.python_models.trading_jobs import require_trading_card
+    from app.python_models.trading_paper_orders import paper_order_enabled
+    from app.python_models.workbench_bots import evaluate_held_rsi
+    if payload.timeframe != '1Day' or not paper_order_enabled(payload.projectId):
+        return {'status':'unavailable'}
+    with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+        require_trading_card(cursor,payload.projectId,payload.deckId,payload.cardId)
+    state = read_lumibot_paper_snapshot()
+    if state['connection']['status'] != 'available':
+        return {'status':'paper_account_unavailable'}
+    position = next((row for row in state['positions']
+                     if row['symbol']==count['symbol'] and (row.get('quantity') or 0)>0),None)
+    if position is None:
+        return {'status':'no_open_position'}
+    bars = series(count['symbol'],'1Day',count['cutoff'],count=90)['rows']
+    return evaluate_held_rsi(position,bars,count)
+
+
+@router.post('/trading/forecast/current-count')
+def current_count(payload: CurrentCountRequest):
+    from app.python_models.trading_evidence import read_evidence
+    try:
+        context = payload.model_dump(exclude={'projectId','deckId','cardId','paperPosition'})
+        count = read_evidence(project_id=payload.projectId,deck_id=payload.deckId,
+                              card_id=payload.cardId,count_context=context)['currentCount']
+        if payload.paperPosition:
+            try:
+                count['paperRsi'] = _read_paper_rsi(payload,count)
+            except (ValueError, TradingBoundaryError, TradingForecastError):
+                count['paperRsi'] = {'status':'unavailable'}
+        return count
+    except (ValueError, TypeError, TradingBoundaryError, ApplicationToolError) as error:
+        raise HTTPException(status_code=400,detail=str(error)) from error
+
+
+class PaperOpeningOrderRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    projectId: str
+    deckId: str
+    cardId: str
+    symbol: str
+    quantity: int = Field(ge=1)
+    limitPrice: str = Field(max_length=32)
+    requestId: str
+
+
+@router.post('/trading/paper-orders/opening')
+def submit_paper_opening(payload: PaperOpeningOrderRequest):
+    from app.python_models.trading_paper_orders import submit_opening_order
+    try:
+        request_id = str(UUID(payload.requestId))
+        return submit_opening_order(payload.projectId,payload.deckId,payload.cardId,
+                                    payload.symbol,payload.quantity,payload.limitPrice,request_id)
+    except (ValueError, TradingBoundaryError) as error:
+        raise HTTPException(status_code=400,detail=str(error)) from error
+
+
+@router.get('/trading/paper-orders/opening/{request_id}')
+def read_paper_opening(request_id: UUID, projectId: str, deckId: str, cardId: str):
+    from app.python_models.trading_paper_orders import read_opening_order
+    try:
+        return read_opening_order(projectId,deckId,cardId,str(request_id))
+    except TradingBoundaryError as error:
+        raise HTTPException(status_code=400,detail=str(error)) from error
+
+
+@router.post('/trading/forecast/workbench-runs/{run_id}/count')
+def workbench_count_preview(run_id: str, payload: CountPreviewRequest):
+    from psycopg.rows import dict_row
+    from app.python_models.postgres import connect_postgres
+    from app.python_models.trading_evidence import require_evidence_card
+    from app.python_models.trading_workbench_runs import read_run
+    try:
+        with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+            require_evidence_card(cursor, payload.projectId, payload.deckId, payload.cardId, 'trading.read_evidence')
+            return read_run(cursor, payload.projectId, payload.deckId, run_id,
+                            count_preview=payload.setup)['directionalCounts']
+    except (TradingBoundaryError, ApplicationToolError, ValueError) as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
 @router.get('/trading/forecast/models')
 def forecast_models(projectId: str, deckId: str, cardId: str):
     from app.python_models.trading_forecast_store import require_forecast_card
     from app.python_models.forecast_components import catalog
     require_forecast_card(projectId,deckId,cardId)
     from app.python_models.trading_backtest import _BOTS, INDICATOR_BOTS, TWO_SYMBOL_BOTS
-    from app.python_models.indicator_bot_rules import discover_indicators
+    from app.python_models.indicator_bot_rules import COUNT_ENTRY_BOT, discover_indicators
     from importlib.metadata import files
     shipped=sorted(item.stem for item in files('lumibot') or [] if item.parent.as_posix()=='lumibot/example_strategies'
                    and item.suffix=='.py' and not item.name.startswith('_'))
     return {'market':'US equities · IEX','models':catalog(),
-            'bots':[dict(id=k,composable=k in INDICATOR_BOTS,secondTicker=k in TWO_SYMBOL_BOTS or k=='momentum_rotation',**v)
+            'bots':[dict(id=k,composable=k in INDICATOR_BOTS,countEntryFilter=k==COUNT_ENTRY_BOT,
+                         secondTicker=k in TWO_SYMBOL_BOTS or k=='momentum_rotation',**v)
                     for k,v in _BOTS.items()],
             'indicators':list(discover_indicators().values()),'shippedBotExamples':shipped}
 
@@ -122,21 +228,57 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
     from app.python_models.trading_backtest import _run, INDICATOR_BOTS, TWO_SYMBOL_BOTS
     from app.python_models.forecast_workbench import run_component, series
     from app.python_models.forecast_components import COMPONENTS
+    from app.python_models.indicator_bot_rules import COUNT_ENTRY_BOT, CountCondition, SignedCountCondition
     from app.python_models.workbench_bots import ForecastContext
     from app.python_models.trading_forecast import _timestamp
     from app.python_models.trading_forecast_store import require_forecast_card
     from app.python_models.trading_workbench_runs import retain_slot
+    from uuid import uuid4
     bot_inputs = payload.model_dump(include=set(WorkspaceBotInputs.model_fields))
+    source_forecasts = []
     def retain(result):
         return retain_slot(payload.projectId,payload.deckId,payload.cardId,payload.workbenchRunId,
                            slot=f'bot@{payload.offset}',symbol=payload.symbol,timeframe=payload.timeframe,
-                           horizon=payload.horizon,end=payload.end,result=result,bot=payload.bot,bot_inputs=bot_inputs)
+                           horizon=payload.horizon,end=payload.end,result=result,bot=payload.bot,bot_inputs=bot_inputs,
+                           source_forecasts=source_forecasts)
     try:
         card=require_forecast_card(payload.projectId,payload.deckId,payload.cardId)
         if not card['can_backtest']:
             raise ValueError('Bot simulations require the saved Card backtest grant.')
         if payload.timeframe!='1Day' or not 1<=payload.horizon<=64 or not 1<=payload.offset<=10:
             raise ValueError('LumiBot strategies in this library require daily bars and a completed window.')
+        strategy=payload.settings.strategy
+        if strategy is not None and payload.bot not in INDICATOR_BOTS:
+            raise ValueError('Indicator rules are available on the composable strategy templates.')
+        condition=strategy.forecast if strategy else None
+        position_rule=strategy.positionCount if strategy else None
+        signed_entry=isinstance(condition, SignedCountCondition)
+        if isinstance(condition, CountCondition):
+            raise ValueError('Saved pilot replays remain readable. Choose signed Count for a new replay.')
+        count_rule=condition if signed_entry else position_rule
+        if count_rule and payload.bot!=COUNT_ENTRY_BOT:
+            raise ValueError('Signed Count is available on RSI mean reversion.')
+        if count_rule and (not payload.workbenchRunId or not count_rule.setup.enabled):
+            raise ValueError('Signed Count needs an enabled setup and a saved Workbench run.')
+        if position_rule and condition and (not signed_entry or position_rule.setup!=condition.setup):
+            raise ValueError('Entry and open-position Count must use the same forecast setup.')
+        if count_rule:
+            from psycopg.rows import dict_row
+            from app.python_models.postgres import connect_postgres
+            from app.python_models.trading_workbench_runs import read_run
+            with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+                saved = read_run(cursor, payload.projectId, payload.deckId, payload.workbenchRunId, native=True)
+            frozen = saved['configuration']
+            if (saved['producerCardId'] != payload.cardId or frozen['bot'] != payload.bot
+                    or frozen['botInputs'] != bot_inputs or frozen['symbol'] != payload.symbol.strip().upper()
+                    or frozen['horizon'] != payload.horizon or frozen['timeframe'] != payload.timeframe
+                    or _timestamp(frozen['dataCutoff']) != _timestamp(payload.end)):
+                raise ValueError('Signed Count replay inputs differ from the saved Workbench setup.')
+            existing = next((event for event in saved['slots'] if event['slot'] == f'bot@{payload.offset}'), None)
+            if existing:
+                if prior := existing.get('simulation'):
+                    return {**prior, 'workbenchRunId': payload.workbenchRunId, 'runRetention': 'already_saved'}
+                raise ValueError('This replay slot already recorded an unsuccessful result.')
         symbols=[payload.symbol.strip().upper()]
         if payload.bot in ('momentum_rotation',*TWO_SYMBOL_BOTS):
             second=(payload.secondSymbol or '').strip().upper()
@@ -155,36 +297,67 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
         args=(payload.bot,symbols,first,last,payload.capital,payload.feeBps,payload.slippage)
         if payload.forecastIds:
             raise ValueError('Select an explicit decision-cutoff forecast condition in the strategy editor.')
-        strategy=payload.settings.strategy
-        if strategy is not None and payload.bot not in INDICATOR_BOTS:
-            raise ValueError('Indicator rules are available on the composable strategy templates.')
-        condition=strategy.forecast if strategy else None
-        if condition:
+        if condition and not signed_entry:
             component=COMPONENTS.get(condition.component)
             if condition.component not in payload.forecastComponents or component is None or component.task not in ('direction','return','sequence','ohlc'):
                 raise ValueError('Direction agreement requires a selected forecast with a supported direction output.')
+        forecasts_at = {}
         def context_at(cutoff):
+            if count_rule:
+                from app.python_models.directional_count import count_representatives, directional_count
+                from app.python_models.trading_workbench_runs import read_count_qualifications
+                if cutoff not in forecasts_at:
+                    forecasts = {}
+                    with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+                        accepted = read_count_qualifications(cursor,payload.projectId,payload.deckId,
+                            symbols[0],'1Day',payload.horizon,cutoff,cutoff,count_rule.setup.fixedLogReturnBand)
+                    selected = {use.component for use in count_rule.setup.models}
+                    representatives = set(count_representatives(count_rule.setup,accepted).values())
+                    for key, evidence in accepted.items():
+                        if (key=='jev.direction' or evidence['status']!='PASS'
+                                or (count_rule.setup.selection=='selected' and key not in selected)
+                                or (count_rule.setup.familyPolicy=='one-per-family' and key not in representatives)):
+                            continue
+                        native = run_component(symbols[0], '1Day', payload.horizon, key, 'current',
+                                               end.isoformat(), decision_cutoff=cutoff)
+                        if native['status'] == 'complete':
+                            native.update(forecastId=str(uuid4()), kind='workbench')
+                            source_forecasts.append(native)
+                        forecasts[key] = native
+                    forecasts_at[cutoff] = (forecasts, accepted)
+                forecasts, accepted = forecasts_at[cutoff]
+                score = directional_count(count_rule.setup, forecasts, symbol=symbols[0], timeframe='1Day',
+                                          horizon=payload.horizon, cutoff=cutoff,qualifications=accepted)
+                return ForecastContext({'count':{'normalized':score}},('count',) if signed_entry else (),
+                                       condition if signed_entry else None)
             record=run_component(symbols[0],'1Day',payload.horizon,condition.component,'current',end.isoformat(),
                                  decision_cutoff=cutoff)
             if record['status']=='complete' and _timestamp(record['cutoff'])!=_timestamp(cutoff):
                 record={'status':'unavailable','reason':'Forecast cutoff did not match the strategy decision.'}
             return ForecastContext({condition.component:record},(condition.component,))
         result=_run(*args,market_rows=material,settings=payload.settings)
-        conditioned=_run(*args,market_rows=material,settings=payload.settings,context_at=context_at) if condition else None
+        conditioned=_run(*args,market_rows=material,settings=payload.settings,context_at=context_at) if condition or position_rule else None
         def summary(run):
             return {k:run[k] for k in ('equity','metrics','costs','orders','fills','decisions','computeSeconds')} | dict(endingValue=run['endingPortfolioValue'])
         comparison={}
         if conditioned:
             baseline_actions={row['cutoff']:row['action'] for row in result['decisions']}
-            comparison=dict(conditioned=summary(conditioned),condition=condition.model_dump(),
-                blockedDecisions=[dict(cutoff=row['cutoff'],action=row['eligibleAction'],forecasts=row['forecasts'])
-                                  for row in conditioned['decisions'] if row.get('eligibleAction')==baseline_actions.get(row['cutoff'])
-                                  and not row['entryPermitted'] and row['consumed']])
+            blocked=[]
+            for row in conditioned['decisions']:
+                if row['entryPermitted']:
+                    continue
+                matched=row['eligibleAction']==baseline_actions.get(row['cutoff'])
+                if signed_entry or (matched and row['consumed']):
+                    blocked.append(dict(cutoff=row['cutoff'],session=row['session'],action=row['eligibleAction'],
+                                        matchedBaseline=matched,forecasts=row['forecasts']))
+            comparison=dict(conditioned=summary(conditioned),condition=(condition or position_rule).model_dump(),blockedDecisions=blocked)
         receipt=dict(bot=payload.bot,engine='LumiBot',source='manual-workspace',start=first,endExclusive=last,
                     cutoff=rows[index]['availableAfter'],origin=rows[index],history=rows[max(0,index-149):index+1],actual=actual,
                     baseline=summary(result),capital=payload.capital,settings=payload.settings.model_dump(),
                     symbols=symbols,brokerOrdersSubmitted=False,**comparison)
         status=retain(receipt)
+        if count_rule and status != 'saved':
+            raise ValueError('Signed Count replay could not confirm retention of its source receipts.')
         if status:
             receipt.update(workbenchRunId=payload.workbenchRunId,runRetention=status)
         return receipt
@@ -245,6 +418,76 @@ def trading_forecast_history(projectId: str, deckId: str, cardId: str, symbol: s
                                      higher_window=higherWindow, profile_window=profileWindow)
     except (TradingBoundaryError, TradingForecastError) as err:
         raise HTTPException(status_code=400, detail=str(err)) from err
+
+@router.get('/trading/forecast/market-evidence')
+def chart_market_evidence(projectId: str, deckId: str, cardId: str, symbol: str, timeframe: str,
+                          end: str, options: bool = False, tape: bool = False):
+    from datetime import datetime, timezone
+    from app.python_models.trading_forecast import _timestamp
+    from app.python_models.trading_market_evidence import candle_tape, option_levels
+    try:
+        symbol = symbol.strip().upper()
+        observed = read_forecast_history(projectId, deckId, cardId, symbol, timeframe, end=None if options else end)
+        history = observed.get('history') or []
+        if not history or _timestamp(history[-1]['availableAfter']) != _timestamp(end):
+            return dict(cutoff=end, options=dict(status='unavailable', levels=[],
+                        reason='Current options evidence requires the latest completed chart origin.'),
+                        tape=dict(status='unavailable', reason='No completed candle at the requested chart cutoff.'))
+        bar = history[-1]
+        outcome = dict(cutoff=bar['availableAfter'])
+        if options:
+            session = _timestamp(datetime.now(timezone.utc)).tz_convert('America/New_York').date()
+            outcome['options'] = option_levels(symbol, bar['close'], session)
+        if tape:
+            outcome['tape'] = candle_tape(symbol, observed['feed'], bar['timestamp'], bar['availableAfter'])
+        return outcome
+    except (ValueError, TradingForecastError, ApplicationToolError) as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.get('/trading/options/chain')
+def workbench_option_chain(projectId: str, deckId: str, cardId: str, symbol: str, expiry: date | None = None):
+    from psycopg.rows import dict_row
+    from app.python_models.postgres import connect_postgres
+    from app.python_models.trading_evidence import require_evidence_card
+    from app.python_models.trading_market_evidence import option_chain, option_underlying
+
+    symbol = symbol.strip().upper()
+    try:
+        with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+            require_evidence_card(cursor, projectId, deckId, cardId, ('forecast_market_bars', 'trading.options_get_chain'))
+        bar, feed = option_underlying(symbol)
+        if bar is None:
+            return dict(symbol=symbol, status='unavailable', reason='No completed underlying candle.', expirations=[], contracts=[])
+        chain = option_chain(symbol, bar['close'], datetime.now(ZoneInfo('America/New_York')).date(), expiry)
+        return {**chain, 'underlyingAsOf': bar['availableAfter'], 'underlyingFeed': feed}
+    except (TradingBoundaryError, ValueError, TradingForecastError, ApplicationToolError) as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.get('/trading/options/ideas')
+async def workbench_option_ideas(projectId: str, deckId: str, cardId: str, symbol: str):
+    from app.python_models.trading_evidence import read_option_ideas
+
+    try:
+        return await read_option_ideas(project_id=projectId, deck_id=deckId, card_id=cardId, symbol=symbol)
+    except (TradingBoundaryError, ApplicationToolError) as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.post('/trading/options/scenarios')
+def workbench_option_scenarios(payload: ScenarioDraft):
+    from psycopg.rows import dict_row
+    from app.python_models.postgres import connect_postgres
+    from app.python_models.trading_evidence import require_evidence_card
+
+    try:
+        with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+            require_evidence_card(cursor, payload.projectId, payload.deckId, payload.cardId, 'trading.read_evidence')
+        return option_scenarios(payload)
+    except TradingBoundaryError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
 
 @router.get("/trading/readiness")
 def trading_readiness():

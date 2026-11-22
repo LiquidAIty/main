@@ -4,14 +4,17 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 from dataclasses import asdict
 from datetime import datetime, timezone
+from math import isfinite
 from typing import Any
 from uuid import UUID, uuid4
 
 from psycopg.rows import dict_row
+from app.application_tool_error import ApplicationToolError
 
 from app.python_models.postgres import connect_postgres
 from app.python_models.trading_contract import TradingBoundaryError, required_trade_text
@@ -27,13 +30,14 @@ def identity(value: str) -> str:
 
 
 def require_evidence_card(cursor, project_id, deck_id, card_id, operation):
+    grants = [operation] if isinstance(operation, str) else list(operation)
     cursor.execute("""SELECT c.current_revision_id,r.runtime_profile
         FROM ag_catalog.agent_cards c JOIN ag_catalog.agent_card_revisions r ON r.revision_id=c.current_revision_id
         WHERE c.project_id=%s AND c.deck_id=%s AND c.card_id=%s AND r.enabled
           AND r.runtime_kind='hermes' AND r.runtime_mode='delegate'
           AND EXISTS (SELECT 1 FROM ag_catalog.card_capability_grants g
-                      WHERE g.revision_id=c.current_revision_id AND g.grant_kind='tool' AND g.grant_id=%s)""",
-        (project_id, deck_id, card_id, operation))
+                      WHERE g.revision_id=c.current_revision_id AND g.grant_kind='tool' AND g.grant_id=ANY(%s))""",
+        (project_id, deck_id, card_id, grants))
     card = cursor.fetchone()
     if not card or not card["runtime_profile"]:
         raise TradingBoundaryError("trading_evidence_saved_card_grant_required")
@@ -230,9 +234,9 @@ def record_assessment(*, project_id, deck_id, card_id, source_execution, candida
 
 def read_evidence(*, project_id, deck_id, card_id, proposal_id=None, decision_id=None,
                   assessment_id=None, job_id=None, forecast_id=None, candidate_id=None, underlying=None,
-                  asset_class=None, limit=50, offset=0, forecast_view='full', workbench_run_id=None):
+                  asset_class=None, limit=50, offset=0, forecast_view='full', workbench_run_id=None, count_context=None):
     book = bool(candidate_id or underlying)
-    if sum(map(bool, (proposal_id, decision_id, assessment_id, job_id, forecast_id, workbench_run_id, book))) != 1:
+    if sum(map(bool, (proposal_id, decision_id, assessment_id, job_id, forecast_id, workbench_run_id, book))) + (count_context is not None) != 1:
         raise TradingBoundaryError("trading_evidence_choose_one_source")
     if asset_class not in {None, "equity", "option", "future", "forex", "crypto", "prediction_market"}:
         raise TradingBoundaryError("trading_evidence_asset_class_invalid")
@@ -244,6 +248,19 @@ def read_evidence(*, project_id, deck_id, card_id, proposal_id=None, decision_id
         raise TradingBoundaryError('trading_forecast_evidence_view_invalid')
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         require_evidence_card(cursor, project_id, deck_id, card_id, "trading.read_evidence")
+        if count_context is not None:
+            from app.python_models.directional_count import DirectionalCountSetup
+            from app.python_models.forecast_workbench import FRAMES
+            from app.python_models.trading_workbench_runs import read_live_count
+            try:
+                symbol = count_context['symbol'].strip().upper()
+                timeframe, horizon, cutoff = (count_context[k] for k in ('timeframe','horizon','cutoff'))
+                if not symbol or len(symbol)>32 or timeframe not in FRAMES or type(horizon) is not int or not 1<=horizon<=64:
+                    raise ValueError('Expected a symbol, supported frame, and horizon in bars.')
+                setup = DirectionalCountSetup.model_validate({**count_context.get('setup',{}),'enabled':True})
+                return {'currentCount':read_live_count(cursor,project_id,deck_id,symbol,timeframe,horizon,cutoff,setup)}
+            except (KeyError, AttributeError, TypeError, ValueError) as error:
+                raise TradingBoundaryError('trading_count_context_invalid') from error
         if workbench_run_id:
             from app.python_models.trading_workbench_runs import read_run
             run=read_run(cursor,project_id,deck_id,workbench_run_id)
@@ -344,6 +361,57 @@ def read_evidence(*, project_id, deck_id, card_id, proposal_id=None, decision_id
                 "receipt_reference_count": len(references), "receipts_complete": len(references) <= 64,
                 "next_offset": offset + limit if more else None, "exhaustive": not more,
                 "note": "Proposal and calculation evidence, not agent memory, a journal or confirmed broker fills."}
+
+
+async def read_option_ideas(*, project_id: str, deck_id: str, card_id: str, symbol: str) -> dict:
+    from app.python_models.document_tool_operations import read_document_passage
+
+    scope = dict(project_id=project_id, deck_id=deck_id, card_id=card_id)
+    book = await asyncio.to_thread(read_evidence, **scope, underlying=symbol, asset_class='option', limit=8)
+    ideas = []
+    for record in book['proposals']:
+        if record.get('original_proposal_id') is not None:
+            continue
+        proposal_id = record['proposal_id']
+        terms = parse_proposal(record['proposal'])
+        idea = dict(proposalId=proposal_id, instrument=terms.instrument_identifier, thesis=terms.thesis,
+                    quantity=terms.quantity, side=terms.side, quote=record['proposal'].get('quote'),
+                    contract=record['proposal'].get('option'), entryConditions=terms.entry_conditions,
+                    roundTripCost=terms.round_trip_cost,
+                    grossMaximumLoss=(record['economics'].get('maximum_loss') or {}).get('gross'),
+                    scenarios=[])
+        bundle = await asyncio.to_thread(read_evidence, **scope, proposal_id=proposal_id, limit=20)
+        analyses = [row for row in bundle['assessments']
+                    if row['kind'] == 'quant_initial' and proposal_id in row['proposal_ids']]
+        if analyses:
+            assessment = analyses[-1]
+            content = assessment['content']
+            idea['assessment'] = dict(id=assessment['assessment_id'], summary=content['summary'],
+                                      uncertainty=content['uncertainty'], recommendation=content['recommendation'])
+            reference = next((item for item in content['evidence_references']
+                              if isinstance(item.get('underlyingPrices'), list)), {})
+            prices = reference.get('underlyingPrices', [])[:12]
+            valid_prices = sorted({price for price in prices
+                                   if type(price) in (int, float) and 0 <= price <= 1e12 and isfinite(price)})
+            idea['scenarios'] = [dict(underlyingPrice=price, grossPnl=payoff(terms, price)['gross_pnl'])
+                                 for price in valid_prices]
+            for key in ('strategyAllocationUsd', 'paperCapUsd'):
+                amount = reference.get(key)
+                if type(amount) in (int, float) and 0 < amount <= 1e12 and isfinite(amount):
+                    idea[key] = amount
+            passage_id = next((item.get('documentPassageId') for item in content['evidence_references']
+                               if isinstance(item.get('documentPassageId'), str)), None)
+            if passage_id and any(passage_id in source for source in terms.source_references):
+                idea['source'] = dict(passageId=passage_id)
+                try:
+                    passage = await read_document_passage(passageId=passage_id, contextChars=0, projectId=project_id)
+                    document = passage['document']
+                    idea['source'].update(title=document['source_name'], url=document.get('source_url'),
+                                          text=passage['text'])
+                except ApplicationToolError:
+                    pass
+        ideas.append(idea)
+    return {'ideas': ideas, 'more': not book['exhaustive']}
 
 
 def compare_scenarios(*, project_id, deck_id, card_id, original_id, opposing_id, underlying_prices,

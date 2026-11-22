@@ -1,12 +1,12 @@
 /**
  * Entity: Agent Builder
- * Relationship: Verifies optional rail icons follow enabled connections and update on disconnect/reconnect.
+ * Relationship: Verifies optional rail icons follow workspace preferences and enabled connections.
  * Entity: Saved Cards
  * Relationship: Preserves stable Card identification and proves KnowGraph alone cannot enable Graphs.
  */
 import { describe, expect, it } from 'vitest';
 import type { AgentCardInstance, DeckDocument } from '../../../types/agentgraph';
-import { deriveVisibleRailItems, isWorldViewCard } from './railVisibility';
+import { cardRailWorkspace, deriveVisibleRailItems, isWorldViewCard } from './railVisibility';
 
 const card = (id: string, profile: string): AgentCardInstance => ({
   id, title: profile, role: '', prompt: '', templateId: 'template_assist',
@@ -33,6 +33,17 @@ describe('product rail visibility', () => {
 
   it('hides disconnected optional surfaces even while their Cards still exist', () => {
     expect(deriveVisibleRailItems({ deck: { nodes, edges: [] } })).toEqual(hidden);
+  });
+
+  it('defaults an assigned workspace on and respects an explicit opt-out on a connected Card', () => {
+    expect(cardRailWorkspace(trading)).toBe('trading');
+    expect(cardRailWorkspace(worldSignals)).toBeNull();
+    const edges = [wire(trading.id), wire(quant.id), wire(worldSignals.id)];
+    expect(deriveVisibleRailItems({ deck: { nodes, edges } })).toEqual({
+      ...hidden, showTrading: true, showQuant: true,
+    });
+    const unchecked = nodes.map(node => node.id === trading.id ? { ...node, workspaceEnabled: false } : node);
+    expect(deriveVisibleRailItems({ deck: { nodes: unchecked, edges } })).toEqual({ ...hidden, showQuant: true });
   });
 
   it.each(['flow', 'magentic_option'] as const)('accepts an enabled %s wire and reacts to disconnect/reconnect', edgeType => {

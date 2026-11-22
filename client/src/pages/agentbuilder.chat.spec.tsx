@@ -96,6 +96,7 @@ it('keeps saved Main history and submission when completing and sending a connec
     messages: [{ role: 'assistant', text: profile === 'owner-main-profile' ? 'Main history' : 'Target history' }],
     send: profile === 'owner-main-profile' ? mainSend : targetSend,
     busy: false, historyLoading: false, error: null, voiceError: null, voicePhase: 'idle',
+    messageTimeline: null,
     pendingRequest: pendingRequests[0], startVoice: vi.fn(), stopVoice: vi.fn(), stop: vi.fn(),
     answerApproval: vi.fn(), answerClarify: vi.fn(), cancelRequest: vi.fn(),
   }));
@@ -123,6 +124,8 @@ it('keeps saved Main history and submission when completing and sending a connec
   expect(targetSend).not.toHaveBeenCalled();
   expect(screen.getByText('Main history')).toBeTruthy();
   for (const call of vi.mocked(useHermesMainChat).mock.calls) {
-    expect(call).toEqual(['project-a', 'owner-main-profile', 'Main']);
+    expect(call).toEqual(['project-a', 'owner-main-profile', 'Main', [
+      { cardId: 'saved-know', title: 'KnowGraph', address: 'KnowGraph', profile: 'owner-know-profile' },
+    ]]);
   }
 });

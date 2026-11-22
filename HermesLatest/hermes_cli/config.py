@@ -2108,8 +2108,8 @@ def _load_config_cache_hit(path_key: str, cache_sig: Any) -> Optional[dict[str, 
     return None
 
 
-def _load_config_impl(*, want_deepcopy: bool) -> dict[str, Any]:
-    snapshot = _worker_config_snapshot()
+def _load_config_impl(*, want_deepcopy: bool, use_worker_snapshot: bool = True) -> dict[str, Any]:
+    snapshot = _worker_config_snapshot() if use_worker_snapshot else None
     if snapshot is not None:
         return _deep_merge(copy.deepcopy(DEFAULT_CONFIG), snapshot)
 

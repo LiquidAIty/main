@@ -605,7 +605,7 @@
       styleName: style, paletteName, substrate, identity: rgbString(identity),
       identityKey: colourKey(identity), substrateKey: colourKey(substrate),
       codePresent: materialNode?.material_code_present === true,
-      codeColour: rgbString('#8d61ff')
+      codeColour: rgbString(themeColors.material_code || '#8d61ff')
     };
     if (style === 'cyber') {
       let fixedPalette = {
@@ -723,7 +723,7 @@
         ? 'split-bicolor-gloss' : 'unified-gloss',
       splitSurface: modality === 'paired', dualBloom: modality === 'paired',
       materialBlue: blue, materialOrange: orange, materialSurface: surface,
-      codePresent: node.material_code_present === true, codeColour: rgbString('#8d61ff'),
+      codePresent: node.material_code_present === true, codeColour: rgbString(theme.material_code || '#8d61ff'),
       thinkSecondary, knowSecondary, neutralEmphasis, activityEmphasis,
       secondaryAccent: modality === 'think' ? thinkSecondary
         : modality === 'know' ? knowSecondary : surface,
@@ -1452,6 +1452,7 @@
     };
     let raw = { nodes: [], links: [], suggestions: [], communities: [], community_bridges: [], meta: {} };
     let adj = Object.create(null), liveAdj = Object.create(null), hilite = null, hoverSet = null, maxDeg = 1;
+    let selectedLinkId = null;
     // The classic renderer treats label density as a hard ranked cap, not merely a looser
     // degree threshold. Keeping chosen IDs outside the paint callback bounds fillText work.
     let labelRanks = new Map();
@@ -1657,6 +1658,7 @@
       return colors[Math.min(colors.length - 1, Math.floor(t * colors.length))];
     }
     function nodeColor(node) {
+      if (node.authority === 'codegraph' && state.themeColors.material_code) return state.themeColors.material_code;
       if (node.authority === 'codegraph' && node.properties?.recordKind === 'file') return '#8d61ff';
       if (state.colorBy === 'community') { const p = commPal(); return p[(node.community || 0) % p.length]; }
       if (state.colorBy === 'connections') return heatColor(node);
@@ -2135,7 +2137,7 @@
           isHilite: node.id === hilite,
           opacity,
           rank: labelRanks.get(node.id) ?? Infinity,
-          isKnowledge: ['thinkgraph', 'knowgraph', 'joined', 'engraphis'].includes(node.authority),
+          fitLabel: ['thinkgraph', 'knowgraph', 'joined', 'engraphis', 'codegraph'].includes(node.authority),
         });
       }
       ctx.globalAlpha = 1;
@@ -2532,12 +2534,12 @@
         const font = '500 ' + size + 'px system-ui, sans-serif';
         ctx.font = font;
         const entityLabels = fitEntityLabels(
-          batch.filter(label => label.isKnowledge),
+          batch.filter(label => label.fitLabel),
           (x, y) => fg.graph2ScreenCoords(x, y),
           text => ctx.measureText(text).width * scale,
           fg.width(), fg.height(), size * scale,
         );
-        for (const label of [...batch.filter(label => !label.isKnowledge), ...entityLabels]) {
+        for (const label of [...batch.filter(label => !label.fitLabel), ...entityLabels]) {
           ctx.globalAlpha = label.opacity ?? 1;
           if (label.cluster) {
             ctx.font = '500 ' + Math.max(2.6, label.r * 0.4) + 'px system-ui, sans-serif';
@@ -2564,6 +2566,9 @@
         ctx.arc(node.x, node.y, nodePaintRadius(node) + 2, 0, 6.2832); ctx.fill();
       })
       .linkColor(l => {
+        if (selectedLinkId !== null && String(l.id) === selectedLinkId) {
+          return dimLink(alpha('#eff7f7', 0.96), l);
+        }
         const focus = hoverSet && hoverSet.size > 1;
         const s = linkEndpoint(l, 'source'), t = linkEndpoint(l, 'target');
         const active = !focus || s === hilite || t === hilite;
@@ -2593,10 +2598,8 @@
         const semanticWidth = semanticRelationshipWidth(
           l, w, focus, s === hilite || t === hilite
         );
-        if (semanticWidth !== null) return semanticWidth;
-
-        if (!focus) return 0.82 * w;
-        return (s === hilite || t === hilite) ? 2.4 * w : 0.4 * w;
+        const width = semanticWidth ?? (!focus ? 0.82 * w : (s === hilite || t === hilite) ? 2.4 * w : 0.4 * w);
+        return selectedLinkId !== null && String(l.id) === selectedLinkId ? Math.max(2, width * 1.6) : width;
       })
       .onNodeHover(node => {
         hilite = node ? node.id : null;
@@ -3037,9 +3040,10 @@
     };
     /* One render for a whole batch of setters — see `batch`. */
     api.apply = (fn, fit, reheat) => { batch(typeof fn === 'function' ? fn : () => {}, fit, reheat); };
-    api.setHighlight = id => {
+    api.setHighlight = (id, edgeId = null) => {
       hilite = id == null ? null : id;
       hoverSet = id == null ? null : new Set([id].concat(adj[id] || []));
+      selectedLinkId = edgeId == null ? null : String(edgeId);
       invalidate();
     };
     api.setScope = patch => {

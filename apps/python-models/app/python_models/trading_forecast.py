@@ -761,7 +761,8 @@ async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = No
         slot_scope=dict(slot=forecast_slot(component,operation,offset),symbol=symbol,timeframe=timeframe,horizon=h,end=end)
         if result['status']=='complete':
             forecast_id=str(uuid4())
-            result.update(kind='workbench',marketData=dict(symbol=symbol,timeframe=timeframe,feed='iex',adjustment='raw'))
+            result.update(kind='workbench')
+            result.setdefault('marketData',dict(symbol=symbol.strip().upper(),timeframe=timeframe,feed='iex',adjustment='raw'))
             saved={**result,'forecastId':forecast_id}
             status=retain_slot(projectId,deckId,_callerCardId,workbenchRunId,**slot_scope,result=saved,insert_forecast=True)
             if status=='saved':

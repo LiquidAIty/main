@@ -51,6 +51,7 @@ export type HermesProfileView = {
   applicationConnectionConfigured: boolean;
   cardScript: Record<string, unknown> | null;
   enabledPlugins: string[];
+  disabledPlugins: string[];
   webSearchBackend: string;
   webExtractBackend: string;
   taskMode: string;
@@ -92,6 +93,7 @@ type ProfileConfig = {
   };
   plugins?: {
     enabled?: unknown;
+    disabled?: unknown;
     entries?: {
       liquidaity?: {
         mcp_allowlist?: unknown;
@@ -189,6 +191,7 @@ function projectProfile(
     applicationConnectionConfigured: application?.transport === 'http' && Boolean(application.url),
     cardScript: cardScript && Object.keys(cardScript).length ? cardScript : null,
     enabledPlugins: strings(config.plugins?.enabled),
+    disabledPlugins: strings(config.plugins?.disabled),
     webSearchBackend: typeof config.web?.search_backend === 'string'
       ? config.web.search_backend
       : '',
@@ -315,6 +318,9 @@ export async function configureHermesProfile(input: {
   } | null;
 }): Promise<HermesProfileView> {
   const before = await loadHermesProfile(input.profile);
+  if (before.disabledPlugins.includes('liquidaity')) {
+    throw new Error('Hermes explicitly disables the LiquidAIty plugin for this profile.');
+  }
   // Saved grants do not create a transport or issue credentials. Hermes owns
   // the shared connection authentication; saves only update its tool selections.
   const updateApplicationTools = input.applicationTools !== undefined
@@ -482,7 +488,7 @@ export async function configureHermesProfile(input: {
   if (canonicalJson(after.memory) !== canonicalJson(before.memory)) {
     throw new Error('Hermes Card memory settings changed during save.');
   }
-  if (!after.enabledPlugins.includes('liquidaity')) {
+  if (!after.enabledPlugins.includes('liquidaity') || after.disabledPlugins.includes('liquidaity')) {
     throw new Error('Hermes LiquidAIty plugin enablement readback mismatch.');
   }
   if (

@@ -143,6 +143,65 @@ def with_preorigin_baseline(rows, classes=None, observations=None):
     return rated
 
 
+def qualify_workbench_forecasts(forecasts, setup, available_at):
+    """Score completed model-only Workbench replays using the existing directional backtest rule."""
+    from app.python_models.directional_count import _band, _native_vote, return_vote
+    from app.python_models.forecast_components import COMPONENTS, directional_adapter, forecast_recipe
+
+    reports = []
+    for component in sorted({row['component'] for row in forecasts}):
+        if component not in COMPONENTS:
+            continue
+        spec = COMPONENTS[component]
+        adapter = directional_adapter(spec)
+        if not adapter:
+            continue
+        group = [row for row in forecasts if row['component'] == component]
+        current = group[0]
+        symbol, timeframe, horizon = (current[field] for field in ('symbol', 'timeframe', 'horizon'))
+        recipe = forecast_recipe(spec, timeframe)
+        market = dict(symbol=symbol, timeframe=timeframe, feed='iex', adjustment='raw')
+        cases = []
+        for row in group:
+            try:
+                origin = _timestamp(row['cutoff'])
+                actual, targets = row['actual'], row['targets']
+                if (row['modelRecipe'] != recipe or row['marketData'] != market
+                        or row['evidenceMode'] != 'reconstructed' or row['horizon'] != horizon
+                        or len(actual) != horizon or not all(_valid_bar(bar) for bar in actual)
+                        or [_timestamp(bar['timestamp']) for bar in actual] != [_timestamp(t) for t in targets]
+                        or [_timestamp(bar['availableAfter']) for bar in actual] != [_timestamp(t) for t in row['targetAvailability']]
+                        or _timestamp(actual[-1]['availableAfter']) > _timestamp(available_at)):
+                    continue
+                predicted, _, _ = _native_vote(setup, row, spec, origin, horizon)
+                band = _band(setup, row, origin, horizon)
+                if predicted is None or band is None:
+                    continue
+                move = math.log(actual[-1]['close'] / row['origin']['close'])
+                cases.append(dict(cutoff=row['cutoff'], targetEnd=actual[-1]['availableAfter'],
+                    actual=return_vote(move,band), prediction=predicted, forecastId=row['forecastId']))
+            except (ValueError, KeyError, TypeError, IndexError, OverflowError):
+                continue
+        # Reuse pre-origin outcomes and label them with the same band as the evaluated forecast.
+        archive = []
+        try:
+            snapshot = read(STUDY / 'data' / f'{symbol}-{timeframe}.json')
+            if snapshot['snapshot']['feed'] == market['feed']:
+                archive = market_outcomes(symbol, timeframe, horizon)
+        except (OSError, ValueError, KeyError):
+            pass
+        if (fixed := setup.fixedLogReturnBand) is not None:
+            archive = [{**row, 'labels':{'thresholdDirection':return_vote(math.log(row['terminalClose']/row['originClose']),fixed)}}
+                       for row in archive]
+        rated = outcome_baseline(cases, 'thresholdDirection', archive, (-1, 0, 1))
+        report = qualify_primitive('DIRECTION', rated, len(group))
+        reports.append(dict(report, component=component, symbol=symbol, timeframe=timeframe, horizon=horizon,
+                     marketData=market, modelRecipe=recipe, interpretation=adapter, fixedLogReturnBand=setup.fixedLogReturnBand,
+                     availableAt=available_at, latestLabelAt=max((r['targetEnd'] for r in rated), key=_timestamp, default=None),
+                     sourceForecastIds=[r['forecastId'] for r in rated]))
+    return reports
+
+
 def barrier_class(bars, lower, upper):
     for bar in bars:
         if bar['open'] <= lower:

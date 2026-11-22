@@ -4,7 +4,7 @@
 from dataclasses import dataclass, field
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
-from app.python_models.indicator_bot_rules import RuleGroup, StrategyRules, TEMPLATES, evaluate
+from app.python_models.indicator_bot_rules import RuleGroup, SignedCountCondition, StrategyRules, TEMPLATES, evaluate
 
 
 class BotSettings(BaseModel):
@@ -26,12 +26,47 @@ class BotSettings(BaseModel):
 class ForecastContext:
     results: dict = field(default_factory=dict)
     required: tuple[str,...] = ()
+    signed_condition: SignedCountCondition | None = None
+
+    def compare_count(self, rule):
+        count = self.results['count']['normalized']
+        score = count['signedCount']
+        if score is None:
+            count['reason'] = ('Count unavailable; ordinary strategy rules apply.' if rule.onUnavailable == 'bypass'
+                               else 'Count unavailable.')
+            return None
+        if (count['admittedVotes'] < rule.minimumAdmitted or count['qualifiedVotes'] < rule.minimumQualified):
+            count['reason'] = 'Required Count coverage was not met.'
+            return False
+        allowed = {'gt': score > rule.threshold, 'lt': score < rule.threshold, 'eq': score == rule.threshold}[rule.comparison]
+        if not allowed:
+            count['reason'] = 'Signed Count comparison was not met.'
+        return allowed
 
     def entry(self, direction='BUY'):
+        if rule := self.signed_condition:
+            allowed = self.compare_count(rule)
+            return (rule.onUnavailable == 'bypass', ['count']) if allowed is None else (allowed, [])
         missing=[key for key in self.required if self.results.get(key,{}).get('status')!='complete'
                  or self.results[key].get('normalized',{}).get('direction') not in ('BUY','SELL','NO_TRADE')]
         if missing: return False,missing
         return all(self.results[key]['normalized']['direction']==direction for key in self.required),[]
+
+
+def evaluate_held_rsi(position, bars, count):
+    """Read the RSI template's ordinary exit and the Count at a broker position's completed bar."""
+    from app.python_models.trading_forecast import _timestamp
+
+    reading = {key:count.get(key) for key in ('symbol','timeframe','horizon','cutoff','signedCount','asOf')}
+    reading['forecastIds'] = [row['forecastId'] for row in count['votes'] if row['admitted']]
+    result = dict(position=position, count=reading)
+    if (not bars or count['timeframe'] != '1Day'
+            or _timestamp(bars[-1]['availableAfter']) != _timestamp(count['cutoff'])):
+        return {**result, 'status':'cutoff_unavailable'}
+    strategy = StrategyRules.model_validate(TEMPLATES['rsi_mean_reversion']['template'])
+    (exit_matched,), indicators = evaluate((strategy.exit,), bars, 3.0)
+    return {**result, 'status':'available', 'action':'EXIT_CONDITION' if exit_matched else 'HOLD',
+            'indicators':indicators, 'brokerOrdersSubmitted':False}
 
 
 def true_range_average(prefix, length):
@@ -172,6 +207,16 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace):
             row['action']='HOLD' if held else 'WAIT'
             row['stop']=float(self.stop_order.stop_price) if held and self.stop_order and self.stop_order.is_active() else None
             row['positionDirection']='long' if held>0 else 'short' if held<0 else 'flat'
+            count_context = None
+            if held and rules and context_at and (rules.positionCount or isinstance(rules.forecast, SignedCountCondition)):
+                count_context = context_at(cutoff)
+                count = count_context.results['count']['normalized']
+                if rules.positionCount:
+                    close_by_count = count_context.compare_count(rules.positionCount)
+                    row['countExitMatched'] = close_by_count
+                    if close_by_count is True:
+                        self.exit_requested = True
+                row['positionCount'] = dict(count)
             if self.close_order and self.close_order.is_active():
                 return
             if held and (exit or (held>0 and signal['exit'])):
@@ -217,7 +262,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace):
             if cap<=0:
                 return
             row['eligibleAction']=action
-            context=context_at(cutoff) if context_at else ForecastContext()
+            context=count_context or (context_at(cutoff) if context_at else ForecastContext())
             allowed,missing=context.entry('BUY' if long else 'SELL')
             row.update(entryPermitted=allowed, missing=missing, consumed=[key for key in context.required if key not in missing],
                        forecasts={key:value.get('normalized',{}) for key,value in context.results.items()})

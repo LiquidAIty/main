@@ -436,7 +436,7 @@ def _opt_int(value: Any, default: Optional[int] = None) -> Optional[int]:
 _TASK_FIELDS = tuple(
     "id title body assignee status tenant priority workspace_kind workspace_path created_by "
     "created_at started_at completed_at result current_run_id model_override "
-    "provider_override completion_contract last_failure_error".split())
+    "provider_override completion_contract last_failure_error session_id workflow_template_id".split())
 _TASK_SUMMARY_FIELDS = tuple(
     "id title assignee status priority tenant workspace_kind workspace_path project_id created_by "
     "created_at started_at completed_at current_run_id model_override provider_override".split())
@@ -680,7 +680,7 @@ def inject_new_comments_from_env(agent: Any) -> bool:
 
 @_kanban_handler("kanban_show")
 def _handle_show(args: dict, **kw) -> str:
-    """Full task state: row, parents, children, comments, runs, last 50 events."""
+    """Read the requested task evidence, with the existing full state as the default."""
     tid = _default_task_id(args.get("task_id"))
     if not tid:
         # No dispatcher task in scope and no explicit id: the caller asked "what
@@ -695,8 +695,50 @@ def _handle_show(args: dict, **kw) -> str:
         })
     with _board(args.get("board")) as (kb, conn):
         task = _existing_task(kb, conn, tid)
+        view = args.get("view") or "full"
+        _check(view in ("full", "body", "summary", "comment"), "view must be full, body, summary, or comment")
+        offset = args.get("offset", 0)
+        length = args.get("length")
+        _check(type(offset) is int and offset >= 0 and (length is None or type(length) is int and length > 0),
+               "offset must be nonnegative and length positive")
+        _check(view != "full" or offset == 0 and length is None, "Select a compact view for a text range")
+
+        def bounded(record, field, text_range):
+            if (offset == 0 and length is None) or not isinstance(record[field], str):
+                return
+            original = record[field]
+            end = min(len(original), offset + length) if length is not None else len(original)
+            record[field] = original[offset:end]
+            text_range["range"] = {"offset": offset, "total": len(original),
+                                   "next_offset": end if end < len(original) else None}
+
+        task_identity = ("id", "title", "status", "assignee")
+        if view == "body":
+            result = {"task": _fields(task, (*task_identity, "body"))}
+            bounded(result["task"], "body", result)
+            return json.dumps(result)
+        if view == "summary":
+            result = {
+                "task": _fields(task, task_identity),
+                "summary": kb.latest_summary(conn, tid),
+                "parents": kb.parent_ids(conn, tid),
+                "children": kb.child_ids(conn, tid),
+            }
+            bounded(result, "summary", result)
+            return json.dumps(result)
+        if view == "comment":
+            comment_id = args.get("comment_id")
+            _check(type(comment_id) is int and comment_id > 0, "view=comment requires a positive comment_id")
+            comment = next((entry for entry in kb.list_comments(conn, tid) if entry.id == comment_id), None)
+            _check(comment is not None, "comment not found on this task")
+            result = {"task_id": tid, "comment": _fields(comment, ("id", *_COMMENT_FIELDS))}
+            bounded(result["comment"], "body", result)
+            return json.dumps(result)
+        events = kb.list_events(conn, tid)
+        created = next((event for event in events if event.kind == "created"), None)
         return json.dumps({
             "task": _fields(task, _TASK_FIELDS),
+            "creation": {"creator_task_id": (created.payload or {}).get("creator_task_id")} if created else None,
             "parents": kb.parent_ids(conn, tid),
             # Non-terminal parents; on a running card this means the dependency
             # gate is not holding it and kanban_complete will refuse.
@@ -705,7 +747,7 @@ def _handle_show(args: dict, **kw) -> str:
             "children": kb.child_ids(conn, tid),
             "comments": [_fields(c, _COMMENT_FIELDS) for c in kb.list_comments(conn, tid)],
             # Capped; full log via CLI.
-            "events": [_fields(e, _EVENT_FIELDS) for e in kb.list_events(conn, tid)[-50:]],
+            "events": [_fields(e, _EVENT_FIELDS) for e in events[-50:]],
             "runs": [_fields(r, _RUN_FIELDS) for r in kb.list_runs(conn, tid)],
             # Same string build_worker_context hands the dispatcher at spawn time.
             "worker_context": kb.build_worker_context(conn, tid)})

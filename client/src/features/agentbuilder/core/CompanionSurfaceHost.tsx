@@ -46,7 +46,7 @@ export default function CompanionSurfaceHost({
           }}
         >
           {workspaceView === 'knowledge' && knowledgeSurface}
-          {(workspaceView === 'trading' || workspaceView === 'quant') && tradingSurface}
+          {(workspaceView === 'trading' || workspaceView === 'quant' || workspaceView === 'designer') && tradingSurface}
           {workspaceView === 'worldview' && worldviewSurface}
         </div>
       </div>

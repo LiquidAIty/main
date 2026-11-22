@@ -352,7 +352,10 @@ def keenable_extract_keyless(urls: list[str]) -> list[dict[str, Any]]:
             if is_origin_http_error(str(exc)):  # the target's answer, relayed by Keenable
                 return _page_error(url, str(exc))
             raise
-        return _page(data.get("url") or url, data.get("title") or "", data.get("content") or "", source_url=url)
+        page = _page(data.get("url") or url, data.get("title") or "", data.get("content") or "", source_url=url)
+        if data.get("truncated") is True:
+            page["metadata"]["source_truncated"] = True
+        return page
 
     return _per_url(urls, _fetch, "keenable")
 

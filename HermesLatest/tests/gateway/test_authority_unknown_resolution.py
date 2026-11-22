@@ -9,6 +9,7 @@ import pytest
 from gateway.config import GatewayConfig, Platform
 from gateway.session import SessionSource, SessionStore
 from gateway.session_authority import LiveSession, initialize_session_authority
+from gateway.session_bot_state import bot_chat_state
 from gateway.session_contract import SessionRef, Submission
 from gateway.session_controls import AuthorityConnection
 from persistence.core.errors import AuthorityRefusal
@@ -69,6 +70,7 @@ async def test_resolve_unknown_releases_the_paused_follower_exactly_once(tmp_pat
     try:
         resumed = (await viewer.dispatch({'id': 1, 'method': 'session.resume', 'params': {'session_id': 's'}}))['result']
         assert [r['status'] for r in resumed['pending']] == ['unknown', 'queued']
+        assert bot_chat_state(authority, 's') == 'paused'
         # The follower stays paused behind the unknown head; nothing runs on its own. Only a drain
         # runs a turn, so once no drain is live (none scheduled, or it paused) none can run later.
         live = authority.sessions['s']
@@ -84,6 +86,7 @@ async def test_resolve_unknown_releases_the_paused_follower_exactly_once(tmp_pat
         statuses = {r.admission_id: (r.status, r.outcome) for r in
                     authority.persistence.admissions.list(session_id='s', pending_only=False)}
         assert statuses[follower.admission_id] == ('terminal', 'completed')
+        assert bot_chat_state(authority, 's') == 'idle'
         # The viewer learns about the release through the ordinary pending fanout.
         infos = []
         while not infos or infos[-1]['params']['type'] != 'message.complete':

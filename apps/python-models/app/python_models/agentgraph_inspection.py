@@ -93,6 +93,9 @@ def _base_age_run_projection(
                 str(properties.get("preparationError") or "") or None
             ),
             "hermesRootId": str(properties.get("hermesRootId") or "") or None,
+            **{key: str(properties[key]) for key in ("hermesTaskId", "hermesDeliveryId", "hermesTargetSessionId",
+                                                    "acceptedAtSource", "finishedAtSource")
+               if properties.get(key)},
             "hermesRunId": str(properties.get("hermesRunId") or "") or None,
             "cardId": str(row.get("card_id") or ""),
             "assignedFromCardIds": [],

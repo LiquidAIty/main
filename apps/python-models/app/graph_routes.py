@@ -7,6 +7,8 @@
 # Relationship: This file mounts the established Python-rails graph read and settlement routes without combining graph writers.
 # Entity: ThinkGraph
 # Relationship: This file exposes Engraphis projection, neighborhood, operation, completed-pair preparation, and completed-pair settlement routes.
+# Entity: AgentGraph
+# Relationship: Accepts authenticated Hermes handoff observations for the existing AgentGraph projection.
 # Entity: KnowGraph
 # Relationship: This file exposes Graphiti reads and bounded Jev fact classification while Graphiti remains writer.
 # Entity: CodeGraph
@@ -14,11 +16,29 @@
 # Entity: Jev Decisions
 # Relationship: This file exposes shared relationship-vocabulary operations and returns explicit unavailable decisions without a success-shaped fallback.
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 from typing import Any
 
 graph_settlement_router = APIRouter()
 graph_read_router = APIRouter()
+
+
+@graph_settlement_router.post("/agentgraph/hermes-observation")
+async def hermes_observation(payload: dict[str, Any],
+                             secret: str = Header(default="", alias="X-LiquidAIty-Internal-MCP-Secret")):
+    import asyncio
+    import secrets
+    from app.mcp_auth import INTERNAL_MCP_SECRET
+    from app.python_models.agentgraph_observations import observe_bot_delivery, observe_kanban_completion
+    from app.python_models.saved_card_contract import CardDomainError
+
+    if len(INTERNAL_MCP_SECRET) < 32 or not secrets.compare_digest(secret.encode(), INTERNAL_MCP_SECRET.encode()):
+        raise HTTPException(status_code=403, detail="hermes_observation_unauthorized")
+    try:
+        observe = observe_kanban_completion if payload.get("kind") == "kanban" else observe_bot_delivery
+        return await asyncio.to_thread(observe, payload)
+    except CardDomainError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
 
 
 @graph_settlement_router.post("/knowgraph/jev/classify")

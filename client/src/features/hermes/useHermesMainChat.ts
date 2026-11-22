@@ -625,25 +625,31 @@ export default function useHermesMainChat(
       }
       if (!current()) return false;
 
-      let checking = false;
+      let checking: Promise<void> | null = null;
       let checkAgain = false;
       let executionGeneration: number | null = null;
+      let connectionGeneration = 0;
+      const disconnected = target.title + ': Hermes disconnected. Waiting to confirm the original message.';
+      const clearDisconnect = (message: string | null) => message === disconnected ? null : message;
       const checkReceipt = async (): Promise<void> => {
         if (!current() || !admission) return;
-        if (checking) { checkAgain = true; return; }
-        checking = true;
-        try {
-          const receipt = await recipient.request<PromptReceiptResult>('prompt.receipt', {
-            session_id: sessionId, admission_id: admission.admission_id, include_result: true,
-          });
-          if (!current()) return;
-          if (receipt.admission_id !== admission.admission_id || receipt.ref.session_id !== sessionId) {
+        if (checking) { checkAgain = true; return checking; }
+        const admissionId = admission.admission_id;
+        const receiptGeneration = connectionGeneration;
+        checking = recipient.request<PromptReceiptResult>('prompt.receipt', {
+          session_id: sessionId, admission_id: admissionId, include_result: true,
+        }).then((receipt) => {
+          if (!current() || receiptGeneration !== connectionGeneration) return;
+          if (receipt.admission_id !== admissionId || receipt.ref.session_id !== sessionId) {
             throw new Error('Hermes returned a receipt for a different message.');
           }
           executionGeneration = receipt.status === 'started' ? receipt.execution_generation : null;
-          if (receipt.status === 'queued' || receipt.status === 'started') return;
+          if (receipt.status === 'queued' || receipt.status === 'started') {
+            setError(clearDisconnect);
+            return;
+          }
           if (receipt.status === 'terminal' && receipt.outcome === 'completed') {
-            setError((message) => message === 'A direct message is still in progress.' ? null : message);
+            setError((message) => message === 'A direct message is still in progress.' ? null : clearDisconnect(message));
             const finalText = text(objectRecord(receipt.result).final_response);
             if (finalText.trim() && !isSilentReply(finalText)) {
               setDirectExchanges((view) => view.map((exchange) => exchange.submissionId === submissionId
@@ -659,17 +665,18 @@ export default function useHermesMainChat(
             setError(target.title + ': ' + outcome);
           }
           active.dispose();
-        } catch (cause) {
-          if (!current() || recipient.connectionState !== 'open') return;
+        }).catch((cause) => {
+          if (!current() || receiptGeneration !== connectionGeneration || recipient.connectionState !== 'open') return;
           setError(target.title + ': could not confirm the reply. ' + (cause instanceof Error ? cause.message : ''));
           active.dispose();
-        } finally {
-          checking = false;
+        }).finally(() => {
+          checking = null;
           if (checkAgain) {
             checkAgain = false;
             void checkReceipt();
           }
-        }
+        });
+        return checking;
       };
       const belongs = (event: GatewayEvent) => current() && Boolean(admission)
         && event.session_id === sessionId && event.admission_id === admission?.admission_id;
@@ -703,15 +710,31 @@ export default function useHermesMainChat(
       }));
       let needsReattach = false;
       unsubscribers.push(recipient.onState((state) => {
-        if (state !== 'open') { needsReattach = true; return; }
+        if (state !== 'open') {
+          needsReattach = true;
+          connectionGeneration++;
+          executionGeneration = null;
+          if (current() && admission && (state === 'closed' || state === 'error')) setError(disconnected);
+          return;
+        }
         if (!needsReattach || !current()) return;
         needsReattach = false;
-        void recipient.request<SessionResumeResult & Pick<CanonicalSnapshot, 'subscription_id'>>('session.resume', {
-          session_id: sessionId, profile: target.profile, source: 'gui', omit_messages: true,
-        }).then((opened) => {
-          if (!current()) return;
+        const reattachGeneration = connectionGeneration;
+        void checkReceipt().then(async () => {
+          if (!current() || connectionGeneration !== reattachGeneration) return;
+          const opened = await recipient.request<SessionResumeResult & Pick<CanonicalSnapshot, 'subscription_id'>>('session.resume', {
+            session_id: sessionId, profile: target.profile, source: 'gui', omit_messages: true,
+          });
+          if (!current() || connectionGeneration !== reattachGeneration) {
+            if (opened.subscription_id && recipient.connectionState === 'open') {
+              void recipient.request('session.detach', {
+                session_id: opened.session_id, subscription_id: opened.subscription_id,
+              }).catch(() => undefined);
+            }
+            return;
+          }
           attachment = opened;
-          return checkReceipt();
+          await checkReceipt();
         }).catch(() => { if (current()) void checkReceipt(); });
       }));
 
@@ -728,8 +751,14 @@ export default function useHermesMainChat(
       }
       executionGeneration = admission.execution_generation;
       const admissionId = admission.admission_id;
-      active.stop = () => recipient.request('prompt.cancel', { session_id: sessionId, admission_id: admissionId })
-        .then(() => checkReceipt());
+      active.stop = async () => {
+        if (recipient.connectionState !== 'open') {
+          setError(disconnected);
+          return;
+        }
+        await recipient.request('prompt.cancel', { session_id: sessionId, admission_id: admissionId });
+        await checkReceipt();
+      };
       showRequest();
       void checkReceipt();
       return true;

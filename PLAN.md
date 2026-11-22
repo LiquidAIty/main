@@ -89,7 +89,8 @@ task/dependency runtime.
 
 - Team is a protected wildcard. Main may call it directly when no saved specialist matches. Its root
   auto-decomposes into same-profile depth-one workers and returns to the same root for synthesis.
-- Magnetic receives an exact Builder-authored PromptSpec from Main. Its root is restricted to the exact
+- Magnetic receives a reviewed Builder-authored mission from Main, which may edit its prose while
+  keeping the exact IDs and provenance of relevant Project records. Its root is restricted to the exact
   saved blue roster. Dependencies block the same root until worker work is ready, then that root
   synthesizes.
 - Magnetic may assign a blue child to Team. Team then owns its own AutoTeam boundary.

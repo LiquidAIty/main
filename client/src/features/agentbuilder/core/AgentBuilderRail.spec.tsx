@@ -10,7 +10,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SOLARPUNK_PALETTE } from '../../../components/graph/graphVisualTokens';
 import AgentBuilderRail from './AgentBuilderRail';
-import { BuilderRailMoonOrb } from './BuilderRailMoonOrb';
+import { BuilderRailMoonOrb, synodicPhaseFromDate } from './BuilderRailMoonOrb';
+import { nightHemisphere, worldViewMoonPhase } from './BuilderRailWorldView';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -156,6 +157,53 @@ describe('AgentBuilderRail product destinations', () => {
     expect(`${wrapper.style.boxShadow}${orb.innerHTML}`).not.toMatch(
       /rgba\(125,\s*105,\s*180|#7d69b4/i,
     );
+  });
+
+  it('renders one bundled sidebar SVG per lunar sample at the existing size and wraps the cycle', () => {
+    const worldViewTime = new Date('2026-11-22T08:00:00Z');
+    const railAt = (phase01: number) => <AgentBuilderRail {...baseProps}
+      visibleRailItems={{ ...baseVisibility, showWorldview: true }}
+      moonOrb={<BuilderRailMoonOrb phase01={phase01} worldViewTime={worldViewTime} />} />;
+    const host = render(railAt(0));
+    const artwork = () => host.querySelector('[data-testid="rail-worldview-button"] img') as HTMLImageElement;
+    const checkFrame = (day: number) => {
+      const stem = `mooncycler-day-${String(day).padStart(2, '0')}`;
+      expect(artwork().getAttribute('src')).toMatch(new RegExp(`${stem}(?:-[\\w-]+)?\\.svg`));
+    };
+    const newMoonMs = Date.parse('2000-01-06T18:14:37Z');
+    for (let sample = 0; sample < 28; sample++) {
+      const date = new Date(newMoonMs + (sample / 28) * 29.530588861 * 86400000);
+      act(() => mountedRoot?.render(railAt(synodicPhaseFromDate(date))));
+      checkFrame(sample + 1);
+      expect(host.querySelectorAll('[data-testid="rail-worldview-button"] img')).toHaveLength(1);
+      expect(artwork().width).toBe(28);
+      expect(artwork().height).toBe(28);
+      expect(artwork().draggable).toBe(false);
+    }
+    for (const phase of [0, 1, -1, 0.99]) {
+      act(() => mountedRoot?.render(railAt(phase)));
+      checkFrame(1);
+    }
+    expect(artwork().alt).toBe('Moon phase 0% illuminated (approximate)');
+    expect(host.querySelector('[data-testid="rail-worldview-button"] canvas')).not.toBeNull();
+    act(() => mountedRoot?.render(railAt(0.5)));
+    checkFrame(15);
+    expect(artwork().alt).toBe('Moon phase 100% illuminated (approximate)');
+    expect(host.querySelector('[data-testid="rail-worldview-button"] canvas')).toBeNull();
+  });
+
+  it('follows the November 2026 Moon phase and turns the night hemisphere with UTC', () => {
+    const observedAt = new Date('2026-11-22T08:00:00Z');
+    const phase = worldViewMoonPhase(observedAt);
+    const illumination = (1 - Math.cos(2 * Math.PI * phase)) * 50;
+    // NASA SVS 5587 lists 92.62% at this hour. The rail uses a compact approximation.
+    expect(Math.abs(illumination - 92.62)).toBeLessThan(.25);
+    const fullAt = new Date('2026-11-24T14:53:00Z');
+    expect(worldViewMoonPhase(fullAt)).toBeCloseTo(.5, 3);
+    const midnightView = nightHemisphere(observedAt);
+    const oppositeView = nightHemisphere(new Date('2026-11-22T20:00:00Z'));
+    expect(midnightView.latitude).toBeGreaterThan(0);
+    expect((midnightView.longitude - oppositeView.longitude) * 180 / Math.PI).toBeCloseTo(180, 1);
   });
 
   it('shows the graph launcher with the stable rail treatment', () => {

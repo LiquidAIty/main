@@ -7,6 +7,7 @@ import { useCallback, useMemo } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 
 import type { CardEditorConfig } from '../../../components/CardEditor';
+import { cardRailWorkspace } from '../rail/railVisibility';
 import type {
   DeckDocument,
 } from '../../../types/agentgraph';
@@ -207,10 +208,23 @@ export default function useAgentBuilderCardEditor({
     [recordDeckWriteReason, setDeck],
   );
 
+  const handleWorkspaceEnabledChange = useCallback((enabled: boolean) => {
+    if (!selectedCard || !cardRailWorkspace(selectedCard)) return;
+    recordDeckWriteReason('card-workspace-visibility');
+    setDeck(current => ({
+      ...current,
+      version: current.version + 1,
+      nodes: current.nodes.map(card => card.id === selectedCard.id
+        ? { ...card, workspaceEnabled: enabled ? undefined : false }
+        : card),
+    }));
+  }, [recordDeckWriteReason, selectedCard, setDeck]);
+
   return {
     handleRenameSelectedCard,
     handleSaveCardConfiguration,
     handleSaveSelectedCardConfig,
+    handleWorkspaceEnabledChange,
     selectedCard,
     selectedCardConfig,
   };

@@ -1,14 +1,19 @@
 /**
  * Entity: Agent Builder
- * Relationship: This file computes the current synodic phase and renders Agent Builder's accessible lunar rail affordance with a geometry-derived terminator.
+ * Relationship: This file layers the WorldView rail's phase art over the night hemisphere and computes the geometry-derived Card mark.
  */
 
 import React from 'react';
 import { SOLARPUNK_PALETTE } from '../../../components/graph/graphVisualTokens';
+import { NightHemisphereEarth } from './BuilderRailWorldView';
 
 const SYNODIC_MONTH_DAYS = 29.530588861;
 /** Reference Julian Date of a known new moon (2000-01-06 18:14 UTC ≈ JD 2451550.09765). */
 const REF_NEW_MOON_JD = 2451550.09765;
+const PHASE_ART_COUNT = 28;
+const phaseArt = import.meta.glob<string>('./assets/mooncycler/mooncycler-day-*.svg', {
+  eager: true, import: 'default', query: '?url&no-inline',
+});
 
 function julianDateUtc(d: Date): number {
   return d.getTime() / 86400000 + 2440587.5;
@@ -60,6 +65,7 @@ function separationTFromOverlapFraction(targetOverlap: number): number {
 type BuilderRailMoonOrbProps = {
   /** Synodic phase in [0,1); values outside are wrapped. */
   phase01: number;
+  worldViewTime?: Date;
 };
 
 /**
@@ -69,6 +75,7 @@ type BuilderRailMoonOrbProps = {
  */
 export function BuilderRailMoonOrb({
   phase01,
+  worldViewTime,
 }: BuilderRailMoonOrbProps): React.ReactElement {
   const uid = React.useId().replace(/:/g, '');
   const diskClipId = `moon-disk-${uid}`;
@@ -79,6 +86,21 @@ export function BuilderRailMoonOrb({
 
   const p = ((phase01 % 1) + 1) % 1;
   const illumination = moonIllumination(p);
+  const label = `Moon phase ${Math.round(illumination * 100)}% illuminated`;
+  if (worldViewTime) {
+    const frameIndex = Math.round(p * PHASE_ART_COUNT) % PHASE_ART_COUNT;
+    const day = 1 + frameIndex;
+    const asset = `./assets/mooncycler/mooncycler-day-${String(day).padStart(2, '0')}.svg`;
+    const earthFraction = 1 - moonIllumination(frameIndex / PHASE_ART_COUNT);
+    const landVisibility = Math.min(1, Math.max(0, (earthFraction - .20) / .18));
+    // The sphere and rim span about 100 of 128 units. Keep the visible disc at 28 px.
+    return <span style={{ position: 'relative', display: 'block', width: 28, height: 28 }}>
+      {frameIndex !== PHASE_ART_COUNT / 2 && <NightHemisphereEarth at={worldViewTime} landVisibility={landVisibility} />}
+      <img src={phaseArt[asset]} alt={`${label} (approximate)`} width={28} height={28} draggable={false}
+        style={{ position: 'absolute', inset: 0, transform: 'scale(1.28)' }} />
+    </span>;
+  }
+
   const targetOverlap = 1 - illumination;
   const t = separationTFromOverlapFraction(targetOverlap);
 
@@ -98,7 +120,7 @@ export function BuilderRailMoonOrb({
       height={28}
       viewBox="0 0 28 28"
       role="img"
-      aria-label={`Moon phase ${Math.round(illumination * 100)}% illuminated`}
+      aria-label={label}
     >
       <defs>
         <radialGradient id={baseGradId} cx="38%" cy="35%" r="72%">

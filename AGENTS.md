@@ -147,7 +147,7 @@ or silently change their write policy.
 ### APPROVED TARGET
 
 - Repo-owned Hermes Main, Builder, and graph helpers complete live proof without another runtime or fallback.
-- Main submits an exact user-approved Builder PromptSpec to the saved Magnetic Card through
+- Main delivers Builder's exact PromptSpec for a user-authorized mission to the saved Magnetic Card through
   `message_agent`; the Card's official plugin tool admits one Hermes taskgraph root, and Hermes performs
   task/dependency execution and final synthesis through the exact blue-connected Card roster.
 - Real provider graph reads, Context Selections, handoffs, consumption, traversal, and writes drive the
@@ -520,8 +520,9 @@ Canvas placement, and blue `magentic_option` topology remain LiquidAIty authorit
 also an ordinary Bot target; blue additionally supplies the exact Magnetic assignment ceiling. Titles,
 prompts, installed profiles and global discovery never add workers.
 
-Main calls Magnetic only with an exact user-approved PromptSpec authored by Builder after Builder reads
-relevant ThinkGraph and KnowGraph context and CodeGraph when repository structure matters. The ordinary
+For a user-authorized mission, Main delivers the exact PromptSpec authored by Builder after Builder reads
+relevant ThinkGraph and KnowGraph context and CodeGraph when repository structure matters. Builder's
+preparation does not require another approval or determine Magnetic's specialist assignments. The ordinary
 Magnetic Bot turn calls the categorized `taskgraph_start` plugin tool exactly once. That tool submits one
 bounded root mission to Hermes's existing SQLite task/dependency runtime. The saved Mag One profile
 decomposes the mission, assigns work only to the

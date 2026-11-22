@@ -105,6 +105,8 @@ export type AgentCardInstance = {
   id: string;
   /** Saved Card availability. */
   enabled?: boolean;
+  /** Project presentation preference for the workspace assigned to this Card. */
+  workspaceEnabled?: boolean;
   /** Current server-owned immutable revision identity returned with a loaded deck. */
   _cardRevisionId?: string;
   _cardRevision?: number;

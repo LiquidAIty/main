@@ -227,6 +227,10 @@ def invert_terms(original: TradeProposal, alternative: TradeProposal | None = No
                            ["Compare both positions using their actual costs and capital requirements; they are not guaranteed complements."]}
 
 
+def option_intrinsic(right: str, strike: float, underlying_price: float) -> float:
+    return max(0, underlying_price - strike if right == "call" else strike - underlying_price)
+
+
 def payoff(proposal: TradeProposal, underlying_price: float) -> dict:
     """Explicit hypothetical expiry/horizon scenario, never realized portfolio P&L."""
     from math import isfinite
@@ -242,7 +246,7 @@ def payoff(proposal: TradeProposal, underlying_price: float) -> dict:
     units = proposal.quantity * (proposal.option.multiplier if proposal.option else 1)
     exit_price = underlying_price
     if proposal.option:
-        exit_price = max(0, (underlying_price - proposal.option.strike) * (1 if proposal.option.right == "call" else -1))
+        exit_price = option_intrinsic(proposal.option.right, proposal.option.strike, underlying_price)
     gross = (exit_price - entry) * units * (1 if proposal.side == "long" else -1)
     fee = terms["cost_assumption"]
     return {"kind": "SHADOW", "basis": "option_expiration" if proposal.option else "underlying_horizon",

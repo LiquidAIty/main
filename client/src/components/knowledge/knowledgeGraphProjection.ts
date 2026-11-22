@@ -14,7 +14,7 @@
  * Relationship: This file attaches declared Code categories to matching overview Entities and reveals their separate CBM File identities only in an expanded code view.
  */
 
-import { GRAPH_THEME, SOLARPUNK_PALETTE } from '../graph/graphVisualTokens';
+import { GRAPH_THEME } from '../graph/graphVisualTokens';
 import {
   isCanonicalEntityDirectory,
   readCanonicalEntityProviderPointers,
@@ -31,10 +31,10 @@ export type GraphLayerVisibility = Record<GraphVisualLayer, boolean>;
 export const DEFAULT_GRAPH_LAYER_VISIBILITY: GraphLayerVisibility = Object.freeze({
   thinkgraph: true,
   knowgraph: true,
-  codegraph: true,
+  codegraph: false,
 });
 
-export const CODE_GRAPH_LAYER_COLOR = '#8d61ff';
+export const CODE_GRAPH_LAYER_COLOR = '#63C99A';
 
 export type GraphSurfaceAuthority = GraphAuthority | 'joined' | 'codegraph';
 
@@ -54,10 +54,10 @@ export type SolarpunkColors = {
 };
 
 export const DEFAULT_SOLARPUNK_COLORS: SolarpunkColors = {
-  think: SOLARPUNK_PALETTE.sea,
-  know: SOLARPUNK_PALETTE.sun,
-  thinkRelationship: SOLARPUNK_PALETTE.sea,
-  knowRelationship: SOLARPUNK_PALETTE.sun,
+  think: '#57C2CD',
+  know: '#F1B44D',
+  thinkRelationship: '#57C2CD',
+  knowRelationship: '#F1B44D',
 };
 
 // The server-owned graph projection contract rendered by the provider surfaces.

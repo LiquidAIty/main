@@ -359,6 +359,35 @@ recipient execution, queues, retries, receipts, PTY, MCP, and ordinary task beha
 The application projects enabled wires into the profile roster and never maintains target sessions,
 delivery queues, task rows, workers, or a scheduler.
 
+Hermes Agent v0.23.3 carries a bounded Bot delivery status correction in
+`gateway/session_bot_state.py::bot_chat_state` and `tools/bot_mode_dm.py::_with_target_state`.
+The existing `paused` wire value now includes an unresolved earlier turn. The sender keeps the
+existing delivery receipt and reports that the recipient cannot start the queue yet. The public
+Bot delivery and `prompt.resolve_unknown` contracts stay unchanged. A LiquidAIty-side check would
+require a second session lookup and would miss other Hermes senders. The recovery test in
+`tests/gateway/test_authority_unknown_resolution.py` checks that the state clears and the original
+follower runs once. Fork cost and rollback are confined to the status mapping, sender text, and
+test assertions. Queue ownership, retries, and persistence remain Hermes-owned.
+
+The Hermes Agent v0.23.3 keyless Keenable adapter preserves the provider's explicit truncation flag.
+`plugins/web/keyless_mcp.py::keenable_extract_keyless` passes the flag through existing response
+metadata. `tools/web_tools_truncate.py::_truncate_results` and `_truncate_with_footer` label the
+partial extract and its cache copy accurately. The existing extraction API, provider selection,
+credential policy, and retained Project document path are unchanged. The public adapter exposes no
+alternate way to recover text omitted by that response. The fork and rollback are confined to the
+flag and its rendering. Verification uses the original EDGAR filing and the existing truncation tests.
+
+Hermes Agent v0.23.3 has compact reads on the existing Kanban show tool
+(`tools/kanban_tools.py::_handle_show`, `tools/kanban_tools_schemas.py::KANBAN_SHOW_SCHEMA`).
+The original full response remains the default. Workers can read only the assignment, its summary
+and dependency IDs, or one exact comment, and request a character range from any of those views.
+Hermes worker guidance in `agent/prompt_builder.py::KANBAN_GUIDANCE` uses these scoped reads when
+orienting. The full read combines ledger and assembled worker
+context and can spill even when the needed assignment fits. The dashboard task API is an operator
+surface and would require giving ordinary workers another access path. The focused
+`test_kanban_tools.py` check covers the compact views. Fork cost and rollback are confined to
+the optional read arguments, their projections, and the corresponding saved-prompt guidance.
+
 The Webapp cold-start readiness allowance is a bounded local Hermes change in
 `HermesLatest/hermes_cli/webapp_launcher.py::_ensure`. **VENDORED PROJECT:** the same
 NousResearch/hermes-agent baseline below. **PURPOSE:** avoid a false startup failure when
@@ -385,6 +414,32 @@ completion rules.
 | Same `v0.23.0` baseline | `tools/bot_live_delivery.py::_bot_chat_tip`; `tests/gateway/test_session_bot_target_lifecycle.py` | **PURPOSE:** discover the active Bot Chat transcript after a native reset, rather than pinning its titled but retired creation row. **EXTERNAL ALTERNATIVE CHECK:** profile configuration cannot repair the internal lookup; reuse Hermes's existing `handoff_head` receipt/compression reader instead of adding an application session map. **CONTRACTS / PRESERVED:** exact physical-target admission, immutable delivery intent, duplicate-delivery identity, authorization, ordinary compression, and missing-chat creation remain unchanged. | **TESTS:** native resets in isolated temporary authorities reproduce the old failure; one and two resets now discover the current child, admit once, and still reject stale targets and changed payloads. Existing delivery/refusal coverage remains separate from live proof. **FORK COST:** one reader substitution and focused tests. **ROLLBACK:** remove this hunk and its tests when upstream provides equivalent reset-aware discovery; no saved-data migration is required. |
 | Same `v0.23.0` baseline | `tools/approval_context.py::get_current_observability_context`; `tools/mcp_tool_handlers.py::_make_tool_handler,_call_tool_racing_stdio_death` | **PURPOSE:** carry actual Hermes profile/session/turn/tool-call references to an explicitly opted-in MCP connection as `hermes.execution` request metadata, so Trading need not fabricate an application Run. **EXTERNAL ALTERNATIVE CHECK:** the public plugin `call_mcp` accepts arguments and timeout, not execution metadata; caller arguments must not author server-owned provenance. Reuse existing context variables and the SDK's `meta` parameter. **CONTRACTS / PRESERVED:** `include_execution_context: true` is per-connection opt-in, defaults off, and is captured before the MCP thread hop; missing IDs are not synthesized. Ordinary connections, tool arguments, approvals, retries, progress, and result handling remain unchanged. | **TESTS:** context/transport contracts and real saved-Card persistence proof are required; implementation alone is not a pass. **FORK COST:** one read-only context getter and bounded MCP metadata projection, no new tool or runtime. **ROLLBACK:** remove these hunks and their opt-in publication together when upstream supplies equivalent metadata; retain all stored provenance. |
 | Same `v0.23.0` baseline | `gateway/session_ancillary.py::reload_mcp`; `tools/mcp_tool_discovery.py::restart_mcp_servers_with_new_inputs`; `tools/mcp_tool_health.py::_refresh_tools` | **PURPOSE:** explicit confirmed reload must refresh an already-connected profile-owned server's catalog/filter/config, not only notice newly added server names. **EXTERNAL ALTERNATIVE CHECK:** the public reload returned unchanged while a fresh authenticated probe listed the missing saved tools; the existing name-only reconciliation and transport-input comparison cannot refresh that registration. Reuse the existing notification refresh and its RPC lock to update an unchanged connection in place. **PRESERVED:** no new runtime, application reload loop or housekeeping change; no forced teardown of in-flight calls or borrowed connections; session-policy/busy fences remain. | **TESTS:** real stdio discovery, widening/narrowing filters, current opt-in configuration, retained connection identity, no-op ordinary reconciliation, and gateway reload contracts; saved-Card execution remains a separate gate. **FORK COST:** optional refresh/config arguments and one explicit caller, no new service/tool. **ROLLBACK:** remove these bounded additions together when upstream explicit reload provides equivalent behavior; histories and saved configuration remain intact. |
+
+The retained Hermes Kanban policy reads a different saved assignee's merged configuration in
+`hermes_cli/kanban_team.py::_profile_config` through one internal option in
+`hermes_cli/config.py::_load_config_impl`. The ordinary reader and the active managed worker's own
+profile still use the frozen snapshot. Task creation already goes through Hermes `kanban_create`,
+whose public arguments cannot correct its internal assignee-policy lookup. The saved assignment
+ceiling, nested-root rejection, and Team markers remain in the existing Kanban owner. The focused
+Magnetic test covers a normal specialist assignment and a Team sibling under a frozen Magnetic
+snapshot. The fork adds one internal loader option scoped to the Kanban lookup. Remove the option
+and that caller together if upstream provides an equivalent exact-profile read. Existing task and
+profile data require no migration. The baseline and upstream reference are in the Hermes row above.
+
+Passive AgentGraph observations extend the same Hermes baseline at
+`gateway/session_bot_mailbox.py::write_receipt`, `tools/bot_mode_dm.py::_start_delivery`, and
+`tools/kanban_tools.py::_handle_show`. The Gateway's managed-worker finish path in
+`gateway/session_managed_worker.py` calls `gateway/session_kanban.py::observe_finished_attempt`,
+so the observation outlives the one-turn worker. Public tool and profile APIs already provide the real handoff
+and Kanban receipts. They did not publish an event after the final mailbox write or expose creator
+identity independently of the capped event list. The fork emits a metadata-only event after commit
+through the existing scoped plugin hook, timestamps the first admitted and terminal mailbox writes,
+adds the exact local target to the existing Bot ack, and
+exposes native creator and session IDs in the existing task read. Bot admission, retries, worker
+selection, task storage and the completion path remain Hermes-owned. The application plugin schedules
+observations on its host and Python rails writes the existing AGE projection. Focused mailbox,
+Kanban and plugin tests cover the boundary. Remove the native additions and their exact observer
+callers together once equivalent upstream facts are available. Existing records require no migration.
 
 The owner-approved KnowGraph reply correction changes only
 `HermesLatest/gateway/run_notifications.py::GatewayNotificationsMixin._build_process_completion_event`.
@@ -629,6 +684,8 @@ instruction, with no stored data migration or deletion.
 | Browser renderer fork originally copied from Engraphis 1.7.1 `dashboard_assets/engraphis-graph.js` | `client/src/vendor/engraphis/engraphis-graph.js::{graphNodeRadius,semanticRelationshipWidth,semanticRelationshipDistance,applyForces,setData}` | The Project view supplies equal-weighted, log-normalized counts of distinct relationships and supporting records. The renderer maps that importance into radius bounds and passes the rendered radius to collision. Stored word counts remain available and older inputs retain their existing rendering. Newly scored links use the harmonic mean of authored closeness and the Jev descriptor probability in the existing transfer profiles. Width and distance controls set output bounds for those links. Existing JEV-only edges retain their prior mapping. Paint-only updates reuse the current graph objects and camera. | The existing projection and renderer accessors carry the changes. A parallel renderer or inference path would duplicate the same graph authority. Ordinary D3 charge, collision, selection, materials and CodeGraph sizing are retained. Focused tests cover zero and missing scores, output bounds and deduplicated counts. Rollback affects these projection and rendering seams only and leaves native graph data intact. |
 
 The existing Engraphis `engraphis_add_thinks` authoring contract and Graphiti `KnowRelationship` accept optional evidence-grounded `closeness`. The native writes retain direction and supporting records. LiquidAIty settles the harmonic weight alongside the existing Jev result. There is no load-time scoring or data migration. The two additive fields extend the owning tool and edge provenance without a second writer. Focused settlement and projection tests cover the contract. Removing the optional authoring field stops new scores without altering saved edges.
+
+The same Engraphis browser fork accepts the Project graph's Code color through its existing theme-color input. The application can pass a selected edge ID to `setHighlight` for a paint-only stroke cue, and Code labels share the existing Entity collision pass. The renderer's default styling remains available to callers that omit those inputs. There is no application-side extension for these internal Canvas paint callbacks. The graph-surface and renderer suites cover the seams; the small fork delta can be removed together with the adapter inputs without changing native graph data or camera and force contracts.
 
 The same browser renderer fork bounds zoom-out to one third of the visible graph's fit scale and moderates Ctrl-wheel trackpad input. Manual Fit and automatic Fit use the same narrow-pane padding calculation. The adapter uses the bundled ForceGraph zoom limit and continues to use its cursor anchoring and ordinary wheel handling. The smooth-pinch and fit tests cover the local changes. Reverting the renderer's camera changes requires no saved-data migration.
 

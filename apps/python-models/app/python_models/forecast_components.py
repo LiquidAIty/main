@@ -78,11 +78,46 @@ def _catalog():
 COMPONENTS = _catalog()
 
 
+def directional_adapter(spec: ForecastComponent) -> str | None:
+    if spec.task in ('return', 'sequence', 'ohlc'):
+        return 'terminal-log-return'
+    if spec.task == 'direction':
+        return 'direction-class'
+    return None
+
+
+def directional_family(spec: ForecastComponent) -> str:
+    if spec.method in ('kronos-small', 'kronos-mini'):
+        return 'kronos'
+    if spec.method in ('bolt', 'chronos2'):
+        return 'chronos'
+    return spec.method
+
+
+def forecast_recipe(spec: ForecastComponent, timeframe: str) -> dict:
+    recipe = dict(profile=asdict(spec), version='workbench.forecast.v1')
+    if spec.method.startswith('kronos-'):
+        from app.python_models.trading_forecast import KRONOS_SOURCE_REVISION, _MODELS, price_forecast_defaults
+        variant = spec.method.split('-')[1]
+        ref, revision, tokenizer, tokenizer_revision, _ = _MODELS[variant]
+        defaults = price_forecast_defaults(timeframe)
+        recipe.update(modelRef=ref, modelRevision=revision, tokenizerRef=tokenizer,
+                      tokenizerRevision=tokenizer_revision, sourceRevision=KRONOS_SOURCE_REVISION,
+                      parameters=dict(historyLimit=defaults['history_limit'], seed=443,
+                                      sampleCount=defaults['sample_count'], modelVariant=variant))
+    elif spec.group == 'Foundation':
+        from app.python_models.forecast_neural import PRETRAINED_MODELS
+        ref, revision = PRETRAINED_MODELS[spec.method]
+        recipe.update(modelRef=ref, modelRevision=revision)
+    return recipe
+
+
 def catalog():
     result = []
     for item in COMPONENTS.values():
         reason = item.reason
         if not reason and item.dependency and find_spec(item.dependency) is None:
             reason = f'Missing Python package: {item.dependency}.'
-        result.append({**asdict(item), 'unavailableReason': reason})
+        result.append({**asdict(item), 'unavailableReason': reason,
+                       'directionalAdapter': directional_adapter(item), 'directionalFamily': directional_family(item)})
     return result

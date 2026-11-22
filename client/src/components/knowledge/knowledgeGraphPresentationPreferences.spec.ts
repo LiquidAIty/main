@@ -13,6 +13,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { DEFAULT_SOLARPUNK_COLORS } from './knowledgeGraphProjection';
 import {
+  presentationStorageKey,
+  safePresentationPreferences,
   solarpunkEdgeFields,
   withoutSolarpunkEdgeMaterial,
   withoutSolarpunkMaterial,
@@ -21,6 +23,20 @@ import {
 afterEach(() => window.localStorage.clear());
 
 describe('knowledge graph presentation preferences', () => {
+  it('updates previous default swatches while preserving custom colors and layout', () => {
+    const key = presentationStorageKey('joined');
+    const saved = { schemaVersion: 7, layout: 'communities', solarpunkColors: {
+      think: '#4fa2ad', know: '#123456', thinkRelationship: '#abcdef', knowRelationship: '#F2A64A',
+    } };
+    window.localStorage.setItem(key, JSON.stringify(saved));
+    expect(safePresentationPreferences('joined')).toMatchObject({ layout: 'communities', solarpunkColors: {
+      think: '#57C2CD', know: '#123456', thinkRelationship: '#abcdef', knowRelationship: '#F1B44D',
+    } });
+    expect(window.localStorage.getItem(key)).toBe(JSON.stringify(saved));
+    window.localStorage.setItem(key, JSON.stringify({ ...saved, schemaVersion: 8 }));
+    expect(safePresentationPreferences('joined').solarpunkColors).toEqual(saved.solarpunkColors);
+  });
+
   it('adds and removes presentation material without mutating provider records', () => {
     const node = {
       id: 'entity-one', label: 'Entity One', properties: {},
