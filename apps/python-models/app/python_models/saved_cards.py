@@ -14,6 +14,8 @@
 # Relationship: This file persists the exact tool, skill, toolset, and MCP connection grant rows belonging to each immutable Card revision.
 # Entity: Card Scripts
 # Relationship: This file carries validated Card Script state inside the immutable runtime-extension record without creating another Script store.
+# Entity: Worker Records
+# Relationship: The saved deck transaction provisions or parks worker data ownership alongside the validated blue membership.
 
 from __future__ import annotations
 
@@ -656,14 +658,16 @@ def save_deck(
                     expected_revision=expected_revision, incoming_nodes=incoming_nodes,
                     incoming_edges=incoming_edges, incoming_templates=incoming_templates,
                 )
-                connection.commit()
-                return load_deck(project_id, deck_id)
-            _update_existing_deck_with_cursor(
-                cursor, project_ref=project_ref, project_id=project_id, deck_id=deck_id,
-                document=document, project_code_folder=project_code_folder,
-                expected_revision=expected_revision, incoming_nodes=incoming_nodes,
-                incoming_edges=incoming_edges, incoming_templates=incoming_templates,
-                remove_card_id=remove_card_id,
-            )
+            else:
+                _update_existing_deck_with_cursor(
+                    cursor, project_ref=project_ref, project_id=project_id, deck_id=deck_id,
+                    document=document, project_code_folder=project_code_folder,
+                    expected_revision=expected_revision, incoming_nodes=incoming_nodes,
+                    incoming_edges=incoming_edges, incoming_templates=incoming_templates,
+                    remove_card_id=remove_card_id,
+                )
+            from app.python_models.worker_records import sync_worker_tables
+
+            sync_worker_tables(cursor, project_id, deck_id, incoming_nodes, incoming_edges)
         connection.commit()
     return load_deck(project_id, deck_id)

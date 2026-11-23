@@ -110,7 +110,7 @@ def test_card_runtime_uses_only_backend_resolved_saved_grants(monkeypatch):
         "deckId": "deck_builder",
         "conversationId": "project-one",
         "callerCardId": "trading",
-        "grantedTools": ["forecast_market_bars", "trading.record_decision"],
+        "grantedTools": ["forecast_market_bars", "worker.write", "trading.record_decision"],
         "mainEntryAuthorized": False,
     }
     monkeypatch.setattr(
@@ -124,10 +124,11 @@ def test_card_runtime_uses_only_backend_resolved_saved_grants(monkeypatch):
     )
 
     assert [tool.name for tool in mcp_catalog_projection.catalog_for_request(tools)] == [
-        "forecast_market_bars", "trading.record_decision",
+        "forecast_market_bars", "worker.write",
     ]
     assert mcp_request_dispatch.request_tool_is_allowed("forecast_market_bars") is True
-    assert mcp_request_dispatch.request_tool_is_allowed("trading.record_decision") is True
+    assert mcp_request_dispatch.request_tool_is_allowed("worker.write") is True
+    assert mcp_request_dispatch.request_tool_is_allowed("trading.record_decision") is False
     assert mcp_request_dispatch.request_tool_is_allowed("trading.accept_assignment") is False
 
 

@@ -41,18 +41,22 @@ def knowgraph_sites(projectId: str, siteId: str | None = None, query: str | None
 
 @graph_settlement_router.post("/agentgraph/hermes-observation")
 async def hermes_observation(payload: dict[str, Any],
-                             secret: str = Header(default="", alias="X-LiquidAIty-Internal-MCP-Secret")):
+                             secret: str = Header(default="", alias="X-LiquidAIty-Internal-MCP-Secret"),
+                             authorization: str = Header(default="")):
     import asyncio
     import secrets
-    from app.mcp_auth import INTERNAL_MCP_SECRET
-    from app.python_models.agentgraph_observations import observe_bot_delivery, observe_kanban_completion
+    from app.mcp_auth import INTERNAL_MCP_SECRET, verify_project_runtime_bearer
+    from app.python_models.agentgraph_observations import _DECK, observe_bot_delivery, observe_kanban_completion
     from app.python_models.saved_card_contract import CardDomainError
 
     if len(INTERNAL_MCP_SECRET) < 32 or not secrets.compare_digest(secret.encode(), INTERNAL_MCP_SECRET.encode()):
         raise HTTPException(status_code=403, detail="hermes_observation_unauthorized")
+    scope = verify_project_runtime_bearer(authorization)
+    if not scope or scope["deckId"] != _DECK or payload.get("projectId", scope["projectId"]) != scope["projectId"]:
+        raise HTTPException(status_code=403, detail="hermes_observation_project_scope_required")
     try:
         observe = observe_kanban_completion if payload.get("kind") == "kanban" else observe_bot_delivery
-        return await asyncio.to_thread(observe, payload)
+        return await asyncio.to_thread(observe, {**payload, "projectId": scope["projectId"]})
     except CardDomainError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
 

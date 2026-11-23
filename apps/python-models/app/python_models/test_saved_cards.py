@@ -405,6 +405,10 @@ def test_card_save_forks_reused_revision_for_exact_project_and_ensures_age_prese
                 return {"current_revision_id": "revision-new"}
             return None
 
+        def fetchall(self):
+            assert "FROM ag_catalog.worker_work_ownership" in self.last_query
+            return []
+
     class Connection:
         committed = False
 

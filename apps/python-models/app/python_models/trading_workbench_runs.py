@@ -211,7 +211,7 @@ def read_live_count(cursor, project_id, deck_id, symbol, timeframe, horizon, cut
                              cutoff=cutoff, qualifications=qualifications, live_at=as_of)
 
 
-def refresh_held_jev(project, deck, card, plan_id, revision, position):
+def refresh_held_jev(project, deck, card, plan_id, revision, position, *, execution_id=None):
     """Advance only configured held-paper forecasts on a new completed RSI bar."""
     from app.python_models.forecast_workbench import run_component
     from app.python_models.trading_forecast import _timestamp
@@ -237,7 +237,8 @@ def refresh_held_jev(project, deck, card, plan_id, revision, position):
             return False
         changed = False
         for component in selected:
-            key = f'paper-jev/{project}/{deck}/{card}/{plan_id}/{revision}/{component}/{cutoff}'
+            identity = execution_id or f'{plan_id}/{revision}'
+            key = f'paper-jev/{project}/{deck}/{card}/{identity}/{component}/{cutoff}'
             cursor.execute("SELECT pg_try_advisory_xact_lock(hashtextextended(%s,0)) AS acquired", (key,))
             if not cursor.fetchone()['acquired']:
                 continue
@@ -258,8 +259,8 @@ def refresh_held_jev(project, deck, card, plan_id, revision, position):
                     low, high = sorted((float(stop), float(target)))
                     settings['levels'] = {'lower': low, 'upper': high}
             result = run_component(signal['symbol'], '1Day', signal['horizon'], component, 'current', cutoff, **settings)
-            result.update(kind='workbench', forecastId=forecast_id, rollingPlan={'planId': plan_id, 'revision': revision},
-                          rollingPosition=price, requestedCutoff=cutoff)
+            reference = {'rollingExecutionId': execution_id} if execution_id else {'rollingPlan': {'planId': plan_id, 'revision': revision}}
+            result.update(kind='workbench', forecastId=forecast_id, **reference, rollingPosition=price, requestedCutoff=cutoff)
             if result['status'] == 'complete' and _timestamp(result['cutoff']) != _timestamp(cutoff):
                 result['status'] = 'unavailable'
                 result['reason'] = 'The forecast origin did not match the completed position bar.'
@@ -268,13 +269,15 @@ def refresh_held_jev(project, deck, card, plan_id, revision, position):
         return changed
 
 
-def read_held_jev(cursor, project, deck, card, plan_id, revision, signal):
+def read_held_jev(cursor, project, deck, card, plan_id, revision, signal, *, execution_id=None):
     from app.python_models.trading_forecast import _timestamp
 
-    cursor.execute("""SELECT payload FROM ag_catalog.trading_forecasts
-        WHERE project_id=%s AND deck_id=%s AND card_id=%s AND payload->'rollingPlan'->>'planId'=%s
-          AND payload->'rollingPlan'->>'revision'=%s
-        ORDER BY created_at DESC, forecast_id DESC LIMIT 12""", (project, deck, card, plan_id, str(revision)))
+    predicate, reference = (("payload->>'rollingExecutionId'=%s", (execution_id,)) if execution_id else
+                            ("payload->'rollingPlan'->>'planId'=%s AND payload->'rollingPlan'->>'revision'=%s",
+                             (plan_id, str(revision))))
+    cursor.execute(f"""SELECT payload FROM ag_catalog.trading_forecasts
+        WHERE project_id=%s AND deck_id=%s AND card_id=%s AND {predicate}
+        ORDER BY created_at DESC, forecast_id DESC LIMIT 12""", (project, deck, card, *reference))
     grouped = {}
     for row in cursor.fetchall():
         result = row['payload']
@@ -335,15 +338,16 @@ def _simulation_summary(simulation):
     return summary
 
 
-def read_run(cursor, project_id, deck_id, run_id, *, native=False, count_preview=None):
+def read_run(cursor, project_id, deck_id, run_id, *, producer_card_id=None, native=False, count_preview=None):
     try:
         identifier = UUID(str(run_id))
     except (TypeError,ValueError) as error:
         raise TradingBoundaryError('workbench_run_id_invalid') from error
     cursor.execute(
         """SELECT * FROM ag_catalog.trading_lifecycle_runs WHERE lifecycle_run_id=%s
-           AND project_id=%s AND deck_id=%s AND mode='workbench'""",
-        (identifier,project_id,deck_id),
+           AND project_id=%s AND deck_id=%s AND mode='workbench'
+           AND card_id=COALESCE(%s,card_id)""",
+        (identifier,project_id,deck_id,producer_card_id),
     )
     row = cursor.fetchone()
     if not row:

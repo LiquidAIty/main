@@ -113,13 +113,20 @@ def paper_position(project, deck, card, reference, symbol):
     from app.python_models.trading_paper_orders import read_portfolio_order
 
     try:
-        identifier = str(UUID(reference['planId']))
-        revision = reference['revision']
-        if type(revision) is not int or revision < 1:
-            raise ValueError
+        if 'executionId' in reference:
+            identity = {'execution_id': str(UUID(reference['executionId']))}
+        else:
+            identifier = str(UUID(reference['planId']))
+            revision = reference['revision']
+            if type(revision) is not int or revision < 1:
+                raise ValueError
+            identity = {'plan_id': identifier, 'revision': revision}
     except (KeyError, TypeError, ValueError, AttributeError) as exc:
-        raise TradingBoundaryError('jev_trade_cc_exact_plan_revision_required') from exc
-    receipt = read_portfolio_order(project, deck, card, identifier, revision)
+        raise TradingBoundaryError('jev_trade_cc_exact_paper_execution_required') from exc
+    if 'execution_id' in identity:
+        receipt = read_portfolio_order(project, deck, card, execution_id=identity['execution_id'])
+    else:
+        receipt = read_portfolio_order(project, deck, card, identity['plan_id'], identity['revision'])
     entry = receipt.get('entry') or {}
     if (receipt.get('managementStatus') not in {'open', 'broker_protection_active'}
             or not entry.get('filledAt') or entry.get('side') != 'buy'
@@ -133,7 +140,8 @@ def paper_position(project, deck, card, reference, symbol):
                 anchorPrice=float(entry['limitPrice']), stopPrice=float(stop), targetPrice=float(target),
                 entryThesis=receipt.get('entryThesis'), entryOrderId=entry['orderId'],
                 openQuantity=receipt['openQuantity'], anchorSource='original paper entry limit',
-                planId=identifier, revision=revision)
+                **({'executionId': identity['execution_id']} if 'execution_id' in identity else
+                   {'planId': identifier, 'revision': revision}))
 
 
 if __name__ == '__main__':

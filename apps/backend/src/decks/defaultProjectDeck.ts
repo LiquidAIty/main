@@ -14,7 +14,7 @@
  * Entity: ThinkGraph
  * Relationship: This file binds the saved ThinkGraph Card's reasoning prompt asset to its Engraphis tools, profile, and model.
  * Entity: KnowGraph
- * Relationship: This file binds the saved KnowGraph Card's sourced-research prompt asset to its Graphiti tools, profile, and model.
+ * Relationship: This file grants the saved KnowGraph Card its document, SEC and Graphiti tools and binds its sourced-research prompt, profile and model.
  * Entity: Magnetic
  * Relationship: This file binds Magnetic's prompt asset to its saved Card, model, and initial blue membership without claiming worker execution.
  * Entity: Team
@@ -99,6 +99,10 @@ const THINKGRAPH_TOOLS = [
 
 const KNOWGRAPH_TOOLS = [
   'canvas.inspect',
+  'documents.ingest',
+  'documents.search',
+  'documents.get_passage',
+  'find_recent_sec_filing_signals',
   'engraphis_get_memory',
   'engraphis_research',
   'graphiti.get_entity_edge',

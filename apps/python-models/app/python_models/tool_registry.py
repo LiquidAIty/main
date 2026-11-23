@@ -79,12 +79,14 @@ def python_operation_definitions() -> list[OperationDefinition]:
         trading_tool_operation_definitions,
     )
     from app.python_models.document_tool_operations import document_tool_operation_definitions
+    from app.python_models.worker_tool_operations import worker_record_operation_definitions
 
     return [
         *general_tool_operation_definitions(),
         *market_sec_tool_operation_definitions(),
         *trading_tool_operation_definitions(),
         *document_tool_operation_definitions(),
+        *worker_record_operation_definitions(),
     ]
 
 

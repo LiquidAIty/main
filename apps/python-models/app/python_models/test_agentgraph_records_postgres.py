@@ -1,6 +1,6 @@
 """Real isolated PostgreSQL acceptance; never inserts into the saved demo Project."""
 # Entity: AgentGraph
-# Relationship: Tests append-only generic records, exact retries, cross-Project refusal and independent AGE projection failure using the established isolated PostgreSQL fixture.
+# Relationship: Tests append-only records and completed Hermes run provenance in the isolated PostgreSQL and AGE fixture.
 
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -144,3 +144,57 @@ def test_real_age_projection_retains_only_record_identity_and_author_provenance(
         references = _record_references(cursor, project_id=scope[0]['project'], deck_id='deck', card_id='', limit=5)
         assert references == [{'id': result['record']['record_id'], 'kind': 'research', 'author': 'research',
                                'created': result['record']['created_at'], 'event': None}]
+
+
+def test_hermes_child_settles_before_parent_without_creating_pending_run(scope, monkeypatch):
+    from psycopg.rows import dict_row
+    from app.python_models import agentgraph_inspection, agentgraph_observations as runs
+    from app.python_models.agentgraph_query import execute_fixed_agentgraph_query
+
+    project, deck = scope[0]['project'], 'deck_builder'
+    nodes = [{"id": card, "_cardRevisionId": str(uuid4()),
+              "runtime": {"kind": "hermes", "mode": "delegate", "profile": profile}}
+             for card, profile in (("card_main_chat", "main"), ("card_team", "team"))]
+    monkeypatch.setattr(runs.saved_cards, 'load_saved_deck_with_cursor',
+        lambda *_args, **_kwargs: {"projectId": project, "deck": {"nodes": nodes, "edges": []}})
+    monkeypatch.setattr(runs, 'connect_postgres', lambda **kwargs: psycopg.connect(**scope[1], **kwargs))
+
+    with psycopg.connect(**scope[1], autocommit=True) as owner, owner.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("LOAD 'age'")
+        cursor.execute('SET search_path=ag_catalog,public')
+        if not cursor.execute("SELECT 1 FROM ag_catalog.ag_graph WHERE name='agentgraph'").fetchone():
+            cursor.execute("SELECT create_graph('agentgraph')")
+        cursor.execute("""CREATE TABLE ag_catalog.agent_runs (
+            run_id text PRIMARY KEY, project_id uuid, deck_id text, target_card_revision_id uuid,
+            runtime_kind text, runtime_mode text, correlation_id text, hermes_session_ref text,
+            provider_turn_ref text, state text, started_at timestamptz, finished_at timestamptz, created_at timestamptz)""")
+        for card in nodes:
+            execute_fixed_agentgraph_query(cursor,
+                'CREATE (card:Card {projectId:$project,deckId:$deck,cardId:$card}) RETURN card.cardId AS id',
+                {'project': project, 'deck': deck, 'card': card['id']}, 'id agtype')
+
+    root = {"taskId": "t_00000001", "profile": "team", "createdAt": 100,
+            "workflow": "auto-team-v1", "sessionId": "team-bot"}
+    child = {"taskId": "t_00000002", "profile": "team", "createdAt": 102, "sessionId": "team-child"}
+    event = {"projectId": project, "board": "default", "attemptId": 2, "startedAt": 103, "finishedAt": 105}
+    child_run = runs.observe_kanban_completion({**event, "lineage": [root, child]})["runId"]
+    with psycopg.connect(**scope[1]) as owner:
+        assert owner.execute('SELECT run_id,state FROM ag_catalog.agent_runs').fetchall() == [(child_run, 'completed')]
+
+    root_run = runs.observe_kanban_completion({**event, "attemptId": 3, "finishedAt": 108, "lineage": [root]})["runId"]
+    delivery = {"projectId": project, "deliveryId": "a" * 64, "senderProfile": "main", "targetProfile": "team",
+        "state": "completed", "sessionId": "team-bot", "admissionId": "root-admission", "acceptedAt": 99,
+        "finishedAt": 101, "rootTaskId": root["taskId"]}
+    sent = runs.observe_bot_delivery(delivery)
+    assert runs.observe_bot_delivery(delivery) == sent
+    with psycopg.connect(**scope[1]) as owner, owner.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("LOAD 'age'")
+        cursor.execute('SET LOCAL search_path=ag_catalog,public')
+        projected = agentgraph_inspection._base_age_run_projection(cursor, project_id=project, deck_id=deck,
+            owner_scope='projectId: $projectId, deckId: $deckId', run_id='', card_id='', conversation_id='', limit=10)
+        agentgraph_inspection._apply_age_run_telemetry(cursor, projected, project_id=project, deck_id=deck,
+            owner_scope='projectId: $projectId, deckId: $deckId', edge_limit=20)
+        assert set(projected) == {sent['runId'], root_run, child_run}
+        assert projected[sent['runId']]['assignedFromCardIds'] == ['card_main_chat']
+        assert projected[sent['runId']]['childRunIds'] == [root_run]
+        assert projected[root_run]['childRunIds'] == [child_run]

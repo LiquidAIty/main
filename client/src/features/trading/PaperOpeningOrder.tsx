@@ -1,11 +1,10 @@
 /**
  * Entity: Trading
- * Relationship: Sends and reads owner-entered paper orders for an opening auction or an exact Portfolio revision.
+ * Relationship: Sends owner-entered paper orders and reads and manages retained broker executions.
  */
-import React, { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
 import { optionMoney } from './OptionPayoff';
-import type { PortfolioPlan } from './PortfolioPlans';
 
 type Scope = {projectId:string;cardId:string;deckId:string};
 type Receipt = {mode:'paper';orderId?:string;clientOrderId:string;status:string;symbol?:string;quantity?:number;
@@ -52,138 +51,104 @@ export default function PaperOpeningOrder({scope, symbol, onReceipt}: {scope:Sco
   </form>;
 }
 
-type PlanRead = { entry: Receipt | null; closes: Receipt[]; openQuantity?: number; nextCloseRequestId?: string | null;
-  managementStatus?: string; lifecycleStatus?: string;
-  realizedPnlBeforeFeesUsd?: number | null; closedTradeId?: string;
-  rollingJev?: {component:string;status:string;cutoff?:string;choice?:string;reason?:string;forecastId:string;
-    qualification?:string;admitted:boolean;vote?:number;previous?:{cutoff:string;choice:string}}[];
-  paperBot?: { action: string; signedCount?: number | null; cutoff?: string; reason?: string | null } | null };
-
-const portfolioOrderPath = (scope: Scope, plan: PortfolioPlan) =>
-  `/api/trading/paper-orders/portfolio/${encodeURIComponent(plan.planId)}/${plan.revision}?${new URLSearchParams(scope)}`;
-
-export function PaperJournalReceipt({ scope, plans }: { scope: Scope; plans: PortfolioPlan[] }) {
-  const [selection, setSelection] = useState('');
-  const [result, setResult] = useState<{ label: string; receipt?: PlanRead; error?: string }>();
-  const [pending, setPending] = useState(false);
-  const plan = plans.find(item => item.planId === selection && item.kind === 'plan');
-  const read = async () => {
-    if (!plan || pending) return;
-    setPending(true);
-    try {
-      const response = await applicationFetch(portfolioOrderPath(scope, plan), { credentials: 'include' });
-      const body = await response.json();
-      if (!response.ok || body.mode !== 'paper') throw new Error(body.error || 'Broker receipt unavailable.');
-      setResult({ label: plan.draft.title, receipt: body });
-    } catch (error) {
-      setResult({ label: plan.draft.title, error: error instanceof Error ? error.message : 'Broker receipt unavailable.' });
-    } finally { setPending(false); }
+type ExecutionRead = {
+  lifecycleStatus?: string;
+  entry: Receipt | null;
+  additions?: Receipt[];
+  closes: Receipt[];
+  openQuantity?: number;
+  nextCloseRequestId?: string | null;
+  realizedPnlBeforeFeesUsd?: number | null;
+  paperBot?: { action: string; signedCount?: number | null } | null;
+  executedPlan?: {
+    thesis: string; entryConditions: string; exitConditions: string; invalidation: string;
+    allocationUsd: number; riskBudgetUsd: number; count?: { signedCount?: number | null; cutoff?: string };
+    evidenceRefs?: string[];
   };
-  return <details className="trading-plan"><summary>Paper broker receipts</summary>
-    <label>Portfolio plan <select value={selection} onChange={event => { setSelection(event.target.value); setResult(undefined); }} disabled={pending}>
-      <option value="">Select a plan</option>
-      {plans.filter(item => item.kind === 'plan').map(item => <option key={item.planId} value={item.planId}>
-        {item.draft.title} · Revision {item.revision}
-      </option>)}
-    </select></label>
-    <button type="button" disabled={!plan || pending} onClick={() => void read()}>Read receipts</button>
-    {result?.error && <p role="alert">{result.error}</p>}
-    {result?.receipt && <div role="status"><strong>{result.label}</strong>
-      {result.receipt.entry ? <>
-        <p>{result.receipt.lifecycleStatus && `${result.receipt.lifecycleStatus.replaceAll('_', ' ')} · `}{result.receipt.openQuantity} units open</p>
-        {[result.receipt.entry, ...result.receipt.closes].map(order => <p key={order.orderId}>
-          {order.status} · {order.filledQuantity} filled · {order.orderId}
-        </p>)}
-        {result.receipt.realizedPnlBeforeFeesUsd != null && <p>{optionMoney(result.receipt.realizedPnlBeforeFeesUsd)} realized before fees</p>}
-        {result.receipt.closedTradeId && <p>Closed trade <code>{result.receipt.closedTradeId}</code></p>}
-      </> : <p>No broker entry for this revision.</p>}
-    </div>}
-  </details>;
-}
+};
 
-export function PaperPlanOrder({ scope, plan, onReceipt, onDismiss }: {
-  scope: Scope; plan: PortfolioPlan; onReceipt: () => void; onDismiss: () => void;
+export function PaperExecutionOrder({ scope, executionId, onReceipt, onDismiss }: {
+  scope: Scope; executionId: string; onReceipt: () => void; onDismiss: () => void;
 }) {
-  const options = plan.draft.options;
-  const operands = options ? [...options.legs, ...(options.hedge ? [options.hedge] : [])] : [];
-  const gcd = (a: number, b: number): number => b ? gcd(b, a % b) : a;
-  const units = operands.reduce((count, leg) => gcd(count, leg.quantity), 0);
-  const [quantity, setQuantity] = useState(String(units || plan.assessment?.quantity || ''));
-  const [action, setAction] = useState<'open' | 'close'>('open');
-  const [side, setSide] = useState<'buy' | 'sell'>('buy');
-  const [limit, setLimit] = useState('');
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
-  const [receipt, setReceipt] = useState<Receipt>();
-  const [readback, setReadback] = useState<PlanRead>();
-  const [pending, setPending] = useState(false);
-  const [uncertain, setUncertain] = useState(false);
+  const [execution, setExecution] = useState<ExecutionRead>();
+  const [quantity, setQuantity] = useState('');
+  const [limitPrice, setLimitPrice] = useState('');
+  const [version, setVersion] = useState(0);
   const [error, setError] = useState('');
-  const staleEntry = action === 'open' && !!options && plan.quotePreflight?.status !== 'indicative';
-  const endpoint = '/api/trading/paper-orders/portfolio';
-  const submit = async (readOnly: boolean) => {
-    if (pending) return;
-    setPending(true);
+  const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState<{ quantity: number; limitPrice: string; requestId: string }>();
+  const query = new URLSearchParams(scope).toString();
+  const path = '/api/trading/paper-orders/executions';
+  useEffect(() => {
+    const controller = new AbortController();
+    void applicationFetch(path + '/' + encodeURIComponent(executionId) + '?' + query,
+      { credentials: 'include', signal: controller.signal }).then(async response => {
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || 'Broker receipt unavailable.');
+      if (!controller.signal.aborted) {
+        setExecution(body);
+        setQuantity(previous => previous || String(body.openQuantity || ''));
+      }
+    }).catch(reason => {
+      if (!controller.signal.aborted) setError(reason.message);
+    });
+    return () => controller.abort();
+  }, [executionId, query, version]);
+  async function close() {
+    if (busy || (!attempt && !execution?.nextCloseRequestId)) return;
+    const ticket = attempt ?? { quantity: Number(quantity), limitPrice, requestId: execution!.nextCloseRequestId! };
+    setAttempt(ticket);
+    setBusy(true);
     setError('');
     try {
-      const path = readOnly ? portfolioOrderPath(scope, plan) : endpoint;
-      const response = await applicationFetch(path, readOnly ? { credentials: 'include' } : { credentials: 'include', method: 'POST',
-        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...scope, planId: plan.planId, revision: plan.revision,
-          action, quantity: Number(quantity), limitPrice: limit, requestId: action === 'close' ? readback?.nextCloseRequestId : requestId,
-          side: options ? null : side }) });
+      const response = await applicationFetch(path + '/close', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...scope, executionId, ...ticket }),
+      });
       const body = await response.json();
-      if (!response.ok || body.mode !== 'paper') throw new Error(body.error || body.detail || 'Paper order unavailable.');
-      if (readOnly) {
-        setReadback(body);
-        if ((action === 'open' && body.entry) || (action === 'close' && body.nextCloseRequestId !== readback?.nextCloseRequestId)) {
-          setUncertain(false);
-          setReceipt(undefined);
-        }
-      }
-      else { setReceipt(body); setUncertain(false); }
+      if (!response.ok) throw new Error(body.error || 'Paper exit unavailable.');
+      setAttempt(undefined);
+      setVersion(value => value + 1);
       onReceipt();
-    } catch (e) {
-      const message = e instanceof Error ? e.message : 'Paper order unavailable.';
-      if (!readOnly) setUncertain(/unconfirmed|network|fetch|502|503/i.test(message));
-      setError(message);
-    } finally { setPending(false); }
-  };
-  return <form className="trading-market-controls" aria-label="Portfolio paper order" onSubmit={event => { event.preventDefault(); void submit(false); }}>
-    <strong>{plan.draft.title} · Revision {plan.revision}</strong>
-    <label>Action<select value={action} disabled={pending || uncertain} onChange={event => {
-      setAction(event.target.value as 'open' | 'close'); setReceipt(undefined); setRequestId(crypto.randomUUID());
-    }}><option value="open">Enter</option><option value="close">Close or reduce</option></select></label>
-    {!options && <label>Side<select value={side} disabled={pending || uncertain}
-      onChange={event => setSide(event.target.value as 'buy' | 'sell')}><option value="buy">Buy</option><option value="sell">Sell</option></select></label>}
-    <label>{options ? 'Contracts / strategy units' : 'Shares'}<input required type="number" min="1" step="1" value={quantity}
-      disabled={pending || uncertain || (!!options && action === 'open')} onChange={event => setQuantity(event.target.value)} /></label>
-    <label>{operands.length > 1 ? 'Net limit (debit + / credit −)' : 'Limit price'}<input required type="number" step="any" value={limit}
-      disabled={pending || uncertain} onChange={event => setLimit(event.target.value)} /></label>
-    {options && <small>{operands.map(leg => leg.contract).join(' · ')}{action === 'open' && plan.quotePreflight ? ` · Quotes ${plan.quotePreflight.status}` : ''}</small>}
-    {!options && action === 'open' && plan.draft.stopPrice != null && <small>
-      Broker bracket · stop {optionMoney(plan.draft.stopPrice)} · take profit {optionMoney(plan.draft.takeProfitPrice)}
-    </small>}
-    {staleEntry && <small>Refresh the chain and save the same plan in Options to price an entry.</small>}
-    <button type="submit" disabled={pending || !!receipt || (!uncertain && (staleEntry || (action === 'close' && !readback?.nextCloseRequestId)))}>
-      {uncertain ? 'Retry same paper order' : action === 'open' ? 'Submit paper entry' : 'Submit paper close'}
-    </button>
-    <button type="button" disabled={pending} onClick={() => void submit(true)}>Read broker orders</button>
-    <button type="button" disabled={pending} onClick={onDismiss}>Dismiss</button>
-    {error && <p role="alert">{error}</p>}
-    {receipt && <p role="status">{receipt.status.replaceAll('_', ' ')} · {receipt.filledQuantity ?? 0} filled · {receipt.orderId}</p>}
-    {readback && <p role="status">{readback.entry ? `${readback.lifecycleStatus?.replaceAll('_', ' ') ?? readback.entry.status} · ${readback.entry.filledQuantity ?? 0} filled · ${readback.openQuantity ?? '—'} units open · ${readback.closes.length} closing orders${readback.realizedPnlBeforeFeesUsd != null ? ` · ${optionMoney(readback.realizedPnlBeforeFeesUsd)} realized before fees` : ''}` : 'No broker entry for this revision.'}</p>}
-    {readback?.paperBot && <p role="status">RSI · {readback.paperBot.action.replaceAll('_', ' ')} · Count {readback.paperBot.signedCount ?? 'unavailable'}
-      {readback.paperBot.cutoff && <> · {readback.paperBot.cutoff}</>}{readback.paperBot.reason && <> · {readback.paperBot.reason}</>}</p>}
-    {!!readback?.rollingJev?.length && <details><summary>Position forecasts</summary>
-      {readback.rollingJev.map(row=><p key={row.forecastId}>
-        {row.component} · {row.status} · {row.choice?.replaceAll('_',' ') ?? 'Unavailable'} · {row.cutoff}
-        {row.previous&&<> · Previously {row.previous.choice?.replaceAll('_',' ')} ({row.previous.cutoff})</>}
-        {' · '}{row.qualification ?? 'Qualification unavailable'} · Count {row.admitted ? row.vote : 'excluded'}
-        {row.reason&&<> · {row.reason}</>} · <code>{row.forecastId}</code>
-      </p>)}
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Paper exit unavailable.');
+    } finally {
+      setBusy(false);
+    }
+  }
+  const receipts = execution?.entry ? [execution.entry, ...(execution.additions ?? []), ...execution.closes] : [];
+  const plan = execution?.executedPlan;
+  return <section className="trading-plan" aria-label="Paper execution">
+    <header><strong>{execution?.entry?.symbol ?? 'Paper order'}</strong>
+      <button type="button" onClick={onDismiss}>Dismiss</button></header>
+    {execution && <p>{execution.lifecycleStatus?.replaceAll('_', ' ')} · {execution.openQuantity ?? 0} open
+      {execution.realizedPnlBeforeFeesUsd != null && <> · {optionMoney(execution.realizedPnlBeforeFeesUsd)} realized before fees</>}</p>}
+    {receipts.map(order => <p key={order.orderId ?? order.clientOrderId}>{order.status.replaceAll('_', ' ')} · {order.filledQuantity ?? 0} filled
+      {order.limitPrice && <> · {optionMoney(Number(order.limitPrice))} limit</>}</p>)}
+    {execution?.paperBot && <p>Strategy {execution.paperBot.action} · Count {execution.paperBot.signedCount ?? 'unavailable'}</p>}
+    {plan && <details><summary>Executed plan</summary>
+      <p>{plan.thesis}</p>
+      <dl className="trading-plan-terms">
+        <div><dt>Allocation</dt><dd>{optionMoney(plan.allocationUsd)}</dd></div>
+        <div><dt>Risk budget</dt><dd>{optionMoney(plan.riskBudgetUsd)}</dd></div>
+        <div><dt>Entry</dt><dd>{plan.entryConditions}</dd></div>
+        <div><dt>Exit</dt><dd>{plan.exitConditions}</dd></div>
+        <div><dt>Invalidation</dt><dd>{plan.invalidation}</dd></div>
+        {plan.count?.signedCount != null && <div><dt>Entry Count</dt><dd>{plan.count.signedCount} · {plan.count.cutoff}</dd></div>}
+      </dl>
+      {!!plan.evidenceRefs?.length && <ul>{plan.evidenceRefs.map(ref => <li key={ref}>{ref}</li>)}</ul>}
     </details>}
-    {readback?.closedTradeId && <p>Closed trade <code>{readback.closedTradeId}</code></p>}
-    {readback?.managementStatus === 'broker_position_mismatch' && <p role="alert">Broker holdings differ from the order fills. Check broker activity for an assignment, exercise, or other adjustment.</p>}
-    {readback?.managementStatus === 'expiry_requires_broker_review' && <p role="alert">The contracts have passed expiry. Check broker exercise and settlement activity.</p>}
-    {readback?.managementStatus === 'broker_protection_active' && <p role="status">The broker’s stop and take-profit orders manage this position. Clear the working protection at the broker before closing manually.</p>}
-  </form>;
+    <button type="button" disabled={busy} onClick={() => setVersion(value => value + 1)}>Refresh order</button>
+    {(execution?.nextCloseRequestId || attempt) && <form className="trading-market-controls" onSubmit={event => {
+      event.preventDefault();
+      void close();
+    }}>
+      <label>Quantity<input type="number" min="1" step="1" required value={quantity} disabled={!!attempt}
+        onChange={event => setQuantity(event.target.value)} /></label>
+      <label>Limit price<input type="number" step="any" required value={limitPrice} disabled={!!attempt}
+        onChange={event => setLimitPrice(event.target.value)} /></label>
+      <button type="submit" disabled={busy}>{attempt ? 'Retry same close' : 'Submit paper close'}</button>
+    </form>}
+    {error && <p role="alert">{error}</p>}
+  </section>;
 }

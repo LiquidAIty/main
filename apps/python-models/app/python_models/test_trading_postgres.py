@@ -135,6 +135,11 @@ def historical_job(scope, key):
 
 @pytest.mark.parametrize('action', ['WAIT', 'HOLD'])
 def test_research_decision_needs_no_funding_and_is_inspectable(scope, action):
+    if action == 'WAIT':
+        with pytest.raises(TradingBoundaryError, match='trading_decision_action_invalid'):
+            decision(scope, action=action)
+        assert jobs._read_trading_history(**scope[0])[3] == []
+        return
     saved = decision(scope, action=action)
     assert saved['decision']['action'] == action
     assert decision(scope, action=action)['decision']['decisionId'] == saved['decision']['decisionId']
@@ -275,20 +280,23 @@ def test_schema_has_no_obsolete_trading_run_ids(database):
 
 def test_manual_workbench_run_retains_partial_results_and_scopes_card_readback(scope, monkeypatch):
     from app.python_models import trading_evidence, trading_workbench_runs
+    from app.python_models import postgres
+    from app.trading_routes import CountPreviewRequest, workbench_count_preview, workbench_run_get
+    from fastapi import HTTPException
     project,deck,reader = (scope[0][key] for key in ('project_id','deck_id','card_id'))
     producer = 'quant'
     revision, forecast_id = str(uuid4()),str(uuid4())
     with psycopg.connect(**scope[1],autocommit=True) as owner:
         owner.execute('INSERT INTO ag_catalog.agent_cards VALUES (%s,%s,%s,%s)',(project,deck,producer,revision))
         owner.execute("INSERT INTO ag_catalog.agent_card_revisions VALUES (%s,'hermes','delegate','quant-analyst','{}',true)",(revision,))
-        for identity in ('forecast_market_bars','trading.backtest'):
+        for identity in ('forecast_market_bars','trading.backtest','trading.read_evidence'):
             owner.execute("INSERT INTO ag_catalog.card_capability_grants VALUES (%s,'tool',%s)",(revision,identity))
         owner.execute("INSERT INTO ag_catalog.card_capability_grants VALUES (%s,'tool','trading.read_evidence')",(scope[2],))
         owner.execute("""INSERT INTO ag_catalog.trading_forecasts
               (forecast_id,project_id,deck_id,card_id,card_revision_id,payload)
               VALUES (%s,%s,%s,%s,%s,%s::jsonb)""",
             (forecast_id,project,deck,producer,revision,json.dumps({'forecastId':forecast_id,'native':{'value':42}})))
-    for owner in (trading_workbench_runs,trading_evidence):
+    for owner in (postgres,trading_workbench_runs,trading_evidence):
         monkeypatch.setattr(owner,'connect_postgres',scope[3])
     end='2026-10-13T20:00:00-04:00'
     from app.trading_routes import WorkspaceBotInputs
@@ -313,6 +321,11 @@ def test_manual_workbench_run_retains_partial_results_and_scopes_card_readback(s
     assert settle('ewma.variance@0',{'status':'error'})=='already_saved'
     evidence=trading_evidence.read_evidence(**scope[0],workbench_run_id=run_id)
     assert evidence['status']=='partial' and evidence['producerCardId']==producer and evidence['recordedSlots']==4
+    assert workbench_run_get(run_id, project, deck, producer)['producerCardId'] == producer
+    with pytest.raises(HTTPException, match='workbench_run_not_found'):
+        workbench_run_get(run_id, project, deck, reader)
+    with pytest.raises(HTTPException, match='workbench_run_not_found'):
+        workbench_count_preview(run_id, CountPreviewRequest(projectId=project, deckId=deck, cardId=reader, setup={}))
     with scope[3]() as connection, connection.cursor(row_factory=psycopg.rows.dict_row) as cursor:
         native=trading_workbench_runs.read_run(cursor,project,deck,run_id,native=True)
         assert next(slot['result']['native']['value'] for slot in native['slots'] if 'result' in slot)==42
@@ -320,3 +333,28 @@ def test_manual_workbench_run_retains_partial_results_and_scopes_card_readback(s
             trading_workbench_runs.read_run(cursor,str(uuid4()),deck,run_id)
     with pytest.raises(ApplicationToolError,match='backtest_not_found'):
         backtest.read_backtest(project,deck,run_id)
+
+
+def test_analyst_screener_lists_only_its_own_saved_books(scope, monkeypatch):
+    from app.python_models import trading_forecast_store as forecasts
+
+    project, deck, trader = (scope[0][key] for key in ('project_id', 'deck_id', 'card_id'))
+    book_ids = [str(uuid4()), str(uuid4())]
+    with psycopg.connect(**scope[1], autocommit=True) as owner:
+        for card, book_id in zip(('analyst-one', 'analyst-two'), book_ids):
+            revision = str(uuid4())
+            owner.execute('INSERT INTO ag_catalog.agent_cards VALUES (%s,%s,%s,%s)', (project, deck, card, revision))
+            owner.execute("INSERT INTO ag_catalog.agent_card_revisions VALUES (%s,'hermes','delegate','signal-analyst','{}',true)", (revision,))
+            owner.execute("INSERT INTO ag_catalog.card_capability_grants VALUES (%s,'tool','forecast_market_bars')", (revision,))
+            payload = {'forecastId': book_id, 'kind': forecasts.ANALYST_SCREEN, 'benchmark': 'SPY',
+                       'cutoff': '2026-11-20T21:00:00Z', 'shortlist': ['RKLB'], 'candidates': [{'symbol': 'RKLB'}]}
+            forecasts._insert_forecast(owner.cursor(), project, deck, card, payload, revision)
+    monkeypatch.setattr(forecasts, 'connect_postgres', scope[3])
+    index = forecasts.read_forecasts(project, deck, 'analyst-one', kind=forecasts.ANALYST_SCREEN, limit=1)
+    assert [row['forecastId'] for row in index['forecasts']] == book_ids[:1] and index['nextOffset'] is None
+    saved = forecasts.read_forecasts(project, deck, 'analyst-one', book_ids[0], kind=forecasts.ANALYST_SCREEN)
+    assert saved['candidateBookId'] == book_ids[0] and saved['candidates'] == [{'symbol': 'RKLB'}]
+    with pytest.raises(TradingBoundaryError, match='trading_forecast_not_found'):
+        forecasts.read_forecasts(project, deck, 'analyst-one', book_ids[1], kind=forecasts.ANALYST_SCREEN)
+    with pytest.raises(TradingBoundaryError, match='trading_analyst_screener_card_required'):
+        forecasts.read_forecasts(project, deck, trader, kind=forecasts.ANALYST_SCREEN)

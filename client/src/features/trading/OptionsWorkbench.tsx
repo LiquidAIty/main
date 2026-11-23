@@ -5,7 +5,6 @@
 import { useEffect, useState } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
 import type { Idea } from './OptionsIdeas';
-import type { PortfolioPlan, PlanLeg, PlanOptions, SavePortfolioPlan } from './PortfolioPlans';
 import OptionPayoff, { OptionHeatmap, OptionRiskComparison, optionMoney as money, payoffAt,
   type ModeledCell, type Scenarios } from './OptionPayoff';
 
@@ -30,10 +29,7 @@ type Props = {
   role?: 'designer' | 'quant' | 'trader'; portfolioValue?: number | null;
   portfolioCardId?: string; optionsBuyingPower?: number | null;
   count?: { signedCount: number; cutoff: string };
-  plan?: PortfolioPlan;
   initialIdea?: Idea;
-  onSavePlan?: SavePortfolioPlan;
-  onReturnToPortfolio?: () => void;
 };
 const templates = {
   call: { label: 'Long call', right: 'call', vertical: false },
@@ -70,39 +66,32 @@ function shareDeliverable(row: Contract, symbol: string) {
 
 export default function OptionsWorkbench({
   active, projectId, deckId, cardId, symbol, symbolDraft, onSymbolDraft, onLoadSymbol, expiry, onExpiry,
-  role = 'trader', portfolioValue, portfolioCardId, optionsBuyingPower, count, plan, initialIdea, onSavePlan, onReturnToPortfolio,
+  role = 'trader', portfolioValue, portfolioCardId, optionsBuyingPower, count, initialIdea,
 }: Props) {
-  const planTerms = plan?.draft.options;
   const saved = initialIdea;
-  const [template, setTemplate] = useState<Template>(planTerms?.strategy ??
-    (saved?.contract && saved.side === 'long' ? saved.contract.right : saved?.contract ? 'custom' : 'call'));
-  const [draft, setDraft] = useState<Leg[] | undefined>(planTerms?.legs ??
-    (saved?.contract ? [{ right: saved.contract.right, side: saved.side === 'long' ? 'buy' : 'sell',
-      quantity: saved.quantity, strike: saved.contract.strike }] : undefined));
-  const [hedge, setHedge] = useState<Leg | undefined>(planTerms?.hedge ?? undefined);
-  const [quoteBasis, setQuoteBasis] = useState<'market' | 'mid' | 'saved'>(planTerms?.quoteBasis ?? (saved?.quote ? 'saved' : 'market'));
-  const [fees, setFees] = useState(String(planTerms?.feesPerContract ?? (saved ? (saved.roundTripCost ?? 0) / saved.quantity : 0)));
-  const [rate, setRate] = useState(planTerms?.ratePct ?? '');
-  const [dividend, setDividend] = useState(planTerms?.dividendPct ?? '');
-  const [asOf, setAsOf] = useState(planTerms?.valuationDate ?? (saved?.quote ? localDate(saved.quote.observed_at) : ''));
-  const [iv, setIv] = useState<Record<number, string>>(planTerms?.ivPct ?? {});
+  const [template, setTemplate] = useState<Template>(saved?.contract && saved.side === 'long' ? saved.contract.right : saved?.contract ? 'custom' : 'call');
+  const [draft, setDraft] = useState<Leg[] | undefined>(saved?.contract ? [{ right: saved.contract.right, side: saved.side === 'long' ? 'buy' : 'sell',
+      quantity: saved.quantity, strike: saved.contract.strike }] : undefined);
+  const [hedge, setHedge] = useState<Leg>();
+  const [quoteBasis, setQuoteBasis] = useState<'market' | 'mid' | 'saved'>(saved?.quote ? 'saved' : 'market');
+  const [fees, setFees] = useState(String(saved ? (saved.roundTripCost ?? 0) / saved.quantity : 0));
+  const [rate, setRate] = useState('');
+  const [dividend, setDividend] = useState('');
+  const [asOf, setAsOf] = useState(saved?.quote ? localDate(saved.quote.observed_at) : '');
+  const [iv, setIv] = useState<Record<number, string>>({});
   const [focusLeg, setFocusLeg] = useState(0);
   const [sort, setSort] = useState<'strike' | 'interest'>('strike');
   const [right, setRight] = useState<'all' | Right>('all');
   const [requestVersion, refresh] = useState(0);
   const [readback, setReadback] = useState<{ request: string; chain?: Chain; error?: boolean }>();
   const [scenario, setScenario] = useState<{ key: string; value?: Scenarios; error?: string }>();
-  const [useFrozen, setUseFrozen] = useState(!!planTerms?.quoteSnapshot);
-  const [frozen, setFrozen] = useState<{ chain?: Chain; reference?: string; error?: string }>();
-  const [saveStatus, setSaveStatus] = useState('');
-  const [saving, setSaving] = useState(false);
   const [probePrice, setProbePrice] = useState<number>();
   const [modeledCell, setModeledCell] = useState<{ key: string; cell: ModeledCell }>();
 
   const params = new URLSearchParams({ projectId, deckId, cardId, symbol, ...(expiry ? { expiry } : {}) }).toString();
   const request = params + ':' + requestVersion;
   const current = readback?.request === request ? readback : undefined;
-  const chain = useFrozen ? frozen?.chain : current?.chain;
+  const chain = current?.chain;
   const contracts = chain?.contracts || [];
   const selectedExpiry = expiry || chain?.expiry || '';
   // Contract expiry is the listed calendar date. A saved midnight UTC value
@@ -167,7 +156,7 @@ export default function OptionsWorkbench({
   if (sort === 'interest') visibleContracts.sort((a, b) => (b.openInterest ?? -1) - (a.openInterest ?? -1) || a.strike - b.strike);
 
   useEffect(() => {
-    if (!active || !symbol || current || useFrozen) return;
+    if (!active || !symbol || current) return;
     const controller = new AbortController();
     void applicationFetch('/api/trading/options/chain?' + params, { credentials: 'include', signal: controller.signal })
       .then(async response => {
@@ -178,31 +167,7 @@ export default function OptionsWorkbench({
         if (!controller.signal.aborted) setReadback({ request, error: true });
       });
     return () => controller.abort();
-  }, [active, current, params, request, symbol, useFrozen]);
-
-  useEffect(() => {
-    if (!active || !useFrozen || !planTerms?.quoteSnapshot) return;
-    const controller = new AbortController();
-    void applicationFetch('/api/trading/options/review', {
-      method: 'POST', credentials: 'include', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ projectId, deckId, cardId, quoteSnapshot: planTerms.quoteSnapshot }),
-    }).then(async response => {
-      if (!response.ok) throw new Error('The saved quote snapshot could not be opened.');
-      const review: { symbol: string; expiry: string; spot: number; underlyingAsOf?: string; reference: string;
-        legs: (Contract & { deliverableShares: number; settlement?: string; provider?: string; quoteFeed?: string })[] } = await response.json();
-      if (controller.signal.aborted) return;
-      const unique = new Map(review.legs.map(row => [row.contract, { ...row, rootSymbol: review.symbol,
-        deliverables: [{ symbol: review.symbol, amount: row.deliverableShares, type: 'equity', settlement_type: row.settlement }] }]));
-      setFrozen({ reference: review.reference, chain: {
-        status: 'available', expiry: review.expiry, expirations: [review.expiry], underlyingPrice: review.spot,
-        underlyingAsOf: review.underlyingAsOf, provider: review.legs[0]?.provider, quoteFeed: review.legs[0]?.quoteFeed,
-        contracts: [...unique.values()],
-      } });
-    }).catch(() => {
-      if (!controller.signal.aborted) setFrozen({ error: 'The saved quote snapshot could not be opened. Refresh explicitly to use a different observation.' });
-    });
-    return () => controller.abort();
-  }, [active, cardId, deckId, planTerms?.quoteSnapshot, projectId, useFrozen]);
+  }, [active, current, params, request, symbol]);
 
   useEffect(() => {
     if (!active || !key || result) return;
@@ -234,50 +199,19 @@ export default function OptionsWorkbench({
     updateLeg(index, { contract: row.contract, strike: row.strike, right: row.right });
   }
 
-  const planLegs = allLegs.map((leg, index): PlanLeg | null => {
-    const contract = matched[index];
-    if (!contract || !Number.isInteger(leg.quantity) || leg.quantity <= 0) return null;
-    return { contract: contract.contract, right: leg.right, side: leg.side, quantity: leg.quantity, strike: contract.strike };
-  });
-  const planReady = !!selectedExpiry && !invalidInputs && !invalidShape && planLegs.every(Boolean) && (!key || !!result);
-  async function saveToPortfolio() {
-    if (!plan || !onSavePlan || !planReady || saving) return;
-    setSaving(true);
-    setSaveStatus('');
-    const options: PlanOptions = {
-      strategy: template, expiry: selectedExpiry, legs: planLegs.slice(0, legs.length) as PlanLeg[],
-      hedge: hedge ? planLegs.at(-1)! : null, quoteBasis: quoteBasis === 'saved' ? 'market' : quoteBasis,
-      feesPerContract: feeValue!, valuationDate: asOf, ratePct: rate, dividendPct: dividend, ivPct: iv,
-      quoteSnapshot: result?.value?.reviewCode ?? null,
-    };
-    try {
-      await onSavePlan({ ...plan, draft: { ...plan.draft, options } });
-      onReturnToPortfolio?.();
-    } catch (error) {
-      setSaveStatus(error instanceof Error ? error.message : 'Could not save the Portfolio plan.');
-    } finally {
-      setSaving(false);
-    }
-  }
-
   return <section className="options-workbench" aria-label="Options strategy workbench" hidden={!active}>
     <div className="options-workspace-scroll">
     <header className="options-overview">
       <div><h2>{symbol ? symbol + ' options' : 'Options'}</h2>
-        <p>{language}{plan ? ' · Portfolio plan' : ''}</p>
+        <p>{language}</p>
         {chain?.underlyingPrice != null && <p>Underlying close <strong>{money(chain.underlyingPrice)}</strong>
           <time dateTime={chain.underlyingAsOf}>{timestamp(chain.underlyingAsOf)}</time> · {chain.underlyingFeed?.toUpperCase() || 'Feed unavailable'}</p>}
         {count && chain?.underlyingAsOf && Date.parse(count.cutoff) === Date.parse(chain.underlyingAsOf) &&
           <p>Qualified Count <strong>{count.signedCount}</strong><time dateTime={count.cutoff}>{timestamp(count.cutoff)}</time></p>}
         {saved && <p>Designer idea · <strong>{saved.instrument}</strong></p>}
-        {plan && <p>Portfolio · <strong>{plan.draft.title}</strong> · Revision {plan.revision}</p>}
-        {useFrozen && frozen?.reference && <p>Frozen quote {frozen.reference}</p>}
       </div>
-      <button type="button" disabled={!symbol || (!current && !useFrozen)} onClick={() => {
-        setUseFrozen(false); refresh(version => version + 1);
-      }}>{useFrozen ? 'Load updated chain' : 'Refresh chain'}</button>
+      <button type="button" disabled={!symbol || !current} onClick={() => refresh(version => version + 1)}>Refresh chain</button>
     </header>
-    {useFrozen && frozen?.error && <p role="alert" className="options-status">{frozen.error}</p>}
     <form className="options-controls" onSubmit={event => { event.preventDefault(); onLoadSymbol(); }}>
       <label>Ticker<input aria-label="Options ticker" value={symbolDraft} maxLength={32} required
         onChange={event => onSymbolDraft(event.target.value.toUpperCase())} /></label><button type="submit">Load</button>
@@ -418,16 +352,11 @@ export default function OptionsWorkbench({
     <section className="options-dashboard-section" aria-label="Position alternatives">
       <h3>Position alternatives</h3>
       {valuation ? <OptionRiskComparison data={valuation} spot={chain?.underlyingPrice}
-        allocation={plan?.draft.budgetUsd ?? saved?.strategyAllocationUsd ?? 2500}
+        allocation={saved?.strategyAllocationUsd ?? 0}
         portfolio={portfolioValue != null && portfolioValue > 0 ? portfolioValue : undefined}
-        rationale={plan?.assessment?.reason || plan?.draft.reason} relatedPlans={plan?.sizingImpact?.relatedPlans} />
-        : <p className="options-status">WAIT / cash · No priced comparison.</p>}
+        />
+        : <p className="options-status">No priced comparison.</p>}
     </section>
-    {plan && <section className="options-plan-actions" aria-label="Portfolio plan actions">
-      <p className="options-status">Scenario values are modeled. Paper orders are managed from the saved Portfolio plan.</p>
-      {onReturnToPortfolio && <button type="button" onClick={onReturnToPortfolio}>Return to Portfolio</button>}
-      {saveStatus && <p role="alert">{saveStatus}</p>}
-    </section>}
     </div>
     </div>
     <section className="options-risk-footer" aria-label="Pinned risk summary">
@@ -441,11 +370,8 @@ export default function OptionsWorkbench({
           <dd>{money(scenarioPnl)}<small>{selectedCell ? selectedCell.date + ' · ' + money(selectedCell.price) :
             selectedPrice != null ? 'At ' + money(selectedPrice) : ''}</small></dd></div>
       </dl>
-      {plan?.quotePreflight && useFrozen && <small className="options-quote-freshness" title={plan.quotePreflight.reason}>
-        Quote · {plan.quotePreflight.status}
-      </small>}
-      {onSavePlan && plan && <button type="button" disabled={!planReady || saving} onClick={() => void saveToPortfolio()}>
-        Apply to Portfolio draft
+      {result?.value?.reviewCode && <button type="button" onClick={() => void navigator.clipboard.writeText(result.value!.reviewCode!)}>
+        Copy quote reference
       </button>}
     </section>
   </section>;

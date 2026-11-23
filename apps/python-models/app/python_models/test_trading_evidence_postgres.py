@@ -92,6 +92,12 @@ def test_quant_comparison_requires_pair_and_accepts_declared_status(company, rec
     a, b = pair(company)
     content = dict(summary="Borrow remains unknown; compare scenarios only.", evidence_references=[],
                    uncertainty="Unverified borrow and future catalyst.", recommendation=recommendation)
+    if recommendation == 'WAIT':
+        with pytest.raises(TradingBoundaryError, match='trading_assessment_legacy_recommendation'):
+            records.record_assessment(**caller(company, "quant"), candidate_id="rdw-investigation",
+                kind="quant_comparison", proposal_ids=[a["proposal_id"], b["proposal_id"]],
+                content=content, idempotency_key="comparison")
+        return
     assessment = records.record_assessment(**caller(company, "quant"), candidate_id="rdw-investigation",
         kind="quant_comparison", proposal_ids=[a["proposal_id"], b["proposal_id"]], content=content, idempotency_key="comparison")
     assert assessment["content"]["recommendation"] == recommendation
@@ -197,6 +203,6 @@ def test_same_candidate_different_proposal_pair_keeps_assessments_separate(compa
     inverse = records.invert_proposal(**caller(company, "contrarian"), proposal_id=other["proposal_id"])["exact_counterparty"]
     assessment = records.record_assessment(**caller(company, "quant"), candidate_id="rdw-investigation", kind="quant_comparison",
         proposal_ids=[other["proposal_id"], inverse["proposal_id"]], content=dict(summary="Separate position size.",
-        recommendation="WAIT", uncertainty="Unknown", evidence_references=[]), idempotency_key="other-comparison")
+        recommendation="SUPPORT_ALTERNATIVE", uncertainty="Unknown", evidence_references=[]), idempotency_key="other-comparison")
     assert records.read_evidence(**reader(company), proposal_id=original["proposal_id"])["assessments"] == []
     assert records.read_evidence(**reader(company), proposal_id=other["proposal_id"])["assessments"][0]["assessment_id"] == assessment["assessment_id"]

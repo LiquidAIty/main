@@ -32,9 +32,14 @@ def _authorized_rsi_runs(project):
     from psycopg.rows import dict_row
 
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
-        cursor.execute("""SELECT card_id, deck_id, data_provenance FROM ag_catalog.trading_lifecycle_runs
-            WHERE project_id=%s AND mode='broker_paper' AND status='running'
-              AND data_provenance ? 'entryCount' ORDER BY started_at""", (project,))
+        cursor.execute("""SELECT r.card_id, r.deck_id, r.lifecycle_run_id, r.workflow_id, r.data_provenance
+            FROM ag_catalog.trading_lifecycle_runs r
+            LEFT JOIN ag_catalog.trading_assessments a ON a.project_id=r.project_id AND a.deck_id=r.deck_id
+              AND a.workflow_id=r.workflow_id AND a.assessment_id=r.quant_evaluation_id
+            WHERE r.project_id=%s AND r.mode='broker_paper' AND r.status='running'
+              AND (a.content->>'workbenchRunId' IS NOT NULL OR r.data_provenance ? 'entryCount'
+                   OR r.data_provenance->'executedPlan'->>'workbenchRunId' IS NOT NULL)
+              ORDER BY r.started_at""", (project,))
         return cursor.fetchall()
 
 
@@ -52,29 +57,36 @@ def manage_paper_rsi(project, observer):
     for row in _authorized_rsi_runs(project):
         scope = (project, row['deck_id'], row['card_id'])
         data = row['data_provenance']
-        selector = (data['planId'], data['revision'])
+        selector = (data.get('planId'), data.get('revision'))
+        reference = {'execution_id': str(row['lifecycle_run_id'])} if row.get('workflow_id') or data.get('executedPlan') else {}
         try:
-            position = read_portfolio_order(*scope, *selector, observer=observer)
+            position = read_portfolio_order(*scope, *selector, observer=observer, **reference)
             if position.get('openQuantity', 0) > 0 and position.get('paperBot'):
                 try:
-                    if refresh_held_jev(*scope, *selector, position):
-                        position = read_portfolio_order(*scope, *selector, observer=observer)
+                    if refresh_held_jev(*scope, *selector, position, **reference):
+                        position = read_portfolio_order(*scope, *selector, observer=observer, **reference)
                 except (TradingBoundaryError, OSError, ValueError):
                     pass  # The already-authorized non-model exit conditions still apply.
-            signal, request = position.get('paperBot'), position.get('nextCloseRequestId')
-            if not request or not signal or signal['action'] != 'EXIT_CONDITION':
+            signal = position.get('paperBot') or {}
+            action = signal.get('action')
+            request = position.get('nextCloseRequestId') if action == 'SELL' else position.get('nextPyramidRequestId')
+            if not request or action not in {'SELL', 'PYRAMID'}:
                 continue
             quote = get_market_snapshot(AlpacaInstrumentRef(signal['symbol']))
             bid, ask = quote.latestQuoteBid, quote.latestQuoteAsk
             freshness = quote_time_preflight(signal['symbol'], quote.quoteObservedAt, data['staleDataSeconds'])
             if freshness['status'] != 'within_policy' or bid is None or ask is None or not 0 < bid <= ask:
                 continue
-            receipt = submit_portfolio_order(*scope, *selector, 'close', int(position['openQuantity']), str(bid),
-                                             request, side='sell', observer=observer, exit_count=signal)
+            if action == 'SELL':
+                receipt = submit_portfolio_order(*scope, *selector, 'close', int(position['openQuantity']), str(bid),
+                                                 request, side='sell', observer=observer, exit_count=signal, **reference)
+            else:
+                receipt = submit_portfolio_order(*scope, *selector, 'pyramid', int(position['entry']['quantity']),
+                                                 str(ask), request, side='buy', observer=observer, **reference)
             receipts.append(receipt)
         except (TradingBoundaryError, APIError, OSError, ValueError) as error:
             import logging
-            logging.getLogger(__name__).warning('Paper RSI exit deferred by %s for plan %s', type(error).__name__, selector[0])
+            logging.getLogger(__name__).warning('Paper RSI action not sent for plan %s: %s', selector[0], error)
     return receipts
 
 
@@ -87,7 +99,7 @@ def start_paper_rsi():
     global _paper_trader
     project = environ.get('ALPACA_PAPER_ORDER_PROJECT_ID')
     with _paper_trader_lock:
-        if _paper_trader is not None or not project or not _authorized_rsi_runs(project):
+        if _paper_trader is not None or not project:
             return
         observer = _observer()
 
@@ -161,11 +173,24 @@ def evaluate_held_rsi(position, bars, count):
         return {**result, 'status':'cutoff_unavailable'}
     strategy = StrategyRules.model_validate(TEMPLATES['rsi_mean_reversion']['template'])
     (exit_matched,), indicators = evaluate((strategy.exit,), bars, 3.0)
-    return {**result, 'status':'available', 'action':'EXIT_CONDITION' if exit_matched else 'HOLD',
+    return {**result, 'status':'available', 'action':'SELL' if exit_matched else 'IGNORE',
             'indicators':indicators, 'brokerOrdersSubmitted':False}
 
 
-def paper_rsi_decision(cursor, project, deck, symbol, run_id, *, held=False):
+def paper_rsi_setup(config, symbol):
+    from app.python_models.trading_contract import TradingBoundaryError
+
+    if config.get('bot') != 'rsi_mean_reversion' or config.get('symbol') != symbol or config.get('timeframe') != '1Day':
+        raise TradingBoundaryError('paper_rsi_workbench_run_mismatch')
+    settings = BotSettings.model_validate(config['botInputs']['settings'])
+    rules = settings.strategy or StrategyRules.model_validate(TEMPLATES['rsi_mean_reversion']['template'])
+    entry_rule = rules.forecast
+    if not isinstance(entry_rule, SignedCountCondition) or not entry_rule.setup.enabled:
+        raise TradingBoundaryError('paper_rsi_requires_enabled_signed_count_rule')
+    return settings, rules, entry_rule
+
+
+def paper_rsi_decision(cursor, project, deck, symbol, run_id, *, held=False, add_basis=None):
     from datetime import datetime, timezone
     from app.python_models.forecast_workbench import series
     from app.python_models.trading_contract import TradingBoundaryError
@@ -176,13 +201,7 @@ def paper_rsi_decision(cursor, project, deck, symbol, run_id, *, held=False):
         AND status='completed'""", (run_id, project, deck))
     row = cursor.fetchone()
     config = row['data_provenance'] if row else {}
-    if config.get('bot') != 'rsi_mean_reversion' or config.get('symbol') != symbol or config.get('timeframe') != '1Day':
-        raise TradingBoundaryError('paper_rsi_workbench_run_mismatch')
-    settings = BotSettings.model_validate(config['botInputs']['settings'])
-    rules = settings.strategy or StrategyRules.model_validate(TEMPLATES['rsi_mean_reversion']['template'])
-    entry_rule = rules.forecast
-    if not isinstance(entry_rule, SignedCountCondition) or not entry_rule.setup.enabled:
-        raise TradingBoundaryError('paper_rsi_requires_enabled_signed_count_rule')
+    settings, rules, entry_rule = paper_rsi_setup(config, symbol)
     as_of = datetime.now(timezone.utc).replace(second=0, microsecond=0).isoformat()
     bars = series(symbol, '1Day', as_of, count=160)['rows']
     if not bars:
@@ -192,21 +211,31 @@ def paper_rsi_decision(cursor, project, deck, symbol, run_id, *, held=False):
     count = read_live_count(cursor, project, deck, symbol, '1Day', config['horizon'], cutoff, rule.setup)
     context = ForecastContext({'count': {'normalized': count}}, signed_condition=entry_rule)
     (ordinary,), indicators = evaluate((rules.exit if held else rules.entry,), bars, settings.trendMultiplier)
+    diagnostic = None
+    volatility_unit = true_range_average(bars, settings.atrLength) if rules.pyramid and len(bars) > settings.atrLength else None
     if held:
         matched = context.compare_count(rule) if rules.positionCount else None
-        action = 'EXIT_CONDITION' if ordinary or matched is True else 'HOLD'
+        action = 'SELL' if ordinary or matched is True else 'IGNORE'
+        if action == 'IGNORE' and rules.pyramid and add_basis and context.entry()[0]:
+            last_price, units, entry_volatility = add_basis
+            if (entry_volatility and units < settings.maxUnits
+                    and bars[-1]['close'] - last_price >= settings.addN * entry_volatility):
+                action = 'PYRAMID'
     else:
         matched, missing = context.entry()
         if ordinary and matched:
-            action = 'ENTRY_CONDITION'
+            action = 'BUY'
         elif (missing or count['admittedVotes'] < entry_rule.minimumAdmitted
               or count['qualifiedVotes'] < entry_rule.minimumQualified) and not matched:
-            action = 'NEEDS_DATA'
+            action = 'IGNORE'
+            diagnostic = 'qualified_count_unavailable'
         else:
-            action = 'WAIT'
+            action = 'IGNORE'
     return {'workbenchRunId': run_id, 'symbol': symbol, 'timeframe': '1Day', 'horizon': config['horizon'],
             'cutoff': cutoff, 'action': action, 'ordinaryConditionMet': ordinary, 'countConditionMet': matched,
-            'signedCount': count['signedCount'], 'reason': count.get('reason'), 'indicators': indicators,
+            'signedCount': count['signedCount'], 'reason': count.get('reason'), 'diagnostic': diagnostic,
+            'volatilityUnit': volatility_unit, 'indicators': indicators,
+            'admittedVotes': count['admittedVotes'], 'qualifiedVotes': count['qualifiedVotes'],
             'forecastIds': [vote['forecastId'] for vote in count['votes'] if vote.get('admitted')],
             'votes': [vote for vote in count['votes'] if vote.get('family') == 'jev']}
 
@@ -346,7 +375,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace):
             row.update(signal=signal,units=self.units,indicators=readings)
             position=self.get_position(symbol)
             held=float(position.quantity) if position else 0
-            row['action']='HOLD' if held else 'WAIT'
+            row['action']='IGNORE'
             row['stop']=float(self.stop_order.stop_price) if held and self.stop_order and self.stop_order.is_active() else None
             row['positionDirection']='long' if held>0 else 'short' if held<0 else 'flat'
             count_context = None
@@ -365,13 +394,13 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace):
                 self.exit_requested=True
             if self.exit_requested:
                 if not self.cancel_pending(self.entry_order):
-                    row['action']='WAIT_ENTRY_CANCEL'
+                    row['orderStatus']='entry_cancel_pending'
                     return
                 if self.stop_draining and self.stop_order and self.stop_order.is_active():
                     row['action']='STOP_WORKING'
                     return
                 if not self.cancel_pending(self.stop_order):
-                    row['action']='WAIT_STOP_CANCEL'
+                    row['orderStatus']='protection_cancel_pending'
                     return
                 position=self.get_position(symbol)
                 held=float(position.quantity) if position else 0

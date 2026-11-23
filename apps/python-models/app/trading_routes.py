@@ -3,7 +3,7 @@
 # Entity: Trading
 # Relationship: Exposes Trading evidence, simulations, and owner-authorized paper submissions through their Python owners.
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from datetime import date, datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID
@@ -16,7 +16,6 @@ from app.python_models.trading_forecast import TradingForecastError, forecast_ma
 from app.python_models.trading_forecast_store import read_forecasts, compare_forecast, retain_comparison
 from app.python_models.workbench_bots import BotSettings
 from app.python_models.trading_option_scenarios import ScenarioDraft, option_scenarios
-from app.python_models.trading_portfolio_plans import read_portfolio_plans
 from pydantic import BaseModel, ConfigDict, Field
 
 router = APIRouter()
@@ -50,15 +49,6 @@ def risk_distribution(payload: PortfolioRiskRequest):
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
-@router.get('/trading/portfolio/plans')
-def portfolio_plan_list(projectId: str, deckId: str, cardId: str, readerCardId: str | None = None):
-    try:
-        return read_portfolio_plans(project_id=projectId, deck_id=deckId, portfolio_card_id=cardId,
-                                    reader_card_id=readerCardId)
-    except TradingBoundaryError as error:
-        raise HTTPException(status_code=400, detail=str(error)) from error
-
-
 class ForecastRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     projectId: str
@@ -77,6 +67,7 @@ class ForecastRequest(BaseModel):
     levels: dict[str, float] | None = None
     evidenceRefs: dict[str, list[str]] | None = None
     simulatedPosition: dict[str, str | float] | None = None
+    paperExecutionId: str | None = None
     paperPlan: dict[str, str | int] | None = None
 
 
@@ -127,7 +118,7 @@ def workbench_run_get(run_id: str, projectId: str, deckId: str, cardId: str, sum
     try:
         with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
             require_evidence_card(cursor,projectId,deckId,cardId,'trading.read_evidence')
-            return read_run(cursor,projectId,deckId,run_id,native=not summary)
+            return read_run(cursor, projectId, deckId, run_id, producer_card_id=cardId, native=not summary)
     except (TradingBoundaryError,ApplicationToolError) as error:
         raise HTTPException(status_code=400,detail=str(error)) from error
 
@@ -226,40 +217,33 @@ def read_paper_opening(request_id: UUID, projectId: str, deckId: str, cardId: st
         raise HTTPException(status_code=400,detail=str(error)) from error
 
 
-class PaperPortfolioOrderRequest(BaseModel):
+class PaperExecutionCloseRequest(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
     projectId: str
     deckId: str
     cardId: str
-    planId: str
-    revision: int = Field(ge=1)
-    action: Literal['open', 'close']
+    executionId: str
     quantity: int = Field(ge=1)
     limitPrice: str = Field(min_length=1, max_length=32)
     requestId: str
-    side: Literal['buy', 'sell'] | None = None
 
 
-@router.post('/trading/paper-orders/portfolio', dependencies=[Depends(require_paper_transport)])
-def submit_paper_portfolio(payload: PaperPortfolioOrderRequest, background: BackgroundTasks):
-    from app.python_models.trading_paper_orders import submit_portfolio_order
+@router.get('/trading/paper-orders/executions/{execution_id}', dependencies=[Depends(require_paper_transport)])
+def read_paper_execution(execution_id: UUID, projectId: str, deckId: str, cardId: str):
+    from app.python_models.trading_paper_orders import read_portfolio_order
     try:
-        receipt = submit_portfolio_order(payload.projectId, payload.deckId, payload.cardId, str(UUID(payload.planId)),
-            payload.revision, payload.action, payload.quantity, payload.limitPrice, str(UUID(payload.requestId)), side=payload.side)
-        if payload.action == 'open':
-            from app.python_models.workbench_bots import start_paper_rsi
-            background.add_task(start_paper_rsi)
-        return receipt
-    except (ValueError, TradingBoundaryError) as error:
+        return read_portfolio_order(projectId, deckId, cardId, execution_id=str(execution_id))
+    except TradingBoundaryError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
-@router.get('/trading/paper-orders/portfolio/{plan_id}/{revision}', dependencies=[Depends(require_paper_transport)])
-def read_paper_portfolio(plan_id: UUID, revision: int, projectId: str, deckId: str, cardId: str):
-    from app.python_models.trading_paper_orders import read_portfolio_order
+@router.post('/trading/paper-orders/executions/close', dependencies=[Depends(require_paper_transport)])
+def close_paper_execution(payload: PaperExecutionCloseRequest):
+    from app.python_models.trading_paper_orders import manage_execution
     try:
-        return read_portfolio_order(projectId, deckId, cardId, str(plan_id), revision)
-    except TradingBoundaryError as error:
+        return manage_execution(payload.projectId, payload.deckId, payload.cardId, str(UUID(payload.executionId)),
+                                payload.quantity, payload.limitPrice, str(UUID(payload.requestId)))
+    except (ValueError, TradingBoundaryError) as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
@@ -273,7 +257,7 @@ def workbench_count_preview(run_id: str, payload: CountPreviewRequest):
         with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
             require_evidence_card(cursor, payload.projectId, payload.deckId, payload.cardId, 'trading.read_evidence')
             return read_run(cursor, payload.projectId, payload.deckId, run_id,
-                            count_preview=payload.setup)['directionalCounts']
+                            producer_card_id=payload.cardId, count_preview=payload.setup)['directionalCounts']
     except (TradingBoundaryError, ApplicationToolError, ValueError) as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 

@@ -1,6 +1,7 @@
 # Entity: Trading
-# Relationship: Compares observed holdings and exact saved proposals on shared historical market shocks without authorizing orders.
+# Relationship: Compares observed holdings and current-run or explicitly archived proposals on shared historical market shocks.
 
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from datetime import datetime, timezone
 from math import ceil, isfinite
@@ -17,6 +18,7 @@ from app.python_models.trading_evidence import identity, require_evidence_card
 from app.python_models.trading_forecast import _bar_windows, _timestamp, _valid_bar
 from app.python_models.trading_jobs import read_portfolio_context
 from app.python_models.trading_option_scenarios import ScenarioLeg, _modeled_option, _units
+from app.python_models.trading_option_quotes import read_option_review
 from app.python_models.trading_portfolio_plans import _exact_plan, _review_for_plan
 from app.python_models.trading_proposals import economics, parse_proposal
 
@@ -98,13 +100,14 @@ def _proposal_terms(cursor, project, deck, row):
     terms = economics(proposal)
     reference = None
     if proposal.asset_class == "option":
-        if not proposal.portfolioPlan:
-            raise TradingBoundaryError("The option proposal needs an exact quoted Portfolio plan revision.")
-        link = proposal.portfolioPlan.model_dump(mode="json")
-        plan, _ = _exact_plan(cursor, project, deck, link)
-        reference = _review_for_plan(project, deck, link["portfolioCardId"], plan["draft"])
+        if proposal.quoteSnapshot:
+            reference = read_option_review(project, deck, row["card_id"], proposal.quoteSnapshot)
+        elif proposal.portfolioPlan:
+            link = proposal.portfolioPlan.model_dump(mode="json")
+            plan, _ = _exact_plan(cursor, project, deck, link)
+            reference = _review_for_plan(project, deck, link["portfolioCardId"], plan["draft"])
         if not reference or reference["symbol"] != proposal.underlying:
-            raise TradingBoundaryError("The option proposal needs matching saved legs and quotes.")
+            raise TradingBoundaryError("The option proposal needs matching signed legs and quotes.")
         if not any(leg["contract"] == proposal.instrument_identifier for leg in reference["legs"]):
             raise TradingBoundaryError("The proposal contract was absent from the saved option legs.")
     elif (proposal.asset_class != "equity" or proposal.underlying != proposal.instrument_identifier
@@ -139,13 +142,18 @@ def _proposal_pnl(loaded, shock, spot, target):
     return quantity * (prices - entry) - cost, abs(quantity * entry) + cost
 
 
-def portfolio_risk(project, deck, card, portfolio_card, proposal_ids):
+def portfolio_risk(project, deck, card, portfolio_card, proposal_ids, *, prepared_pair=None):
     ids = [identity(value) for value in proposal_ids]
     if len(ids) > 2 or len(set(ids)) != len(ids):
         raise TradingBoundaryError("portfolio_risk_requires_at_most_two_distinct_proposals")
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         _quant_reader(cursor, project, deck, card)
         rows = {str(row["proposal_id"]): row for row in _proposals(cursor, project, deck, ids)} if ids else {}
+        if prepared_pair:
+            rows = {item["kind"]: {"card_id": item["producerCardId"], "proposal": item["terms"],
+                                  "author": "Designer" if item["kind"] == "primary" else "Hedger"}
+                    for item in prepared_pair}
+            ids = list(rows)
         if len(rows) != len(ids) or len({row["card_id"] for row in rows.values()}) != len(ids):
             raise TradingBoundaryError("portfolio_risk_requires_independently_authored_project_proposals")
         proposals = []
@@ -159,7 +167,7 @@ def portfolio_risk(project, deck, card, portfolio_card, proposal_ids):
             else:
                 proposals.append((item, loaded))
 
-    account = read_portfolio_context(project_id=project, deck_id=deck, card_id=portfolio_card)
+    account = read_portfolio_context(project_id=project, deck_id=deck, card_id=portfolio_card, include_broker_state=True)
     if account["connection"]["status"] != "available" or account["allocation"]["portfolioValueUsd"] is None:
         raise TradingBoundaryError("portfolio_risk_broker_holdings_unavailable")
     holdings = []
@@ -171,8 +179,6 @@ def portfolio_risk(project, deck, card, portfolio_card, proposal_ids):
         holdings.append((holding["symbol"], price * abs(quantity) * (1 if holding["side"] == "long" else -1)))
     names = sorted({symbol for symbol, _ in holdings} |
                    {loaded[0].underlying for _, loaded in proposals if loaded})
-    if len(names) > 8:
-        raise TradingBoundaryError("portfolio_risk_supports_up_to_eight_underlyings")
     now = _timestamp(datetime.now(timezone.utc).isoformat())
     start = now.tz_convert(NY).normalize() - pd.DateOffset(days=380)
     start = start.tz_convert("UTC")
@@ -182,10 +188,19 @@ def portfolio_risk(project, deck, card, portfolio_card, proposal_ids):
     future = [end for _, end in windows if end > now]
     if len(expected) < 201 or len(future) < max(HORIZONS):
         raise TradingBoundaryError("portfolio_risk_calendar_coverage_insufficient")
-    frames, sources = {}, []
-    for symbol in names:
-        frames[symbol], source = _history(symbol, start, now, expected)
-        sources.append(source)
+    frames, sources, missing = {}, [], {}
+    held_symbols = {symbol for symbol, _ in holdings}
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        loads = {symbol: pool.submit(_history, symbol, start, now, expected) for symbol in names}
+        for symbol, load in loads.items():
+            try:
+                frames[symbol], source = load.result()
+            except TradingBoundaryError as error:
+                if symbol in held_symbols:
+                    raise
+                missing[symbol] = str(error)
+            else:
+                sources.append(source)
     slices = []
     for horizon in HORIZONS:
         target = future[horizon - 1].tz_convert(NY)
@@ -201,6 +216,9 @@ def portfolio_risk(project, deck, card, portfolio_card, proposal_ids):
                 series.append(dict(item))
                 continue
             symbol = loaded[0].underlying
+            if symbol in missing:
+                series.append(item | {"reason": missing[symbol]})
+                continue
             try:
                 increment, exposure = _proposal_pnl(loaded, shocks[symbol], frames[symbol][-1], target)
             except ValueError as error:
@@ -214,7 +232,11 @@ def portfolio_risk(project, deck, card, portfolio_card, proposal_ids):
                            "exposureUsd": series[0]["exposureUsd"] + sum(exposure for _, exposure in increments)})
         slices.append({"sessions": horizon, "date": target.date().isoformat(), "edges": _summaries(series),
                        "series": series})
+    capital = {key: account["allocation"].get(key) for key in
+               ("portfolioValueUsd", "availableUnreservedCashUsd", "reservedCapitalUsd", "minimumLiquidReserveUsd", "policy")}
     return {"status": "available", "model": "joint-historical-windows.v1", "probabilityCalibrated": False,
+            "capital": capital, "positionSymbols": [symbol for symbol, _ in holdings],
+            "workingOrderSymbols": sorted({order["symbol"] for order in account.get("workingOrders") or [] if order.get("symbol")}),
             "portfolioObservedAt": account["observedAt"], "dataCutoff": observed[-1][1].isoformat(),
             "firstSession": expected[0].tz_convert(NY).date().isoformat(), "sources": sources, "horizons": slices,
             "assumptions": ["Equal-weight, non-overlapping historical shocks on the same exchange dates.",

@@ -33,7 +33,7 @@ export function CountReadback({result}: {result?:CountResult}) {
       (Date.parse(result.asOf)-Date.parse(result.latestForecastAt))/60_000))} min before this reading`:'Awaiting a fresh qualified forecast'}</p>}
     {result.paperRsi&&<details><summary>RSI on paper position</summary>
       {result.paperRsi.status==='available'&&result.paperRsi.position&&result.paperRsi.count?<>
-        <p>{result.paperRsi.position.symbol} · {result.paperRsi.position.quantity} shares · {result.paperRsi.action==='EXIT_CONDITION'?'RSI exit condition met':'Hold'}</p>
+        <p>{result.paperRsi.position.symbol} · {result.paperRsi.position.quantity} shares · {result.paperRsi.action==='SELL'?'RSI exit condition met':'No exit signal'}</p>
         <p>RSI saw Count {result.paperRsi.count.signedCount??'Unavailable'} · {result.paperRsi.count.cutoff}</p>
         {Object.entries(result.paperRsi.indicators||{}).map(([name,indicator])=><p key={name}>{name} · {indicator.value.toFixed(2)}</p>)}
         {result.paperRsi.count.forecastIds.map(id=><p key={id}>Forecast <code>{id}</code></p>)}

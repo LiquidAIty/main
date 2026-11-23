@@ -27,7 +27,6 @@ export function OptionsSizingGuide({ guidance, onSave }: { guidance: OptionsSizi
       <div><dt>Open options net premium basis</dt><dd>{cash(guidance.netPremiumCostBasisUsd)}</dd></div>
       <div><dt>Broker options collateral used</dt><dd>{cash(guidance.brokerCollateralUsedUsd)}</dd></div>
     </dl>
-    <p className="allocation-note">Option premiums can lose their full value. This guideline does not reserve cash or cap orders.</p>
     <details><summary>Risk per trade</summary>
       <table><thead><tr><th>Trade</th><th>Options guide share</th><th>Example loss budget</th></tr></thead>
         <tbody>{guidance.riskTiers.map(row => <tr key={row.name}><th scope="row">{row.name}</th>
@@ -109,7 +108,7 @@ export default function PortfolioAllocationPanel({ allocation, positions, onSave
         </tr>)}</tbody>
     </table></div>}
     {(!overview || showCategories || editing) && <>
-    {!allocation.policySaved && <p className="allocation-note">High Options preset · not yet saved. Targets do not authorize investment.</p>}
+    {!allocation.policySaved && <p className="allocation-note">High Options preset · unsaved</p>}
     <div className="allocation-table-wrap"><table>
       <thead><tr><th>Investment Category</th><th>Target</th><th>Observed</th>{editing && <><th>Min</th><th>Max</th><th>Risk limit</th></>}</tr></thead>
       <tbody>{draft.categories.map((row, index) => {
@@ -155,10 +154,8 @@ export default function PortfolioAllocationPanel({ allocation, positions, onSave
     </form>}
     <details><summary>Capital and allocation headroom</summary>
       <dl className="trading-plan-terms">{([
-        ['Reported cash', allocation.reportedCashUsd], ['Broker buying power', allocation.brokerBuyingPowerUsd],
-        ['Settled cash', allocation.settledCashUsd], ['Pending entry commitments', allocation.reservedCapitalUsd],
+        ['Settled cash', allocation.settledCashUsd],
         ['Expected exit proceeds', allocation.expectedExitProceedsUsd], ['Liquid reserve', allocation.minimumLiquidReserveUsd],
-        ['Unreserved cash ceiling', allocation.availableUnreservedCashUsd],
       ] as const).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{cash(value)}</dd></div>)}</dl>
       <table><thead><tr><th>Allocation Lane</th><th>To target</th><th>To maximum</th></tr></thead><tbody>
         {allocation.categories.map(row => <tr key={row.id}><th>{row.name}</th><td>{cash(row.targetHeadroomUsd)}</td><td>{cash(row.maximumHeadroomUsd)}</td></tr>)}

@@ -276,6 +276,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     if(!id)return;
     const token=++countRequest.current;
     setCountMessage('');
+    if(!preview)setExternalCount(null);
     try{
       const path='/api/trading/forecast/workbench-runs/'+encodeURIComponent(id);
       if(preview) {

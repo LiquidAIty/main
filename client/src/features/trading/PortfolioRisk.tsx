@@ -159,7 +159,6 @@ export default function PortfolioRisk({ projectId, deckId, cardId, portfolioCard
         <span>{slice.date} · {slice.series[0]?.samples} historical scenarios</span>
       </div>
       <Distribution slice={slice} />
-      <p>Modeled P&amp;L in USD · historical scenario frequency</p>
       <div className="allocation-table-wrap"><table>
         <thead><tr><th>Portfolio</th><th>Mean P&amp;L</th><th>Loss frequency</th><th>5th percentile</th>
           <th>Worst 5% mean</th><th>Exposure</th></tr></thead>

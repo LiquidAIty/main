@@ -1,6 +1,6 @@
 """Trading state and decision Python tool handlers and definitions."""
 # Entity: Trading
-# Relationship: Publishes separately grantable Trading proposals, comparisons and work products alongside existing LumiBot and forecast tools without broker order execution.
+# Relationship: Publishes current-run proposal handoffs, paper execution and independently retained Trading evidence.
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from app.python_models.trading_contract import TradingBoundaryError
 from app.python_models.trading_forecast import forecast_market_bars
 from app.python_models.trading_backtest import CARD_BACKTEST_BOTS, trading_list_bots, trading_backtest, trading_get_backtest
 from app.python_models import trading_evidence
-from app.python_models.trading_proposals import TradeProposal
+from app.python_models.trading_run import RunProposal, SelectionTerms
 from app.python_models.trading_lumibot_tools import research_definitions
 
 
@@ -24,37 +24,58 @@ async def _evidence_call(function, arguments):
         raise ApplicationToolError(str(error)) from None
 
 
-async def trading_record_proposal_tool(proposal, idempotencyKey, *, projectId, deckId, _callerCardId, _sourceExecution):
-    return await _evidence_call(trading_evidence.record_proposal, dict(project_id=projectId, deck_id=deckId,
-        card_id=_callerCardId, source_execution=_sourceExecution, proposal=proposal, idempotency_key=idempotencyKey))
+async def trading_forecast_tool(**arguments):
+    result = await forecast_market_bars(**arguments)
+    if result.get("kind") == "stock_discovery":
+        eligible = set(result.get("fundamentalCandidates", ()))
+        fields = ("symbol", "return20", "relative20", "relative5", "relativeVolume", "averageDollarVolume")
+        candidates = []
+        for row in result["candidates"]:
+            if row["symbol"] in eligible or len(candidates) < 4:
+                metrics = {"symbol": row["symbol"], **row["discovery"]}
+                candidates.append({key: metrics[key] for key in fields})
+        return {key: value for key, value in result.items() if key not in {"candidates", "shortlist"}} | {
+            "candidates": candidates,
+        }
+    if result.get("kind") == "analyst_fundamental_screen":
+        return {key: result[key] for key in ("status", "kind", "source", "forecastId", "candidateBookId", "benchmark",
+                "cutoff", "asOf", "shortlist") if key in result} | {
+            "candidates": [{key: row[key] for key in ("symbol", "status", "reason", "sector", "cik", "peerCount")
+                            if key in row} for row in result["candidates"]],
+        }
+    return result
 
 
-async def trading_invert_proposal_tool(proposalId, alternative=None, *, projectId, deckId, _callerCardId, _sourceExecution):
-    return await _evidence_call(trading_evidence.invert_proposal, dict(project_id=projectId, deck_id=deckId,
-        card_id=_callerCardId, source_execution=_sourceExecution, proposal_id=proposalId, alternative=alternative))
+async def trading_prepare_proposal_tool(proposal, primaryToken=None, *, projectId, deckId, _callerCardId, _sourceExecution):
+    from app.python_models.trading_run import prepare_proposal
+    return await _evidence_call(prepare_proposal, dict(project=projectId, deck=deckId,
+        card=_callerCardId, execution=_sourceExecution, proposal=proposal, primary=primaryToken))
 
 
-async def trading_record_assessment_tool(candidateId, kind, proposalIds, content, idempotencyKey, portfolioPlan=None,
-                                         *, projectId, deckId, _callerCardId, _sourceExecution):
-    return await _evidence_call(trading_evidence.record_assessment, dict(project_id=projectId, deck_id=deckId,
-        card_id=_callerCardId, source_execution=_sourceExecution, candidate_id=candidateId, kind=kind,
-        proposal_ids=proposalIds, content=content, idempotency_key=idempotencyKey, portfolio_plan=portfolioPlan))
+async def trading_prepare_selection_tool(primaryToken, alternativeToken, selection,
+                                          *, projectId, deckId, _callerCardId, _sourceExecution):
+    from app.python_models.trading_run import prepare_selection
+    return await _evidence_call(prepare_selection, dict(project=projectId, deck=deckId, card=_callerCardId,
+        execution=_sourceExecution, primary=primaryToken, alternative=alternativeToken, selection=selection))
 
 
 async def trading_read_evidence_tool(proposalId=None, decisionId=None, assessmentId=None, jobId=None, forecastId=None,
                                      candidateId=None, underlying=None,
                                      assetClass=None, limit=50, offset=0, forecastView='full', workbenchRunId=None, countContext=None,
-                                     quoteSnapshot=None, portfolioPlan=None, closedTradeId=None, eventMarket=None, candidateBookId=None,
+                                     quoteSnapshot=None, closedTradeId=None, eventMarket=None, candidateBookId=None, proposalToken=None,
                                      *, projectId, deckId, _callerCardId):
     return await _evidence_call(trading_evidence.read_evidence, dict(project_id=projectId, deck_id=deckId,
         card_id=_callerCardId, proposal_id=proposalId, decision_id=decisionId, assessment_id=assessmentId,
         job_id=jobId, forecast_id=forecastId, candidate_id=candidateId,
         underlying=underlying, asset_class=assetClass, limit=limit, offset=offset, forecast_view=forecastView,
         workbench_run_id=workbenchRunId, count_context=countContext, quote_snapshot=quoteSnapshot,
-        portfolio_plan=portfolioPlan, closed_trade_id=closedTradeId, event_market=eventMarket, candidate_book_id=candidateBookId))
+        closed_trade_id=closedTradeId, event_market=eventMarket, candidate_book_id=candidateBookId, proposal_token=proposalToken,
+        exact_only=True))
 
 
 async def trading_read_closed_trade_tool(closedTradeId=None, *, projectId, deckId, _callerCardId):
+    if not closedTradeId:
+        raise ApplicationToolError("paper_closed_trade_id_required")
     return await _evidence_call(trading_evidence.read_paper_closures, dict(project_id=projectId, deck_id=deckId,
         card_id=_callerCardId, closed_trade_id=closedTradeId))
 
@@ -72,23 +93,35 @@ async def trading_calibrain_evaluate_tool(forecastIds, *, projectId, deckId, _ca
     })
 
 
-async def trading_execute_selection_tool(selectionId, *, projectId, deckId, _callerCardId, _sourceExecution):
+async def trading_execute_selection_tool(selectionToken, limitPrice, *, projectId, deckId, _callerCardId, _sourceExecution):
     from app.python_models.trading_paper_orders import execute_quant_selection
     return await _evidence_call(execute_quant_selection, dict(project=projectId, deck=deckId, card=_callerCardId,
-        selection_id=selectionId, execution=_sourceExecution))
+        selection_token=selectionToken, execution=_sourceExecution, limit_price=limitPrice))
 
 
-async def trading_compare_proposals_tool(originalId, opposingId, underlyingPrices, portfolioCardId=None,
-                                         allocationLane=None, alternativeUnderlyingPrices=None, *, projectId, deckId, _callerCardId):
+async def trading_read_execution_tool(executionId, *, projectId, deckId, _callerCardId):
+    from app.python_models.trading_paper_orders import read_portfolio_order
+    return await _evidence_call(read_portfolio_order, dict(project=projectId, deck=deckId, card=_callerCardId,
+        execution_id=executionId))
+
+
+async def trading_close_execution_tool(executionId, quantity, limitPrice, requestId, *, projectId, deckId, _callerCardId,
+                                       _sourceExecution):
+    from app.python_models.trading_paper_orders import manage_execution
+    return await _evidence_call(manage_execution, dict(project=projectId, deck=deckId, card=_callerCardId,
+        execution_id=executionId, quantity=quantity, limit_price=limitPrice, request_id=requestId))
+
+
+async def trading_compare_proposals_tool(underlyingPrices, originalId=None, opposingId=None, portfolioCardId=None,
+                                         allocationLane=None, alternativeUnderlyingPrices=None, primaryToken=None,
+                                         alternativeToken=None, *, projectId, deckId, _callerCardId):
+    from app.python_models.trading_run import current_pair
+    pair = await _evidence_call(current_pair, dict(project=projectId, deck=deckId, primary=primaryToken,
+                              alternative=alternativeToken)) if primaryToken or alternativeToken else None
     return await _evidence_call(trading_evidence.compare_scenarios, dict(project_id=projectId, deck_id=deckId,
         card_id=_callerCardId, original_id=originalId, opposing_id=opposingId, underlying_prices=underlyingPrices,
-        portfolio_card_id=portfolioCardId, allocation_lane=allocationLane, alternative_prices=alternativeUnderlyingPrices))
-
-
-async def trading_observe_proposals_tool(originalId, opposingId, idempotencyKey, *, projectId, deckId, _callerCardId, _sourceExecution):
-    return await _evidence_call(trading_evidence.observe_proposals, dict(project_id=projectId, deck_id=deckId,
-        card_id=_callerCardId, source_execution=_sourceExecution, original_id=originalId,
-        opposing_id=opposingId, idempotency_key=idempotencyKey))
+        portfolio_card_id=portfolioCardId, allocation_lane=allocationLane, alternative_prices=alternativeUnderlyingPrices,
+        prepared_pair=pair))
 
 
 async def portfolio_optimize_tool(portfolioCardId, symbols, allocationLanes, start, end,
@@ -101,64 +134,52 @@ async def portfolio_optimize_tool(portfolioCardId, symbols, allocationLanes, sta
         maximum_turnover_percent=maximumTurnoverPercent, cost_bps=costBps, idempotency_key=idempotencyKey))
 
 
-async def portfolio_risk_tool(portfolioCardId, proposalIds=None, *, projectId, deckId, _callerCardId):
+async def portfolio_risk_tool(portfolioCardId, proposalIds=None, primaryToken=None, alternativeToken=None, *, projectId, deckId, _callerCardId):
     from app.python_models.trading_portfolio_risk import portfolio_risk
+    from app.python_models.trading_run import current_pair
+    pair = await _evidence_call(current_pair, dict(project=projectId, deck=deckId, primary=primaryToken,
+                              alternative=alternativeToken)) if primaryToken or alternativeToken else None
     return await _evidence_call(portfolio_risk, dict(project=projectId, deck=deckId, card=_callerCardId,
-        portfolio_card=portfolioCardId, proposal_ids=proposalIds or []))
+        portfolio_card=portfolioCardId, proposal_ids=proposalIds or [], prepared_pair=pair))
 
 
 def _evidence_definitions():
-    proposal = TradeProposal.model_json_schema()
-    nested = proposal.pop("$defs", {})
+    proposal = RunProposal.model_json_schema()
+    proposal["properties"].pop("portfolioPlan", None)
+    selection = SelectionTerms.model_json_schema()
+    nested = {"prepare_proposal": proposal.pop("$defs", {}), "prepare_selection": selection.pop("$defs", {})}
     uuid = {"type": "string", "format": "uuid"}
-    ids = {"type": "array", "items": uuid, "maxItems": 8, "uniqueItems": True}
     key = {"type": "string", "minLength": 1, "maxLength": 160}
-    text = {"type": "string", "minLength": 1, "maxLength": 12000}
+    run_token = {"type": "string", "minLength": 1, "maxLength": 62000}
+    limit_price = {"type": "number", "minimum": -1e8, "maximum": 1e8, "not": {"const": 0}}
     event_market = {"query": key, "marketSlug": {"type": "string", "minLength": 1, "maxLength": 220}}
     definitions = [
-        ("record_proposal", trading_record_proposal_tool, False,
-         "Persist one independently authored Designer or Hedger proposal with saved Card and Hermes provenance. Set analystForecastId to the exact fundamental screen and underlying to the candidate examined. Use the same candidateId and horizon for related alternatives. Supplied quotes retain their sources. Never allocates capital or submits orders.",
-         {"proposal": proposal, "idempotencyKey": key}, ["proposal", "idempotencyKey"]),
-        ("invert_proposal", trading_invert_proposal_tool, False,
-         "Read an exact saved original and persist its mechanical counterparty, separately from an optional supplied defined-risk opposing strategy. Reuses exact terms/cutoff; never invents quotes or borrow. Missing/unsafe terms remain visible. The Contrarian must independently assess this result, not claim the copied original thesis as its own.",
-         {"proposalId": uuid, "alternative": proposal}, ["proposalId"]),
-        ("record_assessment", trading_record_assessment_tool, False,
-         "Retain one specialist work product. Quant can include portfolioPlan.selection with RECOMMEND, the exact plan revision, scored proposal, quantity, exposure, and named benchmark. The result stores a numeric net-edge-per-downside score. Resolve current prices and costs before selection. Only the saved Trader can execute a selected plan through trading.execute_selection.",
-         {"candidateId": key, "kind": {"type": "string", "enum": ["opportunity", "research", "contrarian", "quant_initial", "quant_comparison"]},
-          "proposalIds": ids, "content": {"type": "object", "properties": {"summary": text, "uncertainty": text,
-              "recommendation": text, "evidence_references": {"type": "array", "maxItems": 64, "items": {"type": "object"}}},
-              "required": ["summary", "uncertainty", "recommendation", "evidence_references"], "additionalProperties": False},
-          "idempotencyKey": key,
-          "portfolioPlan": {"type": "object", "properties": {"portfolioCardId": key, "planId": uuid,
-            "expectedRevision": {"type":"integer","minimum":1}, "rank": {"type":"integer","minimum":1,"maximum":100},
-            "quantity": {"type":"number","exclusiveMinimum":0,"maximum":1e6},
-            "exposureUsd": {"type":"number","exclusiveMinimum":0,"maximum":1e8},
-            "selection": {"type": "object", "properties": {
-                "proposalId": uuid, "baseline": {"type": "string", "minLength": 1, "maxLength": 120},
-                "expectedNetUsd": {"type": "number", "minimum": -1e8, "maximum": 1e8},
-                "baselineNetUsd": {"type": "number", "minimum": -1e8, "maximum": 1e8},
-                "maximumLossUsd": {"type": "number", "exclusiveMinimum": 0, "maximum": 1e8},
-                "limitPrice": {"type": "number", "exclusiveMinimum": 0, "maximum": 1e8},
-            }, "required": ["proposalId", "baseline", "expectedNetUsd", "baselineNetUsd", "maximumLossUsd", "limitPrice"],
-                "additionalProperties": False},
-            "comparedWith": {"type":"array","minItems":1,"maxItems":8,"uniqueItems":True,"items":key}},
-            "required": ["portfolioCardId", "planId", "expectedRevision"], "additionalProperties": False}},
-          ["candidateId", "kind", "proposalIds", "content", "idempotencyKey"]),
+        ("prepare_proposal", trading_prepare_proposal_tool, False,
+         "Attest Designer or Hedger terms in the current Hermes run. Hedger passes the primaryToken and chooses another instrument from that same Analyst book. Forward only the token needed by the next Card. No proposal is saved.",
+         {"proposal": proposal, "primaryToken": run_token}, ["proposal"]),
+        ("prepare_selection", trading_prepare_selection_tool, False,
+         "Quant selects and sizes one of the two current-run proposals. Forward the returned selectionToken to Trader. No trade is saved at this stage.",
+         {"primaryToken": run_token, "alternativeToken": run_token, "selection": selection},
+         ["primaryToken", "alternativeToken", "selection"]),
+        ("read_execution", trading_read_execution_tool, True,
+         "Read the exact broker order and position from a submitted paper execution.",
+         {"executionId": uuid}, ["executionId"]),
+        ("close_execution", trading_close_execution_tool, False,
+         "Reduce or exit an existing paper execution using its recorded position and the exact current close request ID.",
+         {"executionId": uuid, "quantity": {"type": "integer", "minimum": 1}, "limitPrice": limit_price, "requestId": uuid},
+         ["executionId", "quantity", "limitPrice", "requestId"]),
         ("read_evidence", trading_read_evidence_tool, True,
          "Read existing Project/deck evidence by one proposalId, decisionId, jobId, assessmentId, forecastId or workbenchRunId, or search by candidateId/underlying. "
          "Use candidateBookId with limit and offset for Analyst's ranked fundamental picks, cutoff, model, and source references. "
-         "Use the assessmentId from a scored Quant selection to reopen its compact executable terms. "
+         "Use proposalToken for the exact current Designer or Hedger terms from the ongoing workflow. "
+         "An exact receipt ID returns that event. Use a separate explicit lookup for another receipt. "
          "Use quoteSnapshot by itself to open the exact Options picker review code and read its frozen leg quotes and payoff. Do not substitute a market refresh. "
-         "Use portfolioPlan={} to discover saved Portfolio drafts. Use its portfolioCardId and planId to read exact leg quotes and size comparisons. Options sizing and Portfolio draft or sleeve budgets are advisory. Add paperRevision to read that revision's actual broker receipts and before-fee result. "
          "Use closedTradeId for an actual broker-paper closure. Use eventMarket with a marketSlug to independently reopen Predictor's exact public event reference. Use countContext to read qualified Count for a completed cutoff without running a forecast. Producer identity remains intact.",
          {"proposalId": uuid, "decisionId": uuid, "assessmentId": uuid, "jobId": uuid, "forecastId": uuid, "workbenchRunId": uuid,
-          "candidateBookId": uuid,
+          "candidateBookId": uuid, "proposalToken": run_token,
           "closedTradeId": uuid,
           "eventMarket": {"type": "object", "properties": event_market, "additionalProperties": False},
           "quoteSnapshot": {"type": "string", "minLength": 1, "maxLength": 6500},
-          "portfolioPlan": {"type": "object", "properties": {"portfolioCardId": key, "planId": uuid,
-                             "paperRevision": {"type": "integer", "minimum": 1}},
-                            "additionalProperties": False},
           "countContext": {"type":"object","properties":{"symbol":key,"timeframe":key,
                            "horizon":{"type":"integer","minimum":1,"maximum":64},"cutoff":{"type":"string","format":"date-time"},
                            "setup":{"type":"object"}},"required":["symbol","timeframe","horizon","cutoff"],"additionalProperties":False},
@@ -169,27 +190,25 @@ def _evidence_definitions():
           "limit": {"type": "integer", "minimum": 1, "maximum": 100, "default": 50},
           "offset": {"type": "integer", "minimum": 0, "maximum": 10000, "default": 0}}, []),
         ("read_closed_trade", trading_read_closed_trade_tool, True,
-         "Read one broker-paper closed trade or the ten latest closed trades in this Project. Includes real fills, actual broker IDs, before-fee result, and Count inputs if recorded. Use a closedTradeId as evidence for a learning review. No fixture or historical simulation is returned.",
-         {"closedTradeId": uuid}, []),
+         "Read one exact broker-paper close for a learning review. Includes actual fills and broker IDs, before-fee result, and Count inputs when recorded.",
+         {"closedTradeId": uuid}, ["closedTradeId"]),
         ("event_markets", trading_event_markets_tool, True,
          "Find public Polymarket event markets by query, or read one exact marketSlug. Results are indicative context with resolution rules and sources. Compare to independent evidence. No account, wagering, or order operations.",
          event_market, []),
         ("compare_proposals", trading_compare_proposals_tool, True,
-         "Calculate hypothetical payoff for two retained proposals. For Designer and Hedger proposals on different underlyings, provide one alternativeUnderlyingPrices value for each underlyingPrices value. Supply portfolioCardId and allocationLane together for existing Portfolio and cash context. Options are evaluated at expiration only. No orders or capital changes.",
-         {"originalId": uuid, "opposingId": uuid, "underlyingPrices": {"type": "array", "minItems": 1, "maxItems": 20,
+         "Calculate hypothetical payoff for Designer's primaryToken and Hedger's alternativeToken. Use exact archived IDs only for historical research. For different underlyings supply matched scenario prices for both.",
+         {"originalId": uuid, "opposingId": uuid, "primaryToken": run_token, "alternativeToken": run_token,
+          "underlyingPrices": {"type": "array", "minItems": 1, "maxItems": 20,
              "items": {"type": "number", "minimum": 0, "maximum": 1e12}},
           "alternativeUnderlyingPrices": {"type": "array", "minItems": 1, "maxItems": 20,
               "items": {"type": "number", "minimum": 0, "maximum": 1e12}},
           "portfolioCardId": key, "allocationLane": {"type": "string", "enum": [
               "options", "day_trading", "swing_trading", "microcaps", "core", "defensive", "crypto", "prediction_markets"]}},
-         ["originalId", "opposingId", "underlyingPrices"]),
-        ("observe_proposals", trading_observe_proposals_tool, False,
-         "After a retained pair's horizon, fetch the exact subsequent completed US-equity daily IEX bar and retain a SHADOW comparison with actual provider data and execution provenance. Not actual/paper fills, portfolio earnings or a strategy backtest. Missing observations remain incomplete; options return unavailable rather than inferred profit. Reuse the key for exact retry.",
-         {"originalId": uuid, "opposingId": uuid, "idempotencyKey": key}, ["originalId", "opposingId", "idempotencyKey"]),
+         ["underlyingPrices"]),
     ]
     return [OperationDefinition(canonical_id=f"trading.{name}", title=name.replace("_", " ").capitalize(),
         description=description, parameters_schema={"type": "object", "properties": properties,
-        "required": required, "additionalProperties": False, **({"$defs": nested} if name in {"record_proposal", "invert_proposal"} else {})},
+        "required": required, "additionalProperties": False, **({"$defs": nested[name]} if nested.get(name) else {})},
         output_schema={"type": "object"}, handler=handler, available=True, publishers=frozenset({"internal-plugin"}),
         access="read" if read else "write", namespace="trading", grant_eligible=True, external_source_id="python_runtime",
         dispatcher_context_arguments=frozenset({"projectId", "deckId", "_callerCardId"} | (set() if read else {"_sourceExecution"})),
@@ -197,16 +216,35 @@ def _evidence_definitions():
         for name, handler, read, description, properties, required in definitions]
 
 async def trading_get_state_tool(
-    *, projectId: str, deckId: str, _callerCardId: str,
+    limit: int = 10, offset: int = 0, *, projectId: str, deckId: str, _callerCardId: str,
 ) -> dict[str, Any]:
-    from app.python_models.trading_jobs import read_trading_state
+    from app.python_models.trading_jobs import read_portfolio_context
 
-    return await asyncio.to_thread(
-        read_trading_state,
+    if type(limit) is not int or not 1 <= limit <= 20 or type(offset) is not int or offset < 0:
+        raise ApplicationToolError("trading_state_invalid_page")
+    state = await asyncio.to_thread(
+        read_portfolio_context,
         project_id=projectId,
         deck_id=deckId,
         card_id=_callerCardId,
+        include_broker_state=True,
     )
+    allocation = state["allocation"]
+    positions, orders = state["positions"], state["workingOrders"]
+    return {
+        "cardId": state["cardId"], "paperOnly": True, "connection": state["connection"],
+        "portfolio": {key: value for key, value in state["portfolio"].items() if key != "equityCurve"},
+        "allocation": {key: allocation[key] for key in ("policyHash", "policySaved",
+            "allocationComplete", "reservedCapitalUsd", "minimumLiquidReserveUsd", "availableUnreservedCashUsd")},
+        "positions": positions[offset:offset + limit],
+        "workingOrders": orders[offset:offset + limit] if orders is not None else None,
+        "managedExecutions": state["managedExecutions"][offset:offset + limit],
+        "page": {"offset": offset, "limit": limit, "positionCount": len(positions),
+                 "workingOrderCount": len(orders) if orders is not None else None,
+                 "managedExecutionCount": len(state["managedExecutions"]),
+                 "nextOffset": offset + limit if max(len(positions), len(orders or []), len(state["managedExecutions"]))
+                    > offset + limit else None},
+    }
 
 
 def _annotations(
@@ -230,12 +268,11 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
         *_evidence_definitions(),
         *research_definitions(),
         OperationDefinition(
-            canonical_id="trading.execute_selection", title="Submit Quant's selected plan in paper",
-            description="Submit the exact scored and sized Quant selection, after verifying current terms with Alpaca. "
-                        "Use only an authorized paper plan. Returns the actual broker order receipt. "
-                        "An exact retry reopens the same order.",
-            parameters_schema={"type": "object", "properties": {"selectionId": {"type": "string", "format": "uuid"}},
-                               "required": ["selectionId"], "additionalProperties": False},
+            canonical_id="trading.execute_selection", title="Submit the current Quant selection in paper",
+            description="Submit a current-run selectionToken from Quant using Trader's limit price. An inactive strategy returns IGNORE. An exact retry reopens the existing broker receipt.",
+            parameters_schema={"type": "object", "properties": {"selectionToken": {"type": "string", "maxLength": 62000},
+                               "limitPrice": {"type": "number", "minimum": -1e8, "maximum": 1e8, "not": {"const": 0}}},
+                               "required": ["selectionToken", "limitPrice"], "additionalProperties": False},
             output_schema={"type": "object"}, handler=trading_execute_selection_tool,
             available=True, publishers=internal, access="write", namespace="trading", grant_eligible=True,
             grant_profiles=frozenset({"trading"}), external_source_id="python_runtime", annotations={
@@ -267,6 +304,8 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                 "portfolioCardId": {"type": "string", "minLength": 1, "maxLength": 160},
                 "proposalIds": {"type": "array", "maxItems": 2, "uniqueItems": True,
                                 "items": {"type": "string", "format": "uuid"}},
+                "primaryToken": {"type": "string", "maxLength": 62000},
+                "alternativeToken": {"type": "string", "maxLength": 62000},
             }, "required": ["portfolioCardId"], "additionalProperties": False},
             output_schema={"type": "object"}, handler=portfolio_risk_tool,
             available=True, publishers=internal, access="read", namespace="portfolio",
@@ -276,7 +315,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
         ),
         OperationDefinition(
             canonical_id="portfolio.optimize", title="Compare classical portfolio allocation",
-            description="Retain a bounded long-only minimum-variance comparison against actual same-Project holdings, WAIT and cash. Uses 1–5 US stocks/ETFs and 90–366 historical days (end exclusive), exact calendar-aligned raw IEX bars, saved category/position limits and explicit assumed costs/turnover. Requires the complete stock portfolio and saved allocation policy; never substitutes option premiums for stock returns or drops unsupported holdings. Produces an attributed assessment receipt, not allocation changes or orders.",
+            description="Retain a bounded long-only minimum-variance comparison against actual same-Project holdings. Uses 1–5 US stocks/ETFs and 90–366 historical days (end exclusive), exact calendar-aligned raw IEX bars, saved category/position limits and explicit assumed costs/turnover. Produces an attributed assessment receipt.",
             parameters_schema={"type": "object", "properties": {
                 "portfolioCardId": {"type": "string", "minLength": 1},
                 "symbols": {"type": "array", "minItems": 1, "maxItems": 5, "uniqueItems": True, "items": {"type": "string", "minLength": 1}},
@@ -335,10 +374,14 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             canonical_id="trading.get_state",
             title="Read paper trading state",
             description=(
-                "Read this authenticated Trading Card's current broker positions and account observations, "
-                "portfolio allocation policy, actual broker orders, and recorded trade receipts."
+                "Read current account capital, allocation headroom, broker positions and working orders for Trader. "
+                "Active plan references identify the exact broker plan and Quant selection to reopen. "
+                "Positions, orders, and plan references are paged. Use trading.read_evidence to open a specific revision."
             ),
-            parameters_schema={"type": "object", "properties": {}, "required": []},
+            parameters_schema={"type": "object", "properties": {
+                "limit": {"type": "integer", "minimum": 1, "maximum": 20},
+                "offset": {"type": "integer", "minimum": 0},
+            }, "required": [], "additionalProperties": False},
             output_schema={"type": "object"},
             handler=trading_get_state_tool,
             available=True,
@@ -364,8 +407,11 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                 "to Designer for the primary trade structure and the saved Hedger for comparison with a different Analyst pick. "
                 "Use jev.continuation for trend outcomes or jev.barrier with optional exact lower and upper levels. "
                 "For daily upstream stock research, Analyst can use jev.fundamental with a bounded candidate list and "
-                "benchmark symbol. Quant and Trader can use jev.trade_setup for an observed setup or "
-                "jev.position_review with an explicitly simulated position. Trader can also pass the exact filled paper plan."
+                "benchmark symbol. Use market.discovery on 1Day with a benchmark and no candidate symbols to discover "
+                "stocks from Alpaca's most-active and mover lists and compare their completed daily price and volume data. "
+                "Discovery is observed market data. Feed selected names into jev.fundamental to update the existing Opportunity Book. "
+                "Quant and Trader can use jev.trade_setup for an observed setup or "
+                "jev.position_review with an explicitly simulated position. Trader can pass paperExecutionId for an exact open paper position."
             ),
             parameters_schema={
                 "type": "object",
@@ -389,16 +435,13 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                            ("entryPrice", "anchorPrice", "stopPrice", "targetPrice")},
                     }, "required": ["entryDate", "entryPrice", "anchorPrice", "stopPrice", "targetPrice"],
                         "additionalProperties": False},
-                    "paperPlan": {"type": "object", "properties": {
-                        "planId": {"type": "string", "format": "uuid"},
-                        "revision": {"type": "integer", "minimum": 1},
-                    }, "required": ["planId", "revision"], "additionalProperties": False},
+                    "paperExecutionId": {"type": "string", "format": "uuid"},
                 },
                 "required": ["symbol", "timeframe"],
                 "additionalProperties": False,
             },
             output_schema={"type": "object"},
-            handler=forecast_market_bars,
+            handler=trading_forecast_tool,
             available=True,
             publishers=internal,
             access="write",

@@ -52,7 +52,7 @@ export default function OptionPayoff({ data, spot, strikes, price, onPrice }: {
 
   return <section className="options-payoff" aria-label="Strategy payoff">
     <div className="options-payoff-head"><h3>Expiration P/L</h3><span>Net of stated costs</span></div>
-    <div className="options-payoff-legend"><span>Idea</span>{data.combined && <span>Idea + hedge</span>}<span>WAIT · $0</span></div>
+    <div className="options-payoff-legend"><span>Idea</span>{data.combined && <span>Idea + hedge</span>}</div>
     <svg viewBox={'0 0 ' + width + ' ' + height} aria-label="Expiration P/L by underlying price" role="img"
       onPointerMove={event => {
         const point = event.currentTarget.createSVGPoint();
@@ -102,7 +102,6 @@ export function OptionRiskComparison({ data, spot, allocation, portfolio, ration
   if (spot && shares > 0) rows.push(['Underlying · ' + shares + ' shares', {
     netPremium: 0, entryCost: shares * spot, maxLoss: shares * spot, maxProfit: null, breakevens: [spot],
   }]);
-  rows.push(['WAIT / cash', null]);
   return <>
     <div className="options-table-wrap options-risk">
       <table className="options-table" aria-label="Strategy risk comparison"><thead><tr><th>Alternative</th><th>Net premium</th><th>Entry with costs</th>

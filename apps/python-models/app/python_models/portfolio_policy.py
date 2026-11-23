@@ -265,7 +265,7 @@ def proposal_portfolio_effect(proposal: Any, terms: dict, portfolio: dict, lane:
             "checks": checks, "executionAuthorized": False,
             "limitations": [
                 "Current broker snapshot and saved policy, compared with the proposal's retained quote; refresh quotes before a decision.",
-                "Targets are preferences, not entry requirements. WAIT leaves the observed portfolio unchanged.",
+                "Targets guide allocation.",
                 "Cash uses reported cash minus reserves and reservations; it is not proof of settled cash or executable liquidity.",
                 "Short-position collateral and non-US currency conversion are not inferred.",
                 "Existing holdings' maximum loss, correlation, Greeks, sector exposure and hedge effectiveness are not established by weight checks.",

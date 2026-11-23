@@ -50,7 +50,6 @@ export type TradingSettings = {
   marketSession: 'regular' | 'extended';
   strategyParameters: Record<string, string | number | boolean>;
   allocationPolicy?: AllocationPolicy;
-  portfolioPlans?: import('./PortfolioPlans').StoredPortfolioPlan[];
   journalPath?: string;
 };
 
@@ -199,7 +198,7 @@ export type PaperOrder = {
   positionIntent?: string | null;
   pendingEntryValueUsd?: number | null;
   assetClass?: string | null;
-  portfolioPlan?: {planId:string;revision:number} | null;
+  executionId?: string;
   stopPrice: number | null;
   averageFillPrice: number | null;
   createdAt: string | null;
@@ -288,8 +287,7 @@ export type TradingState = {
   jobs: TradeJob[];
   researchDecisions: TradeDecision[];
   allocation?: PortfolioAllocation;
-  portfolioPlans?: import('./PortfolioPlans').PortfolioPlan[];
-  executedPlanRefs?: {planId:string;revision:number}[];
+  managedExecutions?: { executionId?: string; symbols: string[] }[];
   optionsSizing?: import('./OptionPayoff').OptionsSizing;
   portfolio: {
     portfolioValueUsd: number | null;
@@ -303,6 +301,7 @@ export type TradingState = {
     unavailableMetrics: string[];
     realizedPnlUsd: number;
     recordedRealizedPnlUsd: number;
+    paperRealizedBeforeFeesUsd?: number | null;
     wins: number;
     losses: number;
     flat: number;
@@ -427,7 +426,6 @@ export function readTradingConfiguration(value: unknown): TradingConfiguration {
       ...(trading.allocationPolicy && typeof trading.allocationPolicy === 'object'
         && !Array.isArray(trading.allocationPolicy)
         ? { allocationPolicy: trading.allocationPolicy as AllocationPolicy } : {}),
-      ...(Array.isArray(trading.portfolioPlans) ? { portfolioPlans: trading.portfolioPlans as TradingSettings['portfolioPlans'] } : {}),
       ...(typeof trading.journalPath === 'string' ? { journalPath: trading.journalPath } : {}),
     },
   };

@@ -202,8 +202,7 @@ def minimum_variance_comparison(returns: np.ndarray, current: np.ndarray, *, cas
             "oneWayTurnover": 0.5 * (float(np.abs(weights - current).sum()) + abs(cash - current_cash)),
             "assumedTradingCostFraction": float(np.abs(weights - current).sum()) * cost_bps / 10000}
     return {"status": "available", "method": "long_only_minimum_variance_SLSQP",
-        "proposal": metrics(fit.x, cash_weight), "wait": metrics(current, current_cash),
-        "allCash": metrics(np.zeros(count), 1.0),
+        "proposal": metrics(fit.x, cash_weight), "currentHoldings": metrics(current, current_cash),
         "covariance": covariance.tolist(), "historicalMeanReturnsPerBar": returns.mean(axis=0).tolist(),
         "observations": len(returns), "iterations": int(fit.nit),
         "assumptions": {"annualizationPeriods": 252, "diagonalShrinkage": 0.1,
@@ -213,7 +212,7 @@ def minimum_variance_comparison(returns: np.ndarray, current: np.ndarray, *, cas
             "Raw prices and currently retrieved archives can include splits, dividends and later corrections; this is not point-in-time total-return history.",
             "The invested budget is a comparison assumption, not an instruction to deploy capital.",
             "No options, shorts, nonlinear payoffs, market impact, taxes or execution authorization.",
-            "All-cash and WAIT are comparators, not necessarily compliant with chosen allocation targets."]}
+            "Observed holdings supply the comparison baseline."]}
 
 
 def optimize_portfolio(*, project_id, deck_id, card_id, source_execution, portfolio_card_id,

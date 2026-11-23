@@ -1,14 +1,13 @@
 /**
  * Entity: Trading
- * Relationship: Shows broker-held value, pending equity entries, draft targets and cash in the Portfolio's proportional map.
+ * Relationship: Shows broker-held value, pending equity entries and cash in the Portfolio's proportional map.
  */
 import { useState } from 'react';
 import { optionMoney } from './OptionPayoff';
 import type { PaperOrder, PaperPosition } from './tradingState';
-import type { PortfolioPlan } from './PortfolioPlans';
 
 type View = 'positions' | 'pending' | 'cash';
-const axes = {instrument:'Instrument',industry:'Industry',theme:'Theme',holdingPeriod:'Holding period',assetClass:'Asset class',strategy:'Strategy'};
+const axes = {instrument:'Instrument',assetClass:'Asset class',strategy:'Strategy'};
 type Axis = keyof typeof axes;
 type Deal = {
   id: string;
@@ -47,10 +46,9 @@ function tileLayout(deals: Deal[], region: Region, total: number): Tile[] {
   return [...tileLayout(deals.slice(0, split), first, left), ...tileLayout(deals.slice(split), second, total - left)];
 }
 
-export default function PortfolioExposureMap({ positions, orders, plans, cash, observedAt }: {
+export default function PortfolioExposureMap({ positions, orders, cash, observedAt }: {
   positions?: PaperPosition[];
   orders?: PaperOrder[] | null;
-  plans?: PortfolioPlan[];
   cash?: number | null;
   observedAt?: string | null;
 }) {
@@ -65,12 +63,6 @@ export default function PortfolioExposureMap({ positions, orders, plans, cash, o
     + (orders ?? []).filter(order => !order.positionIntent).length;
   const pendingUsd=pending.reduce((sum,order)=>sum+order.pendingEntryValueUsd!,0);
   const cashAfter=finite(cash)&&orders!=null&&pendingUnknown===0?Math.max(0,cash-pendingUsd):null;
-  const groups=(plan:PortfolioPlan|undefined,assetClass?:string|null):Deal['groups']=>({
-    assetClass,
-    ...plan?.draft.groups,
-    theme:plan?.draft.groups?.theme || plans?.find(sleeve=>sleeve.planId===plan?.draft.sleeveId)?.draft.title,
-    strategy:plan?.draft.groups?.strategy || plan?.draft.options?.strategy,
-  });
   const view = choice ?? (held.length === 0 && pending.length > 0 ? 'pending' : 'positions');
   const available = view === 'positions' ? positions != null : view === 'pending' ? orders != null
     : cashAfter != null;
@@ -91,7 +83,7 @@ export default function PortfolioExposureMap({ positions, orders, plans, cash, o
     details: [['Remaining', quantity(order.quantity != null && order.filledQuantity != null ? order.quantity - order.filledQuantity : null)],
       ['Limit', optionMoney(order.limitPrice)], ['Broker status', order.status?.replaceAll('_', ' ') ?? '—'],
       ['Broker order', order.orderId]],
-    groups:groups(plans?.find(plan=>plan.planId===order.portfolioPlan?.planId && plan.revision===order.portfolioPlan?.revision),order.assetClass),
+    groups:{assetClass:order.assetClass},
   })) : cashAfter! > 0 ? [{id:'cash',symbol:'Cash',amount:cashAfter!,tone:'neutral',
     details:[['Broker cash',optionMoney(cash)],['Priced pending',optionMoney(pendingUsd)]]}] : [];
   const categories=new Map<string,Deal>();

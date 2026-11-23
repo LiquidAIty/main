@@ -94,6 +94,8 @@ class TradeProposal(Terms):
     analystForecastId: UUID | None = Field(default=None, exclude_if=lambda value: value is None,
         description="Exact saved fundamental screen. The proposal underlying identifies the referenced candidate.")
     portfolioPlan: ProposalPlan | None = Field(default=None, exclude_if=lambda value: value is None)
+    quoteSnapshot: str | None = Field(default=None, max_length=6500, exclude_if=lambda value: value is None,
+        description="Exact signed Options review for the proposed listed contract or package.")
     allocation_lane: Literal["options", "day_trading", "swing_trading", "microcaps", "core", "defensive", "crypto", "prediction_markets"] | None = Field(
         default=None, exclude_if=lambda value: value is None,
         description="Explicit assigned Investment Category; never inferred from a ticker. Omit if not assigned.")

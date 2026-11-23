@@ -56,14 +56,14 @@ def strategy(monkeypatch):
     return bot,trace
 
 
-@pytest.mark.parametrize(('quantity','expected'), [(0,'WAIT'),(4,'HOLD'),(-4,'HOLD')])
-def test_idle_action_describes_the_simulated_position(strategy,monkeypatch,quantity,expected):
+@pytest.mark.parametrize('quantity', [0, 4, -4])
+def test_inactive_strategy_ignores_flat_and_held_positions(strategy,monkeypatch,quantity):
     bot,trace=strategy
     monkeypatch.setattr(workbench_bots,'base_signal',
                         lambda *_: dict(entry=False,exit=False,n=2,entryChannel=110,exitChannel=90))
     bot.position.quantity=quantity
     bot.on_trading_iteration()
-    assert trace[-1]['action']==expected
+    assert trace[-1]['action']=='IGNORE'
     assert not bot.orders
 
 
@@ -78,14 +78,14 @@ def test_partial_entry_arms_protection_and_close_waits_for_racing_orders(strateg
     assert bot.units==1
 
     bot.on_trading_iteration()
-    assert trace[-1]['action']=='WAIT_ENTRY_CANCEL'
+    assert trace[-1]['action']=='IGNORE' and trace[-1]['orderStatus']=='entry_cancel_pending'
     assert stop.is_active() and bot.close_order is None
     bot.position.quantity=10
     opener.status='fill'
     bot.on_filled_order(bot.position,opener,101,6,1)
     assert bot.units==1
     bot.on_trading_iteration()
-    assert trace[-1]['action']=='WAIT_STOP_CANCEL'
+    assert trace[-1]['action']=='IGNORE' and trace[-1]['orderStatus']=='protection_cancel_pending'
     assert bot.close_order is None
     stop.status='canceled'
     bot.on_trading_iteration()
@@ -161,7 +161,7 @@ def test_broker_position_rsi_keeps_the_exact_count_and_rejects_a_different_cutof
                  asOf=cutoff,votes=[dict(forecastId='f1',admitted=True)])
     evaluation = workbench_bots.evaluate_held_rsi(position,bars,count)
     assert evaluation['status']=='available'
-    assert evaluation['position']==position and evaluation['action']=='EXIT_CONDITION'
+    assert evaluation['position']==position and evaluation['action']=='SELL'
     assert evaluation['count']['signedCount']==1 and evaluation['count']['forecastIds']==['f1']
     assert evaluation['brokerOrdersSubmitted'] is False
     assert workbench_bots.evaluate_held_rsi(position,bars[:-1],count)['status']=='cutoff_unavailable'

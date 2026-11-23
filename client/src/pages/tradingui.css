@@ -224,6 +224,18 @@ button.portfolio-exposure-tile { display: grid; align-content: center; gap: 2px;
 .portfolio-plan-row[aria-current=true] { outline: 1px solid #76d3c5; outline-offset: -1px; border-radius: 5px; }
 .portfolio-plan-row > div:first-child { flex: 1 1 185px; }
 .portfolio-plan-row small { display: block; color: #9db1bd; }
+.analyst-screener { max-width: 1440px; margin-inline: auto; color: #dce8ef; }
+.analyst-screener h2 { margin: 0; font-size: 20px; font-weight: 600; }
+.analyst-saved-screens { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0; }
+.analyst-saved-screens button { flex: none; }
+.analyst-saved-screens button[aria-current=true] { border-color: #76d3c5; color: #9ee1d5; }
+.analyst-screen-meta { color: #a9bec9; margin: 8px 0; }
+.analyst-screen-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr)); gap: 10px; margin-top: 12px; }
+.analyst-stock { align-self: start; min-width: 0; border: 1px solid #2a3d48; border-radius: 8px; background: #101f29; padding: 12px; }
+.analyst-stock > header { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 16px; }
+.analyst-stock > header span, .analyst-stock small { display: block; color: #a9bec9; font-size: 12px; }
+.analyst-stock canvas { width: 100%; height: 44px; margin: 8px 0 2px; }
+.analyst-stock > section { overflow-wrap: anywhere; }
 .portfolio-plan-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 8px; margin: 10px 0; }
 .portfolio-plan-form label { display: grid; gap: 4px; font-size: 12px; color: #a9bec9; }
 .portfolio-plan-wide { flex-basis: 100%; grid-column: 1 / -1; overflow-wrap: anywhere; }

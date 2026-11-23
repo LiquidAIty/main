@@ -126,21 +126,22 @@ describe('authenticated Trading presentation transport', () => {
     expect(requestRails).not.toHaveBeenCalled();
   });
 
-  it('forwards an exact owned paper plan and scopes receipt readback to its revision', async () => {
+  it('forwards an exact owned paper execution close and scopes its broker readback', async () => {
     const { base, requestRails } = await serve();
     vi.mocked(requireOwnedProject).mockResolvedValueOnce({ projectId: 'owned', ownerUserId: 'owner-one' });
-    const payload = { projectId: 'owned', deckId: 'deck', cardId: 'trader', planId: 'plan-1', revision: 2,
-      action: 'open', quantity: 100, limitPrice: '1.50', requestId: 'request-1' };
+    const payload = { projectId: 'owned', deckId: 'deck', cardId: 'trader', executionId: 'execution-1',
+      quantity: 100, limitPrice: '1.50', requestId: 'request-1' };
     const request = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) };
-    expect((await fetch(`${base}/paper-orders/portfolio`, request)).status).toBe(200);
-    expect(requestRails.mock.calls[0][0]).toBe('/trading/paper-orders/portfolio');
+    expect((await fetch(`${base}/paper-orders/executions/close`, request)).status).toBe(200);
+    expect(requestRails.mock.calls[0][0]).toBe('/trading/paper-orders/executions/close');
     expect(JSON.parse(String(requestRails.mock.calls[0][1].body))).toEqual(payload);
     expect(requestRails.mock.calls[0][1].headers).toHaveProperty('X-LiquidAIty-Internal-MCP-Secret');
     vi.mocked(requireOwnedProject).mockResolvedValueOnce({ projectId: 'owned', ownerUserId: 'owner-one' });
-    expect((await fetch(`${base}/paper-orders/portfolio/plan-1/2?projectId=owned&deckId=deck&cardId=trader`)).status).toBe(200);
-    expect(requestRails.mock.calls[1][0]).toBe('/trading/paper-orders/portfolio/plan-1/2?projectId=owned&deckId=deck&cardId=trader');
+    expect((await fetch(`${base}/paper-orders/executions/execution-1?projectId=owned&deckId=deck&cardId=trader`)).status).toBe(200);
+    expect(requestRails.mock.calls[1][0]).toBe('/trading/paper-orders/executions/execution-1?projectId=owned&deckId=deck&cardId=trader');
     vi.mocked(requireOwnedProject).mockImplementationOnce(async (_req, res) => { res.status(403).json({ error: 'forbidden' }); return null; });
-    expect((await fetch(`${base}/paper-orders/portfolio`, request)).status).toBe(403);
+    expect((await fetch(`${base}/paper-orders/executions/close`, request)).status).toBe(403);
+    expect((await fetch(`${base}/paper-orders/portfolio`, request)).status).toBe(404);
     expect(requestRails).toHaveBeenCalledTimes(2);
   });
 

@@ -43,22 +43,22 @@ const EXPECTED_PROMPT_CONTRACTS = [
     asset: 'magnetic.md',
     templateId: 'prompt_magentic',
     cardId: 'card_magentic',
-    bytes: 3185,
-    sha256: '99b7f49d15f03e8ab0c43fc8015803a980ec18c3f7f75b9b83ca4b0f01cab557',
+    bytes: 3199,
+    sha256: '1d77a72f7622a071d20885a038fb32794a23eebae42a6ae33c7ec401133c9693',
   },
   {
     asset: 'main.md',
     templateId: 'prompt_main_chat',
     cardId: 'card_main_chat',
-    bytes: 9541,
-    sha256: '2b5d741bf80428ab37188646396391ba3ff059e2c3ac8d3ef5de6258a5f69a9b',
+    bytes: 9607,
+    sha256: '87566b0909161457d085d126922109e1ee258541b80258dd55176a45e141e50d',
   },
   {
     asset: 'builder.md',
     templateId: 'prompt_builder',
     cardId: 'builder',
-    bytes: 4204,
-    sha256: 'fecbc51b88f8c2657b513a28e74969a6a52a8a2b087526307d390216e80f3a1d',
+    bytes: 4069,
+    sha256: '1dba76f5356ed4ea8ff60a4e6ed43944214d3fe87e938ab16d487baa3c7d0c81',
   },
   {
     asset: 'thinkgraph.md',
@@ -78,8 +78,8 @@ const EXPECTED_PROMPT_CONTRACTS = [
     asset: 'knowgraph.md',
     templateId: 'prompt_knowgraph',
     cardId: 'card_knowgraph',
-    bytes: 14719,
-    sha256: 'a38adf49fddb168a0c6b265f50be138769b9628ed6ef33ce40c9dc1731f924c4',
+    bytes: 14742,
+    sha256: 'a0e865e1eec6b1c5f8f636dbb99c5dfb89798ba2863afbbf63148ac3fe486306',
   },
 ] as const;
 
@@ -281,6 +281,10 @@ describe('backend-owned default Project deck', () => {
       modelKey: 'gpt-5.6-sol',
       subagentType: 'none',
       tools: expect.arrayContaining([
+        'documents.ingest',
+        'documents.search',
+        'documents.get_passage',
+        'find_recent_sec_filing_signals',
         'graphiti.add_know',
         'graphiti.get_know',
         'graphiti.get_entity_knows',
@@ -319,7 +323,7 @@ describe('backend-owned default Project deck', () => {
     expect(byId.get('card_knowgraph')?.prompt).toContain('For web-sourced findings');
     expect(byId.get('card_knowgraph')?.prompt).toContain('graphiti.add_know documentPassageId path instead of the web-file citation procedure');
     expect(byId.get('card_knowgraph')?.prompt).toContain('verify the exact quote and source match');
-    expect(byId.get('card_knowgraph')?.prompt).toContain('does not waive web-source verification or grant Research graph-write authority');
+    expect(byId.get('card_knowgraph')?.prompt).toContain('Indexing never creates a Know.');
     expect(byId.get('card_knowgraph')?.prompt).toContain(
       'When retrieval does not return a usable final URL and matching passage, do not persist that finding',
     );

@@ -744,10 +744,20 @@ async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = No
                                levels: dict[str, float] | None = None,
                                evidenceRefs: dict[str, list[str]] | None = None,
                                simulatedPosition: dict | None = None,
-                               paperPlan: dict | None = None) -> dict[str, Any]:
+                               paperPlan: dict | None = None, paperExecutionId: str | None = None) -> dict[str, Any]:
     from app.python_models.trading_forecast_store import require_forecast_card, save_forecast
     from app.python_models.forecast_workbench import COMPONENTS, FRAMES, run_component
     card = await asyncio.to_thread(require_forecast_card, projectId, deckId, _callerCardId)
+    if paperExecutionId and paperPlan:
+        raise ApplicationToolError('Provide one broker execution reference.')
+    paper_reference = {"executionId": paperExecutionId} if paperExecutionId else paperPlan
+    if component == 'market.discovery':
+        from app.python_models.stock_discovery import discover_stocks
+
+        if (card['runtime_profile'] != 'signal-analyst' or timeframe != '1Day' or operation != 'current'
+                or end or candidates or workbenchRunId or levels or simulatedPosition or paper_reference):
+            raise ApplicationToolError('Current daily stock discovery belongs to the saved Analyst.')
+        return await asyncio.to_thread(discover_stocks, benchmark or symbol)
     if component in {'jev.fundamental', 'jev.trade_setup', 'jev.position_review'}:
         import re
         from app.python_models.jev_upstream import fundamental_scan
@@ -761,7 +771,7 @@ async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = No
         if not all(re.fullmatch(r'[A-Z][A-Z0-9.-]{0,11}', value) for value in [symbol, *names]):
             raise ApplicationToolError('Provide valid US equity symbols.')
         if component == 'jev.fundamental':
-            if (card['runtime_profile'] != 'signal-analyst' or simulatedPosition is not None or paperPlan is not None or not 2 <= len(names) <= 8
+            if (card['runtime_profile'] != 'signal-analyst' or simulatedPosition is not None or paper_reference is not None or not 2 <= len(names) <= 8
                     or len(set(names)) != len(names) or symbol in names or benchmark not in (None, symbol)):
                 raise ApplicationToolError('The saved Analyst requires two to eight distinct stocks and a separate benchmark.')
             result = await asyncio.to_thread(fundamental_scan, names, symbol, cutoff)
@@ -770,23 +780,23 @@ async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = No
             if card['runtime_profile'] not in {'quant-analyst', 'trading'} or names or benchmark is not None:
                 raise ApplicationToolError('The saved Quant or Trader requires one symbol for a setup or position review.')
             position = simulatedPosition
-            if paperPlan is not None:
+            if paper_reference is not None:
                 if card['runtime_profile'] != 'trading' or component != 'jev.position_review' or position is not None or end:
                     raise ApplicationToolError('A live paper position review requires Trader and the current market cutoff.')
-                position = await asyncio.to_thread(paper_position, projectId, deckId, _callerCardId, paperPlan, symbol)
+                position = await asyncio.to_thread(paper_position, projectId, deckId, _callerCardId, paper_reference, symbol)
             if (position is None) != (component == 'jev.trade_setup'):
-                raise ApplicationToolError('Position review requires a simulated position or an exact open paper plan.')
+                raise ApplicationToolError('Position review requires a simulated position or exact open paper execution.')
             h = 5 if horizon is None else horizon
             if type(h) is not int or not 1 <= h <= 64:
                 raise ApplicationToolError('Invalid review horizon.')
             result = await asyncio.to_thread(review, symbol, cutoff, h, position)
-            result.update(kind='jev_trade_cc_review', positionMode='paper' if paperPlan else 'simulation' if position else None)
+            result.update(kind='jev_trade_cc_review', positionMode='paper' if paper_reference else 'simulation' if position else None)
         result.update(forecastId=str(uuid4()), component=component)
         if component == 'jev.fundamental':
             result['candidateBookId'] = result['forecastId']
         await asyncio.to_thread(save_forecast, projectId, deckId, _callerCardId, result, str(card['current_revision_id']))
         return result
-    if simulatedPosition is not None or paperPlan is not None:
+    if simulatedPosition is not None or paper_reference is not None:
         raise ApplicationToolError('Position references are accepted only by Jev position review.')
     if timeframe not in FRAMES or component not in COMPONENTS or operation not in ('current','backtest'):
         raise ApplicationToolError('Unsupported model, timeframe or operation.')

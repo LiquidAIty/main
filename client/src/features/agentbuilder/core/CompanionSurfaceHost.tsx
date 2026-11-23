@@ -10,6 +10,7 @@ import { GRAPH_THEME, graphCompanionPanelStyle } from '../../../components/graph
 type CompanionSurfaceHostProps = {
   workspaceView: string;
   knowledgeSurface: ReactNode;
+  analystSurface?: ReactNode;
   tradingSurface: ReactNode;
   worldviewSurface?: ReactNode;
 };
@@ -17,6 +18,7 @@ type CompanionSurfaceHostProps = {
 export default function CompanionSurfaceHost({
   workspaceView,
   knowledgeSurface,
+  analystSurface,
   tradingSurface,
   worldviewSurface,
 }: CompanionSurfaceHostProps) {
@@ -46,6 +48,7 @@ export default function CompanionSurfaceHost({
           }}
         >
           {workspaceView === 'knowledge' && knowledgeSurface}
+          {workspaceView === 'analyst' && analystSurface}
           {(workspaceView === 'trading' || workspaceView === 'quant' || workspaceView === 'designer') && tradingSurface}
           {workspaceView === 'worldview' && worldviewSurface}
         </div>

@@ -132,7 +132,7 @@ describe('Trading agent UI', () => {
       return readResponse(url);
     }));
     render(<TradingUI symbol="RKLB" projectId="project-one" card={trader} forecastCard={trader} />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Portfolio' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Options' }));
     fireEvent.click(screen.getByText('Saved proposal evidence'));
     fireEvent.click(await screen.findByText(/RKLB Dec 18/));
     fireEvent.click(screen.getByRole('button', { name: 'Open in picker' }));
@@ -177,28 +177,16 @@ describe('Trading agent UI', () => {
     expect(screen.getByTestId('active-trade-job-grid')).toBeTruthy();
   });
 
-  it('retains the paper bracket and RSI run on the same saved equity plan', async () => {
+  it('leaves broker orders on Portfolio and removes the reusable draft controls', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string | URL | Request) => readResponse(url)));
-    const persist = vi.fn(async () => {});
-    render(<TradingUI symbol="RKLB" projectId="project-one" card={trader} forecastCard={trader} onPersistPortfolio={persist} />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Portfolio' }));
-    fireEvent.click(screen.getByRole('button', { name: 'New plan' }));
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Paper test' } });
-    fireEvent.change(screen.getByLabelText('Symbol'), { target: { value: 'RKLB' } });
-    fireEvent.change(screen.getByLabelText('Paper stop price'), { target: { value: '44.50' } });
-    fireEvent.change(screen.getByLabelText('Paper take-profit price'), { target: { value: '49.50' } });
-    const runId = '00000000-0000-4000-8000-000000000001';
-    fireEvent.change(screen.getByLabelText('RSI Workbench run for Count'), { target: { value: runId } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save plan' }));
-    await waitFor(() => expect(persist).toHaveBeenCalledOnce());
-    expect(persist).toHaveBeenCalledWith(expect.objectContaining({ trading: expect.objectContaining({
-      portfolioPlans: [expect.objectContaining({ revision: 1, draft: expect.objectContaining({
-        symbol: 'RKLB', stopPrice: 44.5, takeProfitPrice: 49.5, paperBotRunId: runId,
-      }) })],
-    }) }));
+    render(<TradingUI symbol="RKLB" projectId="project-one" card={trader} forecastCard={trader} />);
+    await screen.findByRole('heading', { name: 'Working orders' });
+    expect(screen.queryByRole('button', { name: 'New plan' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save plan' })).toBeNull();
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('/portfolio/plans'))).toBe(false);
   });
 
-  it('keeps Portfolio plans separate from the agent-owned Markdown journal', async () => {
+  it('keeps Portfolio separate from the agent-owned Markdown journal', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string | URL | Request) => readResponse(url)));
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     render(<TradingUI symbol="RDW" projectId="project-one" card={trader} forecastCard={trader} />);
@@ -334,6 +322,7 @@ describe('Trading agent UI', () => {
     }] };
     fireEvent.click(screen.getByRole('tab', { name: 'Portfolio' }));
     fireEvent.click(screen.getByRole('button', { name: 'Refresh portfolio' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Closed' }));
     await screen.findByText('Wait for the next filing before considering a position.');
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(screen.getByText(/"backtestId": "quant-receipt"/)).toBeTruthy();

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Entity: Trading
 // Relationship: Tests deliberate allocation edits, honest unknown holdings and preservation of saved risk settings without broker execution.
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import PortfolioAllocationPanel from './PortfolioAllocationPanel';
 import { readTradingConfiguration, type PortfolioAllocation } from './tradingState';
@@ -32,9 +32,10 @@ describe('Portfolio allocation controls', () => {
   it('does not save on open and applies only a complete valid edit without changing input data', () => {
     const save = vi.fn();
     const before = JSON.stringify(allocation);
-    render(<PortfolioAllocationPanel allocation={allocation} positions={[]} onSave={save} />);
+    render(<PortfolioAllocationPanel overview allocation={allocation} positions={[]} onSave={save} />);
     expect(save).not.toHaveBeenCalled();
-    expect(screen.getByRole('img', { name: 'Observed unavailable' })).toBeTruthy();
+    const options = screen.getByRole('rowheader', { name: 'Options', exact: true }).closest('tr')!;
+    expect(within(options).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['25.0%', '—']);
     fireEvent.click(screen.getByRole('button', { name: 'Edit allocation' }));
     fireEvent.change(screen.getByLabelText('Options target percent'), { target: { value: '30' } });
     expect((screen.getByRole('button', { name: 'Apply allocation' }) as HTMLButtonElement).disabled).toBe(true);

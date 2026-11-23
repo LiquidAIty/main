@@ -305,6 +305,42 @@ def _resolve_internal_card_context_sync(principal: dict[str, Any]) -> dict[str, 
     return _validated_project_context(context)
 
 
+def _decode_internal_claims(token: str) -> dict[str, Any]:
+    import jwt
+
+    if len(INTERNAL_MCP_SECRET) < 32:
+        raise jwt.InvalidTokenError("Internal MCP secret unavailable")
+    return jwt.decode(
+        token, INTERNAL_MCP_SECRET, algorithms=["HS256"], audience=INTERNAL_MCP_AUDIENCE,
+        issuer=INTERNAL_MCP_ISSUER, options={"require": ["iat", "sub", "principal"], "verify_exp": False},
+    )
+
+
+def _is_project_runtime_principal(principal: Any) -> bool:
+    return (isinstance(principal, dict)
+            and set(principal) == {"kind", "ownerUserId", "projectId", "deckId"}
+            and principal["kind"] == "project-runtime"
+            and all(isinstance(principal[field], str) and principal[field] and principal[field] == principal[field].strip()
+                    for field in ("ownerUserId", "projectId", "deckId")))
+
+
+def verify_project_runtime_bearer(authorization: str) -> dict[str, Any] | None:
+    """Resolve the signed stack scope without a Card tool dispatch or backend request."""
+    import jwt
+
+    scheme, _, token = authorization.partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        return None
+    try:
+        claims = _decode_internal_claims(token)
+    except jwt.InvalidTokenError:
+        return None
+    principal = claims.get("principal")
+    if claims.get("sub") == "project-runtime" and _is_project_runtime_principal(principal):
+        return principal
+    return None
+
+
 class McpTokenVerifier:
     """Verify one stack credential, then resolve the requesting saved Card's grants."""
 
@@ -325,16 +361,7 @@ class McpTokenVerifier:
         try:
             header = jwt.get_unverified_header(token)
             if header.get("alg") == "HS256":
-                if len(INTERNAL_MCP_SECRET) < 32:
-                    return None
-                claims = jwt.decode(
-                    token,
-                    INTERNAL_MCP_SECRET,
-                    algorithms=["HS256"],
-                    audience=INTERNAL_MCP_AUDIENCE,
-                    issuer=INTERNAL_MCP_ISSUER,
-                    options={"require": ["iat", "sub", "principal"], "verify_exp": False},
-                )
+                claims = _decode_internal_claims(token)
                 principal = claims.get("principal")
                 if not isinstance(principal, dict) or principal.get("kind") not in {
                     "catalog-reader", "graph-read", "project-runtime",
@@ -354,11 +381,7 @@ class McpTokenVerifier:
                 card_context = None
                 request_principal = principal
                 if principal.get("kind") == "project-runtime":
-                    if set(principal) != {"kind", "ownerUserId", "projectId", "deckId"} or any(
-                        not isinstance(principal.get(field), str) or not principal[field].strip()
-                        or principal[field] != principal[field].strip()
-                        for field in ("ownerUserId", "projectId", "deckId")
-                    ):
+                    if not _is_project_runtime_principal(principal):
                         return None
                     profile = requested_card_profile()
                     if not profile or profile == "__invalid__":

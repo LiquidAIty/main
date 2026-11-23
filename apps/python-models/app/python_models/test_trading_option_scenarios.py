@@ -93,53 +93,20 @@ def test_exact_frozen_vertical_is_readable_by_quant_and_rejects_changed_terms(mo
         quotes.seal_option_review(changed)
 
 
-def test_historical_rklb_ask_can_be_watched_but_not_recommended(monkeypatch):
+def test_historical_rklb_quote_is_stale_under_the_current_quote_policy():
     from datetime import datetime, timezone
-    from app.python_models import trading_option_quotes, trading_portfolio_plans
-    from app.python_models.trading_contract import TradingBoundaryError
+    from app.python_models.trading_option_quotes import quote_time_preflight
 
-    plan_id = "11111111-a111-4111-8111-111111111111"
-    draft_row = {"planId": plan_id, "revision": 1, "kind": "plan",
-                 "draft": {"symbol": "RKLB", "options": None, "status": "watch"}}
-    sleeve = {"planId": "22222222-a222-4222-8222-222222222222", "revision": 1, "kind": "sleeve",
-              "draft": {"status": "OPEN"}}
-    settings = {"portfolioPlans": [draft_row, sleeve], "staleDataSeconds": 900}
-    monkeypatch.setattr(trading_portfolio_plans, "_portfolio_settings", lambda *_: settings)
-    original_check = trading_option_quotes.quote_time_preflight
-    monkeypatch.setattr(trading_portfolio_plans, "quote_time_preflight",
-                        lambda *args: original_check(*args, now=datetime(2026, 11, 22, tzinfo=timezone.utc)))
-    old = [{"proposal": {"asset_class": "equity", "instrument_identifier": "RKLB",
-                         "quote": {"ask": 47.86, "observed_at": "2026-11-20T20:59:59+00:00"}}}]
-    revision = {"portfolioCardId": "trading", "planId": plan_id, "expectedRevision": 1,
-                "rank": 1, "quantity": 30, "exposureUsd": 1435.80}
-    with pytest.raises(TradingBoundaryError, match="Refresh or choose a priced alternative"):
-        trading_portfolio_plans.validate_plan_assessment(None, "project", "deck", revision, "RECOMMEND", old)
-    trading_portfolio_plans.validate_plan_assessment(None, "project", "deck", revision, "WATCH", old)
-    trading_portfolio_plans.validate_plan_assessment(None, "project", "deck", revision, "NO_TRADE", [])
-    comparison = {"portfolioCardId": "trading", "planId": plan_id, "expectedRevision": 1,
-                  "comparedWith": ["cash"]}
-    with pytest.raises(TradingBoundaryError, match="use_needs_data"):
-        trading_portfolio_plans.validate_plan_assessment(None, "project", "deck", comparison, "WAIT", old)
-    for outcome in ("NEEDS_DATA", "BLOCKED", "ERROR"):
-        trading_portfolio_plans.validate_plan_assessment(None, "project", "deck", comparison, outcome, old)
-        with pytest.raises(TradingBoundaryError, match="unfinished_cannot_be_ranked"):
-            trading_portfolio_plans.validate_plan_assessment(None, "project", "deck", revision, outcome, old)
-    priced = [{"proposal": {**old[0]["proposal"], "quote": {"ask": 47.86, "observed_at": "2026-11-21T23:59:59Z"}}}]
-    trading_portfolio_plans.validate_plan_assessment(None, "project", "deck", comparison, "WAIT", priced)
-    assert sleeve["draft"]["status"] == "OPEN"
-
+    result = quote_time_preflight("RKLB", "2026-11-20T20:59:59Z", 900,
+                                  now=datetime(2026, 11, 22, tzinfo=timezone.utc))
+    assert result["status"] == "stale"
 
 def test_two_priced_alternatives_keep_exact_size_and_combined_risk(monkeypatch):
-    from datetime import datetime, timezone
-    from app.python_models import trading_broker_observation, trading_option_quotes as quotes, trading_portfolio_plans as plans
+    from unittest.mock import Mock
+    from app.python_models import trading_option_quotes as quotes, trading_portfolio_plans as plans
     from app.python_models.trading_contract import TradingBoundaryError
 
     monkeypatch.setattr(quotes, "_key", lambda: b"test-key-for-two-signed-candidates" * 2)
-    monkeypatch.setattr(plans, "option_quote_preflight", lambda review, limit: quotes.option_quote_preflight(
-        review, limit, now=datetime(2026, 11, 20, 20, 59, tzinfo=timezone.utc)))
-    monkeypatch.setattr(trading_broker_observation, "read_lumibot_paper_snapshot", lambda: {
-        "connection": {"status": "available"}, "account": {"portfolioValueUsd": 100_000, "optionsBuyingPowerUsd": 100_000},
-    })
     records, references = [], []
     for rank, right, strike, units in ((1, "put", 42, 2), (2, "call", 50, 1)):
         legs = [leg(right, strike=45, premium=4, quantity=units), leg(right, "sell", strike, 2, quantity=units)]
@@ -166,14 +133,21 @@ def test_two_priced_alternatives_keep_exact_size_and_combined_risk(monkeypatch):
             "legs": [item.model_dump() for item in legs], "hedge": hedge.model_dump() if hedge else None}}})
         references.append({"portfolioCardId": "trading", "planId": plan_id, "expectedRevision": 2,
                            "rank": rank, "quantity": units, "exposureUsd": 1200 if hedge else 200})
-    monkeypatch.setattr(plans, "_portfolio_settings", lambda *_: {"portfolioPlans": records, "staleDataSeconds": 900})
-    for reference in references:
-        plans.validate_plan_assessment(None, "project", "deck", reference, "RECOMMEND")
-    preferred = references[0]
-    for exposure in (2500, 15000):
-        plans.validate_plan_assessment(None, "project", "deck", {**preferred, "exposureUsd": exposure}, "RECOMMEND")
-    for patch, reason in (({"quantity": 1}, "does_not_match_saved_legs"),
-                          ({"exposureUsd": 400}, "does_not_cover_saved_terms"),
-                          ({"exposureUsd": 100000.01}, "insufficient_buying_power")):
-        with pytest.raises(TradingBoundaryError, match=reason):
-            plans.validate_plan_assessment(None, "project", "deck", {**preferred, **patch}, "RECOMMEND")
+    monkeypatch.setattr(plans, "_portfolio_settings", lambda *_: {"staleDataSeconds": 900})
+    cursor = Mock()
+    for record, reference in zip(records, references):
+        cursor.fetchone.return_value = {"plan": {
+            **record, "draft": {**record["draft"], "title": "Retained paper evidence",
+                "options": {**record["draft"]["options"], "strategy": "custom",
+                    "legs": [{field: leg[field] for field in ("contract", "right", "side", "quantity", "strike")}
+                             for leg in record["draft"]["options"]["legs"]],
+                    "hedge": {field: record["draft"]["options"]["hedge"][field]
+                              for field in ("contract", "right", "side", "quantity", "strike")}
+                              if record["draft"]["options"]["hedge"] else None}}}}
+        archived, _ = plans._exact_plan(cursor, "project", "deck", reference)
+        actual = plans._review_for_plan("project", "deck", "trading", archived["draft"])
+        assert actual["legs"][0]["quantity"] == reference["quantity"]
+        assert actual["scenario"]["idea"]["maxLoss"] == reference["quantity"] * 200
+    cursor.fetchone.return_value = None
+    with pytest.raises(TradingBoundaryError, match="portfolio_plan_revision_conflict"):
+        plans._exact_plan(cursor, "project", "deck", references[0])

@@ -14,6 +14,8 @@ from psycopg.rows import dict_row
 from app.python_models.postgres import connect_postgres
 from app.python_models.trading_contract import TradingBoundaryError
 
+ANALYST_SCREEN = 'analyst_fundamental_screen'
+
 
 def _require_forecast_card(cursor: Any, project_id: str, deck_id: str, card_id: str, *, write: bool = True) -> dict[str, Any]:
     cursor.execute(
@@ -74,7 +76,7 @@ def read_qualification_forecast(project_id: str, deck_id: str, forecast_id: str)
 def read_forecasts(project_id: str, deck_id: str, card_id: str, forecast_id: str | None = None, *,
                    neutral_return_percent: float = 0., direction_share_percent: float = 50., kind: str = "forecast",
                    limit: int = 20, offset: int = 0, symbol: str | None = None, timeframe: str | None = None) -> dict[str, Any]:
-    if kind not in {"forecast", "validation", "study"}:
+    if kind not in {"forecast", "validation", "study", ANALYST_SCREEN}:
         raise TradingBoundaryError("trading_forecast_kind_invalid")
     if type(limit) is not int or not 1 <= limit <= 100 or type(offset) is not int or offset < 0:
         raise TradingBoundaryError("trading_forecast_page_invalid")
@@ -84,7 +86,21 @@ def read_forecasts(project_id: str, deck_id: str, card_id: str, forecast_id: str
         except ValueError:
             raise TradingBoundaryError("trading_forecast_id_invalid") from None
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
-        _require_forecast_card(cursor, project_id, deck_id, card_id, write=False)
+        card = _require_forecast_card(cursor, project_id, deck_id, card_id, write=False)
+        if kind == ANALYST_SCREEN:
+            if card['runtime_profile'] != 'signal-analyst' or not card['enabled'] or not card['can_forecast']:
+                raise TradingBoundaryError('trading_analyst_screener_card_required')
+            if not forecast_id:
+                cursor.execute("""SELECT forecast_id, created_at,
+                    jsonb_array_length(payload->'candidates') AS candidate_count
+                    FROM ag_catalog.trading_forecasts
+                    WHERE project_id=%s AND deck_id=%s AND card_id=%s AND payload->>'kind'=%s
+                    ORDER BY created_at DESC, forecast_id DESC LIMIT %s OFFSET %s""",
+                    (project_id, deck_id, card_id, ANALYST_SCREEN, limit + 1, offset))
+                screens = cursor.fetchall()
+                return {'forecasts': [{'forecastId': str(row['forecast_id']), 'savedAt': row['created_at'].isoformat(),
+                    'candidateCount': row['candidate_count']}
+                    for row in screens[:limit]], 'nextOffset': offset + limit if len(screens) > limit else None}
         if not forecast_id and kind == 'study':
             cursor.execute("""SELECT jsonb_build_object(
                 'forecastId',forecast_id,'generatedAt',payload->'generatedAt','marketData',payload->'marketData',
@@ -111,7 +127,11 @@ def read_forecasts(project_id: str, deck_id: str, card_id: str, forecast_id: str
         if not payloads:
             raise TradingBoundaryError("trading_forecast_not_found")
         result = dict(payloads[0])
-        if result.get("kind") in ("validation", "workbench", "calibrain_evaluation", "analyst_fundamental_screen", "jev_trade_cc_review"):
+        if kind == ANALYST_SCREEN and result.get('kind') != ANALYST_SCREEN:
+            raise TradingBoundaryError('trading_forecast_not_found')
+        if result.get('kind') == ANALYST_SCREEN:
+            return {**result, 'candidateBookId': forecast_id}
+        if result.get("kind") in ("validation", "workbench", "calibrain_evaluation", "jev_trade_cc_review"):
             return result
         result['comparisonHistory'] = read_comparisons(project_id, deck_id, card_id, forecast_id)
         from app.python_models.trading_forecast import forecast_presentation

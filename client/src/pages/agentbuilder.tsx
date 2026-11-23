@@ -77,6 +77,7 @@ import AgentBuilderProjectDrawer from '../features/agentbuilder/project/AgentBui
 import useAgentBuilderSelection from '../features/agentbuilder/state/useAgentBuilderSelection';
 import useAgentBuilderKnowledgeGraphs from '../features/agentbuilder/state/useAgentBuilderKnowledgeGraphs';
 import TradingUI from './tradingui';
+import { AnalystPicks } from '../features/trading/AnalystPicks';
 import TradingUiInspectorPanel from '../features/trading/TradingUiInspectorPanel';
 import MagneticTasksTab from '../features/agentbuilder/tasks/MagneticTasksTab';
 import {
@@ -107,6 +108,7 @@ import {
 } from '../features/agentbuilder/deck/deckDocument';
 import {
   cardRailWorkspace,
+  isAnalystCard,
   deriveVisibleRailItems,
   isWorldViewCard,
   isQuantCard,
@@ -252,6 +254,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     | 'knowledge'
     | 'trading'
     | 'quant'
+    | 'analyst'
     | 'designer'
     | 'worldview'
     | 'nrgsim'
@@ -259,6 +262,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     const params = new URLSearchParams(window.location.search);
     if (params.get('workspace') === 'knowledge') return 'knowledge';
     if (params.get('workspace') === 'quant') return 'quant';
+    if (params.get('workspace') === 'analyst') return 'analyst';
     if (params.get('workspace') === 'trading') return 'trading';
     if (params.get('workspace') === 'worldview') return 'worldview';
     if (params.get('workspace') === 'nrgsim') return 'nrgsim';
@@ -383,6 +387,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       worldview: visibleRailItems.showWorldview,
       trading: visibleRailItems.showTrading,
       quant: visibleRailItems.showQuant,
+      analyst: visibleRailItems.showAnalyst,
     };
     if (!canonicalDeckReady || visibility[workspaceView] !== false) return;
     setWorkspaceView('canvas');
@@ -481,11 +486,9 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
   );
   const forecastCard = tradingForecastCard(tradingCard);
   const quantCard = tradingForecastCard(deck.nodes.find(isQuantCard) || null);
-  const analystCard = tradingForecastCard(deck.nodes.find(node => node.runtime?.kind === 'hermes'
-    && node.runtime.profile === 'signal-analyst') || null);
-  const designerCard = deck.nodes.find(node => node.enabled !== false &&
-    node.runtimeOptions?.tools?.includes('trading.record_proposal') &&
-    node.runtimeOptions.tools.includes('trading.options_get_chain'));
+  const analystCard = tradingForecastCard(deck.nodes.find(isAnalystCard) || null);
+  const designerCard = deck.nodes.find(node => node.enabled !== false && node.runtime?.kind === 'hermes'
+    && node.runtime.profile === 'agent-gjt2ed');
   const conversationId = canvasProjectId;
   const knowledgeGraphs = useAgentBuilderKnowledgeGraphs({
     projectId: activeProject,
@@ -1155,6 +1158,8 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
                       setInspectorDrawerOpen(false);
                       setWorkspaceView('designer');
                     }}>Open Options</button>}
+                  {tab === 'Prompt' && visibleRailItems.showAnalyst && selectedCard.id === analystCard?.id && <button type="button"
+                    style={graphDrawerButtonStyle({})} onClick={() => void showAnalystWorkspace()}>Open Analyst Screener</button>}
                   <CardEditor
                     key="deck-card-editor"
                     cardId={selectedCard.id}
@@ -1528,6 +1533,16 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
   }, [quantCard?.id, setDeckStatusMessage, setInspectorDrawerOpen]);
 
+  const showAnalystWorkspace = useCallback(async () => {
+    if (cardLeaveRef.current && !(await cardLeaveRef.current())) return;
+    if (!analystCard?.id || !visibleRailItems.showAnalyst) return;
+    setInspectorDrawerOpen(false);
+    setWorkspaceView('analyst');
+    const params = new URLSearchParams(window.location.search);
+    params.set('workspace', 'analyst');
+    window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
+  }, [analystCard?.id, visibleRailItems.showAnalyst, setInspectorDrawerOpen]);
+
   const showWorldviewWorkspace = useCallback(async () => {
     if (!(await closeInspectorDrawer())) return;
     if (!worldViewCard?.id) return setDeckStatusMessage('WorldView saved Card is unavailable.');
@@ -1559,6 +1574,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       onShowKnowledgeWorkspace={showKnowledgeWorkspace}
       onShowTradingWorkspace={showTradingWorkspace}
       onShowQuantWorkspace={showQuantWorkspace}
+      onShowAnalystWorkspace={showAnalystWorkspace}
       onOpenNavigationDrawer={() => setOpenDrawer('navigation')}
     />
   );
@@ -1574,18 +1590,20 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
           surfaceRole: 'companion',
         })
       }
+      analystSurface={canvasProjectId && analystCard ? <div className="h-full overflow-auto p-3">
+        <AnalystPicks key={canvasProjectId + ':' + analystCard.id} projectId={canvasProjectId}
+          deckId={BUILDER_DECK_ID} cardId={analystCard.id} />
+      </div> : null}
       tradingSurface={
         <TradingUI
-          symbol="RDW"
+          key={`${canvasProjectId}:${workspaceView}:${workspaceView === 'quant' ? quantCard?.id : workspaceView === 'designer' ? designerCard?.id : tradingCard?.id}`}
           projectId={canvasProjectId || null}
           deckId={BUILDER_DECK_ID}
           card={workspaceView === 'designer' ? designerCard : tradingCard}
           portfolioCardId={tradingCard?.id}
           workspace={workspaceView === 'quant' || workspaceView === 'designer' ? workspaceView : 'trading'}
           forecastCard={workspaceView === 'quant' ? quantCard : forecastCard}
-          analystCardId={analystCard?.id}
           onSaveConfiguration={tradingCard ? configuration => handleSaveCardConfiguration(tradingCard.id, configuration) : undefined}
-          onPersistPortfolio={tradingCard ? configuration => handleSaveCardConfiguration(tradingCard.id, configuration, true) : undefined}
         />
       }
       worldviewSurface={

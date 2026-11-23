@@ -126,6 +126,8 @@ def record_trade_decision(
                     raise TradingBoundaryError("trading_decision_idempotency_conflict")
                 return {"job": _public_job(dict(job)) if job else None,
                         "decision": _public_decision(dict(existing))}
+            if normalized_action == "WAIT":
+                raise TradingBoundaryError("trading_decision_action_invalid")
             for item in evidence:
                 if item.get("backtestId"):
                     try:
@@ -186,7 +188,7 @@ def _allocation_context(cursor, project_id: str, deck_id: str, card_id: str) -> 
             "reservedCapitalUsd": 0.}
 
 
-def read_portfolio_context(*, project_id: str, deck_id: str, card_id: str) -> dict:
+def read_portfolio_context(*, project_id: str, deck_id: str, card_id: str, include_broker_state: bool = False) -> dict:
     """The same saved allocation policy and broker reader, without fetching job charts."""
     from app.python_models.portfolio_policy import allocation_view, pending_entry_capital
 
@@ -205,10 +207,41 @@ def read_portfolio_context(*, project_id: str, deck_id: str, card_id: str) -> di
     policy = context["configuration"]["trading"].get("allocationPolicy")
     allocation = allocation_view(policy, broker, reserved_capital=pending_entry_capital(broker))
     allocation["policySaved"] = policy is not None
-    return {"cardId": card_id, "cardRevisionId": context["cardRevisionId"],
+    result = {"cardId": card_id, "cardRevisionId": context["cardRevisionId"],
             "allocation": allocation, "positions": broker["positions"],
             "connection": broker["connection"], "observedAt": utc_now_text(),
             "executionAuthorized": False}
+    if include_broker_state:
+        result["portfolio"] = broker["account"]
+        result["workingOrders"] = _working_orders(broker)
+        result["managedExecutions"] = _current_paper_execution_refs(
+            project_id, deck_id, card_id, broker["positions"], result["workingOrders"])
+    return result
+
+
+def _working_orders(broker):
+    if broker["connection"]["status"] != "available" or "orders" not in broker:
+        return None
+    terminal = {"filled", "rejected", "canceled", "cancelled", "expired", "replaced"}
+    return [order for order in broker["orders"] if str(order.get("status") or "").lower() not in terminal]
+
+
+def _current_paper_execution_refs(project_id, deck_id, card_id, positions, orders):
+    order_keys = [row["clientOrderId"] for row in orders or [] if row.get("clientOrderId")]
+    symbols = [row["symbol"] for row in positions if row.get("symbol")]
+    if not order_keys and not symbols:
+        return []
+    with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("""SELECT idempotency_key AS "clientOrderId",
+            source_execution->>'entryOrderId' AS "entryOrderId",
+            lifecycle_run_id::text AS "executionId",
+            COALESCE(workflow_id::text, data_provenance->'executedPlan'->>'runId') AS "runId", symbols
+          FROM ag_catalog.trading_lifecycle_runs
+          WHERE project_id=%s AND deck_id=%s AND card_id=%s AND mode='broker_paper' AND status='running'
+            AND (workflow_id IS NOT NULL OR data_provenance ? 'executedPlan' OR data_provenance ? 'planId')
+            AND (idempotency_key=ANY(%s::text[]) OR symbols ?| %s::text[])
+          ORDER BY started_at DESC""", (project_id, deck_id, card_id, order_keys, symbols))
+        return cursor.fetchall()
 
 
 def _read_trading_history(
@@ -219,15 +252,6 @@ def _read_trading_history(
 ]:
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         allocation_context = _allocation_context(cursor, project_id, deck_id, card_id)
-        if allocation_context["configuration"]["trading"].get("portfolioPlans"):
-            cursor.execute("""SELECT idempotency_key, data_provenance->>'planId' AS plan_id,
-                data_provenance->>'revision' AS revision FROM ag_catalog.trading_lifecycle_runs
-                WHERE project_id=%s AND deck_id=%s AND card_id=%s AND mode='broker_paper'
-                ORDER BY started_at DESC LIMIT 500""", (project_id, deck_id, card_id))
-            allocation_context["paperPlanRefs"] = {
-                row['idempotency_key']: {'planId': row['plan_id'], 'revision': int(row['revision'])}
-                for row in cursor.fetchall() if row['plan_id'] and (row['revision'] or '').isdigit()
-            }
         cursor.execute(
             """
             SELECT * FROM ag_catalog.trading_jobs
@@ -392,12 +416,15 @@ def read_trading_state(
     allocation["policySaved"] = policy is not None
     from app.python_models.trading_paper_orders import paper_order_enabled, reconcile_paper_closures
     closed_trade_ids = reconcile_paper_closures(project_id, deck_id, card_id) if broker_state['connection']['status'] == 'available' else []
-    portfolio_plans = []
-    paper_plan_refs = allocation_context.get("paperPlanRefs", {})
-    if allocation_context["configuration"]["trading"].get("portfolioPlans"):
-        from app.python_models.trading_portfolio_plans import read_portfolio_plans
-        portfolio_plans = read_portfolio_plans(project_id=project_id, deck_id=deck_id, portfolio_card_id=card_id,
-                                               broker=broker_state)["plans"]
+    with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("""SELECT sum((snapshot->>'realizedPnlBeforeFeesUsd')::numeric) AS realized
+            FROM ag_catalog.trading_lifecycle_runs
+            WHERE project_id=%s AND deck_id=%s AND card_id=%s AND mode='broker_paper' AND status='completed'
+              AND jsonb_typeof(snapshot->'realizedPnlBeforeFeesUsd')='number'""", (project_id, deck_id, card_id))
+        paper_realized = (cursor.fetchone() or {}).get("realized")
+    working_orders = _working_orders(broker_state)
+    executions = _current_paper_execution_refs(project_id, deck_id, card_id, broker_state["positions"], working_orders)
+    execution_ids = {row["clientOrderId"]: row["executionId"] for row in executions if row.get("executionId")}
     return {
         "cardId": card_id,
         "paperOnly": True,
@@ -406,14 +433,14 @@ def read_trading_state(
         "jobs": public_jobs,
         "researchDecisions": research,
         "allocation": allocation,
-        "portfolioPlans": portfolio_plans,
-        "executedPlanRefs": list(paper_plan_refs.values()),
+        "managedExecutions": executions,
         "newlyClosedPaperTradeIds": closed_trade_ids,
         "optionsSizing": options_sizing_guidance(allocation_context["configuration"]["trading"], broker_state),
         "portfolio": {
             **broker_state["account"],
             "realizedPnlUsd": recorded_realized,
             "recordedRealizedPnlUsd": recorded_realized,
+            "paperRealizedBeforeFeesUsd": float(paper_realized) if paper_realized is not None else None,
             "wins": len([value for value in realized if value > 0]),
             "losses": len([value for value in realized if value < 0]),
             "flat": len([value for value in realized if value == 0]),
@@ -422,9 +449,8 @@ def read_trading_state(
         },
         "positions": broker_state["positions"],
         "workingOrders": [
-            {**order, "portfolioPlan": paper_plan_refs.get(order["clientOrderId"])} for order in broker_state.get("orders", [])
-            if str(order.get("status") or "").lower() not in {"filled", "rejected", "canceled", "cancelled", "expired", "replaced"}
-        ] if broker_state["connection"]["status"] == "available" and "orders" in broker_state else None,
+            {**order, "executionId": execution_ids.get(order["clientOrderId"])} for order in working_orders
+        ] if working_orders is not None else None,
         "connection": broker_state["connection"],
         "commands": {
             "paperOpeningBuy": {
@@ -432,7 +458,7 @@ def read_trading_state(
             },
             "exit": {
                 "available": False,
-                "reason": "Open the Portfolio order for the exact filled plan revision to close it.",
+                "reason": "Open the paper execution for the exact broker-confirmed position.",
             },
             "cancel": {
                 "available": False,
@@ -451,7 +477,7 @@ def _public_job(row: dict[str, Any]) -> dict[str, Any]:
         "symbol": str(row.get("symbol") or ""),
         "assetClass": str(row.get("asset_class") or ""),
         "state": str(row.get("state") or ""),
-        "action": str(row.get("current_action") or "WAIT"),
+        "action": str(row.get("current_action") or "IGNORE"),
         "executionState": str(row.get("execution_state") or ""),
         "budgetCeilingUsd": float(row.get("budget_ceiling_usd") or 0),
         "maxLossUsd": float(row.get("max_loss_usd") or 0),

@@ -22,6 +22,7 @@ type RailVisibility = {
   showWorldview: boolean;
   showTrading: boolean;
   showQuant?: boolean;
+  showAnalyst?: boolean;
 };
 
 type AgentBuilderRailProps = {
@@ -35,6 +36,7 @@ type AgentBuilderRailProps = {
   onShowKnowledgeWorkspace: () => void;
   onShowTradingWorkspace: () => void;
   onShowQuantWorkspace?: () => void;
+  onShowAnalystWorkspace?: () => void;
   onOpenNavigationDrawer: () => void;
 };
 
@@ -55,8 +57,9 @@ function Icon({ d, size = 22 }: { d: string; size?: number }) {
   );
 }
 
-export function WorkspaceIcon({ workspace, size = 22 }: { workspace: 'knowledge' | 'trading' | 'quant'; size?: number }) {
+export function WorkspaceIcon({ workspace, size = 22 }: { workspace: 'knowledge' | 'trading' | 'quant' | 'analyst'; size?: number }) {
   if (workspace === 'quant') return <Icon size={size} d="M18 4H6l7 8-7 8h12" />;
+  if (workspace === 'analyst') return <Icon size={size} d="M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5M8 15v-4m4 4V8m4 7v-5" />;
   return <Icon size={size} d={workspace === 'knowledge'
     ? 'M12 1v3M12 20v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M1 12h3M20 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'
     : 'M4 18h16M6 15l3-3 3 2 4-6 2 2'} />;
@@ -124,6 +127,7 @@ export default function AgentBuilderRail({
   onShowKnowledgeWorkspace,
   onShowTradingWorkspace,
   onShowQuantWorkspace,
+  onShowAnalystWorkspace,
   onOpenNavigationDrawer,
 }: AgentBuilderRailProps) {
   return (
@@ -197,6 +201,13 @@ export default function AgentBuilderRail({
           <KnowledgeTriadIcon active={workspaceView === 'knowledge'} />
         </button>
       ) : null}
+      {visibleRailItems.showAnalyst && (
+        <button type="button" title="Analyst Screener" aria-label="Analyst Screener" data-testid="rail-analyst-button"
+          onClick={onShowAnalystWorkspace} className="p-2 rounded"
+          style={{ color: workspaceView === 'analyst' ? colors.primary : colors.text }}>
+          <WorkspaceIcon workspace="analyst" />
+        </button>
+      )}
       {visibleRailItems.showTrading ? (
         <button
           title="Trading"

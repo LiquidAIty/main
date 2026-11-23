@@ -10,7 +10,7 @@ from pathlib import Path
 import sys
 from typing import Any
 
-_OBSERVATION_HOOKS = {"gateway_platform_event", "post_tool_call"}
+_OBSERVATION_HOOKS = {"gateway_platform_event"}
 _THINKGRAPH_HOOKS = {"pre_llm_call", "post_llm_call", "on_session_end"}
 
 
@@ -127,18 +127,19 @@ def test_post_llm_hook_schedules_only_its_supplied_pair_without_database_reads(m
     assert len(scheduled) == 1
 
 
-def test_agentgraph_dispatch_observer_ignores_refusals_and_isolates_unavailable_sink(monkeypatch):
+def test_agentgraph_observes_only_completion_and_isolates_unavailable_sink(monkeypatch):
     import asyncio
     from types import SimpleNamespace
 
     plugin = _load_plugin()
     hooks, background, requests = {}, [], []
     ctx = SimpleNamespace(
-        profile_name="main", register_hook=lambda name, handler: hooks.update({name: handler}),
+        profile_name="designer", register_hook=lambda name, handler: hooks.update({name: handler}),
         spawn_task=lambda task, **_: background.append(task),
-        get_config=lambda name, default: "project-one" if name == "project_id" else default,
+        get_config=lambda name, default: default,
     )
     monkeypatch.setattr(plugin, "_observer_secret", lambda: "s" * 32)
+    monkeypatch.setenv("MCP_LIQUIDAITY_API_KEY", "stack-binding")
 
     def unavailable(_origin, _path, payload, **_):
         requests.append(payload)
@@ -146,27 +147,26 @@ def test_agentgraph_dispatch_observer_ignores_refusals_and_isolates_unavailable_
 
     monkeypatch.setattr(plugin, "_post_json", unavailable)
     plugin._register_agentgraph(ctx)
-    source = {"session_id": "main-session", "tool_call_id": "call-one", "tool_name": "message_agent"}
-    hooks["post_tool_call"](**source, result={"status": "ambiguous", "delivery_id": "a" * 64})
+    event = {"deliveryId": "a" * 64, "targetProfile": "designer", "senderProfile": "main",
+             "sessionId": "bot-session", "admissionId": "admission-one", "acceptedAt": 100, "finishedAt": 101}
+    for state in ("pending", "failed", "cancelled"):
+        hooks["gateway_platform_event"](platform="local", event_type="bot_delivery_settled",
+            payload={**event, "state": state})
     assert background == requests == []
-    hooks["post_tool_call"](**source, result={"status": "claimed", "delivery_id": "a" * 64,
-                                               "target_profile": "team"})
+    hooks["gateway_platform_event"](platform="local", event_type="bot_delivery_settled",
+        payload={**event, "state": "completed"})
     assert len(background) == 1 and requests == []
     asyncio.run(background.pop())
-    assert requests == [{"projectId": "project-one", "state": "pending", "deliveryId": "a" * 64,
-                         "sourceSessionId": "main-session", "toolCallId": "call-one",
-                         "senderProfile": "main", "targetProfile": "team"}]
+    assert requests == [{**event, "state": "completed"}]
 
 
-def test_kanban_child_observation_uses_the_root_delivery_and_retries_same_attempt(monkeypatch):
+def test_kanban_child_observation_sends_one_confirmed_attempt_without_waiting_for_root(monkeypatch):
     import asyncio
     import json
-    from io import BytesIO
     from types import SimpleNamespace
-    from urllib.error import HTTPError, URLError
 
     plugin = _load_plugin()
-    hooks, background, requests, sleeps = {}, [], [], []
+    hooks, background, requests = {}, [], []
     root_id, child_id = "t_00000001", "t_00000002"
     ledger = {
         root_id: {"task": {"id": root_id, "assignee": "magnetic", "session_id": "bot-session",
@@ -182,15 +182,10 @@ def test_kanban_child_observation_uses_the_root_delivery_and_retries_same_attemp
         dispatch_tool=lambda _name, args: json.dumps(ledger[args["task_id"]]),
     )
     monkeypatch.setattr(plugin, "_observer_secret", lambda: "s" * 32)
-    monkeypatch.setattr(plugin.time, "sleep", sleeps.append)
+    monkeypatch.setenv("MCP_LIQUIDAITY_API_KEY", "stack-binding")
 
     def post(origin, path, event, **_):
         requests.append(event)
-        if len(requests) == 1:
-            raise URLError("rails restarting")
-        if len(requests) == 2:
-            body = BytesIO(b'{"detail":"hermes_task_root_delivery_pending"}')
-            raise HTTPError(origin + path, 409, "pending", {}, body)
         return {"runId": "observed"}
 
     monkeypatch.setattr(plugin, "_post_json", post)
@@ -199,33 +194,25 @@ def test_kanban_child_observation_uses_the_root_delivery_and_retries_same_attemp
         platform="local", event_type="kanban_attempt_finished",
         payload={"targetProfile": "analyst", "taskId": child_id, "runId": 7, "board": "default"},
     )
+    assert len(background) == 1 and requests == []
     asyncio.run(background.pop())
-    assert sleeps == [1, 3]
-    assert len(requests) == 3 and requests[0] == requests[1] == requests[2]
+    assert len(requests) == 1
     assert requests[0]["attemptId"] == 7 and "projectId" not in requests[0]
     assert requests[0]["lineage"][0]["sessionId"] == "bot-session"
 
 
-def test_kanban_delivery_project_matches_exact_root_session_and_rejects_ambiguity(monkeypatch):
+def test_bot_observation_rejects_queue_acknowledgement_before_postgres_access(monkeypatch):
     import pytest
     from app.python_models import agentgraph_observations as observer
     from app.python_models.saved_card_contract import CardDomainError
 
-    def query(_cursor, query_text, scope, _result):
-        assert "delivery.hermesTargetSessionId = $rootSessionId" in query_text
-        assert "delivery.state = 'completed'" in query_text
-        assert scope == {"rootTaskId": "t_00000001", "rootSessionId": "bot-session", "deckId": "deck_builder"}
-        return rows
+    def unexpected_write(**_kwargs):
+        pytest.fail("An unconfirmed delivery reached PostgreSQL")
 
-    monkeypatch.setattr(observer.agentgraph_query, "execute_fixed_agentgraph_query", query)
-    rows = [{"project": "space"}]
-    assert observer._kanban_delivery_project(None, "t_00000001", "bot-session") == "space"
-    rows.append({"project": "other"})
-    with pytest.raises(CardDomainError, match="hermes_task_root_project_ambiguous"):
-        observer._kanban_delivery_project(None, "t_00000001", "bot-session")
-    rows.clear()
-    with pytest.raises(CardDomainError, match="hermes_task_root_delivery_pending"):
-        observer._kanban_delivery_project(None, "t_00000001", "bot-session")
+    monkeypatch.setattr(observer, "connect_postgres", unexpected_write)
+    with pytest.raises(CardDomainError, match="invalid_hermes_observation_state"):
+        observer.observe_bot_delivery({"projectId": "project-one", "deliveryId": "a" * 64,
+            "senderProfile": "main", "targetProfile": "designer", "state": "pending"})
 
 
 def test_bot_observation_rejects_settlement_before_admission():
@@ -238,6 +225,32 @@ def test_bot_observation_rejects_settlement_before_admission():
                               "senderProfile": "main", "targetProfile": "team",
                               "state": "completed", "sessionId": "test-chat", "admissionId": "test-admission",
                               "acceptedAt": 1002.75, "finishedAt": 1000.25})
+
+
+def test_observation_http_route_uses_signed_stack_project_without_profile_settings(monkeypatch):
+    import time
+    import jwt
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app import mcp_auth
+    from app.graph_routes import graph_settlement_router
+    from app.python_models import agentgraph_observations
+
+    secret = "test-observer-stack-secret-at-least-32-characters"
+    monkeypatch.setattr(mcp_auth, "INTERNAL_MCP_SECRET", secret)
+    token = jwt.encode({"sub": "project-runtime", "iat": int(time.time()),
+        "iss": mcp_auth.INTERNAL_MCP_ISSUER, "aud": mcp_auth.INTERNAL_MCP_AUDIENCE,
+        "principal": {"kind": "project-runtime", "ownerUserId": "owner", "projectId": "space",
+                      "deckId": "deck_builder"}}, secret, algorithm="HS256")
+    monkeypatch.setattr(agentgraph_observations, "observe_bot_delivery", lambda payload: payload)
+    app = FastAPI()
+    app.include_router(graph_settlement_router)
+    client = TestClient(app)
+    path = "/agentgraph/hermes-observation"
+    headers = {"X-LiquidAIty-Internal-MCP-Secret": secret, "Authorization": f"Bearer {token}"}
+    assert client.post(path, json={}, headers=headers).json() == {"projectId": "space"}
+    assert client.post(path, json={"projectId": "other"}, headers=headers).status_code == 403
+    assert client.post(path, json={}, headers={**headers, "Authorization": "Bearer invalid"}).status_code == 403
 
 
 def test_think_entities_exclude_saved_card_owners_and_targets(monkeypatch):

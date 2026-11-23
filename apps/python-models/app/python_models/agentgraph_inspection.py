@@ -53,7 +53,7 @@ def _base_age_run_projection(
         MATCH (run:Run {{{owner_scope}}})
               -[:EXECUTED_BY]->
               (card:Card {{{owner_scope}}})
-        WHERE true {run_filter}
+        WHERE coalesce(run.state, '') <> 'pending' {run_filter}
         RETURN properties(run), card.cardId
         ORDER BY coalesce(run.acceptedAt, run.startedAt) DESC, run.runId DESC
         LIMIT {limit}
@@ -129,7 +129,9 @@ def _apply_age_run_telemetry(
                 MATCH (parent:Run {projectId: $projectId, deckId: $deckId})
                       -[:CHILD_RUN]->
                       (child:Run {projectId: $projectId, deckId: $deckId})
-                WHERE parent.runId IN $runIds OR child.runId IN $runIds
+                WHERE (parent.runId IN $runIds OR child.runId IN $runIds)
+                  AND coalesce(parent.state, '') <> 'pending'
+                  AND coalesce(child.state, '') <> 'pending'
                 RETURN parent.runId, child.runId
                 """,
                 "parent_run_id agtype, child_run_id agtype",

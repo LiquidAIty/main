@@ -27,11 +27,16 @@ class PaperAPI:
         self.requests = []
         self.positions = {}
         self.account = Record(status="ACTIVE", account_blocked=False, trading_blocked=False, shorting_enabled=True,
-                              options_trading_level=3, options_buying_power="100000", buying_power="100000")
+                              options_trading_level=3, options_buying_power="100000", buying_power="100000",
+                              cash="100000", equity="100000")
+        self.market_open = True
         self.drop_ack = False
 
     def get_account(self):
         return self.account
+
+    def get_clock(self):
+        return Record(is_open=self.market_open, next_open=datetime.now(timezone.utc) + timedelta(seconds=20))
 
     def get_asset(self, symbol):
         return Record(symbol=symbol, asset_class="us_equity", tradable=True, shortable=True)
@@ -111,8 +116,29 @@ def runtime(monkeypatch):
             asset=Asset(asset) if isinstance(asset, str) else asset, quantity=quantity, side=side, **kwargs))
     cursor = Mock()
     monkeypatch.setattr(paper, "connect_postgres", lambda **_: nullcontext(Record(cursor=lambda **_: nullcontext(cursor), commit=Mock())))
-    monkeypatch.setattr(paper, "require_evidence_card", lambda *_: {"current_revision_id": str(uuid4())})
+    monkeypatch.setattr(paper, "require_evidence_card", lambda *_: {
+        "current_revision_id": str(uuid4()), "runtime_profile": "trading"})
     api.cursor = cursor
+    api.executions = {}
+    api.last_execution = None
+    from app import mcp_auth
+    from app.python_models import alpaca_market_data, trading_run
+    monkeypatch.setattr(mcp_auth, 'INTERNAL_MCP_SECRET', 'paper-fixture-signing-key-not-a-credential')
+    monkeypatch.setattr(trading_run, 'retain_workflow', Mock())
+    monkeypatch.setattr(paper, '_portfolio_settings', lambda *_: {'staleDataSeconds': 900})
+    monkeypatch.setattr(paper, '_observer', lambda: observer)
+    monkeypatch.setattr(alpaca_market_data, 'get_market_snapshot', lambda _: Record(
+        status='available', latestQuoteBid=45, latestQuoteAsk=46, quoteObservedAt=datetime.now(timezone.utc).isoformat()))
+    retain = paper._retain_paper_run
+    def store(cursor, project, deck, card, symbol, result, closed_at=None):
+        identity = retain(cursor, project, deck, card, symbol, result, closed_at)
+        if result.get('executedPlan'):
+            api.executions.setdefault(identity, {
+                'idempotency_key': result['entry']['clientOrderId'], 'selection': result['executedPlan']})
+            api.last_execution = identity
+        return identity
+    monkeypatch.setattr(paper, '_retain_paper_run', store)
+    monkeypatch.setattr(paper, '_executed_trade', lambda *args: api.executions[args[-1]])
     monkeypatch.setenv("ALPACA_PAPER_ORDER_PROJECT_ID", "space")
     monkeypatch.setenv("ALPACA_PAPER_ORDER_BUDGET_USD", "2500")
     return observer, api
@@ -151,7 +177,8 @@ def test_opening_rejects_wrong_project_option_symbols_and_broker_buying_power(ru
     assert api.requests == []
 
 
-def option_plan(monkeypatch, *, spread):
+def option_plan(runtime, monkeypatch, *, spread):
+    from app.python_models import trading_option_quotes
     legs = [{"contract": LEGS[0], "right": "call", "side": "buy", "strike": 45,
               "quantity": 100, "deliverableShares": 100, "premium": 3.0 if spread else 1.5}]
     if spread:
@@ -159,23 +186,40 @@ def option_plan(monkeypatch, *, spread):
                      "quantity": 100, "deliverableShares": 100, "premium": 1.5})
     review = {"legs": legs, "symbol": "RKLB", "expiry": "2026-12-18", "reference": "verified",
               "scenario": {"combined": None, "idea": {"maxLoss": 15_000}}}
-    plan = {"draft": {"symbol": "RKLB", "options": True, "status": "draft", "sourceRefs": ["forecast-ref"]}}
-    monkeypatch.setattr(paper, "_plan", lambda *_, **__: (plan, {"staleDataSeconds": 900}))
-    monkeypatch.setattr(paper, "_review_for_plan", lambda *_: review)
+    runtime[1].selected_terms = {"assetClass": "option", "instrument": LEGS[0], "quoteSnapshot": "fixture",
+                                 "riskBudgetUsd": 15000}
+    monkeypatch.setattr(trading_option_quotes, "read_option_review", lambda *_: review)
     monkeypatch.setattr(paper, "option_quote_preflight", lambda *_: {"status": "indicative"})
     return review
 
 
+def selection_terms(*, attempt=PLAN, quantity=2, **changes):
+    expires = datetime.now(timezone.utc) + timedelta(hours=1)
+    return {"runId": attempt, "attemptId": attempt, "instrument": "RKLB", "underlying": "RKLB", "assetClass": "equity",
+            "quantRevisionId": PLAN,
+            "allocationUsd": 50000, "riskBudgetUsd": 500, "quantity": quantity, "side": "buy",
+            "thesis": "Test proposal", "sourceReferences": ["forecast-ref"], "expiresAt": expires.isoformat(),
+            "handoffExpiresAt": expires.isoformat(), **changes}
+
+
+def read_execution(runtime):
+    return paper.read_portfolio_order("space", "deck", "trader", observer=runtime[0], execution_id=runtime[1].last_execution)
+
+
 def portfolio(runtime, action="open", quantity=100, limit="1.50", request=None, *, side=None):
-    if action == "close" and request is None:
-        request = paper.read_portfolio_order("space", "deck", "trader", PLAN, 2,
-            observer=runtime[0])["nextCloseRequestId"]
-    return paper.submit_portfolio_order("space", "deck", "trader", PLAN, 2, action, quantity, limit,
-                                        request or str(uuid4()), side=side, observer=runtime[0])
+    observer, api = runtime
+    if action == "open":
+        selection = selection_terms(quantity=quantity, **getattr(api, "selected_terms", {}))
+        return paper.submit_portfolio_order("space", "deck", "trader", None, None, action, quantity, limit,
+            request or PLAN, side=side, observer=observer, current_selection=selection)
+    if request is None:
+        request = read_execution(runtime)["nextCloseRequestId"]
+    return paper.submit_portfolio_order("space", "deck", "trader", None, None, action, quantity, limit,
+        request, side=side, observer=observer, execution_id=api.last_execution)
 
 
 def test_single_option_100_contracts_at_150_is_15000_not_150(runtime, monkeypatch):
-    option_plan(monkeypatch, spread=False)
+    option_plan(runtime, monkeypatch, spread=False)
     observer, api = runtime
     api.account.options_buying_power = "14999.99"
     with pytest.raises(TradingBoundaryError, match="insufficient_buying_power"):
@@ -190,15 +234,14 @@ def test_single_option_100_contracts_at_150_is_15000_not_150(runtime, monkeypatc
     closed = portfolio(runtime, "close", 100, "1.25")
     assert api.requests[1]["position_intent"] == "sell_to_close"
     api.fill(closed["clientOrderId"], "filled", 100, "1.25")
-    read = paper.read_portfolio_order("space", "deck", "trader", PLAN, 2, observer=observer)
+    read = read_execution(runtime)
     assert read["openQuantity"] == 0 and read["realizedPnlBeforeFeesUsd"] == -2500
-    assert read['closedTradeId'] == paper.read_portfolio_order('space', 'deck', 'trader', PLAN, 2,
-        observer=observer)['closedTradeId']
+    assert read['closedTradeId'] == read_execution(runtime)['closedTradeId']
     assert any('broker_paper' in call.args[0] and 'completed' in call.args[1] for call in api.cursor.execute.call_args_list)
 
 
 def test_atomic_spread_recovers_exact_size_and_partial_close(runtime, monkeypatch):
-    option_plan(monkeypatch, spread=True)
+    option_plan(runtime, monkeypatch, spread=True)
     observer, api = runtime
     api.account.options_trading_level = 2
     with pytest.raises(TradingBoundaryError, match="permission_level_3"):
@@ -207,21 +250,20 @@ def test_atomic_spread_recovers_exact_size_and_partial_close(runtime, monkeypatc
     api.account.options_trading_level = 3
     api.drop_ack = True
     opened = portfolio(runtime)
-    assert portfolio(runtime) == opened
+    assert portfolio(runtime)["orderId"] == opened["orderId"]
     request = api.requests[0]
     assert (request["order_class"], request["qty"], request["limit_price"]) == ("mleg", 100, 1.50)
     assert request.get("symbol") is None and len(api.requests) == 1
     assert [(row["symbol"], row["ratio_qty"], row["position_intent"]) for row in request["legs"]] == [
         (LEGS[0], 1, "buy_to_open"), (LEGS[1], 1, "sell_to_open")]
     api.fill(opened["clientOrderId"], "filled", 100, "3.00", "1.50")
-    request_id = paper.read_portfolio_order("space", "deck", "trader", PLAN, 2,
-        observer=observer)["nextCloseRequestId"]
+    request_id = read_execution(runtime)["nextCloseRequestId"]
     closed = portfolio(runtime, "close", 40, "-2.00", request_id)
     assert portfolio(runtime, "close", 40, "-2.00", request_id) == closed
     assert api.requests[1]["qty"] == 40 and api.requests[1]["limit_price"] == -2
     assert [leg["position_intent"] for leg in api.requests[1]["legs"]] == ["sell_to_close", "buy_to_close"]
     api.fill(closed["clientOrderId"], "filled", 40, "3.50", "1.50")
-    read = paper.read_portfolio_order("space", "deck", "trader", PLAN, 2, observer=observer)
+    read = read_execution(runtime)
     assert read["openQuantity"] == 60 and read["realizedPnlBeforeFeesUsd"] == 2000
     with pytest.raises(TradingBoundaryError, match="close_exceeds_plan_fill"):
         portfolio(runtime, "close", 61, "-2.00")
@@ -229,7 +271,7 @@ def test_atomic_spread_recovers_exact_size_and_partial_close(runtime, monkeypatc
 
 
 def test_stale_spread_never_reaches_broker_submission(runtime, monkeypatch):
-    option_plan(monkeypatch, spread=True)
+    option_plan(runtime, monkeypatch, spread=True)
     monkeypatch.setattr(paper, "option_quote_preflight", lambda *_: {"status": "stale", "reason": "Refresh expired quote"})
     with pytest.raises(TradingBoundaryError, match="Refresh expired quote"):
         portfolio(runtime)
@@ -238,25 +280,23 @@ def test_stale_spread_never_reaches_broker_submission(runtime, monkeypatch):
 
 def test_equity_bracket_keeps_limit_and_reconciles_broker_triggered_exit(runtime, monkeypatch):
     observer, api = runtime
-    plan = {"draft": {"symbol": "RKLB", "options": None, "status": "draft",
-                      "stopPrice": 46, "takeProfitPrice": 54}}
-    monkeypatch.setattr(paper, "_plan", lambda *_, **__: (plan, {"staleDataSeconds": 900}))
+    api.selected_terms = {"stopPrice": 46, "takeProfitPrice": 54}
     order = portfolio(runtime, quantity=10, limit="50.00", side="buy")
     request = api.requests[0]
     assert (request["type"], request["order_class"], request["limit_price"]) == ("limit", "bracket", "50.0")
-    pending = paper.read_portfolio_order("space", "deck", "trader", PLAN, 2, observer=observer)
+    pending = read_execution(runtime)
     assert pending["lifecycleStatus"] == "PENDING" and pending["entry"]["filledQuantity"] == 0
     parent = api.orders[order["clientOrderId"]]
     parent.status, parent.filled_qty, parent.filled_avg_price = "filled", "10", "50"
     api.positions["RKLB"] = 10
-    active = paper.read_portfolio_order("space", "deck", "trader", PLAN, 2, observer=observer)
+    active = read_execution(runtime)
     assert active["lifecycleStatus"] == "FILLED"
     assert active["managementStatus"] == "broker_protection_active" and active["nextCloseRequestId"] is None
     stop, target = parent.legs
     stop.status, stop.filled_qty, stop.filled_avg_price = "filled", "10", "45.90"
     target.status = "canceled"
     api.positions.clear()
-    closed = paper.read_portfolio_order("space", "deck", "trader", PLAN, 2, observer=observer)
+    closed = read_execution(runtime)
     assert closed["lifecycleStatus"] == "CLOSED"
     assert closed["managementStatus"] == "closed" and closed["realizedPnlBeforeFeesUsd"] == -41
     assert len(api.requests) == 1
@@ -265,58 +305,117 @@ def test_equity_bracket_keeps_limit_and_reconciles_broker_triggered_exit(runtime
 def test_paper_order_with_saved_rsi_count_rule_rechecks_before_submitting(runtime, monkeypatch):
     from app.python_models import workbench_bots
 
-    plan = {"draft": {"symbol": "RKLB", "options": None, "status": "draft", "paperBotRunId": PLAN}}
-    monkeypatch.setattr(paper, '_plan', lambda *_, **__: (plan, {"staleDataSeconds": 900}))
-    decision = {"action": "WAIT", "reason": "Qualified Count comparison failed"}
+    runtime[1].selected_terms = {"workbenchRunId": PLAN}
+    decision = {"action": "IGNORE", "reason": "Qualified Count comparison failed"}
     check = Mock(return_value=decision)
     monkeypatch.setattr(workbench_bots, 'paper_rsi_decision', check)
-    with pytest.raises(TradingBoundaryError, match='paper_rsi_entry_wait'):
-        portfolio(runtime, quantity=1, limit='46.50', side='buy')
+    assert portfolio(runtime, quantity=1, limit='46.50', side='buy')['strategyAction'] == 'IGNORE'
+    assert not runtime[1].executions
     assert runtime[1].requests == []
-    decision.update(action='ENTRY_CONDITION', signedCount=2, forecastIds=['exact-forecast'])
+    decision.update(action='BUY', signedCount=2, forecastIds=['exact-forecast'])
     entry = portfolio(runtime, quantity=1, limit='46.50', side='buy')
     assert entry['status'] == 'accepted'
-    assert any('"entryCount"' in str(call.args[1]) for call in runtime[1].cursor.execute.call_args_list)
+    assert any('"entry_signal_observed"' in str(call.args[1]) for call in runtime[1].cursor.execute.call_args_list)
 
 
-def test_selected_plan_reopens_exact_paper_order_without_second_submit(runtime, monkeypatch):
-    from app.python_models import alpaca_market_data, trading_evidence
-    from app.python_models.portfolio_policy import normalize_allocation_policy, policy_hash
-    from app.python_models.trading_portfolio_plans import QUANT_SELECTION_VERSION
-
-    observer, api = runtime
-    monkeypatch.setattr(paper, '_observer', lambda: observer)
-    monkeypatch.setattr(trading_evidence, 'require_evidence_card', lambda *_: {'runtime_profile': 'trading'})
-    monkeypatch.setattr(paper, '_plan', lambda *_, **__: (
-        {'draft': {'symbol': 'RKLB', 'options': None, 'status': 'draft'}}, {'staleDataSeconds': 60}))
-    quote = Record(status='available', latestQuoteBid=45, latestQuoteAsk=46,
-                   quoteObservedAt=datetime.now(timezone.utc).isoformat())
-    monkeypatch.setattr(alpaca_market_data, 'get_market_snapshot', lambda _: quote)
-    api.cursor.fetchone.return_value = {'selection': {
-        'version': QUANT_SELECTION_VERSION, 'portfolioCardId': 'trader', 'planId': PLAN,
-        'revision': 1, 'quantity': 2, 'limitPrice': 46, 'side': 'buy',
-        'expiresAt': (datetime.now(timezone.utc) + timedelta(minutes=1)).isoformat(),
-        'policyHash': policy_hash(normalize_allocation_policy(None)),
-    }}
+def execute(runtime, monkeypatch, selection, price=46.5):
+    from app.python_models import trading_run
+    token = trading_run._seal('space', 'deck', 'ts1', selection)
     execution = {'runtime': 'hermes', 'profile': 'trading', 'sessionId': 's', 'turnId': 't', 'toolCallId': 'c'}
-    first = paper.execute_quant_selection('space', 'deck', 'trader', PLAN, execution)
-    quote.quoteObservedAt = '2020-01-01T00:00:00Z'
-    api.cursor.fetchone.return_value['selection']['expiresAt'] = '2020-01-01T00:00:00Z'
-    retry = paper.execute_quant_selection('space', 'deck', 'trader', PLAN, execution)
+    return paper.execute_quant_selection('space', 'deck', 'trader', token, execution, limit_price=price)
+
+
+def test_current_run_reopens_exact_order_and_later_run_does_not_duplicate_pending(runtime, monkeypatch):
+    from app.python_models import alpaca_market_data
+
+    _, api = runtime
+    api.market_open = False
+    snapshot = Mock(side_effect=AssertionError('Closed-market DAY limit should use Trader’s price.'))
+    monkeypatch.setattr(alpaca_market_data, 'get_market_snapshot', snapshot)
+    selection = selection_terms(allocationUsd=100)
+    with pytest.raises(TradingBoundaryError, match='limit_exceeds_selected_allocation'):
+        execute(runtime, monkeypatch, selection, 51)
+    assert not api.executions
+    first = execute(runtime, monkeypatch, selection)
+    retry = execute(runtime, monkeypatch, selection | {'handoffExpiresAt': '2020-01-01T00:00:00Z'})
     assert first['brokerOrder']['submission'] == 'submitted'
     assert retry['brokerOrder']['submission'] == 'reopened_existing'
     assert first['brokerOrder']['orderId'] == retry['brokerOrder']['orderId']
-    assert len(api.requests) == 1 and 'quantSelectionId' in str(api.cursor.execute.call_args_list)
+    assert first['strategyAction'] == 'BUY' and Decimal(str(api.requests[0]['limit_price'])) == Decimal('46.5')
+    next_attempt = str(uuid4())
+    next_selection = selection_terms(attempt=next_attempt, quantity=1)
+    with pytest.raises(TradingBoundaryError, match='paper_order_already_pending'):
+        execute(runtime, monkeypatch, next_selection)
+    expected = paper._execution_key(paper._scope('space', 'deck', 'trader'), next_attempt)
+    assert expected != first['brokerOrder']['clientOrderId']
+    snapshot.assert_not_called()
+    assert len(api.requests) == len(api.executions) == 1
+    api.fill(first['brokerOrder']['clientOrderId'], 'canceled', 0)
+    second = execute(runtime, monkeypatch, next_selection)
+    assert second['brokerOrder']['clientOrderId'] == expected
+    assert second['brokerOrder']['orderId'] != first['brokerOrder']['orderId']
+    assert second['brokerOrder']['executionId'] != first['brokerOrder']['executionId']
+    assert len(api.requests) == len(api.executions) == 2
 
 
-def test_legacy_assessment_cannot_submit_a_paper_order(runtime, monkeypatch):
-    from app.python_models import trading_evidence
-    monkeypatch.setattr(trading_evidence, 'require_evidence_card', lambda *_: {'runtime_profile': 'trading'})
-    runtime[1].cursor.fetchone.return_value = {'selection': None}
+def test_legacy_assessment_cannot_submit_a_paper_order(runtime):
     execution = {'runtime': 'hermes', 'profile': 'trading', 'sessionId': 's', 'turnId': 't', 'toolCallId': 'c'}
-    with pytest.raises(TradingBoundaryError, match='exact_quant_selection_required'):
-        paper.execute_quant_selection('space', 'deck', 'trader', PLAN, execution)
+    with pytest.raises(TradingBoundaryError, match='trading_handoff_invalid'):
+        paper.execute_quant_selection('space', 'deck', 'trader', PLAN, execution, limit_price=46)
     assert runtime[1].requests == []
+
+
+def test_selected_strategy_ignores_a_false_signal_then_executes_same_selection(runtime, monkeypatch):
+    from app.python_models import workbench_bots
+
+    _, api = runtime
+    api.market_open = False
+    signal = {'action': 'IGNORE', 'reason': None, 'ordinaryConditionMet': False, 'signedCount': 1}
+    monkeypatch.setattr(workbench_bots, 'paper_rsi_decision', lambda *_, **__: signal)
+    selection = selection_terms(workbenchRunId=PLAN)
+    result = execute(runtime, monkeypatch, selection)
+    assert result['strategyAction'] == 'IGNORE' and result['brokerOrder'] is None and not api.requests
+    assert result['strategyReading']['ordinaryConditionMet'] is False and not api.executions
+    signal.update(action='BUY', ordinaryConditionMet=True)
+    result = execute(runtime, monkeypatch, selection)
+    assert result['strategyAction'] == 'BUY' and result['brokerOrder']['status'] == 'accepted'
+    assert len(api.requests) == len(api.executions) == 1
+
+
+def test_pyramid_retries_once_and_reconciles_addition_and_full_exit(runtime, monkeypatch):
+    from app.python_models import alpaca_market_data, workbench_bots
+    from app.python_models.portfolio_policy import normalize_allocation_policy, policy_hash
+
+    observer, api = runtime
+    api.selected_terms = {"allocationUsd": 250, "riskBudgetUsd": 20, "workbenchRunId": PLAN}
+    now = datetime.now(timezone.utc).isoformat()
+    reading = {'action': 'BUY', 'reason': None, 'cutoff': now, 'volatilityUnit': 2}
+    monkeypatch.setattr(workbench_bots, 'paper_rsi_decision', lambda *_, **__: reading)
+    monkeypatch.setattr(alpaca_market_data, 'get_market_snapshot', lambda _: Record(
+        status='available', latestQuoteBid=46.9, latestQuoteAsk=47, quoteObservedAt=now))
+    bounds = {'policyHash': policy_hash(normalize_allocation_policy(None)), 'roundTripCostUsd': 1, 'maximumLossUsd': 20,
+              'expiresAt': (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()}
+    entry = portfolio(runtime, quantity=2, limit='45', side='buy')
+    api.fill(entry['clientOrderId'], 'filled', 2, 45)
+    api.cursor.fetchone.return_value = {'data_provenance': {'selectionBounds': bounds, 'entryCount': dict(reading)}}
+    api.cursor.fetchall.return_value = []
+    reading.update(action='PYRAMID')
+    open_state = read_execution(runtime)
+    request = open_state['nextPyramidRequestId']
+    add = paper.submit_portfolio_order('space', 'deck', 'trader', PLAN, 2, 'pyramid', 2, '47', request,
+                                       side='buy', observer=observer, execution_id=api.last_execution)
+    assert paper.submit_portfolio_order('space', 'deck', 'trader', PLAN, 2, 'pyramid', 2, '47', request,
+                                       side='buy', observer=observer, execution_id=api.last_execution)['orderId'] == add['orderId']
+    api.fill(add['clientOrderId'], 'filled', 2, 47)
+    reading.update(action='SELL')
+    before_exit = read_execution(runtime)
+    assert before_exit['openQuantity'] == 4 and before_exit['additions'][0]['orderId'] == add['orderId']
+    close = paper.submit_portfolio_order('space', 'deck', 'trader', PLAN, 2, 'close', 4, '50',
+        before_exit['nextCloseRequestId'], side='sell', observer=observer, exit_count=reading, execution_id=api.last_execution)
+    api.fill(close['clientOrderId'], 'filled', 4, 50)
+    final = read_execution(runtime)
+    assert final['managementStatus'] == 'closed' and final['realizedPnlBeforeFeesUsd'] == 16
+    assert len(api.requests) == 3
 
 
 def test_daily_rsi_tick_only_closes_its_own_filled_position_with_fresh_quote(monkeypatch):
@@ -324,7 +423,7 @@ def test_daily_rsi_tick_only_closes_its_own_filled_position_with_fresh_quote(mon
 
     row = {'card_id': 'trader', 'deck_id': 'deck', 'data_provenance': {'planId': PLAN, 'revision': 2, 'staleDataSeconds': 90}}
     observer = Record(broker=Record(api=Record(get_clock=lambda: Record(is_open=True))))
-    reading = {'paperBot': {'action': 'EXIT_CONDITION', 'symbol': 'RKLB', 'forecastIds': ['actual-ref']},
+    reading = {'paperBot': {'action': 'SELL', 'symbol': 'RKLB', 'forecastIds': ['actual-ref']},
                'openQuantity': 1, 'nextCloseRequestId': PLAN}
     submit = Mock(return_value={'orderId': 'broker-close'})
     monkeypatch.setattr(workbench_bots, '_authorized_rsi_runs', lambda _: [row])

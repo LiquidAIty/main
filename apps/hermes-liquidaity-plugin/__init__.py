@@ -5,7 +5,7 @@
 # Entity: ThinkGraph
 # Relationship: Observes successful human Main admissions and passes their exact message pairs to the saved ThinkGraph extraction path.
 # Entity: AgentGraph
-# Relationship: Sends committed native Hermes handoff metadata to the existing AgentGraph owner.
+# Relationship: Sends confirmed Hermes delivery and task completions to AgentGraph outside agent execution.
 # Entity: Project Knowledge Graph
 # Relationship: Registers request-only selection of the displayed graph without altering prompt submission or conversation history.
 """Official Hermes binding for Card Python, taskgraphs, and ThinkGraph."""
@@ -17,11 +17,9 @@ import json
 import logging
 import os
 import re
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
-from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener, urlopen
 
@@ -100,22 +98,6 @@ def _project_id(ctx: Any) -> str:
     if not project_id:
         raise RuntimeError("project_context_unavailable")
     return project_id
-
-
-def _post_kanban_observation(origin: str, event: dict[str, Any], headers: dict[str, str]) -> dict:
-    # Keep the original committed attempt in the existing observer job while
-    # the delivery projection settles or Python rails is briefly unavailable.
-    for delay in (1, 3, 8, 20, 40, 60, None):
-        try:
-            return _post_json(origin, "/agentgraph/hermes-observation", event, timeout=12, headers=headers)
-        except HTTPError as error:
-            pending = error.code == 409 and b'"hermes_task_root_delivery_pending"' in error.read(4096)
-            if delay is None or (not pending and error.code not in (502, 503, 504)):
-                raise
-        except (URLError, OSError):
-            if delay is None:
-                raise
-        time.sleep(delay)
 
 
 def _run_completed_turn(ctx: Any, payload: dict[str, Any]) -> None:
@@ -222,52 +204,23 @@ def _register_agentgraph(ctx: Any) -> None:
         try:
             origin = _loopback_origin(ctx.get_config("python_rails_url", _DEFAULT_PYTHON_RAILS_URL))
             secret = _observer_secret()
-            if len(secret) < 32:
+            stack_token = os.environ.get("MCP_LIQUIDAITY_API_KEY", "").strip()
+            if len(secret) < 32 or not stack_token:
                 raise RuntimeError("agentgraph_observer_credential_unavailable")
-            headers = {"X-LiquidAIty-Internal-MCP-Secret": secret}
-
+            headers = {"X-LiquidAIty-Internal-MCP-Secret": secret, "Authorization": f"Bearer {stack_token}"}
             if payload.get("kind") == "kanban":
-                observed = task_lineage(payload["taskId"], payload.get("board"), payload["runId"])
-                if observed is not None:
-                    if len(observed["lineage"]) == 1:
-                        observed["projectId"] = _project_id(ctx)
-                    result = _post_kanban_observation(origin, observed, headers)
-                    _LOGGER.info("AgentGraph observed Hermes task %s as %s", identity, result["runId"])
-                return
-            project = _project_id(ctx)
-
-            def send(event):
-                return _post_json(origin, "/agentgraph/hermes-observation",
-                                  {**event, "projectId": project}, timeout=12, headers=headers)
-
-            pending = payload["state"] == "pending"
-            result = send(payload) if pending else None
-            from hermes_constants import get_hermes_home
-
-            home = get_hermes_home()
-            root = home.parent.parent if home.parent.name == "profiles" else home
-            target = root / "profiles" / payload["targetProfile"]
-
-            def send_terminal(event):
-                if event["state"] == "completed":
-                    task_id = admitted_root(target, event["admissionId"])
-                    if task_id:
-                        event = {**event, "rootTaskId": task_id}
-                return send(event)
-
-            if pending:
-                from gateway.session_bot_mailbox import delivery_settlement_metadata
-                from tools.bot_live_delivery import await_delivery
-
-                # One exact read closes the race in which a fast reply settles
-                # before this sender's observation reaches AgentGraph.
-                receipt = await_delivery(target, payload["deliveryId"], 0)
-                terminal = delivery_settlement_metadata(target, receipt) if receipt else None
-                if terminal and terminal["senderProfile"] == payload["senderProfile"]:
-                    result = send_terminal(terminal)
+                observation = task_lineage(payload["taskId"], payload.get("board"), payload["runId"])
+                if observation is None:
+                    return
             else:
-                result = send_terminal(payload)
-            _LOGGER.info("AgentGraph observed Hermes delivery %s as %s", payload["deliveryId"], result["runId"])
+                observation = dict(payload)
+                if taskgraph_available(ctx):
+                    from hermes_constants import get_hermes_home
+
+                    if task_id := admitted_root(get_hermes_home(), payload["admissionId"]):
+                        observation["rootTaskId"] = task_id
+            result = _post_json(origin, "/agentgraph/hermes-observation", observation, timeout=3, headers=headers)
+            _LOGGER.info("AgentGraph observed Hermes execution %s as %s", identity, result["runId"])
         except Exception:
             _LOGGER.exception("AgentGraph could not observe Hermes execution %s", identity)
 
@@ -283,33 +236,12 @@ def _register_agentgraph(ctx: Any) -> None:
     def settled(*, platform: str, event_type: str, payload: dict[str, Any], **_: Any) -> None:
         if platform != "local" or payload.get("targetProfile") != ctx.profile_name:
             return
-        if event_type == "bot_delivery_settled":
+        if event_type == "bot_delivery_settled" and payload.get("state") == "completed":
             schedule(payload)
         elif event_type == "kanban_attempt_finished":
             schedule({**payload, "kind": "kanban"})
 
-    def handed_off(*, tool_name: str, result: Any = None, session_id: str = "",
-                   tool_call_id: str = "", **_: Any) -> None:
-        if tool_name != "message_agent" or not session_id or not tool_call_id:
-            return
-        try:
-            receipt = json.loads(result) if isinstance(result, str) else result
-        except ValueError:
-            return
-        if not isinstance(receipt, dict):
-            return
-        for ack in receipt.get("fan_out") or [receipt]:
-            if not isinstance(ack, dict) or ack.get("status") not in {"queued", "claimed", "settled"}:
-                continue
-            target = str(ack.get("target_profile") or "")
-            delivery = str(ack.get("delivery_id") or "")
-            if re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", target) and re.fullmatch(r"[a-f0-9]{64}", delivery):
-                schedule({"deliveryId": delivery, "senderProfile": ctx.profile_name,
-                          "targetProfile": target, "state": "pending",
-                          "sourceSessionId": session_id, "toolCallId": tool_call_id})
-
     ctx.register_hook("gateway_platform_event", settled)
-    ctx.register_hook("post_tool_call", handed_off)
 
 
 def register(ctx: Any) -> None:
