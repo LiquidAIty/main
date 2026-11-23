@@ -236,7 +236,7 @@ def _evidence_definitions():
          "Trader can use selectionToken to read the exact signed Quant selection without submitting an order. "
          "An exact receipt ID returns that event. Use a separate explicit lookup for another receipt. "
          "Use quoteSnapshot by itself to open the exact Options picker review code and read its frozen leg quotes and payoff. Do not substitute a market refresh. "
-         "Use closedTradeId for an actual broker-paper closure. Use eventMarket with a marketSlug to independently reopen Predictor's exact public event reference. Use countContext to read qualified Count for the exact horizon and completed cutoff. If it has no votes, use forecastId with forecastView=full to read the raw forecast result separately. Producer identity remains intact.",
+         "Use closedTradeId for an actual broker-paper closure. Use eventMarket with a marketSlug to independently reopen Predictor's exact public event reference. Use countContext to read qualified Count for the exact horizon and completed cutoff. For stored Jev relative forecasts, forecastView=counts includes the outcome and probabilities without the full history. Use forecastView=full only when raw forecast data is needed. Producer identity remains intact.",
          {"proposalId": uuid, "decisionId": uuid, "assessmentId": uuid, "jobId": uuid, "forecastId": uuid, "workbenchRunId": uuid,
           "candidateBookId": uuid, "latestCandidateBook": {"type": "boolean"},
           "proposalToken": run_token, "selectionToken": run_token,

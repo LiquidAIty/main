@@ -771,10 +771,18 @@ async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = No
         if not all(re.fullmatch(r'[A-Z][A-Z0-9.-]{0,11}', value) for value in [symbol, *names]):
             raise ApplicationToolError('Provide valid US equity symbols.')
         if component == 'jev.fundamental':
+            peer = (benchmark or symbol).strip().upper()
             if (card['runtime_profile'] != 'signal-analyst' or simulatedPosition is not None or paper_reference is not None or not 2 <= len(names) <= 8
-                    or len(set(names)) != len(names) or symbol in names or benchmark not in (None, symbol)):
+                    or len(set(names)) != len(names) or peer in names or not re.fullmatch(r'[A-Z][A-Z0-9.-]{0,11}', peer)):
                 raise ApplicationToolError('The saved Analyst requires two to eight distinct stocks and a separate benchmark.')
-            result = await asyncio.to_thread(fundamental_scan, names, symbol, cutoff)
+            refs = evidenceRefs or {}
+            if set(refs) - set(names) or any(len(values) > 12 or any(
+                    not ref.strip() or len(ref) > 350 for ref in values) for values in refs.values()):
+                raise ApplicationToolError('Candidate evidence references must be bounded and keyed by candidate symbol.')
+            if refs and not card.get('can_read_knows'):
+                raise ApplicationToolError('Project evidence requires the saved Analyst Know read grant.')
+            result = await asyncio.to_thread(fundamental_scan, names, peer, cutoff,
+                                             project_id=projectId, evidence_refs=refs)
             result['kind'] = 'analyst_fundamental_screen'
         else:
             if card['runtime_profile'] not in {'quant-analyst', 'trading'} or names or benchmark is not None:

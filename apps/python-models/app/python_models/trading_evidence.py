@@ -428,7 +428,11 @@ def read_evidence(*, project_id, deck_id, card_id, proposal_id=None, decision_id
             if forecast_view == 'counts':
                 r = receipts[0]['receipt']
                 evaluation = r.get('evaluation')
-                summary = {k: v for k, v in r.items() if k in ('forecastId', 'marketData', 'cutoff', 'horizon', 'status', 'parameters')}
+                fields = ('forecastId', 'component', 'symbol', 'timeframe', 'marketData', 'cutoff', 'horizon', 'status', 'parameters')
+                summary = {key: r[key] for key in fields if key in r}
+                if r.get('component') == 'jev.relative' and isinstance(r.get('normalized'), dict):
+                    summary['normalized'] = {key: r['normalized'][key] for key in ('outcome', 'probabilities')
+                                             if key in r['normalized']}
                 if evaluation is None:
                     summary['reason'] = 'This historical record has no Count evaluation.'
                 else:

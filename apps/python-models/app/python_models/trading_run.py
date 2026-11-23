@@ -23,7 +23,10 @@ from app.python_models.trading_proposals import TradeProposal, economics, parse_
 
 class RunProposal(TradeProposal):
     portfolioPlan: None = Field(default=None, exclude=True)
-    analystForecastId: UUID = Field(description="The same saved Analyst screen read by Designer and Hedger.")
+    analystForecastId: UUID = Field(
+        description="Exact candidateBookId from trading.read_evidence for the saved Analyst Opportunity Book. "
+                    "A symbol's individual forecastId belongs in evidence references and cannot identify the book.",
+    )
 
 
 PositiveMoney = Annotated[float, Field(gt=0, le=1e9, allow_inf_nan=False, strict=True)]
@@ -109,7 +112,15 @@ def prepare_proposal(*, project, deck, card, execution, proposal, primary=None):
         if profile not in {"agent-gjt2ed", "bear"}:
             raise TradingBoundaryError("current_trade_proposal_specialist_required")
         source = _execution_reference(execution, profile)
-        _, book = _analyst_screen(cursor, project, deck, str(terms.analystForecastId))
+        try:
+            _, book = _analyst_screen(cursor, project, deck, str(terms.analystForecastId))
+        except TradingBoundaryError as error:
+            if str(error) != 'trading_analyst_screen_not_found':
+                raise
+            raise TradingBoundaryError(
+                f"trading_analyst_screen_not_found ({terms.analystForecastId}). "
+                "Read the saved Analyst Opportunity Book and use its exact candidateBookId in proposal.analystForecastId."
+            ) from error
     if terms.underlying.upper() not in {row["symbol"] for row in book["candidates"]}:
         raise TradingBoundaryError("current_trade_proposal_not_in_analyst_book")
     now = datetime.now(timezone.utc)

@@ -1,7 +1,7 @@
 # Entity: Trading
-# Relationship: Adapts bounded application market and EDGAR inputs to the pinned Jev repositories and attributes the returned evidence.
+# Relationship: Adapts bounded market, EDGAR, and cited Project Know inputs to the pinned Jev repositories and attributes the returned evidence.
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from hashlib import sha256
 import json
 import os
@@ -9,6 +9,7 @@ from pathlib import Path
 import subprocess
 import sys
 from urllib.error import URLError
+from uuid import UUID
 from zipfile import ZipFile
 
 from app.python_models.edgar_filing_reads import (
@@ -81,7 +82,40 @@ def _issuer_evidence(symbol, cik, history, cutoff, agent):
     return item
 
 
-def fundamental_scan(symbols, benchmark, cutoff):
+def _project_know_evidence(project_id: str, references: list[str], as_of: str) -> list[dict]:
+    from app.python_models.graph_read_contract import GraphReadError
+    from app.python_models.knowgraph_exact_reads import read_knowgraph_exact
+    from app.python_models.knowgraph_know_contract import know_from_properties
+
+    evidence = []
+    cutoff_date = date.fromisoformat(as_of)
+    for reference in dict.fromkeys(references):
+        try:
+            episode_id = str(UUID(reference.strip()))
+        except ValueError:
+            continue
+        try:
+            record = read_knowgraph_exact(project_id, 'graphitiEpisodeId', episode_id)
+        except GraphReadError as error:
+            raise TradingBoundaryError(f'jev_project_evidence_read_failed:{episode_id}:{error}') from error
+        know = know_from_properties(record['properties']) if record else None
+        if not know:
+            continue
+        citation = know['citation']
+        published_at = citation.get('publishedAt')
+        try:
+            published_date = date.fromisoformat(str(published_at)[:10])
+        except ValueError:
+            continue
+        # A publication date alone cannot establish availability before that day's close.
+        if published_date >= cutoff_date:
+            continue
+        evidence.append(dict(id=episode_id, observation=know['observation'],
+                             sourceUrl=citation['url'], publishedAt=published_at))
+    return evidence
+
+
+def fundamental_scan(symbols, benchmark, cutoff, *, project_id: str = '', evidence_refs: dict | None = None):
     from app.python_models.trading_forecast import TradingForecastError, _timestamp
 
     checkout = source_checkout('jev-screener', SCREENER_PIN, SCREENER_SHA)
@@ -108,6 +142,11 @@ def fundamental_scan(symbols, benchmark, cutoff):
             candidates.append(_issuer_evidence(symbol, next(iter(ids)), history, anchor, agent))
         except (URLError, ValueError, TradingForecastError, KeyError) as error:
             candidates.append(dict(symbol=symbol, history=history[-26:], reason=f'Evidence unavailable ({type(error).__name__}).'))
+    if evidence_refs:
+        for candidate in candidates:
+            candidate['projectEvidence'] = _project_know_evidence(
+                project_id, evidence_refs.get(candidate['symbol'], []), as_of,
+            )
     result = run_source(['node', '--disable-warning=ExperimentalWarning',
                          str(Path(__file__).with_name('jev_screener.mjs')), str(checkout)],
                         dict(asOf=as_of, candidates=candidates, endpoint=JEV_ENDPOINT, model=JEV_MODEL),

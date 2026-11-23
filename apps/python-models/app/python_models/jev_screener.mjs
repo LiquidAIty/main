@@ -38,14 +38,14 @@ const prepared = await Promise.all(candidates.map(async item => {
   return { ...item, row, filing, material };
 }));
 const tables = peers.buildPeerTables(prepared.flatMap(item => item.row ? [item.row] : []), asOf);
-const sdkTransport = {
+const sdkTransport = projectEvidence => ({
   async systemOne({ state, questions }) {
     const response = await fetch(endpoint, {
       method: 'POST',
       redirect: 'error',
       signal: AbortSignal.timeout(20000),
       headers: { authorization: 'Bearer ' + process.env.OPENROUTER_API_KEY, 'content-type': 'application/json' },
-      body: JSON.stringify({ model, state, questions }),
+      body: JSON.stringify({ model, state: projectEvidence.length ? { ...state, projectEvidence } : state, questions }),
     });
     if (!response.ok) throw new Error('Jev provider HTTP ' + response.status);
     const native = await response.json();
@@ -55,11 +55,12 @@ const sdkTransport = {
       || !Number.isFinite(answers?.attractiveness?.score)) throw new Error('Invalid upstream Jev judgment.');
     return native;
   },
-};
+});
 const judged = [];
 const outputs = [];
 for (const item of prepared) {
   const { symbol, history, row, material, filing, filingUrl, reason, sourceUrl } = item;
+  const projectEvidence = item.projectEvidence ?? [];
   const base = { symbol, history, cutoff: history.at(-1)?.availableAfter, policy: 'fundamental-research',
     marketData: { feed: 'iex' }, evidenceRefs: [sourceUrl, filingUrl].filter(Boolean) };
   if (!row || tables.universeCount < 2) {
@@ -68,9 +69,10 @@ for (const item of prepared) {
   }
   const context = peers.peerContextFor(tables, row.sector);
   try {
-    const result = await screen.askJudgment(sdkTransport, row, context, filing);
+    const result = await screen.askJudgment(sdkTransport(projectEvidence), row, context, filing);
     judged.push({ entity: row.entity, label: symbol, sector: row.sector, result, fromCache: false, metrics: row.metrics });
-    outputs.push({ ...base, status: 'complete', cik: row.entity, sector: row.sector, native: result.answers,
+    outputs.push({ ...base, evidenceRefs: [...base.evidenceRefs, ...projectEvidence.map(know => know.id)],
+      status: 'complete', cik: row.entity, sector: row.sector, native: result.answers,
       model: result.model ?? null, recentObservations: material.filter(fact => fact.knownAt >= item.recentSince),
       metrics: row.metrics, filing: filing ? { form: filing.form, filedAt: filing.filedAt, accession: filing.accession } : null,
       normalized: { outcome: result.answers.verdict.choice }, peerCount: context.universe.count });

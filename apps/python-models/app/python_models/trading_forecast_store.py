@@ -27,7 +27,10 @@ def _require_forecast_card(cursor: Any, project_id: str, deck_id: str, card_id: 
                   EXISTS (SELECT 1 FROM ag_catalog.card_capability_grants grant_row
                           WHERE grant_row.revision_id=card.current_revision_id
                             AND grant_row.grant_kind='tool' AND grant_row.grant_id='trading.backtest'
-                            AND revision.runtime_profile='quant-analyst') AS can_backtest
+                            AND revision.runtime_profile='quant-analyst') AS can_backtest,
+                  EXISTS (SELECT 1 FROM ag_catalog.card_capability_grants grant_row
+                          WHERE grant_row.revision_id=card.current_revision_id
+                            AND grant_row.grant_kind='tool' AND grant_row.grant_id='graphiti.get_know') AS can_read_knows
            FROM ag_catalog.agent_cards card
            JOIN ag_catalog.agent_card_revisions revision ON revision.revision_id=card.current_revision_id
            WHERE card.project_id=%s AND card.deck_id=%s AND card.card_id=%s""",
