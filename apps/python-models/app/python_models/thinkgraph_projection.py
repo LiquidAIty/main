@@ -29,7 +29,7 @@ from .engraphis import (
     project_id,
     think_mentions,
 )
-from .engraphis_operations import inspect
+from .engraphis_operations import inspect_scoped_memory
 from .thinkgraph_relationship_classification import winner_probability
 
 
@@ -390,7 +390,7 @@ def _scene_think_evidence(
         for memory_id in memory_ids:
             if memory_id in supporting:
                 continue
-            memory = inspect(project, "engraphisMemoryId", memory_id)["memory"]
+            memory = inspect_scoped_memory(service, project, memory_id)["memory"]
             supporting[memory_id] = {
                 "id": memory_id,
                 "title": memory["title"],

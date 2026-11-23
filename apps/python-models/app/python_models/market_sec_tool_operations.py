@@ -32,6 +32,9 @@ async def find_recent_sec_filing_signals_tool(
     issuer_cik: str | None = None,
     issuer_company_name: str | None = None,
     limit: int = 10,
+    source: str = "edgar",
+    accession: str | None = None,
+    concept: str | None = None,
 ) -> dict[str, Any]:
     query = SecFilingQuery(
         issuer=IssuerRef(
@@ -47,7 +50,14 @@ async def find_recent_sec_filing_signals_tool(
         toDate=str(to_date or "").strip(),
         limit=limit if isinstance(limit, int) else 10,
     )
-    return (await asyncio.to_thread(find_recent_sec_filing_signals, query)).to_dict()
+    if source == "commercial":
+        if accession or concept:
+            raise ValueError("edgar_source_required_for_document_or_company_facts")
+        return (await asyncio.to_thread(find_recent_sec_filing_signals, query)).to_dict()
+    if source != "edgar":
+        raise ValueError("sec_filing_source_invalid")
+    from app.python_models.edgar_filing_reads import read_edgar
+    return await asyncio.to_thread(read_edgar, query, accession=accession, concept=concept)
 
 
 async def get_market_snapshot_tool(
@@ -66,8 +76,9 @@ async def get_historical_bars_tool(
     end: str | None = None,
     limit: int = 100,
     feed: str = "iex",
+    asset_class: str = "us_equity",
 ) -> dict[str, Any]:
-    instrument = AlpacaInstrumentRef(symbol=str(symbol or "").strip())
+    instrument = AlpacaInstrumentRef(symbol=str(symbol or "").strip(), assetClass=asset_class)
     return (await asyncio.to_thread(
         lambda: get_historical_bars(
             instrument,
@@ -102,13 +113,13 @@ def market_sec_tool_operation_definitions() -> list[OperationDefinition]:
             title="Find recent SEC filing signals",
             description=(
                 "Find recent SEC filings for an EXPLICITLY supplied issuer, form types, and "
-                "bounded time window via the SEC filing provider. Read-only WorldSignals lane: "
+                "bounded time window via official public EDGAR (no API key). Read-only WorldSignals lane: "
                 "returns typed filing-signal envelopes with provider status, issuer identity, "
                 "form type, filing timestamp, the canonical SEC.gov filing URL, and a replay "
                 "identity. Use it only when the selected task explicitly asks for an issuer's "
-                "recent filings. Do not call it merely because a ticker is mentioned. It performs "
-                "no graph write, no research execution, and no trade. Returns provider_unconfigured "
-                "when the SEC provider is not configured; never fabricates filings."
+                "recent filings. Supply the exact accession for a bounded read of its primary document "
+                "or a concept such as us-gaap:Assets for company facts. EDGAR uses the configured contact User-Agent. "
+                "Use source=commercial to select optional sec-api.io. Use documents.ingest separately for RAG."
             ),
             parameters_schema={
                 "type": "object",
@@ -120,6 +131,9 @@ def market_sec_tool_operation_definitions() -> list[OperationDefinition]:
                     "issuer_cik": {"type": ["string", "null"]},
                     "issuer_company_name": {"type": ["string", "null"]},
                     "limit": {"type": "integer", "default": 10},
+                    "source": {"type": "string", "enum": ["edgar", "commercial"], "default": "edgar"},
+                    "accession": {"type": ["string", "null"]},
+                    "concept": {"type": ["string", "null"]},
                 },
                 "required": ["form_types", "from_date", "to_date"],
             },
@@ -135,6 +149,8 @@ def market_sec_tool_operation_definitions() -> list[OperationDefinition]:
                     "replay": {"type": "object"},
                     "envelopes": {"type": "array"},
                     "error": {"type": ["string", "null"]},
+                    "document": {"type": "object"},
+                    "companyFacts": {"type": "object"},
                 },
             },
             handler=find_recent_sec_filing_signals_tool,
@@ -193,7 +209,9 @@ def market_sec_tool_operation_definitions() -> list[OperationDefinition]:
                 "Read-only Alpaca bounded historical bars for an EXPLICITLY supplied symbol and "
                 "timeframe (paper data feed). Returns raw adjustment provenance, barCount, bounded "
                 "coverage/truncation, and a chronological close-series return/drawdown summary alongside "
-                "the unchanged bars. Summary metrics cover only returned observations, not total return "
+                "the unchanged bars. For crypto pass asset_class=crypto and a pair such as BTC/USD. Use "
+                "matching completed bar-start times when comparing crypto to a US equity, and treat "
+                "weekend crypto separately. Summary metrics cover only returned observations, not total return "
                 "or verified calendar completeness. Use explicit dates and a sufficient limit "
                 "(up to 1000; default 100) for a one-year comparison. It "
                 "places no order, mutates nothing, does no streaming, and never calls a live "
@@ -208,6 +226,7 @@ def market_sec_tool_operation_definitions() -> list[OperationDefinition]:
                     "end": {"type": ["string", "null"]},
                     "limit": {"type": "integer", "default": 100},
                     "feed": {"type": "string", "default": "iex"},
+                    "asset_class": {"type": "string", "enum": ["us_equity", "crypto"], "default": "us_equity"},
                 },
                 "required": ["symbol", "timeframe"],
             },
@@ -221,6 +240,7 @@ def market_sec_tool_operation_definitions() -> list[OperationDefinition]:
                     "status": {"type": "string"},
                     "barCount": {"type": "integer"},
                     "adjustment": {"const": "raw"},
+                    "assetClass": {"enum": ["us_equity", "crypto"]},
                     "truncated": {"type": "boolean"},
                     "summary": {"type": "object"},
                     "bars": {"type": "array"},

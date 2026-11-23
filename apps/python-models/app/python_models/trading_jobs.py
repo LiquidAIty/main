@@ -188,7 +188,7 @@ def _allocation_context(cursor, project_id: str, deck_id: str, card_id: str) -> 
 
 def read_portfolio_context(*, project_id: str, deck_id: str, card_id: str) -> dict:
     """The same saved allocation policy and broker reader, without fetching job charts."""
-    from app.python_models.portfolio_policy import allocation_view
+    from app.python_models.portfolio_policy import allocation_view, pending_entry_capital
 
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         context = _allocation_context(cursor, project_id, deck_id, card_id)
@@ -203,7 +203,7 @@ def read_portfolio_context(*, project_id: str, deck_id: str, card_id: str) -> di
             raise TradingBoundaryError("portfolio_current_enabled_owner_required")
     broker = read_lumibot_paper_snapshot()
     policy = context["configuration"]["trading"].get("allocationPolicy")
-    allocation = allocation_view(policy, broker, reserved_capital=context["reservedCapitalUsd"])
+    allocation = allocation_view(policy, broker, reserved_capital=pending_entry_capital(broker))
     allocation["policySaved"] = policy is not None
     return {"cardId": card_id, "cardRevisionId": context["cardRevisionId"],
             "allocation": allocation, "positions": broker["positions"],
@@ -215,12 +215,19 @@ def _read_trading_history(
     project_id: str, deck_id: str, card_id: str,
 ) -> tuple[
     list[dict[str, Any]], dict[str, list[dict[str, Any]]],
-    dict[str, list[dict[str, Any]]], list[dict[str, Any]], list[dict[str, Any]], dict[str, Any],
+    dict[str, list[dict[str, Any]]], list[dict[str, Any]], dict[str, Any],
 ]:
-    from app.python_models.trading_backtest import _public_backtest
-
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         allocation_context = _allocation_context(cursor, project_id, deck_id, card_id)
+        if allocation_context["configuration"]["trading"].get("portfolioPlans"):
+            cursor.execute("""SELECT idempotency_key, data_provenance->>'planId' AS plan_id,
+                data_provenance->>'revision' AS revision FROM ag_catalog.trading_lifecycle_runs
+                WHERE project_id=%s AND deck_id=%s AND card_id=%s AND mode='broker_paper'
+                ORDER BY started_at DESC LIMIT 500""", (project_id, deck_id, card_id))
+            allocation_context["paperPlanRefs"] = {
+                row['idempotency_key']: {'planId': row['plan_id'], 'revision': int(row['revision'])}
+                for row in cursor.fetchall() if row['plan_id'] and (row['revision'] or '').isdigit()
+            }
         cursor.execute(
             """
             SELECT * FROM ag_catalog.trading_jobs
@@ -264,21 +271,7 @@ def _read_trading_history(
             )
             for row in cursor.fetchall():
                 interventions[str(row["job_id"])].append(_public_intervention(dict(row)))
-        # Resolve only evidence actually cited by this Card's decisions; keep the
-        # original producing Card and execution reference on each receipt.
-        cited = {str(item['backtestId']) for decision in
-                 research + [entry for entries in decisions.values() for entry in entries]
-                 for item in decision['evidence'] if item.get('backtestId')}
-        backtests = []
-        if cited:
-            cursor.execute(
-                """SELECT * FROM ag_catalog.trading_lifecycle_runs
-                   WHERE project_id=%s AND deck_id=%s AND status='completed' AND mode='local_backtest'
-                     AND lifecycle_run_id=ANY(%s::uuid[]) ORDER BY created_at DESC""",
-                (project_id, deck_id, list(cited)),
-            )
-            backtests = [_public_backtest(row) for row in cursor.fetchall()]
-    return jobs, decisions, interventions, research, backtests, allocation_context
+    return jobs, decisions, interventions, research, allocation_context
 
 
 def _project_public_trading_jobs(
@@ -378,7 +371,7 @@ def read_trading_state(
     *, project_id: str, deck_id: str, card_id: str,
     timeframe: str = "5Min", selected_job_id: str | None = None,
 ) -> dict[str, Any]:
-    jobs, decisions, interventions, research, backtests, allocation_context = (
+    jobs, decisions, interventions, research, allocation_context = (
         _read_trading_history(project_id, deck_id, card_id)
     )
     broker_state = read_lumibot_paper_snapshot()
@@ -393,15 +386,18 @@ def read_trading_state(
         if row.get("realized_pnl_usd") is not None
     ]
     recorded_realized = sum(realized)
-    from app.python_models.portfolio_policy import allocation_view
+    from app.python_models.portfolio_policy import allocation_view, options_sizing_guidance, pending_entry_capital
     policy = allocation_context["configuration"]["trading"].get("allocationPolicy")
-    allocation = allocation_view(policy, broker_state, reserved_capital=allocation_context["reservedCapitalUsd"])
+    allocation = allocation_view(policy, broker_state, reserved_capital=pending_entry_capital(broker_state))
     allocation["policySaved"] = policy is not None
-    from app.python_models.trading_paper_orders import paper_order_enabled
+    from app.python_models.trading_paper_orders import paper_order_enabled, reconcile_paper_closures
+    closed_trade_ids = reconcile_paper_closures(project_id, deck_id, card_id) if broker_state['connection']['status'] == 'available' else []
     portfolio_plans = []
+    paper_plan_refs = allocation_context.get("paperPlanRefs", {})
     if allocation_context["configuration"]["trading"].get("portfolioPlans"):
         from app.python_models.trading_portfolio_plans import read_portfolio_plans
-        portfolio_plans = read_portfolio_plans(project_id=project_id, deck_id=deck_id, portfolio_card_id=card_id)["plans"]
+        portfolio_plans = read_portfolio_plans(project_id=project_id, deck_id=deck_id, portfolio_card_id=card_id,
+                                               broker=broker_state)["plans"]
     return {
         "cardId": card_id,
         "paperOnly": True,
@@ -409,9 +405,11 @@ def read_trading_state(
         "timeframe": timeframe,
         "jobs": public_jobs,
         "researchDecisions": research,
-        "backtests": backtests,
         "allocation": allocation,
         "portfolioPlans": portfolio_plans,
+        "executedPlanRefs": list(paper_plan_refs.values()),
+        "newlyClosedPaperTradeIds": closed_trade_ids,
+        "optionsSizing": options_sizing_guidance(allocation_context["configuration"]["trading"], broker_state),
         "portfolio": {
             **broker_state["account"],
             "realizedPnlUsd": recorded_realized,
@@ -424,7 +422,7 @@ def read_trading_state(
         },
         "positions": broker_state["positions"],
         "workingOrders": [
-            order for order in broker_state.get("orders", [])
+            {**order, "portfolioPlan": paper_plan_refs.get(order["clientOrderId"])} for order in broker_state.get("orders", [])
             if str(order.get("status") or "").lower() not in {"filled", "rejected", "canceled", "cancelled", "expired", "replaced"}
         ] if broker_state["connection"]["status"] == "available" and "orders" in broker_state else None,
         "connection": broker_state["connection"],
@@ -434,7 +432,7 @@ def read_trading_state(
             },
             "exit": {
                 "available": False,
-                "reason": "Broker order submission is not exposed.",
+                "reason": "Open the Portfolio order for the exact filled plan revision to close it.",
             },
             "cancel": {
                 "available": False,

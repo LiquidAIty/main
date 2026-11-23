@@ -149,6 +149,7 @@ def normalize_trading_configuration(value: Any) -> dict[str, Any]:
         "strategyParameters": {},
         "allocationPolicy": None,
         "portfolioPlans": None,
+        "optionsSizingPercent": 40,
         "journalPath": "",
     }
     if not required.issubset(settings) or set(settings) - required - set(optional_defaults):
@@ -158,6 +159,7 @@ def normalize_trading_configuration(value: Any) -> dict[str, Any]:
     numeric_ranges = {
         "paperBudgetUsd": (0, 100_000_000),
         "allocationPerJobPercent": (0, 100),
+        "optionsSizingPercent": (0, 100),
         "maxConcurrentJobs": (1, 50),
         "maxOpenPositions": (0, 50),
         "maxPlanLossPercent": (0, 100),

@@ -352,6 +352,23 @@ ShadowBroker/WorldSignals is no longer an application workspace, published tool 
 dependency. Its separate source history and private data are not replacements for WorldView.
 These source paths do not establish loaded-service or product acceptance.
 
+The Trading forecast tool also has two bounded, source-pinned Jev adapters. The complete
+MIT source archives are retained in `agent-products/jev-screener/` and
+`agent-products/jev-trade-cc/`. Verify each archive against the digest in
+`jev_upstream.py` before extracting its single pinned root under `tmp/`. Initialize
+the screener checkout with `npm ci --ignore-scripts --no-audit --no-fund` and install
+`typesafe-sdk==0.7.5` into the Trade CC checkout's `sdk/` directory using the
+Python rails interpreter. The rails process checks imported source against the archives.
+
+Analyst's `jev.fundamental` path feeds a bounded issuer and peer basket to the original
+Screener EDGAR, observation, metrics, peers, and judgment modules. It uses the existing
+official EDGAR contact configuration and the existing Jev transport. Quant and Trader
+use Trade CC's indicators, question definitions, request fingerprints, and fixed anchor
+calculation through `jev.trade_setup` and `jev.position_review`. A paper review requires
+the exact booked long-equity plan and a confirmed open fill. Forecast receipts retain the
+native choices and source version. These classifications have no automatic Count vote,
+and the upstream broker, scheduled sweeps, and backtest execution are outside this adapter.
+
 The current Hermes divergence includes the existing profile-scoped ordered Bot roster,
 the Team/Magnetic policy over Hermes's own SQLite task/dependency runtime, and the opt-in MCP
 execution-reference projection described below. Direct Bot delivery,

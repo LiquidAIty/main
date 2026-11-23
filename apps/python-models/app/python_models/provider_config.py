@@ -179,6 +179,10 @@ def sec_api_key(env: Mapping[str, str] | None = None) -> str:
     return str(_source(env).get("SEC_API_KEY") or "").strip()
 
 
+def sec_edgar_user_agent(env: Mapping[str, str] | None = None) -> str:
+    return str(_source(env).get("SEC_EDGAR_USER_AGENT") or "").strip()
+
+
 # ---------------------------------------------------------------------------
 # Public, value-free typed config objects.
 # ---------------------------------------------------------------------------

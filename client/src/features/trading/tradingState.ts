@@ -30,6 +30,7 @@ export type TradingSettings = {
   executionApproved: false;
   paperBudgetUsd: number;
   allocationPerJobPercent: number;
+  optionsSizingPercent?: number;
   maxConcurrentJobs: number;
   maxOpenPositions: number;
   maxPlanLossPercent: number;
@@ -84,7 +85,7 @@ export type PortfolioAllocation = {
   reportedCashUsd: number | null;
   settledCashUsd: number | null;
   brokerBuyingPowerUsd: number | null;
-  reservedCapitalUsd: number;
+  reservedCapitalUsd: number | null;
   expectedExitProceedsUsd: number | null;
   minimumLiquidReserveUsd: number | null;
   availableUnreservedCashUsd: number | null;
@@ -127,31 +128,7 @@ export type HermesExecution = {
   toolCallId: string;
 };
 
-export type TradingBacktest = {
-  backtestId: string;
-  producerCardId: string;
-  cardRevisionId: string;
-  sourceExecution: HermesExecution;
-  savedAt: string;
-  engine: 'LumiBot';
-  version: string;
-  mode: 'historical_simulation_only';
-  bot: string;
-  symbols: string[];
-  start: string;
-  endExclusive: string;
-  dataCutoffExclusive: string;
-  initialCapital: number;
-  endingPortfolioValue: number;
-  costs: { feeBpsPerSide: number; slippagePerSharePerSide: number };
-  parameters: Record<string, unknown>;
-  metrics: Record<string, unknown>;
-  sources: Array<Record<string, unknown>>;
-  equity: Array<Record<string, unknown>>;
-  inputSnapshotSha256: string;
-  limitations: string[];
-  brokerOrdersSubmitted: false;
-};
+
 
 export type TradePlan = {
   instrument?: { symbol?: string; venue?: string };
@@ -204,6 +181,7 @@ export type PaperPosition = {
   averageEntryPrice: number | null;
   currentPrice: number | null;
   marketValueUsd: number | null;
+  costBasisUsd?: number | null;
   unrealizedPnlUsd: number | null;
   strategy: string | null;
 };
@@ -218,6 +196,10 @@ export type PaperOrder = {
   type: string | null;
   status: string | null;
   limitPrice: number | null;
+  positionIntent?: string | null;
+  pendingEntryValueUsd?: number | null;
+  assetClass?: string | null;
+  portfolioPlan?: {planId:string;revision:number} | null;
   stopPrice: number | null;
   averageFillPrice: number | null;
   createdAt: string | null;
@@ -305,9 +287,10 @@ export type TradingState = {
   timeframe: string;
   jobs: TradeJob[];
   researchDecisions: TradeDecision[];
-  backtests: TradingBacktest[];
   allocation?: PortfolioAllocation;
   portfolioPlans?: import('./PortfolioPlans').PortfolioPlan[];
+  executedPlanRefs?: {planId:string;revision:number}[];
+  optionsSizing?: import('./OptionPayoff').OptionsSizing;
   portfolio: {
     portfolioValueUsd: number | null;
     cashUsd: number | null;
@@ -352,6 +335,7 @@ export const DEFAULT_TRADING_CONFIGURATION: TradingConfiguration = {
     executionApproved: false,
     paperBudgetUsd: 0,
     allocationPerJobPercent: 0,
+    optionsSizingPercent: 40,
     maxConcurrentJobs: 3,
     maxOpenPositions: 0,
     maxPlanLossPercent: 0,
@@ -390,6 +374,7 @@ export function readTradingConfiguration(value: unknown): TradingConfiguration {
       paperOnly: true,
       executionApproved: false,
       paperBudgetUsd: numeric(trading.paperBudgetUsd, fallback.paperBudgetUsd),
+      optionsSizingPercent: numeric(trading.optionsSizingPercent, fallback.optionsSizingPercent ?? 40),
       allocationPerJobPercent: numeric(
         trading.allocationPerJobPercent,
         fallback.allocationPerJobPercent,
@@ -489,7 +474,6 @@ export function reconcileTradingState(
     ...incoming,
     jobs: uniqueBy(incoming.jobs || [], (job) => job.jobId).map(reconcileJob),
     researchDecisions: uniqueBy(incoming.researchDecisions, item => item.decisionId),
-    backtests: uniqueBy(incoming.backtests, item => item.backtestId),
     positions: uniqueBy(
       incoming.positions || [],
       (position) => `${position.symbol}:${position.side || ''}:${position.strategy || ''}`,

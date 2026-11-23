@@ -62,7 +62,7 @@ def attest_option_chain(project_id, deck_id, chain):
             continue
         terms = {field: row.get(field) for field in ("contract", "expiry", "strike", "right", "multiplier", "style",
                  "bid", "ask", "bidSize", "askSize", "latestQuoteAt", "bidExchange", "askExchange",
-                 "optionVolume", "openInterest", "impliedVolatility")}
+                 "optionVolume", "openInterest", "impliedVolatility", "delta", "gamma", "theta", "vega")}
         terms.update(symbol=symbol, deliverableShares=row["multiplier"], settlement=item.get("settlement_type"),
                      provider=chain.get("provider"), quoteFeed=chain.get("quoteFeed"),
                      retrievedAt=row.get("snapshotFetchedAt"), quoteStatus="indicative",

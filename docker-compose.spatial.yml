@@ -1,0 +1,13 @@
+# Optional Geo Know support for the existing Neo4j 5.26 service. The asset is
+# neo4j-contrib/spatial release 5.26.0 (server plugin, not the optional OSM JAR).
+services:
+  neo4j:
+    environment:
+      NEO4J_dbms_security_procedures_allowlist: apoc.*,spatial.layers,spatial.addWKTLayer,spatial.addWKT,spatial.intersects
+      NEO4J_dbms_security_procedures_unrestricted: apoc.*,spatial.layers,spatial.addWKTLayer,spatial.addWKT,spatial.intersects
+    volumes:
+      - type: bind
+        source: ./tmp/neo4j-spatial/neo4j-spatial-5.26.0-server-plugin.jar
+        target: /var/lib/neo4j/plugins/neo4j-spatial-5.26.0-server-plugin.jar
+        bind:
+          create_host_path: false

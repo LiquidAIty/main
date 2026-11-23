@@ -1,11 +1,12 @@
 """Deterministic economics for retained, unexecuted competing trade proposals."""
 # Entity: Trading
-# Relationship: Validates explicit proposal terms and calculates counterparty and directional alternatives without inventing quotes, borrowing, fills, or model conclusions.
+# Relationship: Validates explicit proposal terms and Analyst receipt references and calculates hypothetical payoff without inventing quotes, borrowing, fills, or model conclusions.
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
@@ -64,9 +65,16 @@ class Borrow(Terms):
         return value
 
 
+class ProposalPlan(Terms):
+    portfolioCardId: Annotated[str, Field(min_length=1, max_length=160)]
+    planId: UUID
+    expectedRevision: Annotated[int, Field(ge=1, strict=True)]
+
+
 class TradeProposal(Terms):
     candidate_id: Annotated[str, Field(min_length=1, max_length=160)]
-    market: Annotated[str, Field(min_length=1, max_length=80)]
+    market: Annotated[str, Field(min_length=1, max_length=80,
+        description="Market code. Use US for U.S.-listed equities on the Alpaca paper route.")]
     asset_class: Literal["equity", "option", "future", "forex", "crypto", "prediction_market"]
     instrument_identifier: Annotated[str, Field(min_length=1, max_length=160)]
     underlying: Annotated[str, Field(min_length=1, max_length=80)]
@@ -83,6 +91,9 @@ class TradeProposal(Terms):
     borrow: Borrow | None = None
     option: OptionContract | None = None
     source_references: Annotated[list[Text], Field(min_length=1, max_length=32)]
+    analystForecastId: UUID | None = Field(default=None, exclude_if=lambda value: value is None,
+        description="Exact saved fundamental screen. The proposal underlying identifies the referenced candidate.")
+    portfolioPlan: ProposalPlan | None = Field(default=None, exclude_if=lambda value: value is None)
     allocation_lane: Literal["options", "day_trading", "swing_trading", "microcaps", "core", "defensive", "crypto", "prediction_markets"] | None = Field(
         default=None, exclude_if=lambda value: value is None,
         description="Explicit assigned Investment Category; never inferred from a ticker. Omit if not assigned.")
@@ -210,8 +221,10 @@ def invert_terms(original: TradeProposal, alternative: TradeProposal | None = No
     if alternative:
         if (alternative.candidate_id != original.candidate_id or alternative.underlying != original.underlying
                 or alternative.information_cutoff != original.information_cutoff
-                or alternative.horizon_end != original.horizon_end):
+                or alternative.horizon_end != original.horizon_end
+                or (alternative.portfolioPlan and alternative.portfolioPlan != original.portfolioPlan)):
             raise TradingBoundaryError("trading_opposing_comparison_basis_mismatch")
+        alternative = alternative.model_copy(update={"portfolioPlan": original.portfolioPlan})
         assessment = economics(alternative)
         if assessment["direction"] is None or assessment["direction"] == economics(original)["direction"]:
             raise TradingBoundaryError("trading_alternative_not_opposing")

@@ -98,6 +98,7 @@ describe('canonical backend migrations', () => {
       expect.objectContaining({ filename: '064_trading_proposal_evidence.sql', applied: true }),
       expect.objectContaining({ filename: '067_trading_position_decision_actions.sql', applied: true }),
       expect.objectContaining({ filename: '068_trading_workbench_runs.sql', applied: true }),
+      expect.objectContaining({ filename: '069_broker_paper_closures.sql', applied: true }),
       expect.objectContaining({ filename: '065_optional_agentgraph_records.sql', applied: true }),
       expect.objectContaining({ filename: '066_optional_forecast_comparisons.sql', applied: true }),
     ]);
@@ -420,6 +421,7 @@ describe('canonical backend migrations', () => {
       '064_trading_proposal_evidence.sql',
       '067_trading_position_decision_actions.sql',
       '068_trading_workbench_runs.sql',
+      '069_broker_paper_closures.sql',
       '065_optional_agentgraph_records.sql',
       '066_optional_forecast_comparisons.sql',
     ]);

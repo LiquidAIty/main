@@ -19,12 +19,15 @@ type Model = {id:string; family:string; group:string; use:string; task:string; i
 export type ComponentResult = {component:string; family:string; use:string; task:string; phase:string; status:string; reason?:string;
   cutoff:string; origin:ForecastBar; targets:string[]; actual:ForecastBar[]; history:ForecastBar[]; seconds:number;
   native?:{label:string; value:unknown; detail:Record<string,unknown>; candles?:Forecast; lines:{timestamp:string;value:number}[][]; bands:ForecastBandPoint[][]; levels:number[]};
-  normalized?:{direction?:'BUY'|'SELL'|'NO_TRADE';predictedReturn?:number;variance?:number;regimeProbabilities?:number[]};
-  metrics?:{label:string;value:number|null};forecastId?:string};
+  normalized?:{direction?:'BUY'|'SELL'|'NO_TRADE';predictedReturn?:number;variance?:number;regimeProbabilities?:number[];
+    outcome?:string;probabilities?:Record<string,number>};
+  metrics?:{label:string;value:number|null};forecastId?:string;
+  questionOutcome?:{label:string|null;firstHitBar?:number|null}};
+type JevInputs = {benchmark:string; lower:string; upper:string};
 type Setup = {symbol:string; timeframe:string; horizon:number; models:string[]; visible:string[]; bot?:string; second?:string;
   colors?:Record<string,string>; chartShare?:number; display?:ForecastDisplay; botSettings?:Record<string,string>;
   botDisplay?:BotDisplay; modelReplays?:boolean; botStrategy?:BotStrategy; directionalCount?:CountSetup;
-  qualifyForecasts?: boolean;
+  qualifyForecasts?: boolean; qualificationWindows?:number; jevInputs?:JevInputs;
   priceLevels?:'custom'|'evidence'|'both'; showTape?:boolean};
 type Props = {projectId:string;deckId:string;cardId:string;setupCardId?:string;backtestEnabled?:boolean;symbol:string;timeframe:string;marketControls?:React.ReactNode;marketPending?:boolean;
   paperPosition?: boolean;
@@ -32,12 +35,15 @@ type Props = {projectId:string;deckId:string;cardId:string;setupCardId?:string;b
   restoreMarket?:(symbol:string,frame:string)=>void};
 type State = {status:'queued'|'running'|'complete'|'unavailable'|'error'; result?:ComponentResult; message?:string};
 type SavedRun = {workbenchRunId:string;status:string;unresolvedSlots?:string[];directionalCounts?:Record<string,CountResult>;
-  forecastQualifications?:{component:string;status:string;coverage:number;score?:number;baselineScore?:number}[]};
+  forecastQualifications?:{component:string;status:string;coverage:number;score?:number;baselineScore?:number;
+    heldOutCases?:number; metric?:string; calibrationWeight?:number; rawScore?:number; reason?:string}[]};
 const initial = ['kronos-small.ohlc','bolt.sequence','garch.variance'];
 const defaults: Record<string,number> = {'1Hour':12,'2Hour':12,'4Hour':18,'1Day':12,'1Week':5};
 const empty:ForecastBar[]=[];
 const slot = (id:string,offset:number)=>id+'@'+offset;
 const backtestOffsets=[1,2,3];
+const jevQualificationOffsets=Array.from({length:16},(_,index)=>index+1);
+const defaultJevInputs={benchmark:'SPY',lower:'',upper:''};
 const defaultChartShare=0.62;
 const change = (list:string[],id:string) => list.includes(id)?list.filter(v=>v!==id):[...list,id];
 const clampShare = (value:number) => Math.min(0.9, Math.max(0.3, value));
@@ -100,6 +106,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const [liveCount,setLiveCount]=useState<CountResult|null>(null);
   const [countRefresh,setCountRefresh]=useState(0);
   const [qualifyForecasts,setQualifyForecasts]=useState(false);
+  const [jevInputs,setJevInputs]=useState<JevInputs>(defaultJevInputs);
   const [priceLevels,setPriceLevels]=useState<NonNullable<Setup['priceLevels']>>('custom');
   const [showTape,setShowTape]=useState(false);
   const [marketEvidence,setMarketEvidence]=useState<MarketEvidence|null>(null);
@@ -170,6 +177,8 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const runBot=botRequested&&!botIssue;
   const runModelBacktest=backtestEnabled&&includeBacktest&&list.length>0&&(!bot||modelReplays);
   const runBacktest=runBot||runModelBacktest;
+  const qualifiesJev=qualifyForecasts&&runModelBacktest&&!runBot&&list.some(model=>model.id.startsWith('jev.'));
+  const historicalOffsets=(component:string)=>qualifiesJev&&component.startsWith('jev.')?jevQualificationOffsets:backtestOffsets;
   useEffect(()=>{
     const ac=new AbortController();
     setLiveCount(null);
@@ -252,7 +261,8 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   },[end,scope,symbol,timeframe,view,priceLevels,showTape]);
   const captureSetup=():Setup=>({symbol,timeframe,horizon:Number(horizon),models:selected,visible,colors,chartShare,display,
     bot,second,botSettings,botDisplay,modelReplays,botStrategy,directionalCount,priceLevels,showTape,
-    qualifyForecasts:qualifyForecasts&&runModelBacktest&&!runBot});
+    qualifyForecasts:qualifyForecasts&&runModelBacktest&&!runBot,jevInputs,
+    ...(qualifiesJev?{qualificationWindows:jevQualificationOffsets.length}:{})});
   const editCount=(next:CountSetup)=>{
     countRequest.current++;
     setDirectionalCount(next);setCountPreview(null);setCountMessage('');
@@ -286,8 +296,8 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     countRequest.current++;
     setRunReceipt(null);setRunRetention('');setCountPreview(null);setExternalCount(null);
     setFocused(null);setInspectionTime(null);setView(runForecast?0:backtestOffsets[0]);
-    const offsets=[...(runForecast?[0]:[]),...(runModelBacktest?backtestOffsets:[])];
-    const jobs=offsets.flatMap(offset=>list.map(model=>({id:model.id,offset})));
+    const jobs=list.flatMap(model=>[...(runForecast?[0]:[]),...(runModelBacktest?historicalOffsets(model.id):[])]
+      .map(offset=>({id:model.id,offset})));
     const modelKeys=jobs.map(job=>slot(job.id,job.offset));
     const simulationOffsets=runBot?backtestOffsets:[];
     const strategy={...botStrategy,
@@ -313,7 +323,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         if(!isCurrent())return;
         const representatives=new Set(Object.values(count.representatives||{}));
         for(const vote of count.votes){
-          if(vote.qualification?.status!=='PASS'||vote.component==='jev.direction'||vote.admitted||
+          if(vote.qualification?.status!=='PASS'||vote.component.startsWith('jev.')||vote.admitted||
             (directionalCount.familyPolicy==='one-per-family'&&!representatives.has(vote.component))||
             (directionalCount.selection==='selected'&&!directionalCount.models.some(use=>use.component===vote.component))||
             jobs.some(job=>job.offset===0&&job.id===vote.component))continue;
@@ -348,7 +358,10 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
           try {
             const r:ComponentResult=await request('/api/trading/forecast',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},
               body:JSON.stringify({projectId,deckId,cardId,symbol,timeframe,component:job.id,horizon:Number(horizon),end:cutoff,
-                operation:job.offset?'backtest':'current',offset:job.offset||1,workbenchRunId:runId})});
+                operation:job.offset?'backtest':'current',offset:job.offset||1,workbenchRunId:runId,
+                ...(job.id==='jev.relative'?{benchmark:jevInputs.benchmark}:{}),
+                ...(job.id==='jev.barrier'&&(jevInputs.lower||jevInputs.upper)
+                  ?{levels:{lower:Number(jevInputs.lower),upper:Number(jevInputs.upper)}}:{})})});
             if(!isCurrent())return;
             if((r as ComponentResult & {runRetention?:string}).runRetention==='unconfirmed')setRunRetention('Some run results could not be retained.');
             const status=r.status==='complete'?'complete':r.status==='unavailable'?'unavailable':'error';
@@ -392,6 +405,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     setDisplay(setup.display||{});
     editCount(setup.directionalCount||emptyCountSetup);
     setQualifyForecasts(setup.qualifyForecasts===true);
+    setJevInputs(setup.jevInputs||defaultJevInputs);
     setPriceLevels(setup.priceLevels||'custom');
     setShowTape(setup.showTape===true);
     setBot(setup.bot||'');setSecond(setup.second||'');
@@ -491,7 +505,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         {backtestEnabled&&<label className="wb-chart-view">Chart view <select aria-label="Forecast view" value={view} onChange={e=>{
           setInspectionTime(null);setView(Number(e.target.value));
         }}><option value={0}>Current</option>
-          {backtestOffsets.map(n=>{const r=list.map(m=>results[slot(m.id,n)]?.result).find(v=>v?.status==='complete');
+          {(qualifiesJev?jevQualificationOffsets:backtestOffsets).map(n=>{const r=list.map(m=>results[slot(m.id,n)]?.result).find(v=>v?.status==='complete');
             const stamp=simulations[n]?.data?.cutoff||r?.cutoff;
             return <option key={n} value={n} disabled={!stamp&&view!==n}>Backtest · {stamp?.slice(0,16).replace('T',' ')||n+' window'+(n===1?'':'s')+' back'}</option>;})}</select></label>}
       </div>
@@ -502,6 +516,17 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         <button type="button" title="Show all selected models on the chart"
           disabled={!list.length} onClick={()=>{setFocused(null);setVisible(previous=>[...new Set([...previous,...selected])]);}}>Show selected</button>
       </header>
+      {list.some(model=>model.id==='jev.relative'||model.id==='jev.barrier')&&<details>
+        <summary>Jev question inputs</summary>
+        {list.some(model=>model.id==='jev.relative')&&<label>Benchmark <input value={jevInputs.benchmark} maxLength={12}
+          disabled={busy} onChange={event=>setJevInputs({...jevInputs,benchmark:event.target.value.toUpperCase()})}/></label>}
+        {list.some(model=>model.id==='jev.barrier')&&<>
+          <label>Lower price <input type="number" min="0.01" step="any" value={jevInputs.lower} placeholder="Volatility band"
+            disabled={busy} onChange={event=>setJevInputs({...jevInputs,lower:event.target.value})}/></label>
+          <label>Upper price <input type="number" min="0.01" step="any" value={jevInputs.upper} placeholder="Volatility band"
+            disabled={busy} onChange={event=>setJevInputs({...jevInputs,upper:event.target.value})}/></label>
+        </>}
+      </details>}
       <details>
         <summary>Price levels</summary>
         <label>Chart levels <select value={priceLevels} onChange={event=>setPriceLevels(event.target.value as NonNullable<Setup['priceLevels']>)}>
@@ -566,9 +591,13 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
           </fieldset>}
         </>}
         {backtestEnabled&&<label><input type="checkbox" checked={qualifyForecasts} disabled={busy||!!bot}
-          onChange={event=>setQualifyForecasts(event.target.checked)}/> Record qualification on a model-only backtest</label>}
+          onChange={event=>{clearBacktest();setQualifyForecasts(event.target.checked);}}/> Record qualification on a model-only backtest</label>}
+        {qualifiesJev&&<p>{jevQualificationOffsets.length} historical windows per selected Jev use.</p>}
         {backtestEnabled&&runReceipt?.forecastQualifications?.map(q=><p key={q.component}>
           {q.component} · {q.status} · {q.coverage} matched cases · {q.score?.toFixed(3)??'—'} vs {q.baselineScore?.toFixed(3)??'—'}
+          {q.metric&&' · '+q.metric}{q.heldOutCases!=null&&' · '+q.heldOutCases+' held out'}
+          {q.calibrationWeight!=null&&' · Model weight '+q.calibrationWeight.toFixed(2)}
+          {q.reason&&' · '+q.reason}
         </p>)}
         <label>Workbench run ID <input value={evidenceId} onChange={event=>{countRequest.current++;setEvidenceId(event.target.value);setExternalCount(null);}}/></label>
         <button type="button" disabled={!evidenceId.trim()} onClick={()=>void readCount(false)}>Read saved Count</button>
@@ -585,14 +614,14 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         </span>)}
       </div>}
       {paletteModels.map(m=>{
-        const state=results[slot(m.id,0)],past=backtestOffsets.map(i=>results[slot(m.id,i)]);
+        const offsets=historicalOffsets(m.id), state=results[slot(m.id,0)],past=offsets.map(i=>results[slot(m.id,i)]);
         const done=past.filter(s=>s?.status==='complete').length,failed=past.filter(s=>s?.status==='error'||s?.status==='unavailable');
         const inspected=results[slot(m.id,view)], r=inspected?.result;
         const detailLayers=displayLayers(m,r);
         return <ForecastModelRow key={m.id} name={m.family} use={m.use} task={m.task} color={layerColor(m.id,colors)}
           result={r} status={state|| (m.unavailableReason?{status:'unavailable',message:m.unavailableReason}:undefined)}
           inspectedStatus={inspected} historical={view!==0}
-          complete={done} windows={backtestEnabled?backtestOffsets.length:0} failed={failed.length} backtestStarted={past.some(Boolean)}
+          complete={done} windows={backtestEnabled?offsets.length:0} failed={failed.length} backtestStarted={past.some(Boolean)}
           selected={selected.includes(m.id)} shown={activeFocus?activeFocus===m.id:visible.includes(m.id)}
           focused={activeFocus===m.id} canFocus={scene.some(result=>result.component===m.id)&&!!r?.native}
           onSelect={()=>toggleModel(m.id)} onShow={()=>toggleVisible(m.id)}
@@ -637,7 +666,11 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
               {r?.task==='direction'&&Array.isArray(r.native?.value)&&r.native.value.length===3&&
                 <p>{r.native.value.map((value,index)=>['Sell','No trade','Buy'][index]+' '+(value*100).toFixed(1)+'%').join(' · ')}</p>}
               {r?.metrics&&<p>{r.metrics.label} {r.metrics.value?.toPrecision(4)??'—'}</p>}
-              {r?.origin&&<p>{r.cutoff} · {r.targets.length} bars · {r.seconds}s</p>}
+              {r?.normalized?.probabilities&&<p>{Object.entries(r.normalized.probabilities).map(([label,value])=>
+                label.replaceAll('_',' ')+' '+(value*100).toFixed(1)+'%').join(' · ')}</p>}
+              {r?.questionOutcome&&<p>Observed {r.questionOutcome.label?.replaceAll('_',' ')||'unresolved'}
+                {r.questionOutcome.firstHitBar!=null&&' · Bar '+r.questionOutcome.firstHitBar}</p>}
+              {r?.origin&&<p>{r.cutoff} · {r.targets?.length??0} bars · {r.seconds}s</p>}
               {r?.task==='variance'&&<p>Per-bar volatility · band centered on last observed close.</p>}
               {failed.length>0&&<p>{failed[0]?.message}</p>}
               {r?.native?.detail&&Object.keys(r.native.detail).length>0&&

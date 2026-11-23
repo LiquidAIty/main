@@ -23,7 +23,8 @@ class ForecastComponent:
 USES = {'ohlc':'Candles and paths','return':'Return','sequence':'Price path','direction':'Direction',
         'barrier':'Barrier order','reversal':'Reversal','breakout':'Breakout','tail':'Downside tail',
         'mfe':'Favorable excursion','mae':'Adverse excursion','range':'Range width','variance':'Volatility',
-        'quantiles':'Return quantiles','time_event':'Time to event','excess':'Excess return','ranking':'Relative rank'}
+        'quantiles':'Return quantiles','time_event':'Time to event','excess':'Excess return','ranking':'Relative rank',
+        'continuation':'Continuation or reversal','relative':'Benchmark-relative outcome'}
 
 
 def _catalog():
@@ -69,7 +70,8 @@ def _catalog():
     for name,method,dep in [('GARCH','garch','scipy'),('EGARCH','egarch','arch'),('GJR-GARCH','gjr','arch'),
             ('EWMA','ewma','numpy'),('HAR-RV','har_rv',None),('Student-t','student_t','scipy')]:
         family(name,'Risk and distribution',method,dep,[('tail' if method=='student_t' else 'variance','returns','single')])
-    family('Jev','Market observation','jev',None,[('direction','ohlcv','single')])
+    family('Jev','Market observation','jev',None,[(task,'ohlcv','single')
+           for task in ('direction','continuation','barrier','relative')])
     family('LightGBM ranker','Cross-sectional','lambdarank','lightgbm',[('ranking','market','pooled')],
            'Requires a simultaneous multi-instrument universe and a ranking target.')
     return items
@@ -83,6 +85,8 @@ def directional_adapter(spec: ForecastComponent) -> str | None:
         return 'terminal-log-return'
     if spec.task == 'direction':
         return 'direction-class'
+    if spec.method == 'jev' and spec.task in ('continuation', 'barrier'):
+        return spec.task + '-direction'
     return None
 
 
@@ -94,7 +98,7 @@ def directional_family(spec: ForecastComponent) -> str:
     return spec.method
 
 
-def forecast_recipe(spec: ForecastComponent, timeframe: str) -> dict:
+def forecast_recipe(spec: ForecastComponent, timeframe: str, *, benchmark='SPY', levels=None) -> dict:
     recipe = dict(profile=asdict(spec), version='workbench.forecast.v1')
     if spec.method.startswith('kronos-'):
         from app.python_models.trading_forecast import KRONOS_SOURCE_REVISION, _MODELS, price_forecast_defaults
@@ -109,6 +113,9 @@ def forecast_recipe(spec: ForecastComponent, timeframe: str) -> dict:
         from app.python_models.forecast_neural import PRETRAINED_MODELS
         ref, revision = PRETRAINED_MODELS[spec.method]
         recipe.update(modelRef=ref, modelRevision=revision)
+    elif spec.method == 'jev' and spec.task != 'direction':
+        from app.python_models.forecast_jev import question_recipe
+        recipe['marketQuestion'] = question_recipe(spec.task, benchmark=benchmark, levels=levels)
     return recipe
 
 

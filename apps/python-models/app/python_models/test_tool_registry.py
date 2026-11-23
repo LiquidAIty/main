@@ -223,7 +223,34 @@ def test_forecast_market_bars_has_one_literal_trading_definition():
             "component": {"type": "string", "description": "Model use from the Forecast workbench catalogue."},
             "operation": {"type": "string", "enum": ["current", "backtest"]},
             "horizon": {"type": "integer", "minimum": 1, "maximum": 64},
-            "offset": {"type": "integer", "minimum": 1, "maximum": 10, "description": "Completed horizon windows before the anchor."},
+            "offset": {"type": "integer", "minimum": 1, "maximum": 24, "description": "Completed horizon windows before the anchor."},
+            "candidates": {"type": "array", "minItems": 2, "maxItems": 8, "items": {"type": "string"}},
+            "benchmark": {"type": "string"},
+            "levels": {
+                "type": "object", "properties": {"lower": {"type": "number"}, "upper": {"type": "number"}},
+                "required": ["lower", "upper"], "additionalProperties": False,
+            },
+            "evidenceRefs": {"type": "object", "additionalProperties": {
+                "type": "array", "maxItems": 12, "items": {"type": "string", "maxLength": 350},
+            }},
+            "simulatedPosition": {
+                "type": "object", "properties": {
+                    "entryDate": {"type": "string", "format": "date"},
+                    "entryPrice": {"type": "number", "exclusiveMinimum": 0},
+                    "anchorPrice": {"type": "number", "exclusiveMinimum": 0},
+                    "stopPrice": {"type": "number", "exclusiveMinimum": 0},
+                    "targetPrice": {"type": "number", "exclusiveMinimum": 0},
+                },
+                "required": ["entryDate", "entryPrice", "anchorPrice", "stopPrice", "targetPrice"],
+                "additionalProperties": False,
+            },
+            "paperPlan": {
+                "type": "object", "properties": {
+                    "planId": {"type": "string", "format": "uuid"},
+                    "revision": {"type": "integer", "minimum": 1},
+                },
+                "required": ["planId", "revision"], "additionalProperties": False,
+            },
         },
         "required": ["symbol", "timeframe"],
         "additionalProperties": False,

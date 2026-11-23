@@ -28,13 +28,14 @@ _PUBLIC_MCP_NAME = "LiquidAIty"
 
 _MCP_IMPLEMENTATION_VERSION = mcp_observability.STARTUP_CATALOG_VERSION
 _PUBLIC_MCP_DESCRIPTION = (
-    "Use LiquidAIty when working with your saved Projects, Cards, graphs, and supported runtimes."
+    "Saved LiquidAIty Projects and Cards, source graphs, and Project-scoped trading evidence."
 )
 _PUBLIC_MCP_INSTRUCTIONS = (
     "Use LiquidAIty when the user asks to inspect or operate an authenticated Project, "
     "saved Card, AgentGraph, CodeGraph, ThinkGraph, KnowGraph, WorldView, or supported "
     "runtime. Use only tools advertised for this connection; main.context resolves the "
-    "current Main scope when available. Read tools return bounded Project data. Write tools "
+    "current Main scope when available. Use advertised Trading receipt selectors for exact picks, forecasts, "
+    "proposals, and decisions. Read tools return bounded Project data. Write tools "
     "may persist configuration or start real work and must match explicit user intent. "
     "Preserve provider IDs and provenance. An accepted operation is not completed work; "
     "use the returned status and evidence."

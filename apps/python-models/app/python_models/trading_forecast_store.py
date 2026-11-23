@@ -24,7 +24,8 @@ def _require_forecast_card(cursor: Any, project_id: str, deck_id: str, card_id: 
                             AND grant_row.grant_kind='tool' AND grant_row.grant_id='forecast_market_bars') AS can_forecast,
                   EXISTS (SELECT 1 FROM ag_catalog.card_capability_grants grant_row
                           WHERE grant_row.revision_id=card.current_revision_id
-                            AND grant_row.grant_kind='tool' AND grant_row.grant_id='trading.backtest') AS can_backtest
+                            AND grant_row.grant_kind='tool' AND grant_row.grant_id='trading.backtest'
+                            AND revision.runtime_profile='quant-analyst') AS can_backtest
            FROM ag_catalog.agent_cards card
            JOIN ag_catalog.agent_card_revisions revision ON revision.revision_id=card.current_revision_id
            WHERE card.project_id=%s AND card.deck_id=%s AND card.card_id=%s""",
@@ -110,7 +111,7 @@ def read_forecasts(project_id: str, deck_id: str, card_id: str, forecast_id: str
         if not payloads:
             raise TradingBoundaryError("trading_forecast_not_found")
         result = dict(payloads[0])
-        if result.get("kind") in ("validation", "workbench"):
+        if result.get("kind") in ("validation", "workbench", "calibrain_evaluation", "analyst_fundamental_screen", "jev_trade_cc_review"):
             return result
         result['comparisonHistory'] = read_comparisons(project_id, deck_id, card_id, forecast_id)
         from app.python_models.trading_forecast import forecast_presentation

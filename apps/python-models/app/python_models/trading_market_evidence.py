@@ -75,6 +75,10 @@ def _option_snapshot_fields(contract, snapshot, close, fetched):
     if isinstance(daily, dict) and type(daily.get('v')) is int and daily['v'] >= 0 and daily.get('t'):
         fields.update(optionVolume=daily['v'], optionVolumeBar=daily['t'])
     greeks = snapshot.get('greeks')
+    for name in ('delta', 'gamma', 'theta', 'vega'):
+        value = greeks.get(name) if isinstance(greeks, dict) else None
+        if type(value) in (float, int) and isfinite(value):
+            fields[name] = value
     gamma = greeks.get('gamma') if isinstance(greeks, dict) else None
     interest = contract.get('openInterest')
     if interest is not None and type(gamma) in (float, int) and isfinite(gamma) and gamma >= 0:
@@ -136,7 +140,8 @@ def option_chain(symbol: str, close: float, session: date, expiry: date | None =
         if not isinstance(snapshot, dict):
             continue
         fields = _option_snapshot_fields(row, snapshot, close, snapshots['fetchedAt'])
-        for key in ('latestQuoteAt', 'snapshotFetchedAt', 'impliedVolatility', 'optionVolume', 'optionVolumeBar'):
+        for key in ('latestQuoteAt', 'snapshotFetchedAt', 'impliedVolatility', 'optionVolume', 'optionVolumeBar',
+                    'delta', 'gamma', 'theta', 'vega'):
             if key in fields:
                 row[key] = fields[key]
         if 'latestQuoteAt' not in fields:

@@ -55,6 +55,33 @@ export function createTradingRouter(deps: Dependencies = {
 }) {
   const router = Router();
 
+  router.get('/portfolio/risk-proposals', async (req, res) => {
+    try {
+      const scope = await requireOwnedProject(req, res, requiredText(req.query.projectId, 'project_id_required'));
+      if (!scope) return undefined;
+      const query = new URLSearchParams({ projectId: scope.projectId,
+        deckId: requiredText(req.query.deckId, 'deck_id_required'), cardId: requiredText(req.query.cardId, 'card_id_required') });
+      return res.json(await deps.requestRails('/trading/portfolio/risk-proposals?' + query, { method: 'GET' }));
+    } catch (error) {
+      return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
+        .json({ error: error instanceof Error ? error.message : 'portfolio_risk_proposals_failed' });
+    }
+  });
+
+  router.post('/portfolio/risk', async (req, res) => {
+    try {
+      const scope = await requireOwnedProject(req, res, requiredText(req.body?.projectId, 'project_id_required'));
+      if (!scope) return undefined;
+      return res.json(await deps.requestRails('/trading/portfolio/risk', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...req.body, projectId: scope.projectId }),
+      }, forecastTransport));
+    } catch (error) {
+      return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
+        .json({ error: error instanceof Error ? error.message : 'portfolio_risk_failed' });
+    }
+  });
+
   router.get('/portfolio/plans', async (req, res) => {
     try {
       const scope = await requireOwnedProject(req, res, requiredText(req.query.projectId, 'project_id_required'));
@@ -71,12 +98,13 @@ export function createTradingRouter(deps: Dependencies = {
   });
 
 
-  router.post('/paper-orders/opening', async (req, res) => {
+  router.post(['/paper-orders/opening', '/paper-orders/portfolio'], async (req, res) => {
     try {
       const scope = await requireOwnedProject(req,res,requiredText(req.body?.projectId,'project_id_required'));
       if (!scope) return undefined;
-      return res.json(await deps.requestRails('/trading/paper-orders/opening', {
-        method:'POST',headers:{'Content-Type':'application/json'},
+      return res.json(await deps.requestRails(`/trading${req.path}`, {
+        method:'POST',headers:{'Content-Type':'application/json',
+          'X-LiquidAIty-Internal-MCP-Secret': String(process.env.LIQUIDAITY_INTERNAL_MCP_SECRET || '').trim()},
         body:JSON.stringify({...req.body,projectId:scope.projectId}),
       },forecastTransport));
     } catch(error) {
@@ -85,14 +113,16 @@ export function createTradingRouter(deps: Dependencies = {
     }
   });
 
-  router.get('/paper-orders/opening/:requestId', async (req,res) => {
+  router.get(['/paper-orders/opening/:requestId', '/paper-orders/portfolio/:planId/:revision'], async (req,res) => {
     try {
       const scope = await requireOwnedProject(req,res,requiredText(req.query.projectId,'project_id_required'));
       if (!scope) return undefined;
       const query = new URLSearchParams({projectId:scope.projectId,deckId:requiredText(req.query.deckId,'deck_id_required'),
         cardId:requiredText(req.query.cardId,'card_id_required')});
-      const path = '/trading/paper-orders/opening/'+encodeURIComponent(req.params.requestId)+'?'+query;
-      return res.json(await deps.requestRails(path,{method:'GET'},forecastTransport));
+      const path = req.params.requestId ? `/paper-orders/opening/${encodeURIComponent(req.params.requestId)}`
+        : `/paper-orders/portfolio/${encodeURIComponent(req.params.planId)}/${encodeURIComponent(req.params.revision)}`;
+      return res.json(await deps.requestRails(`/trading${path}?${query}`,{method:'GET',headers:{
+        'X-LiquidAIty-Internal-MCP-Secret': String(process.env.LIQUIDAITY_INTERNAL_MCP_SECRET || '').trim()}},forecastTransport));
     } catch(error) {
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
         .json({error:error instanceof Error ? error.message : 'paper_opening_read_failed'});

@@ -173,11 +173,11 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def _query_identity(query: SecFilingQuery) -> str:
+def _query_identity(query: SecFilingQuery, provider: str = PROVIDER) -> str:
     """Deterministic provider-query id from the query parameters only (no key)."""
     canonical = json.dumps(
         {
-            "provider": PROVIDER,
+            "provider": provider,
             "ticker": (query.issuer.ticker or "").strip().upper(),
             "cik": (query.issuer.cik or "").strip(),
             "company": (query.issuer.companyName or "").strip(),
@@ -190,7 +190,7 @@ def _query_identity(query: SecFilingQuery) -> str:
         separators=(",", ":"),
     )
     digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
-    return f"sec_api:query:{digest}"
+    return f"{provider}:query:{digest}"
 
 
 def _lucene_query(query: SecFilingQuery) -> str:
@@ -322,6 +322,8 @@ def _map_filing_to_envelope(
     *,
     fetched_at: str,
     replay: ReplayRef,
+    provider: str = PROVIDER,
+    provider_ref: str | None = None,
 ) -> Optional[WorldSignalEnvelope]:
     accession = str(raw.get("accessionNo") or raw.get("accessionNumber") or "").strip()
     form_type = str(raw.get("formType") or "").strip()
@@ -355,12 +357,12 @@ def _map_filing_to_envelope(
         periodOfReport=period,
     )
     source_refs = SourceRefs(
-        providerResponseRef=f"sec_api:{accession}",
+        providerResponseRef=provider_ref or f"{provider}:{accession}",
         originalSecFilingRef=filing_url,
     )
     return WorldSignalEnvelope(
-        signalId=f"sec_api:{accession}:{form_type}",
-        provider=PROVIDER,
+        signalId=f"{provider}:{accession}:{form_type}",
+        provider=provider,
         signalType=SIGNAL_TYPE,
         observedAt=filed_at,
         fetchedAt=fetched_at,

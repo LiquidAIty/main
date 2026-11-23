@@ -28,6 +28,7 @@ type Props = {
   active: boolean; projectId: string; deckId: string; cardId: string; symbol: string; symbolDraft: string;
   onSymbolDraft: (value: string) => void; onLoadSymbol: () => void; expiry?: string; onExpiry: (value: string) => void;
   role?: 'designer' | 'quant' | 'trader'; portfolioValue?: number | null;
+  portfolioCardId?: string; optionsBuyingPower?: number | null;
   count?: { signedCount: number; cutoff: string };
   plan?: PortfolioPlan;
   initialIdea?: Idea;
@@ -69,7 +70,7 @@ function shareDeliverable(row: Contract, symbol: string) {
 
 export default function OptionsWorkbench({
   active, projectId, deckId, cardId, symbol, symbolDraft, onSymbolDraft, onLoadSymbol, expiry, onExpiry,
-  role = 'trader', portfolioValue, count, plan, initialIdea, onSavePlan, onReturnToPortfolio,
+  role = 'trader', portfolioValue, portfolioCardId, optionsBuyingPower, count, plan, initialIdea, onSavePlan, onReturnToPortfolio,
 }: Props) {
   const planTerms = plan?.draft.options;
   const saved = initialIdea;
@@ -147,7 +148,7 @@ export default function OptionsWorkbench({
   const quoteRequest = quoteBasis !== 'saved' && proofs.every(Boolean)
     ? { underlying: symbol, quoteBasis, quoteProofs: proofs } : {};
   const key = !selectedExpiry || invalid || !symbol ? '' : JSON.stringify({
-    projectId, deckId, cardId, legs: priced.slice(0, legs.length), hedge: hedge ? priced.at(-1) : null,
+    projectId, deckId, cardId, portfolioCardId, legs: priced.slice(0, legs.length), hedge: hedge ? priced.at(-1) : null,
     expiry: selectedExpiry, spot: chain?.underlyingPrice ?? null, feesPerContract: feeValue,
     asOf: asOf || null, rate: number(rate) == null ? null : Number(rate) / 100,
     dividendYield: number(dividend) == null ? null : Number(dividend) / 100,
@@ -263,7 +264,7 @@ export default function OptionsWorkbench({
     <div className="options-workspace-scroll">
     <header className="options-overview">
       <div><h2>{symbol ? symbol + ' options' : 'Options'}</h2>
-        <p>{language} · Options execution unavailable</p>
+        <p>{language}{plan ? ' · Portfolio plan' : ''}</p>
         {chain?.underlyingPrice != null && <p>Underlying close <strong>{money(chain.underlyingPrice)}</strong>
           <time dateTime={chain.underlyingAsOf}>{timestamp(chain.underlyingAsOf)}</time> · {chain.underlyingFeed?.toUpperCase() || 'Feed unavailable'}</p>}
         {count && chain?.underlyingAsOf && Date.parse(count.cutoff) === Date.parse(chain.underlyingAsOf) &&
@@ -418,12 +419,12 @@ export default function OptionsWorkbench({
       <h3>Position alternatives</h3>
       {valuation ? <OptionRiskComparison data={valuation} spot={chain?.underlyingPrice}
         allocation={plan?.draft.budgetUsd ?? saved?.strategyAllocationUsd ?? 2500}
-        portfolio={portfolioValue != null && portfolioValue > 0 ? portfolioValue : 100000}
-        baseline={portfolioValue == null || portfolioValue <= 0} />
+        portfolio={portfolioValue != null && portfolioValue > 0 ? portfolioValue : undefined}
+        rationale={plan?.assessment?.reason || plan?.draft.reason} relatedPlans={plan?.sizingImpact?.relatedPlans} />
         : <p className="options-status">WAIT / cash · No priced comparison.</p>}
     </section>
     {plan && <section className="options-plan-actions" aria-label="Portfolio plan actions">
-      <p className="options-status">Paper simulation · The current broker route does not submit option contracts or multi-leg orders.</p>
+      <p className="options-status">Scenario values are modeled. Paper orders are managed from the saved Portfolio plan.</p>
       {onReturnToPortfolio && <button type="button" onClick={onReturnToPortfolio}>Return to Portfolio</button>}
       {saveStatus && <p role="alert">{saveStatus}</p>}
     </section>}
@@ -435,6 +436,7 @@ export default function OptionsWorkbench({
         <div><dt>Max loss</dt><dd>{risk?.maxLoss === null ? 'Unbounded' : money(risk?.maxLoss)}</dd></div>
         <div><dt>Max gain</dt><dd>{risk?.maxProfit === null ? 'Unbounded' : money(risk?.maxProfit)}</dd></div>
         <div><dt>Breakeven</dt><dd>{risk?.breakevens.map(money).join(' / ') || '—'}</dd></div>
+        {optionsBuyingPower != null && <div><dt>Account options buying power</dt><dd>{money(optionsBuyingPower)}</dd></div>}
         <div><dt>{selectedCell ? 'Modeled P/L' : 'Expiry P/L'}{valuation?.combined ? ' · Hedged' : ''}</dt>
           <dd>{money(scenarioPnl)}<small>{selectedCell ? selectedCell.date + ' · ' + money(selectedCell.price) :
             selectedPrice != null ? 'At ' + money(selectedPrice) : ''}</small></dd></div>

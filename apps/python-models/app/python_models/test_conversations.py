@@ -131,6 +131,33 @@ def test_hook_pair_keeps_exact_turn_identity_and_excludes_the_next_question(arch
     assert len(call("read", conversation="chat")) == 4
 
 
+def test_automatic_delivery_uses_chunks_of_the_exact_completed_pair(archive, monkeypatch):
+    from app.python_models import thinkgraph_automatic as automatic
+
+    monkeypatch.setattr(automatic, "_saved_authority", lambda _project, saved: {
+        "users": [saved[0]], "assistant": saved[1], "thinkGraphProfile": "thinkgraph",
+    })
+    monkeypatch.setattr(automatic, "_profile_home", lambda profile: profile)
+    deliveries = []
+
+    def deliver(payload, *, timeout):
+        deliveries.append(payload)
+        return {"admissionId": "fixture-admission"}
+
+    monkeypatch.setattr(automatic, "_bridge_request", deliver)
+    conversations.record_hook_pair("project-one", profile="main", session_id="chat", turn_id="first",
+        user_message="Unrelated question.", assistant_response="Unrelated answer.",
+        completed_at="2026-11-06T18:00:00.000Z")
+    result = automatic.process_completed_turn("project-one", "main", "chat", "second",
+        "What improved recovered silver?", "Compare recovered ounces per tonne.", "2026-11-06T18:01:00.000Z")
+    message = deliveries[0]["message"]
+    assert result["operation"] == "no_write"
+    assert "USER [msg_" in message and "MAIN [msg_" in message
+    assert "What improved recovered silver?" in message
+    assert "Compare recovered ounces per tonne." in message
+    assert "Unrelated" not in message
+
+
 def test_duplicate_message_identity_is_rejected_across_conversations(archive):
     identifier = f"msg_{uuid4()}"
     call("append", messages=[user(messageId=identifier)])

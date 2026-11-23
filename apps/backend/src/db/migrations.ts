@@ -49,6 +49,7 @@ const REQUIRED_MIGRATIONS = [
   '064_trading_proposal_evidence.sql',
   '067_trading_position_decision_actions.sql',
   '068_trading_workbench_runs.sql',
+  '069_broker_paper_closures.sql',
 ] as const;
 const OPTIONAL_MIGRATIONS: readonly string[] = [
   '065_optional_agentgraph_records.sql',

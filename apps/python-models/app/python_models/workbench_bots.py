@@ -2,6 +2,7 @@
 # Relationship: Composes indicator and direction conditions with the daily LumiBot order lifecycle.
 
 from dataclasses import dataclass, field
+from threading import Lock
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 from app.python_models.indicator_bot_rules import RuleGroup, SignedCountCondition, StrategyRules, TEMPLATES, evaluate
@@ -20,6 +21,101 @@ class BotSettings(BaseModel):
     targetPercent: float = Field(50,gt=0,lt=100)
     driftPercent: float = Field(5,gt=0,lt=100)
     strategy: StrategyRules | None = None
+
+
+_paper_trader = None
+_paper_trader_lock = Lock()
+
+
+def _authorized_rsi_runs(project):
+    from app.python_models.postgres import connect_postgres
+    from psycopg.rows import dict_row
+
+    with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("""SELECT card_id, deck_id, data_provenance FROM ag_catalog.trading_lifecycle_runs
+            WHERE project_id=%s AND mode='broker_paper' AND status='running'
+              AND data_provenance ? 'entryCount' ORDER BY started_at""", (project,))
+        return cursor.fetchall()
+
+
+def manage_paper_rsi(project, observer):
+    from app.python_models.alpaca_market_data import AlpacaInstrumentRef, get_market_snapshot
+    from app.python_models.trading_option_quotes import quote_time_preflight
+    from app.python_models.trading_paper_orders import read_portfolio_order, submit_portfolio_order
+    from app.python_models.trading_contract import TradingBoundaryError
+    from app.python_models.trading_workbench_runs import refresh_held_jev
+    from alpaca.common.exceptions import APIError
+
+    if not observer.broker.api.get_clock().is_open:
+        return []
+    receipts = []
+    for row in _authorized_rsi_runs(project):
+        scope = (project, row['deck_id'], row['card_id'])
+        data = row['data_provenance']
+        selector = (data['planId'], data['revision'])
+        try:
+            position = read_portfolio_order(*scope, *selector, observer=observer)
+            if position.get('openQuantity', 0) > 0 and position.get('paperBot'):
+                try:
+                    if refresh_held_jev(*scope, *selector, position):
+                        position = read_portfolio_order(*scope, *selector, observer=observer)
+                except (TradingBoundaryError, OSError, ValueError):
+                    pass  # The already-authorized non-model exit conditions still apply.
+            signal, request = position.get('paperBot'), position.get('nextCloseRequestId')
+            if not request or not signal or signal['action'] != 'EXIT_CONDITION':
+                continue
+            quote = get_market_snapshot(AlpacaInstrumentRef(signal['symbol']))
+            bid, ask = quote.latestQuoteBid, quote.latestQuoteAsk
+            freshness = quote_time_preflight(signal['symbol'], quote.quoteObservedAt, data['staleDataSeconds'])
+            if freshness['status'] != 'within_policy' or bid is None or ask is None or not 0 < bid <= ask:
+                continue
+            receipt = submit_portfolio_order(*scope, *selector, 'close', int(position['openQuantity']), str(bid),
+                                             request, side='sell', observer=observer, exit_count=signal)
+            receipts.append(receipt)
+        except (TradingBoundaryError, APIError, OSError, ValueError) as error:
+            import logging
+            logging.getLogger(__name__).warning('Paper RSI exit deferred by %s for plan %s', type(error).__name__, selector[0])
+    return receipts
+
+
+def start_paper_rsi():
+    from os import environ
+    from app.python_models.trading_paper_orders import _observer
+    from lumibot.strategies import Strategy
+    from lumibot.traders import Trader
+
+    global _paper_trader
+    project = environ.get('ALPACA_PAPER_ORDER_PROJECT_ID')
+    with _paper_trader_lock:
+        if _paper_trader is not None or not project or not _authorized_rsi_runs(project):
+            return
+        observer = _observer()
+
+        class DailyPaperRsi(Strategy):
+            def initialize(self):
+                self.sleeptime = '1D'
+
+            def on_trading_iteration(self):
+                manage_paper_rsi(project, observer)
+
+        trader = Trader(quiet_logs=True)
+        trader.add_strategy(DailyPaperRsi(broker=observer.broker, name='DailyPaperRsi', benchmark_asset=None,
+                                           should_backup_variables_to_database=False, save_logfile=False,
+                                           should_send_summary_to_discord=False))
+        trader.run_all_async()
+        _paper_trader = trader
+
+
+def stop_paper_rsi():
+    global _paper_trader
+    with _paper_trader_lock:
+        if _paper_trader is not None:
+            _paper_trader.stop_all()
+            _paper_trader = None
+
+
+def paper_rsi_running():
+    return _paper_trader is not None
 
 
 @dataclass
@@ -67,6 +163,52 @@ def evaluate_held_rsi(position, bars, count):
     (exit_matched,), indicators = evaluate((strategy.exit,), bars, 3.0)
     return {**result, 'status':'available', 'action':'EXIT_CONDITION' if exit_matched else 'HOLD',
             'indicators':indicators, 'brokerOrdersSubmitted':False}
+
+
+def paper_rsi_decision(cursor, project, deck, symbol, run_id, *, held=False):
+    from datetime import datetime, timezone
+    from app.python_models.forecast_workbench import series
+    from app.python_models.trading_contract import TradingBoundaryError
+    from app.python_models.trading_workbench_runs import read_live_count
+
+    cursor.execute("""SELECT data_provenance FROM ag_catalog.trading_lifecycle_runs
+        WHERE lifecycle_run_id=%s AND project_id=%s AND deck_id=%s AND mode='workbench'
+        AND status='completed'""", (run_id, project, deck))
+    row = cursor.fetchone()
+    config = row['data_provenance'] if row else {}
+    if config.get('bot') != 'rsi_mean_reversion' or config.get('symbol') != symbol or config.get('timeframe') != '1Day':
+        raise TradingBoundaryError('paper_rsi_workbench_run_mismatch')
+    settings = BotSettings.model_validate(config['botInputs']['settings'])
+    rules = settings.strategy or StrategyRules.model_validate(TEMPLATES['rsi_mean_reversion']['template'])
+    entry_rule = rules.forecast
+    if not isinstance(entry_rule, SignedCountCondition) or not entry_rule.setup.enabled:
+        raise TradingBoundaryError('paper_rsi_requires_enabled_signed_count_rule')
+    as_of = datetime.now(timezone.utc).replace(second=0, microsecond=0).isoformat()
+    bars = series(symbol, '1Day', as_of, count=160)['rows']
+    if not bars:
+        raise TradingBoundaryError('paper_rsi_completed_bar_unavailable')
+    cutoff = bars[-1]['availableAfter']
+    rule = rules.positionCount if held and rules.positionCount else entry_rule
+    count = read_live_count(cursor, project, deck, symbol, '1Day', config['horizon'], cutoff, rule.setup)
+    context = ForecastContext({'count': {'normalized': count}}, signed_condition=entry_rule)
+    (ordinary,), indicators = evaluate((rules.exit if held else rules.entry,), bars, settings.trendMultiplier)
+    if held:
+        matched = context.compare_count(rule) if rules.positionCount else None
+        action = 'EXIT_CONDITION' if ordinary or matched is True else 'HOLD'
+    else:
+        matched, missing = context.entry()
+        if ordinary and matched:
+            action = 'ENTRY_CONDITION'
+        elif (missing or count['admittedVotes'] < entry_rule.minimumAdmitted
+              or count['qualifiedVotes'] < entry_rule.minimumQualified) and not matched:
+            action = 'NEEDS_DATA'
+        else:
+            action = 'WAIT'
+    return {'workbenchRunId': run_id, 'symbol': symbol, 'timeframe': '1Day', 'horizon': config['horizon'],
+            'cutoff': cutoff, 'action': action, 'ordinaryConditionMet': ordinary, 'countConditionMet': matched,
+            'signedCount': count['signedCount'], 'reason': count.get('reason'), 'indicators': indicators,
+            'forecastIds': [vote['forecastId'] for vote in count['votes'] if vote.get('admitted')],
+            'votes': [vote for vote in count['votes'] if vote.get('family') == 'jev']}
 
 
 def true_range_average(prefix, length):

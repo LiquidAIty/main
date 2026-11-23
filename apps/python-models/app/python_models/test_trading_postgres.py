@@ -141,8 +141,8 @@ def test_research_decision_needs_no_funding_and_is_inspectable(scope, action):
     assert saved['job'] is None
     assert saved['decision']['executionRequested'] is False
     assert saved['decision']['sourceExecution'] == execution()
-    rows, _, _, research, receipts, allocation = jobs._read_trading_history(**scope[0])
-    assert rows == [] and receipts == []
+    rows, _, _, research, allocation = jobs._read_trading_history(**scope[0])
+    assert rows == []
     assert allocation["reservedCapitalUsd"] == 0
     assert allocation["configuration"]["trading"]["paperBudgetUsd"] == 0
     assert research == [saved['decision']]
@@ -179,7 +179,7 @@ def test_historical_jobs_do_not_reserve_observed_portfolio_capital(scope, monkey
     state = jobs.read_trading_state(**scope[0])
     assert len(state['jobs']) == 100
     assert active not in [row['jobId'] for row in state['jobs']]
-    assert state['allocation']['reservedCapitalUsd'] == 0
+    assert state['allocation']['reservedCapitalUsd'] == 250  # Only the fixture broker's pending entry.
     assert state['allocation']['policy'] == config['trading']['allocationPolicy']
     assert state['allocation']['policySaved'] is True
     assert state['allocation']['executionAuthorized'] is False
@@ -254,7 +254,7 @@ def test_retained_result_keeps_quant_authorship_and_exact_journal_reference(scop
     with pytest.raises(ApplicationToolError, match='reference_conflict'):
         backtest._run_and_retain(*changed)
     decision(scope, evidence=[{'backtestId': saved['backtestId']}])
-    assert jobs._read_trading_history(**scope[0])[4] == [saved]
+    assert jobs._read_trading_history(**scope[0])[3][0]['evidence'] == [{'backtestId': saved['backtestId']}]
     assert backtest.read_backtest(scope[0]['project_id'], 'deck', saved['backtestId']) == saved
     with pytest.raises(ApplicationToolError, match='backtest_not_found'):
         backtest.read_backtest(str(uuid4()), 'deck', saved['backtestId'])
@@ -280,7 +280,7 @@ def test_manual_workbench_run_retains_partial_results_and_scopes_card_readback(s
     revision, forecast_id = str(uuid4()),str(uuid4())
     with psycopg.connect(**scope[1],autocommit=True) as owner:
         owner.execute('INSERT INTO ag_catalog.agent_cards VALUES (%s,%s,%s,%s)',(project,deck,producer,revision))
-        owner.execute("INSERT INTO ag_catalog.agent_card_revisions VALUES (%s,'hermes','delegate','quant','{}',true)",(revision,))
+        owner.execute("INSERT INTO ag_catalog.agent_card_revisions VALUES (%s,'hermes','delegate','quant-analyst','{}',true)",(revision,))
         for identity in ('forecast_market_bars','trading.backtest'):
             owner.execute("INSERT INTO ag_catalog.card_capability_grants VALUES (%s,'tool',%s)",(revision,identity))
         owner.execute("INSERT INTO ag_catalog.card_capability_grants VALUES (%s,'tool','trading.read_evidence')",(scope[2],))

@@ -430,11 +430,8 @@ def inspect(project: str, id_field: str, identifier: str) -> dict:
         return {"entity": entity}
     if id_field != "engraphisMemoryId":
         raise ValueError("engraphis_reference_type_invalid")
-    result = service.inspect(identifier, workspace=project, follow_corrections=True)
+    result = inspect_scoped_memory(service, project, identifier)
     identifier = result["memory"]["id"]
-    result["memory"]["metadata"] = public_think_metadata(
-        service.store.get_memory(identifier).metadata
-    )
     memory = service.store.get_memory(identifier)
     result["ownerEntityId"] = exact_think_entity_ids(service.store,
         workspace_id=memory.workspace_id, memory_ids=[identifier]).get(identifier)
@@ -443,6 +440,16 @@ def inspect(project: str, id_field: str, identifier: str) -> dict:
     neighbors = {link["id"] for link in result["links"]}
     result["relationships"] = [link for link in service.store.get_links(identifier)
         if (link["b"] if link["a"] == identifier else link["a"]) in neighbors]
+    return result
+
+
+def inspect_scoped_memory(service, project: str, identifier: str) -> dict:
+    """Read through the already resolved service without reopening Project authority."""
+    result = service.inspect(identifier, workspace=project, follow_corrections=True)
+    identifier = result["memory"]["id"]
+    result["memory"]["metadata"] = public_think_metadata(
+        service.store.get_memory(identifier).metadata
+    )
     return result
 
 

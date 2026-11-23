@@ -2,32 +2,51 @@
 // Relationship: Displays observed versus target Investment Category allocations and edits the user's saved Trader policy through the existing Card configuration callback, without submitting orders.
 import { useEffect, useState } from 'react';
 import type { AllocationCategory, AllocationPolicy, PaperPosition, PortfolioAllocation } from './tradingState';
+import type { OptionsSizing } from './OptionPayoff';
 
 const COLORS = ['#dba65b', '#719bc3', '#62b4b0', '#b98cbd', '#5796ae', '#9da86a', '#ba7d74', '#8a91c9', '#677887'];
 const cash = (value: number | null) => value == null ? '—' : value.toLocaleString(undefined, { style: 'currency', currency: 'USD' });
 const percent = (value: number | null) => value == null ? '—' : `${value.toFixed(1)}%`;
 
-function AllocationPie({ label, values }: { label: string; values: number[] | null }) {
-  let start = 0;
-  const stops = values?.map((value, index) => {
-    const previous = start;
-    start += value;
-    return `${COLORS[index % COLORS.length]} ${previous}% ${start}%`;
-  });
-  return <figure style={{ margin: 0, textAlign: 'center' }}>
-    <div role="img" aria-label={values ? label : `${label} unavailable`}
-      style={{ width: 124, height: 124, borderRadius: '50%', margin: '0 auto 6px',
-        background: stops ? `conic-gradient(${stops.join(',')})` : '#28323f' }} />
-    <figcaption>{label}{values ? '' : ' · incomplete'}</figcaption>
-  </figure>;
+export function OptionsSizingGuide({ guidance, onSave }: { guidance: OptionsSizing; onSave?: (percent: number) => void }) {
+  const [draft, setDraft] = useState(String(guidance.percent));
+  useEffect(() => setDraft(String(guidance.percent)), [guidance.percent]);
+  return <section aria-label="Options sizing" className="portfolio-allocation">
+    <header><strong>Options sizing</strong><span>{guidance.percent}% of paper equity · {cash(guidance.capacityUsd)} guideline</span></header>
+    {onSave && <form className="options-controls" onSubmit={event => {
+      event.preventDefault();
+      if (draft.trim() && Number(draft) >= 0 && Number(draft) <= 100) onSave(Number(draft));
+    }}>
+      <label>Options guideline %<input type="number" min="0" max="100" step="0.5" required value={draft}
+        onChange={event => setDraft(event.target.value)} /></label>
+      <button type="submit" disabled={Number(draft) === guidance.percent}>Save guideline</button>
+    </form>}
+    <dl className="trading-plan-terms">
+      <div><dt>Paper equity</dt><dd>{cash(guidance.equityUsd)}</dd></div>
+      <div><dt>Options buying power</dt><dd>{cash(guidance.optionsBuyingPowerUsd)}</dd></div>
+      <div><dt>Open options net premium basis</dt><dd>{cash(guidance.netPremiumCostBasisUsd)}</dd></div>
+      <div><dt>Broker options collateral used</dt><dd>{cash(guidance.brokerCollateralUsedUsd)}</dd></div>
+    </dl>
+    <p className="allocation-note">Option premiums can lose their full value. This guideline does not reserve cash or cap orders.</p>
+    <details><summary>Risk per trade</summary>
+      <table><thead><tr><th>Trade</th><th>Options guide share</th><th>Example loss budget</th></tr></thead>
+        <tbody>{guidance.riskTiers.map(row => <tr key={row.name}><th scope="row">{row.name}</th>
+          <td>{row.highPercent == null ? `Above ${row.lowPercent}%` : `${row.lowPercent}–${row.highPercent}%`}</td>
+          <td>{row.lowRiskUsd == null ? '—' : row.highRiskUsd == null ? `Above ${cash(row.lowRiskUsd)}` : `${cash(row.lowRiskUsd)}–${cash(row.highRiskUsd)}`}</td>
+        </tr>)}</tbody>
+      </table>
+    </details>
+  </section>;
 }
 
-export default function PortfolioAllocationPanel({ allocation, positions, onSave }: {
+export default function PortfolioAllocationPanel({ allocation, positions, onSave, overview = false }: {
   allocation: PortfolioAllocation;
   positions: PaperPosition[];
   onSave?: (policy: AllocationPolicy) => void;
+  overview?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
+  const [showCategories, setShowCategories] = useState(false);
   const [draft, setDraft] = useState(allocation.policy);
   useEffect(() => {
     if (!editing) setDraft(allocation.policy);
@@ -45,6 +64,15 @@ export default function PortfolioAllocationPanel({ allocation, positions, onSave
     setDraft(current => ({ ...current, preset: 'Custom', categories: current.categories.map(row => row.id === id
       ? { ...row, [field]: field === 'maximumRiskPercent' && value === '' ? null : Number(value) } : row) }));
   const categoryName = (id: string) => allocation.categories.find(row => row.id === id)?.name || id;
+  const held = allocation.reportedCashUsd !== null && positions.every(p => p.marketValueUsd != null)
+    ? positions.reduce((sum, position) => sum + position.marketValueUsd!, 0) : null;
+  const capital = [
+    ['Cash after pending entries', allocation.reportedCashUsd == null || allocation.reservedCapitalUsd == null
+      ? null : Math.max(0, allocation.reportedCashUsd - allocation.reservedCapitalUsd)],
+    ['Pending entries', allocation.reservedCapitalUsd],
+    ['Held market value', held],
+  ] as const;
+  const knownCapital = capital.every(([, value]) => value != null && value >= 0);
   const save = () => {
     if (!valid || !onSave) return;
     onSave(draft);
@@ -52,13 +80,35 @@ export default function PortfolioAllocationPanel({ allocation, positions, onSave
   };
   return <section aria-label="Investment Categories" className="portfolio-allocation">
     <header><strong>Investment Categories</strong>
+      {overview && !editing && <button type="button" aria-expanded={showCategories}
+        onClick={() => setShowCategories(!showCategories)}>{showCategories?'Hide categories':'Categories'}</button>}
       {onSave && <button type="button" aria-expanded={editing} onClick={() => { setDraft(allocation.policy); setEditing(!editing); }}>
         {editing ? 'Cancel' : 'Edit allocation'}</button>}
     </header>
-    <div className="allocation-pies">
-      <AllocationPie label="Target" values={editing && !valid ? null : (editing ? draft : allocation.policy).categories.map(row => row.targetPercent)} />
-      <AllocationPie label="Observed" values={allocation.allocationComplete ? allocation.categories.map(row => row.currentPercent!) : null} />
-    </div>
+    {knownCapital && <div aria-hidden="true" style={{ display: 'flex', height: 7, overflow: 'hidden', borderRadius: 4 }}>
+      {capital.map(([label, value], index) => <span key={label}
+        style={{ flexGrow: value!, backgroundColor: COLORS[index], flexBasis: 0 }} />)}
+    </div>}
+    <dl aria-label="Observed capital" className="trading-plan-terms">
+      {([['Equity', allocation.portfolioValueUsd], ['Cash balance', allocation.reportedCashUsd],
+        ['Buying power', allocation.brokerBuyingPowerUsd], ...capital,
+        ['Available unreserved', allocation.availableUnreservedCashUsd]] as const).map(([label, value]) =>
+        <div key={label}><dt>{label}</dt><dd>{cash(value)}</dd></div>)}
+    </dl>
+    {overview && !showCategories && !editing && <div className="allocation-table-wrap"><table>
+      <thead><tr><th>Allocation</th><th>Target</th><th>Actual</th></tr></thead>
+      <tbody>{allocation.categories.filter(row => row.targetPercent || row.currentValueUsd).map(row =>
+        <tr key={row.id}><th scope="row">{row.name}</th>
+          {[row.targetPercent, row.currentPercent].map((value, index) => <td key={index}>
+            <div style={{ fontVariantNumeric: 'tabular-nums' }}>{percent(value)}</div>
+            {value != null && <div aria-hidden="true" style={{ height: 4, background: '#28323f', borderRadius: 2 }}>
+              <div style={{ width: `${Math.max(0, Math.min(100, value))}%`, height: '100%',
+                borderRadius: 2, background: index === 0 ? '#73929a' : '#62b4b0' }} />
+            </div>}
+          </td>)}
+        </tr>)}</tbody>
+    </table></div>}
+    {(!overview || showCategories || editing) && <>
     {!allocation.policySaved && <p className="allocation-note">High Options preset · not yet saved. Targets do not authorize investment.</p>}
     <div className="allocation-table-wrap"><table>
       <thead><tr><th>Investment Category</th><th>Target</th><th>Observed</th>{editing && <><th>Min</th><th>Max</th><th>Risk limit</th></>}</tr></thead>
@@ -106,7 +156,7 @@ export default function PortfolioAllocationPanel({ allocation, positions, onSave
     <details><summary>Capital and allocation headroom</summary>
       <dl className="trading-plan-terms">{([
         ['Reported cash', allocation.reportedCashUsd], ['Broker buying power', allocation.brokerBuyingPowerUsd],
-        ['Settled cash', allocation.settledCashUsd], ['Plan reservations', allocation.reservedCapitalUsd],
+        ['Settled cash', allocation.settledCashUsd], ['Pending entry commitments', allocation.reservedCapitalUsd],
         ['Expected exit proceeds', allocation.expectedExitProceedsUsd], ['Liquid reserve', allocation.minimumLiquidReserveUsd],
         ['Unreserved cash ceiling', allocation.availableUnreservedCashUsd],
       ] as const).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{cash(value)}</dd></div>)}</dl>
@@ -118,6 +168,6 @@ export default function PortfolioAllocationPanel({ allocation, positions, onSave
       {allocation.shortPositions.length > 0 && <p>Short positions require margin-aware comparison: {allocation.shortPositions.join(', ')}</p>}
       {!allocation.allocationComplete && <p>Observed category totals are not fully reconciled to account equity.</p>}
       {allocation.limitations.map(line => <p key={line} className="allocation-note">{line}</p>)}
-    </details>
+    </details></>}
   </section>;
 }

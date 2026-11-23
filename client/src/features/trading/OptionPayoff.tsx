@@ -6,11 +6,25 @@ import { useState } from 'react';
 
 type Bounds = { netPremium: number; entryCost: number; maxLoss: number | null; maxProfit: number | null; breakevens: number[] };
 type Point = { price: number; idea: number; combined: number | null };
+type RiskTier = { name: string; lowPercent: number; highPercent: number | null; lowRiskUsd: number | null; highRiskUsd: number | null };
+export type OptionsSizing = {
+  percent: number; equityUsd: number | null; capacityUsd: number | null; optionsBuyingPowerUsd: number | null;
+  netPremiumCostBasisUsd: number | null; brokerCollateralUsedUsd: number | null; riskTiers: RiskTier[];
+};
+export type OptionSizingImpact = {
+  grossUnderlyingNotionalUsd: number | null; deltaEquivalentShares: number | null;
+  underlying: string; expiryMonth: string; greeks: Record<string, number | null>; brokerCollateralUsd: number | null;
+  riskTiers: Array<RiskTier & { lowContracts: number | null; highContracts: number | null }>;
+  quantityScenarios: Array<{ quantity: number; netPremiumUsd: number; maxLossUsd: number | null }>;
+  aboveOptionsGuide: boolean | null; aboveConcentratedRiskReference: boolean | null;
+  relatedPlans?: Array<{ planId: string; title: string; symbol: string; sharedUnderlying: boolean; sharedSleeve: boolean }>;
+};
 export type Scenarios = {
   idea: Bounds; combined: Bounds | null; curve: Point[];
   heatmap: { dates: string[]; rows: { price: number; values: number[] }[] } | null;
   heatmapReason?: string;
   reviewCode?: string;
+  sizingImpact?: OptionSizingImpact;
 };
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 export const optionMoney = (value?: number | null) => value == null ? '—' : usd.format(Math.abs(value) < .005 ? 0 : value);
@@ -77,8 +91,9 @@ export default function OptionPayoff({ data, spot, strikes, price, onPrice }: {
   </section>;
 }
 
-export function OptionRiskComparison({ data, spot, allocation, portfolio, baseline }: {
-  data: Scenarios; spot?: number; allocation?: number; portfolio?: number; baseline?: boolean;
+export function OptionRiskComparison({ data, spot, allocation, portfolio, rationale, relatedPlans }: {
+  data: Scenarios; spot?: number; allocation?: number; portfolio?: number; rationale?: string;
+  relatedPlans?: OptionSizingImpact['relatedPlans'];
 }) {
   const rows: [string, Bounds | null][] = [['Idea', data.idea]];
   if (data.combined) rows.push(['Idea + hedge', data.combined]);
@@ -102,9 +117,44 @@ export function OptionRiskComparison({ data, spot, allocation, portfolio, baseli
       </tbody></table>
     </div>
     {shares > 0 && <p className="options-status">Underlying uses whole shares within the modeled entry cost at the observed close. Share fees and cash yield are excluded.</p>}
-    {portfolio != null && <p className="options-status">5% combined risk ceiling {optionMoney(portfolio * .05)}
-      {' · '}{baseline ? 'Initial research baseline' : 'Reported portfolio value'} {optionMoney(portfolio)}
-      {((data.combined ?? data.idea).maxLoss ?? Infinity) > portfolio * .05 && ' · Outside the research ceiling'}</p>}
+    {data.sizingImpact && <OptionSizingDetails impact={data.sizingImpact} rationale={rationale} relatedPlans={relatedPlans} />}
+  </>;
+}
+
+function OptionSizingDetails({ impact, rationale, relatedPlans }: {
+  impact: OptionSizingImpact; rationale?: string; relatedPlans?: OptionSizingImpact['relatedPlans'];
+}) {
+  return <>
+    {(impact.aboveOptionsGuide || impact.aboveConcentratedRiskReference) && <p role="status">
+      {impact.aboveOptionsGuide ? 'Net debit exceeds the options guideline.' : 'Modeled loss is above the concentrated-risk reference.'}
+      {' '}{rationale || 'Review how it concentrates the portfolio before submitting.'}
+    </p>}
+    <details><summary>Size and exposure</summary>
+      <dl className="trading-plan-terms">
+        <div><dt>Underlying and expiry</dt><dd>{impact.underlying} · {impact.expiryMonth}</dd></div>
+        <div><dt>Gross underlying notional</dt><dd>{optionMoney(impact.grossUnderlyingNotionalUsd)}</dd></div>
+        <div><dt>Delta-equivalent shares</dt><dd>{impact.deltaEquivalentShares ?? 'Unavailable'}</dd></div>
+        <div><dt>Broker collateral used</dt><dd>{optionMoney(impact.brokerCollateralUsd)}</dd></div>
+        {Object.entries(impact.greeks).filter(([, value]) => value != null).map(([greek, value]) =>
+          <div key={greek}><dt>{greek}</dt><dd>{value}</dd></div>)}
+      </dl>
+      {!!relatedPlans?.length && <div><strong>Shared exposures to review</strong><ul>
+        {relatedPlans.map(plan => <li key={plan.planId}>{plan.title} · {plan.sharedUnderlying ? 'Same underlying' : 'Same sleeve'}</li>)}
+      </ul></div>}
+      <div className="options-table-wrap"><table className="options-table">
+        <thead><tr><th>Strategy units</th><th>Net premium</th><th>Modeled max loss</th></tr></thead>
+        <tbody>{impact.quantityScenarios.map(row => <tr key={row.quantity}>
+          <th scope="row">{row.quantity}</th><td>{optionMoney(row.netPremiumUsd)}</td><td>{row.maxLossUsd == null ? 'Unbounded' : optionMoney(row.maxLossUsd)}</td>
+        </tr>)}</tbody>
+      </table></div>
+      <p className="options-status">Size examples use this package’s modeled expiry loss. Assignment, exercise and slippage can change actual losses and funding.</p>
+      <div className="options-table-wrap"><table className="options-table">
+        <thead><tr><th>Risk reference</th><th>Whole strategy units</th></tr></thead>
+        <tbody>{impact.riskTiers.map(row => <tr key={row.name}><th scope="row">{row.name}</th><td>
+          {row.lowContracts == null ? '—' : row.highContracts == null ? `Above ${row.lowContracts}` : `${row.lowContracts}–${row.highContracts}`}
+        </td></tr>)}</tbody>
+      </table></div>
+    </details>
   </>;
 }
 

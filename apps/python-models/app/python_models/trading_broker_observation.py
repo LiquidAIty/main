@@ -70,19 +70,21 @@ def lumibot_readiness() -> dict[str, Any]:
                 "diagnostics": type(error).__name__,
             },
         }
+    from app.python_models.workbench_bots import paper_rsi_running
+    running = paper_rsi_running()
     return {
         "status": "available",
         "version": version,
         "strategyClassAvailable": isinstance(Strategy, type),
         "traderClassAvailable": isinstance(Trader, type),
         "paperOnly": True,
-        "orderSubmission": "not_exposed",
+        "orderSubmission": "owner_authorized_paper",
         "diagnostics": None,
         "lifecycle": {
-            "status": "not_started",
-            "activeStrategies": 0,
-            "scheduler": "not_started",
-            "diagnostics": "LumiBot is used for observation and historical simulation.",
+            "status": "running" if running else "not_started",
+            "activeStrategies": int(running),
+            "scheduler": "lumibot" if running else "not_started",
+            "diagnostics": "Daily RSI observes approved paper plans." if running else "No approved RSI paper plan has started the scheduler.",
         },
     }
 
@@ -243,6 +245,7 @@ def _public_position(position: Any) -> dict[str, Any]:
         "averageEntryPrice": _optional_number(getattr(position, "avg_entry_price", None)),
         "currentPrice": _optional_number(getattr(position, "current_price", None)),
         "marketValueUsd": _optional_number(getattr(position, "market_value", None)),
+        "costBasisUsd": _optional_number(getattr(position, "cost_basis", None)),
         "unrealizedPnlUsd": _optional_number(getattr(position, "unrealized_pl", None)),
         "strategy": None,
     }
@@ -250,20 +253,30 @@ def _public_position(position: Any) -> dict[str, Any]:
 
 def _public_order(order: Any) -> dict[str, Any]:
     asset = getattr(order, "asset", None)
+    quantity = _optional_number(getattr(order, "quantity", None) or getattr(order, "qty", None))
+    filled = _optional_number(getattr(order, "filled_qty", getattr(order, "filled_quantity", None)))
+    limit_price = _optional_number(getattr(order, "limit_price", None))
+    intent = _enum_text(getattr(order, "position_intent", None))
+    asset_class = _enum_text(getattr(order, "asset_class", None))
+    order_type = _enum_text(getattr(order, "order_type", None) or getattr(order, "type", None))
+    entry_value = None
+    if (intent == "buy_to_open" and asset_class == "us_equity" and order_type in {"limit", "stop_limit"}
+            and quantity is not None and filled is not None and 0 <= filled <= quantity
+            and limit_price is not None and limit_price > 0):
+        entry_value = round((quantity - filled) * limit_price, 2)
     return {
         "orderId": str(getattr(order, "identifier", "") or getattr(order, "id", "") or ""),
         "clientOrderId": str(getattr(order, "client_order_id", "") or ""),
         "symbol": str(getattr(asset, "symbol", "") or getattr(order, "symbol", "") or "").upper(),
         "side": _enum_text(getattr(order, "side", None)),
-        "quantity": _optional_number(
-            getattr(order, "quantity", None) or getattr(order, "qty", None)
-        ),
-        "filledQuantity": _optional_number(
-            getattr(order, "filled_quantity", None) or getattr(order, "filled_qty", None)
-        ),
-        "type": _enum_text(getattr(order, "order_type", None) or getattr(order, "type", None)),
+        "quantity": quantity,
+        "filledQuantity": filled,
+        "type": order_type,
         "status": _enum_text(getattr(order, "status", None)),
-        "limitPrice": _optional_number(getattr(order, "limit_price", None)),
+        "limitPrice": limit_price,
+        "positionIntent": intent,
+        "assetClass": asset_class,
+        "pendingEntryValueUsd": entry_value,
         "stopPrice": _optional_number(getattr(order, "stop_price", None)),
         "averageFillPrice": _optional_number(
             getattr(order, "avg_fill_price", None) or getattr(order, "filled_avg_price", None)
@@ -302,10 +315,14 @@ def read_lumibot_paper_snapshot(*, observer: Any | None = None) -> dict[str, Any
             cash = _optional_number(account.cash)
             buying_power = _optional_number(account.buying_power)
             positions = [_public_position(item) for item in observer.broker.api.get_all_positions()]
-            orders = [_public_order(item) for item in observer.get_orders()]
+            # Strategy.get_orders() reconstructs LumiBot Orders and rejects an
+            # accepted Alpaca bracket whose child details are still held.
+            from alpaca.trading.enums import QueryOrderStatus
+            from alpaca.trading.requests import GetOrdersRequest, GetPortfolioHistoryRequest
+            orders = [_public_order(item) for item in observer.broker.api.get_orders(
+                GetOrdersRequest(status=QueryOrderStatus.OPEN, limit=500))]
             # LumiBot's older convenience method uses REST-v1 kwargs/.df. Its
             # already-configured SDK client owns the current typed read contract.
-            from alpaca.trading.requests import GetPortfolioHistoryRequest
             history_diagnostics = None
             try:
                 history = observer.broker.api.get_portfolio_history(
@@ -347,6 +364,8 @@ def read_lumibot_paper_snapshot(*, observer: Any | None = None) -> dict[str, Any
                 "portfolioValueUsd": portfolio_value,
                 "cashUsd": cash,
                 "buyingPowerUsd": buying_power,
+                "optionsBuyingPowerUsd": _optional_number(getattr(account, "options_buying_power", None)),
+                "optionsTradingLevel": _optional_number(getattr(account, "options_trading_level", None)),
                 "settledCashUsd": None,
                 "dailyPnlUsd": None,
                 "dailyEquityChangeUsd": daily_equity_change,

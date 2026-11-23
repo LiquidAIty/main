@@ -309,3 +309,39 @@ def test_provider_redirect_does_not_forward_the_api_key(monkeypatch):
         target.server_close()
         redirect_thread.join(timeout=2)
         target_thread.join(timeout=2)
+
+
+def test_edgar_reopens_exact_primary_document_and_bounded_company_fact():
+    from app.python_models import edgar_filing_reads as edgar
+
+    query = sec.SecFilingQuery(sec.IssuerRef(cik="1819994", ticker="RKLB"), ["10-Q"],
+                               "2026-11-01", "2026-11-22")
+    accession = "0001819994-26-000074"
+    submissions = {"cik": "0001819994", "name": "Rocket Lab Corp", "tickers": ["RKLB"],
+                   "filings": {"files": [], "recent": {
+                       "accessionNumber": [accession], "filingDate": ["2026-11-09"],
+                       "acceptanceDateTime": ["2026-11-09T21:06:21Z"], "form": ["10-Q"],
+                       "reportDate": ["2026-09-30"], "primaryDocument": ["rklb-20260930.htm"],
+                   }}}
+    urls = []
+
+    def fetch(url, agent, _maximum):
+        assert agent == "Fixture contact@example.com"
+        urls.append(url)
+        if "companyfacts" in url:
+            values = {"USD": [{"val": 100, "filed": "2026-11-09"}]}
+            return json.dumps({"cik": 1819994, "facts": {"us-gaap": {"Assets": {"units": values}}}}).encode()
+        if "/Archives/" in url:
+            return b"<html><script>Hidden script</script><p>Visible filing passage.</p></html>"
+        return json.dumps(submissions).encode()
+
+    result = edgar.read_edgar(query, accession=accession, concept="us-gaap:Assets",
+                              user_agent="Fixture contact@example.com", fetch=fetch)
+    assert result["provider"] == "sec_edgar" and result["status"] == "available"
+    assert result["envelopes"][0]["filing"]["accessionNumber"] == accession
+    assert result["document"]["sourceUrl"] == urls[1]
+    assert result["document"]["text"] == "Visible filing passage."
+    assert result["companyFacts"]["observations"][0]["val"] == 100
+    assert len(urls) == 3
+    assert edgar.read_edgar(query, user_agent="", fetch=fetch)["error"] == "edgar_user_agent_contact_required"
+    assert len(urls) == 3

@@ -94,10 +94,12 @@ def _satellite_records(text: str) -> tuple[list[dict[str, Any]], int]:
 
 
 async def worldview_read(*, projectId: str, source: str = "catalog", group: str = "stations",
-                         query: str = "", noradIds: list[int] | None = None, limit: int = 20) -> dict[str, Any]:
+                         query: str = "", noradIds: list[int] | None = None, limit: int = 20,
+                         siteId: str | None = None, longitude: float | None = None,
+                         latitude: float | None = None, radiusKm: float | None = None) -> dict[str, Any]:
     """Read the existing God’s Eye provider; do not change a layer, graph, or camera."""
-    if not projectId or source not in {"catalog", "satellites", "launches"}:
-        raise ApplicationToolError("worldview_source_required: catalog, satellites or launches")
+    if not projectId or source not in {"catalog", "satellites", "launches", "sites"}:
+        raise ApplicationToolError("worldview_source_required: catalog, satellites, launches or sites")
     if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 50:
         raise ApplicationToolError("worldview_limit_must_be_1_to_50")
     if not isinstance(query, str) or len(query) > 200 or group not in _SATELLITE_GROUPS:
@@ -111,7 +113,15 @@ async def worldview_read(*, projectId: str, source: str = "catalog", group: str 
              "scope": "Catalog identities and orbital elements, not live measured positions or verified ownership."},
             {"id": "launches", "provider": "The Space Devs / Launch Library 2",
              "scope": "Provider's recent-launch window (up to 100 source records); cached data can be older."},
+            {"id": "sites", "provider": "Project KnowGraph",
+             "scope": "Cited site observations with stable Entity and Know IDs and optional WGS-84 radius search."},
         ], "availability": "Read an exact source to check its current availability."}
+    if source == "sites":
+        import asyncio
+        from app.python_models.knowgraph_geospatial import read_site_observations
+        result = await asyncio.to_thread(read_site_observations, projectId, site_id=siteId, query=query,
+                                         longitude=longitude, latitude=latitude, radius_km=radiusKm)
+        return {"projectId": projectId, **result, "sites": result['sites'][:limit]}
     origin = validated_backend_origin(os.getenv("WORLDVIEW_GLOBE_URL", "http://127.0.0.1:4174"))
     route = f"/api/celestrak/{group}" if source == "satellites" else "/api/launches"
     try:
@@ -220,15 +230,19 @@ def main_worldview_operation_definitions(
         ),
         OperationDefinition(
             canonical_id="worldview.read", title="Read WorldView data",
-            description="Read bounded satellite or launch records from the existing WorldView provider. Start with catalog. "
-                        "Returns source references, event/element times and cache limitations; never enables a layer or moves the globe.",
+            description="Read bounded satellites, launches or Project KnowGraph site evidence. For sites, provide a siteId, a name/company query, or a WGS-84 center and radiusKm. "
+                        "Returns cited history and exact source and Know references. This tool leaves the globe and Trade plans unchanged.",
             parameters_schema={"type": "object", "properties": {
                 "projectId": {"type": "string", "minLength": 1},
-                "source": {"type": "string", "enum": ["catalog", "satellites", "launches"], "default": "catalog"},
+                "source": {"type": "string", "enum": ["catalog", "satellites", "launches", "sites"], "default": "catalog"},
                 "group": {"type": "string", "enum": list(_SATELLITE_GROUPS), "default": "stations"},
                 "query": {"type": "string", "maxLength": 200, "description": "Literal name/provider filter, not inferred ownership."},
                 "noradIds": {"type": "array", "maxItems": 50, "items": {"type": "integer", "minimum": 1}},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
+                "siteId": {"type": "string", "format": "uuid"},
+                "longitude": {"type": "number", "minimum": -180, "maximum": 180},
+                "latitude": {"type": "number", "minimum": -90, "maximum": 90},
+                "radiusKm": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000},
             }, "additionalProperties": False},
             output_schema={"type": "object"}, handler=worldview_read, available=True, publishers=external,
             access="read", namespace="worldview", grant_eligible=True,

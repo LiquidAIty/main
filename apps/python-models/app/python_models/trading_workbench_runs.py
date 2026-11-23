@@ -4,7 +4,7 @@
 from datetime import datetime, timezone
 import hashlib
 import json
-from uuid import UUID, uuid4
+from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 import psycopg
 from psycopg.rows import dict_row
@@ -35,9 +35,15 @@ def begin_run(project_id, deck_id, card_id, owner, *, symbol, timeframe, horizon
     cutoff = _timestamp(end)
     if cutoff > datetime.now(timezone.utc):
         raise TradingBoundaryError('workbench_cutoff_in_future')
+    qualification_windows = setup.get('qualificationWindows', 3)
+    if type(qualification_windows) is not int or not 3 <= qualification_windows <= 24:
+        raise TradingBoundaryError('workbench_qualification_windows_invalid')
+    if not setup.get('qualifyForecasts'):
+        qualification_windows = 3
     slots = dict.fromkeys([
         *(forecast_slot(key,'current',1) for key in current),
-        *(forecast_slot(key,'backtest',i) for i in (1,2,3) for key in historical),
+        *(forecast_slot(key,'backtest',i) for key in historical
+          for i in range(1, 1 + (qualification_windows if key.startswith('jev.') else 3))),
         *([f'bot@{i}' for i in (1,2,3)] if bot else []),
     ])
     if not slots or not owner:
@@ -110,11 +116,11 @@ def settle_slot(project_id, deck_id, card_id, run_id, *, slot, symbol, timeframe
                 event['status'] = 'unavailable'
         events = [*row['lifecycle_events'],event]
         done = len(events)==len(config['expectedSlots'])
-        called_provider = slot.startswith('jev.direction@') and event['status']=='complete'
+        called_provider = slot.startswith('jev.') and event['status']=='complete'
         if bot and result.get('condition',{}).get('component')=='jev.direction':
             called_provider = any('jev.direction' in decision.get('consumed',[])
                                   for decision in result.get('conditioned',{}).get('decisions',[]))
-        called_provider |= any(forecast.get('component') == 'jev.direction' for forecast in source_forecasts)
+        called_provider |= any(forecast.get('component', '').startswith('jev.') for forecast in source_forecasts)
         snapshot = {'format': 'workbench.v1'}
         count_setup = config['setup'].get('directionalCount')
         if done and config['setup'].get('qualifyForecasts'):
@@ -125,6 +131,13 @@ def settle_slot(project_id, deck_id, card_id, run_id, *, slot, symbol, timeframe
             snapshot['forecastQualifications'] = qualify_workbench_forecasts(
                 list(archived.values()), DirectionalCountSetup.model_validate(count_setup or {}),
                 datetime.now(timezone.utc).isoformat())
+            reported = {item['component'] for item in snapshot['forecastQualifications']}
+            for key in config['historical']:
+                if key.startswith('jev.') and key not in reported:
+                    snapshot['forecastQualifications'].append({
+                        'component': key, 'status': 'UNAVAILABLE', 'coverage': 0,
+                        'reason': 'No Jev historical receipts could be evaluated.',
+                    })
         if done and count_setup and count_setup.get('enabled'):
             snapshot['directionalCounts'] = _calculate_counts(cursor, project_id, deck_id, card_id, config, events, count_setup)
         cursor.execute(
@@ -196,6 +209,90 @@ def read_live_count(cursor, project_id, deck_id, symbol, timeframe, horizon, cut
     forecasts = {row['payload']['component']:row['payload'] for row in cursor.fetchall()}
     return directional_count(setup, forecasts, symbol=symbol, timeframe=timeframe, horizon=horizon,
                              cutoff=cutoff, qualifications=qualifications, live_at=as_of)
+
+
+def refresh_held_jev(project, deck, card, plan_id, revision, position):
+    """Advance only configured held-paper forecasts on a new completed RSI bar."""
+    from app.python_models.forecast_workbench import run_component
+    from app.python_models.trading_forecast import _timestamp
+
+    signal = position.get('paperBot') or {}
+    entry = position.get('entry') or {}
+    if not position.get('openQuantity', 0) > 0 or not all(signal.get(field)
+            for field in ('workbenchRunId', 'cutoff', 'symbol', 'horizon')):
+        return False
+    cutoff = _timestamp(signal['cutoff']).isoformat()
+    with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+        authority = _require_forecast_card(cursor, project, deck, card)
+        cursor.execute("""SELECT data_provenance FROM ag_catalog.trading_lifecycle_runs
+            WHERE lifecycle_run_id=%s AND project_id=%s AND deck_id=%s AND mode='workbench'
+              AND status='completed'""", (signal['workbenchRunId'], project, deck))
+        saved = cursor.fetchone()
+        if not saved:
+            return False
+        config = saved['data_provenance']
+        components = dict.fromkeys((config.get('botInputs') or {}).get('forecastComponents') or [])
+        selected = [component for component in components if component in ('jev.direction', 'jev.continuation', 'jev.barrier')]
+        if not selected or config.get('bot') != 'rsi_mean_reversion' or config.get('symbol') != signal['symbol']:
+            return False
+        changed = False
+        for component in selected:
+            key = f'paper-jev/{project}/{deck}/{card}/{plan_id}/{revision}/{component}/{cutoff}'
+            cursor.execute("SELECT pg_try_advisory_xact_lock(hashtextextended(%s,0)) AS acquired", (key,))
+            if not cursor.fetchone()['acquired']:
+                continue
+            forecast_id = str(uuid5(NAMESPACE_URL, key))
+            cursor.execute("SELECT 1 FROM ag_catalog.trading_forecasts WHERE forecast_id=%s", (forecast_id,))
+            if cursor.fetchone():
+                continue
+            price = {
+                'side': entry.get('side'), 'entryPrice': entry.get('averageFillPrice'),
+                'quantity': position['openQuantity'], 'entryOrderId': entry.get('orderId'),
+            }
+            stop = next((leg['stopPrice'] for leg in position.get('closes', []) if leg.get('stopPrice')), None)
+            target = next((leg['limitPrice'] for leg in position.get('closes', []) if leg.get('limitPrice')), None)
+            settings = {}
+            if component == 'jev.barrier':
+                settings['position'] = {key: value for key, value in price.items() if key != 'entryOrderId'}
+                if stop and target:
+                    low, high = sorted((float(stop), float(target)))
+                    settings['levels'] = {'lower': low, 'upper': high}
+            result = run_component(signal['symbol'], '1Day', signal['horizon'], component, 'current', cutoff, **settings)
+            result.update(kind='workbench', forecastId=forecast_id, rollingPlan={'planId': plan_id, 'revision': revision},
+                          rollingPosition=price, requestedCutoff=cutoff)
+            if result['status'] == 'complete' and _timestamp(result['cutoff']) != _timestamp(cutoff):
+                result['status'] = 'unavailable'
+                result['reason'] = 'The forecast origin did not match the completed position bar.'
+            _insert_forecast(cursor, project, deck, card, result, authority['current_revision_id'], immutable_cache=True)
+            changed = True
+        return changed
+
+
+def read_held_jev(cursor, project, deck, card, plan_id, revision, signal):
+    from app.python_models.trading_forecast import _timestamp
+
+    cursor.execute("""SELECT payload FROM ag_catalog.trading_forecasts
+        WHERE project_id=%s AND deck_id=%s AND card_id=%s AND payload->'rollingPlan'->>'planId'=%s
+          AND payload->'rollingPlan'->>'revision'=%s
+        ORDER BY created_at DESC, forecast_id DESC LIMIT 12""", (project, deck, card, plan_id, str(revision)))
+    grouped = {}
+    for row in cursor.fetchall():
+        result = row['payload']
+        group = grouped.setdefault(result['component'], [])
+        if not group or (len(group) == 1 and result['status'] == 'complete'):
+            group.append(result)
+    votes = {row['component']: row for row in (signal or {}).get('votes', [])}
+    return [{
+        'component': key, 'forecastId': rows[0]['forecastId'],
+        'status': ('ERROR' if rows[0]['status'] == 'error' else 'NEEDS_DATA' if rows[0]['status'] != 'complete'
+                   or not (signal or {}).get('cutoff') or _timestamp(signal['cutoff']) != _timestamp(rows[0]['cutoff'])
+                   else 'current'),
+        'cutoff': rows[0].get('requestedCutoff'), 'reason': rows[0].get('reason'),
+        'choice': rows[0].get('native', {}).get('label'), 'modelRecipe': rows[0].get('modelRecipe'),
+        'previous': {'cutoff': rows[1].get('cutoff'), 'choice': rows[1].get('native', {}).get('label')} if len(rows) > 1 else None,
+        'qualification': (votes.get(key, {}).get('qualification') or {}).get('status'),
+        'admitted': votes.get(key, {}).get('admitted', False), 'vote': votes.get(key, {}).get('vote'),
+    } for key, rows in grouped.items()]
 
 
 def _calculate_counts(cursor, project_id, deck_id, card_id, config, events, setup):

@@ -60,8 +60,9 @@ def existing_source_pair_thinks(
     rows = store.conn.execute(
         "SELECT id FROM memories WHERE workspace_id=? "
         "AND valid_to IS NULL AND expired_at IS NULL "
+        "AND json_extract(metadata,'$.thinkgraph_origin.completed_pair_reference')=? "
         "ORDER BY COALESCE(ingested_at,0) DESC, id DESC",
-        (workspace_id,),
+        (workspace_id, pair_reference),
     ).fetchall()
     matches: list[tuple[int, Any]] = []
     for row in rows:

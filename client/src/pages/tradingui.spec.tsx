@@ -65,7 +65,7 @@ const snapshot: TradingState = {
     cancel: { available: false, reason: 'order_submission_blocked' },
   },
   engine: { status: 'available', paperOnly: true },
-  researchDecisions: [], backtests: [],
+  researchDecisions: [],
   observedAt: '2026-09-03T00:01:00Z',
 };
 
@@ -78,7 +78,10 @@ afterEach(() => {
 
 describe('Trading agent UI', () => {
   // The retained fixture defaults to retired 5m. Select an offered interval explicitly; no fallback.
-  const selectInitialTimeframe = () => fireEvent.change(screen.getByLabelText('Trading timeframe'), { target: { value: '1Hour' } });
+  const selectInitialTimeframe = () => {
+    fireEvent.click(screen.getByRole('tab', { name: 'Add trade' }));
+    fireEvent.change(screen.getByLabelText('Trading timeframe'), { target: { value: '1Hour' } });
+  };
   const visibleChart = () => screen.getAllByTestId('trading-candles').find(frame => !frame.closest('[hidden]'))!;
   const chartOptions = () => JSON.parse(decodeURIComponent(
     new URL(visibleChart().getAttribute('src')!).hash.slice(1),
@@ -153,6 +156,8 @@ describe('Trading agent UI', () => {
       disconnect = disconnect;
     });
     render(<TradingUI symbol="RDW" projectId="project-one" forecastCard={trader} />);
+    expect(screen.getByRole('tab', { name: 'Portfolio' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('region', { name: 'Exposure map' })).toBeTruthy();
     selectInitialTimeframe();
     expect(screen.getByRole('tab', { name: 'Add trade' }).getAttribute('aria-selected')).toBe('true');
     expect(chartOptions()).toMatchObject({ symbol: 'NYSE:RDW', hide_top_toolbar: '0', interval: '60', theme: 'dark', allow_symbol_change: '1' });
@@ -170,6 +175,27 @@ describe('Trading agent UI', () => {
     expect(disconnect).toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByTestId('active-trade-job-grid')).toBeTruthy();
+  });
+
+  it('retains the paper bracket and RSI run on the same saved equity plan', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url: string | URL | Request) => readResponse(url)));
+    const persist = vi.fn(async () => {});
+    render(<TradingUI symbol="RKLB" projectId="project-one" card={trader} forecastCard={trader} onPersistPortfolio={persist} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Portfolio' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New plan' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Paper test' } });
+    fireEvent.change(screen.getByLabelText('Symbol'), { target: { value: 'RKLB' } });
+    fireEvent.change(screen.getByLabelText('Paper stop price'), { target: { value: '44.50' } });
+    fireEvent.change(screen.getByLabelText('Paper take-profit price'), { target: { value: '49.50' } });
+    const runId = '00000000-0000-4000-8000-000000000001';
+    fireEvent.change(screen.getByLabelText('RSI Workbench run for Count'), { target: { value: runId } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save plan' }));
+    await waitFor(() => expect(persist).toHaveBeenCalledOnce());
+    expect(persist).toHaveBeenCalledWith(expect.objectContaining({ trading: expect.objectContaining({
+      portfolioPlans: [expect.objectContaining({ revision: 1, draft: expect.objectContaining({
+        symbol: 'RKLB', stopPrice: 44.5, takeProfitPrice: 49.5, paperBotRunId: runId,
+      }) })],
+    }) }));
   });
 
   it('keeps Portfolio plans separate from the agent-owned Markdown journal', async () => {
@@ -204,7 +230,8 @@ describe('Trading agent UI', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Portfolio' }));
     expect(screen.getByTestId('trading-portfolio')).toBeTruthy();
     expect(screen.getByTestId('trading-candles').closest('[hidden]')).toBeTruthy();
-    expect(screen.getByText('Cash')).toBeTruthy();
+    expect(screen.getByText('Cash balance')).toBeTruthy();
+    expect(screen.getByText('$95,000.00')).toBeTruthy();
     expect(screen.getByText('Stop at the authorized level.')).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'Journal' }));
     expect(screen.queryByText('Stop at the authorized level.')).toBeNull();
@@ -291,19 +318,8 @@ describe('Trading agent UI', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('shows unfunded research and only its exact cited backtest, with a bounded refresh', async () => {
-    const result: TradingState['backtests'][number] = {
-      backtestId: 'quant-receipt', producerCardId: 'quant-card', cardRevisionId: 'quant-revision',
-      sourceExecution: { ...execution, profile: 'quant-analyst', toolCallId: 'quant-call' },
-      savedAt: snapshot.observedAt, engine: 'LumiBot', version: '4.6.48+mcp2.1',
-      mode: 'historical_simulation_only', bot: 'buy_and_hold', symbols: ['RDW'],
-      start: '2026-08-01', endExclusive: '2026-09-01', dataCutoffExclusive: '2026-09-01T00:00:00-04:00',
-      initialCapital: 10000, endingPortfolioValue: 10120,
-      costs: { feeBpsPerSide: 1, slippagePerSharePerSide: .01 }, parameters: { buy_symbol: 'RDW' },
-      metrics: { total_return: .012 }, sources: [{ provider: 'alpaca', feed: 'iex' }], equity: [],
-      inputSnapshotSha256: 'fixture-input-hash', limitations: ['Daily-bar fill assumptions'], brokerOrdersSubmitted: false,
-    };
-    let body: TradingState = { ...snapshot, jobs: [], researchDecisions: [], backtests: [] };
+  it('shows archived study references in provenance and refreshes without loading a backtest', async () => {
+    let body: TradingState = { ...snapshot, jobs: [], researchDecisions: [] };
     const fetcher = vi.fn(async () => new Response(JSON.stringify(body), { status: 200 }));
     vi.stubGlobal('fetch', fetcher);
     render(<TradingUI symbol="RDW" projectId="project-one" forecastCard={trader} />);
@@ -315,17 +331,14 @@ describe('Trading agent UI', () => {
       evidence: [{ backtestId: 'quant-receipt' }, { backtestId: 'missing-receipt' }],
       missingTerms: ['Current filing'], executionRequested: false, sourceExecution: execution,
       createdAt: snapshot.observedAt,
-    }], backtests: [result, { ...result, backtestId: 'uncited', bot: 'uncited_same_symbol' }] };
+    }] };
     fireEvent.click(screen.getByRole('tab', { name: 'Portfolio' }));
     fireEvent.click(screen.getByRole('button', { name: 'Refresh portfolio' }));
     await screen.findByText('Wait for the next filing before considering a position.');
     expect(fetcher).toHaveBeenCalledTimes(2);
-    expect(screen.getByText(/buy_and_hold · RDW · quant-analyst/)).toBeTruthy();
-    expect(screen.getByText(/Costs per side: 1 bps/)).toBeTruthy();
-    expect(screen.getByText(/Data cutoff: 2026-09-01/)).toBeTruthy();
-    expect(screen.getByText('Referenced backtest unavailable: missing-receipt')).toBeTruthy();
+    expect(screen.getByText(/"backtestId": "quant-receipt"/)).toBeTruthy();
+    expect(screen.queryByText(/Historical simulation/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Download journal .md' })).toBeNull();
-    expect(screen.queryByText(/uncited_same_symbol/)).toBeNull();
     expect(screen.queryByText('Maximum loss')).toBeNull();
     expect(screen.getByRole('button', { name: 'Enter trade' }).hasAttribute('disabled')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Refresh portfolio' }));

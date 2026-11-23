@@ -361,6 +361,19 @@ def test_api_secret_never_appears_in_any_result():
         assert "SECRET-XYZ-DO-NOT-LEAK" not in json.dumps(result.to_dict())
 
 
+def test_explicit_crypto_pair_uses_read_only_crypto_bars():
+    transport = _RecordingTransport({"bars": {"BTC/USD": BARS_FIXTURE["bars"]}})
+    result = get_historical_bars(AlpacaInstrumentRef("BTC/USD", assetClass="crypto"),
+                                 "1Min", transport=transport, credentials=PAPER_CREDS)
+    assert result.status == "available"
+    assert result.to_dict()["assetClass"] == "crypto"
+    assert result.feed == "crypto_us"
+    assert "/v1beta3/crypto/us/bars?" in transport.urls[0]
+    assert "symbols=BTC%2FUSD" in transport.urls[0] and "feed=" not in transport.urls[0]
+    with pytest.raises(ValueError, match="alpaca_instrument_invalid"):
+        get_historical_bars(AlpacaInstrumentRef("BTC", assetClass="crypto"), "1Min", credentials=PAPER_CREDS)
+
+
 def test_default_transport_refuses_redirect_before_forwarding_credentials():
     received_keys: list[str] = []
 

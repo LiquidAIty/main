@@ -83,14 +83,83 @@ def policy_hash(policy: dict) -> str:
     return hashlib.sha256(json.dumps(normalize_allocation_policy(policy), sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def allocation_view(policy: dict, broker: dict, *, reserved_capital: float, expected_proceeds: float | None = None) -> dict:
+def options_sizing_guidance(settings, broker):
+    percent = settings.get("optionsSizingPercent", 40)
+    account = broker.get("account", {}) if broker.get("connection", {}).get("status") == "available" else {}
+    equity = account.get("portfolioValueUsd")
+    capacity = round(equity * percent / 100, 2) if isinstance(equity, (int, float)) and equity > 0 else None
+    positions = [row for row in broker.get("positions", []) if row.get("assetClass") == "us_option"]
+    basis = [row.get("costBasisUsd") for row in positions]
+    net_premium = (sum(-abs(value) if row.get("side") == "short" else abs(value)
+                       for row, value in zip(positions, basis))
+                   if account and all(value is not None for value in basis) else None)
+    tiers = []
+    for name, low, high in (("Exploratory", 1, 2.5), ("Standard", 2.5, 5),
+                            ("Higher conviction", 5, 10), ("Concentrated", 10, None)):
+        tiers.append({"name": name, "lowPercent": low, "highPercent": high,
+                      "lowRiskUsd": round(capacity * low / 100, 2) if capacity is not None else None,
+                      "highRiskUsd": round(capacity * high / 100, 2) if capacity is not None and high is not None else None})
+    return {"percent": percent, "equityUsd": equity, "capacityUsd": capacity, "riskTiers": tiers, "advisoryOnly": True,
+            "optionsBuyingPowerUsd": account.get("optionsBuyingPowerUsd"),
+            "netPremiumCostBasisUsd": net_premium, "brokerCollateralUsedUsd": None,
+            "hasOpenOptions": bool(positions) if account else None}
+
+
+def option_plan_sizing(guidance, review):
+    from math import gcd
+
+    legs = review["legs"]
+    units = gcd(*(leg["quantity"] for leg in legs))
+    payoff = review["scenario"]["combined"] or review["scenario"]["idea"]
+    max_loss = payoff["maxLoss"]
+    per_package = max_loss / units if max_loss is not None else None
+    capacity = guidance["capacityUsd"]
+    shares = [leg["quantity"] * leg["deliverableShares"] for leg in legs]
+    signed_shares = [qty if leg["side"] == "buy" else -qty for leg, qty in zip(legs, shares)]
+    greeks = {key: round(sum(leg[key] * qty for leg, qty in zip(legs, signed_shares)), 4)
+              if all(leg.get(key) is not None for leg in legs) else None for key in ("delta", "gamma", "theta", "vega")}
+    debit = max(0, payoff["netPremium"])
+    tiers = [{**tier, "lowContracts": math.floor(tier["lowRiskUsd"] / per_package)
+                       if tier["lowRiskUsd"] is not None and per_package else None,
+                       "highContracts": math.floor(tier["highRiskUsd"] / per_package)
+                       if tier["highRiskUsd"] is not None and per_package else None} for tier in guidance["riskTiers"]]
+    scenarios = [{"quantity": qty, "netPremiumUsd": round(payoff["netPremium"] * qty / units, 2),
+                  "maxLossUsd": round(per_package * qty, 2) if per_package is not None else None} for qty in (1, 10, 100)]
+    return {"units": units, "entryPremiumUsd": payoff["netPremium"], "maximumLossUsd": max_loss,
+            "deltaEquivalentShares": greeks["delta"], "greeks": greeks,
+            "grossUnderlyingNotionalUsd": round(sum(shares) * review["spot"], 2) if review.get("spot") is not None else None,
+            "underlying": review["symbol"], "expiryMonth": review["expiry"][:7],
+            "standaloneMaxLossUsd": review["scenario"]["idea"]["maxLoss"],
+            "riskTiers": tiers, "quantityScenarios": scenarios,
+            "aboveOptionsGuide": debit > capacity if capacity is not None else None,
+            "aboveConcentratedRiskReference": max_loss > capacity * .10 if capacity is not None and max_loss is not None else None,
+            "brokerCollateralUsd": None}
+
+
+def pending_entry_capital(broker):
+    if broker.get("connection", {}).get("status") != "available" or not isinstance(broker.get("orders"), list):
+        return None
+    values = []
+    for order in broker["orders"]:
+        if order.get("status") in {"filled", "rejected", "canceled", "cancelled", "expired", "replaced"}:
+            continue
+        if order.get("positionIntent") in {"buy_to_close", "sell_to_close"}:
+            continue
+        amount = order.get("pendingEntryValueUsd")
+        if type(amount) not in {int, float} or not math.isfinite(amount) or amount < 0:
+            return None
+        values.append(amount)
+    return round(sum(values), 2)
+
+
+def allocation_view(policy: dict, broker: dict, *, reserved_capital: float | None, expected_proceeds: float | None = None) -> dict:
     policy = normalize_allocation_policy(policy)
     account = broker.get("account") or {}
     positions = broker.get("positions") or []
     equity, cash, buying_power = (account.get(key) for key in ("portfolioValueUsd", "cashUsd", "buyingPowerUsd"))
     def number(value):
         return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
-    if not number(reserved_capital) or reserved_capital < 0:
+    if reserved_capital is not None and (not number(reserved_capital) or reserved_capital < 0):
         raise TradingBoundaryError("portfolio_reserved_capital_invalid")
     if expected_proceeds is not None and (not number(expected_proceeds) or expected_proceeds < 0):
         raise TradingBoundaryError("portfolio_expected_proceeds_invalid")
@@ -118,8 +187,8 @@ def allocation_view(policy: dict, broker: dict, *, reserved_capital: float, expe
         elif classified[category] is not None:
             classified[category] += amount
     reserve_requirement = equity * policy["minimumLiquidReservePercent"] / 100 if usable_equity else None
-    available = (max(0.0, min(cash - reserve_requirement, buying_power) - reserved_capital)
-                 if usable_equity and number(cash) and number(buying_power) else None)
+    available = (max(0.0, min(cash - reserve_requirement - reserved_capital, buying_power))
+                 if usable_equity and number(cash) and number(buying_power) and reserved_capital is not None else None)
     reconciled = (usable_equity and not incomplete_positions and not unknown_positions and not short_positions
                   and all(number(value) and value >= 0 for value in classified.values())
                   and abs(sum(classified.values()) - equity) <= max(1.0, equity * 0.0001))

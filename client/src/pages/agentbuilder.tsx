@@ -481,6 +481,8 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
   );
   const forecastCard = tradingForecastCard(tradingCard);
   const quantCard = tradingForecastCard(deck.nodes.find(isQuantCard) || null);
+  const analystCard = tradingForecastCard(deck.nodes.find(node => node.runtime?.kind === 'hermes'
+    && node.runtime.profile === 'signal-analyst') || null);
   const designerCard = deck.nodes.find(node => node.enabled !== false &&
     node.runtimeOptions?.tools?.includes('trading.record_proposal') &&
     node.runtimeOptions.tools.includes('trading.options_get_chain'));
@@ -1581,6 +1583,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
           portfolioCardId={tradingCard?.id}
           workspace={workspaceView === 'quant' || workspaceView === 'designer' ? workspaceView : 'trading'}
           forecastCard={workspaceView === 'quant' ? quantCard : forecastCard}
+          analystCardId={analystCard?.id}
           onSaveConfiguration={tradingCard ? configuration => handleSaveCardConfiguration(tradingCard.id, configuration) : undefined}
           onPersistPortfolio={tradingCard ? configuration => handleSaveCardConfiguration(tradingCard.id, configuration, true) : undefined}
         />

@@ -7,6 +7,7 @@ from functools import lru_cache
 from threading import Lock
 from time import perf_counter
 import math
+import re
 
 import numpy as np
 import pandas as pd
@@ -148,7 +149,7 @@ def _har_at_origin(symbol, frame, horizon, observations, origin_index, anchor):
     return variance, realized, len(past)
 
 
-def _inference(spec, data, symbol, frame, h, stamps, anchor):
+def _inference(spec, data, symbol, frame, h, stamps, anchor, recipe=None, position=None):
     key = f'{symbol}/{frame}'
     item = data[key]
     rows = item['rows']
@@ -192,10 +193,18 @@ def _inference(spec, data, symbol, frame, h, stamps, anchor):
                       meanPercentReturn=fitted['parameters']['mean'],units='squared decimal log return per bar')
         value = float(np.mean(detail['stepVariance']))
     elif method=='jev':
-        from app.python_models.forecast_jev import direction_choice
-        answer = direction_choice(symbol,frame,h,rows)
-        return dict(value={'BUY':2,'NO_TRADE':1,'SELL':0}[answer['choice']],detail=answer,label=answer['choice'],
-                    lines=[],bands=[],levels=[],scoreKind='class')
+        from app.python_models.forecast_jev import direction_choice, market_question
+        if task == 'direction':
+            answer = direction_choice(symbol,frame,h,rows)
+            return dict(value={'BUY':2,'NO_TRADE':1,'SELL':0}[answer['choice']],detail=answer,label=answer['choice'],
+                        lines=[],bands=[],levels=[],scoreKind='class')
+        question = recipe['marketQuestion']
+        benchmark_rows = data.get(f"{question.get('benchmark')}/{frame}", {}).get('rows', [])
+        answer = market_question(task, symbol, frame, h, rows, question, benchmark_rows=benchmark_rows,
+                                 band=q['barrier'], position=position)
+        levels = answer['input'].get('levels')
+        return dict(value=question['classes'].index(answer['choice']), label=answer['choice'], detail=answer,
+                    lines=[], bands=[], levels=list(levels.values()) if levels else [], scoreKind='jev-choice')
     elif method=='gaussiannb':
         signal, detail = estimators.pattern_current(rows,frame,h)
         return dict(value=signal+1,detail=detail,label=classes[task][signal+1],lines=[],bands=[],levels=[],scoreKind='class')
@@ -266,6 +275,9 @@ def _inference(spec, data, symbol, frame, h, stamps, anchor):
 
 def normalized_result(spec, native):
     value=native['value']
+    if native.get('scoreKind') == 'jev-choice':
+        detail = native['detail']
+        return {'outcome': detail['choice'], **({'probabilities': detail['probabilities']} if detail['probabilities'] else {})}
     if spec.task in ('return','ohlc','sequence'):
         return dict(predictedReturn=math.expm1(value), direction='BUY' if value>0 else 'SELL' if value<0 else 'NO_TRADE')
     if spec.task=='direction':
@@ -277,9 +289,9 @@ def normalized_result(spec, native):
     return {spec.task:value}
 
 
-def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cutoff=None):
+def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cutoff=None,benchmark='SPY',levels=None,position=None):
     symbol=symbol.strip().upper()
-    if frame not in FRAMES or phase not in ('current','backtest') or not 1<=h<=64 or not 1<=offset<=10:
+    if frame not in FRAMES or phase not in ('current','backtest') or not 1<=h<=64 or not 1<=offset<=24:
         raise ValueError('Unsupported timeframe, horizon, phase or historical window.')
     anchor = _timestamp(end or datetime.now(timezone.utc).isoformat())
     if anchor > datetime.now(timezone.utc): raise ValueError('Forecast cutoff is in the future.')
@@ -289,7 +301,15 @@ def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cu
     started = perf_counter()
     try:
         if spec.reason: raise ValueError(spec.reason)
+        benchmark = benchmark.strip().upper()
+        if spec.task == 'relative' and (not re.fullmatch(r'[A-Z][A-Z0-9.-]{0,11}', benchmark) or symbol == benchmark):
+            raise ValueError('Select a distinct US equity benchmark.')
+        recipe = forecast_recipe(spec,frame,benchmark=benchmark,levels=levels)
+        if position is not None and spec.method == 'jev' and spec.task == 'barrier':
+            recipe['marketQuestion']['usesHeldPosition'] = True
         symbols = list(dict.fromkeys([symbol,*(PEERS if spec.policy=='pooled' else ['SPY'] if spec.inputs=='market' else [])]))
+        if spec.method == 'jev' and spec.task == 'relative':
+            symbols.append(benchmark)
         count=max(640,601+offset*h) if spec.method=='garch' and frame!='1Week' and phase=='backtest' else 640
         dataset = {f'{s}/{frame}':series(s,frame,anchor.isoformat(),count) if count!=640 else series(s,frame,anchor.isoformat())
                    for s in symbols}
@@ -306,7 +326,15 @@ def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cu
             i-=offset*h
         if i<64: raise ValueError('Insufficient completed bars at this historical origin.')
         cutoff=observations[i]['availableAfter']
+        if spec.method == 'jev' and spec.task == 'relative' and phase == 'current' and decision_cutoff is None:
+            benchmark_history = dataset[f'{benchmark}/{frame}']['rows']
+            if not benchmark_history or benchmark_history[-1]['availableAfter'] != cutoff:
+                raise ValueError('The candidate lacks the latest completed benchmark cutoff.')
         result['cutoff'] = cutoff
+        if spec.method == 'jev':
+            result.update(origin=observations[i], history=observations[max(0,i-149):i+1],
+                          marketData=dict(symbol=symbol,timeframe=frame,feed='iex',adjustment='raw'),
+                          modelRecipe=recipe)
         stamps=[s.isoformat() for s in _future_timestamps(observations[i]['timestamp'],frame,h)]
         actual=observations[i+1:i+1+h] if phase=='backtest' else []
         if phase=='backtest' and [_timestamp(r['timestamp']) for r in actual] != [_timestamp(s) for s in stamps]:
@@ -322,14 +350,14 @@ def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cu
                             trainingSessions=sessions,referencePrice=close,components=[1,5,22]),
                 lines=[],bands=[_bands(stamps,close*np.exp(-sigma),close*np.exp(sigma))],levels=[])
         else:
-            native=_inference(spec,prefix,symbol,frame,h,stamps,anchor.isoformat())
+            native=_inference(spec,prefix,symbol,frame,h,stamps,anchor.isoformat(),
+                              **({'recipe': recipe, 'position': position} if 'marketQuestion' in recipe else {}))
         normalized = normalized_result(spec,native)
         if native['detail'].get('filteredEndpoint'):
             normalized['regimeProbabilities'] = native['detail']['filteredEndpoint']
         reconstructed = phase == 'backtest' or decision_cutoff is not None
         target_windows = dict(_bar_windows(_timestamp(stamps[0]), _timestamp(stamps[-1]) + timedelta(days=8), frame))
         target_availability = [target_windows[_timestamp(stamp)].isoformat() for stamp in stamps]
-        recipe = forecast_recipe(spec, frame)
         result.update(origin=observations[i],history=observations[max(0,i-149):i+1],
                       targets=stamps,actual=actual,native=native,normalized=normalized,status='complete',
                       marketData=dict(symbol=symbol,timeframe=frame,feed='iex',adjustment='raw'),
@@ -337,6 +365,25 @@ def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cu
                       evidenceMode='reconstructed' if reconstructed else 'issued',
                       issuedAt=datetime.now(timezone.utc).isoformat())
         if actual:
+            if native.get('scoreKind') == 'jev-choice':
+                from app.python_models.forecast_jev import market_label
+                target_stamps = {_timestamp(t) for t in stamps}
+                benchmark_future = [bar for bar in dataset.get(f'{benchmark}/{frame}', {}).get('rows', [])
+                                    if _timestamp(bar['timestamp']) in target_stamps]
+                evaluated = market_label(spec.task, native['detail']['input'], actual, benchmark_future)
+                truth = evaluated['actual']
+                classes = recipe['marketQuestion']['classes']
+                distribution = native['detail'].get('probabilities')
+                result['questionOutcome'] = {**evaluated, 'label': classes[truth] if truth is not None else None}
+                if truth is None:
+                    result['metrics'] = dict(label='Target unresolved at this origin', value=None)
+                elif distribution:
+                    result['metrics'] = dict(label='Brier loss', actual=truth,
+                        value=sum((distribution[label] - int(index == truth)) ** 2 for index, label in enumerate(classes)))
+                else:
+                    result['metrics'] = dict(label='Class matched', actual=truth, value=int(native['value'] == truth))
+                result['seconds'] = round(perf_counter()-started,3)
+                return result
             example=make_example(dataset,symbol,frame,i,h)
             observation=example['targets'] if example else None
             target='return_' if spec.task in ('return','sequence','ohlc') else spec.task

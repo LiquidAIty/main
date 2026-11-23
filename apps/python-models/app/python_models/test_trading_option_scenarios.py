@@ -116,6 +116,16 @@ def test_historical_rklb_ask_can_be_watched_but_not_recommended(monkeypatch):
         trading_portfolio_plans.validate_plan_assessment(None, "project", "deck", revision, "RECOMMEND", old)
     trading_portfolio_plans.validate_plan_assessment(None, "project", "deck", revision, "WATCH", old)
     trading_portfolio_plans.validate_plan_assessment(None, "project", "deck", revision, "NO_TRADE", [])
+    comparison = {"portfolioCardId": "trading", "planId": plan_id, "expectedRevision": 1,
+                  "comparedWith": ["cash"]}
+    with pytest.raises(TradingBoundaryError, match="use_needs_data"):
+        trading_portfolio_plans.validate_plan_assessment(None, "project", "deck", comparison, "WAIT", old)
+    for outcome in ("NEEDS_DATA", "BLOCKED", "ERROR"):
+        trading_portfolio_plans.validate_plan_assessment(None, "project", "deck", comparison, outcome, old)
+        with pytest.raises(TradingBoundaryError, match="unfinished_cannot_be_ranked"):
+            trading_portfolio_plans.validate_plan_assessment(None, "project", "deck", revision, outcome, old)
+    priced = [{"proposal": {**old[0]["proposal"], "quote": {"ask": 47.86, "observed_at": "2026-11-21T23:59:59Z"}}}]
+    trading_portfolio_plans.validate_plan_assessment(None, "project", "deck", comparison, "WAIT", priced)
     assert sleeve["draft"]["status"] == "OPEN"
 
 
@@ -128,7 +138,7 @@ def test_two_priced_alternatives_keep_exact_size_and_combined_risk(monkeypatch):
     monkeypatch.setattr(plans, "option_quote_preflight", lambda review, limit: quotes.option_quote_preflight(
         review, limit, now=datetime(2026, 11, 20, 20, 59, tzinfo=timezone.utc)))
     monkeypatch.setattr(trading_broker_observation, "read_lumibot_paper_snapshot", lambda: {
-        "connection": {"status": "available"}, "account": {"portfolioValueUsd": 100_000, "buyingPowerUsd": 100_000},
+        "connection": {"status": "available"}, "account": {"portfolioValueUsd": 100_000, "optionsBuyingPowerUsd": 100_000},
     })
     records, references = [], []
     for rank, right, strike, units in ((1, "put", 42, 2), (2, "call", 50, 1)):
@@ -160,8 +170,10 @@ def test_two_priced_alternatives_keep_exact_size_and_combined_risk(monkeypatch):
     for reference in references:
         plans.validate_plan_assessment(None, "project", "deck", reference, "RECOMMEND")
     preferred = references[0]
+    for exposure in (2500, 15000):
+        plans.validate_plan_assessment(None, "project", "deck", {**preferred, "exposureUsd": exposure}, "RECOMMEND")
     for patch, reason in (({"quantity": 1}, "does_not_match_saved_legs"),
                           ({"exposureUsd": 400}, "does_not_cover_saved_terms"),
-                          ({"exposureUsd": 5000.01}, "exposure_ceiling_exceeded")):
+                          ({"exposureUsd": 100000.01}, "insufficient_buying_power")):
         with pytest.raises(TradingBoundaryError, match=reason):
             plans.validate_plan_assessment(None, "project", "deck", {**preferred, **patch}, "RECOMMEND")

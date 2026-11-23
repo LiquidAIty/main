@@ -278,7 +278,7 @@ def optimize_portfolio(*, project_id, deck_id, card_id, source_execution, portfo
             return previous
     portfolio = read_portfolio_context(project_id=project_id, deck_id=deck_id, card_id=portfolio_card_id)
     allocation, positions = portfolio["allocation"], portfolio["positions"]
-    if not allocation["allocationComplete"] or not allocation["policySaved"]:
+    if not allocation["allocationComplete"] or not allocation["policySaved"] or allocation["reservedCapitalUsd"] is None:
         return {"status": "unavailable", "reason": "A saved allocation policy and reconciled observed holdings are required; no default portfolio was substituted.", "executionAuthorized": False}
     policy = allocation["policy"]
     unsupported_loss_limits = (["maximumPositionLossPercent"] if policy["maximumPositionLossPercent"] is not None else [])

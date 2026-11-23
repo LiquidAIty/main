@@ -55,6 +55,7 @@ MAX_BARS_LIMIT = 1000
 MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 ALLOWED_FEEDS = frozenset({"iex", "sip", "otc"})
 _SYMBOL = re.compile(r"^[A-Z0-9][A-Z0-9._/-]{0,31}$")
+_CRYPTO_PAIR = re.compile(r"^[A-Z0-9]{1,12}/[A-Z0-9]{1,12}$")
 _TIMEFRAME = re.compile(r"^[1-9][0-9]{0,3}(?:Min|Hour|Day|Week|Month)$")
 
 # A transport is callable(url, headers) -> parsed JSON dict. Injected in tests so
@@ -128,6 +129,7 @@ class MarketSnapshot:
     latestTradePrice: Optional[float] = None
     latestQuoteBid: Optional[float] = None
     latestQuoteAsk: Optional[float] = None
+    quoteObservedAt: Optional[str] = None
     freshness: Optional[str] = None
     diagnostics: Optional[str] = None
 
@@ -158,10 +160,11 @@ class HistoricalBars:
     bars: list[MarketBar] = field(default_factory=list)
     diagnostics: Optional[str] = None
     truncated: bool = False
+    assetClass: str = "us_equity"
 
     def to_dict(self) -> dict[str, Any]:
         # Keep the bounded summary ahead of the long raw series in model tool output.
-        return {"barCount": len(self.bars), "adjustment": "raw", "assetClass": "us_equity",
+        return {"barCount": len(self.bars), "adjustment": "raw", "assetClass": self.assetClass,
                 "timestampMeaning": "Bar-start/session labels, not trade execution or market-close timestamps.",
                 "summary": _historical_summary(self), **asdict(self)}
 
@@ -240,10 +243,12 @@ def _as_float(value: Any) -> Optional[float]:
     return number if math.isfinite(number) else None
 
 
-def _validated_symbol(instrument: AlpacaInstrumentRef) -> str:
+def _validated_symbol(instrument: AlpacaInstrumentRef, *, allow_crypto: bool = False) -> str:
     if not isinstance(instrument, AlpacaInstrumentRef):
         raise ValueError("alpaca_explicit_instrument_required")
     symbol = str(instrument.symbol or "").strip().upper()
+    if allow_crypto and instrument.assetClass == "crypto" and _CRYPTO_PAIR.fullmatch(symbol):
+        return symbol
     if instrument.assetClass != "us_equity" or _SYMBOL.fullmatch(symbol) is None:
         raise ValueError("alpaca_instrument_invalid")
     return symbol
@@ -393,6 +398,10 @@ def get_market_snapshot(
     if observed is None:
         return MarketSnapshot(provider=PROVIDER, feed=feed, symbol=symbol, status=STATUS_INVALID,
                               fetchedAt=fetched, diagnostics="alpaca_snapshot_timestamp_missing")
+    try:
+        quote_observed = _validated_timestamp(quote.get("t"), "snapshot_quote_timestamp")
+    except ValueError:
+        quote_observed = None
     price = _as_float(trade.get("p"))
     bid = _as_float(quote.get("bp"))
     ask = _as_float(quote.get("ap"))
@@ -419,6 +428,7 @@ def get_market_snapshot(
         latestTradePrice=price,
         latestQuoteBid=bid,
         latestQuoteAsk=ask,
+        quoteObservedAt=quote_observed,
         freshness=_freshness(observed, fetched),
     )
 
@@ -437,7 +447,8 @@ def get_historical_bars(
     env: Mapping[str, str] | None = None,
 ) -> HistoricalBars:
     """Bounded historical bars for an EXPLICIT instrument + timeframe (read-only)."""
-    symbol = _validated_symbol(instrument)
+    symbol = _validated_symbol(instrument, allow_crypto=True)
+    crypto = instrument.assetClass == "crypto"
     timeframe = str(timeframe or "").strip()
     if not timeframe:
         raise ValueError("alpaca_explicit_timeframe_required")
@@ -445,7 +456,7 @@ def get_historical_bars(
         raise ValueError("alpaca_timeframe_invalid")
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit > MAX_BARS_LIMIT:
         raise ValueError(f"alpaca_bars_limit_out_of_range_1_{MAX_BARS_LIMIT}")
-    feed = _validated_feed(feed)
+    feed = "crypto_us" if crypto else _validated_feed(feed)
     if sort not in {"asc", "desc"}:
         raise ValueError("alpaca_sort_invalid")
     start = _validated_timestamp(start, "start")
@@ -456,10 +467,11 @@ def get_historical_bars(
         if start_time > end_time:
             raise ValueError("alpaca_time_range_invalid")
     fetched = _now_iso()
+    provenance = {"assetClass": instrument.assetClass, "fetchedAt": fetched, "start": start, "end": end}
     creds, blocking = _resolve_paper_creds(credentials, env)
     if blocking is not None:
         return HistoricalBars(provider=PROVIDER, feed=None, symbol=symbol, timeframe=timeframe,
-                              status=blocking, fetchedAt=fetched, start=start, end=end,
+                              status=blocking, **provenance,
                               diagnostics=(
                                   "alpaca paper credentials not configured"
                                   if blocking == STATUS_UNCONFIGURED
@@ -468,23 +480,30 @@ def get_historical_bars(
     params: list[tuple[str, str]] = [
         ("timeframe", timeframe),
         ("limit", str(limit)),
-        ("feed", feed),
         ("sort", sort),
-        ("adjustment", "raw"),
     ]
+    if crypto:
+        params.append(("symbols", symbol))
+        path = "/v1beta3/crypto/us/bars"
+    else:
+        params.extend([("feed", feed), ("adjustment", "raw")])
+        path = f"/v2/stocks/{urllib.parse.quote(symbol, safe='')}/bars"
     if start:
         params.append(("start", start))
     if end:
         params.append(("end", end))
-    encoded_symbol = urllib.parse.quote(symbol, safe="")
-    url = (
-        f"{creds.data_url}/v2/stocks/{encoded_symbol}/bars?"
-        f"{urllib.parse.urlencode(params)}"
-    )
+    url = f"{creds.data_url}{path}?{urllib.parse.urlencode(params)}"
     send = transport or _default_get
+
+    def read_page(address: str) -> dict[str, Any]:
+        page = send(address, _auth_headers(creds))
+        if crypto and isinstance(page, dict) and isinstance(page.get("bars"), dict):
+            return {**page, "bars": page["bars"].get(symbol, [])}
+        return page
+
     truncated = False
     try:
-        payload = send(url, _auth_headers(creds))
+        payload = read_page(url)
         # A page may contain fewer than limit bars even when more are available.
         # Bound pagination and report incompleteness instead of inventing history.
         if isinstance(payload, dict) and isinstance(payload.get("bars"), list):
@@ -496,7 +515,7 @@ def get_historical_bars(
                 if token in seen_tokens:
                     raise ValueError("alpaca_repeated_page_token")
                 seen_tokens.add(token)
-                page = send(url + "&" + urllib.parse.urlencode({"page_token": token}), _auth_headers(creds))
+                page = read_page(url + "&" + urllib.parse.urlencode({"page_token": token}))
                 if not isinstance(page, dict) or not isinstance(page.get("bars"), list):
                     raise ValueError("alpaca_invalid_bars_page")
                 collected.extend(page["bars"])
@@ -507,22 +526,22 @@ def get_historical_bars(
             payload["bars"] = collected[:limit]
     except (urllib.error.HTTPError, urllib.error.URLError) as exc:
         return HistoricalBars(provider=PROVIDER, feed=feed, symbol=symbol, timeframe=timeframe,
-                              status=STATUS_ERROR, fetchedAt=fetched, start=start, end=end,
+                              status=STATUS_ERROR, **provenance,
                               diagnostics=f"alpaca_request_failed: {type(exc).__name__}")
     except Exception as exc:  # noqa: BLE001
         return HistoricalBars(provider=PROVIDER, feed=feed, symbol=symbol, timeframe=timeframe,
-                              status=STATUS_ERROR, fetchedAt=fetched, start=start, end=end,
+                              status=STATUS_ERROR, **provenance,
                               diagnostics=f"alpaca_transport_error: {type(exc).__name__}")
     if not isinstance(payload, dict) or "bars" not in payload:
         return HistoricalBars(provider=PROVIDER, feed=feed, symbol=symbol, timeframe=timeframe,
-                              status=STATUS_INVALID, fetchedAt=fetched, start=start, end=end,
+                              status=STATUS_INVALID, **provenance,
                               diagnostics="alpaca_invalid_bars_shape")
     raw_bars = payload.get("bars")
     if raw_bars is None:
         raw_bars = []  # valid response, empty window (e.g. no date range) — honest, not invented
     if not isinstance(raw_bars, list):
         return HistoricalBars(provider=PROVIDER, feed=feed, symbol=symbol, timeframe=timeframe,
-                              status=STATUS_INVALID, fetchedAt=fetched, start=start, end=end,
+                              status=STATUS_INVALID, **provenance,
                               diagnostics="alpaca_invalid_bars_shape")
     bars: list[MarketBar] = []
     malformed_count = 0
@@ -548,7 +567,7 @@ def get_historical_bars(
                               else STATUS_INVALID if malformed_count
                               else STATUS_EMPTY
                           ),
-                          fetchedAt=fetched, start=start, end=end, bars=bars, truncated=truncated,
+                          **provenance, bars=bars, truncated=truncated,
                           diagnostics=(
                               f"alpaca_malformed_bars_omitted:{malformed_count}"
                               if malformed_count else None

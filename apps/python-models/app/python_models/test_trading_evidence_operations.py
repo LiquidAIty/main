@@ -68,6 +68,76 @@ def test_sdk_exact_forecast_read_needs_no_assessment_or_execution_reference(disp
     assert reader.call_args.kwargs['forecast_view'] == 'counts'
 
 
+def test_shortlist_view_preserves_rank_and_source_and_omits_raw_company_history():
+    screen = {'shortlist': ['RKLB'], 'candidates': [
+        {'symbol': 'PL', 'status': 'complete', 'native': {'verdict': {'choice': 'watch'}}},
+        {'symbol': 'RKLB', 'status': 'complete', 'model': 'jev-resolved',
+         'evidenceRefs': ['sec-filing'], 'history': ['raw'], 'recentObservations': ['raw'],
+         'native': {'verdict': {'choice': 'include'}, 'sufficiency': {'choice': 'thin'}}},
+    ]}
+    alternative, pick = records._screen_candidates(screen)
+    assert alternative['rank'] is None and alternative['judgment']['verdict']['choice'] == 'watch'
+    assert pick['rank'] == 1 and pick['evidenceRefs'] == ['sec-filing']
+    assert pick['model'] == 'jev-resolved' and pick['judgment']['sufficiency']['choice'] == 'thin'
+    assert not {'history', 'recentObservations'} & pick.keys()
+
+
+def test_independent_comparison_requires_distinct_authors_and_common_horizon():
+    terms = {'analystForecastId': 'screen', 'horizon_end': '2026-11-19T01:00:00Z', 'underlying': 'RKLB'}
+    a = {'proposal_id': 'original', 'original_proposal_id': None, 'card_id': 'designer', 'proposal': terms}
+    b = {'proposal_id': 'alternative', 'original_proposal_id': None, 'card_id': 'hedger',
+         'proposal': terms | {'underlying': 'RDW'}}
+    assert records._comparison_pair([a, b]) == 'independent'
+    assert records._comparison_pair([a, b | {'card_id': 'designer'}]) is None
+    assert records._comparison_pair([a, b | {'proposal': terms | {'analystForecastId': 'other'}}]) == 'independent'
+    assert records._comparison_pair([a, b | {'proposal': terms | {'horizon_end': '2026-11-20T01:00:00Z'}}]) is None
+    assert records._comparison_pair([a, b | {'original_proposal_id': 'original'}]) == 'counterparty'
+
+
+def test_independent_cross_symbol_payoff_uses_each_instrument_price(monkeypatch):
+    from contextlib import nullcontext
+    cursor = Mock()
+    connection = SimpleNamespace(cursor=lambda **kwargs: nullcontext(cursor))
+    monkeypatch.setattr(records, 'connect_postgres', lambda **kwargs: nullcontext(connection))
+    monkeypatch.setattr(records, 'require_evidence_card', Mock())
+    screen_id = '00000000-0000-0000-0000-000000000001'
+    rows = [{'proposal_id': name, 'original_proposal_id': None, 'card_id': name, 'proposal':
+             proposal(analystForecastId=screen_id, underlying=symbol, instrument_identifier=symbol)}
+            for name, symbol in [('designer', 'RKLB'), ('hedger', 'RDW')]]
+    monkeypatch.setattr(records, 'validate_proposal_ids', lambda *args, **kwargs: rows)
+    scope = dict(project_id='p', deck_id='d', card_id='quant', original_id='designer', opposing_id='hedger')
+    with pytest.raises(records.TradingBoundaryError, match='requires_prices_for_each_underlying'):
+        records.compare_scenarios(**scope, underlying_prices=[8])
+    result = records.compare_scenarios(**scope, underlying_prices=[8], alternative_prices=[12])
+    assert result['comparisonBasis'] == 'independent'
+    assert result['scenarios'][0]['original']['net_pnl'] < 0
+    assert result['scenarios'][0]['opposing']['net_pnl'] > 0
+
+
+def test_quant_selection_score_and_cost_keep_the_saved_bot():
+    from app.python_models.trading_portfolio_plans import selection_details
+    from app.python_models.portfolio_policy import normalize_allocation_policy
+
+    broker = {'connection': {'status': 'available'}, 'orders': [],
+              'account': {'portfolioValueUsd': 1000, 'buyingPowerUsd': 1000, 'cashUsd': 1000}}
+    terms = {'asset_class': 'equity', 'market': 'US', 'side': 'long', 'instrument_identifier': 'PL',
+             'quantity': 3, 'quote': {'ask': 10, 'observed_at': '2026-11-20T20:00:00Z'},
+             'information_cutoff': '2026-11-20T20:00:00Z', 'horizon_end': '2026-12-03T20:00:00Z',
+             'round_trip_cost': 1}
+    draft = {'options': None, 'symbol': 'PL', 'budgetUsd': 100, 'paperBotRunId': 'retained-bot'}
+    score = {'proposalId': 'proposal', 'baseline': 'cash', 'expectedNetUsd': 8, 'baselineNetUsd': 2,
+             'maximumLossUsd': 31, 'limitPrice': 10}
+    config = {'allocationPolicy': normalize_allocation_policy(None)}
+    result = selection_details(score, {'proposal': terms}, {'quantity': 3}, draft, config, broker)
+    assert result['score'] == round(6 / 31, 8)
+    assert result['paperBotRunId'] == 'retained-bot' and result['quantity'] == 3
+    assert result['expiresAt'] == terms['horizon_end'] and result['dataCutoff'] == terms['information_cutoff']
+    assert result['policyHash']
+    with pytest.raises(records.TradingBoundaryError, match='loss_or_plan_budget'):
+        selection_details(score | {'maximumLossUsd': 30}, {'proposal': terms},
+                          {'quantity': 3}, draft, config, broker)
+
+
 def test_completed_backtest_is_not_discarded_when_optional_retention_fails(monkeypatch):
     from contextlib import nullcontext
     import psycopg

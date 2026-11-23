@@ -287,6 +287,8 @@ async def call_graphiti_tool(name: str, arguments: dict[str, Any]) -> Any:
             raise PermissionError("know_project_scope_mismatch")
         args = dict(arguments)
         claim_token = args.pop("research_claim_token", None)
+        geo = args.pop("geospatial", None) if name == "add_know" else None
+        geo_passage = args.pop("_geo_passage_id", None)
         if name == "add_know" and (args.get("research_origin_think_id") or args.get("research_request_version") or claim_token):
             from app.python_models.engraphis_operations import _research_service_call
             request = await asyncio.to_thread(_research_service_call, project_id,
@@ -295,6 +297,17 @@ async def call_graphiti_tool(name: str, arguments: dict[str, Any]) -> Any:
             args["research_origin_think_id"] = request["researchOriginThinkId"]
         if args.get("citation") is not None:
             args["citation"] = KnowCitation.model_validate(args["citation"])
+        if geo is not None:
+            from app.python_models.knowgraph_geospatial import SiteObservation, observation_identity, existing_observation
+            geo = SiteObservation.model_validate(geo)
+            geo_key = observation_identity(geo, args['citation'].url)
+            duplicate = await asyncio.to_thread(existing_observation, args['group_id'], key=geo_key,
+                entity_id=args.get('entity_uuid'), entity_name=args.get('entity_name'))
+            if duplicate:
+                payload = {**dict(duplicate), 'group_id': args['group_id'], 'status': 'completed', 'created': False,
+                           'message': 'The cited site observation already exists.'}
+                return CallToolResult(content=[TextContent(type='text', text=json.dumps(payload))],
+                                      structuredContent={'result': payload})
         if args.get("direction"):
             args["direction"] = KnowDirection.model_validate(args["direction"])
         if name == "add_know" and args.get("relationships") is not None:
@@ -340,6 +353,11 @@ async def call_graphiti_tool(name: str, arguments: dict[str, Any]) -> Any:
             "relationships": [edge.uuid for edge in written.relationships],
         }
         try:
+            if geo is not None:
+                from app.python_models.knowgraph_geospatial import attach_site_observation
+                await asyncio.to_thread(attach_site_observation, args['group_id'], written.know.uuid,
+                    written.know.entity_uuid, geo, geo_key, geo_passage)
+                payload['geospatial'] = geo.model_dump()
             if args.get("relationships"):
                 # A duplicate write can be retrying a prior partial settlement.
                 # Existing edge IDs stay stable; Jev itself reuses current decisions.

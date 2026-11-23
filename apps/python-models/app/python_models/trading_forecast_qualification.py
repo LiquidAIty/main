@@ -143,6 +143,97 @@ def with_preorigin_baseline(rows, classes=None, observations=None):
     return rated
 
 
+def non_overlapping_cases(rows):
+    kept = []
+    for row in sorted(rows, key=lambda item: _timestamp(item['cutoff'])):
+        if not kept or _timestamp(row['cutoff']) >= _timestamp(kept[-1]['targetEnd']):
+            kept.append(row)
+    return kept
+
+
+def _qualify_jev_questions(forecasts, available_at):
+    """Score exact Jev question recipes on pre-origin baselines and independent outcomes."""
+    from collections import defaultdict
+    from app.python_models.forecast_components import COMPONENTS, directional_adapter
+    from app.python_models.jev_validation import validate_rounded_probability_distribution
+
+    groups = defaultdict(list)
+    for row in forecasts:
+        recipe = row.get('modelRecipe') or {}
+        if 'marketQuestion' in recipe:
+            resolved = row.get('native', {}).get('detail', {}).get('resolvedModel')
+            groups[json.dumps([row['symbol'], row['timeframe'], row['horizon'], row.get('marketData'), recipe, resolved],
+                              sort_keys=True)].append(row)
+    reports = []
+    for group in groups.values():
+        sample = group[0]
+        recipe = sample['modelRecipe']['marketQuestion']
+        classes = recipe['classes']
+        cases = []
+        for row in group:
+            try:
+                actual = row['actual']
+                truth = row['questionOutcome']['actual']
+                result = row['native']
+                if (row['status'] != 'complete' or row['phase'] != 'backtest' or row['evidenceMode'] != 'reconstructed'
+                        or truth not in range(len(classes)) or result['value'] not in range(len(classes))
+                        or len(actual) != row['horizon'] or not all(_valid_bar(bar) for bar in actual)
+                        or [_timestamp(bar['timestamp']) for bar in actual] != [_timestamp(t) for t in row['targets']]
+                        or [_timestamp(bar['availableAfter']) for bar in actual] != [_timestamp(t) for t in row['targetAvailability']]
+                        or not _timestamp(row['cutoff']) < _timestamp(actual[-1]['availableAfter']) <= _timestamp(available_at)):
+                    continue
+                raw = result['detail']['probabilities']
+                distribution = validate_rounded_probability_distribution(raw, classes) if raw is not None else None
+                cases.append({'cutoff': row['cutoff'], 'targetEnd': actual[-1]['availableAfter'], 'actual': truth,
+                              'prediction': result['value'], 'probabilities': distribution, 'forecastId': row['forecastId']})
+            except (KeyError, TypeError, ValueError, IndexError):
+                continue
+        independent = non_overlapping_cases(cases)
+        rated = with_preorigin_baseline(independent, tuple(range(len(classes))))
+        report = {
+            **{field: sample[field] for field in ('component','symbol','timeframe','horizon','marketData','modelRecipe')},
+            'rule': 'jev-question-holdout-v1', 'availableAt': available_at, 'status': 'INSUFFICIENT_DATA',
+            'resolvedModel': sample.get('native', {}).get('detail', {}).get('resolvedModel'),
+            'coverage': len(rated), 'scheduled': len(group), 'independentCases': len(independent),
+            'baseline': 'Pre-origin class frequencies', 'classes': classes,
+            'interpretation': directional_adapter(COMPONENTS[sample['component']]),
+            'sourceForecastIds': [row['forecastId'] for row in rated],
+        }
+        if len(rated) < 12:
+            report['reason'] = 'At least 12 independent forecast windows with a pre-origin baseline are required.'
+            reports.append(report)
+            continue
+        fit_size = max(4, len(rated) // 3)
+        fit, held = rated[:fit_size], rated[fit_size:]
+        report.update(fitCases=len(fit), heldOutCases=len(held), latestLabelAt=held[-1]['targetEnd'])
+        if len({row['actual'] for row in held}) < 2:
+            report['reason'] = 'Held-out outcomes contain fewer than two classes.'
+            reports.append(report)
+            continue
+        report['confusion'] = [[sum(row['actual'] == i and row['prediction'] == j for row in held)
+                                for j in range(len(classes))] for i in range(len(classes))]
+        if all(row['probabilities'] is not None for row in rated):
+            def brier(rows, weight):
+                return sum(sum((weight * row['probabilities'][label] + (1 - weight) * row['baseline'][i]
+                                - int(row['actual'] == i)) ** 2 for i, label in enumerate(classes))
+                           for row in rows) / len(rows)
+
+            weight = min((i / 20 for i in range(21)), key=lambda w: brier(fit, w))
+            score, baseline = brier(held, weight), brier(held, 0)
+            skill = baseline - score
+            report.update(metric='Held-out Brier loss', calibrationWeight=weight, rawScore=brier(held, 1))
+        else:
+            classified = [{**row, 'baseline': int(np.argmax(row['baseline']))} for row in held]
+            score, baseline, diagnostics = _metrics(PRIMITIVE_TESTS['DIRECTION'], classified)
+            skill = score - baseline
+            report.update(metric='Held-out balanced accuracy', **diagnostics)
+        report.update(score=float(score), baselineScore=float(baseline), skill=float(skill),
+                      status='PASS' if skill > 1e-12 else 'FAIL',
+                      reason=None if skill > 1e-12 else 'Held-out skill did not beat the baseline.')
+        reports.append(report)
+    return reports
+
+
 def qualify_workbench_forecasts(forecasts, setup, available_at):
     """Score completed model-only Workbench replays using the existing directional backtest rule."""
     from app.python_models.directional_count import _band, _native_vote, return_vote
@@ -154,7 +245,7 @@ def qualify_workbench_forecasts(forecasts, setup, available_at):
             continue
         spec = COMPONENTS[component]
         adapter = directional_adapter(spec)
-        if not adapter:
+        if not adapter or (spec.method == 'jev' and spec.task != 'direction'):
             continue
         group = [row for row in forecasts if row['component'] == component]
         current = group[0]
@@ -193,27 +284,35 @@ def qualify_workbench_forecasts(forecasts, setup, available_at):
         if (fixed := setup.fixedLogReturnBand) is not None:
             archive = [{**row, 'labels':{'thresholdDirection':return_vote(math.log(row['terminalClose']/row['originClose']),fixed)}}
                        for row in archive]
+        if spec.method == 'jev':
+            cases = non_overlapping_cases(cases)
         rated = outcome_baseline(cases, 'thresholdDirection', archive, (-1, 0, 1))
         report = qualify_primitive('DIRECTION', rated, len(group))
+        if spec.method == 'jev' and len(rated) < 12:
+            report.update(status='INSUFFICIENT_DATA', reason='At least 12 independent matched windows are required.')
         reports.append(dict(report, component=component, symbol=symbol, timeframe=timeframe, horizon=horizon,
                      marketData=market, modelRecipe=recipe, interpretation=adapter, fixedLogReturnBand=setup.fixedLogReturnBand,
                      availableAt=available_at, latestLabelAt=max((r['targetEnd'] for r in rated), key=_timestamp, default=None),
                      sourceForecastIds=[r['forecastId'] for r in rated]))
-    return reports
+    return reports + _qualify_jev_questions(forecasts, available_at)
+
+
+def barrier_hit(bars, lower, upper):
+    for index, bar in enumerate(bars, 1):
+        if bar['open'] <= lower:
+            return 0, index
+        if bar['open'] >= upper:
+            return 1, index
+        hit_lower, hit_upper = bar['low'] <= lower, bar['high'] >= upper
+        if hit_lower and hit_upper:
+            return None, index  # OHLC cannot establish which touch came first.
+        if hit_lower or hit_upper:
+            return int(hit_upper), index
+    return 2, None
 
 
 def barrier_class(bars, lower, upper):
-    for bar in bars:
-        if bar['open'] <= lower:
-            return 0
-        if bar['open'] >= upper:
-            return 1
-        hit_lower, hit_upper = bar['low'] <= lower, bar['high'] >= upper
-        if hit_lower and hit_upper:
-            return None  # OHLC cannot establish which touch came first.
-        if hit_lower or hit_upper:
-            return int(hit_upper)
-    return 2
+    return barrier_hit(bars, lower, upper)[0]
 
 
 @lru_cache(maxsize=64)

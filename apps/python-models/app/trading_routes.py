@@ -1,11 +1,11 @@
 """Trading boundary routes."""
 
 # Entity: Trading
-# Relationship: Exposes Project-scoped forecasts, daily LumiBot simulations, comparisons, options evidence, readiness and state reads through their Python owners.
+# Relationship: Exposes Trading evidence, simulations, and owner-authorized paper submissions through their Python owners.
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException
 from datetime import date, datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 from app.python_models.trading_broker_observation import lumibot_readiness
@@ -20,6 +20,34 @@ from app.python_models.trading_portfolio_plans import read_portfolio_plans
 from pydantic import BaseModel, ConfigDict, Field
 
 router = APIRouter()
+
+
+class PortfolioRiskRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    projectId: str
+    deckId: str
+    cardId: str
+    portfolioCardId: str
+    proposalIds: list[str] = Field(default_factory=list, max_length=2)
+
+
+@router.get("/trading/portfolio/risk-proposals")
+def risk_proposals(projectId: str, deckId: str, cardId: str):
+    from app.python_models.trading_portfolio_risk import list_risk_proposals
+    try:
+        return {"proposals": list_risk_proposals(projectId, deckId, cardId)}
+    except TradingBoundaryError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.post("/trading/portfolio/risk")
+def risk_distribution(payload: PortfolioRiskRequest):
+    from app.python_models.trading_portfolio_risk import portfolio_risk
+    try:
+        return portfolio_risk(payload.projectId, payload.deckId, payload.cardId,
+                              payload.portfolioCardId, payload.proposalIds)
+    except TradingBoundaryError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 @router.get('/trading/portfolio/plans')
@@ -44,6 +72,12 @@ class ForecastRequest(BaseModel):
     horizon: int | None = None
     offset: int = 1
     workbenchRunId: str | None = None
+    candidates: list[str] | None = Field(default=None, max_length=8)
+    benchmark: str | None = None
+    levels: dict[str, float] | None = None
+    evidenceRefs: dict[str, list[str]] | None = None
+    simulatedPosition: dict[str, str | float] | None = None
+    paperPlan: dict[str, str | int] | None = None
 
 
 class WorkspaceBotInputs(BaseModel):
@@ -165,7 +199,14 @@ class PaperOpeningOrderRequest(BaseModel):
     requestId: str
 
 
-@router.post('/trading/paper-orders/opening')
+def require_paper_transport(secret: str = Header(default="", alias="X-LiquidAIty-Internal-MCP-Secret")):
+    from secrets import compare_digest
+    from app.mcp_auth import INTERNAL_MCP_SECRET
+    if len(INTERNAL_MCP_SECRET) < 32 or not compare_digest(secret.encode(), INTERNAL_MCP_SECRET.encode()):
+        raise HTTPException(status_code=403, detail="paper_order_transport_unauthorized")
+
+
+@router.post('/trading/paper-orders/opening', dependencies=[Depends(require_paper_transport)])
 def submit_paper_opening(payload: PaperOpeningOrderRequest):
     from app.python_models.trading_paper_orders import submit_opening_order
     try:
@@ -176,13 +217,50 @@ def submit_paper_opening(payload: PaperOpeningOrderRequest):
         raise HTTPException(status_code=400,detail=str(error)) from error
 
 
-@router.get('/trading/paper-orders/opening/{request_id}')
+@router.get('/trading/paper-orders/opening/{request_id}', dependencies=[Depends(require_paper_transport)])
 def read_paper_opening(request_id: UUID, projectId: str, deckId: str, cardId: str):
     from app.python_models.trading_paper_orders import read_opening_order
     try:
         return read_opening_order(projectId,deckId,cardId,str(request_id))
     except TradingBoundaryError as error:
         raise HTTPException(status_code=400,detail=str(error)) from error
+
+
+class PaperPortfolioOrderRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    projectId: str
+    deckId: str
+    cardId: str
+    planId: str
+    revision: int = Field(ge=1)
+    action: Literal['open', 'close']
+    quantity: int = Field(ge=1)
+    limitPrice: str = Field(min_length=1, max_length=32)
+    requestId: str
+    side: Literal['buy', 'sell'] | None = None
+
+
+@router.post('/trading/paper-orders/portfolio', dependencies=[Depends(require_paper_transport)])
+def submit_paper_portfolio(payload: PaperPortfolioOrderRequest, background: BackgroundTasks):
+    from app.python_models.trading_paper_orders import submit_portfolio_order
+    try:
+        receipt = submit_portfolio_order(payload.projectId, payload.deckId, payload.cardId, str(UUID(payload.planId)),
+            payload.revision, payload.action, payload.quantity, payload.limitPrice, str(UUID(payload.requestId)), side=payload.side)
+        if payload.action == 'open':
+            from app.python_models.workbench_bots import start_paper_rsi
+            background.add_task(start_paper_rsi)
+        return receipt
+    except (ValueError, TradingBoundaryError) as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+@router.get('/trading/paper-orders/portfolio/{plan_id}/{revision}', dependencies=[Depends(require_paper_transport)])
+def read_paper_portfolio(plan_id: UUID, revision: int, projectId: str, deckId: str, cardId: str):
+    from app.python_models.trading_paper_orders import read_portfolio_order
+    try:
+        return read_portfolio_order(projectId, deckId, cardId, str(plan_id), revision)
+    except TradingBoundaryError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 @router.post('/trading/forecast/workbench-runs/{run_id}/count')
@@ -486,19 +564,33 @@ async def workbench_option_ideas(projectId: str, deckId: str, cardId: str, symbo
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
+class OptionScenarioRequest(ScenarioDraft):
+    portfolioCardId: str | None = None
+
+
 @router.post('/trading/options/scenarios')
-def workbench_option_scenarios(payload: ScenarioDraft):
+def workbench_option_scenarios(payload: OptionScenarioRequest):
     from psycopg.rows import dict_row
     from app.python_models.postgres import connect_postgres
     from app.python_models.trading_evidence import require_evidence_card
-    from app.python_models.trading_option_quotes import seal_option_review
+    from app.python_models.trading_option_quotes import seal_option_review, read_option_review
+    from app.python_models.trading_portfolio_plans import _portfolio_settings
+    from app.python_models.portfolio_policy import options_sizing_guidance, option_plan_sizing
+    from app.python_models.trading_broker_observation import read_lumibot_paper_snapshot
 
     try:
         with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
             require_evidence_card(cursor, payload.projectId, payload.deckId, payload.cardId, 'trading.read_evidence')
+            policy = (_portfolio_settings(cursor, payload.projectId, payload.deckId, payload.portfolioCardId)
+                      if payload.portfolioCardId and payload.quoteProofs else None)
         result = option_scenarios(payload)
         if payload.quoteProofs:
-            result['reviewCode'] = seal_option_review(payload)
+            draft = ScenarioDraft.model_validate(payload.model_dump(exclude={'portfolioCardId'}))
+            result['reviewCode'] = seal_option_review(draft)
+            if policy is not None:
+                review = read_option_review(payload.projectId, payload.deckId, payload.cardId, result['reviewCode'])
+                guidance = options_sizing_guidance(policy, read_lumibot_paper_snapshot())
+                result['sizingImpact'] = option_plan_sizing(guidance, review)
         return result
     except TradingBoundaryError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error

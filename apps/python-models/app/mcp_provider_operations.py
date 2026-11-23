@@ -192,6 +192,8 @@ async def _entity_know_provider_arguments(
             **({"publishedAt": document["publication_date"]} if document.get("publication_date") else {})}
         if not document.get("publication_date"):
             provider_arguments["citation"].pop("publishedAt", None)
+        if provider_arguments.get("geospatial") is not None:
+            provider_arguments["_geo_passage_id"] = passage_id
     return provider_arguments
 
 
@@ -238,6 +240,8 @@ def namespace_provider_tools(provider: str, tools: list[Tool]) -> list[Tool]:
         if provider == "graphiti" and provider_tool_name in {"add_know", "update_know"}:
             _inline_graphiti_know_schema(payload)
         if provider == "graphiti" and provider_tool_name == "add_know":
+            from app.python_models.knowgraph_geospatial import SiteObservation
+            payload["inputSchema"]["properties"]["geospatial"] = SiteObservation.model_json_schema()
             payload["inputSchema"]["properties"]["documentPassageId"] = {
                 "type": "string", "minLength": 1, "maxLength": 256,
                 "description": "Optional exact chunk_id from this Project's documents.search/get_passage. Citation evidence must be an exact excerpt and citation.url must match the retained source_url (or source_reference for an upload). The existing writer verifies that passage and preserves its document version/page/offset provenance. You still decide whether the observation is supported; retrieval alone does not create a Know.",

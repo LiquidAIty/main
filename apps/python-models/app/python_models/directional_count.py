@@ -74,6 +74,15 @@ def _native_vote(setup, forecast, spec, cutoff, horizon):
     native = forecast.get('native') or {}
     value = native.get('value')
     adapter = directional_adapter(spec)
+    if adapter in ('continuation-direction', 'barrier-direction'):
+        detail = native.get('detail') or {}
+        choice = detail.get('choice')
+        if adapter == 'continuation-direction':
+            trend = {'up': 1, 'down': -1}.get(detail.get('input', {}).get('trend'))
+            vote = trend if choice == 'CONTINUE' else -trend if trend and choice == 'REVERSE' else None
+        else:
+            vote = {'UPPER_FIRST': 1, 'LOWER_FIRST': -1}.get(choice)
+        return vote, {'field': 'native.detail.choice', 'choice': choice}, None if vote is not None else 'Native model abstained.'
     if adapter == 'direction-class':
         if spec.method == 'jev' and native.get('label') == 'NO_TRADE':
             return None, {}, 'Native model abstained.'
@@ -106,14 +115,16 @@ def _native_vote(setup, forecast, spec, cutoff, horizon):
 def matching_qualification(evidence, component, symbol, timeframe, horizon, cutoff, as_of, fixed_band):
     from app.python_models.trading_forecast_qualification import QUALIFICATION_RULE
     spec = COMPONENTS[component]
+    market_question = spec.method == 'jev' and spec.task != 'direction'
+    rule = 'jev-question-holdout-v1' if market_question else QUALIFICATION_RULE
     try:
-        if (evidence and cutoff is not None and evidence.get('rule') == QUALIFICATION_RULE
+        if (evidence and cutoff is not None and evidence.get('rule') == rule
                 and evidence.get('status') in ('PASS', 'FAIL', 'INSUFFICIENT_DATA', 'UNAVAILABLE')
                 and (evidence.get('symbol'), evidence.get('timeframe'), evidence.get('horizon')) == (symbol, timeframe, horizon)
                 and evidence.get('marketData') == dict(symbol=symbol, timeframe=timeframe, feed='iex', adjustment='raw')
                 and evidence.get('modelRecipe') == forecast_recipe(spec, timeframe)
                 and evidence.get('interpretation') == directional_adapter(spec)
-                and evidence.get('fixedLogReturnBand') == fixed_band
+                and (market_question or evidence.get('fixedLogReturnBand') == fixed_band)
                 and _timestamp(evidence['availableAt']) <= as_of
                 and (not evidence.get('latestLabelAt') or _timestamp(evidence['latestLabelAt']) <= cutoff)
                 and (evidence['status'] != 'PASS' or evidence.get('latestLabelAt'))):
@@ -141,6 +152,7 @@ def directional_count(setup, forecasts, *, symbol, timeframe, horizon, cutoff, q
     origin = _timestamp(cutoff) if cutoff else None
     as_of = _timestamp(live_at) if live_at else origin
     rows, admitted_sources = [], set()
+    jev_admitted = False
     configured = {use.component:use for use in setup.models}
     qualifications = {
         key: evidence for key, supplied in (qualifications or {}).items()
@@ -192,6 +204,9 @@ def directional_count(setup, forecasts, *, symbol, timeframe, horizon, cutoff, q
             elif (label_end := (forecast.get('native') or {}).get('detail', {}).get('latestTrainingOutcome')) is not None and (
                     datetime.fromtimestamp(label_end, timezone.utc) > origin):
                 reason = 'A training outcome was unavailable at this cutoff.'
+            elif ('marketQuestion' in row['recipe'] and qualification.get('resolvedModel')
+                  != (forecast.get('native') or {}).get('detail', {}).get('resolvedModel')):
+                reason = 'The forecast used a different resolved Jev revision.'
             else:
                 row['vote'], row['native'], reason = _native_vote(setup, forecast, spec, origin, horizon)
         except (KeyError, TypeError, ValueError, OverflowError):
@@ -200,9 +215,12 @@ def directional_count(setup, forecasts, *, symbol, timeframe, horizon, cutoff, q
             source = forecast.get('nativeExecutionId') or row['forecastId']
             if source in admitted_sources:
                 reason = 'This native execution already voted.'
+            elif family == 'jev' and jev_admitted:
+                reason = 'One qualified forecast per Jev family.'
             else:
                 admitted_sources.add(source)
                 row['admitted'] = True
+                jev_admitted |= family == 'jev'
         row['reason'] = reason
         rows.append(row)
     admitted = [row for row in rows if row['admitted']]

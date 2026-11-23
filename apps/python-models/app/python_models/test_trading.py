@@ -178,26 +178,27 @@ def _portfolio_history(history_filter):
     return SimpleNamespace(timestamp=[1788220800, 1788307200], equity=[100000, 100250])
 
 
+def _open_orders(order_filter):
+    from alpaca.trading.enums import QueryOrderStatus
+    assert order_filter.status == QueryOrderStatus.OPEN
+    return [SimpleNamespace(
+        id="paper-order-1", symbol="RDW", side="buy", qty="25", filled_qty="0",
+        type="limit", order_class="bracket", legs=None, status="accepted", limit_price="10",
+        asset_class="us_equity", position_intent="buy_to_open",
+        created_at="2026-09-01T00:00:00Z", updated_at="2026-09-01T00:01:00Z",
+    )]
+
+
 class _PublicObserver:
     broker = SimpleNamespace(
         api=SimpleNamespace(
             get_account=lambda: SimpleNamespace(equity="100250", cash="90000", buying_power="180000", status="ACTIVE"),
             get_portfolio_history=_portfolio_history,
+            get_orders=_open_orders,
             get_all_positions=lambda: [SimpleNamespace(symbol="RDW", asset_class="us_equity", side="long", qty="25",
                 avg_entry_price="10", current_price="11", market_value="275", unrealized_pl="25")],
         ),
     )
-
-    @staticmethod
-    def get_orders():
-        return [SimpleNamespace(
-            identifier="paper-order-1", asset=SimpleNamespace(symbol="RDW"),
-            side="buy", quantity=25, filled_quantity=25, order_type="limit",
-            status="fill", limit_price=10, stop_price=None, avg_fill_price=10,
-            date_created="2026-09-01T00:00:00Z", broker_update_date="2026-09-01T00:01:00Z",
-            filled_at="2026-09-01T00:01:00Z",
-        )]
-
 
 def test_snapshot_uses_only_public_lumibot_observer_contract() -> None:
     snapshot = read_lumibot_paper_snapshot(observer=_PublicObserver())
@@ -208,10 +209,26 @@ def test_snapshot_uses_only_public_lumibot_observer_contract() -> None:
     assert snapshot["account"]["dailyPnlUsd"] is None  # Cash flows are not reconciled trade P&L.
     assert snapshot["positions"][0]["symbol"] == "RDW"
     assert snapshot["orders"][0]["orderId"] == "paper-order-1"
+    assert snapshot["orders"][0]["status"] == "accepted"
+    assert snapshot["orders"][0]["filledQuantity"] == 0
+    assert snapshot["orders"][0]["pendingEntryValueUsd"] == 250
     assert snapshot["account"]["buyingPowerUsd"] == 180_000
     assert snapshot["account"]["settledCashUsd"] is None
     assert snapshot["positions"][0]["marketValueUsd"] == 275
     assert snapshot["positions"][0]["instrumentId"] == "RDW"
+
+
+def test_pending_value_uses_remaining_equity_entry_and_excludes_closing_orders():
+    from app.python_models.trading_broker_observation import _public_order
+
+    order = SimpleNamespace(asset_class="us_equity", position_intent="buy_to_open", type="limit",
+                            qty="25", filled_qty="10", limit_price="10.49")
+    assert _public_order(order)["pendingEntryValueUsd"] == 157.35
+    order.position_intent = "buy_to_close"
+    assert _public_order(order)["pendingEntryValueUsd"] is None
+    order.position_intent = "buy_to_open"
+    order.asset_class = "us_option"
+    assert _public_order(order)["pendingEntryValueUsd"] is None
 
 
 def test_broker_projection_preserves_exact_option_identity_and_unknown_metrics():
@@ -220,6 +237,7 @@ def test_broker_projection_preserves_exact_option_identity_and_unknown_metrics()
         get_account=lambda: SimpleNamespace(equity="100000", cash="NaN", buying_power=None, status="ACTIVE"),
         get_all_positions=lambda: [SimpleNamespace(symbol="RDW270115C00015000", asset_class="us_option", side="long",
             qty="2", market_value=None, unrealized_pl=None)],
+        get_orders=_open_orders,
         get_portfolio_history=lambda _: SimpleNamespace(timestamp=[], equity=[]),
     ))
     result = read_lumibot_paper_snapshot(observer=observer)

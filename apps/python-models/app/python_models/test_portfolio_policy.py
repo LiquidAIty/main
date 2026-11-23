@@ -129,3 +129,43 @@ def test_unavailable_broker_never_projects_empty_holdings_as_measured_zero():
     assert result["availableUnreservedCashUsd"] is None
     assert result["allocationComplete"] is False
     assert all(row["currentValueUsd"] is None for row in result["categories"])
+
+
+def test_options_guideline_tracks_equity_and_keeps_collateral_separate():
+    from app.python_models.portfolio_policy import options_sizing_guidance
+
+    snapshot = broker()
+    snapshot["account"].update(portfolioValueUsd=100_000, optionsBuyingPowerUsd=63_000)
+    snapshot["positions"] = [
+        {"assetClass": "us_option", "side": "long", "costBasisUsd": 2500},
+        {"assetClass": "us_option", "side": "short", "costBasisUsd": 750},
+    ]
+    initial = options_sizing_guidance({}, snapshot)
+    assert initial["capacityUsd"] == 40_000 and initial["optionsBuyingPowerUsd"] == 63_000
+    assert initial["netPremiumCostBasisUsd"] == 1750 and initial["brokerCollateralUsedUsd"] is None
+    assert [(row["lowRiskUsd"], row["highRiskUsd"]) for row in initial["riskTiers"]] == [
+        (400, 1000), (1000, 2000), (2000, 4000), (4000, None)]
+    snapshot["account"]["portfolioValueUsd"] = 80_000
+    assert options_sizing_guidance({"optionsSizingPercent": 50}, snapshot)["capacityUsd"] == 40_000
+    assert options_sizing_guidance({"optionsSizingPercent": 35}, snapshot)["capacityUsd"] == 28_000
+
+
+@pytest.mark.parametrize(("premium", "hundred"), [(0.15, 1500), (0.3, 3000), (1.5, 15000)])
+def test_size_examples_use_real_deliverable_and_treat_overrides_as_warnings(premium, hundred):
+    from app.python_models.portfolio_policy import options_sizing_guidance, option_plan_sizing
+
+    snapshot = broker()
+    snapshot["account"]["portfolioValueUsd"] = 10_000
+    guide = options_sizing_guidance({"optionsSizingPercent": 10}, snapshot)
+    bounds = {"netPremium": premium * 100, "maxLoss": premium * 100}
+    report = option_plan_sizing(guide, {"spot": 50, "symbol": "RKLB", "expiry": "2026-12-18",
+        "legs": [{"quantity": 1, "deliverableShares": 100, "side": "buy", "delta": .5}],
+        "scenario": {"idea": bounds, "combined": None}})
+    assert report["quantityScenarios"][-1] == {"quantity": 100, "netPremiumUsd": hundred, "maxLossUsd": hundred}
+    assert report["deltaEquivalentShares"] == 50 and report["grossUnderlyingNotionalUsd"] == 5000
+    assert report["aboveConcentratedRiskReference"] == (premium == 1.5)
+    bigger = {"netPremium": hundred, "maxLoss": hundred}
+    enlarged = option_plan_sizing(guide, {"spot": 50, "symbol": "RKLB", "expiry": "2026-12-18",
+        "legs": [{"quantity": 100, "deliverableShares": 100, "side": "buy"}],
+        "scenario": {"idea": bigger, "combined": None}})
+    assert enlarged["aboveOptionsGuide"] is True and enlarged["units"] == 100

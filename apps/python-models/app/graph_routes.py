@@ -23,6 +23,22 @@ graph_settlement_router = APIRouter()
 graph_read_router = APIRouter()
 
 
+@graph_read_router.get('/knowgraph/sites')
+def knowgraph_sites(projectId: str, siteId: str | None = None, query: str | None = None, checkSources: bool = False):
+    from app.python_models.knowgraph_geospatial import read_site_observations, check_site_sources
+    from app.python_models.graph_read_contract import GraphReadError
+    try:
+        result = read_site_observations(projectId, site_id=siteId, query=query)
+        if checkSources and siteId and result['sites']:
+            site = result['sites'][0]
+            site['sourceChecks'] = check_site_sources(site)
+        return result
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+    except GraphReadError as error:
+        raise HTTPException(status_code=503, detail=str(error)) from error
+
+
 @graph_settlement_router.post("/agentgraph/hermes-observation")
 async def hermes_observation(payload: dict[str, Any],
                              secret: str = Header(default="", alias="X-LiquidAIty-Internal-MCP-Secret")):

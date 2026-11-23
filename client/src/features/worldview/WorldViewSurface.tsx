@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import scopedWorldViewStyles from 'virtual:worldview-native-css';
 import inspectorOverrides from './worldviewInspector.css?raw';
+import WorldViewSiteEvidence from './WorldViewSiteEvidence';
 
 import GodsEyeSurface, {
   type GodsEyeBridge,
@@ -495,6 +496,9 @@ export default function WorldViewSurface({ projectId, cardId, onBridgeChange, in
             <small key={layerId} role="alert" style={styles.error}>{layerId}: {error}</small>
           ))}
           {inspectorTab === 'selection' ? <>
+            <WorldViewSiteEvidence key={projectId} projectId={projectId} globeReady={!!sourceVersion} onLocate={target => {
+              if (!bridgeRef.current?.focusSelection(target)) setSurfaceError('WorldView focus is unavailable');
+            }} />
             <div style={styles.selection}>
               <strong>Selected entity</strong>
               {selection ? <>

@@ -194,7 +194,11 @@ def _saved_authority(project: str, saved: list[dict[str, Any]], *, require_targe
     }
 
 
-def _delivery_message(source: dict[str, Any], reference: str) -> str:
+def _delivery_message(chunks: list[dict[str, Any]], reference: str) -> str:
+    exchange = "\n\n".join(
+        f"{'USER' if chunk['role'] == 'user' else 'MAIN'} [{chunk['id']}]:\n{chunk['content']}"
+        for chunk in chunks
+    )
     return (
         f"Completed Main exchange. Source reference: {reference}\n\n"
         "Retain only substantive Project reasoning. If the exchange only requests, reports, or tests "
@@ -205,7 +209,7 @@ def _delivery_message(source: dict[str, Any], reference: str) -> str:
         "For every evidence-supported relationship you write, include its numeric closeness in the same tool call. "
         "Use 0 for incidental context, 0.5 for a meaningful direct connection, and 1 for defining or tightly coupled. "
         "Judge the connection from the exchange and omit the value if the evidence is insufficient.\n\n"
-        f"USER:\n{source['userMessage']}\n\nMAIN:\n{source['mainResponse']}"
+        f"{exchange}"
     )
 
 
@@ -213,7 +217,7 @@ def _automatic_run(project: str, arguments: dict[str, Any], saved: list[dict[str
     authority = _saved_authority(project, saved)
     if authority is None:
         return {"status": "skipped", "reason": "not_main", "changed": False}
-    from .conversations import read_pair, register_source_pair
+    from .conversations import read_pair, register_source_pair, source_chunks
     from .thinkgraph_completed_pair_preparation import pair_reference, existing_source_pair_thinks
     from .engraphis import get_service, SERVICE_LOCK
 
@@ -222,6 +226,9 @@ def _automatic_run(project: str, arguments: dict[str, Any], saved: list[dict[str
                        authority["assistant"]["messageId"])
     reference = pair_reference(source)
     register_source_pair(project, reference, source["sourceReferences"][0])
+    chunks = source_chunks(project, source["sourceReferences"], prepare=True)
+    if {chunk['role'] for chunk in chunks} != {'user', 'assistant'}:
+        raise AutomaticThinkGraphError("thinkgraph_source_chunks_incomplete")
     _LOGGER.info("[automatic-thinkgraph] delivering project=%s pair=%s", project, reference)
     delivery_id = reference.removeprefix("pair_")
     delivered = _bridge_request(
@@ -230,7 +237,7 @@ def _automatic_run(project: str, arguments: dict[str, Any], saved: list[dict[str
             "profileHome": str(_profile_home(authority["thinkGraphProfile"])),
             "profile": authority["thinkGraphProfile"],
             "deliveryId": delivery_id,
-            "message": _delivery_message(source, reference),
+            "message": _delivery_message(chunks, reference),
             "timeoutSeconds": _DELIVERY_TIMEOUT_SECONDS,
         },
         timeout=_DELIVERY_TIMEOUT_SECONDS + 30.0,

@@ -87,13 +87,14 @@ def test_foreign_proposal_is_rejected_even_for_an_authorized_local_caller(compan
         records.invert_proposal(**caller(company, "contrarian"), proposal_id=a["proposal_id"])
 
 
-def test_independent_quant_comparison_requires_pair_and_accepts_wait(company):
+@pytest.mark.parametrize("recommendation", ["WAIT", "NEEDS_DATA", "BLOCKED", "ERROR"])
+def test_quant_comparison_requires_pair_and_accepts_declared_status(company, recommendation):
     a, b = pair(company)
     content = dict(summary="Borrow remains unknown; compare scenarios only.", evidence_references=[],
-                   uncertainty="Unverified borrow and future catalyst.", recommendation="WAIT")
+                   uncertainty="Unverified borrow and future catalyst.", recommendation=recommendation)
     assessment = records.record_assessment(**caller(company, "quant"), candidate_id="rdw-investigation",
         kind="quant_comparison", proposal_ids=[a["proposal_id"], b["proposal_id"]], content=content, idempotency_key="comparison")
-    assert assessment["content"]["recommendation"] == "WAIT"
+    assert assessment["content"]["recommendation"] == recommendation
     result = records.compare_scenarios(**reader(company, "quant"), original_id=a["proposal_id"], opposing_id=b["proposal_id"], underlying_prices=[8, 12])
     assert result["kind"] == "SHADOW" and result["execution_authorized"] is False
     assert result["scenarios"][1]["original"]["net_pnl"] > 0
