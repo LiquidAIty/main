@@ -77,6 +77,12 @@ export function createTradingRouter(deps: Dependencies = {
         body: JSON.stringify({ ...req.body, projectId: scope.projectId }),
       }, forecastTransport));
     } catch (error) {
+      if (error instanceof PythonRailsHttpError) {
+        const detail = error.responseDetail;
+        if (detail && typeof detail === 'object' && 'status' in detail && detail.status === 'ERROR') {
+          return res.status(error.status).json(detail);
+        }
+      }
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
         .json({ error: error instanceof Error ? error.message : 'portfolio_risk_failed' });
     }

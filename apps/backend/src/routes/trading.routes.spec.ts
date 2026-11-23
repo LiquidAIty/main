@@ -12,7 +12,7 @@ vi.mock('./projectAccess', () => ({
 }));
 
 import { createTradingRouter } from './trading.routes';
-import { requestPythonRailsJson } from '../services/pythonRailsClient';
+import { PythonRailsHttpError, requestPythonRailsJson } from '../services/pythonRailsClient';
 import { requireOwnedProject } from './projectAccess';
 
 const closers: Array<() => Promise<void>> = [];
@@ -44,6 +44,20 @@ async function serve(
 }
 
 describe('authenticated Trading presentation transport', () => {
+  it('preserves the exact Quant risk diagnostic for presentation', async () => {
+    const diagnostic = { status: 'ERROR', operation: 'portfolio.risk_distribution',
+      reference: { proposalIds: ['signed-contribution'] }, reason: 'portfolio_risk_proposal_reference_unresolved',
+      correctiveAction: 'Supply the signed pair.' };
+    const requestRails = vi.fn<typeof requestPythonRailsJson>().mockRejectedValueOnce(new PythonRailsHttpError(400,
+      diagnostic.reason, diagnostic));
+    const { base } = await serve(requestRails);
+    vi.mocked(requireOwnedProject).mockResolvedValueOnce({ projectId: 'owned', ownerUserId: 'owner-one' });
+    const response = await fetch(base + '/portfolio/risk', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ projectId: 'owned', deckId: 'deck', cardId: 'quant', portfolioCardId: 'trader',
+        proposalIds: ['signed-contribution'] }) });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual(diagnostic);
+  });
   it('forwards fixed-profile evaluation on the existing authenticated route with a bounded timeout', async () => {
     const { base, requestRails } = await serve();
     const payload = { projectId: 'project-1', deckId: 'deck_builder', cardId: 'trader', symbol: 'RDW', timeframe: '1Day' };

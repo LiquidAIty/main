@@ -173,7 +173,7 @@ def evaluate_held_rsi(position, bars, count):
         return {**result, 'status':'cutoff_unavailable'}
     strategy = StrategyRules.model_validate(TEMPLATES['rsi_mean_reversion']['template'])
     (exit_matched,), indicators = evaluate((strategy.exit,), bars, 3.0)
-    return {**result, 'status':'available', 'action':'SELL' if exit_matched else 'IGNORE',
+    return {**result, 'status':'available', 'action':'SELL' if exit_matched else None,
             'indicators':indicators, 'brokerOrdersSubmitted':False}
 
 
@@ -215,22 +215,18 @@ def paper_rsi_decision(cursor, project, deck, symbol, run_id, *, held=False, add
     volatility_unit = true_range_average(bars, settings.atrLength) if rules.pyramid and len(bars) > settings.atrLength else None
     if held:
         matched = context.compare_count(rule) if rules.positionCount else None
-        action = 'SELL' if ordinary or matched is True else 'IGNORE'
-        if action == 'IGNORE' and rules.pyramid and add_basis and context.entry()[0]:
+        action = 'SELL' if ordinary or matched is True else None
+        if action is None and rules.pyramid and add_basis and context.entry()[0]:
             last_price, units, entry_volatility = add_basis
             if (entry_volatility and units < settings.maxUnits
                     and bars[-1]['close'] - last_price >= settings.addN * entry_volatility):
                 action = 'PYRAMID'
     else:
         matched, missing = context.entry()
-        if ordinary and matched:
-            action = 'BUY'
-        elif (missing or count['admittedVotes'] < entry_rule.minimumAdmitted
-              or count['qualifiedVotes'] < entry_rule.minimumQualified) and not matched:
-            action = 'IGNORE'
+        action = 'BUY' if ordinary and matched else None
+        if (missing or count['admittedVotes'] < entry_rule.minimumAdmitted
+                or count['qualifiedVotes'] < entry_rule.minimumQualified) and not matched:
             diagnostic = 'qualified_count_unavailable'
-        else:
-            action = 'IGNORE'
     return {'workbenchRunId': run_id, 'symbol': symbol, 'timeframe': '1Day', 'horizon': config['horizon'],
             'cutoff': cutoff, 'action': action, 'ordinaryConditionMet': ordinary, 'countConditionMet': matched,
             'signedCount': count['signedCount'], 'reason': count.get('reason'), 'diagnostic': diagnostic,
@@ -375,7 +371,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace):
             row.update(signal=signal,units=self.units,indicators=readings)
             position=self.get_position(symbol)
             held=float(position.quantity) if position else 0
-            row['action']='IGNORE'
+            row['action']=None
             row['stop']=float(self.stop_order.stop_price) if held and self.stop_order and self.stop_order.is_active() else None
             row['positionDirection']='long' if held>0 else 'short' if held<0 else 'flat'
             count_context = None

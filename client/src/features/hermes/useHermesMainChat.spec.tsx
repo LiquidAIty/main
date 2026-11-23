@@ -413,12 +413,15 @@ describe('Hermes Main chat binding', () => {
     expect(reopened.result.current.messages.map(message => message.text)).toEqual([literal]);
   });
 
-  it('does not paint persisted assistant silence markers as replies or erase human/quoted text', async () => {
+  it('keeps Hermes protocol markers out of replies while preserving human and quoted text', async () => {
     const rows = [
       { role: 'user', text: '[SILENT]' },
       { role: 'assistant', text: 'The token [SILENT] suppresses delivery.' },
       { role: 'assistant', text: '[SILENT]', row_id: 1545 },
       { role: 'assistant', text: 'NO_REPLY' },
+      { role: 'user', text: '(empty)' },
+      { role: 'assistant', text: '(empty)', row_id: 1546 },
+      { role: 'assistant', text: 'The literal marker is (empty).' },
     ];
     host.request.mockImplementation(async (method: string) => {
       if (method === 'session.list') return { sessions: [{ id: 'existing' }] };
@@ -428,7 +431,7 @@ describe('Hermes Main chat binding', () => {
     });
     const { result } = renderHook(() => useHermesMainChat('trading-project'));
     await waitFor(() => expect(result.current.historyLoading).toBe(false));
-    const expected = ['[SILENT]', 'The token [SILENT] suppresses delivery.'];
+    const expected = ['[SILENT]', 'The token [SILENT] suppresses delivery.', '(empty)', 'The literal marker is (empty).'];
     expect(result.current.messages.map(message => message.text)).toEqual(expected);
     await act(async () => {
       host.handlers.get('message.start')!({ session_id: 'existing', payload: {} });
@@ -436,7 +439,19 @@ describe('Hermes Main chat binding', () => {
     });
     expect(result.current.messages.map(message => message.text)).toEqual(expected);
     expect(result.current.busy).toBe(false);
-    expect(rows).toHaveLength(4);
+    expect(result.current.error).toBeNull();
+    await act(async () => {
+      host.handlers.get('message.start')!({ session_id: 'existing', payload: {} });
+      host.handlers.get('message.delta')!({ session_id: 'existing', payload: { text: '(empty)' } });
+    });
+    expect(result.current.messages.map(message => message.text)).toEqual(expected);
+    await act(async () => {
+      host.handlers.get('message.complete')!({ session_id: 'existing', payload: { text: '(empty)', status: 'complete' } });
+    });
+    expect(result.current.messages.map(message => message.text)).toEqual(expected);
+    expect(result.current.busy).toBe(false);
+    expect(result.current.error).toBe('Hermes finished the turn without a visible reply.');
+    expect(rows).toHaveLength(7);
     expect(host.request.mock.calls.every(([method]) => ['session.list', 'session.resume', 'session.history'].includes(method))).toBe(true);
   });
 

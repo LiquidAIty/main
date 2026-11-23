@@ -40,13 +40,14 @@ def risk_proposals(projectId: str, deckId: str, cardId: str):
 
 
 @router.post("/trading/portfolio/risk")
-def risk_distribution(payload: PortfolioRiskRequest):
-    from app.python_models.trading_portfolio_risk import portfolio_risk
-    try:
-        return portfolio_risk(payload.projectId, payload.deckId, payload.cardId,
-                              payload.portfolioCardId, payload.proposalIds)
-    except TradingBoundaryError as error:
-        raise HTTPException(status_code=400, detail=str(error)) from error
+async def risk_distribution(payload: PortfolioRiskRequest):
+    from app.python_models.trading_tool_operations import portfolio_risk_tool
+
+    result = await portfolio_risk_tool(payload.portfolioCardId, payload.proposalIds,
+        projectId=payload.projectId, deckId=payload.deckId, _callerCardId=payload.cardId)
+    if result.get("status") == "ERROR":
+        raise HTTPException(status_code=400, detail=result)
+    return result
 
 
 class ForecastRequest(BaseModel):

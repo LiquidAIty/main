@@ -199,37 +199,42 @@ def _qualify_jev_questions(forecasts, available_at):
             'interpretation': directional_adapter(COMPONENTS[sample['component']]),
             'sourceForecastIds': [row['forecastId'] for row in rated],
         }
-        if len(rated) < 12:
-            report['reason'] = 'At least 12 independent forecast windows with a pre-origin baseline are required.'
+        if not rated:
+            report['reason'] = 'No independent forecast window has both a completed outcome and a pre-origin baseline.'
             reports.append(report)
             continue
-        fit_size = max(4, len(rated) // 3)
+        fit_size = max(4, len(rated) // 3) if len(rated) >= 12 else 0
         fit, held = rated[:fit_size], rated[fit_size:]
-        report.update(fitCases=len(fit), heldOutCases=len(held), latestLabelAt=held[-1]['targetEnd'])
-        if len({row['actual'] for row in held}) < 2:
-            report['reason'] = 'Held-out outcomes contain fewer than two classes.'
+        report.update(fitCases=len(fit), latestLabelAt=held[-1]['targetEnd'])
+        if fit:
+            report['heldOutCases'] = len(held)
+        has_probabilities = all(row['probabilities'] is not None for row in rated)
+        if not has_probabilities and len({row['actual'] for row in held}) < 2:
+            report['reason'] = 'Balanced accuracy needs observations in more than one outcome class.'
             reports.append(report)
             continue
         report['confusion'] = [[sum(row['actual'] == i and row['prediction'] == j for row in held)
                                 for j in range(len(classes))] for i in range(len(classes))]
-        if all(row['probabilities'] is not None for row in rated):
+        if has_probabilities:
             def brier(rows, weight):
                 return sum(sum((weight * row['probabilities'][label] + (1 - weight) * row['baseline'][i]
                                 - int(row['actual'] == i)) ** 2 for i, label in enumerate(classes))
                            for row in rows) / len(rows)
 
-            weight = min((i / 20 for i in range(21)), key=lambda w: brier(fit, w))
+            weight = min((i / 20 for i in range(21)), key=lambda w: brier(fit, w)) if fit else 1
             score, baseline = brier(held, weight), brier(held, 0)
             skill = baseline - score
-            report.update(metric='Held-out Brier loss', calibrationWeight=weight, rawScore=brier(held, 1))
+            report.update(metric='Held-out Brier loss' if fit else 'Observed Brier loss', rawScore=brier(held, 1))
+            if fit:
+                report['calibrationWeight'] = weight
         else:
             classified = [{**row, 'baseline': int(np.argmax(row['baseline']))} for row in held]
             score, baseline, diagnostics = _metrics(PRIMITIVE_TESTS['DIRECTION'], classified)
             skill = score - baseline
-            report.update(metric='Held-out balanced accuracy', **diagnostics)
+            report.update(metric='Held-out balanced accuracy' if fit else 'Observed balanced accuracy', **diagnostics)
         report.update(score=float(score), baselineScore=float(baseline), skill=float(skill),
                       status='PASS' if skill > 1e-12 else 'FAIL',
-                      reason=None if skill > 1e-12 else 'Held-out skill did not beat the baseline.')
+                      reason=None if skill > 1e-12 else 'The measured score did not beat the baseline.')
         reports.append(report)
     return reports
 
@@ -288,8 +293,6 @@ def qualify_workbench_forecasts(forecasts, setup, available_at):
             cases = non_overlapping_cases(cases)
         rated = outcome_baseline(cases, 'thresholdDirection', archive, (-1, 0, 1))
         report = qualify_primitive('DIRECTION', rated, len(group))
-        if spec.method == 'jev' and len(rated) < 12:
-            report.update(status='INSUFFICIENT_DATA', reason='At least 12 independent matched windows are required.')
         reports.append(dict(report, component=component, symbol=symbol, timeframe=timeframe, horizon=horizon,
                      marketData=market, modelRecipe=recipe, interpretation=adapter, fixedLogReturnBand=setup.fixedLogReturnBand,
                      availableAt=available_at, latestLabelAt=max((r['targetEnd'] for r in rated), key=_timestamp, default=None),

@@ -66,6 +66,7 @@ export type HermesChatRequest = {
 
 type VoicePhase = 'idle' | 'requesting' | 'listening' | 'processing' | 'speaking' | 'error';
 export const HERMES_MAIN_SESSION_TITLE = 'Bot Chat';
+const EMPTY_REPLY_ERROR = 'Hermes finished the turn without a visible reply.';
 // Hermes Bot Mode persists an inbound teammate delivery as a user-role
 // internal_notification so the recipient model can answer it. The exact
 // transport prefix is the same contract Hermes Desktop renders as an
@@ -88,6 +89,10 @@ function text(value: unknown): string {
 function isSilentReply(value: string): boolean {
   return ['[SILENT]', 'SILENT', 'NO_REPLY', 'NO REPLY', '[静默]', '静默', '[沉默]', '沉默']
     .includes(value.trim().toUpperCase().replace(/\s+/g, ' '));
+}
+
+function isEmptyReply(value: string): boolean {
+  return value.trim() === '(empty)';
 }
 
 function transcriptMessage(row: TranscriptMessage, ownerName: string): HermesChatMessage | null {
@@ -113,7 +118,7 @@ function transcriptMessage(row: TranscriptMessage, ownerName: string): HermesCha
   }
   const role = botAuthored ? 'assistant' : text(row.role).trim().toLowerCase();
   if (role !== 'user' && role !== 'assistant') return null;
-  if (role === 'assistant' && isSilentReply(body)) return null;
+  if (role === 'assistant' && (isSilentReply(body) || isEmptyReply(body))) return null;
   return {
     role,
     text: body,
@@ -322,7 +327,7 @@ export default function useHermesMainChat(
   }, [removePendingRequest]);
 
   const appendAssistantDelta = useCallback((value: string) => {
-    if (!value) return;
+    if (!value || isEmptyReply(value)) return;
     setMessages((current) => {
       const index = streamingIndexRef.current;
       if (index != null && current[index]?.role === 'assistant') {
@@ -490,11 +495,13 @@ export default function useHermesMainChat(
           deltaCursorRef.current = { turnId: '', segment: -1, offset: 0 };
           setBusy(false);
           if (failed) setError(text(event.payload?.error || event.payload?.warning || 'Hermes turn did not complete.'));
-          else setError(current => current === 'stale_generation' ? null : current);
+          else setError(current => current === 'stale_generation' || current === EMPTY_REPLY_ERROR ? null : current);
           void refreshHistory().catch(() => undefined);
           return;
         }
-        const finalText = text(event.payload?.text);
+        const returnedText = text(event.payload?.text);
+        const emptyReply = isEmptyReply(returnedText);
+        const finalText = emptyReply ? '' : returnedText;
         setMessages((current) => {
           const index = streamingIndexRef.current;
           if (!failed && isSilentReply(finalText)) {
@@ -503,11 +510,14 @@ export default function useHermesMainChat(
               : current;
           }
           if (index != null && current[index]?.role === 'assistant') {
+            if (emptyReply && isEmptyReply(current[index].text)) {
+              return current.filter((_, rowIndex) => rowIndex !== index);
+            }
             const next = [...current];
             next[index] = {
               ...next[index],
               text: finalText || next[index].text,
-              status: failed ? 'error' : 'complete',
+              status: failed || emptyReply ? 'error' : 'complete',
             };
             return next;
           }
@@ -519,8 +529,12 @@ export default function useHermesMainChat(
         streamingIndexRef.current = null;
         deltaCursorRef.current = { turnId: '', segment: -1, offset: 0 };
         setBusy(false);
-        if (failed) setError(text(event.payload?.error || event.payload?.warning || 'Hermes turn did not complete.'));
-        else setError(current => current === 'stale_generation' ? null : current);
+        if (failed || emptyReply) {
+          setError(text(event.payload?.error || event.payload?.warning
+            || (emptyReply ? EMPTY_REPLY_ERROR : 'Hermes turn did not complete.')));
+        } else {
+          setError(current => current === 'stale_generation' || current === EMPTY_REPLY_ERROR ? null : current);
+        }
         void refreshHistory().catch((cause) => {
           if (!disposed && generationRef.current === generation) {
             setError(cause instanceof Error ? cause.message : String(cause));
@@ -651,7 +665,9 @@ export default function useHermesMainChat(
           if (receipt.status === 'terminal' && receipt.outcome === 'completed') {
             setError((message) => message === 'A direct message is still in progress.' ? null : clearDisconnect(message));
             const finalText = text(objectRecord(receipt.result).final_response);
-            if (finalText.trim() && !isSilentReply(finalText)) {
+            if (isEmptyReply(finalText)) {
+              setError(target.title + ': ' + EMPTY_REPLY_ERROR);
+            } else if (finalText.trim() && !isSilentReply(finalText)) {
               setDirectExchanges((view) => view.map((exchange) => exchange.submissionId === submissionId
                 ? { ...exchange, reply: { role: 'assistant', text: finalText, speaker: target.title, status: 'complete' } }
                 : exchange));

@@ -5,12 +5,15 @@
 from __future__ import annotations
 
 import asyncio
+from hashlib import sha256
 from typing import Any
+
+import psycopg
 
 from app.application_tool_error import ApplicationToolError
 from app.python_models.operation_definition import OperationDefinition
-from app.python_models.trading_contract import TradingBoundaryError
-from app.python_models.trading_forecast import forecast_market_bars
+from app.python_models.trading_contract import TradingBoundaryError, quant_diagnostic
+from app.python_models.trading_forecast import TradingForecastError, forecast_market_bars
 from app.python_models.trading_backtest import CARD_BACKTEST_BOTS, trading_list_bots, trading_backtest, trading_get_backtest
 from app.python_models import trading_evidence
 from app.python_models.trading_run import RunProposal, SelectionTerms
@@ -24,8 +27,29 @@ async def _evidence_call(function, arguments):
         raise ApplicationToolError(str(error)) from None
 
 
+def _signed_reference(primary, alternative):
+    return {field: sha256(token.encode()).hexdigest() for field, token in
+            (("primaryTokenSha256", primary), ("alternativeTokenSha256", alternative)) if isinstance(token, str)}
+
+
+def _pair_reference(reference, pair):
+    if pair:
+        reference.update(workflowId=pair[0]["runId"], contributionIds=[p["contributionId"] for p in pair])
+
+
+_ENTRY_PRICES_SCHEMA = {"type": "object", "maxProperties": 2,
+                        "additionalProperties": {"type": "number", "exclusiveMinimum": 0, "maximum": 1e9},
+                        "description": "Documented conditional equity entry limits keyed by exact contribution IDs."}
+
+
 async def trading_forecast_tool(**arguments):
-    result = await forecast_market_bars(**arguments)
+    try:
+        result = await forecast_market_bars(**arguments)
+    except (TradingBoundaryError, TradingForecastError, ApplicationToolError, OSError, psycopg.Error) as error:
+        reference = {key: arguments[key] for key in ("component", "symbol", "timeframe", "horizon", "end", "workbenchRunId")
+                     if key in arguments}
+        return quant_diagnostic("forecast_market_bars", error, reference,
+                                "Check the model and completed bars for this scope, then retry the forecast.")
     if result.get("kind") == "stock_discovery":
         eligible = set(result.get("fundamentalCandidates", ()))
         fields = ("symbol", "return20", "relative20", "relative5", "relativeVolume", "averageDollarVolume")
@@ -55,22 +79,39 @@ async def trading_prepare_proposal_tool(proposal, primaryToken=None, *, projectI
 async def trading_prepare_selection_tool(primaryToken, alternativeToken, selection,
                                           *, projectId, deckId, _callerCardId, _sourceExecution):
     from app.python_models.trading_run import prepare_selection
-    return await _evidence_call(prepare_selection, dict(project=projectId, deck=deckId, card=_callerCardId,
-        execution=_sourceExecution, primary=primaryToken, alternative=alternativeToken, selection=selection))
+    try:
+        return await asyncio.to_thread(prepare_selection, project=projectId, deck=deckId, card=_callerCardId,
+            execution=_sourceExecution, primary=primaryToken, alternative=alternativeToken, selection=selection)
+    except (TradingBoundaryError, ApplicationToolError, OSError, psycopg.Error) as error:
+        fields = ("choice", "quantity", "allocationUsd", "referencePrice", "workbenchRunId", "countContext")
+        reference = {**_signed_reference(primaryToken, alternativeToken),
+                     "selection": {key: selection[key] for key in fields if key in selection}}
+        return quant_diagnostic("trading.prepare_selection", error, reference,
+                                "Verify the signed pair, referenced evidence and selection terms before retrying.")
 
 
 async def trading_read_evidence_tool(proposalId=None, decisionId=None, assessmentId=None, jobId=None, forecastId=None,
                                      candidateId=None, underlying=None,
                                      assetClass=None, limit=50, offset=0, forecastView='full', workbenchRunId=None, countContext=None,
-                                     quoteSnapshot=None, closedTradeId=None, eventMarket=None, candidateBookId=None, proposalToken=None,
+                                     quoteSnapshot=None, closedTradeId=None, eventMarket=None, candidateBookId=None,
+                                     latestCandidateBook=False,
+                                     proposalToken=None, selectionToken=None,
                                      *, projectId, deckId, _callerCardId):
-    return await _evidence_call(trading_evidence.read_evidence, dict(project_id=projectId, deck_id=deckId,
+    inputs = dict(project_id=projectId, deck_id=deckId,
         card_id=_callerCardId, proposal_id=proposalId, decision_id=decisionId, assessment_id=assessmentId,
         job_id=jobId, forecast_id=forecastId, candidate_id=candidateId,
         underlying=underlying, asset_class=assetClass, limit=limit, offset=offset, forecast_view=forecastView,
         workbench_run_id=workbenchRunId, count_context=countContext, quote_snapshot=quoteSnapshot,
-        closed_trade_id=closedTradeId, event_market=eventMarket, candidate_book_id=candidateBookId, proposal_token=proposalToken,
-        exact_only=True))
+        closed_trade_id=closedTradeId, event_market=eventMarket, candidate_book_id=candidateBookId,
+        latest_candidate_book=latestCandidateBook, proposal_token=proposalToken,
+        selection_token=selectionToken, exact_only=True)
+    if countContext is None:
+        return await _evidence_call(trading_evidence.read_evidence, inputs)
+    try:
+        return await asyncio.to_thread(trading_evidence.read_evidence, **inputs)
+    except (TradingBoundaryError, ApplicationToolError, OSError, psycopg.Error) as error:
+        return quant_diagnostic("trading.read_evidence", error, {"countContext": countContext},
+                                "Use an exact completed cutoff and the saved Count settings, then retry.")
 
 
 async def trading_read_closed_trade_tool(closedTradeId=None, *, projectId, deckId, _callerCardId):
@@ -114,14 +155,24 @@ async def trading_close_execution_tool(executionId, quantity, limitPrice, reques
 
 async def trading_compare_proposals_tool(underlyingPrices, originalId=None, opposingId=None, portfolioCardId=None,
                                          allocationLane=None, alternativeUnderlyingPrices=None, primaryToken=None,
-                                         alternativeToken=None, *, projectId, deckId, _callerCardId):
+                                         alternativeToken=None, proposedEntryPrices=None, *, projectId, deckId, _callerCardId):
     from app.python_models.trading_run import current_pair
-    pair = await _evidence_call(current_pair, dict(project=projectId, deck=deckId, primary=primaryToken,
-                              alternative=alternativeToken)) if primaryToken or alternativeToken else None
-    return await _evidence_call(trading_evidence.compare_scenarios, dict(project_id=projectId, deck_id=deckId,
-        card_id=_callerCardId, original_id=originalId, opposing_id=opposingId, underlying_prices=underlyingPrices,
-        portfolio_card_id=portfolioCardId, allocation_lane=allocationLane, alternative_prices=alternativeUnderlyingPrices,
-        prepared_pair=pair))
+    reference = {"originalId": originalId, "opposingId": opposingId, "underlyingPrices": underlyingPrices,
+                 "alternativeUnderlyingPrices": alternativeUnderlyingPrices, "proposedEntryPrices": proposedEntryPrices,
+                 **_signed_reference(primaryToken, alternativeToken)}
+
+    try:
+        pair = (await asyncio.to_thread(current_pair, projectId, deckId, primaryToken, alternativeToken)
+                if primaryToken is not None or alternativeToken is not None else None)
+        _pair_reference(reference, pair)
+        return await asyncio.to_thread(trading_evidence.compare_scenarios, project_id=projectId, deck_id=deckId, card_id=_callerCardId,
+            original_id=originalId, opposing_id=opposingId, underlying_prices=underlyingPrices,
+            portfolio_card_id=portfolioCardId, allocation_lane=allocationLane, alternative_prices=alternativeUnderlyingPrices,
+            prepared_pair=pair, proposed_entry_prices=proposedEntryPrices)
+
+    except (TradingBoundaryError, ApplicationToolError, OSError, psycopg.Error) as error:
+        return quant_diagnostic("trading.compare_proposals", error, reference,
+                                "Check the proposal references and supply matched scenario prices and documented entry limits.")
 
 
 async def portfolio_optimize_tool(portfolioCardId, symbols, allocationLanes, start, end,
@@ -134,13 +185,22 @@ async def portfolio_optimize_tool(portfolioCardId, symbols, allocationLanes, sta
         maximum_turnover_percent=maximumTurnoverPercent, cost_bps=costBps, idempotency_key=idempotencyKey))
 
 
-async def portfolio_risk_tool(portfolioCardId, proposalIds=None, primaryToken=None, alternativeToken=None, *, projectId, deckId, _callerCardId):
+async def portfolio_risk_tool(portfolioCardId, proposalIds=None, primaryToken=None, alternativeToken=None,
+                              proposedEntryPrices=None, *, projectId, deckId, _callerCardId):
     from app.python_models.trading_portfolio_risk import portfolio_risk
     from app.python_models.trading_run import current_pair
-    pair = await _evidence_call(current_pair, dict(project=projectId, deck=deckId, primary=primaryToken,
-                              alternative=alternativeToken)) if primaryToken or alternativeToken else None
-    return await _evidence_call(portfolio_risk, dict(project=projectId, deck=deckId, card=_callerCardId,
-        portfolio_card=portfolioCardId, proposal_ids=proposalIds or [], prepared_pair=pair))
+    reference = {"portfolioCardId": portfolioCardId, "proposalIds": proposalIds or [],
+                 "proposedEntryPrices": proposedEntryPrices, **_signed_reference(primaryToken, alternativeToken)}
+
+    try:
+        pair = (await asyncio.to_thread(current_pair, projectId, deckId, primaryToken, alternativeToken)
+                if primaryToken is not None or alternativeToken is not None else None)
+        _pair_reference(reference, pair)
+        return await asyncio.to_thread(portfolio_risk, projectId, deckId, _callerCardId, portfolioCardId, proposalIds or [],
+                                       prepared_pair=pair, proposed_entry_prices=proposedEntryPrices)
+    except (TradingBoundaryError, ApplicationToolError, OSError, psycopg.Error) as error:
+        return quant_diagnostic("portfolio.risk_distribution", error, reference,
+                                "Verify the signed pair, broker holdings and shared historical bars, then retry.")
 
 
 def _evidence_definitions():
@@ -158,7 +218,7 @@ def _evidence_definitions():
          "Attest Designer or Hedger terms in the current Hermes run. Hedger passes the primaryToken and chooses another instrument from that same Analyst book. Forward only the token needed by the next Card. No proposal is saved.",
          {"proposal": proposal, "primaryToken": run_token}, ["proposal"]),
         ("prepare_selection", trading_prepare_selection_tool, False,
-         "Quant selects and sizes one of the two current-run proposals. Forward the returned selectionToken to Trader. No trade is saved at this stage.",
+         "Quant selects and sizes one current-run proposal using comparable payoff, downside, portfolio exposure and available strategy and forecast evidence. Use exact raw forecast receipts as direct evidence even when qualified Count has no votes. Missing optional evidence affects uncertainty and sizing. A failed required calculation is ERROR. If the two completed comparisons favor neither entry, return their numerical findings for the next evaluation. Forward the actual selectionToken to Trader. Nothing is saved at this stage.",
          {"primaryToken": run_token, "alternativeToken": run_token, "selection": selection},
          ["primaryToken", "alternativeToken", "selection"]),
         ("read_execution", trading_read_execution_tool, True,
@@ -171,12 +231,15 @@ def _evidence_definitions():
         ("read_evidence", trading_read_evidence_tool, True,
          "Read existing Project/deck evidence by one proposalId, decisionId, jobId, assessmentId, forecastId or workbenchRunId, or search by candidateId/underlying. "
          "Use candidateBookId with limit and offset for Analyst's ranked fundamental picks, cutoff, model, and source references. "
+         "Use latestCandidateBook=true to discover the newest saved Analyst book, including its status. "
          "Use proposalToken for the exact current Designer or Hedger terms from the ongoing workflow. "
+         "Trader can use selectionToken to read the exact signed Quant selection without submitting an order. "
          "An exact receipt ID returns that event. Use a separate explicit lookup for another receipt. "
          "Use quoteSnapshot by itself to open the exact Options picker review code and read its frozen leg quotes and payoff. Do not substitute a market refresh. "
-         "Use closedTradeId for an actual broker-paper closure. Use eventMarket with a marketSlug to independently reopen Predictor's exact public event reference. Use countContext to read qualified Count for a completed cutoff without running a forecast. Producer identity remains intact.",
+         "Use closedTradeId for an actual broker-paper closure. Use eventMarket with a marketSlug to independently reopen Predictor's exact public event reference. Use countContext to read qualified Count for the exact horizon and completed cutoff. If it has no votes, use forecastId with forecastView=full to read the raw forecast result separately. Producer identity remains intact.",
          {"proposalId": uuid, "decisionId": uuid, "assessmentId": uuid, "jobId": uuid, "forecastId": uuid, "workbenchRunId": uuid,
-          "candidateBookId": uuid, "proposalToken": run_token,
+          "candidateBookId": uuid, "latestCandidateBook": {"type": "boolean"},
+          "proposalToken": run_token, "selectionToken": run_token,
           "closedTradeId": uuid,
           "eventMarket": {"type": "object", "properties": event_market, "additionalProperties": False},
           "quoteSnapshot": {"type": "string", "minLength": 1, "maxLength": 6500},
@@ -196,8 +259,9 @@ def _evidence_definitions():
          "Find public Polymarket event markets by query, or read one exact marketSlug. Results are indicative context with resolution rules and sources. Compare to independent evidence. No account, wagering, or order operations.",
          event_market, []),
         ("compare_proposals", trading_compare_proposals_tool, True,
-         "Calculate hypothetical payoff for Designer's primaryToken and Hedger's alternativeToken. Use exact archived IDs only for historical research. For different underlyings supply matched scenario prices for both.",
+         "Calculate conditional payoff for Designer's primaryToken and Hedger's alternativeToken. For older terms without a structured equity limit, supply the documented limit by contribution ID in proposedEntryPrices. For different underlyings supply matched scenario prices for both. Use archived IDs only for historical research. Report required calculation failures as ERROR with their diagnostic.",
          {"originalId": uuid, "opposingId": uuid, "primaryToken": run_token, "alternativeToken": run_token,
+          "proposedEntryPrices": _ENTRY_PRICES_SCHEMA,
           "underlyingPrices": {"type": "array", "minItems": 1, "maxItems": 20,
              "items": {"type": "number", "minimum": 0, "maximum": 1e12}},
           "alternativeUnderlyingPrices": {"type": "array", "minItems": 1, "maxItems": 20,
@@ -269,7 +333,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
         *research_definitions(),
         OperationDefinition(
             canonical_id="trading.execute_selection", title="Submit the current Quant selection in paper",
-            description="Submit a current-run selectionToken from Quant using Trader's limit price. An inactive strategy returns IGNORE. An exact retry reopens the existing broker receipt.",
+            description="Submit a current-run selectionToken from Quant using Trader's limit price and return the broker receipt. An exact retry reopens the existing broker receipt.",
             parameters_schema={"type": "object", "properties": {"selectionToken": {"type": "string", "maxLength": 62000},
                                "limitPrice": {"type": "number", "minimum": -1e8, "maximum": 1e8, "not": {"const": 0}}},
                                "required": ["selectionToken", "limitPrice"], "additionalProperties": False},
@@ -297,15 +361,17 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
         ),
         OperationDefinition(
             canonical_id="portfolio.risk_distribution", title="Compare portfolio risk across shared scenarios",
-            description="Use observed holdings and up to two independently saved proposals. Returns 5-, 10-, and 20-session "
-                        "historical shock distributions, sample counts, downside and assumptions. Excludes pending orders "
-                        "and does not estimate calibrated probabilities or authorize execution.",
+            description="Compare both current-run proposals against one observed portfolio snapshot using the signed pair. "
+                        "For older signed equities supply documented limits by contribution ID in proposedEntryPrices. Use saved IDs "
+                        "for historical research. Returns shared historical shocks, sample counts and downside. Excludes pending orders. "
+                        "Required calculation failures return ERROR diagnostics.",
             parameters_schema={"type": "object", "properties": {
                 "portfolioCardId": {"type": "string", "minLength": 1, "maxLength": 160},
                 "proposalIds": {"type": "array", "maxItems": 2, "uniqueItems": True,
                                 "items": {"type": "string", "format": "uuid"}},
                 "primaryToken": {"type": "string", "maxLength": 62000},
                 "alternativeToken": {"type": "string", "maxLength": 62000},
+                "proposedEntryPrices": _ENTRY_PRICES_SCHEMA,
             }, "required": ["portfolioCardId"], "additionalProperties": False},
             output_schema={"type": "object"}, handler=portfolio_risk_tool,
             available=True, publishers=internal, access="read", namespace="portfolio",

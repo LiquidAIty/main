@@ -235,7 +235,7 @@ export async function listSavedCardsForProject(
   const { rows } = await pool.query(
     `WITH candidates AS (
        SELECT source_card.card_id, source_card.current_revision_id,
-              revision.title, revision.subtitle, revision.runtime_profile,
+              revision.title, revision.subtitle, revision.runtime_profile, revision.enabled,
               row_number() OVER (
                 PARTITION BY revision.runtime_profile
                 ORDER BY revision.created_at DESC,
@@ -252,7 +252,7 @@ export async function listSavedCardsForProject(
      SELECT candidate.card_id, candidate.current_revision_id::text,
             candidate.title, candidate.subtitle, candidate.runtime_profile
      FROM candidates AS candidate
-     WHERE candidate.rank=1
+     WHERE candidate.rank=1 AND candidate.enabled
        AND NOT EXISTS (
          SELECT 1
          FROM ag_catalog.deck_card_memberships AS attached
@@ -304,7 +304,7 @@ export async function attachSavedCardToProject(
          ON source_project.id=source_card.project_id
        WHERE revision.revision_id=$1 AND revision.card_id=$2
          AND source_project.owner_user_id=$3
-          AND revision.runtime_kind=$4
+         AND revision.runtime_kind=$4 AND revision.enabled
          AND NULLIF(BTRIM(revision.runtime_profile), '') IS NOT NULL
        LIMIT 1`,
       [input.cardRevisionId, input.cardId, ownerUserId, 'hermes'],

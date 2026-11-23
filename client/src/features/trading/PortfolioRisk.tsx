@@ -13,6 +13,13 @@ type Risk = { model: string; dataCutoff: string; firstSession: string; portfolio
   sources: { symbol: string; source: string; feed: string; retrievedAt: string }[];
   horizons: Slice[]; assumptions: string[]; probabilityCalibrated: boolean };
 type Scope = { projectId: string; deckId: string; cardId: string; portfolioCardId: string };
+type RiskDiagnostic = { operation: string; reference: Record<string, unknown>; reason: string; correctiveAction: string };
+
+class RiskRequestError extends Error {
+  constructor(readonly diagnostic: RiskDiagnostic) {
+    super(diagnostic.reason);
+  }
+}
 
 const COLORS = ['#c7d1d5', '#78cec2', '#e1b773', '#a4a6e0'];
 const usd = (value?: number) => value == null ? '—' : new Intl.NumberFormat('en-US', {
@@ -23,6 +30,10 @@ const percent = (value?: number) => value == null ? '—' : (value * 100).toFixe
 async function read<T>(path: string, init: RequestInit): Promise<T> {
   const response = await applicationFetch('/api/trading/portfolio/' + path, { ...init, credentials: 'include' });
   const data = await response.json();
+  if (data?.status === 'ERROR' && typeof data.operation === 'string' && typeof data.reason === 'string'
+    && typeof data.correctiveAction === 'string' && data.reference && typeof data.reference === 'object') {
+    throw new RiskRequestError(data);
+  }
   if (!response.ok) throw new Error(data.detail || data.error || 'Risk data unavailable.');
   return data;
 }
@@ -97,7 +108,7 @@ export default function PortfolioRisk({ projectId, deckId, cardId, portfolioCard
   const [loadingProposals, setLoadingProposals] = useState(true);
   const [horizon, setHorizon] = useState(5);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<RiskDiagnostic>();
   const running = useRef<AbortController | null>(null);
   useEffect(() => {
     const signal = new AbortController();
@@ -108,7 +119,10 @@ export default function PortfolioRisk({ projectId, deckId, cardId, portfolioCard
         setPrimary(value.proposals.find(row => /^designer$/i.test(row.author))?.proposalId || '');
         setAlternative(value.proposals.find(row => /^hedger$/i.test(row.author))?.proposalId || '');
       })
-      .catch(error => { if (!signal.signal.aborted) setError(error.message); })
+      .catch(error => { if (!signal.signal.aborted) setError({
+        operation: 'Load portfolio risk proposals', reference: { projectId, deckId, cardId },
+        reason: error.message, correctiveAction: 'Check access to the saved Quant Card and reload this view.',
+      }); })
       .finally(() => { if (!signal.signal.aborted) setLoadingProposals(false); });
     return () => { signal.abort(); running.current?.abort(); };
   }, [projectId, deckId, cardId]);
@@ -117,16 +131,21 @@ export default function PortfolioRisk({ projectId, deckId, cardId, portfolioCard
     const request = new AbortController();
     running.current = request;
     setBusy(true);
-    setError('');
+    setError(undefined);
     setResult(undefined);
+    const proposalIds = [primary, alternative].filter(Boolean);
     try {
       const data = await read<Risk>('risk', { method: 'POST', signal: request.signal,
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-          projectId, deckId, cardId, portfolioCardId, proposalIds: [primary, alternative].filter(Boolean),
+          projectId, deckId, cardId, portfolioCardId, proposalIds,
         }) });
       if (!request.signal.aborted) setResult(data);
     } catch (error) {
-      if (!request.signal.aborted) setError(error instanceof Error ? error.message : 'Risk data unavailable.');
+      if (!request.signal.aborted) setError(error instanceof RiskRequestError ? error.diagnostic : {
+        operation: 'portfolio.risk_distribution', reference: { portfolioCardId, proposalIds },
+        reason: error instanceof Error ? error.message : 'Risk data unavailable.',
+        correctiveAction: 'Check the Portfolio connection and selected proposals, then retry.',
+      });
     } finally {
       if (!request.signal.aborted) setBusy(false);
     }
@@ -151,7 +170,13 @@ export default function PortfolioRisk({ projectId, deckId, cardId, portfolioCard
       </select></label>
       <button type="submit" disabled={busy || loadingProposals}>{busy ? 'Comparing…' : 'Compare risk'}</button>
     </form>
-    {error && <p role="alert">{error}</p>}
+    {error && <div role="alert">
+      <p><strong>ERROR</strong> · {error.operation}</p>
+      <p>{error.reason}</p>
+      <p>{error.correctiveAction}</p>
+      <small>{Object.entries(error.reference).filter(([, value]) => value != null).map(([key, value]) =>
+        `${key} ${typeof value === 'string' ? value : JSON.stringify(value)}`).join(' · ')}</small>
+    </div>}
     {slice && result && <>
       <div role="group" aria-label="Scenario horizon" className="portfolio-exposure-controls">
         {result.horizons.map(row => <button key={row.sessions} type="button"

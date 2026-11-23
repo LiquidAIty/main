@@ -520,7 +520,7 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
             receipt = _receipt(existing)
             if action == "open" and receipt["status"] != "rejected":
                 receipt = _retain_execution(cursor, project, deck, card, current_selection, source_execution,
-                                            receipt, settings, entry_count=None)
+                                            receipt, settings)
                 connection.commit()
             return receipt | ({"submission": "reopened_existing"} if action == "open" else {})
         notional = ticket.limit * quantity
@@ -550,14 +550,6 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
                 raise TradingBoundaryError("paper_pyramid_plan_budget_exceeded")
             quant_selection = {**quant_selection,
                 "maximumLossUsd": quant_selection["maximumLossUsd"] * float((held + quantity) / quantity)}
-        entry_count = None
-        if action == "open" and draft.get("paperBotRunId"):
-            from app.python_models.workbench_bots import paper_rsi_decision
-            if side != "buy":
-                raise TradingBoundaryError("paper_rsi_requires_long_equity_entry")
-            entry_count = paper_rsi_decision(cursor, project, deck, draft["symbol"], draft["paperBotRunId"])
-            if entry_count["action"] != "BUY":
-                return {"strategyAction": "IGNORE", "strategyReading": entry_count}
         if quant_selection is not None:
             from app.python_models.alpaca_market_data import AlpacaInstrumentRef, get_market_snapshot
             from app.python_models.portfolio_policy import normalize_allocation_policy, policy_hash
@@ -616,7 +608,7 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
         receipt = _send(observer, ticket, client_id, review)
         if action == "open" and current_selection and receipt["status"] != "rejected":
             receipt = _retain_execution(cursor, project, deck, card, current_selection, source_execution,
-                                        receipt, settings, entry_count=entry_count)
+                                        receipt, settings)
             connection.commit()
         elif action in {"close", "pyramid"} and receipt["status"] != "rejected":
             events = [{"kind": "broker_order_acknowledged", "action": action, "order": receipt}]
@@ -646,23 +638,21 @@ def execute_quant_selection(project, deck, card, selection_token, execution, *, 
         "open", selection["quantity"], str(limit_price), selection["attemptId"],
         side=selection["side"] if selection["assetClass"] == "equity" else None,
         source_execution=source_execution, current_selection=selection)
-    result = {"runId": selection["runId"], "attemptId": selection["attemptId"]}
-    if receipt.get("strategyAction") == "IGNORE":
-        return {**result, **receipt, "brokerOrder": None}
-    return {**result, "strategyAction": selection["side"].upper(), "brokerOrder": receipt}
+    return {"runId": selection["runId"], "attemptId": selection["attemptId"],
+            "strategyAction": selection["side"].upper(), "brokerOrder": receipt}
 
 
-def _retain_execution(cursor, project, deck, card, selection, source, receipt, settings, *, entry_count):
+def _retain_execution(cursor, project, deck, card, selection, source, receipt, settings):
     from app.python_models.portfolio_policy import normalize_allocation_policy, policy_hash
     from app.python_models.trading_run import retain_workflow
 
     retain_workflow(cursor, project, deck, selection)
     execution_id = _retain_paper_run(cursor, project, deck, card, selection["underlying"], {
         "entry": receipt, "executedPlan": selection, "executionSource": source,
-        "entryCount": entry_count, "staleDataSeconds": settings["staleDataSeconds"],
+        "entryCount": selection.get("count"), "staleDataSeconds": settings["staleDataSeconds"],
         "policyHash": policy_hash(normalize_allocation_policy(settings.get("allocationPolicy"))),
     })
-    return {**receipt, "executionId": execution_id, "paperRsiAuthorized": entry_count is not None}
+    return {**receipt, "executionId": execution_id, "paperRsiAuthorized": bool(selection.get("workbenchRunId"))}
 
 
 def _realized_before_fees(entries, closes, review):
@@ -786,7 +776,7 @@ def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, ob
                 bot_reading = paper_rsi_decision(cursor, project, deck, terms["symbol"],
                                                 terms["paperBotRunId"], held=held, add_basis=basis)
             except (TradingBoundaryError, ValueError) as error:
-                bot_reading = {"action": "IGNORE", "diagnostic": str(error), "reason": str(error)}
+                bot_reading = {"action": None, "status": "error", "diagnostic": str(error), "reason": str(error)}
             rolling_jev = read_held_jev(cursor, project, deck, card, plan_id, revision, bot_reading,
                                        execution_id=execution_id)
         else:

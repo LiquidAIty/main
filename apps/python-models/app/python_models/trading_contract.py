@@ -10,8 +10,10 @@ import json
 from typing import Any
 from uuid import UUID
 
+import psycopg
 
-TRADE_ACTIONS = ("WAIT", "OPEN", "ADD", "HOLD", "REDUCE", "CLOSE")
+
+TRADE_ACTIONS = ("OPEN", "ADD", "HOLD", "REDUCE", "CLOSE")
 _DIRECTIONS = frozenset({"long", "short"})
 _ORDER_TYPES = frozenset({"market", "limit", "stop", "stop_limit"})
 _REQUIRED_PLAN_FIELDS = frozenset({
@@ -25,6 +27,29 @@ MARKET_TIMEFRAMES = frozenset({"1Min", "5Min", "15Min", "1Hour", "1Day"})
 
 class TradingBoundaryError(ValueError):
     """Typed fail-closed error from the deterministic trading boundary."""
+
+
+class QuantCalculationError(TradingBoundaryError):
+    """Required research inputs could not support the requested calculation."""
+
+    def __init__(self, reason: str, reference: dict[str, Any], corrective_action: str):
+        super().__init__(reason)
+        self.reference = reference
+        self.corrective_action = corrective_action
+
+
+def quant_diagnostic(operation: str, error: Exception, reference: dict[str, Any], corrective_action: str) -> dict:
+    if isinstance(error, QuantCalculationError):
+        reference = {**reference, **error.reference}
+        corrective_action = error.corrective_action
+    if isinstance(error, psycopg.Error):
+        reason = f"{type(error).__name__} (PostgreSQL SQLSTATE {error.sqlstate or 'unavailable'})"
+    elif isinstance(error, OSError):
+        reason = f"{type(error).__name__} (OS error {error.errno or 'unavailable'})"
+    else:
+        reason = str(error)
+    return {"ok": False, "status": "ERROR", "operation": operation, "reference": reference,
+            "error": reason, "reason": reason, "correctiveAction": corrective_action}
 
 
 def utc_now_text() -> str:

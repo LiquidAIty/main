@@ -13,14 +13,14 @@ from psycopg.rows import dict_row
 
 from app.python_models.alpaca_market_data import AlpacaInstrumentRef, get_historical_bars
 from app.python_models.postgres import connect_postgres
-from app.python_models.trading_contract import TradingBoundaryError
+from app.python_models.trading_contract import QuantCalculationError, TradingBoundaryError
 from app.python_models.trading_evidence import identity, require_evidence_card
 from app.python_models.trading_forecast import _bar_windows, _timestamp, _valid_bar
 from app.python_models.trading_jobs import read_portfolio_context
 from app.python_models.trading_option_scenarios import ScenarioLeg, _modeled_option, _units
 from app.python_models.trading_option_quotes import read_option_review
 from app.python_models.trading_portfolio_plans import _exact_plan, _review_for_plan
-from app.python_models.trading_proposals import economics, parse_proposal
+from app.python_models.trading_proposals import analysis_entry_prices, analysis_proposal, economics
 
 
 HORIZONS = (5, 10, 20)
@@ -93,10 +93,10 @@ def _summaries(series):
     return edges.tolist()
 
 
-def _proposal_terms(cursor, project, deck, row):
-    proposal = parse_proposal(row["proposal"])
-    if proposal.market.upper() != "US" or proposal.round_trip_cost is None:
-        raise TradingBoundaryError("A US instrument and explicit round-trip costs are required.")
+def _proposal_terms(cursor, project, deck, row, reference_id, proposed_entry_price, *, current):
+    proposal = analysis_proposal(row["proposal"], reference_id, proposed_entry_price, current=current)
+    if proposal.market.upper() != "US":
+        raise TradingBoundaryError("A US instrument is required.")
     terms = economics(proposal)
     reference = None
     if proposal.asset_class == "option":
@@ -111,14 +111,14 @@ def _proposal_terms(cursor, project, deck, row):
         if not any(leg["contract"] == proposal.instrument_identifier for leg in reference["legs"]):
             raise TradingBoundaryError("The proposal contract was absent from the saved option legs.")
     elif (proposal.asset_class != "equity" or proposal.underlying != proposal.instrument_identifier
-          or terms["status"] != "available_for_analysis" or terms["entry_price"] is None):
-        raise TradingBoundaryError("The equity proposal needs a matching quote and complete costs and borrow terms.")
+          or terms["entry_price"] is None):
+        raise TradingBoundaryError("The equity proposal needs a matching instrument and an entry price.")
     return proposal, terms, reference
 
 
-def _proposal_pnl(loaded, shock, spot, target):
+def _proposal_pnl(loaded, shock, spot, target, *, gross=False):
     proposal, terms, option = loaded
-    cost = proposal.round_trip_cost
+    cost = 0 if gross else (proposal.round_trip_cost if option else terms["cost_assumption"])
     prices = spot * (1 + shock)
     if option:
         expiry = datetime.fromisoformat(option["expiry"]).date()
@@ -139,34 +139,52 @@ def _proposal_pnl(loaded, shock, spot, target):
         return values, sum(leg.premium * abs(_units(leg)) for leg in legs) + cost
     quantity = proposal.quantity * (1 if proposal.side == "long" else -1)
     entry = terms["entry_price"]
+    if terms["entry_price_basis"] == "proposed_limit":
+        prices = entry * (1 + shock)
     return quantity * (prices - entry) - cost, abs(quantity * entry) + cost
 
 
-def portfolio_risk(project, deck, card, portfolio_card, proposal_ids, *, prepared_pair=None):
+def portfolio_risk(project, deck, card, portfolio_card, proposal_ids, *, prepared_pair=None,
+                   proposed_entry_prices=None):
     ids = [identity(value) for value in proposal_ids]
     if len(ids) > 2 or len(set(ids)) != len(ids):
         raise TradingBoundaryError("portfolio_risk_requires_at_most_two_distinct_proposals")
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         _quant_reader(cursor, project, deck, card)
-        rows = {str(row["proposal_id"]): row for row in _proposals(cursor, project, deck, ids)} if ids else {}
         if prepared_pair:
-            rows = {item["kind"]: {"card_id": item["producerCardId"], "proposal": item["terms"],
-                                  "author": "Designer" if item["kind"] == "primary" else "Hedger"}
+            rows = {item["contributionId"]: {"card_id": item["producerCardId"], "proposal": item["terms"],
+                                             "author": "Designer" if item["kind"] == "primary" else "Hedger"}
                     for item in prepared_pair}
+            if ids and set(ids) != set(rows):
+                raise QuantCalculationError("portfolio_risk_proposal_reference_conflict", {"proposalIds": ids},
+                                            "Use the signed pair without proposalIds, or supply the matching contribution IDs.")
             ids = list(rows)
+        else:
+            rows = {str(row["proposal_id"]): row for row in _proposals(cursor, project, deck, ids)} if ids else {}
+        if set(ids) - set(rows):
+            raise QuantCalculationError("portfolio_risk_proposal_reference_unresolved", {"proposalIds": ids},
+                                        "Use primaryToken and alternativeToken for current-run contributions, or select saved proposal IDs.")
         if len(rows) != len(ids) or len({row["card_id"] for row in rows.values()}) != len(ids):
             raise TradingBoundaryError("portfolio_risk_requires_independently_authored_project_proposals")
+        entries = analysis_entry_prices(proposed_entry_prices, ids)
+        current = prepared_pair is not None
         proposals = []
         for key in ids:
             row = rows[key]
             item = {"id": key, "label": f'{row["author"]} · {row["proposal"]["underlying"]}'}
             try:
-                loaded = _proposal_terms(cursor, project, deck, row)
+                loaded = _proposal_terms(cursor, project, deck, row, key, entries.get(key), current=current)
             except TradingBoundaryError as error:
+                if current:
+                    raise
                 proposals.append((item | {"reason": str(error)}, None))
             else:
+                terms = loaded[1]
+                item.update(entryPrice=terms["entry_price"], entryPriceBasis=terms["entry_price_basis"],
+                            entryQuoteObservedAt=terms["entry_quote_observed_at"])
                 proposals.append((item, loaded))
 
+    gross = any(loaded and loaded[1]["cost_assumption"] is None for _, loaded in proposals)
     account = read_portfolio_context(project_id=project, deck_id=deck, card_id=portfolio_card, include_broker_state=True)
     if account["connection"]["status"] != "available" or account["allocation"]["portfolioValueUsd"] is None:
         raise TradingBoundaryError("portfolio_risk_broker_holdings_unavailable")
@@ -198,6 +216,9 @@ def portfolio_risk(project, deck, card, portfolio_card, proposal_ids, *, prepare
             except TradingBoundaryError as error:
                 if symbol in held_symbols:
                     raise
+                if current:
+                    raise QuantCalculationError(str(error), {"symbol": symbol, "cutoff": now.isoformat()},
+                                                "Restore completed historical bars through the shared cutoff and retry.") from error
                 missing[symbol] = str(error)
             else:
                 sources.append(source)
@@ -220,8 +241,11 @@ def portfolio_risk(project, deck, card, portfolio_card, proposal_ids, *, prepare
                 series.append(item | {"reason": missing[symbol]})
                 continue
             try:
-                increment, exposure = _proposal_pnl(loaded, shocks[symbol], frames[symbol][-1], target)
+                increment, exposure = _proposal_pnl(loaded, shocks[symbol], frames[symbol][-1], target, gross=gross)
             except ValueError as error:
+                if current:
+                    raise QuantCalculationError(str(error), {"contributionId": item["id"], "horizonSessions": horizon},
+                                                "Supply pricing assumptions valid for the requested horizon.") from error
                 series.append(item | {"reason": str(error)})
             else:
                 increments.append((increment, exposure))
@@ -235,12 +259,17 @@ def portfolio_risk(project, deck, card, portfolio_card, proposal_ids, *, prepare
     capital = {key: account["allocation"].get(key) for key in
                ("portfolioValueUsd", "availableUnreservedCashUsd", "reservedCapitalUsd", "minimumLiquidReserveUsd", "policy")}
     return {"status": "available", "model": "joint-historical-windows.v1", "probabilityCalibrated": False,
+            "pnlBasis": "gross_before_costs" if gross else "including_supplied_costs",
+            **({"workflowId": prepared_pair[0]["runId"]} if prepared_pair else {}),
             "capital": capital, "positionSymbols": [symbol for symbol, _ in holdings],
             "workingOrderSymbols": sorted({order["symbol"] for order in account.get("workingOrders") or [] if order.get("symbol")}),
             "portfolioObservedAt": account["observedAt"], "dataCutoff": observed[-1][1].isoformat(),
             "firstSession": expected[0].tz_convert(NY).date().isoformat(), "sources": sources, "horizons": slices,
             "assumptions": ["Equal-weight, non-overlapping historical shocks on the same exchange dates.",
-                "Raw IEX bars, fixed saved option IV, stated costs, cash yield zero. Pending orders are excluded.",
+                "Raw IEX bars, fixed saved option IV, cash yield zero. Pending orders are excluded.",
+                "Some costs are unknown. All scenarios are shown before costs." if gross else
+                "Proposal scenarios include supplied costs.",
+                "A proposed limit is a conditional fill assumption; historical shocks are applied from that limit.",
                 "Reference exposure uses gross stock values and gross option premiums, before broker margin.",
                 "Projection at each horizon holds positions and ignores intervening fills or stops."],
             "executionAuthorized": False}

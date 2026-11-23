@@ -10,7 +10,6 @@ export function tradingForecastCard(card: AgentCardInstance | null): AgentCardIn
 }
 
 export const TRADE_ACTIONS = [
-  'WAIT',
   'ENTER',
   'HOLD',
   'REDUCE',
@@ -109,7 +108,7 @@ export type TradeDecision = {
   subject: string;
   producerCardId: string;
   cardRevisionId: string;
-  action: TradeAction;
+  action: TradeAction | null;
   rationale: string;
   confidence: number;
   evidence: Array<Record<string, unknown>>;
@@ -237,7 +236,7 @@ export type TradeJob = {
   symbol: string;
   assetClass: string;
   state: string;
-  action: TradeAction;
+  action: TradeAction | null;
   executionState: string;
   budgetCeilingUsd: number;
   maxLossUsd: number;

@@ -49,6 +49,7 @@ export class PythonRailsHttpError extends Error {
   constructor(
     readonly status: number,
     readonly detail: string,
+    readonly responseDetail?: unknown,
   ) {
     const code = `python_rails_http_${status}`;
     super(detail, { cause: { code, status } });
@@ -112,7 +113,7 @@ export async function requestPythonRailsJson(
         const detail = String(
           (data as any)?.detail || response.statusText || 'python_rails_request_failed',
         ).trim();
-        throw new PythonRailsHttpError(response.status, detail);
+        throw new PythonRailsHttpError(response.status, detail, (data as any)?.detail);
       }
       return data;
     } catch (error: any) {

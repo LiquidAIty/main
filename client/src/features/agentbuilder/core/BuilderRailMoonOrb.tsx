@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { SOLARPUNK_PALETTE } from '../../../components/graph/graphVisualTokens';
-import { NightHemisphereEarth } from './BuilderRailWorldView';
+import { NightHemisphereEarth, worldViewDaylight } from './BuilderRailWorldView';
 
 const SYNODIC_MONTH_DAYS = 29.530588861;
 /** Reference Julian Date of a known new moon (2000-01-06 18:14 UTC ≈ JD 2451550.09765). */
@@ -91,12 +91,13 @@ export function BuilderRailMoonOrb({
     const frameIndex = Math.round(p * PHASE_ART_COUNT) % PHASE_ART_COUNT;
     const day = 1 + frameIndex;
     const asset = `./assets/mooncycler/mooncycler-day-${String(day).padStart(2, '0')}.svg`;
+    const craterFragment = frameIndex !== 0 && worldViewDaylight(worldViewTime) ? '#lunar-craters' : '';
     const earthFraction = 1 - moonIllumination(frameIndex / PHASE_ART_COUNT);
     const landVisibility = Math.min(1, Math.max(0, (earthFraction - .20) / .18));
     // The sphere and rim span about 100 of 128 units. Keep the visible disc at 28 px.
     return <span style={{ position: 'relative', display: 'block', width: 28, height: 28 }}>
       {frameIndex !== PHASE_ART_COUNT / 2 && <NightHemisphereEarth at={worldViewTime} landVisibility={landVisibility} />}
-      <img src={phaseArt[asset]} alt={`${label} (approximate)`} width={28} height={28} draggable={false}
+      <img src={`${phaseArt[asset]}${craterFragment}`} alt={`${label} (approximate)`} width={28} height={28} draggable={false}
         style={{ position: 'absolute', inset: 0, transform: 'scale(1.28)' }} />
     </span>;
   }

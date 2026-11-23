@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SOLARPUNK_PALETTE } from '../../../components/graph/graphVisualTokens';
 import AgentBuilderRail from './AgentBuilderRail';
 import { BuilderRailMoonOrb, synodicPhaseFromDate } from './BuilderRailMoonOrb';
-import { nightHemisphere, worldViewMoonPhase } from './BuilderRailWorldView';
+import { nightHemisphere, worldViewDaylight, worldViewMoonPhase } from './BuilderRailWorldView';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -37,6 +37,7 @@ let container: HTMLDivElement | null = null;
 let mountedRoot: Root | null = null;
 
 afterEach(() => {
+  vi.restoreAllMocks();
   if (mountedRoot) {
     act(() => mountedRoot?.unmount());
     mountedRoot = null;
@@ -210,6 +211,59 @@ describe('AgentBuilderRail product destinations', () => {
     const oppositeView = nightHemisphere(new Date('2026-11-22T20:00:00Z'));
     expect(midnightView.latitude).toBeGreaterThan(0);
     expect((midnightView.longitude - oppositeView.longitude) * 180 / Math.PI).toBeCloseTo(180, 1);
+  });
+
+  it('uses the daylight at each zone’s reference location across hemispheres and seasons', () => {
+    const at = new Date('2026-11-23T12:00:00Z');
+    expect(worldViewDaylight(at, 'America/New_York')).toBe(true);
+    expect(worldViewDaylight(at, 'America/Los_Angeles')).toBe(false);
+    expect(worldViewDaylight(at, 'Africa/Cairo')).toBe(true);
+    expect(worldViewDaylight(at, 'Asia/Tokyo')).toBe(false);
+    expect(worldViewDaylight(at, 'Australia/Sydney')).toBe(false);
+    expect(worldViewDaylight(new Date('2026-06-21T00:00:00Z'), 'Arctic/Longyearbyen')).toBe(true);
+    expect(worldViewDaylight(new Date('2026-12-21T12:00:00Z'), 'Arctic/Longyearbyen')).toBe(false);
+    expect(worldViewDaylight(at, 'UTC')).toBe(false);
+  });
+
+  it.each([
+    { name: 'new Moon', phase: 0, frame: '01', earth: true },
+    { name: 'first quarter', phase: .25, frame: '08', earth: true },
+    { name: 'full Moon', phase: .5, frame: '15', earth: false },
+    { name: 'last quarter', phase: .75, frame: '22', earth: true },
+  ])('only changes crater visibility for $name across local day and night', ({ phase, frame, earth }) => {
+    const options = new Intl.DateTimeFormat().resolvedOptions();
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockReturnValue({ ...options, timeZone: 'America/New_York' });
+    const railAt = (at: Date, workspaceView = 'canvas') => <AgentBuilderRail {...baseProps}
+      workspaceView={workspaceView} visibleRailItems={{ ...baseVisibility, showWorldview: true }}
+      moonOrb={<BuilderRailMoonOrb phase01={phase} worldViewTime={at} />} />;
+    const beforeSunrise = new Date('2026-11-23T11:40:00Z');
+    const afterSunrise = new Date('2026-11-23T12:00:00Z');
+    const afterSunset = new Date('2026-11-23T22:00:00Z');
+    const host = render(railAt(beforeSunrise));
+    const button = host.querySelector('[data-testid="rail-worldview-button"]')!;
+    const image = button.querySelector('img')!;
+    const nightArtwork = image.getAttribute('src');
+    const dayArtwork = phase === 0 ? nightArtwork : `${nightArtwork}#lunar-craters`;
+    const label = image.alt;
+    const earthLayer = button.querySelector('canvas');
+    const nightUrl = new URL(image.src);
+    expect(nightUrl.pathname).toMatch(new RegExp(`mooncycler-day-${frame}(?:-[\\w-]+)?\\.svg$`));
+    expect(nightUrl.hash).toBe('');
+    expect(Boolean(earthLayer)).toBe(earth);
+
+    act(() => mountedRoot?.render(railAt(afterSunrise)));
+    expect(image.getAttribute('src')).toBe(dayArtwork);
+    act(() => mountedRoot?.render(railAt(afterSunrise, 'worldview')));
+    expect(image.getAttribute('src')).toBe(dayArtwork);
+
+    act(() => mountedRoot?.render(railAt(afterSunset, 'worldview')));
+    expect(image.getAttribute('src')).toBe(nightArtwork);
+    act(() => mountedRoot?.render(railAt(afterSunset)));
+    expect(image.getAttribute('src')).toBe(nightArtwork);
+    expect(image.alt).toBe(label);
+    expect(image.width).toBe(28);
+    expect(button.querySelector('canvas')).toBe(earthLayer);
   });
 
   it('shows the Knowledge Triad in the existing combined graph launcher', () => {

@@ -3,7 +3,7 @@
 # Entity: TaskGraphs
 # Relationship: Registers the one categorized Team/Magnetic admission tool while Hermes retains the task ledger, dispatch, workers, and completion.
 # Entity: ThinkGraph
-# Relationship: Observes successful human Main admissions and passes their exact message pairs to the saved ThinkGraph extraction path.
+# Relationship: Passes Main's post_llm_call message pair to independent saved-Card extraction and Engraphis settlement without reading Main's state database.
 # Entity: AgentGraph
 # Relationship: Sends confirmed Hermes delivery and task completions to AgentGraph outside agent execution.
 # Entity: Project Knowledge Graph
@@ -271,36 +271,19 @@ def register(ctx: Any) -> None:
         ),
         emoji="🕸️",
     )
-    if ctx.profile_name != "main":
-        return
-    pending_pairs: dict[str, dict[str, Any]] = {}
-
-    def capture_main_ingress(*, session_id: str = "", turn_id: str = "",
-                             conversation_history: list | None = None, **_: Any) -> None:
-        # At pre_llm_call Hermes has just appended this turn's input, before tool-loop messages.
-        ingress = conversation_history[-1] if conversation_history else None
-        if (not session_id or not turn_id or not isinstance(ingress, dict)
-                or ingress.get("role") != "user" or ingress.get("display_kind")):
+    def on_main_response(*, session_id: str = "", turn_id: str = "",
+                         user_message: Any = "", assistant_response: str = "",
+                         **_: Any) -> None:
+        if ctx.profile_name != "main":
             return
-        metadata = ingress.get("display_metadata") or {}
-        if (not metadata.get("submission_id")
-                or (metadata.get("turn_author") or {}).get("is_bot") is True):
-            return
-        pending_pairs[turn_id] = {"sessionId": session_id}
-
-    def capture_main_response(*, session_id: str = "", turn_id: str = "",
-                              user_message: Any = "", assistant_response: str = "",
-                              **_: Any) -> None:
-        payload = pending_pairs.get(turn_id)
-        if payload is None or payload["sessionId"] != session_id:
-            return
+        # Hermes supplies the clean original prompt and finalized response.
+        # Never select a pair from conversation_history or a database.
         from agent.message_content import flatten_message_text
-
         user_text = flatten_message_text(user_message)
-        if (not user_text.strip() or not isinstance(assistant_response, str)
-                or not assistant_response.strip()):
+        if (not session_id or not turn_id or not user_text.strip()
+                or not isinstance(assistant_response, str) or not assistant_response.strip()):
             return
-        payload.update({
+        payload = {
             "projectId": _project_id(ctx),
             "profile": ctx.profile_name,
             "sessionId": session_id,
@@ -309,14 +292,7 @@ def register(ctx: Any) -> None:
             "assistantResponse": assistant_response,
             "completedAt": datetime.now(timezone.utc).isoformat(
                 timespec="milliseconds").replace("+00:00", "Z"),
-        })
-
-    def settle_main_response(*, session_id: str = "", turn_id: str = "", completed: bool = False,
-                             failed: bool = False, interrupted: bool = False, **_: Any) -> None:
-        payload = pending_pairs.pop(turn_id, None)
-        if (payload is None or payload["sessionId"] != session_id or "userMessage" not in payload
-                or completed is not True or failed or interrupted):
-            return
+        }
         work = asyncio.to_thread(_run_completed_turn, ctx, payload)
         try:
             ctx.spawn_task(work, name=f"liquidaity-thinkgraph:{turn_id}")
@@ -324,6 +300,4 @@ def register(ctx: Any) -> None:
             work.close()
             _LOGGER.exception("ThinkGraph could not schedule Main turn %s", turn_id)
 
-    ctx.register_hook("pre_llm_call", capture_main_ingress)
-    ctx.register_hook("post_llm_call", capture_main_response)
-    ctx.register_hook("on_session_end", settle_main_response)
+    ctx.register_hook("post_llm_call", on_main_response)

@@ -126,8 +126,6 @@ def record_trade_decision(
                     raise TradingBoundaryError("trading_decision_idempotency_conflict")
                 return {"job": _public_job(dict(job)) if job else None,
                         "decision": _public_decision(dict(existing))}
-            if normalized_action == "WAIT":
-                raise TradingBoundaryError("trading_decision_action_invalid")
             for item in evidence:
                 if item.get("backtestId"):
                     try:
@@ -477,7 +475,7 @@ def _public_job(row: dict[str, Any]) -> dict[str, Any]:
         "symbol": str(row.get("symbol") or ""),
         "assetClass": str(row.get("asset_class") or ""),
         "state": str(row.get("state") or ""),
-        "action": str(row.get("current_action") or "IGNORE"),
+        "action": row["current_action"] if row.get("current_action") in TRADE_ACTIONS else None,
         "executionState": str(row.get("execution_state") or ""),
         "budgetCeilingUsd": float(row.get("budget_ceiling_usd") or 0),
         "maxLossUsd": float(row.get("max_loss_usd") or 0),
@@ -499,7 +497,7 @@ def _public_decision(row: dict[str, Any]) -> dict[str, Any]:
         "subject": str(row.get("subject") or ""),
         "producerCardId": str(row.get("card_id") or ""),
         "cardRevisionId": str(row.get("card_revision_id") or ""),
-        "action": str(row.get("action") or ""),
+        "action": row["action"] if row.get("action") in TRADE_ACTIONS else None,
         "rationale": str(row.get("rationale") or ""),
         "confidence": float(row.get("confidence") or 0),
         "evidence": row.get("evidence") or [],

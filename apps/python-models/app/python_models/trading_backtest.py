@@ -25,7 +25,7 @@ from app.application_tool_error import ApplicationToolError
 from app.python_models.alpaca_market_data import AlpacaInstrumentRef, get_historical_bars
 from app.python_models.postgres import connect_postgres
 from app.python_models.trading_jobs import _execution_reference
-from app.python_models.trading_contract import TradingBoundaryError
+from app.python_models.trading_contract import TradingBoundaryError, quant_diagnostic
 from app.python_models.indicator_bot_rules import StrategyRules, TEMPLATES
 
 _RUN_LOCK = Lock()
@@ -363,5 +363,8 @@ async def trading_backtest(*, bot: str, symbols: list[str], start: str, end: str
     try:
         return await asyncio.to_thread(_run_and_retain, projectId, deckId, _callerCardId,
             _sourceExecution, bot, symbols, start, end, capital, fee_bps, slippage_per_share)
-    except TradingBoundaryError as error:
-        raise ApplicationToolError(str(error)) from None
+    except (TradingBoundaryError, ApplicationToolError, OSError, psycopg.Error) as error:
+        reference = {"bot": bot, "symbols": symbols, "start": start, "end": end, "capital": capital,
+                     "fee_bps": fee_bps, "slippage_per_share": slippage_per_share}
+        return quant_diagnostic("trading.backtest", error, reference,
+                                "Check the installed strategy, completed daily bars and simulation inputs, then retry.")

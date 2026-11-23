@@ -10,7 +10,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from app.python_models.trading_contract import TradingBoundaryError
+from app.python_models.trading_contract import QuantCalculationError, TradingBoundaryError
 
 Text = Annotated[str, Field(min_length=1, max_length=4000)]
 Number = Annotated[float, Field(ge=0, le=1e12, allow_inf_nan=False, strict=True)]
@@ -87,6 +87,8 @@ class TradeProposal(Terms):
     horizon_end: datetime
     quantity: Positive
     quote: Quote | None = None
+    proposed_entry_price: Positive | None = Field(default=None, exclude_if=lambda value: value is None,
+        description="Conditional equity entry limit for hypothetical analysis, before any broker quote or fill.")
     round_trip_cost: Number | None = None
     borrow: Borrow | None = None
     option: OptionContract | None = None
@@ -119,6 +121,8 @@ class TradeProposal(Terms):
                 raise ValueError("observation after information cutoff")
         if self.asset_class != "option" and self.option:
             raise ValueError("option terms require option asset class")
+        if self.proposed_entry_price is not None and self.asset_class != "equity":
+            raise ValueError("proposed entry price requires an equity proposal")
         if self.option and self.option.expiration <= self.information_cutoff:
             raise ValueError("option expired before information cutoff")
         if self.asset_class == "option" and not self.quantity.is_integer():
@@ -135,6 +139,29 @@ def parse_proposal(value: dict) -> TradeProposal:
         raise TradingBoundaryError("trading_proposal_invalid:" + ",".join(fields)) from None
 
 
+def analysis_proposal(terms, reference, proposed_entry_price=None, *, current=False):
+    """Use an authored limit or an explicit assumption for a current equity scenario."""
+    proposal = parse_proposal(terms)
+    if proposed_entry_price is not None:
+        if proposal.proposed_entry_price is not None and proposal.proposed_entry_price != proposed_entry_price:
+            raise QuantCalculationError("proposed_entry_conflicts_with_signed_terms", {"contributionId": reference},
+                                        "Use the conditional limit in the signed proposal.")
+        proposal = parse_proposal({**terms, "proposed_entry_price": proposed_entry_price})
+    if current and proposal.asset_class == "equity" and proposal.proposed_entry_price is None and proposal.quote is None:
+        raise QuantCalculationError("current_proposal_entry_price_required", {"contributionId": reference},
+                                    "Supply a documented conditional limit or a dated quote for this reference.")
+    return proposal
+
+
+def analysis_entry_prices(prices, references):
+    if prices is None:
+        return {}
+    if not isinstance(prices, dict) or set(prices) - set(references):
+        raise QuantCalculationError("proposed_entry_reference_mismatch", {"contributionIds": list(references)},
+                                    "Key proposedEntryPrices by the exact proposal or contribution IDs being compared.")
+    return prices
+
+
 def economics(proposal: TradeProposal) -> dict:
     """Expiry payoff, not pre-expiry option pricing or an execution promise."""
     direction = 1 if proposal.side == "long" else -1
@@ -145,7 +172,8 @@ def economics(proposal: TradeProposal) -> dict:
         "status": "available_for_analysis", "missing_terms": [],
         "execution_authorized": False, "quote_verification": "caller_supplied_with_reference",
         "maximum_loss": None, "maximum_gain": None, "breakeven": None,
-        "entry_price": None, "cost_assumption": proposal.round_trip_cost,
+        "entry_price": None, "entry_price_basis": None, "entry_quote_observed_at": None,
+        "cost_assumption": proposal.round_trip_cost,
         "limitations": ["No broker support, executable liquidity or fill has been verified.",
                         "Quoted prices are observations; entry conditions may never be met."],
     }
@@ -155,7 +183,7 @@ def economics(proposal: TradeProposal) -> dict:
     if proposal.asset_class == "option" and not proposal.option:
         result.update(status="unavailable", direction=None, missing_terms=["option_contract_terms"])
         return result
-    if proposal.quote is None:
+    if proposal.quote is None and proposal.proposed_entry_price is None:
         result["missing_terms"].append("quote")
     if proposal.round_trip_cost is None:
         result["missing_terms"].append("round_trip_cost")
@@ -167,9 +195,16 @@ def economics(proposal: TradeProposal) -> dict:
         result["limitations"].append("Borrow may be recalled; margin, dividends and changing borrow fees are not modeled.")
     if result["missing_terms"]:
         result["status"] = "incomplete"
-    if proposal.quote is None:
+    if proposal.proposed_entry_price is not None:
+        price = proposal.proposed_entry_price
+        result.update(entry_price_basis="proposed_limit", quote_verification="unverified_conditional_entry")
+        result["limitations"].append("The proposed limit is a hypothetical entry. Broker terms and fills come from execution.")
+    elif proposal.quote is not None:
+        price = proposal.quote.ask if proposal.side == "long" else proposal.quote.bid
+        result.update(entry_price_basis="dated_ask" if proposal.side == "long" else "dated_bid",
+                      entry_quote_observed_at=proposal.quote.observed_at.isoformat())
+    else:
         return result
-    price = proposal.quote.ask if proposal.side == "long" else proposal.quote.bid
     result["entry_price"] = price
     units = proposal.quantity * (proposal.option.multiplier if proposal.option else 1)
     fee = proposal.round_trip_cost
@@ -257,7 +292,8 @@ def payoff(proposal: TradeProposal, underlying_price: float) -> dict:
                 "reason": "Option horizon differs from expiration; an actual horizon quote or supported valuation is required."}
     entry = terms["entry_price"]
     if entry is None or terms["direction"] is None:
-        return {"kind": "SHADOW", "gross_pnl": None, "net_pnl": None, "status": "unavailable"}
+        return {"kind": "SHADOW", "gross_pnl": None, "net_pnl": None, "status": "unavailable",
+                "missing_terms": terms["missing_terms"]}
     units = proposal.quantity * (proposal.option.multiplier if proposal.option else 1)
     exit_price = underlying_price
     if proposal.option:
@@ -265,6 +301,8 @@ def payoff(proposal: TradeProposal, underlying_price: float) -> dict:
     gross = (exit_price - entry) * units * (1 if proposal.side == "long" else -1)
     fee = terms["cost_assumption"]
     return {"kind": "SHADOW", "basis": "option_expiration" if proposal.option else "underlying_horizon",
+            "entry_price": entry, "entry_price_basis": terms["entry_price_basis"],
+            "entry_quote_observed_at": terms["entry_quote_observed_at"],
             "gross_pnl": gross, "net_pnl": gross - fee if fee is not None else None,
             "feasibility_status": terms["status"], "missing_terms": terms["missing_terms"],
             "status": "hypothetical", "limitations": terms["limitations"]}

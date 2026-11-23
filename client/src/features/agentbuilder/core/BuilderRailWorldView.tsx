@@ -1,15 +1,18 @@
 /**
  * Entity: Agent Builder
- * Relationship: This file renders the WorldView rail's night hemisphere and calculates its lunar phase from the same clock.
+ * Relationship: This file calculates the WorldView rail's lunar phase and time-zone daylight and renders its night hemisphere.
  */
 
 import { useEffect, useRef, useState } from 'react';
 import earthTextureUrl from './assets/mooncycler/earth-blue-marble.jpg?url';
+import timeZoneCoordinateData from './assets/mooncycler/time-zone-coordinates.json?raw';
 
 const RADIANS = Math.PI / 180;
 const DAY_MS = 86_400_000;
 const GLOBE_PIXELS = 112;
 const GLOBE_RADIUS = GLOBE_PIXELS * .495;
+// IANA tzdb 2026f zone.tab and backward supply the reference coordinates in degrees.
+const timeZoneCoordinates = JSON.parse(timeZoneCoordinateData) as Readonly<Record<string, readonly number[]>>;
 
 // Principal longitude terms from Meeus, Astronomical Algorithms, 2nd ed., ch. 47.
 // Each row gives degrees, then the multiples of D, M, M′, and F.
@@ -54,6 +57,21 @@ export function nightHemisphere(at: Date): { latitude: number; longitude: number
     - .002697 * Math.cos(3 * gamma) + .00148 * Math.sin(3 * gamma);
   const utcMinutes = (days % 1) * 1440;
   return { latitude: -declination, longitude: -(utcMinutes + equationMinutes) * RADIANS / 4 };
+}
+
+/** Approximate sunrise and sunset for the browser time zone's IANA reference location. */
+export function worldViewDaylight(at: Date, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone): boolean {
+  // Offset-only and unknown zones do not identify a reference location. Keep the craters visible.
+  if (!Object.hasOwn(timeZoneCoordinates, timeZone)) return false;
+
+  const [latitude, longitude] = timeZoneCoordinates[timeZone];
+  const observerLatitude = latitude * RADIANS;
+  const observerLongitude = longitude * RADIANS;
+  const midnight = nightHemisphere(at);
+  const solarAltitudeSine = -(Math.sin(observerLatitude) * Math.sin(midnight.latitude)
+    + Math.cos(observerLatitude) * Math.cos(midnight.latitude) * Math.cos(observerLongitude - midnight.longitude));
+  // NOAA's apparent sunrise and sunset threshold includes refraction and the solar disk.
+  return solarAltitudeSine >= Math.sin(-.833 * RADIANS);
 }
 
 export function NightHemisphereEarth({ at, landVisibility }: { at: Date; landVisibility: number }) {

@@ -318,12 +318,15 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       if(!cutoff)throw new Error(market.diagnostics || 'No completed market bar at this cutoff.');
       setObserved(market.history);
       if(runForecast&&directionalCount.enabled){
-        const count:CountResult=await request('/api/trading/forecast/current-count',{method:'POST',signal:ac.signal,
+        const count:CountResult|null=await request('/api/trading/forecast/current-count',{method:'POST',signal:ac.signal,
           headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,deckId,cardId,symbol,timeframe,
-            horizon:Number(horizon),cutoff,setup:directionalCount})});
+            horizon:Number(horizon),cutoff,setup:directionalCount})}).catch(error=>{
+              if(isCurrent())setCountMessage(`Count unavailable. ${error instanceof Error?error.message:String(error)}`);
+              return null;
+            });
         if(!isCurrent())return;
-        const representatives=new Set(Object.values(count.representatives||{}));
-        for(const vote of count.votes){
+        const representatives=new Set(Object.values(count?.representatives||{}));
+        for(const vote of count?.votes||[]){
           if(vote.qualification?.status!=='PASS'||vote.component.startsWith('jev.')||vote.admitted||
             (directionalCount.familyPolicy==='one-per-family'&&!representatives.has(vote.component))||
             (directionalCount.selection==='selected'&&!directionalCount.models.some(use=>use.component===vote.component))||

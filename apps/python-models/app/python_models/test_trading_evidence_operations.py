@@ -163,6 +163,9 @@ def test_independent_cross_symbol_payoff_uses_each_instrument_price(monkeypatch)
     assert result['comparisonBasis'] == 'independent'
     assert result['scenarios'][0]['original']['net_pnl'] < 0
     assert result['scenarios'][0]['opposing']['net_pnl'] > 0
+    for label in ('original', 'opposing'):
+        assert result['scenarios'][0][label]['entry_price_basis'] == 'dated_ask'
+        assert result['scenarios'][0][label]['entry_quote_observed_at']
 
 
 def test_current_run_keeps_both_authors_count_and_tested_bot_without_writing(monkeypatch):
@@ -196,6 +199,17 @@ def test_current_run_keeps_both_authors_count_and_tested_bot_without_writing(mon
         primary=first['proposalToken'], proposal=terms('RDW'))
     assert records.read_evidence(project_id='space', deck_id='deck', card_id='bear',
                                  proposal_token=first['proposalToken'])['currentProposal']['terms']['underlying'] == 'RKLB'
+    pair = trading_run.current_pair('space', 'deck', first['proposalToken'], second['proposalToken'])
+    comparison = records.compare_scenarios(project_id='space', deck_id='deck', card_id='quant-analyst',
+        original_id=None, opposing_id=None, underlying_prices=[8], alternative_prices=[12], prepared_pair=pair,
+        proposed_entry_prices={first['contributionId']: 10, second['contributionId']: 12})
+    assert comparison['workflowId'] == first['runId']
+    assert comparison['original_proposal_id'] == first['contributionId']
+    assert comparison['opposing_proposal_id'] == second['contributionId']
+    assert comparison['proposalEvidence']['alternative']['terms']['underlying'] == 'RDW'
+    assert comparison['proposalEvidence']['alternative']['terms']['quote'] is None
+    assert comparison['scenarios'][0]['opposing']['gross_pnl'] == 0
+    assert comparison['scenarios'][0]['opposing']['entry_price_basis'] == 'proposed_limit'
     monkeypatch.setattr(workbench_bots, 'paper_rsi_setup', Mock())
     config = dict(bot='rsi_mean_reversion', setupFingerprint='same', botInputs={}, symbol='RDW',
                   timeframe='1Day', dataCutoff=now.isoformat())
@@ -206,12 +220,39 @@ def test_current_run_keeps_both_authors_count_and_tested_bot_without_writing(mon
         selection={'choice': 'alternative', 'quantity': 5, 'allocationUsd': 100, 'riskBudgetUsd': 20,
                    'score': .8, 'referencePrice': 10, 'workbenchRunId': 'qualified-rsi'})
     snapshot = trading_run.open_selection('space', 'deck', selected['selectionToken'])
+    assert records.read_evidence(project_id='space', deck_id='deck', card_id='trading',
+                                 selection_token=selected['selectionToken']) == {'currentSelection': snapshot}
+    with pytest.raises(records.TradingBoundaryError, match='saved_trader_required'):
+        records.read_evidence(project_id='space', deck_id='deck', card_id='bear',
+                              selection_token=selected['selectionToken'])
     assert snapshot['candidateBookId'] == book and snapshot['proposals']['primary']['author']['profile'] == 'agent-gjt2ed'
     assert snapshot['proposals']['alternative']['author']['profile'] == 'bear'
     assert snapshot['count']['signedCount'] == 2 and snapshot['testedBot'] == config and snapshot['quantity'] == 5
     cursor.execute.assert_not_called()
     with pytest.raises(records.TradingBoundaryError, match='handoff_invalid'):
         trading_run.open_selection('another-project', 'deck', selected['selectionToken'])
+
+
+def test_latest_candidate_book_returns_the_saved_identity_and_status(monkeypatch):
+    from contextlib import nullcontext
+
+    cursor = Mock()
+    connection = SimpleNamespace(cursor=lambda **kwargs: nullcontext(cursor))
+    book = '4f1f1122-81d4-43ae-a751-92f340f7169a'
+    cursor.fetchone.return_value = {
+        'forecast_id': book, 'card_id': 'analyst', 'card_revision_id': 'revision',
+        'payload': {'forecastId': book, 'status': 'unavailable', 'shortlist': [], 'candidates': []},
+    }
+    monkeypatch.setattr(records, 'connect_postgres', lambda: nullcontext(connection))
+    authority = Mock()
+    monkeypatch.setattr(records, 'require_evidence_card', authority)
+    scope = dict(project_id='project', deck_id='deck', card_id='hedger')
+    result = records.read_evidence(**scope, latest_candidate_book=True)['candidateBook']
+    assert (result['candidateBookId'], result['status']) == (book, 'unavailable')
+    assert cursor.execute.call_args.args[1] == ('project', 'deck', None, None)
+    authority.assert_called_once_with(cursor, 'project', 'deck', 'hedger', 'trading.read_evidence')
+    with pytest.raises(records.TradingBoundaryError, match='choose_one_source'):
+        records.read_evidence(**scope, latest_candidate_book=True, candidate_book_id=book)
 
 
 def test_completed_backtest_is_not_discarded_when_optional_retention_fails(monkeypatch):
@@ -246,6 +287,11 @@ def test_catalog_schemas_resolve_nested_proposal_terms_and_never_offer_order_too
     Draft202012Validator(write.parameters_schema).validate({
         "proposal": proposal(analystForecastId="4f1f1122-81d4-43ae-a751-92f340f7169a")})
     assert "_sourceExecution" not in write.parameters_schema["properties"]
+    reader = next(item for item in definitions if item.canonical_id == 'trading.read_evidence')
+    for argument, example in {'proposalToken': 'tp1.example', 'selectionToken': 'ts1.example',
+                              'latestCandidateBook': True}.items():
+        Draft202012Validator(reader.parameters_schema).validate({argument: example})
+        assert argument in reader.description
     assert not any("order" in item.canonical_id for item in definitions)
 
 

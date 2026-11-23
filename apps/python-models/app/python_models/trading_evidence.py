@@ -169,11 +169,13 @@ def validate_proposal_ids(cursor, project_id, deck_id, ids, *, candidate_id=None
 
 
 def _analyst_screen(cursor, project_id, deck_id, forecast_id):
-    cursor.execute("""SELECT f.card_id,f.card_revision_id,f.payload FROM ag_catalog.trading_forecasts f
+    exact_id = identity(forecast_id) if forecast_id is not None else None
+    cursor.execute("""SELECT f.forecast_id,f.card_id,f.card_revision_id,f.payload FROM ag_catalog.trading_forecasts f
         JOIN ag_catalog.agent_card_revisions r ON r.revision_id=f.card_revision_id
-        WHERE f.project_id=%s AND f.deck_id=%s AND f.forecast_id=%s
-          AND r.runtime_profile='signal-analyst' AND f.payload->>'kind'='analyst_fundamental_screen'""",
-        (project_id, deck_id, identity(forecast_id)))
+        WHERE f.project_id=%s AND f.deck_id=%s AND (%s::uuid IS NULL OR f.forecast_id=%s)
+          AND r.runtime_profile='signal-analyst' AND f.payload->>'kind'='analyst_fundamental_screen'
+        ORDER BY f.created_at DESC,f.forecast_id DESC LIMIT 1""",
+        (project_id, deck_id, exact_id, exact_id))
     row = cursor.fetchone()
     if not row:
         raise TradingBoundaryError('trading_analyst_screen_not_found')
@@ -202,7 +204,7 @@ def _candidate_book(cursor, project_id, deck_id, book_id, limit, offset):
             item['normalizedAttractiveness'] = score / 4
     return {key: screen[key] for key in ('source', 'questionSet', 'status', 'benchmark', 'timeframe', 'cutoff',
             'asOf', 'shortlist', 'forwardGrade', 'peerCount') if key in screen} | {
-        'candidateBookId': book_id, 'screenRunId': screen['forecastId'], 'producerCardId': row['card_id'],
+        'candidateBookId': str(row['forecast_id']), 'screenRunId': screen['forecastId'], 'producerCardId': row['card_id'],
         'cardRevisionId': str(row['card_revision_id']), 'candidates': candidates[offset:offset+limit],
         'nextOffset': offset + limit if offset + limit < len(candidates) else None,
     }
@@ -365,10 +367,11 @@ def read_evidence(*, project_id, deck_id, card_id, proposal_id=None, decision_id
                   assessment_id=None, job_id=None, forecast_id=None, candidate_id=None, underlying=None,
                   asset_class=None, limit=50, offset=0, forecast_view='full', workbench_run_id=None, count_context=None,
                   quote_snapshot=None, include_option_chart=False, closed_trade_id=None, event_market=None,
-                  candidate_book_id=None, proposal_token=None, exact_only=False):
+                  candidate_book_id=None, latest_candidate_book=False, proposal_token=None, selection_token=None,
+                  exact_only=False):
     book = bool(candidate_id or underlying)
     if (sum(map(bool, (proposal_id, decision_id, assessment_id, job_id, forecast_id, workbench_run_id, closed_trade_id,
-                     candidate_book_id, proposal_token, book)))
+                     candidate_book_id, latest_candidate_book, proposal_token, selection_token, book)))
             + (count_context is not None) + (quote_snapshot is not None)
             + (event_market is not None) != 1):
         raise TradingBoundaryError("trading_evidence_choose_one_source")
@@ -381,12 +384,18 @@ def read_evidence(*, project_id, deck_id, card_id, proposal_id=None, decision_id
     if forecast_view not in {'full', 'counts'} or (forecast_view != 'full' and not forecast_id):
         raise TradingBoundaryError('trading_forecast_evidence_view_invalid')
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
-        require_evidence_card(cursor, project_id, deck_id, card_id, "trading.read_evidence")
+        authority = require_evidence_card(cursor, project_id, deck_id, card_id, "trading.read_evidence")
         if proposal_token:
             from app.python_models.trading_run import read_current_proposal
             return {"currentProposal": read_current_proposal(project_id, deck_id, proposal_token)}
-        if candidate_book_id:
-            return {"candidateBook": _candidate_book(cursor, project_id, deck_id, identity(candidate_book_id), limit, offset)}
+        if selection_token:
+            from app.python_models.trading_run import open_selection
+            if authority["runtime_profile"] != "trading":
+                raise TradingBoundaryError("paper_order_saved_trader_required")
+            selection = open_selection(project_id, deck_id, selection_token)
+            return {"currentSelection": selection}
+        if candidate_book_id or latest_candidate_book:
+            return {"candidateBook": _candidate_book(cursor, project_id, deck_id, candidate_book_id, limit, offset)}
         if closed_trade_id:
             return read_closed_trade(cursor, project_id, deck_id, closed_trade_id)
         if event_market is not None:
@@ -578,14 +587,18 @@ async def read_option_ideas(*, project_id: str, deck_id: str, card_id: str, symb
 
 
 def compare_scenarios(*, project_id, deck_id, card_id, original_id, opposing_id, underlying_prices,
-                      portfolio_card_id=None, allocation_lane=None, alternative_prices=None, prepared_pair=None):
+                      portfolio_card_id=None, allocation_lane=None, alternative_prices=None, prepared_pair=None,
+                      proposed_entry_prices=None):
+    from app.python_models.trading_contract import QuantCalculationError
+    from app.python_models.trading_proposals import analysis_entry_prices, analysis_proposal
+
     if not isinstance(underlying_prices, list) or not 1 <= len(underlying_prices) <= 20:
         raise TradingBoundaryError("trading_scenario_count_invalid")
     if bool(portfolio_card_id) != bool(allocation_lane):
         raise TradingBoundaryError("trading_comparison_portfolio_and_lane_required_together")
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         require_evidence_card(cursor, project_id, deck_id, card_id, "trading.compare_proposals")
-        rows = ([{"proposal_id": item["kind"], "card_id": item["producerCardId"],
+        rows = ([{"proposal_id": item["contributionId"], "card_id": item["producerCardId"],
                   "proposal": item["terms"], "original_proposal_id": None} for item in prepared_pair]
                 if prepared_pair else validate_proposal_ids(cursor, project_id, deck_id, [original_id, opposing_id],
                                                            across_candidates=True))
@@ -593,7 +606,12 @@ def compare_scenarios(*, project_id, deck_id, card_id, original_id, opposing_id,
         basis = _comparison_pair(rows)
         if basis is None:
             raise TradingBoundaryError("trading_comparison_pair_required")
-        original, opposite = parse_proposal(a["proposal"]), parse_proposal(b["proposal"])
+        references = [str(row["proposal_id"]) for row in rows]
+        entries = analysis_entry_prices(proposed_entry_prices, references)
+        original, opposite = (
+            analysis_proposal(row["proposal"], ref, entries.get(ref), current=prepared_pair is not None)
+            for row, ref in zip(rows, references, strict=True)
+        )
         if original.underlying != opposite.underlying and alternative_prices is None:
             raise TradingBoundaryError("trading_comparison_requires_prices_for_each_underlying")
         prices = underlying_prices if alternative_prices is None else alternative_prices
@@ -610,6 +628,22 @@ def compare_scenarios(*, project_id, deck_id, card_id, original_id, opposing_id,
                               for price, alternative in zip(underlying_prices, prices, strict=True)],
                 "limitations": ["Hypothetical prices supplied by the caller, not measured outcomes or a strategy backtest.",
                                 "Equal quantities need not imply equal capital at risk. Unbounded risk cannot be normalized to a finite maximum loss."]}
+        if prepared_pair:
+            fields = ("analystForecastId", "instrument_identifier", "underlying", "asset_class", "side", "quantity",
+                      "entry_conditions", "exit_conditions", "invalidation", "information_cutoff", "horizon_end",
+                      "round_trip_cost", "quote", "option", "source_references")
+            result["workflowId"] = prepared_pair[0]["runId"]
+            result["proposalEvidence"] = {
+                item["kind"]: {
+                    "contributionId": item["contributionId"], "producerCardId": item["producerCardId"],
+                    "terms": {key: item["terms"][key] for key in fields if key in item["terms"]},
+                } for item in prepared_pair
+            }
+            for key, proposal, reference in zip(("primary", "alternative"), (original, opposite), references, strict=True):
+                if result["scenarios"][0]["original" if key == "primary" else "opposing"]["status"] == "unavailable":
+                    raise QuantCalculationError("trading_proposal_payoff_unavailable", {"contributionId": reference},
+                                                "Supply a supported horizon and the missing pricing terms for this proposal.")
+                result["proposalEvidence"][key]["economics"] = economics(proposal)
     if portfolio_card_id:
         from app.python_models.trading_jobs import read_portfolio_context
         from app.python_models.portfolio_policy import proposal_portfolio_effect
