@@ -44,9 +44,14 @@ const localDate = (date: string) => new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit',
 }).format(new Date(date));
 
+function hasUsableQuote(quote: { bid?: number | null; ask?: number | null } | undefined): quote is { bid: number; ask: number } {
+  return typeof quote?.bid === 'number' && Number.isFinite(quote.bid) && quote.bid >= 0
+    && typeof quote.ask === 'number' && Number.isFinite(quote.ask) && quote.ask > 0 && quote.ask >= quote.bid;
+}
+
 function selectLegs(template: Template, rows: Contract[], spot?: number): Leg[] {
   const { right, vertical } = templates[template];
-  const usable = rows.filter(row => row.right === right && row.ask != null && row.bid != null);
+  const usable = rows.filter(row => row.right === right && hasUsableQuote(row));
   const anchor = usable.reduce<Contract | undefined>((closest, row) => !closest ||
     Math.abs(row.strike - (spot ?? row.strike)) < Math.abs(closest.strike - (spot ?? closest.strike)) ? row : closest, undefined);
   const other = anchor && usable
@@ -109,7 +114,7 @@ export default function OptionsWorkbench({
     const term = frozen ? saved!.contract! : row;
     const quote = frozen ? saved!.quote! : row;
     const multiplier = frozen ? saved!.contract!.multiplier : row && shareDeliverable(row, symbol);
-    if (!term || !quote || !multiplier || quote.ask == null || quote.bid == null || !Number.isInteger(leg.quantity) || leg.quantity <= 0) {
+    if (!term || !hasUsableQuote(quote) || !multiplier || !Number.isInteger(leg.quantity) || leg.quantity <= 0) {
       return null;
     }
     const premium = quoteBasis === 'mid' ? (quote.ask + quote.bid) / 2 : leg.side === 'buy' ? quote.ask : quote.bid;
@@ -272,7 +277,7 @@ export default function OptionsWorkbench({
             }} /></label>
           {row && <span className="options-leg-quote">Bid / ask {money(row.bid)} / {money(row.ask)}
             {(row.bidSize != null || row.askSize != null) && ' · Size ' + (row.bidSize ?? '—') + ' / ' + (row.askSize ?? '—')}
-            {row.bid != null && row.ask != null && ' · spread ' + money(row.ask - row.bid)}
+            {hasUsableQuote(row) ? ' · spread ' + money(row.ask - row.bid) : ' · quote unavailable for pricing'}
             {' · '}{row.multiplier}×{shareDeliverable(row, symbol) ? ' · ' + row.multiplier + ' ' + symbol + ' shares' : ' · share deliverable unverified'}
           </span>}
           {row && <details><summary>Quote and contract details</summary>

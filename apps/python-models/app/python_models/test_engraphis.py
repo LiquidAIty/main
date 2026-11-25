@@ -127,8 +127,44 @@ def test_operation_definitions_can_initialize_inside_an_active_event_loop():
 
     assert {definition.canonical_id for definition in definitions} == (
         operations.READ_TOOLS | operations.WRITE_TOOLS
-        | {"engraphis_research", "engraphis_retire_relationship"}
+        | {"engraphis_research", "engraphis_retire_relationship", "engraphis_read_entity"}
     )
+
+
+def test_card_entity_reader_is_bounded_and_preserves_the_recorded_support(monkeypatch):
+    from types import SimpleNamespace
+
+    class Store:
+        conn = SimpleNamespace(execute=lambda _sql, args: SimpleNamespace(
+            fetchone=lambda: {"id": "allowed-workspace"} if args == ("project-one",) else None))
+
+        @staticmethod
+        def edge_supports_in_scope(ids, *, flt, limit):
+            assert (ids, flt.workspace_id, limit) == (["edge"], "allowed-workspace", 97)
+            return [{"edge_id": "edge", "memory_id": "think-one"}]
+
+    def graph_snapshot(_store, *, workspace_id, entity_ids, think_limit):
+        assert (workspace_id, entity_ids, think_limit) == ("allowed-workspace", ["center"], 8)
+        return {
+            "nodes": [{"id": "center", "name": "Center", "focus": True}],
+            "incident_edges": [{"id": "edge", "source_id": "other", "source_name": "Other",
+                                "target_id": "center", "target_name": "Center", "relation": "QUALIFIES"}],
+            "thinks": [{"memory_id": "think-one", "title": "Evidence", "content": "Original Think."}],
+            "incomplete": False,
+        }
+
+    monkeypatch.setattr(operations, "get_service", lambda _project: SimpleNamespace(store=Store()))
+    monkeypatch.setattr(operations, "bounded_graph_snapshot", graph_snapshot)
+    definition = next(row for row in operations.operation_definitions() if row.canonical_id == "engraphis_read_entity")
+    assert definition.grant_profiles == {"thinkgraph"}
+    assert definition.annotations["readOnlyHint"] is True
+    actual = asyncio.run(definition.handler(projectId="project-one", entity_id="center"))
+    assert actual["relationships"][0]["source_id"] == "other"
+    assert actual["relationships"][0]["target_id"] == "center"
+    assert actual["relationships"][0]["supportingMemoryIds"] == ["think-one"]
+    assert actual["thinks"][0]["excerpt"] == "Original Think."
+    with pytest.raises(ValueError, match="entity_not_found"):
+        asyncio.run(definition.handler(projectId="project-two", entity_id="center"))
 
 
 def test_recall_paraphrase_scope_and_truthful_receipt_effect(engraphis_adapter):

@@ -8,25 +8,12 @@ The IDF/Data Anchor/invocation-preparation/AutoTools/AutoModel/Jev-prefilter sta
 deferred. Application-owned Main transport, PTY hosting, Desktop bridging, copied chat history, and
 parallel task runtime are also retired.
 
-## Loaded acceptance sequence
+## Broader release checks
 
-After explicit owner authorization:
-
-1. Reload the current native/dashboard plugin and verify exact source identity plus plugin discovery.
-2. Read back the six core saved profiles and their model, SOUL, skill, toolset, MCP, Holographic, roster,
-   task-mode, and optional Card Python configuration.
-3. Exercise one bounded Main send/history/Stop path, then voice and images separately.
-4. Exercise one direct saved specialist through native `message_agent`.
-5. Exercise Team directly and prove one Hermes-owned AutoTeam root through final synthesis.
-6. Have Builder prepare an exact PromptSpec, then have Main send it to Magnetic and prove blue-ceiling
-   enforcement, dependencies, same-root synthesis, and the optional Team child boundary.
-7. Prove navigation-map parity between the visible graph and model context, including one open node.
-8. Prove completed-turn ThinkGraph intake without Main involvement and read back the Engraphis result.
-9. Prove Holographic profile isolation and the intended disabled Markdown/background-learning settings.
-10. Refresh and verify the external MCP connector catalog.
-11. Obtain Jeremiah's visual/product acceptance.
-
-Each step is a separate proof tier. A later step cannot repair or conceal a failed earlier owner.
+Local Trading readiness is tracked in [PLAN.md](PLAN.md#now--independent-trading-project-use).
+Separate release checks can cover installed plugin discovery, external MCP connector refresh,
+standalone Team/AutoTeam, Holographic isolation, voice and image acceptance, and owner visual review.
+Each has its own proof and can proceed independently of the local Trading workflow.
 
 ## Graph navigation and observable telemetry
 
@@ -145,16 +132,55 @@ ShadowBroker, WorldView, and other controlled imports keep their own provider/ru
 plugin work must not reset their data, rewrite their UI, or use them as a reason to restore a generic
 parallel runtime.
 
-Later market-intelligence work starts with the existing trading roles and their saved grants.
+### Center of Attention
 
-- Consider Catalyst Scout for event discovery and qualified opportunities for Analyst.
-- Extract material financial changes from SEC filings and retain point-in-time source availability
-  and revisions for historical model qualification.
-- Compare the targeted Polymarket reader with Shadowbroker's broader Polymarket and Kalshi coverage.
-- Evaluate dated financial news, sentiment changes, attention signals, and Google Trends.
-- Evaluate selective Shadowbroker and God's Eye adapters for investment-relevant geographical layers
-  without requiring the full Shadowbroker Docker stack.
-- Consider patent, contract, and supply-chain evidence for focused investment questions.
+Explore one Project-scoped Inspector checkbox for an existing Entity or Think. Selecting it replaces
+the previous focus. Reuse canonical identity and the current graph-focus action where possible. Show a
+larger stationary black-hole-style node with a thin aqua accent and keep its surrounding relationships.
+ThinkGraph can give the focused subject priority when new reasoning is relevant. KnowGraph can do the
+same with sourced findings. Ordinary unrelated work continues. Existing records remain the authority,
+with no generated Goal record, automatic research loop, or execution gate.
+
+### Optional Catalyst Scout
+
+A future Scout can look for events that Analyst has yet to select. It returns compact observations with
+source, first availability, affected companies, and the open question. Candidate sources include filings,
+earnings, guidance, contracts, government awards, prediction-market moves, news, insider filings, unusual
+trading, patents, supply disruptions, infrastructure events, and search interest. Analyst evaluates and
+ranks the findings. Quant runs models, Designer and Hedger construct alternatives, and the existing trading
+team owns execution. Scout remains optional discovery, with no mandatory place in the trading sequence.
+Compare a permanent Card with one bounded Hermes TaskGraph research task before choosing either.
+
+### Data candidates for later testing
+
+| Existing implementation | Candidate | Improvement | Cost and license | Compute impact | Recommendation |
+| --- | --- | --- | --- | --- | --- |
+| EDGAR filing reads and Jev issuer facts | [EdgarTools](https://github.com/dgunning/edgartools) | XBRL statements and cross-period comparisons for revenue, margin, debt, and cash flow. Read exact 8-K and 10-Q/10-K sections for guidance and backlog. | MIT. Public EDGAR access has fair-access limits. | Bounded parsing and cache per accession. | Compare a few original filings against the current reader. Preserve source URLs, accession, acceptance time, and passage citations. |
+| Direct market and public-source adapters | [OpenBB/OpenBQ provider packages](https://docs.openbb.co/odp/python/extensions/providers) | Possible normalization for gaps such as FRED or a narrowly scoped data provider. | OpenBB V5 Apache-2.0, earlier V4 AGPL. Provider data terms and free-key requirements are separate. [License](https://docs.openbb.co/odp/python/faqs/license) | A provider adds dependency and network overhead. A full server adds persistent work. | Keep working direct reads. Consider one module only if it improves a measured gap. |
+| Targeted Polymarket search and exact market read | [Official Polymarket price history](https://docs.polymarket.com/api-reference/markets/get-prices-history), [Kalshi market data](https://docs.kalshi.com/getting_started/quick_start_market_data), and Shadowbroker's retained fetcher | Polymarket already supplies volume, liquidity, deadline, and settlement text. Shadowbroker adds broad event discovery, Kalshi, and category matching. Dated price history can quantify changes. | Public market reads. Retained Shadowbroker is AGPL-3.0. | Low for one market read. Full market scans and background matching are heavier. | Keep targeted reads. Compare exact contract terms and deadlines before treating cross-venue outcomes as equivalent. |
+| Completed-bar cutoffs and dated SEC filings | [OpenQuant point-in-time methodology](https://open-quant.github.io/openquant/workflows/point-in-time-data/) and [FRED/ALFRED vintage queries](https://fred.stlouisfed.org/docs/api/fred/realtime_period.html) | Select what was knowable at the decision time and preserve revisions. ALFRED provides actual macro vintages where available. EDGAR acceptance times anchor company filings. | Public sources subject to their own terms. FRED requires a free API key. | Bounded reads and modest storage per source and vintage. | Verify one out-of-sample replay before extending. The methodology supplies no complete historical equities, news, or point-in-time membership dataset. |
+| Cited KnowGraph web research | [SEC submissions and filing feeds](https://www.sec.gov/about/developer-resources), [Form 4 bulk data](https://www.sec.gov/data-research/sec-markets-data/insider-transactions-data-sets), [USAspending](https://api.usaspending.gov/docs/endpoints) | Structured earnings, guidance, ownership, and federal awards, with published timestamps. | Public reads. Form 4 bulk is quarterly, so individual filings matter for freshness. | Low for dated samples. Bulk imports cost storage and parsing. | Start with exact issuer, form, award, and timestamp. Keep amendments and transaction codes. |
+| Targeted issuer news and dated sources | [GDELT data](https://www.gdeltproject.org/data.html), [Google Trends API alpha](https://developers.google.com/search/apis/trends), [PatentsView](https://search.patentsview.org/help) | News coverage and tone, search attention, and patent/assignee discovery. | Public GDELT data, Trends alpha access subject to approval, patents subject to source access and usage terms. | Low for targeted requests. Bulk sentiment or patent indexing is substantially heavier. | Treat attention and tone as observations. Verify issuer identity and material events from primary sources. |
+| Alpaca options chain and quotes | [Alpaca historical options data](https://docs.alpaca.markets/us/docs/historical-option-data) | Compare volume within the same contract and expiry on observed data. | The free indicative feed uses delayed trades and modified quotes. [Feed limits](https://docs.alpaca.markets/us/docs/about-market-data-api) | Bounded chain reads are modest. Broad histories multiply requests by strike and expiry. | Compare a small sample from available data. Record feed coverage. |
+
+### Shadowbroker and God's Eye
+
+Keep the full Shadowbroker runtime off. A later test can recover a selected adapter for an on-demand
+read using existing LiquidAIty services. Measure CPU and memory before activation. Avoid global polling
+and full ingestion. God's Eye can display cited factories, suppliers, data centers, power infrastructure,
+shipping disruptions, disasters, and regional policy exposure. The originating evidence keeps its source
+and time. Existing trading and agent runtimes own all decisions and execution.
+
+### Trader guidance and post-trade learning
+
+Consider an existing Trader Settings surface for advisory allocation ranges, position sizing, stop-loss
+preferences, and risk/reward guidance. Use range sliders where a range is the useful input. The paper
+opener and Trader management continue to use actual broker state, selected strategies, and explicit
+authorization.
+
+Later evaluation can let Learner reopen an actual completed trade and its associated run, journal, and
+outcome. Assess whether that improves an evidence-backed skill suggestion through Hermes learning.
+Keep Learner optional and preserve the existing trade and journal owners.
 
 ## Attachment destinations and source navigation — proposal only
 

@@ -105,6 +105,22 @@ describe('Trading agent UI', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Add trade' }));
     expect(screen.queryByRole('button', { name: 'Enter trade' })).toBeNull();
   });
+  it.each([0, 1])('keeps an ask of %s below the bid out of option payoffs', async ask => {
+    const contract = 'RDW261218C00005500';
+    const fetch = vi.fn(async (url: string | URL | Request) => String(url).includes('/options/chain?')
+      ? new Response(JSON.stringify({ status: 'available', expiry: '2026-12-18', expirations: ['2026-12-18'],
+        contracts: [{ contract, expiry: '2026-12-18', right: 'call', strike: 5.5, multiplier: 100,
+          rootSymbol: 'RDW', bid: 2, ask, deliverables: [{ symbol: 'RDW', type: 'equity', amount: '100' }] }] }))
+      : readResponse(url));
+    vi.stubGlobal('fetch', fetch);
+    render(<TradingUI symbol="RDW" projectId="project-one" card={trader} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Options' }));
+    await screen.findByRole('option', { name: new RegExp(contract) });
+    expect((screen.getByRole('combobox', { name: 'Leg 1 contract' }) as HTMLSelectElement).value).toBe('');
+    fireEvent.change(screen.getByRole('combobox', { name: 'Leg 1 contract' }), { target: { value: contract } });
+    expect(screen.getByText(/quote unavailable for pricing/)).toBeTruthy();
+    expect(fetch.mock.calls.some(([url]) => String(url).includes('/options/scenarios'))).toBe(false);
+  });
   it('opens a saved idea at its exact expiration and preserves historical pricing', async () => {
     const expiry = '2026-12-18';
     const contract = 'RKLB261218C00045000';

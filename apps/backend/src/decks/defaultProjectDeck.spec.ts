@@ -241,6 +241,7 @@ describe('backend-owned default Project deck', () => {
       'engraphis_retire_relationship',
       'engraphis_discover_actions',
       'engraphis_execute_read',
+      'engraphis_read_entity',
     ]);
     expect(byId.get('card_thinkgraph')?.prompt).toContain(
       'A completed Main exchange with a source reference is input to process using engraphis_add_thinks',

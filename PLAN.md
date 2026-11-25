@@ -19,6 +19,33 @@ Ship LiquidAIty as a distinctive Hermes web-dashboard UI plugin with one runtime
 - No application-owned transport, Gateway manager, copied task runtime, IDF pipeline, or hidden
   fallback survives.
 
+## NOW — Independent Trading Project use
+
+Status below is based on the saved Trading Project and live records checked November 24, 2026. Prioritize
+delivery and exact result readback first. Use the existing Inspector, graph readers, Hermes task results,
+and trading views before adding a surface. [User testing guide](USER_TESTING.md)
+
+| Required outcome | Current status and remaining defect | Smallest necessary repair | Evidence needed to close |
+| --- | --- | --- | --- |
+| Main and direct Card messages | **Partial.** A fresh signed-in Preview loaded the rebuilt chat and its composer. The build uses the native Hermes queue and removes the global pending lock and rewritten excerpts. Hermes delivered distinct Main and Trader requests during a live ThinkGraph turn. A Preview on older assets can still show the old lock. | Use the rebuilt Preview. Keep browser receipt tracking per submitted message. Display the actual delivery or completion. | From the new build, send to Main and two connected Cards while one reply is pending. Verify the literal input, correct reply authors, intact draft, and no empty delegation reply. |
+| Main → Magnetic → Analyst → Designer/Hedger → Quant → Trader | **Partial.** The existing First Solar TaskGraph delivered the saved book to both specialists and then to Quant. The successful broker order came through a separate Quant turn. Magnetic reports that some completion notifications were truncated and that a ledger reader was unavailable in that context. | Reuse the existing Hermes task result and a readable reference from the same root. Keep optional filing work outside the required shortlist handoff. | One normal Main request reaches native root completion and an actual Trader reconciliation without developer handoffs. Read the full result and any exact blocker after completion. |
+| Reopen a company, thesis, or trade | **Partial.** Entity focus, source reads, forecast evidence, and exact paper receipts each work. The route between them is fragmented. | Surface references that already exist in the Inspector and trading views. Start with First Solar and link the actual evidence, tests, decision, order, fills, and next question when each is available. | Select an existing Entity or trade in Preview and reopen its real supporting records. A failed broker refresh or missing source appears as unavailable. |
+| Accurate state and provenance | **Partial.** Hermes delivery and Alpaca status are available separately. The live audit reopened an accepted entry, a filled entry, an expired target, and a canceled stop. A complete user-visible sequence from research to closed trade has yet to be demonstrated. | Render only statuses supported by the existing task, forecast, and broker records. Keep proposals and tests distinct from actual submitted and filled trades. | Reopen one existing accepted order and one filled position. Verify their status, provenance, fill quantities, and terminal child orders through the exact receipts. |
+| Working tools and grants | **Partial.** All 13 saved Cards responded to review requests. ThinkGraph's Entity reader and Trader's account and execution readers worked live. Trader previously lost its readers after a service reload and recovered through the native catalog refresh. Some Card reviews recalled retired signed-selection behavior. | Compare loaded operations with saved grants on the affected Card and refresh through Hermes where necessary. Use current tool schemas. Trim only confirmed stale instructions. | Repeat one authorized read on each affected role after a routine reconnection. Verify retired schemas stay absent and the saved role can complete its real job. |
+| Quant paper entry and Trader management | **Partial.** Alpaca accepted Quant's First Solar DAY limit for 16 shares at $147.68. Trader reopened it independently. RKLB's 51 shares are held, and its original limit target expired and stop was canceled. Independent sizing and submission from a fresh full Main run still need proof. | Keep the existing paper entry and reconciliation owners. Use suggested prices, stops, and sizing as guidance. Preserve broker rules, account capacity, and duplicate prevention. Surface actual exit-order state through the existing receipt. | Quant chooses a valid paper limit within its authority and Trader reopens the same broker order without a manually supplied ID. Portfolio agrees with the broker. |
+| ThinkGraph and KnowGraph inspection | **Partial.** The saved ThinkGraph Card read Rocket Lab's directed neighborhood and reopened two exact Planet Labs support records. KnowGraph has live cited record and passage readback. The issuer/ticker distinction and one misleading edge label still need review. | Use current Entity focus and scoped readers. Keep Rocket Lab separate from its broker execution. Verify whether RKLB should remain a ticker view. The `PROVIDES` label on Space stock investing → Planet Labs conflicts with its comparison Think. Preserve the source and use an existing exact correction if available. | Inspect both directions and their supporting Thinks or cited Knows. Verify exact source and time before correcting a relationship. Capture the broker execution separately from the company. |
+| Portfolio usability | **Working for current observation.** Preview showed held value and pending entries together, with cash and buying power. Current broker reads agree with the displayed FSLR and RKLB states. | Keep the one primary exposure map and current broker rows. Use the existing read-only order detail for exact receipts. Keep settings on a separate surface when that work is authorized. | Reopen the Project and refresh Portfolio. Verify holdings, accepted commitments, and available performance figures against the current broker read. |
+| Current Card review | **Working.** Reused Main, Builder, and ThinkGraph's earlier replies and collected the other ten reviews, including KnowGraph. Confirmed the stale tab, RKLB's inactive original exits, and malformed option quotes in the picker. | Keep historical signed-selection anecdotes separate from current defects. The picker now excludes zero asks and crossed quotes from payoff calculations. Check any remaining proposal against current source before editing. | Verify all 13 attributed reviews and the rebuilt UI. Confirm malformed quotes stay visible as unavailable for pricing and valid quotes still price. |
+| Independent testing | **Partial.** The guide covers Main, direct Cards, the Quant workbench, Portfolio, and exact broker readback. Live parts of the path are proven separately. A fresh end-to-end user-run test still needs proof. | Follow one normal Project workflow using the guide. Report the exact first failure from the native task or broker reader. | The user starts the task, checks the forecasts and available Count, and reopens the actual Trader outcome without a developer script. |
+
+### How the Card reviews affect NOW
+
+- Main, Builder, and ThinkGraph agree that reopening the exact evidence and broker outcome has the highest payoff. Keep this work on the current Inspector and Portfolio surfaces.
+- Magnetic's completion-read concern and Learner's artifact-link concern both point to discoverable native results. A completed run with no artifact link is a readback gap, with no implication about fills or profit.
+- Analyst observed an older-than-expected screening cutoff and a later retry timeout. Show requested versus actual cutoff and check for a saved book after an uncertain response. Quant's historical sizing discrepancy and Designer and Hedger's signing difficulties are test cases for identifying stale guidance. The current opener performs duplicate checks internally and uses ordinary Hermes handoffs.
+- KnowGraph reported partial filing coverage. Keep the exact passage, date, and coverage limit visible. Trader verified inactive original exits through the broker. Show that state in the existing detail path.
+- Team proposed a generalist decision summary and reported no inspected defect. WorldView proposed dated source-to-map links. Keep both ideas bounded and optional for the basic Trading path.
+
 ## Current source truth
 
 ### Plugin and UI host
@@ -204,7 +231,7 @@ The following are deleted and must stay deleted:
 
 `LiquidAIty.idd` remains the Card authoring dictionary only.
 
-## Verification completed in this source turn
+## Historical source and packaging verification
 
 The proof ledger remains tiered:
 
@@ -237,17 +264,5 @@ Post-v0.1 packaging should move substantial domain agents/products into independ
 scanned repositories/plugins as defined in CODEGRAPH.md. Do not remove retained UI or fabricate a
 core-only distributable merely to make this generic threshold disappear.
 
-## Later acceptance, not authorized in this run
-
-A separately authorized loaded pass must establish:
-
-- Hermes discovers and reloads the native/dashboard plugin;
-- each saved Card profile creates/configures and reads back correctly;
-- Main send/history/Stop/voice/images work through Hermes in the loaded UI;
-- direct specialist, Team, and Magnetic behavior use the intended native paths;
-- Holographic persistence and graph pointer navigation work with real providers;
-- the refreshed MCP catalog is visible to local and remote clients; and
-- Jeremiah accepts the rendered product.
-
-This source task performs no restart, live prompt, data migration, external connector change, or Git
-mutation.
+Current local Trading acceptance is tracked in **NOW** above. Broader release checks and optional
+extensions are in [FUTURE.md](FUTURE.md).

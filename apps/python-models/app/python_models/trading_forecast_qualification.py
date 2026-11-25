@@ -231,9 +231,12 @@ def _qualify_jev_questions(forecasts, available_at):
             score, baseline, diagnostics = _metrics(PRIMITIVE_TESTS['DIRECTION'], classified)
             skill = score - baseline
             report.update(metric='Held-out balanced accuracy' if fit else 'Observed balanced accuracy', **diagnostics)
-        report.update(score=float(score), baselineScore=float(baseline), skill=float(skill),
-                      status='PASS' if skill > 1e-12 else 'FAIL',
-                      reason=None if skill > 1e-12 else 'The measured score did not beat the baseline.')
+        report.update(score=float(score), baselineScore=float(baseline), skill=float(skill))
+        if fit:
+            report.update(status='PASS' if skill > 1e-12 else 'FAIL',
+                          reason=None if skill > 1e-12 else 'The measured score did not beat the baseline.')
+        else:
+            report['reason'] = 'Observed scores are available. Formal qualification requires a held-out window set.'
         reports.append(report)
     return reports
 

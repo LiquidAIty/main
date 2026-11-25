@@ -97,6 +97,7 @@ const THINKGRAPH_TOOLS = [
   'engraphis_retire_relationship',
   'engraphis_discover_actions',
   'engraphis_execute_read',
+  'engraphis_read_entity',
 ];
 
 const KNOWGRAPH_TOOLS = [

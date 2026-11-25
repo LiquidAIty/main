@@ -24,6 +24,7 @@ from engraphis.core.interfaces import SearchFilter
 from .engraphis import (
     THINK_INCIDENCE_KIND,
     SERVICE_LOCK,
+    bounded_graph_snapshot,
     exact_think_entity_ids,
     newest_think_sort_key,
     public_think_metadata,
@@ -159,6 +160,20 @@ def operation_definitions() -> list[Any]:
                 dispatcher_context_arguments=frozenset({"projectId"}),
             ))
         definitions.append(OperationDefinition(
+            canonical_id="engraphis_read_entity", namespace="engraphis", available=True,
+            title="Read a ThinkGraph Entity neighborhood",
+            description="Read one exact Project Entity, its current directed relationships, and the IDs of their recorded support. "
+                        "Includes a bounded set of the Entity's Thinks. Reopen additional supporting IDs with engraphis_get_memory.",
+            parameters_schema={"type": "object", "additionalProperties": False,
+                "required": ["entity_id"], "properties": {"entity_id": {"type": "string", "minLength": 1, "maxLength": 200}}},
+            handler=read_entity_operation, access="read", grant_eligible=True,
+            grant_profiles=frozenset({"thinkgraph"}), publishers=frozenset({"internal-plugin"}),
+            output_schema={"type": "object"},
+            annotations={"readOnlyHint": True, "destructiveHint": False,
+                         "idempotentHint": True, "openWorldHint": False},
+            dispatcher_context_arguments=frozenset({"projectId"}),
+        ))
+        definitions.append(OperationDefinition(
             canonical_id="engraphis_retire_relationship", namespace="engraphis", available=True,
             title="Retire one ThinkGraph relationship",
             description="Remove one exact incorrect ThinkGraph edge from the active graph, preserving its history, "
@@ -216,6 +231,39 @@ async def retire_relationship_operation(*, projectId: str, edge_id: str, confirm
     from app.backend_operation_transport import notify_graph_changed
     await asyncio.to_thread(notify_graph_changed, projectId, project_principal(projectId)["id"], "thinkgraph")
     return result
+
+
+async def read_entity_operation(*, projectId: str, entity_id: str) -> dict:
+    return await asyncio.to_thread(read_entity_neighborhood, projectId, entity_id)
+
+
+def read_entity_neighborhood(project: str, entity_id: str) -> dict:
+    """Read the same bounded Engraphis neighborhood as the canvas, with exact support IDs."""
+    project = project_id(project)
+    store = get_service(project).store
+    with SERVICE_LOCK:
+        row = store.conn.execute("SELECT id FROM workspaces WHERE name=?", (project,)).fetchone()
+        if row is None:
+            raise ValueError("thinkgraph_entity_not_found")
+        workspace_id = str(row["id"])
+        snapshot = bounded_graph_snapshot(store, workspace_id=workspace_id, entity_ids=[entity_id], think_limit=8)
+        center = next((node for node in snapshot["nodes"] if node["focus"]), None)
+        if center is None:
+            raise ValueError("thinkgraph_entity_not_found")
+        relations = snapshot["incident_edges"]
+        support_rows = store.edge_supports_in_scope(
+            [edge["id"] for edge in relations], flt=SearchFilter(workspace_id=workspace_id), limit=97,
+        )
+    support: dict[str, set[str]] = {}
+    for row in support_rows[:96]:
+        support.setdefault(str(row["edge_id"]), set()).add(str(row["memory_id"]))
+    return {"entity": center,
+            "relationships": [{**{key: edge[key] for key in (
+                "id", "source_id", "source_name", "target_id", "target_name", "relation",
+            )}, "supportingMemoryIds": sorted(support.get(edge["id"], ()))} for edge in relations],
+            "thinks": [{"id": think["memory_id"], "title": think["title"], "excerpt": think["content"][:400]}
+                       for think in snapshot["thinks"]],
+            "incomplete": snapshot["incomplete"] or len(support_rows) == 97}
 
 
 async def research_request_operation(*, projectId: str, action: str, think_id: str,

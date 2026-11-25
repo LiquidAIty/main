@@ -41,7 +41,6 @@ export type HermesChatMessage = {
   status?: 'pending' | 'complete' | 'error';
   rowId?: number;
   timestamp?: number;
-  directContext?: boolean;
 };
 
 type DirectTarget = { address: string; title: string; profile: string };
@@ -135,21 +134,9 @@ function transcriptMessage(row: TranscriptMessage, ownerName: string): HermesCha
 }
 
 function historyMessages(rows: TranscriptMessage[], ownerName: string): HermesChatMessage[] {
-  let coordination = false;
   return rows.flatMap((row) => {
-    const kind = row.display_kind;
-    if (row.role === 'user' && kind !== 'hidden') {
-      const author = objectRecord(objectRecord(row.display_metadata).turn_author || row.turn_author);
-      coordination = kind === 'process_complete' || kind === 'internal_notification' || author.is_bot === true;
-    }
-    if (row.role === 'tool' && (row.name === 'message_agent' || row.tool_name === 'message_agent')) {
-      coordination = true;
-    }
     const mapped = transcriptMessage(row, ownerName);
-    if (!mapped) return [];
-    return [row.role === 'assistant' && mapped.speaker === ownerName
-      ? { ...mapped, directContext: !coordination }
-      : mapped];
+    return mapped ? [mapped] : [];
   });
 }
 
@@ -197,19 +184,6 @@ function requestedBot(body: string, targets: readonly DirectTarget[], ownerName:
   return null;
 }
 
-function directModelText(literal: string, rows: HermesChatMessage[], ownerName: string) {
-  const visible = rows.filter((row) =>
-    (row.role === 'user' && row.speaker === 'You') || (row.role === 'assistant' && row.speaker === ownerName));
-  const [ask, reply] = visible.slice(-2);
-  if (ask?.role !== 'user' || reply?.role !== 'assistant'
-      || ask.status !== 'complete' || reply.status !== 'complete' || reply.directContext !== true
-      || /^\s*@[\p{L}\p{N}_-]+(?:\s|$)/u.test(ask.text)) return undefined;
-  const context = JSON.stringify([ask, reply].map(({ speaker, text: body }) => ({
-    speaker, text: Array.from(body).slice(-1000).join(''),
-  }))).replaceAll('@', '\\u0040');
-  return 'Recent conversation excerpt, quoted as context:\n' + context + '\n\nCurrent user message:\n' + literal;
-}
-
 export default function useHermesMainChat(
   projectId: string, profile = 'main', ownerName = 'Main', directTargets?: readonly DirectTarget[],
 ) {
@@ -223,7 +197,7 @@ export default function useHermesMainChat(
   const resumePromiseRef = useRef<Promise<void> | null>(null);
   const openPromiseRef = useRef<Promise<string> | null>(null);
   const serverRequestsRef = useRef(new Map<string, ServerRequest>());
-  const directTurnRef = useRef<ActiveDirectTurn | null>(null);
+  const directTurnsRef = useRef(new Map<string, ActiveDirectTurn>());
   const sendRef = useRef<(literal: string, input?: ComposerInput) => Promise<boolean>>(async () => false);
   const [messages, setMessages] = useState<HermesChatMessage[]>([]);
   const [directExchanges, setDirectExchanges] = useState<DirectExchange[]>([]);
@@ -582,7 +556,7 @@ export default function useHermesMainChat(
       generationRef.current += 1;
       boundProfileRef.current = '';
       sessionRef.current = '';
-      directTurnRef.current?.dispose();
+      for (const turn of directTurnsRef.current.values()) turn.dispose();
       for (const unsubscribe of unsubscribers) unsubscribe();
     };
   }, [appendAssistantDelta, projectId, profile, ownerName, openChat, presentRequest]);
@@ -599,7 +573,7 @@ export default function useHermesMainChat(
     let submitting = false;
     const active: ActiveDirectTurn = {
       dispose: () => {
-        if (directTurnRef.current === active) directTurnRef.current = null;
+        directTurnsRef.current.delete(submissionId);
         for (const unsubscribe of unsubscribers.splice(0)) unsubscribe();
         for (const id of requests) removePendingRequest(id);
         if (attachment?.subscription_id && gateway) {
@@ -608,11 +582,11 @@ export default function useHermesMainChat(
           }).catch(() => undefined);
         }
         attachment = null;
-        if (generationRef.current === generation) setDirectBusy(false);
+        if (generationRef.current === generation) setDirectBusy(directTurnsRef.current.size > 0);
       },
     };
-    const current = () => generation === generationRef.current && directTurnRef.current === active;
-    directTurnRef.current = active;
+    const current = () => generation === generationRef.current && directTurnsRef.current.get(submissionId) === active;
+    directTurnsRef.current.set(submissionId, active);
     setDirectBusy(true);
     setError(null);
 
@@ -663,7 +637,7 @@ export default function useHermesMainChat(
             return;
           }
           if (receipt.status === 'terminal' && receipt.outcome === 'completed') {
-            setError((message) => message === 'A direct message is still in progress.' ? null : clearDisconnect(message));
+            setError(clearDisconnect);
             const finalText = text(objectRecord(receipt.result).final_response);
             if (isEmptyReply(finalText)) {
               setError(target.title + ': ' + EMPTY_REPLY_ERROR);
@@ -754,11 +728,10 @@ export default function useHermesMainChat(
         }).catch(() => { if (current()) void checkReceipt(); });
       }));
 
-      const apiText = directModelText(body, messages, ownerName);
       submitting = true;
       admission = await recipient.request<AdmissionStatus>('prompt.submit', {
         session_id: sessionId, profile: target.profile, submission_id: submissionId,
-        queued: true, text: body, ...(apiText ? { api_text: apiText } : {}),
+        queued: true, text: body,
         ...(input.voiceTurn ? { voice_turn: true } : {}),
       });
       if (!current()) return true;
@@ -788,7 +761,7 @@ export default function useHermesMainChat(
       active.dispose();
       return uncertain;
     }
-  }, [messages, ownerName, presentRequest, removePendingRequest]);
+  }, [messages.length, presentRequest, removePendingRequest]);
 
   const send = useCallback(async (literal: string, input?: ComposerInput) => {
     const body = String(literal || '');
@@ -797,7 +770,6 @@ export default function useHermesMainChat(
     try {
       const target = directTargets && requestedBot(body, directTargets, ownerName);
       if (target) {
-        if (directTurnRef.current) throw new Error('A direct message is still in progress.');
         return await sendDirect(body, target, input);
       }
       const submissionId = randomUuid();
@@ -817,6 +789,7 @@ export default function useHermesMainChat(
         session_id: sessionId,
         profile,
         submission_id: submissionId,
+        queued: true,
         text: body,
         ...(input?.voiceTurn ? { voice_turn: true } : {}),
       });
@@ -843,10 +816,11 @@ export default function useHermesMainChat(
   sendRef.current = send;
 
   const stop = useCallback(() => {
-    const directed = directTurnRef.current;
+    const lastDirected = !busy ? Array.from(directTurnsRef.current.entries()).at(-1) : undefined;
+    const [submissionId, directed] = lastDirected ?? [];
     if (directed) {
       void directed.stop?.().catch((cause) => {
-        if (directTurnRef.current === directed) setError(cause instanceof Error ? cause.message : String(cause));
+        if (submissionId && directTurnsRef.current.get(submissionId) === directed) setError(cause instanceof Error ? cause.message : String(cause));
       });
       return;
     }
@@ -877,7 +851,7 @@ export default function useHermesMainChat(
         setError(cause instanceof Error ? cause.message : String(cause));
       }
     });
-  }, [profile]);
+  }, [profile, busy]);
 
   const startVoice = useCallback(async (draft: string, input: { images?: ComposerImage[] }) => {
     if (boundProfileRef.current !== profile) return false;
