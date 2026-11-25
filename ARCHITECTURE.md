@@ -706,7 +706,12 @@ The same Engraphis browser fork accepts the Project graph's Code color through i
 
 The same browser renderer fork bounds zoom-out to one third of the visible graph's fit scale and moderates Ctrl-wheel trackpad input. Manual Fit and automatic Fit use the same narrow-pane padding calculation. The adapter uses the bundled ForceGraph zoom limit and continues to use its cursor anchoring and ordinary wheel handling. The smooth-pinch and fit tests cover the local changes. Reverting the renderer's camera changes requires no saved-data migration.
 
-The optional 3D Project graph uses `captureDepthScene` to seed XYZ positions and consume the same effective edge distances, strengths, widths and node radii as 2D. It lazily loads Three.js and a bounded `d3-force-3d` simulation. Camera Fit uses projected sphere bounds, and tube strokes are calibrated to the effective 2D CSS widths at their projected midpoints. Each view keeps its camera and pauses rendering while hidden. The shared Knowledge Range reads message IDs, timestamps and provenance without receiving message bodies. Both provider projections retain separate acquisition timestamps for their existing support IDs. The range applies presentation opacity and Inspector availability without re-running the relationship layout. The graph surface owns selection and evidence. The presentation changes require no saved-data migration.
+The Project knowledge galaxy mounts one Three.js scene. Its bounded d3-force-3d simulation settles
+the constellation plane while the knowledge presentation independently moves nodes along Z. Top and
+Side rotate the same camera around its target. A shared visibility budget admits in-range Entities
+independently of camera orientation. The vertical Knowledge Range reads message IDs, timestamps and
+provenance without message bodies, and the Inspector preserves exact provider records and acquisition
+timestamps. Camera presets and range changes do not re-create the constellation layout.
 
 Knowledge-graph placement and edge parity use the same browser-renderer fork above. **PURPOSE:**
 prevent newly arriving knowledge nodes from mixing provider-scene coordinates with established
@@ -732,31 +737,23 @@ renderer and Jev suites with a focused label fit and priority regression. **FORK
 one paint seam and the restored distance binding; either can be reverted independently without
 a graph or preference migration.
 
-The same Engraphis 1.7.1 browser fork accepts optional `layout_anchor` coordinates and radius for
-the existing Magnetic overlay. **PURPOSE:** keep the black hole and saved worker homes at their
-actual positions in the 2D force layout. **EXTERNAL ALTERNATIVE CHECK:** the prior screen offsets
-could not participate in collision, Fit, or camera projection. The bundled renderer exposes no
-equivalent layout callback. **FILES AND SYMBOLS:** `engraphis-graph.js::pinLayoutAnchors`, `render`,
-`applyForces`, `autoFit`, and `captureView` accept fixed overlay footprints and skip duplicate node
-paint and hit testing. The existing link-curvature accessor bends paths that cross the black hole and
-guides nearby, roughly parallel links with shared endpoint or community paths. The captured planar
-coordinates and bend values also drive the Magnetic scene in 3D. Relevance changes presentation depth
-without adjusting X/Y forces. Both perspectives share the renderer's label fitter and reserve space
-for Magnetic and worker labels. Full names remain in tooltips and the Inspector.
-**PRESERVED CONTRACTS:** ordinary relationship-based forces, overlay selection,
-saved camera behaviors, and provider graph data. **TESTS:** shared graph anchor placement and
-activity regressions plus the existing renderer suite. **FORK COST / ROLLBACK:** one optional layout
-field and its narrow adapter seam can be removed together without data or preference migration.
+The Engraphis 1.7.1 browser fork retains `paintKnowledgeMaterial`, `graphNodeRadius`,
+`semanticRelationshipDistance`, `relationshipSpring`, `relationshipRiverGuides`,
+`relationshipRiverCurvature`, and `fitEntityLabels`. LiquidAIty's single WebGL scene calls those
+helpers directly. The former Project Canvas2D mounting code and its capture adapter were removed
+after the WebGL surface could render the same scoped Project data. The detached upstream Engraphis
+dashboard owns its own renderer. The painter layers Sea surface illumination over a Sun foundation
+for joined Entities and projects the painted material onto the depth-tested sphere. Magnetic's
+anchor and worker homes participate in the bounded constellation layout. The coordinator's roster
+drives motion without rendered membership edges. The Inspector and visual graph changes require
+no graph migration. Restoring the former surface would require coordinated application and local
+fork changes rather than a provider rollback.
 
-The same Engraphis 1.7.1 fork exposes `engraphis-graph.js::paintKnowledgeMaterial` so WebGL can use
-the established full-detail iridescent painter used by the Solarpunk graph as a texture on its spheres.
-WebGL projects the texture across the visible sphere and uses the painter's existing lighting. The
-WebGL entry point shades the Sea face with a warm Sun reflection, a narrow rim and stronger face arcs, while the 2D entry point retains its
-existing composition. The vendored change
-adds one paint entry point because the existing public API paints to the graph canvas. Graph identity,
-depth and selection remain in the application renderer. The focused renderer tests exercise both
-paint entry points. The entry point and WebGL texture binding can be removed together without a data
-or preference migration.
+Each displayed relationship groups distinct records for a directed pair. It keeps the exact
+provider edges for Inspector readback, uses bounded square-root stroke weights, and retains semantic
+strength for layout and inspection. The same renderer paints violet contribution relationships.
+Compatible same-origin, same-color streams may share a bounded-width trunk in the ambient scene;
+focus reveals the individual paths. Magnetic membership remains TaskGraph coordination data.
 
 ## Current proof limits
 

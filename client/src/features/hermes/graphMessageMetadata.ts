@@ -10,6 +10,7 @@ export type GraphMessageTimeline = {
   sessionId: string;
   messages: GraphMessageMetadata[];
   pairs: { userHash: string; replyHash: string; messageId: string }[];
+  turns?: { replyId: string; messageIds: string[] }[];
 };
 
 async function hash(text: string): Promise<string> {
@@ -19,8 +20,10 @@ async function hash(text: string): Promise<string> {
 
 export async function graphMessageMetadata(rows: HermesChatMessage[], sessionId: string, owner: string): Promise<GraphMessageTimeline> {
   const messages: GraphMessageMetadata[] = [];
-  const exchanges: { prompt: string; reply: string; messageId: string }[] = [];
-  let prompt: string | null = null, completed: { prompt: string; reply: string; messageId: string } | null = null;
+  type Exchange = { prompt: string; reply: string; messageId: string; messageIds: string[] };
+  const exchanges: Exchange[] = [];
+  let prompt: string | null = null, completed: Exchange | null = null;
+  let messageIds: string[] = [];
   for (const row of rows) {
     if (row.rowId === undefined || row.timestamp === undefined || !Number.isFinite(row.timestamp)
       || (row.role !== 'user' && row.role !== 'assistant') || row.status === 'pending') continue;
@@ -30,13 +33,19 @@ export async function graphMessageMetadata(rows: HermesChatMessage[], sessionId:
       if (completed) exchanges.push(completed);
       prompt = row.status === 'complete' ? row.text : null;
       completed = null;
+      messageIds = [id];
     } else if (prompt !== null && row.speaker === owner && row.status === 'complete') {
-      completed = { prompt, reply: row.text, messageId: id };
+      messageIds.push(id);
+      completed = { prompt, reply: row.text, messageId: id, messageIds: [...messageIds] };
+    } else if (prompt !== null) {
+      messageIds.push(id);
     }
   }
   if (completed) exchanges.push(completed);
   const pairs = globalThis.crypto?.subtle ? await Promise.all(exchanges.map(async exchange => ({
     userHash: await hash(exchange.prompt), replyHash: await hash(exchange.reply), messageId: exchange.messageId,
   }))) : [];
-  return { sessionId, messages, pairs };
+  return { sessionId, messages, pairs, turns: exchanges.map(exchange => ({
+    replyId: exchange.messageId, messageIds: exchange.messageIds,
+  })) };
 }

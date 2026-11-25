@@ -339,13 +339,13 @@ describe('Engraphis graph renderer contracts', () => {
       material_blue: '#4FA2AD', material_orange: '#F2A64A',
     })).toBe(true);
     expect(context.fillRect).not.toHaveBeenCalled();
-    expect(films[0][0]).toBe('rgb(125,163,145)');
-    expect(films[0]).not.toContain('rgb(242,166,74)');
+    expect(films[0][0]).toBe('rgb(196,165,102)');
+    expect(films[1]).toContain('rgba(79,162,173,0.34)');
     expect(context.createConicGradient).toHaveBeenCalled();
     expect(context.arc).toHaveBeenCalledWith(64, 64, expect.any(Number), -2.88, 0.72);
     expect(outlines.slice(-2)).toEqual([
-      { color: 'rgba(242,166,74,0.68)', width: 52 * 0.038 },
-      { color: 'rgba(79,162,173,0.65)', width: 52 * 0.021 },
+      { color: 'rgba(79,162,173,0.68)', width: 52 * 0.038 },
+      { color: 'rgba(242,166,74,0.65)', width: 52 * 0.021 },
     ]);
   });
 

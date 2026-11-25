@@ -172,20 +172,37 @@ describe('AgentBuilderRail product destinations', () => {
     expect(worldViewMoonPhase(new Date('2026-11-24T14:53:00Z'))).toBeCloseTo(.5, 3);
   });
 
-  it('uses one complementary mask for all 28 samples, including new and full Moon', () => {
+  it('keeps Earth readable by day and mirrors waxing and waning across the phase cycle', () => {
     for (let sample = 0; sample < 28; sample++) {
       const phase01 = sample / 28;
       const mirror = ((28 - sample) % 28) / 28;
       for (const [x, y] of [[-.99, 0], [-.45, .27], [.09, -.4], [.99, 0]]) {
         const night = worldcyclerLight(x, y, { phase01, day: false });
-        expect(worldcyclerLight(x, y, { phase01, day: true }) + night).toBeCloseTo(1);
         expect(night).toBeCloseTo(worldcyclerLight(-x, y, { phase01: mirror, day: false }));
+        expect(worldcyclerLight(x, y, { phase01, day: true }))
+          .toBeCloseTo(worldcyclerLight(-x, y, { phase01: mirror, day: true }));
       }
+      expect(worldcyclerLight(0, 0, { phase01, day: true })).toBe(1);
     }
-    expect(worldcyclerLight(0, 0, { phase01: 0, day: true })).toBe(1);
+    for (const phase01 of [0, .5]) {
+      expect(worldcyclerLight(-.99, 0, { phase01, day: true })).toBe(1);
+      expect(worldcyclerLight(.99, 0, { phase01, day: true })).toBe(1);
+    }
     expect(worldcyclerLight(0, 0, { phase01: 0, day: false })).toBe(0);
-    expect(worldcyclerLight(0, 0, { phase01: .5, day: true })).toBe(0);
     expect(worldcyclerLight(0, 0, { phase01: .5, day: false })).toBe(1);
+    expect(worldcyclerLight(.82, 0, { phase01: .25, day: true })).toBe(0);
+    expect(worldcyclerLight(-.82, 0, { phase01: .25, day: true })).toBe(1);
+  });
+
+  it.each(['America/New_York', 'America/Detroit'])('shows Earth after sunrise near Full Moon in %s', (timeZone) => {
+    const at = Date.parse('2026-11-25T12:52:00Z');
+    const frame = worldcyclerFrameAt(at, worldcyclerEclipses(at, worldcyclerReference(timeZone)!), false);
+    expect(frame.day).toBe(true);
+    expect(frame.eclipse).toBeUndefined();
+    expect(Math.cos(frame.phase01 * 2 * Math.PI)).toBeLessThan(-.95);
+    expect(worldcyclerLight(0, 0, frame)).toBe(1);
+    expect(worldcyclerLight(.8, 0, frame)).toBe(1);
+    expect(worldcyclerLight(-.8, 0, frame)).toBe(1);
   });
 
   it('uses browser time-zone references, including aliases and fractional offsets', () => {

@@ -158,7 +158,6 @@ export default function UploadAttachment({
         onClick={openPicker}
         disabled={disabled || uploading}
         aria-label={uploading ? "Indexing Project PDF" : "Import PDF to Project knowledge"}
-        title={uploading ? "Indexing Project PDF" : "Import PDF to Project knowledge"}
         data-no-surface-promote="true"
         style={{
           width: 36,

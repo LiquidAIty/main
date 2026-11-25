@@ -871,7 +871,6 @@ export default function MainProjectChat({
             type="button"
             data-testid="main-chat-return-to-latest"
             aria-label="Return to latest"
-            title="Return to latest"
             onClick={returnToLatest}
             style={{
               position: "absolute",
@@ -970,7 +969,7 @@ export default function MainProjectChat({
               event.target.value = "";
               void attachImages(files);
             }} />
-          <button type="button" aria-label="Attach images" title="Attach images"
+          <button type="button" aria-label="Attach images"
             disabled={interactionDisabled || readingImages}
             onClick={() => imageInputRef.current?.click()}
             style={{ width: 30, height: 40, flex: "0 0 auto", border: 0, background: "transparent", color: colors.text, opacity: readingImages ? 0.5 : 1 }}>
@@ -1099,15 +1098,6 @@ export default function MainProjectChat({
                 : voicePhase === "listening"
                   ? "Stop and transcribe voice"
                   : "Stop voice"}
-              title={voicePhase === "idle" || voicePhase === "error"
-                ? "Start voice"
-                : voicePhase === "requesting"
-                  ? "Waiting for browser microphone access"
-                : voicePhase === "listening"
-                  ? "Listening"
-                  : voicePhase === "processing"
-                    ? "Processing voice"
-                    : "Speaking"}
               onClick={() => {
                 if (voicePhase !== "idle" && voicePhase !== "error") { onVoiceStop(); return; }
                 const voiceDraft = value;

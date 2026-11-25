@@ -36,7 +36,7 @@ def read_completed_task(project_id, deck_id, *, task_id, comment_id=None, offset
     try:
         with sqlite3.connect(_DB.resolve().as_uri() + "?mode=ro", uri=True, timeout=4) as db:
             db.row_factory = sqlite3.Row
-            found = db.execute("""SELECT task.status, task.assignee, task.result, run.summary, run.metadata, run.profile,
+            found = db.execute("""SELECT task.status, task.assignee, task.title, task.body, task.result, run.summary, run.metadata, run.profile,
                 run.id = (SELECT newer.id FROM task_runs AS newer WHERE newer.task_id=task.id
                     ORDER BY newer.started_at DESC, newer.id DESC LIMIT 1) AS latest
                 FROM tasks AS task JOIN task_runs AS run ON run.task_id=task.id
@@ -70,5 +70,6 @@ def read_completed_task(project_id, deck_id, *, task_id, comment_id=None, offset
     return dict(taskId=task_id, rootTaskId=match["hermesRootId"], attemptId=match["hermesRunId"],
                 projectId=project_id, deckId=deck_id, status="completed", assignee=found["assignee"],
                 finishedAt=match.get("finishedAt"), commentId=comment_id, author=author,
+                title=found["title"], assignment=found["body"],
                 summary=found["summary"], result=text[offset:end], offset=offset, resultKind=result_kind,
                 nextOffset=end if end < len(text) else None)

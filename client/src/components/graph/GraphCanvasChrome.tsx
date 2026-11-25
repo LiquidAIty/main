@@ -10,13 +10,14 @@ import type { CSSProperties } from 'react';
 import { GRAPH_WORKSPACE, getGraphMajorGridGap } from './graphWorkspaceContract';
 import { GRAPH_THEME, graphControlButtonStyle, graphControlStackStyle } from './graphVisualTokens';
 
-export function GraphPaperBackground({ zIndex = 0, viewport = { x: 0, y: 0, zoom: 1 } }: {
+export function GraphPaperBackground({ zIndex = 0, viewport = { x: 0, y: 0, zoom: 1 }, fixedStroke = false }: {
   zIndex?: number;
   viewport?: { x: number; y: number; zoom: number };
+  fixedStroke?: boolean;
 }) {
   const majorGap = getGraphMajorGridGap() * viewport.zoom;
   const minorGap = GRAPH_WORKSPACE.worldGridGap * viewport.zoom;
-  const lineWidth = GRAPH_THEME.graphPaper.lineWidth * viewport.zoom;
+  const lineWidth = GRAPH_THEME.graphPaper.lineWidth * (fixedStroke ? 1 : viewport.zoom);
   return (
     <div
       aria-hidden="true"
@@ -44,6 +45,12 @@ export function GraphPaperBackground({ zIndex = 0, viewport = { x: 0, y: 0, zoom
       }}
     />
   );
+}
+
+export function GraphFitIcon() {
+  return <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+    <path d="M2.25 5.25V2.25h3M8.75 2.25h3v3M11.75 8.75v3h-3M5.25 11.75h-3v-3" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>;
 }
 
 export function GraphNavigationControls({
@@ -82,9 +89,7 @@ export function GraphNavigationControls({
       <button type="button" aria-label="Zoom out" title="Zoom out" style={onPan ? compactButton : button} onClick={onZoomOut}>−</button>
       <button type="button" aria-label="Fit view" title="Fit view"
         style={onPan ? { ...compactButton, width: 64, gridColumn: 'span 2' } : graphControlButtonStyle()} onClick={onFit}>
-        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-          <path d="M2.25 5.25V2.25h3M8.75 2.25h3v3M11.75 8.75v3h-3M5.25 11.75h-3v-3" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <GraphFitIcon />
       </button>
     </div>
   );

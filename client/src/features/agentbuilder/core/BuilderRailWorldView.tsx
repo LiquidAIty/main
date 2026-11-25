@@ -1,6 +1,6 @@
 /**
  * Entity: Agent Builder
- * Relationship: Renders the rail's Worldcycler from the browser's reference location using complementary phase masks and a scheduled eclipse shadow.
+ * Relationship: Renders the rail's daylight Earth, lunar night face, and scheduled eclipse shadow for the browser's reference location.
  */
 
 import { useEffect, useRef } from 'react';
@@ -40,12 +40,10 @@ type SurfacePoint = {
   moon: number[];
 };
 
-function lunarLight(x: number, halfWidth: number, phase: number): number {
-  if (phase === 0) return 0;
-  if (phase === .5) return 1;
-  const side = phase <= .5 ? 1 : -1;
-  const terminator = Math.cos(phase * 2 * Math.PI) * halfWidth;
-  return smooth(-.017, .017, side * x - terminator);
+function crescentMask(x: number, halfWidth: number, cutoff: number, waxing: boolean): number {
+  if (cutoff === 1) return 0;
+  if (cutoff === -1) return 1;
+  return smooth(-.017, .017, (waxing ? x : -x) - cutoff * halfWidth);
 }
 
 function eclipseShadow(x: number, y: number, eclipse?: WorldcyclerFrame['eclipse']): number {
@@ -58,14 +56,17 @@ function eclipseShadow(x: number, y: number, eclipse?: WorldcyclerFrame['eclipse
   return 1 - smooth(1.08, 1.18, distance);
 }
 
-/** Visible surface at one point of the orb. The day and night masks are exact complements. */
+/** Daylight keeps Earth readable. The night face uses the actual lunar terminator. */
 export function worldcyclerLight(
   x: number,
   y: number,
   frame: Pick<WorldcyclerFrame, 'phase01' | 'day' | 'eclipse'>,
   shadow = eclipseShadow(x, y, frame.eclipse),
 ): number {
-  const lit = lunarLight(x, Math.sqrt(Math.max(0, 1 - y * y)), frame.phase01);
+  const lunarCutoff = Math.cos(frame.phase01 * 2 * Math.PI);
+  // The daytime crescent covers at most a quarter of Earth and vanishes at New and Full Moon.
+  const cutoff = frame.day ? (1 + lunarCutoff * lunarCutoff) / 2 : lunarCutoff;
+  const lit = crescentMask(x, Math.sqrt(Math.max(0, 1 - y * y)), cutoff, frame.phase01 <= .5);
   return (frame.day ? 1 - lit : lit) * (1 - shadow);
 }
 

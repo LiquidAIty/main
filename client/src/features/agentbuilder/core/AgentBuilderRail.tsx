@@ -142,7 +142,7 @@ export default function AgentBuilderRail({
       {visibleRailItems.showWorldview ? (
         <button
           type="button"
-          title="Open WorldView"
+
           aria-label="WorldView"
           data-testid="rail-worldview-button"
           onClick={onShowWorldviewWorkspace}
@@ -169,7 +169,7 @@ export default function AgentBuilderRail({
         </button>
       ) : null}
       <button
-        title="Agents"
+
         aria-label="Agents"
         data-testid="rail-plus-button"
         // One normal Add Agent control owns both saved-Card reuse and new-Card
@@ -188,7 +188,7 @@ export default function AgentBuilderRail({
       </button>
       {visibleRailItems.showKnowledge ? (
         <button
-          title="Graphs"
+
           aria-label="Graphs"
           data-testid="rail-graphs-button"
           onClick={onShowKnowledgeWorkspace}
@@ -201,7 +201,7 @@ export default function AgentBuilderRail({
         </button>
       ) : null}
       {visibleRailItems.showAnalyst && (
-        <button type="button" title="Analyst Screener" aria-label="Analyst Screener" data-testid="rail-analyst-button"
+        <button type="button" aria-label="Analyst Screener" data-testid="rail-analyst-button"
           onClick={onShowAnalystWorkspace} className="p-2 rounded"
           style={{ color: workspaceView === 'analyst' ? colors.primary : colors.text }}>
           <WorkspaceIcon workspace="analyst" />
@@ -209,7 +209,7 @@ export default function AgentBuilderRail({
       )}
       {visibleRailItems.showTrading ? (
         <button
-          title="Trading"
+
           aria-label="Trading"
           data-testid="rail-trading-button"
           onClick={onShowTradingWorkspace}
@@ -225,7 +225,7 @@ export default function AgentBuilderRail({
         </button>
       ) : null}
       {visibleRailItems.showQuant ? (
-        <button type="button" title="Quant" aria-label="Quant" data-testid="rail-quant-button"
+        <button type="button" aria-label="Quant" data-testid="rail-quant-button"
           onClick={onShowQuantWorkspace} className="p-2 rounded"
           style={{ color: workspaceView === 'quant' ? colors.primary : colors.text }}>
           <WorkspaceIcon workspace="quant" />
@@ -234,7 +234,7 @@ export default function AgentBuilderRail({
       <div className="flex-1" />
 
       <button
-        title="Menu"
+
         aria-label="Menu"
         data-testid="rail-three-lines-button"
         onClick={onOpenNavigationDrawer}

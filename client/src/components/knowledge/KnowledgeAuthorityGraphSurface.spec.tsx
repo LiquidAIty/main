@@ -1,19 +1,19 @@
 // @vitest-environment jsdom
 // Entity: Project Knowledge Graph
-// Relationship: Verifies opt-in Code loading and forwards exact visual edge selection to the shared 2D renderer.
+// Relationship: Verifies opt-in Code loading and forwards exact visual edge selection to the single spatial renderer.
 // Entity: Magnetic Tasks
 // Relationship: Verifies Magnetic anchors the saved worker homes and confirmed activity changes their paint without rebuilding the graph geometry.
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { JoinedKnowledgeGraphSurface } from './KnowledgeAuthorityGraphSurface';
-import { agentContributionDiameter, agentContributionStroke, magneticKnowledgeHomes, magneticLayoutAnchors, magneticWireCurvature } from './MagneticGraphActivity';
+import { agentContributionDiameter, magneticKnowledgeHomes, magneticLayoutAnchors, magneticWireCurvature } from './MagneticGraphActivity';
 import { emptyCodeGraphProjection } from './codeGraphProjection';
 import type { GraphProjectionV1 } from './knowledgeGraphProjection';
 
-vi.mock('../../vendor/engraphis/vendor/d3.min.js', () => ({}));
-vi.mock('../../vendor/engraphis/vendor/force-graph.min.js', () => ({}));
-vi.mock('../../vendor/engraphis/engraphis-graph.js', () => ({}));
+import { createKnowledgeGraphWebGL } from './knowledgeGraphWebGL';
+import { galaxyRelationshipWidth, type GraphDepthScene } from './knowledgeGraphSpatialLayout';
+vi.mock('./knowledgeGraphWebGL', () => ({ createKnowledgeGraphWebGL: vi.fn() }));
 vi.mock('../../features/hermes/hermesHost', () => ({
   hermesRequest: async () => ({ sessions: [{ id: 'bot-session' }] }),
   hermesWebappHost: () => ({ fetchJSON: async (path: string) => (await fetch(path)).json() }),
@@ -29,13 +29,12 @@ const codeGraph = { projection: emptyCodeGraphProjection('project'), status: 'id
 
 function mountGraph() {
   const renderer = {
-    setCollapse: vi.fn(), setPreset: vi.fn(() => ({})), setSettings: vi.fn(), setStyle: vi.fn(),
-    setThemeColors: vi.fn(), setData: vi.fn(), setHighlight: vi.fn(), setKnowledgePresentation: vi.fn(),
-    nodeWeights: vi.fn(() => ({})), resume: vi.fn(), destroy: vi.fn(),
-    captureView: vi.fn(() => ({ positions: [] })),
+    setScene: vi.fn<(scene: GraphDepthScene) => void>(), updateFocus: vi.fn(), setKnowledgePresentation: vi.fn(),
+    setCoordinationActive: vi.fn(), destroy: vi.fn(), captureView: vi.fn(() => ({ positions: new Map() })),
   };
-  const create = vi.fn((_host, _options: Parameters<typeof window.EngraphisGraph.create>[1]) => renderer);
-  vi.stubGlobal('EngraphisGraph', { create });
+  const create = vi.mocked(createKnowledgeGraphWebGL);
+  create.mockClear();
+  create.mockReturnValue(renderer as unknown as ReturnType<typeof createKnowledgeGraphWebGL>);
   return { renderer, create };
 }
 
@@ -44,10 +43,10 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 it('opens the normal shared Entity Inspector from a canonical word link in a Card Work', async () => {
   const { create, renderer } = mountGraph();
   const subject = { label: 'Rocket Lab', canonicalName: 'Rocket Lab', projectId: 'project' };
-  const runId = `hermes-delivery:${'a'.repeat(64)}`;
+  const runId = `hermes-task:${'a'.repeat(64)}`;
   const original = 'Worker reviewed the retained Rocket Lab evidence.';
   const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async input => String(input).includes('runId=')
-    ? Response.json({ projectId: 'project', runId, content: original, resultKind: 'result' }) : Response.json({
+    ? Response.json({ projectId: 'project', cardId: 'worker', runId, content: original, resultKind: 'result', title: 'Rocket Lab evidence review' }) : Response.json({
     projectId: 'project', cardId: 'worker', reports: [], thinks: [],
     works: [{ record_id: 'report', record_kind: 'research_report', content: 'Updated evidence for Rocket Lab.', source_references: [] }],
   }));
@@ -55,7 +54,8 @@ it('opens the normal shared Entity Inspector from a canonical word link in a Car
     render(<JoinedKnowledgeGraphSurface projections={{
       thinkgraph: { ...thinkgraph, edges: [], nodes: [{ ...subject, id: 'think-rocket', properties: {
         contributorCardIds: ['worker'], contributionRefs: [{ cardId: 'worker', thinkId: 'think-one', runId },
-          { cardId: 'worker', thinkId: 'think-one', runId }],
+          { cardId: 'worker', thinkId: 'think-one', runId },
+          { cardId: 'worker', thinkId: 'think-one', runId: `hermes-delivery:${'b'.repeat(64)}` }],
       } }], canonicalEntityDirectory: {
         schemaVersion: 'graph-entity-directory', projectId: 'project', complete: true,
         counts: { engraphis: 1, graphiti: 1, total: 1 }, revisions: { engraphis: 'think-r1', graphiti: 'know-r1' },
@@ -67,25 +67,24 @@ it('opens the normal shared Entity Inspector from a canonical word link in a Car
       } }] },
     }} agents={{ cards: [{ cardId: 'worker', profile: 'worker', title: 'Worker', hasTaskHistory: false }],
       magneticCardId: null, blueWorkers: [], cardTitlesByProfile: { worker: 'Worker' } }} />);
-    const [, events] = create.mock.calls[0];
-    const geometryUpdates = renderer.setData.mock.calls.length;
-    act(() => events.onNodeClick({ id: 'agentgraph:project:worker' }));
-    expect(document.querySelectorAll('.graph-agent-contribution')).toHaveLength(1);
-    fireEvent.click(await screen.findByText('research report'));
+    const [, , events] = create.mock.calls[0];
+    const geometryUpdates = renderer.setScene.mock.calls.length;
+    act(() => events.node('agentgraph:project:worker'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Updated evidence for Rocket Lab.' }));
     fireEvent.click(screen.getByRole('button', { name: 'Open Rocket Lab in graph' }));
     expect(screen.getByRole('complementary', { name: 'Rocket Lab' })).toBeTruthy();
-    expect(document.querySelectorAll('.graph-agent-contribution[data-kind="contribution"]')).toHaveLength(1);
-    const wire = document.querySelector('.graph-agent-contribution[data-kind="contribution"]');
-    expect(wire?.getAttribute('data-contributions')).toBe('2');
-    expect(Number(wire?.getAttribute('stroke-width'))).toBeCloseTo(1.69);
-    expect(wire?.getAttribute('marker-end')).toMatch(/^url\(#.+\)$/);
-    fireEvent.click(screen.getByRole('button', { name: 'Open original Work · Worker' }));
-    await screen.findByText('Original retained result · Worker');
+    const wires = renderer.setScene.mock.lastCall?.[0].links.filter(edge => edge.layer === 'agentgraph') || [];
+    expect(wires).toHaveLength(1);
+    expect(wires[0].members?.[0].records).toHaveLength(2);
+    fireEvent.click(screen.getByRole('tab', { name: 'Works' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Rocket Lab evidence review' }));
+    await screen.findByText('Produced by Worker');
     const workerLink = screen.getByRole('button', { name: 'Open Worker in graph' });
     expect(workerLink.parentElement?.textContent).toBe(original);
+    expect(fetchMock.mock.calls.some(([path]) => String(path).includes('hermes-delivery'))).toBe(false);
     fireEvent.click(workerLink);
     expect(screen.getByRole('complementary', { name: 'Worker' })).toBeTruthy();
-    expect(renderer.setData).toHaveBeenCalledTimes(geometryUpdates);
+    expect(renderer.setScene).toHaveBeenCalledTimes(geometryUpdates);
   } finally { fetchMock.mockRestore(); }
 });
 
@@ -118,18 +117,19 @@ it('keeps one selectable home in the physics layout when the exact blue worker s
       magneticCardId: 'bus', blueWorkers: ['worker'], cardTitlesByProfile: { worker: 'Worker', magnetic: 'Magnetic' },
     }} />);
     const anchor = 'agentgraph:project:worker';
-    const geometryUpdates = renderer.setData.mock.calls.length;
-    const projected = renderer.setData.mock.lastCall?.[0] as { nodes: Array<{ id: string; layout_anchor?: { x: number; y: number; radius: number } }>; links: Array<{ id: string }> };
+    const geometryUpdates = renderer.setScene.mock.calls.length;
+    const projected = renderer.setScene.mock.lastCall?.[0] as { nodes: Array<{ id: string; layout_anchor?: { x: number; y: number; radius: number } }>; links: Array<{ id: string }> };
     expect(projected.nodes.filter(node => node.id === anchor)).toHaveLength(1);
     expect(projected.nodes.some(node => node.id === 'agentgraph:project:learner' || node.id === 'agentgraph:project:team')).toBe(false);
     expect(projected.nodes.find(node => node.id === anchor)?.layout_anchor?.radius).toBeCloseTo(6.6);
-    expect(projected.nodes.find(node => node.id === 'agentgraph:project:bus')?.layout_anchor).toMatchObject({ x: 0, y: 0, radius: 44 });
+    expect(projected.nodes.find(node => node.id === 'agentgraph:project:bus')?.layout_anchor)
+      .toMatchObject({ x: 0, y: 0, radius: 33, collisionRadius: 51 });
     expect(document.querySelector('.magnetic-graph-core')?.getAttribute('data-coordinating')).toBe('false');
     expect(document.querySelector('.magnetic-graph-core')?.textContent).toBe('');
     expect(document.querySelector('.magnetic-graph-core')?.hasAttribute('title')).toBe(false);
     const home = document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Worker"]')!;
     expect(home.style.width).toBe('22px');
-    expect(document.querySelectorAll('.graph-agent-contribution[data-kind="membership"]')).toHaveLength(0);
+    expect(projected.links.some(link => link.id.includes('membership'))).toBe(false);
     expect(projected.links.some(link => link.id === 'thinkgraph:edge')).toBe(true);
     await act(async () => { release(Response.json({ columns: [{ tasks: [mission, worker] }] })); });
     await waitFor(() => expect(document.querySelector('[aria-label="Open Worker task activity"]')?.hasAttribute('aria-hidden')).toBe(false));
@@ -138,9 +138,9 @@ it('keeps one selectable home in the physics layout when the exact blue worker s
     expect(avatar.style.width).toBe(home.style.width);
     expect(avatar.style.height).toBe(home.style.height);
     expect(document.querySelector('.magnetic-graph-core')?.getAttribute('data-coordinating')).toBe('true');
-    expect(renderer.setData).toHaveBeenCalledTimes(geometryUpdates);
+    expect(renderer.setScene).toHaveBeenCalledTimes(geometryUpdates);
     fireEvent.click(home);
-    expect(document.querySelectorAll('.graph-agent-contribution[data-kind="membership"]')).toHaveLength(1);
+    expect(renderer.setScene.mock.lastCall?.[0].links.some(link => link.layer === 'membership')).toBe(false);
     expect(screen.getByRole('region', { name: 'Worker details' })).toBeTruthy();
     await screen.findByText('No published Works.');
     fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Magnetic"]')!);
@@ -158,10 +158,9 @@ it('keeps one selectable home in the physics layout when the exact blue worker s
 });
 
 it('gives repeated contributions more wire weight with an upper bound', () => {
-  expect(agentContributionStroke()).toBe(agentContributionStroke(1));
-  expect(agentContributionStroke(2)).toBeGreaterThan(agentContributionStroke(1));
-  expect(agentContributionStroke(4)).toBeGreaterThan(agentContributionStroke(2));
-  expect(agentContributionStroke(100)).toBe(3.3);
+  expect(galaxyRelationshipWidth(2)).toBeGreaterThan(galaxyRelationshipWidth(1));
+  expect(galaxyRelationshipWidth(4)).toBeGreaterThan(galaxyRelationshipWidth(2));
+  expect(galaxyRelationshipWidth(100)).toBe(3.3);
 });
 
 it('spaces mixed contribution sizes around Magnetic without collisions or a uniform ring', () => {
@@ -211,6 +210,9 @@ it('sizes agents with the requested mass, a visible floor and a bounded maximum'
   expect(agentContributionDiameter(0, 0, 0, 0, 0)).toBe(22);
   expect(agentContributionDiameter(2, 1, 1, 2, 2)).toBe(30);
   expect(agentContributionDiameter(500, 400, 200, 100, 20)).toBe(42);
+  expect(agentContributionDiameter(0, 0, 0, 0, 0, true)).toBe(22);
+  expect(agentContributionDiameter(2, 1, 1, 2, 2, true)).toBe(32);
+  expect(agentContributionDiameter(500, 400, 200, 100, 20, true)).toBe(62);
 });
 
 it('makes Code opt-in and never enables it after a failed projection load', async () => {
@@ -231,24 +233,27 @@ it('makes Code opt-in and never enables it after a failed projection load', asyn
   await waitFor(() => expect(configure).toHaveBeenCalledWith({ visible: true }));
 });
 
-it('hands 2D selection the exact displayed edge and clears it on background click', () => {
+it('hands spatial selection the exact displayed edge and clears it on background click', () => {
   const { create, renderer } = mountGraph();
   render(<JoinedKnowledgeGraphSurface projections={{ thinkgraph, knowgraph }} />);
-  const [, events] = create.mock.calls[0];
-  expect(screen.getByRole('region', { name: '2D graph viewport' }).tabIndex).toBe(0);
-  act(() => events.onLinkClick({ id: 'thinkgraph:edge' }));
-  expect(renderer.setHighlight).toHaveBeenLastCalledWith(null, 'thinkgraph:edge');
+  const [, , events] = create.mock.calls[0];
+  expect(screen.getByLabelText('3D project graph').tabIndex).toBe(0);
+  act(() => events.edge('thinkgraph:edge'));
+  expect(renderer.updateFocus).toHaveBeenLastCalledWith(expect.objectContaining({ node: null, edge: 'thinkgraph:edge' }));
   expect(screen.getByTestId('thinkgraph-edge-inspector').getAttribute('data-provider-id')).toBe('edge');
   expect(screen.getByRole('complementary', { name: 'Graph Inspector' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Graph settings' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Close drawer' }));
   expect(screen.getByRole('button', { name: 'Graph Inspector' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Open graph settings' })).toBeNull();
-  act(() => events.onNodeClick({ id: 'thinkgraph:a' }));
+  act(() => events.selectNode('thinkgraph:a'));
+  expect(renderer.updateFocus).toHaveBeenLastCalledWith(expect.objectContaining({ node: 'thinkgraph:a', edge: null }));
+  expect(screen.queryByRole('complementary', { name: 'A' })).toBeNull();
+  act(() => events.node('thinkgraph:a'));
   expect(screen.getByRole('complementary', { name: 'A' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Graph settings' })).toBeNull();
-  act(() => events.onBackgroundClick());
-  expect(renderer.setHighlight).toHaveBeenLastCalledWith(null, null);
+  act(() => events.clear());
+  expect(renderer.updateFocus).toHaveBeenLastCalledWith(expect.objectContaining({ node: null, edge: null }));
   fireEvent.click(screen.getByRole('button', { name: 'Open graph settings' }));
   expect(screen.getByRole('combobox', { name: 'Layout' })).toBeTruthy();
 });

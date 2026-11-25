@@ -163,7 +163,6 @@ export default function MainBuilderSplitPanel({
         aria-expanded={fullCli || height > 0}
         aria-controls="agent-builder-region"
         aria-label={`Resize Main chat and ${workSurfaceLabel} work surface`}
-        title={`Resize Main chat and ${workSurfaceLabel} work surface`}
         onMouseDown={onDragStart}
         onClick={toggleTerminal}
         style={{

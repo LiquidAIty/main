@@ -44,6 +44,7 @@ export type MagneticTask = {
   dependencyIds: string[];
   instructions: string;
   result: string;
+  resultRetained?: boolean;
   error: string;
   attempts: TaskAttempt[];
 };
@@ -216,6 +217,7 @@ export function readKanbanTaskgraphStatus(
         : [],
       instructions: text(task.body),
       result: text(task.result) || text(report) || text(task.latest_summary) || text(latest?.summary),
+      resultRetained: Boolean(text(task.result) || text(report)),
       error: text(task.last_failure_error),
       attempts: runs.flatMap((run) => (
         typeof run.id === 'string' || typeof run.id === 'number'

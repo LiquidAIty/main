@@ -87,8 +87,13 @@ def read_original_run_work(project, deck, run_id):
         raise ApplicationToolError('agentgraph_work_run_not_found')
     if task_id := run.get('hermesTaskId'):
         retained = read_completed_task(project, deck, task_id=task_id, full=True)
+        if retained['resultKind'] not in {'result', 'report'} or not retained['result'].strip():
+            raise ApplicationToolError('agentgraph_work_original_unavailable')
+        if retained['resultKind'] == 'report' and retained['author'] != retained['assignee']:
+            raise ApplicationToolError('agentgraph_work_author_unverified')
         return {'runId': run_id, 'cardId': run['cardId'], 'content': retained['result'], 'resultKind': retained['resultKind'],
-                'taskId': task_id, 'rootTaskId': retained['rootTaskId'], 'finishedAt': retained['finishedAt']}
+                'taskId': task_id, 'rootTaskId': retained['rootTaskId'], 'finishedAt': retained['finishedAt'],
+                'title': retained['title'], 'assignment': retained['assignment']}
 
     with connect_postgres() as connection:
         source = connection.execute('''SELECT r.hermes_session_ref,r.provider_turn_ref,c.runtime_profile
@@ -103,7 +108,7 @@ def read_original_run_work(project, deck, run_id):
             'completionId': admission_id, 'profileHome': str(_profile_home(profile))}, timeout=35)
     except AutomaticThinkGraphError as error:
         raise ApplicationToolError('agentgraph_work_source_unavailable') from error
-    if not evidence.get('result'):
+    if not isinstance(evidence.get('result'), str) or not evidence['result'].strip():
         raise ApplicationToolError('agentgraph_work_source_unavailable')
     return {'runId': run_id, 'cardId': run['cardId'], 'assignment': evidence['assignment'],
             'content': evidence['result'], 'resultKind': 'result', 'finishedAt': run['finishedAt']}
@@ -175,6 +180,18 @@ def read_card_work(project, deck, card):
             for report in reports:
                 if (match := by_run.get(report['run_id'])):
                     report['team_report'] = {'task_id': match['task_id'], 'root_id': match['root_id']}
+    from app.python_models.trading_contract import TradingBoundaryError
+    from app.python_models.trading_option_quotes import read_option_review
+    for work in works:
+        if work['record_kind'] != 'option_quote_review':
+            continue
+        details = work.get('details') or {}
+        try:
+            review = read_option_review(project, deck, card, details.get('quoteSnapshot'))
+            work['quote_review'] = {name: review[name] for name in
+                                    ('reference', 'symbol', 'expiry', 'underlyingAsOf', 'basis', 'assumptions', 'legs')}
+        except (TradingBoundaryError, ValueError, KeyError, TypeError):
+            work['original_unavailable'] = True
     return {"works": works, "reports": reports, "retainedRuns": retained_runs}
 
 

@@ -26,6 +26,7 @@ type RightGlassDrawerProps = {
   collapsedLabel?: string | null;
   openAriaLabel?: string;
   movable?: boolean;
+  tooltips?: boolean;
 };
 
 type DrawerLayout = "docked" | "floating";
@@ -69,6 +70,7 @@ export default function RightGlassDrawer({
   collapsedLabel,
   openAriaLabel,
   movable = false,
+  tooltips = true,
 }: RightGlassDrawerProps): React.ReactElement {
   const defaultDockWidth = Math.max(minWidth, Math.min(maxWidth, defaultWidth));
   const dockedMinWidth = movable ? defaultDockWidth : minWidth;
@@ -464,7 +466,7 @@ export default function RightGlassDrawer({
             aria-valuenow={clampedWidth}
             role="separator"
             tabIndex={isOpen ? 0 : -1}
-            title="Drag to resize drawer"
+            title={tooltips ? "Drag to resize drawer" : undefined}
             onMouseEnter={() => setEdgeAffordanceActive(true)}
             onMouseLeave={() => setEdgeAffordanceActive(false)}
             onMouseDown={(event) => {
@@ -553,7 +555,7 @@ export default function RightGlassDrawer({
               <button
                 type="button"
                 aria-label="Close drawer"
-                title="Close"
+                title={tooltips ? "Close" : undefined}
                 onClick={closeIntoDock}
                 style={graphDrawerButtonStyle({ padding: "6px 8px", minWidth: 32, color: GRAPH_THEME.drawer.inputText })}
               >
@@ -581,7 +583,7 @@ export default function RightGlassDrawer({
             aria-roledescription="resize handle"
             role="button"
             tabIndex={isOpen ? 0 : -1}
-            title="Drag to expand panel"
+            title={tooltips ? "Drag to expand panel" : undefined}
             onMouseDown={(event) => {
               event.preventDefault();
               event.stopPropagation();
