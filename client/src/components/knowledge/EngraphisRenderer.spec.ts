@@ -162,6 +162,24 @@ describe('Engraphis graph renderer contracts', () => {
     expect(labels[1].text).toBe(full);
   });
 
+  it('shares a curve guide between nearby real community links without changing their endpoints', () => {
+    const { relationshipRiverGuides, relationshipRiverCurvature } = (window as any).EngraphisGraph._internals;
+    const a = { id: 'A', x: -50, y: 0, community_id: 'west' };
+    const b = { id: 'B', x: 50, y: 0, community_id: 'east' };
+    const c = { id: 'C', x: -50, y: 15, community_id: 'west' };
+    const d = { id: 'D', x: 50, y: 15, community_id: 'east' };
+    const e = { id: 'E', x: -10, y: 45, community_id: 'other' };
+    const f = { id: 'F', x: -10, y: -45, community_id: 'other' };
+    const first = { id: 'ab', source: a, target: b };
+    const second = { id: 'cd', source: c, target: d };
+    const unrelated = { id: 'ef', source: e, target: f };
+    const guides = relationshipRiverGuides([a, b, c, d, e, f], [first, second, unrelated]);
+    expect(relationshipRiverCurvature(first, guides.get('ab'))).toBeCloseTo(-0.174);
+    expect(relationshipRiverCurvature(second, guides.get('cd'))).toBeCloseTo(0.174);
+    expect(guides.has('ef')).toBe(false);
+    expect(first).toEqual({ id: 'ab', source: a, target: b });
+  });
+
   it.each([
     ['THINK_MATERIAL', 'think', 'rgb(110,95,174)', 'rgb(99,199,154)', false],
     ['KNOW_MATERIAL', 'know', 'rgb(242,166,74)', 'rgb(242,209,107)', false],
@@ -296,6 +314,39 @@ describe('Engraphis graph renderer contracts', () => {
     expect(context.arc.mock.calls.filter((call: number[]) => call[3] === -2.88 && call[4] === 0.72))
       .toHaveLength(13);
     expect(strokes.at(-1)).toBe('rgba(141,97,255,0.88)');
+  });
+
+  it('tints a joined WebGL face with amber while preserving the cool edge and face arcs', () => {
+    const films: string[][] = [];
+    const outlines: { color: CanvasRenderingContext2D['strokeStyle']; width: number }[] = [];
+    const context = {
+      beginPath: vi.fn(), arc: vi.fn(), clip: vi.fn(), fill: vi.fn(),
+      stroke: vi.fn(function (this: CanvasRenderingContext2D) {
+        outlines.push({ color: this.strokeStyle, width: this.lineWidth });
+      }),
+      save: vi.fn(), restore: vi.fn(), fillRect: vi.fn(),
+      createConicGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+      createRadialGradient: vi.fn(() => ({ addColorStop: vi.fn() })),
+      createLinearGradient: vi.fn(() => {
+        const stops: string[] = [];
+        films.push(stops);
+        return { addColorStop: (_offset: number, color: string) => stops.push(color) };
+      }),
+    } as unknown as CanvasRenderingContext2D;
+
+    expect(window.EngraphisGraph.paintKnowledgeMaterial(context, 64, 64, 52, {
+      material_kind: 'joined-cyber', material_role: 'PAIRED_CYBER_MATERIAL',
+      material_blue: '#4FA2AD', material_orange: '#F2A64A',
+    })).toBe(true);
+    expect(context.fillRect).not.toHaveBeenCalled();
+    expect(films[0][0]).toBe('rgb(125,163,145)');
+    expect(films[0]).not.toContain('rgb(242,166,74)');
+    expect(context.createConicGradient).toHaveBeenCalled();
+    expect(context.arc).toHaveBeenCalledWith(64, 64, expect.any(Number), -2.88, 0.72);
+    expect(outlines.slice(-2)).toEqual([
+      { color: 'rgba(242,166,74,0.68)', width: 52 * 0.038 },
+      { color: 'rgba(79,162,173,0.65)', width: 52 * 0.021 },
+    ]);
   });
 
   it('uses the supplied authority relationship colors without changing predicates', () => {

@@ -22,6 +22,20 @@ spec.loader.exec_module(module)
 
 
 class TaskgraphRuntimeTests(unittest.TestCase):
+    def test_mission_title_leaves_original_assignment_and_admission_identity_intact(self):
+        dispatch = Mock(return_value='{"ok":true,"task_id":"root-one"}')
+        ctx = SimpleNamespace(profile_name="card_magentic", get_config=lambda *_: "magnetic", dispatch_tool=dispatch)
+        original = "Review the retained Rocket Lab filing.\n\nPreserve the evidence passage."
+        result = module.execute_taskgraph(ctx, {"mission": original, "title": "Rocket Lab retained evidence"},
+                                          session_id="session", turn_id="turn", tool_call_id="call")
+        sent = dispatch.call_args.args[1]
+        self.assertEqual(sent["body"], original)
+        self.assertEqual(sent["title"], "Rocket Lab retained evidence")
+        self.assertEqual(result["title"], sent["title"])
+        identity = sent["idempotency_key"]
+        module.execute_taskgraph(ctx, {"mission": original}, session_id="session", turn_id="turn", tool_call_id="call")
+        self.assertEqual(dispatch.call_args.args[1]["idempotency_key"], identity)
+
     def test_registry_session_keyword_uses_hermes_bound_turn_and_call(self):
         for mode, profile in (("team", "team"), ("magnetic", "card_magentic")):
             with self.subTest(mode=mode):

@@ -321,11 +321,15 @@ def agentgraph_card_missions(projectId: str, cardId: str):
 
 
 @graph_read_router.get("/agentgraph/card-work")
-def agentgraph_card_work(projectId: str, cardId: str | None = None, runId: str | None = None):
+def agentgraph_card_work(projectId: str, cardId: str | None = None, runId: str | None = None, view: str | None = None):
     from app.application_tool_error import ApplicationToolError
-    from app.python_models.agentgraph_records import read_card_work, read_original_run_work
+    from app.python_models.agentgraph_records import read_card_work, read_card_work_counts, read_original_run_work
 
     try:
+        if view == 'counts' and cardId is None and runId is None:
+            return {"projectId": projectId, "workCounts": read_card_work_counts(projectId, "deck_builder")}
+        if view is not None:
+            raise HTTPException(status_code=400, detail="Invalid Card Work view.")
         if runId and not cardId:
             return {"projectId": projectId, **read_original_run_work(projectId, "deck_builder", runId)}
         if not cardId or runId:

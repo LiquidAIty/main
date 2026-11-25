@@ -84,6 +84,23 @@ describe('ThinkGraph Engraphis read transport', () => {
       expect(mocks.requestPythonRailsJson).toHaveBeenCalledTimes(2);
     } finally { await closeServer(server); }
   });
+  it('reads aggregate Work counts only through the canonical owned Project', async () => {
+    mocks.requireOwnedProject.mockImplementation(async (_req, response, project) => {
+      if (project === 'trading') return { ownerUserId: 'owner-one', projectId: 'canonical-project' };
+      (response as Response).status(404).end();
+      return null;
+    });
+    mocks.requestPythonRailsJson.mockResolvedValue({ projectId: 'canonical-project', workCounts: { quant: 2 } });
+    const { server, baseUrl } = await createApiServer();
+    try {
+      expect((await fetch(`${baseUrl}/card-work?projectId=foreign&view=counts`)).status).toBe(404);
+      expect((await fetch(`${baseUrl}/card-work?projectId=trading&view=counts&cardId=quant`)).status).toBe(400);
+      const response = await fetch(`${baseUrl}/card-work?projectId=trading&view=counts`);
+      expect(await response.json()).toEqual({ projectId: 'canonical-project', workCounts: { quant: 2 } });
+      expect(mocks.requestPythonRailsJson).toHaveBeenCalledExactlyOnceWith(
+        '/agentgraph/card-work?projectId=canonical-project&view=counts', { method: 'GET' });
+    } finally { await closeServer(server); }
+  });
   it('routes globe control to exactly one mounted view and rejects foreign or duplicate results', async () => {
     const { server, baseUrl } = await createApiServer();
     const controller = new AbortController();

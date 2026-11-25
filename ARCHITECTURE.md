@@ -731,6 +731,33 @@ and names, full tooltips, saved camera and controls, and CodeGraph captions. **T
 renderer and Jev suites with a focused label fit and priority regression. **FORK COST / ROLLBACK:**
 one paint seam and the restored distance binding; either can be reverted independently without
 a graph or preference migration.
+
+The same Engraphis 1.7.1 browser fork accepts optional `layout_anchor` coordinates and radius for
+the existing Magnetic overlay. **PURPOSE:** keep the black hole and saved worker homes at their
+actual positions in the 2D force layout. **EXTERNAL ALTERNATIVE CHECK:** the prior screen offsets
+could not participate in collision, Fit, or camera projection. The bundled renderer exposes no
+equivalent layout callback. **FILES AND SYMBOLS:** `engraphis-graph.js::pinLayoutAnchors`, `render`,
+`applyForces`, `autoFit`, and `captureView` accept fixed overlay footprints and skip duplicate node
+paint and hit testing. The existing link-curvature accessor bends paths that cross the black hole and
+guides nearby, roughly parallel links with shared endpoint or community paths. The captured planar
+coordinates and bend values also drive the Magnetic scene in 3D. Relevance changes presentation depth
+without adjusting X/Y forces. Both perspectives share the renderer's label fitter and reserve space
+for Magnetic and worker labels. Full names remain in tooltips and the Inspector.
+**PRESERVED CONTRACTS:** ordinary relationship-based forces, overlay selection,
+saved camera behaviors, and provider graph data. **TESTS:** shared graph anchor placement and
+activity regressions plus the existing renderer suite. **FORK COST / ROLLBACK:** one optional layout
+field and its narrow adapter seam can be removed together without data or preference migration.
+
+The same Engraphis 1.7.1 fork exposes `engraphis-graph.js::paintKnowledgeMaterial` so WebGL can use
+the established full-detail iridescent painter used by the Solarpunk graph as a texture on its spheres.
+WebGL projects the texture across the visible sphere and uses the painter's existing lighting. The
+WebGL entry point shades the Sea face with a warm Sun reflection, a narrow rim and stronger face arcs, while the 2D entry point retains its
+existing composition. The vendored change
+adds one paint entry point because the existing public API paints to the graph canvas. Graph identity,
+depth and selection remain in the application renderer. The focused renderer tests exercise both
+paint entry points. The entry point and WebGL texture binding can be removed together without a data
+or preference migration.
+
 ## Current proof limits
 
 ### NRGSIM modeling boundary

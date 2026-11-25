@@ -1,12 +1,12 @@
 # Bot Mode closeout — 2026-10-26
 
 > **Historical evidence only.** This report describes the retired application-owned Main route and
-> PTY bridge. Those paths were deleted. [plugin.md](../../plugin.md) and
-> [PLAN.md](../../PLAN.md) are the current contract; nothing below authorizes restoration.
+> PTY bridge. Those paths were deleted. [plugin.md](../../plugin.md) is the current
+> integration contract. Nothing below authorizes restoration.
 
 ## Status
 
-Working text/image checkpoint preserved. Local application repairs are implemented; voice input has an evidenced Windows policy blocker, and some live acceptance remains unproven. This is **not** a claim of complete Hermes Desktop parity or Oracle deployment acceptance. This dated report retains evidence; [ARCHITECTURE.md](../../ARCHITECTURE.md#bot-mode-application-boundary) owns the current implementation description and root [nextturn.md](../../nextturn.md) is the replaceable scratch handoff.
+Working text/image checkpoint preserved. Local application repairs are implemented; voice input has an evidenced Windows policy blocker, and some live acceptance remains unproven. This is **not** a claim of complete Hermes Desktop parity or Oracle deployment acceptance. This dated report retains evidence. [ARCHITECTURE.md](../../ARCHITECTURE.md#bot-mode-application-boundary) owns the current implementation description.
 
 Starting checkpoint: the owner's 2026-10-26 commit titled `checkpoint Bot Mode text and images working; voice provider 403 pending`. No reset, restore, stage, commit, or push was performed during this wrap-up.
 
@@ -40,7 +40,7 @@ No second agent executor, Gateway owner, application prompt queue, reply waiter,
 - `client/src/components/main/MainProjectChat.tsx`: minimal genuine question/choice controls and explicit browser microphone-permission state. No inline-image implementation or layout redesign.
 - `client/src/features/agentbuilder/console/useAgentBuilderMainChat.ts`: recording cancellation/retargeting cleanup and separate permission-request state.
 - `client/src/pages/agentbuilder.tsx`: passes existing activity requests to the conversation.
-- This dated report. The separate continuation report was removed at the owner's request; durable contracts now belong in `ARCHITECTURE.md` and scratch continuation belongs only in root `nextturn.md`.
+- This dated report. The separate continuation report was removed at the owner's request.
 
 All ten touched TypeScript/TSX implementation/spec files were checked for Entity/Relationship headers. JSON dependency manifests retain their existing format. `.codebase-memory/artifact.json` changed through the installed indexer's operation; it was not edited or reverted by the implementation.
 
@@ -119,4 +119,4 @@ On Oracle this PTY runs on the server. Deployment must install/build platform-ap
 - Current visible-address validation in `projectCardAuthority.ts` accepts ASCII letters/digits/underscore/hyphen. No demonstrated current TradingProject address was blocked, so no naming policy was silently changed.
 - No current first-party `learning.frames` call was found in the bounded inspected scope. `cardProfileClient.ts` still has profile/learning operations while the old profile route is absent. Inspector repair remains separate from messaging.
 
-Use [ARCHITECTURE.md](../../ARCHITECTURE.md#bot-mode-application-boundary) for durable owners/contracts, [PLAN.md](../../PLAN.md) for current status, and [nextturn.md](../../nextturn.md) for the latest scratch handoff. None authorizes reopening deferred work. Preserve the owner's accepted text/image checkpoint throughout.
+Use [ARCHITECTURE.md](../../ARCHITECTURE.md#bot-mode-application-boundary) for durable owners and contracts. The current owner instructions and current source govern development. Preserve the owner's accepted text/image checkpoint throughout.

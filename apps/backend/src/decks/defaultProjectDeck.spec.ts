@@ -43,8 +43,8 @@ const EXPECTED_PROMPT_CONTRACTS = [
     asset: 'magnetic.md',
     templateId: 'prompt_magentic',
     cardId: 'card_magentic',
-    bytes: 3319,
-    sha256: 'a58a2ff0eed5c44bb311f239ea99d79a16f87e0bc39926c7b21e5f9af6a21e63',
+    bytes: 2738,
+    sha256: '0b9b5818cbd32c47a2a0fde34417cdc6a86b005f51c339e17f131a870c494b94',
   },
   {
     asset: 'main.md',
@@ -84,9 +84,10 @@ const EXPECTED_PROMPT_CONTRACTS = [
 ] as const;
 
 describe('backend-owned default Project deck', () => {
-  it('enables the native memory toolset on every source-default Card', () => {
+  it('keeps Magnetic taskgraph-only and enables memory on the other source-default Cards', () => {
     for (const card of createDefaultProjectDeck().nodes) {
-      expect(card.runtimeOptions?.toolsets, card.title).toContain('memory');
+      if (card.id === 'card_magentic') expect(card.runtimeOptions?.toolsets).toEqual(['card-tools']);
+      else expect(card.runtimeOptions?.toolsets, card.title).toContain('memory');
     }
   });
   it('loads byte-identical source-default prompts from dedicated Markdown assets', () => {
@@ -281,7 +282,7 @@ describe('backend-owned default Project deck', () => {
     });
     expect(byId.get('card_magentic')?.runtimeOptions).toMatchObject({
       modelKey: 'gpt-5.6-sol',
-      toolsets: ['card-tools', 'skills', 'memory'],
+      toolsets: ['card-tools'],
     });
     expect(byId.get('card_knowgraph')?.runtimeOptions).toMatchObject({
       modelKey: 'gpt-5.6-sol',

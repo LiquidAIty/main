@@ -2,11 +2,12 @@
 // Entity: Project Knowledge Graph
 // Relationship: Verifies opt-in Code loading and forwards exact visual edge selection to the shared 2D renderer.
 // Entity: Magnetic Tasks
-// Relationship: Verifies native worker activity changes a saved Card's paint without rebuilding its graph geometry.
+// Relationship: Verifies Magnetic anchors the saved worker homes and confirmed activity changes their paint without rebuilding the graph geometry.
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { JoinedKnowledgeGraphSurface } from './KnowledgeAuthorityGraphSurface';
+import { agentContributionDiameter, agentContributionStroke, magneticKnowledgeHomes, magneticLayoutAnchors, magneticWireCurvature } from './MagneticGraphActivity';
 import { emptyCodeGraphProjection } from './codeGraphProjection';
 import type { GraphProjectionV1 } from './knowledgeGraphProjection';
 
@@ -53,14 +54,17 @@ it('opens the normal shared Entity Inspector from a canonical word link in a Car
   try {
     render(<JoinedKnowledgeGraphSurface projections={{
       thinkgraph: { ...thinkgraph, edges: [], nodes: [{ ...subject, id: 'think-rocket', properties: {
-        contributorCardIds: ['worker'], contributionRefs: [{ cardId: 'worker', thinkId: 'think-one', runId }],
+        contributorCardIds: ['worker'], contributionRefs: [{ cardId: 'worker', thinkId: 'think-one', runId },
+          { cardId: 'worker', thinkId: 'think-one', runId }],
       } }], canonicalEntityDirectory: {
         schemaVersion: 'graph-entity-directory', projectId: 'project', complete: true,
         counts: { engraphis: 1, graphiti: 1, total: 1 }, revisions: { engraphis: 'think-r1', graphiti: 'know-r1' },
         entities: [{ authority: 'both', canonicalName: 'Rocket Lab', engraphisEntityId: 'think-rocket', graphitiEntityId: 'know-rocket' }],
         sha256: 'a'.repeat(64), bytes: 512, estimatedTokens: 128, readDurationMs: 0,
       } },
-      knowgraph: { ...knowgraph, nodes: [{ ...subject, id: 'know-rocket' }] },
+      knowgraph: { ...knowgraph, nodes: [{ ...subject, id: 'know-rocket', properties: {
+        contributionRefs: [{ cardId: 'worker', knowId: 'know-one' }],
+      } }] },
     }} agents={{ cards: [{ cardId: 'worker', profile: 'worker', title: 'Worker', hasTaskHistory: false }],
       magneticCardId: null, blueWorkers: [], cardTitlesByProfile: { worker: 'Worker' } }} />);
     const [, events] = create.mock.calls[0];
@@ -71,6 +75,10 @@ it('opens the normal shared Entity Inspector from a canonical word link in a Car
     fireEvent.click(screen.getByRole('button', { name: 'Open Rocket Lab in graph' }));
     expect(screen.getByRole('complementary', { name: 'Rocket Lab' })).toBeTruthy();
     expect(document.querySelectorAll('.graph-agent-contribution[data-kind="contribution"]')).toHaveLength(1);
+    const wire = document.querySelector('.graph-agent-contribution[data-kind="contribution"]');
+    expect(wire?.getAttribute('data-contributions')).toBe('2');
+    expect(Number(wire?.getAttribute('stroke-width'))).toBeCloseTo(1.69);
+    expect(wire?.getAttribute('marker-end')).toMatch(/^url\(#.+\)$/);
     fireEvent.click(screen.getByRole('button', { name: 'Open original Work · Worker' }));
     await screen.findByText('Original retained result · Worker');
     const workerLink = screen.getByRole('button', { name: 'Open Worker in graph' });
@@ -81,7 +89,7 @@ it('opens the normal shared Entity Inspector from a canonical word link in a Car
   } finally { fetchMock.mockRestore(); }
 });
 
-it('keeps one selectable home outside the physics layout when the exact blue worker starts', async () => {
+it('keeps one selectable home in the physics layout when the exact blue worker starts', async () => {
   const { renderer } = mountGraph();
   const mission = { id: 'root', assignee: 'magnetic', title: 'Mission', status: 'blocked', session_id: 'bot-session',
     workflow_template_id: 'liquidaity-magnetic-v1', current_step_key: 'magnetic-orchestration', created_at: 1 };
@@ -104,24 +112,105 @@ it('keeps one selectable home outside the physics layout when the exact blue wor
   try {
     render(<JoinedKnowledgeGraphSurface projections={{ thinkgraph, knowgraph }} agents={{
       cards: [{ cardId: 'bus', profile: 'magnetic', title: 'Magnetic', hasTaskHistory: true },
-        { cardId: 'worker', profile: 'worker', title: 'Worker', hasTaskHistory: false }],
+        { cardId: 'worker', profile: 'worker', title: 'Worker', hasTaskHistory: false },
+        { cardId: 'learner', profile: 'learner', title: 'Learner', hasTaskHistory: false },
+        { cardId: 'team', profile: 'team', title: 'Team', hasTaskHistory: false }],
       magneticCardId: 'bus', blueWorkers: ['worker'], cardTitlesByProfile: { worker: 'Worker', magnetic: 'Magnetic' },
     }} />);
     const anchor = 'agentgraph:project:worker';
     const geometryUpdates = renderer.setData.mock.calls.length;
-    const projected = renderer.setData.mock.lastCall?.[0] as { nodes: Array<{ id: string }>; links: Array<{ id: string }> };
-    expect(projected.nodes.filter(node => node.id === anchor)).toHaveLength(0);
+    const projected = renderer.setData.mock.lastCall?.[0] as { nodes: Array<{ id: string; layout_anchor?: { x: number; y: number; radius: number } }>; links: Array<{ id: string }> };
+    expect(projected.nodes.filter(node => node.id === anchor)).toHaveLength(1);
+    expect(projected.nodes.some(node => node.id === 'agentgraph:project:learner' || node.id === 'agentgraph:project:team')).toBe(false);
+    expect(projected.nodes.find(node => node.id === anchor)?.layout_anchor?.radius).toBeCloseTo(6.6);
+    expect(projected.nodes.find(node => node.id === 'agentgraph:project:bus')?.layout_anchor).toMatchObject({ x: 0, y: 0, radius: 44 });
+    expect(document.querySelector('.magnetic-graph-core')?.getAttribute('data-coordinating')).toBe('false');
+    expect(document.querySelector('.magnetic-graph-core')?.textContent).toBe('');
+    expect(document.querySelector('.magnetic-graph-core')?.hasAttribute('title')).toBe(false);
     const home = document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Worker"]')!;
     expect(home.style.width).toBe('22px');
-    expect(document.querySelectorAll('.graph-agent-contribution[data-kind="membership"]')).toHaveLength(1);
+    expect(document.querySelectorAll('.graph-agent-contribution[data-kind="membership"]')).toHaveLength(0);
     expect(projected.links.some(link => link.id === 'thinkgraph:edge')).toBe(true);
     await act(async () => { release(Response.json({ columns: [{ tasks: [mission, worker] }] })); });
     await waitFor(() => expect(document.querySelector('[aria-label="Open Worker task activity"]')?.hasAttribute('aria-hidden')).toBe(false));
+    const avatar = document.querySelector<HTMLButtonElement>('[aria-label="Open Worker task activity"]')!;
+    expect(avatar.getAttribute('data-working')).toBe('true');
+    expect(avatar.style.width).toBe(home.style.width);
+    expect(avatar.style.height).toBe(home.style.height);
+    expect(document.querySelector('.magnetic-graph-core')?.getAttribute('data-coordinating')).toBe('true');
     expect(renderer.setData).toHaveBeenCalledTimes(geometryUpdates);
     fireEvent.click(home);
+    expect(document.querySelectorAll('.graph-agent-contribution[data-kind="membership"]')).toHaveLength(1);
     expect(screen.getByRole('region', { name: 'Worker details' })).toBeTruthy();
     await screen.findByText('No published Works.');
+    fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Magnetic"]')!);
+    expect(screen.getByRole('region', { name: 'Magnetic details' })).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Works' })).toBeNull();
+    expect(screen.getByRole('tab', { name: 'Assignment' }).getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByText('Supporting records')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Activity' }));
+    expect(screen.getByRole('tabpanel', { name: 'Activity' })).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Mission roster' })).toBeTruthy();
+    expect(screen.getByRole('list', { name: 'Worker tasks' })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Activity' }), { key: 'ArrowRight' });
+    expect(screen.getByRole('tabpanel', { name: 'Assignment' })).toBeTruthy();
   } finally { fetchMock.mockRestore(); }
+});
+
+it('gives repeated contributions more wire weight with an upper bound', () => {
+  expect(agentContributionStroke()).toBe(agentContributionStroke(1));
+  expect(agentContributionStroke(2)).toBeGreaterThan(agentContributionStroke(1));
+  expect(agentContributionStroke(4)).toBeGreaterThan(agentContributionStroke(2));
+  expect(agentContributionStroke(100)).toBe(3.3);
+});
+
+it('spaces mixed contribution sizes around Magnetic without collisions or a uniform ring', () => {
+  const workers = ['Quant', 'Analyst', 'Trader', 'Designer', 'Hedger', 'WorldView']
+    .map((id, index) => ({ id, diameter: 22 + index * 4 }));
+  const anchors = magneticLayoutAnchors('Magnetic', workers);
+  expect(anchors).toEqual(magneticLayoutAnchors('Magnetic', workers));
+  const homes = [...anchors.values()];
+  expect(new Set(homes.slice(1).map(home => Math.round(Math.hypot(home.x, home.y)))).size).toBeGreaterThan(2);
+  homes.forEach((home, index) => {
+    for (const other of homes.slice(0, index)) {
+      expect(Math.hypot(home.x - other.x, home.y - other.y)).toBeGreaterThan(home.radius + other.radius);
+    }
+  });
+});
+
+it('tightens a mission orbit without increasing the worker body', () => {
+  const worker = { id: 'Analyst', diameter: 26 };
+  const outer = magneticLayoutAnchors('Magnetic', [worker]).get(worker.id)!;
+  const inner = magneticLayoutAnchors('Magnetic', [{ ...worker, relevance: 1 }]).get(worker.id)!;
+  expect(inner.radius).toBe(outer.radius);
+  expect(Math.hypot(outer.x, outer.y) - Math.hypot(inner.x, inner.y)).toBeCloseTo(23);
+});
+
+it('places a worker between verified subjects and leaves an unproven home near Magnetic', () => {
+  const orbits = magneticLayoutAnchors('Magnetic', [{ id: 'Analyst', diameter: 26 }, { id: 'New', diameter: 22 }]);
+  const positions = [{ id: 'a', x: 110, y: 50, radius: 5 }, { id: 'b', x: 170, y: 50, radius: 5 }];
+  const wires = [{ from: 'Analyst', to: 'a', kind: 'contribution' as const, contributionCount: 2 },
+    { from: 'Analyst', to: 'b', kind: 'contribution' as const, contributionCount: 2 },
+    { from: 'New', to: 'a', kind: 'contribution' as const, contributionCount: 1 }];
+  const homes = magneticKnowledgeHomes('Magnetic', orbits, positions, wires, new Map());
+  expect(homes.get('Analyst')).toEqual({ x: 140, y: 50 });
+  expect(homes.has('New')).toBe(false);
+  expect(magneticKnowledgeHomes('Magnetic', orbits, positions, wires, homes)).toEqual(homes);
+});
+
+it('bends a center-crossing wire and leaves other relationships in their existing arrangement', () => {
+  const center = { x: 0, y: 0, radius: 30 };
+  const left = { x: -80, y: 0 }, right = { x: 80, y: 0 };
+  const bend = magneticWireCurvature(left, right, center)!;
+  expect(Math.abs(bend) * 160 / 2).toBeCloseTo(center.radius);
+  expect(magneticWireCurvature(right, left, center)).toBe(-bend);
+  expect(magneticWireCurvature({ ...left, y: 40 }, { ...right, y: 40 }, center)).toBeUndefined();
+});
+
+it('sizes agents with the requested mass, a visible floor and a bounded maximum', () => {
+  expect(agentContributionDiameter(0, 0, 0, 0, 0)).toBe(22);
+  expect(agentContributionDiameter(2, 1, 1, 2, 2)).toBe(30);
+  expect(agentContributionDiameter(500, 400, 200, 100, 20)).toBe(42);
 });
 
 it('makes Code opt-in and never enables it after a failed projection load', async () => {

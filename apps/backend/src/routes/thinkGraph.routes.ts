@@ -133,12 +133,14 @@ for (const resource of ['card-work', 'card-missions'] as const) {
     const projectId = String(req.query.projectId || '').trim();
     const cardId = String(req.query.cardId || '').trim();
     const runId = resource === 'card-work' ? String(req.query.runId || '').trim() : '';
-    if (!projectId || Boolean(cardId) === Boolean(runId) || cardId.length > 160 || runId.length > 160)
+    const counts = resource === 'card-work' && req.query.view === 'counts';
+    if (!projectId || (counts ? Boolean(cardId || runId) : Boolean(cardId) === Boolean(runId))
+      || cardId.length > 160 || runId.length > 160 || (req.query.view !== undefined && !counts))
       return res.status(400).json({ error: 'Project and exact Card or Work run required.' });
     const scope = await requireOwnedProject(req, res, projectId);
     if (!scope) return undefined;
     try {
-      const query = new URLSearchParams({ projectId: scope.projectId, ...(runId ? { runId } : { cardId }) });
+      const query = new URLSearchParams({ projectId: scope.projectId, ...(counts ? { view: 'counts' } : runId ? { runId } : { cardId }) });
       return res.json(await requestPythonRailsJson(`/agentgraph/${resource}?${query}`, { method: 'GET' }));
     } catch {
       return res.status(502).json({ error: 'Card records are unavailable.' });

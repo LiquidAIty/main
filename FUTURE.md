@@ -1,6 +1,6 @@
 # LiquidAIty deferred work
 
-Core launch source is defined by [plugin.md](plugin.md), [PLAN.md](PLAN.md), and
+Core launch source is defined by [plugin.md](plugin.md) and
 [ARCHITECTURE.md](ARCHITECTURE.md). This file records possible later work only. It is not execution
 authorization, runtime input, or permission to restore a removed layer.
 
@@ -10,7 +10,6 @@ parallel task runtime are also retired.
 
 ## Broader release checks
 
-Local Trading readiness is tracked in [PLAN.md](PLAN.md#now--independent-trading-project-use).
 Separate release checks can cover installed plugin discovery, external MCP connector refresh,
 standalone Team/AutoTeam, Holographic isolation, voice and image acceptance, and owner visual review.
 Each has its own proof and can proceed independently of the local Trading workflow.

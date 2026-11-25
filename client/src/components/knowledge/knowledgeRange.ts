@@ -1,10 +1,10 @@
 /**
  * Entity: Project Knowledge Graph
- * Relationship: This file derives message ticks and graph visibility for acquisition windows from the canonical graph projection.
+ * Relationship: Derives message ticks, acquisition-window visibility, and presentation-only relevance depth from the shared graph.
  */
 
 import type { GraphMessageTimeline } from '../../features/hermes/graphMessageMetadata';
-import type { GraphProjectionV1 } from './knowledgeGraphProjection';
+import type { GraphProjectionNode, GraphProjectionV1 } from './knowledgeGraphProjection';
 import { graphEntryTime } from './knowledgeGraphDates';
 
 type SupportSource = { sessionId: string; userHash: string; replyHash: string };
@@ -13,6 +13,7 @@ export type KnowledgeTick = { id: string; time: number; thinks: number; knows: n
 export type KnowledgePresentation = {
   nodeOpacity: Map<string, number>;
   linkOpacity: Map<string, number>;
+  depth?: ReadonlyMap<string, number>;
 };
 export type KnowledgeWindow = { start: number; end: number };
 
@@ -57,6 +58,84 @@ function supportRecords(properties: Record<string, unknown> = {}, authority?: st
     if (!supports.has(key)) supports.set(key, { id, authority: provider, acquiredAt: null });
   }
   return [...supports.values()];
+}
+
+function latestGraphActivity(node: GraphProjectionNode): number {
+  const latestEvidence = supportRecords(node.properties, node.authority).reduce((latest, record) =>
+    Math.max(latest, record.acquiredAt ?? -Infinity), -Infinity);
+  return Math.max(latestEvidence, graphInstant(node.lastMentionedAt) ?? -Infinity,
+    graphInstant(node.createdAt ?? node.properties?.createdAt ?? node.properties?.created_at) ?? -Infinity);
+}
+
+function retainedProminence(node: GraphProjectionNode): number {
+  return Math.min(1, Math.max(0, node.nodeImportance?.value ?? 0, node.visual_jev_weight ?? 0));
+}
+
+const MAX_GALAXY_DEPTH = 96;
+const SURFACE_BUOYANCY = 0.38;
+type Buoyancy = ReadonlyMap<string, { z: number; priority: number; protected: boolean }>;
+
+export function galaxyBuoyancy(nodes: readonly GraphProjectionNode[], contributionSubjects: ReadonlySet<string>, asOf: number): Buoyancy {
+  const day = 86_400_000;
+  const today = Math.floor(asOf / day) * day;
+  return new Map(nodes.map(node => {
+    const prominence = retainedProminence(node);
+    const days = Math.max(0, (today - latestGraphActivity(node)) / day);
+    const priority = prominence + (1 - prominence) * 0.24 * (14 / (14 + days));
+    const protectedSurface = Boolean(node.properties?.savedCardId) || node.authority === 'agentgraph'
+      || node.authority === 'codegraph' || contributionSubjects.has(node.id) || prominence >= 0.56;
+    const z = protectedSurface || priority >= SURFACE_BUOYANCY ? 0
+      : -MAX_GALAXY_DEPTH * (1 - priority / SURFACE_BUOYANCY) ** 1.2;
+    return [node.id, { z, priority, protected: protectedSurface }];
+  }));
+}
+
+export function galaxyDepthOpacity(z: number): number {
+  return 1 - 0.84 * Math.min(1, Math.max(0, -z / MAX_GALAXY_DEPTH));
+}
+
+export function galaxyDepthPresentation(range: KnowledgePresentation, surface: KnowledgePresentation,
+  edges: GraphProjectionV1['edges'], buoyancy: Buoyancy, revealed: ReadonlySet<string> | null): KnowledgePresentation {
+  const rangeOpacity = (id: string) => range.nodeOpacity.get(id) ?? 1;
+  const depth = new Map([...buoyancy].map(([id, target]) => [id, revealed?.has(id) ? 0 : target.z]));
+  const nodeOpacity = new Map(surface.nodeOpacity);
+  const submerged = [...depth].filter(([id, z]) => z < 0 && rangeOpacity(id) > 0)
+    .sort(([a, za], [b, zb]) => zb - za || a.localeCompare(b));
+  // Sample the depth span, keeping the additional 3D population bounded.
+  const count = Math.min(24, submerged.length);
+  for (let index = 0; index < count; index++) {
+    const [id] = submerged[Math.round(index * (submerged.length - 1) / Math.max(1, count - 1))];
+    nodeOpacity.set(id, rangeOpacity(id));
+  }
+  const linkOpacity = new Map(surface.linkOpacity);
+  for (const { id, source, target } of edges) {
+    if ((surface.linkOpacity.get(id) ?? 1) > 0) continue;
+    const endpoints = (nodeOpacity.get(source) ?? 1) > 0 && (nodeOpacity.get(target) ?? 1) > 0;
+    linkOpacity.set(id, endpoints ? 0.58 * (range.linkOpacity.get(id) ?? 1) : 0);
+  }
+  return { depth, nodeOpacity, linkOpacity };
+}
+
+export function galaxyDisclosure(buoyancy: Buoyancy, budget = 64): Map<string, number> {
+  const entries = [...buoyancy];
+  const ranked = entries.filter(([, node]) => !node.protected && node.z === 0)
+    .sort(([a, left], [b, right]) => right.priority - left.priority || a.localeCompare(b));
+  const primary = Math.max(0, budget - entries.filter(([, node]) => node.protected).length);
+  return new Map([...entries.filter(([, node]) => node.z < 0).map(([id]) => [id, 0] as const),
+    ...ranked.slice(primary).map(([id]) => [id, 0] as const)]);
+}
+
+export function discloseGalaxy(range: KnowledgePresentation, edges: GraphProjectionV1['edges'],
+  disclosure: ReadonlyMap<string, number>, revealed: ReadonlySet<string> | null, ambientLinks = 1): KnowledgePresentation {
+  if (!disclosure.size && ambientLinks === 1) return range;
+  const attention = (id: string) => revealed?.has(id) ? 1 : disclosure.get(id) ?? 1;
+  const nodeOpacity = new Map(range.nodeOpacity);
+  const linkOpacity = new Map(range.linkOpacity);
+  for (const id of disclosure.keys()) nodeOpacity.set(id, (range.nodeOpacity.get(id) ?? 1) * attention(id));
+  for (const edge of edges) linkOpacity.set(edge.id,
+    (range.linkOpacity.get(edge.id) ?? 1) * Math.min(attention(edge.source), attention(edge.target))
+    * (revealed?.has(edge.source) && revealed.has(edge.target) ? 1 : ambientLinks));
+  return { nodeOpacity, linkOpacity };
 }
 
 export function buildKnowledgeRange(projection: GraphProjectionV1 | null, messages?: GraphMessageTimeline | null) {

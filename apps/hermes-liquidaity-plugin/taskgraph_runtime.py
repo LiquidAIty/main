@@ -29,7 +29,7 @@ def taskgraph_schema() -> dict[str, Any]:
             "Category: coordination/taskgraph. Admit the exact current Bot assignment "
             "to this saved Card's Hermes taskgraph. Team uses automatic same-profile "
             "decomposition and synthesis; Magnetic uses only its saved blue-wire roster. "
-            "Call once, then report the returned root ID without polling or resubmitting."
+            "Call once, then report the mission title and accepted state without polling or resubmitting."
         ),
         "parameters": {
             "type": "object",
@@ -39,6 +39,12 @@ def taskgraph_schema() -> dict[str, Any]:
                     "minLength": 1,
                     "maxLength": 16000,
                     "description": "The exact bounded assignment received in this Bot turn.",
+                },
+                "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120,
+                    "description": "A short readable title for the mission. Keep the full original assignment in mission.",
                 },
             },
             "required": ["mission"],
@@ -72,6 +78,9 @@ def execute_taskgraph(
     mission = arguments.get("mission")
     if not isinstance(mission, str) or not mission.strip() or len(mission) > 16000:
         raise ValueError("liquidaity_taskgraph_mission_invalid")
+    title = arguments.get("title")
+    if title is not None and (not isinstance(title, str) or not title.strip() or len(title) > 120 or len(title.splitlines()) != 1):
+        raise ValueError("liquidaity_taskgraph_title_invalid")
     source_session = str(session_id or "").strip()
     if not source_session:
         raise ValueError("liquidaity_taskgraph_session_required")
@@ -87,10 +96,11 @@ def execute_taskgraph(
             str(ctx.profile_name), source_session, source_turn, source_call,
         )).encode("utf-8")
     ).hexdigest()
+    mission_title = title.strip() if title else ("AutoTeam assignment" if mode == "team" else "Magnetic mission")
     admitted = _tool_result(ctx.dispatch_tool(
         "kanban_create",
         {
-            "title": "AutoTeam assignment" if mode == "team" else "Magnetic mission",
+            "title": mission_title,
             "body": mission,
             "assignee": str(ctx.profile_name),
             "workspace_kind": "scratch",
@@ -110,6 +120,7 @@ def execute_taskgraph(
         "status": "accepted",
         "mode": mode,
         "rootTaskId": root_task_id,
+        "title": mission_title,
         "subscribed": admitted.get("subscribed") is True,
         "message": "Hermes accepted the taskgraph root; do not poll or resubmit.",
     }

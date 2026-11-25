@@ -178,6 +178,23 @@ def read_card_work(project, deck, card):
     return {"works": works, "reports": reports, "retainedRuns": retained_runs}
 
 
+def read_card_work_counts(project, deck):
+    """Count the Project's persisted Work bodies without the Inspector's recent-item limits."""
+    with connect_postgres() as connection:
+        rows = connection.execute('''SELECT card_id, COUNT(DISTINCT content) FROM (
+            SELECT card_id, content FROM ag_catalog.agent_records
+            WHERE project_id=%s AND deck_id=%s
+              AND record_kind NOT IN ('capability_request','knowgraph_finding','knowgraph_validation')
+            UNION ALL
+            SELECT revision.card_id, run.final_result AS content FROM ag_catalog.agent_runs run
+            JOIN ag_catalog.agent_card_revisions revision ON revision.revision_id=run.target_card_revision_id
+            WHERE run.project_id=%s AND run.deck_id=%s AND run.state='completed'
+              AND run.run_id LIKE 'hermes-task:%%'
+        ) work WHERE NULLIF(BTRIM(content), '') IS NOT NULL GROUP BY card_id''',
+            (project, deck, project, deck)).fetchall()
+    return dict(rows)
+
+
 def record_know_validation(project, deck, card, proposal, know_id, entity_id):
     """Retain provenance for the Graphiti write, without storing Know content here."""
     return publish(project=project, deck=deck, card=card, kind=KNOWGRAPH_VALIDATION,

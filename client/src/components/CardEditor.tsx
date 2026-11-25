@@ -747,6 +747,7 @@ export function CardEditor({
         : promptPartsTouched,
     );
     assertUniqueCanonicalPromptSections(serializedPrompt);
+    const magneticCoordinator = localConfig.runtime.kind === 'hermes' && localConfig.runtime.mode === 'magentic_one';
     const editedConfig: CardEditorConfig = {
       runtime: localConfig.runtime,
       provider,
@@ -754,10 +755,10 @@ export function CardEditor({
       model_key: modelKey || null,
       reasoning_effort: reasoningEffort || null,
       prompt_template: serializedPrompt,
-      tools: parseListText(toolsText),
+      tools: magneticCoordinator ? [] : parseListText(toolsText),
       skills: parseListText(skillsText),
-      toolsets: parseListText(toolsetsText),
-      mcp_connection_ids: parseListText(mcpConnectionIdsText),
+      toolsets: magneticCoordinator ? ['card-tools'] : parseListText(toolsetsText),
+      mcp_connection_ids: magneticCoordinator ? [] : parseListText(mcpConnectionIdsText),
     };
     const runtimeOptions: AgentCardRuntimeOptions = {
       ...(localConfig.runtime_options || {}),
@@ -853,7 +854,7 @@ export function CardEditor({
         ...savedSkills.filter((name) => name === payload.runtime.profile),
         ...savedSkills.filter((name) => name !== payload.runtime.profile),
       ];
-      const cardScript = await loadCardScriptRuntime(projectId, deckId, cardId);
+      const cardScript = payload.runtime.mode === 'magentic_one' ? null : await loadCardScriptRuntime(projectId, deckId, cardId);
       const enabledMcpServers = new Set(parseListText(String(
         (payload.mcp_connection_ids || []).join('\n'),
       )));
@@ -930,8 +931,9 @@ export function CardEditor({
 
   const changeSavedToolset = async (name: string, enabled: boolean) => {
     if (!localConfig || localConfig.runtime.kind !== 'hermes' || hermesProfileBusy) return;
+    const magneticCoordinator = localConfig.runtime.mode === 'magentic_one';
     const current = parseListText(toolsetsText);
-    const next = enabled
+    const next = magneticCoordinator ? ['card-tools'] : enabled
       ? [...new Set([...current, name])]
       : current.filter((entry) => entry !== name);
     setHermesProfileBusy(true);
@@ -940,9 +942,14 @@ export function CardEditor({
       const state = await configureHermesProfile({
         profile: localConfig.runtime.profile,
         enabledToolsets: next,
+        ...(magneticCoordinator ? { enabledMcpServers: [], applicationTools: [], cardScript: null } : {}),
       });
       setHermesProfile(state);
       setToolsetsText(next.join('\n'));
+      if (magneticCoordinator) {
+        setToolsText('');
+        setMcpConnectionIdsText('');
+      }
       markDraftDirty();
     } catch (error) {
       setHermesProfileError(error instanceof Error ? error.message : 'Hermes profile update failed.');

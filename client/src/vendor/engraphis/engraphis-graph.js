@@ -307,6 +307,53 @@
     return String(node && node.community !== undefined && node.community !== null
       ? node.community : 0);
   }
+  function relationshipRiverGuides(nodes, links) {
+    const byId = new Map(nodes.map(node => [node.id, node]));
+    const groups = new Map();
+    const routeByLink = new Map();
+    const add = (key, link) => {
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(link);
+    };
+    for (const link of links) {
+      if (link.ghost || link.suggested) continue;
+      const from = byId.get(linkEndpoint(link, 'source')), to = byId.get(linkEndpoint(link, 'target'));
+      if (!from || !to || from === to || from.layout_anchor || to.layout_anchor) continue;
+      const members = [communityKey(from), communityKey(to)];
+      const corridor = members[0] !== members[1] ? JSON.stringify(['community', ...members.sort()]) : null;
+      const hubs = [from.id, to.id].map(id => JSON.stringify(['entity', id]));
+      const segment = { id: String(link.id), source: from, target: to };
+      if (corridor) add(corridor, segment);
+      hubs.forEach(hub => add(hub, segment));
+      routeByLink.set(segment.id, [corridor, ...hubs]);
+    }
+    return new Map([...routeByLink].flatMap(([id, routes]) => {
+      const route = routes.find(key => groups.get(key)?.length >= 2);
+      if (!route) return [];
+      const peers = groups.get(route).slice(0, 10).filter(peer => peer.id !== id);
+      return [[id, peers]];
+    }));
+  }
+  function relationshipRiverCurvature(link, peers) {
+    const { source: from, target: to } = link;
+    if (!from || !to || !peers?.length) return undefined;
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const length = Math.hypot(dx, dy);
+    if (!length) return undefined;
+    const middleX = (from.x + to.x) / 2, middleY = (from.y + to.y) / 2;
+    let offset = 0, count = 0;
+    for (const peer of peers) {
+      const a = peer.source, b = peer.target;
+      if (!a || !b) continue;
+      const parallel = Math.abs(dx * (b.x - a.x) + dy * (b.y - a.y)) / (length * Math.hypot(b.x - a.x, b.y - a.y));
+      const x = (a.x + b.x) / 2 - middleX, y = (a.y + b.y) / 2 - middleY;
+      if (!(parallel > 0.68) || Math.hypot(x, y) > Math.min(90, 0.55 * length)) continue;
+      offset += (x * dy - y * dx) / length;
+      count++;
+    }
+    if (!count || Math.abs(offset) < 1e-6) return undefined;
+    return Math.max(-0.28, Math.min(0.28, 1.16 * offset / (count * length)));
+  }
   function fallbackGravityMass(degree, maxDegree) {
     const normalized = Math.max(0, Math.min(1,
       finitePositive(degree, 0, Number.MAX_VALUE) / Math.max(1, Number(maxDegree) || 1)));
@@ -410,17 +457,13 @@
     return semanticRelationshipSpring(link, 1 / Math.max(1, Math.min(source?.degree || 1, target?.degree || 1)));
   }
 
-  function fitEntityLabels(labels, project, measure, width, height, lineHeight) {
+  function fitEntityLabels(labels, project, measure, width, height, lineHeight, scale = 1, reserved = []) {
     const placed = [];
     const overlaps = (a, b) =>
       a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
     const prioritized = [...labels].sort((a, b) =>
       Number(b.isHilite) - Number(a.isHilite) || a.rank - b.rank);
-    for (const label of prioritized) {
-      const point = project(label.x, label.y);
-      const available = Math.min(width / 3, width - point.x);
-      if (point.x < 0 || point.y < lineHeight / 2 || point.y + lineHeight / 2 > height || available <= 0) continue;
-      let text = label.text;
+    const fitText = (text, available) => {
       if (measure(text) > available) {
         const chars = Array.from(text);
         let low = 0, high = chars.length;
@@ -429,17 +472,30 @@
           if (measure(chars.slice(0, middle).join('').trimEnd() + '…') <= available) low = middle;
           else high = middle - 1;
         }
-        if (!low) continue;
+        if (!low) return '';
         const shortened = chars.slice(0, low).join('').trimEnd();
         const wordEnd = shortened.lastIndexOf(' ');
-        text = (wordEnd > shortened.length / 2 ? shortened.slice(0, wordEnd) : shortened) + '…';
+        return (wordEnd > shortened.length / 2 ? shortened.slice(0, wordEnd) : shortened) + '…';
       }
-      const box = {
-        left: point.x, right: point.x + measure(text), top: point.y - lineHeight / 2,
-        bottom: point.y + lineHeight / 2,
-      };
-      if (placed.some(({ box: prior }) => overlaps(box, prior))) continue;
-      placed.push({ label: { ...label, text }, box });
+      return text;
+    };
+    for (const label of prioritized) {
+      const point = project(label.x, label.y);
+      if (point.y < lineHeight / 2 || point.y + lineHeight / 2 > height) continue;
+      const cap = Math.min(width / 3, label.isHilite ? 220 : 160);
+      const leftEnd = Number.isFinite(label.r) ? point.x - 2 * (label.r + 1.6) * scale : -1;
+      for (const side of [1, -1]) {
+        const available = Math.min(cap, side === 1 ? width - point.x : leftEnd);
+        if (available < 18 || (side === 1 ? point.x < 0 : leftEnd > width)) continue;
+        const text = fitText(label.text, available);
+        if (!text) continue;
+        const textWidth = measure(text);
+        const left = side === 1 ? point.x : leftEnd - textWidth;
+        const box = { left, right: left + textWidth, top: point.y - lineHeight / 2, bottom: point.y + lineHeight / 2 };
+        if (reserved.some(prior => overlaps(box, prior)) || placed.some(({ box: prior }) => overlaps(box, prior))) continue;
+        placed.push({ label: { ...label, x: label.x + (left - point.x) / scale, text }, box });
+        break;
+      }
     }
     return placed.map(({ label }) => label);
   }
@@ -798,8 +854,9 @@
     }
   }
 
-  function paintCyberMaterial(ctx, x, y, r, recipe, tier) {
+  function paintCyberMaterial(ctx, x, y, r, recipe, tier, knowledgeFace) {
     const f = recipe.fixedPalette;
+    const paired = knowledgeFace?.paired;
     materialHalo(ctx, x, y, r, tier, f.cyan, 0.20, -0.15, 0.12);
     materialHalo(ctx, x, y, r, tier, f.magenta, 0.17, 0.16, -0.14);
     fillCircle(ctx, x, y, r, recipe.outer);
@@ -814,7 +871,7 @@
     const rimArgs = rimMaker === 'createConicGradient'
       ? [-2.2, x, y] : [x - r * 0.8, y - r * 0.8, x + r * 0.8, y + r * 0.8];
     const rim = gradient(ctx, rimMaker, rimArgs, [
-      [0, f.cyan], [0.20, f.blue], [0.40, f.violet], [0.61, f.magenta],
+      [0, f.cyan], [0.20, f.blue], [0.40, f.violet], [0.61, paired ? mixColours(f.cyan, f.magenta, 0.40) : f.magenta],
       [0.80, f.teal], [1, f.cyan]
     ]);
     fillCircle(ctx, x, y, r * 0.89, rim);
@@ -822,13 +879,13 @@
        graphite-violet mid-band into a visibly cyan lower face. */
     const film = gradient(ctx, 'createLinearGradient',
       [x - r * 0.16, y - r * 0.80, x + r * 0.22, y + r * 0.80], [
-        [0, mixColours(recipe.face, f.magenta, 0.82)],
-        [0.22, mixColours(recipe.face, f.violet, 0.78)],
+        [0, paired ? mixColours(f.cyan, f.magenta, 0.28) : mixColours(recipe.face, f.magenta, 0.82)],
+        [0.22, mixColours(recipe.face, paired ? mixColours(f.cyan, f.magenta, 0.13) : f.violet, 0.78)],
         [0.48, mixColours(recipe.face, f.blue, 0.58)],
         [0.73, mixColours(recipe.face, f.cyan, 0.82)],
         [1, mixColours(recipe.face, f.teal, 0.68)]
       ]);
-    fillCircle(ctx, x, y, r * 0.81, film);
+    fillCircle(ctx, x, y, r * (paired ? 0.855 : 0.81), film);
     const spectralBand = gradient(ctx, 'createLinearGradient',
       [x - r * 0.78, y + r * 0.48, x + r * 0.72, y - r * 0.56], [
         [0, alpha(f.cyan, 0)], [0.31, alpha(f.cyan, 0.16)],
@@ -844,7 +901,7 @@
     fillCircle(ctx, x, y, r * 0.80, shade);
     if (tier === 'full') {
       for (let i = 0; i < 13; i++) {
-        ctx.lineWidth = Math.max(0.25, r * (0.009 + (i % 3) * 0.003));
+        ctx.lineWidth = Math.max(0.25, r * (knowledgeFace && i % 3 === 0 ? 0.024 : 0.009 + (i % 3) * 0.003));
         ctx.strokeStyle = alpha(i % 3 === 0 ? f.cyan : (i % 3 === 1 ? f.violet : f.magenta),
           0.075 + (i % 4) * 0.018);
         ctx.beginPath(); ctx.arc(x, y, r * (0.16 + i * 0.048), -2.88, 0.72); ctx.stroke();
@@ -853,7 +910,11 @@
     ctx.lineWidth = Math.max(0.36, r * 0.030);
     ctx.strokeStyle = alpha('#f5fbff', 0.48);
     ctx.beginPath(); ctx.arc(x, y, r * 0.73, -2.66, -1.14); ctx.stroke();
-    identityRing(ctx, x, y, r, recipe, 0.78);
+    if (paired) {
+      // Keep the warm identity line distinct from the iridescent film underneath.
+      strokeCircle(ctx, x, y, r * 0.94, alpha(f.magenta, 0.68), r * 0.038);
+      strokeCircle(ctx, x, y, r * 0.99, alpha(f.cyan, 0.65), r * 0.021);
+    } else identityRing(ctx, x, y, r, recipe, 0.78);
   }
 
   function paintGalaxyMaterial(ctx, x, y, r, recipe, tier) {
@@ -1003,7 +1064,7 @@
     fillCircle(ctx, x, y, r, recipe.outer);
     fillCircle(ctx, x, y, r * 0.94, recipe.bezel);
     if (tier === 'signature') {
-      if (paired) fillSplitCircle(ctx, x, y, r * 0.79, blue, orange);
+      if (paired) fillSplitCircle(ctx, x, y, r * 0.79, blue, orange, recipe.materialSurface);
       else fillCircle(ctx, x, y, r * 0.79,
         mixColours(recipe.face, primary, 0.38 + exposure * 0.12));
       strokeCircle(ctx, x, y, r * 0.85, alpha(paired ? orange : primary, 0.88),
@@ -1019,7 +1080,7 @@
       [0.58, paired ? orange : primary],
       [1, mixColours(recipe.substrate, paired ? orange : secondary, paired ? 0.34 : 0.18)]
     ]);
-    if (paired) fillSplitCircle(ctx, x, y, r * 0.89, blue, orange);
+    if (paired) fillSplitCircle(ctx, x, y, r * 0.89, blue, orange, recipe.materialSurface);
     else fillCircle(ctx, x, y, r * 0.89, rim);
     const face = gradient(ctx, 'createRadialGradient', [
       x - r * 0.28, y - r * 0.32, r * 0.025, x, y, r * 0.84
@@ -1037,7 +1098,8 @@
     if (paired) fillSplitCircle(
       ctx, x, y, r * 0.81,
       mixColours(recipe.materialSurface, blue, 0.72),
-      mixColours(recipe.materialSurface, orange, 0.72)
+      mixColours(recipe.materialSurface, orange, 0.72),
+      recipe.materialSurface
     );
     else fillCircle(ctx, x, y, r * 0.81, face);
     const gloss = gradient(ctx, 'createRadialGradient', [
@@ -1066,16 +1128,23 @@
     ctx.beginPath(); ctx.arc(x, y, r * 0.73, -2.70, -1.16); ctx.stroke();
   }
 
-  function paintMaterialDirect(ctx, x, y, r, recipe, tier) {
+  function paintMaterialDirect(ctx, x, y, r, recipe, tier, knowledgeFace) {
     const detail = tier || 'full';
     if (recipe.family === 'solarpunk') paintSolarpunkMaterial(ctx, x, y, r, recipe, detail);
-    else if (recipe.family === 'iridescent-pvd') paintCyberMaterial(ctx, x, y, r, recipe, detail);
+    else if (recipe.family === 'iridescent-pvd') paintCyberMaterial(ctx, x, y, r, recipe, detail, knowledgeFace);
     else if (recipe.family === 'anodized-alloy') paintGalaxyMaterial(ctx, x, y, r, recipe, detail);
     else if (recipe.family === 'brushed-copper') paintSolarMaterial(ctx, x, y, r, recipe, detail);
     else paintClassicMaterial(ctx, x, y, r, recipe, detail);
     if (recipe.codePresent) {
       strokeCircle(ctx, x, y, r * 1.05, alpha(recipe.codeColour, 0.88), Math.max(0.5, r * 0.035));
     }
+  }
+
+  function paintKnowledgeMaterial(ctx, x, y, radius, node) {
+    if (!node || node.material_kind !== 'joined-cyber' || !node.material_role) return false;
+    const recipe = materialRecipe('cyber', { surface: node.material_surface }, 'theme', node.color, node);
+    paintMaterialDirect(ctx, x, y, radius, recipe, 'full', { paired: node.material_role === 'PAIRED_CYBER_MATERIAL' });
+    return true;
   }
 
   function solarpunkLinkColour(link, active, focus) {
@@ -1453,6 +1522,7 @@
     let raw = { nodes: [], links: [], suggestions: [], communities: [], community_bridges: [], meta: {} };
     let adj = Object.create(null), liveAdj = Object.create(null), hilite = null, hoverSet = null, maxDeg = 1;
     let selectedLinkId = null;
+    let captureLinkCurvature = () => 0;
     // The classic renderer treats label density as a hard ranked cap, not merely a looser
     // degree threshold. Keeping chosen IDs outside the paint callback bounds fillText work.
     let labelRanks = new Map();
@@ -1552,7 +1622,14 @@
     }
 
     function autoFit(duration, padding) {
-      const bbox = fg.getGraphBbox();
+      const bbox = fg.getGraphBbox(node => nodeOpacity(node.id) > 0);
+      for (const { layout_anchor: anchor } of fg.graphData().nodes) {
+        if (!bbox || !anchor) continue;
+        bbox.x[0] = Math.min(bbox.x[0], anchor.x - anchor.radius);
+        bbox.x[1] = Math.max(bbox.x[1], anchor.x + anchor.radius);
+        bbox.y[0] = Math.min(bbox.y[0], anchor.y - anchor.radius);
+        bbox.y[1] = Math.max(bbox.y[1], anchor.y + anchor.radius);
+      }
       const scale = updateZoomFloor(bbox, padding);
       if (scale === null) return;
       fg.centerAt((bbox.x[0] + bbox.x[1]) / 2, (bbox.y[0] + bbox.y[1]) / 2, duration);
@@ -1820,6 +1897,7 @@
       fg.d3Force('radial', null);
       const layoutNodes = fg.graphData().nodes || [];
       const layoutById = new Map(layoutNodes.map(node => [node.id, node]));
+      const magneticLayout = layoutNodes.some(node => node.layout_anchor?.curveRadius != null);
 
       let charge = fg.d3Force('charge');
       if (!charge && typeof d3 !== 'undefined' && d3.forceManyBody) {
@@ -1829,7 +1907,13 @@
       const baseRepel = mode === 'communities' ? Math.max(10, s.repel * 0.68) : s.repel;
       // Repulsion uses the saved control directly; pane width never retunes it.
       if (charge && charge.strength) charge.strength(-baseRepel);
-      if (link && link.distance) link.distance(edge => semanticRelationshipDistance(edge, s.link, (PRESETS[mode] || PRESETS.compact).link));
+      if (link && link.distance) link.distance(edge => {
+        const distance = semanticRelationshipDistance(edge, s.link, (PRESETS[mode] || PRESETS.compact).link);
+        if (!magneticLayout || edge.ghost || edge.suggested) return distance;
+        const from = layoutById.get(linkEndpoint(edge, 'source'))?.community_id;
+        const to = layoutById.get(linkEndpoint(edge, 'target'))?.community_id;
+        return from != null && to != null && from !== to ? distance * 1.17 : distance;
+      });
       if (link && link.strength) link.strength(edge => relationshipSpring(edge, layoutById));
       if (fg.d3VelocityDecay) fg.d3VelocityDecay(large ? 0.45 : 0.38);
       if (typeof d3 === 'undefined') {
@@ -1904,7 +1988,7 @@
          `.iterations(GPERF.large?1:2)`. The second pass costs another full quadtree traversal
          per node on every tick, and a large store pays that on the initial layout and on every
          reheat, which is exactly where it is least affordable. */
-      if (d3.forceCollide) fg.d3Force('collide', d3.forceCollide(n => n.radius + 1.5).iterations(large ? 1 : 2));
+      if (d3.forceCollide) fg.d3Force('collide', d3.forceCollide(n => (n.layout_anchor?.collisionRadius ?? n.layout_anchor?.radius ?? n.radius) + 1.5).iterations(large ? 1 : 2));
       fg.d3Force('codeCategories', codeCategoryForce(layoutNodes));
       /* D3 applies forces in insertion order. Register the guard after every motion force so
          it is the final velocity boundary. A drag then removes it with every other global force. */
@@ -1920,6 +2004,15 @@
         node.fx = undefined;
         node.fy = undefined;
       });
+    }
+
+    function pinLayoutAnchors(nodes) {
+      for (const node of nodes) {
+        const anchor = node.layout_anchor;
+        if (!anchor) continue;
+        node.x = node.fx = anchor.x;
+        node.y = node.fy = anchor.y;
+      }
     }
 
     function releasePinnedPositions(data) {
@@ -2023,7 +2116,7 @@
     }
 
     function styleNode(node, ctx, scale) {
-      if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
+      if (node.layout_anchor || !Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
       const focus = hoverSet && hoverSet.size > 1, neighbor = focus && hoverSet.has(node.id), dim = focus && !neighbor;
       let r = nodePaintRadius(node);
       const col = node.color;
@@ -2125,7 +2218,7 @@
     }
 
     function paintNodeLabel(node, ctx, scale) {
-      if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
+      if (node.layout_anchor || !Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
       const opacity = nodeOpacity(node.id);
       if (!opacity) return;
       const focus = hoverSet && hoverSet.size > 1, neighbor = focus && hoverSet.has(node.id);
@@ -2135,7 +2228,7 @@
         pendingLabels.push({
           x: node.x + r + 1.6, y: node.y, r, text: nodeName(node),
           isHilite: node.id === hilite,
-          opacity,
+          opacity: opacity * (focus && !neighbor ? 0.24 : 1),
           rank: labelRanks.get(node.id) ?? Infinity,
           fitLabel: ['thinkgraph', 'knowgraph', 'joined', 'engraphis', 'codegraph'].includes(node.authority),
         });
@@ -2358,8 +2451,10 @@
       if (state.settings.labels) {
         const labelCap = Math.max(1, Math.round(Number(state.settings.labelDensity) || 40));
         labelRanks = new Map(data.nodes
-          .filter(n => !n.cluster && !n.ghost)
-          .sort((a, b) => (b.degree || 0) - (a.degree || 0)
+          .filter(n => !n.cluster && !n.ghost && !n.layout_anchor)
+          .sort((a, b) => Math.max(b.nodeImportance?.value || 0, b.visual_jev_weight || 0)
+                - Math.max(a.nodeImportance?.value || 0, a.visual_jev_weight || 0)
+            || (b.degree || 0) - (a.degree || 0)
             || (b.betweenness || 0) - (a.betweenness || 0)
             || String(a.id).localeCompare(String(b.id)))
           .slice(0, labelCap)
@@ -2374,6 +2469,7 @@
         } else if (wasStatic) releasePinnedPositions(data);
         else if (!preservePositions) clearPinnedPositions(data);
 
+        pinLayoutAnchors(data.nodes);
         fg.graphData(data);
         updateZoomFloor(fg.getGraphBbox());
         seeded = data;
@@ -2383,6 +2479,7 @@
       } else if (wasStatic && !staticFullLayout) {
         releasePinnedPositions(data);
       }
+      if (reused) pinLayoutAnchors(data.nodes);
 
       applyForces();
       fg.autoPauseRedraw(!needsContinuousFrames());
@@ -2393,7 +2490,19 @@
 
       if (fg.d3AlphaDecay) fg.d3AlphaDecay(staticFullLayout ? 1 : alphaDecay());
       if (fg.linkCurvature) {
-        fg.linkCurvature(dense ? 0 : ((PRESETS[state.settings.mode] || PRESETS.compact).curve || 0));
+        const curve = dense ? 0 : ((PRESETS[state.settings.mode] || PRESETS.compact).curve || 0);
+        const anchor = data.nodes.find(node => node.layout_anchor?.curveRadius != null)?.layout_anchor;
+        const rivers = anchor ? relationshipRiverGuides(data.nodes, data.links) : null;
+        captureLinkCurvature = link => anchor && opts.linkCurvature
+          ? opts.linkCurvature(link.source, link.target, { x: anchor.x, y: anchor.y, radius: anchor.curveRadius })
+            ?? relationshipRiverCurvature(link, rivers.get(String(link.id))) ?? curve : curve;
+        fg.linkCurvature(anchor && opts.linkCurvature ? link => {
+          const bypass = opts.linkCurvature(link.source, link.target, { x: anchor.x, y: anchor.y, radius: anchor.curveRadius });
+          if (bypass !== undefined) return bypass;
+          if (hilite === linkEndpoint(link, 'source') || hilite === linkEndpoint(link, 'target')
+              || selectedLinkId === String(link.id)) return curve;
+          return relationshipRiverCurvature(link, rivers.get(String(link.id))) ?? curve;
+        } : curve);
       }
       fg.linkDirectionalArrowLength(link => {
         if (dense) return 0;
@@ -2533,11 +2642,19 @@
         const size = Math.max(2, state.settings.font / scale);
         const font = '500 ' + size + 'px system-ui, sans-serif';
         ctx.font = font;
+        const reserved = (fg.graphData().nodes || []).flatMap(node => {
+          if (!node.layout_anchor) return [];
+          const point = fg.graph2ScreenCoords(node.x, node.y);
+          const radius = node.layout_anchor.radius * scale;
+          const halfWidth = Math.max(radius, ctx.measureText(nodeName(node)).width * scale / 2 + 4);
+          return [{ left: point.x - halfWidth, right: point.x + halfWidth,
+            top: point.y - radius, bottom: point.y + radius + size * scale }];
+        });
         const entityLabels = fitEntityLabels(
           batch.filter(label => label.fitLabel),
           (x, y) => fg.graph2ScreenCoords(x, y),
           text => ctx.measureText(text).width * scale,
-          fg.width(), fg.height(), size * scale,
+          fg.width(), fg.height(), size * scale, scale, reserved,
         );
         for (const label of [...batch.filter(label => !label.fitLabel), ...entityLabels]) {
           ctx.globalAlpha = label.opacity ?? 1;
@@ -2560,7 +2677,7 @@
       })
       .nodeCanvasObject((node, ctx, scale) => styleNode(node, ctx, scale))
       .nodePointerAreaPaint((node, color, ctx) => {
-        if (!Number.isFinite(node.x) || !Number.isFinite(node.y)
+        if (node.layout_anchor || !Number.isFinite(node.x) || !Number.isFinite(node.y)
           || !Number.isFinite(node.radius)) return;
         ctx.fillStyle = color; ctx.beginPath();
         ctx.arc(node.x, node.y, nodePaintRadius(node) + 2, 0, 6.2832); ctx.fill();
@@ -2713,7 +2830,7 @@
         let candidate = null;
         let distance = Infinity;
         (fg.graphData().nodes || []).forEach(node => {
-          if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
+          if (node.layout_anchor || nodeOpacity(node.id) <= 0 || !Number.isFinite(node.x) || !Number.isFinite(node.y)) return;
           const d = Math.hypot(node.x - point.x, node.y - point.y);
           const hitRadius = (node.radius || 1) + 5 / Math.max(zoom, 0.1);
           if (d <= hitRadius && d < distance) { candidate = node; distance = d; }
@@ -2744,7 +2861,8 @@
     }
     api.captureView = () => ({
       center: { ...fg.centerAt() }, zoom: fg.zoom(),
-      positions: raw.nodes.map(({ id, x, y, vx, vy, fx, fy }) => ({ id, x, y, vx, vy, fx, fy }))
+      positions: raw.nodes.map(({ id, x, y, vx, vy, fx, fy, radius, layout_anchor }) =>
+        ({ id, x, y, vx, vy, fx, fy, radius: layout_anchor?.radius ?? radius }))
     });
     api.setKnowledgePresentation = presentation => {
       knowledgePresentation = presentation;
@@ -2761,6 +2879,7 @@
         links: links.map(link => ({
           ...link,
           source: linkEndpoint(link, 'source'), target: linkEndpoint(link, 'target'),
+          layout_bend: captureLinkCurvature(link),
           visual_width: semanticRelationshipWidth(link, width) ?? 0.82 * width,
           rest_length: semanticRelationshipDistance(link, settings.link, (PRESETS[settings.mode] || PRESETS.compact).link),
           spring_strength: relationshipSpring(link, byId),
@@ -3314,7 +3433,7 @@
   }
 
   window.EngraphisGraph = {
-    create, PRESETS, PALETTES, STYLE_LAYERS, COMMUNITY_PALS, GRAPH_HEAT, THEME_ETYPE, STYLE_PAL,
+    create, fitEntityLabels, paintKnowledgeMaterial, PRESETS, PALETTES, STYLE_LAYERS, COMMUNITY_PALS, GRAPH_HEAT, THEME_ETYPE, STYLE_PAL,
     /* Pure helpers, exported so the offline test suite can assert real behaviour (escaping,
        component labelling, bridge detection, stack safety) without a browser or a bundler.
        Nothing in the dashboard uses these; treat them as the engine's unit-test seam. */
@@ -3326,7 +3445,7 @@
       radiusFromGravityMass,
       communityKey, communityCenters,
       semanticRelationshipStrength, semanticRelationshipWidth,
-      semanticRelationshipDistance, semanticRelationshipSpring, fitEntityLabels,
+      semanticRelationshipDistance, semanticRelationshipSpring, fitEntityLabels, relationshipRiverGuides, relationshipRiverCurvature,
       turnHeatIntensity, preserveRefreshPosition,
       fallbackCommunityBridges, paintFlowArrow, solarpunkLinkColour,
       nodeName, linkEndpoint, asOfValue, materialRecipe, solarpunkMaterialRecipe, materialTier,

@@ -238,7 +238,7 @@ export const DEFAULT_PROJECT_DECK: DeckDocument = {
         accessMode: 'chatgpt-account',
         modelKey: MAGNETIC_MODEL_KEY,
         skills: ['card_magentic', 'hermes-agent'],
-        toolsets: ['card-tools', 'skills', 'memory'],
+        toolsets: ['card-tools'],
       },
       parentGraphId: null,
       title: 'Magnetic',

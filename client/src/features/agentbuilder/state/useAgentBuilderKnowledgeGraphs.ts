@@ -6,7 +6,7 @@
  * Entity: Project Knowledge Graph
  * Relationship: This file owns the Project graph workspace's independent provider load, error, refresh, removal, and opt-in Code state.
  * Entity: ThinkGraph
- * Relationship: This file reads Engraphis projections and subscribes to Project graph commits independently of Main chat.
+ * Relationship: Reads Engraphis projections, retries transient Python rails startup failures, and subscribes to graph commits independently of Main chat.
  * Entity: KnowGraph
  * Relationship: Validates Entity-only Graphiti projections, bounds read retries, and refreshes on KnowGraph change notifications or confirmed Know removal.
  * Entity: CodeGraph
@@ -54,7 +54,7 @@ type KnowledgeGraphState = {
   configureCodeCategories: (change: { enable?: string[]; disable?: string[]; visible?: boolean }) => Promise<void>;
 };
 
-const KNOWGRAPH_STARTUP_RETRY_DELAYS_MS = [250, 750, 1_500] as const;
+const GRAPH_STARTUP_RETRY_DELAYS_MS = [250, 750, 1_500] as const;
 
 function waitForRetry(delayMs: number, signal: AbortSignal): Promise<void> {
   if (signal.aborted) return Promise.resolve();
@@ -206,10 +206,17 @@ export default function useAgentBuilderKnowledgeGraphs({
     setStatuses((current) => ({ ...current, thinkgraph: 'loading' }));
     try {
       const query = new URLSearchParams({ projectId });
-      const response = await applicationFetch(`/api/thinkgraph/projection?${query}`, {
-        signal: controller.signal,
-      });
-      const payload = await response.json().catch(() => null);
+      const read = async () => {
+        const response = await applicationFetch(`/api/thinkgraph/projection?${query}`, { signal: controller.signal });
+        return { response, payload: await response.json().catch(() => null) };
+      };
+      let { response, payload } = await read();
+      for (const delay of GRAPH_STARTUP_RETRY_DELAYS_MS) {
+        if (response.ok || !isRecord(payload) || !String(payload.error || '').includes('PYTHON_RAILS_UNAVAILABLE')) break;
+        await waitForRetry(delay, controller.signal);
+        if (controller.signal.aborted || requestId !== thinkRequestRef.current) return;
+        ({ response, payload } = await read());
+      }
       if (!response.ok) {
         throw new Error(String(
           isRecord(payload) && payload.error
@@ -252,7 +259,7 @@ export default function useAgentBuilderKnowledgeGraphs({
     }
     setStatuses((current) => ({ ...current, knowgraph: 'loading' }));
     let lastFailure: unknown = null;
-    for (let attempt = 0; attempt <= KNOWGRAPH_STARTUP_RETRY_DELAYS_MS.length; attempt += 1) {
+    for (let attempt = 0; attempt <= GRAPH_STARTUP_RETRY_DELAYS_MS.length; attempt += 1) {
       if (requestId !== knowRequestRef.current) return false;
       try {
         const query = new URLSearchParams({ projectId, limit: '200' });
@@ -272,8 +279,8 @@ export default function useAgentBuilderKnowledgeGraphs({
       } catch (error) {
         lastFailure = error;
         if (controller.signal.aborted || requestId !== knowRequestRef.current) return false;
-        if (attempt >= KNOWGRAPH_STARTUP_RETRY_DELAYS_MS.length) break;
-        await waitForRetry(KNOWGRAPH_STARTUP_RETRY_DELAYS_MS[attempt], controller.signal);
+        if (attempt >= GRAPH_STARTUP_RETRY_DELAYS_MS.length) break;
+        await waitForRetry(GRAPH_STARTUP_RETRY_DELAYS_MS[attempt], controller.signal);
       }
     }
     setErrors((current) => ({

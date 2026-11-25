@@ -51,6 +51,22 @@ beforeEach(() => {
 });
 
 describe('KnowGraph route contracts', () => {
+  it('recovers the ThinkGraph projection after a transient Python rails restart', async () => {
+    let reads = 0;
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (!String(input).startsWith('/api/thinkgraph/projection?')) return Response.json({ nodes: [], relationships: [] });
+      if (++reads === 1) return Response.json({ error: 'PYTHON_RAILS_UNAVAILABLE' }, { status: 502 });
+      return Response.json(projection());
+    }));
+    const { result } = renderHook(() => useAgentBuilderKnowledgeGraphs({
+      projectId: 'project-one', deckId: 'deck-one', conversationId: 'conversation-one',
+    }));
+    await waitFor(() => expect(result.current.statuses.thinkgraph).toBe('ready'));
+    expect(reads).toBe(2);
+    expect(result.current.errors.thinkgraph).toBeUndefined();
+    expect(result.current.projections.thinkgraph.nodes).toHaveLength(2);
+  });
+
   it('refreshes new Know Entities and their shared directory on the same committed update', async () => {
     const calls: string[] = [];
     let created = false;

@@ -10,10 +10,11 @@ import type { GraphDepthScene } from './knowledgeGraphSpatialLayout';
 import type { KnowledgePresentation } from './knowledgeRange';
 import type { GraphActivityPositions } from './MagneticGraphActivity';
 
-export default function KnowledgeGraphDepthView({ scene, active, selectedId, selectedEdgeId, labels,
+export default function KnowledgeGraphDepthView({ scene, active, coordinating = false, selectedId, selectedEdgeId, labels,
   font, labelDensity, presentation, activityPositions, onNode, onEdge, onClear }: {
   scene: GraphDepthScene;
   active: boolean;
+  coordinating?: boolean;
   selectedId: string | null;
   selectedEdgeId: string | null;
   labels: boolean;
@@ -52,6 +53,7 @@ export default function KnowledgeGraphDepthView({ scene, active, selectedId, sel
 
   useEffect(() => { view.current?.setScene(scene); }, [scene]);
   useEffect(() => { view.current?.setKnowledgePresentation(presentation); }, [presentation]);
+  useEffect(() => { view.current?.setCoordinationActive?.(coordinating); }, [coordinating]);
   useEffect(() => { view.current?.setActive(active && !error); }, [active, error]);
   useEffect(() => {
     if (!activityPositions || !active || error) return;

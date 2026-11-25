@@ -5,7 +5,7 @@
 # Use codebase-memory-mcp cli to search tags, trace structure both ways, check coverage, then read source.
 # Change the smallest existing path; remove what it replaces, never duplicate, and update tags when meaning changes.
 # Entity: ThinkGraph
-# Relationship: Delivers exact completed Card and worker pairs through one chunk-first path to the saved ThinkGraph writer.
+# Relationship: Delivers eligible completed Card and worker pairs to the saved ThinkGraph writer while retaining Magnetic reports without extracting Thinks.
 
 from __future__ import annotations
 
@@ -297,6 +297,8 @@ def process_completed_turn(
         if len(producers) != 1 or len(mains) != 1:
             raise AutomaticThinkGraphError("thinkgraph_producer_identity_unavailable")
         producer = producers[0]
+        if producer["id"] == "card_magentic":
+            return {"ok": True, "status": "skipped", "reason": "thinkgraph_producer_ineligible", "thinkMemoryIds": []}
         target = _writer_target(cards, deck["edges"], mains[0]["id"])
         source = {"projectId": project, "deckId": _DECK_ID, "cardId": producer["id"],
                   "profile": profile, "sessionId": session_id, "turnId": turn_id, "completedAt": completed_at}
@@ -335,6 +337,9 @@ def capture_worker_completion(observation: dict[str, Any], run_id: str) -> None:
             owner = cursor.fetchone()
             if not owner or owner["runtime_profile"] in {"main", "thinkgraph"}:
                 return
+            coordinator = owner["card_id"] == "card_magentic"
+            if coordinator and not task:
+                return
             completion = str(observation["attemptId"] if task else observation["admissionId"])
             if owner["provider_turn_ref"] != completion:
                 return  # A second delivery cannot replace the accepted completion.
@@ -350,20 +355,23 @@ def capture_worker_completion(observation: dict[str, Any], run_id: str) -> None:
                 # A Kanban attempt ID and a Hermes model turn ID are different identities.
                 if session != observation.get("workerSessionId"):
                     scope["sessionId"] = session = None
-            cursor.execute("""SELECT record_id
-                FROM ag_catalog.agent_records WHERE project_id=%s AND deck_id=%s AND card_id=%s
-                AND source_execution->>'sessionId'=%s AND (%s OR source_execution->>'turnId'=%s)
-                ORDER BY event_at,record_id LIMIT 6""",
-                           (project, _DECK_ID, owner["card_id"], session, bool(task), completion))
-            record_ids = [str(row["record_id"]) for row in cursor.fetchall()]
+            record_ids = []
+            if not coordinator:
+                cursor.execute("""SELECT record_id
+                    FROM ag_catalog.agent_records WHERE project_id=%s AND deck_id=%s AND card_id=%s
+                    AND source_execution->>'sessionId'=%s AND (%s OR source_execution->>'turnId'=%s)
+                    ORDER BY event_at,record_id LIMIT 6""",
+                               (project, _DECK_ID, owner["card_id"], session, bool(task), completion))
+                record_ids = [str(row["record_id"]) for row in cursor.fetchall()]
 
-        reference = "worker_" + sha256(f"{project}\0{run_id}\0{completion}".encode()).hexdigest()
-        service = get_service(project)
-        with SERVICE_LOCK:
-            workspace = service.store.get_or_create_workspace(project)
-            prior = _worker_source(service.store, workspace, reference)
-            if prior and (prior.get("settled") or worker_completion_thinks(service.store, workspace, reference)):
-                return
+        if not coordinator:
+            reference = "worker_" + sha256(f"{project}\0{run_id}\0{completion}".encode()).hexdigest()
+            service = get_service(project)
+            with SERVICE_LOCK:
+                workspace = service.store.get_or_create_workspace(project)
+                prior = _worker_source(service.store, workspace, reference)
+                if prior and (prior.get("settled") or worker_completion_thinks(service.store, workspace, reference)):
+                    return
         evidence = _bridge_request({"operation": "read_completed_work", **scope,
                                     **({"profileHome": str(_profile_home(profile))} if not task else {})},
                                    timeout=35)
@@ -373,6 +381,8 @@ def capture_worker_completion(observation: dict[str, Any], run_id: str) -> None:
                 retain_native_report(scope, evidence["result"], evidence.get("usage") or {})
             except Exception:
                 _LOGGER.exception("AgentGraph could not retain the Hermes report for Run %s", run_id)
+        if coordinator:
+            return
         if task and evidence.get("sourceSessionId"):
             session = evidence["sourceSessionId"]
             scope["sessionId"] = session
