@@ -197,70 +197,60 @@ def test_calculator_keeps_one_internal_card_profile_definition():
     assert calculator[0]["publications"] == ["card-profile"]
 
 
-def test_forecast_market_bars_has_one_literal_trading_definition():
-    definition = operation_definition("forecast_market_bars")
-    assert definition is not None
-    assert definition.title == "Run a market forecast or forecast backtest"
-    assert definition.external_source_id == "python_runtime"
-    assert definition.namespace == "trading"
-    assert definition.dispatcher_owner == (
-        "app.python_models.trading_forecast.forecast_market_bars"
-    )
-    assert definition.publishers == frozenset({"internal-plugin"})
-    assert definition.access == "write"
-    assert definition.dispatcher_context_arguments == frozenset({"projectId", "deckId", "_callerCardId"})
-    assert definition.grant_eligible is True
-    assert definition.server_injected_arguments == frozenset()
-    assert definition.parameters_schema == {
-        "type": "object",
-        "properties": {
-            "symbol": {"type": "string", "minLength": 1},
-            "timeframe": {
-                "type": "string",
-                "enum": ["1Hour", "2Hour", "4Hour", "1Day", "1Week"],
-            },
-            "end": {"type": ["string", "null"]},
-            "component": {"type": "string", "description": "Model use from the Forecast workbench catalogue."},
-            "operation": {"type": "string", "enum": ["current", "backtest"]},
-            "horizon": {"type": "integer", "minimum": 1, "maximum": 64},
-            "offset": {"type": "integer", "minimum": 1, "maximum": 24, "description": "Completed horizon windows before the anchor."},
-            "candidates": {"type": "array", "minItems": 2, "maxItems": 8, "items": {"type": "string"}},
-            "benchmark": {"type": "string"},
-            "levels": {
-                "type": "object", "properties": {"lower": {"type": "number"}, "upper": {"type": "number"}},
-                "required": ["lower", "upper"], "additionalProperties": False,
-            },
-            "evidenceRefs": {"type": "object", "additionalProperties": {
-                "type": "array", "maxItems": 12, "items": {"type": "string", "maxLength": 350},
-            }},
-            "simulatedPosition": {
-                "type": "object", "properties": {
-                    "entryDate": {"type": "string", "format": "date"},
-                    "entryPrice": {"type": "number", "exclusiveMinimum": 0},
-                    "anchorPrice": {"type": "number", "exclusiveMinimum": 0},
-                    "stopPrice": {"type": "number", "exclusiveMinimum": 0},
-                    "targetPrice": {"type": "number", "exclusiveMinimum": 0},
-                },
-                "required": ["entryDate", "entryPrice", "anchorPrice", "stopPrice", "targetPrice"],
-                "additionalProperties": False,
-            },
-            "paperPlan": {
-                "type": "object", "properties": {
-                    "planId": {"type": "string", "format": "uuid"},
-                    "revision": {"type": "integer", "minimum": 1},
-                },
-                "required": ["planId", "revision"], "additionalProperties": False,
-            },
-        },
-        "required": ["symbol", "timeframe"],
-        "additionalProperties": False,
-    }
-    assert definition.annotations == {
-        "readOnlyHint": False,
-        "destructiveHint": False,
-        "idempotentHint": False,
-        "openWorldHint": True,
-    }
+def test_trading_tools_publish_separate_forecast_and_research_actions():
+    from app.python_models.forecast_components import COMPONENTS, current_forecast_grants, forecast_tool_id
+
+    assert operation_definition('forecast_market_bars') is None
+    ids = (*current_forecast_grants(), 'backtest_market_bars', 'trading.forecast_relative_basket',
+           'trading.refresh_forecast', 'trading.review_position', 'trading.technical_setup',
+           'trading.discover_stocks', 'trading.pick_stocks')
+    definitions = {identity: operation_definition(identity) for identity in ids}
+    assert len({item.handler for item in definitions.values()}) == len(ids)
+    for item in definitions.values():
+        assert item.external_source_id == 'python_runtime' and item.namespace == 'trading'
+        assert item.publishers == frozenset({'internal-plugin'})
+        assert item.grant_eligible
+        assert len(item.grant_profiles) == 1
+        assert item.dispatcher_context_arguments == frozenset({'projectId', 'deckId', '_callerCardId'})
+        assert item.parameters_schema['additionalProperties'] is False
+        assert {'operation', 'component', 'mode'}.isdisjoint(item.parameters_schema['properties'])
+
+    for tool in current_forecast_grants():
+        expected = [key for key in COMPONENTS if forecast_tool_id(key) == tool]
+        schema = definitions[tool].parameters_schema
+        assert expected
+        if len(expected) > 1:
+            assert schema['properties']['model']['enum'] == expected
+        else:
+            assert 'model' not in schema['properties']
+        assert 'offset' not in schema['properties']
+        assert definitions[tool].grant_profiles == frozenset({'quant-analyst'})
+        assert 'backtest_market_bars' in definitions[tool].description
+    assert set(definitions['backtest_market_bars'].parameters_schema['properties']['model']['enum']) == {
+        model for model in COMPONENTS if forecast_tool_id(model)}
+    assert definitions['trading.refresh_forecast'].parameters_schema['required'] == ['executionId', 'configurationId']
+    assert definitions['trading.refresh_forecast'].grant_profiles == frozenset({'trading'})
+    assert definitions['trading.discover_stocks'].access == 'read'
+    assert definitions['trading.discover_stocks'].parameters_schema['required'] == ['benchmark']
+    assert definitions['trading.pick_stocks'].parameters_schema['required'] == ['benchmark', 'candidates']
+
+
+@pytest.mark.parametrize(('result', 'scored'), [
+    ({'status': 'complete', 'metrics': {'value': 0}}, 1),
+    ({'status': 'complete', 'metrics': {'value': None}}, 0),
+    ({'status': 'ERROR'}, 0),
+])
+def test_forecast_backtest_reports_only_the_requested_window(monkeypatch, result, scored):
+    import asyncio
+    from unittest.mock import AsyncMock
+    from app.python_models import trading_tool_operations as trading
+
+    run = AsyncMock(return_value=result)
+    monkeypatch.setattr(trading, '_model_result', run)
+    output = asyncio.run(trading.trading_backtest_model_tool('ridge.return', offset=3, symbol='RKLB'))
+    run.assert_awaited_once_with('backtest_market_bars', component='ridge.return', operation='backtest', offset=3, symbol='RKLB')
+    assert output['status'] == result['status']
+    assert output['coverage'] == {'model': 'ridge.return', 'offset': 3, 'windowsRequested': 1, 'windowsScored': scored}
 
 
 def test_engraphis_is_internal_while_cbm_comes_only_from_live_discovery():

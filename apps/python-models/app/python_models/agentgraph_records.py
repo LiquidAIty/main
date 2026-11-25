@@ -8,6 +8,7 @@ import hashlib
 import json
 from datetime import datetime
 from typing import Any
+from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
 from psycopg.rows import dict_row
@@ -18,6 +19,8 @@ from app.python_models.postgres import connect_postgres
 
 
 RELATIONS = ('SUPPORTS', 'CHALLENGES', 'EVALUATES', 'SUPERSEDES', 'EXECUTED_AS', 'REFERENCES')
+CAPABILITY_REQUEST = 'capability_request'
+KNOWGRAPH_FINDING = 'knowgraph_finding'
 
 
 def _text(value, field, maximum):
@@ -109,12 +112,44 @@ def _project(records, link=None):
         return {'status': 'failed', 'limitation': 'Content is saved in PostgreSQL; its optional AGE graph link failed. Retry the same publication or link to retry projection.'}
 
 
+def _validate_worker_handoff(kind, details, sources, execution):
+    if kind not in (CAPABILITY_REQUEST, KNOWGRAPH_FINDING):
+        return
+    if (not isinstance(execution, dict) or execution.get('runtime') != 'hermes'
+            or not all(execution.get(field) for field in ('profile', 'sessionId', 'turnId', 'toolCallId'))):
+        raise ApplicationToolError('agentgraph_worker_handoff_execution_required')
+    if kind == KNOWGRAPH_FINDING:
+        _text(details.get('entity'), 'finding_entity', 300)
+        _text(details.get('evidence'), 'finding_evidence', 12000)
+        source = _text(details.get('sourceUrl'), 'finding_source_url', 4096)
+        try:
+            address = urlsplit(source)
+        except ValueError as exc:
+            raise ApplicationToolError('agentgraph_finding_source_url_invalid') from exc
+        if address.scheme not in ('http', 'https') or not address.netloc or source not in sources:
+            raise ApplicationToolError('agentgraph_finding_source_url_invalid')
+        return
+    for field in ('capability', 'reason', 'observedError', 'impact'):
+        _text(details.get(field), f'capability_request_{field}', 4000)
+    for field in ('taskId', 'alternative'):
+        if details.get(field) is not None:
+            _text(details[field], f'capability_request_{field}', 4000)
+    attempted = details.get('attemptedTools')
+    if not isinstance(attempted, list) or len(attempted) > 24:
+        raise ApplicationToolError('agentgraph_capability_request_attemptedTools_invalid')
+    for tool in attempted:
+        _text(tool, 'capability_request_attempted_tool', 200)
+    if details.get('status') not in ('open', 'routed', 'outage', 'unavailable', 'resolved'):
+        raise ApplicationToolError('agentgraph_capability_request_status_invalid')
+
+
 def publish(*, project, deck, card, kind, content, details, sources, event_at, key, execution=None):
     kind, content, key = _text(kind, 'kind', 80), _text(content, 'content', 32000), _text(key, 'idempotency_key', 160)
     if not isinstance(details, dict) or not isinstance(sources, list) or len(sources) > 32:
         raise ApplicationToolError('agentgraph_record_details_invalid')
     if any(not isinstance(ref, str) or not ref.strip() or len(ref) > 4096 for ref in sources):
         raise ApplicationToolError('agentgraph_source_references_invalid')
+    _validate_worker_handoff(kind, details, sources, execution)
     if event_at is not None:
         try:
             stamp = datetime.fromisoformat(event_at.replace('Z', '+00:00'))
@@ -170,16 +205,22 @@ def read(*, project, deck, card, record_id):
                 'linkLimit': 100, 'note': 'A retained publication is attributed evidence, not proof that its claims or execution status are true.'}
 
 
-def search(*, project, deck, card, query, limit=10):
-    _text(query, 'query', 2000)
+def search(*, project, deck, card, query=None, kind=None, limit=10):
+    if query is None and kind is None:
+        raise ApplicationToolError('agentgraph_query_or_kind_required')
+    if query is not None:
+        _text(query, 'query', 2000)
+    if kind is not None:
+        _text(kind, 'kind', 80)
     if type(limit) is not int or not 1 <= limit <= 50:
         raise ApplicationToolError('agentgraph_limit_invalid')
     with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute('SET TRANSACTION READ ONLY')
         _scope(cursor, project, deck, card, 'agentgraph.search')
         cursor.execute('''SELECT * FROM ag_catalog.agent_records WHERE project_id=%s AND deck_id=%s
-            AND to_tsvector('simple',content) @@ plainto_tsquery('simple',%s)
-            ORDER BY created_at DESC,record_id LIMIT %s''', (project, deck, query, limit))
+            AND (%s::text IS NULL OR record_kind=%s)
+            AND (%s::text IS NULL OR to_tsvector('simple',content) @@ plainto_tsquery('simple',%s))
+            ORDER BY created_at DESC,record_id LIMIT %s''', (project, deck, kind, kind, query, query, limit))
         return {'ok': True, 'records': [_public(row) for row in cursor.fetchall()],
                 'ordering': 'newest_matching_publications', 'limit': limit}
 

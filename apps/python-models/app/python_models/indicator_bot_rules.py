@@ -7,7 +7,6 @@ from math import isfinite
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
-from app.python_models.directional_count import DirectionalCountSetup
 
 
 class IndicatorRule(BaseModel):
@@ -33,25 +32,6 @@ class DirectionCondition(BaseModel):
     component: str = Field(min_length=1, max_length=96)
 
 
-class CountCondition(BaseModel):
-    model_config = ConfigDict(extra='forbid', strict=True)
-    kind: Literal['count_agrees']
-
-
-class SignedCountCondition(BaseModel):
-    model_config = ConfigDict(extra='forbid', strict=True)
-    kind: Literal['signed_count']
-    setup: DirectionalCountSetup
-    comparison: Literal['gt', 'lt', 'eq']
-    threshold: int
-    minimumAdmitted: int = Field(default=0, ge=0, le=100)
-    minimumQualified: int = Field(default=0, ge=0, le=100)
-    onUnavailable: Literal['block', 'bypass']
-
-
-COUNT_ENTRY_BOT = 'rsi_mean_reversion'
-
-
 class StrategyRules(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
     entry: RuleGroup = Field(default_factory=RuleGroup)
@@ -59,8 +39,7 @@ class StrategyRules(BaseModel):
     exit: RuleGroup = Field(default_factory=RuleGroup)
     atrStop: bool | None = None
     pyramid: bool | None = None
-    forecast: DirectionCondition | CountCondition | SignedCountCondition | None = None
-    positionCount: SignedCountCondition | None = None
+    forecast: DirectionCondition | None = None
     indicators: list[IndicatorRule] = Field(default_factory=list, max_length=12)
 
 

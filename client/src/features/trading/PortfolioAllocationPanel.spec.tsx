@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // Entity: Trading
-// Relationship: Tests deliberate allocation edits, honest unknown holdings and preservation of saved risk settings without broker execution.
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+// Relationship: Verifies read-only saved allocation targets and distinguishes unknown broker observations.
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
 import PortfolioAllocationPanel from './PortfolioAllocationPanel';
 import { readTradingConfiguration, type PortfolioAllocation } from './tradingState';
 
@@ -28,51 +28,19 @@ export const allocation: PortfolioAllocation = {
 };
 
 afterEach(cleanup);
-describe('Portfolio allocation controls', () => {
-  it('does not save on open and applies only a complete valid edit without changing input data', () => {
-    const save = vi.fn();
-    const before = JSON.stringify(allocation);
-    render(<PortfolioAllocationPanel overview allocation={allocation} positions={[]} onSave={save} />);
-    expect(save).not.toHaveBeenCalled();
+describe('Portfolio allocation display', () => {
+  it('shows the saved target and leaves an unavailable observation blank', () => {
+    render(<PortfolioAllocationPanel allocation={{ ...allocation, policySaved: true }} />);
     const options = screen.getByRole('rowheader', { name: 'Options', exact: true }).closest('tr')!;
-    expect(within(options).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['25.0%', '—']);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit allocation' }));
-    fireEvent.change(screen.getByLabelText('Options target percent'), { target: { value: '30' } });
-    expect((screen.getByRole('button', { name: 'Apply allocation' }) as HTMLButtonElement).disabled).toBe(true);
-    expect(save).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('Core Investments target percent'), { target: { value: '30' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Apply allocation' }));
-    expect(save).toHaveBeenCalledTimes(1);
-    expect(save.mock.calls[0][0].preset).toBe('Custom');
-    expect(save.mock.calls[0][0].categories[0].targetPercent).toBe(30);
-    expect(screen.queryByText(/Waiting for saved policy readback/)).toBeNull();
-    expect((screen.getByRole('button', { name: 'Edit allocation' }) as HTMLButtonElement).disabled).toBe(false);
-    expect(JSON.stringify(allocation)).toBe(before);
+    expect(within(options).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['25%', '—']);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.queryByRole('spinbutton')).toBeNull();
   });
 
-  it('keeps cancellation local and validates target/min/max limits', () => {
-    const save = vi.fn();
-    render(<PortfolioAllocationPanel allocation={allocation} positions={[]} onSave={save} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit allocation' }));
-    fireEvent.change(screen.getByLabelText('Options maximumPercent'), { target: { value: '20' } });
-    expect((screen.getByRole('button', { name: 'Apply allocation' }) as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(save).not.toHaveBeenCalled();
-    expect(screen.getAllByText('25.0%')).toHaveLength(1);
+  it('omits the fallback allocation when the Project has no saved targets', () => {
+    render(<PortfolioAllocationPanel allocation={allocation} />);
+    expect(screen.queryByRole('region', { name: 'Allocation and sizing' })).toBeNull();
   });
-
-  it('assigns the exact option contract rather than guessing from the underlying ticker', () => {
-    const save = vi.fn();
-    const symbol = 'RDW270115C00015000';
-    render(<PortfolioAllocationPanel allocation={allocation} positions={[{ symbol, instrumentId: symbol, side: 'long',
-      quantity: 1, averageEntryPrice: 1, currentPrice: null, marketValueUsd: null, unrealizedPnlUsd: null, strategy: null }]} onSave={save} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Edit allocation' }));
-    fireEvent.change(screen.getByLabelText(`${symbol} Investment Category`), { target: { value: 'options' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Apply allocation' }));
-    expect(save.mock.calls[0][0].positionCategories).toEqual({ [symbol]: 'options' });
-    expect(save.mock.calls[0][0]).not.toHaveProperty('executionApproved');
-  });
-
   it('retains the complete policy when the existing settings reader handles an unrelated risk edit', () => {
     const config = readTradingConfiguration({ trading: { paperBudgetUsd: 12345, allocationPolicy: policy } });
     expect(config.trading.allocationPolicy).toEqual(policy);

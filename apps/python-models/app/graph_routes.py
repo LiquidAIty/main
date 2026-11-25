@@ -8,7 +8,7 @@
 # Entity: ThinkGraph
 # Relationship: This file exposes Engraphis projection, neighborhood, operation, completed-pair preparation, and completed-pair settlement routes.
 # Entity: AgentGraph
-# Relationship: Accepts authenticated Hermes handoff observations for the existing AgentGraph projection.
+# Relationship: Accepts authenticated Hermes handoff observations for the existing AgentGraph projection and schedules independent ThinkGraph intake after the response.
 # Entity: KnowGraph
 # Relationship: This file exposes Graphiti reads and bounded Jev fact classification while Graphiti remains writer.
 # Entity: CodeGraph
@@ -16,7 +16,7 @@
 # Entity: Jev Decisions
 # Relationship: This file exposes shared relationship-vocabulary operations and returns explicit unavailable decisions without a success-shaped fallback.
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Header, HTTPException
 from typing import Any
 
 graph_settlement_router = APIRouter()
@@ -40,7 +40,7 @@ def knowgraph_sites(projectId: str, siteId: str | None = None, query: str | None
 
 
 @graph_settlement_router.post("/agentgraph/hermes-observation")
-async def hermes_observation(payload: dict[str, Any],
+async def hermes_observation(payload: dict[str, Any], background_tasks: BackgroundTasks,
                              secret: str = Header(default="", alias="X-LiquidAIty-Internal-MCP-Secret"),
                              authorization: str = Header(default="")):
     import asyncio
@@ -56,7 +56,12 @@ async def hermes_observation(payload: dict[str, Any],
         raise HTTPException(status_code=403, detail="hermes_observation_project_scope_required")
     try:
         observe = observe_kanban_completion if payload.get("kind") == "kanban" else observe_bot_delivery
-        return await asyncio.to_thread(observe, {**payload, "projectId": scope["projectId"]})
+        observation = {**payload, "projectId": scope["projectId"]}
+        result = await asyncio.to_thread(observe, observation)
+        if result.get("state") == "completed":
+            from app.python_models.thinkgraph_automatic import capture_worker_completion
+            background_tasks.add_task(capture_worker_completion, observation, result["runId"])
+        return result
     except CardDomainError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
 

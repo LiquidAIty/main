@@ -103,7 +103,7 @@ describe('Trading agent UI', () => {
     expect(fetch.mock.calls.some(([url]) => String(url).includes('/options/scenarios'))).toBe(false);
     expect(screen.queryByRole('button', { name: 'Enter trade' })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Add trade' }));
-    expect(screen.getByRole('button', { name: 'Enter trade' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Enter trade' })).toBeNull();
   });
   it('opens a saved idea at its exact expiration and preserves historical pricing', async () => {
     const expiry = '2026-12-18';
@@ -155,7 +155,7 @@ describe('Trading agent UI', () => {
       observe() {}
       disconnect = disconnect;
     });
-    render(<TradingUI symbol="RDW" projectId="project-one" forecastCard={trader} />);
+    render(<TradingUI symbol="RDW" projectId="project-one" card={trader} forecastCard={trader} />);
     expect(screen.getByRole('tab', { name: 'Portfolio' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByRole('region', { name: 'Exposure map' })).toBeTruthy();
     selectInitialTimeframe();
@@ -199,8 +199,8 @@ describe('Trading agent UI', () => {
     expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Add trade', 'Portfolio', 'Journal', 'Forecast', 'Options']);
     expect(screen.queryByText('Run local proof')).toBeNull();
     expect(screen.queryByText('Paper only')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Enter trade' }).hasAttribute('disabled')).toBe(true);
-    expect(screen.getByRole('button', { name: 'Exit trade' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Enter trade' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Exit trade' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
 
     expect(screen.getByTestId('active-trade-job-grid')).toBeTruthy();
@@ -220,7 +220,7 @@ describe('Trading agent UI', () => {
     expect(screen.getByTestId('trading-candles').closest('[hidden]')).toBeTruthy();
     expect(screen.getByText('Cash balance')).toBeTruthy();
     expect(screen.getByText('$95,000.00')).toBeTruthy();
-    expect(screen.getByText('Stop at the authorized level.')).toBeTruthy();
+    expect(screen.queryByText('Stop at the authorized level.')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Journal' }));
     expect(screen.queryByText('Stop at the authorized level.')).toBeNull();
     expect(screen.getByLabelText('Journal file path')).toBeTruthy();
@@ -306,11 +306,11 @@ describe('Trading agent UI', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('shows archived study references in provenance and refreshes without loading a backtest', async () => {
+  it('refreshes observed capital without exposing archived research or settings in Portfolio', async () => {
     let body: TradingState = { ...snapshot, jobs: [], researchDecisions: [] };
     const fetcher = vi.fn(async () => new Response(JSON.stringify(body), { status: 200 }));
     vi.stubGlobal('fetch', fetcher);
-    render(<TradingUI symbol="RDW" projectId="project-one" forecastCard={trader} />);
+    render(<TradingUI symbol="RDW" projectId="project-one" card={trader} forecastCard={trader} />);
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
     body = { ...body, researchDecisions: [{
       decisionId: 'research-one', jobId: null, kind: 'research', subject: 'RDW investment thesis',
@@ -322,14 +322,14 @@ describe('Trading agent UI', () => {
     }] };
     fireEvent.click(screen.getByRole('tab', { name: 'Portfolio' }));
     fireEvent.click(screen.getByRole('button', { name: 'Refresh portfolio' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Closed' }));
-    await screen.findByText('Wait for the next filing before considering a position.');
+    await screen.findByText('$100,000.00');
     expect(fetcher).toHaveBeenCalledTimes(2);
-    expect(screen.getByText(/"backtestId": "quant-receipt"/)).toBeTruthy();
+    expect(screen.queryByText('Wait for the next filing before considering a position.')).toBeNull();
+    expect(screen.getByTestId('trading-portfolio').querySelector('form, details, [role="tablist"]')).toBeNull();
     expect(screen.queryByText(/Historical simulation/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Download journal .md' })).toBeNull();
     expect(screen.queryByText('Maximum loss')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Enter trade' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Enter trade' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Refresh portfolio' }));
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(3));
     expect(fetcher.mock.calls.every((call: unknown[]) => !((call[1] as RequestInit)?.method))).toBe(true);

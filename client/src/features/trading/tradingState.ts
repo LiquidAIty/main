@@ -6,7 +6,9 @@ import type { AgentCardInstance } from '../../types/agentgraph';
 
 /** The manual chart belongs to its displayed Card; another specialist's grant is not UI routing. */
 export function tradingForecastCard(card: AgentCardInstance | null): AgentCardInstance | null {
-  return card?.enabled !== false && card?.runtimeOptions?.tools?.includes('forecast_market_bars') ? card : null;
+  return card?.enabled !== false && card?.runtimeOptions?.tools?.some(tool =>
+    (tool.startsWith('trading.forecast_') && tool !== 'trading.forecast_relative_basket') ||
+    tool.startsWith('trading.jev_market_')) ? card : null;
 }
 
 export const TRADE_ACTIONS = [
@@ -318,7 +320,6 @@ export type TradingState = {
     diagnostics: string | null;
   };
   commands: {
-    paperOpeningBuy?: { available: boolean };
     exit: { available: boolean; reason: string | null };
     cancel: { available: boolean; reason: string | null };
   };

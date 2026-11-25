@@ -231,8 +231,8 @@ def proposal_portfolio_effect(proposal: Any, terms: dict, portfolio: dict, lane:
     supported = proposal.market == "US" and proposal.asset_class in {"equity", "option"}
     price, cost = terms.get("entry_price"), terms.get("cost_assumption")
     units = proposal.quantity * (proposal.option.multiplier if proposal.option else 1)
-    capital = (price * units + cost if supported and proposal.side == "long"
-               and price is not None and cost is not None else None)
+    capital_before_costs = price * units if supported and proposal.side == "long" and price is not None else None
+    capital = capital_before_costs + cost if capital_before_costs is not None and cost is not None else None
     loss = (terms.get("maximum_loss") or {}).get("including_assumed_costs") if supported else None
     held = [row for row in portfolio["positions"] if row.get("instrumentId") == proposal.instrument_identifier]
     existing_value = sum(row["marketValueUsd"] for row in held) if observed else None
@@ -255,10 +255,16 @@ def proposal_portfolio_effect(proposal: Any, terms: dict, portfolio: dict, lane:
         "candidateCategoryLoss": loss_percent <= category["maximumRiskPercent"]
             if loss_percent is not None and category["maximumRiskPercent"] is not None else None,
     }
+    applicable = [checks[key] for key in ("permittedInstrument", "unreservedCash", "categoryMaximum")]
+    for check, limit in (("positionWeight", policy["maximumPositionWeightPercent"]),
+                         ("positionLoss", policy["maximumPositionLossPercent"]),
+                         ("candidateCategoryLoss", category["maximumRiskPercent"])):
+        if limit is not None:
+            applicable.append(checks[check])
     return {"allocationLane": lane, "instrumentId": proposal.instrument_identifier,
-            "status": "limit_exceeded_or_unapproved" if any(value is False for value in checks.values())
-                else "incomplete" if any(value is None for value in checks.values()) else "within_checked_limits",
-            "incrementalCapitalUsd": capital, "maximumLossUsd": loss,
+            "status": "limit_exceeded" if False in applicable
+                else "incomplete" if not observed or None in applicable else "within_checked_limits",
+            "capitalBeforeCostsUsd": capital_before_costs, "incrementalCapitalUsd": capital, "maximumLossUsd": loss,
             "maximumLossPercentOfEquity": loss_percent, "resultingInstrumentWeightPercent": new_weight,
             "existingInstrumentValueUsd": existing_value,
             "withinTargetHeadroom": capital <= target if capital is not None and target is not None else None,

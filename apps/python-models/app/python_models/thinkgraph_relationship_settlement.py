@@ -49,7 +49,19 @@ def prepare_think_writes(store, project, workspace_id, texts, proposals, source_
     from .thinkgraph_completed_pair_preparation import source_pair
 
     origin = {}
-    if source_reference:
+    if source_reference and source_reference.startswith("worker_"):
+        from .thinkgraph_automatic import _worker_source
+
+        completion = _worker_source(store, workspace_id, source_reference)
+        if completion is None:
+            raise ValueError("think_worker_completion_not_found")
+        evidence = completion["evidence"]
+        payload = {**completion["source"], "userMessage": evidence["assignment"],
+                   "mainResponse": evidence["result"], "eventType": "worker_completion"}
+        origin = {"worker_completion_reference": source_reference, "worker_completion": completion["source"],
+                  "worker_artifacts": evidence["artifacts"],
+                  "worker_record_ids": [item["id"] for item in evidence["records"]]}
+    elif source_reference:
         row = store.conn.execute(
             "SELECT content FROM events WHERE workspace_id=? AND kind='conversation_pair' "
             "AND json_extract(content,'$.pairReference')=?",

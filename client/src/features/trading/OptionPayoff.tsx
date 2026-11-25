@@ -23,7 +23,6 @@ export type Scenarios = {
   idea: Bounds; combined: Bounds | null; curve: Point[];
   heatmap: { dates: string[]; rows: { price: number; values: number[] }[] } | null;
   heatmapReason?: string;
-  reviewCode?: string;
   sizingImpact?: OptionSizingImpact;
 };
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });

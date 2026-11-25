@@ -265,7 +265,7 @@ def test_mcp_forecast_reports_future_cutoff_without_fetching_running_or_saving(m
     from app import mcp_auth, mcp_request_dispatch
     from app.python_models import trading_forecast_store
 
-    monkeypatch.setattr(trading_forecast_store, "require_forecast_card", lambda *_: {"current_revision_id": "revision"})
+    monkeypatch.setattr(trading_forecast_store, "require_forecast_card", lambda *_, **kwargs: {"current_revision_id": "revision"})
     fetch, predict, save = Mock(), Mock(), Mock()
     monkeypatch.setattr(forecast, "get_historical_bars", fetch)
     monkeypatch.setattr(forecast, "_predict_history", predict)
@@ -275,8 +275,8 @@ def test_mcp_forecast_reports_future_cutoff_without_fetching_running_or_saving(m
         "projectId": "project", "deckId": "deck", "callerCardId": "trader",
     })
     monkeypatch.setattr(mcp_request_dispatch, "request_tool_is_allowed", lambda *_: True)
-    result = asyncio.run(mcp_request_dispatch.dispatch_tool("forecast_market_bars", {
-        "symbol": "RKLB", "timeframe": "1Day", "end": "2099-01-01T23:59:00-05:00",
+    result = asyncio.run(mcp_request_dispatch.dispatch_tool("trading.forecast_return", {
+        "symbol": "RKLB", "timeframe": "1Day", "model": "ridge.return", "end": "2099-01-01T23:59:00-05:00",
     })).model_dump(by_alias=True)
     assert result["isError"] is True
     text = str(result)
@@ -309,7 +309,7 @@ def test_completed_forecast_survives_optional_retention_failure_without_claiming
     from app.python_models import forecast_workbench
 
     calculated = {'status': 'complete', 'history': [], 'points': [{'close': 100.}], 'warnings': []}
-    monkeypatch.setattr(trading_forecast_store, 'require_forecast_card', lambda *_: {'current_revision_id': 'revision'})
+    monkeypatch.setattr(trading_forecast_store, 'require_forecast_card', lambda *_, **kwargs: {'current_revision_id': 'revision'})
     monkeypatch.setattr(forecast_workbench, 'run_component', lambda *args, **kwargs: dict(calculated))
     save = Mock(side_effect=psycopg.OperationalError('commit acknowledgement unavailable'))
     monkeypatch.setattr(trading_forecast_store, 'save_forecast', save)
@@ -385,7 +385,9 @@ def test_forecast_uses_saved_grant_not_trader_configuration_and_preserves_read_o
            "runtime_profile": "quant-analyst", "enabled": True, "can_forecast": True}
     cursor.fetchone.return_value = row
     assert _require_forecast_card(cursor, "project", "deck", "quant") == row
-    assert cursor.execute.call_args.args[1] == ("project", "deck", "quant")
+    grants, *scope = cursor.execute.call_args.args[1]
+    assert scope == ["project", "deck", "quant"]
+    assert "trading.forecast_return" in grants and "forecast_market_bars" not in grants
     row["can_forecast"] = False
     with pytest.raises(TradingBoundaryError, match="grant_required"):
         _require_forecast_card(cursor, "project", "deck", "quant")

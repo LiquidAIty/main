@@ -142,7 +142,7 @@ export default function AgentBuilderRail({
       {visibleRailItems.showWorldview ? (
         <button
           type="button"
-          title="WorldView"
+          title="Open WorldView"
           aria-label="WorldView"
           data-testid="rail-worldview-button"
           onClick={onShowWorldviewWorkspace}
@@ -156,8 +156,7 @@ export default function AgentBuilderRail({
               height: 28,
               borderRadius: '50%',
               overflow: 'visible',
-              filter: workspaceView === 'worldview' ? undefined : 'grayscale(1) brightness(1.12)',
-              animation: 'builder-orb-float 21s ease-in-out infinite',
+              filter: workspaceView === 'worldview' ? undefined : 'grayscale(1) brightness(1.20) contrast(1.16)',
               boxShadow: [
                 'inset 0 1px 1px rgba(255,255,255,0.12)',
                 `0 0 14px ${SOLARPUNK_PALETTE.sea}24`,

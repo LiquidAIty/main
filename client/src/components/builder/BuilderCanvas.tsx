@@ -7,7 +7,6 @@ import type { Dispatch, SetStateAction } from 'react';
 import {
   ConnectionMode,
   Controls,
-  ControlButton,
   ReactFlow,
   addEdge,
   applyEdgeChanges,
@@ -998,11 +997,7 @@ export default function BuilderCanvas({
         }}
       >
         <GraphPaperBackground viewport={paperViewport} />
-        <Controls position="bottom-right" showInteractive={false} showFitView={false}>
-          <ControlButton aria-label="Fit View" title="Fit View" onClick={() => restoreLanding()}>
-            <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" d="M6 2H2v4m8-4h4v4M2 10v4h4m8-4v4h-4" /></svg>
-          </ControlButton>
-        </Controls>
+        <Controls position="bottom-right" showInteractive={false} />
       </ReactFlow>
     </div>
   );

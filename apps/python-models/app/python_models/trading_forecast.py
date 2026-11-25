@@ -747,20 +747,25 @@ async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = No
                                paperPlan: dict | None = None, paperExecutionId: str | None = None) -> dict[str, Any]:
     from app.python_models.trading_forecast_store import require_forecast_card, save_forecast
     from app.python_models.forecast_workbench import COMPONENTS, FRAMES, run_component
-    card = await asyncio.to_thread(require_forecast_card, projectId, deckId, _callerCardId)
+    from app.python_models.forecast_components import forecast_tool_id
+
+    if component in {'jev.trade_setup', 'jev.position_review'}:
+        grant = 'trading.review_position' if paperExecutionId or paperPlan else None
+    elif operation == 'backtest':
+        grant = 'backtest_market_bars'
+    elif component == 'jev.relative' and candidates is not None:
+        grant = 'trading.forecast_relative_basket'
+    else:
+        grant = forecast_tool_id(component)
+        if not grant:
+            spec = COMPONENTS.get(component)
+            raise TradingForecastError(spec.reason if spec and spec.reason else 'Unsupported forecast model.')
+    card = await asyncio.to_thread(require_forecast_card, projectId, deckId, _callerCardId, grant=grant)
     if paperExecutionId and paperPlan:
         raise ApplicationToolError('Provide one broker execution reference.')
     paper_reference = {"executionId": paperExecutionId} if paperExecutionId else paperPlan
-    if component == 'market.discovery':
-        from app.python_models.stock_discovery import discover_stocks
-
-        if (card['runtime_profile'] != 'signal-analyst' or timeframe != '1Day' or operation != 'current'
-                or end or candidates or workbenchRunId or levels or simulatedPosition or paper_reference):
-            raise ApplicationToolError('Current daily stock discovery belongs to the saved Analyst.')
-        return await asyncio.to_thread(discover_stocks, benchmark or symbol)
-    if component in {'jev.fundamental', 'jev.trade_setup', 'jev.position_review'}:
+    if component in {'jev.trade_setup', 'jev.position_review'}:
         import re
-        from app.python_models.jev_upstream import fundamental_scan
         from app.python_models.jev_trade_cc import paper_position, review
 
         cutoff = _timestamp(end or datetime.now(timezone.utc).isoformat())
@@ -770,46 +775,28 @@ async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = No
         names = [value.strip().upper() for value in candidates or []]
         if not all(re.fullmatch(r'[A-Z][A-Z0-9.-]{0,11}', value) for value in [symbol, *names]):
             raise ApplicationToolError('Provide valid US equity symbols.')
-        if component == 'jev.fundamental':
-            peer = (benchmark or symbol).strip().upper()
-            if (card['runtime_profile'] != 'signal-analyst' or simulatedPosition is not None or paper_reference is not None or not 2 <= len(names) <= 8
-                    or len(set(names)) != len(names) or peer in names or not re.fullmatch(r'[A-Z][A-Z0-9.-]{0,11}', peer)):
-                raise ApplicationToolError('The saved Analyst requires two to eight distinct stocks and a separate benchmark.')
-            refs = evidenceRefs or {}
-            if set(refs) - set(names) or any(len(values) > 12 or any(
-                    not ref.strip() or len(ref) > 350 for ref in values) for values in refs.values()):
-                raise ApplicationToolError('Candidate evidence references must be bounded and keyed by candidate symbol.')
-            if refs and not card.get('can_read_knows'):
-                raise ApplicationToolError('Project evidence requires the saved Analyst Know read grant.')
-            result = await asyncio.to_thread(fundamental_scan, names, peer, cutoff,
-                                             project_id=projectId, evidence_refs=refs)
-            result['kind'] = 'analyst_fundamental_screen'
-        else:
-            if card['runtime_profile'] not in {'quant-analyst', 'trading'} or names or benchmark is not None:
-                raise ApplicationToolError('The saved Quant or Trader requires one symbol for a setup or position review.')
-            position = simulatedPosition
-            if paper_reference is not None:
-                if card['runtime_profile'] != 'trading' or component != 'jev.position_review' or position is not None or end:
-                    raise ApplicationToolError('A live paper position review requires Trader and the current market cutoff.')
-                position = await asyncio.to_thread(paper_position, projectId, deckId, _callerCardId, paper_reference, symbol)
-            if (position is None) != (component == 'jev.trade_setup'):
-                raise ApplicationToolError('Position review requires a simulated position or exact open paper execution.')
-            h = 5 if horizon is None else horizon
-            if type(h) is not int or not 1 <= h <= 64:
-                raise ApplicationToolError('Invalid review horizon.')
-            result = await asyncio.to_thread(review, symbol, cutoff, h, position)
-            result.update(kind='jev_trade_cc_review', positionMode='paper' if paper_reference else 'simulation' if position else None)
+        if card['runtime_profile'] not in {'quant-analyst', 'trading'} or names or benchmark is not None:
+            raise ApplicationToolError('The saved Quant or Trader requires one symbol for a setup or position review.')
+        position = simulatedPosition
+        if paper_reference is not None:
+            if card['runtime_profile'] != 'trading' or component != 'jev.position_review' or position is not None or end:
+                raise ApplicationToolError('A live paper position review requires Trader and the current market cutoff.')
+            position = await asyncio.to_thread(paper_position, projectId, deckId, _callerCardId, paper_reference, symbol)
+        if (position is None) != (component == 'jev.trade_setup'):
+            raise ApplicationToolError('Position review requires a simulated position or exact open paper execution.')
+        h = 5 if horizon is None else horizon
+        if type(h) is not int or not 1 <= h <= 64:
+            raise ApplicationToolError('Invalid review horizon.')
+        result = await asyncio.to_thread(review, symbol, cutoff, h, position)
+        result.update(kind='jev_trade_cc_review', positionMode='paper' if paper_reference else 'simulation' if position else None)
         result.update(forecastId=str(uuid4()), component=component)
-        if component == 'jev.fundamental':
-            result['candidateBookId'] = result['forecastId']
-        await asyncio.to_thread(save_forecast, projectId, deckId, _callerCardId, result, str(card['current_revision_id']))
+        await asyncio.to_thread(save_forecast, projectId, deckId, _callerCardId, result,
+                               str(card['current_revision_id']), grant=grant)
         return result
     if simulatedPosition is not None or paper_reference is not None:
         raise ApplicationToolError('Position references are accepted only by Jev position review.')
     if timeframe not in FRAMES or component not in COMPONENTS or operation not in ('current','backtest'):
         raise ApplicationToolError('Unsupported model, timeframe or operation.')
-    if operation=='backtest' and not card.get('can_backtest'):
-        raise ApplicationToolError('Historical forecasts require the saved Card backtest grant.')
     h = price_forecast_defaults(timeframe)['horizon'] if horizon is None else horizon
     if type(h) is not int or not 1<=h<=64 or type(offset) is not int or not 1<=offset<=24:
         raise ApplicationToolError('Invalid forecast horizon or historical offset.')
@@ -843,7 +830,7 @@ async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = No
                 result.update(forecastId=forecast_id,persistence=dict(status='saved'))
             elif status!='already_saved':
                 try:
-                    save_forecast(projectId,deckId,_callerCardId,saved,str(card['current_revision_id']))
+                    save_forecast(projectId,deckId,_callerCardId,saved,str(card['current_revision_id']), grant=grant)
                 except TradingBoundaryError:
                     raise
                 except (psycopg.Error,ValueError,TypeError):

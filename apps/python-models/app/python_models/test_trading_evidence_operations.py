@@ -12,7 +12,7 @@ from jsonschema import Draft202012Validator
 from mcp.types import CallToolRequestParams
 
 from app import mcp_auth, mcp_catalog_runtime, mcp_host
-from app.python_models import alpaca_market_data as market, trading_evidence as records, trading_run
+from app.python_models import alpaca_market_data as market, trading_evidence as records
 from app.python_models.trading_tool_operations import trading_tool_operation_definitions
 from app.python_models.test_trading_proposals import proposal, option
 from app.python_models.trading_proposals import parse_proposal, invert_terms
@@ -21,39 +21,21 @@ from app.python_models.trading_proposals import parse_proposal, invert_terms
 @pytest.fixture
 def dispatch(monkeypatch):
     context = dict(projectId="project-a", deckId="deck-a", callerCardId="designer-card", conversationId="conversation-a",
-                   grantedTools=["trading.prepare_proposal", "trading.read_evidence"])
+                   grantedTools=["trading.read_evidence"])
     monkeypatch.setattr(mcp_auth, "authenticated_project_context", lambda: context)
     monkeypatch.setattr(mcp_auth, "internal_mcp_principal", lambda: {"kind": "card-runtime", "profile": "designer"})
     monkeypatch.setattr(mcp_catalog_runtime, "published_mcp_tool_names", lambda: frozenset(context["grantedTools"]))
-    save = Mock(return_value={"proposal_id": "saved-by-existing-owner"})
-    monkeypatch.setattr(trading_run, "prepare_proposal", save)
-    return context, save
+    return context
 
 
 def call(name, arguments, meta=None):
     return asyncio.run(mcp_host._server_call_tool(None, CallToolRequestParams(name=name, arguments=arguments, meta=meta))).model_dump(by_alias=True)
 
 
-def test_proposal_sdk_handler_uses_injected_card_and_native_execution(dispatch):
-    execution = dict(profile="designer", sessionId="session", turnId="turn", toolCallId="call")
-    result = call("trading.prepare_proposal", {"proposal": proposal()}, {"hermes.execution": execution})
-    assert result["isError"] is False
-    values = dispatch[1].call_args.kwargs
-    assert values["card"] == "designer-card" and values["project"] == "project-a"
-    assert values["execution"] == {"runtime": "hermes", **execution}
 
 
-@pytest.mark.parametrize("forged", [{"projectId": "foreign"}, {"_callerCardId": "trader"}, {"_sourceExecution": {}}])
-def test_forged_scope_never_reaches_proposal_writer(dispatch, forged):
-    assert call("trading.prepare_proposal", {"proposal": proposal(), **forged})["isError"]
-    dispatch[1].assert_not_called()
 
 
-def test_ungranted_or_no_execution_write_never_reaches_proposal_writer(dispatch):
-    assert call("trading.prepare_proposal", {"proposal": proposal()})["isError"]
-    dispatch[0]["grantedTools"] = []
-    assert call("trading.prepare_proposal", {"proposal": proposal()})["isError"]
-    dispatch[1].assert_not_called()
 
 
 def test_sdk_exact_forecast_read_needs_no_assessment_or_execution_reference(dispatch, monkeypatch):
@@ -69,7 +51,7 @@ def test_sdk_exact_forecast_read_needs_no_assessment_or_execution_reference(disp
 
 
 def test_closed_paper_review_requires_one_explicit_receipt(dispatch, monkeypatch):
-    dispatch[0]['grantedTools'].append('trading.read_closed_trade')
+    dispatch['grantedTools'].append('trading.read_closed_trade')
     reader = Mock(return_value={'mode': 'broker_paper', 'closedTrades': []})
     monkeypatch.setattr(records, 'read_paper_closures', reader)
     missing = call('trading.read_closed_trade', {})
@@ -168,69 +150,58 @@ def test_independent_cross_symbol_payoff_uses_each_instrument_price(monkeypatch)
         assert result['scenarios'][0][label]['entry_quote_observed_at']
 
 
-def test_current_run_keeps_both_authors_count_and_tested_bot_without_writing(monkeypatch):
-    from contextlib import nullcontext
-    from app.python_models import trading_workbench_runs, workbench_bots
 
-    connection = Mock()
-    cursor = Mock()
-    connection.cursor.return_value = nullcontext(cursor)
-    monkeypatch.setattr(trading_run, 'connect_postgres', lambda: nullcontext(connection))
-    monkeypatch.setattr(records, 'connect_postgres', lambda: nullcontext(connection))
-    monkeypatch.setattr(mcp_auth, 'INTERNAL_MCP_SECRET', 'scope-signing-test-secret-' * 2)
-    monkeypatch.setattr(records, 'require_evidence_card', lambda _, p, d, card, op: {
-        'runtime_profile': card, 'current_revision_id': '5df8bb3b-487e-4986-8256-d188fac67153'})
-    monkeypatch.setattr(records, '_analyst_screen', lambda *_: ({}, {'candidates': [{'symbol': 'RKLB'}, {'symbol': 'RDW'}]}))
-    book = '4f1f1122-81d4-43ae-a751-92f340f7169a'
-    now = datetime.now(timezone.utc)
-    def terms(symbol):
-        return proposal(analystForecastId=book, underlying=symbol, instrument_identifier=symbol, quote=None,
-                        information_cutoff=(now - timedelta(days=1)).isoformat(),
-                        horizon_end=(now + timedelta(days=2)).isoformat())
-    def execution(profile, call):
-        return dict(runtime='hermes', profile=profile, sessionId='session', turnId='turn', toolCallId=call)
-    scope = {'project': 'space', 'deck': 'deck'}
-    first = trading_run.prepare_proposal(**scope, card='agent-gjt2ed', execution=execution('agent-gjt2ed', 'one'),
-        proposal=terms('RKLB'))
-    with pytest.raises(records.TradingBoundaryError, match='distinct_candidate'):
-        trading_run.prepare_proposal(**scope, card='bear', execution=execution('bear', 'bad'),
-            primary=first['proposalToken'], proposal=terms('RKLB'))
-    second = trading_run.prepare_proposal(**scope, card='bear', execution=execution('bear', 'two'),
-        primary=first['proposalToken'], proposal=terms('RDW'))
-    assert records.read_evidence(project_id='space', deck_id='deck', card_id='bear',
-                                 proposal_token=first['proposalToken'])['currentProposal']['terms']['underlying'] == 'RKLB'
-    pair = trading_run.current_pair('space', 'deck', first['proposalToken'], second['proposalToken'])
-    comparison = records.compare_scenarios(project_id='space', deck_id='deck', card_id='quant-analyst',
-        original_id=None, opposing_id=None, underlying_prices=[8], alternative_prices=[12], prepared_pair=pair,
-        proposed_entry_prices={first['contributionId']: 10, second['contributionId']: 12})
-    assert comparison['workflowId'] == first['runId']
-    assert comparison['original_proposal_id'] == first['contributionId']
-    assert comparison['opposing_proposal_id'] == second['contributionId']
-    assert comparison['proposalEvidence']['alternative']['terms']['underlying'] == 'RDW'
-    assert comparison['proposalEvidence']['alternative']['terms']['quote'] is None
-    assert comparison['scenarios'][0]['opposing']['gross_pnl'] == 0
-    assert comparison['scenarios'][0]['opposing']['entry_price_basis'] == 'proposed_limit'
-    monkeypatch.setattr(workbench_bots, 'paper_rsi_setup', Mock())
-    config = dict(bot='rsi_mean_reversion', setupFingerprint='same', botInputs={}, symbol='RDW',
-                  timeframe='1Day', dataCutoff=now.isoformat())
-    monkeypatch.setattr(trading_workbench_runs, 'read_run', lambda *a, **k: {
-        'status': 'completed', 'configuration': config, 'directionalCounts': {'0': {'signedCount': 2}}})
-    selected = trading_run.prepare_selection(**scope, card='quant-analyst', execution=execution('quant-analyst', 'three'),
-        primary=first['proposalToken'], alternative=second['proposalToken'],
-        selection={'choice': 'alternative', 'quantity': 5, 'allocationUsd': 100, 'riskBudgetUsd': 20,
-                   'score': .8, 'referencePrice': 10, 'workbenchRunId': 'qualified-rsi'})
-    snapshot = trading_run.open_selection('space', 'deck', selected['selectionToken'])
-    assert records.read_evidence(project_id='space', deck_id='deck', card_id='trading',
-                                 selection_token=selected['selectionToken']) == {'currentSelection': snapshot}
-    with pytest.raises(records.TradingBoundaryError, match='saved_trader_required'):
-        records.read_evidence(project_id='space', deck_id='deck', card_id='bear',
-                              selection_token=selected['selectionToken'])
-    assert snapshot['candidateBookId'] == book and snapshot['proposals']['primary']['author']['profile'] == 'agent-gjt2ed'
-    assert snapshot['proposals']['alternative']['author']['profile'] == 'bear'
-    assert snapshot['count']['signedCount'] == 2 and snapshot['testedBot'] == config and snapshot['quantity'] == 5
-    cursor.execute.assert_not_called()
-    with pytest.raises(records.TradingBoundaryError, match='handoff_invalid'):
-        trading_run.open_selection('another-project', 'deck', selected['selectionToken'])
+
+
+
+def test_operating_forecast_rereads_exact_quant_model_on_new_bar(monkeypatch):
+    from contextlib import nullcontext
+    from app.python_models import forecast_workbench, trading_forecast, trading_forecast_store, trading_paper_orders, trading_workbench_runs
+    from app.python_models.forecast_components import COMPONENTS, forecast_recipe
+
+    recipe = forecast_recipe(COMPONENTS['jev.relative'], '1Hour', benchmark='QQQ')
+    market = {'symbol': 'RKLB', 'timeframe': '1Hour', 'feed': 'iex', 'adjustment': 'raw'}
+    config_id = 'fec85d02-1139-4d9a-ab41-d6690ff985a8'
+    choice = dict(configurationId=config_id, backtestReceiptIds=['quant-history'], component='jev.relative', symbol='RKLB', timeframe='1Hour',
+                  horizon=5, marketData=market, modelRecipe=recipe, resolvedModel='provider-version')
+    read_order = Mock(return_value={'lifecycleStatus': 'PENDING', 'executedPlan': {'forecastConfigurations': [choice]}})
+    monkeypatch.setattr(trading_paper_orders, 'read_portfolio_order', read_order)
+    origin = [trading_forecast._timestamp('2026-11-20T16:00:00Z')]
+    monkeypatch.setattr(trading_forecast, '_bar_windows', lambda *args: [(origin[0], origin[0])])
+
+    def run(symbol, frame, horizon, component, phase, cutoff, **settings):
+        assert (symbol, frame, horizon, component, phase) == ('RKLB', '1Hour', 5, 'jev.relative', 'current')
+        assert settings == {'benchmark': 'QQQ', 'levels': None}
+        return {'status': 'complete', 'cutoff': cutoff, 'marketData': market, 'modelRecipe': recipe,
+                'native': {'detail': {'resolvedModel': 'provider-version'}}}
+
+    compute = Mock(side_effect=run)
+    monkeypatch.setattr(forecast_workbench, 'run_component', compute)
+    cursor, connection = Mock(), Mock()
+    connection.cursor.return_value, connection.transaction.return_value = nullcontext(cursor), nullcontext()
+    monkeypatch.setattr(trading_workbench_runs, 'connect_postgres', lambda: nullcontext(connection))
+    def trader_grant(*_, grant):
+        assert grant == 'trading.refresh_forecast'
+        return {'runtime_profile': 'trading', 'current_revision_id': 'trader-revision'}
+    monkeypatch.setattr(trading_workbench_runs, '_require_forecast_card', trader_grant)
+    monkeypatch.setattr(trading_forecast_store, 'require_forecast_card', trader_grant)
+    saved = {}
+    cursor.execute.side_effect = lambda query, params: setattr(cursor.fetchone, 'return_value',
+        {'payload': saved[params[0]]} if params[0] in saved else None)
+    monkeypatch.setattr(trading_workbench_runs, '_insert_forecast',
+        lambda *args, **kwargs: saved.update({args[4]['forecastId']: args[4]}))
+    scope = ('space', 'deck', 'trader', '915038d4-933c-4a85-b969-5aaedfe82f7c')
+
+    first = trading_workbench_runs.refresh_execution_forecast(*scope, config_id)
+    again = trading_workbench_runs.refresh_execution_forecast(*scope, config_id.upper())
+    assert first['forecastId'] == again['forecastId'] and compute.call_count == 1
+    assert again['persistence']['status'] == 'already_saved'
+    origin[0] += timedelta(hours=1)
+    next_bar = trading_workbench_runs.refresh_execution_forecast(*scope, config_id)
+    assert next_bar['forecastId'] != first['forecastId'] and compute.call_count == 2
+    assert next_bar['configurationId'] == config_id and 'backtestReceiptIds' not in next_bar
+    with pytest.raises(records.TradingBoundaryError, match='paper_forecast_quant_configuration_not_found'):
+        trading_workbench_runs.refresh_execution_forecast(*scope, '00d821ed-473b-4cc8-a282-70272df2153b')
 
 
 def test_latest_candidate_book_returns_the_saved_identity_and_status(monkeypatch):
@@ -279,20 +250,6 @@ def test_completed_backtest_is_not_discarded_when_optional_retention_fails(monke
     assert returned['sourceExecution'] == execution
 
 
-def test_catalog_schemas_resolve_nested_proposal_terms_and_never_offer_order_tools():
-    definitions = trading_tool_operation_definitions()
-    for definition in definitions:
-        Draft202012Validator.check_schema(definition.parameters_schema)
-    write = next(item for item in definitions if item.canonical_id == "trading.prepare_proposal")
-    Draft202012Validator(write.parameters_schema).validate({
-        "proposal": proposal(analystForecastId="4f1f1122-81d4-43ae-a751-92f340f7169a")})
-    assert "_sourceExecution" not in write.parameters_schema["properties"]
-    reader = next(item for item in definitions if item.canonical_id == 'trading.read_evidence')
-    for argument, example in {'proposalToken': 'tp1.example', 'selectionToken': 'ts1.example',
-                              'latestCandidateBook': True}.items():
-        Draft202012Validator(reader.parameters_schema).validate({argument: example})
-        assert argument in reader.description
-    assert not any("order" in item.canonical_id for item in definitions)
 
 
 @pytest.mark.parametrize("price,expected", [(8, "opposing"), (12, "original"), (10, "neither")])

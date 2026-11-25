@@ -63,8 +63,6 @@ function PriceSparkline({ bars }: { bars: {timestamp:string;close:number}[] }) {
 export function AnalystPicks({projectId,deckId,cardId}: {projectId:string; deckId:string; cardId:string}) {
   const [symbols,setSymbols]=useState('');
   const [benchmark,setBenchmark]=useState('SPY');
-  const [timeframe,setTimeframe]=useState('1Day');
-  const [horizon,setHorizon]=useState('5');
   const [basket,setBasket]=useState<Basket>();
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
@@ -108,16 +106,12 @@ export function AnalystPicks({projectId,deckId,cardId}: {projectId:string; deckI
     finally{setBusy(false);}
   };
   const candidates=symbols.split(/[\s,]+/).filter(Boolean).map(ticker=>ticker.toUpperCase());
-  const scan=async(component: 'jev.fundamental' | 'jev.relative' | 'market.discovery', names=candidates)=>{
+  const scan=async(names?:string[])=>{
     if (!cardId || busy || loading) return;
     setBusy(true);setError('');
     try {
-      const discovery=component==='market.discovery';
-      const relative=component==='jev.relative';
-      const response=await applicationFetch('/api/trading/forecast',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({projectId,deckId,cardId,symbol:benchmark,benchmark,timeframe:relative?timeframe:'1Day',
-          horizon:relative?Number(horizon):undefined,candidates:discovery?undefined:names,component,
-          operation:'current'})});
+      const response=await applicationFetch('/api/trading/stock-picker',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({projectId,deckId,cardId,benchmark,candidates:names})});
       const data=await response.json();
       if (!response.ok || !Array.isArray(data.candidates)) throw new Error(data.error||data.detail||'Scan unavailable.');
       setBasket(data);
@@ -137,28 +131,22 @@ export function AnalystPicks({projectId,deckId,cardId}: {projectId:string; deckI
   const pct=(value:number)=>(value*100).toFixed(1)+'%';
   return <section className="analyst-screener portfolio-plans" aria-label="Analyst Screener">
     <header><h2>Analyst Screener</h2>{cardId&&<div>
-      <button type="button" disabled={busy||loading||!benchmark} onClick={()=>void scan('market.discovery')}>Discover stocks</button>
+      <button type="button" disabled={busy||loading||!benchmark} onClick={()=>void scan()}>Discover stocks</button>
       {discovered&&discoveredCompanies.length>=2&&<button type="button" disabled={busy}
-        onClick={()=>void scan('jev.fundamental',discoveredCompanies)}>Screen {discoveredCompanies.length} companies</button>}
+        onClick={()=>void scan(discoveredCompanies)}>Screen {discoveredCompanies.length} companies</button>}
       <button type="button" aria-expanded={showInputs} onClick={()=>setShowInputs(!showInputs)}>{showInputs?'Hide scan setup':'New screen'}</button>
     </div>}</header>
-    {cardId&&showInputs&&<form className="portfolio-plan-form" onSubmit={event=>{event.preventDefault();void scan('jev.fundamental');}}>
+    {cardId&&showInputs&&<form className="portfolio-plan-form" onSubmit={event=>{event.preventDefault();void scan(candidates);}}>
       <label>Symbols <small>(2–8)</small><input value={symbols} onChange={event=>setSymbols(event.target.value)}
         maxLength={104} required /></label>
       <label>Benchmark<input value={benchmark} onChange={event=>setBenchmark(event.target.value.toUpperCase())} maxLength={12} required /></label>
-      <label>Timeframe<select value={timeframe} onChange={event=>setTimeframe(event.target.value)}>
-        {['1Hour','2Hour','4Hour','1Day','1Week'].map(frame=><option key={frame}>{frame}</option>)}
-      </select></label>
-      <label>Horizon in bars<input type="number" min="1" max="64" value={horizon} onChange={event=>setHorizon(event.target.value)} required /></label>
       <div>
         <button type="submit" disabled={loading||busy||candidates.length<2||candidates.length>8}>Screen fundamentals</button>
-        <button type="button" disabled={loading||busy||!benchmark||candidates.length<2||candidates.length>8}
-          onClick={()=>void scan('jev.relative')}>Scan relative returns</button>
       </div>
     </form>}
     {loading&&<p role="status">Loading Analyst screens…</p>}
     {busy&&<p role="status">Reading screen…</p>}
-    {!cardId&&<p>Analyst forecasting is unavailable without its saved model grant.</p>}
+    {!cardId&&<p>Analyst stock screening is unavailable.</p>}
     {error&&<p role="alert">{error}</p>}
     {screens.forecasts.length>0&&<nav className="analyst-saved-screens" aria-label="Saved Analyst screens">
       {screens.forecasts.map(screen=><button key={screen.forecastId} type="button" disabled={busy}

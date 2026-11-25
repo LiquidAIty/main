@@ -145,6 +145,17 @@ ShadowBroker, WorldView, and other controlled imports keep their own provider/ru
 plugin work must not reset their data, rewrite their UI, or use them as a reason to restore a generic
 parallel runtime.
 
+Later market-intelligence work starts with the existing trading roles and their saved grants.
+
+- Consider Catalyst Scout for event discovery and qualified opportunities for Analyst.
+- Extract material financial changes from SEC filings and retain point-in-time source availability
+  and revisions for historical model qualification.
+- Compare the targeted Polymarket reader with Shadowbroker's broader Polymarket and Kalshi coverage.
+- Evaluate dated financial news, sentiment changes, attention signals, and Google Trends.
+- Evaluate selective Shadowbroker and God's Eye adapters for investment-relevant geographical layers
+  without requiring the full Shadowbroker Docker stack.
+- Consider patent, contract, and supply-chain evidence for focused investment questions.
+
 ## Attachment destinations and source navigation — proposal only
 
 The current PDF plus control imports a document into Project passage search; images attach to the

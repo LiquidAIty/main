@@ -1,17 +1,21 @@
 # Entity: Trading
 # Relationship: Adapts bounded market, EDGAR, and cited Project Know inputs to the pinned Jev repositories and attributes the returned evidence.
 
+import asyncio
 from datetime import date, datetime, timezone
 from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 from urllib.error import URLError
-from uuid import UUID
+from urllib.parse import urlsplit
+from uuid import UUID, uuid4
 from zipfile import ZipFile
 
+from app.application_tool_error import ApplicationToolError
 from app.python_models.edgar_filing_reads import (
     ARCHIVES, DATA, TICKERS, _ACCESSION, _CONTACT, _DOCUMENT, _fetch, _filing_rows, _read_json,
 )
@@ -47,8 +51,9 @@ def source_checkout(name, pin, digest):
 
 def completed_equity_bars(symbol, cutoff, count=65):
     from pandas import Timedelta
-    from app.python_models.trading_forecast import _prepare_history, _read_completed_pool
+    from app.python_models.trading_forecast import _prepare_history, _read_completed_pool, _timestamp
 
+    cutoff = _timestamp(cutoff)
     bars = _read_completed_pool(symbol, '1Day', cutoff - Timedelta(days=count * 2 + 24), cutoff, count)
     return _prepare_history(bars, cutoff, count)[0]
 
@@ -69,6 +74,10 @@ def _issuer_evidence(symbol, cik, history, cutoff, agent):
             filings.append((received, accession, date, form, document))
     item = dict(symbol=symbol, facts=facts, submissions=profile, history=history[-26:], sourceUrl=source,
                 availableAccessions=[entry[1] for entry in filings], recentSince=str(cutoff.date().replace(year=cutoff.year-1, day=1)))
+    item['filingDates'] = {
+        urlsplit(f"{ARCHIVES}/{cik}/{accession.replace('-', '')}/{document}").path: str(filed_at)
+        for _, accession, filed_at, _, document in filings if _DOCUMENT.fullmatch(str(document))
+    }
     annual = next((entry for entry in sorted(filings, reverse=True) if
                    entry[3] == '10-K' and _DOCUMENT.fullmatch(str(entry[4]))), None)
     if annual:
@@ -82,7 +91,7 @@ def _issuer_evidence(symbol, cik, history, cutoff, agent):
     return item
 
 
-def _project_know_evidence(project_id: str, references: list[str], as_of: str) -> list[dict]:
+def _project_know_evidence(project_id: str, references: list[str], as_of: str, filing_dates: dict[str, str]) -> list[dict]:
     from app.python_models.graph_read_contract import GraphReadError
     from app.python_models.knowgraph_exact_reads import read_knowgraph_exact
     from app.python_models.knowgraph_know_contract import know_from_properties
@@ -103,6 +112,11 @@ def _project_know_evidence(project_id: str, references: list[str], as_of: str) -
             continue
         citation = know['citation']
         published_at = citation.get('publishedAt')
+        if not published_at:
+            source = urlsplit(citation['url'])
+            # The same issuer's SEC submissions already verified these filings against the cutoff.
+            if source.scheme == 'https' and source.netloc.lower() in {'sec.gov', 'www.sec.gov'}:
+                published_at = filing_dates.get(source.path)
         try:
             published_date = date.fromisoformat(str(published_at)[:10])
         except ValueError:
@@ -142,10 +156,11 @@ def fundamental_scan(symbols, benchmark, cutoff, *, project_id: str = '', eviden
             candidates.append(_issuer_evidence(symbol, next(iter(ids)), history, anchor, agent))
         except (URLError, ValueError, TradingForecastError, KeyError) as error:
             candidates.append(dict(symbol=symbol, history=history[-26:], reason=f'Evidence unavailable ({type(error).__name__}).'))
-    if evidence_refs:
-        for candidate in candidates:
+    for candidate in candidates:
+        filing_dates = candidate.pop('filingDates', {})
+        if evidence_refs:
             candidate['projectEvidence'] = _project_know_evidence(
-                project_id, evidence_refs.get(candidate['symbol'], []), as_of,
+                project_id, evidence_refs.get(candidate['symbol'], []), as_of, filing_dates,
             )
     result = run_source(['node', '--disable-warning=ExperimentalWarning',
                          str(Path(__file__).with_name('jev_screener.mjs')), str(checkout)],
@@ -157,6 +172,65 @@ def fundamental_scan(symbols, benchmark, cutoff, *, project_id: str = '', eviden
                 cutoff=anchor.isoformat(), asOf=as_of, timeframe='1Day',
                 objective='fundamental research', forwardGrade='PENDING',
                 status='available' if any(row['status'] == 'complete' for row in result['candidates']) else 'unavailable')
+
+
+async def pick_stocks(benchmark, *, projectId, deckId, _callerCardId, candidates=None,
+                      evidenceRefs=None, end=None):
+    from app.python_models.stock_discovery import discover_stocks
+    from app.python_models.trading_forecast import _timestamp
+    from app.python_models.trading_forecast_store import (
+        ANALYST_SCREEN, STOCK_PICKER_GRANT, require_forecast_card, save_forecast,
+    )
+
+    card = await asyncio.to_thread(require_forecast_card, projectId, deckId, _callerCardId,
+                                   grant=STOCK_PICKER_GRANT)
+    if card['runtime_profile'] != 'signal-analyst':
+        raise ApplicationToolError('The saved Analyst owns the Opportunity Book.')
+    peer = benchmark.strip().upper()
+    names = [value.strip().upper() for value in candidates or []]
+    if not all(re.fullmatch(r'[A-Z][A-Z0-9.-]{0,11}', value) for value in [peer, *names]):
+        raise ApplicationToolError('Provide valid US equity symbols.')
+    if candidates is None:
+        if end or evidenceRefs:
+            raise ApplicationToolError('Stock discovery uses current market observations.')
+        return await asyncio.to_thread(discover_stocks, peer)
+    if not 2 <= len(names) <= 8 or len(set(names)) != len(names) or peer in names:
+        raise ApplicationToolError('The saved Analyst requires two to eight distinct stocks and a separate benchmark.')
+    refs = evidenceRefs or {}
+    if set(refs) - set(names) or any(len(values) > 12 or any(
+            not ref.strip() or len(ref) > 350 for ref in values) for values in refs.values()):
+        raise ApplicationToolError('Candidate evidence references must be bounded and keyed by candidate symbol.')
+    if refs and not card.get('can_read_knows'):
+        raise ApplicationToolError('Project evidence requires the saved Analyst Know read grant.')
+    now = datetime.now(timezone.utc)
+    cutoff = _timestamp(end or now.isoformat())
+    if cutoff > now:
+        raise ApplicationToolError('The stock picker cutoff cannot be in the future.')
+    result = await asyncio.to_thread(fundamental_scan, names, peer, cutoff,
+                                     project_id=projectId, evidence_refs=refs)
+    identity = str(uuid4())
+    result.update(kind=ANALYST_SCREEN, component='jev.fundamental', forecastId=identity, candidateBookId=identity)
+    await asyncio.to_thread(save_forecast, projectId, deckId, _callerCardId, result, str(card['current_revision_id']))
+    return result
+
+
+async def discover_for_analyst(benchmark, project, deck, card):
+    from app.python_models.stock_discovery import discover_stocks
+    from app.python_models.trading_forecast_store import require_forecast_card
+
+    authority = await asyncio.to_thread(require_forecast_card, project, deck, card, grant='trading.discover_stocks')
+    if authority['runtime_profile'] != 'signal-analyst':
+        raise ApplicationToolError('Stock discovery requires the saved Analyst.')
+    benchmark = benchmark.strip().upper()
+    if not re.fullmatch(r'[A-Z][A-Z0-9.-]{0,11}', benchmark):
+        raise ApplicationToolError('Provide a valid US equity benchmark.')
+    result = await asyncio.to_thread(discover_stocks, benchmark)
+    eligible = set(result.get('fundamentalCandidates', ()))
+    fields = ('return20', 'relative20', 'relative5', 'relativeVolume', 'averageDollarVolume')
+    result['candidates'] = [{'symbol': row['symbol'], **{key: row['discovery'][key] for key in fields}}
+                            for index, row in enumerate(result['candidates']) if row['symbol'] in eligible or index < 4]
+    result.pop('shortlist', None)
+    return result
 
 
 def run_source(command, request, extra_env=None, *, timeout=45):

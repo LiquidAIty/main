@@ -34,7 +34,8 @@ def _extract_pages(file_path: str) -> list[str]:
 
 async def ingest_pdf(file_path: str, project_id: str, document_id: str, *, source_name: str,
                      source_reference: str, source_content_sha256: str,
-                     publication_date: str | None = None, source_url: str | None = None) -> dict[str, Any]:
+                     publication_date: str | None = None, source_url: str | None = None,
+                     source_execution: dict[str, Any] | None = None) -> dict[str, Any]:
     if not isinstance(source_content_sha256, str) or not _SHA256.fullmatch(source_content_sha256):
         raise ValueError("source_content_sha256_invalid")
     if not source_reference.startswith(f"knowgraph-upload://sha256/{source_content_sha256}/"):
@@ -50,4 +51,5 @@ async def ingest_pdf(file_path: str, project_id: str, document_id: str, *, sourc
         project_id=project_id, document_id=document_id, pages=pages,
         source_name=source_name, source_reference=source_reference,
         source_checksum=source_content_sha256, publication_date=publication_date, source_url=source_url,
+        source_execution=source_execution,
     )

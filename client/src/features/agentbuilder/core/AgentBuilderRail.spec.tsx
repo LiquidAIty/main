@@ -10,8 +10,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SOLARPUNK_PALETTE } from '../../../components/graph/graphVisualTokens';
 import AgentBuilderRail from './AgentBuilderRail';
-import { BuilderRailMoonOrb, synodicPhaseFromDate } from './BuilderRailMoonOrb';
-import { nightHemisphere, worldViewDaylight, worldViewMoonPhase } from './BuilderRailWorldView';
+import { WorldcyclerOrb, worldcyclerLight } from './BuilderRailWorldView';
+import { worldcyclerEclipses, worldcyclerFrameAt, worldcyclerReference, worldViewMoonPhase } from './WorldcyclerTiming';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -119,16 +119,19 @@ describe('AgentBuilderRail product destinations', () => {
     const host = render(
       <AgentBuilderRail
         {...baseProps}
-        moonOrb={<span data-testid="existing-moon-orb" />}
+        moonOrb={<WorldcyclerOrb />}
         visibleRailItems={{ ...baseVisibility, showWorldview: true }}
       />,
     );
     const world = host.querySelector('[data-testid="rail-world-button"]') as HTMLButtonElement;
     const worldview = host.querySelector('[data-testid="rail-worldview-button"]') as HTMLButtonElement;
     expect(world).toBeNull();
-    expect(worldview.querySelector('[data-testid="existing-moon-orb"]')).not.toBeNull();
+    const orb = worldview.querySelector('canvas')!;
+    expect(orb.style.width).toBe('28px');
+    expect(orb.style.height).toBe('28px');
     expect(worldview.querySelector('svg')).toBeNull();
     expect(worldview.getAttribute('aria-label')).toBe('WorldView');
+    expect(worldview.title).toBe('Open WorldView');
   });
 
   it('shows the WorldView orb in grayscale until its workspace is selected', () => {
@@ -136,7 +139,7 @@ describe('AgentBuilderRail product destinations', () => {
       <AgentBuilderRail
         {...baseProps}
         workspaceView={workspaceView}
-        moonOrb={<BuilderRailMoonOrb phase01={0.5} />}
+        moonOrb={<WorldcyclerOrb />}
         visibleRailItems={{ ...baseVisibility, showWorldview: true }}
       />
     );
@@ -145,125 +148,106 @@ describe('AgentBuilderRail product destinations', () => {
       '[data-testid="rail-worldview-button"]',
     ) as HTMLButtonElement;
     const wrapper = worldview.firstElementChild as HTMLDivElement;
-    expect(wrapper.style.filter).toBe('grayscale(1) brightness(1.12)');
+    const orb = wrapper.querySelector('canvas');
+    expect(wrapper.style.filter).toBe('grayscale(1) brightness(1.20) contrast(1.16)');
+    expect(wrapper.style.animation).toBe('');
 
     act(() => mountedRoot?.render(railAt('worldview')));
     expect(wrapper.style.filter).toBe('');
-    const orb = wrapper.querySelector('svg') as SVGSVGElement;
-    const rimColors = Array.from(orb.querySelectorAll('circle[stroke]')).map((circle) =>
-      circle.getAttribute('stroke'),
-    );
-    const gradientColors = Array.from(orb.querySelectorAll('stop')).map((stop) =>
-      stop.getAttribute('stop-color'),
-    );
+    expect(wrapper.querySelector('canvas')).toBe(orb);
 
     expect(wrapper.style.boxShadow).toContain(`${SOLARPUNK_PALETTE.sea}24`);
     expect(wrapper.style.boxShadow).toContain(`${SOLARPUNK_PALETTE.sun}14`);
-    expect(rimColors).toEqual([SOLARPUNK_PALETTE.sun, SOLARPUNK_PALETTE.sea]);
-    expect(gradientColors).toContain(SOLARPUNK_PALETTE.sun);
-    expect(`${wrapper.style.boxShadow}${orb.innerHTML}`).not.toMatch(
+    expect(wrapper.style.boxShadow).not.toMatch(
       /rgba\(125,\s*105,\s*180|#7d69b4/i,
     );
   });
 
-  it('renders one bundled sidebar SVG per lunar sample at the existing size and wraps the cycle', () => {
-    const worldViewTime = new Date('2026-11-22T08:00:00Z');
-    const railAt = (phase01: number) => <AgentBuilderRail {...baseProps}
-      visibleRailItems={{ ...baseVisibility, showWorldview: true }}
-      moonOrb={<BuilderRailMoonOrb phase01={phase01} worldViewTime={worldViewTime} />} />;
-    const host = render(railAt(0));
-    const artwork = () => host.querySelector('[data-testid="rail-worldview-button"] img') as HTMLImageElement;
-    const checkFrame = (day: number) => {
-      const stem = `mooncycler-day-${String(day).padStart(2, '0')}`;
-      expect(artwork().getAttribute('src')).toMatch(new RegExp(`${stem}(?:-[\\w-]+)?\\.svg`));
-    };
-    const newMoonMs = Date.parse('2000-01-06T18:14:37Z');
-    for (let sample = 0; sample < 28; sample++) {
-      const date = new Date(newMoonMs + (sample / 28) * 29.530588861 * 86400000);
-      act(() => mountedRoot?.render(railAt(synodicPhaseFromDate(date))));
-      checkFrame(sample + 1);
-      expect(host.querySelectorAll('[data-testid="rail-worldview-button"] img')).toHaveLength(1);
-      expect(artwork().width).toBe(28);
-      expect(artwork().height).toBe(28);
-      expect(artwork().draggable).toBe(false);
-    }
-    for (const phase of [0, 1, -1, 0.99]) {
-      act(() => mountedRoot?.render(railAt(phase)));
-      checkFrame(1);
-    }
-    expect(artwork().alt).toBe('Moon phase 0% illuminated (approximate)');
-    expect(host.querySelector('[data-testid="rail-worldview-button"] canvas')).not.toBeNull();
-    act(() => mountedRoot?.render(railAt(0.5)));
-    checkFrame(15);
-    expect(artwork().alt).toBe('Moon phase 100% illuminated (approximate)');
-    expect(host.querySelector('[data-testid="rail-worldview-button"] canvas')).toBeNull();
-  });
-
-  it('follows the November 2026 Moon phase and turns the night hemisphere with UTC', () => {
+  it('uses the astronomical phase estimate for the held Moon face', () => {
     const observedAt = new Date('2026-11-22T08:00:00Z');
     const phase = worldViewMoonPhase(observedAt);
     const illumination = (1 - Math.cos(2 * Math.PI * phase)) * 50;
-    // NASA SVS 5587 lists 92.62% at this hour. The rail uses a compact approximation.
+    // NASA SVS 5587 lists 92.62% at this hour.
     expect(Math.abs(illumination - 92.62)).toBeLessThan(.25);
-    const fullAt = new Date('2026-11-24T14:53:00Z');
-    expect(worldViewMoonPhase(fullAt)).toBeCloseTo(.5, 3);
-    const midnightView = nightHemisphere(observedAt);
-    const oppositeView = nightHemisphere(new Date('2026-11-22T20:00:00Z'));
-    expect(midnightView.latitude).toBeGreaterThan(0);
-    expect((midnightView.longitude - oppositeView.longitude) * 180 / Math.PI).toBeCloseTo(180, 1);
+    expect(worldViewMoonPhase(new Date('2026-11-24T14:53:00Z'))).toBeCloseTo(.5, 3);
   });
 
-  it('uses the daylight at each zone’s reference location across hemispheres and seasons', () => {
-    const at = new Date('2026-11-23T12:00:00Z');
-    expect(worldViewDaylight(at, 'America/New_York')).toBe(true);
-    expect(worldViewDaylight(at, 'America/Los_Angeles')).toBe(false);
-    expect(worldViewDaylight(at, 'Africa/Cairo')).toBe(true);
-    expect(worldViewDaylight(at, 'Asia/Tokyo')).toBe(false);
-    expect(worldViewDaylight(at, 'Australia/Sydney')).toBe(false);
-    expect(worldViewDaylight(new Date('2026-06-21T00:00:00Z'), 'Arctic/Longyearbyen')).toBe(true);
-    expect(worldViewDaylight(new Date('2026-12-21T12:00:00Z'), 'Arctic/Longyearbyen')).toBe(false);
-    expect(worldViewDaylight(at, 'UTC')).toBe(false);
+  it('uses one complementary mask for all 28 samples, including new and full Moon', () => {
+    for (let sample = 0; sample < 28; sample++) {
+      const phase01 = sample / 28;
+      const mirror = ((28 - sample) % 28) / 28;
+      for (const [x, y] of [[-.99, 0], [-.45, .27], [.09, -.4], [.99, 0]]) {
+        const night = worldcyclerLight(x, y, { phase01, day: false });
+        expect(worldcyclerLight(x, y, { phase01, day: true }) + night).toBeCloseTo(1);
+        expect(night).toBeCloseTo(worldcyclerLight(-x, y, { phase01: mirror, day: false }));
+      }
+    }
+    expect(worldcyclerLight(0, 0, { phase01: 0, day: true })).toBe(1);
+    expect(worldcyclerLight(0, 0, { phase01: 0, day: false })).toBe(0);
+    expect(worldcyclerLight(0, 0, { phase01: .5, day: true })).toBe(0);
+    expect(worldcyclerLight(0, 0, { phase01: .5, day: false })).toBe(1);
+  });
+
+  it('uses browser time-zone references, including aliases and fractional offsets', () => {
+    const browserOptions = new Intl.DateTimeFormat().resolvedOptions();
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockReturnValue({ ...browserOptions, timeZone: 'Asia/Kathmandu' });
+    expect(worldcyclerReference()).toMatchObject({ timeZone: 'Asia/Kathmandu' });
+    const canonical = worldcyclerReference('America/New_York')!;
+    expect(worldcyclerReference('US/Eastern')).toMatchObject({
+      latitude: canonical.latitude, longitude: canonical.longitude,
+    });
+    expect(worldcyclerReference('UTC')).toBeUndefined();
+    expect(worldcyclerReference('Etc/GMT+5')).toBeUndefined();
   });
 
   it.each([
-    { name: 'new Moon', phase: 0, frame: '01', earth: true },
-    { name: 'first quarter', phase: .25, frame: '08', earth: true },
-    { name: 'full Moon', phase: .5, frame: '15', earth: false },
-    { name: 'last quarter', phase: .75, frame: '22', earth: true },
-  ])('only changes crater visibility for $name across local day and night', ({ phase, frame, earth }) => {
-    const options = new Intl.DateTimeFormat().resolvedOptions();
-    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
-      .mockReturnValue({ ...options, timeZone: 'America/New_York' });
-    const railAt = (at: Date, workspaceView = 'canvas') => <AgentBuilderRail {...baseProps}
-      workspaceView={workspaceView} visibleRailItems={{ ...baseVisibility, showWorldview: true }}
-      moonOrb={<BuilderRailMoonOrb phase01={phase} worldViewTime={at} />} />;
-    const beforeSunrise = new Date('2026-11-23T11:40:00Z');
-    const afterSunrise = new Date('2026-11-23T12:00:00Z');
-    const afterSunset = new Date('2026-11-23T22:00:00Z');
-    const host = render(railAt(beforeSunrise));
-    const button = host.querySelector('[data-testid="rail-worldview-button"]')!;
-    const image = button.querySelector('img')!;
-    const nightArtwork = image.getAttribute('src');
-    const dayArtwork = phase === 0 ? nightArtwork : `${nightArtwork}#lunar-craters`;
-    const label = image.alt;
-    const earthLayer = button.querySelector('canvas');
-    const nightUrl = new URL(image.src);
-    expect(nightUrl.pathname).toMatch(new RegExp(`mooncycler-day-${frame}(?:-[\\w-]+)?\\.svg$`));
-    expect(nightUrl.hash).toBe('');
-    expect(Boolean(earthLayer)).toBe(earth);
+    ['America/Detroit', '2026-03-08'], ['America/Detroit', '2026-11-01'],
+    ['Asia/Kathmandu', '2026-11-24'], ['Australia/Lord_Howe', '2026-10-04'],
+    ['Pacific/Chatham', '2026-11-24'], ['Pacific/Kiritimati', '2026-11-24'],
+  ])(
+    'centers each 30-minute eclipse and holds the transition phase in %s on %s', (zone, date) => {
+      const epoch = Date.parse(`${date}T06:00:00Z`);
+      const eclipses = worldcyclerEclipses(epoch, worldcyclerReference(zone)!);
+      const sunrise = eclipses.find(event => event.sunrise && event.at > epoch)!;
+      const sunset = eclipses.find(event => !event.sunrise && event.at > sunrise.at)!;
+      const nextSunrise = eclipses.find(event => event.sunrise && event.at > sunset.at)!;
+      for (const event of [sunrise, sunset]) {
+        expect(event.at - event.start).toBe(15 * 60_000);
+        expect(event.end - event.at).toBe(15 * 60_000);
+      }
+      expect(worldcyclerFrameAt(sunset.start - 1, eclipses, false)).toMatchObject({
+        phase01: sunrise.phase01, day: true, nextAt: sunset.start,
+      });
+      const mid = worldcyclerFrameAt((sunset.start + sunset.end) / 2, eclipses, false);
+      expect(mid).toMatchObject({ phase01: sunset.phase01, day: false, eclipse: { progress: .5, sunrise: false } });
+      expect(worldcyclerLight(-.8, 0, mid)).toBe(0);
+      expect(worldcyclerLight(.8, 0, mid)).toBe(0);
+      const late = worldcyclerFrameAt(sunset.end + 60_000, eclipses, false);
+      expect(late).toEqual({ day: false, phase01: sunset.phase01, nextAt: nextSunrise.start });
+      expect(worldcyclerFrameAt(sunset.end + 5 * 3_600_000, eclipses, false)).toEqual(late);
+      expect(worldcyclerFrameAt(nextSunrise.end + 60_000, eclipses, false)).toMatchObject({
+        day: true, phase01: nextSunrise.phase01,
+      });
+      expect(worldcyclerFrameAt(sunset.at - 1, eclipses, true).eclipse).toBeUndefined();
+      expect(worldcyclerFrameAt(sunset.at + 1, eclipses, true).day).toBe(false);
+    },
+  );
 
-    act(() => mountedRoot?.render(railAt(afterSunrise)));
-    expect(image.getAttribute('src')).toBe(dayArtwork);
-    act(() => mountedRoot?.render(railAt(afterSunrise, 'worldview')));
-    expect(image.getAttribute('src')).toBe(dayArtwork);
-
-    act(() => mountedRoot?.render(railAt(afterSunset, 'worldview')));
-    expect(image.getAttribute('src')).toBe(nightArtwork);
-    act(() => mountedRoot?.render(railAt(afterSunset)));
-    expect(image.getAttribute('src')).toBe(nightArtwork);
-    expect(image.alt).toBe(label);
-    expect(image.width).toBe(28);
-    expect(button.querySelector('canvas')).toBe(earthLayer);
+  it.each([
+    ['Arctic/Longyearbyen', '2026-06-21', true],
+    ['Arctic/Longyearbyen', '2026-12-21', false],
+    ['Antarctica/McMurdo', '2026-12-21', true],
+    ['Antarctica/McMurdo', '2026-06-21', false],
+  ] as const)('holds the face through a polar interval in %s on %s', (zone, date, daylight) => {
+    const epoch = Date.parse(`${date}T12:00:00Z`);
+    const reference = worldcyclerReference(zone)!;
+    const later = epoch + 3 * 86_400_000;
+    const frame = worldcyclerFrameAt(epoch, worldcyclerEclipses(epoch, reference), false);
+    expect(frame.day).toBe(daylight);
+    expect(frame.eclipse).toBeUndefined();
+    expect(frame.nextAt).toBeGreaterThan(later);
+    expect(worldcyclerFrameAt(later, worldcyclerEclipses(later, reference), false).phase01).toBe(frame.phase01);
   });
 
   it('shows the Knowledge Triad in the existing combined graph launcher', () => {

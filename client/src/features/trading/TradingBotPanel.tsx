@@ -4,9 +4,8 @@
  */
 import React, { useState } from 'react';
 import type { ForecastBar } from './KronosForecastPanel';
-import { CountReadback, type CountResult, type CountSetup } from './DirectionalCountPanel';
 
-export type Bot = { id: string; name: string; rules: string; symbols: string; composable?: boolean; secondTicker?: boolean; countEntryFilter?: boolean;
+export type Bot = { id: string; name: string; rules: string; symbols: string; composable?: boolean; secondTicker?: boolean;
   template?: Partial<BotStrategy> };
 export type IndicatorDefinition = { id: string; label: string; category: string; fields: string[]; parameters: string[];
   description: string; configurableLength: boolean; enabled: boolean; reason?: string; warmup?: number | null };
@@ -14,23 +13,20 @@ type Rule = { indicator: string; comparison: string; length?: number; fastLength
 type Group = { match?: 'all'|'any'; rules?: Rule[] };
 export type BotStrategy = { entry: Group; short: Group; exit: Group; indicators?: Rule[];
   atrStop?: boolean | null; pyramid?: boolean | null;
-  forecast?: {kind:'direction_agrees';component:string} | {kind:'count_agrees'} | SignedCountRule | null;
-  positionCount?: SignedCountRule|null };
-type SignedCountRule = {kind:'signed_count';setup?:CountSetup;comparison:'gt'|'lt'|'eq';threshold:number;
-  minimumAdmitted:number;minimumQualified:number;onUnavailable:'block'|'bypass'|''};
+  forecast?: {kind:'direction_agrees';component:string} | null };
 export function botTemplate(template?: Partial<BotStrategy>): BotStrategy {
-  return { entry:{}, short:{}, exit:{}, ...template };
+  return { entry: template?.entry ?? {}, short: template?.short ?? {}, exit: template?.exit ?? {},
+    atrStop: template?.atrStop, pyramid: template?.pyramid, indicators: template?.indicators,
+    forecast: template?.forecast?.kind === 'direction_agrees' ? template.forecast : null };
 }
 type BotOrder = { id: number; orderId: string; timestamp: string; session: string; symbol: string;
   side: string; status: string; orderType?: string };
 export type BotFill = BotOrder & {price: number; quantity: number; tradeCost?: number | null };
-type EntryForecast = { direction?: string; reason?: string; bullCount?: number; bearCount?: number;
-  bullCountCoverage?: number; bearCountCoverage?: number } & Partial<CountResult>;
+type EntryForecast = { direction?: string; reason?: string };
 export type BotDecision = { session: string; barTimestamp: string | null; action: string; orderId?: string;
   positionDirection?: 'long'|'short'|'flat'; stop?: number | null; indicatorTimestamp?: string;
   indicators?: Record<string,{value:number;onPrice:boolean}>;
   eligibleAction?: string; entryPermitted?: boolean; consumed?: string[]; missing?: string[];
-  positionCount?: CountResult; countExitMatched?: boolean|null;
   forecasts?: Record<string,EntryForecast> };
 export type BotReplay = { endingValue: number; fills: BotFill[]; decisions: BotDecision[]; computeSeconds: number;
   orders?: BotOrder[]; metrics?: Record<string,unknown>; equity?: {datetime:string;portfolio_value:number}[] };
@@ -129,10 +125,6 @@ export function TradingBotPanel({ bots, bot, second, settings, disabled, timefra
   const selected = bots.find(item => item.id === bot);
   const forecastComponent = strategy.forecast?.kind==='direction_agrees' ? strategy.forecast.component : '';
   const result = run?.data;
-  const signedReplay = result?.condition?.kind==='signed_count';
-  const countReplay = signedReplay||result?.condition?.kind==='count_agrees';
-  const signedRule = strategy.forecast?.kind==='signed_count'?strategy.forecast:null;
-  const positionRule = strategy.positionCount;
   const replay = compare && result?.conditioned ? result.conditioned : result?.baseline;
   const fills = replay?.fills || [];
   const readings = new Map<string,{value:number;onPrice:boolean}>();
@@ -181,49 +173,14 @@ export function TradingBotPanel({ bots, bot, second, settings, disabled, timefra
               onChange={e=>onStrategy({...strategy,atrStop:e.target.checked})}/> ATR stop</label>
             <label><input type="checkbox" checked={strategy.pyramid??(bot==='channel_20_10')}
               onChange={e=>onStrategy({...strategy,pyramid:e.target.checked})}/> Pyramid</label>
-            <label>Entry forecast <select aria-label="Entry forecast" value={signedRule?'signed_count':
-              strategy.forecast?.kind==='count_agrees'?'count_agrees':forecastComponent}
-              onChange={e=>onStrategy({...strategy,forecast:e.target.value==='signed_count'?{kind:'signed_count',comparison:'gt',threshold:0,
-                minimumAdmitted:0,minimumQualified:0,onUnavailable:''}:
-                e.target.value?{kind:'direction_agrees',component:e.target.value}:null})}>
+            <label>Entry forecast <select aria-label="Entry forecast" value={forecastComponent}
+              onChange={e=>onStrategy({...strategy,forecast:e.target.value?{kind:'direction_agrees',component:e.target.value}:null})}>
               <option value="">None</option>
-              {selected.countEntryFilter&&<option value="signed_count">Signed Count</option>}
-              {strategy.forecast?.kind==='count_agrees'&&<option value="count_agrees" disabled>Previous Count pilot · choose a new rule</option>}
               {forecastComponent&&!directions.some(item=>item.id===forecastComponent)&&
                 <option value={forecastComponent}>Select this model in Forecast Models</option>}
               {directions.map(item=><option key={item.id} value={item.id}>{item.name} agrees</option>)}
             </select></label>
           </div>
-          {signedRule&&<>
-            <label>Count comparison <select value={signedRule.comparison} onChange={event=>
-              onStrategy({...strategy,forecast:{...signedRule,comparison:event.target.value as SignedCountRule['comparison']}})}>
-              <option value="gt">Greater than</option><option value="lt">Less than</option><option value="eq">Equals</option>
-            </select></label>
-            <label>Threshold <input type="number" step="1" value={signedRule.threshold} onChange={event=>
-              onStrategy({...strategy,forecast:{...signedRule,threshold:Number(event.target.value)}})}/></label>
-            <label>Minimum admitted <input type="number" min="0" max="100" value={signedRule.minimumAdmitted} onChange={event=>
-              onStrategy({...strategy,forecast:{...signedRule,minimumAdmitted:Number(event.target.value)}})}/></label>
-            <label>Minimum qualified <input type="number" min="0" max="100" value={signedRule.minimumQualified} onChange={event=>
-              onStrategy({...strategy,forecast:{...signedRule,minimumQualified:Number(event.target.value)}})}/></label>
-            <label>When Count is unavailable <select value={signedRule.onUnavailable} onChange={event=>
-              onStrategy({...strategy,forecast:{...signedRule,onUnavailable:event.target.value as SignedCountRule['onUnavailable']}})}>
-              <option value="">Choose a policy</option><option value="block">Block entry</option><option value="bypass">Use ordinary RSI rule</option>
-            </select></label>
-          </>}
-          {selected.countEntryFilter&&(!strategy.forecast||signedRule)&&<div>
-            <label><input type="checkbox" checked={!!positionRule} onChange={event=>onStrategy({...strategy,
-              positionCount:event.target.checked?{kind:'signed_count',comparison:'lt',threshold:0,
-                minimumAdmitted:0,minimumQualified:0,onUnavailable:'bypass'}:null})}/> Use Count for an additional exit</label>
-            {positionRule&&<>
-              <label>Exit comparison <select value={positionRule.comparison} onChange={event=>onStrategy({...strategy,
-                positionCount:{...positionRule,comparison:event.target.value as SignedCountRule['comparison']}})}>
-                <option value="gt">Greater than</option><option value="lt">Less than</option><option value="eq">Equals</option>
-              </select></label>
-              <label>Exit threshold <input type="number" step="1" value={positionRule.threshold} onChange={event=>onStrategy({...strategy,
-                positionCount:{...positionRule,threshold:Number(event.target.value)}})}/></label>
-              <p>When Count is unavailable the ordinary exit and stop rules apply.</p>
-            </>}
-          </div>}
         </fieldset>
       </details>}
       {selected.composable&&<details><summary>Indicator library · {catalog.length}</summary>
@@ -247,19 +204,10 @@ export function TradingBotPanel({ bots, bot, second, settings, disabled, timefra
       <div aria-label="Bot replay result">
         {result && replay ? <>
           {result.conditioned&&<div className="wb-bot-overlays" role="group" aria-label="Matched bot replays">
-            <button type="button" aria-pressed={!compare} onClick={()=>onCompare(false)}>{signedReplay?'Baseline RSI':'Bot only'}</button>
-            <button type="button" aria-pressed={compare} onClick={()=>onCompare(true)}>{signedReplay?'RSI + signed Count':countReplay?'With Count':'With forecast'}</button>
-            <span>{result.blockedDecisions?.length||0} {countReplay?'entries':'matched decisions'} blocked</span>
+            <button type="button" aria-pressed={!compare} onClick={()=>onCompare(false)}>Bot only</button>
+            <button type="button" aria-pressed={compare} onClick={()=>onCompare(true)}>With forecast</button>
+            <span>{result.blockedDecisions?.length||0} matched decisions blocked</span>
           </div>}
-          {countReplay&&!!result.blockedDecisions?.length&&<details><summary>Blocked entries</summary>
-            {result.blockedDecisions.map(block=>{
-              const signal=block.forecasts.count;
-              return <p key={block.cutoff+':'+block.action}>{block.session||block.cutoff} · {block.action}
-                {signal?.bullCount!==undefined&&` · Bull ${signal.bullCount} (${signal.bullCountCoverage} votes) · Bear ${signal.bearCount} (${signal.bearCountCoverage} votes)`}
-                {' · '}{signal?.reason||signal?.direction}
-                {block.matchedBaseline&&' · Baseline took this entry'}</p>;
-            })}
-          </details>}
           <strong>{((replay.endingValue / result.capital - 1) * 100).toFixed(2)}%</strong>
           {' · '}${(replay.endingValue-result.capital).toFixed(2)} P&amp;L · {fills.length} fills · {replay.computeSeconds}s
           {readings.size>0&&<div className="wb-bot-overlays" role="group" aria-label="Indicator layers">
@@ -275,13 +223,6 @@ export function TradingBotPanel({ bots, bot, second, settings, disabled, timefra
               {!!decision.consumed?.length&&` · Forecast ${Object.values(decision.forecasts||{}).map(item=>item.direction).join(', ')}${decision.entryPermitted?'':' blocked '+decision.eligibleAction}`}
               {!!decision.missing?.length&&' · Forecast unavailable at decision cutoff'}
             </p>)}
-            {signedReplay&&replay.decisions?.filter(decision=>decision.forecasts?.count?.votes).map(decision=>
-              <details key={decision.session+':'+decision.eligibleAction}><summary>{decision.session} · {decision.entryPermitted?'Permitted':'Vetoed'} · {decision.eligibleAction}</summary>
-                {decision.forecasts?.count?.reason&&<p>{decision.forecasts.count.reason}</p>}
-                <CountReadback result={decision.forecasts?.count as CountResult}/></details>)}
-            {signedReplay&&replay.decisions?.filter(decision=>decision.positionCount).map(decision=>
-              <details key={decision.session+':position'}><summary>{decision.session} · Open position
-                {decision.countExitMatched?' · Count exit matched':''}</summary><CountReadback result={decision.positionCount}/></details>)}
           </details>
           {!!replay.orders?.length&&<details><summary>Order events</summary>
             {replay.orders.map(order=><p key={order.id}>{order.session} · {order.symbol} · {order.side} · {order.orderType} · {order.status}</p>)}

@@ -154,7 +154,6 @@ def non_overlapping_cases(rows):
 def _qualify_jev_questions(forecasts, available_at):
     """Score exact Jev question recipes on pre-origin baselines and independent outcomes."""
     from collections import defaultdict
-    from app.python_models.forecast_components import COMPONENTS, directional_adapter
     from app.python_models.jev_validation import validate_rounded_probability_distribution
 
     groups = defaultdict(list)
@@ -196,7 +195,7 @@ def _qualify_jev_questions(forecasts, available_at):
             'resolvedModel': sample.get('native', {}).get('detail', {}).get('resolvedModel'),
             'coverage': len(rated), 'scheduled': len(group), 'independentCases': len(independent),
             'baseline': 'Pre-origin class frequencies', 'classes': classes,
-            'interpretation': directional_adapter(COMPONENTS[sample['component']]),
+            'interpretation': recipe['question'],
             'sourceForecastIds': [row['forecastId'] for row in rated],
         }
         if not rated:
@@ -239,18 +238,16 @@ def _qualify_jev_questions(forecasts, available_at):
     return reports
 
 
-def qualify_workbench_forecasts(forecasts, setup, available_at):
+def qualify_workbench_forecasts(forecasts, available_at):
     """Score completed model-only Workbench replays using the existing directional backtest rule."""
-    from app.python_models.directional_count import _band, _native_vote, return_vote
-    from app.python_models.forecast_components import COMPONENTS, directional_adapter, forecast_recipe
+    from app.python_models.forecast_components import COMPONENTS, forecast_recipe
 
     reports = []
     for component in sorted({row['component'] for row in forecasts}):
         if component not in COMPONENTS:
             continue
         spec = COMPONENTS[component]
-        adapter = directional_adapter(spec)
-        if not adapter or (spec.method == 'jev' and spec.task != 'direction'):
+        if spec.task not in ('direction', 'return', 'sequence', 'ohlc'):
             continue
         group = [row for row in forecasts if row['component'] == component]
         current = group[0]
@@ -269,13 +266,20 @@ def qualify_workbench_forecasts(forecasts, setup, available_at):
                         or [_timestamp(bar['availableAfter']) for bar in actual] != [_timestamp(t) for t in row['targetAvailability']]
                         or _timestamp(actual[-1]['availableAfter']) > _timestamp(available_at)):
                     continue
-                predicted, _, _ = _native_vote(setup, row, spec, origin, horizon)
-                band = _band(setup, row, origin, horizon)
-                if predicted is None or band is None:
-                    continue
                 move = math.log(actual[-1]['close'] / row['origin']['close'])
+                changes = np.diff(np.log([bar['close'] for bar in row['history'][-65:]]))
+                if len(changes) < 64 or not np.isfinite(changes).all():
+                    continue
+                band = max(.002, .25 * max(float(changes.std(ddof=1)), 1e-6) * math.sqrt(horizon))
+                native = row['native']['value']
+                if spec.task == 'direction':
+                    predicted = _class(native) - 1
+                    truth = direction(actual[-1]['close'], row['origin']['close']) if spec.method == 'gaussiannb' else (int(move > band) - int(move < -band))
+                else:
+                    predicted = int(native > band) - int(native < -band)
+                    truth = int(move > band) - int(move < -band)
                 cases.append(dict(cutoff=row['cutoff'], targetEnd=actual[-1]['availableAfter'],
-                    actual=return_vote(move,band), prediction=predicted, forecastId=row['forecastId']))
+                    actual=truth, prediction=predicted, forecastId=row['forecastId']))
             except (ValueError, KeyError, TypeError, IndexError, OverflowError):
                 continue
         # Reuse pre-origin outcomes and label them with the same band as the evaluated forecast.
@@ -286,15 +290,12 @@ def qualify_workbench_forecasts(forecasts, setup, available_at):
                 archive = market_outcomes(symbol, timeframe, horizon)
         except (OSError, ValueError, KeyError):
             pass
-        if (fixed := setup.fixedLogReturnBand) is not None:
-            archive = [{**row, 'labels':{'thresholdDirection':return_vote(math.log(row['terminalClose']/row['originClose']),fixed)}}
-                       for row in archive]
         if spec.method == 'jev':
             cases = non_overlapping_cases(cases)
         rated = outcome_baseline(cases, 'thresholdDirection', archive, (-1, 0, 1))
         report = qualify_primitive('DIRECTION', rated, len(group))
         reports.append(dict(report, component=component, symbol=symbol, timeframe=timeframe, horizon=horizon,
-                     marketData=market, modelRecipe=recipe, interpretation=adapter, fixedLogReturnBand=setup.fixedLogReturnBand,
+                     marketData=market, modelRecipe=recipe, interpretation=spec.task,
                      availableAt=available_at, latestLabelAt=max((r['targetEnd'] for r in rated), key=_timestamp, default=None),
                      sourceForecastIds=[r['forecastId'] for r in rated]))
     return reports + _qualify_jev_questions(forecasts, available_at)

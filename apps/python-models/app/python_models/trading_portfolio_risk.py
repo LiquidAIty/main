@@ -68,10 +68,12 @@ def _history(symbol, start, cutoff, expected):
     }
 
 
-def _joint_shocks(prices, horizon):
+def _joint_shocks(prices, horizon, valuation_sessions=None):
     """Calendar-aligned, non-overlapping returns with the newest hindcast ending at the cutoff."""
     ends = np.arange(len(prices) - 1, horizon - 1, -horizon)[::-1]
-    return prices[ends] / prices[ends - horizon] - 1
+    starts = ends - horizon
+    valuation_ends = ends if valuation_sessions is None else starts + valuation_sessions
+    return prices[valuation_ends] / prices[starts] - 1
 
 
 def _summaries(series):
@@ -94,7 +96,7 @@ def _summaries(series):
 
 
 def _proposal_terms(cursor, project, deck, row, reference_id, proposed_entry_price, *, current):
-    proposal = analysis_proposal(row["proposal"], reference_id, proposed_entry_price, current=current)
+    proposal = analysis_proposal(row["proposal"], reference_id, proposed_entry_price)
     if proposal.market.upper() != "US":
         raise TradingBoundaryError("A US instrument is required.")
     terms = economics(proposal)
@@ -144,39 +146,27 @@ def _proposal_pnl(loaded, shock, spot, target, *, gross=False):
     return quantity * (prices - entry) - cost, abs(quantity * entry) + cost
 
 
-def portfolio_risk(project, deck, card, portfolio_card, proposal_ids, *, prepared_pair=None,
+def portfolio_risk(project, deck, card, portfolio_card, proposal_ids, *,
                    proposed_entry_prices=None):
     ids = [identity(value) for value in proposal_ids]
     if len(ids) > 2 or len(set(ids)) != len(ids):
         raise TradingBoundaryError("portfolio_risk_requires_at_most_two_distinct_proposals")
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         _quant_reader(cursor, project, deck, card)
-        if prepared_pair:
-            rows = {item["contributionId"]: {"card_id": item["producerCardId"], "proposal": item["terms"],
-                                             "author": "Designer" if item["kind"] == "primary" else "Hedger"}
-                    for item in prepared_pair}
-            if ids and set(ids) != set(rows):
-                raise QuantCalculationError("portfolio_risk_proposal_reference_conflict", {"proposalIds": ids},
-                                            "Use the signed pair without proposalIds, or supply the matching contribution IDs.")
-            ids = list(rows)
-        else:
-            rows = {str(row["proposal_id"]): row for row in _proposals(cursor, project, deck, ids)} if ids else {}
+        rows = {str(row["proposal_id"]): row for row in _proposals(cursor, project, deck, ids)} if ids else {}
         if set(ids) - set(rows):
             raise QuantCalculationError("portfolio_risk_proposal_reference_unresolved", {"proposalIds": ids},
-                                        "Use primaryToken and alternativeToken for current-run contributions, or select saved proposal IDs.")
+                                        "Select two retained proposal IDs.")
         if len(rows) != len(ids) or len({row["card_id"] for row in rows.values()}) != len(ids):
             raise TradingBoundaryError("portfolio_risk_requires_independently_authored_project_proposals")
         entries = analysis_entry_prices(proposed_entry_prices, ids)
-        current = prepared_pair is not None
         proposals = []
         for key in ids:
             row = rows[key]
             item = {"id": key, "label": f'{row["author"]} · {row["proposal"]["underlying"]}'}
             try:
-                loaded = _proposal_terms(cursor, project, deck, row, key, entries.get(key), current=current)
+                loaded = _proposal_terms(cursor, project, deck, row, key, entries.get(key))
             except TradingBoundaryError as error:
-                if current:
-                    raise
                 proposals.append((item | {"reason": str(error)}, None))
             else:
                 terms = loaded[1]
@@ -241,7 +231,17 @@ def portfolio_risk(project, deck, card, portfolio_card, proposal_ids, *, prepare
                 series.append(item | {"reason": missing[symbol]})
                 continue
             try:
-                increment, exposure = _proposal_pnl(loaded, shocks[symbol], frames[symbol][-1], target, gross=gross)
+                proposal, _, option = loaded
+                exit_date = proposal.horizon_end.astimezone(NY).date()
+                if option:
+                    exit_date = min(exit_date, datetime.fromisoformat(option["expiry"]).date())
+                valuation_sessions = sum(end.tz_convert(NY).date() <= exit_date for end in future[:horizon])
+                if not valuation_sessions:
+                    raise ValueError("No modeled exchange close falls within the proposed holding horizon.")
+                valuation_at = future[valuation_sessions - 1].tz_convert(NY)
+                proposal_shocks = (shocks[symbol] if valuation_sessions == horizon else
+                                   _joint_shocks(frames[symbol], horizon, valuation_sessions))
+                increment, exposure = _proposal_pnl(loaded, proposal_shocks, frames[symbol][-1], valuation_at, gross=gross)
             except ValueError as error:
                 if current:
                     raise QuantCalculationError(str(error), {"contributionId": item["id"], "horizonSessions": horizon},
@@ -249,7 +249,8 @@ def portfolio_risk(project, deck, card, portfolio_card, proposal_ids, *, prepare
                 series.append(item | {"reason": str(error)})
             else:
                 increments.append((increment, exposure))
-                series.append(item | {"values": base + increment, "exposureUsd": series[0]["exposureUsd"] + exposure})
+                series.append(item | {"values": base + increment, "exposureUsd": series[0]["exposureUsd"] + exposure,
+                                      "valuationAt": valuation_at.isoformat(), "valuationSessions": valuation_sessions})
         if len(increments) == 2:
             series.append({"id": "combined", "label": "Portfolio + both",
                            "values": base + increments[0][0] + increments[1][0],
@@ -260,7 +261,6 @@ def portfolio_risk(project, deck, card, portfolio_card, proposal_ids, *, prepare
                ("portfolioValueUsd", "availableUnreservedCashUsd", "reservedCapitalUsd", "minimumLiquidReserveUsd", "policy")}
     return {"status": "available", "model": "joint-historical-windows.v1", "probabilityCalibrated": False,
             "pnlBasis": "gross_before_costs" if gross else "including_supplied_costs",
-            **({"workflowId": prepared_pair[0]["runId"]} if prepared_pair else {}),
             "capital": capital, "positionSymbols": [symbol for symbol, _ in holdings],
             "workingOrderSymbols": sorted({order["symbol"] for order in account.get("workingOrders") or [] if order.get("symbol")}),
             "portfolioObservedAt": account["observedAt"], "dataCutoff": observed[-1][1].isoformat(),
@@ -271,5 +271,5 @@ def portfolio_risk(project, deck, card, portfolio_card, proposal_ids, *, prepare
                 "Proposal scenarios include supplied costs.",
                 "A proposed limit is a conditional fill assumption; historical shocks are applied from that limit.",
                 "Reference exposure uses gross stock values and gross option premiums, before broker margin.",
-                "Projection at each horizon holds positions and ignores intervening fills or stops."],
+                "Proposals ending within a scenario window use the corresponding earlier close on the same historical path. Their P&L is carried to the window end without interest. Existing positions are held and intervening fills or stops are ignored."],
             "executionAuthorized": False}

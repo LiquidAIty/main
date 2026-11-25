@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Defines selectable forecast uses and their fixed engineering profiles for the shared market workbench.
+# Relationship: Defines fixed forecast model profiles and the specific current-forecast operations that expose them.
 
 from dataclasses import asdict, dataclass
 from importlib.util import find_spec
@@ -79,23 +79,39 @@ def _catalog():
 
 COMPONENTS = _catalog()
 
+FORECAST_TOOL_PURPOSES = {
+    'ohlc': ('forecast_candles', 'Forecast open, high, low and close paths using Kronos.'),
+    'sequence': ('forecast_price_path', 'Forecast a price sequence using a pretrained time-series model.'),
+    'return': ('forecast_return', 'Forecast the terminal price return over a completed-bar horizon.'),
+    'direction': ('forecast_direction', 'Estimate bullish, neutral or bearish terminal direction.'),
+    'reversal': ('forecast_reversal', 'Estimate whether a reversal occurs within the forecast horizon.'),
+    'breakout': ('forecast_breakout', 'Estimate whether a breakout holds over the forecast horizon.'),
+    'barrier': ('forecast_barrier', 'Estimate which bands the price reaches first over a fixed horizon.'),
+    'tail': ('forecast_downside_tail', 'Estimate the probability of a downside tail move.'),
+    'mfe': ('forecast_favorable_excursion', 'Estimate the maximum favorable price excursion.'),
+    'mae': ('forecast_adverse_excursion', 'Estimate the maximum adverse price excursion.'),
+    'range': ('forecast_range', 'Estimate the high-low price range width over the horizon.'),
+    'variance': ('forecast_volatility', 'Estimate price-return variance over the forecast horizon.'),
+    'quantiles': ('forecast_return_distribution', 'Estimate return quantiles over the forecast horizon.'),
+    'time_event': ('forecast_time_to_event', 'Estimate the distribution of time until the defined price event.'),
+    'excess': ('forecast_excess_return', 'Estimate return relative to the model’s market benchmark.'),
+    'jev.direction': ('jev_market_direction', 'Classify the future net price direction with Jev Market.'),
+    'jev.continuation': ('jev_market_continuation', 'Classify whether the observed trend continues or reverses.'),
+    'jev.barrier': ('jev_market_barrier', 'Classify which price barrier the market reaches first.'),
+    'jev.relative': ('jev_market_relative', 'Classify future performance relative to a supplied benchmark.'),
+}
 
-def directional_adapter(spec: ForecastComponent) -> str | None:
-    if spec.task in ('return', 'sequence', 'ohlc'):
-        return 'terminal-log-return'
-    if spec.task == 'direction':
-        return 'direction-class'
-    if spec.method == 'jev' and spec.task in ('continuation', 'barrier'):
-        return spec.task + '-direction'
-    return None
+
+def forecast_tool_id(component: str) -> str | None:
+    spec = COMPONENTS.get(component)
+    if spec is None or spec.reason:
+        return None
+    key = component if spec.method == 'jev' else spec.task
+    return 'trading.' + FORECAST_TOOL_PURPOSES[key][0]
 
 
-def directional_family(spec: ForecastComponent) -> str:
-    if spec.method in ('kronos-small', 'kronos-mini'):
-        return 'kronos'
-    if spec.method in ('bolt', 'chronos2'):
-        return 'chronos'
-    return spec.method
+def current_forecast_grants() -> tuple[str, ...]:
+    return tuple('trading.' + name for name, _ in FORECAST_TOOL_PURPOSES.values())
 
 
 def forecast_recipe(spec: ForecastComponent, timeframe: str, *, benchmark='SPY', levels=None) -> dict:
@@ -125,6 +141,5 @@ def catalog():
         reason = item.reason
         if not reason and item.dependency and find_spec(item.dependency) is None:
             reason = f'Missing Python package: {item.dependency}.'
-        result.append({**asdict(item), 'unavailableReason': reason,
-                       'directionalAdapter': directional_adapter(item), 'directionalFamily': directional_family(item)})
+        result.append({**asdict(item), 'unavailableReason': reason})
     return result

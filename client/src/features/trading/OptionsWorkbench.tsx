@@ -16,7 +16,7 @@ type Contract = {
   rootSymbol?: string; deliverables?: { symbol?: string; amount?: string | number; type?: string; settlement_type?: string }[] | null;
   openInterest?: number; observedOn?: string; optionVolume?: number; optionVolumeBar?: string;
   bid?: number; ask?: number; bidSize?: number; askSize?: number; latestQuoteAt?: string;
-  bidExchange?: string; askExchange?: string; impliedVolatility?: number; quoteProof?: string;
+  bidExchange?: string; askExchange?: string; impliedVolatility?: number;
 };
 type Chain = {
   status: 'available' | 'unavailable'; reason?: string; underlyingPrice?: number; underlyingAsOf?: string;
@@ -28,7 +28,6 @@ type Props = {
   onSymbolDraft: (value: string) => void; onLoadSymbol: () => void; expiry?: string; onExpiry: (value: string) => void;
   role?: 'designer' | 'quant' | 'trader'; portfolioValue?: number | null;
   portfolioCardId?: string; optionsBuyingPower?: number | null;
-  count?: { signedCount: number; cutoff: string };
   initialIdea?: Idea;
 };
 const templates = {
@@ -66,7 +65,7 @@ function shareDeliverable(row: Contract, symbol: string) {
 
 export default function OptionsWorkbench({
   active, projectId, deckId, cardId, symbol, symbolDraft, onSymbolDraft, onLoadSymbol, expiry, onExpiry,
-  role = 'trader', portfolioValue, portfolioCardId, optionsBuyingPower, count, initialIdea,
+  role = 'trader', portfolioValue, portfolioCardId, optionsBuyingPower, initialIdea,
 }: Props) {
   const saved = initialIdea;
   const [template, setTemplate] = useState<Template>(saved?.contract && saved.side === 'long' ? saved.contract.right : saved?.contract ? 'custom' : 'call');
@@ -133,15 +132,11 @@ export default function OptionsWorkbench({
     : priced.some(leg => !leg) ? 'Select every leg with a valid quantity, a quoted contract and verified share deliverable.'
     : templates[template].vertical && priced[0]!.premium <= priced[1]!.premium
       ? 'The selected quotes do not price this as a debit spread.' : '';
-  const proofs = matched.map(row => row?.quoteProof);
-  const quoteRequest = quoteBasis !== 'saved' && proofs.every(Boolean)
-    ? { underlying: symbol, quoteBasis, quoteProofs: proofs } : {};
   const key = !selectedExpiry || invalid || !symbol ? '' : JSON.stringify({
     projectId, deckId, cardId, portfolioCardId, legs: priced.slice(0, legs.length), hedge: hedge ? priced.at(-1) : null,
     expiry: selectedExpiry, spot: chain?.underlyingPrice ?? null, feesPerContract: feeValue,
     asOf: asOf || null, rate: number(rate) == null ? null : Number(rate) / 100,
     dividendYield: number(dividend) == null ? null : Number(dividend) / 100,
-    ...quoteRequest,
   });
   const result = scenario?.key === key ? scenario : undefined;
   const valuation = result?.value;
@@ -206,8 +201,8 @@ export default function OptionsWorkbench({
         <p>{language}</p>
         {chain?.underlyingPrice != null && <p>Underlying close <strong>{money(chain.underlyingPrice)}</strong>
           <time dateTime={chain.underlyingAsOf}>{timestamp(chain.underlyingAsOf)}</time> · {chain.underlyingFeed?.toUpperCase() || 'Feed unavailable'}</p>}
-        {count && chain?.underlyingAsOf && Date.parse(count.cutoff) === Date.parse(chain.underlyingAsOf) &&
-          <p>Qualified Count <strong>{count.signedCount}</strong><time dateTime={count.cutoff}>{timestamp(count.cutoff)}</time></p>}
+
+
         {saved && <p>Designer idea · <strong>{saved.instrument}</strong></p>}
       </div>
       <button type="button" disabled={!symbol || !current} onClick={() => refresh(version => version + 1)}>Refresh chain</button>
@@ -370,9 +365,7 @@ export default function OptionsWorkbench({
           <dd>{money(scenarioPnl)}<small>{selectedCell ? selectedCell.date + ' · ' + money(selectedCell.price) :
             selectedPrice != null ? 'At ' + money(selectedPrice) : ''}</small></dd></div>
       </dl>
-      {result?.value?.reviewCode && <button type="button" onClick={() => void navigator.clipboard.writeText(result.value!.reviewCode!)}>
-        Copy quote reference
-      </button>}
+
     </section>
   </section>;
 }

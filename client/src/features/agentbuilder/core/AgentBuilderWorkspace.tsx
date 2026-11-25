@@ -57,12 +57,6 @@ export default function AgentBuilderWorkspace({
   const companionUnderMain = companionOverlayWidth > 0;
   return (
     <>
-      <style>{`
-        @keyframes builder-orb-float {
-          0%, 100% { transform: translateY(0px) scale(1); }
-          50% { transform: translateY(-0.5px) scale(1.015); }
-        }
-      `}</style>
       <div className="flex flex-1 overflow-hidden min-h-0 min-w-0">
         {rail}
         <div

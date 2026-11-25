@@ -107,6 +107,44 @@ def review(symbol, cutoff, horizon, position):
                 **{key: prepared[key] for key in ('questionSet', 'sourceRequestFingerprint')})
 
 
+def technical_setup(project, deck, card, symbol):
+    from datetime import datetime, timezone
+    import re
+    from uuid import uuid4
+    from app.python_models.trading_contract import TradingBoundaryError
+    from app.python_models.trading_forecast_store import require_forecast_card, save_forecast
+
+    grant = 'trading.technical_setup'
+    author = require_forecast_card(project, deck, card, grant=grant)
+    if author['runtime_profile'] != 'bear':
+        raise TradingBoundaryError('technical_setup_requires_saved_hedger')
+    symbol = symbol.strip().upper()
+    if not re.fullmatch(r'[A-Z][A-Z0-9.-]{0,11}', symbol):
+        raise TradingBoundaryError('technical_setup_requires_us_equity_symbol')
+    result = review(symbol, datetime.now(timezone.utc), 5, None)
+    result.update(kind='jev_trade_cc_review', component='jev.trade_setup', forecastId=str(uuid4()))
+    save_forecast(project, deck, card, result, str(author['current_revision_id']), grant=grant)
+    return result
+
+
+def review_execution(project, deck, card, execution_id, symbol, horizon):
+    from datetime import datetime, timezone
+    from uuid import uuid4
+    from app.python_models.trading_contract import TradingBoundaryError
+    from app.python_models.trading_forecast_store import require_forecast_card, save_forecast
+
+    grant = 'trading.review_position'
+    author = require_forecast_card(project, deck, card, grant=grant)
+    if author['runtime_profile'] != 'trading':
+        raise TradingBoundaryError('position_review_requires_saved_trader')
+    symbol = symbol.strip().upper()
+    position = paper_position(project, deck, card, {'executionId': execution_id}, symbol)
+    result = review(symbol, datetime.now(timezone.utc), horizon, position)
+    result.update(kind='jev_trade_cc_review', component='jev.position_review', positionMode='paper', forecastId=str(uuid4()))
+    save_forecast(project, deck, card, result, str(author['current_revision_id']), grant=grant)
+    return result
+
+
 def paper_position(project, deck, card, reference, symbol):
     from uuid import UUID
     from app.python_models.trading_contract import TradingBoundaryError

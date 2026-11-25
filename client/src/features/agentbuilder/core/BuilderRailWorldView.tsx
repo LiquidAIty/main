@@ -1,139 +1,249 @@
 /**
  * Entity: Agent Builder
- * Relationship: This file calculates the WorldView rail's lunar phase and time-zone daylight and renders its night hemisphere.
+ * Relationship: Renders the rail's Worldcycler from the browser's reference location using complementary phase masks and a scheduled eclipse shadow.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import earthTextureUrl from './assets/mooncycler/earth-blue-marble.jpg?url';
-import timeZoneCoordinateData from './assets/mooncycler/time-zone-coordinates.json?raw';
+import moonTextureUrl from './assets/mooncycler/moon-nearside.png?url';
+import {
+  worldcyclerEclipses,
+  worldcyclerFrameAt,
+  worldcyclerReference,
+  worldViewMoonPhase,
+  type WorldcyclerFrame,
+  type WorldcyclerReference,
+} from './WorldcyclerTiming';
 
-const RADIANS = Math.PI / 180;
-const DAY_MS = 86_400_000;
 const GLOBE_PIXELS = 112;
-const GLOBE_RADIUS = GLOBE_PIXELS * .495;
-// IANA tzdb 2026f zone.tab and backward supply the reference coordinates in degrees.
-const timeZoneCoordinates = JSON.parse(timeZoneCoordinateData) as Readonly<Record<string, readonly number[]>>;
+const GLOBE_RADIUS = GLOBE_PIXELS / 2 - .4;
+const RADIANS = Math.PI / 180;
+const CLOCK_CHECK_MS = 120_000;
+const DAY_MS = 86_400_000;
+const BLACKOUT = [3, 6, 9];
+const AQUA = [0x57, 0xc2, 0xcd];
+const GREEN = [0x99, 0xd6, 0xb3];
+const AMBER = [0xf1, 0xb4, 0x4d];
+const clamp = (value: number) => Math.max(0, Math.min(1, value));
+const mix = (a: number, b: number, ratio: number) => a + (b - a) * ratio;
 
-// Principal longitude terms from Meeus, Astronomical Algorithms, 2nd ed., ch. 47.
-// Each row gives degrees, then the multiples of D, M, M′, and F.
-const LUNAR_LONGITUDE_TERMS = [
-  [6.288774, 0, 0, 1, 0], [1.274027, 2, 0, -1, 0], [.658314, 2, 0, 0, 0],
-  [.213618, 0, 0, 2, 0], [-.185116, 0, 1, 0, 0], [-.114332, 0, 0, 0, 2],
-  [.058793, 2, 0, -2, 0], [.057066, 2, -1, -1, 0], [.053322, 2, 0, 1, 0],
-  [.045758, 2, -1, 0, 0], [-.040923, 0, 1, -1, 0], [-.034720, 1, 0, 0, 0],
-  [-.030383, 0, 1, 1, 0], [.015327, 2, 0, 0, -2], [-.012528, 0, 0, 1, 2],
-  [.010980, 0, 0, 1, -2], [.010675, 4, 0, -1, 0], [.010034, 0, 0, 3, 0],
-  [.008548, 4, 0, -2, 0], [-.007888, 2, 1, -1, 0], [-.006766, 2, 1, 0, 0],
-];
-
-/** Geocentric Moon–Sun longitude difference as a turn, with principal orbital corrections. */
-export function worldViewMoonPhase(at: Date): number {
-  const centuries = (at.getTime() - Date.UTC(2000, 0, 1, 12)) / DAY_MS / 36_525;
-  const elongation = 297.8501921 + 445267.1114034 * centuries;
-  const sunAnomaly = 357.5291092 + 35999.0502909 * centuries;
-  const moonAnomaly = 134.9633964 + 477198.8675055 * centuries;
-  const latitudeArgument = 93.272095 + 483202.0175233 * centuries;
-  let moonCorrection = 0;
-  for (const [amplitude, d, m, moon, f] of LUNAR_LONGITUDE_TERMS) {
-    const argument = d * elongation + m * sunAnomaly + moon * moonAnomaly + f * latitudeArgument;
-    moonCorrection += amplitude * Math.sin(argument * RADIANS);
-  }
-  const sunCorrection = 1.914602 * Math.sin(sunAnomaly * RADIANS)
-    + .019993 * Math.sin(2 * sunAnomaly * RADIANS) + .000289 * Math.sin(3 * sunAnomaly * RADIANS);
-  return (((elongation + moonCorrection - sunCorrection) % 360 + 360) % 360) / 360;
+function smooth(start: number, end: number, value: number): number {
+  const ratio = clamp((value - start) / (end - start));
+  return ratio * ratio * (3 - 2 * ratio);
 }
 
-/** Antipode of the subsolar point from NOAA GML's general solar position equations. */
-export function nightHemisphere(at: Date): { latitude: number; longitude: number } {
-  const year = at.getUTCFullYear();
-  const start = Date.UTC(year, 0, 1);
-  const daysInYear = (Date.UTC(year + 1, 0, 1) - start) / DAY_MS;
-  const days = (at.getTime() - start) / DAY_MS;
-  const gamma = (2 * Math.PI / daysInYear) * (days - .5);
-  const equationMinutes = 229.18 * (.000075 + .001868 * Math.cos(gamma) - .032077 * Math.sin(gamma)
-    - .014615 * Math.cos(2 * gamma) - .040849 * Math.sin(2 * gamma));
-  const declination = .006918 - .399912 * Math.cos(gamma) + .070257 * Math.sin(gamma)
-    - .006758 * Math.cos(2 * gamma) + .000907 * Math.sin(2 * gamma)
-    - .002697 * Math.cos(3 * gamma) + .00148 * Math.sin(3 * gamma);
-  const utcMinutes = (days % 1) * 1440;
-  return { latitude: -declination, longitude: -(utcMinutes + equationMinutes) * RADIANS / 4 };
+type SurfacePoint = {
+  x: number;
+  y: number;
+  alpha: number;
+  earth: number[];
+  moon: number[];
+};
+
+function lunarLight(x: number, halfWidth: number, phase: number): number {
+  if (phase === 0) return 0;
+  if (phase === .5) return 1;
+  const side = phase <= .5 ? 1 : -1;
+  const terminator = Math.cos(phase * 2 * Math.PI) * halfWidth;
+  return smooth(-.017, .017, side * x - terminator);
 }
 
-/** Approximate sunrise and sunset for the browser time zone's IANA reference location. */
-export function worldViewDaylight(at: Date, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone): boolean {
-  // Offset-only and unknown zones do not identify a reference location. Keep the craters visible.
-  if (!Object.hasOwn(timeZoneCoordinates, timeZone)) return false;
-
-  const [latitude, longitude] = timeZoneCoordinates[timeZone];
-  const observerLatitude = latitude * RADIANS;
-  const observerLongitude = longitude * RADIANS;
-  const midnight = nightHemisphere(at);
-  const solarAltitudeSine = -(Math.sin(observerLatitude) * Math.sin(midnight.latitude)
-    + Math.cos(observerLatitude) * Math.cos(midnight.latitude) * Math.cos(observerLongitude - midnight.longitude));
-  // NOAA's apparent sunrise and sunset threshold includes refraction and the solar disk.
-  return solarAltitudeSine >= Math.sin(-.833 * RADIANS);
+function eclipseShadow(x: number, y: number, eclipse?: WorldcyclerFrame['eclipse']): number {
+  if (!eclipse || eclipse.progress === 0 || eclipse.progress === 1) return 0;
+  const cover = 1 - Math.abs(2 * eclipse.progress - 1);
+  const direction = eclipse.sunrise ? -1 : 1;
+  const side = eclipse.progress < .5 ? 1 : -1;
+  const center = 2.23 * (1 - cover) * direction * side;
+  const distance = Math.hypot(x - center, y - center * .14);
+  return 1 - smooth(1.08, 1.18, distance);
 }
 
-export function NightHemisphereEarth({ at, landVisibility }: { at: Date; landVisibility: number }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [texture, setTexture] = useState<ImageData>();
+/** Visible surface at one point of the orb. The day and night masks are exact complements. */
+export function worldcyclerLight(
+  x: number,
+  y: number,
+  frame: Pick<WorldcyclerFrame, 'phase01' | 'day' | 'eclipse'>,
+  shadow = eclipseShadow(x, y, frame.eclipse),
+): number {
+  const lit = lunarLight(x, Math.sqrt(Math.max(0, 1 - y * y)), frame.phase01);
+  return (frame.day ? 1 - lit : lit) * (1 - shadow);
+}
 
-  useEffect(() => {
-    // NASA Earth Observatory, Blue Marble: Next Generation, November 2004 MODIS composite.
+function readTexture(url: string): Promise<ImageData> {
+  return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => {
       const source = document.createElement('canvas');
       source.width = image.naturalWidth;
       source.height = image.naturalHeight;
-      const context = source.getContext('2d');
-      if (!context) return;
-      context.drawImage(image, 0, 0);
-      setTexture(context.getImageData(0, 0, source.width, source.height));
+      const context = source.getContext('2d', { willReadFrequently: true });
+      if (!context) {
+        reject(new Error('Worldcycler texture canvas is unavailable'));
+        return;
+      }
+      try {
+        context.drawImage(image, 0, 0);
+        resolve(context.getImageData(0, 0, source.width, source.height));
+      } catch (error) {
+        reject(error);
+      }
     };
-    image.src = earthTextureUrl;
-    return () => { image.onload = null; };
-  }, []);
+    image.onerror = reject;
+    image.src = url;
+  });
+}
+
+function texturePixel(texture: ImageData, u: number, v: number): Uint8ClampedArray {
+  const x = Math.min(texture.width - 1, Math.floor(clamp(u) * texture.width));
+  const y = Math.min(texture.height - 1, Math.floor(clamp(v) * texture.height));
+  const offset = (y * texture.width + x) * 4;
+  return texture.data.subarray(offset, offset + 4);
+}
+
+function projectSurfaces(
+  earthMap: ImageData, moonMap: ImageData, reference?: WorldcyclerReference,
+): Array<SurfacePoint | undefined> {
+  const latitude = (reference?.latitude ?? 0) * RADIANS;
+  const longitude = (reference?.longitude ?? 0) * RADIANS;
+  const sinLatitude = Math.sin(latitude);
+  const cosLatitude = Math.cos(latitude);
+  const points = new Array<SurfacePoint | undefined>(GLOBE_PIXELS * GLOBE_PIXELS);
+  // Inverse orthographic projection centered on the browser time-zone reference.
+  for (let row = 0; row < GLOBE_PIXELS; row++) {
+    const y = (GLOBE_PIXELS / 2 - row - .5) / GLOBE_RADIUS;
+    for (let column = 0; column < GLOBE_PIXELS; column++) {
+      const x = (column + .5 - GLOBE_PIXELS / 2) / GLOBE_RADIUS;
+      const squared = x * x + y * y;
+      if (squared >= 1) continue;
+      const z = Math.sqrt(1 - squared);
+      let earth = BLACKOUT;
+      if (reference) {
+        const mapLatitude = Math.asin(Math.max(-1, Math.min(1, y * cosLatitude + z * sinLatitude)));
+        const mapLongitude = longitude + Math.atan2(x, z * cosLatitude - y * sinLatitude);
+        const u = ((mapLongitude / (2 * Math.PI) + .5) % 1 + 1) % 1;
+        const [red, green, blue] = texturePixel(earthMap, u, .5 - mapLatitude / Math.PI);
+        const land = clamp((red + green - 1.23 * blue) / 55);
+        const light = .61 + .25 * z + .12 * y - .12 * x;
+        const rim = (1 - z) ** 3;
+        const ocean = [20 + 27 * z + 19 * rim, 99 + 40 * z + 58 * rim, 148 + 30 * z + 49 * rim];
+        const continents = [115 + .36 * red, 164 + .32 * green, 109 + .26 * blue];
+        earth = ocean.map((channel, index) =>
+          mix(mix(channel, AQUA[index], .24), mix(continents[index], GREEN[index], .24), land) * light);
+      }
+      const [moonRed, moonGreen, moonBlue, moonAlpha] = texturePixel(moonMap, (x + 1) / 2, (1 - y) / 2);
+      const moon = moonAlpha > 32
+        ? [moonRed, moonGreen, moonBlue].map((channel, index) => mix(channel, AMBER[index], .10))
+        : [171, 135, 92];
+      points[row * GLOBE_PIXELS + column] = {
+        x, y, alpha: 255 * clamp((1 - Math.sqrt(squared)) * GLOBE_RADIUS),
+        earth, moon,
+      };
+    }
+  }
+  return points;
+}
+
+function paintWorldcycler(
+  context: CanvasRenderingContext2D,
+  pixels: ImageData,
+  points: Array<SurfacePoint | undefined>,
+  frame: WorldcyclerFrame,
+): void {
+  const twilightColor = frame.eclipse?.sunrise ? AQUA : AMBER;
+  for (let index = 0; index < points.length; index++) {
+    const point = points[index];
+    if (!point) continue;
+    const shadow = eclipseShadow(point.x, point.y, frame.eclipse);
+    const visible = worldcyclerLight(point.x, point.y, frame, shadow);
+    // The light only traces the moving edge. Full coverage still hides the face swap.
+    const twilight = .76 * shadow * (1 - shadow);
+    const surface = frame.day ? point.earth : point.moon;
+    const offset = index * 4;
+    for (let channel = 0; channel < 3; channel++) {
+      const shaded = mix(BLACKOUT[channel], surface[channel], visible);
+      pixels.data[offset + channel] = mix(shaded, twilightColor[channel], twilight);
+    }
+    pixels.data[offset + 3] = point.alpha;
+  }
+  context.putImageData(pixels, 0, 0);
+}
+
+export function WorldcyclerOrb() {
+  const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    if (!texture) return;
-    const context = canvas.current?.getContext('2d');
-    if (!context) return;
-    const { latitude, longitude } = nightHemisphere(at);
-    const sinLatitude = Math.sin(latitude);
-    const cosLatitude = Math.cos(latitude);
-    const { width, height, data } = texture;
-    const pixels = context.createImageData(GLOBE_PIXELS, GLOBE_PIXELS);
+    let disposed = false;
+    let stop: (() => void) | undefined;
+    // Blue Marble and the near-side NASA LRO surface used in the approved study.
+    void Promise.all([readTexture(earthTextureUrl), readTexture(moonTextureUrl)]).then(([earth, moon]) => {
+      const element = canvas.current;
+      if (disposed || !element) return;
+      const context = element.getContext('2d');
+      if (!context) return;
 
-    // Inverse orthographic projection. The camera is directly above solar midnight.
-    for (let row = 0; row < GLOBE_PIXELS; row++) {
-      const y = (GLOBE_PIXELS / 2 - row - .5) / GLOBE_RADIUS;
-      for (let column = 0; column < GLOBE_PIXELS; column++) {
-        const x = (column + .5 - GLOBE_PIXELS / 2) / GLOBE_RADIUS;
-        const distanceSquared = x * x + y * y;
-        if (distanceSquared >= 1) continue;
-        const z = Math.sqrt(1 - distanceSquared);
-        const mapLatitude = Math.asin(y * cosLatitude + z * sinLatitude);
-        const mapLongitude = longitude + Math.atan2(x, z * cosLatitude - y * sinLatitude);
-        const mapU = ((mapLongitude / (2 * Math.PI) + 1.5) % 1 + 1) % 1;
-        const mapX = Math.floor(mapU * width);
-        const mapY = Math.min(height - 1, Math.floor((.5 - mapLatitude / Math.PI) * height));
-        const sourceOffset = (mapY * width + mapX) * 4;
-        const red = data[sourceOffset];
-        const green = data[sourceOffset + 1];
-        const blue = data[sourceOffset + 2];
-        const land = Math.max(0, Math.min(1, (red + green - 1.2 * blue) / 55)) * landVisibility;
-        const glow = .70 + .16 * z + .15 * y - .12 * x;
-        const edge = 1 - z;
-        const offset = (row * GLOBE_PIXELS + column) * 4;
-        pixels.data[offset] = (19 + land * (32 + .38 * red) + 12 * edge) * glow;
-        pixels.data[offset + 1] = (97 + land * (9 + .39 * green) + 46 * edge) * glow;
-        pixels.data[offset + 2] = (144 + land * (.22 * blue - 63) + 39 * edge) * glow;
-        pixels.data[offset + 3] = Math.min(255, (1 - Math.sqrt(distanceSquared)) * GLOBE_RADIUS * 255);
-      }
-    }
-    context.putImageData(pixels, 0, 0);
-  }, [at, landVisibility, texture]);
+      let reference = worldcyclerReference();
+      let points = projectSurfaces(earth, moon, reference);
+      const pixels = context.createImageData(GLOBE_PIXELS, GLOBE_PIXELS);
+      const motion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+      let cachedDay = -1;
+      let events: ReturnType<typeof worldcyclerEclipses> = [];
+      let phaseWithoutLocation = worldViewMoonPhase(new Date());
+      let timer = 0;
+      let previousKey = '';
 
-  return <canvas ref={canvas} width={GLOBE_PIXELS} height={GLOBE_PIXELS} aria-hidden="true"
-    style={{ width: 28, height: 28, display: 'block', clipPath: 'circle(49.5%)', background: '#164b68' }} />;
+      const refresh = () => {
+        window.clearTimeout(timer);
+        if (document.hidden || disposed) return;
+        const now = Date.now();
+        const currentReference = worldcyclerReference();
+        if (reference?.timeZone !== currentReference?.timeZone) {
+          reference = currentReference;
+          points = projectSurfaces(earth, moon, reference);
+          phaseWithoutLocation = worldViewMoonPhase(new Date(now));
+          cachedDay = -1;
+          previousKey = '';
+        }
+        const day = Math.floor(now / DAY_MS);
+        if (reference && cachedDay !== day) {
+          cachedDay = day;
+          events = worldcyclerEclipses(now, reference);
+        }
+        // An offset-only or unknown zone has no geographic reference for a solar transition.
+        const frame: WorldcyclerFrame = reference ? worldcyclerFrameAt(now, events, motion?.matches ?? false)
+          : { day: false, phase01: phaseWithoutLocation, nextAt: now + CLOCK_CHECK_MS };
+        const key = [frame.phase01, frame.day, frame.eclipse?.sunrise, frame.eclipse?.progress].join('|');
+        if (key !== previousKey) {
+          paintWorldcycler(context, pixels, points, frame);
+          previousKey = key;
+          const illumination = Math.round(50 * (1 - Math.cos(frame.phase01 * 2 * Math.PI)));
+          element.setAttribute('aria-label', `Moon phase ${illumination}% illuminated (approximate)`);
+        }
+        // Check the browser clock at the existing cadence. Stable faces are painted only once.
+        timer = window.setTimeout(refresh, Math.min(CLOCK_CHECK_MS, Math.max(30, frame.nextAt - now + 10)));
+      };
+
+      document.addEventListener('visibilitychange', refresh);
+      window.addEventListener('pageshow', refresh);
+      window.addEventListener('focus', refresh);
+      motion?.addEventListener('change', refresh);
+      stop = () => {
+        window.clearTimeout(timer);
+        document.removeEventListener('visibilitychange', refresh);
+        window.removeEventListener('pageshow', refresh);
+        window.removeEventListener('focus', refresh);
+        motion?.removeEventListener('change', refresh);
+      };
+      refresh();
+    }).catch(() => {
+      if (!disposed) canvas.current?.setAttribute('aria-label', 'WorldView');
+    });
+
+    return () => {
+      disposed = true;
+      stop?.();
+    };
+  }, []);
+
+  return <canvas ref={canvas} width={GLOBE_PIXELS} height={GLOBE_PIXELS} role="img"
+    aria-label="WorldView" style={{ width: 28, height: 28, display: 'block' }} />;
 }

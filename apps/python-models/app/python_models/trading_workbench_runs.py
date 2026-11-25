@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Admits and reads scoped Workbench runs and settles their native forecast and bot receipts in the Trading lifecycle store.
+# Relationship: Settles scoped Workbench receipts and refreshes Quant-selected configurations for existing paper executions.
 
 from datetime import datetime, timezone
 import hashlib
@@ -24,7 +24,6 @@ def begin_run(project_id, deck_id, card_id, owner, *, symbol, timeframe, horizon
     from app.python_models.forecast_workbench import FRAMES
     from app.python_models.trading_backtest import _BOTS
     from app.python_models.trading_forecast import _timestamp
-    from app.python_models.directional_count import DirectionalCountSetup
 
     symbol = symbol.strip().upper()
     if (not symbol or len(symbol)>32 or timeframe not in FRAMES or not 1<=horizon<=64
@@ -48,9 +47,6 @@ def begin_run(project_id, deck_id, card_id, owner, *, symbol, timeframe, horizon
     ])
     if not slots or not owner:
         raise TradingBoundaryError('workbench_plan_empty')
-    if 'directionalCount' in setup:
-        count = DirectionalCountSetup.model_validate(setup['directionalCount'])
-        setup = {**setup, 'directionalCount': count.model_dump()}
     if setup.get('qualifyForecasts') and (not historical or bot is not None):
         raise TradingBoundaryError('model_qualification_requires_model_only_backtests')
     config = dict(symbol=symbol,timeframe=timeframe,horizon=horizon,dataCutoff=cutoff.isoformat(),
@@ -61,8 +57,10 @@ def begin_run(project_id, deck_id, card_id, owner, *, symbol, timeframe, horizon
     run_id = str(uuid4())
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         card = _require_forecast_card(cursor,project_id,deck_id,card_id)
-        if (bot or historical) and not card['can_backtest']:
+        if bot and not card['can_backtest']:
             raise TradingBoundaryError('workbench_backtest_grant_required')
+        if historical:
+            _require_forecast_card(cursor, project_id, deck_id, card_id, grant='backtest_market_bars')
         cursor.execute(
             """INSERT INTO ag_catalog.trading_lifecycle_runs
                (lifecycle_run_id, project_id, deck_id, card_id, card_revision_id, idempotency_key,
@@ -122,14 +120,12 @@ def settle_slot(project_id, deck_id, card_id, run_id, *, slot, symbol, timeframe
                                   for decision in result.get('conditioned',{}).get('decisions',[]))
         called_provider |= any(forecast.get('component', '').startswith('jev.') for forecast in source_forecasts)
         snapshot = {'format': 'workbench.v1'}
-        count_setup = config['setup'].get('directionalCount')
         if done and config['setup'].get('qualifyForecasts'):
-            from app.python_models.directional_count import DirectionalCountSetup
             from app.python_models.trading_forecast_qualification import qualify_workbench_forecasts
             archived = _run_forecasts(cursor, project_id, deck_id, card_id,
                         [event for event in events if not event['slot'].endswith('@0')])
             snapshot['forecastQualifications'] = qualify_workbench_forecasts(
-                list(archived.values()), DirectionalCountSetup.model_validate(count_setup or {}),
+                list(archived.values()),
                 datetime.now(timezone.utc).isoformat())
             reported = {item['component'] for item in snapshot['forecastQualifications']}
             for key in config['historical']:
@@ -138,8 +134,6 @@ def settle_slot(project_id, deck_id, card_id, run_id, *, slot, symbol, timeframe
                         'component': key, 'status': 'UNAVAILABLE', 'coverage': 0,
                         'reason': 'No Jev historical receipts could be evaluated.',
                     })
-        if done and count_setup and count_setup.get('enabled'):
-            snapshot['directionalCounts'] = _calculate_counts(cursor, project_id, deck_id, card_id, config, events, count_setup)
         cursor.execute(
             """UPDATE ag_catalog.trading_lifecycle_runs SET lifecycle_events=%s::jsonb,
                  status=CASE WHEN %s THEN 'completed' ELSE 'running' END,
@@ -171,157 +165,113 @@ def _run_forecasts(cursor, project_id, deck_id, card_id, events):
     return {str(row['forecast_id']): row['payload'] for row in cursor.fetchall()}
 
 
-def read_count_qualifications(cursor, project_id, deck_id, symbol, timeframe, horizon, cutoff, as_of, band):
-    from app.python_models.directional_count import matching_qualification
+def forecast_configuration(row):
     from app.python_models.forecast_components import COMPONENTS
-    from app.python_models.trading_forecast import _timestamp
-    if not cutoff or not as_of:
-        return {}
-    origin, decision = _timestamp(cutoff), _timestamp(as_of)
-    cursor.execute("""SELECT lifecycle_run_id,snapshot->'forecastQualifications' AS reports
-        FROM ag_catalog.trading_lifecycle_runs WHERE project_id=%s AND deck_id=%s AND mode='workbench'
-        AND status='completed' AND finished_at<=%s AND snapshot ? 'forecastQualifications'
-        AND data_provenance->>'symbol'=%s AND data_provenance->>'timeframe'=%s AND data_provenance->>'horizon'=%s
-        ORDER BY finished_at DESC,lifecycle_run_id DESC""", (project_id,deck_id,decision,symbol,timeframe,str(horizon)))
-    matched = {}
-    for row in cursor.fetchall():
-        for evidence in row['reports']:
-            key = evidence['component']
-            if key in COMPONENTS and key not in matched and matching_qualification(
-                evidence, key, symbol, timeframe, horizon, origin, decision, band
-            ):
-                matched[key] = {**evidence, 'workbenchRunId':str(row['lifecycle_run_id'])}
-    return matched
+
+    component, symbol, frame, horizon = (row.get(key) for key in ('component', 'symbol', 'timeframe', 'horizon'))
+    market, recipe = row.get('marketData'), row.get('modelRecipe')
+    if component not in COMPONENTS or not recipe or market != dict(symbol=symbol, timeframe=frame, feed='iex', adjustment='raw'):
+        return None
+    keys = dict(component=component, symbol=symbol, timeframe=frame, horizon=horizon, marketData=market,
+                modelRecipe=recipe, resolvedModel=row.get('native', {}).get('detail', {}).get('resolvedModel'))
+    config_id = str(uuid5(NAMESPACE_URL, json.dumps(keys, sort_keys=True, allow_nan=False)))
+    return dict(**keys, configurationId=config_id)
 
 
-def read_live_count(cursor, project_id, deck_id, symbol, timeframe, horizon, cutoff, setup):
-    from app.python_models.directional_count import directional_count
-    from app.python_models.trading_forecast import _timestamp
-    as_of = datetime.now(timezone.utc)
-    qualifications = read_count_qualifications(cursor, project_id, deck_id, symbol, timeframe, horizon,
-                                               cutoff, as_of, setup.fixedLogReturnBand)
-    cursor.execute("""SELECT DISTINCT ON (payload->>'component') payload FROM ag_catalog.trading_forecasts
-        WHERE project_id=%s AND deck_id=%s AND payload->>'kind'='workbench' AND payload->>'evidenceMode'='issued'
-        AND payload->>'symbol'=%s AND payload->>'timeframe'=%s AND payload->>'horizon'=%s
-        AND (payload->>'cutoff')::timestamptz=%s AND created_at<=%s
-        ORDER BY payload->>'component', created_at DESC, forecast_id DESC""",
-        (project_id,deck_id,symbol,timeframe,str(horizon),_timestamp(cutoff),as_of))
-    forecasts = {row['payload']['component']:row['payload'] for row in cursor.fetchall()}
-    return directional_count(setup, forecasts, symbol=symbol, timeframe=timeframe, horizon=horizon,
-                             cutoff=cutoff, qualifications=qualifications, live_at=as_of)
+def tested_forecast_configurations(cursor, project, deck, card, symbol, forecast_ids):
+    from app.python_models.forecast_components import COMPONENTS
+
+    references = list(dict.fromkeys(str(value) for value in forecast_ids))
+    rows = _run_forecasts(cursor, project, deck, card, [{'forecastId': value} for value in references])
+    configurations = {}
+    for identifier in references:
+        row = rows.get(identifier) or {}
+        component, frame, horizon = (row.get(key) for key in ('component', 'timeframe', 'horizon'))
+        market = row.get('marketData')
+        recipe = row.get('modelRecipe')
+        if (row.get('kind') != 'workbench' or row.get('status') != 'complete' or row.get('phase') != 'backtest'
+                or row.get('symbol') != symbol or component not in COMPONENTS or not recipe
+                or market != dict(symbol=symbol, timeframe=frame, feed='iex', adjustment='raw')
+                or not row.get('actual') or (row.get('metrics') or {}).get('value') is None):
+            raise TradingBoundaryError(f'quant_tested_forecast_receipt_invalid:{identifier}')
+        configuration = forecast_configuration(row)
+        config_id = configuration['configurationId']
+        if config_id in configurations:
+            configurations[config_id]['backtestReceiptIds'].append(identifier)
+            continue
+        configurations[config_id] = dict(**configuration, backtestReceiptIds=[identifier])
+    return list(configurations.values())
 
 
-def refresh_held_jev(project, deck, card, plan_id, revision, position, *, execution_id=None):
-    """Advance only configured held-paper forecasts on a new completed RSI bar."""
+def refresh_execution_forecast(project, deck, card, execution_id, configuration_id):
+    from datetime import timedelta
+    from app.python_models.forecast_components import COMPONENTS, forecast_recipe
     from app.python_models.forecast_workbench import run_component
-    from app.python_models.trading_forecast import _timestamp
+    from app.python_models.trading_forecast import _bar_windows, _timestamp
+    from app.python_models.trading_paper_orders import read_portfolio_order
 
-    signal = position.get('paperBot') or {}
-    entry = position.get('entry') or {}
-    if not position.get('openQuantity', 0) > 0 or not all(signal.get(field)
-            for field in ('workbenchRunId', 'cutoff', 'symbol', 'horizon')):
-        return False
-    cutoff = _timestamp(signal['cutoff']).isoformat()
-    with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
-        authority = _require_forecast_card(cursor, project, deck, card)
-        cursor.execute("""SELECT data_provenance FROM ag_catalog.trading_lifecycle_runs
-            WHERE lifecycle_run_id=%s AND project_id=%s AND deck_id=%s AND mode='workbench'
-              AND status='completed'""", (signal['workbenchRunId'], project, deck))
-        saved = cursor.fetchone()
-        if not saved:
-            return False
-        config = saved['data_provenance']
-        components = dict.fromkeys((config.get('botInputs') or {}).get('forecastComponents') or [])
-        selected = [component for component in components if component in ('jev.direction', 'jev.continuation', 'jev.barrier')]
-        if not selected or config.get('bot') != 'rsi_mean_reversion' or config.get('symbol') != signal['symbol']:
-            return False
-        changed = False
-        for component in selected:
-            identity = execution_id or f'{plan_id}/{revision}'
-            key = f'paper-jev/{project}/{deck}/{card}/{identity}/{component}/{cutoff}'
-            cursor.execute("SELECT pg_try_advisory_xact_lock(hashtextextended(%s,0)) AS acquired", (key,))
-            if not cursor.fetchone()['acquired']:
-                continue
-            forecast_id = str(uuid5(NAMESPACE_URL, key))
-            cursor.execute("SELECT 1 FROM ag_catalog.trading_forecasts WHERE forecast_id=%s", (forecast_id,))
-            if cursor.fetchone():
-                continue
-            price = {
-                'side': entry.get('side'), 'entryPrice': entry.get('averageFillPrice'),
-                'quantity': position['openQuantity'], 'entryOrderId': entry.get('orderId'),
-            }
-            stop = next((leg['stopPrice'] for leg in position.get('closes', []) if leg.get('stopPrice')), None)
-            target = next((leg['limitPrice'] for leg in position.get('closes', []) if leg.get('limitPrice')), None)
-            settings = {}
-            if component == 'jev.barrier':
-                settings['position'] = {key: value for key, value in price.items() if key != 'entryOrderId'}
-                if stop and target:
-                    low, high = sorted((float(stop), float(target)))
-                    settings['levels'] = {'lower': low, 'upper': high}
-            result = run_component(signal['symbol'], '1Day', signal['horizon'], component, 'current', cutoff, **settings)
-            reference = {'rollingExecutionId': execution_id} if execution_id else {'rollingPlan': {'planId': plan_id, 'revision': revision}}
-            result.update(kind='workbench', forecastId=forecast_id, **reference, rollingPosition=price, requestedCutoff=cutoff)
-            if result['status'] == 'complete' and _timestamp(result['cutoff']) != _timestamp(cutoff):
-                result['status'] = 'unavailable'
-                result['reason'] = 'The forecast origin did not match the completed position bar.'
-            _insert_forecast(cursor, project, deck, card, result, authority['current_revision_id'], immutable_cache=True)
-            changed = True
-        return changed
+    from app.python_models.trading_forecast_store import require_forecast_card
 
-
-def read_held_jev(cursor, project, deck, card, plan_id, revision, signal, *, execution_id=None):
-    from app.python_models.trading_forecast import _timestamp
-
-    predicate, reference = (("payload->>'rollingExecutionId'=%s", (execution_id,)) if execution_id else
-                            ("payload->'rollingPlan'->>'planId'=%s AND payload->'rollingPlan'->>'revision'=%s",
-                             (plan_id, str(revision))))
-    cursor.execute(f"""SELECT payload FROM ag_catalog.trading_forecasts
-        WHERE project_id=%s AND deck_id=%s AND card_id=%s AND {predicate}
-        ORDER BY created_at DESC, forecast_id DESC LIMIT 12""", (project, deck, card, *reference))
-    grouped = {}
-    for row in cursor.fetchall():
-        result = row['payload']
-        group = grouped.setdefault(result['component'], [])
-        if not group or (len(group) == 1 and result['status'] == 'complete'):
-            group.append(result)
-    votes = {row['component']: row for row in (signal or {}).get('votes', [])}
-    return [{
-        'component': key, 'forecastId': rows[0]['forecastId'],
-        'status': ('ERROR' if rows[0]['status'] == 'error' else 'NEEDS_DATA' if rows[0]['status'] != 'complete'
-                   or not (signal or {}).get('cutoff') or _timestamp(signal['cutoff']) != _timestamp(rows[0]['cutoff'])
-                   else 'current'),
-        'cutoff': rows[0].get('requestedCutoff'), 'reason': rows[0].get('reason'),
-        'choice': rows[0].get('native', {}).get('label'), 'modelRecipe': rows[0].get('modelRecipe'),
-        'previous': {'cutoff': rows[1].get('cutoff'), 'choice': rows[1].get('native', {}).get('label')} if len(rows) > 1 else None,
-        'qualification': (votes.get(key, {}).get('qualification') or {}).get('status'),
-        'admitted': votes.get(key, {}).get('admitted', False), 'vote': votes.get(key, {}).get('vote'),
-    } for key, rows in grouped.items()]
+    try:
+        execution_id, configuration_id = str(UUID(execution_id)), str(UUID(configuration_id))
+    except (ValueError, TypeError, AttributeError) as error:
+        raise TradingBoundaryError('paper_forecast_execution_or_configuration_id_invalid') from error
+    authority = require_forecast_card(project, deck, card, grant='trading.refresh_forecast')
+    if authority['runtime_profile'] != 'trading':
+        raise TradingBoundaryError('paper_forecast_saved_trader_required')
+    position = read_portfolio_order(project, deck, card, execution_id=execution_id)
+    status = position.get('lifecycleStatus')
+    if status not in {'PENDING', 'PARTIAL_FILL', 'FILLED'} or position.get('managementStatus') == 'broker_position_mismatch':
+        raise TradingBoundaryError('paper_forecast_requires_active_paper_execution')
+    configuration = next((item for item in (position.get('executedPlan') or {}).get('forecastConfigurations', [])
+                          if item['configurationId'] == configuration_id), None)
+    if not configuration:
+        raise TradingBoundaryError('paper_forecast_quant_configuration_not_found')
+    symbol, frame, component, horizon = (configuration[field] for field in ('symbol', 'timeframe', 'component', 'horizon'))
+    recipe = configuration['modelRecipe']
+    question = recipe.get('marketQuestion') or {}
+    settings = dict(benchmark=question.get('benchmark', 'SPY'), levels=question.get('levels'))
+    if component not in COMPONENTS or forecast_recipe(COMPONENTS[component], frame, **settings) != recipe:
+        raise TradingBoundaryError('paper_forecast_tested_model_recipe_changed')
+    now = _timestamp(datetime.now(timezone.utc).isoformat())
+    cutoffs = [available for _, available in _bar_windows(now - timedelta(days=15), now, frame) if available <= now]
+    if not cutoffs:
+        raise TradingBoundaryError('paper_forecast_completed_market_window_unavailable')
+    cutoff = max(cutoffs)
+    key = json.dumps(['paper-forecast', project, deck, card, execution_id, configuration_id, cutoff.isoformat()])
+    forecast_id = str(uuid5(NAMESPACE_URL, key))
+    with connect_postgres() as connection, connection.transaction(), connection.cursor(row_factory=dict_row) as cursor:
+        authority = _require_forecast_card(cursor, project, deck, card, grant='trading.refresh_forecast')
+        if authority['runtime_profile'] != 'trading':
+            raise TradingBoundaryError('paper_forecast_saved_trader_required')
+        cursor.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))', (key,))
+        cursor.execute('SELECT payload FROM ag_catalog.trading_forecasts WHERE forecast_id=%s AND project_id=%s AND deck_id=%s AND card_id=%s',
+                       (forecast_id, project, deck, card))
+        if prior := cursor.fetchone():
+            return {**prior['payload'], 'persistence': {'status': 'already_saved'}}
+        result = run_component(symbol, frame, horizon, component, 'current', cutoff.isoformat(), **settings)
+        if result['status'] != 'complete':
+            raise TradingBoundaryError(f"paper_forecast_inference_failed:{component}:{result.get('reason') or result['status']}")
+        if _timestamp(result['cutoff']) != cutoff:
+            raise TradingBoundaryError('paper_forecast_completed_bar_not_yet_observed')
+        if (result.get('modelRecipe') != recipe or result.get('marketData') != configuration['marketData']
+                or (configuration.get('resolvedModel') and configuration['resolvedModel'] !=
+                    result.get('native', {}).get('detail', {}).get('resolvedModel'))):
+            raise TradingBoundaryError('paper_forecast_tested_model_recipe_changed')
+        result.update(kind='workbench', forecastId=forecast_id, rollingExecutionId=execution_id,
+                      configurationId=configuration_id, requestedCutoff=cutoff.isoformat())
+        _insert_forecast(cursor, project, deck, card, result, authority['current_revision_id'], immutable_cache=True)
+    return {**result, 'persistence': {'status': 'saved'}}
 
 
-def _calculate_counts(cursor, project_id, deck_id, card_id, config, events, setup):
-    from app.python_models.directional_count import DirectionalCountSetup, directional_count
-    count = DirectionalCountSetup.model_validate(setup)
-    if not count.enabled:
-        return {}
-    retained = _run_forecasts(cursor, project_id, deck_id, card_id, events)
-    windows = {slot.rsplit('@',1)[1]: {} for slot in config['expectedSlots'] if not slot.startswith('bot@')}
-    known_cutoffs = {'0':config['dataCutoff']}
-    for event in events:
-        offset = event['slot'].rsplit('@', 1)[1]
-        if cutoff := (event.get('simulation') or {}).get('cutoff'):
-            known_cutoffs[offset] = cutoff
-        if forecast := retained.get(event.get('forecastId')):
-            windows.setdefault(offset, {})[forecast['component']] = forecast
-    results = {}
-    for offset, forecasts in windows.items():
-        origin = next(iter(forecasts.values()), {}).get('cutoff') or known_cutoffs.get(offset)
-        now = datetime.now(timezone.utc) if offset == '0' else None
-        identity = {field:config[field] for field in ('symbol','timeframe','horizon')}
-        qualifications = read_count_qualifications(cursor, project_id, deck_id, **identity,
-                                      cutoff=origin, as_of=now or origin, band=count.fixedLogReturnBand)
-        results[offset] = directional_count(count, forecasts, **identity, cutoff=origin,
-                                           qualifications=qualifications, live_at=now)
-    return results
+def read_operating_forecasts(cursor, project, deck, card, execution_id):
+    cursor.execute("""SELECT DISTINCT ON (payload->>'configurationId') payload FROM ag_catalog.trading_forecasts
+        WHERE project_id=%s AND deck_id=%s AND card_id=%s AND payload->>'rollingExecutionId'=%s
+          AND payload ? 'configurationId'
+        ORDER BY payload->>'configurationId', created_at DESC, forecast_id DESC""", (project, deck, card, execution_id))
+    return [{key: row['payload'][key] for key in ('forecastId', 'configurationId', 'symbol', 'timeframe', 'horizon',
+             'component', 'cutoff', 'issuedAt', 'status', 'normalized') if key in row['payload']}
+            for row in cursor.fetchall()]
 
 
 def _simulation_summary(simulation):
@@ -338,7 +288,7 @@ def _simulation_summary(simulation):
     return summary
 
 
-def read_run(cursor, project_id, deck_id, run_id, *, producer_card_id=None, native=False, count_preview=None):
+def read_run(cursor, project_id, deck_id, run_id, *, producer_card_id=None, native=False):
     try:
         identifier = UUID(str(run_id))
     except (TypeError,ValueError) as error:
@@ -382,16 +332,11 @@ def read_run(cursor, project_id, deck_id, run_id, *, producer_card_id=None, nati
     ok = sum(slot['status']=='complete' for slot in slots)
     status = ('incomplete' if row['status']=='running' else
               'completed' if ok==len(slots) else 'partial' if ok else 'failed')
-    counts = (row.get('snapshot') or {}).get('directionalCounts')
-    if count_preview is not None:
-        counts = _calculate_counts(cursor, project_id, deck_id, row['card_id'], config, events, count_preview)
     result = dict(workbenchRunId=str(identifier),projectId=str(row['project_id']),deckId=row['deck_id'],
                 producerCardId=row['card_id'],cardRevisionId=str(row['card_revision_id']),
                 sourceExecution=row['source_execution'],configuration=config,slots=slots,status=status,
                 unresolvedSlots=[key for key in config['expectedSlots'] if key not in by_slot],
                 createdAt=row['created_at'].isoformat())
-    if counts is not None:
-        result['directionalCounts'] = counts
     if reports := (row.get('snapshot') or {}).get('forecastQualifications'):
         result['forecastQualifications'] = reports
     return result

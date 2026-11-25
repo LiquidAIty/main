@@ -277,9 +277,13 @@ async def dispatch_tool(
 
 
 def mcp_tool_timeout_seconds(name: str) -> float:
-    if name == "documents.ingest":
+    if name in {"documents.ingest", "documents.import_pdf"}:
         # Bounded sequential embedding batches can exceed ordinary read latency.
         # Finish below the existing 300 s Hermes MCP/server HTTP budget.
+        return 270.0
+    if name == "trading.pick_stocks":
+        # Issuer reads precede the pinned screener's 200 s subprocess deadline.
+        # Leave room to record the Book within the 300 s MCP transport budget.
         return 270.0
     if name == "graphiti.add_know":
         return mcp_provider_operations.GRAPHITI_KNOW_WRITE_TIMEOUT_SECONDS

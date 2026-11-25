@@ -32,8 +32,8 @@ async def read_record(recordId, *, projectId, deckId, _callerCardId):
     return await _call(records.read, project=projectId, deck=deckId, card=_callerCardId, record_id=recordId)
 
 
-async def search_records(query, limit=10, *, projectId, deckId, _callerCardId):
-    return await _call(records.search, project=projectId, deck=deckId, card=_callerCardId, query=query, limit=limit)
+async def search_records(query=None, kind=None, limit=10, *, projectId, deckId, _callerCardId):
+    return await _call(records.search, project=projectId, deck=deckId, card=_callerCardId, query=query, kind=kind, limit=limit)
 
 
 async def link_records(sourceId, targetId, relation, *, projectId, deckId, _callerCardId):
@@ -43,11 +43,23 @@ async def link_records(sourceId, targetId, relation, *, projectId, deckId, _call
 
 def record_operation_definitions():
     identifier = {'type': 'string', 'format': 'uuid'}
+    finding = {'type': 'object', 'properties': {
+        'entity': {'type': 'string', 'minLength': 1, 'maxLength': 300},
+        'sourceUrl': {'type': 'string', 'minLength': 1, 'maxLength': 4096},
+        'evidence': {'type': 'string', 'minLength': 1, 'maxLength': 12000,
+                     'description': 'The literal passage from the cited source.'},
+    }, 'required': ['entity', 'sourceUrl', 'evidence']}
+    finding_contract = [{'if': {'properties': {'kind': {'const': records.KNOWGRAPH_FINDING}}, 'required': ['kind']},
+                         'then': {'required': ['details', 'sourceReferences'], 'properties': {'details': finding}}}]
     definitions = [
         ('publish', publish_record, 'Publish a shared team record',
          'Optionally publish one human-readable work product in this Project/team. Incomplete proposals are valid. '
          'No Trade Job, Run, other record, fixed sequence or journal is required. Attribution comes from this saved Card. '
          'Original content is immutable; corrections are new publications linked with SUPERSEDES. Reuse idempotencyKey only for the exact same content. '
+         'For a missing tool or outage use kind=capability_request, with details capability, reason, attemptedTools, observedError, impact, '
+         'status (open, routed, outage, unavailable or resolved), and taskId and alternative when known. Return the record ID in the existing task or Main handoff. '
+         'For a cited finding use kind=knowgraph_finding and put the literal passage in details.evidence. Supply details.entity and details.sourceUrl and include that URL in sourceReferences. '
+         'Forward the record ID to the graph owner for verified Know persistence. Both handoff kinds require a real Hermes execution. '
          'details may retain equity/ETF, options/multileg, futures, forex, crypto or prediction-market specifics, or non-Trading work. '
          'PROPOSED is an idea; SUBMITTED is not filled; PARTIALLY_FILLED is not a complete IMPLEMENTED position. '
          'Only authoritative execution evidence supports implemented quantities/prices; missing evidence stays unknown. '
@@ -67,10 +79,11 @@ def record_operation_definitions():
          'Read superseding links to inspect corrections; the original remains intact. No transcript or credentials are returned.',
          {'recordId': identifier}, ['recordId']),
         ('search', search_records, 'Search shared team records',
-         'Optional PostgreSQL full-text search of this Project/team content, newest matching publications first. '
+         'Optional PostgreSQL search of this Project/team by words and/or exact kind, newest matching publications first. '
          'No semantic ranking or fact verification is implied. Search does not run agents.',
          {'query': {'type': 'string', 'minLength': 1, 'maxLength': 2000},
-          'limit': {'type': 'integer', 'minimum': 1, 'maximum': 50, 'default': 10}}, ['query']),
+          'kind': {'type': 'string', 'minLength': 1, 'maxLength': 80},
+          'limit': {'type': 'integer', 'minimum': 1, 'maximum': 50, 'default': 10}}, []),
         ('link', link_records, 'Link shared team records',
          'Optionally append an attributed relation between two existing records in this Project/team. '
          'sourceId is the supporting/challenging/evaluating/new correction record; targetId is the work it concerns. '
@@ -81,7 +94,8 @@ def record_operation_definitions():
     ]
     return [OperationDefinition(
         canonical_id='agentgraph.' + name, title=title, description=description,
-        parameters_schema={'type': 'object', 'properties': properties, 'required': required, 'additionalProperties': False},
+        parameters_schema={'type': 'object', 'properties': properties, 'required': required, 'additionalProperties': False,
+                           **({'allOf': finding_contract} if name == 'publish' else {})},
         output_schema={'type': 'object'}, handler=handler, available=True,
         publishers=frozenset({'internal-plugin'}), access='write' if name in {'publish', 'link'} else 'read',
         namespace='agentgraph', grant_eligible=True, external_source_id='python_runtime',

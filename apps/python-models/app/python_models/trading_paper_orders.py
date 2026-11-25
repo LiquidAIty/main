@@ -18,11 +18,12 @@ from app.python_models.postgres import connect_postgres
 from app.python_models.trading_broker_observation import _resolve_paper_observer
 from app.python_models.trading_contract import TradingBoundaryError
 from app.python_models.trading_evidence import require_evidence_card
+from app.python_models.trading_jobs import _execution_reference
 from app.python_models.trading_portfolio_plans import _exact_plan, _portfolio_settings, _review_for_plan
-from app.python_models.trading_option_quotes import option_quote_preflight
 
 _EQUITY = re.compile(r"[A-Z][A-Z0-9.]{0,14}")
 _TERMINAL = {"filled", "rejected", "canceled", "cancelled", "expired", "replaced", "done_for_day"}
+
 
 
 @dataclass(frozen=True)
@@ -63,10 +64,6 @@ def _legacy_id(project, deck, card, request_id):
 
 def _plan_key(scope, plan_id, revision):
     return "liq-plan-" + uuid5(NAMESPACE_URL, f"{scope}/{plan_id}/{revision}").hex[:22]
-
-
-def _execution_key(scope, attempt):
-    return "liq-run-" + uuid5(NAMESPACE_URL, f"{scope}/{attempt}").hex[:22]
 
 
 def _close_request(key, count):
@@ -187,8 +184,11 @@ def _equity(api, ticket, purpose, positions, account):
             raise TradingBoundaryError("paper_order_position_quantity_unavailable")
     elif held:
         raise TradingBoundaryError("paper_order_position_already_open")
-    if purpose == "short" and not (asset.shortable and account.shorting_enabled):
-        raise TradingBoundaryError("paper_order_short_unavailable")
+    if purpose == "short":
+        if not (asset.shortable and account.shorting_enabled):
+            raise TradingBoundaryError("paper_order_short_unavailable")
+        if not getattr(asset, "easy_to_borrow", False):
+            raise TradingBoundaryError("paper_order_short_requires_easy_to_borrow_asset")
 
 
 def _transmit(observer, ticket, client_id, review=None):
@@ -198,7 +198,7 @@ def _transmit(observer, ticket, client_id, review=None):
 
     api = observer.broker.api
     if not ticket.legs:
-        params = {"client_order_id": client_id}
+        params = {"client_order_id": client_id, "extended_hours": False}
         if ticket.protection:
             # The installed adapter's BRACKET branch changes the parent to
             # market. Its custom_params seam preserves our approved limit.
@@ -242,7 +242,7 @@ def _send(observer, ticket, client_id, review=None):
             known = None
         if known is None:
             if isinstance(error, APIError) and _status(error) in {400, 403, 422}:
-                raise TradingBoundaryError(f"paper_order_broker_rejected:{_status(error)}") from None
+                raise TradingBoundaryError(f"paper_order_broker_rejected:{_status(error)}:{error}") from None
             raise TradingBoundaryError(f"paper_order_acknowledgement_unconfirmed:{client_id}") from None
         _assert_ticket(known, ticket)
         return _receipt(known)
@@ -258,32 +258,6 @@ def _send(observer, ticket, client_id, review=None):
 
 def _position_quantities(api):
     return {row.symbol: Decimal(row.qty) for row in api.get_all_positions()}
-
-
-def submit_opening_order(project_id, deck_id, card_id, symbol, quantity, limit_price, request_id, *, observer=None):
-    _scope(project_id, deck_id, card_id)
-    symbol = symbol.strip().upper()
-    if not _EQUITY.fullmatch(symbol) or type(quantity) is not int or quantity < 1:
-        raise TradingBoundaryError("paper_order_invalid_equity_quantity")
-    ticket = Ticket(symbol, quantity, "buy", _price(limit_price), "opg")
-    if ticket.limit < 0:
-        raise TradingBoundaryError("paper_order_invalid_limit_price")
-    client_id = _legacy_id(project_id, deck_id, card_id, request_id)
-    observer = observer or _observer()
-    api = observer.broker.api
-    with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
-        require_evidence_card(cursor, project_id, deck_id, card_id, "trading.get_state")
-        cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"paper-order/{project_id}",))
-        existing = _lookup(api, client_id)
-        if existing is not None:
-            _assert_ticket(existing, ticket)
-            return _receipt(existing)
-        account = _account(api)
-        _equity(api, ticket, "open", _position_quantities(api), account)
-        if any(symbol in _symbols(row) for row in _recent(api, "open")):
-            raise TradingBoundaryError("paper_order_already_pending")
-        _funding(account, ticket.limit * quantity)
-        return _send(observer, ticket, client_id)
 
 
 def read_opening_order(project_id, deck_id, card_id, request_id, *, observer=None):
@@ -374,7 +348,10 @@ def _executed_trade(cursor, project, deck, card, execution_id):
         execution_id = str(UUID(execution_id))
     except (ValueError, TypeError, AttributeError):
         raise TradingBoundaryError("paper_execution_identity_invalid") from None
-    cursor.execute("""SELECT idempotency_key, workflow_id, quant_evaluation_id, data_provenance->'executedPlan' AS selection,
+    cursor.execute("""SELECT idempotency_key, workflow_id, quant_evaluation_id,
+          COALESCE((SELECT e->'entryTerms' FROM jsonb_array_elements(lifecycle_events) AS e
+                    WHERE e->>'kind'='broker_order_acknowledged' AND e->>'action'='open'
+                      AND e ? 'entryTerms' LIMIT 1), data_provenance->'executedPlan') AS selection,
           data_provenance->>'planId' AS "planId", data_provenance->'revision' AS revision
         FROM ag_catalog.trading_lifecycle_runs WHERE project_id=%s AND deck_id=%s AND card_id=%s
           AND mode='broker_paper' AND lifecycle_run_id=%s""",
@@ -402,9 +379,8 @@ def _current_terms(project, deck, card, selection):
             raise TradingBoundaryError("paper_order_exact_option_snapshot_required")
     return {"symbol": selection["underlying"] if option else selection["instrument"],
             "options": option, "budgetUsd": selection["allocationUsd"],
-            "stopPrice": selection.get("stopPrice"), "takeProfitPrice": selection.get("takeProfitPrice"),
-            "paperBotRunId": selection.get("workbenchRunId"), "thesis": selection["thesis"],
-            "sourceRefs": selection["sourceReferences"]}, review
+            "paperBotRunId": selection.get("workbenchRunId"), "thesis": selection.get("thesis"),
+            "sourceRefs": selection.get("sourceReferences", [])}, review
 
 
 def _filled_quantity(orders):
@@ -421,66 +397,93 @@ def _closeable(entries, closes):
 
 def _pyramid_basis(cursor, project, deck, card, key, entries, closes):
     if not entries or closes or _enum(entries[0].order_class) != "simple":
-        return None, None
+        return None
     filled = [order for order in entries if Decimal(order.filled_qty or 0) > 0]
     if not filled or any(order.filled_at is None or order.filled_avg_price is None for order in filled):
-        return None, None
-    cursor.execute("""SELECT r.data_provenance, r.lifecycle_events, a.risk_budget_usd,
-          a.content->'roundTripCostUsd' AS cost, p.proposal->>'horizon_end' AS expires_at
-        FROM ag_catalog.trading_lifecycle_runs r
-        LEFT JOIN ag_catalog.trading_assessments a ON a.project_id=r.project_id AND a.deck_id=r.deck_id
-          AND a.workflow_id=r.workflow_id AND a.assessment_id=r.quant_evaluation_id
-        LEFT JOIN ag_catalog.trading_proposals p ON p.project_id=a.project_id AND p.deck_id=a.deck_id
-          AND p.workflow_id=a.workflow_id AND p.proposal_id=a.selected_contribution_id
-        WHERE r.project_id=%s AND r.deck_id=%s AND r.card_id=%s AND r.idempotency_key=%s
-          AND r.mode='broker_paper' AND r.status='running'""", (project, deck, card, key))
+        return None
+    cursor.execute("""SELECT lifecycle_events FROM ag_catalog.trading_lifecycle_runs
+        WHERE project_id=%s AND deck_id=%s AND card_id=%s AND idempotency_key=%s
+          AND mode='broker_paper' AND status='running'""", (project, deck, card, key))
     row = cursor.fetchone()
-    saved = (row or {}).get("data_provenance") or {}
-    bounds = saved.get("selectionBounds")
-    reading = next((event["reading"] for event in (row or {}).get("lifecycle_events", [])
-                    if event.get("kind") == "entry_signal_observed"), saved.get("entryCount"))
-    if (row or {}).get("risk_budget_usd") is not None:
-        bounds = {"maximumLossUsd": float(row["risk_budget_usd"]), "expiresAt": row["expires_at"],
-                  "policyHash": saved.get("policyHash"), "roundTripCostUsd": row["cost"] or 0}
-    volatility = (reading or {}).get("volatilityUnit")
-    if not bounds or not volatility:
-        return None, None
+    reading = next((event['reading'] for event in (row or {}).get('lifecycle_events', [])
+                    if event.get('kind') == 'entry_signal_observed'), None)
+    volatility = (reading or {}).get('volatilityUnit')
+    if not volatility:
+        return None
     latest = max(filled, key=lambda order: order.filled_at)
-    return (float(latest.filled_avg_price), len(filled), volatility), bounds
+    return float(latest.filled_avg_price), len(filled), volatility
 
 
-def _check_selection_capital(settings, selection, account, position_rows, open_orders, *, required_cash, exposure):
-    from app.python_models.portfolio_policy import allocation_view, pending_entry_capital
-    from app.python_models.trading_broker_observation import _optional_number, _public_order, _public_position
+def submit_opening_order(project, deck, card, execution, symbol, quantity, limit_price,
+                         allocation_usd=None, *, side="buy", time_in_force="day"):
+    """Open a regular-hours equity limit order on the existing Alpaca paper account."""
+    symbol = symbol.strip().upper()
+    if not _EQUITY.fullmatch(symbol) or type(quantity) is not int or quantity < 1:
+        raise TradingBoundaryError("paper_order_invalid_equity_quantity")
+    limit = _price(str(limit_price))
+    if limit <= 0 or side not in {"buy", "sell"} or time_in_force not in {"day", "gtc"}:
+        raise TradingBoundaryError("paper_order_invalid_equity_terms")
+    ticket = Ticket(symbol, quantity, side, limit, time_in_force)
+    notional = limit * quantity
+    _scope(project, deck, card)
 
-    broker = {"connection": {"status": "available"},
-              "account": {key: _optional_number(getattr(account, field, None)) for key, field in
-                          (("portfolioValueUsd", "equity"), ("cashUsd", "cash"), ("buyingPowerUsd", "buying_power"))},
-              "positions": [_public_position(row) for row in position_rows],
-              "orders": [_public_order(row) for row in open_orders]}
-    portfolio = allocation_view(settings.get("allocationPolicy"), broker, reserved_capital=pending_entry_capital(broker))
-    cash, capital = portfolio.get("availableUnreservedCashUsd"), broker["account"]["portfolioValueUsd"]
-    if cash is None or required_cash > cash:
-        raise TradingBoundaryError("quant_selection_unreserved_capital_unavailable")
-    for cap, amount in (("maximumPositionLossPercent", selection["maximumLossUsd"]),
-                        ("maximumPositionWeightPercent", exposure)):
-        maximum = portfolio["policy"].get(cap)
-        if maximum is not None and (capital is None or amount > capital * maximum / 100):
-            raise TradingBoundaryError("quant_selection_saved_position_limit_exceeded")
+    with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
+        author = require_evidence_card(cursor, project, deck, card, "trading.open_paper_order")
+        if author["runtime_profile"] != "quant-analyst":
+            raise TradingBoundaryError("paper_order_initial_entry_requires_quant")
+        source = _execution_reference(execution, author["runtime_profile"])
+        cursor.execute("""SELECT c.card_id FROM ag_catalog.agent_cards c
+            JOIN ag_catalog.agent_card_revisions r ON r.revision_id=c.current_revision_id
+            JOIN ag_catalog.deck_card_memberships m
+              ON m.project_id=c.project_id AND m.deck_id=c.deck_id AND m.card_id=c.card_id
+            WHERE c.project_id=%s AND c.deck_id=%s AND r.enabled
+              AND r.runtime_kind='hermes' AND r.runtime_profile='trading'""", (project, deck))
+        traders = cursor.fetchall()
+        if len(traders) != 1:
+            raise TradingBoundaryError("paper_order_trader_unavailable")
+        trader = traders[0]["card_id"]
+        require_evidence_card(cursor, project, deck, trader, "trading.get_state")
+        # A repeated call in the same Hermes turn reopens the same broker ticket.
+        key = "liq-entry-" + uuid5(NAMESPACE_URL, json.dumps(
+            [project, deck, card, source["sessionId"], source["turnId"], symbol])).hex
+        cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"paper-order/{project}",))
+        observer = _observer()
+        api = observer.broker.api
+        existing = _lookup(api, key)
+        if existing:
+            _assert_ticket(existing, ticket)
+            receipt = _receipt(existing)
+        else:
+            account = _account(api)
+            holdings, working = api.get_all_positions(), _recent(api, "open")
+            if any(symbol in _symbols(order) for order in working):
+                raise TradingBoundaryError("paper_order_already_pending")
+            _equity(api, ticket, "open" if side == "buy" else "short",
+                    {row.symbol: Decimal(row.qty) for row in holdings}, account)
+            _funding(account, notional)
+            receipt = _send(observer, ticket, key)
+        if receipt["status"] == "rejected":
+            return receipt
+        execution_id = _retain_paper_run(cursor, project, deck, trader, symbol, {
+            "entry": receipt, "executionSource": source,
+            "executedPlan": {"instrument": symbol, "underlying": symbol, "assetClass": "equity", "side": side,
+                             "quantity": quantity, "limitPrice": float(limit), "timeInForce": time_in_force,
+                             "allocationUsd": float(notional),
+                             **({"allocationEstimateUsd": float(allocation_usd)} if allocation_usd is not None else {})},
+        })
+        connection.commit()
+        return {**receipt, "executionId": execution_id}
 
 
 def submit_portfolio_order(project, deck, card, plan_id, revision, action, quantity, limit_price, request_id,
-                           *, side=None, observer=None, exit_count=None, source_execution=None,
-                           current_selection=None, execution_id=None):
-    if action not in {"open", "close", "pyramid"} or type(quantity) is not int or quantity <= 0:
+                           *, side=None, observer=None, exit_strategy=None, execution_id=None):
+    current_selection = None
+    if action not in {"close", "pyramid"} or type(quantity) is not int or quantity <= 0:
         raise TradingBoundaryError("paper_order_invalid_action_or_quantity")
-    if action == "open" and not current_selection:
-        raise TradingBoundaryError("paper_entry_requires_current_quant_selection")
     scope = _scope(project, deck, card)
     order_suffix = uuid5(NAMESPACE_URL, str(UUID(request_id))).hex[:16]
     observer = observer or _observer()
     api = observer.broker.api
-    quant_selection = None
     with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"paper-order/{project}",))
         if execution_id:
@@ -488,17 +491,15 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
             current_selection = booked["selection"]
             plan_id, revision = booked.get("planId"), booked.get("revision")
         if current_selection:
-            settings = _portfolio_settings(cursor, project, deck, card)
-            key = _execution_key(scope, current_selection["attemptId"])
+            require_evidence_card(cursor, project, deck, card, "trading.get_state")
+            key = booked["idempotency_key"]
             draft, review = _current_terms(project, deck, card, current_selection)
-            if action == "open":
-                quant_selection = {**current_selection, "maximumLossUsd": current_selection["riskBudgetUsd"]}
         else:
             key = _plan_key(scope, plan_id, revision)
-            plan, settings = _historical_plan(cursor, project, deck, card, plan_id, revision)
+            plan, _ = _historical_plan(cursor, project, deck, card, plan_id, revision)
             draft = plan["draft"]
             review = _review_for_plan(project, deck, card, draft)
-        client_id = key if action == "open" else f"{key}{'p' if action == 'pyramid' else '-'}{order_suffix}"
+        client_id = f"{key}{'p' if action == 'pyramid' else '-'}{order_suffix}"
         limit = _price(limit_price, options=bool(draft["options"]))
         if draft["options"]:
             if review is None or side is not None or action == "pyramid":
@@ -507,67 +508,22 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
         else:
             if not _EQUITY.fullmatch(draft["symbol"]) or limit < 0 or side not in {"buy", "sell"}:
                 raise TradingBoundaryError("paper_order_invalid_equity_terms")
-            protection = None
-            if action == "open" and draft.get("stopPrice") is not None:
-                stop, target = (_price(str(draft[field])) for field in ("stopPrice", "takeProfitPrice"))
-                if not (stop < limit < target if side == "buy" else target < limit < stop):
-                    raise TradingBoundaryError("paper_order_protection_prices_must_straddle_entry")
-                protection = (stop, target)
-            ticket = Ticket(draft["symbol"], quantity, side, limit, protection=protection)
+            ticket = Ticket(draft["symbol"], quantity, side, limit)
         existing = _lookup(api, client_id)
         if existing:
             _assert_ticket(existing, ticket)
-            receipt = _receipt(existing)
-            if action == "open" and receipt["status"] != "rejected":
-                receipt = _retain_execution(cursor, project, deck, card, current_selection, source_execution,
-                                            receipt, settings)
-                connection.commit()
-            return receipt | ({"submission": "reopened_existing"} if action == "open" else {})
-        notional = ticket.limit * quantity
-        if review:
-            notional = abs(ticket.limit) * quantity * Decimal(review["legs"][0]["deliverableShares"])
-        exposure = notional
-        if action == "open":
-            if notional > Decimal(str(draft["budgetUsd"])):
-                raise TradingBoundaryError("paper_order_limit_exceeds_selected_allocation")
-        if current_selection and action == "open" and datetime.fromisoformat(current_selection["handoffExpiresAt"]) <= datetime.now(timezone.utc):
-            raise TradingBoundaryError("trading_run_handoff_expired")
+            return _receipt(existing)
         if action == "pyramid":
             from app.python_models.workbench_bots import paper_rsi_decision
             entries, closes = _booked_orders(api, key)
             held = _closeable(entries, closes)
-            basis, quant_selection = _pyramid_basis(cursor, project, deck, card, key, entries, closes)
+            basis = _pyramid_basis(cursor, project, deck, card, key, entries, closes)
             if not basis or side != "buy" or quantity != Decimal(entries[0].qty) or not draft.get("paperBotRunId"):
                 raise TradingBoundaryError("paper_pyramid_approved_position_required")
             signal = paper_rsi_decision(cursor, project, deck, ticket.symbol, draft["paperBotRunId"],
                                         held=True, add_basis=basis)
             if signal["action"] != "PYRAMID" or str(UUID(request_id)) != _pyramid_request(key, signal["cutoff"]):
                 raise TradingBoundaryError("paper_pyramid_condition_unmet")
-            committed = sum(Decimal(row.filled_qty or 0) * Decimal(row.filled_avg_price) for row in entries
-                            if Decimal(row.filled_qty or 0) > 0)
-            exposure = committed + notional
-            if exposure > Decimal(str(draft["budgetUsd"])):
-                raise TradingBoundaryError("paper_pyramid_plan_budget_exceeded")
-            quant_selection = {**quant_selection,
-                "maximumLossUsd": quant_selection["maximumLossUsd"] * float((held + quantity) / quantity)}
-        if quant_selection is not None:
-            from app.python_models.alpaca_market_data import AlpacaInstrumentRef, get_market_snapshot
-            from app.python_models.portfolio_policy import normalize_allocation_policy, policy_hash
-            from app.python_models.trading_option_quotes import quote_time_preflight
-            if datetime.fromisoformat(quant_selection["expiresAt"]) <= datetime.now(timezone.utc):
-                raise TradingBoundaryError("paper_order_quant_selection_expired")
-            if quant_selection.get("policyHash") and quant_selection["policyHash"] != policy_hash(normalize_allocation_policy(settings.get("allocationPolicy"))):
-                raise TradingBoundaryError("paper_order_selected_portfolio_policy_changed")
-            clock = api.get_clock()
-            if clock.is_open and not review:
-                snapshot = get_market_snapshot(AlpacaInstrumentRef(symbol=ticket.symbol))
-                if (snapshot.status != "available" or snapshot.latestQuoteBid is None or snapshot.latestQuoteAsk is None
-                        or not 0 < snapshot.latestQuoteBid <= snapshot.latestQuoteAsk
-                        or quote_time_preflight(ticket.symbol, snapshot.quoteObservedAt,
-                                                settings["staleDataSeconds"])["status"] != "within_policy"):
-                    raise TradingBoundaryError("paper_order_current_quote_unavailable")
-            elif not clock.is_open and datetime.fromisoformat(quant_selection["expiresAt"]) <= clock.next_open:
-                raise TradingBoundaryError("paper_order_selection_expires_before_next_session")
         if action == "close":
             entries, closes = _booked_orders(api, key)
             if quantity > _closeable(entries, closes):
@@ -576,10 +532,6 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
                 raise TradingBoundaryError("paper_order_close_changed_refresh_broker_orders")
             if not review and _enum(entries[0].side) == side:
                 raise TradingBoundaryError("paper_order_close_side_conflict")
-        if action == "open" and review and (not current_selection or clock.is_open):
-            freshness = option_quote_preflight(review, settings["staleDataSeconds"])
-            if freshness["status"] != "indicative":
-                raise TradingBoundaryError(freshness["reason"])
         account = _account(api)
         position_rows = api.get_all_positions()
         positions = {row.symbol: Decimal(row.qty) for row in position_rows}
@@ -588,71 +540,24 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
         if any(symbols & _symbols(row) for row in open_orders):
             raise TradingBoundaryError("paper_order_already_pending")
         if review:
-            option_capital = _option_preflight(api, account, review, ticket, action, positions)
-            if action == "open":
-                if option_capital > Decimal(str(draft["budgetUsd"])):
-                    raise TradingBoundaryError("paper_order_limit_exceeds_selected_allocation")
-                if option_capital > Decimal(str(quant_selection["maximumLossUsd"])):
-                    raise TradingBoundaryError("paper_order_selected_option_risk_budget_exceeded")
-                notional = exposure = option_capital
-        if quant_selection is not None:
-            if action == "pyramid" and positions.get(ticket.symbol) != held:
-                raise TradingBoundaryError("paper_pyramid_broker_position_mismatch")
-            _check_selection_capital(settings, quant_selection, account, position_rows, open_orders,
-                required_cash=float(notional) + quant_selection.get("roundTripCostUsd", 0), exposure=float(exposure))
+            _option_preflight(api, account, review, ticket, action, positions)
+        if action == "pyramid" and positions.get(ticket.symbol) != held:
+            raise TradingBoundaryError("paper_pyramid_broker_position_mismatch")
         if not review:
-            purpose = "short" if action == "open" and side == "sell" else action
-            _equity(api, ticket, purpose, positions, account)
-            if purpose != "close" or side == "buy":
+            _equity(api, ticket, action, positions, account)
+            if action == "pyramid" or side == "buy":
                 _funding(account, limit * quantity)
         receipt = _send(observer, ticket, client_id, review)
-        if action == "open" and current_selection and receipt["status"] != "rejected":
-            receipt = _retain_execution(cursor, project, deck, card, current_selection, source_execution,
-                                        receipt, settings)
-            connection.commit()
-        elif action in {"close", "pyramid"} and receipt["status"] != "rejected":
+        if receipt["status"] != "rejected":
             events = [{"kind": "broker_order_acknowledged", "action": action, "order": receipt}]
-            if exit_count is not None:
-                events.append({"kind": "exit_signal_observed", "reading": exit_count})
+            if exit_strategy is not None:
+                events.append({"kind": "exit_signal_observed", "reading": exit_strategy})
             cursor.execute("""UPDATE ag_catalog.trading_lifecycle_runs SET lifecycle_events=lifecycle_events || %s::jsonb
                 WHERE project_id=%s AND deck_id=%s AND card_id=%s AND mode='broker_paper'
                 AND status='running' AND idempotency_key=%s""",
                 (json.dumps(events, default=str, allow_nan=False), project, deck, card, key))
             connection.commit()
-        return receipt | ({"submission": "submitted"} if action == "open" else {})
-
-
-def execute_quant_selection(project, deck, card, selection_token, execution, *, limit_price):
-    from app.python_models.trading_jobs import _execution_reference
-    from app.python_models.trading_run import open_selection
-
-    selection = open_selection(project, deck, selection_token)
-    if not selection.get("quantRevisionId"):
-        raise TradingBoundaryError("current_trade_handoff_requires_linked_contributions")
-    with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
-        authority = require_evidence_card(cursor, project, deck, card, "trading.execute_selection")
-        if authority["runtime_profile"] != "trading":
-            raise TradingBoundaryError("paper_order_saved_trader_required")
-        source_execution = _execution_reference(execution, authority["runtime_profile"])
-    receipt = submit_portfolio_order(project, deck, card, None, None,
-        "open", selection["quantity"], str(limit_price), selection["attemptId"],
-        side=selection["side"] if selection["assetClass"] == "equity" else None,
-        source_execution=source_execution, current_selection=selection)
-    return {"runId": selection["runId"], "attemptId": selection["attemptId"],
-            "strategyAction": selection["side"].upper(), "brokerOrder": receipt}
-
-
-def _retain_execution(cursor, project, deck, card, selection, source, receipt, settings):
-    from app.python_models.portfolio_policy import normalize_allocation_policy, policy_hash
-    from app.python_models.trading_run import retain_workflow
-
-    retain_workflow(cursor, project, deck, selection)
-    execution_id = _retain_paper_run(cursor, project, deck, card, selection["underlying"], {
-        "entry": receipt, "executedPlan": selection, "executionSource": source,
-        "entryCount": selection.get("count"), "staleDataSeconds": settings["staleDataSeconds"],
-        "policyHash": policy_hash(normalize_allocation_policy(settings.get("allocationPolicy"))),
-    })
-    return {**receipt, "executionId": execution_id, "paperRsiAuthorized": bool(selection.get("workbenchRunId"))}
+        return receipt
 
 
 def _realized_before_fees(entries, closes, review):
@@ -685,6 +590,32 @@ def _realized_before_fees(entries, closes, review):
     return float(round(realized, 2))
 
 
+def buy_and_hold_comparison(entry, exit_order, strategy_return):
+    """Value the original equity lot using the first and final broker fill references."""
+    symbol = entry.get("symbol") or ""
+    if (not _EQUITY.fullmatch(symbol) or exit_order.get("symbol") != symbol
+            or not entry.get("filledAt") or not exit_order.get("filledAt")):
+        return None
+    try:
+        opened = Decimal(str(entry.get("averageFillPrice")))
+        ended = Decimal(str(exit_order.get("averageFillPrice")))
+        quantity = Decimal(str(entry.get("filledQuantity")))
+        if not all(value.is_finite() and value > 0 for value in (opened, ended, quantity)):
+            return None
+    except InvalidOperation:
+        return None
+    hold_return = float(ended / opened - 1)
+    return {"mode": "hypothetical_buy_and_hold", "symbol": symbol, "quantity": float(quantity),
+            "entryOrderId": entry.get("orderId"), "exitReferenceOrderId": exit_order.get("orderId"),
+            "entryAt": entry["filledAt"], "evaluationAt": exit_order["filledAt"],
+            "entryPrice": float(opened), "exitReferencePrice": float(ended),
+            "benchmarkPnlBeforeFeesUsd": float(round((ended - opened) * quantity, 2)),
+            "benchmarkReturnBeforeFees": hold_return, "strategyReturnBeforeFees": strategy_return,
+            "activeReturnDifferenceBeforeFees": strategy_return - hold_return if strategy_return is not None else None,
+            "basis": "Initial filled quantity valued at the final closing order's broker-reported average fill. "
+                     "The benchmark uses only the original lot. Strategy returns use all deployed entry capital."}
+
+
 def _retain_paper_run(cursor, project, deck, card, symbol, result, closed_at=None):
     card_row = require_evidence_card(cursor, project, deck, card, "trading.get_state")
     entry = result["entry"]
@@ -699,53 +630,50 @@ def _retain_paper_run(cursor, project, deck, card, symbol, result, closed_at=Non
     dimensions.update({key: result[key] for key in ("staleDataSeconds", "policyHash") if result.get(key)})
     events = ([{"kind": "broker_settled", **{key: result[key] for key in ("entry", "additions", "closes")}}]
               if closed_at else [{"kind": "broker_order_acknowledged", "action": "open", "order": entry}])
-    if result.get("entryCount"):
-        events.append({"kind": "entry_signal_observed", "reading": result["entryCount"]})
-    settlement = {key: value for key, value in result.items()
-                  if key in {"mode", "status", "lifecycleStatus", "managementStatus", "openQuantity", "closedAt",
-                             "realizedPnlBeforeFeesUsd", "holdingSeconds", "capitalDeployedUsd", "realizedReturnBeforeFees"}}
+    if result.get("entryStrategy"):
+        events.append({"kind": "entry_signal_observed", "reading": result["entryStrategy"]})
+    linked = selection and selection.get("runId") and selection.get("attemptId")
+    broker = (entry["orderId"], entry["submittedAt"], entry["symbol"] or selection["instrument"], entry["side"] or selection["side"],
+              entry["quantity"], entry["limitPrice"]) if linked else (None,) * 6
+    snapshot = {key: value for key, value in result.items() if key not in {"executedPlan", "entry", "additions", "closes"}}
+    if selection and not linked and not closed_at:
+        events[0]["entryTerms"] = selection
     cursor.execute("""INSERT INTO ag_catalog.trading_lifecycle_runs
         (lifecycle_run_id,project_id,deck_id,card_id,card_revision_id,idempotency_key,mode,status,
-         symbols,source_execution,data_provenance,lifecycle_events,snapshot,finished_at,workflow_id,quant_evaluation_id,
-         broker_order_id,broker_submitted_at,broker_instrument,broker_side,broker_quantity,broker_limit_price)
+         symbols,source_execution,data_provenance,lifecycle_events,snapshot,finished_at,
+         workflow_id,quant_evaluation_id,broker_order_id,broker_submitted_at,broker_instrument,
+         broker_side,broker_quantity,broker_limit_price)
         VALUES (%s,%s,%s,%s,%s,%s,'broker_paper',%s,%s::jsonb,%s::jsonb,%s::jsonb,%s::jsonb,%s::jsonb,%s,
                 %s,%s,%s,%s,%s,%s,%s,%s)
-        ON CONFLICT (lifecycle_run_id) DO UPDATE SET status=EXCLUDED.status, finished_at=EXCLUDED.finished_at,
-            snapshot=EXCLUDED.snapshot,
-            lifecycle_events=ag_catalog.trading_lifecycle_runs.lifecycle_events || EXCLUDED.lifecycle_events
-        WHERE ag_catalog.trading_lifecycle_runs.mode='broker_paper'
-          AND ag_catalog.trading_lifecycle_runs.status='running' AND EXCLUDED.status='completed'""",
+        ON CONFLICT (lifecycle_run_id) DO UPDATE SET
+          status=EXCLUDED.status, snapshot=EXCLUDED.snapshot, finished_at=EXCLUDED.finished_at,
+          lifecycle_events=trading_lifecycle_runs.lifecycle_events || EXCLUDED.lifecycle_events
+        WHERE trading_lifecycle_runs.status='running' AND EXCLUDED.status='completed'""",
         (run_id, project, deck, card, card_row["current_revision_id"], entry["clientOrderId"],
-         "completed" if closed_at else "running",
-         json.dumps([symbol]), json.dumps(provenance), json.dumps(dimensions, default=str, allow_nan=False),
-         json.dumps(events, default=str, allow_nan=False),
-         json.dumps(settlement, default=str, allow_nan=False) if closed_at else None, closed_at,
-         *((selection["runId"], selection["attemptId"], entry["orderId"], entry["submittedAt"],
-            entry.get("symbol") or selection["underlying"], entry["side"], entry["quantity"], entry["limitPrice"])
-           if selection else (None,) * 8)))
+         "completed" if closed_at else "running", json.dumps([symbol]), json.dumps(provenance), json.dumps(dimensions),
+         json.dumps(events, default=str), json.dumps(snapshot, default=str) if closed_at else None, closed_at,
+         selection["runId"] if linked else None, selection["attemptId"] if linked else None, *broker))
     return run_id
 
 
 def _record_confirmed_fills(cursor, project, deck, card, key, orders):
     for order in orders:
-        if Decimal(order.filled_qty or 0) <= 0:
+        if not order.filled_qty or Decimal(order.filled_qty) <= 0:
             continue
-        receipt = _receipt(order)
-        identity = str(uuid5(NAMESPACE_URL, json.dumps([
-            receipt["orderId"], receipt["status"], receipt["filledQuantity"], receipt["averageFillPrice"],
-        ], default=str)))
-        event = {"eventId": identity, "kind": "broker_fill_observed", "order": receipt}
-        cursor.execute("""UPDATE ag_catalog.trading_lifecycle_runs SET lifecycle_events=lifecycle_events || %s::jsonb
+        event = {"kind": "broker_fill_observed", "order": _receipt(order)}
+        cursor.execute("""UPDATE ag_catalog.trading_lifecycle_runs
+            SET lifecycle_events=lifecycle_events || %s::jsonb
             WHERE project_id=%s AND deck_id=%s AND card_id=%s AND idempotency_key=%s
-              AND mode='broker_paper' AND status='running' AND NOT lifecycle_events @> %s::jsonb""",
-            (json.dumps([event], default=str, allow_nan=False), project, deck, card, key,
-             json.dumps([{"eventId": identity}])))
+              AND mode='broker_paper' AND status='running' AND NOT EXISTS (
+                SELECT 1 FROM jsonb_array_elements(lifecycle_events) AS e
+                WHERE e->>'kind'='broker_fill_observed' AND e->'order'->>'orderId'=%s
+                  AND (e->'order'->>'filledQuantity')::numeric=%s)""",
+            (json.dumps([event], default=str), project, deck, card, key, str(order.id), Decimal(order.filled_qty)))
 
 
 def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, observer=None, execution_id=None):
     scope = _scope(project, deck, card)
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
-        require_evidence_card(cursor, project, deck, card, "trading.get_state")
         if execution_id:
             booked = _executed_trade(cursor, project, deck, card, execution_id)
             key, selection = booked["idempotency_key"], booked["selection"]
@@ -758,6 +686,7 @@ def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, ob
     api = (observer or _observer()).broker.api
     entries, closes = _booked_orders(api, key)
     entry = entries[0] if entries else None
+
     if entry is None:
         return {"mode": "paper", "status": "not_found", "entry": None, "closes": [], "paperBot": None}
     remaining = _filled_quantity(entries) - _filled_quantity(closes)
@@ -769,19 +698,34 @@ def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, ob
             review = _review_for_plan(project, deck, card, terms)
         if terms.get("paperBotRunId"):
             from app.python_models.workbench_bots import paper_rsi_decision
-            from app.python_models.trading_workbench_runs import read_held_jev
             held = remaining > 0
-            basis, _ = _pyramid_basis(cursor, project, deck, card, key, entries, closes) if held else (None, None)
+            basis = _pyramid_basis(cursor, project, deck, card, key, entries, closes) if held else None
             try:
                 bot_reading = paper_rsi_decision(cursor, project, deck, terms["symbol"],
                                                 terms["paperBotRunId"], held=held, add_basis=basis)
             except (TradingBoundaryError, ValueError) as error:
                 bot_reading = {"action": None, "status": "error", "diagnostic": str(error), "reason": str(error)}
-            rolling_jev = read_held_jev(cursor, project, deck, card, plan_id, revision, bot_reading,
-                                       execution_id=execution_id)
         else:
             bot_reading = None
-            rolling_jev = []
+        forecasts = []
+        if execution_id and selection and selection.get("forecastConfigurations"):
+            from app.python_models.trading_workbench_runs import read_operating_forecasts
+
+            forecasts = read_operating_forecasts(cursor, project, deck, card, execution_id)
+    trade_count = None
+    count_ids = (selection or {}).get('tradeCountConfigurationIds', [])
+    count_forecasts = [item for item in forecasts if item.get('configurationId') in count_ids]
+    if execution_id and selection and selection.get('tradeCount') and count_forecasts:
+        from app.python_models.trade_count import TradeCountConfiguration, TradeTerms, timestamp
+        from app.python_models.trade_count_store import calculate_series
+
+        with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+            trade = TradeTerms.model_validate(selection['tradeCountTerms'])
+            config = TradeCountConfiguration.model_validate(selection['tradeCountConfiguration'])
+            cutoff = max((item['cutoff'] for item in count_forecasts), key=timestamp)
+            trade_count, _ = calculate_series(cursor, project, deck, card, trade, config, cutoff,
+                                             execution_id=execution_id, previous=selection['tradeCount']['count'],
+                                             configuration_ids=count_ids)
     management_status = ("broker_position_mismatch" if remaining < 0 else "open" if remaining > 0
                          else "closed" if _filled_quantity(entries) > 0 else "no_fill")
     if remaining > 0:
@@ -809,20 +753,25 @@ def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, ob
         lifecycle = "FILLED"
     elif remaining > 0:
         lifecycle = "PARTIAL_FILL"
-    elif status in {"canceled", "cancelled", "expired", "replaced", "done_for_day"}:
+    elif status in {"expired", "rejected"}:
+        lifecycle = status.upper()
+    elif status in {"canceled", "cancelled", "replaced", "done_for_day"}:
         lifecycle = "CANCELED"
     else:
-        lifecycle = "ERROR" if status == "rejected" else "PENDING"
+        lifecycle = "PENDING"
     result = {"mode": "paper", "status": status, "lifecycleStatus": lifecycle, "entry": _receipt(entry),
             "additions": [_receipt(row) for row in entries[1:]],
             "closes": [_receipt(row) for row in closes], "openQuantity": float(remaining),
             "managementStatus": management_status,
             "paperBot": bot_reading if management_status != "closed" else None,
-            "rollingJev": rolling_jev,
+            "tradeCount": trade_count,
+            "operationalForecasts": forecasts,
             "nextCloseRequestId": _close_request(key, len(closes)) if can_close else None,
             "nextPyramidRequestId": next_add,
             "realizedPnlBeforeFeesUsd": _realized_before_fees(entries, closes, review),
             "executionId": execution_id,
+            "legacyExitLevels": ({key: selection[key] for key in ("stopPrice", "takeProfitPrice") if key in selection}
+                                 if selection and "exitLevels" not in selection else {}),
             **({"executedPlan": selection} if selection else
                {"planId": plan_id, "revision": revision}),
             "quoteReference": review["reference"] if review else None,
@@ -841,16 +790,23 @@ def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, ob
                 result["capitalDeployedUsd"] = float(deployed)
                 if result["realizedPnlBeforeFeesUsd"] is not None:
                     result["realizedReturnBeforeFees"] = float(Decimal(str(result["realizedPnlBeforeFeesUsd"])) / deployed)
+        if not review:
+            comparison = buy_and_hold_comparison(result["entry"], _receipt(max(settled, key=lambda row: row.filled_at)),
+                                                 result.get("realizedReturnBeforeFees"))
+            if comparison is not None:
+                result["buyAndHold"] = comparison
         with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
             result["closedTradeId"] = _retain_paper_run(cursor, project, deck, card, terms["symbol"],
                                                         result, result["closedAt"])
             connection.commit()
     elif management_status == 'no_fill' and result['status'] in {'canceled', 'cancelled', 'expired', 'rejected'}:
         with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+            event = {"kind": "broker_entry_terminal", "order": result["entry"]}
             cursor.execute("""UPDATE ag_catalog.trading_lifecycle_runs SET status='failed',
-                error_code=%s, finished_at=now() WHERE project_id=%s AND deck_id=%s AND card_id=%s
+                error_code=%s, finished_at=now(), lifecycle_events=lifecycle_events || %s::jsonb
+                WHERE project_id=%s AND deck_id=%s AND card_id=%s
                 AND idempotency_key=%s AND mode='broker_paper' AND status='running'""",
-                (f"entry_{result['status']}_without_fill", project, deck, card, key))
+                (f"entry_{result['status']}_without_fill", json.dumps([event], default=str), project, deck, card, key))
     return result
 
 
@@ -867,7 +823,9 @@ def reconcile_paper_closures(project, deck, card):
     if not paper_order_enabled(project):
         return []
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
-        cursor.execute("""SELECT lifecycle_run_id, workflow_id, data_provenance FROM ag_catalog.trading_lifecycle_runs
+        cursor.execute("""SELECT lifecycle_run_id, workflow_id, data_provenance,
+            lifecycle_events @> '[{"kind":"broker_order_acknowledged","action":"open","entryTerms":{}}]'::jsonb AS has_entry
+            FROM ag_catalog.trading_lifecycle_runs
             WHERE project_id=%s AND deck_id=%s AND card_id=%s AND mode='broker_paper' AND status='running'
             ORDER BY started_at DESC LIMIT 10""", (project, deck, card))
         open_runs = cursor.fetchall()
@@ -876,7 +834,7 @@ def reconcile_paper_closures(project, deck, card):
         data = row['data_provenance']
         try:
             receipt = (read_portfolio_order(project, deck, card, execution_id=str(row['lifecycle_run_id']))
-                       if row['workflow_id'] or data.get('executedPlan') else
+                       if row['workflow_id'] or row.get('has_entry') or data.get('executedPlan') else
                        read_portfolio_order(project, deck, card, data['planId'], data['revision']))
         except (TradingBoundaryError, APIError, OSError):
             continue

@@ -50,6 +50,7 @@ WRITE_TOOLS = frozenset({
     "engraphis_correct",
     "engraphis_retire",
 })
+_WORKER_SOURCE_WRITE_LOCK = threading.Lock()
 
 
 def _registered_tool_catalog():
@@ -286,7 +287,24 @@ def _invoke_tool_sync(project: str, name: str, arguments: dict) -> dict:
     # MCP dispatches synchronous handlers on another worker. Holding SERVICE_LOCK
     # here deadlocks a handler that resolves its source pair through get_service.
     # Engraphis owns storage transactions; get_service locks its own creation.
-    return asyncio.run(_invoke_tool(project, name, arguments))
+    reference = arguments.get("source_reference")
+    if name != "engraphis_add_thinks" or not str(reference or "").startswith("worker_"):
+        return asyncio.run(_invoke_tool(project, name, arguments))
+    # A repeat from the same Hermes completion returns its already written identities.
+    from .thinkgraph_automatic import _worker_source, worker_completion_thinks
+
+    with _WORKER_SOURCE_WRITE_LOCK:
+        service = get_service(project)
+        with SERVICE_LOCK:
+            workspace = service.store.conn.execute("SELECT id FROM workspaces WHERE name=?", (project,)).fetchone()
+            source = _worker_source(service.store, workspace["id"], reference) if workspace else None
+            if source is None:
+                raise ValueError("think_worker_completion_not_found")
+            written = worker_completion_thinks(service.store, workspace["id"], reference)
+        if written or source["settled"]:
+            return {"stored": bool(written), "count": len(written),
+                    "thinks": [{"id": identifier} for identifier in written], "duplicate": True}
+        return asyncio.run(_invoke_tool(project, name, arguments))
 
 
 async def _invoke_tool(project: str, name: str, arguments: dict) -> dict:

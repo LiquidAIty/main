@@ -48,6 +48,7 @@ const DEFAULT_SUBAGENT_MODEL = {
 };
 
 const BUILDER_TOOLS = [
+  'project.retrieve',
   'canvas.inspect',
   'canvas.upsert_wire',
   'card.create',
@@ -75,6 +76,7 @@ const BUILDER_TOOLS = [
 ];
 
 const MAIN_TOOLS = [
+  'project.retrieve',
   'canvas.inspect',
   'engraphis_recall_context',
   'engraphis_get_memory',
@@ -100,6 +102,7 @@ const THINKGRAPH_TOOLS = [
 const KNOWGRAPH_TOOLS = [
   'canvas.inspect',
   'documents.ingest',
+  'documents.import_pdf',
   'documents.search',
   'documents.get_passage',
   'find_recent_sec_filing_signals',

@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Presents shared market and options views, retained paper portfolio and decision evidence, the Trader's selected Markdown journal, and bounded interventions for the selected Trading Card.
+ * Relationship: Presents market and options views, the selected Card's observed paper portfolio, and the Trader's selected Markdown journal.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './tradingui.css';
@@ -8,17 +8,16 @@ import type { AgentCardInstance } from '../types/agentgraph';
 import { applicationFetch } from '../lib/applicationApi';
 import { resolveInstrument } from '../features/trading/instrument';
 import KronosForecastPanel from '../features/trading/KronosForecastPanel';
-import PortfolioAllocationPanel, { OptionsSizingGuide } from '../features/trading/PortfolioAllocationPanel';
+import PortfolioAllocationPanel from '../features/trading/PortfolioAllocationPanel';
 import PortfolioExposureMap from '../features/trading/PortfolioExposureMap';
 import PortfolioRisk from '../features/trading/PortfolioRisk';
 import OptionsWorkbench from '../features/trading/OptionsWorkbench';
 import OptionsIdeas, { type Idea } from '../features/trading/OptionsIdeas';
-import type { CountResult } from '../features/trading/DirectionalCountPanel';
-import PaperOpeningOrder, { PaperExecutionOrder } from '../features/trading/PaperOpeningOrder';
+import { PaperExecutionOrder } from '../features/trading/PaperOpeningOrder';
 import MarkdownJournal from '../features/trading/MarkdownJournal';
 import {
   readTradingConfiguration, reconcileTradingState,
-  type TradeJob, type TradeDecision, type TradingState, type TradingSettings, type TradingConfiguration,
+  type TradeJob, type TradingState, type TradingSettings, type TradingConfiguration,
 } from '../features/trading/tradingState';
 
 const DARK = { bg: '#0a0f1a', panel: '#111827', edge: '#1f2937', ink: '#e5e7eb' };
@@ -103,21 +102,6 @@ function PlanTerms({ job }: { job: TradeJob }) {
   </dl>;
 }
 
-function DecisionEvidence({ decision }: { decision: TradeDecision }) {
-  return <article className="border-t py-2 mt-2" style={{ borderColor: DARK.edge }}>
-    <time style={{ color: MUTED, fontSize: 11 }}>{new Date(decision.createdAt).toLocaleString()}</time>
-    <div><strong>{decision.action}</strong> · {decision.subject}{decision.kind === 'research' ? ' · Research decision' : ''}</div>
-    <p>{decision.rationale}</p>
-    {decision.missingTerms.length > 0 && <p>Unresolved: {decision.missingTerms.join(' · ')}</p>}
-    <details><summary>Evidence and provenance</summary>
-      <p>Reported confidence: {(decision.confidence * 100).toFixed(0)}% · {decision.sourceExecution.profile}</p>
-      <pre className="whitespace-pre-wrap break-all">{JSON.stringify({ evidence: decision.evidence,
-        producerCardId: decision.producerCardId, cardRevisionId: decision.cardRevisionId,
-        execution: decision.sourceExecution }, null, 2)}</pre>
-    </details>
-  </article>;
-}
-
 function EquityChart({ points }: { points: TradingState['portfolio']['equityCurve'] }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -178,20 +162,19 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const [savedIdea, setSavedIdea] = useState<{ scope: string; idea: Idea }>();
   const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [evidenceSymbol, setEvidenceSymbol] = useState('');
-  const [optionCount, setOptionCount] = useState<CountResult | null>(null);
   const [chartOpen, setChartOpen] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
-  const [history, setHistory] = useState(false);
   const [state, setState] = useState<TradingState | null>(null);
   const [stateError, setStateError] = useState(false);
   const [readRevision, setReadRevision] = useState(0);
-  const [paperTicket, setPaperTicket] = useState(false);
   const [executionId, setExecutionId] = useState<string>();
-  const cardId = card?.id || 'card_trading_workbench';
+  const cardId = card?.id ?? portfolioCardId ?? '';
   const portfolioOwner = portfolioCardId || (workspace === 'designer' ? '' : cardId);
   const portfolioScope = projectId + ':' + deckId + ':' + portfolioOwner;
   const optionsSizing = state?.optionsSizing;
+  const savedOptionsTarget = (card?.runtimeOptions?.configuration as { trading?: Partial<TradingSettings> } | undefined)
+    ?.trading?.optionsSizingPercent;
   const settings = readTradingConfiguration(card?.runtimeOptions?.configuration).trading;
   const timeframe = settings.defaultTimeframe;
   const initialChartTimeframe = timeframe === '1Min' || timeframe === '5Min' || timeframe === '15Min' ? '' : timeframe;
@@ -202,7 +185,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const showingChart = view === 'ticker' || (view === 'portfolio' && chartOpen);
   const isOptionsOpen = workspace === 'designer' || (workspace === 'quant' ? quantOptions : view === 'options');
   const query = useMemo(() => {
-    if (!projectId || workspace !== 'trading') return null;
+    if (!projectId || !cardId || workspace !== 'trading') return null;
     const params = new URLSearchParams({ projectId, deckId, cardId, timeframe });
     if (selectedJobId) params.set('selectedJobId', selectedJobId);
     return params.toString();
@@ -212,7 +195,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     setState(current => reconcileTradingState(current, incoming));
     setStateError(false);
   }, [cardId]);
-  useEffect(() => { setState(null); setSelectedJobId(null); setChartOpen(false); setOptionCount(null); }, [projectId, deckId, cardId, forecastCard?.id]);
+  useEffect(() => { setState(null); setSelectedJobId(null); setExecutionId(undefined); setChartOpen(false); }, [projectId, deckId, cardId, forecastCard?.id]);
   useEffect(() => {
     if (!query) return;
     const controller = new AbortController();
@@ -234,7 +217,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     setSymbolDraft(nextSymbol);
     setMarket({ symbol: nextSymbol, timeframe: nextTimeframe });
   };
-  const visibleJobs = jobs.filter(job => ['completed', 'fail_safe'].includes(job.state) === history);
+  const visibleJobs = jobs.filter(job => !['completed', 'fail_safe'].includes(job.state));
   const border = { borderColor: DARK.edge, background: DARK.panel };
   const button: React.CSSProperties = { border: `1px solid ${DARK.edge}`, borderRadius: 8, background: '#0b1220', color: DARK.ink, padding: '6px 10px', cursor: 'pointer' };
   const openJob = (job: TradeJob) => { setSelectedJobId(job.jobId); setView('portfolio'); setChartOpen(true); };
@@ -242,8 +225,6 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const forecastSurface = projectId && forecastCard ? <KronosForecastPanel key={`${projectId}:${deckId}:${forecastCard.id}`}
     projectId={projectId} deckId={deckId} cardId={forecastCard.id} setupCardId={cardId}
     backtestEnabled={workspace === 'quant' && forecastCard.runtimeOptions?.tools?.includes('trading.backtest') === true}
-    paperPosition={workspace==='trading'&&forecastCard.id===cardId&&state?.commands.paperOpeningBuy?.available===true}
-    onCurrentCount={setOptionCount}
     symbol={market.symbol} timeframe={market.timeframe}
     marketPending={symbolDraft.trim().toUpperCase() !== market.symbol}
     restoreMarket={(ticker,frame)=>{setSymbolDraft(ticker);setMarket({symbol:ticker,timeframe:frame as ChartTimeframe});}}
@@ -257,7 +238,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
       </select>
     </form>} /> : <p>Select a Project with an enabled forecast Card.</p>;
   const optionsMarket = `${projectId}:${deckId}:${market.symbol}`;
-  const optionsCard = workspace === 'designer' ? card : forecastCard;
+  const optionsCard = workspace === 'quant' ? forecastCard : card;
   const evidenceIdea = savedIdea?.scope === portfolioScope ? savedIdea.idea : undefined;
   const openEvidenceIdea = (idea: Idea) => {
     const ticker = evidenceSymbol || market.symbol;
@@ -273,9 +254,6 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     role={workspace === 'trading' ? 'trader' : workspace}
     portfolioCardId={portfolioOwner || undefined} portfolioValue={optionsSizing?.equityUsd}
     optionsBuyingPower={optionsSizing?.optionsBuyingPowerUsd}
-    count={workspace !== 'designer' && optionCount?.symbol === market.symbol && optionCount.timeframe === '1Day' &&
-      optionCount.signedCount != null && optionCount.cutoff && optionCount.qualifiedVotes === optionCount.admittedVotes &&
-      optionCount.qualifiedVotes > 0 ? { signedCount: optionCount.signedCount, cutoff: optionCount.cutoff } : undefined}
     symbol={market.symbol} symbolDraft={symbolDraft} onSymbolDraft={setSymbolDraft}
     onLoadSymbol={() => { setSavedIdea(undefined); applyForecastMarket(); }}
     expiry={optionExpiry?.market === optionsMarket ? optionExpiry.expiry : undefined}
@@ -308,7 +286,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
         <button type="button" role="tab" aria-selected={view === 'ticker'} onClick={() => { setView('ticker'); setSelectedJobId(null); }}>Add trade</button>
         <button type="button" role="tab" aria-selected={view === 'portfolio'} onClick={showPortfolio}>Portfolio</button>
         <button type="button" role="tab" aria-selected={view === 'journal'} onClick={() => setView('journal')}>Journal</button>
-        <button type="button" role="tab" aria-selected={view === 'forecast'} onClick={() => setView('forecast')}>Forecast</button>
+        {forecastCard && <button type="button" role="tab" aria-selected={view === 'forecast'} onClick={() => setView('forecast')}>Forecast</button>}
         {optionsSurface && <button type="button" role="tab" aria-selected={view === 'options'}
           onClick={() => setView('options')}>Options</button>}
       </nav>
@@ -317,17 +295,11 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
         {showingChart ? <button type="button" style={button} aria-label={fullscreen ? 'Exit Fullscreen' : 'Fullscreen'} onClick={() => setFullscreen(value => !value)}>&#9974;</button> : null}
       </div>
     </header>
-    {view !== 'forecast' && view !== 'options' && <div className="flex shrink-0 items-center gap-2 border-b px-2 py-1" style={border}>
-      <button type="button" disabled={!state?.commands.paperOpeningBuy?.available}
-        aria-expanded={paperTicket} onClick={()=>setPaperTicket(value=>!value)}
-        style={{ ...button, color: GREEN, opacity: state?.commands.paperOpeningBuy?.available?1:.6, fontSize: 13 }}>Enter trade</button>
-      <button type="button" disabled style={{ ...button, color: RED, opacity: .6, fontSize: 13 }}>Exit trade</button>
+    {view !== 'forecast' && view !== 'options' && (stateError || (showingChart && view === 'portfolio')) && <div className="flex shrink-0 items-center gap-2 border-b px-2 py-1" style={border}>
       {showingChart && view === 'portfolio' ? <button type="button" style={button} onClick={showPortfolio}>Back</button> : null}
       {showingChart && selectedJob ? <span>{selectedJob.symbol}</span> : null}
       {stateError ? <span role="alert" style={{ color: RED, fontSize: 12 }}>Connection unavailable</span> : null}
     </div>}
-    {view!=='forecast'&&view!=='options'&&paperTicket&&projectId&&state?.commands.paperOpeningBuy?.available&&
-      <PaperOpeningOrder scope={{projectId,deckId,cardId}} symbol={market.symbol} onReceipt={()=>setReadRevision(value=>value+1)}/>}
     {view === 'ticker' && (!chartSymbol || !market.timeframe) ? <form className="trading-market-controls" onSubmit={event => { event.preventDefault(); if (symbolDraft.trim()) setMarket(value => ({ ...value, symbol: symbolDraft.trim().toUpperCase() })); }}>
       <label>Ticker<input aria-label="Trading ticker" required maxLength={32} value={symbolDraft} onChange={event => setSymbolDraft(event.target.value.toUpperCase())} /></label>
       <button type="submit">Load ticker</button>
@@ -344,18 +316,14 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
         </div>}
         {!showingChart && view === 'portfolio' ? <div className="grid gap-3 p-3" data-testid="trading-portfolio">
           <div className="portfolio-overview">
-            {state?.allocation && <PortfolioAllocationPanel overview allocation={state.allocation} positions={state.positions}
-              onSave={onSaveConfiguration ? policy => onSaveConfiguration({
-                schemaVersion: 'trading.card.v1', trading: { ...settings, allocationPolicy: policy },
-              }) : undefined} />}
-            {state && !state.allocation && <dl aria-label="Broker capital" className="trading-plan-terms">
+            <PortfolioExposureMap positions={state?.connection.status === 'available' ? state.positions : undefined}
+              orders={state?.workingOrders} />
+            {state && <dl aria-label="Broker capital" className="portfolio-capital">
               {([['Equity', state.portfolio.portfolioValueUsd], ['Cash balance', state.portfolio.cashUsd],
-                ['Buying power', state.portfolio.buyingPowerUsd]] as const).map(([label, value]) =>
-                <div key={label}><dt>{label}</dt><dd>{money(value)}</dd></div>)}
+                ['Buying power', state.portfolio.buyingPowerUsd], ['Pending entries', state.allocation?.reservedCapitalUsd]] as const)
+                .filter(([, value]) => value != null).map(([label, value]) =>
+                  <div key={label}><dt>{label}</dt><dd>{money(value)}</dd></div>)}
             </dl>}
-            <PortfolioExposureMap key={'exposure:'+portfolioScope} positions={state?.connection.status === 'available' ? state.positions : undefined}
-              orders={state?.workingOrders}
-              cash={state?.portfolio.cashUsd} observedAt={state?.connection.fetchedAt} />
           </div>
           <section aria-label="Broker positions and orders">
             <h3>Broker positions</h3>
@@ -363,7 +331,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
               {position.symbol} · {position.side} {position.quantity} · {money(position.marketValueUsd)} market value
               {state.managedExecutions?.find(item => item.executionId && item.symbols.includes(position.symbol))?.executionId &&
                 <button type="button" style={button} onClick={() => setExecutionId(state.managedExecutions?.find(
-                  item => item.executionId && item.symbols.includes(position.symbol))?.executionId)}>Manage {position.symbol}</button>}
+                  item => item.executionId && item.symbols.includes(position.symbol))?.executionId)}>Read {position.symbol} position</button>}
             </div>) : <p className="options-status">{state?.connection.status === 'available' ? 'No open positions.' : 'Broker positions unavailable.'}</p>}
             <h3>Working orders</h3>
             {state?.workingOrders?.length ? state.workingOrders.map(order => <div key={order.orderId}>
@@ -373,14 +341,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
           </section>
           {projectId && executionId && <PaperExecutionOrder key={executionId}
             scope={{ projectId, deckId, cardId: portfolioOwner }} executionId={executionId}
-            onReceipt={() => setReadRevision(value => value + 1)} onDismiss={() => setExecutionId(undefined)} />}
-          {optionsSizing && <OptionsSizingGuide guidance={optionsSizing} onSave={onSaveConfiguration ? optionsSizingPercent => {
-            onSaveConfiguration({ schemaVersion: 'trading.card.v1', trading: { ...settings, optionsSizingPercent } });
-          } : undefined} />}
-          <div className="flex gap-2">
-            <button type="button" style={button} aria-pressed={!history} onClick={() => setHistory(false)}>Open</button>
-            <button type="button" style={button} aria-pressed={history} onClick={() => setHistory(true)}>Closed</button>
-          </div>
+            onDismiss={() => setExecutionId(undefined)} />}
           <div aria-label="Trades" data-testid="active-trade-job-grid" className="trading-chart-grid">
             {visibleJobs.map(job => <article key={job.jobId} className="rounded-lg border overflow-hidden" style={border}>
               <button type="button" data-testid={'trade-job-' + job.jobId} className="w-full text-left" style={button} onClick={() => openJob(job)}>
@@ -402,23 +363,8 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
             ] as const).filter(([, value]) => value != null).map(([label, value]) => <div key={label} className="rounded-xl border p-3" style={border}><span style={{ color: MUTED }}>{label}</span><div>{money(value)}</div></div>)}
           </div>
           {state?.portfolio.equityCurve.length ? <div className="rounded-xl border p-3" style={border}><span>Equity</span><EquityChart points={state.portfolio.equityCurve} /></div> : null}
-          {card ? <dl className="trading-plan-terms">
-            <div><dt>Budget</dt><dd>{money(settings.paperBudgetUsd)}</dd></div>
-            <div><dt>Risk/reward</dt><dd>{settings.minimumRiskReward}</dd></div>
-          </dl> : null}
-          {history && !!state?.researchDecisions.length && <details><summary>Archived research decisions</summary>
-            {state.researchDecisions.map(decision => <DecisionEvidence key={decision.decisionId} decision={decision} />)}
-          </details>}
-          {!!visibleJobs.length && <details><summary>{history ? 'Closed trade evidence' : 'Open trade evidence'}</summary>{visibleJobs.map(job => <article key={job.jobId} className="trading-plan">
-            <button type="button" style={button} onClick={() => openJob(job)}>{job.symbol}</button>
-            <PlanTerms job={job} />
-            {job.decisions.map(decision => <DecisionEvidence key={decision.decisionId} decision={decision} />)}
-            {job.events.filter(event => event.kind !== 'decision').map(event => <div key={event.eventId} className="border-t py-2 mt-2" style={{ borderColor: DARK.edge }}>
-              <time style={{ color: MUTED, fontSize: 11 }}>{event.createdAt ? new Date(event.createdAt).toLocaleString() : ''}</time>
-              <div>{event.action}</div><p>{event.summary}</p>
-            </div>)}
-            {job.fills.map(fill => <div key={fill.fillId} className="py-2">{fill.side} {fill.quantity} @ {money(fill.price)}</div>)}
-          </article>)}</details>}
+          <PortfolioAllocationPanel allocation={state?.allocation}
+            sizing={typeof savedOptionsTarget === 'number' ? optionsSizing : undefined} />
         </div> : view === 'journal' ? card?.runtime.kind === 'hermes' ? <>
         <MarkdownJournal
           key={`${projectId}:${deckId}:${card.id}:${card.runtime.profile}`}

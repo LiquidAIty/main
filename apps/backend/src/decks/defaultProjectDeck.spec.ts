@@ -43,15 +43,15 @@ const EXPECTED_PROMPT_CONTRACTS = [
     asset: 'magnetic.md',
     templateId: 'prompt_magentic',
     cardId: 'card_magentic',
-    bytes: 3199,
-    sha256: '1d77a72f7622a071d20885a038fb32794a23eebae42a6ae33c7ec401133c9693',
+    bytes: 3319,
+    sha256: 'a58a2ff0eed5c44bb311f239ea99d79a16f87e0bc39926c7b21e5f9af6a21e63',
   },
   {
     asset: 'main.md',
     templateId: 'prompt_main_chat',
     cardId: 'card_main_chat',
-    bytes: 9607,
-    sha256: '87566b0909161457d085d126922109e1ee258541b80258dd55176a45e141e50d',
+    bytes: 10030,
+    sha256: '881758fa8a6d2e4b09f7e18294f4b0a190a6e00de9e47e09a61665a240665b06',
   },
   {
     asset: 'builder.md',
@@ -64,8 +64,8 @@ const EXPECTED_PROMPT_CONTRACTS = [
     asset: 'thinkgraph.md',
     templateId: 'prompt_thinkgraph',
     cardId: 'card_thinkgraph',
-    bytes: 7238,
-    sha256: '5c589386f60fa4c6d88c46a3aa12cc7a406700599796b1f2e9069ba2fe518fcb',
+    bytes: 7635,
+    sha256: '603c519617a2bad4ff02dc14762966f73b84043895f3dc8e132560cbde3095b3',
   },
   {
     asset: 'team.md',
@@ -78,8 +78,8 @@ const EXPECTED_PROMPT_CONTRACTS = [
     asset: 'knowgraph.md',
     templateId: 'prompt_knowgraph',
     cardId: 'card_knowgraph',
-    bytes: 14742,
-    sha256: 'a0e865e1eec6b1c5f8f636dbb99c5dfb89798ba2863afbbf63148ac3fe486306',
+    bytes: 14750,
+    sha256: '4bd5599f26de7b1a411940e95463bfee6bd17661b671ae0d190d6e50635702c6',
   },
 ] as const;
 
@@ -153,10 +153,14 @@ describe('backend-owned default Project deck', () => {
 
   it('keeps the exact saved role configuration on its owning Cards', () => {
     const byId = new Map(DEFAULT_PROJECT_DECK.nodes.map((card) => [card.id, card]));
+    for (const card of byId.values()) {
+      expect((card.runtimeOptions?.tools ?? []).includes('documents.import_pdf')).toBe(card.id === 'card_knowgraph');
+    }
     expect(byId.get('card_main_chat')?.runtimeOptions).toMatchObject({
       subagentType: 'none',
       modelKey: 'gpt-5.6-sol',
       tools: [
+        'project.retrieve',
         'canvas.inspect',
         'engraphis_recall_context',
         'engraphis_get_memory',
@@ -200,6 +204,7 @@ describe('backend-owned default Project deck', () => {
       modelKey: 'gpt-5.6-sol',
       skills: ['builder', 'codebase-inspection'],
       tools: [
+        'project.retrieve',
         'canvas.inspect',
         'canvas.upsert_wire',
         'card.create',
@@ -253,7 +258,7 @@ describe('backend-owned default Project deck', () => {
       'Each tool item has entity_name and a concise, self-contained content paragraph',
     );
     expect(byId.get('card_thinkgraph')?.prompt).toContain(
-      'For automatic intake, recover and steelman only the completed User/Main pair',
+      'For automatic intake, recover only the supplied completed User/Main pair or exact worker evidence',
     );
     expect(byId.get('card_thinkgraph')?.prompt).not.toContain(
       'use the most Relevant Think first',

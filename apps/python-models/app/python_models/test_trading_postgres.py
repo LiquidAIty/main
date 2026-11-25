@@ -281,7 +281,7 @@ def test_schema_has_no_obsolete_trading_run_ids(database):
 def test_manual_workbench_run_retains_partial_results_and_scopes_card_readback(scope, monkeypatch):
     from app.python_models import trading_evidence, trading_workbench_runs
     from app.python_models import postgres
-    from app.trading_routes import CountPreviewRequest, workbench_count_preview, workbench_run_get
+    from app.trading_routes import workbench_run_get
     from fastapi import HTTPException
     project,deck,reader = (scope[0][key] for key in ('project_id','deck_id','card_id'))
     producer = 'quant'
@@ -289,7 +289,7 @@ def test_manual_workbench_run_retains_partial_results_and_scopes_card_readback(s
     with psycopg.connect(**scope[1],autocommit=True) as owner:
         owner.execute('INSERT INTO ag_catalog.agent_cards VALUES (%s,%s,%s,%s)',(project,deck,producer,revision))
         owner.execute("INSERT INTO ag_catalog.agent_card_revisions VALUES (%s,'hermes','delegate','quant-analyst','{}',true)",(revision,))
-        for identity in ('forecast_market_bars','trading.backtest','trading.read_evidence'):
+        for identity in ('trading.forecast_volatility','trading.backtest','trading.read_evidence'):
             owner.execute("INSERT INTO ag_catalog.card_capability_grants VALUES (%s,'tool',%s)",(revision,identity))
         owner.execute("INSERT INTO ag_catalog.card_capability_grants VALUES (%s,'tool','trading.read_evidence')",(scope[2],))
         owner.execute("""INSERT INTO ag_catalog.trading_forecasts
@@ -324,8 +324,6 @@ def test_manual_workbench_run_retains_partial_results_and_scopes_card_readback(s
     assert workbench_run_get(run_id, project, deck, producer)['producerCardId'] == producer
     with pytest.raises(HTTPException, match='workbench_run_not_found'):
         workbench_run_get(run_id, project, deck, reader)
-    with pytest.raises(HTTPException, match='workbench_run_not_found'):
-        workbench_count_preview(run_id, CountPreviewRequest(projectId=project, deckId=deck, cardId=reader, setup={}))
     with scope[3]() as connection, connection.cursor(row_factory=psycopg.rows.dict_row) as cursor:
         native=trading_workbench_runs.read_run(cursor,project,deck,run_id,native=True)
         assert next(slot['result']['native']['value'] for slot in native['slots'] if 'result' in slot)==42
@@ -345,7 +343,8 @@ def test_analyst_screener_lists_only_its_own_saved_books(scope, monkeypatch):
             revision = str(uuid4())
             owner.execute('INSERT INTO ag_catalog.agent_cards VALUES (%s,%s,%s,%s)', (project, deck, card, revision))
             owner.execute("INSERT INTO ag_catalog.agent_card_revisions VALUES (%s,'hermes','delegate','signal-analyst','{}',true)", (revision,))
-            owner.execute("INSERT INTO ag_catalog.card_capability_grants VALUES (%s,'tool','forecast_market_bars')", (revision,))
+            owner.execute("INSERT INTO ag_catalog.card_capability_grants VALUES (%s,'tool',%s)",
+                          (revision, forecasts.STOCK_PICKER_GRANT if card == 'analyst-one' else 'trading.forecast_return'))
             payload = {'forecastId': book_id, 'kind': forecasts.ANALYST_SCREEN, 'benchmark': 'SPY',
                        'cutoff': '2026-11-20T21:00:00Z', 'shortlist': ['RKLB'], 'candidates': [{'symbol': 'RKLB'}]}
             forecasts._insert_forecast(owner.cursor(), project, deck, card, payload, revision)
@@ -356,5 +355,7 @@ def test_analyst_screener_lists_only_its_own_saved_books(scope, monkeypatch):
     assert saved['candidateBookId'] == book_ids[0] and saved['candidates'] == [{'symbol': 'RKLB'}]
     with pytest.raises(TradingBoundaryError, match='trading_forecast_not_found'):
         forecasts.read_forecasts(project, deck, 'analyst-one', book_ids[1], kind=forecasts.ANALYST_SCREEN)
+    with pytest.raises(TradingBoundaryError, match='trading_analyst_screener_card_required'):
+        forecasts.read_forecasts(project, deck, 'analyst-two', kind=forecasts.ANALYST_SCREEN)
     with pytest.raises(TradingBoundaryError, match='trading_analyst_screener_card_required'):
         forecasts.read_forecasts(project, deck, trader, kind=forecasts.ANALYST_SCREEN)

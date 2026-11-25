@@ -2,6 +2,7 @@
 # Entity: Document Retrieval
 # Relationship: Proves saved grants and injected Project/Hermes identity reach document operations, while forged scope and missing execution references do not reach storage.
 import asyncio
+import json
 from unittest.mock import AsyncMock
 
 import pytest
@@ -47,6 +48,34 @@ def test_ingest_retains_actual_execution_and_author_without_granting_know_writes
     assert "graphiti.add_know" not in scope[0]["grantedTools"]
 
 
+def test_pdf_import_reuses_scoped_upload_with_authenticated_provenance(scope, monkeypatch):
+    scope[0]["grantedTools"].append("documents.import_pdf")
+    monkeypatch.setattr(mcp_auth, "internal_mcp_principal", lambda: {"kind": "card-runtime", "profile": "knowgraph"})
+    download = AsyncMock(return_value=b"%PDF-1.4")
+    monkeypatch.setattr(operations, "_download_public_pdf", download)
+    execution = {"profile": "knowgraph", "sessionId": "session", "turnId": "turn", "toolCallId": "call"}
+    source = "https://example.test/report.pdf"
+    result = call("documents.import_pdf", {"documentId": "filing", "sourceName": "report.pdf",
+        "sourceUrl": source, "publicationDate": "2026-11-06"}, {"hermes.execution": execution})
+    assert result["isError"] is False
+    download.assert_awaited_once_with(source)
+    path, form = scope[1].await_args.args
+    assert path == "/ingest"
+    assert form["project_id"] == "project-a"
+    assert form["publication_date"] == "2026-11-06"
+    assert form["source_url"] == source
+    assert json.loads(form["source_execution"]) == {"card_id": "research-card", "deck_id": "deck-a",
+        "runtime": "hermes", **execution}
+    assert scope[1].await_args.kwargs == {"pdf": ("report.pdf", b"%PDF-1.4", "application/pdf")}
+
+
+@pytest.mark.parametrize("url", ["http://example.test/source.pdf", "https://127.0.0.1/source.pdf",
+                                "https://[::ffff:127.0.0.1]/source.pdf", "https://example.test:444/source.pdf"])
+def test_pdf_download_requires_public_https(url):
+    with pytest.raises(operations.ApplicationToolError, match="document_pdf_public_https_required"):
+        asyncio.run(operations._download_public_pdf(url))
+
+
 @pytest.mark.parametrize("forged", [{"projectId": "other"}, {"_callerCardId": "builder"},
                                      {"_sourceExecution": {}}, {"source_execution": {"profile": "main"}}])
 def test_caller_cannot_override_document_scope(scope, forged):
@@ -72,5 +101,6 @@ def test_import_without_native_execution_reference_cannot_publish(scope):
 
 def test_document_import_has_a_bounded_embedding_budget_without_relaxing_reads():
     assert mcp_request_dispatch.mcp_tool_timeout_seconds("documents.ingest") == 270.0
+    assert mcp_request_dispatch.mcp_tool_timeout_seconds("documents.import_pdf") == 270.0
     assert mcp_request_dispatch.mcp_tool_timeout_seconds("documents.search") == 30.0
     assert mcp_request_dispatch.mcp_tool_timeout_seconds("documents.get_passage") == 30.0

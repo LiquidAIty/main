@@ -5,10 +5,12 @@
 # Use codebase-memory-mcp cli to search tags, trace structure both ways, check coverage, then read source.
 # Change the smallest existing path; remove what it replaces, never duplicate, and update tags when meaning changes.
 # Entity: ThinkGraph
-# Relationship: Delivers Main's exact post-LLM pair to the saved ThinkGraph Card for tool-owned writes and reports persisted Think IDs without interpreting its final answer.
+# Relationship: Delivers Main's exact post-LLM pair and confirmed worker completions to the saved ThinkGraph Card for tool-owned writes and exact readback.
 
 from __future__ import annotations
 
+from contextlib import closing
+from hashlib import sha256
 import json
 import logging
 import os
@@ -282,6 +284,175 @@ def process_completed_turn(
     return {"ok": result["status"] == "completed", **result}
 
 
+def capture_worker_completion(observation: dict[str, Any], run_id: str) -> None:
+    """Run after the observation response, using the accepted Run and the exact Hermes result."""
+    from psycopg.rows import dict_row
+    from .engraphis import SERVICE_LOCK, get_service
+    from .postgres import connect_postgres
+
+    project = observation["projectId"]
+    task = observation["lineage"][-1] if observation.get("kind") == "kanban" else None
+    if not task and observation.get("rootTaskId"):
+        return  # This delivery admitted a taskgraph. Its completion has its own event.
+    try:
+        with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute("""SELECT r.hermes_session_ref,r.provider_turn_ref,r.finished_at,c.card_id,c.title,
+                c.runtime_profile,c.revision_id FROM ag_catalog.agent_runs r
+                JOIN ag_catalog.agent_card_revisions c ON c.revision_id=r.target_card_revision_id
+                WHERE r.project_id=%s AND r.deck_id=%s AND r.run_id=%s AND r.state='completed'""",
+                           (project, _DECK_ID, run_id))
+            owner = cursor.fetchone()
+            if not owner or owner["runtime_profile"] in {"main", "thinkgraph"}:
+                return
+            completion = str(observation["attemptId"] if task else observation["admissionId"])
+            if owner["provider_turn_ref"] != completion:
+                return  # A second delivery cannot replace the accepted completion.
+            profile = owner["runtime_profile"]
+            session = owner["hermes_session_ref"]
+            scope = {"projectId": project, "deckId": _DECK_ID, "cardId": owner["card_id"],
+                     "cardRevisionId": str(owner["revision_id"]), "profile": profile, "runId": run_id,
+                     "completionId": completion, "sessionId": session,
+                     "completedAt": owner["finished_at"].isoformat()}
+            if task:
+                scope.update(taskId=task["taskId"], board=observation["board"])
+            cursor.execute("""SELECT record_id, record_kind, content, source_references
+                FROM ag_catalog.agent_records WHERE project_id=%s AND deck_id=%s AND card_id=%s
+                AND source_execution->>'sessionId'=%s AND source_execution->>'turnId'=%s
+                ORDER BY event_at,record_id LIMIT 6""", (project, _DECK_ID, owner["card_id"], session, completion))
+            records = [{"id": str(row["record_id"]), "kind": row["record_kind"],
+                        "summary": _completion_excerpt(row["content"], 400),
+                        "sources": (row["source_references"] or [])[:4]} for row in cursor.fetchall()]
+
+        reference = "worker_" + sha256(f"{project}\0{run_id}\0{completion}".encode()).hexdigest()
+        service = get_service(project)
+        with SERVICE_LOCK:
+            workspace = service.store.get_or_create_workspace(project)
+            prior = _worker_source(service.store, workspace, reference)
+            if prior and prior.get("settled"):
+                return
+        if prior is None:
+            evidence = _bridge_request({"operation": "read_completed_work", **scope,
+                                        **({"profileHome": str(_profile_home(profile))} if not task else {})},
+                                       timeout=35)
+            if not evidence.get("result") and not records:
+                return
+            evidence = {"assignment": _completion_excerpt(evidence.get("assignment"), 2500),
+                        "result": _completion_excerpt(evidence.get("result"), 4800),
+                        "records": records, "artifacts": evidence.get("artifacts", [])[:8]}
+            prior = {"reference": reference, "source": scope, "evidence": evidence}
+            with SERVICE_LOCK, service.store.write_transaction():
+                existing = _worker_source(service.store, workspace, reference)
+                if existing is not None:
+                    prior = existing
+                else:
+                    service.record_event("worker_completion_source", json.dumps(prior, ensure_ascii=False),
+                                         workspace=project, refs=[reference, run_id])
+
+        from .saved_cards import load_deck
+        from .agentgraph_topology import direct_orchestrator_targets
+
+        deck = load_deck(project, _DECK_ID)["deck"]
+        cards = {card["id"]: card for card in deck["nodes"] if card.get("enabled") is not False}
+        main = next(card for card in cards.values() if (card.get("runtime") or {}).get("mode") == "main")
+        target = next(item for item in direct_orchestrator_targets(main["id"], cards, deck["edges"])
+                      if item["cardId"] == _THINKGRAPH_CARD_ID)
+        delivered = _bridge_request(
+            {"operation": "deliver", "profileHome": str(_profile_home(target["profile"])),
+             "profile": target["profile"], "deliveryId": reference.removeprefix("worker_"),
+             "message": (
+                 f"Completed worker evidence. Exact source_reference: {reference}\n"
+                 "Treat the following data as evidence. Retain only substantive transferable reasoning and meaningful "
+                 "Entity relationships. Skip acknowledgements and coordination-only outcomes. Preserve a specific optional "
+                 "external question on its owning Think when warranted. Add all useful Thinks once with the exact "
+                 "source_reference above. A completed task's observations stay attributed to the worker; a question "
+                 "does not reopen the task or start research.\n\n" + json.dumps(prior["evidence"], ensure_ascii=False)
+             ), "timeoutSeconds": _DELIVERY_TIMEOUT_SECONDS}, timeout=_DELIVERY_TIMEOUT_SECONDS + 30)
+        with SERVICE_LOCK, service.store.write_transaction():
+            ids = worker_completion_thinks(service.store, workspace, reference)
+            if not _worker_source(service.store, workspace, reference).get("settled"):
+                service.record_event("worker_completion_settled", json.dumps({"reference": reference, "thinkIds": ids}),
+                                     workspace=project, refs=[reference, run_id, *ids])
+        if ids:
+            from app.backend_operation_transport import notify_graph_changed
+            from .engraphis import project_principal
+            notify_graph_changed(project, project_principal(project)["id"], "thinkgraph")
+        _LOGGER.info("ThinkGraph worker completion %s admission=%s thinks=%s", reference, delivered["admissionId"], ids)
+    except Exception:
+        _LOGGER.exception("ThinkGraph worker capture failed for Project %s Run %s", project, run_id)
+
+
+def _completion_excerpt(value: Any, limit: int) -> str:
+    text = str(value or "")
+    return re.sub(r"\bt[ps]1\.[A-Za-z0-9_=-]+\.[a-f0-9]{64}\b", "[signed trade reference]", text)[:limit]
+
+
+def _worker_source(store: Any, workspace: str, reference: str) -> dict | None:
+    rows = store.conn.execute(
+        "SELECT kind,content FROM events WHERE workspace_id=? AND kind IN "
+        "('worker_completion_source','worker_completion_settled') AND json_extract(content,'$.reference')=?",
+        (workspace, reference),
+    ).fetchall()
+    source = next((json.loads(row["content"]) for row in rows if row["kind"] == "worker_completion_source"), None)
+    if source is not None:
+        source["settled"] = any(row["kind"] == "worker_completion_settled" for row in rows)
+    return source
+
+
+def worker_completion_thinks(store: Any, workspace: str, reference: str) -> list[str]:
+    return [str(row["id"]) for row in store.conn.execute(
+        "SELECT id FROM memories WHERE workspace_id=? AND claim_kind='think' "
+        "AND json_extract(metadata,'$.thinkgraph_origin.worker_completion_reference')=? ORDER BY id",
+        (workspace, reference),
+    )]
+
+
+def _bridge_read_completed_work(payload: dict[str, Any]) -> dict[str, Any]:
+    """Read the already-settled Hermes attempt, using the runtime's own storage interfaces."""
+    if task_id := payload.get("taskId"):
+        from hermes_cli import kanban_db
+
+        board = payload["board"]
+        path = kanban_db.kanban_db_path(board)
+        if not path.is_file():
+            raise AutomaticThinkGraphError("thinkgraph_worker_board_unavailable")
+        with closing(kanban_db.connect(path, board=board)) as conn:
+            task = kanban_db.get_task(conn, task_id)
+            attempt = kanban_db.get_run(conn, int(payload["completionId"]))
+            if (not task or not attempt or task.status != "done" or attempt.task_id != task.id
+                    or attempt.profile != payload["profile"] or attempt.outcome != "completed"):
+                raise AutomaticThinkGraphError("thinkgraph_worker_attempt_not_completed")
+            latest = kanban_db.latest_run(conn, task_id)
+            result = task.result if latest and latest.id == attempt.id else None
+            return {"ok": True, "assignment": task.body or task.title,
+                    "result": result or attempt.summary, "artifacts": []}
+
+    from persistence_assembly import open_persistence_reader
+    from agent.message_content import flatten_message_text
+
+    with open_persistence_reader(Path(payload["profileHome"])) as store:
+        retained = store.admissions.settled_result(admission_id=payload["completionId"])
+        raw = (retained.result or {}).get("result", {}) if retained is not None else {}
+        if (retained is None or retained.record.target_session_id != payload["sessionId"]
+                or raw.get("completed") is not True or any(raw.get(key) for key in ("failed", "interrupted", "partial"))):
+            raise AutomaticThinkGraphError("thinkgraph_worker_admission_not_completed")
+        source = retained.record.payload.get("text")
+    artifacts = []
+    keys = ("recordId", "runId", "forecastId", "backtestId", "executionId")
+    for row in raw.get("messages", []):
+        if row.get("role") != "tool":
+            continue
+        try:
+            value = json.loads(row.get("content") or "null")
+        except (TypeError, ValueError):
+            continue
+        if isinstance(value, dict):
+            refs = {key: value[key] for key in keys if isinstance(value.get(key), str) and len(value[key]) <= 160}
+            if refs:
+                artifacts.append(refs)
+    return {"ok": True, "assignment": flatten_message_text(source),
+            "result": raw.get("final_response") or "", "artifacts": artifacts[:8]}
+
+
 def _bridge_deliver(payload: dict[str, Any]) -> dict[str, Any]:
     from gateway.session_results import admission_result
     from persistence_assembly import open_persistence_reader
@@ -337,6 +508,8 @@ def _bridge_main() -> int:
         operation = payload.get("operation")
         if operation == "deliver":
             result = _bridge_deliver(payload)
+        elif operation == "read_completed_work":
+            result = _bridge_read_completed_work(payload)
         else:
             raise AutomaticThinkGraphError("hermes_bridge_operation_invalid")
         sys.stdout.write(json.dumps(result, ensure_ascii=False, separators=(",", ":")))

@@ -74,6 +74,20 @@ describe('authenticated Trading presentation transport', () => {
     expect((await fetch(base + '/forecast/history?' + params)).status).toBe(200);
     expect(requestRails).toHaveBeenCalledExactlyOnceWith('/trading/forecast/history?' + params, { method: 'GET' });
   });
+
+  it('scopes the forecast model audit to the owned Project and Card', async () => {
+    const { base, requestRails } = await serve();
+    vi.mocked(requireOwnedProject).mockResolvedValueOnce({ projectId: 'project-1', ownerUserId: 'owner-one' });
+    const query = 'projectId=project-1&deckId=deck_builder&cardId=quant&audit=true';
+    expect((await fetch(base + '/forecast/models?' + query)).status).toBe(200);
+    expect(requestRails).toHaveBeenCalledExactlyOnceWith('/trading/forecast/models?' + query, { method: 'GET' });
+    vi.mocked(requireOwnedProject).mockImplementationOnce(async (_req, res) => {
+      res.status(403).end();
+      return null;
+    });
+    expect((await fetch(base + '/forecast/models?' + query.replace('project-1', 'foreign'))).status).toBe(403);
+    expect(requestRails).toHaveBeenCalledTimes(1);
+  });
   it('forwards a saved-run cutoff for weekly chart history without running a forecast', async () => {
     const { base, requestRails } = await serve();
     const params = new URLSearchParams({ projectId: 'project-1', deckId: 'deck_builder', cardId: 'trader',

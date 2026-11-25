@@ -3,7 +3,7 @@
  * Entity: Trading
  * Relationship: Verifies the Portfolio map distinguishes broker-held value, unfilled entry commitments, and unpriced or closing orders.
  */
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import PortfolioExposureMap from './PortfolioExposureMap';
 import type { PaperOrder, PaperPosition } from './tradingState';
@@ -21,29 +21,21 @@ const held: PaperPosition = {
   marketValueUsd: 1040, costBasisUsd: 1020, unrealizedPnlUsd: 20, strategy: null,
 };
 
-it('opens on priced pending entries when the account has no positions', () => {
+it('shows priced pending entries without controls when there are no held positions', () => {
   render(<PortfolioExposureMap positions={[]} orders={[
     order,
     { ...order, orderId: 'exit-id', symbol: 'RDW', positionIntent: 'sell_to_close', pendingEntryValueUsd: null },
     { ...order, orderId: 'unpriced-id', symbol: 'SPCX', pendingEntryValueUsd: null },
   ]} />);
-  fireEvent.click(screen.getByText('Exposure map'));
-  expect(screen.getByRole('button', { name: 'Pending entries' }).getAttribute('aria-pressed')).toBe('true');
-  fireEvent.click(screen.getByRole('button', { name: /PL · \$4,972\.26/ }));
-  const detail = within(screen.getByLabelText('Selected exposure'));
-  expect(detail.getByText('accepted')).toBeTruthy();
-  expect(detail.getByText('474')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: /RDW/ })).toBeNull();
-  expect(screen.getByText('Some orders lack verified entry pricing or terms.')).toBeTruthy();
+  expect(screen.getByRole('img', { name: 'PL · Pending · $4,972.26' })).toBeTruthy();
+  expect(screen.queryByRole('img', { name: /RDW|SPCX/ })).toBeNull();
+  expect(screen.queryByRole('button')).toBeNull();
+  expect(screen.getByText('Some exposures have no observed value.')).toBeTruthy();
 });
 
-it('keeps held value and cost basis separate from unfilled entry commitments', () => {
+it('puts held market value and pending commitment on the same map', () => {
   render(<PortfolioExposureMap positions={[held]} orders={[order]} />);
-  fireEvent.click(screen.getByText('Exposure map'));
-  expect(screen.getByText('$1,040.00 · gross market value')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: /SPY · \$1,040\.00/ }));
-  expect(screen.getByText('$1,020.00')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Pending entries' }));
-  expect(screen.queryByText('$1,020.00')).toBeNull();
-  expect(screen.getByText('$4,972.26 · unfilled at entry limits')).toBeTruthy();
+  const map = within(screen.getByRole('group', { name: 'Held value and pending entries' }));
+  expect(map.getByRole('img', { name: 'SPY · Held · $1,040.00' })).toBeTruthy();
+  expect(map.getByRole('img', { name: 'PL · Pending · $4,972.26' })).toBeTruthy();
 });

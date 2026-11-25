@@ -10,6 +10,7 @@ import pytest
 from mcp.types import CallToolRequestParams
 
 from app import mcp_auth, mcp_catalog_runtime, mcp_host
+from app.application_tool_error import ApplicationToolError
 from app.python_models import agentgraph_records as records
 
 
@@ -41,6 +42,20 @@ def test_actual_native_execution_is_preserved_when_present(context):
     execution = {'profile': 'research', 'sessionId': 'actual-session', 'turnId': 'actual-turn', 'toolCallId': 'actual-call'}
     assert call(metadata={'hermes.execution': execution})['isError'] is False
     assert context[1].call_args.kwargs['execution'] == {'runtime': 'hermes', **execution}
+
+
+def test_worker_handoffs_require_attributed_execution_and_exact_source():
+    execution = {'runtime': 'hermes', 'profile': 'research', 'sessionId': 's', 'turnId': 't', 'toolCallId': 'c'}
+    request = {'taskId': 't_example', 'capability': 'FX data', 'reason': 'Price a pair', 'attemptedTools': ['quote'],
+               'observedError': 'Unsupported broker asset', 'impact': 'No FX quote', 'status': 'open'}
+    records._validate_worker_handoff('capability_request', request, [], execution)
+    with pytest.raises(ApplicationToolError, match='execution_required'):
+        records._validate_worker_handoff('capability_request', request, [], None)
+    url = 'https://example.org/report'
+    finding = {'entity': 'Example', 'sourceUrl': url, 'evidence': 'The exact published passage.'}
+    records._validate_worker_handoff('knowgraph_finding', finding, [url], execution)
+    with pytest.raises(ApplicationToolError, match='source_url_invalid'):
+        records._validate_worker_handoff('knowgraph_finding', finding, ['https://example.org/other'], execution)
 
 
 @pytest.mark.parametrize('forged', [{'projectId': 'other'}, {'deckId': 'other'}, {'_callerCardId': 'other'}, {'_sourceExecution': {}}])

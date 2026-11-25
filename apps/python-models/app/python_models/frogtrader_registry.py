@@ -1,6 +1,6 @@
 """Versioned model-use catalogue. Eligibility is evaluated separately."""
 # Entity: Trading
-# Relationship: Defines immutable live model profiles and maps saved study tasks to legitimate Count or evidence-only uses.
+# Relationship: Defines immutable live model profiles and maps saved study tasks to their original evaluation targets.
 
 from types import MappingProxyType
 from typing import Literal, TypedDict
@@ -28,10 +28,6 @@ TASK_USES = MappingProxyType({
     'range': (None, 'Price range without a qualified position-sizing rule'),
     'ranking': (None, 'Relative rank score; not absolute direction'),
 })
-PRIMITIVE_SLOTS = MappingProxyType({'DIRECTION': 'count', 'BARRIER': 'count', 'CONTINUATION': 'count',
-    'VOLATILITY_SIZE': 'size', 'EXCURSION_SIZE': 'size', 'TAIL_SIZE': 'size'})
-
-
 LIVE_STUDY_PROFILES = frozenset({
     'ridge-return-returns-single', 'ridge-return-returns-pooled', 'ridge-mfe-candle-pooled', 'ridge-mae-candle-pooled',
     'lightgbm-barrier-candle-pooled', 'catboost-barrier-candle-pooled', 'logistic-barrier-candle-pooled',
@@ -45,7 +41,6 @@ class StudyUse(TypedDict):
     oldTask: str
     nativeOutput: str
     supportedPrimitives: list[str]
-    countTargets: list[str]
     qualificationMetric: str | None
     baseline: str | None
     runtimeAdapter: Literal['LIVE', 'RESEARCH_ONLY', 'UNAVAILABLE']
@@ -57,7 +52,6 @@ def study_use(candidate) -> StudyUse:
     """Classify by the actual task and implementation, never the author's family name alone."""
     task, method, identifier = candidate['task'], candidate['method'], candidate['id']
     primitive, output = TASK_USES[task]
-    slot = PRIMITIVE_SLOTS.get(primitive)
     test = PRIMITIVE_TESTS.get(primitive)
     runtime = 'RESEARCH_ONLY'
     if identifier in LIVE_STUDY_PROFILES or identifier == 'chronos2-return-levels-zero_shot':
@@ -66,7 +60,6 @@ def study_use(candidate) -> StudyUse:
         runtime = 'LIVE' if dependency is None or find_spec(dependency) else 'UNAVAILABLE'
     return dict(modelProfileId=identifier, modelFamily=method, oldTask=task, nativeOutput=output,
                 supportedPrimitives=[primitive] if primitive else [],
-                countTargets=[f'{side} {slot.title()}' for side in ('Bull', 'Bear')] if slot else [],
                 qualificationMetric=test.metric if test else candidate.get('primaryMetric'),
                 baseline=test.baseline if test else candidate.get('baseline'), runtimeAdapter=runtime,
                 studyEvidence=['broad-discovery-2026-11-16/manifest-v4.json', 'broad-discovery-2026-11-16/raw/'],
@@ -81,13 +74,11 @@ def live_uses():
             dict(modelProfileId=f'kronos/small/{timeframe}/{PROFILE_VERSION}', modelFamily='Kronos-small',
                  nativeOutput='Coherent sampled OHLC paths and ensemble mean', profile=dict(PROFILES[timeframe]),
                  supportedPrimitives=['DIRECTION', 'BARRIER', 'CONTINUATION', 'EXCURSION_SIZE'],
-                 countTargets=['Bull Count', 'Bear Count', 'Bull Size', 'Bear Size'],
                  qualificationMetric='Primitive-specific paired skill', baseline='Pre-origin empirical outcomes',
                  studyEvidence=['comparison-lock.json', 'trials/', 'path-rejections.csv'], runtimeAdapter='LIVE_ADAPTER',
                  notes='Direction, barrier, continuation and excursion share one native path lineage.'),
             dict(modelProfileId=f'garch/gaussian-1-1/{timeframe}/{returns}-returns/{PROFILE_VERSION}', modelFamily='Gaussian GARCH(1,1)',
                  nativeOutput='Conditional variance per target bar with fitted mean', profile={'timeframe': timeframe, 'returns': returns},
-                 supportedPrimitives=['VOLATILITY_SIZE'], countTargets=['Bull Size', 'Bear Size'],
                  qualificationMetric='Per-step QLIKE', baseline='Same-window constant sample variance',
                  studyEvidence=['garch-method.json', 'garch/', 'garch-benchmark.csv'], runtimeAdapter='LIVE_ADAPTER',
                  notes='Variance only. The broad discovery zero-mean arch model is a different recipe.'),

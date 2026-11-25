@@ -113,8 +113,7 @@ import {
   isWorldViewCard,
   isQuantCard,
 } from '../features/agentbuilder/rail/railVisibility';
-import { BuilderRailMoonOrb } from '../features/agentbuilder/core/BuilderRailMoonOrb';
-import { worldViewMoonPhase } from '../features/agentbuilder/core/BuilderRailWorldView';
+import { WorldcyclerOrb } from '../features/agentbuilder/core/BuilderRailWorldView';
 import type {
   AgentCardInstance,
   DeckEdge,
@@ -318,7 +317,6 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
   } = useAgentBuilderWorkspaceLayout({
     workspaceView,
   });
-  const [worldViewTime, setWorldViewTime] = useState(() => new Date());
   const {
     deck,
     setDeckState,
@@ -486,7 +484,8 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
   );
   const forecastCard = tradingForecastCard(tradingCard);
   const quantCard = tradingForecastCard(deck.nodes.find(isQuantCard) || null);
-  const analystCard = tradingForecastCard(deck.nodes.find(isAnalystCard) || null);
+  const analystCard = deck.nodes.find(card => card.enabled !== false && isAnalystCard(card)
+    && card.runtimeOptions?.tools?.includes('trading.pick_stocks')) || null;
   const designerCard = deck.nodes.find(node => node.enabled !== false && node.runtime?.kind === 'hermes'
     && node.runtime.profile === 'agent-gjt2ed');
   const conversationId = canvasProjectId;
@@ -558,12 +557,6 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     knowledgeGraphs.projections.knowgraph,
     knowledgeGraphs.projections.thinkgraph.canonicalEntityDirectory,
   ]);
-  useEffect(() => {
-    const tick = () => setWorldViewTime(new Date());
-    tick();
-    const id = window.setInterval(tick, 120000);
-    return () => window.clearInterval(id);
-  }, []);
 
   // agent builder state
   const lastBuilderDeckWriteReasonRef = useRef<string | null>(null);
@@ -1567,7 +1560,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       colors={C}
       workspaceView={workspaceView}
       visibleRailItems={visibleRailItems}
-      moonOrb={<BuilderRailMoonOrb phase01={worldViewMoonPhase(worldViewTime)} worldViewTime={worldViewTime} />}
+      moonOrb={<WorldcyclerOrb />}
       onShowWorldviewWorkspace={showWorldviewWorkspace}
       onShowCanvasWorkspace={showCanvasWorkspace}
       onOpenAddAgent={handleOpenSavedCardChooser}

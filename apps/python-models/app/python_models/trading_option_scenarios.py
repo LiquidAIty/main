@@ -39,7 +39,6 @@ class ScenarioDraft(BaseModel):
     dividendYield: float | None = Field(default=None, ge=0, le=1)
     underlying: str | None = Field(default=None, max_length=32)
     quoteBasis: Literal['market', 'mid'] | None = None
-    quoteProofs: list[str] = Field(default_factory=list, max_length=5)
 
 
 def _units(leg):

@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from threading import Lock
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
-from app.python_models.indicator_bot_rules import RuleGroup, SignedCountCondition, StrategyRules, TEMPLATES, evaluate
+from app.python_models.indicator_bot_rules import RuleGroup, StrategyRules, TEMPLATES, evaluate
 
 
 class BotSettings(BaseModel):
@@ -37,7 +37,7 @@ def _authorized_rsi_runs(project):
             LEFT JOIN ag_catalog.trading_assessments a ON a.project_id=r.project_id AND a.deck_id=r.deck_id
               AND a.workflow_id=r.workflow_id AND a.assessment_id=r.quant_evaluation_id
             WHERE r.project_id=%s AND r.mode='broker_paper' AND r.status='running'
-              AND (a.content->>'workbenchRunId' IS NOT NULL OR r.data_provenance ? 'entryCount'
+              AND (a.content->>'workbenchRunId' IS NOT NULL
                    OR r.data_provenance->'executedPlan'->>'workbenchRunId' IS NOT NULL)
               ORDER BY r.started_at""", (project,))
         return cursor.fetchall()
@@ -48,7 +48,6 @@ def manage_paper_rsi(project, observer):
     from app.python_models.trading_option_quotes import quote_time_preflight
     from app.python_models.trading_paper_orders import read_portfolio_order, submit_portfolio_order
     from app.python_models.trading_contract import TradingBoundaryError
-    from app.python_models.trading_workbench_runs import refresh_held_jev
     from alpaca.common.exceptions import APIError
 
     if not observer.broker.api.get_clock().is_open:
@@ -61,12 +60,6 @@ def manage_paper_rsi(project, observer):
         reference = {'execution_id': str(row['lifecycle_run_id'])} if row.get('workflow_id') or data.get('executedPlan') else {}
         try:
             position = read_portfolio_order(*scope, *selector, observer=observer, **reference)
-            if position.get('openQuantity', 0) > 0 and position.get('paperBot'):
-                try:
-                    if refresh_held_jev(*scope, *selector, position, **reference):
-                        position = read_portfolio_order(*scope, *selector, observer=observer, **reference)
-                except (TradingBoundaryError, OSError, ValueError):
-                    pass  # The already-authorized non-model exit conditions still apply.
             signal = position.get('paperBot') or {}
             action = signal.get('action')
             request = position.get('nextCloseRequestId') if action == 'SELL' else position.get('nextPyramidRequestId')
@@ -79,7 +72,7 @@ def manage_paper_rsi(project, observer):
                 continue
             if action == 'SELL':
                 receipt = submit_portfolio_order(*scope, *selector, 'close', int(position['openQuantity']), str(bid),
-                                                 request, side='sell', observer=observer, exit_count=signal, **reference)
+                                                 request, side='sell', observer=observer, exit_strategy=signal, **reference)
             else:
                 receipt = submit_portfolio_order(*scope, *selector, 'pyramid', int(position['entry']['quantity']),
                                                  str(ask), request, side='buy', observer=observer, **reference)
@@ -134,47 +127,11 @@ def paper_rsi_running():
 class ForecastContext:
     results: dict = field(default_factory=dict)
     required: tuple[str,...] = ()
-    signed_condition: SignedCountCondition | None = None
-
-    def compare_count(self, rule):
-        count = self.results['count']['normalized']
-        score = count['signedCount']
-        if score is None:
-            count['reason'] = ('Count unavailable; ordinary strategy rules apply.' if rule.onUnavailable == 'bypass'
-                               else 'Count unavailable.')
-            return None
-        if (count['admittedVotes'] < rule.minimumAdmitted or count['qualifiedVotes'] < rule.minimumQualified):
-            count['reason'] = 'Required Count coverage was not met.'
-            return False
-        allowed = {'gt': score > rule.threshold, 'lt': score < rule.threshold, 'eq': score == rule.threshold}[rule.comparison]
-        if not allowed:
-            count['reason'] = 'Signed Count comparison was not met.'
-        return allowed
-
     def entry(self, direction='BUY'):
-        if rule := self.signed_condition:
-            allowed = self.compare_count(rule)
-            return (rule.onUnavailable == 'bypass', ['count']) if allowed is None else (allowed, [])
         missing=[key for key in self.required if self.results.get(key,{}).get('status')!='complete'
                  or self.results[key].get('normalized',{}).get('direction') not in ('BUY','SELL','NO_TRADE')]
         if missing: return False,missing
         return all(self.results[key]['normalized']['direction']==direction for key in self.required),[]
-
-
-def evaluate_held_rsi(position, bars, count):
-    """Read the RSI template's ordinary exit and the Count at a broker position's completed bar."""
-    from app.python_models.trading_forecast import _timestamp
-
-    reading = {key:count.get(key) for key in ('symbol','timeframe','horizon','cutoff','signedCount','asOf')}
-    reading['forecastIds'] = [row['forecastId'] for row in count['votes'] if row['admitted']]
-    result = dict(position=position, count=reading)
-    if (not bars or count['timeframe'] != '1Day'
-            or _timestamp(bars[-1]['availableAfter']) != _timestamp(count['cutoff'])):
-        return {**result, 'status':'cutoff_unavailable'}
-    strategy = StrategyRules.model_validate(TEMPLATES['rsi_mean_reversion']['template'])
-    (exit_matched,), indicators = evaluate((strategy.exit,), bars, 3.0)
-    return {**result, 'status':'available', 'action':'SELL' if exit_matched else None,
-            'indicators':indicators, 'brokerOrdersSubmitted':False}
 
 
 def paper_rsi_setup(config, symbol):
@@ -182,58 +139,44 @@ def paper_rsi_setup(config, symbol):
 
     if config.get('bot') != 'rsi_mean_reversion' or config.get('symbol') != symbol or config.get('timeframe') != '1Day':
         raise TradingBoundaryError('paper_rsi_workbench_run_mismatch')
-    settings = BotSettings.model_validate(config['botInputs']['settings'])
+    settings_data = dict(config['botInputs']['settings'])
+    if settings_data.get('strategy'):
+        supplied = settings_data['strategy']
+        # Read only the mechanical indicator settings from historical accepted setups.
+        settings_data['strategy'] = {key: value for key, value in supplied.items()
+                                     if key in StrategyRules.model_fields and key != 'forecast'}
+    settings = BotSettings.model_validate(settings_data)
     rules = settings.strategy or StrategyRules.model_validate(TEMPLATES['rsi_mean_reversion']['template'])
-    entry_rule = rules.forecast
-    if not isinstance(entry_rule, SignedCountCondition) or not entry_rule.setup.enabled:
-        raise TradingBoundaryError('paper_rsi_requires_enabled_signed_count_rule')
-    return settings, rules, entry_rule
+    return settings, rules
 
 
 def paper_rsi_decision(cursor, project, deck, symbol, run_id, *, held=False, add_basis=None):
     from datetime import datetime, timezone
     from app.python_models.forecast_workbench import series
     from app.python_models.trading_contract import TradingBoundaryError
-    from app.python_models.trading_workbench_runs import read_live_count
 
     cursor.execute("""SELECT data_provenance FROM ag_catalog.trading_lifecycle_runs
         WHERE lifecycle_run_id=%s AND project_id=%s AND deck_id=%s AND mode='workbench'
         AND status='completed'""", (run_id, project, deck))
     row = cursor.fetchone()
     config = row['data_provenance'] if row else {}
-    settings, rules, entry_rule = paper_rsi_setup(config, symbol)
+    settings, rules = paper_rsi_setup(config, symbol)
     as_of = datetime.now(timezone.utc).replace(second=0, microsecond=0).isoformat()
     bars = series(symbol, '1Day', as_of, count=160)['rows']
     if not bars:
         raise TradingBoundaryError('paper_rsi_completed_bar_unavailable')
     cutoff = bars[-1]['availableAfter']
-    rule = rules.positionCount if held and rules.positionCount else entry_rule
-    count = read_live_count(cursor, project, deck, symbol, '1Day', config['horizon'], cutoff, rule.setup)
-    context = ForecastContext({'count': {'normalized': count}}, signed_condition=entry_rule)
     (ordinary,), indicators = evaluate((rules.exit if held else rules.entry,), bars, settings.trendMultiplier)
-    diagnostic = None
     volatility_unit = true_range_average(bars, settings.atrLength) if rules.pyramid and len(bars) > settings.atrLength else None
-    if held:
-        matched = context.compare_count(rule) if rules.positionCount else None
-        action = 'SELL' if ordinary or matched is True else None
-        if action is None and rules.pyramid and add_basis and context.entry()[0]:
-            last_price, units, entry_volatility = add_basis
-            if (entry_volatility and units < settings.maxUnits
-                    and bars[-1]['close'] - last_price >= settings.addN * entry_volatility):
-                action = 'PYRAMID'
-    else:
-        matched, missing = context.entry()
-        action = 'BUY' if ordinary and matched else None
-        if (missing or count['admittedVotes'] < entry_rule.minimumAdmitted
-                or count['qualifiedVotes'] < entry_rule.minimumQualified) and not matched:
-            diagnostic = 'qualified_count_unavailable'
+    action = ('SELL' if held else 'BUY') if ordinary else None
+    if held and action is None and rules.pyramid and add_basis:
+        last_price, units, entry_volatility = add_basis
+        if (entry_volatility and units < settings.maxUnits
+                and bars[-1]['close'] - last_price >= settings.addN * entry_volatility):
+            action = 'PYRAMID'
     return {'workbenchRunId': run_id, 'symbol': symbol, 'timeframe': '1Day', 'horizon': config['horizon'],
-            'cutoff': cutoff, 'action': action, 'ordinaryConditionMet': ordinary, 'countConditionMet': matched,
-            'signedCount': count['signedCount'], 'reason': count.get('reason'), 'diagnostic': diagnostic,
-            'volatilityUnit': volatility_unit, 'indicators': indicators,
-            'admittedVotes': count['admittedVotes'], 'qualifiedVotes': count['qualifiedVotes'],
-            'forecastIds': [vote['forecastId'] for vote in count['votes'] if vote.get('admitted')],
-            'votes': [vote for vote in count['votes'] if vote.get('family') == 'jev']}
+            'cutoff': cutoff, 'action': action, 'ordinaryConditionMet': ordinary,
+            'volatilityUnit': volatility_unit, 'indicators': indicators}
 
 
 def true_range_average(prefix, length):
@@ -374,16 +317,6 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace):
             row['action']=None
             row['stop']=float(self.stop_order.stop_price) if held and self.stop_order and self.stop_order.is_active() else None
             row['positionDirection']='long' if held>0 else 'short' if held<0 else 'flat'
-            count_context = None
-            if held and rules and context_at and (rules.positionCount or isinstance(rules.forecast, SignedCountCondition)):
-                count_context = context_at(cutoff)
-                count = count_context.results['count']['normalized']
-                if rules.positionCount:
-                    close_by_count = count_context.compare_count(rules.positionCount)
-                    row['countExitMatched'] = close_by_count
-                    if close_by_count is True:
-                        self.exit_requested = True
-                row['positionCount'] = dict(count)
             if self.close_order and self.close_order.is_active():
                 return
             if held and (exit or (held>0 and signal['exit'])):
@@ -429,7 +362,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace):
             if cap<=0:
                 return
             row['eligibleAction']=action
-            context=count_context or (context_at(cutoff) if context_at else ForecastContext())
+            context=context_at(cutoff) if context_at else ForecastContext()
             allowed,missing=context.entry('BUY' if long else 'SELL')
             row.update(entryPermitted=allowed, missing=missing, consumed=[key for key in context.required if key not in missing],
                        forecasts={key:value.get('normalized',{}) for key,value in context.results.items()})

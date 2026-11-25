@@ -89,6 +89,11 @@ class TradeProposal(Terms):
     quote: Quote | None = None
     proposed_entry_price: Positive | None = Field(default=None, exclude_if=lambda value: value is None,
         description="Conditional equity entry limit for hypothetical analysis, before any broker quote or fill.")
+    max_entry_spread_percent: Annotated[float, Field(gt=0, le=100, strict=True)] | None = Field(
+        default=None, exclude_if=lambda value: value is None,
+        description="Exact maximum bid/ask spread as percent of midpoint when the entry rule specifies one.")
+    regular_session_only: bool = Field(default=False, exclude_if=lambda value: not value,
+        description="True when the stated entry rule requires the regular market session.")
     round_trip_cost: Number | None = None
     borrow: Borrow | None = None
     option: OptionContract | None = None
@@ -97,7 +102,7 @@ class TradeProposal(Terms):
         description="Exact saved fundamental screen. The proposal underlying identifies the referenced candidate.")
     portfolioPlan: ProposalPlan | None = Field(default=None, exclude_if=lambda value: value is None)
     quoteSnapshot: str | None = Field(default=None, max_length=6500, exclude_if=lambda value: value is None,
-        description="Exact signed Options review for the proposed listed contract or package.")
+        description="Exact retained Options review for the proposed listed contract or package.")
     allocation_lane: Literal["options", "day_trading", "swing_trading", "microcaps", "core", "defensive", "crypto", "prediction_markets"] | None = Field(
         default=None, exclude_if=lambda value: value is None,
         description="Explicit assigned Investment Category; never inferred from a ticker. Omit if not assigned.")
@@ -144,8 +149,8 @@ def analysis_proposal(terms, reference, proposed_entry_price=None, *, current=Fa
     proposal = parse_proposal(terms)
     if proposed_entry_price is not None:
         if proposal.proposed_entry_price is not None and proposal.proposed_entry_price != proposed_entry_price:
-            raise QuantCalculationError("proposed_entry_conflicts_with_signed_terms", {"contributionId": reference},
-                                        "Use the conditional limit in the signed proposal.")
+            raise QuantCalculationError("proposed_entry_conflicts_with_saved_terms", {"contributionId": reference},
+                                        "Use the conditional limit in the retained proposal.")
         proposal = parse_proposal({**terms, "proposed_entry_price": proposed_entry_price})
     if current and proposal.asset_class == "equity" and proposal.proposed_entry_price is None and proposal.quote is None:
         raise QuantCalculationError("current_proposal_entry_price_required", {"contributionId": reference},

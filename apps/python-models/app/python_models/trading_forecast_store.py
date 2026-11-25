@@ -1,6 +1,6 @@
 """Trading-owned immutable forecasts and explicitly requested outcome comparisons."""
 # Entity: Trading
-# Relationship: Retains immutable Card-scoped predictions, labeled study and validation results, and appended actual-bar comparisons in existing PostgreSQL without rewriting results or graph knowledge.
+# Relationship: Retains Card-scoped stock screens, predictions, studies, validations, and actual-bar comparisons in PostgreSQL.
 
 from __future__ import annotations
 
@@ -15,15 +15,20 @@ from app.python_models.postgres import connect_postgres
 from app.python_models.trading_contract import TradingBoundaryError
 
 ANALYST_SCREEN = 'analyst_fundamental_screen'
+STOCK_PICKER_GRANT = 'trading.pick_stocks'
 
 
-def _require_forecast_card(cursor: Any, project_id: str, deck_id: str, card_id: str, *, write: bool = True) -> dict[str, Any]:
+def _require_forecast_card(cursor: Any, project_id: str, deck_id: str, card_id: str, *,
+                           write: bool = True, grant: str | None = None) -> dict[str, Any]:
+    from app.python_models.forecast_components import current_forecast_grants
+
+    allowed = [grant] if grant else list(current_forecast_grants()) + ['backtest_market_bars']
     cursor.execute(
         """SELECT card.current_revision_id, revision.runtime_kind, revision.runtime_mode,
                   revision.runtime_profile, revision.enabled,
                   EXISTS (SELECT 1 FROM ag_catalog.card_capability_grants grant_row
                           WHERE grant_row.revision_id=card.current_revision_id
-                            AND grant_row.grant_kind='tool' AND grant_row.grant_id='forecast_market_bars') AS can_forecast,
+                            AND grant_row.grant_kind='tool' AND grant_row.grant_id=ANY(%s)) AS can_forecast,
                   EXISTS (SELECT 1 FROM ag_catalog.card_capability_grants grant_row
                           WHERE grant_row.revision_id=card.current_revision_id
                             AND grant_row.grant_kind='tool' AND grant_row.grant_id='trading.backtest'
@@ -34,26 +39,28 @@ def _require_forecast_card(cursor: Any, project_id: str, deck_id: str, card_id: 
            FROM ag_catalog.agent_cards card
            JOIN ag_catalog.agent_card_revisions revision ON revision.revision_id=card.current_revision_id
            WHERE card.project_id=%s AND card.deck_id=%s AND card.card_id=%s""",
-        (project_id, deck_id, card_id),
+        (allowed, project_id, deck_id, card_id),
     )
     row = cursor.fetchone()
     if not row:
         raise TradingBoundaryError("forecast_card_not_found")
     if write and (row["runtime_kind"] != "hermes" or row["runtime_mode"] != "delegate"
                   or not row["runtime_profile"] or row["enabled"] is False or not row["can_forecast"]):
-        raise TradingBoundaryError("forecast_card_grant_required")
+        raise TradingBoundaryError("stock_picker_saved_card_grant_required" if grant == STOCK_PICKER_GRANT
+                                   else "forecast_card_grant_required")
     return dict(row)
 
 
-def require_forecast_card(project_id: str, deck_id: str, card_id: str) -> dict[str, Any]:
+def require_forecast_card(project_id: str, deck_id: str, card_id: str, *, grant: str | None = None) -> dict[str, Any]:
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
-        return _require_forecast_card(cursor, project_id, deck_id, card_id)
+        return _require_forecast_card(cursor, project_id, deck_id, card_id, grant=grant)
 
 
 def save_forecast(project_id: str, deck_id: str, card_id: str, result: dict[str, Any], card_revision_id: str,
-                  *, immutable_cache: bool = False) -> None:
+                  *, immutable_cache: bool = False, grant: str | None = None) -> None:
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
-        _require_forecast_card(cursor, project_id, deck_id, card_id)
+        grant = STOCK_PICKER_GRANT if result.get('kind') == ANALYST_SCREEN else grant
+        _require_forecast_card(cursor, project_id, deck_id, card_id, grant=grant)
         _insert_forecast(cursor,project_id,deck_id,card_id,result,card_revision_id,immutable_cache=immutable_cache)
 
 
@@ -89,7 +96,8 @@ def read_forecasts(project_id: str, deck_id: str, card_id: str, forecast_id: str
         except ValueError:
             raise TradingBoundaryError("trading_forecast_id_invalid") from None
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
-        card = _require_forecast_card(cursor, project_id, deck_id, card_id, write=False)
+        grant = STOCK_PICKER_GRANT if kind == ANALYST_SCREEN else None
+        card = _require_forecast_card(cursor, project_id, deck_id, card_id, write=False, grant=grant)
         if kind == ANALYST_SCREEN:
             if card['runtime_profile'] != 'signal-analyst' or not card['enabled'] or not card['can_forecast']:
                 raise TradingBoundaryError('trading_analyst_screener_card_required')

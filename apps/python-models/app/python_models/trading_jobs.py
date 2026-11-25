@@ -186,6 +186,20 @@ def _allocation_context(cursor, project_id: str, deck_id: str, card_id: str) -> 
             "reservedCapitalUsd": 0.}
 
 
+def read_saved_portfolio_policy(project_id: str, deck_id: str, card_id: str) -> dict:
+    from app.python_models.portfolio_policy import normalize_allocation_policy
+    from app.python_models.trading_evidence import require_evidence_card
+
+    with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+        require_evidence_card(cursor, project_id, deck_id, card_id, 'trading.get_state')
+        context = _allocation_context(cursor, project_id, deck_id, card_id)
+    trading = context['configuration']['trading']
+    policy = trading.get('allocationPolicy')
+    return {'cardId': card_id, 'cardRevisionId': context['cardRevisionId'], 'policySaved': policy is not None,
+            'allocationPolicy': normalize_allocation_policy(policy), 'configuredPaperBudgetUsd': trading.get('paperBudgetUsd'),
+            'optionsSizingPercent': trading.get('optionsSizingPercent')}
+
+
 def read_portfolio_context(*, project_id: str, deck_id: str, card_id: str, include_broker_state: bool = False) -> dict:
     """The same saved allocation policy and broker reader, without fetching job charts."""
     from app.python_models.portfolio_policy import allocation_view, pending_entry_capital
@@ -236,7 +250,8 @@ def _current_paper_execution_refs(project_id, deck_id, card_id, positions, order
             COALESCE(workflow_id::text, data_provenance->'executedPlan'->>'runId') AS "runId", symbols
           FROM ag_catalog.trading_lifecycle_runs
           WHERE project_id=%s AND deck_id=%s AND card_id=%s AND mode='broker_paper' AND status='running'
-            AND (workflow_id IS NOT NULL OR data_provenance ? 'executedPlan' OR data_provenance ? 'planId')
+            AND (workflow_id IS NOT NULL OR data_provenance ? 'executedPlan' OR data_provenance ? 'planId'
+                 OR lifecycle_events @> '[{"kind":"broker_order_acknowledged","action":"open","entryTerms":{}}]'::jsonb)
             AND (idempotency_key=ANY(%s::text[]) OR symbols ?| %s::text[])
           ORDER BY started_at DESC""", (project_id, deck_id, card_id, order_keys, symbols))
         return cursor.fetchall()
@@ -412,7 +427,7 @@ def read_trading_state(
     policy = allocation_context["configuration"]["trading"].get("allocationPolicy")
     allocation = allocation_view(policy, broker_state, reserved_capital=pending_entry_capital(broker_state))
     allocation["policySaved"] = policy is not None
-    from app.python_models.trading_paper_orders import paper_order_enabled, reconcile_paper_closures
+    from app.python_models.trading_paper_orders import reconcile_paper_closures
     closed_trade_ids = reconcile_paper_closures(project_id, deck_id, card_id) if broker_state['connection']['status'] == 'available' else []
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute("""SELECT sum((snapshot->>'realizedPnlBeforeFeesUsd')::numeric) AS realized
@@ -451,9 +466,6 @@ def read_trading_state(
         ] if working_orders is not None else None,
         "connection": broker_state["connection"],
         "commands": {
-            "paperOpeningBuy": {
-                "available": paper_order_enabled(project_id) and broker_state["connection"]["status"] == "available",
-            },
             "exit": {
                 "available": False,
                 "reason": "Open the paper execution for the exact broker-confirmed position.",

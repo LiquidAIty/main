@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Authenticates Project-scoped Trading state, fixed-profile forecasts, comparisons, option-chain reads and readiness while Python rails retains domain authority.
+ * Relationship: Authenticates Project-scoped Trading state, stock screens, forecasts, comparisons, option-chain reads and readiness while Python rails retains domain authority.
  */
 import { Router } from 'express';
 import { Agent } from 'undici';
@@ -88,7 +88,7 @@ export function createTradingRouter(deps: Dependencies = {
     }
   });
 
-  router.post(['/paper-orders/opening', '/paper-orders/executions/close'], async (req, res) => {
+  router.post('/paper-orders/executions/close', async (req, res) => {
     try {
       const scope = await requireOwnedProject(req,res,requiredText(req.body?.projectId,'project_id_required'));
       if (!scope) return undefined;
@@ -99,7 +99,7 @@ export function createTradingRouter(deps: Dependencies = {
       },forecastTransport));
     } catch(error) {
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
-        .json({error:error instanceof Error ? error.message : 'paper_opening_order_failed'});
+        .json({error:error instanceof Error ? error.message : 'paper_close_order_failed'});
     }
   });
 
@@ -125,6 +125,7 @@ export function createTradingRouter(deps: Dependencies = {
       if (!await requireOwnedProject(req, res, projectId)) return undefined;
       const params = new URLSearchParams({ projectId, deckId: requiredText(req.query.deckId, 'deck_id_required'),
         cardId: requiredText(req.query.cardId, 'card_id_required') });
+      if (req.query.audit === 'true') params.set('audit', 'true');
       return res.json(await deps.requestRails('/trading/forecast/models?' + params, { method: 'GET' }));
     } catch (error) {
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
@@ -132,11 +133,11 @@ export function createTradingRouter(deps: Dependencies = {
     }
   });
 
-  router.post('/forecast', async (req, res) => {
+  router.post(['/forecast', '/stock-picker'], async (req, res) => {
     try {
       const projectId = requiredText(req.body?.projectId, 'project_id_required');
       if (!await requireOwnedProject(req, res, projectId)) return undefined;
-      return res.json(await deps.requestRails('/trading/forecast', {
+      return res.json(await deps.requestRails(`/trading${req.path}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ...req.body, projectId }),
       }, forecastTransport));
@@ -175,31 +176,32 @@ export function createTradingRouter(deps: Dependencies = {
     }
   });
 
-  router.post('/forecast/current-count', async (req, res) => {
+  router.get('/trade-count/configuration', async (req, res) => {
     try {
-      const reference = requiredText(req.body?.projectId, 'project_id_required');
-      const scope = await requireOwnedProject(req,res,reference);
+      const project = requiredText(req.query.projectId, 'project_id_required');
+      const scope = await requireOwnedProject(req, res, project);
       if (!scope) return undefined;
-      return res.json(await deps.requestRails('/trading/forecast/current-count',{
-        method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...req.body,projectId:scope.projectId}),
-      }));
-    } catch(error) {
+      const query = new URLSearchParams({ projectId: scope.projectId,
+        deckId: requiredText(req.query.deckId, 'deck_id_required'), cardId: requiredText(req.query.cardId, 'card_id_required') });
+      return res.json(await deps.requestRails('/trading/trade-count/configuration?' + query, { method: 'GET' }));
+    } catch (error) {
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
-        .json({error:error instanceof Error ? error.message : 'current_count_read_failed'});
+        .json({error: error instanceof Error ? error.message : 'trade_count_configuration_failed'});
     }
   });
 
-  router.post('/forecast/workbench-runs/:runId/count', async (req, res) => {
+  router.post(['/trade-count/configuration', '/trade-count/preview'], async (req, res) => {
     try {
-      const projectId = requiredText(req.body?.projectId, 'project_id_required');
-      const scope = await requireOwnedProject(req, res, projectId);
+      const project = requiredText(req.body?.projectId, 'project_id_required');
+      const scope = await requireOwnedProject(req, res, project);
       if (!scope) return undefined;
-      return res.json(await deps.requestRails('/trading/forecast/workbench-runs/'+encodeURIComponent(req.params.runId)+'/count', {
-        method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({...req.body,projectId:scope.projectId}),
+      return res.json(await deps.requestRails('/trading' + req.path, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...req.body, projectId: scope.projectId }),
       }));
     } catch (error) {
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
-        .json({error:error instanceof Error ? error.message : 'count_preview_failed'});
+        .json({error: error instanceof Error ? error.message : 'trade_count_request_failed'});
     }
   });
 
@@ -295,11 +297,11 @@ export function createTradingRouter(deps: Dependencies = {
     }
   });
 
-  router.post(['/options/scenarios', '/options/review'], async (req, res) => {
+  router.post('/options/scenarios', async (req, res) => {
     try {
       const projectId = requiredText(req.body?.projectId, 'project_id_required');
       if (!await requireOwnedProject(req, res, projectId)) return undefined;
-      const path = req.path === '/options/review' ? '/trading/options/review' : '/trading/options/scenarios';
+      const path = '/trading/options/scenarios';
       return res.json(await deps.requestRails(path, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...req.body, projectId }),
       }));

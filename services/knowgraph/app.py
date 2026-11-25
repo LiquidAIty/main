@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 import asyncio
 import hmac
+import json
 import os
 from pathlib import Path
 from typing import Any
@@ -255,9 +256,13 @@ async def ingest(
     file: UploadFile = File(...),
     publication_date: str | None = Form(None),
     source_url: str | None = Form(None),
+    source_execution: str | None = Form(None),
 ) -> JSONResponse:
     _require_internal(request)
     try:
+        execution = json.loads(source_execution) if source_execution else None
+        if execution is not None and not isinstance(execution, dict):
+            raise ValueError("source_execution_invalid")
         stored = pdf_upload_storage.store_pdf_upload(
             file.file,
             file.filename or "upload.pdf",
@@ -270,8 +275,9 @@ async def ingest(
             source_name=stored.source_name,
             source_reference=stored.source_reference,
             source_content_sha256=stored.content_sha256,
-            publication_date=publication_date,
+            publication_date=publication_date or None,
             source_url=source_url,
+            **({"source_execution": execution} if execution is not None else {}),
         ), timeout=DOCUMENT_INGEST_TIMEOUT_SECONDS)
         return JSONResponse(
             status_code=200,
