@@ -1,12 +1,14 @@
 /**
  * Entity: Magnetic Tasks
- * Relationship: This file displays the selected Team or Magnetic profile's Kanban tasks as an expandable creator hierarchy with recorded task and attempt details.
+ * Relationship: Displays authenticated Team and Magnetic missions in the graph Inspector with native task results and attempt details.
  * Entity: Run Ledger
  * Relationship: This file resolves the selected profile's saved Bot Chat and reads Hermes's Kanban APIs for its exact task creator lineage without mutating work.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { GRAPH_THEME } from '../../../components/graph/graphVisualTokens';
 import { hermesRequest, hermesWebappHost } from '../../hermes/hermesHost';
+import { applicationFetch } from '../../../lib/applicationApi';
+import type { CanonicalReplayEvent } from '../../../../../HermesLatest/apps/shared/src/gateway-contract.generated';
 import './MagneticTasksTab.css';
 
 export const TASK_STATUSES = [
@@ -35,6 +37,9 @@ export type MagneticTask = {
   title: string;
   assignee: string | null;
   status: TaskStatus;
+  executing: boolean;
+  activitySessionId: string | null;
+  activityEvents: Array<{ id: string; label: string; timestamp: number }>;
   creatorId: string | null;
   dependencyIds: string[];
   instructions: string;
@@ -53,6 +58,7 @@ const VALID_TASK_STATUSES = new Set<string>(TASK_STATUSES);
 const ACTIVE_REFRESH_MS = 2_000;
 const QUIET_REFRESH_MS = 10_000;
 const STATUS_REQUEST_TIMEOUT_MS = 8_000;
+const ACTIVITY_REFRESH_MS = 500;
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
@@ -83,6 +89,7 @@ type KanbanTaskDetail = {
   events?: Array<Record<string, unknown>>;
   links?: { parents?: unknown; children?: unknown };
   runs?: Array<Record<string, unknown>>;
+  comments?: Array<Record<string, unknown>>;
 };
 
 const TEAM_WORKFLOW_ID = 'auto-team-v1';
@@ -90,6 +97,11 @@ const MAGNETIC_WORKFLOW_ID = 'liquidaity-magnetic-v1';
 const TEAM_ROOT_STEPS = new Set(['decomposition', 'synthesis']);
 const MAGNETIC_ROOT_STEP = 'magnetic-orchestration';
 const MAX_TASKGRAPH_STATUS_TASKS = 64;
+const ACTIVITY_EVENTS = new Map([
+  ['created', 'Assignment created'], ['owner_admitted', 'Worker session admitted'],
+  ['completed', 'Task completed'], ['blocked', 'Task blocked'], ['failed', 'Attempt failed'],
+  ['archived', 'Task archived'], ['unblocked', 'Task unblocked'],
+]);
 
 function boardTasks(value: unknown): KanbanTaskRecord[] {
   if (!value || typeof value !== 'object') return [];
@@ -141,6 +153,7 @@ export function readKanbanTaskgraphStatus(
   details: readonly KanbanTaskDetail[],
   profile: string,
   sessionId: string,
+  rootTaskId?: string,
 ): MagneticRunStatus | null {
   const allTasks = boardTasks(board);
   const detailById = new Map(details.flatMap((detail): Array<[string, KanbanTaskDetail]> => {
@@ -154,7 +167,7 @@ export function readKanbanTaskgraphStatus(
       - createdEventId(detailById.get(text(left.id)))
     || text(right.id).localeCompare(text(left.id))
   ));
-  const root = roots[0];
+  const root = rootTaskId ? roots.find(task => text(task.id) === rootTaskId) : roots[0];
   const rootId = text(root?.id);
   if (!root || !rootId) return null;
   const included = new Set([rootId]);
@@ -174,17 +187,35 @@ export function readKanbanTaskgraphStatus(
     if (!detail || !task || !status) return [];
     const runs = [...(Array.isArray(detail.runs) ? detail.runs : [])]
       .sort((left, right) => Number(left.id) - Number(right.id));
+    const latest = runs.at(-1);
+    const metadata = latest?.metadata as Record<string, unknown> | undefined;
+    const admission = latest && detail.events?.find(event => event.kind === 'owner_admitted' && event.run_id === latest.id);
+    const activitySessionId = latest?.profile === task.assignee
+      ? text((admission?.payload as Record<string, unknown> | undefined)?.session_id) || null : null;
+    const commentId = metadata?.report_comment_id || metadata?.handoff_comment_id;
+    const report = typeof commentId === 'number'
+      ? detail.comments?.find(comment => comment.id === commentId)?.body : null;
     return [{
       taskId,
       title: text(task.title) || taskId,
       assignee: text(task.assignee) || null,
       status,
+      activitySessionId,
+      activityEvents: (detail.events || []).flatMap(event => {
+        const label = ACTIVITY_EVENTS.get(text(event.kind));
+        const timestamp = Number(event.created_at);
+        return label && Number.isFinite(timestamp) && timestamp > 0
+          ? [{ id: String(event.id ?? `${event.kind}:${timestamp}`), label, timestamp }] : [];
+      }).slice(-12),
+      executing: status === 'running' && Number(task.current_run_started_at) > 0
+        && latest?.id === task.current_run_id && latest?.profile === task.assignee
+        && latest?.status === 'running' && !latest?.ended_at && Boolean(activitySessionId),
       creatorId: creatorTaskId(detail) || null,
       dependencyIds: Array.isArray(detail.links?.parents)
         ? detail.links.parents.map(text).filter(Boolean)
         : [],
       instructions: text(task.body),
-      result: text(task.result) || text(task.latest_summary) || text(runs.at(-1)?.summary),
+      result: text(task.result) || text(report) || text(task.latest_summary) || text(latest?.summary),
       error: text(task.last_failure_error),
       attempts: runs.flatMap((run) => (
         typeof run.id === 'string' || typeof run.id === 'number'
@@ -238,11 +269,15 @@ function TaskRows({
   tasksById,
   childrenByCreator,
   cardTitlesByProfile,
+  openTaskId,
+  renderText = content => content,
 }: {
   rows: MagneticTask[];
   tasksById: ReadonlyMap<string, MagneticTask>;
   childrenByCreator: ReadonlyMap<string, MagneticTask[]>;
   cardTitlesByProfile: Readonly<Record<string, string>>;
+  openTaskId?: string | null;
+  renderText?: (content: string) => React.ReactNode;
 }): React.ReactElement {
   const taskTitle = (id: string) => tasksById.get(id)?.title || id;
 
@@ -259,7 +294,7 @@ function TaskRows({
 
         return (
           <li key={task.taskId} data-task-id={task.taskId}>
-            <details>
+            <details open={task.taskId === openTaskId || undefined}>
               <summary className="magnetic-task-row">
                 <span className="magnetic-task-chevron" aria-hidden="true" />
                 <span className="magnetic-task-description">
@@ -272,12 +307,12 @@ function TaskRows({
                 </span>
               </summary>
               <dl className="magnetic-task-details">
-                {task.result && <><dt>Result</dt><dd>{task.result}</dd></>}
+                {task.instructions && <><dt>Assignment</dt><dd className="magnetic-task-instructions" tabIndex={0}>{renderText(task.instructions)}</dd></>}
+                {task.result && <><dt>Result</dt><dd>{renderText(task.result)}</dd></>}
                 {task.error && <><dt>Last failure</dt><dd>{task.error}</dd></>}
                 {task.creatorId && <><dt>Parent task</dt><dd>{taskTitle(task.creatorId)}</dd></>}
                 {children.length > 0 && <><dt>Child tasks</dt><dd>{children.map((child) => child.title).join(', ')}</dd></>}
                 {task.dependencyIds.length > 0 && <><dt>Dependencies</dt><dd>{task.dependencyIds.map(taskTitle).join(', ')}</dd></>}
-                {task.instructions && <><dt>Instructions</dt><dd className="magnetic-task-instructions" tabIndex={0}>{task.instructions}</dd></>}
                 <dt>Task ID</dt><dd><code>{task.taskId}</code></dd>
                 {task.attempts.length > 0 && (
                   <>
@@ -304,6 +339,8 @@ function TaskRows({
                 tasksById={tasksById}
                 childrenByCreator={childrenByCreator}
                 cardTitlesByProfile={cardTitlesByProfile}
+                openTaskId={openTaskId}
+                renderText={renderText}
               />
             )}
           </li>
@@ -313,16 +350,12 @@ function TaskRows({
   );
 }
 
-export default function MagneticTasksTab({
-  profile,
-  label,
-  cardTitlesByProfile,
-}: {
-  profile: string;
-  label?: string;
-  cardTitlesByProfile: Readonly<Record<string, string>>;
-}): React.ReactElement {
+type TaskgraphCardScope = { projectId: string; cardId: string };
+
+export function useTaskgraphStatus(profile: string, selectedRootId = '', scope?: TaskgraphCardScope) {
+  const projectId = scope?.projectId || '', cardId = scope?.cardId || '';
   const [run, setRun] = useState<MagneticRunStatus | null>(null);
+  const [roots, setRoots] = useState<Array<{ id: string; title: string }>>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -337,9 +370,19 @@ export default function MagneticTasksTab({
       requestController.abort();
     }, STATUS_REQUEST_TIMEOUT_MS);
     try {
-      const { sessions } = await hermesRequest(profile, 'session.list', {
+      const allowedRoots = projectId && cardId ? async () => {
+        const query = new URLSearchParams({ projectId, cardId });
+        const response = await applicationFetch(`/api/thinkgraph/card-missions?${query}`, { signal: requestController.signal });
+        if (!response.ok) throw new Error('Project mission read is unavailable.');
+        const value = await response.json();
+        if (value.projectId !== projectId || value.cardId !== cardId || !Array.isArray(value.rootIds)) {
+          throw new Error('Project mission scope could not be confirmed.');
+        }
+        return new Set<string>(value.rootIds);
+      } : null;
+      const [{ sessions }, observed] = await Promise.all([hermesRequest(profile, 'session.list', {
         profile, title: 'Bot Chat', limit: 10, include_hidden: false,
-      }, STATUS_REQUEST_TIMEOUT_MS);
+      }, STATUS_REQUEST_TIMEOUT_MS), allowedRoots?.()]);
       requestController.signal.throwIfAborted();
       const session = sessions[0];
       if (!session) return null;
@@ -350,17 +393,21 @@ export default function MagneticTasksTab({
         signal: requestController.signal,
       });
       const tasks = boardTasks(board);
-      const roots = tasks.filter((task) => isTaskgraphRoot(task, profile, sessionId));
+      const roots = tasks.filter((task) => isTaskgraphRoot(task, profile, sessionId)
+        && (!observed || observed.has(text(task.id))));
       roots.sort((left, right) => (
         Number(right.created_at || 0) - Number(left.created_at || 0)
         || text(right.id).localeCompare(text(left.id))
       ));
-      const root = roots[0];
+      setRoots(roots.map(task => ({ id: text(task.id), title: text(task.title) || text(task.id) })));
+      const root = selectedRootId ? roots.find(task => text(task.id) === selectedRootId) : roots[0];
+      if (!root && selectedRootId) throw new Error('The selected mission is unavailable.');
       if (!root) return null;
       const rootCreatedAt = Number(root.created_at || 0);
       const candidates = tasks.filter((task) => (
         text(task.session_id) === sessionId
         && Number(task.created_at || 0) >= rootCreatedAt
+        && (text(task.id) === text(root.id) || !isTaskgraphRoot(task, profile, sessionId))
       ));
       if (candidates.length > MAX_TASKGRAPH_STATUS_TASKS) {
         throw new Error('taskgraph_status_scope_too_large');
@@ -369,7 +416,7 @@ export default function MagneticTasksTab({
         `/api/plugins/kanban/tasks/${encodeURIComponent(text(task.id))}`,
         { signal: requestController.signal },
       )));
-      return readKanbanTaskgraphStatus(board, details, profile, sessionId);
+      return readKanbanTaskgraphStatus(board, details, profile, sessionId, text(root.id));
     } catch (reason) {
       if (timedOut) throw new Error('timeout');
       throw reason;
@@ -377,9 +424,14 @@ export default function MagneticTasksTab({
       window.clearTimeout(timeout);
       signal?.removeEventListener('abort', forwardAbort);
     }
-  }, [profile]);
+  }, [profile, selectedRootId, projectId, cardId]);
 
   useEffect(() => {
+    setRun(null);
+    setRoots([]);
+    setLoading(Boolean(profile));
+    setError(null);
+    if (!profile) return;
     const controller = new AbortController();
     let disposed = false;
     let timer: number | null = null;
@@ -405,7 +457,19 @@ export default function MagneticTasksTab({
       controller.abort();
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, [refresh]);
+  }, [profile, refresh]);
+
+  return { run, roots, loading, error };
+}
+
+export function TaskgraphInspector({ status, label, cardTitlesByProfile, openTaskId, renderText }: {
+  status: ReturnType<typeof useTaskgraphStatus>;
+  label?: string;
+  cardTitlesByProfile: Readonly<Record<string, string>>;
+  openTaskId?: string | null;
+  renderText?: (content: string) => React.ReactNode;
+}): React.ReactElement {
+  const { run, loading, error } = status;
 
   if (loading) {
     return <div role="status" style={{ color: GRAPH_THEME.drawer.inputMuted, fontSize: 12 }}>Loading…</div>;
@@ -433,6 +497,7 @@ export default function MagneticTasksTab({
     children.push(task);
     childrenByCreator.set(task.creatorId, children);
   }
+  const focused = openTaskId ? tasksById.get(openTaskId) : undefined;
 
   return (
     <section className="magnetic-tasks" aria-label={`${text(label) || 'Card'} tasks`}>
@@ -440,12 +505,164 @@ export default function MagneticTasksTab({
         <span>{run.tasks.length} {run.tasks.length === 1 ? 'task' : 'tasks'}</span>
         <span>{error && <span title={error}>Stale · </span>}{run.state}</span>
       </div>
+      {!error ? <TaskActivityOption key={openTaskId || run.rootTaskId} task={tasksById.get(openTaskId || run.rootTaskId)}
+        names={cardTitlesByProfile} /> : null}
       <TaskRows
-        rows={rows}
+        key={`${run.rootTaskId}:${openTaskId || ''}`}
+        rows={focused ? [focused] : rows}
         tasksById={tasksById}
         childrenByCreator={childrenByCreator}
         cardTitlesByProfile={cardTitlesByProfile}
+        openTaskId={openTaskId || run.rootTaskId}
+        renderText={renderText}
       />
     </section>
   );
+}
+
+function TaskActivityOption({ task, names }: { task: MagneticTask | undefined; names: Readonly<Record<string, string>> }) {
+  const [open, setOpen] = useState(false);
+  if (!task || (!task.activityEvents.length && !task.activitySessionId)) return null;
+  return <details onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary>Activity</summary>
+    {open ? <>
+      {task.activityEvents.length ? <ol aria-label="Hermes task events">
+        {task.activityEvents.map(event => <li key={event.id}>
+          {event.label} <small>{new Date(event.timestamp * 1000).toLocaleTimeString()}</small>
+        </li>)}
+      </ol> : null}
+      {task.assignee && task.activitySessionId ? <TaskActivity key={task.activitySessionId} profile={task.assignee}
+        sessionId={task.activitySessionId} running={task.executing} names={names} /> : null}
+    </> : null}
+  </details>;
+}
+
+function TaskActivity({ profile, sessionId, running, names }: {
+  profile: string; sessionId: string; running: boolean; names: Readonly<Record<string, string>>;
+}) {
+  const [rows, setRows] = useState<ActivityLine[]>([]);
+  const [connected, setConnected] = useState(false);
+  const [unavailable, setUnavailable] = useState(false);
+  const viewport = useRef<HTMLDivElement>(null);
+  const follow = useRef(true);
+  const active = useRef(running);
+  active.current = running;
+  const cardNames = useRef(names);
+  cardNames.current = names;
+  useLayoutEffect(() => {
+    if (follow.current && viewport.current) viewport.current.scrollTop = viewport.current.scrollHeight;
+  }, [rows]);
+  useEffect(() => {
+    let stale = false;
+    let timer = 0;
+    let epoch: string | null = null;
+    let sequence = 0;
+    let segment = '';
+    async function read() {
+      try {
+        const result = await hermesRequest(profile, 'session.events.since', {
+          session_id: sessionId, last_sequence: sequence, replay_epoch: epoch,
+        }, STATUS_REQUEST_TIMEOUT_MS);
+        if (stale) return;
+        if (!epoch && result.replay_epoch) {
+          epoch = result.replay_epoch;
+          void read();
+          return;
+        }
+        if (epoch !== result.replay_epoch || result.snapshot_required) segment = '';
+        const updates: ActivityUpdate[] = [];
+        for (const event of result.events) {
+          if (event.session_id !== sessionId || event.seq <= sequence) continue;
+          if (event.type === 'message.start' || (event.type === 'message.delta' && event.payload.text === null)) segment = '';
+          const update = activityUpdate(event, segment, profile, cardNames.current);
+          if (!update) continue;
+          if (event.type === 'message.delta') segment = update.id;
+          if (event.type === 'message.complete' || event.type === 'message.interim') segment = '';
+          updates.push(update);
+        }
+        if (updates.length) setRows(current => {
+          const next = [...current];
+          for (const { id, label, body, offset, append } of updates) {
+            const at = next.findIndex(line => line.id === id);
+            if (at === -1) next.push({ id, label, body });
+            else if (!append) next[at] = { id, label, body };
+            else if (offset === undefined || offset <= next[at].body.length) {
+              next[at] = { id, label, body: next[at].body + (offset === undefined ? body : body.slice(next[at].body.length - offset)) };
+            }
+          }
+          return next;
+        });
+        sequence = result.latest_seq;
+        epoch = result.replay_epoch;
+        setConnected(true);
+        setUnavailable(false);
+      } catch {
+        if (!stale) setUnavailable(true);
+      }
+      if (!stale && active.current) timer = window.setTimeout(() => { void read(); }, ACTIVITY_REFRESH_MS);
+    }
+    void read();
+    return () => { stale = true; window.clearTimeout(timer); };
+  }, [profile, sessionId]);
+  return <div className="magnetic-task-activity" ref={viewport} tabIndex={0} aria-label="Read-only Hermes task activity"
+    onScroll={event => {
+      const view = event.currentTarget;
+      follow.current = view.scrollHeight - view.scrollTop - view.clientHeight < 30;
+    }}>
+    {unavailable ? <p role="status">{rows.length ? 'Activity could not be refreshed.' : 'Activity is unavailable.'}</p> : null}
+    {rows.length ? rows.map(row => <div key={row.id}><strong>{row.label}</strong><p>{row.body}</p></div>)
+      : !unavailable ? <p role="status">{connected ? 'No live messages are available.' : 'Connecting to live activity…'}</p> : null}
+  </div>;
+}
+
+type ActivityLine = { id: string; label: string; body: string };
+type ActivityUpdate = ActivityLine & { offset?: number; append?: boolean };
+
+function activityUpdate(event: CanonicalReplayEvent, segment: string, profile: string,
+  names: Readonly<Record<string, string>>): ActivityUpdate | null {
+  const { payload, type } = event;
+  const id = `${event.replay_epoch}:${event.seq}`;
+  const address = (identity: string) => `@${(names[identity] || identity).replace(/^@/, '')}`;
+  const speaker = address(profile);
+  const assistant = typeof payload.text === 'string' ? payload.text : '';
+  if (type === 'message.delta' && assistant) return { id: segment || id, label: speaker, body: assistant, append: true,
+    offset: typeof payload.offset === 'number' ? payload.offset : undefined };
+  if (type === 'message.interim' && assistant && !payload.already_streamed) return { id, label: speaker, body: assistant };
+  if (type === 'message.complete' && assistant) return { id: segment || id, label: speaker, body: assistant };
+  const received = text(payload.display_text);
+  if (type === 'message.start' && received && payload.display_kind !== 'hidden' && payload.display_kind !== 'process_complete') {
+    const author = payload.turn_author as Record<string, unknown> | undefined;
+    const sender = text(author?.name || author?.id);
+    return { id, label: sender ? `From ${address(sender)} to ${speaker}` : `To ${speaker}`, body: received };
+  }
+  if (type === 'tool.start' && (payload.name === 'message_agent' || payload.name === 'kanban_create')) {
+    const args = payload.args as Record<string, unknown> | undefined;
+    const recipient = text(args?.target || args?.assignee);
+    const body = text(args?.message || args?.body || args?.title);
+    if (body) return { id, label: recipient ? `From ${speaker} to ${address(recipient)}` : speaker, body };
+  }
+  return null;
+}
+
+export default function MagneticTaskHistory({ profile, label, cardTitlesByProfile, current, openTaskId, scope, initialRootId = '', renderText }: {
+  profile: string;
+  label?: string;
+  cardTitlesByProfile: Readonly<Record<string, string>>;
+  current?: ReturnType<typeof useTaskgraphStatus>;
+  openTaskId?: string | null;
+  scope?: TaskgraphCardScope;
+  initialRootId?: string;
+  renderText?: (content: string) => React.ReactNode;
+}) {
+  const [rootId, setRootId] = useState(initialRootId);
+  const history = useTaskgraphStatus(!current || rootId ? profile : '', rootId, scope);
+  const state = current && !rootId ? current : history;
+  const roots = current?.roots || history.roots;
+  return <>
+    {roots.length > 1 ? <label>Mission <select value={rootId} onChange={event => setRootId(event.target.value)}>
+      <option value="">Current mission</option>
+      {roots.map(root => <option key={root.id} value={root.id}>{root.title}</option>)}
+    </select></label> : null}
+    <TaskgraphInspector status={state} label={label} cardTitlesByProfile={cardTitlesByProfile} openTaskId={openTaskId} renderText={renderText} />
+  </>;
 }

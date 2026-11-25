@@ -93,7 +93,7 @@ export type WiredBotTarget = {
  * native Bot Mode roster. Main sees every enabled Card participating in the
  * enabled topology; another Card sees only Cards on its own enabled incident
  * wires. Both orange flow and blue Magnetic membership carry Bot reachability. */
-export function wiredBotTargets(deck: DeckDocument, cardId: string): WiredBotTarget[] {
+export function wiredBotTargets(deck: Pick<DeckDocument, 'nodes' | 'edges'>, cardId: string): WiredBotTarget[] {
   const selected = deck.nodes.find((node) => node.id === cardId);
   if (!selected || selected.enabled === false || selected.runtime.kind !== 'hermes') return [];
   const nodeById = new Map(deck.nodes.map((node) => [node.id, node] as const));

@@ -2,7 +2,7 @@
 
 Use this for prohibitions and known failure patterns. [plugin.md](plugin.md) owns the positive Hermes
 web-plugin contract; [AGENTS.md](AGENTS.md#scope-and-closed-features) owns execution law;
-[PLAN.md](PLAN.md) owns current status; [ARCHITECTURE.md](ARCHITECTURE.md) owns source boundaries.
+[ARCHITECTURE.md](ARCHITECTURE.md) owns source boundaries.
 A historical report is evidence, never permission to act.
 
 ## Scope first

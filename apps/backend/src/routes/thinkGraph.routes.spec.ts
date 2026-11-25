@@ -66,6 +66,24 @@ afterEach(() => {
 });
 
 describe('ThinkGraph Engraphis read transport', () => {
+  it('reads Card work and mission identities only under the canonical owned Project', async () => {
+    mocks.requireOwnedProject.mockImplementation(async (_req, response, project) => {
+      if (project === 'trading') return { ownerUserId: 'owner-one', projectId: 'canonical-project' };
+      (response as Response).status(404).end();
+      return null;
+    });
+    mocks.requestPythonRailsJson.mockResolvedValue({ projectId: 'canonical-project', cardId: 'magnetic', rootIds: [] });
+    const { server, baseUrl } = await createApiServer();
+    try {
+      for (const resource of ['card-missions', 'card-work']) {
+        expect((await fetch(`${baseUrl}/${resource}?projectId=foreign&cardId=magnetic`)).status).toBe(404);
+        expect((await fetch(`${baseUrl}/${resource}?projectId=trading&cardId=magnetic`)).status).toBe(200);
+        expect(mocks.requestPythonRailsJson).toHaveBeenCalledWith(
+          `/agentgraph/${resource}?projectId=canonical-project&cardId=magnetic`, { method: 'GET' });
+      }
+      expect(mocks.requestPythonRailsJson).toHaveBeenCalledTimes(2);
+    } finally { await closeServer(server); }
+  });
   it('routes globe control to exactly one mounted view and rejects foreign or duplicate results', async () => {
     const { server, baseUrl } = await createApiServer();
     const controller = new AbortController();

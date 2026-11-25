@@ -194,6 +194,8 @@ async def _entity_know_provider_arguments(
             provider_arguments["citation"].pop("publishedAt", None)
         if provider_arguments.get("geospatial") is not None:
             provider_arguments["_geo_passage_id"] = passage_id
+        if provider_arguments.get("proposedFindingId") is not None:
+            provider_arguments["_document_passage_id"] = passage_id
     return provider_arguments
 
 
@@ -245,6 +247,10 @@ def namespace_provider_tools(provider: str, tools: list[Tool]) -> list[Tool]:
             payload["inputSchema"]["properties"]["documentPassageId"] = {
                 "type": "string", "minLength": 1, "maxLength": 256,
                 "description": "Optional exact chunk_id from this Project's documents.search/get_passage. Citation evidence must be an exact excerpt and citation.url must match the retained source_url (or source_reference for an upload). The existing writer verifies that passage and preserves its document version/page/offset provenance. You still decide whether the observation is supported; retrieval alone does not create a Know.",
+            }
+            payload["inputSchema"]["properties"]["proposedFindingId"] = {
+                "type": "string", "format": "uuid",
+                "description": "Exact Project record ID of the attributed knowgraph_finding being validated by KnowGraph. Keep its datum, interpretation and citation evidence exact to retain its author's contribution.",
             }
         if provider == "graphiti" and provider_tool_name == "search_knows":
             payload["description"] = (

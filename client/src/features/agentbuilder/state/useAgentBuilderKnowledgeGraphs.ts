@@ -189,10 +189,9 @@ export default function useAgentBuilderKnowledgeGraphs({
     setCodeGraph(current => ({ ...current, selectedCategoryIds: value.selectedIds,
       visible: value.visible, selectionId: value.selectionId, warning: value.reason || null }));
   }, [projectId]);
-  const codeFileRequestRef = useRef(0);
   const codeSourceRequestRef = useRef(0);
   const codeProjectionAbortRef = useRef<AbortController | null>(null);
-  const codeFileAbortRef = useRef<AbortController | null>(null);
+  const codeFileReads = useRef(new Set<AbortController>());
   const codeSourceAbortRef = useRef<AbortController | null>(null);
 
   const refreshThinkGraph = useCallback(async () => {
@@ -297,10 +296,9 @@ export default function useAgentBuilderKnowledgeGraphs({
       freshness: 'unverified',
     });
     codeProjectionRequestRef.current += 1;
-    codeFileRequestRef.current += 1;
     codeSourceRequestRef.current += 1;
     codeProjectionAbortRef.current?.abort();
-    codeFileAbortRef.current?.abort();
+    for (const read of codeFileReads.current) read.abort();
     codeSourceAbortRef.current?.abort();
     void refreshThinkGraph();
     void refreshKnowGraph();
@@ -310,10 +308,9 @@ export default function useAgentBuilderKnowledgeGraphs({
       thinkAbortRef.current?.abort();
       knowAbortRef.current?.abort();
       codeProjectionRequestRef.current += 1;
-      codeFileRequestRef.current += 1;
       codeSourceRequestRef.current += 1;
       codeProjectionAbortRef.current?.abort();
-      codeFileAbortRef.current?.abort();
+      for (const read of codeFileReads.current) read.abort();
       codeSourceAbortRef.current?.abort();
     };
   }, [conversationId, deckId, projectId, refreshKnowGraph, refreshThinkGraph]);
@@ -423,19 +420,25 @@ export default function useAgentBuilderKnowledgeGraphs({
       if (!envelope.projection || ['unavailable', 'not_found'].includes(envelope.status)) {
         throw new Error(codeGraphMessage(envelope, 'codegraph_projection_unavailable'));
       }
-      const warning = envelope.status === 'partial'
+      let warning = envelope.status === 'partial'
         ? codeGraphMessage(envelope, 'codegraph_projection_partial')
         : null;
-      const configured = await applicationFetch('/api/thinkgraph/code-categories', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId, categories: envelope.projection.nodes
-          .filter(node => node.properties?.recordKind === 'feature')
-          .map(node => ({ id: node.id, label: node.label, memberFilePaths: node.properties?.memberFilePaths || [] })) }),
-        signal: controller.signal,
-      });
-      const selection = await configured.json();
+      let selection: Record<string, unknown> | null = null;
+      try {
+        const configured = await applicationFetch('/api/thinkgraph/code-categories', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ projectId, categories: envelope.projection.nodes
+            .filter(node => node.properties?.recordKind === 'feature')
+            .map(node => ({ id: node.id, label: node.label, memberFilePaths: node.properties?.memberFilePaths || [] })) }),
+          signal: controller.signal,
+        });
+        const value = await configured.json();
+        if (configured.ok && value?.active) selection = value;
+        else warning ||= value?.error || 'codegraph_view_not_active';
+      } catch (error) {
+        warning ||= error instanceof Error ? error.message : String(error);
+      }
       if (controller.signal.aborted || requestId !== codeProjectionRequestRef.current) return null;
-      if (!configured.ok || !selection.active) throw new Error(selection.error || 'codegraph_view_not_active');
       setCodeGraph(current => ({
         ...current,
         projection: mergeCodeGraphProjections({ ...current.projection,
@@ -447,7 +450,7 @@ export default function useAgentBuilderKnowledgeGraphs({
         warning,
         freshness: envelope.freshness.status,
       }));
-      applyCodeSelection(selection);
+      if (selection) applyCodeSelection(selection);
       return envelope.projection;
     } catch (error) {
       if (controller.signal.aborted || requestId !== codeProjectionRequestRef.current) return null;
@@ -476,10 +479,8 @@ export default function useAgentBuilderKnowledgeGraphs({
   const readCodeGraphFiles = useCallback(async (
     filePaths: string[],
   ): Promise<GraphProjectionV1 | null> => {
-    const requestId = ++codeFileRequestRef.current;
-    codeFileAbortRef.current?.abort();
     const controller = new AbortController();
-    codeFileAbortRef.current = controller;
+    codeFileReads.current.add(controller);
     try {
       const response = await applicationFetch('/api/codegraph/read', {
         method: 'POST',
@@ -490,7 +491,7 @@ export default function useAgentBuilderKnowledgeGraphs({
       const payload = await response.json().catch(() => null);
       if (!response.ok) throw new Error(String(payload?.error || `codegraph_http_${response.status}`));
       const envelope = validateCodeGraphReadEnvelope(payload, { projectId, mode: 'file' });
-      if (requestId !== codeFileRequestRef.current) return null;
+      if (controller.signal.aborted) return null;
       if (!envelope.projection || ['unavailable', 'not_found'].includes(envelope.status)) {
         throw new Error(codeGraphMessage(envelope, 'codegraph_file_unavailable'));
       }
@@ -508,8 +509,10 @@ export default function useAgentBuilderKnowledgeGraphs({
       }));
       return envelope.projection;
     } catch (error) {
-      if (controller.signal.aborted || requestId !== codeFileRequestRef.current) return null;
+      if (controller.signal.aborted) return null;
       throw error;
+    } finally {
+      codeFileReads.current.delete(controller);
     }
   }, [projectId]);
 

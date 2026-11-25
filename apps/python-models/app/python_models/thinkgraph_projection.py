@@ -431,6 +431,18 @@ def _project_scene_nodes(
         ]
         evidence = all_evidence[:2]
         retained = [item for item in all_evidence if not item.get("validTo") and not item.get("expiredAt")]
+        contributors = set()
+        contribution_refs = []
+        for item in retained:
+            metadata = item.get("metadata")
+            origin = metadata.get("thinkgraph_origin") if isinstance(metadata, dict) else None
+            completion = origin.get("worker_completion") if isinstance(origin, dict) else None
+            card_id = completion.get("cardId") if isinstance(completion, dict) else None
+            if isinstance(card_id, str) and card_id:
+                contributors.add(card_id)
+                run_id = completion.get("runId")
+                contribution_refs.append({"cardId": card_id, "thinkId": item["id"],
+                    **({"runId": run_id} if isinstance(run_id, str) and run_id else {})})
         nodes.append({
             **node,
             "canonicalId": node["id"],
@@ -453,6 +465,8 @@ def _project_scene_nodes(
                 "attachedWordCount": sum(
                     _think_word_count(item) for item in all_evidence
                 ),
+                "contributorCardIds": sorted(contributors),
+                "contributionRefs": contribution_refs,
                 "supportingRecordIds": [item["id"] for item in retained],
                 "supportingRecords": [_think_support_time(item) for item in retained],
             },

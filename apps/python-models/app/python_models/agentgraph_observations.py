@@ -1,5 +1,5 @@
 # Entity: AgentGraph
-# Relationship: Projects confirmed Hermes delivery and task completions into the existing Run and Card relationships.
+# Relationship: Projects confirmed Hermes delivery and task completions into existing Run and Card relationships and retains the exact native result and available usage.
 """Passive, Project-scoped projection of Hermes execution metadata."""
 
 from datetime import datetime, timezone
@@ -145,6 +145,27 @@ def _native_time(value: Any) -> datetime:
     raise CardDomainError("invalid_hermes_observation_timestamp")
 
 
+def retain_native_report(scope: dict[str, Any], result: str, usage: dict[str, Any]) -> None:
+    """Preserve the first observed completion and usage for the same exact attempt."""
+    with connect_postgres() as connection:
+        connection.execute("""UPDATE ag_catalog.agent_runs SET
+            final_result=COALESCE(final_result,%(result)s),
+            effective_provider=COALESCE(effective_provider,%(provider)s),
+            provider_model_id=COALESCE(provider_model_id,%(model)s),
+            provider_input_tokens=COALESCE(provider_input_tokens,%(input_tokens)s),
+            provider_output_tokens=COALESCE(provider_output_tokens,%(output_tokens)s),
+            provider_cached_tokens=COALESCE(provider_cached_tokens,%(cache_read_tokens)s),
+            provider_reasoning_tokens=COALESCE(provider_reasoning_tokens,%(reasoning_tokens)s),
+            total_cost_usd=COALESCE(total_cost_usd,%(cost)s),
+            cost_status=COALESCE(cost_status,%(cost_status)s)
+            WHERE project_id=%(projectId)s AND deck_id=%(deckId)s AND run_id=%(runId)s
+            AND provider_turn_ref=%(completionId)s AND state='completed'""", {
+                **scope, "result": result,
+                **{key: usage.get(key) for key in ("provider", "model", "input_tokens", "output_tokens",
+                    "cache_read_tokens", "reasoning_tokens", "cost", "cost_status")},
+            })
+
+
 def observe_kanban_completion(payload: dict[str, Any]) -> dict[str, Any]:
     project_ref = _ref(payload.get("projectId"), _REF, "project")
     board = _ref(payload.get("board"), _REF, "board")
@@ -155,6 +176,7 @@ def observe_kanban_completion(payload: dict[str, Any]) -> dict[str, Any]:
         raise CardDomainError("invalid_hermes_task_lineage")
     finished = _native_time(payload.get("finishedAt"))
     started = _native_time(payload["startedAt"]) if payload.get("startedAt") is not None else None
+    worker_session = _ref(payload["workerSessionId"], _REF, "session") if payload.get("workerSessionId") else None
     if started and finished < started:
         raise CardDomainError("invalid_hermes_task_time_order")
     ids = [_ref(task.get("taskId"), _TASK, "task") for task in lineage]
@@ -193,7 +215,7 @@ def observe_kanban_completion(payload: dict[str, Any]) -> dict[str, Any]:
         root_scope = {"projectId": project, "deckId": _DECK, "rootTaskId": ids[0]}
         _lock_native_root(cursor, root_scope)
         task, card, run_id = lineage[-1], task_cards[-1], runs[-1]
-        session = _ref(task["sessionId"], _REF, "session") if task.get("sessionId") else None
+        origin_session = _ref(task["sessionId"], _REF, "session") if task.get("sessionId") else None
         created = _native_time(task.get("createdAt"))
         cursor.execute("""
                 INSERT INTO ag_catalog.agent_runs AS current
@@ -202,15 +224,19 @@ def observe_kanban_completion(payload: dict[str, Any]) -> dict[str, Any]:
                 VALUES (%s, %s, %s, %s, 'hermes', %s, %s, %s, %s, 'completed', %s, %s, %s)
                 ON CONFLICT (run_id) DO UPDATE SET
                     state = CASE WHEN current.finished_at IS NULL THEN EXCLUDED.state ELSE current.state END,
+                    hermes_session_ref = CASE WHEN current.provider_turn_ref = EXCLUDED.provider_turn_ref
+                        THEN COALESCE(EXCLUDED.hermes_session_ref, current.hermes_session_ref)
+                        ELSE current.hermes_session_ref END,
                     provider_turn_ref = COALESCE(current.provider_turn_ref, EXCLUDED.provider_turn_ref),
                     started_at = COALESCE(current.started_at, EXCLUDED.started_at),
                     finished_at = COALESCE(current.finished_at, EXCLUDED.finished_at)
-                RETURNING state, started_at, finished_at, provider_turn_ref
-                """, (run_id, project, _DECK, card["_cardRevisionId"], card["runtime"]["mode"], run_id, session,
+                RETURNING state, started_at, finished_at, provider_turn_ref, hermes_session_ref
+                """, (run_id, project, _DECK, card["_cardRevisionId"], card["runtime"]["mode"], run_id, worker_session,
                        str(attempt), started, finished, created))
         stored = cursor.fetchone()
         scope = {"projectId": project, "deckId": _DECK, "cardId": card["id"], "runId": run_id,
-                 "rootRunId": runs[0], "rootTaskId": ids[0], "taskId": ids[-1], "session": session,
+                 "rootRunId": runs[0], "rootTaskId": ids[0], "taskId": ids[-1], "session": origin_session,
+                 "workerSession": stored["hermes_session_ref"] if stored["provider_turn_ref"] == str(attempt) else None,
                  "parentRunId": runs[-2] if len(runs) > 1 else None,
                  "board": board, "attempt": stored["provider_turn_ref"], "state": stored["state"],
                  "createdAt": created.isoformat(),
@@ -223,6 +249,7 @@ def observe_kanban_completion(payload: dict[str, Any]) -> dict[str, Any]:
                     run.hermesParentRunId = $parentRunId,
                     run.hermesTaskId = $taskId, run.hermesRunId = $attempt, run.hermesBoard = $board,
                     run.conversationId = $session, run.acceptedAt = $createdAt,
+                    run.hermesTargetSessionId = coalesce($workerSession, run.hermesTargetSessionId),
                     run.startedAt = $startedAt, run.finishedAt = $finishedAt
                 MERGE (run)-[:EXECUTED_BY]->(card)
                 RETURN run.runId AS id

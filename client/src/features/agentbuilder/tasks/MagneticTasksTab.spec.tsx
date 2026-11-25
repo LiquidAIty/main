@@ -185,9 +185,11 @@ describe('MagneticTasksTab', () => {
     expect(within(details('task-running')).getByText('Running')).toBeTruthy();
     expect(within(details('task-parallel')).getByText('Running')).toBeTruthy();
     expect(within(details('task-failed')).getByText('Failed attempt')).toBeTruthy();
-    expect([...panel.querySelectorAll('details')].every((entry) => !entry.open)).toBe(true);
+    expect(details('task-root').open).toBe(true);
+    expect(details('task-done').open).toBe(false);
+    expect(details('task-failed').open).toBe(false);
+    expect(within(details('task-root')).getByText('Compare the available evidence before synthesis.')).toBeTruthy();
 
-    expand('task-root');
     expand('task-done');
     expand('task-failed');
     expect(details('task-root').open).toBe(true);
@@ -219,6 +221,50 @@ describe('MagneticTasksTab', () => {
     expect(details('task-done').open).toBe(true);
     expect(panel.querySelectorAll('[data-task-id]')).toHaveLength(5);
     view.unmount();
+  });
+
+  it('opens a scoped mission assignment and reads only the exact admitted Hermes session on demand', async () => {
+    const mission = { id: 'task-root', title: 'Compare evidence', assignee: 'card_magentic', status: 'running',
+      session_id: 'magnetic-session', workflow_template_id: 'liquidaity-magnetic-v1',
+      current_step_key: 'magnetic-orchestration', created_at: 1, current_run_id: 7,
+      current_run_started_at: 2, body: 'Check the two existing reports.' };
+    const foreign = { ...mission, id: 'task-foreign', title: 'Foreign mission', created_at: 3 };
+    hermesHost.request.mockImplementation(async (_profile, operation, parameters) => {
+      if (operation === 'session.list') return { sessions: [{ id: 'magnetic-session' }] };
+      const frame = { session_id: 'exact-attempt-session', replay_epoch: 'epoch-1' };
+      return { replay_epoch: 'epoch-1', latest_seq: 3, events: parameters.replay_epoch ? [
+        { ...frame, seq: 1, type: 'message.delta', payload: { text: 'Reading the ', offset: 0 } },
+        { ...frame, seq: 2, type: 'message.delta', payload: { text: 'existing reports.', offset: 12 } },
+        { ...frame, seq: 3, type: 'tool.start', payload: { name: 'message_agent',
+          args: { target: 'analyst', message: 'Compare the two reports.' } } },
+      ] : [] };
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.startsWith('/api/thinkgraph/card-missions?')) return Response.json({
+        projectId: 'project-a', cardId: 'card_magentic', rootIds: ['task-root'],
+      });
+      if (url.includes('/board?')) return Response.json({ columns: [{ tasks: [mission, foreign] }] });
+      if (url.endsWith('/task-root')) return Response.json({ task: mission,
+        events: [{ kind: 'owner_admitted', run_id: 7, payload: { session_id: 'exact-attempt-session' } }],
+        runs: [{ id: 7, profile: 'card_magentic', status: 'running' }],
+      });
+      throw new Error(url);
+    });
+    render(<MagneticTasksTab profile="card_magentic" label="Magnetic" cardTitlesByProfile={{ card_magentic: 'Magnetic', analyst: 'Analyst' }}
+      scope={{ projectId: 'project-a', cardId: 'card_magentic' }} />);
+    expect(await screen.findByText('Check the two existing reports.')).toBeTruthy();
+    expect(screen.queryByText('Foreign mission')).toBeNull();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith('/task-foreign'))).toBe(false);
+    expect(hermesHost.request.mock.calls.every(([, method]) => method === 'session.list')).toBe(true);
+    fireEvent.click(screen.getByText('Activity', { selector: 'summary' }));
+    expect(await screen.findByText('Reading the existing reports.')).toBeTruthy();
+    expect(screen.getByText('From @Magnetic to @Analyst')).toBeTruthy();
+    expect(hermesHost.request).toHaveBeenCalledWith('card_magentic', 'session.events.since', {
+      session_id: 'exact-attempt-session', last_sequence: 0, replay_epoch: 'epoch-1',
+    }, 8000);
+    expect(hermesHost.request.mock.calls.every(([, method]) => ['session.list', 'session.events.since'].includes(method))).toBe(true);
+    expect(fetchMock.mock.calls.every(([, init]) => (init?.method ?? 'GET') === 'GET')).toBe(true);
   });
 
   it('shows a calm empty state when Magnetic has no current run', async () => {

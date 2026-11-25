@@ -115,6 +115,7 @@ def _attach_entity_knows(
         projectScopeIds=project_scope_ids,
     ))
     counts: dict[str, int] = {}
+    retained_subjects: dict[str, str] = {}
     for row in rows:
         entity_id = str(row.get("entity_id") or "").strip()
         episode_id = str(row.get("episode_id") or "").strip()
@@ -134,6 +135,7 @@ def _attach_entity_knows(
         if episode_id in supporting_ids:
             continue
         supporting_ids.append(episode_id)
+        retained_subjects[episode_id] = entity_id
         entity_properties.setdefault("supportingRecords", []).append({
             "id": episode_id, "authority": "knowgraph", "acquiredAt": properties.get("created_at"),
         })
@@ -170,6 +172,26 @@ def _attach_entity_knows(
             record["mentions"] = sorted(mentions, key=lambda item: (item["canonicalName"], item["id"]))
         evidence.append(record)
         counts[entity_id] = count + 1
+
+    from psycopg import Error as PostgresError
+    from app.python_models.agentgraph_records import read_know_contributions
+
+    try:
+        contributions = read_know_contributions(project_id, list(retained_subjects))
+    except (PostgresError, RuntimeError):
+        return  # Graphiti's Knows remain readable when the optional provenance read fails.
+    for item in contributions:
+        know_id, entity_id, card_id = item.get("knowId"), item.get("entityId"), item.get("contributorCardId")
+        if not card_id or not entity_id or retained_subjects.get(know_id) != entity_id:
+            continue
+        properties = nodes[entity_id]["properties"]
+        authors = properties.setdefault("contributorCardIds", [])
+        if card_id not in authors:
+            authors.append(card_id)
+        references = properties.setdefault("contributionRefs", [])
+        reference = {"knowId": know_id, "cardId": card_id}
+        if reference not in references:
+            references.append(reference)
 
 
 def _relationship_properties(

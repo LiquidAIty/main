@@ -13,6 +13,8 @@
  * Relationship: This file presents declared Code membership on Entities, expands selected Files and CBM connections, restores navigation views, and separates layer configuration from visibility.
  * Entity: Jev Decisions
  * Relationship: This file presents validated relationship probabilities as transient physics without writing graph meaning.
+ * Entity: Magnetic Tasks
+ * Relationship: Projects saved Card identities in the shared graph and opens native mission or worker activity in its Inspector.
  */
 
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -94,11 +96,17 @@ import {
 import type { CanonicalEntityDirectory } from './canonicalEntityDirectory';
 import { CodeGraphChangeReview } from './CodeGraphChangeReview';
 import { applicationFetch } from '../../lib/applicationApi';
+import MagneticGraphActivity, {
+  agentContributionDiameter, type GraphActivityPositions, type GraphAgentWire, type KnowledgeGraphAgents,
+} from './MagneticGraphActivity';
+import MagneticTaskHistory, { TaskgraphInspector, useTaskgraphStatus } from '../../features/agentbuilder/tasks/MagneticTasksTab';
+import AgentGraphWorkInspector from './AgentGraphWorkInspector';
 import './knowledgeAuthorityGraphSurface.css';
 
 const KnowledgeGraphDepthView = lazy(() => import('./KnowledgeGraphDepthView'));
 
 export function JoinedKnowledgeGraphSurface({
+  agents,
   projections,
   messageTimeline,
   statuses,
@@ -113,6 +121,7 @@ export function JoinedKnowledgeGraphSurface({
   onConfigureCodeCategories,
   onViewContext,
 }: {
+  agents?: KnowledgeGraphAgents;
   projections: Record<GraphAuthority, GraphProjectionV1>;
   messageTimeline?: GraphMessageTimeline | null;
   statuses?: Partial<Record<GraphAuthority, 'idle' | 'loading' | 'ready' | 'error'>>;
@@ -249,6 +258,8 @@ export function JoinedKnowledgeGraphSurface({
   };
   return (
     <KnowledgeGraphProjectionSurface
+      key={presentation.projection.projectId}
+      agents={agents}
       authority="joined"
       messageTimeline={messageTimeline}
       canonicalEntityDirectory={
@@ -333,6 +344,7 @@ declare global {
 }
 
 export function KnowledgeGraphProjectionSurface({
+  agents,
   messageTimeline,
   projection,
   status,
@@ -361,6 +373,7 @@ export function KnowledgeGraphProjectionSurface({
   onLoadCodeCategories,
   codeSelectionId,
 }: {
+  agents?: KnowledgeGraphAgents;
   messageTimeline?: GraphMessageTimeline | null;
   projection: GraphProjectionV1 | null;
   status: 'idle' | 'loading' | 'ready' | 'error';
@@ -394,6 +407,9 @@ export function KnowledgeGraphProjectionSurface({
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const graphRef = useRef<EngraphisRenderer | null>(null);
+  const depthPositions = useRef<GraphActivityPositions | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [selectedMissionId, setSelectedMissionId] = useState('');
   const [graphMode, setGraphMode] = useState<'2d' | '3d'>('2d');
   const [depthScene, setDepthScene] = useState<GraphDepthScene | null>(null);
   const [rangeIds, setRangeIds] = useState<{ start: string | null; end: string | null }>({ start: null, end: null });
@@ -461,9 +477,69 @@ export function KnowledgeGraphProjectionSurface({
       selectedId?.startsWith('codegraph:') ? decodeURIComponent(selectedId.slice('codegraph:'.length)) : null)
     : joinedPresentation, [joinedPresentation, expandedCodeFeatureId, selectedId]);
   const activeProjection = activeJoinedPresentation?.projection || projection;
-  const displayProjection = useMemo(() => activeProjection
+  const baseProjection = useMemo(() => activeProjection
     ? applyCodeGraphPhysics(authority === 'codegraph' ? activeProjection : applyJevGraphPhysics(activeProjection, physicsProfile))
     : null, [authority, physicsProfile, activeProjection]);
+  const graphAgents = useMemo(() => {
+    if (!baseProjection || !agents || expandedCodeFeatureId) return [];
+    const subjectsByCard = new Map<string, Set<string>>();
+    const thinksByCard = new Map<string, Set<string>>();
+    const knowsByCard = new Map<string, Set<string>>();
+    const worksByCard = new Map<string, Set<string>>();
+    const sharedSubjects = new Map(canonicalEntityDirectory?.entities.flatMap(entity =>
+      entity.authority === 'both' ? [[entity.graphitiEntityId, entity.engraphisEntityId] as const] : []) || []);
+    const remember = (index: Map<string, Set<string>>, author: string, id: string) => {
+      const values = index.get(author) || new Set<string>();
+      values.add(id);
+      index.set(author, values);
+    };
+    for (const subject of joinedPresentation?.providerProjections.thinkgraph.nodes || []) {
+      const authors = subject.properties?.contributorCardIds;
+      for (const author of Array.isArray(authors) ? authors : []) {
+        if (typeof author === 'string') remember(subjectsByCard, author, subject.canonicalId || subject.id);
+      }
+      const references = subject.properties?.contributionRefs;
+      for (const ref of Array.isArray(references) ? references : []) {
+        if (!ref || typeof ref.cardId !== 'string' || typeof ref.thinkId !== 'string') continue;
+        remember(thinksByCard, ref.cardId, ref.thinkId);
+        if (typeof ref.runId === 'string') remember(worksByCard, ref.cardId, ref.runId);
+      }
+    }
+    for (const subject of joinedPresentation?.providerProjections.knowgraph.nodes || []) {
+      const references = subject.properties?.contributionRefs;
+      for (const ref of Array.isArray(references) ? references : []) {
+        if (!ref || typeof ref.cardId !== 'string' || typeof ref.knowId !== 'string') continue;
+        remember(knowsByCard, ref.cardId, ref.knowId);
+        remember(subjectsByCard, ref.cardId, sharedSubjects.get(subject.id) || `knowgraph:${subject.id}`);
+      }
+    }
+    return agents.cards.map(card => {
+      const linked = baseProjection.nodes.find(node => node.properties?.savedCardId === card.cardId);
+      const id = linked?.id || `agentgraph:${encodeURIComponent(baseProjection.projectId)}:${encodeURIComponent(card.cardId)}`;
+      return { ...card, id, linked: Boolean(linked), diameter: agentContributionDiameter(
+        subjectsByCard.get(card.cardId)?.size || 0, thinksByCard.get(card.cardId)?.size || 0,
+        worksByCard.get(card.cardId)?.size || 0, knowsByCard.get(card.cardId)?.size || 0,
+      ) };
+    });
+  }, [agents, baseProjection, expandedCodeFeatureId, joinedPresentation, canonicalEntityDirectory]);
+  const displayProjection = useMemo(() => {
+    if (!baseProjection || !graphAgents.length) return baseProjection;
+    const added: GraphProjectionNode[] = graphAgents.filter(card => !card.linked).map(card => ({
+      id: card.id, label: card.title, type: 'Entity', entityKind: 'Agent', authority: 'agentgraph',
+      nodeImportance: { relationships: 0, records: 0, value: 0.4 + 0.6 * (card.diameter - 22) / 20 },
+      properties: { savedCardId: card.cardId },
+    }));
+    return { ...baseProjection, nodes: [...baseProjection.nodes, ...added],
+      ...(baseProjection.scene ? { scene: { ...baseProjection.scene, nodes: [...baseProjection.scene.nodes, ...added] } } : {}) };
+  }, [baseProjection, graphAgents, agents?.magneticCardId]);
+  const magnetic = graphAgents.find(card => card.cardId === agents?.magneticCardId);
+  const magneticStatus = useTaskgraphStatus(magnetic?.profile || '', '', magnetic && baseProjection?.projectId
+    ? { projectId: baseProjection.projectId, cardId: magnetic.cardId } : undefined);
+  const blueWorkers = magnetic ? graphAgents.filter(card => agents?.blueWorkers.includes(card.cardId)) : [];
+  const workingTasks = magneticStatus.error ? [] : magneticStatus.run?.tasks.filter(task =>
+    task.executing && task.taskId !== magneticStatus.run?.rootTaskId) || [];
+  const workers = [...blueWorkers].sort((a, b) => a.cardId.localeCompare(b.cardId))
+    .map(card => ({ ...card, task: workingTasks.find(task => task.assignee === card.profile) }));
   const rangeModel = useMemo(() => buildKnowledgeRange(displayProjection, messageTimeline), [displayProjection, messageTimeline]);
   const ticks = rangeModel.ticks;
   const startIndex = Math.max(0, ticks.findIndex(tick => tick.id === rangeIds.start));
@@ -473,7 +549,60 @@ export function KnowledgeGraphProjectionSurface({
   const rangeEnd = ticks[endIndex]?.time ?? Infinity;
   const rangePresentation = useMemo(() => knowledgePresentation(rangeModel, { start: rangeStart, end: rangeEnd }),
     [rangeEnd, rangeModel, rangeStart]);
+  const homeIds = JSON.stringify(workers.map(worker => worker.id));
+  const activityPositions: GraphActivityPositions = ids => {
+    if (graphMode === '3d') return depthPositions.current?.(ids) || new Map();
+    const graph = graphRef.current;
+    const samples = graph?.captureView().positions;
+    const points = new Map<string, { x: number; y: number }>();
+    for (const point of samples || []) {
+      if (ids.includes(point.id) && typeof point.x === 'number' && Number.isFinite(point.x)
+        && typeof point.y === 'number' && Number.isFinite(point.y)) {
+        points.set(point.id, graph!.graphToScreen(point.x, point.y));
+      }
+    }
+    return points;
+  };
   const selectedVisual = displayProjection?.nodes.find(node => node.id === selectedId);
+  const selectedAgent = graphAgents.find(card => card.id === selectedId);
+  const contributionRecords = useMemo(() => {
+    const all: Array<{ subjectId: string; cardId: string; recordId: string; authority: GraphAuthority; runId?: string }> = [];
+    for (const [subjectId, variants] of activeJoinedPresentation?.nodeVariants || []) {
+      for (const { node } of variants) {
+        const references = node.properties?.contributionRefs;
+        if (!Array.isArray(references)) continue;
+        for (const ref of references) {
+          if (!ref || typeof ref.cardId !== 'string') continue;
+          if (typeof ref.thinkId === 'string') all.push({ subjectId, cardId: ref.cardId,
+            recordId: ref.thinkId, authority: 'thinkgraph', ...(typeof ref.runId === 'string' ? { runId: ref.runId } : {}) });
+          if (typeof ref.knowId === 'string') all.push({ subjectId, cardId: ref.cardId,
+            recordId: ref.knowId, authority: 'knowgraph' });
+        }
+      }
+    }
+    return all;
+  }, [activeJoinedPresentation]);
+  const selectedContributions = contributionRecords.filter(ref => selectedAgent
+    ? ref.cardId === selectedAgent.cardId : ref.subjectId === selectedId);
+  const workRuns = [...new Map(selectedContributions.flatMap(ref => ref.runId ? [[ref.runId, {
+    id: ref.runId, author: graphAgents.find(card => card.cardId === ref.cardId)?.title || ref.cardId,
+  }] as const] : [])).values()];
+  const contributionWires = useMemo(() => {
+    const ids = new Map(graphAgents.map(agent => [agent.cardId, agent.id]));
+    const wires: GraphAgentWire[] = [];
+    for (const [to, variants] of activeJoinedPresentation?.nodeVariants || []) {
+      const authors = new Set(variants.flatMap(({ node }) => Array.isArray(node.properties?.contributorCardIds)
+        ? node.properties.contributorCardIds : []));
+      for (const author of authors) {
+        if (typeof author !== 'string') continue;
+        const from = ids.get(author);
+        if (from && from !== to) wires.push({ from, to, kind: 'contribution' });
+      }
+    }
+    return wires;
+  }, [activeJoinedPresentation, graphAgents]);
+  const agentWires: GraphAgentWire[] = [...contributionWires.filter(wire => (rangePresentation.nodeOpacity.get(wire.to) ?? 1) > 0),
+    ...(magnetic ? blueWorkers.map(worker => ({ from: magnetic.id, to: worker.id, kind: 'membership' as const })) : [])];
   const availableCodeNode = authority === 'codegraph'
     ? selectedVisual
     : selectedVisual && authority === 'joined'
@@ -508,7 +637,7 @@ export function KnowledgeGraphProjectionSurface({
   const selectedCodeNode = inspectedNodeAuthority === 'codegraph' && availableCodeNode
     ? { ...availableCodeNode, properties: { ...selectedVisual?.properties, ...availableCodeNode.properties } }
     : undefined;
-  const selected = selectedCodeNode || selectedNodeVariant?.node;
+  const selected = selectedCodeNode || selectedNodeVariant?.node || (selectedAgent ? selectedVisual : undefined);
   const selectedEdgeVisual = displayProjection?.edges.find(edge => edge.id === selectedEdgeId);
   const selectedCodeEdge = authority === 'codegraph'
     ? selectedEdgeVisual
@@ -540,6 +669,8 @@ export function KnowledgeGraphProjectionSurface({
     setCodeFileError(null);
   }, [selectedEdgeId, selectedId]);
   const openNodeInspector = (visualNodeId: string) => {
+    setSelectedTaskId(null);
+    setSelectedMissionId('');
     evidenceRequestRef.current += 1;
     setPendingEvidence(null); setExactEvidence(null);
     setControlsOpen(false);
@@ -643,8 +774,8 @@ export function KnowledgeGraphProjectionSurface({
     setSelectedAuthority(target.view === 'all' ? null : target.view);
   };
   const entityMatcher = useMemo(() => activeJoinedPresentation
-    ? createCanonicalEntityMatcher(activeJoinedPresentation.providerProjections)
-    : null, [activeJoinedPresentation]);
+    ? createCanonicalEntityMatcher(activeJoinedPresentation.providerProjections, graphAgents)
+    : null, [activeJoinedPresentation, graphAgents]);
   const renderLinkedText = (text: string, mentions?: unknown) => {
     const persisted = createPersistedEntityMentionMatcher(canonicalEntityDirectory, mentions);
     const segments = persisted?.segmentMessage('assistant', text) || [{ text }];
@@ -817,7 +948,9 @@ export function KnowledgeGraphProjectionSurface({
     // Engraphis scenes retain all engine-owned layout and evidence fields.
     // Graphiti uses the renderer's supported field aliases; no graph is inferred here.
     const scene = displayProjection?.scene;
-    const sceneNodes = Array.isArray(scene?.nodes) ? scene.nodes : displayProjection?.nodes || [];
+    const homes = new Set<string>(JSON.parse(homeIds));
+    const sceneNodes = (Array.isArray(scene?.nodes) ? scene.nodes : displayProjection?.nodes || [])
+      .filter(node => !homes.has(node.id));
     const sceneLinks = Array.isArray(scene?.links)
       ? scene.links
       : Array.isArray(scene?.edges)
@@ -840,6 +973,7 @@ export function KnowledgeGraphProjectionSurface({
             properties: { ...sourceNode.properties, ...projectedNode?.properties },
             nodeImportance: projectedNode?.nodeImportance ?? importance?.get(sourceNode.id),
           };
+        if (node.authority === 'agentgraph') return withoutSolarpunkMaterial(node);
         const codeNode = authority === 'joined'
           ? activeJoinedPresentation?.codeNodeVariants?.get(node.id)
           : null;
@@ -942,6 +1076,7 @@ export function KnowledgeGraphProjectionSurface({
     activeJoinedPresentation,
     authority,
     displayProjection,
+    homeIds,
     solarpunkColors,
     style,
   ]);
@@ -1097,10 +1232,14 @@ export function KnowledgeGraphProjectionSurface({
   };
   useEffect(() => {
     if (restoringSelection.current) { restoringSelection.current = false; return; }
+    let cancelled = false;
     if (expandedCodeFeatureId && selectedCodeNode?.properties?.recordKind === 'file') {
-      void onReadCodeGraphFiles?.([String(selectedCodeNode.properties.filePath)]);
+      void onReadCodeGraphFiles?.([String(selectedCodeNode.properties.filePath)]).catch(error => {
+        if (!cancelled) setCodeFileError(error instanceof Error ? error.message : String(error));
+      });
       void loadCodeSource(String(selectedCodeNode.properties.filePath));
     }
+    return () => { cancelled = true; };
   }, [selectedId, expandedCodeFeatureId]);
   useEffect(() => {
     if (expandedCodeFeatureId && (!layerVisibility?.codegraph || !selectedCodeFeatureIds?.includes(expandedCodeFeatureId))) {
@@ -1314,9 +1453,13 @@ export function KnowledgeGraphProjectionSurface({
           ? <div className="knowledge-authority-empty" role="status">Loading 3D graph…</div> : null}>
           <KnowledgeGraphDepthView scene={depthScene} active={graphMode === '3d'} selectedId={selectedId} selectedEdgeId={selectedEdgeId}
             labels={settings.labels !== false} font={Number(settings.font) || 13}
-            labelDensity={Number(settings.labelDensity) || 40} presentation={rangePresentation}
+            labelDensity={Number(settings.labelDensity) || 40} presentation={rangePresentation} activityPositions={depthPositions}
             onNode={id => inspectNodeRef.current(id)} onEdge={inspectEdge} onClear={clearGraphSelection} />
         </Suspense> : null}
+        {(magnetic || agentWires.length > 0) ? <MagneticGraphActivity key={magnetic?.id || 'agent-contributions'} magnetic={magnetic} workers={workers}
+          wires={agentWires} selectedId={selectedId} getPositions={activityPositions} onAgent={id => inspectNodeRef.current(id)}
+          onMagnetic={() => { if (magnetic) inspectNodeRef.current(magnetic.id); }}
+          onWorker={(id, task) => { inspectNodeRef.current(id); setSelectedTaskId(task.taskId); }} /> : null}
         {graphMode === '2d' ? <GraphNavigationControls
           onZoomIn={() => zoom('+')}
           onZoomOut={() => zoom('-')}
@@ -1506,6 +1649,33 @@ export function KnowledgeGraphProjectionSurface({
               changeSettings({ ...defaults, labels: true, linkw: Math.max(1, Number(defaults.linkw) || 1) } as Record<string, number | boolean>);
             }}>Reset to preset defaults</button>
           </div> : (selected || selectedEdge) ? <div ref={panelBodyRef} className="knowledge-authority-controls" role="region" aria-label={`${entryTitle} details`}>
+        {selectedAgent && agents ? <>
+          {selectedTaskId ? <TaskgraphInspector status={magneticStatus} label={selectedAgent.title}
+            cardTitlesByProfile={agents.cardTitlesByProfile} openTaskId={selectedTaskId} renderText={renderLinkedText} /> : null}
+          {selectedAgent.id === magnetic?.id ? <>
+            {blueWorkers.length > 0 ? <details><summary>Blue-wired workers</summary><ul>
+              {blueWorkers.map(worker => <li key={worker.id}><button type="button"
+                onClick={() => inspectNodeRef.current(worker.id)}>{worker.title}</button></li>)}
+            </ul></details> : null}
+          </> : null}
+          {selectedAgent.hasTaskHistory && !selectedTaskId ? <MagneticTaskHistory key={`${selectedAgent.id}:${selectedMissionId}`}
+            profile={selectedAgent.profile} label={selectedAgent.title} cardTitlesByProfile={agents.cardTitlesByProfile}
+            scope={projection?.projectId ? { projectId: projection.projectId, cardId: selectedAgent.cardId } : undefined}
+            current={selectedAgent.id === magnetic?.id ? magneticStatus : undefined} initialRootId={selectedMissionId} renderText={renderLinkedText} /> : null}
+          {projection?.projectId && !selectedTaskId ? <AgentGraphWorkInspector key={`${projection.projectId}:${selectedAgent.cardId}`}
+            projectId={projection.projectId} cardId={selectedAgent.cardId} runs={workRuns} renderText={renderLinkedText}
+            onTeamReport={magnetic ? rootId => { openNodeInspector(magnetic.id); setSelectedMissionId(rootId); } : undefined} /> : null}
+          {selectedContributions.length ? <details><summary>Contributed Entities and evidence</summary><ul>
+            {selectedContributions.map(ref => <li key={`${ref.authority}:${ref.subjectId}:${ref.recordId}`}>
+              <button type="button" onClick={() => openNodeInspector(ref.subjectId)}>
+                {displayProjection?.nodes.find(node => node.id === ref.subjectId)?.label || ref.subjectId}
+              </button>{' '}
+              <button type="button" onClick={() => { void openResearchReference(ref.authority, ref.recordId); }}>
+                {ref.authority === 'thinkgraph' ? 'Open Think' : 'Open Know'}
+              </button>
+            </li>)}
+          </ul></details> : null}
+        </> : null}
         {authority === 'joined' && selected && availableNodeAuthorities.length > 0
           && (availableNodeAuthorities.length > 1 || visibleThinks.length > 0 || visibleKnowItems.length > 0 || availableCodeNode) ? (
           <div role="tablist" aria-label={`${selected.label} graph evidence`} style={{ display: 'flex', gap: 6 }}>
@@ -1639,6 +1809,9 @@ export function KnowledgeGraphProjectionSurface({
         {inspectedAuthority === 'knowgraph' && selected && !selectedEdge
           ? <KnowSourceList records={currentKnowList} />
           : null}
+        {!selectedAgent && selected && !selectedEdge && projection?.projectId && workRuns.length ? <AgentGraphWorkInspector
+          key={`${projection.projectId}:${selected.id}`} projectId={projection.projectId} runs={workRuns} renderText={renderLinkedText}
+          onTeamReport={magnetic ? rootId => { openNodeInspector(magnetic.id); setSelectedMissionId(rootId); } : undefined} /> : null}
         {selectedEdge ? <article data-testid={`${inspectedAuthority}-edge-inspector`} data-provider-id={selectedEdge.id}>
           <h4 tabIndex={-1}>{providerNodeLabel(selectedEdge.source)} → {selectedEdge.predicate} → {providerNodeLabel(selectedEdge.target)}</h4>
           {(['fact', 'summary', 'reason'] as const).map(key => typeof selectedEdge.properties?.[key] === 'string'

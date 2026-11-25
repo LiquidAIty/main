@@ -3,7 +3,7 @@
 # Entity: TaskGraphs
 # Relationship: Registers the one categorized Team/Magnetic admission tool while Hermes retains the task ledger, dispatch, workers, and completion.
 # Entity: ThinkGraph
-# Relationship: Passes Main's post_llm_call message pair to independent saved-Card extraction and Engraphis settlement without reading Main's state database.
+# Relationship: Sends exact completed human Card turns to authenticated, chunk-first ThinkGraph intake.
 # Entity: AgentGraph
 # Relationship: Sends confirmed Hermes delivery and task completions to AgentGraph outside agent execution.
 # Entity: Project Knowledge Graph
@@ -108,13 +108,14 @@ def _run_completed_turn(ctx: Any, payload: dict[str, Any]) -> None:
         )
         settled = _post_json(
             origin, "/thinkgraph/completed-pair/process", payload, timeout=1_830,
+            headers=_observer_headers(),
         )
         if settled.get("ok") is not True:
             raise RuntimeError("liquidaity_thinkgraph_settle_failed")
-        _LOGGER.info("ThinkGraph completed Main turn %s: %s",
+        _LOGGER.info("ThinkGraph completed user turn %s: %s",
                      payload["turnId"], settled.get("thinkMemoryIds", []))
     except Exception:
-        _LOGGER.exception("Automatic ThinkGraph failed for Main turn %s", payload["turnId"])
+        _LOGGER.exception("Automatic ThinkGraph failed for user turn %s", payload["turnId"])
 
 
 def _register_graph_context(ctx: Any) -> None:
@@ -150,6 +151,14 @@ def _observer_secret() -> str:
     from dotenv import dotenv_values
 
     return str(dotenv_values(path, interpolate=False).get(key) or "").strip()
+
+
+def _observer_headers() -> dict[str, str]:
+    secret = _observer_secret()
+    stack_token = os.environ.get("MCP_LIQUIDAITY_API_KEY", "").strip()
+    if len(secret) < 32 or not stack_token:
+        raise RuntimeError("hermes_observer_credential_unavailable")
+    return {"X-LiquidAIty-Internal-MCP-Secret": secret, "Authorization": f"Bearer {stack_token}"}
 
 
 def _register_agentgraph(ctx: Any) -> None:
@@ -196,18 +205,17 @@ def _register_agentgraph(ctx: Any) -> None:
             task_id = creation.get("creator_task_id")
         if task_id or not lineage or lineage[-1]["workflow"] not in {"auto-team-v1", "liquidaity-magnetic-v1"}:
             return None
+        metadata = attempt.get("metadata")
+        worker_session = metadata.get("worker_session_id") if isinstance(metadata, dict) else None
         return {"kind": "kanban", "board": board or "default", "lineage": list(reversed(lineage)),
-                "attemptId": run_id, "startedAt": attempt.get("started_at"), "finishedAt": attempt.get("ended_at")}
+                "attemptId": run_id, "startedAt": attempt.get("started_at"), "finishedAt": attempt.get("ended_at"),
+                **({"workerSessionId": worker_session} if isinstance(worker_session, str) and worker_session else {})}
 
     def publish(payload: dict[str, Any]) -> None:
         identity = payload.get("deliveryId") or payload.get("taskId")
         try:
             origin = _loopback_origin(ctx.get_config("python_rails_url", _DEFAULT_PYTHON_RAILS_URL))
-            secret = _observer_secret()
-            stack_token = os.environ.get("MCP_LIQUIDAITY_API_KEY", "").strip()
-            if len(secret) < 32 or not stack_token:
-                raise RuntimeError("agentgraph_observer_credential_unavailable")
-            headers = {"X-LiquidAIty-Internal-MCP-Secret": secret, "Authorization": f"Bearer {stack_token}"}
+            headers = _observer_headers()
             if payload.get("kind") == "kanban":
                 observation = task_lineage(payload["taskId"], payload.get("board"), payload["runId"])
                 if observation is None:
@@ -271,10 +279,28 @@ def register(ctx: Any) -> None:
         ),
         emoji="🕸️",
     )
-    def on_main_response(*, session_id: str = "", turn_id: str = "",
-                         user_message: Any = "", assistant_response: str = "",
-                         **_: Any) -> None:
-        if ctx.profile_name != "main":
+    if ctx.profile_name == "thinkgraph":
+        return
+
+    pending: dict[tuple[str, str], dict[str, Any] | None] = {}
+
+    def on_user_request(*, session_id: str = "", turn_id: str = "", conversation_history=(), **_: Any) -> None:
+        # The staged row identifies the current submission. The response hook supplies both literal texts.
+        latest = conversation_history[-1] if conversation_history else None
+        if not isinstance(latest, dict) or latest.get("role") != "user" or not session_id or not turn_id:
+            return
+        metadata = latest.get("display_metadata") or {}
+        if not isinstance(metadata, dict):
+            return
+        author = metadata.get("turn_author") or latest.get("turn_author") or {}
+        if (metadata.get("submission_id") and isinstance(author, dict) and not author.get("is_bot")
+                and latest.get("display_kind") not in {"process_complete", "internal_notification", "hidden"}):
+            pending.setdefault((session_id, turn_id), None)
+
+    def on_user_response(*, session_id: str = "", turn_id: str = "",
+                         user_message: Any = "", assistant_response: str = "", **_: Any) -> None:
+        key = (session_id, turn_id)
+        if key not in pending:
             return
         # Hermes supplies the clean original prompt and finalized response.
         # Never select a pair from conversation_history or a database.
@@ -283,7 +309,7 @@ def register(ctx: Any) -> None:
         if (not session_id or not turn_id or not user_text.strip()
                 or not isinstance(assistant_response, str) or not assistant_response.strip()):
             return
-        payload = {
+        pending[key] = {
             "projectId": _project_id(ctx),
             "profile": ctx.profile_name,
             "sessionId": session_id,
@@ -293,11 +319,19 @@ def register(ctx: Any) -> None:
             "completedAt": datetime.now(timezone.utc).isoformat(
                 timespec="milliseconds").replace("+00:00", "Z"),
         }
+
+    def on_turn_end(*, session_id: str = "", turn_id: str = "", completed: bool = False,
+                    failed: bool = False, interrupted: bool = False, **_: Any) -> None:
+        payload = pending.pop((session_id, turn_id), None)
+        if not payload or not completed or failed or interrupted:
+            return
         work = asyncio.to_thread(_run_completed_turn, ctx, payload)
         try:
             ctx.spawn_task(work, name=f"liquidaity-thinkgraph:{turn_id}")
         except RuntimeError:
             work.close()
-            _LOGGER.exception("ThinkGraph could not schedule Main turn %s", turn_id)
+            _LOGGER.exception("ThinkGraph could not schedule user turn %s", turn_id)
 
-    ctx.register_hook("post_llm_call", on_main_response)
+    ctx.register_hook("pre_llm_call", on_user_request)
+    ctx.register_hook("post_llm_call", on_user_response)
+    ctx.register_hook("on_session_end", on_turn_end)

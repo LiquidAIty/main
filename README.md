@@ -88,7 +88,6 @@ The canonical documents have distinct jobs:
 | --- | --- |
 | [plugin.md](plugin.md) | Canonical Hermes web-plugin integration and runtime ownership contract |
 | [CODEGRAPH.md](CODEGRAPH.md) | CodeGraph product, source-pair, module-cohesion, and repository-ingestion contract |
-| [PLAN.md](PLAN.md) | Current status, evidence, gaps, and next accepted boundary |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Current technical owners, contracts, and controlled divergences |
 | [RUNTIME.md](RUNTIME.md) | Product runtime and acceptance contract |
 | [AGENTS.md](AGENTS.md) | Repository execution law for coding agents |
@@ -107,4 +106,4 @@ npm run dev:fresh
 ```
 
 It owns the supported local application tree. Do not start duplicate component processes to work around a
-failed owner. See [PLAN.md](PLAN.md) for the current proof boundary and unresolved prerequisites.
+failed owner. The active task conversation records the current proof boundary and unresolved prerequisites.

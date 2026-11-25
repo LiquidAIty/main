@@ -58,6 +58,25 @@ def test_worker_handoffs_require_attributed_execution_and_exact_source():
         records._validate_worker_handoff('knowgraph_finding', finding, ['https://example.org/other'], execution)
 
 
+def test_proposed_document_know_checks_exact_project_passage_without_a_url(context, monkeypatch):
+    from app.python_models import document_tool_operations
+
+    async def read_passage(*, passageId, contextChars, projectId):
+        assert (passageId, contextChars, projectId) == ('passage-one', 0, 'project-one')
+        return {'text': 'The original indexed document reported an observation.'}
+
+    monkeypatch.setattr(document_tool_operations, 'read_document_passage', read_passage)
+    metadata = {'hermes.execution': {'profile': 'research', 'sessionId': 's', 'turnId': 't', 'toolCallId': 'c'}}
+    proposal = {'kind': 'knowgraph_finding', 'details': {'documentPassageId': 'passage-one',
+        'datum': 'The document contains an observation.', 'interpretation': 'It merits verification.',
+        'evidence': 'reported an observation'}, 'sourceReferences': ['passage-one']}
+    assert call(proposal, metadata)['isError'] is False
+    context[1].reset_mock()
+    proposal['details']['evidence'] = 'Text absent from the original'
+    assert call(proposal, metadata)['isError'] is True
+    context[1].assert_not_called()
+
+
 @pytest.mark.parametrize('forged', [{'projectId': 'other'}, {'deckId': 'other'}, {'_callerCardId': 'other'}, {'_sourceExecution': {}}])
 def test_model_cannot_supply_scope_or_execution(context, forged):
     assert call(forged)['isError'] is True

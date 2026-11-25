@@ -336,7 +336,7 @@ def _invoke_tool_sync(project: str, name: str, arguments: dict) -> dict:
     # here deadlocks a handler that resolves its source pair through get_service.
     # Engraphis owns storage transactions; get_service locks its own creation.
     reference = arguments.get("source_reference")
-    if name != "engraphis_add_thinks" or not str(reference or "").startswith("worker_"):
+    if name != "engraphis_add_thinks" or not str(reference or "").startswith(("worker_", "pair_")):
         return asyncio.run(_invoke_tool(project, name, arguments))
     # A repeat from the same Hermes completion returns its already written identities.
     from .thinkgraph_automatic import _worker_source, worker_completion_thinks
@@ -345,11 +345,21 @@ def _invoke_tool_sync(project: str, name: str, arguments: dict) -> dict:
         service = get_service(project)
         with SERVICE_LOCK:
             workspace = service.store.conn.execute("SELECT id FROM workspaces WHERE name=?", (project,)).fetchone()
-            source = _worker_source(service.store, workspace["id"], reference) if workspace else None
-            if source is None:
-                raise ValueError("think_worker_completion_not_found")
-            written = worker_completion_thinks(service.store, workspace["id"], reference)
-        if written or source["settled"]:
+            if reference.startswith("worker_"):
+                source = _worker_source(service.store, workspace["id"], reference) if workspace else None
+                if source is None:
+                    raise ValueError("think_worker_completion_not_found")
+                written = worker_completion_thinks(service.store, workspace["id"], reference)
+                settled = source["settled"]
+            else:
+                rows = service.store.conn.execute(
+                    "SELECT id FROM memories WHERE workspace_id=? AND claim_kind='think' "
+                    "AND json_extract(metadata,'$.thinkgraph_origin.completed_pair_reference')=? ORDER BY id",
+                    (workspace["id"], reference),
+                ).fetchall() if workspace else []
+                written = [str(row["id"]) for row in rows]
+                settled = False
+        if written or settled:
             return {"stored": bool(written), "count": len(written),
                     "thinks": [{"id": identifier} for identifier in written], "duplicate": True}
         return asyncio.run(_invoke_tool(project, name, arguments))

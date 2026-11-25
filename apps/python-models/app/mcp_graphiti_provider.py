@@ -289,6 +289,26 @@ async def call_graphiti_tool(name: str, arguments: dict[str, Any]) -> Any:
         claim_token = args.pop("research_claim_token", None)
         geo = args.pop("geospatial", None) if name == "add_know" else None
         geo_passage = args.pop("_geo_passage_id", None)
+        document_passage = args.pop("_document_passage_id", None)
+        finding_id = args.pop("proposedFindingId", None)
+        finding = None
+        if finding_id is not None:
+            from app.python_models import agentgraph_records
+
+            if name != "add_know" or context.get("callerCardId") != "card_knowgraph" or context.get("deckId") != "deck_builder":
+                raise PermissionError("know_finding_requires_saved_knowgraph_card")
+            finding = (await asyncio.to_thread(agentgraph_records.read, project=project_id,
+                deck=context["deckId"], card=context["callerCardId"], record_id=finding_id))["record"]
+            if finding["record_kind"] != agentgraph_records.KNOWGRAPH_FINDING:
+                raise ApplicationToolError("know_finding_record_kind_invalid")
+            details = finding["details"]
+            citation = args.get("citation") or {}
+            same_reference = (details["documentPassageId"] == document_passage if details.get("documentPassageId")
+                              else details.get("sourceUrl") in (citation.get("url"), citation.get("resolvedUrl")))
+            if (not same_reference or details.get("evidence") != citation.get("evidence")
+                    or any(details.get(field) is not None and details[field] != args.get(argument)
+                           for field, argument in (("datum", "observation"), ("interpretation", "interpretation")))):
+                raise ApplicationToolError("know_finding_does_not_match_validated_evidence")
         if name == "add_know" and (args.get("research_origin_think_id") or args.get("research_request_version") or claim_token):
             from app.python_models.engraphis_operations import _research_service_call
             request = await asyncio.to_thread(_research_service_call, project_id,
@@ -367,6 +387,11 @@ async def call_graphiti_tool(name: str, arguments: dict[str, Any]) -> Any:
                     payload["status"] = "partial"
             else:
                 payload["jev"] = {"status": "not_applicable", "classified_fact_count": 0}
+            if finding is not None:
+                receipt = await asyncio.to_thread(agentgraph_records.record_know_validation, project_id,
+                    context["deckId"], context["callerCardId"], finding, written.know.uuid, written.know.entity_uuid)
+                payload["contributorReceiptId"] = receipt["record"]["record_id"]
+                payload["contributorCardId"] = finding["card_id"]
         except Exception as error:
             payload.update(status="partial", error=str(error))
         await _notify_know_change(project_id, payload)

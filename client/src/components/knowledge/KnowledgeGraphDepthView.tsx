@@ -3,14 +3,15 @@
  * Relationship: This file keeps the 3D renderer mounted and binds its camera and shared graph presentation to the Inspector.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { GraphNavigationControls } from '../graph/GraphCanvasChrome';
 import { createKnowledgeGraphWebGL } from './knowledgeGraphWebGL';
 import type { GraphDepthScene } from './knowledgeGraphSpatialLayout';
 import type { KnowledgePresentation } from './knowledgeRange';
+import type { GraphActivityPositions } from './MagneticGraphActivity';
 
 export default function KnowledgeGraphDepthView({ scene, active, selectedId, selectedEdgeId, labels,
-  font, labelDensity, presentation, onNode, onEdge, onClear }: {
+  font, labelDensity, presentation, activityPositions, onNode, onEdge, onClear }: {
   scene: GraphDepthScene;
   active: boolean;
   selectedId: string | null;
@@ -19,6 +20,7 @@ export default function KnowledgeGraphDepthView({ scene, active, selectedId, sel
   font?: number;
   labelDensity?: number;
   presentation: KnowledgePresentation;
+  activityPositions?: RefObject<GraphActivityPositions | null>;
   onNode: (id: string) => void;
   onEdge: (id: string) => void;
   onClear: () => void;
@@ -51,6 +53,11 @@ export default function KnowledgeGraphDepthView({ scene, active, selectedId, sel
   useEffect(() => { view.current?.setScene(scene); }, [scene]);
   useEffect(() => { view.current?.setKnowledgePresentation(presentation); }, [presentation]);
   useEffect(() => { view.current?.setActive(active && !error); }, [active, error]);
+  useEffect(() => {
+    if (!activityPositions || !active || error) return;
+    activityPositions.current = view.current?.projectActivityNodes || null;
+    return () => { activityPositions.current = null; };
+  }, [active, activityPositions, error]);
   useEffect(() => {
     view.current?.updateFocus({ node: selectedId, edge: selectedEdgeId, labels, font, labelDensity });
   }, [selectedId, selectedEdgeId, labels, font, labelDensity]);

@@ -1,7 +1,7 @@
 # Entity: Hermes Webapp Integration
 # Relationship: Installs only the repo-owned native plugin runtime, builds the existing LiquidAIty UI once in its existing dist directory, then starts the official Hermes browser host against that exact bundle.
 
-param([switch]$SignInOnly)
+param([switch]$SignInOnly, [switch]$SkipBuild, [switch]$NoOpen)
 
 $ErrorActionPreference = 'Stop'
 
@@ -85,7 +85,7 @@ foreach ($pluginHome in $(if ($SignInOnly) { @() } else { $pluginHomes | Convert
 
 Push-Location $repoRoot
 try {
-  if (-not $SignInOnly) {
+  if (-not $SignInOnly -and -not $SkipBuild) {
     # Already-open tabs can still request hashed lazy chunks from the previous build.
     & npm.cmd --workspace client run build -- --no-emptyOutDir
     if ($LASTEXITCODE -ne 0) {
@@ -110,9 +110,9 @@ Push-Location $hermesRoot
 try {
   # The official webapp launcher starts/attaches its own host. No separate
   # application Gateway management command belongs in this launch path.
-  # Hermes opens its own authenticated launch link after build/readiness.
-  # Keep its normal browser-opening behavior for every application start.
-  $launchOutput = & $hermesPython -X utf8 -m hermes_cli.main webapp --skip-build
+  $launchArguments = @('-X', 'utf8', '-m', 'hermes_cli.main', 'webapp', '--skip-build')
+  if ($NoOpen) { $launchArguments += '--no-open' }
+  $launchOutput = & $hermesPython @launchArguments
   if ($LASTEXITCODE -ne 0) {
     throw ('Hermes Webapp sign-in failed: ' + ($launchOutput -join [Environment]::NewLine))
   }

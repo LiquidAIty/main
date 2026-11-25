@@ -54,7 +54,7 @@ def test_graph_map_injection_is_absent_for_all_four_profiles():
     for profile in ("main", "builder", "thinkgraph", "knowgraph"):
         context = Context(profile)
         plugin.register(context)
-        assert set(context.hooks) == (_OBSERVATION_HOOKS | (_THINKGRAPH_HOOKS if profile == "main" else set()))
+        assert set(context.hooks) == (_OBSERVATION_HOOKS | (_THINKGRAPH_HOOKS if profile != "thinkgraph" else set()))
         assert set(context.tools) == {"card_python", "taskgraph_start"}
     manifest = yaml.safe_load(Path(plugin.__file__).with_name("plugin.yaml").read_text(encoding="utf-8"))
     assert set(manifest["provides_hooks"]) == _OBSERVATION_HOOKS | _THINKGRAPH_HOOKS
@@ -89,6 +89,7 @@ def test_post_llm_hook_schedules_only_its_supplied_pair_without_database_reads(m
     plugin.register(context)
     assert set(hooks) == _OBSERVATION_HOOKS | _THINKGRAPH_HOOKS
     assert not hasattr(plugin, "_completed_pair_row_ids")
+    monkeypatch.setattr(plugin, "_observer_headers", lambda: {"Authorization": "Bearer fixture"})
     monkeypatch.setattr(plugin, "_post_json",
                         lambda origin, path, payload, **kwargs: calls.append((path, payload)) or {"ok": True})
     user_row = {"role": "user", "display_metadata": {"submission_id": "native-submission"}}
@@ -172,9 +173,10 @@ def test_kanban_child_observation_sends_one_confirmed_attempt_without_waiting_fo
         root_id: {"task": {"id": root_id, "assignee": "magnetic", "session_id": "bot-session",
                            "created_at": 100, "workflow_template_id": "liquidaity-magnetic-v1"},
                   "creation": {"creator_task_id": None}},
-        child_id: {"task": {"id": child_id, "assignee": "analyst", "created_at": 101},
+        child_id: {"task": {"id": child_id, "assignee": "analyst", "session_id": "creator-session", "created_at": 101},
                    "creation": {"creator_task_id": root_id},
-                   "runs": [{"id": 7, "outcome": "completed", "profile": "analyst", "started_at": 102, "ended_at": 103}]},
+                   "runs": [{"id": 7, "outcome": "completed", "profile": "analyst", "started_at": 102, "ended_at": 103,
+                             "metadata": {"worker_session_id": "worker-session"}}]},
     }
     ctx = SimpleNamespace(
         profile_name="analyst", register_hook=lambda name, handler: hooks.update({name: handler}),
@@ -199,6 +201,8 @@ def test_kanban_child_observation_sends_one_confirmed_attempt_without_waiting_fo
     assert len(requests) == 1
     assert requests[0]["attemptId"] == 7 and "projectId" not in requests[0]
     assert requests[0]["lineage"][0]["sessionId"] == "bot-session"
+    assert requests[0]["lineage"][1]["sessionId"] == "creator-session"
+    assert requests[0]["workerSessionId"] == "worker-session"
 
 
 def test_bot_observation_rejects_queue_acknowledgement_before_postgres_access(monkeypatch):
@@ -309,11 +313,13 @@ def test_completed_turn_calls_saved_thinkgraph_path_without_auxiliary_model(monk
         def llm(self):
             raise AssertionError("The hook must not replace the saved ThinkGraph Card")
 
-    def post(origin, path, payload, *, timeout):
+    def post(origin, path, payload, *, timeout, headers):
+        assert headers == {"Authorization": "Bearer fixture"}
         calls.append((path, payload))
         return {"ok": True, "status": "completed"}
 
     monkeypatch.setattr(plugin, "_post_json", post)
+    monkeypatch.setattr(plugin, "_observer_headers", lambda: {"Authorization": "Bearer fixture"})
     plugin._run_completed_turn(Context(), {
         "projectId": "project-one", "profile": "main", "sessionId": "session-one",
         "turnId": "turn-one", "userMessage": "Question", "assistantResponse": "Answer",

@@ -22,6 +22,14 @@ async def _call(function, **arguments):
 
 async def publish_record(kind, content, idempotencyKey, details=None, sourceReferences=None, eventAt=None,
                          *, projectId, deckId, _callerCardId, _sourceExecution=None):
+    if kind == records.KNOWGRAPH_FINDING and isinstance(details, dict) and details.get('documentPassageId') is not None:
+        from app.application_tool_error import ApplicationToolError
+        from app.python_models.document_tool_operations import read_document_passage
+
+        records._validate_worker_handoff(kind, details, sourceReferences or [], _sourceExecution)
+        passage = await read_document_passage(passageId=details['documentPassageId'], contextChars=0, projectId=projectId)
+        if details['evidence'] not in passage['text']:
+            raise ApplicationToolError('agentgraph_finding_evidence_not_in_document_passage')
     return await _call(records.publish, project=projectId, deck=deckId, card=_callerCardId,
         kind=kind, content=content, details={} if details is None else details,
         sources=[] if sourceReferences is None else sourceReferences, event_at=eventAt,
@@ -46,9 +54,13 @@ def record_operation_definitions():
     finding = {'type': 'object', 'properties': {
         'entity': {'type': 'string', 'minLength': 1, 'maxLength': 300},
         'sourceUrl': {'type': 'string', 'minLength': 1, 'maxLength': 4096},
+        'documentPassageId': {'type': 'string', 'minLength': 1, 'maxLength': 256},
+        'datum': {'type': 'string', 'minLength': 1, 'maxLength': 4000},
+        'interpretation': {'type': 'string', 'minLength': 1, 'maxLength': 4000},
         'evidence': {'type': 'string', 'minLength': 1, 'maxLength': 12000,
                      'description': 'The literal passage from the cited source.'},
-    }, 'required': ['entity', 'sourceUrl', 'evidence']}
+    }, 'required': ['evidence'], 'anyOf': [{'required': ['sourceUrl']},
+        {'required': ['documentPassageId', 'datum', 'interpretation']}]}
     finding_contract = [{'if': {'properties': {'kind': {'const': records.KNOWGRAPH_FINDING}}, 'required': ['kind']},
                          'then': {'required': ['details', 'sourceReferences'], 'properties': {'details': finding}}}]
     definitions = [
@@ -58,7 +70,7 @@ def record_operation_definitions():
          'Original content is immutable; corrections are new publications linked with SUPERSEDES. Reuse idempotencyKey only for the exact same content. '
          'For a missing tool or outage use kind=capability_request, with details capability, reason, attemptedTools, observedError, impact, '
          'status (open, routed, outage, unavailable or resolved), and taskId and alternative when known. Return the record ID in the existing task or Main handoff. '
-         'For a cited finding use kind=knowgraph_finding and put the literal passage in details.evidence. Supply details.entity and details.sourceUrl and include that URL in sourceReferences. '
+         'For a proposed Know use kind=knowgraph_finding and put the literal excerpt in details.evidence. For an indexed document, supply details.documentPassageId, datum and interpretation, and include the passage ID in sourceReferences. Otherwise supply details.sourceUrl and include that URL in sourceReferences. The subject name is optional. '
          'Forward the record ID to the graph owner for verified Know persistence. Both handoff kinds require a real Hermes execution. '
          'details may retain equity/ETF, options/multileg, futures, forex, crypto or prediction-market specifics, or non-Trading work. '
          'PROPOSED is an idea; SUBMITTED is not filled; PARTIALLY_FILLED is not a complete IMPLEMENTED position. '

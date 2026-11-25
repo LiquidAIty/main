@@ -1,7 +1,7 @@
 # LiquidAIty Hermes web-plugin contract
 
 This is the canonical positive design for LiquidAIty's Hermes integration. Read it before
-AGENTS.md, PLAN.md, or ARCHITECTURE.md when the question is who owns chat, profiles, tools,
+AGENTS.md or ARCHITECTURE.md when the question is who owns chat, profiles, tools,
 taskgraphs, memory, or the browser host. DONT.md records rejected paths; this file defines the
 allowed path.
 
@@ -185,8 +185,8 @@ orchestrators are outside launch MVP.
 SQLite task/dependency runtime. Team creates one auto-decompose root. Magnetic creates one root whose
 `allowed_assignees` are its exact blue roster. Hermes owns decomposition, task rows, dependencies,
 attempts, dispatch, workers, retries, and final synthesis. The plugin calls the documented
-`ctx.dispatch_tool("kanban_create", ...)` doorway; the Task tab reads Hermes's bundled authenticated
-Kanban board/task APIs and reconstructs only the exact root creator lineage.
+`ctx.dispatch_tool("kanban_create", ...)` doorway. The shared graph Inspector reads Hermes's bundled
+authenticated Kanban board/task APIs for roots observed in that Project and reconstructs their exact creator lineage.
 
 Hermes 0.23.0's public `kanban_create` contract has no structural Team/Magnetic root or mission-scoped
 assignee ceiling. That exact gap is why the retained Hermes fork contains a small taskgraph policy

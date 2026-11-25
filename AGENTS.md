@@ -16,7 +16,7 @@ Before doing anything else:
    repository process for that run or stage.
 2. Read the current operating rules in [DONT.md](./DONT.md); consult its historical removal record only
    for the affected boundary.
-3. Read [PLAN.md](./PLAN.md) completely.
+3. Establish the active specification from the owner's current request.
 4. For Hermes, Card, Bot, profile, taskgraph, memory, or UI integration work, read the canonical
    [plugin.md](./plugin.md) contract before proposing a change.
 5. For CodeGraph, source-pair, module-cohesion, or repository-to-agent-product work, read the canonical
@@ -142,7 +142,7 @@ or silently change their write policy.
 - Engraphis owns ThinkGraph, Graphiti owns KnowGraph, CBM owns CodeGraph and AGE owns
   Card topology/Run observations. Preserve the accepted graph surfaces and data.
 - Static tests, loaded application execution and external plugin acceptance are separate proofs.
-  Current acceptance evidence and remaining work belong in PLAN.md and ARCHITECTURE.md.
+  Keep acceptance evidence and remaining work in the task conversation. ARCHITECTURE.md owns durable contracts.
 
 ### APPROVED TARGET
 
@@ -785,7 +785,6 @@ Canonical durable documents are:
 
 ```text
 README.md
-PLAN.md
 AGENTS.md
 DONT.md
 ARCHITECTURE.md
@@ -798,8 +797,8 @@ repo-intake/*.md only when explicitly required
 Keep turn status, plans, review findings, and remaining work in the conversation. Do not create or
 maintain handoff, continuation, review, or progress files unless the owner explicitly requests that
 artifact. Notes and unfinished items do not authorize additional work or replace the current request.
-Durable implementation contracts belong in `ARCHITECTURE.md`, current status in `PLAN.md`, and product
-requirements in `RUNTIME.md`; changing those documents still requires task scope.
+Durable implementation contracts belong in `ARCHITECTURE.md` and product requirements in `RUNTIME.md`.
+Changing those documents still requires task scope.
 
 Do not create:
 

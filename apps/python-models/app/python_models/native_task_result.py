@@ -16,7 +16,7 @@ _BOARD = "default"
 _DB = Path(__file__).resolve().parents[4] / "HermesLatest" / ".hermes" / "kanban.db"
 
 
-def read_completed_task(project_id, deck_id, *, task_id, comment_id=None, offset=0):
+def read_completed_task(project_id, deck_id, *, task_id, comment_id=None, offset=0, full=False):
     from app.python_models.agentgraph_inspection import inspect_agentgraph
     from app.python_models.saved_card_contract import CardDomainError
 
@@ -36,29 +36,39 @@ def read_completed_task(project_id, deck_id, *, task_id, comment_id=None, offset
     try:
         with sqlite3.connect(_DB.resolve().as_uri() + "?mode=ro", uri=True, timeout=4) as db:
             db.row_factory = sqlite3.Row
-            found = db.execute("""SELECT task.status, task.assignee, run.summary, run.metadata, run.ended_at, run.profile
+            found = db.execute("""SELECT task.status, task.assignee, task.result, run.summary, run.metadata, run.profile,
+                run.id = (SELECT newer.id FROM task_runs AS newer WHERE newer.task_id=task.id
+                    ORDER BY newer.started_at DESC, newer.id DESC LIMIT 1) AS latest
                 FROM tasks AS task JOIN task_runs AS run ON run.task_id=task.id
                 WHERE task.id=? AND run.id=? AND run.outcome='completed'""",
                 (task_id, int(match["hermesRunId"]))).fetchone()
-            if not found or found["status"] != "done" or found["profile"] != found["assignee"]:
+            if not found or found["status"] not in {"done", "archived"} or found["profile"] != found["assignee"]:
                 raise ApplicationToolError("The recorded Hermes completion is unavailable.")
             metadata = json.loads(found["metadata"] or "{}")
-            if comment_id is None:
-                comment_id = metadata.get("report_comment_id") or metadata.get("handoff_comment_id")
-            text, author = found["summary"] or "", found["profile"]
+            explicit_comment = comment_id is not None
+            text = (found["result"] if found["latest"] else None) or found["summary"] or ""
+            result_kind = "result" if found["latest"] and found["result"] else "summary"
+            author = found["profile"]
+            if not explicit_comment and not (found["latest"] and found["result"]):
+                reference = metadata.get("report_comment_id") or metadata.get("handoff_comment_id")
+                comment_id = reference if type(reference) is int and reference > 0 else None
             if comment_id is not None:
                 if type(comment_id) is not int or comment_id < 1:
                     raise ApplicationToolError("Invalid Hermes comment ID.")
                 comment = db.execute("SELECT body, author FROM task_comments WHERE task_id=? AND id=?",
                                      (task_id, comment_id)).fetchone()
-                if not comment:
+                if comment:
+                    text, author = comment["body"], comment["author"]
+                    result_kind = "report"
+                elif explicit_comment:
                     raise ApplicationToolError("Comment not found on this completed task.")
-                text, author = comment["body"], comment["author"]
+                else:
+                    comment_id = None
     except (ValueError, sqlite3.Error) as error:
         raise ApplicationToolError("The recorded Hermes completion is unavailable.") from error
-    end = min(len(text), offset + 3500)
+    end = len(text) if full else min(len(text), offset + 3500)
     return dict(taskId=task_id, rootTaskId=match["hermesRootId"], attemptId=match["hermesRunId"],
                 projectId=project_id, deckId=deck_id, status="completed", assignee=found["assignee"],
                 finishedAt=match.get("finishedAt"), commentId=comment_id, author=author,
-                summary=found["summary"], result=text[offset:end], offset=offset,
+                summary=found["summary"], result=text[offset:end], offset=offset, resultKind=result_kind,
                 nextOffset=end if end < len(text) else None)

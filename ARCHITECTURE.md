@@ -1,6 +1,6 @@
 # LiquidAIty current architecture
 
-[Plugin contract](plugin.md) · [CodeGraph contract](CODEGRAPH.md) · [Execution law](AGENTS.md) · [Current plan](PLAN.md) ·
+[Plugin contract](plugin.md) · [CodeGraph contract](CODEGRAPH.md) · [Execution law](AGENTS.md) ·
 [Rejected paths](DONT.md) · [Deferred work](FUTURE.md)
 
 This document describes current source architecture. It does not claim that a running Hermes host has
@@ -150,7 +150,7 @@ The standard Team or Magnetic Bot turn calls `taskgraph_start` once:
 
 Hermes owns task rows, dependencies, attempts, dispatch, worker processes, retries, failure state, and
 completion. LiquidAIty does not copy rows or implement a scheduler, board, worker selector, or dispatcher.
-The Task tab reads Hermes's bundled authenticated Kanban board/task endpoints and reconstructs only the
+The shared graph Inspector reads Hermes's bundled authenticated Kanban board/task endpoints and reconstructs only the
 exact root creator lineage for the current profile session.
 
 The plugin uses documented `ctx.dispatch_tool("kanban_create", ...)`. Hermes 0.23.0's upstream
@@ -781,7 +781,7 @@ Construction choices use actual surface categories and a deliberately selected i
 library. A native IDF-object reference closure avoids loading all unrelated library sets. Imported
 assemblies retain source provenance; R values exclude films/bridges, and PCM assemblies reject the
 generic R adjustment. This is not a whole-building standards transformation.
-`PLAN.md` and `agent-products/nrgsim/CoderReport.md` record current proof and the explicit remaining gaps.
+The GRAPHS and runtime sections above describe the durable boundaries. The active task conversation records current proof.
 
 - Source, focused tests, typechecks, a loaded service, a real saved-Card turn, an external MCP call,
   and owner visual acceptance remain separate proof tiers.

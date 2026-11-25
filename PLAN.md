@@ -1,4 +1,6 @@
-# LiquidAIty current plan
+# LiquidAIty plan archive
+
+Retired. This file preserves earlier planning and evidence. The current owner request controls development.
 
 [Plugin contract](plugin.md) · [CodeGraph contract](CODEGRAPH.md) · [Execution law](AGENTS.md) · [Rejected paths](DONT.md) ·
 [Current architecture](ARCHITECTURE.md) · [Deferred work](FUTURE.md)

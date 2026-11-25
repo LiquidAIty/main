@@ -7,9 +7,9 @@
 Use one ordinary product task to evaluate useful output, tool access, context, attribution and cost.
 Keep the evaluator's expectations and diagnoses outside product prompts, conversations and graphs.
 This procedure does not authorize a model run, subagents, writes, service changes or profile changes.
-Load the PromptSpec Receiver first when a PromptSpec is active. The PromptSpec and
-[PLAN](../PLAN.md#proof-tiers-still-separate) govern the permitted case, evidence boundary,
-freeze and final review. This skill supplies only repository-specific test design.
+Load the PromptSpec Receiver first when a PromptSpec is active. The current PromptSpec and
+[execution law](../AGENTS.md) govern the permitted case and evidence boundary.
+This skill supplies only repository-specific test design.
 
 A stand-in is a diagnostic instrument, not acceptance proof for agent behavior. When the active
 PromptSpec requires real live agent acceptance, exercise the actual saved Card, Hermes runtime,

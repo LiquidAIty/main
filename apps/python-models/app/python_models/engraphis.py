@@ -100,6 +100,7 @@ def graph_revision(store: Any, workspace_id: str) -> int:
     ).fetchone()
     return int(row["generation"] if row is not None else 0)
 
+
 def _observation_time(value: Any) -> float:
     try:
         parsed = float(value)

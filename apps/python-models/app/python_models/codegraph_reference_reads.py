@@ -366,7 +366,9 @@ def _category_source_paths(context: dict[str, Any]) -> list[str]:
             })],
         )
         result = results[0] if len(results) == 1 else {}
-        if result.get("error") or not isinstance(result.get("files"), list):
+        if result.get("error"):
+            raise GraphReadError(str(result["error"]))
+        if not isinstance(result.get("files"), list):
             raise GraphReadError("codegraph_categories_unavailable")
         paths.update(path for value in result["files"] if isinstance(value, str)
                      and (path := _repository_path(value)) and _eligible_source_path(path))
@@ -384,6 +386,8 @@ def _read_codegraph_projection(context: dict[str, Any]) -> dict[str, Any]:
         return denied
     try:
         file_paths = _category_source_paths(context)
+    except GraphReadError as error:
+        return _provider_failure(context, mode="projection", operation="cbm.search_code", code=str(error))
     except Exception:
         return _provider_failure(context, mode="projection", operation="cbm.search_code",
                                  code="codegraph_categories_unavailable")
@@ -547,9 +551,10 @@ def _read_codegraph_files(context: dict[str, Any], requested_paths: list[str]) -
             elif result.get("has_more") or result.get("truncated"):
                 truncated = True
         pending = following
+    missing_code = "codegraph_file_lookup_unverified" if errors or truncated else "codegraph_file_not_indexed"
     for missing in sorted(selected - observed_files):
         errors.append({"purpose": "connections", "operation": "cbm.query_graph",
-                       "code": "codegraph_file_not_indexed", "filePath": missing})
+                       "code": missing_code, "filePath": missing})
     paths = selected | {endpoint for source, target, _ in pairs for endpoint in (source, target)}
     contributions, _ = _feature_contributions([path for path in sorted(paths) if _eligible_source_path(path)])
     by_path: dict[str, list[dict[str, Any]]] = {}

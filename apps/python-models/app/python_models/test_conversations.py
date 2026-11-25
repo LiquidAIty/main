@@ -101,8 +101,8 @@ def test_hook_pair_reuses_saved_thinkgraph_process_without_main_database(archive
     } for item in saved)
     automatic.process_completed_turn(*args)
     assert len(call("read", conversation="session-one")) == 2
-    with pytest.raises(automatic.AutomaticThinkGraphError, match="main_profile_required"):
-        automatic.process_completed_turn(args[0], "builder", *args[2:])
+    with pytest.raises(automatic.AutomaticThinkGraphError, match="thinkgraph_producer_ineligible"):
+        automatic.process_completed_turn(args[0], "thinkgraph", *args[2:])
     assert call("read", conversation="chat-two") == []
 
 
@@ -156,6 +156,26 @@ def test_automatic_delivery_uses_chunks_of_the_exact_completed_pair(archive, mon
     assert "What improved recovered silver?" in message
     assert "Compare recovered ounces per tonne." in message
     assert "Unrelated" not in message
+
+
+def test_worker_pair_uses_same_chunk_delivery_and_preserves_producing_card(archive, monkeypatch):
+    from app.python_models import thinkgraph_automatic as automatic
+
+    deliveries = []
+    monkeypatch.setattr(automatic, "_profile_home", lambda profile: profile)
+    monkeypatch.setattr(automatic, "_bridge_request", lambda payload, **kwargs:
+        deliveries.append(payload) or {"admissionId": "exact-worker-fixture"})
+    pair = conversations.record_hook_pair("project-one", profile="analyst", session_id="worker-session",
+        turn_id="worker:run:7", user_message="Check the filing's stated measure.",
+        assistant_response="Use the reported operating measure.", completed_at="2026-11-06T18:00:00.000Z",
+        producer={"kind": "card", "label": "Analyst", "cardId": "card-analyst", "profile": "analyst"},
+        worker_origin={"source": {"cardId": "card-analyst", "taskId": "t_exact"}, "recordIds": [], "artifacts": []})
+    request_ids, response_id = [pair[0]["messageId"]], pair[1]["messageId"]
+    result = automatic._run_completed_pair("project-one", "worker-session", request_ids, response_id, "thinkgraph")
+    assert result["operation"] == "no_write"
+    assert "ASSIGNMENT [msg_" in deliveries[0]["message"] and "WORKER [msg_" in deliveries[0]["message"]
+    stored = conversations.read_pair("project-one", "worker-session", request_ids, response_id)
+    assert stored["workerOrigin"]["source"] == {"cardId": "card-analyst", "taskId": "t_exact"}
 
 
 def test_duplicate_message_identity_is_rejected_across_conversations(archive):

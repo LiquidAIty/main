@@ -31,6 +31,7 @@ export type CanonicalEntityFocusTarget = {
   canonicalName: string;
   view: CanonicalEntityProviderAuthority | 'all';
   members: CanonicalEntityFocusMember[];
+  savedCardId?: string;
   graphitiEpisodeId?: string;
   engraphisMemoryId?: string;
 };
@@ -234,6 +235,11 @@ function buildTrie(
   const entries = new Map(directory.entities.map(entity => [entity.canonicalName, {
     text: entity.canonicalName, target: targetsByName.get(entity.canonicalName),
   }]));
+  for (const target of targets) {
+    if (target.savedCardId && !entries.has(target.canonicalName)) {
+      entries.set(target.canonicalName, { text: target.canonicalName, target });
+    }
+  }
   for (const [id, link] of recordLinks) {
     if (!entries.has(id)) entries.set(id, { text: link.text, target: link.target });
   }
@@ -310,6 +316,7 @@ function segmentText(
 
 export function createCanonicalEntityMatcher(
   projections: Record<CanonicalEntityProviderAuthority, GraphProjectionV1>,
+  savedCards: ReadonlyArray<{ cardId: string; title: string }> = [],
 ): CanonicalEntityMatcher | null {
   const directory = validDirectory(projections);
   if (!directory) return null;
@@ -322,6 +329,19 @@ export function createCanonicalEntityMatcher(
   }
   const targets = buildTargets(records, directory)
     .filter(target => nameCounts.get(target.canonicalName.toLowerCase()) === 1);
+  const cardNameCounts = new Map<string, number>();
+  for (const card of savedCards) {
+    const name = card.title.trim().toLowerCase();
+    cardNameCounts.set(name, (cardNameCounts.get(name) || 0) + 1);
+  }
+  for (const card of savedCards) {
+    const canonicalName = card.title.trim();
+    const name = canonicalName.toLowerCase();
+    if (canonicalName && cardNameCounts.get(name) === 1 && !nameCounts.has(name)) {
+      targets.push({ projectId: directory.projectId, directorySha256: directory.sha256,
+        canonicalName, view: 'all', members: [], savedCardId: card.cardId });
+    }
+  }
   const recordLinks = new Map<string, CanonicalEntityTextSegment>();
   const addReference = (id: unknown, link: CanonicalEntityTextSegment) => {
     if (typeof id !== 'string' || !id.trim()) return;
@@ -453,6 +473,11 @@ export function resolveCanonicalEntityFocusVisualId({
     || projection.projectId !== request.projectId
     || !Number.isSafeInteger(request.requestId)
     || request.requestId < 1) return null;
+  if (request.savedCardId) {
+    const nodes = projection.nodes.filter(node => node.properties?.savedCardId === request.savedCardId
+      && (node.canonicalName || node.label) === request.canonicalName);
+    return nodes.length === 1 ? nodes[0].id : null;
+  }
   if (request.members.length === 1 && joinedPresentation) {
     const member = request.members[0];
     if (request.view !== member.authority) return null;

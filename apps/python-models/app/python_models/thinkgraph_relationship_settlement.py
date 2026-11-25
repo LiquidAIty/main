@@ -74,6 +74,9 @@ def prepare_think_writes(store, project, workspace_id, texts, proposals, source_
                             reference["userMessageIds"], reference["assistantMessageId"])
         origin = {"completed_pair_reference": source_reference,
                   "source_pair": source_pair(payload)}
+        if worker := payload.get("workerOrigin"):
+            origin.update(worker_completion=worker["source"], worker_artifacts=worker["artifacts"],
+                          worker_record_ids=worker["recordIds"])
     else:
         payload = {"eventType": "explicit_memory", "projectId": project,
                    "toolName": "engraphis_add_thinks", "userMessage": "",

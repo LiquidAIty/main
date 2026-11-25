@@ -1,7 +1,7 @@
 # CodeGraph product and source-design contract
 
 [Product architecture](ARCHITECTURE.md) · [Hermes plugin contract](plugin.md) ·
-[Agent execution law](AGENTS.md) · [Current plan](PLAN.md)
+[Agent execution law](AGENTS.md)
 
 CodeGraph is LiquidAIty's repository-intelligence feature. It helps people and agents find the source
 that implements a product capability, understand how that source is structurally connected, and keep

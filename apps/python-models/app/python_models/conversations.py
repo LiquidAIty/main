@@ -4,7 +4,7 @@
 # Use codebase-memory-mcp cli to search tags, trace structure both ways, check coverage, then read source.
 # Change the smallest existing path; remove what it replaces, never duplicate, and update tags when meaning changes.
 # Entity: Main Chat
-# Relationship: Preserves ordered conversation content and attribution, including the exact Main post-LLM pair supplied by the Hermes plugin.
+# Relationship: Preserves exact completed Hermes conversation and task pairs with their original producer and source attribution.
 # Entity: ThinkGraph
 # Relationship: Prepares immutable source chunks in the Engraphis conversation ledger, indexes those same chunks after extraction, and resolves exact citations without creating Thinks or Entity nodes.
 
@@ -148,6 +148,7 @@ def conversation_operation(project: str, action: str, arguments: dict):
 def record_hook_pair(
     project: str, *, profile: str, session_id: str, turn_id: str,
     user_message: str, assistant_response: str, completed_at: str,
+    producer: dict | None = None, worker_origin: dict | None = None,
 ) -> list[dict]:
     """Archive the pair supplied by Hermes, not reconstructed from its database."""
     if not all(isinstance(value, str) and value.strip() for value in (
@@ -169,17 +170,20 @@ def record_hook_pair(
                    for identifier, role, content in zip(identifiers, roles, contents, strict=True)):
                 raise ValueError("hermes_pair_content_changed")
             return [found[identifier] for identifier in identifiers]
-        main = {"kind": "card", "label": "Main", "cardId": "card_main_chat", "profile": profile}
+        author = producer or {"kind": "card", "label": "Main", "cardId": "card_main_chat", "profile": profile}
+        source = {"profile": profile, "turnId": turn_id, "hook": "completed_worker" if worker_origin else "post_llm_call"}
+        if worker_origin:
+            source["workerOrigin"] = worker_origin
         return conversation_operation(project, "append", {
             "conversationId": session_id,
             "messages": [{
                 "messageId": identifier, "role": role, "content": content,
-                "speaker": {"kind": "user", "label": "You"} if role == "user" else main,
-                **({"target": main} if role == "user" else {}),
+                "speaker": {"kind": "user", "label": "Assignment" if worker_origin else "You"} if role == "user" else author,
+                **({"target": author} if role == "user" else {}),
                 "status": "complete", "providerContinuationRef": session_id,
                 "providerMessageId": f"hermes:{profile}:turn:{turn_id}:{role}",
                 "_createdAt": completed_at,
-                "_hermesSource": {"profile": profile, "turnId": turn_id, "hook": "post_llm_call"},
+                "_hermesSource": source,
             } for identifier, role, content in zip(identifiers, roles, contents, strict=True)],
         })
 
@@ -201,10 +205,12 @@ def read_pair(project: str, conversation: str, user_ids: list[str], assistant_id
         raise ValueError("conversation_pair_source_mismatch")
     if [user["seq"] for user in users] != sorted(user["seq"] for user in users):
         raise ValueError("conversation_pair_order_invalid")
+    worker_origin = (answer.get("hermesSource") or {}).get("workerOrigin")
     return {
         "projectId": project, "conversationId": conversation,
         "userMessage": "\n\n".join(user["content"] for user in users), "mainResponse": answer["content"],
         "completedAt": answer["completedAt"], "hermesSessionId": answer.get("providerContinuationRef") or "",
+        **({"workerOrigin": worker_origin} if isinstance(worker_origin, dict) else {}),
         "sourceReferences": [{"conversationId": conversation,
                               "userMessageIds": list(user_ids), "assistantMessageId": assistant_id}],
     }

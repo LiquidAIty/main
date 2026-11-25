@@ -11,6 +11,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CODE_GRAPH_LAYER_COLOR, DEFAULT_SOLARPUNK_COLORS } from './knowledgeGraphProjection';
 import type { KnowledgePresentation } from './knowledgeRange';
+import type { GraphActivityPositions } from './MagneticGraphActivity';
 import { createSpatialLayout, spatialLayoutSignature, type GraphDepthScene, type SpatialNode } from './knowledgeGraphSpatialLayout';
 
 type Focus = { node: string | null; edge: string | null; labels: boolean; font?: number; labelDensity?: number };
@@ -43,6 +44,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
   const pointer = new Vector2();
   const segmentStart = new Vector3();
   const segmentEnd = new Vector3();
+  const activityPoint = new Vector3();
   const labelCtx = labelCanvas.getContext('2d');
   const box = new Box3();
   const zoomDirection = new Vector3(0.33, -0.29, 1).normalize();
@@ -425,8 +427,19 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
   controls.addEventListener('start', () => { refitOnSettle = false; });
   resize();
 
+  const projectActivityNodes: GraphActivityPositions = ids => {
+    const points = new Map<string, { x: number; y: number }>();
+    if (active) for (const { node, mesh } of nodes) {
+      if (!mesh.visible || !ids.includes(node.id)) continue;
+      activityPoint.copy(mesh.position).project(camera);
+      if (activityPoint.z < -1 || activityPoint.z > 1) continue;
+      points.set(node.id, { x: (activityPoint.x + 1) * width / 2, y: (1 - activityPoint.y) * height / 2 });
+    }
+    return points;
+  };
+
   return {
-    setScene, updateFocus, setKnowledgePresentation, fit, zoom,
+    setScene, updateFocus, setKnowledgePresentation, projectActivityNodes, fit, zoom,
     setActive(value: boolean) {
       active = value; controls.enabled = value;
       if (value) { resize(); schedule(); }

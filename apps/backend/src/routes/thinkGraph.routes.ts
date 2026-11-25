@@ -11,6 +11,8 @@
  * Relationship: Supplies provider-owned projections and notifications plus shared active-view Code category selection over the existing Project-scoped stream.
  * Entity: WorldView
  * Relationship: Correlates one bounded globe command and its exact mounted-view result over the existing authenticated Project stream, without retaining or replaying commands.
+ * Entity: AgentGraph
+ * Relationship: Authorizes the Project owner's Inspector reads of exact Card work and observed Hermes mission roots.
  */
 
 import { Router, type Response } from 'express';
@@ -125,6 +127,24 @@ thinkGraphRoutes.get('/record', async (req, res) => {
     }));
   } catch { return res.status(404).json({ error: 'Think not found in this Project.' }); }
 });
+
+for (const resource of ['card-work', 'card-missions'] as const) {
+  thinkGraphRoutes.get(`/${resource}`, async (req, res) => {
+    const projectId = String(req.query.projectId || '').trim();
+    const cardId = String(req.query.cardId || '').trim();
+    const runId = resource === 'card-work' ? String(req.query.runId || '').trim() : '';
+    if (!projectId || Boolean(cardId) === Boolean(runId) || cardId.length > 160 || runId.length > 160)
+      return res.status(400).json({ error: 'Project and exact Card or Work run required.' });
+    const scope = await requireOwnedProject(req, res, projectId);
+    if (!scope) return undefined;
+    try {
+      const query = new URLSearchParams({ projectId: scope.projectId, ...(runId ? { runId } : { cardId }) });
+      return res.json(await requestPythonRailsJson(`/agentgraph/${resource}?${query}`, { method: 'GET' }));
+    } catch {
+      return res.status(502).json({ error: 'Card records are unavailable.' });
+    }
+  });
+}
 
 thinkGraphRoutes.get('/source-search', async (req, res) => {
   const projectId = String(req.query.projectId || '').trim();

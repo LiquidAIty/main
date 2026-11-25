@@ -16,7 +16,7 @@
  * Entity: Card Terminals
  * Relationship: This file mounts the selected non-Main Card terminal in its CLI tab and keeps Builder's terminal separate from other Cards.
  * Entity: Magnetic Membership
- * Relationship: This file presents the inspect-only Tasks tab for Magnetic and the blue-connected Team Card without creating or mutating tasks.
+ * Relationship: Supplies the saved Card identities and exact blue-wire roster to the shared graph's mission Inspector.
  * Entity: Project Knowledge Graph
  * Relationship: This file mounts the shared ThinkGraph, KnowGraph, and CodeGraph workspace and routes exact chat Entity focus into that surface.
  * Entity: CodeGraph
@@ -79,7 +79,7 @@ import useAgentBuilderKnowledgeGraphs from '../features/agentbuilder/state/useAg
 import TradingUI from './tradingui';
 import { AnalystPicks } from '../features/trading/AnalystPicks';
 import TradingUiInspectorPanel from '../features/trading/TradingUiInspectorPanel';
-import MagneticTasksTab from '../features/agentbuilder/tasks/MagneticTasksTab';
+import type { KnowledgeGraphAgents } from '../components/knowledge/MagneticGraphActivity';
 import {
   GRAPH_THEME,
   graphDrawerButtonStyle,
@@ -456,20 +456,6 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     mainChatCard?.title || 'Main',
     mainChatTargets,
   );
-  const cardTitlesByProfile = useMemo(() => {
-    const titles = new Map<string, string>();
-    const ambiguous = new Set<string>();
-    for (const card of deck.nodes) {
-      const profile = String(card.runtime.profile || '').trim();
-      const title = String(card.title || '').trim();
-      if (!profile || !title) continue;
-      const previous = titles.get(profile);
-      if (previous && previous !== title) ambiguous.add(profile);
-      else titles.set(profile, title);
-    }
-    for (const profile of ambiguous) titles.delete(profile);
-    return Object.fromEntries(titles);
-  }, [deck.nodes]);
   const [worldViewBridge, setWorldViewBridge] = useState<GodsEyeBridge | null>(null);
   const worldViewCard = useMemo(
     () => {
@@ -593,6 +579,22 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     }),
     [],
   );
+
+  const savedGraphBoard = canonicalDeckReady ? lastPersistedBoardSnapshotRef.current : null;
+  const knowledgeGraphAgents = useMemo<KnowledgeGraphAgents | undefined>(() => {
+    if (!savedGraphBoard) return undefined;
+    const saved = savedGraphBoard.nodes.filter(card => card._cardRevisionId && card.runtime.kind === 'hermes');
+    const buses = saved.filter(card => card.enabled !== false && card.runtime.mode === 'magentic_one');
+    const magnetic = buses.length === 1 ? buses[0] : null;
+    return {
+      cards: saved.map(card => ({ cardId: card.id, title: card.title, profile: card.runtime.profile,
+        hasTaskHistory: hasTaskLedger(card) })),
+      magneticCardId: magnetic?.id || null,
+      blueWorkers: magnetic ? wiredBotTargets(savedGraphBoard, magnetic.id)
+        .filter(worker => worker.edgeType === 'magentic_option' && worker.cardRevisionId).map(worker => worker.cardId) : [],
+      cardTitlesByProfile: Object.fromEntries(saved.map(card => [card.runtime.profile, card.title])),
+    };
+  }, [savedGraphBoard]);
 
   const evaluateBoardIntegrityForSave = useCallback(
     (nextDeck: DeckDocument, reason: string) => {
@@ -792,7 +794,6 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
   const builderTabs = useMemo(() => {
     if (selectedCard) return [
       ...BUILDER_NODE_TABS,
-      ...(hasTaskLedger(selectedCard) ? ['Tasks'] : []),
       ...(selectedCard.runtime.kind === 'hermes'
         && !hasTaskLedger(selectedCard)
         && selectedCard.id !== mainCardId
@@ -1090,17 +1091,6 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
 
     const renderEditorContent = () => {
       if (selectedCard && selectedCardConfig) {
-        if (
-          tab === 'Tasks'
-          && hasTaskLedger(selectedCard)
-        ) {
-          return <MagneticTasksTab
-            key={selectedCard.id}
-            profile={selectedCard.runtime.profile}
-            label={selectedCard.title}
-            cardTitlesByProfile={cardTitlesByProfile}
-          />;
-        }
         if (
           tab === 'CLI'
           && selectedCard.runtime.kind === 'hermes'
@@ -1457,6 +1447,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
           <KnowledgeGraphFramework
             minHeight={minHeight}
             surfaceRole={surfaceRole}
+            agents={knowledgeGraphAgents}
             projections={knowledgeGraphs.projections}
             messageTimeline={mainChat.messageTimeline}
             onRemoveThinkGraphEvidence={knowledgeGraphs.removeThinkGraphEvidence}

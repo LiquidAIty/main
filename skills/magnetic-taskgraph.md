@@ -1,15 +1,13 @@
-# Magnetic TaskGraph — deferred direction
+# Magnetic TaskGraph — design reference
 
-TaskGraph is LiquidAIty product vocabulary. The saved Magnetic Card and blue topology are current; TaskGraph
-execution is not. Do not use this document as evidence that submission, scheduling, workers, progress, or
-settlement exist in the current application. Do not resume implementation until ordinary saved-Card messaging
-passes the live acceptance gate recorded in `PLAN.md`.
+The current [Hermes plugin contract](../plugin.md) owns the supported admission and runtime boundaries.
+The historical direction below describes earlier design decisions. Verify execution and acceptance in the current task.
 
 TaskGraph is our bounded use of the external runtime's SQLite task/dependency substrate, which the upstream
 project calls Kanban. Keep that upstream name inside controlled vendor code and exact divergence evidence.
 LiquidAIty application code, prompts, and UI use `TaskGraph` and never reproduce that store or scheduler.
 
-## Approved direction after that gate
+## Original design direction
 
 1. The saved Mag One Card owns orchestrator identity, prompt, provider/model, grants, and Hermes profile.
 2. An ordinary orange relationship from a non-Magnetic Card with its saved `Orchestrator` setting enabled

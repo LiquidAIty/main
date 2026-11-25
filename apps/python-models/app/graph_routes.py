@@ -6,7 +6,7 @@
 # Entity: Project Knowledge Graph
 # Relationship: This file mounts the established Python-rails graph read and settlement routes without combining graph writers.
 # Entity: ThinkGraph
-# Relationship: This file exposes Engraphis projection, neighborhood, operation, completed-pair preparation, and completed-pair settlement routes.
+# Relationship: Exposes Engraphis reads, authenticated completed-pair intake, preparation, and settlement routes.
 # Entity: AgentGraph
 # Relationship: Accepts authenticated Hermes handoff observations for the existing AgentGraph projection and schedules independent ThinkGraph intake after the response.
 # Entity: KnowGraph
@@ -39,24 +39,31 @@ def knowgraph_sites(projectId: str, siteId: str | None = None, query: str | None
         raise HTTPException(status_code=503, detail=str(error)) from error
 
 
-@graph_settlement_router.post("/agentgraph/hermes-observation")
-async def hermes_observation(payload: dict[str, Any], background_tasks: BackgroundTasks,
-                             secret: str = Header(default="", alias="X-LiquidAIty-Internal-MCP-Secret"),
-                             authorization: str = Header(default="")):
-    import asyncio
+def _observed_project(payload: dict[str, Any], secret: str, authorization: str) -> str:
     import secrets
     from app.mcp_auth import INTERNAL_MCP_SECRET, verify_project_runtime_bearer
-    from app.python_models.agentgraph_observations import _DECK, observe_bot_delivery, observe_kanban_completion
-    from app.python_models.saved_card_contract import CardDomainError
+    from app.python_models.agentgraph_observations import _DECK
 
     if len(INTERNAL_MCP_SECRET) < 32 or not secrets.compare_digest(secret.encode(), INTERNAL_MCP_SECRET.encode()):
         raise HTTPException(status_code=403, detail="hermes_observation_unauthorized")
     scope = verify_project_runtime_bearer(authorization)
     if not scope or scope["deckId"] != _DECK or payload.get("projectId", scope["projectId"]) != scope["projectId"]:
         raise HTTPException(status_code=403, detail="hermes_observation_project_scope_required")
+    return scope["projectId"]
+
+
+@graph_settlement_router.post("/agentgraph/hermes-observation")
+async def hermes_observation(payload: dict[str, Any], background_tasks: BackgroundTasks,
+                             secret: str = Header(default="", alias="X-LiquidAIty-Internal-MCP-Secret"),
+                             authorization: str = Header(default="")):
+    import asyncio
+    from app.python_models.agentgraph_observations import observe_bot_delivery, observe_kanban_completion
+    from app.python_models.saved_card_contract import CardDomainError
+
+    project = _observed_project(payload, secret, authorization)
     try:
         observe = observe_kanban_completion if payload.get("kind") == "kanban" else observe_bot_delivery
-        observation = {**payload, "projectId": scope["projectId"]}
+        observation = {**payload, "projectId": project}
         result = await asyncio.to_thread(observe, observation)
         if result.get("state") == "completed":
             from app.python_models.thinkgraph_automatic import capture_worker_completion
@@ -226,12 +233,15 @@ async def thinkgraph_completed_pair_prepare(payload: dict[str, Any]):
 
 
 @graph_settlement_router.post("/thinkgraph/completed-pair/process")
-async def thinkgraph_completed_turn_process(payload: dict[str, Any]):
+async def thinkgraph_completed_turn_process(payload: dict[str, Any],
+                                            secret: str = Header(default="", alias="X-LiquidAIty-Internal-MCP-Secret"),
+                                            authorization: str = Header(default="")):
     from app.python_models.thinkgraph_automatic import process_completed_turn
     import asyncio
+    project = _observed_project(payload, secret, authorization)
     try:
         return await asyncio.to_thread(
-            process_completed_turn, str(payload["projectId"]),
+            process_completed_turn, project,
             str(payload["profile"]), str(payload["sessionId"]),
             str(payload["turnId"]), payload["userMessage"],
             payload["assistantResponse"], str(payload["completedAt"]),
@@ -300,6 +310,30 @@ def thinkgraph_projection(
         return projection(project_id)
     except Exception as err:
         raise HTTPException(status_code=500, detail=str(err)) from err
+
+
+@graph_read_router.get("/agentgraph/card-missions")
+def agentgraph_card_missions(projectId: str, cardId: str):
+    from app.python_models.agentgraph_inspection import read_card_mission_roots
+
+    return {"projectId": projectId, "cardId": cardId,
+            "rootIds": read_card_mission_roots(projectId, "deck_builder", cardId)}
+
+
+@graph_read_router.get("/agentgraph/card-work")
+def agentgraph_card_work(projectId: str, cardId: str | None = None, runId: str | None = None):
+    from app.application_tool_error import ApplicationToolError
+    from app.python_models.agentgraph_records import read_card_work, read_original_run_work
+
+    try:
+        if runId and not cardId:
+            return {"projectId": projectId, **read_original_run_work(projectId, "deck_builder", runId)}
+        if not cardId or runId:
+            raise HTTPException(status_code=400, detail="An exact Card or Work run is required.")
+        records = read_card_work(projectId, "deck_builder", cardId)
+    except ApplicationToolError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    return {"projectId": projectId, "cardId": cardId, **records}
 
 
 @graph_read_router.get("/knowgraph/projection")

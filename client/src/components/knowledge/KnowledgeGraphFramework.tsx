@@ -24,6 +24,7 @@ import type {
 } from './knowledgeGraphProjection';
 import type { CodeGraphFileSource } from './codeGraphProjection';
 import type { GraphMessageTimeline } from '../../features/hermes/graphMessageMetadata';
+import type { KnowledgeGraphAgents } from './MagneticGraphActivity';
 
 const JoinedKnowledgeGraphSurface = lazy(async () => {
   const mod = await import('./KnowledgeAuthorityGraphSurface');
@@ -31,6 +32,7 @@ const JoinedKnowledgeGraphSurface = lazy(async () => {
 });
 
 type Props = {
+  agents?: KnowledgeGraphAgents;
   minHeight?: number;
   surfaceRole?: 'large' | 'companion';
   projections: Record<KnowledgeGraphKind, GraphProjectionV1>;
@@ -58,6 +60,7 @@ type Props = {
 };
 
 export default function KnowledgeGraphFramework({
+  agents,
   minHeight = 280,
   surfaceRole = minHeight > 320 ? 'large' : 'companion',
   projections,
@@ -95,6 +98,7 @@ export default function KnowledgeGraphFramework({
         }
       >
         <JoinedKnowledgeGraphSurface
+            agents={agents}
             messageTimeline={messageTimeline}
             projections={{
               thinkgraph: projections.thinkgraph,
