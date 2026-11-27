@@ -18,7 +18,7 @@ from app.python_models.trading_forecast import TradingForecastError, forecast_ma
 from app.python_models.trading_backtest import CARD_BACKTEST_BOTS, trading_list_bots, trading_backtest, trading_get_backtest
 from app.python_models import trading_evidence
 from app.python_models.trading_lumibot_tools import research_definitions
-from app.python_models.jev_upstream import pick_stocks
+from app.python_models.jev_upstream import candidate_book_provenance, pick_stocks
 
 
 async def _evidence_call(function, arguments):
@@ -62,7 +62,40 @@ async def trading_model_tool(tool, variants, *, model=None, **arguments):
     return await _model_result(tool, component=model, operation='current', **arguments)
 
 
-async def trading_backtest_model_tool(model, offset=1, **arguments):
+async def trading_backtest_model_tool(model=None, offset=1, qualificationPlan=None, forwardConfigurationId=None,
+                                      baseQuantity=None, maximumOpeningQuantity=None, **arguments):
+    if forwardConfigurationId is not None:
+        from app.python_models.trading_workbench_runs import refresh_execution_forecast
+
+        if not arguments.get('workbenchRunId') or model is not None or qualificationPlan is not None:
+            raise ApplicationToolError('Provide one passing configuration and its saved qualification.')
+        result=await _evidence_call(refresh_execution_forecast,dict(
+            project=arguments['projectId'],deck=arguments['deckId'],card=arguments['_callerCardId'],
+            execution_id=None,configuration_id=forwardConfigurationId,
+            qualification_run_id=arguments['workbenchRunId'],quant_preview=True))
+        preview={key:result[key] for key in ('status','component','cutoff','normalized','forecastEvidence','diagnostic',
+                                             'reason','persistence') if key in result}
+        if baseQuantity is not None and maximumOpeningQuantity is not None and maximumOpeningQuantity>=baseQuantity:
+            from app.python_models.trade_count import confidence_quantity
+
+            evidence=next(iter(result.get('forecastEvidence',[])),{})
+            preview['openingSize']=confidence_quantity(baseQuantity,maximumOpeningQuantity,evidence.get('count'),
+                evidence.get('participating',0),result.get('tradeSide','buy'))
+            preview['openingSize']['riskMeasurements']=evidence.get('sizeEvidence',[])
+        return preview
+    if qualificationPlan is not None:
+        from app.python_models.trading_workbench_runs import begin_trade_qualification
+
+        if model is not None or arguments.get('workbenchRunId') or not arguments.get('end') or not arguments.get('horizon'):
+            raise ApplicationToolError('A qualification plan needs a fixed horizon and end. Run individual models in its saved slots.')
+        return await _evidence_call(begin_trade_qualification, dict(
+            project=arguments['projectId'],deck=arguments['deckId'],card=arguments['_callerCardId'],
+            symbol=arguments['symbol'],frame=arguments['timeframe'],horizon=arguments['horizon'],end=arguments['end'],
+            opportunity=qualificationPlan['opportunity'],side=qualificationPlan['side'],
+            models=qualificationPlan.get('models'),acceptance=qualificationPlan.get('acceptance'),
+            tolerances=qualificationPlan.get('tolerances'),payoff=qualificationPlan.get('payoff')))
+    if model is None:
+        raise ApplicationToolError('Select a model and historical offset, or provide a qualification plan.')
     result = await _model_result('backtest_market_bars', component=model, operation='backtest',
                                  offset=offset, **arguments)
     scored = result.get('status') == 'complete' and (result.get('metrics') or {}).get('value') is not None
@@ -86,18 +119,21 @@ async def trading_review_position_tool(executionId, symbol, horizon=5, *, projec
     return {key: value for key, value in result.items() if key != 'history'}
 
 
-async def trading_refresh_forecast_tool(executionId, configurationId, *, projectId, deckId, _callerCardId):
+async def trading_refresh_forecast_tool(executionId=None, configurationId=None, qualificationRunId=None, *,
+                                        projectId, deckId, _callerCardId):
     from app.python_models.trading_workbench_runs import refresh_execution_forecast
 
     try:
         result = await asyncio.to_thread(refresh_execution_forecast, projectId, deckId, _callerCardId,
-                                         executionId, configurationId)
+                                         executionId, configurationId, qualification_run_id=qualificationRunId)
     except (TradingBoundaryError, ApplicationToolError, OSError, psycopg.Error) as error:
         return quant_diagnostic('trading.refresh_forecast', error,
-                                dict(executionId=executionId, configurationId=configurationId),
-                                'Reopen the broker execution and check the tested configuration and completed bar.')
+                                dict(executionId=executionId, configurationId=configurationId,
+                                     qualificationRunId=qualificationRunId),
+                                'Check the pinned qualification and the latest completed bar.')
     return {key: result[key] for key in ('forecastId', 'configurationId', 'rollingExecutionId', 'component',
-        'symbol', 'timeframe', 'horizon', 'cutoff', 'status', 'normalized', 'modelRecipe', 'persistence') if key in result}
+        'symbol', 'timeframe', 'horizon', 'cutoff', 'status', 'normalized', 'modelRecipe', 'persistence',
+        'qualificationRunId','forecastEvidence') if key in result}
 
 
 async def trading_discover_stocks_tool(benchmark, *, projectId, deckId, _callerCardId):
@@ -121,6 +157,7 @@ async def trading_pick_stocks_tool(candidates, **arguments):
     if result.get("kind") == "analyst_fundamental_screen":
         return {key: result[key] for key in ("status", "kind", "source", "forecastId", "candidateBookId", "benchmark",
                 "cutoff", "asOf", "shortlist") if key in result} | {
+            **candidate_book_provenance(result),
             "candidates": [{key: row[key] for key in ("symbol", "status", "reason", "sector", "cik", "peerCount")
                             if key in row} for row in result["candidates"]],
         }
@@ -181,12 +218,54 @@ async def trading_calibrain_evaluate_tool(forecastIds, *, projectId, deckId, _ca
 
 
 async def trading_open_paper_order_tool(symbol, quantity, limitPrice, allocationUsd=None, side="buy", timeInForce="day",
+                                        backtestReceiptIds=(), botContractId=None, qualificationRunId=None, opportunity=None,
+                                        strategy=None, strategyReplayRunId=None,
                                         *, projectId, deckId, _callerCardId, _sourceExecution):
     from app.python_models.trading_paper_orders import submit_opening_order
 
     return await _evidence_call(submit_opening_order, dict(project=projectId, deck=deckId,
         card=_callerCardId, execution=_sourceExecution, symbol=symbol, quantity=quantity,
-        limit_price=limitPrice, allocation_usd=allocationUsd, side=side, time_in_force=timeInForce))
+        limit_price=limitPrice, allocation_usd=allocationUsd, side=side, time_in_force=timeInForce,
+        backtest_receipt_ids=backtestReceiptIds, bot_contract_id=botContractId,
+        qualification_run_id=qualificationRunId, opportunity=opportunity, strategy=strategy,
+        strategy_replay_run_id=strategyReplayRunId))
+
+
+async def trading_read_bot_contracts_tool(contractId=None, *, projectId, deckId, _callerCardId):
+    from app.python_models.trading_bot_contracts import read_bot_contracts
+
+    return await _evidence_call(read_bot_contracts, dict(
+        project=projectId, deck=deckId, card=_callerCardId, contract_id=contractId))
+
+
+async def trading_add_bot_execution_tool(executionId, quantity, limitPrice, requestId,
+                                         *, projectId, deckId, _callerCardId):
+    from app.python_models.trading_paper_orders import add_bot_execution
+
+    return await _evidence_call(add_bot_execution, dict(
+        project=projectId, deck=deckId, card=_callerCardId, execution_id=executionId,
+        quantity=quantity, limit_price=limitPrice, request_id=requestId))
+
+
+async def trading_manage_bot_contract_tool(action, decision, contractId=None, workbenchRunId=None,
+                                           expectedRevision=None, qualification=None, activationMode=None,
+                                           capitalPercent=None, reviewAt=None, expiresAt=None, criteria=None,
+                                           executionId=None, qualificationRunId=None,
+                                           *, projectId, deckId, _callerCardId):
+    from app.python_models.trading_bot_contracts import manage_bot_contract
+
+    if action=='requalify_forecasts':
+        from app.python_models.trading_workbench_runs import publish_trade_requalification
+
+        if not executionId or not qualificationRunId:
+            raise ApplicationToolError('Provide the managed execution and completed Quant qualification.')
+        return await _evidence_call(publish_trade_requalification, dict(project=projectId,deck=deckId,quant=_callerCardId,
+            execution_id=executionId,run_id=qualificationRunId,decision=decision))
+    return await _evidence_call(manage_bot_contract, dict(
+        project=projectId, deck=deckId, card=_callerCardId, action=action, decision=decision,
+        contract_id=contractId, workbench_run_id=workbenchRunId, expected_revision=expectedRevision,
+        qualification=qualification, activation_mode=activationMode, capital_percent=capitalPercent,
+        review_at=reviewAt, expires_at=expiresAt, criteria=criteria))
 
 
 async def trading_read_execution_tool(executionId, *, projectId, deckId, _callerCardId):
@@ -250,7 +329,7 @@ def _evidence_definitions():
     event_market = {"query": key, "marketSlug": {"type": "string", "minLength": 1, "maxLength": 220}}
     definitions = [
         ("read_execution", trading_read_execution_tool, True,
-         "Read one submitted paper execution, including broker state, Quant's forecastConfigurations and their latest results.",
+         "Read one submitted paper execution and its broker state. When Quant attached tested configurations, returns them and Trader's latest refresh results.",
          {"executionId": uuid}, ["executionId"]),
         ("close_execution", trading_close_execution_tool, False,
          "Reduce or exit an existing paper execution using its recorded position and the exact current close request ID.",
@@ -262,10 +341,11 @@ def _evidence_definitions():
          {"portfolioCardId": key}, ["portfolioCardId"]),
         ("read_evidence", trading_read_evidence_tool, True,
          "Read existing Project/deck evidence by one proposalId, decisionId, jobId, assessmentId, forecastId or workbenchRunId, or search by candidateId/underlying. "
-         "Use candidateBookId with limit and offset for Analyst's ranked fundamental picks, cutoff, model, and source references. "
+         "Use candidateBookId with limit and offset for Analyst's picks, requested cutoff, actual data cutoff, coverage, "
+         "save time, model and sources. After an uncertain save, check latestCandidateBook and match the request before retrying. "
          "Use latestCandidateBook=true to discover the newest saved Analyst book, including its status. "
          "An exact receipt ID returns that event. Use a separate explicit lookup for another receipt. "
-         "Use closedTradeId for an actual broker-paper closure. Use eventMarket with a marketSlug to reopen an exact public event reference. Use tradeCountRequest for additive evidence on a specific proposed trade at an exact cutoff. For stored Jev relative forecasts, forecastView=counts includes the outcome and probabilities without the full history. Use forecastView=full only when raw forecast data is needed. Producer identity remains intact.",
+         "Use closedTradeId for an actual broker-paper closure. Use eventMarket with a marketSlug to reopen an exact public event reference. Quant can request optional additive evidence for a proposed trade through tradeCountRequest. Count does not authorize or block an order or broker receipt read. For stored Jev relative forecasts, forecastView=counts includes the outcome and probabilities without the full history. Use forecastView=full only when raw forecast data is needed. Producer identity remains intact.",
          {"proposalId": uuid, "decisionId": uuid, "assessmentId": uuid, "jobId": uuid, "forecastId": uuid, "workbenchRunId": uuid,
           "candidateBookId": uuid, "latestCandidateBook": {"type": "boolean"},
           "closedTradeId": uuid,
@@ -370,6 +450,29 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                        "workbenchRunId": execution_id}
     levels = {"type": "object", "properties": {"lower": {"type": "number"}, "upper": {"type": "number"}},
               "required": ["lower", "upper"], "additionalProperties": False}
+    criteria = {"type": "object", "additionalProperties": {
+        "type": "object", "properties": {"metric": {"type": "string"}, "threshold": {"type": "number"}},
+        "required": ["metric","threshold"], "additionalProperties": False}}
+    qualification = {"type": "object", "properties": {
+        "opportunity": {"type": "string", "minLength": 1, "maxLength": 120},
+        "side": {"type": "string", "enum": ["long","short"]},
+        "acceptance": criteria,
+        "tolerances": {"type": "object", "additionalProperties": {"type": "number","exclusiveMinimum": 0}},
+        "payoff": {"type":"object","properties":{
+            "levels":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","exclusiveMinimum":0}},
+            "relativeObjective":{"type":"boolean"},
+            "minimumLogMovement":{"type":"number","exclusiveMinimum":0},
+            "movementMeasurement":{"type":"string","enum":["log_range","horizon_volatility"]},
+            "movementPreference":{"type":"string","enum":["above","below"]},
+            "downsideTail":{"type":"string","enum":["seek","avoid"]},
+            "adaptiveCrossingDeadlineBars":{"type":"integer","minimum":1,"maximum":64}},
+            "additionalProperties":False},
+        "models": {"type": "array", "minItems": 1, "maxItems": len(COMPONENTS), "items": {
+            "type": "object", "properties": {"component": component, "uses": {"type": "array", "minItems": 1,
+                "maxItems": 2, "items": {"type": "string"}}, "benchmark": symbol, "levels": levels,
+                "acceptance": criteria},
+            "required": ["component","uses"], "additionalProperties": False}}},
+        "required": ["opportunity","side"], "additionalProperties": False}
     forecast_output = {"type": "object", "properties": {"status": {"type": "string"}, "forecastId": execution_id,
         "component": {"type": "string"}, "cutoff": {"type": "string"}, "normalized": {"type": "object"}},
         "required": ["status"]}
@@ -397,15 +500,20 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             dispatcher_context_arguments=frozenset({'projectId', 'deckId', '_callerCardId'}),
             annotations=_annotations(read_only=False, destructive=False, idempotent=False, open_world=True)))
     individual_tools = [
-        ("backtest_market_bars", "Backtest one forecast model", "Replay one exact model configuration at the chosen historical offset and score it against later observed bars. Returns the coverage of this one requested window. Qualification is assessed separately.",
+        ("backtest_market_bars", "Backtest or qualify forecasts for a trade", "Quant can freeze one market dataset and absolute model-use criteria with qualificationPlan, horizon and end. Run every applicable model@1 slot against the withheld final horizon bars. The models field overrides settings and never limits the catalog. Read outcomes with trading.read_evidence. An ordinary model backtest remains available.",
          trading_backtest_model_tool, {**forecast_inputs, "model": component, "benchmark": symbol, "levels": levels,
-             "offset": {"type": "integer", "minimum": 1, "maximum": 24}}, [*model_scope, "model"], False, 'quant-analyst'),
+             "offset": {"type": "integer", "minimum": 1, "maximum": 24}, "qualificationPlan": qualification,
+             "forwardConfigurationId": execution_id,
+             "baseQuantity": {"type":"integer","minimum":1},
+             "maximumOpeningQuantity": {"type":"integer","minimum":1}},
+         list(model_scope), False, 'quant-analyst'),
         ("trading.forecast_relative_basket", "Forecast relative outcomes for a supplied basket", "Forecast each supplied ticker against the same benchmark on aligned completed observations.",
          trading_relative_basket_tool, {"candidates": symbols, "benchmark": symbol, "timeframe": timeframe, "horizon": horizon,
              "end": {"type": ["string", "null"]}}, ["candidates", "benchmark", "timeframe"], False, 'quant-analyst'),
-        ("trading.refresh_forecast", "Refresh one Quant-selected paper forecast", "Run the exact tested configuration from the active paper execution on the newest completed bar. Same-bar repeats reopen the retained result.",
-         trading_refresh_forecast_tool, {"executionId": execution_id, "configurationId": execution_id},
-         ["executionId", "configurationId"], False, 'trading'),
+        ("trading.refresh_forecast", "Refresh one qualified trade forecast", "Trader runs the pinned passing configuration on the newest completed bar. Use qualificationRunId before opening for optional sizing evidence, or executionId to manage an actual position. Returns integer Count and separate Size evidence. Same-bar repeats reopen the retained result.",
+         trading_refresh_forecast_tool, {"executionId": execution_id, "qualificationRunId": execution_id,
+                                          "configurationId": execution_id},
+         ["configurationId"], False, 'trading'),
         ("trading.review_position", "Review an open paper position", "Assess the observed holding condition of one confirmed long equity position using Jev Trade CC and its recorded entry and protection.",
          trading_review_position_tool, {"executionId": execution_id, "symbol": symbol, "horizon": horizon},
          ["executionId", "symbol"], False, 'trading'),
@@ -416,6 +524,59 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
         *_evidence_definitions(),
         *research_definitions(),
         *current_tools,
+        OperationDefinition(
+            canonical_id="trading.add_bot_execution", title="Add to an existing paper strategy position",
+            description="Trader supplies the sized limit addition and the current nextAddRequestId from "
+                        "trading.read_execution. FrogTrader adds in the broker-confirmed position direction. "
+                        "The RSI workflow uses its own retained capital setting. Forecasts and Count are optional sizing evidence.",
+            handler=trading_add_bot_execution_tool,
+            parameters_schema={"type": "object", "properties": {
+                "executionId": execution_id, "quantity": {"type": "integer", "minimum": 1, "maximum": 1000000},
+                "limitPrice": {"type": "number", "exclusiveMinimum": 0, "maximum": 1e8}, "requestId": execution_id,
+            }, "required": ["executionId", "quantity", "limitPrice", "requestId"], "additionalProperties": False},
+            output_schema={"type": "object"}, available=True, publishers=internal, access="write",
+            namespace="trading", grant_eligible=True, grant_profiles=frozenset({"trading"}),
+            external_source_id="python_runtime",
+            dispatcher_context_arguments=frozenset({"projectId", "deckId", "_callerCardId"}),
+            annotations=_annotations(read_only=False, destructive=False, idempotent=True, open_world=True),
+        ),
+        OperationDefinition(
+            canonical_id="trading.read_bot_contracts", title="Read paper bot contracts and RSI backtests",
+            description="List contracts with scheduled review dates and recent completed RSI backtests. Pass a "
+                        "contract to reopen its exact replay, including fills, costs, and simulated order types.",
+            handler=trading_read_bot_contracts_tool,
+            parameters_schema={"type": "object", "properties": {"contractId": execution_id},
+                               "additionalProperties": False}, output_schema={"type": "object"},
+            available=True, publishers=internal, access="read", namespace="trading", grant_eligible=True,
+            grant_profiles=frozenset({"quant-analyst", "trading"}), external_source_id="python_runtime",
+            dispatcher_context_arguments=frozenset({"projectId", "deckId", "_callerCardId"}),
+            annotations=_annotations(read_only=True, destructive=False, idempotent=True, open_world=False),
+        ),
+        OperationDefinition(
+            canonical_id="trading.manage_bot_contract", title="Review or manage a paper bot contract",
+            description="Quant records the user’s criteria, exact completed replay and qualified or declined decision. "
+                        "For a qualified launch include the authorized paper allocation, desk or preauthorized "
+                        "management, reviewAt and expiresAt. Quant can then place the opening limit. Trader uses "
+                        "schedule_review, renew or pause on the same contract and can use its reviewAt in Hermes scheduling.",
+            handler=trading_manage_bot_contract_tool,
+            parameters_schema={"type": "object", "properties": {
+                "action": {"type": "string", "enum": ["qualify", "schedule_review", "renew", "pause","requalify_forecasts"]},
+                "decision": {"type": "string", "minLength": 1, "maxLength": 2000},
+                "criteria": {"type": "string", "minLength": 1, "maxLength": 2000},
+                "contractId": execution_id, "workbenchRunId": execution_id,
+                "executionId": execution_id, "qualificationRunId": execution_id,
+                "expectedRevision": {"type": "integer", "minimum": 1},
+                "qualification": {"type": "string", "enum": ["qualified", "declined"]},
+                "activationMode": {"type": "string", "enum": ["desk", "preauthorized"]},
+                "capitalPercent": {"type": "number", "exclusiveMinimum": 0, "maximum": 3},
+                "reviewAt": {"type": "string", "format": "date-time"},
+                "expiresAt": {"type": "string", "format": "date-time"},
+            }, "required": ["action", "decision"], "additionalProperties": False}, output_schema={"type": "object"},
+            available=True, publishers=internal, access="write", namespace="trading", grant_eligible=True,
+            grant_profiles=frozenset({"quant-analyst", "trading"}), external_source_id="python_runtime",
+            dispatcher_context_arguments=frozenset({"projectId", "deckId", "_callerCardId"}),
+            annotations=_annotations(read_only=False, destructive=False, idempotent=False, open_world=False),
+        ),
         *(OperationDefinition(canonical_id=identity, title=title, description=description, handler=handler,
              parameters_schema={"type": "object", "properties": properties, "required": required, "additionalProperties": False},
              output_schema={"type": "object"}, available=True, publishers=internal, access="read" if read else "write",
@@ -497,7 +658,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                 "capital": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000000},
                 "fee_bps": {"type": "number", "minimum": 0, "maximum": 1000, "default": 0},
                 "slippage_per_share": {"type": "number", "const": 0, "default": 0},
-            }, "required": ["bot", "symbols", "start", "end", "capital"], "additionalProperties": False},
+            }, "required": ["bot","symbols","start","end","capital"], "additionalProperties": False},
             output_schema={"type": "object"}, handler=trading_backtest, available=True, publishers=internal,
             access="write", namespace="trading", grant_eligible=True, grant_profiles=frozenset({"quant-analyst"}), external_source_id="python_runtime",
             dispatcher_context_arguments=frozenset({"projectId", "deckId", "_callerCardId", "_sourceExecution"}),
@@ -519,15 +680,26 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             title="Open an Alpaca paper equity order",
             description="Quant submits a regular-hours equity limit through the Project's Alpaca paper account. "
                         "Choose the symbol, whole shares, limit price, side and DAY or GTC. A sell opens a short from flat. "
-                        "Portfolio targets and allocation estimates are advisory. Returns the broker receipt "
-                        "and links the accepted order to Trader. A same-turn retry reopens the same order.",
+                        "Pass qualificationRunId and its opportunity when available to pin the exact passing configurations. "
+                        "Supply the order quantity. An optional strategyReplayRunId records the selected FrogTrader settings for position review. "
+                        "For FrogTrader, ordinary backtest receipt references are research. A trade with no passing forecasts uses the base strategy. "
+                        "FrogTrader opens directly and Trader manages its broker execution. An optional botContractId is available for the RSI workflow. "
+                        "Forecasts, Count, portfolio targets and allocation estimates are advisory. Returns the broker "
+                        "receipt and links the accepted order to Trader. A same-turn retry reopens the same order.",
             parameters_schema={"type": "object", "properties": {
                 "symbol": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9.]{0,14}$"},
                 "quantity": {"type": "integer", "minimum": 1, "maximum": 1000000},
+                "strategyReplayRunId": execution_id,
                 "limitPrice": {"type": "number", "exclusiveMinimum": 0, "maximum": 1e8},
                 "side": {"type": "string", "enum": ["buy", "sell"], "default": "buy"},
                 "timeInForce": {"type": "string", "enum": ["day", "gtc"], "default": "day"},
                 "allocationUsd": {"type": "number", "exclusiveMinimum": 0, "maximum": 1e8},
+                "backtestReceiptIds": {"type": "array", "items": {"type": "string", "format": "uuid"},
+                                       "maxItems": 24},
+                "botContractId": execution_id,
+                "qualificationRunId": execution_id,
+                "opportunity": {"type": "string", "minLength": 1, "maxLength": 120},
+                "strategy": {"type": "string", "enum": ["frogtrader"]},
             }, "required": ["symbol", "quantity", "limitPrice"], "additionalProperties": False},
             output_schema={"type": "object"}, handler=trading_open_paper_order_tool,
             available=True, publishers=internal, access="write", namespace="trading", grant_eligible=True,

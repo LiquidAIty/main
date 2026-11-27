@@ -457,7 +457,7 @@
     return semanticRelationshipSpring(link, 1 / Math.max(1, Math.min(source?.degree || 1, target?.degree || 1)));
   }
 
-  function fitEntityLabels(labels, project, measure, width, height, lineHeight, scale = 1, reserved = []) {
+  function fitEntityLabels(labels, project, measure, width, height, lineHeight, scale = 1, reserved = [], originalPlacement = false) {
     const placed = [];
     const overlaps = (a, b) =>
       a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
@@ -482,11 +482,11 @@
     for (const label of prioritized) {
       const point = project(label.x, label.y);
       if (point.y < lineHeight / 2 || point.y + lineHeight / 2 > height) continue;
-      const cap = Math.min(width / 3, label.isHilite ? 220 : 160);
+      const cap = originalPlacement ? width / 3 : Math.min(width / 3, label.isHilite ? 220 : 160);
       const leftEnd = Number.isFinite(label.r) ? point.x - 2 * (label.r + 1.6) * scale : -1;
-      for (const side of [1, -1]) {
+      for (const side of (originalPlacement ? [1] : [1, -1])) {
         const available = Math.min(cap, side === 1 ? width - point.x : leftEnd);
-        if (available < 18 || (side === 1 ? point.x < 0 : leftEnd > width)) continue;
+        if ((originalPlacement ? available <= 0 : available < 18) || (side === 1 ? point.x < 0 : leftEnd > width)) continue;
         const text = fitText(label.text, available);
         if (!text) continue;
         const textWidth = measure(text);
@@ -1562,6 +1562,50 @@
     const nodeOpacity = id => knowledgePresentation?.nodeOpacity.get(id) ?? 1;
     const linkOpacity = id => knowledgePresentation?.linkOpacity.get(id) ?? 1;
     const dimLink = (color, link) => color.replace(/,([\d.]+)\)$/, (_, opacity) => ',' + Number(opacity) * linkOpacity(link.id) + ')');
+    function updateLabelRanks(nodes) {
+      if (!state.settings.labels) { labelRanks = new Map(); return; }
+      const heat = knowledgePresentation?.attention?.nodes;
+      const limit = Math.max(1, Math.round(Number(state.settings.labelDensity) || 40));
+      const original = opts.originalLabelPlacement?.();
+      labelRanks = new Map(nodes.filter(n => !n.cluster && !n.ghost && !n.layout_anchor && nodeOpacity(n.id) > 0)
+        .sort((a, b) => (heat?.get(b.id) ?? 0) - (heat?.get(a.id) ?? 0)
+          || (original ? 0 : Math.max(b.nodeImportance?.value || 0, b.visual_jev_weight || 0)
+            - Math.max(a.nodeImportance?.value || 0, a.visual_jev_weight || 0))
+          || (b.degree || 0) - (a.degree || 0) || (b.betweenness || 0) - (a.betweenness || 0)
+          || String(a.id).localeCompare(String(b.id)))
+        .slice(0, limit).map((n, rank) => [n.id, rank]));
+    }
+
+    function paintVisualAttention(ctx, scale) {
+      const attention = knowledgePresentation?.attention;
+      if (!attention?.nodes.size) return;
+      const { nodes, links } = fg.graphData();
+      ctx.save();
+      try {
+        ctx.lineCap = 'round';
+        for (const link of links) {
+          const strength = attention.links.get(link.id);
+          const { source, target } = link;
+          if (!strength || link.ghost || link.suggested || !linkOpacity(link.id)
+              || ![source?.x, source?.y, target?.x, target?.y].every(Number.isFinite)) continue;
+          ctx.strokeStyle = alpha('#9671E8', (0.22 + 0.50 * strength) * linkOpacity(link.id));
+          ctx.lineWidth = (2.6 + 2 * strength) / scale;
+          ctx.beginPath();
+          ctx.moveTo(source.x, source.y);
+          const control = link.__controlPoints;
+          if (control?.length === 2) ctx.quadraticCurveTo(...control, target.x, target.y);
+          else if (control?.length === 4) ctx.bezierCurveTo(...control, target.x, target.y);
+          else ctx.lineTo(target.x, target.y);
+          ctx.stroke();
+        }
+        for (const node of nodes) {
+          const strength = attention.nodes.get(node.id);
+          if (strength && nodeOpacity(node.id) && [node.x, node.y, node.radius].every(Number.isFinite)) {
+            strokeCircle(ctx, node.x, node.y, node.radius + 1.15 / scale, alpha('#9671E8', 0.30 + 0.52 * strength), 1.1 / scale);
+          }
+        }
+      } finally { ctx.restore(); }
+    }
     el.addEventListener('wheel', softenTrackpadPinch, { capture: true, passive: false });
 
     let activeDragNode = null;
@@ -2228,7 +2272,7 @@
         pendingLabels.push({
           x: node.x + r + 1.6, y: node.y, r, text: nodeName(node),
           isHilite: node.id === hilite,
-          opacity: opacity * (focus && !neighbor ? 0.24 : 1),
+          opacity: opacity * (!opts.originalLabelPlacement?.() && focus && !neighbor ? 0.24 : 1),
           rank: labelRanks.get(node.id) ?? Infinity,
           fitLabel: ['thinkgraph', 'knowgraph', 'joined', 'engraphis', 'codegraph'].includes(node.authority),
         });
@@ -2448,18 +2492,7 @@
         n.color = nodeColor(n);
         n.stroke = contrastOn(n.color);
       });
-      if (state.settings.labels) {
-        const labelCap = Math.max(1, Math.round(Number(state.settings.labelDensity) || 40));
-        labelRanks = new Map(data.nodes
-          .filter(n => !n.cluster && !n.ghost && !n.layout_anchor)
-          .sort((a, b) => Math.max(b.nodeImportance?.value || 0, b.visual_jev_weight || 0)
-                - Math.max(a.nodeImportance?.value || 0, a.visual_jev_weight || 0)
-            || (b.degree || 0) - (a.degree || 0)
-            || (b.betweenness || 0) - (a.betweenness || 0)
-            || String(a.id).localeCompare(String(b.id)))
-          .slice(0, labelCap)
-          .map((n, rank) => [n.id, rank]));
-      } else labelRanks = new Map();
+      updateLabelRanks(data.nodes);
       applyChrome();
 
       if (!reused) {
@@ -2625,6 +2658,7 @@
       .onRenderFramePre((ctx, scale) => {
         try {
           styleBackground(ctx, scale);
+          paintVisualAttention(ctx, scale);
         } catch (e) { /* background adornment must never break the render loop */ }
       })
       .onRenderFramePost((ctx, scale) => {
@@ -2654,7 +2688,7 @@
           batch.filter(label => label.fitLabel),
           (x, y) => fg.graph2ScreenCoords(x, y),
           text => ctx.measureText(text).width * scale,
-          fg.width(), fg.height(), size * scale, scale, reserved,
+          fg.width(), fg.height(), size * scale, scale, reserved, opts.originalLabelPlacement?.(),
         );
         for (const label of [...batch.filter(label => !label.fitLabel), ...entityLabels]) {
           ctx.globalAlpha = label.opacity ?? 1;
@@ -2866,6 +2900,9 @@
     });
     api.setKnowledgePresentation = presentation => {
       knowledgePresentation = presentation;
+      updateLabelRanks(fg.graphData().nodes);
+      el.dataset.attentionEdges = String(presentation.attention?.links.size ?? 0);
+      el.dataset.attentionEntities = String(presentation.attention?.nodes.size ?? 0);
       invalidate();
     };
     api.captureDepthScene = () => {

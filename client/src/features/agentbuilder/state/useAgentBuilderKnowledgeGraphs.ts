@@ -262,7 +262,7 @@ export default function useAgentBuilderKnowledgeGraphs({
     for (let attempt = 0; attempt <= GRAPH_STARTUP_RETRY_DELAYS_MS.length; attempt += 1) {
       if (requestId !== knowRequestRef.current) return false;
       try {
-        const query = new URLSearchParams({ projectId, limit: '200' });
+        const query = new URLSearchParams({ projectId, complete: 'true' });
         const response = await applicationFetch(`/api/knowgraph/graph?${query}`, {
           signal: controller.signal,
         });

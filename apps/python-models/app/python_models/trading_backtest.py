@@ -38,6 +38,10 @@ _BOTS = {
         'name':'Turtle', 'implementation':'Local LumiBot strategy',
         'rules':'Long-only daily breakout. System 1 uses 20/10 channels; System 2 uses 55/20. N sizes units, sets the protective stop and spaces additions.',
         'symbols':'One US stock/ETF.'},
+    'frogtrader': {
+        'name':'FrogTrader', 'implementation':'LumiBot historical daily limit replay',
+        'rules':'Reclaim the prior 21- or 56-session low, then queue a DAY limit at that level. Compare the Turtle channel exit with a faster five-session floor.',
+        'symbols':'One US stock/ETF.'},
     'buy_and_hold': {
         'name': 'Buy and hold', 'implementation': 'lumibot.example_strategies.stock_buy_and_hold.BuyAndHold',
         'rules': 'Buy one chosen stock/ETF and retain the position. Baseline, not an alpha claim.',
@@ -59,7 +63,8 @@ _BOTS = {
     **TEMPLATES,
 }
 TWO_SYMBOL_BOTS = ('classic_60_40','drift_rebalancer')
-INDICATOR_BOTS = ('channel_20_10','supertrend_long',*TEMPLATES)
+CHANNEL_BOTS = ('channel_20_10','frogtrader')
+INDICATOR_BOTS = (*CHANNEL_BOTS,'supertrend_long',*TEMPLATES)
 CARD_BACKTEST_BOTS = ('buy_and_hold','momentum_rotation','supertrend_long','channel_20_10')
 
 
@@ -101,13 +106,42 @@ def _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share, comp
     return names, first, last
 
 
-def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, market_rows=None, context_at=None, settings=None) -> dict:
+def _tape_levels(rows, start, end):
+    """Market evidence uses actual executed IEX volume, grouped by the reported trade price."""
+    from collections import defaultdict
+    from app.python_models.trading_forecast import _timestamp
+
+    volume_at_price=defaultdict(float)
+    seen=0
+    for row in rows:
+        try:
+            observed=_timestamp(row['t'])
+            price, size=float(row['p']),float(row['s'])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if start <= observed < end and 0 < price and 0 < size and math.isfinite(price) and math.isfinite(size):
+            volume_at_price[price]+=size
+            seen+=1
+    if not volume_at_price:
+        return None
+    volume=sum(volume_at_price.values())
+    return dict(pointOfControl=min(volume_at_price,key=lambda p:(-volume_at_price[p],p)),
+                vwap=sum(price*size for price,size in volume_at_price.items())/volume,
+                prints=seen,volume=volume,feed='iex',start=start.isoformat(),end=end.isoformat())
+
+
+def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, market_rows=None, context_at=None,
+         settings=None, paper_limit=None, count_at=None, quote_reader=None, tape_reader=None, count_actions=False) -> dict:
     from app.python_models.workbench_bots import BotSettings, strategy_for
     settings = settings or BotSettings()
     if bot in TEMPLATES and settings.strategy is None:
         settings = settings.model_copy(update={'strategy':StrategyRules.model_validate(TEMPLATES[bot]['template'])})
     trace = []
     names, first, last = _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share,market_rows is not None)
+    if paper_limit and bot not in (*CHANNEL_BOTS, 'rsi_mean_reversion'):
+        raise ApplicationToolError('paper_limit_replay_requires_rsi_or_channel_strategy')
+    if bot == 'frogtrader' and paper_limit is None:
+        raise ApplicationToolError('frogtrader_requires_paper_limit_replay')
     if not _RUN_LOCK.acquire(blocking=market_rows is not None):
         raise ApplicationToolError('backtest_busy_no_request_queued')
     try:
@@ -134,7 +168,8 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
         data_start = first - timedelta(days=150 if indicator_bot else 14)
         begin = pd.Timestamp(first, tz=zone).to_pydatetime()
         finish = pd.Timestamp(last, tz=zone).to_pydatetime()
-        expected = set(calendars.get_calendar('NYSE').valid_days(start_date=data_start,
+        calendar = calendars.get_calendar('NYSE')
+        expected = set(calendar.valid_days(start_date=data_start,
                        end_date=last - timedelta(days=1)).date)
         pandas_data, sources, input_snapshot = {}, [], []
         for symbol in names:
@@ -191,7 +226,43 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
             else:
                 signal_bars=[dict(timestamp=t.isoformat(),availableAfter=(t+pd.Timedelta(hours=20)).isoformat(),**r)
                              for t,r in frame.to_dict('index').items()]
-            strategy_class = strategy_for(Strategy if indicator_bot else strategy_class,bot,names[0],signal_bars,settings,context_at,trace)
+            quote_at = None
+            tape_at = None
+            if paper_limit:
+                from app.python_models.alpaca_market_data import read_equity_tape, read_last_equity_quote
+                read_quote = quote_reader or read_last_equity_quote
+                read_tape = tape_reader or read_equity_tape
+                schedule = calendar.schedule(start_date=data_start,end_date=last-timedelta(days=1))
+                sessions = {stamp.date(): (row['market_open'], row['market_close'])
+                            for stamp, row in schedule.iterrows()}
+
+                def close_window(day):
+                    market_open, market_close = sessions[day]
+                    lower = max(market_open, market_close - timedelta(seconds=paper_limit['quoteMaxAgeSeconds']))
+                    return lower, market_close
+
+                def quote_at(day):
+                    if day not in sessions:
+                        return None
+                    lower, market_close = close_window(day)
+                    return read_quote(AlpacaInstrumentRef(names[0]), start=lower.isoformat(),
+                                      end=market_close.isoformat())
+
+                if paper_limit.get('trendPyramids'):
+                    def tape_at(day):
+                        if day not in sessions:
+                            return None
+                        lower, market_close = close_window(day)
+                        tape=read_tape(AlpacaInstrumentRef(names[0]),start=lower.isoformat(),
+                                       end=market_close.isoformat(),feed='iex',include_quotes=False)['trades']
+                        return _tape_levels(tape['rows'],lower,market_close) if tape['status']=='available' else None
+
+            strategy_class = strategy_for(Strategy if indicator_bot else strategy_class,
+                bot,names[0],signal_bars,settings,context_at,trace,quote_at=quote_at,
+                capital_limit_percent=paper_limit['capitalLimitPercent'] if paper_limit else None,
+                base_allocation_percent=(paper_limit or {}).get('baseAllocationPercent'),
+                fast_exit=(paper_limit or {}).get('fastExit',False), count_at=count_at,tape_at=tape_at,
+                count_actions=count_actions)
             if indicator_bot: parameters=public_parameters={}
         with TemporaryDirectory(prefix='trading-backtest-') as scratch:
             root = Path(scratch)
@@ -363,7 +434,7 @@ async def trading_backtest(*, bot: str, symbols: list[str], start: str, end: str
     try:
         return await asyncio.to_thread(_run_and_retain, projectId, deckId, _callerCardId,
             _sourceExecution, bot, symbols, start, end, capital, fee_bps, slippage_per_share)
-    except (TradingBoundaryError, ApplicationToolError, OSError, psycopg.Error) as error:
+    except (TradingBoundaryError, ApplicationToolError, OSError, ValueError, psycopg.Error) as error:
         reference = {"bot": bot, "symbols": symbols, "start": start, "end": end, "capital": capital,
                      "fee_bps": fee_bps, "slippage_per_share": slippage_per_share}
         return quant_diagnostic("trading.backtest", error, reference,

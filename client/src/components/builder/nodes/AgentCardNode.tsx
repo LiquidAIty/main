@@ -9,8 +9,8 @@ import type { AgentCardInstance } from '../../../types/agentgraph';
 import { GRAPH_THEME, graphGlassCardStyle } from '../../graph/graphVisualTokens';
 import { GRAPH_TEXT } from '../../graph/graphWorkspaceContract';
 import { hasAgentOrchestratorAuthority } from '../../../features/agentbuilder/deck/deckPrimitives';
-import { cardWorkspace } from '../../../features/agentbuilder/rail/railVisibility';
-import { WorkspaceIcon } from '../../../features/agentbuilder/core/AgentBuilderRail';
+import { cardWorkspace, professionalIcon } from '../../../features/agentbuilder/rail/railVisibility';
+import { ProfessionalGlyph, WorkspaceIcon } from '../../../features/agentbuilder/core/AgentBuilderRail';
 import { BuilderRailMoonOrb, synodicPhaseFromDate } from '../../../features/agentbuilder/core/BuilderRailMoonOrb';
 
 type AgentCardNodeData = AgentCardInstance & {
@@ -52,6 +52,7 @@ export default function AgentCardNode({
     : 0;
   const name = String(data?.title || '').trim() || 'Agent';
   const workspace = cardWorkspace(data);
+  const icon = professionalIcon(data);
   const subtext = String(data?.subtitle || '').replace(/\s+/g, ' ').trim() || 'Operational agent';
   const compactSubtext =
     subtext.length > 88 ? `${subtext.slice(0, 88).trimEnd()}…` : subtext;
@@ -208,15 +209,15 @@ export default function AgentCardNode({
           {compactSubtext}
         </div>
       </div>
-      {workspace && <div
+      {(icon || workspace) && <div
         aria-hidden="true"
-        data-card-ui-icon={workspace}
+        data-card-ui-icon={workspace || undefined}
         style={{ position: 'absolute', right: 9, bottom: 7, width: 28, height: 28,
-          opacity: 0.18, pointerEvents: 'none', color: GRAPH_THEME.surface.text }}
+          opacity: icon ? 0.85 : 0.18, pointerEvents: 'none', color: data.stellarColorOverride || GRAPH_THEME.surface.text }}
       >
-        {workspace === 'worldview'
+        {icon ? <ProfessionalGlyph icon={icon} size={28} /> : workspace === 'worldview'
           ? <BuilderRailMoonOrb phase01={synodicPhaseFromDate(new Date())} />
-          : <WorkspaceIcon workspace={workspace} size={28} />}
+          : workspace ? <WorkspaceIcon workspace={workspace} size={28} /> : null}
       </div>}
     </div>
   );

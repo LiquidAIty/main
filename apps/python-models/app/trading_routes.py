@@ -63,6 +63,7 @@ class ForecastRequest(BaseModel):
     horizon: int | None = None
     offset: int = 1
     workbenchRunId: str | None = None
+    forwardConfigurationId: str | None = None
     candidates: list[str] | None = Field(default=None, max_length=8)
     benchmark: str | None = None
     levels: dict[str, float] | None = None
@@ -83,6 +84,17 @@ class StockPickerRequest(BaseModel):
     end: str | None = None
 
 
+class PaperLimitReplay(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True, allow_inf_nan=False)
+    quoteMaxAgeSeconds: int = Field(ge=15, le=86400)
+    capitalLimitPercent: float = Field(gt=0, le=3)
+    baseAllocationPercent: float | None = Field(default=None, gt=0, le=3)
+    fastExit: bool | None = None
+    countSizing: bool | None = None
+    trendPyramids: bool | None = None
+    qualificationRunId: str | None = None
+
+
 class WorkspaceBotInputs(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True, allow_inf_nan=False)
     capital: float = 10000
@@ -91,6 +103,7 @@ class WorkspaceBotInputs(BaseModel):
     secondSymbol: str | None = None
     settings: BotSettings = Field(default_factory=BotSettings)
     forecastComponents: list[str] = Field(default_factory=list,max_length=100)
+    paperLimit: PaperLimitReplay | None = None
 
 
 class WorkbenchRunRequest(BaseModel):
@@ -108,15 +121,29 @@ class WorkbenchRunRequest(BaseModel):
     bot: str | None = None
     botInputs: WorkspaceBotInputs | None = None
     setup: dict[str,Any] = Field(default_factory=dict)
+    qualificationPlan: dict[str,Any] | None = None
 
 
 @router.post('/trading/forecast/workbench-runs')
 def workbench_run_begin(payload: WorkbenchRunRequest):
-    from app.python_models.trading_workbench_runs import begin_run
+    from app.python_models.trading_workbench_runs import begin_run, begin_trade_qualification
     data = payload.model_dump()
     scope = [data.pop(field) for field in ('projectId','deckId','cardId','ownerUserId')]
+    bot_inputs = data.pop('botInputs')
+    qualification = data.pop('qualificationPlan')
+    if bot_inputs is not None:
+        if payload.botInputs.paperLimit:
+            bot_inputs['paperLimit'] = payload.botInputs.paperLimit.model_dump(exclude_none=True)
+        else:
+            bot_inputs.pop('paperLimit', None)
     try:
-        return begin_run(*scope,bot_inputs=data.pop('botInputs'),**data)
+        if qualification is not None:
+            return begin_trade_qualification(*scope[:3],symbol=payload.symbol,frame=payload.timeframe,
+                horizon=payload.horizon,end=payload.end,opportunity=qualification.get('opportunity'),
+                side=qualification.get('side','long'),models=qualification.get('models'),
+                acceptance=qualification.get('acceptance'),tolerances=qualification.get('tolerances'),
+                payoff=qualification.get('payoff'))
+        return begin_run(*scope,bot_inputs=bot_inputs,**data)
     except (TradingBoundaryError,ValueError,TypeError) as error:
         raise HTTPException(status_code=400,detail=str(error)) from error
 
@@ -168,6 +195,28 @@ def read_paper_execution(execution_id: UUID, projectId: str, deckId: str, cardId
     try:
         return read_portfolio_order(projectId, deckId, cardId, execution_id=str(execution_id))
     except TradingBoundaryError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+
+class PaperForecastPreference(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    projectId: str
+    deckId: str
+    cardId: str
+    executionId: str
+    countMode: Literal['with_count','without_count'] | None = None
+    configurationId: str | None = None
+    enabled: bool | None = None
+
+
+@router.post('/trading/paper-orders/executions/forecast-preference', dependencies=[Depends(require_paper_transport)])
+def set_paper_forecast_preference(payload: PaperForecastPreference):
+    from app.python_models.adaptive_trade_forecasts import set_trade_forecast_preference
+
+    try:
+        return set_trade_forecast_preference(payload.projectId,payload.deckId,payload.cardId,str(UUID(payload.executionId)),
+            count_mode=payload.countMode,configuration_id=payload.configurationId,enabled=payload.enabled)
+    except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
@@ -296,7 +345,10 @@ class WorkspaceBotRequest(WorkspaceBotInputs):
 @router.post('/trading/forecast/bot-backtest')
 def workspace_bot_backtest(payload: WorkspaceBotRequest):
     """Manual owned-project simulation; never creates a fictitious agent execution or broker order."""
-    from app.python_models.trading_backtest import _run, INDICATOR_BOTS, TWO_SYMBOL_BOTS
+    from functools import lru_cache
+    from uuid import uuid4
+    from app.python_models.alpaca_market_data import read_equity_tape, read_last_equity_quote
+    from app.python_models.trading_backtest import _run, CHANNEL_BOTS, INDICATOR_BOTS, TWO_SYMBOL_BOTS
     from app.python_models.forecast_workbench import run_component, series
     from app.python_models.forecast_components import COMPONENTS
     from app.python_models.workbench_bots import ForecastContext
@@ -304,10 +356,17 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
     from app.python_models.trading_forecast_store import require_forecast_card
     from app.python_models.trading_workbench_runs import retain_slot
     bot_inputs = payload.model_dump(include=set(WorkspaceBotInputs.model_fields))
+    paper_limit = payload.paperLimit.model_dump(exclude_none=True) if payload.paperLimit else None
+    if paper_limit:
+        bot_inputs['paperLimit'] = paper_limit
+    else:
+        bot_inputs.pop('paperLimit', None)
+    source_forecasts = []
     def retain(result):
         return retain_slot(payload.projectId,payload.deckId,payload.cardId,payload.workbenchRunId,
                            slot=f'bot@{payload.offset}',symbol=payload.symbol,timeframe=payload.timeframe,
-                           horizon=payload.horizon,end=payload.end,result=result,bot=payload.bot,bot_inputs=bot_inputs)
+                           horizon=payload.horizon,end=payload.end,result=result,bot=payload.bot,bot_inputs=bot_inputs,
+                           source_forecasts=source_forecasts)
     try:
         card=require_forecast_card(payload.projectId,payload.deckId,payload.cardId)
         if not card['can_backtest']:
@@ -317,7 +376,18 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
         strategy=payload.settings.strategy
         if strategy is not None and payload.bot not in INDICATOR_BOTS:
             raise ValueError('Indicator rules are available on the composable strategy templates.')
-        condition=strategy.forecast if strategy else None
+        condition=strategy.forecast if strategy and payload.bot!='frogtrader' else None
+        channel_limits = payload.bot in CHANNEL_BOTS and paper_limit is not None
+        trend_pyramids = bool(paper_limit and paper_limit.get('trendPyramids'))
+        if paper_limit and paper_limit.get('baseAllocationPercent', 0) > paper_limit['capitalLimitPercent']:
+            raise ValueError('Base allocation cannot exceed the simulated exposure cap.')
+        if trend_pyramids and (payload.bot != 'frogtrader' or not paper_limit.get('fastExit')
+                or not paper_limit.get('baseAllocationPercent')):
+            raise ValueError('Supertrend adds use FrogTrader, the five-session exit, and an explicit base allocation.')
+        if channel_limits:
+            if strategy is not None:
+                raise ValueError('Channel DAY-limit comparisons use the selected channel rules.')
+            condition=None
         symbols=[payload.symbol.strip().upper()]
         if payload.bot in ('momentum_rotation',*TWO_SYMBOL_BOTS):
             second=(payload.secondSymbol or '').strip().upper()
@@ -334,7 +404,7 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
         first=_timestamp(actual[0]['timestamp']).tz_convert('America/New_York').date().isoformat()
         last=(_timestamp(actual[-1]['timestamp']).tz_convert('America/New_York').date()+timedelta(days=1)).isoformat()
         args=(payload.bot,symbols,first,last,payload.capital,payload.feeBps,payload.slippage)
-        if payload.forecastIds:
+        if payload.forecastIds and payload.bot!='frogtrader':
             raise ValueError('Select an explicit decision-cutoff forecast condition in the strategy editor.')
         if condition:
             component=COMPONENTS.get(condition.component)
@@ -346,8 +416,18 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
             if record['status']=='complete' and _timestamp(record['cutoff'])!=_timestamp(cutoff):
                 record={'status':'unavailable','reason':'Forecast cutoff did not match the strategy decision.'}
             return ForecastContext({condition.component:record},(condition.component,))
-        result=_run(*args,market_rows=material,settings=payload.settings)
-        conditioned=_run(*args,market_rows=material,settings=payload.settings,context_at=context_at) if condition else None
+        @lru_cache(maxsize=256)
+        def quote(symbol, start, end):
+            return read_last_equity_quote(symbol, start=start, end=end)
+
+        def quote_reader(instrument, *, start, end):
+            return quote(instrument, start, end)
+
+        tape_reader=lru_cache(maxsize=256)(read_equity_tape)
+        result=_run(*args,market_rows=material,settings=payload.settings,paper_limit=paper_limit,
+                    quote_reader=quote_reader,tape_reader=tape_reader)
+        conditioned=(_run(*args,market_rows=material,settings=payload.settings,context_at=context_at,paper_limit=paper_limit)
+                     if condition else None)
         def summary(run):
             return {k:run[k] for k in ('equity','metrics','costs','orders','fills','decisions','computeSeconds')} | dict(endingValue=run['endingPortfolioValue'])
         comparison={}
@@ -362,10 +442,92 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
                     blocked.append(dict(cutoff=row['cutoff'],session=row['session'],action=row['eligibleAction'],
                                         matchedBaseline=matched,forecasts=row['forecasts']))
             comparison=dict(conditioned=summary(conditioned),condition=condition.model_dump(),blockedDecisions=blocked)
+        if payload.bot=='frogtrader' and paper_limit and paper_limit.get('countSizing'):
+            from psycopg import Error as PostgresError
+            from psycopg.rows import dict_row
+            from app.python_models.postgres import connect_postgres
+            from app.python_models.trade_count import confidence_management, qualified_trade_evidence
+            from app.python_models.trading_workbench_runs import qualified_forecast_handoff
+
+            pinned=[]
+            note=None
+            if qualification_id:=paper_limit.get('qualificationRunId'):
+                try:
+                    with connect_postgres() as con, con.cursor(row_factory=dict_row) as cursor:
+                        qualified=qualified_forecast_handoff(cursor,payload.projectId,payload.deckId,payload.cardId,
+                                                            qualification_id,symbols[0],'long')
+                    if _timestamp(qualified['qualificationCutoff'])>_timestamp(rows[index]['availableAfter']):
+                        raise TradingBoundaryError('trade_qualification_postdates_replay')
+                    pinned=qualified['forecastConfigurations']
+                except (TradingBoundaryError, PostgresError, ValueError, TypeError, KeyError) as error:
+                    note=str(error)
+            if not pinned and note is None:
+                note='Base replay uses ordinary size when there are no passing forecasts for this trade.'
+
+            @lru_cache(maxsize=64)
+            def observe(cutoff):
+                observations=[]
+                for configuration in pinned:
+                    try:
+                        question=configuration['modelRecipe'].get('marketQuestion',{})
+                        forecast=run_component(symbols[0],configuration['timeframe'],configuration['horizon'],
+                            configuration['component'],'current',cutoff,decision_cutoff=cutoff,
+                            benchmark=question.get('benchmark','SPY'),levels=question.get('levels'))
+                    except (TradingBoundaryError, ValueError, RuntimeError, OSError, TypeError, KeyError, ArithmeticError):
+                        continue
+                    if (forecast['status']=='complete' and forecast.get('modelRecipe')==configuration['modelRecipe']
+                            and forecast['native'].get('detail',{}).get('resolvedModel')==configuration['resolvedModel']):
+                        forecast.update(kind='workbench',forecastId=str(uuid4()),configurationId=configuration['configurationId'])
+                        source_forecasts.append(forecast)
+                        observations.append(forecast)
+                return qualified_trade_evidence(pinned,observations,'buy',reconstructed=True)
+
+            def count_at(cutoff, action):
+                evidence=observe(cutoff)
+                values=[row['count'] for row in evidence if row['count'] is not None]
+                count=sum(values) if values else None
+                if action=='EXIT':
+                    decision=confidence_management(count,held=True,can_manage=True,strategy_allows_add=False)
+                    return dict(count=count,evidence=evidence,earlyExit=decision=='EXIT')
+                return dict(count=count,evidence=evidence)
+
+            sized=(_run(*args,market_rows=material,settings=payload.settings,paper_limit=paper_limit,
+                        quote_reader=quote_reader,count_at=count_at,tape_reader=tape_reader,count_actions=True)
+                   if pinned else result)
+            def order_sequence(run, action=None):
+                return [(decision['session'],decision['action'],decision.get('limitPrice'))
+                        for decision in run['decisions'] if decision.get('orderId')
+                        and (action is None or decision['action']==action)]
+            comparison.update(countSized=summary(sized), countExperiment={
+                'component':'; '.join(item['component'] for item in pinned) or 'Base FrogTrader',
+                'evidenceMode':'reconstructed',
+                'sizeRule':note or 'Positive Count boosts eligible entry and add sizes within the exposure cap.',
+                'matchedOrders':order_sequence(result)==order_sequence(sized),
+                'matchedBaseEntries':order_sequence(result,'ENTER')==order_sequence(sized,'ENTER'),
+                'scoredEntries':sum(d.get('countSizing',{}).get('count') is not None for d in sized['decisions']),
+                'resizedEntries':sum(d.get('sizedQuantity')!=d.get('baseQuantity') for d in sized['decisions']),
+                'declinedAdds':sum(d.get('orderStatus')=='count_declined_optional_add' for d in sized['decisions']),
+            })
         receipt=dict(bot=payload.bot,engine='LumiBot',source='manual-workspace',start=first,endExclusive=last,
                     cutoff=rows[index]['availableAfter'],origin=rows[index],history=rows[max(0,index-149):index+1],actual=actual,
                     baseline=summary(result),capital=payload.capital,settings=payload.settings.model_dump(),
                     symbols=symbols,brokerOrdersSubmitted=False,**comparison)
+        if paper_limit:
+            receipt['executionPolicy'] = {
+                'mode': 'day_limit', 'priceSource': 'last valid IEX ask for buys or bid for sells before signal-session close',
+                'fillModel': 'next-session IEX daily bar; price eligibility without observed queue position',
+                **paper_limit,
+            }
+            if channel_limits:
+                receipt['executionPolicy'].update(
+                    priceSource='channel level for buy limits and last eligible IEX bid for exits',
+                    protectiveOrders='one position; no simulated ATR stops or pyramiding in the channel comparison')
+            if trend_pyramids:
+                receipt['executionPolicy'].update(
+                    priceSource='reclaimed level for entry; last eligible IEX ask for adds and bid for exits',
+                    protectiveOrders='completed close through the five-session or Turtle ATR floor, or a down flip, queues a DAY exit',
+                    marketEvidence='completed daily price structure and IEX executions during the saved pre-close quote window',
+                    forecastUse='sizing of optional pyramid adds')
         status=retain(receipt)
         if status:
             receipt.update(workbenchRunId=payload.workbenchRunId,runRetention=status)
@@ -379,7 +541,14 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
 async def trading_forecast(payload: ForecastRequest):
     args = payload.model_dump()
     args["_callerCardId"] = args.pop("cardId")
+    configuration=args.pop('forwardConfigurationId')
     try:
+        if configuration:
+            import asyncio
+            from app.python_models.trading_workbench_runs import refresh_execution_forecast
+
+            return await asyncio.to_thread(refresh_execution_forecast,payload.projectId,payload.deckId,
+                payload.cardId,None,configuration,qualification_run_id=payload.workbenchRunId,quant_preview=True)
         return await forecast_market_bars(**args)
     except (TradingBoundaryError, TradingForecastError, ApplicationToolError) as err:
         raise HTTPException(status_code=400, detail=str(err)) from err

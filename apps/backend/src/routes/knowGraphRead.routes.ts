@@ -1,6 +1,6 @@
 /**
  * Entity: KnowGraph
- * Relationship: Serves bounded KnowGraph Entity projections and neighborhoods.
+ * Relationship: Serves a complete Project Entity scene, bounded projections and scoped neighborhoods.
  * Entity: Authentication
  * Relationship: Requires an authenticated Project owner before graph reads.
  * Entity: Project Knowledge Graph
@@ -68,7 +68,7 @@ router.get('/graph', async (req, res) => {
     const projectId = await resolveOwnedProjectId(req, res, requestedProjectId);
     if (!projectId) return undefined;
 
-    const limit = clampInt(req.query?.limit, 1, 500, 200);
+    const limit = req.query?.complete === 'true' ? null : clampInt(req.query?.limit, 1, 500, 200);
     return res.json(await fetchKnowGraphProjection(projectId, limit));
   } catch (error: any) {
     const message = error?.message || 'Failed to fetch KnowGraph graph';

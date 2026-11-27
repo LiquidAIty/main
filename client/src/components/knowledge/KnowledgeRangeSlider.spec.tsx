@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import KnowledgeRangeSlider from './KnowledgeRangeSlider';
-import { buildKnowledgeRange, discloseGalaxy, galaxyBuoyancy, galaxyDepthOpacity, galaxyDepthPresentation, galaxyDisclosure, graphEvidenceWasAvailable, knowledgePresentation } from './knowledgeRange';
+import { buildKnowledgeRange, galaxyBuoyancy, galaxyDepthOpacity, galaxyDepthPresentation, graphEvidenceWasAvailable, knowledgePresentation, workingKnowledgePresentation } from './knowledgeRange';
 import type { GraphProjectionV1 } from './knowledgeGraphProjection';
 import { graphMessageMetadata } from '../../features/hermes/graphMessageMetadata';
 
@@ -67,51 +67,46 @@ it('uses recent evidence as a secondary buoyancy signal without pulling importan
   expect(z({ ...node, lastMentionedAt: new Date(late).toISOString() })).toBeLessThan(0);
 });
 
-it('reopens dormant Entities and their relevant edges without defeating the time range', () => {
-  const nodes = Array.from({ length: 12 }, (_, index) => ({ id: `node-${index}`, label: `Node ${index}`, visual_jev_weight: 0.45 }));
-  const buoyancy = galaxyBuoyancy(nodes, new Set(['node-11']), late);
-  const disclosure = galaxyDisclosure(buoyancy, 4);
-  expect(disclosure.has('node-11')).toBe(false);
-  expect(nodes.length - disclosure.size).toBe(4);
-  const dormant = [...disclosure].find(([, value]) => value === 0)![0];
-  const edge = { id: 'relationship', source: 'node-11', target: dormant, predicate: 'RELATES' };
-  const range = { nodeOpacity: new Map(), linkOpacity: new Map() };
-  expect(discloseGalaxy(range, [edge], disclosure, null).linkOpacity.get(edge.id)).toBe(0);
-  const revealed = discloseGalaxy(range, [edge], disclosure, new Set([dormant, 'node-11']));
-  expect(revealed.nodeOpacity.get(dormant)).toBe(1);
-  expect(revealed.linkOpacity.get(edge.id)).toBe(1);
-  expect(discloseGalaxy({ ...range, nodeOpacity: new Map([[dormant, 0]]) }, [edge], disclosure,
-    new Set([dormant])).nodeOpacity.get(dormant)).toBe(0);
-  expect(galaxyDisclosure(buoyancy, 12).size).toBe(0);
-  expect(buoyancy.get(dormant)?.z).toBe(0);
-});
-
-it('exposes a bounded submerged sample in 3D while respecting the acquisition window', () => {
-  const nodes = Array.from({ length: 32 }, (_, index) => ({ id: String(index), label: String(index) }));
-  const range = { nodeOpacity: new Map([['0', 0]]), linkOpacity: new Map() };
-  const buoyancy = galaxyBuoyancy(nodes, new Set(), late);
-  const revealed = new Set(['1']);
-  const surface = discloseGalaxy(range, [], galaxyDisclosure(buoyancy), revealed);
-  const depth = galaxyDepthPresentation(range, surface, [], buoyancy, revealed);
-  expect(depth.nodeOpacity.get('0')).toBe(0);
-  expect([...depth.nodeOpacity.values()].filter(value => value > 0)).toHaveLength(25);
-  expect(depth.depth?.get('1')).toBe(0);
-  expect(depth.depth?.get('2')).toBe(-96);
-  expect(surface.nodeOpacity.get('1') ?? 1).toBe(1);
+it('preserves every eligible Entity and relationship at any depth and keeps the historical cutoff', () => {
+  const nodes = Array.from({ length: 400 }, (_, i) => ({ id: String(i), label: String(i) }));
+  const range = { nodeOpacity: new Map(nodes.map(n => [n.id, n.id === '0' ? 0 : 1])),
+    linkOpacity: new Map([['past', 1], ['future', 0]]) };
+  const result = galaxyDepthPresentation(range, galaxyBuoyancy(nodes, new Set(), late), new Set(['1']));
+  expect([...result.nodeOpacity.values()].filter(value => value > 0)).toHaveLength(399);
+  expect(result.nodeOpacity.get('0')).toBe(0);
+  expect(result.linkOpacity).toEqual(range.linkOpacity);
+  expect(result.depth?.get('1')).toBe(0);
+  expect(result.depth?.get('2')).toBe(-96);
 });
 
 it('keeps surface knowledge fully visible in 3D and attenuates submerged knowledge', () => {
   const nodes = [{ id: 'a', label: 'A', visual_jev_weight: 0.8 }, { id: 'b', label: 'B', visual_jev_weight: 0.5 }, { id: 'c', label: 'C' }];
   const range = { nodeOpacity: new Map([['a', 1], ['b', 1], ['c', 1]]), linkOpacity: new Map() };
-  const surface = { nodeOpacity: new Map([['a', 1], ['b', 0.54], ['c', 0]]), linkOpacity: new Map() };
-  const result = galaxyDepthPresentation(range, surface, [], galaxyBuoyancy(nodes, new Set(), late), null);
+  const result = galaxyDepthPresentation(range, galaxyBuoyancy(nodes, new Set(), late), null);
   expect(result.depth?.get('a')).toBe(0);
   expect(result.nodeOpacity.get('a')).toBe(1);
   expect(result.depth?.get('b')).toBe(0);
-  expect(result.nodeOpacity.get('b')).toBe(0.54);
+  expect(result.nodeOpacity.get('b')).toBe(1);
   expect(result.depth?.get('c')).toBe(-96);
   expect(galaxyDepthOpacity(result.depth!.get('c')!)).toBeCloseTo(0.16);
   expect(galaxyDepthOpacity(-20)).toBeGreaterThan(galaxyDepthOpacity(-80));
+});
+
+it.each([50, 100, 200, 500])('applies a %i-Entity 2D budget without changing range eligibility', limit => {
+  const nodes = Array.from({ length: 510 }, (_, i) => ({ id: String(i), label: String(i),
+    visual_jev_weight: i === 506 ? 0.93 : 1 - i / 510 }));
+  const graph: GraphProjectionV1 = { schemaVersion: 'graph.projection.v1', projectId: 'project', nodes,
+    edges: [{ id: 'real', source: '509', target: '508', predicate: 'RELATES' }] };
+  const range = knowledgePresentation(buildKnowledgeRange(graph), { start: -Infinity, end: Infinity });
+  const view = workingKnowledgePresentation(graph, range, limit, Infinity, new Set(['507']),
+    new Map([['509', 0.8]]), new Set(['506']));
+  expect(view.eligible).toBe(510);
+  expect(view.visible).toBe(limit + 1);
+  expect(view.presentation.nodeOpacity.get('506')).toBe(1);
+  expect(view.presentation.nodeOpacity.get('507')).toBe(1);
+  expect(view.presentation.nodeOpacity.get('508')).toBe(1);
+  expect([...view.presentation.attention.links]).toEqual([['real', 0.8]]);
+  expect([...range.nodeOpacity.values()].filter(Boolean)).toHaveLength(510);
 });
 
 it('dims older entities, hides future additions, and restores the full graph at the full range', () => {
@@ -119,6 +114,7 @@ it('dims older entities, hides future additions, and restores the full graph at 
   const history = knowledgePresentation(range, { start: early, end: early });
   expect(history.nodeOpacity.get('a')).toBe(0.24);
   expect(history.nodeOpacity.get('b')).toBe(0);
+  expect(history.nodeOpacity.get('c')).toBe(0);
   expect(history.linkOpacity.get('ab')).toBe(0);
   expect(range.entities[0].events).toContain(early - 1000);
   expect(range.entities[0].supports).toHaveLength(2);

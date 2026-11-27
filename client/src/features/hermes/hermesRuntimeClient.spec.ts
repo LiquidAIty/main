@@ -82,6 +82,7 @@ describe('Hermes Card runtime projection', () => {
       available: true,
       sessionId: 'session-main',
       running: true,
+      streamingSessionIds: ['session-main'],
       activeModelCount: 3,
       model: 'gpt-6.1-sol',
       totalTokens: 321,

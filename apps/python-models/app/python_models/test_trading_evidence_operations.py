@@ -38,6 +38,14 @@ def call(name, arguments, meta=None):
 
 
 
+def test_public_assessment_omits_legacy_signing_without_losing_count_evidence():
+    row = {"signed_count": -1, "count_cutoff": "historical time",
+           "count_snapshot": {"count": -1},
+           "content": {"signedHandoff": "old credential", "requestHash": "old digest", "choice": "primary"}}
+    assert records.public_record(row) == {"count_snapshot": {"count": -1}, "content": {"choice": "primary"}}
+    assert row["signed_count"] == -1
+
+
 def test_sdk_exact_forecast_read_needs_no_assessment_or_execution_reference(dispatch, monkeypatch):
     reader = Mock(return_value={'receipts': []})
     monkeypatch.setattr(records, 'read_evidence', reader)
@@ -210,9 +218,11 @@ def test_latest_candidate_book_returns_the_saved_identity_and_status(monkeypatch
     cursor = Mock()
     connection = SimpleNamespace(cursor=lambda **kwargs: nullcontext(cursor))
     book = '4f1f1122-81d4-43ae-a751-92f340f7169a'
+    created = datetime(2026, 11, 26, 15, tzinfo=timezone.utc)
     cursor.fetchone.return_value = {
-        'forecast_id': book, 'card_id': 'analyst', 'card_revision_id': 'revision',
-        'payload': {'forecastId': book, 'status': 'unavailable', 'shortlist': [], 'candidates': []},
+        'forecast_id': book, 'card_id': 'analyst', 'card_revision_id': 'revision', 'created_at': created,
+        'payload': {'forecastId': book, 'status': 'unavailable', 'shortlist': [], 'candidates': [],
+                    'cutoff': '2026-11-26T01:00:00+00:00'},
     }
     monkeypatch.setattr(records, 'connect_postgres', lambda: nullcontext(connection))
     authority = Mock()
@@ -220,6 +230,10 @@ def test_latest_candidate_book_returns_the_saved_identity_and_status(monkeypatch
     scope = dict(project_id='project', deck_id='deck', card_id='hedger')
     result = records.read_evidence(**scope, latest_candidate_book=True)['candidateBook']
     assert (result['candidateBookId'], result['status']) == (book, 'unavailable')
+    assert result['savedAt'] == created.isoformat()
+    assert result['cutoff'] == '2026-11-26T01:00:00+00:00'
+    assert result['requestedCutoff'] is None and result['cutoffMode'] == 'unrecorded'
+    assert result['screenCoverage'] == {'complete': 0, 'total': 0}
     assert cursor.execute.call_args.args[1] == ('project', 'deck', None, None)
     authority.assert_called_once_with(cursor, 'project', 'deck', 'hedger', 'trading.read_evidence')
     with pytest.raises(records.TradingBoundaryError, match='choose_one_source'):

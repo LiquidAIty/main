@@ -209,9 +209,26 @@ async def pick_stocks(benchmark, *, projectId, deckId, _callerCardId, candidates
     result = await asyncio.to_thread(fundamental_scan, names, peer, cutoff,
                                      project_id=projectId, evidence_refs=refs)
     identity = str(uuid4())
-    result.update(kind=ANALYST_SCREEN, component='jev.fundamental', forecastId=identity, candidateBookId=identity)
+    result.update(kind=ANALYST_SCREEN, component='jev.fundamental', forecastId=identity, candidateBookId=identity,
+                  requestedCutoff=cutoff.isoformat() if end else None)
     await asyncio.to_thread(save_forecast, projectId, deckId, _callerCardId, result, str(card['current_revision_id']))
     return result
+
+
+def candidate_book_provenance(screen):
+    candidates = screen['candidates']
+    requested = screen.get('requestedCutoff')
+    cutoff_mode = 'unrecorded'
+    if 'requestedCutoff' in screen:
+        cutoff_mode = 'requested' if requested is not None else 'latest_completed'
+    return {
+        'requestedCutoff': requested,
+        'cutoffMode': cutoff_mode,
+        'screenCoverage': {
+            'complete': sum(candidate.get('status') == 'complete' for candidate in candidates),
+            'total': len(candidates),
+        },
+    }
 
 
 async def discover_for_analyst(benchmark, project, deck, card):

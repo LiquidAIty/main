@@ -16,6 +16,7 @@ import asyncio
 from typing import Any
 
 from app.application_tool_error import ApplicationToolError
+from app.saved_card_operation_schema import PERSONA_FIELD_NAMES
 from app.saved_card_operation_validation import (
     _ACCESS_MODES,
     _CAPABILITY_LIST_FIELDS,
@@ -32,7 +33,7 @@ from app.saved_card_operation_validation import (
 )
 
 
-_UPDATABLE_TOP_FIELDS = {"prompt", "title"}
+_UPDATABLE_TOP_FIELDS = {"prompt", "title", "professionalJob", "professionalIcon", "professionalIconEnabled", "stellarColorOverride"} | PERSONA_FIELD_NAMES
 _UPDATABLE_RUNTIME_OPTION_FIELDS = {
     "script", "accessMode", "modelKey", "provider", "providerModelId",
     "subagentType", "subagentModel", "tools", "skills",
@@ -168,7 +169,10 @@ async def card_update_configuration(
             )
         for key in _UPDATABLE_TOP_FIELDS:
             if key in updates:
-                card[key] = str(updates[key])
+                if key in {"professionalIcon", "stellarColorOverride"} and updates[key] == "":
+                    card.pop(key, None)
+                else:
+                    card[key] = str(updates[key]) if key in {"prompt", "title"} else updates[key]
         runtime_option_updates = {
             key: value
             for key, value in updates.items()

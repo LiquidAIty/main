@@ -1,6 +1,8 @@
 /**
  * Entity: Main Chat
  * Relationship: Projects Main's native history and the current view's addressed Hermes turns without loading another Bot's transcript.
+ * Entity: Project Knowledge Graph
+ * Relationship: Requests visual attention for a new human Main turn and exposes only exact provider Entity pointers.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -23,7 +25,8 @@ import type { GatewayEvent } from '../../../../HermesLatest/apps/shared/src/gate
 import { JsonRpcGatewayError, type ServerRequest } from '../../../../HermesLatest/apps/shared/src/json-rpc-channel';
 import { randomUuid } from '../../../../HermesLatest/apps/shared/src/session-http-mutations';
 import { hermesGateway } from './hermesHost';
-import { graphMessageMetadata, type GraphMessageTimeline } from './graphMessageMetadata';
+import { graphMessageMetadata, type GraphMessageTimeline, type VisualAttentionEntity } from './graphMessageMetadata';
+import { applicationFetch } from '../../lib/applicationApi';
 
 type ComposerImage = {
   name: string;
@@ -38,6 +41,7 @@ export type HermesChatMessage = {
   text: string;
   speaker?: string;
   linkedEvidenceIds?: string[];
+  humanSubmission?: boolean;
   status?: 'pending' | 'complete' | 'error';
   rowId?: number;
   timestamp?: number;
@@ -121,6 +125,7 @@ function transcriptMessage(row: TranscriptMessage, ownerName: string): HermesCha
   return {
     role,
     text: body,
+    ...(role === 'user' && typeof metadata.submission_id === 'string' && metadata.submission_id ? { humanSubmission: true } : {}),
     speaker: botAuthored
       ? text(author.name || author.id)
       : role === 'assistant' ? ownerName : 'You',
@@ -222,6 +227,35 @@ export default function useHermesMainChat(
   const graphSessionId = sessionRef.current;
   const persistedRows = messages.filter(row => row.rowId !== undefined && row.status !== 'pending');
   const persistedKey = persistedRows.map(row => `${row.rowId}:${row.timestamp}:${row.text.length}:${row.linkedEvidenceIds?.join(',') || ''}`).join(';');
+  const attentionScope = projectId && graphSessionId ? JSON.stringify([projectId, graphSessionId]) : '';
+  const latestHuman = persistedRows.filter(row => row.humanSubmission && row.status === 'complete').at(-1);
+  const attentionRow = latestHuman?.rowId;
+  const attentionQuery = latestHuman?.text.trim().slice(0, 800) || '';
+  const seenAttention = useRef<{ scope: string; row: number | undefined } | null>(null);
+  const [visualAttention, setVisualAttention] = useState<{ scope: string; row: number | undefined; entities: VisualAttentionEntity[] } | null>(null);
+  useEffect(() => {
+    if (profile !== 'main' || !projectId || !attentionScope || historyLoading) return undefined;
+    const previous = seenAttention.current;
+    seenAttention.current = { scope: attentionScope, row: attentionRow };
+    if (previous?.scope !== attentionScope || previous.row === attentionRow || !attentionQuery) return undefined;
+    const controller = new AbortController();
+    void applicationFetch('/api/thinkgraph/visual-attention', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: controller.signal,
+      body: JSON.stringify({ projectId, query: attentionQuery }),
+    }).then(async response => {
+      if (!response.ok) return;
+      const result = await response.json();
+      if (controller.signal.aborted || !Array.isArray(result?.entities)) return;
+      const entities = result.entities.filter((value: unknown): value is VisualAttentionEntity => {
+        if (!value || typeof value !== 'object') return false;
+        const entry = value as Partial<VisualAttentionEntity>;
+        return (entry.authority === 'thinkgraph' || entry.authority === 'knowgraph') && typeof entry.nativeId === 'string'
+          && typeof entry.probability === 'number' && entry.probability > 0 && entry.probability <= 1;
+      });
+      setVisualAttention({ scope: attentionScope, row: attentionRow, entities });
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, [attentionQuery, attentionRow, attentionScope, historyLoading, profile, projectId]);
   useEffect(() => {
     if (!projectId || !graphSessionId) return undefined;
     let current = true;
@@ -230,6 +264,10 @@ export default function useHermesMainChat(
     }).catch(() => undefined);
     return () => { current = false; };
   }, [projectId, graphSessionId, ownerName, persistedKey]);
+  const messageTimeline = useMemo(() => timelineState?.projectId === projectId && timelineState.timeline.sessionId === graphSessionId
+    ? { ...timelineState.timeline, visualAttention: visualAttention?.scope === attentionScope
+      && visualAttention.row === attentionRow ? visualAttention.entities : undefined } : null,
+  [timelineState, projectId, graphSessionId, attentionScope, attentionRow, visualAttention]);
 
   const removePendingRequest = useCallback((id: string) => {
     serverRequestsRef.current.delete(id);
@@ -896,8 +934,7 @@ export default function useHermesMainChat(
 
   return {
     messages: visibleMessages, busy: busy || directBusy, historyLoading: historyLoading || Boolean(projectId && boundProfileRef.current !== profile && !error), error, voiceError, voicePhase,
-    messageTimeline: timelineState?.projectId === projectId && timelineState.timeline.sessionId === graphSessionId
-      ? timelineState.timeline : null,
+    messageTimeline,
     pendingRequest: pendingRequests[0] || null,
     answerApproval, answerClarify, cancelRequest,
     send, stop, startVoice, stopVoice,

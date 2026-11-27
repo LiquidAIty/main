@@ -4,7 +4,7 @@
  * Use codebase-memory-mcp cli to search tags, trace structure both ways, check coverage, then read source.
  * Change the smallest existing path; remove what it replaces, never duplicate, and update tags when meaning changes.
  * Entity: Project Knowledge Graph
- * Relationship: This file owns the renderer switch, saved presentation, cameras, source layers, selection and Inspector shared by the Project graph views.
+* Relationship: Owns separate 2D knowledge and 3D collaboration scenes with shared Project identities, saved presentation and Inspector selection.
  * Entity: ThinkGraph
  * Relationship: This file renders exact Engraphis nodes, relationships, Think records, native mention references, Jev provenance, and confirmed removal actions.
  * Entity: KnowGraph
@@ -25,8 +25,8 @@ import '../../vendor/engraphis/engraphis-graph.js';
 import RightGlassDrawer from '../graph/RightGlassDrawer';
 import { GraphNavigationControls, GraphPaperBackground } from '../graph/GraphCanvasChrome';
 import { GRAPH_THEME } from '../graph/graphVisualTokens';
-import { buildKnowledgeRange, discloseGalaxy, galaxyBuoyancy, galaxyDepthPresentation, galaxyDisclosure, graphEvidenceWasAvailable,
-  knowledgePresentation, type KnowledgePresentation } from './knowledgeRange';
+import { buildKnowledgeRange, galaxyBuoyancy, galaxyDepthPresentation, graphEvidenceWasAvailable,
+  knowledgePresentation, workingKnowledgePresentation, type KnowledgePresentation } from './knowledgeRange';
 import KnowledgeRangeSlider from './KnowledgeRangeSlider';
 import type { GraphDepthScene } from './knowledgeGraphSpatialLayout';
 import type { GraphMessageTimeline } from '../../features/hermes/graphMessageMetadata';
@@ -72,6 +72,8 @@ import {
   type CodeGraphFileSource,
 } from './codeGraphProjection';
 import {
+  DEFAULT_WORKING_ENTITY_LIMIT,
+  WORKING_ENTITY_LIMITS,
   SOLARPUNK_HEX,
   safePresentationPreferences,
   presentationStorageKey,
@@ -347,6 +349,7 @@ declare global {
       onLinkClick: (link: { id: string }) => void;
       onBackgroundClick: () => void;
       linkCurvature?: typeof magneticWireCurvature;
+      originalLabelPlacement?: () => boolean;
     }) => EngraphisRenderer };
   }
 }
@@ -421,6 +424,8 @@ export function KnowledgeGraphProjectionSurface({
   const [magneticTab, setMagneticTab] = useState<'activity' | 'mission'>('mission');
   const magneticTabsId = useId();
   const [graphMode, setGraphMode] = useState<'2d' | '3d'>('2d');
+  const graphModeRef = useRef(graphMode);
+  graphModeRef.current = graphMode;
   const [depthScene, setDepthScene] = useState<GraphDepthScene | null>(null);
   const [rangeIds, setRangeIds] = useState<{ start: string | null; end: string | null }>({ start: null, end: null });
   const capturedDepth = useRef<{ graph: EngraphisRenderer; scene: unknown; settings: unknown } | null>(null);
@@ -450,9 +455,11 @@ export function KnowledgeGraphProjectionSurface({
   };
   const [navigation, setNavigation] = useState<NavigationEntry[]>([]);
   const restoreViewport = useRef<GraphViewport | undefined>(undefined);
+  const modeViewports = useRef<Partial<Record<'2d' | '3d', GraphViewport>>>({});
   const restoringSelection = useRef(false);
   const rendererData = useRef<{ nodes: unknown[]; links?: unknown[] } | null>(null);
-  const paintedProjection = useRef<{ graph: EngraphisRenderer; projection: GraphProjectionV1 | null } | null>(null);
+  const paintedProjection = useRef<{ graph: EngraphisRenderer; projection: GraphProjectionV1 | null;
+    mode: '2d' | '3d'; anchors: unknown } | null>(null);
   const savedPresentation = useMemo(
     () => safePresentationPreferences(authority),
     [authority],
@@ -462,6 +469,7 @@ export function KnowledgeGraphProjectionSurface({
     || (authority === 'codegraph' ? 'cyber' : 'solarpunk'));
   const [physicsProfile, setPhysicsProfile] = useState<JevGraphPhysicsProfile>(savedPresentation.physicsProfile || 'galaxy');
   const [settings, setSettings] = useState<Record<string, number | boolean | string>>({ labels: true, ...(savedPresentation.settings || {}) });
+  const [workingEntityLimit, setWorkingEntityLimit] = useState(savedPresentation.workingEntityLimit ?? DEFAULT_WORKING_ENTITY_LIMIT);
   const settingsOverrides = useRef<Record<string, number | boolean | string>>({ ...(savedPresentation.settings || {}) });
   const [solarpunkColors, setSolarpunkColors] = useState<SolarpunkColors>(
     savedPresentation.solarpunkColors || DEFAULT_SOLARPUNK_COLORS,
@@ -550,22 +558,15 @@ export function KnowledgeGraphProjectionSurface({
   }, [agents, baseProjection, expandedCodeFeatureId, joinedPresentation, canonicalEntityDirectory, workCounts]);
   const displayProjection = useMemo(() => {
     if (!baseProjection || !graphAgents.length) return baseProjection;
-    const visibleCards = new Set(graphAgents.map(card => card.cardId));
-    const hiddenIds = new Set(agents?.magneticCardId ? baseProjection.nodes.flatMap(node => {
-      const cardId = node.properties?.savedCardId;
-      return typeof cardId === 'string' && !visibleCards.has(cardId) ? [node.id] : [];
-    }) : []);
-    const visibleNode = (node: { id: string }) => !hiddenIds.has(node.id);
-    const visibleEdge = (edge: GraphProjectionEdge) => !hiddenIds.has(edge.source) && !hiddenIds.has(edge.target);
     const added: GraphProjectionNode[] = graphAgents.filter(card => !card.linked).map(card => ({
       id: card.id, label: card.title, type: 'Entity', entityKind: 'Agent', authority: 'agentgraph',
       nodeImportance: { relationships: 0, records: 0, value: 0.4 + 0.6 * (card.diameter - 22) / 20 },
       properties: { savedCardId: card.cardId },
     }));
-    return { ...baseProjection, nodes: [...baseProjection.nodes.filter(visibleNode), ...added],
-      edges: baseProjection.edges.filter(visibleEdge),
+    return { ...baseProjection, nodes: [...baseProjection.nodes, ...added],
+      edges: baseProjection.edges,
       ...(baseProjection.scene ? { scene: { ...baseProjection.scene,
-        nodes: [...baseProjection.scene.nodes.filter(visibleNode), ...added] } } : {}) };
+        nodes: [...baseProjection.scene.nodes, ...added] } } : {}) };
   }, [agents?.magneticCardId, baseProjection, graphAgents]);
   const magnetic = graphAgents.find(card => card.cardId === agents?.magneticCardId);
   const blueWorkers = useMemo(() => magnetic ? graphAgents.filter(card => card.id !== magnetic.id
@@ -586,6 +587,8 @@ export function KnowledgeGraphProjectionSurface({
   const [knowledgeHomes, setKnowledgeHomes] = useState<ReadonlyMap<string, GraphActivityPoint>>(() => new Map());
   const galaxyAnchors = useMemo(() => orbitalAnchors && new Map([...orbitalAnchors].map(([id, orbit]) =>
     [id, { ...orbit, ...knowledgeHomes.get(id) }])), [knowledgeHomes, orbitalAnchors]);
+  const rendererProjection = graphMode === '3d' ? displayProjection : baseProjection;
+  const rendererAnchors = graphMode === '3d' ? galaxyAnchors : null;
   const workingTasks = magneticStatus.error ? [] : magneticStatus.run?.tasks.filter(task =>
     task.executing && task.taskId !== magneticStatus.run?.rootTaskId) || [];
   const workers = blueWorkers.map(card => ({ ...card, home: orbitalAnchors?.get(card.id), knowledgeHome: knowledgeHomes.has(card.id),
@@ -614,7 +617,8 @@ export function KnowledgeGraphProjectionSurface({
     }
     return points;
   };
-  const selectedVisual = displayProjection?.nodes.find(node => node.id === selectedId);
+  const selectedVisual = displayProjection?.nodes.find(node => node.id === selectedId
+    && (rangePresentation.nodeOpacity.get(node.id) ?? 1) > 0);
   const selectedAgent = graphAgents.find(card => card.id === selectedId);
   const contributionRecords = useMemo(() => {
     const all: Array<{ subjectId: string; cardId: string; recordId: string; authority: GraphAuthority; runId?: string }> = [];
@@ -631,13 +635,22 @@ export function KnowledgeGraphProjectionSurface({
         }
       }
     }
-    return all;
+    return [...new Map(all.map(ref => [JSON.stringify([ref.subjectId, ref.cardId, ref.authority, ref.recordId, ref.runId]), ref])).values()];
   }, [activeJoinedPresentation]);
   const selectedContributions = contributionRecords.filter(ref => selectedAgent
     ? ref.cardId === selectedAgent.cardId : ref.subjectId === selectedId);
   const workRuns = [...new Map(selectedContributions.flatMap(ref => ref.runId && ref.cardId !== magnetic?.cardId ? [[ref.runId, {
-    id: ref.runId, author: graphAgents.find(card => card.cardId === ref.cardId)?.title || ref.cardId,
+    id: ref.runId, cardId: ref.cardId, author: graphAgents.find(card => card.cardId === ref.cardId)?.title || ref.cardId,
   }] as const] : [])).values()];
+  const subjectsByRun = new Map<string, { id: string; title: string }[]>();
+  for (const ref of selectedContributions) {
+    if (!ref.runId) continue;
+    const subjects = subjectsByRun.get(ref.runId) || [];
+    const subject = displayProjection?.nodes.find(node => node.id === ref.subjectId);
+    if (subject && !subjects.some(item => item.id === subject.id)) {
+      subjectsByRun.set(ref.runId, [...subjects, { id: subject.id, title: subject.label }]);
+    }
+  }
   const contributionWires = useMemo(() => {
     const ids = new Map(graphAgents.map(agent => [agent.cardId, agent.id]));
     const wires: GraphAgentWire[] = [];
@@ -667,7 +680,7 @@ export function KnowledgeGraphProjectionSurface({
   const membershipWires = useMemo(() => magnetic ? blueWorkers.map(worker =>
     ({ from: magnetic.id, to: worker.id, kind: 'membership' as const })) : [], [magnetic, blueWorkers]);
   useEffect(() => {
-    if (!orbitalAnchors || !magnetic || !contributionWires.length) return;
+    if (graphMode !== '3d' || !orbitalAnchors || !magnetic || !contributionWires.length) return;
     const timer = window.setTimeout(() => {
       const positions = graphRef.current?.captureView().positions;
       if (!positions?.length) return;
@@ -681,7 +694,7 @@ export function KnowledgeGraphProjectionSurface({
       });
     }, 900);
     return () => window.clearTimeout(timer);
-  }, [contributionWires, magnetic, orbitalAnchors]);
+  }, [contributionWires, graphMode, magnetic, orbitalAnchors]);
   const foregroundIds = useMemo(() => {
     const edges = displayProjection?.edges || [];
     if (!selectedId) {
@@ -699,18 +712,31 @@ export function KnowledgeGraphProjectionSurface({
     }
     return nearby;
   }, [contributionWires, displayProjection, membershipWires, selectedId, selectedEdgeId]);
-  const visibleBudget = Math.max(28, Math.min(112, Math.round((64 + 32 * Math.log2(paperViewport.zoom)) * graphSpace / 8) * 8));
+  const visualAttention = useMemo(() => {
+    const result = new Map<string, number>();
+    if (Number.isFinite(rangeEnd) || !activeJoinedPresentation) return result;
+    for (const item of messageTimeline?.visualAttention || []) {
+      const id = activeJoinedPresentation.visualNodeIdByProviderMember.get(providerMemberKey(item.authority, item.nativeId));
+      if (id) result.set(id, Math.max(result.get(id) ?? 0, item.probability));
+    }
+    return result;
+  }, [activeJoinedPresentation, messageTimeline?.visualAttention, rangeEnd]);
+  const workingView = useMemo(() => {
+    if (authority !== 'joined' || graphMode !== '2d' || expandedCodeFeatureId || !baseProjection) return null;
+    return workingKnowledgePresentation(baseProjection, rangePresentation,
+      workingEntityLimit === 'all' ? Infinity : workingEntityLimit, rangeEnd, foregroundIds,
+      visualAttention,
+      new Set(Number.isFinite(rangeEnd) ? [] : contributionRecords.map(record => record.subjectId)));
+  }, [authority, baseProjection, contributionRecords, expandedCodeFeatureId, foregroundIds, graphMode,
+    rangeEnd, rangePresentation, visualAttention, workingEntityLimit]);
   const buoyancy = useMemo(() => galaxyBuoyancy(galaxyAnchors ? displayProjection?.nodes || [] : [],
     new Set(contributionWires.map(wire => wire.to)), Date.now()), [contributionWires, displayProjection, galaxyAnchors]);
-  const disclosure = useMemo(() => galaxyDisclosure(buoyancy, visibleBudget), [buoyancy, visibleBudget]);
-  const graphPresentation = useMemo(() => discloseGalaxy(rangePresentation, displayProjection?.edges || [], disclosure, foregroundIds,
-    galaxyAnchors ? 0.58 : 1),
-    [disclosure, displayProjection, foregroundIds, galaxyAnchors, rangePresentation]);
+  const visibleBudget = Math.max(28, Math.min(112, Math.round((64 + 32 * Math.log2(paperViewport.zoom)) * graphSpace / 8) * 8));
   const overviewLabelDensity = Math.max(10, Math.min(Number(settings.labelDensity) || 40, Math.round(visibleBudget * 0.36)));
   const depthPresentation = useMemo(() => galaxyAnchors && displayProjection
-    ? galaxyDepthPresentation(rangePresentation, graphPresentation, displayProjection.edges, buoyancy, foregroundIds)
-    : graphPresentation, [buoyancy, displayProjection, foregroundIds, galaxyAnchors, graphPresentation, rangePresentation]);
-  const agentWires: GraphAgentWire[] = [...contributionWires.filter(wire => (graphPresentation.nodeOpacity.get(wire.to) ?? 1) > 0),
+    ? galaxyDepthPresentation(rangePresentation, buoyancy, foregroundIds)
+    : rangePresentation, [buoyancy, displayProjection, foregroundIds, galaxyAnchors, rangePresentation]);
+  const agentWires: GraphAgentWire[] = [...contributionWires.filter(wire => (rangePresentation.nodeOpacity.get(wire.to) ?? 1) > 0),
     ...membershipWires];
   const availableCodeNode = authority === 'codegraph'
     ? selectedVisual
@@ -747,7 +773,8 @@ export function KnowledgeGraphProjectionSurface({
     ? { ...availableCodeNode, properties: { ...selectedVisual?.properties, ...availableCodeNode.properties } }
     : undefined;
   const selected = selectedCodeNode || selectedNodeVariant?.node || (selectedAgent ? selectedVisual : undefined);
-  const selectedEdgeVisual = displayProjection?.edges.find(edge => edge.id === selectedEdgeId);
+  const selectedEdgeVisual = displayProjection?.edges.find(edge => edge.id === selectedEdgeId
+    && (rangePresentation.linkOpacity.get(edge.id) ?? 1) > 0);
   const selectedCodeEdge = authority === 'codegraph'
     ? selectedEdgeVisual
     : selectedEdgeVisual && authority === 'joined'
@@ -957,6 +984,7 @@ export function KnowledgeGraphProjectionSurface({
       };
       const graph = window.EngraphisGraph.create(hostRef.current, {
         linkCurvature: magneticWireCurvature,
+        originalLabelPlacement: () => graphModeRef.current === '2d',
         onNodeClick: inspectNode,
         onLinkClick: link => inspectEdge(String(link.id)),
         onBackgroundClick: clearGraphSelection,
@@ -978,6 +1006,7 @@ export function KnowledgeGraphProjectionSurface({
       ...defaults,
       labels: true,
       ...(authority !== 'codegraph' && layout === 'compact' ? { linkw: 1 } : {}),
+      ...(authority === 'joined' && layout === 'compact' ? { labelDensity: 35 } : {}),
       ...settingsOverrides.current,
     };
     graph.setSettings(restoredSettings);
@@ -986,7 +1015,7 @@ export function KnowledgeGraphProjectionSurface({
 
   const savePresentation = (patch: Record<string, unknown>) => {
     window.localStorage.setItem(presentationStorageKey(authority), JSON.stringify({
-      schemaVersion: 8, layout, style, physicsProfile, settings, solarpunkColors, ...patch,
+      schemaVersion: 8, layout, style, physicsProfile, settings, solarpunkColors, workingEntityLimit, ...patch,
     }));
   };
   const changeSettings = (patch: Record<string, number | boolean>) => {
@@ -1060,23 +1089,23 @@ export function KnowledgeGraphProjectionSurface({
   useEffect(() => {
     // Engraphis scenes retain all engine-owned layout and evidence fields.
     // Graphiti uses the renderer's supported field aliases; no graph is inferred here.
-    const scene = displayProjection?.scene;
-    const sceneNodes = Array.isArray(scene?.nodes) ? scene.nodes : displayProjection?.nodes || [];
+    const scene = rendererProjection?.scene;
+    const sceneNodes = Array.isArray(scene?.nodes) ? scene.nodes : rendererProjection?.nodes || [];
     const sceneLinks = Array.isArray(scene?.links)
       ? scene.links
       : Array.isArray(scene?.edges)
         ? scene.edges
-        : displayProjection?.edges || [];
-    const projectionEdgesById = new Map((displayProjection?.edges || []).map(edge => [edge.id, edge]));
-    const projectedNodes = displayProjection?.nodes || [];
+        : rendererProjection?.edges || [];
+    const projectionEdgesById = new Map((rendererProjection?.edges || []).map(edge => [edge.id, edge]));
+    const projectedNodes = rendererProjection?.nodes || [];
     const projectionNodesById = new Map(projectedNodes.map(node => [node.id, node]));
     const importance = authority === 'joined' || authority === 'codegraph'
-      ? null : graphNodeImportance(projectedNodes, displayProjection?.edges || []);
+      ? null : graphNodeImportance(projectedNodes, rendererProjection?.edges || []);
     const data = {
       ...(scene || {}),
       nodes: sceneNodes.map((rawNode) => {
         const sourceNode = rawNode as GraphProjectionNode;
-        const anchor = galaxyAnchors?.get(sourceNode.id);
+        const anchor = rendererAnchors?.get(sourceNode.id);
         if (anchor) return { ...withoutSolarpunkMaterial(sourceNode), layout_anchor: anchor };
         const projectedNode = projectionNodesById.get(sourceNode.id);
         const node: GraphProjectionNode = authority === 'codegraph' || sourceNode.authority === 'codegraph'
@@ -1178,18 +1207,20 @@ export function KnowledgeGraphProjectionSurface({
     };
     const graph = graphRef.current;
     rendererData.current = data;
-    const paintOnly = paintedProjection.current?.graph === graph
-      && paintedProjection.current?.projection === displayProjection && !restoreViewport.current;
+    const paintOnly = paintedProjection.current?.graph === graph && paintedProjection.current.mode === graphMode
+      && paintedProjection.current.projection === rendererProjection && paintedProjection.current.anchors === rendererAnchors
+      && !restoreViewport.current;
     if (graph) {
       graph.setData(data, restoreViewport.current, paintOnly);
-      paintedProjection.current = { graph, projection: displayProjection };
+      paintedProjection.current = { graph, projection: rendererProjection, mode: graphMode, anchors: rendererAnchors };
     }
     restoreViewport.current = undefined;
   }, [
     activeJoinedPresentation,
     authority,
-    displayProjection,
-    galaxyAnchors,
+    graphMode,
+    rendererProjection,
+    rendererAnchors,
     solarpunkColors,
     style,
   ]);
@@ -1205,15 +1236,25 @@ export function KnowledgeGraphProjectionSurface({
     graphRef.current?.setHighlight(selectedId, selectedEdgeId);
   }, [authority, selectedId, selectedEdgeId]);
   useEffect(() => {
-    graphRef.current?.setKnowledgePresentation?.(graphPresentation);
-  }, [authority, displayProjection, graphPresentation]);
+    graphRef.current?.setKnowledgePresentation?.(workingView?.presentation || rangePresentation);
+  }, [authority, rendererProjection, rangePresentation, workingView]);
   useEffect(() => {
-    if (galaxyAnchors) graphRef.current?.setSettings({ labelDensity: overviewLabelDensity });
-  }, [authority, galaxyAnchors, overviewLabelDensity]);
+    graphRef.current?.setSettings({ labelDensity: rendererAnchors ? overviewLabelDensity : Number(settings.labelDensity) || 40 });
+  }, [authority, rendererAnchors, overviewLabelDensity, settings.labelDensity]);
+
+  function changeGraphMode(next: '2d' | '3d') {
+    if (next === graphMode) return;
+    const viewport = graphRef.current?.captureView();
+    if (viewport) {
+      modeViewports.current[graphMode] = viewport;
+      restoreViewport.current = modeViewports.current[next] || viewport;
+    }
+    setGraphMode(next);
+  }
 
   function updateDepthScene() {
     const graph = graphRef.current;
-    if (!graph) return;
+    if (!graph || paintedProjection.current?.mode !== '3d') return;
     const previous = capturedDepth.current;
     if (previous?.graph === graph && previous.scene === rendererData.current && previous.settings === settings) return;
     const captured = graph.captureDepthScene();
@@ -1230,7 +1271,8 @@ export function KnowledgeGraphProjectionSurface({
   }
 
   useEffect(() => {
-    if (graphMode !== '3d') { graphRef.current?.resume(); return undefined; }
+    graphRef.current?.resume();
+    if (graphMode !== '3d') return undefined;
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(() => {
         updateDepthScene();
@@ -1475,11 +1517,11 @@ export function KnowledgeGraphProjectionSurface({
     map: displayedEntityMap(activeJoinedPresentation),
     openNode: inspectorOpen && selected && !selectedEdge ? {
       id: selected.id, name: selected.label, authority: inspectedAuthority,
-      ...(inspectedAuthority === 'thinkgraph' ? { thinks: visibleThinks.map(item => ({
+      ...(inspectedAuthority === 'thinkgraph' ? { thinks: shownThinks.map(item => ({
         id: item.id, title: item.title, text: item.summary || item.content || '',
         ...(Array.isArray(item.mentions) ? { mentions: item.mentions } : {}),
       })) } : {}),
-      ...(inspectedAuthority === 'knowgraph' ? { knows: visibleKnowItems.map(item => ({
+      ...(inspectedAuthority === 'knowgraph' ? { knows: shownKnowItems.map(item => ({
         id: item.episodeId, ...item.know,
       })) } : {}),
       ...(inspectedAuthority === 'codegraph' ? { filePath: selected.properties?.filePath,
@@ -1539,11 +1581,8 @@ export function KnowledgeGraphProjectionSurface({
       }}>
       <GraphPaperBackground viewport={paperViewport} />
       <div className="knowledge-view-switch" role="group" aria-label="Graph view">
-        <button type="button" aria-pressed={graphMode === '2d'} onClick={() => setGraphMode('2d')}>2D</button>
-        <button type="button" aria-pressed={graphMode === '3d'} onClick={() => {
-          updateDepthScene();
-          setGraphMode('3d');
-        }}>3D</button>
+        <button type="button" aria-pressed={graphMode === '2d'} onClick={() => changeGraphMode('2d')}>2D</button>
+        <button type="button" aria-pressed={graphMode === '3d'} onClick={() => changeGraphMode('3d')}>3D</button>
       </div>
       {navigation.length > 0 ? <nav aria-label="Graph navigation" className="graph-breadcrumb">
         <button type="button" onClick={() => returnToView()}>Back</button>
@@ -1582,7 +1621,7 @@ export function KnowledgeGraphProjectionSurface({
             presentation={depthPresentation} activityPositions={depthPositions}
             onNode={id => inspectNodeRef.current(id)} onEdge={inspectEdge} onClear={clearGraphSelection} />
         </Suspense> : null}
-        {(magnetic || agentWires.length > 0) ? <MagneticGraphActivity key={magnetic?.id || 'agent-contributions'} magnetic={magnetic}
+        {graphMode === '3d' && (magnetic || agentWires.length > 0) ? <MagneticGraphActivity key={magnetic?.id || 'agent-contributions'} magnetic={magnetic}
           coordinating={magneticCoordinating} workers={workers}
           wires={agentWires} selectedId={selectedId} foregroundIds={foregroundIds} getPositions={activityPositions} onAgent={id => inspectNodeRef.current(id)}
           onMagnetic={() => { if (magnetic) inspectNodeRef.current(magnetic.id); }}
@@ -1739,7 +1778,17 @@ export function KnowledgeGraphProjectionSurface({
                   </label>)}
               </fieldset> : <p>Layer colors are available with the shared Solarpunk style.</p>}
             </section> : null}
+            {graphMode === '2d' && magnetic ? <button type="button"
+              onClick={() => openNodeInspector(magnetic.id)}>Inspect Magnetic</button> : null}
             <h4>Shared graph presentation</h4>
+            {workingView ? <label>2D working Entities<select value={workingEntityLimit} onChange={event => {
+              const next = WORKING_ENTITY_LIMITS.find(limit => String(limit) === event.target.value);
+              if (next === undefined) return;
+              setWorkingEntityLimit(next);
+              savePresentation({ workingEntityLimit: next });
+            }}>
+              {WORKING_ENTITY_LIMITS.map(limit => <option key={limit} value={limit}>{limit === 'all' ? 'All' : limit}</option>)}
+            </select><output>{workingView.visible} of {workingView.eligible} eligible</output></label> : null}
             <label>Layout<select aria-label="Layout" value={layout}
               onChange={event => changeLayout(event.target.value as RendererLayout)}>
               <option value="compact">Compact clusters</option>
@@ -1810,7 +1859,7 @@ export function KnowledgeGraphProjectionSurface({
             scope={projection?.projectId ? { projectId: projection.projectId, cardId: selectedAgent.cardId } : undefined}
             initialRootId={selectedMissionId} renderText={renderLinkedText} /> : null}
           {projection?.projectId && !selectedTaskId && selectedAgent.id !== magnetic?.id ? <AgentGraphWorkInspector key={`${projection.projectId}:${selectedAgent.cardId}`}
-            projectId={projection.projectId} cardId={selectedAgent.cardId} runs={workRuns} renderText={renderLinkedText}
+            projectId={projection.projectId} cardId={selectedAgent.cardId} author={selectedAgent.title} subjectsByRun={subjectsByRun} onSubject={openNodeInspector} runs={workRuns} renderText={renderLinkedText} through={turnCutoff}
             onTeamReport={magnetic ? rootId => { openNodeInspector(magnetic.id); setSelectedMissionId(rootId); } : undefined} /> : null}
           {selectedAgent.id !== magnetic?.id && selectedContributions.length ? <details><summary>Contributed Entities and evidence</summary><ul>
             {selectedContributions.map(ref => <li key={`${ref.authority}:${ref.subjectId}:${ref.recordId}`}>
@@ -1957,7 +2006,11 @@ export function KnowledgeGraphProjectionSurface({
           ? <KnowSourceList records={currentKnowList} />
           : null}
         {!selectedAgent && selected && !selectedEdge && projection?.projectId && workRuns.length ? <AgentGraphWorkInspector
-          key={`${projection.projectId}:${selected.id}`} projectId={projection.projectId} runs={workRuns} renderText={renderLinkedText}
+          key={`${projection.projectId}:${selected.id}`} projectId={projection.projectId} subjectsByRun={subjectsByRun} onSubject={openNodeInspector} runs={workRuns} renderText={renderLinkedText} through={turnCutoff}
+          contributorAction={cardId => {
+            const agent = graphAgents.find(card => card.cardId === cardId);
+            return agent && (() => { changeGraphMode('3d'); openNodeInspector(agent.id); });
+          }}
           onTeamReport={magnetic ? rootId => { openNodeInspector(magnetic.id); setSelectedMissionId(rootId); } : undefined} /> : null}
         {selectedEdge ? <article data-testid={`${inspectedAuthority}-edge-inspector`} data-provider-id={selectedEdge.id}>
           <h4 tabIndex={-1}>{providerNodeLabel(selectedEdge.source)} → {selectedEdge.predicate} → {providerNodeLabel(selectedEdge.target)}</h4>

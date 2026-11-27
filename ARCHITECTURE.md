@@ -181,6 +181,8 @@ AgentGraph = AGE saved Card topology and truthful observations
 One authority and one writer remain for each graph. The combined canvas projects real provider records
 without merging stores. Think/Know Entities may be visually joined by exact Project identity; Code Files
 remain separate. Thinks, Knows, citations, episodes, and supporting IDs are attached detail or provenance.
+The 2D renderer receives that intellectual projection before adding collaboration bodies. The 3D scene
+retains Magnetic and the saved worker topology. Both scenes use the same range control and Inspector.
 
 The UI publishes visible Entity names, provider-native IDs and available painted-radius weights
 through the existing Project-authorized view endpoint. These weights are display emphasis, not truth.
@@ -195,8 +197,10 @@ Send performs no graph request and waits for no publication. There are no submis
 capture records, or map payload logs. The map is navigation context, not another graph or writer.
 Engraphis, Graphiti, and CBM remain the deeper readers.
 
-The removed IDF, Data Anchor, Card invocation preparation, automatic model/tool selection, and Jev
-relevance stack do not return.
+The 2D working population is a presentation budget over current range eligibility.
+Jev's transient visual Choice is an owner-scoped read over existing Think and Know Entities. Its
+provider IDs affect 2D paint and working selection only and never enter the published navigation
+context. Removed invocation preparation and automatic model-context ranking remain removed.
 
 [CODEGRAPH.md](CODEGRAPH.md) defines the authored Entity/Relationship overlay, module-cohesion discipline,
 agent-authored file rules, and the later bounded repository-to-agent-product workflow. Those authored pairs
@@ -276,8 +280,8 @@ or launches another indexer.
 
 New Card creation initializes Holographic with built-in Markdown memory, user-profile Markdown,
 background review and curator behavior disabled. Ordinary Card saves preserve the existing native
-profile settings rather than reapplying those defaults. Trader explicitly selects native Hermes
-memory/skill review and no external provider; Quant retains Holographic with background review off.
+profile settings rather than reapplying those defaults. Trading Cards select Holographic and keep
+both Markdown memory writers disabled. The profile owns its separate learning/review settings.
 LiquidAIty does not render a Hermes Learning Graph. Its native Hermes Journey is a view of learned
 memory/skills, not the Trading journal or a broker outcome detector. Automatic post-trade review is
 not established by enabling background review.
@@ -747,6 +751,12 @@ for Magnetic and worker labels. Full names remain in tooltips and the Inspector.
 saved camera behaviors, and provider graph data. **TESTS:** shared graph anchor placement and
 activity regressions plus the existing renderer suite. **FORK COST / ROLLBACK:** one optional layout
 field and its narrow adapter seam can be removed together without data or preference migration.
+
+The Engraphis 1.7.1 fork's `updateLabelRanks` and `paintVisualAttention` consume 2D-only visibility
+and per-Entity/per-edge emphasis in its existing presentation and pre-frame hooks. The original
+renderer API lacks a paint-only style channel at the application boundary. This small extension
+uses the same ForceGraph path control points and preserves material, selection, physics and 3D
+capture. Remove the optional attention paint and maps together to roll it back without data changes.
 
 The same Engraphis 1.7.1 fork exposes `engraphis-graph.js::paintKnowledgeMaterial` so WebGL can use
 the established full-detail iridescent painter used by the Solarpunk graph as a texture on its spheres.

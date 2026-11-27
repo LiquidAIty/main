@@ -8,6 +8,7 @@ import type { AgentCardInstance } from '../types/agentgraph';
 import { applicationFetch } from '../lib/applicationApi';
 import { resolveInstrument } from '../features/trading/instrument';
 import KronosForecastPanel from '../features/trading/KronosForecastPanel';
+import type { QualifiedForwardChart } from '../features/trading/ForecastWorkbench';
 import PortfolioAllocationPanel from '../features/trading/PortfolioAllocationPanel';
 import PortfolioExposureMap from '../features/trading/PortfolioExposureMap';
 import PortfolioRisk from '../features/trading/PortfolioRisk';
@@ -169,6 +170,8 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const [stateError, setStateError] = useState(false);
   const [readRevision, setReadRevision] = useState(0);
   const [executionId, setExecutionId] = useState<string>();
+  const [qualifiedForward,setQualifiedForward] = useState<QualifiedForwardChart>();
+  const [reviewOpen,setReviewOpen] = useState(false);
   const cardId = card?.id ?? portfolioCardId ?? '';
   const portfolioOwner = portfolioCardId || (workspace === 'designer' ? '' : cardId);
   const portfolioScope = projectId + ':' + deckId + ':' + portfolioOwner;
@@ -195,7 +198,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     setState(current => reconcileTradingState(current, incoming));
     setStateError(false);
   }, [cardId]);
-  useEffect(() => { setState(null); setSelectedJobId(null); setExecutionId(undefined); setChartOpen(false); }, [projectId, deckId, cardId, forecastCard?.id]);
+  useEffect(() => { setState(null); setSelectedJobId(null); setExecutionId(undefined); setQualifiedForward(undefined); setChartOpen(false); }, [projectId, deckId, cardId, forecastCard?.id]);
   useEffect(() => {
     if (!query) return;
     const controller = new AbortController();
@@ -218,6 +221,9 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     setMarket({ symbol: nextSymbol, timeframe: nextTimeframe });
   };
   const visibleJobs = jobs.filter(job => !['completed', 'fail_safe'].includes(job.state));
+  const managed=state?.managedExecutions;
+  const reviewExecutionId=executionId??managed?.find(item=>item.symbols.includes(market.symbol))?.executionId??
+    (managed?.length===1?managed[0].executionId:undefined);
   const border = { borderColor: DARK.edge, background: DARK.panel };
   const button: React.CSSProperties = { border: `1px solid ${DARK.edge}`, borderRadius: 8, background: '#0b1220', color: DARK.ink, padding: '6px 10px', cursor: 'pointer' };
   const openJob = (job: TradeJob) => { setSelectedJobId(job.jobId); setView('portfolio'); setChartOpen(true); };
@@ -226,6 +232,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     projectId={projectId} deckId={deckId} cardId={forecastCard.id} setupCardId={cardId}
     backtestEnabled={workspace === 'quant' && forecastCard.runtimeOptions?.tools?.includes('trading.backtest') === true}
     symbol={market.symbol} timeframe={market.timeframe}
+    qualifiedForward={qualifiedForward} clearQualifiedForward={()=>setQualifiedForward(undefined)}
     marketPending={symbolDraft.trim().toUpperCase() !== market.symbol}
     restoreMarket={(ticker,frame)=>{setSymbolDraft(ticker);setMarket({symbol:ticker,timeframe:frame as ChartTimeframe});}}
     marketControls={<form className="forecast-market-controls" onSubmit={event => { event.preventDefault(); applyForecastMarket(); }}>
@@ -312,6 +319,14 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
           {chartSymbol && chartTimeframe ? <TVChart key={`${chartSymbol}:${chartTimeframe}`} symbol={chartSymbol} timeframe={chartTimeframe} locked={!!selectedJob} /> : <p>Choose a ticker and supported timeframe to open its chart.</p>}
         </div>
         {view === 'forecast' && <div className="trading-forecast-section">
+          {workspace==='trading'&&projectId&&reviewExecutionId&&<details open={reviewOpen}
+            onToggle={event=>setReviewOpen(event.currentTarget.open)}>
+            <summary>Review Trade</summary>
+            <PaperExecutionOrder key={reviewExecutionId}
+              scope={{projectId,deckId,cardId:portfolioOwner}} executionId={reviewExecutionId} liveForecastReview
+              onForecastSnapshot={chart=>{if(reviewOpen)setQualifiedForward(chart??undefined);}}
+              onDismiss={()=>{setReviewOpen(false);setQualifiedForward(undefined);}}/>
+          </details>}
           {forecastSurface}
         </div>}
         {!showingChart && view === 'portfolio' ? <div className="grid gap-3 p-3" data-testid="trading-portfolio">
@@ -341,6 +356,11 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
           </section>
           {projectId && executionId && <PaperExecutionOrder key={executionId}
             scope={{ projectId, deckId, cardId: portfolioOwner }} executionId={executionId}
+            onFocusForecasts={chart=>{
+              setQualifiedForward(chart??undefined);
+              if(chart){setSymbolDraft(chart.symbol);setMarket({symbol:chart.symbol,timeframe:chart.timeframe as ChartTimeframe});}
+              setReviewOpen(true);setView('forecast');
+            }}
             onDismiss={() => setExecutionId(undefined)} />}
           <div aria-label="Trades" data-testid="active-trade-job-grid" className="trading-chart-grid">
             {visibleJobs.map(job => <article key={job.jobId} className="rounded-lg border overflow-hidden" style={border}>

@@ -55,6 +55,23 @@ ACCOUNT_FIXTURE = {
 }
 
 PAPER_CREDS = AlpacaCredentials(key_id="KID-TEST", secret_key="SECRET-XYZ-DO-NOT-LEAK", mode="paper")
+
+
+def test_limit_replay_quote_uses_the_newest_valid_book_before_the_cutoff(monkeypatch):
+    monkeypatch.setattr(alpaca_market_data, "_resolve_paper_creds", lambda *args: (PAPER_CREDS, None))
+
+    def quotes(url, headers):
+        assert "/v2/stocks/FSLR/quotes?" in url and "sort=desc" in url and "feed=iex" in url
+        return {"quotes": [
+            {"t": "2026-11-25T21:00:00Z", "bp": 99.90, "ap": 99.91},
+            {"t": "2026-11-25T20:59:59Z", "bp": 100.05, "ap": 100.01},
+            {"t": "2026-11-25T20:59:58Z", "bp": 100, "ap": 100.01},
+        ]}
+
+    monkeypatch.setattr(alpaca_market_data, "_default_get", quotes)
+    assert alpaca_market_data.read_last_equity_quote(
+        AlpacaInstrumentRef("FSLR"), start="2026-11-25T20:58:30Z", end="2026-11-25T21:00:00Z",
+    ) == {"bid": 100, "ask": 100.01, "observedAt": "2026-11-25T20:59:58Z", "feed": "iex"}
 RDW = AlpacaInstrumentRef(symbol="RDW")
 
 

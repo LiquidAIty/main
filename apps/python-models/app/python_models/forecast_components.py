@@ -78,6 +78,33 @@ def _catalog():
 
 
 COMPONENTS = _catalog()
+def directional_family(spec: ForecastComponent) -> str:
+    if spec.method.startswith('kronos-'):
+        return 'Kronos'
+    if spec.method in ('bolt','chronos2'):
+        return 'Chronos'
+    return spec.family
+
+
+# Choose by mathematical role and adapter compatibility before any trade is evaluated.
+# The complete registry remains available for Workbench research and historical receipts.
+_REPRESENTATIVE_TASKS = {
+    'Kronos':'kronos-mini.ohlc', 'Chronos':'chronos2.sequence',
+    'LightGBM':'lightgbm.barrier', 'CatBoost':'catboost.direction',
+    'Random Forest':'randomforest.direction', 'Extra Trees':'extratrees.reversal',
+    'MLP':'mlp.return', 'Ridge':'ridge.mae', 'Logistic Regression':'logistic.time_event',
+    'TCN':'tcn.quantiles', 'Markov switching':'markov.return',
+    'Historical Analogue':'analogue.quantiles', 'Matrix Profile':'matrixprofile.return',
+    'Jev':'jev.continuation',
+}
+ARCHIVED_VARIANTS = frozenset(key for key,spec in COMPONENTS.items()
+                             if key!=_REPRESENTATIVE_TASKS.get(directional_family(spec),key))
+
+
+def qualification_uses(spec: ForecastComponent) -> tuple[str, ...]:
+    if spec.task in ('ohlc', 'sequence', 'return'):
+        return ('return',)
+    return (spec.task,)
 
 FORECAST_TOOL_PURPOSES = {
     'ohlc': ('forecast_candles', 'Forecast open, high, low and close paths using Kronos.'),
@@ -141,5 +168,7 @@ def catalog():
         reason = item.reason
         if not reason and item.dependency and find_spec(item.dependency) is None:
             reason = f'Missing Python package: {item.dependency}.'
-        result.append({**asdict(item), 'unavailableReason': reason})
+        result.append({**asdict(item), 'qualificationUses': qualification_uses(item),
+                       'directionalFamily': directional_family(item),'archiveOnly': item.id in ARCHIVED_VARIANTS,
+                       'unavailableReason': reason})
     return result

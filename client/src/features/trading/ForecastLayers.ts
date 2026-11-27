@@ -137,7 +137,7 @@ export function attachComponentLayers(api: IChartApi, observed: ISeriesApi<'Cand
     }
     native.lines.forEach(points => line(points,false,'path'));
     for (const price of native.levels) {
-      const dates = ['return','quantiles'].includes(row.task) ? row.targets.slice(-1) : [row.origin.timestamp,...row.targets];
+      const dates = ['return','quantiles','mfe','mae'].includes(row.task) ? row.targets.slice(-1) : [row.origin.timestamp,...row.targets];
       line(dates.map(timestamp => ({timestamp,value:price})),true);
     }
     native.bands.forEach(interval);

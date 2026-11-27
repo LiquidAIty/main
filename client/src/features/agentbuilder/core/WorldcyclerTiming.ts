@@ -1,12 +1,24 @@
 /**
  * Entity: Agent Builder
- * Relationship: Calculates solar windows for the browser's reference location and holds the lunar phase sampled at each transition.
+ * Relationship: Calculates the local Watcalendar date, solar transition windows and the lunar phase sampled at each transition.
  */
 
 import referenceLocationData from './assets/mooncycler/time-zone-coordinates.json?raw';
 
 const RADIANS = Math.PI / 180;
 const DAY_MS = 86_400_000;
+const WAT_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'Sol', 'July',
+  'August', 'September', 'October', 'November', 'December'];
+
+export function watDate(year: number, month: number, day: number): string {
+  if (month === 4 && day === 27) return `Day Out of Time, ${year}`;
+  if (month === 2 && day === 29) return `Leap Day, ${year}`;
+  const start = Date.UTC(year, 0, 1);
+  let ordinal = (Date.UTC(year, month - 1, day) - start) / DAY_MS;
+  if ((Date.UTC(year + 1, 0, 1) - start) / DAY_MS === 366 && month > 2) ordinal--;
+  if (month > 4 || (month === 4 && day > 27)) ordinal--;
+  return `${ordinal % 28 + 1} ${WAT_MONTHS[Math.floor(ordinal / 28)]} ${year}`;
+}
 const MINUTE_MS = 60_000;
 const HORIZON = Math.sin(-.833 * RADIANS);
 const referenceLocations = JSON.parse(referenceLocationData) as Record<string, readonly [number, number]>;

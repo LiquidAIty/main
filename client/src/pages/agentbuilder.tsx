@@ -107,7 +107,7 @@ import {
   resolveProjectDeckLoadResult,
 } from '../features/agentbuilder/deck/deckDocument';
 import {
-  cardRailWorkspace,
+  cardRailWorkspace, professionalIcon,
   isAnalystCard,
   deriveVisibleRailItems,
   isWorldViewCard,
@@ -588,13 +588,14 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     const magnetic = buses.length === 1 ? buses[0] : null;
     return {
       cards: saved.map(card => ({ cardId: card.id, title: card.title, profile: card.runtime.profile,
-        hasTaskHistory: hasTaskLedger(card) })),
+        hasTaskHistory: hasTaskLedger(card), icon: professionalIcon(card), color: card.stellarColorOverride,
+        outputting: Boolean(cardRuntimeSnapshots[card.id]?.streamingSessionIds?.length), working: cardRuntimeSnapshots[card.id]?.running === true })),
       magneticCardId: magnetic?.id || null,
       blueWorkers: magnetic ? wiredBotTargets(savedGraphBoard, magnetic.id)
         .filter(worker => worker.edgeType === 'magentic_option' && worker.cardRevisionId).map(worker => worker.cardId) : [],
       cardTitlesByProfile: Object.fromEntries(saved.map(card => [card.runtime.profile, card.title])),
     };
-  }, [savedGraphBoard]);
+  }, [savedGraphBoard, cardRuntimeSnapshots]);
 
   const evaluateBoardIntegrityForSave = useCallback(
     (nextDeck: DeckDocument, reason: string) => {
@@ -1551,6 +1552,11 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       colors={C}
       workspaceView={workspaceView}
       visibleRailItems={visibleRailItems}
+      identities={Object.fromEntries(deck.nodes.flatMap(card => {
+        const workspace = cardRailWorkspace(card);
+        return workspace && card.enabled !== false && card.workspaceEnabled !== false
+          ? [[workspace, { icon: professionalIcon(card), color: card.stellarColorOverride }]] : [];
+      }))}
       moonOrb={<WorldcyclerOrb />}
       onShowWorldviewWorkspace={showWorldviewWorkspace}
       onShowCanvasWorkspace={showCanvasWorkspace}

@@ -63,7 +63,9 @@ def public_record(row):
         if name in result:
             result[name] = [str(value) for value in result[name]]
     result.pop("idempotency_key", None)
-    if isinstance(result.get("content"), dict) and "signedHandoff" in result["content"]:
+    for legacy in ("signed_count", "count_cutoff"):
+        result.pop(legacy, None)
+    if isinstance(result.get("content"), dict):
         result["content"] = {key: value for key, value in result["content"].items()
                              if key not in {"signedHandoff", "requestHash"}}
     return result
@@ -173,7 +175,7 @@ def validate_proposal_ids(cursor, project_id, deck_id, ids, *, candidate_id=None
 
 def _analyst_screen(cursor, project_id, deck_id, forecast_id):
     exact_id = identity(forecast_id) if forecast_id is not None else None
-    cursor.execute("""SELECT f.forecast_id,f.card_id,f.card_revision_id,f.payload FROM ag_catalog.trading_forecasts f
+    cursor.execute("""SELECT f.forecast_id,f.card_id,f.card_revision_id,f.created_at,f.payload FROM ag_catalog.trading_forecasts f
         JOIN ag_catalog.agent_card_revisions r ON r.revision_id=f.card_revision_id
         WHERE f.project_id=%s AND f.deck_id=%s AND (%s::uuid IS NULL OR f.forecast_id=%s)
           AND r.runtime_profile='signal-analyst' AND f.payload->>'kind'='analyst_fundamental_screen'
@@ -196,6 +198,7 @@ def _screen_candidates(screen):
 
 
 def _candidate_book(cursor, project_id, deck_id, book_id, limit, offset):
+    from app.python_models.jev_upstream import candidate_book_provenance
     from app.python_models.trading_run import opportunity_id
 
     row, screen = _analyst_screen(cursor, project_id, deck_id, book_id)
@@ -207,6 +210,7 @@ def _candidate_book(cursor, project_id, deck_id, book_id, limit, offset):
             item['normalizedAttractiveness'] = score / 4
     return {key: screen[key] for key in ('source', 'questionSet', 'status', 'benchmark', 'timeframe', 'cutoff',
             'asOf', 'shortlist', 'forwardGrade', 'peerCount') if key in screen} | {
+        **candidate_book_provenance(screen), 'savedAt': row['created_at'].isoformat(),
         'candidateBookId': str(row['forecast_id']), 'screenRunId': screen['forecastId'], 'producerCardId': row['card_id'],
         'cardRevisionId': str(row['card_revision_id']), 'candidates': candidates[offset:offset+limit],
         'nextOffset': offset + limit if offset + limit < len(candidates) else None,

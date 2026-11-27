@@ -88,7 +88,7 @@ export function createTradingRouter(deps: Dependencies = {
     }
   });
 
-  router.post('/paper-orders/executions/close', async (req, res) => {
+  router.post(['/paper-orders/executions/close','/paper-orders/executions/forecast-preference'], async (req, res) => {
     try {
       const scope = await requireOwnedProject(req,res,requiredText(req.body?.projectId,'project_id_required'));
       if (!scope) return undefined;
@@ -99,7 +99,7 @@ export function createTradingRouter(deps: Dependencies = {
       },forecastTransport));
     } catch(error) {
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
-        .json({error:error instanceof Error ? error.message : 'paper_close_order_failed'});
+        .json({error:error instanceof Error ? error.message : 'paper_execution_update_failed'});
     }
   });
 
@@ -154,7 +154,7 @@ export function createTradingRouter(deps: Dependencies = {
       if (!scope) return undefined;
       return res.json(await deps.requestRails('/trading/forecast/workbench-runs',{
         method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...req.body,...scope}),
-      }));
+      },forecastTransport));
     } catch(error) {
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
         .json({error:error instanceof Error ? error.message : 'workbench_run_create_failed'});

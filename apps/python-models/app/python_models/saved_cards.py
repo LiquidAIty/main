@@ -82,6 +82,24 @@ def _validated_deck_collections(
         if card_id in node_ids:
             raise CardDomainError(f"card_id_duplicate:{card_id}")
         node_ids.add(card_id)
+        if ("personaEnabled" in node and type(node["personaEnabled"]) is not bool
+                or "personaMode" in node and node["personaMode"] not in ("default", "custom")
+                or "personaText" in node and (not isinstance(node["personaText"], str) or len(node["personaText"]) > 8000)):
+            raise CardDomainError("card_persona_invalid")
+        if "personaTemplate" in node:
+            from app.saved_card_operation_schema import personality_templates
+            if not isinstance(node["personaTemplate"], str) or node["personaTemplate"] not in personality_templates():
+                raise CardDomainError("card_persona_template_invalid")
+        if "professionalJob" in node and (not isinstance(node["professionalJob"], str) or len(node["professionalJob"]) > 120):
+            raise CardDomainError("card_professional_job_invalid")
+        icon = node.get("professionalIcon")
+        if "professionalIconEnabled" in node and type(node["professionalIconEnabled"]) is not bool:
+            raise CardDomainError("card_professional_icon_enabled_invalid")
+        if icon is not None and (not isinstance(icon, str) or not re.fullmatch(r"[a-z][a-z0-9-]{0,31}", icon)):
+            raise CardDomainError("card_professional_icon_invalid")
+        color = node.get("stellarColorOverride")
+        if color is not None and (not isinstance(color, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", color)):
+            raise CardDomainError("card_stellar_color_invalid")
         runtime = card_runtime(node)
         if runtime.get("kind") == "hermes":
             profile = runtime["profile"].strip().lower()

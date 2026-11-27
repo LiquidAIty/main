@@ -21,7 +21,7 @@ vi.mock('../features/hermes/hermesProfileClient', () => ({
   loadHermesSkill: hermes.loadSkill,
   saveHermesSkill: hermes.saveSkill,
 }));
-import { CardEditor } from './CardEditor';
+import { CardEditor, compileCardSoul } from './CardEditor';
 const config = { runtime: { kind: 'hermes' as const, mode: 'delegate' as const, profile: 'trading' },
   provider: 'openai' as const, access_mode: 'chatgpt-account' as const, model_key: 'gpt-5.6-sol',
   prompt_template: '# CARD_PROMPT_V1\n[ROLE]\nResearch carefully.\n\n[GOAL]\nReturn evidence.',
@@ -93,7 +93,7 @@ describe('restored Card settings surfaces', () => {
   it.each([
     ['openai', 'chatgpt-account'],
     ['openrouter', 'openrouter-api'],
-  ] as const)('offers model choices without account controls for %s', async (provider, accessMode) => {
+  ] as const)('preserves provider-specific model choices for %s', async (provider, accessMode) => {
     const save = vi.fn();
     vi.mocked(fetch).mockImplementation(async () => ({ ok: true, json: async () => ({
       ok: true, script: null,
@@ -117,10 +117,16 @@ describe('restored Card settings surfaces', () => {
         } } }} onSaveLocalConfig={save} />);
     const model = screen.getByLabelText('Model') as HTMLSelectElement;
     await waitFor(() => expect(model.disabled).toBe(false));
-    expect(screen.queryByLabelText('Provider')).toBeNull();
-    expect(screen.queryByLabelText('Access mode')).toBeNull();
+    expect((screen.getByLabelText('Provider') as HTMLSelectElement).value).toBe(provider);
+    if (provider === 'openai') {
+      expect((screen.getByLabelText('Access mode') as HTMLSelectElement).value).toBe(accessMode);
+    } else {
+      expect(screen.queryByLabelText('Access mode')).toBeNull();
+    }
     const child = screen.getByLabelText('Subagent model') as HTMLSelectElement;
-    expect([...child.options].map(option => option.text)).toEqual(['Saved model', 'Next model']);
+    expect([...child.options].map(option => option.text)).toEqual([
+      'Saved model', 'Next model', 'Saved model', 'Next model',
+    ]);
     expect(save).not.toHaveBeenCalled();
     expect(hermes.configureProfile).not.toHaveBeenCalled();
     fireEvent.change(model, { target: { value: 'next-model' } });
@@ -135,10 +141,36 @@ describe('restored Card settings surfaces', () => {
     });
   });
 
+  it('switches provider and publishes the selected OpenRouter model to Hermes', async () => {
+    const save = vi.fn();
+    vi.mocked(fetch).mockImplementation(async () => ({ ok: true, json: async () => ({
+      ok: true, script: null, fields: [
+        { name: 'provider', label: 'Provider', control: 'select', options: [] },
+        { name: 'accessMode', label: 'Access mode', control: 'select', options: [] },
+        { name: 'modelKey', label: 'Model', control: 'catalog-select' },
+        { name: 'subagentType', label: 'Subagents', control: 'select', options: [{ value: 'leaf', label: 'Leaf' }] },
+        { name: 'reasoningEffort', label: 'Reasoning effort', control: 'select', options: [{ value: 'low', label: 'Low' }] },
+      ], catalogs: { 'configured-models': [
+        { provider: 'openai', key: 'gpt', label: 'GPT', providerModelId: 'gpt' },
+        { provider: 'openrouter', key: 'glm', label: 'GLM', providerModelId: 'z-ai/glm-5.2' },
+      ] }, references: [], selectedKnownReferences: [], unresolvedSelectedIds: [],
+    }) } as Response));
+    render(<CardEditor cardId="trader" projectId="project" deckId="deck" activeTab="Runtime"
+      localConfig={config} onSaveLocalConfig={save} />);
+    await waitFor(() => expect((screen.getByLabelText('Provider') as HTMLSelectElement).disabled).toBe(false));
+    fireEvent.change(screen.getByLabelText('Provider'), { target: { value: 'openrouter' } });
+    await waitFor(() => expect(hermes.configureProfile).toHaveBeenCalledWith(expect.objectContaining({
+      provider: 'openrouter', model: 'z-ai/glm-5.2',
+    })));
+    expect(save.mock.calls.at(-1)?.[0]).toMatchObject({ provider: 'openrouter', access_mode: 'openrouter-api',
+      model_key: 'glm', runtime_options: { providerModelId: 'z-ai/glm-5.2' } });
+  });
+
   it('lets a new Card author its missing job introduction without rewriting existing prompt blocks', async () => {
     const save = vi.fn();
     render(<CardEditor cardId="research" cardName="Research" projectId="project" deckId="deck"
       activeTab="Prompt" localConfig={config} onSaveLocalConfig={save} />);
+    fireEvent.click(screen.getByText('Essential instructions and advanced contracts'));
     fireEvent.change(screen.getByLabelText('ORCHESTRATOR SKILL'), {
       target: { value: 'Research checks documentary evidence and returns exact passages.' },
     });
@@ -147,6 +179,68 @@ describe('restored Card settings surfaces', () => {
       + '\n\n[ORCHESTRATOR SKILL]\nResearch checks documentary evidence and returns exact passages.');
     await waitFor(() => expect(hermes.configureProfile).toHaveBeenCalledWith(expect.objectContaining({
       description: 'Category: specialist. Research.\nResearch checks documentary evidence and returns exact passages.',
+    })));
+  });
+
+  it('publishes Identity and professional Job through the existing Soul writer and keeps the saved specialist contract', async () => {
+    const save = vi.fn();
+    const contract = { type: 'object', required: ['evidence'] };
+    render(<CardEditor cardId="research" cardName="Research" projectId="project" deckId="deck"
+      activeTab="Prompt" localConfig={{ ...config, output_contract: contract }} onSaveLocalConfig={save} />);
+    expect(screen.getByText('Essential instructions and advanced contracts').closest('details')?.open).toBe(false);
+    fireEvent.change(screen.getByLabelText('Job title'), { target: { value: 'Documentary Research Analyst' } });
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({
+      professionalJob: 'Documentary Research Analyst', output_contract: contract, prompt_template: config.prompt_template,
+    })));
+    const soul = '# Identity\nYour name is Research.\n\n# Job\nYour professional occupation is Documentary Research Analyst.\n\n'
+      + config.prompt_template;
+    await waitFor(() => expect(hermes.configureProfile).toHaveBeenCalledWith(expect.objectContaining({
+      soul: expect.stringContaining(soul + '\n\n# Saved deliverable requirements\n' + JSON.stringify(contract, null, 2)
+        + '\n\n# Professional Integrity'),
+    })));
+    expect(compileCardSoul('Research', 'Analyst', 'Required analysis.', 'Return exact evidence.'))
+      .toContain('# Saved deliverable requirements\nReturn exact evidence.');
+  });
+
+  it('keeps a disabled icon choice and hides workspace controls for a headless Card', async () => {
+    const save = vi.fn();
+    render(<CardEditor cardId="research" projectId="project" deckId="deck" activeTab="Prompt"
+      localConfig={{ ...config, professionalIcon: 'quant', professionalIconEnabled: false }}
+      onSaveLocalConfig={save} onWorkspaceEnabledChange={vi.fn()} />);
+    expect(screen.queryByText('Show workspace')).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Custom icon' })).toBeNull();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Use custom icon' }));
+    expect((screen.getByRole('combobox', { name: 'Custom icon' }) as HTMLSelectElement).value).toBe('quant');
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({
+      professionalIcon: 'quant', professionalIconEnabled: true,
+    })));
+  });
+
+  it('turns a custom Persona off without overwriting its saved text or Specialist Prompt', async () => {
+    const save = vi.fn();
+    render(<CardEditor cardId="research" projectId="project" deckId="deck" activeTab="Prompt" localConfig={{
+      ...config, personaEnabled: true, personaMode: 'custom', personaText: 'Check assumptions.',
+    }} onSaveLocalConfig={save} />);
+    const selector = screen.getByRole('combobox', { name: 'Persona' }) as HTMLSelectElement;
+    expect(selector.closest('fieldset')?.nextElementSibling).toBe(screen.getByRole('group', { name: 'Agent color' }));
+    expect(Array.from(selector.options, option => option.text)).toEqual(['Default', 'ISTJ', 'ISFJ', 'INFJ', 'INTJ',
+      'ISTP', 'ISFP', 'INFP', 'INTP', 'ESTP', 'ESFP', 'ENFP', 'ENTP', 'ESTJ', 'ESFJ', 'ENFJ', 'ENTJ', 'Custom', 'None']);
+    fireEvent.change(selector, { target: { value: 'none' } });
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({
+      personaEnabled: false, personaMode: 'custom', personaText: 'Check assumptions.', prompt_template: config.prompt_template,
+    })));
+    expect(screen.queryByLabelText('Custom Persona')).toBeNull();
+    fireEvent.change(selector, { target: { value: 'ENTP' } });
+    expect(screen.getByText('Read complete Persona')).toBeTruthy();
+    await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({
+      personaEnabled: true, personaMode: 'default', personaTemplate: 'ENTP', personaText: 'Check assumptions.',
+      prompt_template: config.prompt_template,
+    })));
+    fireEvent.change(selector, { target: { value: 'custom' } });
+    expect((screen.getByLabelText('Custom Persona') as HTMLTextAreaElement).value).toBe('Check assumptions.');
+    fireEvent.change(selector, { target: { value: 'default' } });
+    await waitFor(() => expect(save).toHaveBeenLastCalledWith(expect.objectContaining({
+      personaEnabled: true, personaMode: 'default', personaTemplate: undefined, personaText: 'Check assumptions.',
     })));
   });
   it('forwards saved parent effort and Leaf configuration to the bound profile', async () => {
@@ -158,7 +252,7 @@ describe('restored Card settings surfaces', () => {
         subagentModel: { provider: 'openai', accessMode: 'chatgpt-account', modelKey: 'gpt-6.1-terra', providerModelId: 'gpt-6.1-terra' },
       },
     }} onSaveLocalConfig={save} />);
-    fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'Verify a bounded finding.' } });
+    fireEvent.change(screen.getByLabelText('Job'), { target: { value: 'Verify a bounded finding.' } });
     await waitFor(() => expect(hermes.configureProfile).toHaveBeenCalledWith(expect.objectContaining({
       profile: 'trading', model: 'gpt-6.1-terra', provider: 'openai-codex',
       reasoningEffort: 'low', subagentType: 'leaf',
@@ -193,7 +287,7 @@ describe('restored Card settings surfaces', () => {
   it('saves compiled PromptBlocks without a second profile publication path', async () => {
     const save = vi.fn();
     render(<CardEditor cardId="trader" projectId="project" deckId="deck" activeTab="Prompt" localConfig={config} onSaveLocalConfig={save} />);
-    fireEvent.change(screen.getByLabelText('Role'), { target: { value: 'Research with exact citations.' } });
+    fireEvent.change(screen.getByLabelText('Job'), { target: { value: 'Research with exact citations.' } });
     await waitFor(() => expect(save).toHaveBeenCalled());
     const compiled = String(save.mock.calls.at(-1)?.[0].prompt_template || '');
     expect(compiled).toContain('[ROLE]\nResearch with exact citations.');

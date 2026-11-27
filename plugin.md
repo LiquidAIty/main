@@ -304,8 +304,8 @@ connector metadata are separate proof tiers.
 ## Memory
 
 New Card profiles default to Holographic with built-in Markdown memory and automatic review disabled.
-Each saved profile owns its memory and learning settings. In the Trading Project, Trader and Learner
-use built-in Hermes memory, and Quant uses Holographic. Hermes serves the learning graph for the
+Each saved profile owns its memory and learning settings. Trading Cards use Holographic with built-in
+Markdown and user-profile Markdown disabled. Hermes serves the learning graph for the
 selected profile. Its on-demand review operates within that profile's session and tool grants.
 Holographic's per-profile SQLite memory remains independent of Project graphs.
 

@@ -132,6 +132,7 @@ class MarketSnapshot:
     quoteObservedAt: Optional[str] = None
     freshness: Optional[str] = None
     diagnostics: Optional[str] = None
+    quoteStatus: Optional[str] = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -307,17 +308,42 @@ def read_indicative_option_snapshots(contracts: list[str]):
 
 
 def read_equity_tape(instrument: AlpacaInstrumentRef, *, start: str, end: str, feed: str,
-                     transport: Optional[Transport] = None):
+                     transport: Optional[Transport] = None, include_quotes: bool = True):
     """Read completed-window trades and quotes with separately reported completeness."""
     symbol = urllib.parse.quote(_validated_symbol(instrument), safe='')
     start, end = _validated_timestamp(start, 'start'), _validated_timestamp(end, 'end')
     feed = _validated_feed(feed)
     creds, blocking = _resolve_paper_creds(None, None)
+    fields = ('trades', 'quotes') if include_quotes else ('trades',)
     if blocking:
-        return {name:dict(status=blocking, rows=[]) for name in ('trades', 'quotes')}
+        return {name:dict(status=blocking, rows=[]) for name in fields}
     params = dict(start=start, end=end, feed=feed, sort='asc', limit=1000)
     return {name: _read_evidence_pages(transport or _default_get, f'{creds.data_url}/v2/stocks/{symbol}/{name}',
-                    _auth_headers(creds), params, name, 4) for name in ('trades', 'quotes')}
+                    _auth_headers(creds), params, name, 4) for name in fields}
+
+
+def read_last_equity_quote(instrument: AlpacaInstrumentRef, *, start: str, end: str, feed: str = 'iex'):
+    """Return the newest valid quote in a completed interval, with its original time."""
+    symbol = urllib.parse.quote(_validated_symbol(instrument), safe='')
+    start, end = _validated_timestamp(start, 'start'), _validated_timestamp(end, 'end')
+    creds, blocking = _resolve_paper_creds(None, None)
+    if blocking:
+        return None
+    params = urllib.parse.urlencode(dict(start=start, end=end, feed=_validated_feed(feed), sort='desc', limit=100))
+    try:
+        payload = _default_get(f'{creds.data_url}/v2/stocks/{symbol}/quotes?{params}', _auth_headers(creds))
+        first, last = (datetime.fromisoformat(value.replace('Z', '+00:00')) for value in (start, end))
+        for row in payload.get('quotes') or []:
+            try:
+                observed = datetime.fromisoformat(row['t'].replace('Z', '+00:00'))
+                bid, ask = float(row['bp']), float(row['ap'])
+                if first <= observed < last and 0 < bid <= ask and math.isfinite(ask):
+                    return dict(bid=bid, ask=ask, observedAt=row['t'], feed=feed)
+            except (KeyError, ValueError, TypeError, AttributeError):
+                continue
+    except (urllib.error.URLError, ValueError, TypeError, AttributeError):
+        return None
+    return None
 
 
 def _read_evidence_pages(send, url, headers, params, field, max_pages):
@@ -375,7 +401,12 @@ def get_market_snapshot(
     send = transport or _default_get
     try:
         payload = send(url, _auth_headers(creds))
-    except (urllib.error.HTTPError, urllib.error.URLError) as exc:
+    except urllib.error.HTTPError as exc:
+        reason=({401:'alpaca_authentication_required',403:'alpaca_feed_permission_denied',
+                 404:'alpaca_symbol_not_found',422:'alpaca_invalid_symbol_or_request'}).get(exc.code,'alpaca_request_failed')
+        return MarketSnapshot(provider=PROVIDER,feed=feed,symbol=symbol,status=STATUS_ERROR,
+                              fetchedAt=fetched,diagnostics=f'{reason}: HTTP {exc.code}')
+    except urllib.error.URLError as exc:
         return MarketSnapshot(provider=PROVIDER, feed=feed, symbol=symbol, status=STATUS_ERROR,
                               fetchedAt=fetched, diagnostics=f"alpaca_request_failed: {type(exc).__name__}")
     except Exception as exc:  # noqa: BLE001
@@ -418,6 +449,23 @@ def get_market_snapshot(
     if price is None and bid is None and ask is None:
         return MarketSnapshot(provider=PROVIDER, feed=feed, symbol=symbol, status=STATUS_INVALID,
                               fetchedAt=fetched, diagnostics="alpaca_snapshot_value_missing")
+    quote_status='two_sided' if bid is not None and ask is not None and 0<bid<=ask else 'unavailable'
+    if quote_status=='unavailable' and transport is None and feed in ('iex','sip'):
+        from datetime import timedelta
+        from pandas_market_calendars import get_calendar
+
+        now=datetime.fromisoformat(fetched)
+        sessions=get_calendar('NYSE').schedule(start_date=(now-timedelta(days=10)).date(),end_date=now.date())
+        active=sessions[(sessions.market_open<=now)&(sessions.market_close>now)]
+        closed=sessions[sessions.market_close<=now]
+        if active.empty and not closed.empty:
+            close=closed.iloc[-1].market_close
+            reference=read_last_equity_quote(instrument,start=(close-timedelta(minutes=15)).isoformat(),
+                                              end=close.isoformat(),feed=feed)
+            quote_status='market_closed'
+            if reference:
+                bid,ask,quote_observed=reference['bid'],reference['ask'],reference['observedAt']
+                quote_status='last_regular_session'
     return MarketSnapshot(
         provider=PROVIDER,
         feed=feed,
@@ -429,6 +477,7 @@ def get_market_snapshot(
         latestQuoteBid=bid,
         latestQuoteAsk=ask,
         quoteObservedAt=quote_observed,
+        quoteStatus=quote_status,
         freshness=_freshness(observed, fetched),
     )
 

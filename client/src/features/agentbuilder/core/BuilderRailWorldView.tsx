@@ -1,6 +1,6 @@
 /**
  * Entity: Agent Builder
- * Relationship: Renders the rail's Worldcycler from the browser's reference location using complementary phase masks and a scheduled eclipse shadow.
+ * Relationship: Renders the rail's daylight Earth, lunar night face, and scheduled eclipse shadow for the browser's reference location.
  */
 
 import { useEffect, useRef } from 'react';
@@ -11,6 +11,7 @@ import {
   worldcyclerFrameAt,
   worldcyclerReference,
   worldViewMoonPhase,
+  watDate,
   type WorldcyclerFrame,
   type WorldcyclerReference,
 } from './WorldcyclerTiming';
@@ -40,12 +41,10 @@ type SurfacePoint = {
   moon: number[];
 };
 
-function lunarLight(x: number, halfWidth: number, phase: number): number {
-  if (phase === 0) return 0;
-  if (phase === .5) return 1;
-  const side = phase <= .5 ? 1 : -1;
-  const terminator = Math.cos(phase * 2 * Math.PI) * halfWidth;
-  return smooth(-.017, .017, side * x - terminator);
+function crescentMask(x: number, halfWidth: number, cutoff: number, waxing: boolean): number {
+  if (cutoff === 1) return 0;
+  if (cutoff === -1) return 1;
+  return smooth(-.017, .017, (waxing ? x : -x) - cutoff * halfWidth);
 }
 
 function eclipseShadow(x: number, y: number, eclipse?: WorldcyclerFrame['eclipse']): number {
@@ -58,14 +57,17 @@ function eclipseShadow(x: number, y: number, eclipse?: WorldcyclerFrame['eclipse
   return 1 - smooth(1.08, 1.18, distance);
 }
 
-/** Visible surface at one point of the orb. The day and night masks are exact complements. */
+/** Daylight keeps Earth readable. The night face uses the actual lunar terminator. */
 export function worldcyclerLight(
   x: number,
   y: number,
   frame: Pick<WorldcyclerFrame, 'phase01' | 'day' | 'eclipse'>,
   shadow = eclipseShadow(x, y, frame.eclipse),
 ): number {
-  const lit = lunarLight(x, Math.sqrt(Math.max(0, 1 - y * y)), frame.phase01);
+  const lunarCutoff = Math.cos(frame.phase01 * 2 * Math.PI);
+  // The daytime crescent covers at most a quarter of Earth and vanishes at New and Full Moon.
+  const cutoff = frame.day ? (1 + lunarCutoff * lunarCutoff) / 2 : lunarCutoff;
+  const lit = crescentMask(x, Math.sqrt(Math.max(0, 1 - y * y)), cutoff, frame.phase01 <= .5);
   return (frame.day ? 1 - lit : lit) * (1 - shadow);
 }
 
@@ -168,7 +170,7 @@ function paintWorldcycler(
   context.putImageData(pixels, 0, 0);
 }
 
-export function WorldcyclerOrb() {
+export function WorldcyclerOrb({ size = 28 }: { size?: number } = {}) {
   const canvas = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -190,6 +192,7 @@ export function WorldcyclerOrb() {
       let phaseWithoutLocation = worldViewMoonPhase(new Date());
       let timer = 0;
       let previousKey = '';
+      let lastClockMinute = -1;
 
       const refresh = () => {
         window.clearTimeout(timer);
@@ -212,6 +215,16 @@ export function WorldcyclerOrb() {
         const frame: WorldcyclerFrame = reference ? worldcyclerFrameAt(now, events, motion?.matches ?? false)
           : { day: false, phase01: phaseWithoutLocation, nextAt: now + CLOCK_CHECK_MS };
         const key = [frame.phase01, frame.day, frame.eclipse?.sunrise, frame.eclipse?.progress].join('|');
+        const clockMinute = Math.floor(now / 60_000);
+        if (clockMinute !== lastClockMinute) {
+          lastClockMinute = clockMinute;
+          const date = new Date(now);
+          const time = (at: Date) => at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+          const solar = events.filter(event => new Date(event.at).toDateString() === date.toDateString())
+            .map(event => `${event.sunrise ? 'Sunrise' : 'Sunset'} ≈ ${time(new Date(event.at))}`);
+          element.title = [`Open WorldView · ${time(date)}`, watDate(date.getFullYear(), date.getMonth() + 1, date.getDate()),
+            ...solar, `Moon ${Math.round(50 * (1 - Math.cos(frame.phase01 * 2 * Math.PI)))}% illuminated`].join('\n');
+        }
         if (key !== previousKey) {
           paintWorldcycler(context, pixels, points, frame);
           previousKey = key;
@@ -245,5 +258,5 @@ export function WorldcyclerOrb() {
   }, []);
 
   return <canvas ref={canvas} width={GLOBE_PIXELS} height={GLOBE_PIXELS} role="img"
-    aria-label="WorldView" style={{ width: 28, height: 28, display: 'block' }} />;
+    aria-label="WorldView" style={{ width: size, height: size, display: 'block' }} />;
 }

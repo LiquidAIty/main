@@ -62,13 +62,26 @@ def _kronos_module() -> Any:
         raise TradingForecastError("kronos_source_unavailable")
     module = importlib.util.module_from_spec(spec)
     sys.modules[_KRONOS_PACKAGE_NAME] = module
+    aliases = {}
     try:
+        # The pinned checkout imports model.module by its upstream absolute name.
+        # Bind it only during initialization so other model packages keep their namespaces.
+        native_module = importlib.import_module(f"{_KRONOS_PACKAGE_NAME}.module")
+        for name, native in (("model",module),("model.module",native_module)):
+            aliases[name] = sys.modules.get(name)
+            sys.modules[name] = native
         spec.loader.exec_module(module)
     except Exception:
         for name in list(sys.modules):
             if name == _KRONOS_PACKAGE_NAME or name.startswith(f"{_KRONOS_PACKAGE_NAME}."):
                 sys.modules.pop(name, None)
         raise
+    finally:
+        for name, previous in aliases.items():
+            if previous is None:
+                sys.modules.pop(name,None)
+            else:
+                sys.modules[name] = previous
     return module
 
 
@@ -814,9 +827,25 @@ async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = No
     def evaluate_and_retain(instrument, anchor, refs=None):
         import psycopg
         from app.python_models.trading_contract import TradingBoundaryError
-        from app.python_models.trading_workbench_runs import forecast_slot, retain_slot
+        from app.python_models.trading_workbench_runs import forecast_slot, retain_slot, trade_qualification_slot
 
-        result=run_component(instrument,timeframe,h,component,operation,anchor,offset,**settings)
+        slot=forecast_slot(component,operation,offset)
+        model_settings=dict(settings)
+        choice=None
+        if workbenchRunId:
+            choice=trade_qualification_slot(projectId,deckId,_callerCardId,workbenchRunId,slot=slot,
+                instrument=instrument,frame=timeframe,horizon=h,anchor=anchor,component=component)
+            if choice:
+                if 'result' in choice:
+                    return dict(choice['result'],workbenchRunId=workbenchRunId,runRetention='already_saved')
+                question=choice['recipe'].get('marketQuestion') or {}
+                model_settings.update(benchmark=question.get('benchmark','SPY'),levels=question.get('levels'),
+                                      qualify_uses=choice['uses'],qualification_criteria=choice.get('criteria'),
+                                      qualification_tolerances=choice.get('tolerances'),
+                                      frozen_market=choice.get('marketDataset'))
+        result=run_component(instrument,timeframe,h,component,operation,anchor,offset,**model_settings)
+        if choice:
+            result['qualificationOffset']=offset
         if refs:
             result['evidenceRefs'] = refs
         slot_scope=dict(slot=forecast_slot(component,operation,offset),symbol=instrument,timeframe=timeframe,horizon=h,end=anchor)

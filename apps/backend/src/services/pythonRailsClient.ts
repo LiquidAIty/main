@@ -147,12 +147,14 @@ export async function fetchThinkGraphNeighborhood(
   return requestPythonRailsJson(`/thinkgraph/neighborhood?${query.toString()}`, { method: 'GET' });
 }
 
-/** Read the bounded Graphiti projection without reshaping it in TypeScript. */
+/** Forward a complete Project scene or an explicitly bounded Graphiti projection. */
 export async function fetchKnowGraphProjection(
   projectId: string,
-  limit: number,
+  limit: number | null,
 ): Promise<unknown> {
-  const query = new URLSearchParams({ projectId, limit: String(limit) });
+  const query = new URLSearchParams({ projectId });
+  if (limit === null) query.set('complete', 'true');
+  else query.set('limit', String(limit));
   return requestPythonRailsJson(`/knowgraph/projection?${query.toString()}`, { method: 'GET' });
 }
 

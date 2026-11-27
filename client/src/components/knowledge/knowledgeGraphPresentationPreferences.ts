@@ -23,6 +23,10 @@ import {
 
 export type RendererLayout = 'compact' | 'original' | 'communities';
 
+export const WORKING_ENTITY_LIMITS = [50, 100, 200, 500, 'all'] as const;
+export type WorkingEntityLimit = typeof WORKING_ENTITY_LIMITS[number];
+export const DEFAULT_WORKING_ENTITY_LIMIT: WorkingEntityLimit = 100;
+
 export type PresentationStyle = 'classic' | 'cyber' | 'galaxy' | 'solar' | 'solarpunk';
 
 export type RendererStyle = Exclude<PresentationStyle, 'solarpunk'>;
@@ -32,6 +36,7 @@ export type GraphPresentationPreferences = {
   layout?: RendererLayout;
   physicsProfile?: JevGraphPhysicsProfile;
   style?: PresentationStyle;
+  workingEntityLimit?: WorkingEntityLimit;
   solarpunkColors?: SolarpunkColors;
   settings?: Partial<Record<'repel' | 'link' | 'gravity' | 'linkw' | 'size' | 'font' | 'labelDensity', number>> & { labels?: boolean };
 };
@@ -105,6 +110,8 @@ export function safePresentationPreferences(
       ...(['classic', 'cyber', 'galaxy', 'solar', 'solarpunk'].includes(String(source.style))
         ? { style: source.style as PresentationStyle } : {}),
       ...(settings ? { settings } : {}),
+      ...(WORKING_ENTITY_LIMITS.includes(source.workingEntityLimit as WorkingEntityLimit)
+        ? { workingEntityLimit: source.workingEntityLimit as WorkingEntityLimit } : {}),
       ...(solarpunkColors ? { solarpunkColors } : {}),
     };
   } catch {

@@ -49,6 +49,8 @@ _market_cache: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
 
 def lumibot_readiness() -> dict[str, Any]:
     """Read installed Lumibot identity without instantiating a broker or strategy."""
+    from os import environ
+
 
     try:
         version = metadata.version("lumibot")
@@ -72,6 +74,7 @@ def lumibot_readiness() -> dict[str, Any]:
         }
     from app.python_models.workbench_bots import paper_rsi_running
     running = paper_rsi_running()
+    enabled = environ.get('LUMIBOT_PAPER_RSI_ENABLED') == '1'
     return {
         "status": "available",
         "version": version,
@@ -81,10 +84,12 @@ def lumibot_readiness() -> dict[str, Any]:
         "orderSubmission": "owner_authorized_paper",
         "diagnostics": None,
         "lifecycle": {
-            "status": "running" if running else "not_started",
+            "status": "running" if running else "not_started" if enabled else "paused",
             "activeStrategies": int(running),
             "scheduler": "lumibot" if running else "not_started",
-            "diagnostics": "Daily RSI observes approved paper plans." if running else "No approved RSI paper plan has started the scheduler.",
+            "diagnostics": ("Daily RSI observes approved paper plans." if running else
+                            "The daily paper schedule is paused." if not enabled else
+                            "The enabled daily paper schedule has not started."),
         },
     }
 

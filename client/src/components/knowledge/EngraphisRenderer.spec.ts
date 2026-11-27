@@ -162,6 +162,15 @@ describe('Engraphis graph renderer contracts', () => {
     expect(labels[1].text).toBe(full);
   });
 
+  it('retains pre-Magnetic right-only label placement in the 2D working scene', () => {
+    const { fitEntityLabels } = (window as any).EngraphisGraph._internals;
+    const labels = [{ x: 132, y: 30, r: 4, text: 'Right edge', isHilite: false, rank: 0 }];
+    const project = (x: number, y: number) => ({ x, y });
+    const measure = (text: string) => text.length * 5;
+    expect(fitEntityLabels(labels, project, measure, 135, 100, 12, 1, [], true)).toEqual([]);
+    expect(fitEntityLabels(labels, project, measure, 135, 100, 12)).toHaveLength(1);
+  });
+
   it('shares a curve guide between nearby real community links without changing their endpoints', () => {
     const { relationshipRiverGuides, relationshipRiverCurvature } = (window as any).EngraphisGraph._internals;
     const a = { id: 'A', x: -50, y: 0, community_id: 'west' };
@@ -335,6 +344,7 @@ describe('Engraphis graph renderer contracts', () => {
     } as unknown as CanvasRenderingContext2D;
 
     expect(window.EngraphisGraph.paintKnowledgeMaterial(context, 64, 64, 52, {
+      id: 'joined-test', label: 'Joined material',
       material_kind: 'joined-cyber', material_role: 'PAIRED_CYBER_MATERIAL',
       material_blue: '#4FA2AD', material_orange: '#F2A64A',
     })).toBe(true);

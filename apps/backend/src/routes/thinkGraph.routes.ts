@@ -8,7 +8,7 @@
  * Entity: Authentication
  * Relationship: This file requires ownership of the exact Project before forwarding any ThinkGraph read or retirement operation.
  * Entity: Project Knowledge Graph
- * Relationship: Supplies provider-owned projections and notifications plus shared active-view Code category selection over the existing Project-scoped stream.
+ * Relationship: Supplies Project-scoped projections, visual Jev attention, notifications, and active-view Code selection.
  * Entity: WorldView
  * Relationship: Correlates one bounded globe command and its exact mounted-view result over the existing authenticated Project stream, without retaining or replaying commands.
  * Entity: AgentGraph
@@ -94,6 +94,23 @@ thinkGraphRoutes.post('/view-context', async (req, res) => {
   }
 });
 
+
+thinkGraphRoutes.post('/visual-attention', async (req, res) => {
+  const scope = await requireOwnedProject(req, res, String(req.body?.projectId || '').trim());
+  if (!scope) return undefined;
+  const query = req.body?.query;
+  if (typeof query !== 'string' || !query.trim() || query.length > 800) {
+    return res.status(400).json({ error: 'visual_attention_query_invalid' });
+  }
+  try {
+    return res.json(await requestPythonRailsJson('/project/visual-attention', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ projectId: scope.projectId, query }),
+    }, { timeoutMs: 35_000 }));
+  } catch {
+    return res.status(502).json({ error: 'visual_attention_unavailable' });
+  }
+});
 
 thinkGraphRoutes.get('/sources', async (req, res) => {
   const projectId = String(req.query.projectId || '').trim();

@@ -7,6 +7,7 @@ import pytest
 from contextlib import nullcontext
 from types import SimpleNamespace
 
+from app.python_models import jev_upstream, trading_forecast_store
 from app.python_models.forecast_components import COMPONENTS, forecast_recipe
 from app.python_models.forecast_jev import market_label, market_question, question_recipe
 from app.python_models.jev_upstream import _project_know_evidence
@@ -65,6 +66,31 @@ def test_jev_screen_keeps_undated_know_only_with_matching_verified_filing(monkey
     assert _project_know_evidence('project', [episode], '2026-11-23', {}) == []
     know['citation']['url'] = f'https://example.com{path}'
     assert _project_know_evidence('project', [episode], '2026-11-23', {path: '2026-11-04'}) == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize('end, expected_mode', [
+    ('2024-11-26T12:00:00+00:00', 'requested'), (None, 'latest_completed'),
+])
+async def test_candidate_book_retains_request_separately_from_observed_data(monkeypatch, end, expected_mode):
+    from app.python_models.trading_tool_operations import trading_pick_stocks_tool
+
+    actual = '2024-11-26T01:00:00+00:00'
+    saved = []
+    monkeypatch.setattr(trading_forecast_store, 'require_forecast_card',
+                        lambda *args, **kwargs: {'runtime_profile': 'signal-analyst', 'current_revision_id': 'revision'})
+    monkeypatch.setattr(trading_forecast_store, 'save_forecast', lambda *args: saved.append(args[3]))
+    monkeypatch.setattr(jev_upstream, 'fundamental_scan', lambda *args, **kwargs: {
+        'cutoff': actual, 'candidates': [{'symbol': 'RKLB', 'status': 'complete'},
+                                         {'symbol': 'PL', 'status': 'unavailable'}],
+    })
+    result = await trading_pick_stocks_tool(['RKLB', 'PL'], benchmark='SPY', end=end,
+                                            projectId='project', deckId='deck', _callerCardId='analyst')
+    assert result['candidateBookId'] == saved[0]['forecastId']
+    assert result['requestedCutoff'] == saved[0]['requestedCutoff'] == end
+    assert result['cutoff'] == saved[0]['cutoff'] == actual
+    assert result['cutoffMode'] == expected_mode
+    assert result['screenCoverage'] == {'complete': 1, 'total': 2}
 
 
 def test_qualification_separates_recipe_and_uses_held_out_independent_windows():

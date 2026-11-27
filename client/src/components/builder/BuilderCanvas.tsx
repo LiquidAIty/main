@@ -171,6 +171,16 @@ type FlowEdgeData = {
 
 const MAGNETIC_DIRECT_HANDLE = 'card-control';
 
+// Older boards retain up to sixteen numbered bus handles. Only the drawn
+// endpoint needs a current socket; saved membership is identified by Card IDs.
+function legacyBusSocket(handle: string | null | undefined, endpoint: 'source' | 'target') {
+  const match = /^stellar-([1-9]|1[0-6])$/.exec(handle ?? '');
+  if (!match) return undefined;
+  const index = Number(match[1]) - 1;
+  const side = endpoint === 'target' && index % 12 >= 6 ? 'in' : 'out';
+  return `bus-${side}-${index % 6 + 1}`;
+}
+
 export function buildDeckEdgeIdentityKey(
   edge: Pick<DeckEdge, 'source' | 'sourceHandle' | 'target' | 'targetHandle' | 'edgeType'>,
 ): string {
@@ -247,12 +257,16 @@ export function toFlowEdges(
     const targetCanOrchestrate = hasAgentOrchestratorAuthority(targetNode);
     const targetIsMagnetic = targetNode.runtime.kind === 'hermes'
       && targetNode.runtime.mode === 'magentic_one';
+    const sourceSocket = edgeType === 'magentic_option' && sourceNode.runtime.mode === 'magentic_one'
+      ? legacyBusSocket(edge.sourceHandle, 'source') : undefined;
+    const targetSocket = edgeType === 'magentic_option' && targetIsMagnetic
+      ? legacyBusSocket(edge.targetHandle, 'target') : undefined;
     return {
       id: edge.id,
       hidden: edgeType === 'flow' && (!sourceCanOrchestrate || edge.enabled === false),
       source: edge.source,
       sourceHandle: edgeType === 'flow' && sourceCanOrchestrate
-        ? 'card-control' : edge.sourceHandle ?? undefined,
+        ? 'card-control' : sourceSocket ?? edge.sourceHandle ?? undefined,
       target: edge.target,
       targetHandle: edgeType === 'flow' && sourceCanOrchestrate
         ? (
@@ -262,7 +276,7 @@ export function toFlowEdges(
                 ? 'card-control'
                 : undefined
           )
-        : edge.targetHandle ?? undefined,
+        : targetSocket ?? edge.targetHandle ?? undefined,
       data: {
         edgeType,
         enabled: edge.enabled !== false,
@@ -357,14 +371,20 @@ export function mergeFlowEdgesIntoDeck(nextEdges: Edge[], prevEdges: DeckEdge[])
     .map((edge) => {
       const nextEdge = nextEdgeById.get(edge.id);
       if (!nextEdge) return edge;
+      const keepLegacySocket = (endpoint: 'source' | 'target') => {
+        const field = endpoint === 'source' ? 'sourceHandle' : 'targetHandle';
+        const projected = legacyBusSocket(edge[field], endpoint);
+        return normalizeDeckEdgeType(edge.edgeType) === 'magentic_option' && projected !== undefined
+          && nextEdge[endpoint] === edge[endpoint] && nextEdge[field] === projected;
+      };
       return {
         ...edge,
         source: nextEdge.source,
-        sourceHandle: nextEdge.source === edge.source && nextEdge.sourceHandle === 'card-control'
-          && normalizeDeckEdgeType(edge.edgeType) === 'flow'
+        sourceHandle: keepLegacySocket('source') || (nextEdge.source === edge.source && nextEdge.sourceHandle === 'card-control'
+          && normalizeDeckEdgeType(edge.edgeType) === 'flow')
           ? edge.sourceHandle ?? null : nextEdge.sourceHandle ?? null,
         target: nextEdge.target,
-        targetHandle: nextEdge.targetHandle ?? null,
+        targetHandle: keepLegacySocket('target') ? edge.targetHandle : nextEdge.targetHandle ?? null,
         edgeType:
           ((nextEdge.data as FlowEdgeData | undefined)?.edgeType as DeckEdgeType | null | undefined) ??
           edge.edgeType ??
@@ -690,6 +710,7 @@ export default function BuilderCanvas({
     const edgeId = `edge_${Math.random().toString(36).slice(2, 10)}`;
     const nextDeckEdge = buildDeckEdgeFromConnection(connection, edgeId, edgeType);
     if (!nextDeckEdge) return;
+    if (!isPlainConnectionAllowedForDocument(document, connection, latestFlowEdgesRef.current)) return;
 
     setEdges((current) => {
       if (!isPlainConnectionAllowed(connection, current)) return current;
@@ -730,6 +751,7 @@ export default function BuilderCanvas({
     if (newConnection.source === newConnection.target) return;
     const nextEdgeType = resolveCanvasConnectionEdgeType(document, newConnection);
     if (!nextEdgeType) return;
+    if (!isPlainConnectionAllowed(newConnection, latestFlowEdgesRef.current, oldEdge.id)) return;
     setEdges((current) => {
       if (!isPlainConnectionAllowed(newConnection, current, oldEdge.id)) return current;
       const reconnected = reconnectEdge(

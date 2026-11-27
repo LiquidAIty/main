@@ -2,7 +2,7 @@
 // Entity: Project Knowledge Graph
 // Relationship: Verifies opt-in Code loading and forwards exact visual edge selection to the shared 2D renderer.
 // Entity: Magnetic Tasks
-// Relationship: Verifies Magnetic anchors the saved worker homes and confirmed activity changes their paint without rebuilding the graph geometry.
+// Relationship: Verifies the original 2D scene has no collaboration geometry and that 3D keeps selectable Magnetic and worker homes without rebuilding them for activity.
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -14,6 +14,7 @@ import type { GraphProjectionV1 } from './knowledgeGraphProjection';
 vi.mock('../../vendor/engraphis/vendor/d3.min.js', () => ({}));
 vi.mock('../../vendor/engraphis/vendor/force-graph.min.js', () => ({}));
 vi.mock('../../vendor/engraphis/engraphis-graph.js', () => ({}));
+vi.mock('./KnowledgeGraphDepthView', () => ({ default: () => null }));
 vi.mock('../../features/hermes/hermesHost', () => ({
   hermesRequest: async () => ({ sessions: [{ id: 'bot-session' }] }),
   hermesWebappHost: () => ({ fetchJSON: async (path: string) => (await fetch(path)).json() }),
@@ -31,8 +32,9 @@ function mountGraph() {
   const renderer = {
     setCollapse: vi.fn(), setPreset: vi.fn(() => ({})), setSettings: vi.fn(), setStyle: vi.fn(),
     setThemeColors: vi.fn(), setData: vi.fn(), setHighlight: vi.fn(), setKnowledgePresentation: vi.fn(),
-    nodeWeights: vi.fn(() => ({})), resume: vi.fn(), destroy: vi.fn(),
-    captureView: vi.fn(() => ({ positions: [] })),
+    nodeWeights: vi.fn(() => ({})), resume: vi.fn(), pause: vi.fn(), destroy: vi.fn(),
+    captureView: vi.fn(() => ({ positions: [], center: { x: 0, y: 0 }, zoom: 1 })),
+    captureDepthScene: vi.fn(() => ({ nodes: [], links: [] })),
   };
   const create = vi.fn((_host, _options: Parameters<typeof window.EngraphisGraph.create>[1]) => renderer);
   vi.stubGlobal('EngraphisGraph', { create });
@@ -47,7 +49,7 @@ it('opens the normal shared Entity Inspector from a canonical word link in a Car
   const runId = `hermes-delivery:${'a'.repeat(64)}`;
   const original = 'Worker reviewed the retained Rocket Lab evidence.';
   const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async input => String(input).includes('runId=')
-    ? Response.json({ projectId: 'project', runId, content: original, resultKind: 'result' }) : Response.json({
+    ? Response.json({ projectId: 'project', cardId: 'worker', runId, content: original, resultKind: 'result' }) : Response.json({
     projectId: 'project', cardId: 'worker', reports: [], thinks: [],
     works: [{ record_id: 'report', record_kind: 'research_report', content: 'Updated evidence for Rocket Lab.', source_references: [] }],
   }));
@@ -68,10 +70,11 @@ it('opens the normal shared Entity Inspector from a canonical word link in a Car
     }} agents={{ cards: [{ cardId: 'worker', profile: 'worker', title: 'Worker', hasTaskHistory: false }],
       magneticCardId: null, blueWorkers: [], cardTitlesByProfile: { worker: 'Worker' } }} />);
     const [, events] = create.mock.calls[0];
+    fireEvent.click(screen.getByRole('button', { name: '3D' }));
     const geometryUpdates = renderer.setData.mock.calls.length;
     act(() => events.onNodeClick({ id: 'agentgraph:project:worker' }));
     expect(document.querySelectorAll('.graph-agent-contribution')).toHaveLength(1);
-    fireEvent.click(await screen.findByText('research report'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Updated evidence for Rocket Lab.' }));
     fireEvent.click(screen.getByRole('button', { name: 'Open Rocket Lab in graph' }));
     expect(screen.getByRole('complementary', { name: 'Rocket Lab' })).toBeTruthy();
     expect(document.querySelectorAll('.graph-agent-contribution[data-kind="contribution"]')).toHaveLength(1);
@@ -79,8 +82,8 @@ it('opens the normal shared Entity Inspector from a canonical word link in a Car
     expect(wire?.getAttribute('data-contributions')).toBe('2');
     expect(Number(wire?.getAttribute('stroke-width'))).toBeCloseTo(1.69);
     expect(wire?.getAttribute('marker-end')).toMatch(/^url\(#.+\)$/);
-    fireEvent.click(screen.getByRole('button', { name: 'Open original Work · Worker' }));
-    await screen.findByText('Original retained result · Worker');
+    fireEvent.click(await screen.findByRole('button', { name: original }));
+    await screen.findByRole('heading', { name: original });
     const workerLink = screen.getByRole('button', { name: 'Open Worker in graph' });
     expect(workerLink.parentElement?.textContent).toBe(original);
     fireEvent.click(workerLink);
@@ -89,8 +92,8 @@ it('opens the normal shared Entity Inspector from a canonical word link in a Car
   } finally { fetchMock.mockRestore(); }
 });
 
-it('keeps one selectable home in the physics layout when the exact blue worker starts', async () => {
-  const { renderer } = mountGraph();
+it('keeps Magnetic out of the 2D scene and one selectable home in 3D when the exact blue worker starts', async () => {
+  const { renderer, create } = mountGraph();
   const mission = { id: 'root', assignee: 'magnetic', title: 'Mission', status: 'blocked', session_id: 'bot-session',
     workflow_template_id: 'liquidaity-magnetic-v1', current_step_key: 'magnetic-orchestration', created_at: 1 };
   const worker = { id: 'worker-task', assignee: 'worker', status: 'running', session_id: 'bot-session',
@@ -118,6 +121,19 @@ it('keeps one selectable home in the physics layout when the exact blue worker s
       magneticCardId: 'bus', blueWorkers: ['worker'], cardTitlesByProfile: { worker: 'Worker', magnetic: 'Magnetic' },
     }} />);
     const anchor = 'agentgraph:project:worker';
+    const scene2D = renderer.setData.mock.lastCall?.[0] as { nodes: Array<{ id: string; layout_anchor?: unknown }>; links: Array<{ id: string }> };
+    expect(scene2D.nodes.map(node => node.id)).toEqual(['thinkgraph:a', 'thinkgraph:b']);
+    expect(scene2D.nodes.some(node => node.layout_anchor)).toBe(false);
+    expect(scene2D.links.map(link => link.id)).toEqual(['thinkgraph:edge']);
+    expect(document.querySelector('.magnetic-graph-core')).toBeNull();
+    expect(create.mock.lastCall?.[1].originalLabelPlacement?.()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Open graph settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect Magnetic' }));
+    expect(screen.getByRole('region', { name: 'Magnetic details' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '3D' }));
+    expect(create.mock.lastCall?.[1].originalLabelPlacement?.()).toBe(false);
+    expect(screen.getByRole('region', { name: 'Magnetic details' })).toBeTruthy();
+    act(() => create.mock.lastCall?.[1].onBackgroundClick());
     const geometryUpdates = renderer.setData.mock.calls.length;
     const projected = renderer.setData.mock.lastCall?.[0] as { nodes: Array<{ id: string; layout_anchor?: { x: number; y: number; radius: number } }>; links: Array<{ id: string }> };
     expect(projected.nodes.filter(node => node.id === anchor)).toHaveLength(1);
@@ -132,11 +148,9 @@ it('keeps one selectable home in the physics layout when the exact blue worker s
     expect(document.querySelectorAll('.graph-agent-contribution[data-kind="membership"]')).toHaveLength(0);
     expect(projected.links.some(link => link.id === 'thinkgraph:edge')).toBe(true);
     await act(async () => { release(Response.json({ columns: [{ tasks: [mission, worker] }] })); });
-    await waitFor(() => expect(document.querySelector('[aria-label="Open Worker task activity"]')?.hasAttribute('aria-hidden')).toBe(false));
-    const avatar = document.querySelector<HTMLButtonElement>('[aria-label="Open Worker task activity"]')!;
-    expect(avatar.getAttribute('data-working')).toBe('true');
-    expect(avatar.style.width).toBe(home.style.width);
-    expect(avatar.style.height).toBe(home.style.height);
+    await waitFor(() => expect(home.getAttribute('data-working')).toBe('true'));
+    expect(document.querySelectorAll('.magnetic-graph-worker')).toHaveLength(1);
+    expect(document.querySelectorAll('.magnetic-accretion')).toHaveLength(0);
     expect(document.querySelector('.magnetic-graph-core')?.getAttribute('data-coordinating')).toBe('true');
     expect(renderer.setData).toHaveBeenCalledTimes(geometryUpdates);
     fireEvent.click(home);
@@ -154,6 +168,9 @@ it('keeps one selectable home in the physics layout when the exact blue worker s
     expect(screen.getByRole('list', { name: 'Worker tasks' })).toBeTruthy();
     fireEvent.keyDown(screen.getByRole('tab', { name: 'Activity' }), { key: 'ArrowRight' });
     expect(screen.getByRole('tabpanel', { name: 'Assignment' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '2D' }));
+    expect(renderer.setData.mock.lastCall?.[0]).toEqual(scene2D);
+    expect(document.querySelector('.magnetic-graph-core')).toBeNull();
   } finally { fetchMock.mockRestore(); }
 });
 

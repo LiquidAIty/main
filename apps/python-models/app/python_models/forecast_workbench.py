@@ -18,12 +18,18 @@ from app.python_models.forecast_components import COMPONENTS, forecast_recipe
 from app.python_models.forecast_features import make_example, loss
 from app.python_models.trading_forecast import (_MODELS, _PREDICTION_LOCK, _bar_windows, _future_timestamps,
     _predict_history, _prepare_history, _read_completed_pool, _timestamp, forecast_presentation, price_forecast_defaults)
-from app.python_models.trading_statistics import volatility_comparison
+from app.python_models.trading_statistics import _fit_garch, _variance_forecast
 from app.python_models.alpaca_market_data import AlpacaInstrumentRef, get_historical_bars
 
 PEERS = ('SPY','AAPL','JPM','XOM','JNJ','RDW')
 FRAMES = ('1Hour','2Hour','4Hour','1Day','1Week')
 _LOAD_LOCKS = tuple(Lock() for _ in range(17))
+
+
+def required_symbols(spec,symbol,benchmark='SPY'):
+    peers=PEERS if spec.policy=='pooled' else ('SPY',) if spec.inputs=='market' else ()
+    relative=(benchmark,) if spec.method=='jev' and spec.task=='relative' else ()
+    return list(dict.fromkeys((symbol,*peers,*relative)))
 
 
 @lru_cache(maxsize=40)
@@ -60,19 +66,23 @@ def _examples(ticker, frame, h, anchor, cutoff, with_spy):
     source = {f'{ticker}/{frame}':series(ticker,frame,anchor)}
     if with_spy:
         source[f'SPY/{frame}']=series('SPY',frame,anchor)
-    data=_prefix(source,cutoff)
+    return _completed_examples(_prefix(source,cutoff),ticker,frame,h,cutoff)
+
+
+def _completed_examples(data,ticker,frame,h,cutoff):
     end=len(data[f'{ticker}/{frame}']['close'])
     return [row for i in range(max(64,end-1000-h),end-h)
             if (row:=make_example(data,ticker,frame,i,h)) and row['targets'] and row['labelEnd']<=cutoff]
 
 
-def _training(dataset, spec, symbol, frame, h, cutoff, anchor):
+def _training(dataset, spec, symbol, frame, h, cutoff, anchor, *, frozen=False):
     training = []
     for key,d in dataset.items():
         ticker = key.split('/')[0]
         if spec.policy == 'single' and ticker != symbol:
             continue
-        rows = _examples(ticker,frame,h,anchor,cutoff,spec.inputs=='market' or spec.task=='excess')
+        rows = (_completed_examples(dataset,ticker,frame,h,cutoff) if frozen else
+                _examples(ticker,frame,h,anchor,cutoff,spec.inputs=='market' or spec.task=='excess'))
         training.extend(row for row in rows if spec.inputs in row['features'] and estimators.yvalue(row,spec.task) is not None)
     if len(training)<80:
         raise ValueError(f'Fixed training profile requires 80 completed labeled windows; found {len(training)}.')
@@ -133,10 +143,11 @@ def _daily_realized_variance(symbol, end):
     return result
 
 
-def _har_at_origin(symbol, frame, horizon, observations, origin_index, anchor):
+def _har_at_origin(symbol, frame, horizon, observations, origin_index, anchor, *, realized=None):
     if frame != '1Day':
         raise ValueError(f'HAR-RV is unavailable for {symbol} {frame}. The supported source is five-minute IEX regular sessions for daily forecasts.')
-    realized = _daily_realized_variance(symbol, anchor)
+    if realized is None:
+        realized = _daily_realized_variance(symbol, anchor)
     past = []
     for row in reversed(observations[:origin_index + 1]):
         day = _timestamp(row['timestamp']).tz_convert('America/New_York').date()
@@ -149,7 +160,7 @@ def _har_at_origin(symbol, frame, horizon, observations, origin_index, anchor):
     return variance, realized, len(past)
 
 
-def _inference(spec, data, symbol, frame, h, stamps, anchor, recipe=None, position=None):
+def _inference(spec, data, symbol, frame, h, stamps, anchor, recipe=None, position=None, *, frozen=False):
     key = f'{symbol}/{frame}'
     item = data[key]
     rows = item['rows']
@@ -185,12 +196,15 @@ def _inference(spec, data, symbol, frame, h, stamps, anchor, recipe=None, positi
         detail = dict(validPaths=candle['chart']['validPaths'],requestedPaths=params['sample_count'],statistic=candle['chart']['meanSource'])
     elif method=='garch':
         n = 200 if frame=='1Week' else 600
-        if len(estimators.contiguous(item,n+1)) != n+1:
+        closes = estimators.contiguous(item,n+1)
+        if len(closes) != n+1:
             raise ValueError(f'GARCH requires {n} consecutive completed returns.')
-        fitted = volatility_comparison(rows[-n-1:],h,frame)
-        if fitted['status']!='available': raise ValueError(fitted['reason'])
-        detail = dict(stepVariance=(np.asarray(fitted['varianceForecast'])/10000).tolist(),parameters=fitted['parameters'],
-                      meanPercentReturn=fitted['parameters']['mean'],units='squared decimal log return per bar')
+        fitted = _fit_garch(100 * np.diff(np.log(closes)))
+        if fitted is None:
+            raise ValueError('GARCH did not converge to finite stationary parameters at the forecast origin.')
+        parameters = {key:fitted[key] for key in ('mean','omega','alpha','beta')}
+        detail = dict(stepVariance=(np.asarray(_variance_forecast(fitted,h))/10000).tolist(),parameters=parameters,
+                      meanPercentReturn=parameters['mean'],units='squared decimal log return per bar')
         value = float(np.mean(detail['stepVariance']))
     elif method=='jev':
         from app.python_models.forecast_jev import direction_choice, market_question
@@ -237,7 +251,7 @@ def _inference(spec, data, symbol, frame, h, stamps, anchor, recipe=None, positi
     elif method=='hmm':
         value,detail = estimators.hmm_direction(q,h,data,443)
     else:
-        training = _training(data,spec,symbol,frame,h,q['cutoff'],anchor)
+        training = _training(data,spec,symbol,frame,h,q['cutoff'],anchor,frozen=frozen)
         if method in ('analogue','matrixprofile'):
             value,detail = estimators.analogue(cfg,training,q,h)
         else:
@@ -289,7 +303,66 @@ def normalized_result(spec, native):
     return {spec.task:value}
 
 
-def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cutoff=None,benchmark='SPY',levels=None,position=None):
+def score_observed_component(result,dataset,i,*,realized_days=None):
+    """Score a retained native prediction against its exact observed target bars."""
+    spec=COMPONENTS[result['component']]
+    symbol,frame,h=(result[key] for key in ('symbol','timeframe','horizon'))
+    native,actual,stamps=(result[key] for key in ('native','actual','targets'))
+    recipe=result['modelRecipe']
+    benchmark=recipe.get('marketQuestion',{}).get('benchmark','SPY')
+    observations=dataset[f'{symbol}/{frame}']['rows']
+    if native.get('scoreKind') == 'jev-choice':
+        from app.python_models.forecast_jev import market_label
+        target_stamps = {_timestamp(t) for t in stamps}
+        benchmark_future = [bar for bar in dataset.get(f'{benchmark}/{frame}', {}).get('rows', [])
+                            if _timestamp(bar['timestamp']) in target_stamps]
+        evaluated = market_label(spec.task, native['detail']['input'], actual, benchmark_future)
+        truth = evaluated['actual']
+        classes = recipe['marketQuestion']['classes']
+        distribution = native['detail'].get('probabilities')
+        result['questionOutcome'] = {**evaluated, 'label': classes[truth] if truth is not None else None}
+        if truth is None:
+            result['metrics'] = dict(label='Target unresolved at this origin', value=None)
+        elif distribution:
+            result['metrics'] = dict(label='Brier loss', actual=truth,
+                value=sum((distribution[label] - int(index == truth)) ** 2 for index, label in enumerate(classes)))
+        else:
+            result['metrics'] = dict(label='Class matched', actual=truth, value=int(native['value'] == truth))
+        return
+    example=make_example(dataset,symbol,frame,i,h)
+    observation=example['targets'] if example else None
+    target='return_' if spec.task in ('return','sequence','ohlc') else spec.task
+    truth=observation[target] if observation else None
+    if truth is None:
+        result['metrics']=dict(label='Target unresolved at this origin',value=None)
+    elif native.get('scoreKind')=='class':
+        if spec.method=='gaussiannb':
+            truth=estimators.one_tick_direction(observations[i]['close'],actual[-1]['close'])+1
+        result['metrics']=dict(label='Direction matched',value=int(native['value']==truth),actual=truth)
+    elif spec.task=='variance' and native['detail'].get('stepVariance'):
+        if spec.method=='har_rv':
+            target_days = [_timestamp(bar['timestamp']).tz_convert('America/New_York').date() for bar in actual]
+            if not realized_days or not all(day in realized_days for day in target_days):
+                result['metrics'] = dict(label='Realized variance unavailable for incomplete target coverage',value=None)
+                return
+            realized = [realized_days[day] for day in target_days]
+        elif spec.method=='garch':
+            increments=np.diff(np.log([observations[i]['close']]+[b['close'] for b in actual]))
+            realized=(increments-native['detail']['meanPercentReturn']/100)**2
+        else:
+            realized=observation['varianceSteps']
+        score=np.mean([loss('variance',v,y,1) for v,y in zip(native['detail']['stepVariance'],realized,strict=True)])
+        result['metrics']=dict(label='Per-step QLIKE',value=float(score),actual=float(np.mean(realized)))
+    else:
+        label='Brier loss' if spec.task in estimators.CLASSES else {'quantiles':'Pinball loss','variance':'QLIKE',
+            'time_event':'Survival Brier loss'}.get(spec.task,'Absolute log error')
+        result['metrics']=dict(label=label,value=loss(spec.task,native['value'],truth,h),actual=truth)
+
+
+def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cutoff=None,benchmark='SPY',levels=None,position=None,
+                  qualify_uses=(), qualification_criteria=None, qualification_tolerances=None, frozen_market=None):
+    from datetime import date
+    from time import process_time
     symbol=symbol.strip().upper()
     if frame not in FRAMES or phase not in ('current','backtest') or not 1<=h<=64 or not 1<=offset<=24:
         raise ValueError('Unsupported timeframe, horizon, phase or historical window.')
@@ -299,6 +372,7 @@ def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cu
     result = dict(component=component,family=spec.family,use=spec.use,task=spec.task,type='forecast',symbol=symbol,
                   timeframe=frame,horizon=h,phase=phase,profile=asdict(spec),status='error',cutoff=anchor.isoformat())
     started = perf_counter()
+    cpu_started=process_time()
     try:
         if spec.reason: raise ValueError(spec.reason)
         benchmark = benchmark.strip().upper()
@@ -307,12 +381,24 @@ def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cu
         recipe = forecast_recipe(spec,frame,benchmark=benchmark,levels=levels)
         if position is not None and spec.method == 'jev' and spec.task == 'barrier':
             recipe['marketQuestion']['usesHeldPosition'] = True
-        symbols = list(dict.fromkeys([symbol,*(PEERS if spec.policy=='pooled' else ['SPY'] if spec.inputs=='market' else [])]))
-        if spec.method == 'jev' and spec.task == 'relative':
-            symbols.append(benchmark)
+        symbols=required_symbols(spec,symbol,benchmark)
         count=max(640,601+offset*h) if spec.method=='garch' and frame!='1Week' and phase=='backtest' else 640
-        dataset = {f'{s}/{frame}':series(s,frame,anchor.isoformat(),count) if count!=640 else series(s,frame,anchor.isoformat())
-                   for s in symbols}
+        if frozen_market is not None:
+            if phase!='backtest' or offset!=1:
+                raise ValueError('This qualification uses one historical window.')
+            shared=frozen_market['series']
+            absent=[s for s in symbols if s not in shared]
+            if absent:
+                raise ValueError('Missing aligned inputs: '+', '.join(absent))
+            dataset={}
+            for s in symbols:
+                rows=shared[s]['rows']
+                dataset[f'{s}/{frame}']=dict(rows=rows,slot=np.asarray(shared[s]['slot']),
+                    available=np.asarray([_timestamp(row['availableAfter']).timestamp() for row in rows]),
+                    **{name:np.asarray([row[name] for row in rows]) for name in ('open','high','low','close','volume')})
+        else:
+            dataset = {f'{s}/{frame}':series(s,frame,anchor.isoformat(),count) if count!=640 else series(s,frame,anchor.isoformat())
+                       for s in symbols}
         key=f'{symbol}/{frame}'
         observations=dataset[key]['rows']
         i=len(observations)-1
@@ -341,16 +427,24 @@ def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cu
             raise ValueError('Observed market history is missing a target exchange bar.')
         prefix=_prefix(dataset,_timestamp(cutoff).timestamp())
         if spec.method == 'har_rv':
-            variance, realized_days, sessions = _har_at_origin(symbol,frame,h,observations,i,anchor.isoformat())
+            if frozen_market is not None and not frozen_market.get('realizedVariance'):
+                raise ValueError('Matching completed five-minute sessions are unavailable for HAR-RV.')
+            realized=({date.fromisoformat(day):variance for day,variance in frozen_market['realizedVariance'].items()}
+                      if frozen_market is not None else None)
+            variance, realized_days, sessions = _har_at_origin(symbol,frame,h,observations,i,anchor.isoformat(),
+                                                               realized=realized)
             close = observations[i]['close']
             sigma = np.sqrt(variance)
             value = float(np.mean(variance))
+            observed_days = {_timestamp(bar['timestamp']).tz_convert('America/New_York').date()
+                             for bar in observations[i-sessions+1:i+1]}
             native = dict(value=value,label=f'{math.sqrt(value):.2%} modeled intraday volatility',
                 detail=dict(stepVariance=variance.tolist(),source='IEX 5-minute regular-session bars',
-                            trainingSessions=sessions,referencePrice=close,components=[1,5,22]),
+                            trainingSessions=sessions,referencePrice=close,components=[1,5,22],
+                            observedRealizedVariance=float(np.mean([realized_days[day] for day in observed_days]))),
                 lines=[],bands=[_bands(stamps,close*np.exp(-sigma),close*np.exp(sigma))],levels=[])
         else:
-            native=_inference(spec,prefix,symbol,frame,h,stamps,anchor.isoformat(),
+            native=_inference(spec,prefix,symbol,frame,h,stamps,anchor.isoformat(),frozen=frozen_market is not None,
                               **({'recipe': recipe, 'position': position} if 'marketQuestion' in recipe else {}))
         normalized = normalized_result(spec,native)
         if native['detail'].get('filteredEndpoint'):
@@ -365,56 +459,16 @@ def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cu
                       evidenceMode='reconstructed' if reconstructed else 'issued',
                       issuedAt=datetime.now(timezone.utc).isoformat())
         if actual:
-            if native.get('scoreKind') == 'jev-choice':
-                from app.python_models.forecast_jev import market_label
-                target_stamps = {_timestamp(t) for t in stamps}
-                benchmark_future = [bar for bar in dataset.get(f'{benchmark}/{frame}', {}).get('rows', [])
-                                    if _timestamp(bar['timestamp']) in target_stamps]
-                evaluated = market_label(spec.task, native['detail']['input'], actual, benchmark_future)
-                truth = evaluated['actual']
-                classes = recipe['marketQuestion']['classes']
-                distribution = native['detail'].get('probabilities')
-                result['questionOutcome'] = {**evaluated, 'label': classes[truth] if truth is not None else None}
-                if truth is None:
-                    result['metrics'] = dict(label='Target unresolved at this origin', value=None)
-                elif distribution:
-                    result['metrics'] = dict(label='Brier loss', actual=truth,
-                        value=sum((distribution[label] - int(index == truth)) ** 2 for index, label in enumerate(classes)))
-                else:
-                    result['metrics'] = dict(label='Class matched', actual=truth, value=int(native['value'] == truth))
-                result['seconds'] = round(perf_counter()-started,3)
-                return result
-            example=make_example(dataset,symbol,frame,i,h)
-            observation=example['targets'] if example else None
-            target='return_' if spec.task in ('return','sequence','ohlc') else spec.task
-            truth=observation[target] if observation else None
-            if truth is None:
-                result['metrics']=dict(label='Target unresolved at this origin',value=None)
-            elif native.get('scoreKind')=='class':
-                if spec.method=='gaussiannb':
-                    truth=estimators.one_tick_direction(observations[i]['close'],actual[-1]['close'])+1
-                result['metrics']=dict(label='Direction matched',value=int(native['value']==truth),actual=truth)
-            elif spec.task=='variance' and native['detail'].get('stepVariance'):
-                if spec.method=='har_rv':
-                    target_days = [_timestamp(bar['timestamp']).tz_convert('America/New_York').date() for bar in actual]
-                    if not all(day in realized_days for day in target_days):
-                        result['metrics'] = dict(label='Realized variance unavailable for incomplete target coverage',value=None)
-                        result['seconds']=round(perf_counter()-started,3)
-                        return result
-                    realized = [realized_days[day] for day in target_days]
-                elif spec.method=='garch':
-                    increments=np.diff(np.log([observations[i]['close']]+[b['close'] for b in actual]))
-                    realized=(increments-native['detail']['meanPercentReturn']/100)**2
-                else:
-                    realized=observation['varianceSteps']
-                score=np.mean([loss('variance',v,y,1) for v,y in zip(native['detail']['stepVariance'],realized,strict=True)])
-                result['metrics']=dict(label='Per-step QLIKE',value=float(score),actual=float(np.mean(realized)))
-            else:
-                label='Brier loss' if spec.task in estimators.CLASSES else {'quantiles':'Pinball loss','variance':'QLIKE',
-                    'time_event':'Survival Brier loss'}.get(spec.task,'Absolute log error')
-                result['metrics']=dict(label=label,value=loss(spec.task,native['value'],truth,h),actual=truth)
+            score_observed_component(result,dataset,i,realized_days=realized_days if spec.method=='har_rv' else None)
+            if qualify_uses:
+                from app.python_models.trading_trade_qualification import qualification_trials
+
+                result['qualificationTrials'] = qualification_trials(
+                    result,dataset,i,spec,qualify_uses,qualification_criteria or {},qualification_tolerances or {})
     except Exception as exc:
-        result.update(status='unavailable' if isinstance(exc,(ValueError,ImportError,OSError)) else 'error',
+        result.update(status='unavailable' if isinstance(exc,(ValueError,ImportError,OSError))
+                      and 'optimizer_not_converged' not in str(exc) else 'error',
                       reason=str(exc).splitlines()[0][:280] if str(exc) else type(exc).__name__)
     result['seconds']=round(perf_counter()-started,3)
+    result['cpuSeconds']=round(process_time()-cpu_started,3)
     return result

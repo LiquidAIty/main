@@ -193,7 +193,7 @@ export function TradeCountPanel({ scope, models, symbol, timeframe, horizon, cut
               <option value="call">Call</option><option value="put">Put</option></select></label>
             <label>Strike <input type="number" min="0.01" step="any" value={leg.strike} onChange={e=>setLegs(current=>
               current.map((item,i)=>i===index?{...item,strike:e.target.value}:item))}/></label>
-            <label>Signed contracts <input type="number" step="1" value={leg.quantity} onChange={e=>setLegs(current=>
+            <label>Contract quantity (+ long, − short) <input type="number" step="1" value={leg.quantity} onChange={e=>setLegs(current=>
               current.map((item,i)=>i===index?{...item,quantity:e.target.value}:item))}/></label>
             {legs.length>1 && <button type="button" onClick={()=>setLegs(current=>current.filter((_,i)=>i!==index))}>Remove leg</button>}
           </fieldset>)}

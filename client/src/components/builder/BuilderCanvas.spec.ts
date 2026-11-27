@@ -35,6 +35,21 @@ import {
 import MagenticBusNode from './nodes/MagenticBusNode';
 
 describe('canvas connection validation', () => {
+  it('renders historical Magnetic sockets without changing the saved endpoints on another edge edit', () => {
+    const deck = createCanvasTestDocument();
+    const blue = { id: 'saved-worker', source: 'card_team', target: 'card_magentic',
+      targetHandle: 'stellar-7', sourceHandle: null, edgeType: 'magentic_option' as const };
+    for (const original of [blue, { ...blue, source: blue.target, target: blue.source,
+      sourceHandle: 'stellar-16', targetHandle: null }]) {
+      deck.edges = [original];
+      const [displayed] = toFlowEdges(deck, null, null, new Set());
+      expect(original.source === blue.source ? displayed.targetHandle : displayed.sourceHandle)
+        .toBe(original.source === blue.source ? 'bus-in-1' : 'bus-out-4');
+      expect(mergeFlowEdgesIntoDeck([displayed], deck.edges)).toEqual([original]);
+      expect(isPlainConnectionAllowedForDocument(deck, blue, [displayed])).toBe(false);
+    }
+  });
+
   it('keeps blue Magnetic availability identical in either endpoint order', () => {
     const deck = createCanvasTestDocument();
     for (const [cardId, busHandle] of [

@@ -8,11 +8,13 @@ No product data is copied; model and broker execution are outside this suite.
 
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 import hashlib
 import json
 import os
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import uuid4
 
 import psycopg
@@ -20,7 +22,7 @@ from psycopg import sql
 import pytest
 
 from app.application_tool_error import ApplicationToolError
-from app.python_models import trading_backtest as backtest, trading_jobs as jobs
+from app.python_models import trading_backtest as backtest, trading_bot_contracts as contracts, trading_jobs as jobs
 from app.python_models.postgres import connect_postgres
 from app.python_models.test_trading import _configuration, _plan
 from app.python_models.trading_contract import TradingBoundaryError, normalize_trade_plan
@@ -52,10 +54,12 @@ def database():
                 runtime_profile text, runtime_extension_config jsonb, enabled boolean)''')
             owner.execute('''CREATE TABLE ag_catalog.card_capability_grants (
                 revision_id uuid, grant_kind text, grant_id text)''')
+            owner.execute('''CREATE TABLE ag_catalog.deck_card_memberships (
+                project_id uuid, deck_id text, card_id text)''')
             for filename in ['032_paper_trade_jobs.sql', '033_trading_lifecycle_runs.sql',
                              '062_trading_forecasts.sql', '063_trading_hermes_evidence.sql',
                              '064_trading_proposal_evidence.sql', '067_trading_position_decision_actions.sql',
-                             '068_trading_workbench_runs.sql']:
+                             '068_trading_workbench_runs.sql', '073_trading_bot_run_contracts.sql']:
                 owner.execute((MIGRATIONS / filename).read_text(encoding='utf-8'))
             owner.execute(sql.SQL('GRANT USAGE ON SCHEMA ag_catalog TO {}').format(sql.Identifier(role)))
             owner.execute(sql.SQL('GRANT SELECT ON ALL TABLES IN SCHEMA ag_catalog TO {}').format(sql.Identifier(role)))
@@ -63,7 +67,7 @@ def database():
                 owner.execute(sql.SQL('GRANT INSERT, UPDATE ON ag_catalog.{} TO {}').format(
                     sql.Identifier(table), sql.Identifier(role)))
             owner.execute(sql.SQL('GRANT INSERT ON ag_catalog.trading_decisions TO {}').format(sql.Identifier(role)))
-            for table in ['trading_proposals', 'trading_assessments', 'trading_forecasts']:
+            for table in ['trading_proposals', 'trading_assessments', 'trading_forecasts', 'trading_bot_run_contracts']:
                 owner.execute(sql.SQL('GRANT INSERT ON ag_catalog.{} TO {}').format(sql.Identifier(table), sql.Identifier(role)))
         yield params, role
     finally:
@@ -98,6 +102,63 @@ def scope(database, monkeypatch):
 def execution(profile='trading', call='test-call'):
     return dict(runtime='hermes', profile=profile, sessionId='isolated-test-session',
                 turnId='isolated-test-turn', toolCallId=call)
+
+
+@pytest.mark.parametrize("mode", ["desk", "preauthorized"])
+def test_quant_qualifies_and_trader_renews_one_paper_bot_contract(scope, monkeypatch, mode):
+    names, params, trader_revision, connect = scope
+    project, deck, trader = names["project_id"], names["deck_id"], names["card_id"]
+    quant_revision, run_id = uuid4(), uuid4()
+    with psycopg.connect(**params, autocommit=True) as owner:
+        owner.execute("INSERT INTO ag_catalog.agent_cards VALUES (%s,%s,'quant',%s)", (project, deck, quant_revision))
+        owner.execute("""INSERT INTO ag_catalog.agent_card_revisions
+            VALUES (%s,'hermes','delegate','quant-analyst','{}',true)""", (quant_revision,))
+        owner.execute("INSERT INTO ag_catalog.deck_card_memberships VALUES (%s,%s,%s)", (project, deck, trader))
+        for revision in (quant_revision, trader_revision):
+            for tool in (contracts.READ, contracts.WRITE):
+                owner.execute("INSERT INTO ag_catalog.card_capability_grants VALUES (%s,'tool',%s)", (revision, tool))
+        config = dict(bot="rsi_mean_reversion", timeframe="1Day", symbol="FSLR", expectedSlots=["bot@1"])
+        result = dict(start="2024-01-02", endExclusive="2024-03-29", brokerOrdersSubmitted=False,
+                      baseline=dict(endingValue=10200, fills=[{}], metrics={}, costs={}, orders=[{"type": "market"}]))
+        owner.execute("""INSERT INTO ag_catalog.trading_lifecycle_runs
+            (lifecycle_run_id,project_id,deck_id,card_id,card_revision_id,idempotency_key,
+             mode,status,symbols,data_provenance,source_execution,lifecycle_events,finished_at,snapshot)
+            VALUES (%s,%s,%s,'quant',%s,%s,'workbench','completed','["FSLR"]',%s::jsonb,
+             '{"runtime":"workbench","ownerUserId":"test"}',%s::jsonb,now(),'{"format":"workbench.v1"}')""",
+            (run_id, project, deck, quant_revision, str(run_id), json.dumps(config),
+             json.dumps([dict(slot="bot@1", status="complete", simulation=result)])))
+    monkeypatch.setattr(contracts, "connect_postgres", connect)
+    now = datetime.now(timezone.utc)
+    qualification = dict(workbench_run_id=str(run_id), qualification="qualified", activation_mode=mode,
+                         criteria="Retained test criteria.", capital_percent=2,
+                         review_at=(now + timedelta(days=1)).isoformat(),
+                         expires_at=(now + timedelta(days=2)).isoformat())
+    with pytest.raises(TradingBoundaryError, match="quant_qualification"):
+        contracts.manage_bot_contract(project, deck, trader, "qualify", "Unauthorized.", **qualification)
+    first = contracts.manage_bot_contract(project, deck, "quant", "qualify", "Paper trial only.", **qualification)
+    contract = first["contract"]
+    assert contract["state"] == "active" and contract["activationMode"] == mode
+    assert first["backtest"]["windows"][0]["orderTypes"] == ["market"]
+    repeat = contracts.manage_bot_contract(project, deck, "quant", "qualify", "Retry.", **qualification)
+    assert repeat["contract"]["contractId"] == contract["contractId"] and repeat["contract"]["revision"] == 1
+    selector = dict(contract_id=contract["contractId"], expected_revision=1)
+    with pytest.raises(TradingBoundaryError, match="saved_trader"):
+        contracts.manage_bot_contract(project, deck, "quant", "renew", "Unauthorized.", **selector)
+    scheduled = contracts.manage_bot_contract(project, deck, trader, "schedule_review", "Review due.",
+        review_at=(now + timedelta(hours=6)).isoformat(), **selector)["contract"]
+    assert scheduled["expiresAt"] == contract["expiresAt"]
+    selector["expected_revision"] = scheduled["revision"]
+    renewed = contracts.manage_bot_contract(project, deck, trader, "renew", "Reviewed operation.",
+        review_at=(now + timedelta(days=3)).isoformat(), expires_at=(now + timedelta(days=4)).isoformat(),
+        **selector)["contract"]
+    assert renewed["revision"] == 3 and renewed["capitalPercent"] == 2
+    assert contracts.read_bot_contracts(project, deck, trader)["contracts"] == [renewed]
+    from psycopg.rows import dict_row
+    with connect() as connection, connection.cursor(row_factory=dict_row) as cursor:
+        active = contracts.active_bot_contract(cursor, project, deck, trader, contract["contractId"], "FSLR")
+        contracts.require_bot_capacity(active, SimpleNamespace(equity="10000"), Decimal(120), "80")
+        with pytest.raises(TradingBoundaryError, match="capital_exceeded"):
+            contracts.require_bot_capacity(active, SimpleNamespace(equity="10000"), Decimal(121), "80")
 
 
 def decision(scope, **changes):

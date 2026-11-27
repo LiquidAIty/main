@@ -21,17 +21,39 @@ PLAN = "00000000-0000-4000-8000-000000000001"
 LEGS = ("RKLB261218C00045000", "RKLB261218C00050000")
 
 
-@pytest.mark.parametrize(("side", "duration", "purpose"), [("buy", "day", "open"), ("sell", "gtc", "short")])
-def test_opening_order_uses_selected_terms_without_enforcing_allocation_estimate(monkeypatch, side, duration, purpose):
+@pytest.mark.parametrize(("side", "duration", "purpose", "handoff"), [
+    ("buy", "day", "open", None),
+    ("sell", "gtc", "short", None),
+    ("buy", "day", "open", "tested"),
+    ("buy", "day", "open", "unavailable"),
+    ("buy", "day", "open", "frog_base"),
+    ("buy", "day", "open", "frog_unavailable"),
+    ("buy", "day", "open", "frog_invalid_forward"),
+])
+def test_opening_order_keeps_forecast_handoff_and_allocation_optional(monkeypatch, side, duration, purpose, handoff):
+    from app.python_models.forecast_components import COMPONENTS, forecast_recipe
+    from app.python_models import trading_workbench_runs
+
     cursor = Mock()
-    cursor.fetchall.return_value = [{"card_id": "trader"}]
+    forecast_id = uuid4()
+    recipe = forecast_recipe(COMPONENTS['jev.relative'], '1Hour', benchmark='QQQ')
+    rows = [{"card_id": "trader"}]
+    backtests = [{"forecast_id": forecast_id, "payload": {
+        "kind": "workbench", "phase": "backtest", "status": "complete", "symbol": "FSLR", "timeframe": "1Hour",
+        "horizon": 5, "component": "jev.relative", "modelRecipe": recipe, "actual": [1], "metrics": {"value": 0},
+        "marketData": {"symbol": "FSLR", "timeframe": "1Hour", "feed": "iex", "adjustment": "raw"},
+        "native": {"detail": {"resolvedModel": "tested-provider-version"}},
+    }}] if handoff == "tested" else []
+    cursor.fetchall.side_effect = [rows, backtests]
     connection = Mock()
     connection.cursor.return_value = nullcontext(cursor)
+    connection.transaction.side_effect = nullcontext
     monkeypatch.setattr(paper, "connect_postgres", lambda **_: nullcontext(connection))
     monkeypatch.setattr(paper, "require_evidence_card", lambda *_: {"runtime_profile": "quant-analyst"})
     monkeypatch.setattr(paper, "_execution_reference", lambda *_: {"sessionId": "session", "turnId": "turn"})
     monkeypatch.setattr(paper, "_scope", Mock())
     api = Mock()
+    api.get_clock.return_value = Record(is_open=False)
     api.get_all_positions.return_value = []
     api.get_account.return_value = Record(status="ACTIVE", account_blocked=False, trading_blocked=False,
                                           buying_power="3000", shorting_enabled=True)
@@ -40,7 +62,8 @@ def test_opening_order_uses_selected_terms_without_enforcing_allocation_estimate
     observer = Record(broker=Record(api=api))
     monkeypatch.setattr(paper, "_observer", lambda: observer)
     monkeypatch.setattr(paper, "_lookup", lambda *_: None)
-    monkeypatch.setattr(paper, "_recent", lambda *_: [])
+    recent = Mock(return_value=[])
+    monkeypatch.setattr(paper, "_recent", recent)
     settings = Mock()
     monkeypatch.setattr(paper, "_portfolio_settings", settings)
     submit = Mock(return_value={"status": "accepted"})
@@ -49,21 +72,68 @@ def test_opening_order_uses_selected_terms_without_enforcing_allocation_estimate
     monkeypatch.setattr(paper, "_retain_paper_run", retain)
     equity = Mock(wraps=paper._equity)
     monkeypatch.setattr(paper, "_equity", equity)
+    if handoff == "frog_unavailable":
+        monkeypatch.setattr(trading_workbench_runs,"qualified_forecast_handoff",
+                            Mock(side_effect=paper.TradingBoundaryError("missing qualification")))
+    qualification_id = str(uuid4()) if handoff in ("frog_unavailable", "frog_invalid_forward") else None
+    if handoff == "frog_invalid_forward":
+        monkeypatch.setattr(trading_workbench_runs, "qualified_forecast_handoff", lambda *_, **__: {
+            "qualificationRunId": qualification_id, "forecastConfigurations": [{"component": "jev.relative"}],
+        })
+        monkeypatch.setattr(trading_workbench_runs, "ensure_qualification_unused_elsewhere", Mock())
+        monkeypatch.setattr(trading_workbench_runs, "read_operating_forecasts",
+                            Mock(side_effect=paper.psycopg.OperationalError("optional forecast unavailable")))
 
+    frog=handoff in ("frog_base","frog_unavailable","frog_invalid_forward")
+    ordinary_receipt=handoff in ("tested","unavailable")
     result = paper.submit_opening_order("project", "deck", "quant", {}, "FSLR", 17, 147.68, 2500,
-                                        side=side, time_in_force=duration)
+                                        side=side, time_in_force=duration,
+                                        backtest_receipt_ids=[str(forecast_id)] if ordinary_receipt else (),
+                                        strategy="frogtrader" if frog else None,
+                                        bot_contract_id="irrelevant-rsi-contract" if frog else None,
+                                        qualification_run_id=qualification_id)
 
     assert result == {"status": "accepted", "executionId": "execution"}
     assert submit.call_args.args[1] == paper.Ticket("FSLR", 17, side, Decimal("147.68"), duration)
+    api.get_clock.assert_not_called()
+    recent.assert_called_once_with(api, "open", symbols=["FSLR"])
     assert equity.call_args.args[2] == purpose
     settings.assert_not_called()
+    assert retain.call_args.args[3] == "trader"
     retained = retain.call_args.args[-1]["executedPlan"]
     assert retained["allocationUsd"] == 2510.56
     assert retained["allocationEstimateUsd"] == 2500
+    if ordinary_receipt:
+        assert cursor.execute.call_args_list[1].args[1] == ("project", "deck", "quant", [forecast_id])
+    else:
+        assert cursor.fetchall.call_count == 1
+    if handoff == "tested":
+        configuration, = retained["forecastConfigurations"]
+        assert configuration["backtestReceiptIds"] == [str(forecast_id)]
+        assert configuration["modelRecipe"] == recipe
+        assert configuration["resolvedModel"] == "tested-provider-version"
+    elif handoff=="frog_unavailable":
+        assert retained["forecastConfigurations"]==[]
+        assert retained["forecastHandoff"]["status"]=="unavailable"
+    elif handoff=="frog_invalid_forward":
+        assert retained["forecastConfigurations"]==[{"component": "jev.relative"}]
+        assert retained["entryForecastEvidence"]==[]
+        assert retained["entryForecastUnavailable"]=="optional forecast unavailable"
+    else:
+        assert "forecastConfigurations" not in retained
+        if ordinary_receipt:
+            assert retained["forecastHandoff"]["status"] == "unavailable"
+    if frog:
+        assert retained["strategy"]=="frogtrader" and "botContractId" not in retained
 
 
-def test_pyramid_uses_recorded_strategy_and_broker_without_a_budget_veto(monkeypatch):
+@pytest.mark.parametrize(("action", "strategy", "entry_side"), [
+    ("pyramid", None, "buy"), ("add", None, "buy"),
+    ("add", "frogtrader", "buy"), ("add", "frogtrader", "sell"), ("close", "frogtrader", "buy"),
+])
+def test_paper_orders_keep_rsi_and_frog_management_independent(monkeypatch, action, strategy, entry_side):
     from app.python_models import workbench_bots
+    from app.python_models import trading_bot_contracts
 
     cursor = Mock()
     cursor.fetchone.return_value = {"lifecycle_events": [
@@ -75,29 +145,62 @@ def test_pyramid_uses_recorded_strategy_and_broker_without_a_budget_veto(monkeyp
     monkeypatch.setattr(paper, "_scope", Mock())
     monkeypatch.setattr(paper, "require_evidence_card", Mock())
     monkeypatch.setattr(paper, "_executed_trade", lambda *_: {"idempotency_key": "entry", "selection": {
-        "instrument": "FSLR", "assetClass": "equity", "allocationUsd": 200, "workbenchRunId": "tested-strategy",
+        "instrument": "FSLR", "assetClass": "equity", "allocationUsd": 200, "workbenchRunId": "tested-strategy", "strategy": strategy,
+        **({"botContractId": "bot-contract"} if action == "add" else {}),
     }})
-    entry = Record(order_class="simple", qty="2", filled_qty="2", status="filled",
+    entry = Record(order_class="simple", side=entry_side, qty="2", filled_qty="2", status="filled",
                    filled_avg_price="100", filled_at=datetime.now(timezone.utc))
     monkeypatch.setattr(paper, "_booked_orders", lambda *_: ([entry], []))
-    monkeypatch.setattr(paper, "_lookup", lambda *_: None)
-    monkeypatch.setattr(paper, "_recent", lambda *_: [])
+    monkeypatch.setattr(paper, "_lookup", lambda _, key: entry if key == "entry" else None)
+    monkeypatch.setattr(paper, "read_portfolio_order", Mock(side_effect=AssertionError("Order cannot depend on forecast review")))
+    monkeypatch.setattr(paper, "_recent", lambda *_, **__: [])
     cutoff = '2026-11-24T21:00:00Z'
     decision = Mock(return_value={"action": "PYRAMID", "cutoff": cutoff})
     monkeypatch.setattr(workbench_bots, "paper_rsi_decision", decision)
     api = Mock()
-    api.get_all_positions.return_value = [Record(symbol="FSLR", qty="2")]
-    api.get_asset.return_value = Record(symbol="FSLR", tradable=True, asset_class="us_equity")
-    api.get_account.return_value = Record(status="ACTIVE", account_blocked=False, trading_blocked=False, buying_power="3000")
+    api.get_all_positions.return_value = [Record(symbol="FSLR", qty="2" if entry_side == "buy" else "-2", market_value="200")]
+    api.get_asset.return_value = Record(symbol="FSLR", tradable=True, asset_class="us_equity", shortable=True, easy_to_borrow=True)
+    api.get_account.return_value = Record(status="ACTIVE", account_blocked=False, trading_blocked=False,
+                                         buying_power="3000", equity="20000", shorting_enabled=True)
+    active_contract = Mock(return_value={"capital_percent": Decimal(3)})
+    monkeypatch.setattr(trading_bot_contracts, "active_bot_contract", active_contract)
     submit = Mock(return_value={"status": "accepted"})
     monkeypatch.setattr(paper, "_send", submit)
 
-    result = paper.submit_portfolio_order("project", "deck", "trader", None, None, "pyramid", 2, "112",
-        paper._pyramid_request("entry", cutoff), side="buy", observer=Record(broker=Record(api=api)), execution_id="execution")
+    observer = Record(broker=Record(api=api))
+    monkeypatch.setattr(paper, "_observer", lambda: observer)
+    if action == "pyramid":
+        request = paper._pyramid_request("entry", cutoff)
+        result = paper.submit_portfolio_order("project", "deck", "trader", None, None, action, 2, "112",
+            request, side="buy", observer=observer, execution_id="execution")
+    elif action == "add":
+        result = paper.add_bot_execution("project", "deck", "trader", "execution", 2, "112", paper._bot_add_request("entry", 1, 0))
+    else:
+        result = paper.manage_execution("project", "deck", "trader", "execution", 2, "112", paper._close_request("entry", 0))
 
     assert result == {"status": "accepted"}
-    assert decision.call_args.kwargs["add_basis"] == (100.0, 1, 2.0)
-    assert submit.call_args.args[1] == paper.Ticket("FSLR", 2, "buy", Decimal("112.00"))
+    if action == "pyramid":
+        assert decision.call_args.kwargs["add_basis"] == (100.0, 1, 2.0)
+        active_contract.assert_not_called()
+    elif strategy is None:
+        decision.assert_not_called()
+        active_contract.assert_called_once_with(cursor, "project", "deck", "trader", "bot-contract", "FSLR")
+    else:
+        decision.assert_not_called()
+        active_contract.assert_not_called()
+    assert submit.call_args.args[1] == paper.Ticket("FSLR", 2, "sell" if action == "close" else entry_side, Decimal("112.00"))
+
+
+def test_equity_reconciliation_asks_alpaca_only_for_matching_symbol_and_order_window(monkeypatch):
+    submitted=datetime.now(timezone.utc)-timedelta(days=2)
+    entry=Record(symbol="FSLR",asset_class="us_equity",order_class="simple",submitted_at=submitted)
+    close=Record(client_order_id="entry-close")
+    api=Mock()
+    api.get_orders.return_value=[close,Record(client_order_id="another-trade")]
+    monkeypatch.setattr(paper,"_lookup",lambda *_: entry)
+    assert paper._booked_orders(api,"entry")==([entry],[close])
+    request=api.get_orders.call_args.args[0]
+    assert request.symbols==["FSLR"] and request.after==submitted
 
 
 def test_daily_rsi_tick_only_closes_its_own_filled_position_with_fresh_quote(monkeypatch):

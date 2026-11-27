@@ -73,7 +73,7 @@ def _record(cursor, project, deck, record_id):
     return row
 
 
-def read_original_run_work(project, deck, run_id):
+def read_original_run_work(project, deck, run_id, *, owner_card=None):
     """Open the observed Hermes completion at its original storage owner."""
     from app.python_models.agentgraph_inspection import inspect_agentgraph
     from app.python_models.native_task_result import read_completed_task
@@ -85,10 +85,17 @@ def read_original_run_work(project, deck, run_id):
     run = next((row for row in observation['runs'] if row['runId'] == run_id and row['state'] == 'completed'), None)
     if not run:
         raise ApplicationToolError('agentgraph_work_run_not_found')
+    if owner_card is not None and run['cardId'] != owner_card:
+        raise ApplicationToolError('agentgraph_owned_work_not_found')
     if task_id := run.get('hermesTaskId'):
         retained = read_completed_task(project, deck, task_id=task_id, full=True)
+        if retained['resultKind'] not in {'result', 'report'} or not retained['result'].strip():
+            raise ApplicationToolError('agentgraph_work_original_unavailable')
+        if retained['resultKind'] == 'report' and retained['author'] != retained['assignee']:
+            raise ApplicationToolError('agentgraph_work_author_unverified')
         return {'runId': run_id, 'cardId': run['cardId'], 'content': retained['result'], 'resultKind': retained['resultKind'],
-                'taskId': task_id, 'rootTaskId': retained['rootTaskId'], 'finishedAt': retained['finishedAt']}
+                'taskId': task_id, 'rootTaskId': retained['rootTaskId'], 'finishedAt': retained['finishedAt'],
+                'title': retained['title'], 'assignment': retained['assignment']}
 
     with connect_postgres() as connection:
         source = connection.execute('''SELECT r.hermes_session_ref,r.provider_turn_ref,c.runtime_profile
@@ -103,10 +110,23 @@ def read_original_run_work(project, deck, run_id):
             'completionId': admission_id, 'profileHome': str(_profile_home(profile))}, timeout=35)
     except AutomaticThinkGraphError as error:
         raise ApplicationToolError('agentgraph_work_source_unavailable') from error
-    if not evidence.get('result'):
+    if not isinstance(evidence.get('result'), str) or not evidence['result'].strip():
         raise ApplicationToolError('agentgraph_work_source_unavailable')
     return {'runId': run_id, 'cardId': run['cardId'], 'assignment': evidence['assignment'],
             'content': evidence['result'], 'resultKind': 'result', 'finishedAt': run['finishedAt']}
+
+
+def read_owned_work(project, deck, card, identifier):
+    """Read the unchanged body of one Work belonging to the authenticated Card."""
+    if identifier.startswith('hermes-'):
+        return read_original_run_work(project, deck, identifier, owner_card=card)
+    with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute('SET TRANSACTION READ ONLY')
+        record = _record(cursor, project, deck, identifier)
+        if record['card_id'] != card or record['record_kind'] in {CAPABILITY_REQUEST, KNOWGRAPH_FINDING, KNOWGRAPH_VALIDATION}:
+            raise ApplicationToolError('agentgraph_owned_work_not_found')
+        return {'cardId': card, 'content': record['content'], 'title': (record['details'] or {}).get('title'),
+                'resultKind': 'publication', 'sourceReferences': record['source_references']}
 
 
 def read_card_work(project, deck, card):
@@ -175,6 +195,18 @@ def read_card_work(project, deck, card):
             for report in reports:
                 if (match := by_run.get(report['run_id'])):
                     report['team_report'] = {'task_id': match['task_id'], 'root_id': match['root_id']}
+    from app.python_models.trading_contract import TradingBoundaryError
+    from app.python_models.trading_option_quotes import read_option_review
+    for work in works:
+        if work['record_kind'] != 'option_quote_review':
+            continue
+        details = work.get('details') or {}
+        try:
+            review = read_option_review(project, deck, card, details.get('quoteSnapshot'))
+            work['quote_review'] = {name: review[name] for name in
+                                    ('reference', 'symbol', 'expiry', 'underlyingAsOf', 'basis', 'assumptions', 'legs')}
+        except (TradingBoundaryError, ValueError, KeyError, TypeError):
+            work['original_unavailable'] = True
     return {"works": works, "reports": reports, "retainedRuns": retained_runs}
 
 
@@ -208,9 +240,13 @@ def read_know_contributions(project, know_ids):
     if not know_ids:
         return []
     with connect_postgres() as connection:
-        return [row[0] for row in connection.execute('''SELECT details FROM ag_catalog.agent_records
+        return [{**details, 'validatedAt': stored.isoformat()} for details, stored in connection.execute('''
+            SELECT DISTINCT ON (details->>'knowId',details->>'contributorCardId') details, created_at
+            FROM ag_catalog.agent_records
             WHERE project_id=%s AND deck_id='deck_builder' AND record_kind=%s
-                AND details->>'knowId'=ANY(%s)''', (project, KNOWGRAPH_VALIDATION, know_ids)).fetchall()]
+                AND details->>'knowId'=ANY(%s)
+            ORDER BY details->>'knowId',details->>'contributorCardId',created_at ASC''',
+            (project, KNOWGRAPH_VALIDATION, know_ids)).fetchall()]
 
 
 def _project_record(cursor, record):

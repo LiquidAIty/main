@@ -3,6 +3,8 @@
  * Relationship: Renders the persistent product rail, shares its workspace glyphs with Card identity marks, and routes destinations to existing workspace owners.
  */
 
+import { WorldcyclerOrb } from './BuilderRailWorldView';
+import type { ProfessionalIcon } from '../rail/railVisibility';
 import { useId, type ReactNode } from 'react';
 
 import {
@@ -30,6 +32,7 @@ type AgentBuilderRailProps = {
   workspaceView: string;
   visibleRailItems: RailVisibility;
   moonOrb: ReactNode;
+  identities?: Readonly<Record<string, { icon?: ProfessionalIcon; color?: string }>>;
   onShowWorldviewWorkspace: () => void;
   onShowCanvasWorkspace: () => void;
   onOpenAddAgent: () => void;
@@ -63,6 +66,25 @@ export function WorkspaceIcon({ workspace, size = 22 }: { workspace: 'knowledge'
   return <Icon size={size} d={workspace === 'knowledge'
     ? 'M12 1v3M12 20v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M1 12h3M20 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z'
     : 'M4 18h16M6 15l3-3 3 2 4-6 2 2'} />;
+}
+
+const professionalPaths = {
+  draft: 'M12 3v4m0 0L5 21m7-14 7 14M8 15h8',
+  shield: 'M12 3 4 6v5c0 5 3 8 8 10 5-2 8-5 8-10V6z',
+  book: 'M12 6v15M3 4c4 0 6 1 9 3 3-2 5-3 9-3v15c-4 0-6 0-9 2-3-2-5-2-9-2z',
+  building: 'M5 21V4h14v17M3 21h18M9 8h1m4 0h1m-6 4h1m4 0h1m-4 9v-5h2v5',
+  code: 'm8 6-6 6 6 6m8-12 6 6-6 6m-3-14-2 16',
+  home: 'm3 10 9-7 9 7M5 9v12h14V9m-9 12v-7h4v7',
+  person: 'M20 21a8 8 0 0 0-16 0m12-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',
+};
+
+export function ProfessionalGlyph({ icon, size = 22 }: { icon: ProfessionalIcon; size?: number }) {
+  return <span aria-hidden="true" data-professional-icon={icon} style={{ display: 'inline-flex' }}>
+    {icon === 'worldview' ? <WorldcyclerOrb size={size} />
+      : icon === 'analyst' || icon === 'trading' || icon === 'quant'
+      ? <WorkspaceIcon workspace={icon} size={size} />
+      : <Icon d={professionalPaths[icon]} size={size} />}
+  </span>;
 }
 
 function KnowledgeTriadIcon({ active }: { active: boolean }) {
@@ -121,6 +143,7 @@ export default function AgentBuilderRail({
   workspaceView,
   visibleRailItems,
   moonOrb,
+  identities = {},
   onShowWorldviewWorkspace,
   onShowCanvasWorkspace,
   onOpenAddAgent,
@@ -147,7 +170,7 @@ export default function AgentBuilderRail({
           data-testid="rail-worldview-button"
           onClick={onShowWorldviewWorkspace}
           className="p-2 rounded"
-          style={{ color: workspaceView === 'worldview' ? colors.primary : colors.text }}
+          style={{ color: workspaceView === 'worldview' ? identities.worldview?.color ?? colors.primary : colors.text }}
         >
           <div
             style={{
@@ -164,7 +187,7 @@ export default function AgentBuilderRail({
               ].join(', '),
             }}
           >
-            {moonOrb}
+            {identities.worldview?.icon && identities.worldview.icon !== 'worldview' ? <ProfessionalGlyph icon={identities.worldview.icon} size={28} /> : moonOrb}
           </div>
         </button>
       ) : null}
@@ -203,8 +226,8 @@ export default function AgentBuilderRail({
       {visibleRailItems.showAnalyst && (
         <button type="button" title="Analyst Screener" aria-label="Analyst Screener" data-testid="rail-analyst-button"
           onClick={onShowAnalystWorkspace} className="p-2 rounded"
-          style={{ color: workspaceView === 'analyst' ? colors.primary : colors.text }}>
-          <WorkspaceIcon workspace="analyst" />
+          style={{ color: workspaceView === 'analyst' ? identities.analyst?.color ?? colors.primary : colors.text }}>
+          <ProfessionalGlyph icon={identities.analyst?.icon ?? 'analyst'} />
         </button>
       )}
       {visibleRailItems.showTrading ? (
@@ -217,18 +240,18 @@ export default function AgentBuilderRail({
           style={{
             color:
               workspaceView === 'trading'
-                ? GRAPH_THEME.accent.solar
+                ? identities.trading?.color ?? GRAPH_THEME.accent.solar
                 : colors.text,
           }}
         >
-          <WorkspaceIcon workspace="trading" />
+          <ProfessionalGlyph icon={identities.trading?.icon ?? 'trading'} />
         </button>
       ) : null}
       {visibleRailItems.showQuant ? (
         <button type="button" title="Quant" aria-label="Quant" data-testid="rail-quant-button"
           onClick={onShowQuantWorkspace} className="p-2 rounded"
-          style={{ color: workspaceView === 'quant' ? colors.primary : colors.text }}>
-          <WorkspaceIcon workspace="quant" />
+          style={{ color: workspaceView === 'quant' ? identities.quant?.color ?? colors.primary : colors.text }}>
+          <ProfessionalGlyph icon={identities.quant?.icon ?? 'quant'} />
         </button>
       ) : null}
       <div className="flex-1" />

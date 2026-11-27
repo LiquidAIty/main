@@ -10,6 +10,7 @@ export type HermesRuntimeSnapshot = {
   available: boolean;
   sessionId: string | null;
   running: boolean;
+  streamingSessionIds?: readonly string[];
   activeModelCount: number;
   model: string | null;
   totalTokens: number | null;
@@ -75,6 +76,7 @@ export async function readHermesRuntimeSnapshot(profile: string): Promise<Hermes
     available: true,
     sessionId: latest.id,
     running: runningRoots + liveSubagents > 0,
+    streamingSessionIds: sessions.filter(session => session.status === 'streaming').map(session => session.id),
     activeModelCount: runningRoots + liveSubagents,
     model: String(usage?.model || latest.model || '').trim() || null,
     totalTokens: typeof usage?.total_tokens === 'number' ? usage.total_tokens : null,

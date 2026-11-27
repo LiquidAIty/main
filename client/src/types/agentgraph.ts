@@ -107,6 +107,14 @@ export type AgentCardInstance = {
   enabled?: boolean;
   /** Project presentation preference for the workspace assigned to this Card. */
   workspaceEnabled?: boolean;
+  personaEnabled?: boolean;
+  personaMode?: 'default' | 'custom';
+  personaTemplate?: string;
+  personaText?: string;
+  professionalJob?: string;
+  professionalIcon?: string;
+  professionalIconEnabled?: boolean;
+  stellarColorOverride?: string;
   /** Current server-owned immutable revision identity returned with a loaded deck. */
   _cardRevisionId?: string;
   _cardRevision?: number;

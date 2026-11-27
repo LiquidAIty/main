@@ -44,6 +44,7 @@ CATALOG_SOURCE_PATHS = (
     os.path.join(_APP_ROOT, "python_models", "graph_reference_contracts.py"),
     os.path.join(_APP_ROOT, "python_models", "market_sec_tool_operations.py"),
     os.path.join(_APP_ROOT, "python_models", "operation_definition.py"),
+    os.path.join(_APP_ROOT, "python_models", "project_context_operations.py"),
     os.path.join(_APP_ROOT, "python_models", "saved_card_contract.py"),
     os.path.join(_APP_ROOT, "python_models", "tool_catalog.py"),
     os.path.join(_APP_ROOT, "python_models", "tool_registry.py"),

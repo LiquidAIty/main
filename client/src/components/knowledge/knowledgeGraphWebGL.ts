@@ -5,8 +5,8 @@
 
 import {
   AmbientLight, BackSide, Box3, BufferGeometry, CanvasTexture, Color, ConeGeometry,
-  DirectionalLight, DoubleSide, Group, InstancedBufferAttribute, Mesh, MeshBasicMaterial, MeshPhongMaterial, PlaneGeometry,
-  PerspectiveCamera, QuadraticBezierCurve3, Quaternion, Raycaster, Scene, ShaderMaterial, SphereGeometry, Spherical, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
+  DirectionalLight, Group, InstancedBufferAttribute, Mesh, MeshBasicMaterial, MeshPhongMaterial,
+  PerspectiveCamera, QuadraticBezierCurve3, Quaternion, Raycaster, Scene,  SphereGeometry, Spherical, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Line2 } from 'three/addons/lines/Line2.js';
@@ -15,8 +15,7 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { CODE_GRAPH_LAYER_COLOR, DEFAULT_SOLARPUNK_COLORS } from './knowledgeGraphProjection';
 import { galaxyDepthOpacity, type KnowledgePresentation } from './knowledgeRange';
 import {
-  MAGNETIC_HORIZON_COLOR, MAGNETIC_HORIZON_RATIO, MAGNETIC_STREAM_STARTS, MAGNETIC_STREAM_SWEEP,
-  MAGNETIC_STREAM_INNER_RADIUS, MAGNETIC_STREAM_SPACING, MAGNETIC_STREAM_RADIAL_SPAN,
+  MAGNETIC_HORIZON_COLOR, MAGNETIC_HORIZON_RATIO,
 } from './MagneticGraphActivity';
 import type { GraphActivityPoint, GraphActivityPositions } from './MagneticGraphActivity';
 import { createSpatialLayout, spatialLayoutSignature, type GraphDepthScene, type SpatialNode } from './knowledgeGraphSpatialLayout';
@@ -24,70 +23,6 @@ import { createSpatialLayout, spatialLayoutSignature, type GraphDepthScene, type
 type Focus = { node: string | null; edge: string | null; labels: boolean; font?: number; labelDensity?: number };
 type Callbacks = { node: (id: string) => void; edge: (id: string) => void; clear: () => void };
 const KNOWLEDGE_MATERIAL_EXTENT = 1.12;
-
-function accretionMaterial() {
-  return new ShaderMaterial({
-    side: DoubleSide, transparent: true, depthWrite: false,
-    uniforms: { energy: { value: 1 }, emphasis: { value: 1 }, phase: { value: 0 }, horizonRadius: { value: 0 } },
-    vertexShader: `
-      varying vec2 diskPoint;
-      varying vec3 diskView;
-      varying vec3 coreView;
-      varying float facing;
-      void main() {
-        diskPoint = position.xy;
-        coreView = (modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-        facing = abs(dot(normalize(normalMatrix * vec3(0.0, 0.0, 1.0)), normalize(coreView)));
-        vec3 warped = position;
-        float r = length(diskPoint);
-        float stretch = (r - 0.59) / 0.23;
-        float lift = exp(-stretch * stretch);
-        float lensHeight = mix(0.10, 1.0, smoothstep(0.02, 0.75, facing));
-        warped.z = -0.44 * lensHeight * lift * diskPoint.y / max(r, 0.01);
-        diskView = (modelViewMatrix * vec4(warped, 1.0)).xyz;
-        gl_Position = projectionMatrix * vec4(diskView, 1.0);
-      }`,
-    fragmentShader: `
-      varying vec2 diskPoint;
-      varying vec3 diskView;
-      varying vec3 coreView;
-      varying float facing;
-      uniform float energy;
-      uniform float emphasis;
-      uniform float phase;
-      uniform float horizonRadius;
-      float streamLight(float r, float angle, float start, float index) {
-        float sweep = mod(angle - start + 6.2831853, 6.2831853);
-        float progress = sweep / ${MAGNETIC_STREAM_SWEEP};
-        float reach = smoothstep(0.0, 0.05, progress) * (1.0 - smoothstep(0.92, 1.0, progress));
-        float radius = ${MAGNETIC_STREAM_INNER_RADIUS} + index * ${MAGNETIC_STREAM_SPACING}
-          + progress * ${MAGNETIC_STREAM_RADIAL_SPAN};
-        float distance = abs(r - radius);
-        return reach * (0.18 * exp(-distance * distance / 0.0019)
-          + 0.27 * exp(-distance * distance / 0.00025));
-      }
-      void main() {
-        if (length(cross(normalize(diskView), coreView)) < horizonRadius) discard;
-        float r = length(diskPoint);
-        float a = atan(diskPoint.y, diskPoint.x);
-        float body = smoothstep(0.46, 0.55, r) * (1.0 - smoothstep(0.63, 1.0, r));
-        float filaments = 0.71 + 0.18 * sin(r * 82.0 - a * 2.0 + phase)
-          + 0.11 * sin(r * 138.0 + a * 3.0 - phase);
-        float band = (r - 0.56) / 0.041;
-        float inner = exp(-band * band);
-        float shear = 0.77 + 0.23 * sin(a - 0.6);
-        vec3 violet = mix(vec3(0.27, 0.095, 0.65), vec3(0.78, 0.58, 1.0), inner * 0.76);
-        float halo = 0.11 * smoothstep(0.49, 0.69, r) * (1.0 - smoothstep(0.78, 1.0, r));
-        float streams = ${MAGNETIC_STREAM_STARTS.map((start, index) =>
-          `streamLight(r, -a - phase * 0.09, ${start.toFixed(2)}, ${index.toFixed(1)})`).join(' + ')};
-        float spiral = streams * smoothstep(0.45, 0.96, facing);
-        float sideLight = mix(0.23, 1.0, smoothstep(0.01, 0.77, facing));
-        violet = mix(violet, vec3(0.62, 0.42, 0.89), spiral * 0.43);
-        gl_FragColor = vec4(violet, clamp((body * filaments * shear + halo + spiral * 0.38) * sideLight * energy * emphasis, 0.0, 0.88));
-        #include <colorspace_fragment>
-      }`,
-  });
-}
 
 export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas: HTMLCanvasElement, callbacks: Callbacks) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -105,7 +40,6 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
   controls.zoomSpeed = 0.75;
 
   const sphere = new SphereGeometry(1, 14, 10);
-  const accretionDisk = new PlaneGeometry(2, 2, 42, 42);
   const cone = new ConeGeometry(1, 1, 9);
   const up = new Vector3(0, 1, 0);
   const scratch = new Vector3();
@@ -139,8 +73,8 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
   let neighbours = new Set<string>();
   let coreClearance = 0;
   let corePaint: { id: string; horizon: Mesh<BufferGeometry, MeshBasicMaterial>;
-    rim: Mesh<BufferGeometry, MeshBasicMaterial>; disk: Mesh<BufferGeometry, ShaderMaterial> } | null = null;
-  let coordinating = false, diskEnergy = 1, diskPhase = 0;
+    rim: Mesh<BufferGeometry, MeshBasicMaterial> } | null = null;
+  let coordinating = false;
   let down: { x: number; y: number } | null = null;
 
   function material(color: string) {
@@ -469,15 +403,6 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       if (diameter.length) canvas.dataset.nodePixels = `${Math.min(...diameter).toFixed(1)},${Math.max(...diameter).toFixed(1)}`;
       if (strokes.length) canvas.dataset.linkPixels = `${Math.min(...strokes).toFixed(2)},${Math.max(...strokes).toFixed(2)}`;
     }
-    if (corePaint) {
-      const target = coordinating ? 1.31 : 1;
-      const delta = target - diskEnergy;
-      diskEnergy = prefersReducedMotion || Math.abs(delta) < 0.005 ? target : diskEnergy + delta * 0.12;
-      if (coordinating && !prefersReducedMotion) diskPhase += 0.035;
-      corePaint.disk.material.uniforms.energy.value = diskEnergy;
-      corePaint.disk.material.uniforms.phase.value = diskPhase;
-      if (diskEnergy !== target || (coordinating && !prefersReducedMotion)) schedule();
-    }
     if (settling || depthMoving) schedule();
   }
   function schedule() { if (active && !disposed && !frame) frame = requestAnimationFrame(draw); }
@@ -523,8 +448,8 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     if (corePaint) {
       const opacity = !neighbours.size || neighbours.has(corePaint.id) ? 1 : 0.12;
       setOpacity(corePaint.horizon, opacity);
-      setOpacity(corePaint.rim, opacity * 0.35);
-      corePaint.disk.material.uniforms.emphasis.value = opacity;
+      setOpacity(corePaint.rim, opacity * (coordinating ? 0.7 : 0.35));
+
     }
   }
 
@@ -600,13 +525,10 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     if (core) {
       const horizon = new Mesh(sphere, new MeshBasicMaterial({ color: MAGNETIC_HORIZON_COLOR, transparent: true }));
       const rim = new Mesh(sphere, new MeshBasicMaterial({ color: 0x8660cb, side: BackSide, transparent: true }));
-      const disk = new Mesh(accretionDisk, accretionMaterial());
       horizon.scale.setScalar(core.node.radius * MAGNETIC_HORIZON_RATIO);
       rim.scale.setScalar(core.node.radius * (MAGNETIC_HORIZON_RATIO + 0.017));
-      disk.scale.setScalar(core.node.radius);
-      disk.material.uniforms.horizonRadius.value = core.node.radius * MAGNETIC_HORIZON_RATIO;
-      for (const mesh of [horizon, rim, disk]) { mesh.position.copy(core.mesh.position); content.add(mesh); }
-      corePaint = { id: core.node.id, horizon, rim, disk };
+      for (const mesh of [horizon, rim]) { mesh.position.copy(core.mesh.position); content.add(mesh); }
+      corePaint = { id: core.node.id, horizon, rim };
     }
     updateFocus(focus);
     if (changed || settling) { ticks = 0; settling = !scene.sharedPlane && nodes.length > 0; layoutStart = performance.now(); }
@@ -728,7 +650,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
 
   return {
     setScene, updateFocus, setKnowledgePresentation, projectActivityNodes, fit, zoom,
-    setCoordinationActive(value: boolean) { coordinating = value; schedule(); },
+    setCoordinationActive(value: boolean) { coordinating = value; paintFocus(); schedule(); },
     setActive(value: boolean) {
       active = value; controls.enabled = value;
       if (value) { resize(); schedule(); }
@@ -740,7 +662,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       canvas.removeEventListener('pointerdown', remember); canvas.removeEventListener('pointerup', pick);
       canvas.removeEventListener('dblclick', focusNode);
       canvas.removeEventListener('keydown', keyboard);
-      clearObjects(); sphere.dispose(); accretionDisk.dispose(); cone.dispose(); renderer.dispose();
+      clearObjects(); sphere.dispose(); cone.dispose(); renderer.dispose();
     },
   };
 }

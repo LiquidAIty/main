@@ -15,7 +15,10 @@ from mcp.types import Tool
 
 def test_public_server_metadata_is_goal_directed_and_uses_only_advertised_tools():
     assert mcp_host._PUBLIC_MCP_NAME == "LiquidAIty"
-    assert mcp_host._PUBLIC_MCP_DESCRIPTION.startswith("Use LiquidAIty when")
+    assert mcp_host._PUBLIC_MCP_DESCRIPTION == (
+        "Saved LiquidAIty Projects and Cards, source graphs, and Project-scoped trading evidence."
+    )
+    assert mcp_host._PUBLIC_MCP_INSTRUCTIONS.startswith("Use LiquidAIty when")
     assert "Use only tools advertised for this connection" in mcp_host._PUBLIC_MCP_INSTRUCTIONS
     assert "accepted operation is not completed work" in mcp_host._PUBLIC_MCP_INSTRUCTIONS
     assert mcp_host._PUBLIC_MCP_DESCRIPTION != mcp_host._PUBLIC_MCP_INSTRUCTIONS
@@ -74,6 +77,7 @@ def test_source_current_hash_covers_every_code_owned_catalog_owner():
     assert any(path.endswith("/python_models/general_tool_operations.py") for path in normalized)
     assert any(path.endswith("/python_models/graph_reference_contracts.py") for path in normalized)
     assert any(path.endswith("/python_models/market_sec_tool_operations.py") for path in normalized)
+    assert any(path.endswith("/python_models/project_context_operations.py") for path in normalized)
     assert any(path.endswith("/python_models/saved_card_contract.py") for path in normalized)
     assert any(path.endswith("/python_models/tool_catalog.py") for path in normalized)
     assert any(path.endswith("/python_models/tool_registry.py") for path in normalized)

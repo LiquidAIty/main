@@ -31,7 +31,7 @@ afterEach(cleanup);
 describe('Portfolio allocation display', () => {
   it('shows the saved target and leaves an unavailable observation blank', () => {
     render(<PortfolioAllocationPanel allocation={{ ...allocation, policySaved: true }} />);
-    const options = screen.getByRole('rowheader', { name: 'Options', exact: true }).closest('tr')!;
+    const options = screen.getByRole('rowheader', { name: /^Options$/ }).closest('tr')!;
     expect(within(options).getAllByRole('cell').map(cell => cell.textContent)).toEqual(['25%', '—']);
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.queryByRole('spinbutton')).toBeNull();

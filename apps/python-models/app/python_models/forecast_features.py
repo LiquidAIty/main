@@ -8,6 +8,20 @@ import pandas as pd
 from app.python_models.forecast_estimators import CLASSES as CLASS_TASKS
 
 
+def forecast_category(native, task):
+    size=CLASS_TASKS.get(task,3)
+    value=np.asarray(native['value'],dtype=float)
+    if native.get('scoreKind') in ('class','jev-choice'):
+        if value.ndim!=0 or not np.isfinite(value) or not 0<=float(value)<size or not float(value).is_integer():
+            raise ValueError('Invalid forecast category.')
+        return int(value)
+    if (value.shape!=(size,) or not np.isfinite(value).all() or (value<0).any() or (value>1).any()
+            or not math.isclose(float(value.sum()),1.,abs_tol=1e-6)):
+        raise ValueError('Invalid forecast probability distribution.')
+    winners=np.flatnonzero(value==value.max())
+    return int(winners[0]) if len(winners)==1 else None
+
+
 def make_example(dataset,symbol,tf,i,h):
     d=dataset[f'{symbol}/{tf}']; c=d['close']; r=np.diff(np.log(c[max(0,i-64):i+1]))
     if i<64 or not np.all(d['slot'][i-64:i+1]==np.arange(d['slot'][i]-64,d['slot'][i]+1)):

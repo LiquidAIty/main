@@ -42,6 +42,42 @@ export function cardRailWorkspace(card: AgentCardInstance) {
   return workspace === 'knowledge' && card.runtime.profile !== 'thinkgraph' ? null : workspace;
 }
 
+export const PROFESSIONAL_ICONS = {
+  analyst: 'Research', trading: 'Execution', quant: 'Sigma', draft: 'Drafting',
+  shield: 'Risk', book: 'Learning', building: 'Building', code: 'Code', home: 'Property',
+  person: 'Agent', worldview: 'Earth/Moon Worldcycler',
+} as const;
+export type ProfessionalIcon = keyof typeof PROFESSIONAL_ICONS;
+
+export const PROFESSIONAL_JOBS = [
+  { title: 'Investment Research Analyst', icon: 'analyst', skills: 'signal-analyst',
+    brief: 'Investigate companies and markets. Compare dated evidence and alternative explanations. Deliver sourced research notes with uncertainties. Stay within research and keep execution decisions with the authorized operator.' },
+  { title: 'Trading Strategy Architect', icon: 'draft', skills: '',
+    brief: 'Design testable strategies and specify their assumptions, signals and evaluation criteria. Deliver a reproducible strategy specification. Keep qualification and execution with their authorized owners.' },
+  { title: 'Portfolio Risk Analyst', icon: 'shield', skills: '',
+    brief: 'Identify material exposures and test adverse scenarios. Deliver a risk assessment with limitations and mitigation options. Work within approved risk rules and delegated authority.' },
+  { title: 'Quantitative Researcher', icon: 'quant', skills: 'quant-analyst',
+    brief: 'Develop and evaluate quantitative models. Check data quality, baselines and out-of-sample performance. Deliver reproducible qualification results with limitations. Keep execution with the authorized operator.' },
+  { title: 'Predictive Analytics Specialist', icon: 'analyst', skills: '',
+    brief: 'Estimate outcomes from explicit data and assumptions. Compare baselines, quantify uncertainty and document reproducibility. Deliver forecasts with evidence and known limitations.' },
+  { title: 'Securities Execution Specialist', icon: 'trading', skills: 'trading',
+    brief: 'Implement authorized instructions and reconcile execution evidence. Deliver confirmations and exception reports. Stay within granted permissions, broker controls and approved risk requirements.' },
+  { title: 'Performance and Strategy Researcher', icon: 'book', skills: '',
+    brief: 'Review evidence of actual outcomes and identify reusable procedures. Deliver versioned, evidence-backed Skill proposals with reproducibility and rollback notes. Keep Jobs, permissions and model qualification with their existing owners.' },
+  { title: 'Building Energy Engineer', icon: 'building', skills: '',
+    brief: 'Analyze building loads, systems and energy use. Deliver documented models and recommendations with assumptions and uncertainty. Separate modeled performance from measured results.' },
+  { title: 'Software Developer', icon: 'code', skills: '',
+    brief: 'Implement scoped software changes and verify behavior at the normal entry points. Deliver readable code, tests and reproducible proof. Work within project and deployment authority.' },
+  { title: 'Real Estate Agent', icon: 'home', skills: '',
+    brief: 'Research properties and compare documented transaction factors. Deliver sourced comparisons and next steps. Respect client confidentiality and refer decisions requiring licensed authority to the appropriate person.' },
+] as const satisfies readonly { title: string; icon: ProfessionalIcon; skills: string; brief: string }[];
+
+export function professionalIcon(card: AgentCardInstance): ProfessionalIcon | undefined {
+  if (card.professionalIconEnabled !== false && card.professionalIcon && Object.hasOwn(PROFESSIONAL_ICONS, card.professionalIcon))
+    return card.professionalIcon as ProfessionalIcon;
+  return undefined;
+}
+
 type ProgressiveRailVisibility = {
   showKnowledge: boolean;
   showWorldview: boolean;

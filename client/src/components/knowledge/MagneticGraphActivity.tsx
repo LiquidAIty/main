@@ -6,6 +6,8 @@
  */
 
 import { useEffect, useId, useRef } from 'react';
+import { ProfessionalGlyph } from '../../features/agentbuilder/core/AgentBuilderRail';
+import type { ProfessionalIcon } from '../../features/agentbuilder/rail/railVisibility';
 import type { MagneticTask } from '../../features/agentbuilder/tasks/MagneticTasksTab';
 
 export type KnowledgeGraphAgent = {
@@ -13,6 +15,7 @@ export type KnowledgeGraphAgent = {
   title: string;
   profile: string;
   hasTaskHistory: boolean;
+  icon?: ProfessionalIcon; color?: string; working?: boolean; outputting?: boolean;
 };
 
 export type KnowledgeGraphAgents = {
@@ -27,7 +30,7 @@ export type GraphActivityPoint = { x: number; y: number; scale?: number; radius?
   orbit?: (phase: number, radius: number) => { x: number; y: number } };
 export type GraphActivityPositions = (ids: readonly string[]) => ReadonlyMap<string, GraphActivityPoint>;
 export type GraphLayoutAnchor = { x: number; y: number; radius: number; collisionRadius?: number; curveRadius?: number };
-type Worker = { id: string; title: string; diameter: number; task: MagneticTask | undefined; home?: GraphLayoutAnchor; knowledgeHome?: boolean };
+type Worker = { id: string; title: string; diameter: number; task: MagneticTask | undefined; home?: GraphLayoutAnchor; knowledgeHome?: boolean; icon?: ProfessionalIcon; color?: string; working?: boolean; outputting?: boolean };
 export type GraphAgentWire = { from: string; to: string; kind: 'membership' | 'contribution'; contributionCount?: number };
 
 export function agentContributionStroke(count = 1): number {
@@ -59,19 +62,6 @@ export function agentContributionDiameter(thinks: number, knows: number, code: n
 const CORE_RADIUS = 44;
 export const MAGNETIC_HORIZON_RATIO = 0.46;
 export const MAGNETIC_HORIZON_COLOR = '#020308';
-export const MAGNETIC_STREAM_STARTS = [0, 2.05, 4.18] as const;
-export const MAGNETIC_STREAM_SWEEP = 3.9;
-export const MAGNETIC_STREAM_INNER_RADIUS = 0.52;
-export const MAGNETIC_STREAM_SPACING = 0.02;
-export const MAGNETIC_STREAM_RADIAL_SPAN = 0.36;
-const faceOnStreams = MAGNETIC_STREAM_STARTS.map((start, stream) =>
-  Array.from({ length: 37 }, (_, step) => {
-    const fraction = step / 36;
-    const angle = start + fraction * MAGNETIC_STREAM_SWEEP;
-    const radius = 100 * (MAGNETIC_STREAM_INNER_RADIUS + stream * MAGNETIC_STREAM_SPACING
-      + fraction * MAGNETIC_STREAM_RADIAL_SPAN);
-    return `${step ? 'L' : 'M'}${(Math.cos(angle) * radius).toFixed(1)},${(Math.sin(angle) * radius).toFixed(1)}`;
-  }).join(' '));
 const workerRadius = (diameter: number) => diameter * 0.3;
 
 export function magneticLayoutAnchors(coreId: string, workers: readonly (Pick<Worker, 'id' | 'diameter'> & { relevance?: number })[]) {
@@ -171,24 +161,25 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false, 
   const layer = useRef<HTMLDivElement>(null);
   const core = useRef<HTMLButtonElement>(null);
   const anchors = useRef(new Map<string, HTMLButtonElement>());
-  const avatars = useRef(new Map<string, HTMLButtonElement>());
   const lines = useRef(new Map<string, SVGPathElement>());
   const arrowId = useId();
-  const inputs = useRef({ magnetic, workers, wires, foregroundIds, getPositions });
-  inputs.current = { magnetic, workers, wires, foregroundIds, getPositions };
+  const inputs = useRef({ magnetic, workers, wires, selectedId, foregroundIds, getPositions });
+  inputs.current = { magnetic, workers, wires, selectedId, foregroundIds, getPositions };
 
   useEffect(() => {
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    const moving = new Map<string, { started: number; ended?: number; orbit?: GraphLayoutAnchor }>();
+    const angles = new Map<string, number>();
+    let previousFrame: number | undefined;
     let timer = 0;
     let frame = 0;
     const paint = (now: number) => {
       const host = layer.current;
       if (!host) return;
-      const { magnetic, workers, wires, foregroundIds, getPositions } = inputs.current;
+      const { magnetic, workers, wires, selectedId, foregroundIds, getPositions } = inputs.current;
       const width = host.clientWidth, height = host.clientHeight;
       const quiet = document.hidden || width === 0 || height === 0;
       const ids = new Set(wires.flatMap(wire => [wire.from, wire.to]));
+      for (const worker of workers) ids.add(worker.id);
       if (magnetic) ids.add(magnetic.id);
       const points = quiet ? new Map<string, GraphActivityPoint>() : new Map(getPositions([...ids]));
       const center = magnetic && points.get(magnetic.id);
@@ -206,6 +197,27 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false, 
       const scale = center?.scale;
       place(core.current, center, magnetic ? fade(magnetic.id) : 1, 2 * CORE_RADIUS * (scale ?? 1.6875));
       if (core.current) core.current.dataset.sceneCore = String(center?.sceneCore === true);
+      const dt = quiet || previousFrame === undefined ? 0 : now - previousFrame;
+      previousFrame = quiet ? undefined : now;
+      for (const id of angles.keys()) if (!ids.has(id)) angles.delete(id);
+      for (const worker of workers) {
+        let point = points.get(worker.id);
+        if (point && center && worker.home && !worker.knowledgeHome) {
+          const home = worker.home;
+          let angle = angles.get(worker.id) ?? Math.atan2(home.y, home.x);
+          if (!reduced?.matches && !worker.task && !worker.working && worker.id !== selectedId)
+            angle += 2 * Math.PI * dt / 60_000;
+          angles.set(worker.id, angle);
+          const radius = Math.hypot(home.x, home.y);
+          point = { ...point, ...(center.orbit?.(angle, radius) ?? {
+            x: center.x + Math.cos(angle) * radius * (scale ?? 1),
+            y: center.y + Math.sin(angle) * radius * (scale ?? 1),
+          }) };
+          points.set(worker.id, point);
+        }
+        const diameter = point?.scale === undefined ? worker.diameter : 2 * workerRadius(worker.diameter) * point.scale;
+        place(anchors.current.get(worker.id), point, fade(worker.id), diameter);
+      }
       for (const wire of wires) {
         const line = lines.current.get(JSON.stringify([wire.kind, wire.from, wire.to]));
         if (!line) continue;
@@ -239,48 +251,7 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false, 
           : 0.38 : 1;
         line.style.opacity = String(emphasis * Math.min(fade(wire.from), fade(wire.to)));
       }
-      for (const [index, worker] of workers.entries()) {
-        const avatar = avatars.current.get(worker.id);
-        let motion = moving.get(worker.id);
-        if (worker.task && (!motion || motion.ended !== undefined)) {
-          motion = { started: now, orbit: worker.home };
-          moving.set(worker.id, motion);
-        }
-        if (!worker.task && motion && motion.ended === undefined) motion.ended = now;
-        const home = points.get(worker.id);
-        const opacity = fade(worker.id);
-        const diameter = home?.scale === undefined ? worker.diameter : 2 * workerRadius(worker.diameter) * home.scale;
-        const returnProgress = motion?.ended !== undefined ? reduced?.matches ? 1 : Math.min(1, (now - motion.ended) / 850) : null;
-        place(anchors.current.get(worker.id), home, (motion ? 0.32 + 0.68 * (returnProgress ?? 0) : 1) * opacity, diameter);
-        if (!motion || !home || !center || (!visible(center) && !visible(home))) {
-          place(avatar);
-          if (motion?.ended !== undefined) moving.delete(worker.id);
-          continue;
-        }
-        if (returnProgress === 1) {
-          place(avatar);
-          moving.delete(worker.id);
-          continue;
-        }
-        const minimum = CORE_RADIUS + workerRadius(worker.diameter) + 10;
-        const radius = motion.orbit ? Math.max(minimum, Math.hypot(motion.orbit.x, motion.orbit.y) - 5) : minimum;
-        const startAngle = motion.orbit ? Math.atan2(motion.orbit.y, motion.orbit.x) : index * 2.39996;
-        const elapsed = (motion.ended ?? now) - motion.started;
-        const phase = startAngle + (reduced?.matches ? 0 : elapsed / (3800 * Math.sqrt(radius / 55)));
-        const orbit = center.orbit?.(phase, radius) ?? {
-          x: center.x + Math.cos(phase) * radius * (scale ?? 1),
-          y: center.y + Math.sin(phase) * radius * (scale ?? 1),
-        };
-        const approach = reduced?.matches ? 1 : Math.min(1, elapsed / 1200);
-        const returning = returnProgress ?? 0;
-        const weight = approach * approach * (3 - 2 * approach) * (1 - returning * returning * (3 - 2 * returning));
-        place(avatar, {
-          x: home.x + (orbit.x - home.x) * weight,
-          y: home.y + (orbit.y - home.y) * weight,
-        }, (1 - returning) * opacity, diameter);
-      }
-      for (const id of moving.keys()) if (!avatars.current.has(id)) moving.delete(id);
-      const animate = !quiet && !reduced?.matches && visible(center) && moving.size > 0;
+      const animate = !quiet && !reduced?.matches && workers.some(worker => !worker.knowledgeHome && !worker.task && !worker.working);
       timer = window.setTimeout(() => { frame = requestAnimationFrame(paint); }, animate ? 24 : quiet ? 500 : 65);
     };
     frame = requestAnimationFrame(paint);
@@ -314,45 +285,21 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false, 
             <stop offset=".54" stopColor="#7750dc" stopOpacity=".17" />
             <stop offset="1" stopColor="#7750dc" stopOpacity="0" />
           </radialGradient>
-          <linearGradient id={`${arrowId}-disk`} gradientUnits="userSpaceOnUse" x1="-98" x2="98" y1="35" y2="-35">
-            <stop stopColor="#7652d0" stopOpacity="0" />
-            <stop offset=".23" stopColor="#8965ea" stopOpacity=".72" />
-            <stop offset=".59" stopColor="#d8c2ff" />
-            <stop offset=".83" stopColor="#9471ec" stopOpacity=".72" />
-            <stop offset="1" stopColor="#7652d0" stopOpacity="0" />
-          </linearGradient>
-          <mask id={`${arrowId}-horizon`}>
-            <rect x="-100" y="-100" width="200" height="200" fill="white" />
-            <circle r={MAGNETIC_HORIZON_RATIO * 100} fill="black" />
-          </mask>
         </defs>
         <circle r="99" fill={`url(#${arrowId}-halo)`} />
         <circle r={MAGNETIC_HORIZON_RATIO * 100} fill={MAGNETIC_HORIZON_COLOR} stroke="#bba1ff" strokeOpacity=".3" />
-        <g className="magnetic-accretion" fill="none" mask={`url(#${arrowId}-horizon)`}
-          stroke={`url(#${arrowId}-disk)`} strokeLinecap="round">
-          <circle r="53" strokeWidth="13" opacity=".24" />
-          <circle r="54" strokeWidth="4" opacity=".54" />
-          {faceOnStreams.map((path, index) => <g key={path}>
-            <path d={path} strokeWidth={index === 0 ? 12 : 8} opacity=".22" />
-            <path d={path} strokeWidth={index === 0 ? 3.2 : 1.8} opacity={index === 0 ? '.84' : '.55'} />
-          </g>)}
-        </g>
       </svg>
       </button> : null}
     {workers.map(worker => <button type="button" hidden key={worker.id}
       ref={element => { if (element) anchors.current.set(worker.id, element); else anchors.current.delete(worker.id); }}
-      className="magnetic-graph-worker magnetic-graph-home" style={{ width: worker.diameter, height: worker.diameter }}
+      className="magnetic-graph-worker magnetic-graph-home" style={{ width: worker.diameter, height: worker.diameter, color: worker.color,
+        ...(worker.color && { background: "radial-gradient(circle, currentColor, transparent 68%)" }) }}
+      data-working={Boolean(worker.task || worker.working)} data-outputting={worker.outputting || undefined}
+      onDoubleClick={() => { if (worker.task) onWorker(worker.id, worker.task); }}
       data-home={worker.knowledgeHome ? 'knowledge' : 'magnetic'}
       aria-label={`Inspect ${worker.title}`} aria-pressed={selectedId === worker.id} onClick={() => onAgent(worker.id)}>
-      <span>{worker.title}</span>
+      {worker.icon && <ProfessionalGlyph icon={worker.icon} size={Math.max(12, worker.diameter / 2)} />}
+      <span className="graph-worker-title">{worker.title}</span>
     </button>)}
-    {workers.map(worker => <button type="button" hidden key={worker.id}
-      ref={element => { if (element) avatars.current.set(worker.id, element); else avatars.current.delete(worker.id); }}
-      className="magnetic-graph-worker" style={{ width: worker.diameter, height: worker.diameter }}
-      data-working={Boolean(worker.task)}
-      tabIndex={worker.task ? 0 : -1} aria-hidden={!worker.task || undefined}
-      title={worker.task ? `${worker.title} · ${worker.task.title}` : worker.title}
-      aria-label={`Open ${worker.title} task activity`}
-      onClick={() => { if (worker.task) onWorker(worker.id, worker.task); }} />)}
   </div>;
 }

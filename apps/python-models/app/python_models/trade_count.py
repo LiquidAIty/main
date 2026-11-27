@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Converts native forecast measurements for an exact trade and cutoff into auditable additive points.
+# Relationship: Calculates measured Trade Count evidence and separates the pinned forward directional votes from Size evidence.
 
 from datetime import datetime
 from hashlib import sha256
@@ -10,7 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.python_models.forecast_components import COMPONENTS
+from app.python_models.forecast_components import COMPONENTS, directional_family
 
 
 FORMULA_VERSION = 'trade-count.math.v1'
@@ -370,3 +370,179 @@ def calculate_trade_count(trade, configuration, forecasts, cutoff, previous=None
     return dict(tradeId=trade.tradeId, count=count, countChange=count-previous if count is not None and previous is not None else None,
                 cutoff=origin.isoformat(), timeframe=trade.timeframe, horizon=trade.horizon, configurationVersion=version,
                 contributors=contributors, unavailableModels=unavailable)
+
+
+def _forward_vote(row,use,levels,relative):
+    from statistics import stdev
+    from app.python_models.forecast_features import forecast_category
+
+    native=row['native']; value=native['value']; task=COMPONENTS[row['component']].task
+    if use in ('return','direction') and task!='direction':
+        closes=[bar['close'] for bar in row['history'][-65:]]
+        if len(closes)<65:
+            return None
+        band=max(.002,.25*max(stdev(log(b/a) for a,b in zip(closes,closes[1:])),1e-6)*sqrt(row['horizon']))
+        prediction=value[1] if task=='quantiles' else value
+        if not isfinite(prediction):
+            raise ValueError('Invalid terminal forecast.')
+        return int(prediction>band)-int(prediction< -band)
+    winner=forecast_category(native,task) if use in ('direction','barrier','continuation','reversal','breakout','relative') else None
+    if use=='direction':
+        return winner-1 if winner is not None else 0
+    if use=='barrier':
+        observed=native.get('levels') or []
+        if not levels or len(observed)!=2 or any(abs(x-y)>1e-8 for x,y in zip(sorted(observed),sorted(levels))):
+            return None
+        return {0:-1,1:1,2:0}.get(winner,0)
+    if use=='continuation':
+        trend=native.get('detail',{}).get('input',{}).get('trend')
+        if trend not in ('up','down'):
+            return None
+        sign=1 if trend=='up' else -1
+        return sign if winner==0 else -sign if winner==1 else 0
+    if use in ('reversal','breakout'):
+        history=row['history']
+        if len(history)<9:
+            return None
+        close,older=history[-1]['close'],history[-9]['close']
+        direction=int(close>older)-int(close<older)
+        if use=='reversal':
+            return -direction if winner==1 else 0
+        if len(history)<21:
+            return None
+        prior=history[-21:-1]
+        if not (direction>0 and close>max(x['high'] for x in prior)
+                or direction<0 and close<min(x['low'] for x in prior)):
+            return None
+        return direction if winner==1 else 0
+    if relative and use=='relative':
+        return winner-1 if winner is not None else 0
+    if relative and use=='excess':
+        return int(value>0)-int(value<0)
+    return None
+
+
+def _payoff_vote(row,use,objective,side):
+    native=row['native']; value=native['value']
+    levels=objective.get('levels')
+    if use in ('mfe','mae','quantiles') and isinstance(levels,list) and len(levels)==2:
+        origin=row['origin']['close']
+        lower,upper=sorted(levels)
+        moves=value if use=='quantiles' else [value]
+        if not moves or not all(isfinite(move) for move in moves):
+            raise ValueError('Invalid excursion or interval forecast.')
+        prices=[origin*exp(move) for move in moves]
+        vote=1 if min(prices)>=upper else -1 if max(prices)<=lower else 0
+        return vote if side in ('buy','long') else -vote
+    threshold=objective.get('minimumLogMovement')
+    preference=objective.get('movementPreference')
+    if type(threshold) in (int,float) and threshold>0 and preference in ('above','below'):
+        measurement=objective.get('movementMeasurement')
+        if use=='variance' and measurement=='horizon_volatility':
+            if not isfinite(value) or value<0:
+                raise ValueError('Invalid forecast variance.')
+            amount=sqrt(value*row['horizon'])
+        elif use=='range' and measurement=='log_range':
+            if not isfinite(value) or value<0:
+                raise ValueError('Invalid forecast range.')
+            amount=value
+        else:
+            return None
+        vote=int(amount>threshold)-int(amount<threshold)
+        return vote if preference=='above' else -vote
+    if use=='tail' and objective.get('downsideTail') in ('seek','avoid'):
+        from app.python_models.forecast_features import forecast_category
+
+        winner=forecast_category(native,'tail')
+        vote=0 if winner is None else 1 if winner==1 else -1
+        return vote if objective['downsideTail']=='seek' else -vote
+    deadline=objective.get('adaptiveCrossingDeadlineBars')
+    if use=='time_event' and type(deadline) is int and 1<=deadline<=row['horizon']:
+        if (len(value)!=row['horizon'] or any(not isfinite(p) or not 0<=p<=1 for p in value)
+                or any(a<b for a,b in zip(value,value[1:]))):
+            raise ValueError('Invalid forecast survival curve.')
+        median=next((index for index,probability in enumerate(value,1) if probability<=.5),row['horizon']+1)
+        return int(median<deadline)-int(median>deadline)
+    return None
+
+
+def qualified_trade_evidence(configurations, observations, side, *, reconstructed=False, levels=None, relative=False,
+                             payoff=None):
+    """Votes express support or opposition to this trade, with separate native risk measurements."""
+    expected_mode='reconstructed' if reconstructed else 'issued'
+    objective=payoff or {}
+    levels=levels or objective.get('levels')
+    relative=relative or objective.get('relativeObjective') is True
+    orientation=-1 if side in ('sell','short') else 1
+    observations={row['configurationId']:row for row in observations if row.get('evidenceMode')==expected_mode}
+    groups={}
+    for config in configurations:
+        if config.get('qualifiedUses'):
+            key=(config['timeframe'],config['horizon'])
+            groups.setdefault(key,[]).append((config,observations.get(config['configurationId'])))
+    evidence=[]
+    for (frame,horizon), pairs in groups.items():
+        cutoff=max((timestamp(row['cutoff']) for _,row in pairs if row),default=None)
+        result=dict(timeframe=frame,horizon=horizon,cutoff=cutoff.isoformat() if cutoff else None,
+                    count=None,votes=[],sizeEvidence=[],managementEvidence=[],unavailableModels=[])
+        families={}
+        seen=set()
+        passing=0
+        for config,row in pairs:
+            model=config['component']
+            uses=[item['use'] for item in config['qualifiedUses'] if item['status']=='PASS']
+            passing+=len(uses)
+            if (not row or row.get('status')!='complete' or timestamp(row['cutoff'])!=cutoff
+                    or any(row.get(key)!=config.get(key) for key in ('component','symbol','timeframe','horizon','marketData','modelRecipe'))):
+                result['unavailableModels'].append(model)
+                continue
+            entry=dict(component=model,configurationId=config['configurationId'],forecastId=row['forecastId'])
+            family=directional_family(COMPONENTS[model])
+            execution=(family,row.get('nativeExecutionId') or row['forecastId'])
+            for use in dict.fromkeys(uses):
+                value=row['native']['value']
+                try:
+                    raw_vote=_forward_vote(row,use,levels,relative)
+                    vote=orientation*raw_vote if raw_vote is not None else _payoff_vote(row,use,objective,side)
+                except (KeyError,ValueError,TypeError,IndexError,OverflowError):
+                    if model not in result['unavailableModels']:
+                        result['unavailableModels'].append(model)
+                    continue
+                if vote is not None and execution not in seen:
+                    families.setdefault(family,[]).append(dict(entry,use=use,vote=vote))
+                    seen.add(execution)
+                if use in ('variance','range','tail','quantiles','mfe','mae'):
+                    result['sizeEvidence'].append(dict(entry,use=use,value=value,units=_native_metadata(row)[0]))
+                elif use not in ('direction','return'):
+                    result['managementEvidence'].append(dict(entry,use=use,value=value))
+        for family, rows in families.items():
+            total=sum(row['vote'] for row in rows)
+            result['votes'].append(dict(rows[0],family=family,vote=int(total>0)-int(total<0),outputs=rows))
+        if result['votes']:
+            result['count']=sum(item['vote'] for item in result['votes'])
+        result.update(supporting=sum(item['vote']>0 for item in result['votes']),
+                      opposing=sum(item['vote']<0 for item in result['votes']),
+                      neutral=sum(item['vote']==0 for item in result['votes']),
+                      participating=len(result['votes']),passingUses=passing)
+        evidence.append(result)
+    return evidence
+
+
+def confidence_quantity(base, maximum, count, participating, side):
+    maximum=max(base,maximum)
+    supporting=count if count is not None else 0
+    fraction=max(0,min(1,supporting/participating)) if participating else 0
+    quantity=base+(max(0,supporting)*(maximum-base)//participating if participating else 0)
+    return dict(baseQuantity=base,maximumQuantity=maximum,count=count,participating=participating,
+                side=side,agreementFraction=fraction,quantity=min(maximum,quantity))
+
+
+def confidence_management(count, *, held, can_manage, strategy_allows_add):
+    if not held:
+        return None
+    if count is not None and can_manage:
+        if count<0:
+            return 'EXIT'
+        if count>0 and strategy_allows_add:
+            return 'PYRAMID'
+    return 'STAY'

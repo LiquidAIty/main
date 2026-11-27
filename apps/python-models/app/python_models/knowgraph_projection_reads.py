@@ -190,6 +190,8 @@ def _attach_entity_knows(
             authors.append(card_id)
         references = properties.setdefault("contributionRefs", [])
         reference = {"knowId": know_id, "cardId": card_id}
+        if isinstance(item.get("validatedAt"), str):
+            reference["validatedAt"] = item["validatedAt"]
         if reference not in references:
             references.append(reference)
 
@@ -280,14 +282,14 @@ def _projection_relationship(
 
 def read_knowgraph_projection(
     project_id: str,
-    limit: int,
+    limit: int | None,
 ) -> dict[str, list[dict[str, Any]]]:
-    """Project the bounded Graphiti graph used by the existing KnowGraph UI."""
+    """Project scoped Graphiti Entities and relationships, optionally bounded for callers."""
 
     canonical_project_id = str(project_id or "").strip()
     if not canonical_project_id:
         raise ValueError("projectId is required")
-    if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+    if limit is not None and (type(limit) is not int or not 1 <= limit <= 500):
         raise ValueError("knowgraph_projection_limit_invalid")
     project_scope_ids = graphiti_project_scope_ids(canonical_project_id)
     driver, database = knowgraph_driver()
@@ -307,8 +309,7 @@ def read_knowgraph_projection(
                        properties(n) AS node_props,
                        community_id
                 ORDER BY node_id
-                LIMIT $limit
-                """,
+                """ + (" LIMIT $limit" if limit is not None else ""),
                 projectScopeIds=project_scope_ids,
                 limit=limit,
             ))
@@ -335,6 +336,8 @@ def read_knowgraph_projection(
                      coalesce(toString(b.uuid), elementId(b)) AS to_id
                 WHERE from_id IN $nodeIds
                   AND to_id IN $nodeIds
+                  AND toString(a.group_id) IN $projectScopeIds
+                  AND toString(b.group_id) IN $projectScopeIds
                   AND toString(r.group_id) IN $projectScopeIds
                 RETURN DISTINCT
                        coalesce(toString(r.uuid), elementId(r)) AS rel_id,
@@ -347,11 +350,10 @@ def read_knowgraph_projection(
                        labels(b) AS to_labels,
                        properties(b) AS to_props
                 ORDER BY rel_id
-                LIMIT $relationshipLimit
-                """,
+                """ + (" LIMIT $relationshipLimit" if limit is not None else ""),
                 projectScopeIds=project_scope_ids,
                 nodeIds=entity_ids,
-                relationshipLimit=min(1_000, limit * 4),
+                relationshipLimit=min(1_000, limit * 4) if limit is not None else None,
             ))
             relationships = [
                 projected

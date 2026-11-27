@@ -38,12 +38,14 @@ export type MagneticTask = {
   assignee: string | null;
   status: TaskStatus;
   executing: boolean;
+  wasAdmitted?: boolean;
   activitySessionId: string | null;
   activityEvents: Array<{ id: string; label: string; timestamp: number }>;
   creatorId: string | null;
   dependencyIds: string[];
   instructions: string;
   result: string;
+  resultRetained?: boolean;
   error: string;
   attempts: TaskAttempt[];
 };
@@ -192,6 +194,11 @@ export function readKanbanTaskgraphStatus(
     const admission = latest && detail.events?.find(event => event.kind === 'owner_admitted' && event.run_id === latest.id);
     const activitySessionId = latest?.profile === task.assignee
       ? text((admission?.payload as Record<string, unknown> | undefined)?.session_id) || null : null;
+    const assignedRuns = new Set(runs.filter(run => run.profile === task.assignee).map(run => String(run.id)));
+    const wasAdmitted = (detail.events || []).some(event => {
+      const session = (event.payload as Record<string, unknown> | undefined)?.session_id;
+      return event.kind === 'owner_admitted' && assignedRuns.has(String(event.run_id)) && Boolean(text(session));
+    });
     const commentId = metadata?.report_comment_id || metadata?.handoff_comment_id;
     const report = typeof commentId === 'number'
       ? detail.comments?.find(comment => comment.id === commentId)?.body : null;
@@ -200,6 +207,7 @@ export function readKanbanTaskgraphStatus(
       title: text(task.title) || taskId,
       assignee: text(task.assignee) || null,
       status,
+      wasAdmitted,
       activitySessionId,
       activityEvents: (detail.events || []).flatMap(event => {
         const label = ACTIVITY_EVENTS.get(text(event.kind));
@@ -216,6 +224,7 @@ export function readKanbanTaskgraphStatus(
         : [],
       instructions: text(task.body),
       result: text(task.result) || text(report) || text(task.latest_summary) || text(latest?.summary),
+      resultRetained: Boolean(text(task.result) || text(report)),
       error: text(task.last_failure_error),
       attempts: runs.flatMap((run) => (
         typeof run.id === 'string' || typeof run.id === 'number'

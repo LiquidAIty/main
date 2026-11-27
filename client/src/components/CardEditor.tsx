@@ -1,5 +1,5 @@
 // Entity: Saved Cards
-// Relationship: Edits one saved Card's title, prompt and runtime options, including model, reasoning, delegation, skills, tools, orchestrator skill and optional Python source.
+// Relationship: Edits one saved Card's title, prompt and runtime options, including provider and model, reasoning, delegation, skills, tools, orchestrator skill and optional Python source.
 // Entity: Agent Builder
 // Relationship: Owns the human-facing Prompt, Runtime, Skills and Tools surfaces, including the embedded Script editor, inside the construction workspace.
 // Entity: IDD
@@ -20,6 +20,8 @@ import type {
   CardRuntime,
 } from '../types/agentgraph';
 import { CardScriptEditor } from '../features/agentbuilder/CardScriptEditor';
+import { PROFESSIONAL_ICONS, PROFESSIONAL_JOBS } from '../features/agentbuilder/rail/railVisibility';
+import personalityTemplates from '../../../apps/python-models/app/personality_templates.json';
 import { applicationFetch } from '../lib/applicationApi';
 import { buildBasicHermesCardSkill } from '../features/hermes/hermesCardSkill';
 import type { HermesRuntimeSnapshot } from '../features/hermes/hermesRuntimeClient';
@@ -209,6 +211,14 @@ export type CardEditorConfig = {
   runtime_options?: AgentCardRuntimeOptions | null;
   parent_graph_id?: string | null;
   role?: string | null;
+  personaEnabled?: boolean;
+  personaMode?: 'default' | 'custom';
+  personaTemplate?: string;
+  personaText?: string;
+  professionalJob?: string;
+  professionalIcon?: string;
+  professionalIconEnabled?: boolean;
+  stellarColorOverride?: string;
   output_contract?: unknown;
   provider?: 'openai' | 'openrouter' | 'local_openai_compatible' | '' | null;
   access_mode?: 'chatgpt-account' | 'openai-api' | 'openrouter-api' | '' | null;
@@ -227,6 +237,21 @@ function formatDuration(value: number | null): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+export function compileCardSoul(name: string, job: string | undefined, prompt: string, outputContract?: unknown, persona?: string): string {
+  const identity = name.trim().replace(/\s+/g, ' ');
+  const occupation = job?.trim().replace(/\s+/g, ' ');
+  const headings = [identity && `# Identity\nYour name is ${identity}.`,
+    occupation && `# Job\nYour professional occupation is ${occupation}.`].filter(Boolean);
+  const legacyOutput = typeof outputContract === 'string' ? outputContract.trim() : outputContract == null ? '' : JSON.stringify(outputContract, null, 2);
+  const integrity = '# Professional Integrity\nPerform meaningful work within your assigned Job. Produce genuine results. '
+    + 'Distinguish completed work from intended work. Report evidence, qualifications, sources, uncertainty, limitations, and failures honestly. '
+    + 'Preserve useful discoveries through the established memory architecture. Respect authorized tools and professional boundaries. '
+    + 'Work efficiently and accept completion, release, and cancellation. Your retained contributions and Skills remain available after active work ends.';
+  return [...headings, ...(prompt ? [prompt] : []),
+    ...(legacyOutput && !prompt.includes(legacyOutput) ? [`# Saved deliverable requirements\n${legacyOutput}`] : []),
+    ...(persona?.trim() ? [`# Working style\n${persona.trim()}`] : []), integrity].join('\n\n');
 }
 
 function formatTokens(value: number | null): string {
@@ -464,6 +489,15 @@ export function CardEditor({
   const [toolDictionaryBusy, setToolDictionaryBusy] = useState(true);
   const [toolOptionsError, setToolOptionsError] = useState(false);
   const [promptText, setPromptText] = useState('');
+  const [personaSelection, setPersonaSelection] = useState('none');
+  const [personaText, setPersonaText] = useState('');
+  const selectedType = personaSelection;
+  const selectedPersona = Object.hasOwn(personalityTemplates, selectedType)
+    ? personalityTemplates[selectedType as keyof typeof personalityTemplates] : undefined;
+  const [professionalJob, setProfessionalJob] = useState('');
+  const [professionalIconId, setProfessionalIconId] = useState('');
+  const [professionalIconEnabled, setProfessionalIconEnabled] = useState(false);
+  const [stellarColorOverride, setStellarColorOverride] = useState('');
   const [promptParts, setPromptParts] = useState<PromptFields & Record<string, string>>({
     role: '',
     goal: '',
@@ -580,16 +614,16 @@ export function CardEditor({
     }
     setReasoningEffort(localConfig.reasoning_effort || '');
     setPromptText(localConfig.prompt_template || '');
-    const parsedPrompt = parsePromptTemplate(localConfig.prompt_template || '');
-    const legacyOutputExpectations = typeof localConfig.output_contract === 'string'
-      ? localConfig.output_contract
-      : localConfig.output_contract == null
-        ? ''
-        : JSON.stringify(localConfig.output_contract, null, 2);
-    setPromptParts({
-      ...parsedPrompt,
-      outputExpectations: parsedPrompt.outputExpectations || legacyOutputExpectations,
-    });
+    const savedPersona = localConfig.personaTemplate;
+    setPersonaSelection(localConfig.personaEnabled === false ? 'none' : localConfig.personaMode === 'custom'
+      ? 'custom' : savedPersona && Object.hasOwn(personalityTemplates, savedPersona)
+        ? savedPersona : 'default');
+    setPersonaText(localConfig.personaText ?? '');
+    setProfessionalJob(localConfig.professionalJob ?? '');
+    setProfessionalIconId(localConfig.professionalIcon ?? '');
+    setProfessionalIconEnabled(localConfig.professionalIconEnabled ?? Boolean(localConfig.professionalIcon));
+    setStellarColorOverride(localConfig.stellarColorOverride ?? '');
+    setPromptParts(parsePromptTemplate(localConfig.prompt_template || ''));
     setPromptPartsTouched({});
     setToolsText(
       Array.isArray(localConfig.tools)
@@ -733,19 +767,7 @@ export function CardEditor({
 
   const buildCurrentLocalPayload = useCallback((): CardEditorConfig => {
     if (!localConfig) throw new Error('card_config_missing');
-    const originalPrompt = parsePromptTemplate(promptText);
-    const migrateLegacyOutput = Boolean(
-      localConfig.output_contract != null
-      && !originalPrompt.outputExpectations
-      && promptParts.outputExpectations,
-    );
-    const serializedPrompt = serializePromptFields(
-      promptParts,
-      promptText,
-      migrateLegacyOutput
-        ? { ...promptPartsTouched, outputExpectations: true }
-        : promptPartsTouched,
-    );
+    const serializedPrompt = serializePromptFields(promptParts, promptText, promptPartsTouched);
     assertUniqueCanonicalPromptSections(serializedPrompt);
     const magneticCoordinator = localConfig.runtime.kind === 'hermes' && localConfig.runtime.mode === 'magentic_one';
     const editedConfig: CardEditorConfig = {
@@ -755,6 +777,15 @@ export function CardEditor({
       model_key: modelKey || null,
       reasoning_effort: reasoningEffort || null,
       prompt_template: serializedPrompt,
+      personaEnabled: personaSelection !== 'none',
+      personaMode: personaSelection === 'custom' || (personaSelection === 'none' && localConfig.personaMode === 'custom')
+        ? 'custom' : 'default',
+      personaTemplate: Object.hasOwn(personalityTemplates, personaSelection) ? personaSelection : undefined,
+      personaText,
+      professionalJob: professionalJob.trim(),
+      professionalIcon: professionalIconId || undefined,
+      professionalIconEnabled,
+      stellarColorOverride: stellarColorOverride || undefined,
       tools: magneticCoordinator ? [] : parseListText(toolsText),
       skills: parseListText(skillsText),
       toolsets: magneticCoordinator ? ['card-tools'] : parseListText(toolsetsText),
@@ -793,7 +824,7 @@ export function CardEditor({
       // Card role is presentation metadata. Stable model instructions live only
       // in prompt_template, including the editable [ROLE] block.
       role: localConfig.role,
-      output_contract: undefined,
+      output_contract: localConfig.output_contract,
     };
   }, [
     localConfig,
@@ -814,6 +845,12 @@ export function CardEditor({
     promptParts,
     promptPartsTouched,
     promptText,
+    personaSelection,
+    personaText,
+    professionalJob,
+    professionalIconId,
+    professionalIconEnabled,
+    stellarColorOverride,
     toolsText,
     skillsText,
     toolsetsText,
@@ -825,6 +862,8 @@ export function CardEditor({
     if (!isLocalConfigMode || !localConfig || !onSaveLocalConfig) throw new Error('card_config_missing');
     const revision = cardDraftRevisionRef.current;
     const payload = buildCurrentLocalPayload();
+    const soul = compileCardSoul(cardNameDraft, payload.professionalJob, String(payload.prompt_template || ''), payload.output_contract,
+      personaSelection === 'custom' ? personaText : personaSelection === 'none' ? undefined : selectedPersona?.text);
     await Promise.resolve(onSaveLocalConfig(payload));
     if (payload.runtime.kind === 'hermes') {
       const profileDescription = hermesProfileDescription(
@@ -842,7 +881,7 @@ export function CardEditor({
       ).catch(() => createHermesProfile({
         profile: payload.runtime.profile,
         description: profileDescription,
-        soul: String(payload.prompt_template || ''),
+        soul,
         model: profileModel,
         provider: profileProvider,
       }));
@@ -892,7 +931,7 @@ export function CardEditor({
       else enabledToolsets.delete('card-tools');
       const state = await configureHermesProfile({
         profile: payload.runtime.profile,
-        soul: String(payload.prompt_template || ''),
+        soul,
         description: profileDescription,
         model: profileModel,
         provider: profileProvider,
@@ -924,6 +963,8 @@ export function CardEditor({
     hermesProfile,
     outboundWiredConnections,
     cardName,
+    cardNameDraft,
+    personaSelection, personaText, selectedPersona,
     projectId,
     deckId,
     cardId,
@@ -1052,8 +1093,8 @@ export function CardEditor({
   }, [draftRevision, saveOnCardLeave]);
 
   const availableModels = provider ? modelsByProvider[provider] || [] : [];
-  const subagentCatalogOptions = (modelsByProvider[subagentModel.provider] || [])
-    .map((model) => ({ provider: subagentModel.provider, ...model }));
+  const subagentCatalogOptions = Object.entries(modelsByProvider)
+    .flatMap(([modelProvider, models]) => models.map((model) => ({ provider: modelProvider, ...model })));
 
   const editorField = (name: string) => cardEditorFields.find((field) => field.name === name);
   const subagentTypeField = editorField('subagentType');
@@ -1164,10 +1205,9 @@ export function CardEditor({
         && (runtimeMode === 'main' || orchestratorEnabled);
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          {onWorkspaceEnabledChange && (
-            <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#E0DED5', fontSize: 12 }}
-              title={workspaceEnabled === undefined ? 'No workspace assigned' : 'Show this workspace when the Card is enabled and wired'}>
-              <input type="checkbox" checked={workspaceEnabled ?? false} disabled={workspaceEnabled === undefined}
+          {onWorkspaceEnabledChange && workspaceEnabled !== undefined && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#E0DED5', fontSize: 12 }}>
+              <input type="checkbox" checked={workspaceEnabled}
                 onChange={event => onWorkspaceEnabledChange(event.target.checked)} />
               Show workspace
             </label>
@@ -1250,6 +1290,7 @@ export function CardEditor({
                     const nextValue = event.target.value;
                     setCardNameDraft(nextValue);
                     onChangeCardName(nextValue);
+                    markDraftDirty();
                   }}
                   placeholder="Enter agent name"
                   style={{
@@ -1264,13 +1305,48 @@ export function CardEditor({
               </div>
             </div>
           ) : null}
+          <label style={{ display: 'grid', gap: 6, color: '#E0DED5', fontSize: 12 }}>
+            Job title
+            <input aria-label="Job title" value={professionalJob} maxLength={120} onChange={event => {
+              setProfessionalJob(event.target.value); markDraftDirty();
+            }} style={{ width: '100%', padding: 8, background: 'rgba(20,24,28,.52)', color: '#fff', border: '1px solid #3A3A3A', borderRadius: 8 }} />
+          </label>
+          <label>Job preset
+            <select aria-label="Job preset" value={PROFESSIONAL_JOBS.some(job => job.title === professionalJob) ? professionalJob : ''}
+              onChange={event => {
+                const preset = PROFESSIONAL_JOBS.find(job => job.title === event.target.value);
+                if (!preset) return;
+                setProfessionalJob(preset.title);
+                if (!(promptParts.role || localConfig?.role || '').trim()) {
+                  setPromptParts(current => ({ ...current, role: preset.brief }));
+                  setPromptPartsTouched(current => ({ ...current, role: true }));
+                }
+                markDraftDirty();
+              }}>
+              <option value="">Choose a preset</option>
+              {PROFESSIONAL_JOBS.map(job => <option key={job.title}>{job.title}</option>)}
+            </select>
+          </label>
+          <label><input type="checkbox" checked={professionalIconEnabled} onChange={event => {
+            setProfessionalIconEnabled(event.target.checked); markDraftDirty();
+          }} /> Use custom icon</label>
+          {professionalIconEnabled && <label>Custom icon
+            <select aria-label="Custom icon" value={professionalIconId} onChange={event => {
+              setProfessionalIconId(event.target.value); markDraftDirty();
+            }}>
+              <option value="">Choose an icon</option>
+              {Object.entries(PROFESSIONAL_ICONS).map(([id, label]) => <option key={id} value={id}>
+                {label}{PROFESSIONAL_JOBS.some(job => job.title === professionalJob && job.icon === id) ? ' (recommended)' : ''}
+              </option>)}
+            </select>
+          </label>}
           <div>
             <label style={{ display: 'block', marginBottom: 6, color: '#E0DED5', fontSize: 12 }}>
-              Role
+              Job
             </label>
             <textarea
-              aria-label="Role"
-              value={promptParts.role}
+              aria-label="Job"
+              value={promptPartsTouched.role ? promptParts.role : promptParts.role || localConfig?.role || ''}
               onChange={(event) => {
                 setPromptParts((current) => ({ ...current, role: event.target.value }));
                 setPromptPartsTouched((current) => ({ ...current, role: true }));
@@ -1291,6 +1367,39 @@ export function CardEditor({
             />
           </div>
 
+          <fieldset>
+            <legend>Persona</legend>
+            <select aria-label="Persona" value={personaSelection} onChange={event => {
+              setPersonaSelection(event.target.value); markDraftDirty();
+            }}>
+              <option value="default">Default</option>
+              {Object.keys(personalityTemplates).map(type => <option key={type} value={type}>{type}</option>)}
+              <option value="custom">Custom</option>
+              <option value="none">None</option>
+            </select>
+            {personaSelection === 'custom' && <label>Custom Persona <textarea value={personaText} maxLength={8000} rows={3}
+              onChange={event => { setPersonaText(event.target.value); markDraftDirty(); }} /></label>}
+            {selectedPersona && <details><summary>Read complete Persona</summary>
+              <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{selectedPersona.text}</div>
+            </details>}
+          </fieldset>
+          <fieldset>
+            <legend>Agent color</legend>
+            <label><input type="checkbox" checked={Boolean(stellarColorOverride)} onChange={event => {
+              setStellarColorOverride(event.target.checked ? '#9dbfff' : ''); markDraftDirty();
+            }} /> Override agent color</label>
+            {stellarColorOverride && <input type="color" aria-label="Agent color" value={stellarColorOverride}
+              onChange={event => { setStellarColorOverride(event.target.value); markDraftDirty(); }} />}
+          </fieldset>
+
+          <details>
+          <summary>Essential instructions and advanced contracts</summary>
+          <div style={{ display: 'grid', gap: 12, marginTop: 10 }}>
+          {localConfig?.output_contract != null && <section aria-label="Saved output contract">
+            <strong>Saved output contract</strong>
+            <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{typeof localConfig.output_contract === 'string'
+              ? localConfig.output_contract : JSON.stringify(localConfig.output_contract, null, 2)}</pre>
+          </section>}
           <div>
             <label style={{ display: 'block', marginBottom: 6, color: '#E0DED5', fontSize: 12 }}>
               Goal
@@ -1418,7 +1527,8 @@ export function CardEditor({
               />
             </label>
           ))}
-
+          </div>
+          </details>
         </div>
       );
     }
@@ -1513,6 +1623,42 @@ export function CardEditor({
             </div>
           ) : null}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <label style={{ display: 'grid', gap: 6, color: '#E0DED5', fontSize: 12 }}>
+                  Provider
+                  <select aria-label="Provider" disabled={!runtimeDictionaryReady} value={provider}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      if (next !== 'openai' && next !== 'openrouter') return;
+                      const nextModels = modelsByProvider[next] || [];
+                      const selected = nextModels.find((model) => model.key === modelKey) || nextModels[0];
+                      if (!selected) return;
+                      setProvider(next);
+                      setAccessMode(next === 'openrouter' ? 'openrouter-api'
+                        : accessMode === 'openai-api' ? 'openai-api' : 'chatgpt-account');
+                      setModel({ key: selected.key, providerModelId: selected.providerModelId });
+                      markDraftDirty();
+                    }}>
+                    {!provider ? <option value="">Select provider</option>
+                      : !modelsByProvider[provider] ? <option value={provider}>{provider} (unavailable — saved)</option> : null}
+                    {Object.keys(modelsByProvider).filter((value) => value === 'openai' || value === 'openrouter')
+                      .map((value) => <option key={value} value={value}>{value === 'openai' ? 'OpenAI' : 'OpenRouter'}</option>)}
+                  </select>
+                </label>
+                {provider === 'openai' ? <label style={{ display: 'grid', gap: 6, color: '#E0DED5', fontSize: 12 }}>
+                  Access mode
+                  <select aria-label="Access mode" value={accessMode || 'openai-api'} onChange={(event) => {
+                    const next = event.target.value;
+                    if (next !== 'chatgpt-account' && next !== 'openai-api') return;
+                    setAccessMode(next);
+                    markDraftDirty();
+                  }}>
+                    {accessMode && accessMode !== 'chatgpt-account' && accessMode !== 'openai-api' ? (
+                      <option value={accessMode}>{accessMode} (unavailable — saved)</option>
+                    ) : null}
+                    <option value="chatgpt-account">Codex subscription</option>
+                    <option value="openai-api">OpenAI API</option>
+                  </select>
+                </label> : null}
                 <div>
                   <label style={{ display: 'block', marginBottom: 6, color: '#E0DED5', fontSize: 12 }}>
                     Model
@@ -1811,6 +1957,9 @@ export function CardEditor({
                     setSubagentTouched(true);
                     setSubagentModel({
                       ...subagentModel,
+                      provider: selected.provider as SavedSubagentModel['provider'],
+                      accessMode: selected.provider === subagentModel.provider ? subagentModel.accessMode
+                        : selected.provider === 'openrouter' ? 'openrouter-api' : 'chatgpt-account',
                       modelKey: selected.key,
                       providerModelId: selected.providerModelId,
                     });

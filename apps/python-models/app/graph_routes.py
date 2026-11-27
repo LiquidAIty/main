@@ -14,7 +14,7 @@
 # Entity: CodeGraph
 # Relationship: This file exposes the fixed saved-Builder CodeGraph read route and forwards validation failures without raw provider access.
 # Entity: Jev Decisions
-# Relationship: This file exposes shared relationship-vocabulary operations and returns explicit unavailable decisions without a success-shaped fallback.
+# Relationship: Exposes relationship-vocabulary and transient visual attention reads with explicit unavailable results.
 
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException
 from typing import Any
@@ -252,6 +252,16 @@ async def thinkgraph_completed_turn_process(payload: dict[str, Any],
         raise HTTPException(status_code=502, detail=str(err)) from err
 
 
+@graph_read_router.post("/project/visual-attention")
+async def project_visual_attention(payload: dict[str, Any]):
+    from app.python_models.project_context_operations import read_visual_attention
+
+    project, query = payload.get("projectId"), payload.get("query")
+    if not isinstance(project, str) or not project or not isinstance(query, str) or not 0 < len(query.strip()) <= 800:
+        raise HTTPException(status_code=400, detail="visual_attention_query_invalid")
+    return await read_visual_attention(project, query.strip())
+
+
 @graph_read_router.post("/project/entity-map/read")
 async def project_entity_map_read(payload: dict[str, Any]):
     from app.python_models.project_entity_map import build_project_entity_map
@@ -341,8 +351,8 @@ def agentgraph_card_work(projectId: str, cardId: str | None = None, runId: str |
 
 
 @graph_read_router.get("/knowgraph/projection")
-def knowgraph_projection_read(projectId: str, limit: int = 200):
-    """Read the bounded Graphiti projection for one canonical Project."""
+def knowgraph_projection_read(projectId: str, limit: int = 200, complete: bool = False):
+    """Read the full scene or a bounded projection for one canonical Project."""
 
     from app.python_models.graph_read_contract import GraphReadError
     from app.python_models.knowgraph_projection_reads import (
@@ -350,7 +360,7 @@ def knowgraph_projection_read(projectId: str, limit: int = 200):
     )
 
     try:
-        return read_knowgraph_projection(projectId, limit)
+        return read_knowgraph_projection(projectId, None if complete else limit)
     except (GraphReadError, ValueError) as err:
         raise HTTPException(status_code=409, detail=str(err)) from err
 

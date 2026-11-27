@@ -109,7 +109,7 @@ def _proposal_terms(cursor, project, deck, row, reference_id, proposed_entry_pri
             plan, _ = _exact_plan(cursor, project, deck, link)
             reference = _review_for_plan(project, deck, link["portfolioCardId"], plan["draft"])
         if not reference or reference["symbol"] != proposal.underlying:
-            raise TradingBoundaryError("The option proposal needs matching signed legs and quotes.")
+            raise TradingBoundaryError("The option proposal needs matching saved contract legs and observed quotes.")
         if not any(leg["contract"] == proposal.instrument_identifier for leg in reference["legs"]):
             raise TradingBoundaryError("The proposal contract was absent from the saved option legs.")
     elif (proposal.asset_class != "equity" or proposal.underlying != proposal.instrument_identifier

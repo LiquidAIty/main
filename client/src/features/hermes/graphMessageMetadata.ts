@@ -6,10 +6,12 @@
 import type { HermesChatMessage } from './useHermesMainChat';
 
 export type GraphMessageMetadata = { id: string; time: number; evidenceIds: readonly string[] };
+export type VisualAttentionEntity = { authority: 'thinkgraph' | 'knowgraph'; nativeId: string; probability: number };
 export type GraphMessageTimeline = {
   sessionId: string;
   messages: GraphMessageMetadata[];
   pairs: { userHash: string; replyHash: string; messageId: string }[];
+  visualAttention?: readonly VisualAttentionEntity[];
 };
 
 async function hash(text: string): Promise<string> {

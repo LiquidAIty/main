@@ -10,6 +10,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { TradingState } from '../features/trading/tradingState';
+import { PaperExecutionOrder } from '../features/trading/PaperOpeningOrder';
 import TradingUI from './tradingui';
 import type { AgentCardInstance } from '../types/agentgraph';
 const trader: AgentCardInstance = { id: 'card_trading_workbench', title: 'Trader', templateId: 'trader', runtime: { kind: 'hermes', mode: 'delegate', profile: 'trading' }, position: { x: 0, y: 0 } };
@@ -22,7 +23,7 @@ const snapshot: TradingState = {
   timeframe: '5Min',
   jobs: [{
     jobId: 'job-one', symbol: 'RDW', assetClass: 'equity', state: 'monitoring',
-    action: 'WAIT', executionState: 'blocked_pending_separate_approval',
+    action: 'HOLD', executionState: 'blocked_pending_separate_approval',
     budgetCeilingUsd: 5_000, maxLossUsd: 100, realizedPnlUsd: null,
     plan: {
       allowedDirections: ['long'], expectedRiskReward: 2,
@@ -330,7 +331,7 @@ describe('Trading agent UI', () => {
     await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
     body = { ...body, researchDecisions: [{
       decisionId: 'research-one', jobId: null, kind: 'research', subject: 'RDW investment thesis',
-      producerCardId: trader.id, cardRevisionId: 'trader-revision', action: 'WAIT',
+      producerCardId: trader.id, cardRevisionId: 'trader-revision', action: 'HOLD',
       rationale: 'Wait for the next filing before considering a position.', confidence: .5,
       evidence: [{ backtestId: 'quant-receipt' }, { backtestId: 'missing-receipt' }],
       missingTerms: ['Current filing'], executionRequested: false, sourceExecution: execution,
@@ -368,5 +369,39 @@ describe('Trading agent UI', () => {
     selectInitialTimeframe();
     expect(visibleChart()).not.toBe(chart);
     expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it('reads retained forecast evidence and saves preferences without enabling an invalidated model', async () => {
+    const preferences: Record<string,unknown>[] = [];
+    let countMode='with_count';
+    let active=true;
+    const fetcher=vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      if(init?.method==='POST'){
+        const change=JSON.parse(String(init.body));
+        preferences.push(change);
+        if(change.countMode)countMode=change.countMode;
+        if(typeof change.enabled==='boolean')active=change.enabled;
+        return new Response('{}');
+      }
+      return new Response(JSON.stringify({lifecycleStatus:'FILLED',entry:null,closes:[],
+        adaptiveForecasts:{countMode,members:[
+          {configurationId:'qualified',component:'mlp.return',state:active?'PARTICIPATING':'DISABLED',qualified:true},
+          {configurationId:'invalidated',component:'ar.return',state:'INVALIDATED',qualified:true},
+        ],validations:[],countHistory:[]}}));
+    });
+    vi.stubGlobal('fetch',fetcher);
+    render(<PaperExecutionOrder scope={{projectId:'project',deckId:'deck',cardId:'trader'}}
+      executionId="paper-execution" liveForecastReview onDismiss={()=>{}}/>);
+    const mode=await screen.findByLabelText<HTMLSelectElement>('Paper management');
+    expect(mode.value).toBe('with_count');
+    expect(screen.getByLabelText<HTMLInputElement>('ar.return').disabled).toBe(true);
+    fireEvent.change(mode,{target:{value:'without_count'}});
+    await waitFor(()=>expect(mode.value).toBe('without_count'));
+    fireEvent.click(screen.getByLabelText('mlp.return'));
+    await waitFor(()=>expect(preferences).toMatchObject([
+      {executionId:'paper-execution',countMode:'without_count'},
+      {executionId:'paper-execution',configurationId:'qualified',enabled:false},
+    ]));
+    expect(fetcher.mock.calls.every(([url])=>!String(url).includes('forecastReview'))).toBe(true);
   });
 });

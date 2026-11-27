@@ -20,6 +20,7 @@ from typing import Any
 from uuid import uuid4
 
 from app.application_tool_error import ApplicationToolError
+from app.saved_card_operation_schema import PERSONA_FIELD_NAMES
 from app.saved_card_operation_validation import (
     _CAPABILITY_LIST_FIELDS,
     _SUBAGENT_TYPES,
@@ -40,8 +41,8 @@ _CARD_CREATE_KEYS = {
     "templateId", "projectId", "deckId", "expectedRevision", "title", "role",
     "prompt", "runtime", "model", "subagentType",
     "subagentModel", "tools", "skills", "toolsets", "mcpConnectionIds",
-    "reasoningEffort", "position",
-}
+    "reasoningEffort", "position", "professionalJob", "professionalIcon", "professionalIconEnabled", "stellarColorOverride",
+} | PERSONA_FIELD_NAMES
 _CARD_CREATE_RUNTIME_KEYS = {"kind", "mode", "profile"}
 _CARD_CREATE_MODEL_KEYS = {
     "provider", "modelKey", "accessMode", "providerModelId",
@@ -223,6 +224,8 @@ async def card_create(
             "kind": "agent",
             "title": title,
             "role": role,
+            **{field: args[field] for field in PERSONA_FIELD_NAMES if field in args},
+            **{field: args[field] for field in ("professionalJob", "professionalIcon", "professionalIconEnabled", "stellarColorOverride") if field in args},
             "prompt": prompt,
             "position": {
                 "x": float(position.get("x", 0)),
