@@ -121,21 +121,23 @@ def forecast_view(selection, events, observations):
         group=[dict(timeframe=None,horizon=None,cutoff=None,count=None,directionalCount=None,volatilityCount=None,
                     investmentCount=None,candles=[],votes=[],sizeEvidence=[],managementEvidence=[],
                     unavailableModels=[],intervalModels=[],supporting=0,opposing=0,neutral=0,participating=0)]
-    settings=count_threshold_settings(selection.get('countThresholdSettings'))
-    resolved_steps=[event['step'] for event in events if event.get('kind')=='count_action_resolved'
-                    and event.get('qualificationRunId')==qualification and event.get('countProjection')==COUNT_PROJECTION]
-    previous=next((event.get('thresholds') for event in reversed(events)
-                   if event.get('kind')=='count_action_resolved' and event.get('qualificationRunId')==qualification
-                   and event.get('countProjection')==COUNT_PROJECTION),selection.get('initialCountThresholds'))
+    settings=count_threshold_settings(selection.get('countThresholdSettings'),frogtrader=selection.get('strategy')=='frogtrader')
+    outcomes={'exit':[], 'pyramid':[]}
+    for event in events:
+        step=event.get('step') or {}
+        if (event.get('kind')=='count_action_resolved' and event.get('qualificationRunId')==qualification
+                and event.get('countProjection')==COUNT_PROJECTION and step.get('action') in outcomes
+                and all(key in step for key in ('episode','cutoff','resolvedAt','count','benefit'))):
+            outcomes[step['action']].append(step)
     for record in group:
         record['hasVotingEvidence']=bool(record['votes'])
         if selection.get('countManagement'):
             record['countManagement']=selection['countManagement']
         at=record.get('cutoff') or selection.get('qualificationCutoff')
         if at:
-            record['countThresholds']=action_thresholds(settings,resolved_steps,at,previous=previous)
+            record['countThresholds']=action_thresholds(settings,outcomes,at)
         else:
-            record['countThresholds']=action_thresholds(settings,(),datetime.now(timezone.utc).isoformat())
+            record['countThresholds']=action_thresholds(settings,{},datetime.now(timezone.utc).isoformat())
 
     votes={item['configurationId']:item for record in group for item in record['votes']}
     intervals={model for record in group for model in record['intervalModels']}

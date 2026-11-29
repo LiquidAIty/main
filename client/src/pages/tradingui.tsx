@@ -233,7 +233,6 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const forecastSurface = projectId && forecastCard ? <KronosForecastPanel key={`${projectId}:${deckId}:${forecastCard.id}`}
     projectId={projectId} deckId={deckId} cardId={forecastCard.id} setupCardId={cardId}
     backtestEnabled={workspace === 'quant' && forecastCard.runtimeOptions?.tools?.includes('trading.backtest') === true}
-    countEnabled={workspace === 'quant' && forecastCard.runtimeOptions?.tools?.includes('backtest_market_bars') === true}
     symbol={market.symbol} timeframe={market.timeframe}
     qualifiedForward={qualifiedForward} clearQualifiedForward={()=>setQualifiedForward(undefined)}
     marketPending={symbolDraft.trim().toUpperCase() !== market.symbol}

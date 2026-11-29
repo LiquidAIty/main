@@ -4,7 +4,7 @@
  * Use codebase-memory-mcp cli to search tags, trace structure both ways, check coverage, then read source.
  * Change the smallest existing path; remove what it replaces, never duplicate, and update tags when meaning changes.
  * Entity: Project Knowledge Graph
-* Relationship: Owns separate 2D knowledge and 3D collaboration scenes with shared Project identities, saved presentation and Inspector selection.
+ * Relationship: Owns separate 2D working-knowledge and 3D chronological-funnel scenes with shared Project identities, saved presentation and Inspector selection.
  * Entity: ThinkGraph
  * Relationship: This file renders exact Engraphis nodes, relationships, Think records, native mention references, Jev provenance, and confirmed removal actions.
  * Entity: KnowGraph
@@ -428,7 +428,7 @@ export function KnowledgeGraphProjectionSurface({
   graphModeRef.current = graphMode;
   const [depthScene, setDepthScene] = useState<GraphDepthScene | null>(null);
   const [rangeIds, setRangeIds] = useState<{ start: string | null; end: string | null }>({ start: null, end: null });
-  const capturedDepth = useRef<{ graph: EngraphisRenderer; scene: unknown; settings: unknown } | null>(null);
+  const capturedDepth = useRef<{ graph: EngraphisRenderer; scene: unknown; settings: unknown; depth: unknown } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [selectedAuthority, setSelectedAuthority] = useState<GraphAuthority | 'codegraph' | null>(null);
@@ -729,13 +729,13 @@ export function KnowledgeGraphProjectionSurface({
       new Set(Number.isFinite(rangeEnd) ? [] : contributionRecords.map(record => record.subjectId)));
   }, [authority, baseProjection, contributionRecords, expandedCodeFeatureId, foregroundIds, graphMode,
     rangeEnd, rangePresentation, visualAttention, workingEntityLimit]);
-  const buoyancy = useMemo(() => galaxyBuoyancy(galaxyAnchors ? displayProjection?.nodes || [] : [],
-    new Set(contributionWires.map(wire => wire.to)), Date.now()), [contributionWires, displayProjection, galaxyAnchors]);
+  const buoyancy = useMemo(() => galaxyBuoyancy(displayProjection?.nodes || [],
+    new Set(contributionWires.map(wire => wire.to)), Date.now()), [contributionWires, displayProjection]);
   const visibleBudget = Math.max(28, Math.min(112, Math.round((64 + 32 * Math.log2(paperViewport.zoom)) * graphSpace / 8) * 8));
   const overviewLabelDensity = Math.max(10, Math.min(Number(settings.labelDensity) || 40, Math.round(visibleBudget * 0.36)));
-  const depthPresentation = useMemo(() => galaxyAnchors && displayProjection
+  const depthPresentation = useMemo(() => displayProjection
     ? galaxyDepthPresentation(rangePresentation, buoyancy, foregroundIds)
-    : rangePresentation, [buoyancy, displayProjection, foregroundIds, galaxyAnchors, rangePresentation]);
+    : rangePresentation, [buoyancy, displayProjection, foregroundIds, rangePresentation]);
   const agentWires: GraphAgentWire[] = [...contributionWires.filter(wire => (rangePresentation.nodeOpacity.get(wire.to) ?? 1) > 0),
     ...membershipWires];
   const availableCodeNode = authority === 'codegraph'
@@ -1256,18 +1256,18 @@ export function KnowledgeGraphProjectionSurface({
     const graph = graphRef.current;
     if (!graph || paintedProjection.current?.mode !== '3d') return;
     const previous = capturedDepth.current;
-    if (previous?.graph === graph && previous.scene === rendererData.current && previous.settings === settings) return;
+    if (previous?.graph === graph && previous.scene === rendererData.current && previous.settings === settings
+      && previous.depth === depthPresentation.depth) return;
     const captured = graph.captureDepthScene();
     const nodes = captured.nodes.map(node => {
       const variants = activeJoinedPresentation?.nodeVariants.get(node.id);
       if (node.material_role || !variants?.length) return node;
       return { ...node, ...solarpunkMaterialFields(visualSourceKind(variants), false, false, solarpunkColors) };
     });
-    capturedDepth.current = { graph, scene: rendererData.current, settings };
-    if (galaxyAnchors) {
-      const { center, zoom } = graph.captureView();
-      setDepthScene({ ...captured, nodes, sharedPlane: true, surfaceCamera: { center, zoom } });
-    } else setDepthScene({ ...captured, nodes });
+    capturedDepth.current = { graph, scene: rendererData.current, settings, depth: depthPresentation.depth };
+    const { center, zoom } = graph.captureView();
+    setDepthScene({ ...captured, nodes, knowledgeDepth: depthPresentation.depth,
+      surfaceCamera: { center, zoom } });
   }
 
   useEffect(() => {
@@ -1280,7 +1280,8 @@ export function KnowledgeGraphProjectionSurface({
       });
     });
     return () => cancelAnimationFrame(frame);
-  }, [activeJoinedPresentation, authority, displayProjection, galaxyAnchors, graphMode, layout, settings, solarpunkColors, style]);
+  }, [activeJoinedPresentation, authority, depthPresentation, displayProjection, galaxyAnchors,
+    graphMode, layout, settings, solarpunkColors, style]);
 
 
   useEffect(() => {

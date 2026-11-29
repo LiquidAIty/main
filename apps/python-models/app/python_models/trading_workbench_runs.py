@@ -192,14 +192,13 @@ def begin_trade_qualification(project, deck, card, *, symbol, frame, end, opport
     horizon=POSITION_HORIZON
     started=perf_counter()
     fitness = {} if fitness is None else fitness
-    if not isinstance(fitness,dict) or set(fitness)-{'window','halfLife','latestShare'}:
+    if not isinstance(fitness,dict) or set(fitness)-{'window','halfLife'}:
         raise TradingBoundaryError('trade_fitness_parameters_invalid')
-    from app.python_models.frogtrader_agreement import FIT_HALF_LIFE, FIT_LATEST_SHARE, FIT_RESULTS
+    from app.python_models.frogtrader_agreement import FIT_HALF_LIFE, FIT_RESULTS
 
     plan=qualification_plan(opportunity,side,frame,payoff=payoff,symbol=symbol,
                             fit_window=fitness.get('window',FIT_RESULTS),
                             fit_half_life=fitness.get('halfLife',FIT_HALF_LIFE),
-                            latest_share=fitness.get('latestShare',FIT_LATEST_SHARE),
                             thresholds=thresholds,kronos=kronos,management=management,model_ids=model_ids)
     now=anchor.isoformat()
     count=max(640,601+horizon)
@@ -524,7 +523,7 @@ def refresh_execution_forecast(project, deck, card, execution_id, configuration_
         pinned,observations,selection.get('side','buy'),payoff=selection.get('forecastPayoff'))
     if quant_preview and selection.get('countThresholdSettings'):
         for item in evidence:
-            item['countThresholds']=action_thresholds(selection['countThresholdSettings'], (), item['cutoff'])
+            item['countThresholds']=action_thresholds(selection['countThresholdSettings'], {}, item['cutoff'])
             if selection.get('countManagement'):
                 item['countManagement']=selection['countManagement']
     result = {**result, 'persistence': {'status':persistence},'tradeSide':selection.get('side','buy'),

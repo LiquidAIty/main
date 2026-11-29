@@ -32,6 +32,7 @@ export type BotReplay = { endingValue: number; fills: BotFill[]; decisions: BotD
   orders?: BotOrder[]; metrics?: Record<string,unknown>; equity?: {datetime:string;portfolio_value:number}[] };
 export type Simulation = { cutoff: string; origin: ForecastBar; actual: ForecastBar[]; history: ForecastBar[]; capital: number;
   baseline: BotReplay; conditioned?: BotReplay; condition?: BotStrategy['forecast'];
+  executionPolicy?: {confidenceCount?: {matchedDecisionBars:number;requestedDecisionBars:number;reason?:string}};
   blockedDecisions?: {cutoff:string;session?:string;action:string;matchedBaseline?:boolean;forecasts:Record<string,EntryForecast>}[] };
 export type SimulationState = { status: 'queued'|'running'|'complete'|'unavailable'|'error'; data?: Simulation; message?: string };
 export const botLayers = {
@@ -57,12 +58,18 @@ const supertrendFields = [
   { key: 'trendLength', label: 'ATR length', value: 10, min: 2, max: 60, step: 1 },
   { key: 'trendMultiplier', label: 'ATR multiplier', value: 3, min: 0.1, max: 12, step: 0.1 },
 ];
+const frogFields = [
+  { key: 'donchianEntryLength', label: 'Breakout sessions', value: 20, min: 2, max: 120, step: 1 },
+  { key: 'donchianExitLength', label: 'Exit channel sessions', value: 10, min: 2, max: 120, step: 1 },
+  ...turtleFields.slice(0,3),
+];
+const frogProtectionFields = [...frogFields, turtleFields[4], ...supertrendFields];
 const driftFields = [
   { key: 'targetPercent', label: 'First ticker weight (%)', value: 50, min: 0.1, max: 99.9, step: 0.1 },
   { key: 'driftPercent', label: 'Rebalance drift (%)', value: 5, min: 0.1, max: 99.9, step: 0.1 },
 ];
 const strategyFields = (bot?: Bot) => bot?.id === 'channel_20_10' ? turtleFields
-  : bot?.id === 'frogtrader' ? turtleFields.slice(0,2)
+  : bot?.id === 'frogtrader' ? frogFields
   : bot?.id === 'supertrend_long' ? [...supertrendFields, ...turtleFields.slice(1)]
   : bot?.composable ? [...turtleFields, supertrendFields[1]]
   : bot?.id === 'drift_rebalancer' ? driftFields
@@ -70,20 +77,22 @@ const strategyFields = (bot?: Bot) => bot?.id === 'channel_20_10' ? turtleFields
 
 export function botRunParameters(bot: Bot | undefined, values: Record<string,string>, strategy: BotStrategy) {
   const read = (field: typeof commonFields[number]) => Number(values[field.key] ?? field.value);
-  const combined = bot?.id === 'frogtrader' && values.trendPyramids === 'true';
-  const settings = Object.fromEntries((combined?[...turtleFields,...supertrendFields]:strategyFields(bot))
+  const frog = bot?.id === 'frogtrader';
+  const channel = bot?.id === 'channel_20_10';
+  const paperLimits = (frog || channel) && values.paperLimits === 'true';
+  const combined = frog && paperLimits && values.trendPyramids === 'true';
+  const settings = Object.fromEntries((combined?frogProtectionFields:strategyFields(bot))
     .map(field => [field.key, read(field)]));
-  const channel = bot?.id === 'channel_20_10' || bot?.id === 'frogtrader';
-  const paperLimits = bot?.id === 'frogtrader' || (channel && values.paperLimits === 'true');
   if (channel) settings.system = Number(values.system ?? 1);
   const [capital, feeBps, slippage] = commonFields.map(read);
   return {
-    capital, feeBps, slippage, settings:{...settings,...(bot?.composable&&!paperLimits?{strategy}:{})},
+    capital, feeBps, slippage, settings:{...settings,...(bot?.composable&&!paperLimits?{strategy}:{}),
+      ...(frog?{frogPyramidMode:values.frogPyramidMode==='adaptive'?'adaptive':'raw',frogAtrStop:values.frogAtrStop==='true'}:{})},
     ...(paperLimits?{paperLimit:{
       quoteMaxAgeSeconds:Number(values.quoteMaxAgeSeconds ?? 90),
       capitalLimitPercent:Number(values.capitalLimitPercent ?? 3),
       baseAllocationPercent:Number(values.baseAllocationPercent ?? 2),
-      fastExit:combined || (values.fastExit === undefined ? bot?.id === 'frogtrader' : values.fastExit === 'true'),
+      fastExit:combined || values.fastExit === 'true',
       ...(combined ? {trendPyramids:true} : {}),
       ...(bot?.id === 'frogtrader' && values.paperSide === 'short' ? {side:'short'} : {}),
     }}:{}),
@@ -138,12 +147,14 @@ export function TradingBotPanel({ bots, bot, second, settings, disabled, timefra
   onCompare, onStrategy, onIndicator }: Props) {
   const [indicatorSearch,setIndicatorSearch]=useState('');
   const selected = bots.find(item => item.id === bot);
-  const channel = bot === 'channel_20_10' || bot === 'frogtrader';
-  const combined = bot === 'frogtrader' && settings.trendPyramids === 'true';
-  const paperLimits = bot === 'frogtrader' || (channel && settings.paperLimits === 'true');
+  const frog = bot === 'frogtrader';
+  const channel = bot === 'channel_20_10';
+  const paperLimits = (frog || channel) && settings.paperLimits === 'true';
+  const combined = frog && paperLimits && settings.trendPyramids === 'true';
   const editableRules = selected?.composable && !paperLimits;
   const forecastComponent = strategy.forecast?.kind==='direction_agrees' ? strategy.forecast.component : '';
   const result = run?.data;
+  const countEvidence = result?.executionPolicy?.confidenceCount;
   const paired = result?.conditioned;
   const replay = compare && paired ? paired : result?.baseline;
   const fills = replay?.fills || [];
@@ -170,24 +181,30 @@ export function TradingBotPanel({ bots, bot, second, settings, disabled, timefra
         <div className="wb-bot-fields">
           {channel && <label>Channels <select value={settings.system ?? '1'} disabled={disabled}
             onChange={e => onSetting('system', e.target.value)}>
-            <option value="1">{bot==='frogtrader'?'21 / 10':'20 / 10'}</option>
-            <option value="2">{bot==='frogtrader'?'56 / 20':'55 / 20'}</option>
+            <option value="1">20 / 10</option>
+            <option value="2">55 / 20</option>
           </select></label>}
-          {bot==='channel_20_10'&&<label><input type="checkbox" checked={paperLimits} disabled={disabled}
+          {(frog||channel)&&<label><input type="checkbox" checked={paperLimits} disabled={disabled}
             onChange={e=>onSetting('paperLimits',String(e.target.checked))}/> DAY limits</label>}
-          {bot==='frogtrader'&&<label><input type="checkbox" checked={combined} disabled={disabled}
-            onChange={e=>onSetting('trendPyramids',String(e.target.checked))}/> Supertrend and Turtle-style adds</label>}
-          {bot==='frogtrader'&&<label>Paper side <select value={settings.paperSide??'long'} disabled={disabled}
+          {frog&&<label><input type="checkbox" checked={settings.frogAtrStop==='true'} disabled={disabled}
+            onChange={e=>onSetting('frogAtrStop',String(e.target.checked))}/> ATR protective stop</label>}
+          {frog&&<label>Add authorization <select value={settings.frogPyramidMode??'raw'} disabled={disabled}
+            onChange={e=>onSetting('frogPyramidMode',e.target.value)}>
+            <option value="raw">Raw Confidence Count</option><option value="adaptive">Adaptive threshold</option>
+          </select></label>}
+          {frog&&paperLimits&&<label><input type="checkbox" checked={combined} disabled={disabled}
+            onChange={e=>onSetting('trendPyramids',String(e.target.checked))}/> Supertrend exit protection</label>}
+          {frog&&paperLimits&&<label>Paper side <select value={settings.paperSide??'long'} disabled={disabled}
             onChange={e=>onSetting('paperSide',e.target.value)}>
             <option value="long">Long</option><option value="short">Short</option>
           </select></label>}
-          {paperLimits&&<label>Exit rule <select value={combined?'true':settings.fastExit ?? String(bot==='frogtrader')} disabled={disabled||combined}
+          {paperLimits&&<label>{frog?'Extra five-session exit':'Exit rule'} <select value={combined?'true':settings.fastExit ?? 'false'} disabled={disabled||combined}
             onChange={e=>onSetting('fastExit',e.target.value)}>
-            <option value="false">{settings.paperSide==='short'?'Channel high':'Channel low'}</option>
+            <option value="false">{frog?'Off':settings.paperSide==='short'?'Channel high':'Channel low'}</option>
             <option value="true">{settings.paperSide==='short'?'Five-session ceiling':'Five-session floor'}</option>
           </select></label>}
-          {[...commonFields, ...(combined?[...turtleFields,...supertrendFields]:
-            paperLimits?turtleFields.slice(0,2):strategyFields(selected)), ...(paperLimits?[
+          {[...commonFields, ...(combined?frogProtectionFields:
+            paperLimits&&channel?turtleFields.slice(0,2):strategyFields(selected)), ...(paperLimits?[
             {key:'baseAllocationPercent',label:'Base allocation (%)',value:2,min:0.01,max:3,step:0.01},
             {key:'capitalLimitPercent',label:'Exposure cap (%)',value:3,min:0.01,max:3,step:0.01},
             {key:'quoteMaxAgeSeconds',label:'Quote age limit (seconds)',value:90,min:15,max:86400,step:1},
@@ -251,6 +268,7 @@ export function TradingBotPanel({ bots, bot, second, settings, disabled, timefra
           </div>}
           <strong>{((replay.endingValue / result.capital - 1) * 100).toFixed(2)}%</strong>
           {' · '}${(replay.endingValue-result.capital).toFixed(2)} P&amp;L · {fills.length} fills · {replay.computeSeconds}s
+          {countEvidence&&<p>{countEvidence.reason ?? `Count evidence matched ${countEvidence.matchedDecisionBars} of ${countEvidence.requestedDecisionBars} decisions.`}</p>}
           {readings.size>0&&<div className="wb-bot-overlays" role="group" aria-label="Indicator layers">
             {[...readings].map(([label,value])=><button type="button" key={label} aria-pressed={display.indicators?.[label]!==false}
               onClick={()=>onIndicator(label,display.indicators?.[label]===false)}>{label} {value.value.toPrecision(4)}</button>)}

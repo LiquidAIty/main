@@ -34,11 +34,14 @@ def test_native_add_uses_matching_candle_and_signed_adjustment():
 def test_paper_add_capacity_uses_original_base_and_pending_remainder():
     orders=[Record(qty='8',filled_qty='4',status='canceled',filled_avg_price='100',limit_price='100'),
             Record(qty='5',filled_qty='2',status='partially_filled',filled_avg_price='100',limit_price='100')]
-    from app.python_models.trade_count import COUNT_PROJECTION
+    from app.python_models.trade_count import COUNT_PROJECTION, action_thresholds, count_threshold_settings
 
     forecast=dict(directionalCount=2.9,investmentCount=3.9,referencePrice=100,countProjection=COUNT_PROJECTION)
     assert paper._forecast_add_quantity(forecast,orders,[])==0
     assert paper._forecast_add_quantity(dict(forecast,countProjection='retired-count'),orders,[],base_investment=500)==0
+    assert paper._forecast_add_quantity(forecast,orders,[],base_investment=500)==0
+    forecast['countThresholds']=action_thresholds(count_threshold_settings(frogtrader=True),{},'2026-11-24T21:00:00Z')
+    assert forecast['countThresholds']['exit']['status']=='unsupported'
     assert paper._forecast_add_quantity(forecast,orders,[],base_investment=500)==10
     assert paper._forecast_add_quantity(forecast,orders,[],execution_price=111,base_investment=500)==9
     assert paper._forecast_add_quantity(dict(forecast,directionalCount=-.5),orders,[],base_investment=500)==0
@@ -150,6 +153,8 @@ def test_opening_order_keeps_forecast_handoff_and_allocation_optional(monkeypatc
             assert retained["forecastHandoff"]["status"] == "unavailable"
     if frog:
         assert retained["strategy"]=="frogtrader" and "botContractId" not in retained
+        assert retained["baseInvestmentUsd"]==retained["quantity"]*retained["limitPrice"]
+        assert retained["countManagement"]==dict(entry=False,exit=True,pyramid=True)
 
 
 @pytest.mark.parametrize(("action", "strategy", "entry_side"), [
@@ -199,6 +204,14 @@ def test_paper_orders_keep_rsi_and_frog_management_independent(monkeypatch, acti
         result = paper.submit_portfolio_order("project", "deck", "trader", None, None, action, 2, "112",
             request, side="buy", observer=observer, execution_id="execution")
     elif action == "add":
+        if strategy=="frogtrader":
+            with pytest.raises(TradingBoundaryError, match="paper_add_exceeds_current_investment_count_target"):
+                paper.add_bot_execution("project", "deck", "trader", "execution", 2, "112",
+                    paper._bot_add_request("entry", 1, 0))
+            submit.assert_not_called()
+            decision.assert_not_called()
+            active_contract.assert_not_called()
+            return
         result = paper.add_bot_execution("project", "deck", "trader", "execution", 2, "112", paper._bot_add_request("entry", 1, 0))
     else:
         result = paper.manage_execution("project", "deck", "trader", "execution", 2, "112", paper._close_request("entry", 0))

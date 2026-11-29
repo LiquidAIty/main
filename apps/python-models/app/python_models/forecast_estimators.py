@@ -291,8 +291,16 @@ def analogue(c,training,q,h,*,lead_directions=False):
     X,x,y=design(c,donors,q,None)
     if c['method']=='matrixprofile':
         import stumpy
-        # MASS measures z-normalized distance for each complete donor pattern; labels are earlier than query pattern.
-        distances=np.array([float(stumpy.mass(np.asarray(q['features']['shape']),np.asarray(r['features']['shape']))[0]) for r in donors])
+        query = np.asarray(q['features']['shape'])
+        patterns = np.asarray([row['features']['shape'] for row in donors])
+        # Keep only windows starting at a donor boundary, excluding windows that cross patterns.
+        distances = stumpy.mass(query, patterns.ravel())[::query.size].copy()
+        order = np.argsort(distances, kind='stable')
+        before, after = order[:-1], order[1:]
+        # Recheck near ties with single-donor MASS so rounding cannot change the donor order.
+        near_tie = np.isclose(distances[before], distances[after], rtol=1e-8, atol=1e-7)
+        for index in np.unique(np.concatenate((before[near_tie], after[near_tie]))):
+            distances[index] = stumpy.mass(query, patterns[index])[0]
     else:
         from scipy.spatial.distance import cdist
         distances=cdist(x,X)[0]

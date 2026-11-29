@@ -2,9 +2,10 @@
 # Relationship: Projects saved Quant simulations and the attached study into the existing Backtests view.
 
 import json
-from math import isfinite
+from math import fsum, isclose, isfinite
 from os import environ
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from psycopg.rows import dict_row
 
@@ -39,6 +40,42 @@ def _read_report(root, name):
         return None
 
 
+def frog_study_counts(project, symbol, anchor, horizon, offset):
+    """Read preserved one-bar Counts only at matching historical decision bars."""
+    from app.python_models.trade_count import COUNT_PROJECTION, timestamp
+    from app.python_models.frogtrader_agreement import SCORING_VERSION
+
+    root, scope = _attached_study(project)
+    if (not root or not scope or symbol not in scope['symbols'] or scope['timeframe']!='1Day'
+            or scope.get('scoringVersion')!=SCORING_VERSION):
+        return None, {}, None
+    report = _read_report(root,f"{symbol}-{len(scope['scoredSessions'])}-session-results.json")
+    market = _read_report(root,f'market/{symbol}-daily.json')
+    if not report or not market or report.get('symbol')!=symbol:
+        return None, {}, None
+    zone = ZoneInfo('America/New_York')
+    if not market['rows'] or anchor.astimezone(zone).date()>timestamp(market['rows'][-1]['availableAfter']).astimezone(zone).date():
+        return None, {}, None
+    rows = [row for row in market['rows'] if timestamp(row['availableAfter'])<=anchor]
+    first = len(rows)-1-horizon*offset
+    if first<65:
+        return None, {}, None
+    counts = {timestamp(key):value for key,value in report.get('counts',{}).items()}
+    matched = {}
+    for row,target in zip(rows,rows[1:]):
+        cutoff = timestamp(row['availableAfter'])
+        record = counts.get(cutoff)
+        if (record and record.get('countProjection')==COUNT_PROJECTION and record.get('horizon')==1
+                and all(_number(record.get(key)) is not None for key in ('directionalCount','investmentCount'))
+                and record.get('referencePrice')==row['close']
+                and timestamp(record['target'])==timestamp(target['timestamp'])
+                and timestamp(record['availableAfter'])==timestamp(target['availableAfter'])):
+            matched[cutoff] = record
+    if not any(timestamp(row['availableAfter']) in matched for row in rows[first:first+horizon]):
+        return None, {}, None
+    return {'rows':rows,'feed':scope['feed']}, matched, scope.get('thresholds')
+
+
 def _number(value):
     return value if type(value) in (int,float) and isfinite(value) else None
 
@@ -70,6 +107,37 @@ def _count_history(arm):
     return history
 
 
+def _exit_evidence(arm, attribution, *, exit_only):
+    decisions = {row['orderId']:row for row in arm.get('sessionDecisions', ()) if row.get('orderId')}
+    fills, exit_orders, reentries = [], set(), set()
+    held = 0.0
+    awaiting_reentry = False
+    for fill in arm.get('allFills', ()):
+        order_id = fill.get('orderId')
+        decision = decisions.get(order_id, {})
+        held += fill['quantity'] * (1 if fill['side'] in ('buy', 'buy_to_cover') else -1)
+        if decision.get('exitReason') == 'count_requested_early_exit':
+            threshold = (decision.get('countThresholds') or {}).get('exit') or {}
+            fill = {**fill, 'countExit': {'count': (decision.get('countExit') or {}).get('directionalCount'),
+                    'threshold': threshold.get('value'), 'status': threshold.get('status')}}
+            exit_orders.add(order_id)
+            if isclose(held, 0, abs_tol=1e-9):
+                awaiting_reentry = True
+        elif awaiting_reentry and decision.get('action') in ('ENTER', 'SHORT'):
+            reentries.add(order_id)
+            awaiting_reentry = False
+        fills.append(fill)
+    matched = attribution.get('matchedExitTiming', ())
+    fees = [_number(fill.get('tradeCost')) for fill in fills if fill.get('orderId') in reentries]
+    drawdown_change = _number(attribution.get('maxDrawdown'))
+    return dict(fills=fills, exitBenefit=attribution.get('endingEquity') if exit_only else None,
+                drawdownImprovement=-drawdown_change if drawdown_change is not None else None,
+                improvedExits=sum(row['case']=='avoided_loss' for row in matched),
+                worsenedExits=sum(row['case']=='premature_exit' for row in matched),
+                unmatchedExits=len(exit_orders)-len(matched), reentryCount=len(reentries),
+                reentryFees=fsum(fees) if None not in fees else None)
+
+
 def _study_view(root, scope):
     rows = []
     days = scope['scoredSessions']
@@ -80,7 +148,12 @@ def _study_view(root, scope):
         bots = report['bots'] if report and report.get('symbol')==symbol and report.get('scoredSessions')==len(days) else {}
         for bot in scope['botRoster']:
             arms = bots.get(f'{bot}/long',{})
-            for key, mode in MODES.items():
+            modes = {**MODES, 'fixed_exit':'Count exits · fixed −1'} if 'fixed_exit' in arms else MODES
+            if 'entry_adds' in arms or 'entry_adds' in scope.get('modes',()):
+                modes = {**modes, 'entry_adds':'Entry and pyramiding'}
+            if 'fixed_complete' in arms or 'fixed_complete' in scope.get('modes',()):
+                modes = {**modes, 'fixed_complete':'Full Count · fixed −1 exits'}
+            for key, mode in modes.items():
                 record = dict(id=f'{symbol}/{bot}/{key}',instrument=symbol,bot=bot,mode=mode,status='pending')
                 if arm := arms.get(key):
                     if arm.get('status') in ('running','pending','failed','error'):
@@ -88,11 +161,14 @@ def _study_view(root, scope):
                         rows.append(record)
                         continue
                     attribution = arm.get('differenceFromBase') or {}
+                    fills = dict(fills=arm.get('allFills', []))
+                    if key in ('exits','complete','fixed_exit','fixed_complete'):
+                        fills = _exit_evidence(arm, attribution, exit_only=key in ('exits','fixed_exit'))
                     record.update(status='completed',pnl=arm['endingEquity']-arm['startingEquity'],
                         returnRate=arm.get('netReturnOnStartingEquity'),drawdown=arm.get('maxDrawdown'),
                         costs=arm.get('costsPaid'),exposure=arm.get('peakExposure'),
                         details=dict(equity=_equity(arm.get('equitySeries',()),arm['startingEquity']),
-                                     fills=arm.get('allFills',[]),countHistory=_count_history(arm),
+                                     **fills,countHistory=_count_history(arm),
                                      realized=arm.get('realizedNet'),open=arm.get('unrealizedMark'),
                                      entryImpact=attribution.get('matchedEntrySizingPnl'),
                                      lossAvoided=attribution.get('lossAvoided'),missedGain=attribution.get('prematureExitCost'),

@@ -13,7 +13,6 @@ SCORING_VERSION = 'position-count.resolved-answer.v2'
 POSITION_HORIZON = 1
 FIT_RESULTS = 30
 FIT_HALF_LIFE = 15
-FIT_LATEST_SHARE = 1/3
 
 
 def sign(value):
@@ -101,9 +100,7 @@ def fit_criterion_valid(criterion):
             and type(criterion.get('horizon')) is int and criterion['horizon'] == POSITION_HORIZON
             and isinstance(criterion.get('frame'), str) and bool(criterion['frame'])
             and fit_parameters_valid(criterion.get('fitWindow', FIT_RESULTS),
-                                     criterion.get('fitHalfLife', FIT_HALF_LIFE))
-            and type(criterion.get('latestShare',FIT_LATEST_SHARE)) in (int,float)
-            and 0 <= criterion.get('latestShare',FIT_LATEST_SHARE) <= 1)
+                                     criterion.get('fitHalfLife', FIT_HALF_LIFE)))
 
 
 def kronos_count_path(row, expected):
@@ -126,7 +123,7 @@ def kronos_count_path(row, expected):
 
 def measured_fit(initial, receipts, criterion, *, as_of=None, lead=1):
     """Count the last 30 resolved answers within the pinned evaluation and forecast lead."""
-    empty = dict(fitFactor=None, correct=0, incorrect=0, resolved=0, correctWeight=0.0, incorrectWeight=0.0, latestCorrectness=None, previousFitness=None, evidenceIds=[])
+    empty = dict(fitFactor=None, correct=0, incorrect=0, resolved=0, correctWeight=0.0, incorrectWeight=0.0, evidenceIds=[])
     if not fit_criterion_valid(criterion) or not as_of:
         return empty
     at = _timestamp(as_of)
@@ -153,18 +150,13 @@ def measured_fit(initial, receipts, criterion, *, as_of=None, lead=1):
     window = criterion.get('fitWindow', FIT_RESULTS)
     half_life = criterion.get('fitHalfLife', FIT_HALF_LIFE)
     evidence = [samples[target][1] for target in sorted(samples)[-window:]]
-    if not evidence:
-        return empty
-    prior = evidence[:-1]
-    latest = int(evidence[-1]['correct'])
-    weights = [2**(-age/half_life) for age in range(len(prior)-1,-1,-1)]
-    prior_total = fsum(weights)
-    prior_hit = fsum(weight for weight, result in zip(weights,prior,strict=True) if result['correct'])
-    previous_fit = prior_hit/prior_total if prior else None
-    alpha = criterion.get('latestShare',FIT_LATEST_SHARE)
-    correct_weight = latest*alpha + (previous_fit*(1-alpha) if prior else 0.0)
-    incorrect_weight = (1-latest)*alpha + ((1-previous_fit)*(1-alpha) if prior else 0.0)
+    if len(evidence)<2:
+        correct = sum(result['correct'] for result in evidence)
+        return dict(empty,correct=correct,incorrect=len(evidence)-correct,resolved=len(evidence),evidenceIds=evidence)
+    weights = [2**(-age/half_life) for age in range(len(evidence)-1,-1,-1)]
+    total = fsum(weights)
+    correct_weight = fsum(weight for weight,result in zip(weights,evidence,strict=True) if result['correct']) / total
+    incorrect_weight = fsum(weight for weight,result in zip(weights,evidence,strict=True) if not result['correct']) / total
     correct = sum(result['correct'] for result in evidence)
     return dict(fitFactor=correct_weight, correct=correct, incorrect=len(evidence)-correct,
-                resolved=len(evidence),correctWeight=correct_weight,incorrectWeight=incorrect_weight,
-                latestCorrectness=latest,previousFitness=previous_fit,evidenceIds=evidence)
+                resolved=len(evidence),correctWeight=correct_weight,incorrectWeight=incorrect_weight,evidenceIds=evidence)

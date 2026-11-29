@@ -449,8 +449,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
         "opportunity": {"type": "string", "minLength": 1, "maxLength": 120},
         "side": {"type": "string", "enum": ["long","short"]},
         "fitness":{"type":"object","additionalProperties":False,"properties":{
-            "window":{"type":"integer","minimum":1},"halfLife":{"type":"number","exclusiveMinimum":0},
-            "latestShare":{"type":"number","minimum":0,"maximum":1}}},
+            "window":{"type":"integer","minimum":1},"halfLife":{"type":"number","exclusiveMinimum":0}}},
         "thresholds":{"type":"object","additionalProperties":False,
                       "properties":{"exit":threshold_settings,"pyramid":threshold_settings}},
         "kronos":{"type":"object","additionalProperties":False,"properties":{

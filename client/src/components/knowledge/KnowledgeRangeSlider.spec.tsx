@@ -53,18 +53,26 @@ it('gives one combined tick to a message linked exactly to both kinds of evidenc
   expect(container.querySelector<HTMLElement>('.knowledge-range-band')?.style.top).toBe('50%');
 });
 
-it('uses recent evidence as a secondary buoyancy signal without pulling important older knowledge below the surface', () => {
+it('uses the latest genuine signal for chronological depth without letting importance override age', () => {
   const day = 86_400_000;
   const ancient = late - 90 * day;
-  const node = { id: 'entity', label: 'Entity', properties: { supportingRecords: [
+  const old = { id: 'old', label: 'Old', visual_jev_weight: 0.99, properties: { supportingRecords: [
     { id: 'old', authority: 'thinkgraph', acquiredAt: ancient },
   ] } };
-  const z = (entity: typeof node & { visual_jev_weight?: number; lastMentionedAt?: string }) =>
-    galaxyBuoyancy([entity], new Set(), late).get(node.id)!.z;
-  expect(z(node)).toBeLessThan(-70);
-  expect(z({ ...node, visual_jev_weight: 0.9 })).toBe(0);
-  expect(z({ ...node, lastMentionedAt: new Date(late).toISOString() })).toBeGreaterThan(z(node));
-  expect(z({ ...node, lastMentionedAt: new Date(late).toISOString() })).toBeLessThan(0);
+  const current = { id: 'current', label: 'Current', properties: { supportingRecords: [
+    { id: 'new', authority: 'knowgraph', acquiredAt: late },
+  ] } };
+  const depth = galaxyBuoyancy([old, current], new Set(), late);
+  expect(depth.get(old.id)?.z).toBeLessThan(-70);
+  expect(depth.get(current.id)?.z).toBe(0);
+  const refreshed = galaxyBuoyancy([{ ...old, updatedAt: new Date(late).toISOString() }, current], new Set(), late);
+  expect(refreshed.get(old.id)?.z).toBe(0);
+  const ingested = galaxyBuoyancy([{ ...old, ingestedAt: new Date(late).toISOString() }, current], new Set(), late);
+  expect(ingested.get(old.id)?.z).toBe(0);
+  const mentioned = galaxyBuoyancy([{ ...old, lastMentionedAt: new Date(late).toISOString() }, current], new Set(), late);
+  expect(mentioned.get(old.id)?.z).toBe(0);
+  const future = galaxyBuoyancy([{ ...old, updatedAt: new Date(late + day).toISOString() }, current], new Set(), late);
+  expect(future.get(old.id)?.z).toBe(0);
 });
 
 it('preserves every eligible Entity and relationship at any depth and keeps the historical cutoff', () => {
@@ -79,16 +87,17 @@ it('preserves every eligible Entity and relationship at any depth and keeps the 
   expect(result.depth?.get('2')).toBe(-96);
 });
 
-it('keeps surface knowledge fully visible in 3D and attenuates submerged knowledge', () => {
-  const nodes = [{ id: 'a', label: 'A', visual_jev_weight: 0.8 }, { id: 'b', label: 'B', visual_jev_weight: 0.5 }, { id: 'c', label: 'C' }];
+it('keeps every historical depth readable without promoting old important knowledge to the top', () => {
+  const nodes = [{ id: 'a', label: 'A', visual_jev_weight: 0.8, updatedAt: new Date(early).toISOString() },
+    { id: 'b', label: 'B', updatedAt: new Date(late).toISOString() }, { id: 'c', label: 'C' }];
   const range = { nodeOpacity: new Map([['a', 1], ['b', 1], ['c', 1]]), linkOpacity: new Map() };
   const result = galaxyDepthPresentation(range, galaxyBuoyancy(nodes, new Set(), late), null);
-  expect(result.depth?.get('a')).toBe(0);
+  expect(result.depth?.get('a')).toBeLessThan(0);
   expect(result.nodeOpacity.get('a')).toBe(1);
   expect(result.depth?.get('b')).toBe(0);
   expect(result.nodeOpacity.get('b')).toBe(1);
   expect(result.depth?.get('c')).toBe(-96);
-  expect(galaxyDepthOpacity(result.depth!.get('c')!)).toBeCloseTo(0.16);
+  expect(galaxyDepthOpacity(result.depth!.get('c')!)).toBeCloseTo(0.58);
   expect(galaxyDepthOpacity(-20)).toBeGreaterThan(galaxyDepthOpacity(-80));
 });
 

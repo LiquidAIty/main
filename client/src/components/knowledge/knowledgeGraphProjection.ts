@@ -108,6 +108,7 @@ export type GraphProjectionEdge = {
   id: string;
   source: string;
   target: string;
+  directed?: boolean;
   predicate: string;
   relation?: string;
   label?: string;

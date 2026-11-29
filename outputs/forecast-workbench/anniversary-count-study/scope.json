@@ -190,7 +190,10 @@
     "entry",
     "exits",
     "adds",
-    "complete"
+    "complete",
+    "entry_adds",
+    "fixed_exit",
+    "fixed_complete"
   ],
   "feeBps": 5,
   "slippagePerShare": 0,
@@ -270,7 +273,7 @@
     "status": "unresolved",
     "conflictObservationIncluded": false
   },
-  "supersedesHistoricalWindow": "October 6, 2025–February 27, 2026, retained for audit",
+  "supersedesHistoricalWindow": "October 6, 2025\u2013February 27, 2026, retained for audit",
   "botSelection": "Ten existing bots. Turtle baseline and Count variants. The owner deferred the FrogTrader prototype.",
   "availability": "NYSE regular-session closure; source bars filtered to regular session before daily aggregation.",
   "feed": "sip",
@@ -317,7 +320,6 @@
     "hmm.direction",
     "gaussiannb.direction",
     "analogue.direction",
-    "matrixprofile.reversal",
     "jev.direction_sequence",
     "llm.direction_sequence"
   ],
@@ -330,7 +332,6 @@
       "horizon": 1,
       "fitWindow": 30,
       "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333,
       "countPathHorizon": 7,
       "countPathDecay": 0.5
     },
@@ -341,8 +342,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "chronos2.sequence": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -351,8 +351,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "timesfm.sequence": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -361,8 +360,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "patchtst.return": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -371,8 +369,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "nbeats.return": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -381,8 +378,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "nhits.return": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -391,8 +387,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "dlinear.return": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -401,8 +396,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "nlinear.return": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -411,8 +405,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "tcn.quantiles": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -421,8 +414,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "catboost.reversal": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -431,8 +423,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "randomforest.reversal": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -441,8 +432,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "extratrees.reversal": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -451,8 +441,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "mlp.direction": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -461,8 +450,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "logistic.reversal": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -471,8 +459,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "quantile.quantiles": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -481,8 +468,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "arima.return": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -491,8 +477,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "ets.return": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -501,8 +486,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "locallevel.return": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -511,8 +495,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "localtrend.return": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -521,8 +504,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "hmm.direction": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -531,8 +513,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "gaussiannb.direction": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -541,8 +522,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "analogue.direction": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -551,18 +531,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
-    },
-    "matrixprofile.reversal": {
-      "scoringVersion": "position-count.resolved-answer.v2",
-      "symbol": "SPY",
-      "component": "matrixprofile.reversal",
-      "frame": "1Day",
-      "horizon": 1,
-      "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "jev.direction_sequence": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -571,8 +540,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     },
     "llm.direction_sequence": {
       "scoringVersion": "position-count.resolved-answer.v2",
@@ -581,8 +549,7 @@
       "frame": "1Day",
       "horizon": 1,
       "fitWindow": 30,
-      "fitHalfLife": 15,
-      "latestShare": 0.3333333333333333
+      "fitHalfLife": 15
     }
   },
   "thresholds": {
@@ -606,5 +573,208 @@
     "JNJ",
     "RDW"
   ],
-  "forecastInputs": "Latest 640 available regular-session daily bars, followed by each pinned model's own history and training settings."
+  "forecastInputs": "Latest 640 available regular-session daily bars, followed by each pinned model's own history and training settings.",
+  "modelExclusions": [
+    {
+      "component": "matrixprofile.reversal",
+      "reason": "Owner disabled Matrix Profile for this replay. Existing forecast records retained."
+    }
+  ],
+  "forecastOrigins": {
+    "SPY": [
+      "2025-11-28",
+      "2025-12-01",
+      "2025-12-02",
+      "2025-12-03",
+      "2025-12-04",
+      "2025-12-05",
+      "2025-12-08",
+      "2025-12-09",
+      "2025-12-10",
+      "2025-12-11",
+      "2025-12-12",
+      "2025-12-15",
+      "2025-12-16",
+      "2025-12-17",
+      "2025-12-18",
+      "2025-12-19",
+      "2025-12-22",
+      "2025-12-23",
+      "2025-12-24",
+      "2025-12-26",
+      "2025-12-29",
+      "2025-12-30",
+      "2025-12-31",
+      "2026-01-02",
+      "2026-01-05",
+      "2026-01-06",
+      "2026-01-07",
+      "2026-01-08",
+      "2026-01-09",
+      "2026-01-12",
+      "2026-01-13",
+      "2026-01-14",
+      "2026-01-15",
+      "2026-01-16",
+      "2026-01-20",
+      "2026-01-21",
+      "2026-01-22",
+      "2026-01-23",
+      "2026-01-26",
+      "2026-01-27",
+      "2026-01-28",
+      "2026-01-29",
+      "2026-01-30",
+      "2026-02-02",
+      "2026-02-03",
+      "2026-02-04",
+      "2026-02-05",
+      "2026-02-06",
+      "2026-02-09",
+      "2026-02-10",
+      "2026-02-11",
+      "2026-02-12",
+      "2026-02-13",
+      "2026-02-17",
+      "2026-02-18",
+      "2026-02-19",
+      "2026-02-20",
+      "2026-02-23",
+      "2026-02-24",
+      "2026-02-25",
+      "2026-02-26"
+    ],
+    "GLD": [
+      "2025-11-28",
+      "2025-12-01",
+      "2025-12-02",
+      "2025-12-03",
+      "2025-12-04",
+      "2025-12-05",
+      "2025-12-08",
+      "2025-12-09",
+      "2025-12-10",
+      "2025-12-11",
+      "2025-12-12",
+      "2025-12-15",
+      "2025-12-16",
+      "2025-12-17",
+      "2025-12-18",
+      "2025-12-19",
+      "2025-12-22",
+      "2025-12-23",
+      "2025-12-24",
+      "2025-12-26",
+      "2025-12-29",
+      "2025-12-30",
+      "2025-12-31",
+      "2026-01-02",
+      "2026-01-05",
+      "2026-01-06",
+      "2026-01-07",
+      "2026-01-08",
+      "2026-01-09",
+      "2026-01-12",
+      "2026-01-13",
+      "2026-01-14",
+      "2026-01-15",
+      "2026-01-16",
+      "2026-01-20",
+      "2026-01-21",
+      "2026-01-22",
+      "2026-01-23",
+      "2026-01-26",
+      "2026-01-27",
+      "2026-01-28",
+      "2026-01-29",
+      "2026-01-30",
+      "2026-02-02",
+      "2026-02-03",
+      "2026-02-04",
+      "2026-02-05",
+      "2026-02-06",
+      "2026-02-09",
+      "2026-02-10",
+      "2026-02-11",
+      "2026-02-12",
+      "2026-02-13",
+      "2026-02-17",
+      "2026-02-18",
+      "2026-02-19",
+      "2026-02-20",
+      "2026-02-23",
+      "2026-02-24",
+      "2026-02-25",
+      "2026-02-26"
+    ],
+    "USO": [
+      "2025-11-28",
+      "2025-12-01",
+      "2025-12-02",
+      "2025-12-03",
+      "2025-12-04",
+      "2025-12-05",
+      "2025-12-08",
+      "2025-12-09",
+      "2025-12-10",
+      "2025-12-11",
+      "2025-12-12",
+      "2025-12-15",
+      "2025-12-16",
+      "2025-12-17",
+      "2025-12-18",
+      "2025-12-19",
+      "2025-12-22",
+      "2025-12-23",
+      "2025-12-24",
+      "2025-12-26",
+      "2025-12-29",
+      "2025-12-30",
+      "2025-12-31",
+      "2026-01-02",
+      "2026-01-05",
+      "2026-01-06",
+      "2026-01-07",
+      "2026-01-08",
+      "2026-01-09",
+      "2026-01-12",
+      "2026-01-13",
+      "2026-01-14",
+      "2026-01-15",
+      "2026-01-16",
+      "2026-01-20",
+      "2026-01-21",
+      "2026-01-22",
+      "2026-01-23",
+      "2026-01-26",
+      "2026-01-27",
+      "2026-01-28",
+      "2026-01-29",
+      "2026-01-30",
+      "2026-02-02",
+      "2026-02-03",
+      "2026-02-04",
+      "2026-02-05",
+      "2026-02-06",
+      "2026-02-09",
+      "2026-02-10",
+      "2026-02-11",
+      "2026-02-12",
+      "2026-02-13",
+      "2026-02-17",
+      "2026-02-18",
+      "2026-02-19",
+      "2026-02-20",
+      "2026-02-23",
+      "2026-02-24",
+      "2026-02-25",
+      "2026-02-26"
+    ]
+  },
+  "fitnessPolicy": "normalized-exponential; 30 resolved results; half-life 15",
+  "exitThresholdPolicy": "Completed native-position cash flows; first qualifying exit per position; no implicit threshold.",
+  "pyramidThresholdPolicy": "Additional lot at native liquidation; first supported add per position; no implicit threshold.",
+  "exitSupportPolicy": "Each adaptive exit candidate remains profitable after its largest weighted completed position contribution is removed.",
+  "fundingPolicy": "Unleveraged stock buys: cash cap at actual fill price inclusive of fees.",
+  "economicInitialization": "Use all 60 compatible pre-evaluation forecast origins, and only position outcomes resolved by the first forward cutoff."
 }

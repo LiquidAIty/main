@@ -3,7 +3,8 @@
 
 from datetime import datetime
 from decimal import Decimal
-from math import floor, fsum, isfinite
+from math import floor, fsum, isclose, isfinite
+from zoneinfo import ZoneInfo
 
 from app.python_models.forecast_components import COMPONENTS, supports_position_count
 from app.python_models.frogtrader_agreement import SCORING_VERSION, answer, fit_criterion_valid, kronos_count_path, measured_fit, sign
@@ -192,7 +193,7 @@ def count_diagnostics(history, validations, current, side):
                             for (model,frame),points in weights.items()])
 
 
-def count_threshold_settings(settings=None):
+def count_threshold_settings(settings=None, *, frogtrader=False):
     """Validate the pinned manual defaults and the two independent calibration windows."""
     settings = {} if settings is None else settings
     if not isinstance(settings,dict) or set(settings)-{'exit','pyramid'}:
@@ -212,121 +213,176 @@ def count_threshold_settings(settings=None):
                 or (half is not None and (type(half) not in (int,float) or not isfinite(half) or half<=0))):
             raise ValueError(f'Invalid {action} threshold settings.')
         result[action] = config
+    if frogtrader:
+        result['exit']['mode'] = 'adaptive'
+        result['pyramid']['mode'] = 'raw'
     return result
 
 
-def action_thresholds(settings, history, as_of, *, previous=None):
-    """Choose thresholds on uniquely resolved prior market steps and their as-issued Counts."""
+def _action_threshold(action, config, opportunities, as_of):
+    if action=='pyramid' and config['mode']=='raw':
+        return dict(value=0.0,status='raw',score=None,decisionSteps=0,eligible=0)
     now = timestamp(as_of)
+    expires = action == 'exit'
     resolved = {}
-    for row in history:
-        cutoff, settled = timestamp(row['cutoff']),timestamp(row['resolvedAt'])
-        if cutoff < settled <= now:
-            resolved.setdefault(cutoff,row)
-    ordered = [resolved[key] for key in sorted(resolved)]
-    result = {}
-    for action, config in settings.items():
-        sample = ordered[-config['historyLength']:]
-        half = config['halfLife']
-        field = 'directionalCount' if action=='exit' else 'investmentCount'
-        prior = (previous or {}).get(action) or {}
-        last_valid = prior.get('lastCalibrated')
-        calibratable = lambda value: type(value) in (int,float) and isfinite(value) and (
-            value<0 if action=='exit' else value>0)
-        if not calibratable(last_valid) or prior.get('updatedAt') and timestamp(prior['updatedAt'])>now:
-            last_valid = None
-        rows = []
-        for age,row in enumerate(reversed(sample)):
-            immediate = row.get('directionalCount')
-            value = row.get(field)
-            if type(value) not in (int,float) or not isfinite(value):
+    for row in opportunities:
+        if not row.get('resolvedAt'):
+            continue
+        cutoff, maturity = timestamp(row['cutoff']), timestamp(row['resolvedAt'])
+        count, benefit = row['count'], row['benefit']
+        if (cutoff < maturity <= now and type(count) in (int,float) and isfinite(count)
+                and (count < 0 if expires else count > 0)
+                and type(benefit) in (int,float) and isfinite(benefit)):
+            resolved.setdefault((row['episode'],cutoff), (maturity,cutoff,row['episode'],count,benefit))
+    sample = sorted(resolved.values())[-config['historyLength']:]
+    half_life = config['halfLife']
+    weighted = [(cutoff,episode,count,benefit,1.0 if half_life is None else 2**(-age/half_life))
+                for age,(_,cutoff,episode,count,benefit) in enumerate(reversed(sample))]
+    manual = config['mode']=='manual'
+    decision = dict(value=config['manual'] if manual else None, status='manual' if manual else 'unsupported',
+                    score=None, decisionSteps=len(sample), eligible=len(sample))
+    total_weight = fsum(row[4] for row in weighted)
+    if manual or not total_weight:
+        return decision
+    best_score = 0.0
+    ordered = sorted(weighted)
+    # A candidate acts on the first executable opportunity within the same native position.
+    for candidate in sorted({row[3] for row in sample},reverse=not expires):
+        first = {}
+        for _,episode,count,benefit,weight in ordered:
+            if count<=candidate if expires else count>=candidate:
+                first.setdefault(episode,benefit*weight)
+        if len(first)<2:
+            continue
+        support = None
+        if expires:
+            best_position = max(first, key=first.get, default=None)
+            support = fsum(value for episode,value in first.items() if episode!=best_position) / total_weight
+            if support <= 0:
                 continue
-            if action=='pyramid' and (type(immediate) not in (int,float) or not isfinite(immediate) or immediate<=0):
-                continue
-            advantage = row.get(action+'Advantage')
-            if type(advantage) not in (int,float) or not isfinite(advantage):
-                continue
-            share = 1.0 if half is None else 2**(-age/half)
-            rows.append((value,advantage,share))
-        decision = dict(value=config['manual'],status='manual' if config['mode']=='manual' else 'unsupported',
-                        score=None,decisionSteps=len(sample),eligible=len(rows),
-                        lastCalibrated=last_valid,updatedAt=prior.get('updatedAt') if last_valid is not None else None)
-        if config['mode']=='adaptive':
-            if last_valid is not None:
-                decision.update(value=last_valid,status='stale')
-            denominator = fsum(r[2] for r in rows)
-            candidates = {x[0] for x in rows if calibratable(x[0])}
-            candidates.update(x for x in (config['manual'],last_valid) if calibratable(x))
-            best_score = 0.0
-            for threshold in sorted(candidates,reverse=action=='pyramid') if denominator else ():
-                if action=='exit':
-                    included = (a*w for value,a,w in rows if calibratable(value) and value<=threshold)
-                else:
-                    included = (a*w for value,a,w in rows if calibratable(value) and value>=threshold)
-                score = fsum(included)/denominator
-                if score>best_score:
-                    best_score = score
-                    decision.update(value=threshold,status='calibrated',score=score,
-                                    lastCalibrated=threshold,updatedAt=as_of)
-        result[action] = decision
-    return result
+        score = fsum(first.values()) / total_weight
+        if score > best_score:
+            best_score = score
+            decision.update(value=candidate,status='calibrated',score=score,positions=len(first))
+            if expires:
+                decision['scoreWithoutBestPosition'] = support
+    return decision
+
+
+def action_thresholds(settings, opportunities, as_of):
+    """Calibrate from mature, position-scoped exit and optional-add alternatives."""
+    return {action:_action_threshold(action,config,opportunities.get(action,()),as_of)
+            for action,config in settings.items()}
+
+
+def native_action_opportunities(replay, bars):
+    """Compare early liquidation or an extra lot at the same completed native exit."""
+    zone = ZoneInfo('America/New_York')
+    market = {timestamp(bar['timestamp']).astimezone(zone).date().isoformat():bar for bar in bars}
+    steps = [row['countResolvedStep'] for row in replay['decisions'] if row.get('countResolvedStep')]
+    episode, results = [], {'exit':[], 'pyramid':[]}
+    held = 0.0
+    for fill in replay['fills']:
+        direction = 1 if fill['side'] in ('buy','buy_to_cover') else -1
+        cost = fill.get('tradeCost')
+        cash = -direction*fill['quantity']*fill['price']-cost if cost is not None else None
+        held += direction*fill['quantity']
+        episode.append((timestamp(fill['timestamp']), held, cash, fill))
+        if abs(held)>1e-9:
+            continue
+        terminal = market.get(fill['session'])
+        if terminal:
+            maturity = timestamp(terminal['availableAfter'])
+            for step in steps:
+                cutoff = timestamp(step['cutoff'])
+                base = step.get('baseInvestment')
+                if (base is None or base<=0 or not episode[0][0]<=cutoff<episode[-1][0]
+                        or timestamp(step['resolvedAt'])>maturity):
+                    continue
+                as_held = next(size for at,size,_,_ in reversed(episode) if at<=cutoff)
+                if not isclose(as_held,step.get('held',0),abs_tol=1e-9):
+                    continue
+                common = dict(episode=str(fill['id']),cutoff=step['cutoff'],resolvedAt=maturity.isoformat(),
+                              baseInvestment=base)
+                immediate = step.get('directionalCount')
+                if immediate is not None and immediate<0 and step.get('earlyExitCash') is not None:
+                    future_cash = [amount for at,_,amount,_ in episode if at>cutoff]
+                    if None not in future_cash:
+                        native_cash = fsum(future_cash)
+                        early = step['earlyExitCash']
+                        results['exit'].append(dict(common,count=immediate,earlyExitCash=early,nativeExitCash=native_cash,
+                                                    benefit=(early-native_cash)/base))
+                addition = step.get('pricedAdd')
+                if addition is None or immediate is None or immediate<=0 or cost is None:
+                    continue
+                side = 1 if as_held>0 else -1
+                distance = step.get('stopDistance')
+                if distance:
+                    new_stop = round(addition['price']-side*distance,2)
+                    old_stop = step.get('stop')
+                    tighter = new_stop>0 and (old_stop is None or side*(new_stop-old_stop)>0)
+                    if tighter and any(timestamp(step['resolvedAt'])<=timestamp(bar['availableAfter'])<=maturity and
+                                       (bar['low'] if side>0 else -bar['high'])<=side*new_stop for bar in market.values()):
+                        continue
+                after_add = [receipt for at,_,_,receipt in episode if at>timestamp(step['resolvedAt'])
+                             and receipt['side']==('buy' if side>0 else 'sell_short')]
+                if after_add:
+                    # The extra lot could change later native unit or capital eligibility.
+                    continue
+                closing = [receipt for _,_,_,receipt in episode if receipt['orderId']==fill['orderId']]
+                if any(receipt.get('tradeCost') is None for receipt in closing):
+                    continue
+                terminal_qty = fsum(receipt['quantity'] for receipt in closing)
+                terminal_cash = fsum(receipt['quantity']*receipt['price']*side-receipt['tradeCost']
+                                     for receipt in closing)/terminal_qty
+                quantity, add_cash = addition['quantity'], addition['cash']
+                added_proceeds = quantity*terminal_cash
+                results['pyramid'].append(dict(common,count=step['investmentCount'],additionCash=add_cash,
+                                               addedExitCash=added_proceeds,benefit=(added_proceeds+add_cash)/base))
+        episode = []
+        held = 0.0
+    return results
 
 
 def resolve_count_step(step, bar, *, limit_fill, stop_fill):
-    """Grade one decision on its next completed bar using the replay's execution rules."""
+    """Record prospective execution on the next bar without grading economic outcomes there."""
     at = bar['availableAfter']
     if timestamp(at)<=timestamp(step['cutoff']):
         return None
-    row = {**step,'resolvedAt':at,'exitAdvantage':None,'pyramidAdvantage':None}
+    row = {**step,'resolvedAt':at}
     if not step.get('held') or step.get('mandatoryExit') or not step.get('target') or timestamp(step['target'])!=timestamp(bar['timestamp']):
         return row
     if any(type(bar.get(k)) not in (int,float) or not isfinite(bar[k]) or bar[k]<=0 for k in ('open','high','low','close')):
         return row
-    held,initial = step['held'],step['initialInvestment']
-    if initial<=0:
-        return row
+    held = step['held']
     side = 1 if held>0 else -1
-    qty = abs(held)
     close_side,add_side = ('sell','buy') if side>0 else ('buy','sell')
-    o,h,l,end = (bar[k] for k in ('open','high','low','close'))
-    fee = step['feeRate']
-    stop = step.get('stop')
+    o,h,l = (bar[k] for k in ('open','high','low'))
+    fee, stop = step['feeRate'], step.get('stop')
     retained_stop = stop_fill(stop,close_side,o,h,l) if stop is not None else None
-    retained = qty*(side*(retained_stop if retained_stop is not None else end)
-                    -(fee*retained_stop if retained_stop is not None else 0))
+    if retained_stop==o:
+        return row
 
-    def order_price(order, direction):
-        if order is not None:
-            return limit_fill(order['limit'],direction,o,h,l) if order.get('limit') is not None else o
-        return None
+    def price(order, direction):
+        if order is None:
+            return None
+        return limit_fill(order['limit'],direction,o,h,l) if order.get('limit') is not None else o
 
-    exit_order = step.get('exitOrder')
-    close = order_price(exit_order,close_side)
-    if close is not None:
-        row['exitAdvantage'] = (qty*close*(side-fee)-retained)/initial
-    order = step.get('addOrder')
-    if not order:
-        return row
-    add = order_price(order,add_side)
-    if add is None or retained_stop==o:
-        row['pyramidAdvantage']=0.0
-        return row
-    # Intrabar OHLC cannot order an add and a protective stop when both may have triggered.
-    if retained_stop is not None and add!=o:
-        return row
-    after_stop = retained_stop
-    if step.get('stopDistance'):
-        new = round(add-side*step['stopDistance'],2)
-        if new>0:
-            if stop is not None:
-                new = max(stop,new) if side>0 else min(stop,new)
-            after_stop = stop_fill(new,close_side,o,h,l)
-            if after_stop is not None and add!=o:
+    early = price(step.get('exitOrder'),close_side)
+    if early is not None and early>0 and (retained_stop is None or early==o):
+        row['earlyExitCash'] = abs(held)*early*(side-fee)
+    proposal = step.get('addOrder')
+    add = price(proposal,add_side)
+    if add is not None and add>0 and (retained_stop is None or add==o):
+        quantity = proposal['quantity']
+        if side>0:
+            cash = step.get('cash')
+            if cash is None:
                 return row
-    shares = order['quantity']
-    reached = after_stop if after_stop is not None else end
-    with_add = (qty+shares)*(side*reached-(fee*reached if after_stop is not None else 0))
-    row['pyramidAdvantage'] = (with_add-retained-shares*add*(side+fee))/initial
+            unit_cost = Decimal(str(add))*(1+Decimal(str(fee)))
+            quantity = min(quantity, floor(max(Decimal(0),Decimal(str(cash)))/unit_cost))
+        if quantity>0:
+            row['pricedAdd'] = dict(price=add,quantity=quantity,cash=-quantity*add*(side+fee))
     return row
 
 
@@ -334,12 +390,17 @@ def confidence_management(directional_count, *, held, can_manage, strategy_allow
                           investment_count=None, thresholds=None, exits_enabled=True):
     if not held:
         return None
-    exit_threshold = thresholds['exit']['value'] if thresholds else -.5
-    pyramid_threshold = thresholds['pyramid']['value'] if thresholds else 1.0
+    exit_rule = (thresholds or {}).get('exit') or {}
+    exit_threshold = exit_rule.get('value')
+    pyramid_rule = (thresholds or {}).get('pyramid') or {}
+    pyramid_threshold = pyramid_rule.get('value')
     if can_manage and directional_count is not None:
-        if exits_enabled and directional_count<0 and directional_count<=exit_threshold and decision_scope=='position':
+        if (exits_enabled and decision_scope=='position' and exit_rule.get('status') in ('calibrated','manual')
+                and type(exit_threshold) in (int,float) and isfinite(exit_threshold)
+                and directional_count<0 and directional_count<=exit_threshold):
             return 'EXIT'
-        if (directional_count>0 and investment_count is not None
+        if (pyramid_rule.get('status') in ('calibrated','manual','raw') and type(pyramid_threshold) in (int,float)
+                and isfinite(pyramid_threshold) and directional_count>0 and investment_count is not None
                 and investment_count>=pyramid_threshold and strategy_allows_add):
             return 'PYRAMID'
     return 'STAY'

@@ -235,7 +235,7 @@ def forecast_models(projectId: str, deckId: str, cardId: str, audit: bool = Fals
     shipped=sorted(item.stem for item in files('lumibot') or [] if item.parent.as_posix()=='lumibot/example_strategies'
                    and item.suffix=='.py' and not item.name.startswith('_'))
     return {'market':'US equities Â· IEX','models':catalog(),
-            'bots':[dict(id=k,composable=k in INDICATOR_BOTS,
+            'bots':[dict(id=k,composable=k in INDICATOR_BOTS and k!='frogtrader',
                          secondTicker=k in TWO_SYMBOL_BOTS or k=='momentum_rotation',**v)
                     for k,v in _BOTS.items()],
             'indicators':list(discover_indicators().values()),'shippedBotExamples':shipped}
@@ -261,7 +261,7 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
     """Manual owned-project simulation; never creates a fictitious agent execution or broker order."""
     from functools import lru_cache
     from uuid import uuid4
-    from app.python_models.alpaca_market_data import read_equity_tape, read_last_equity_quote
+    from app.python_models.alpaca_market_data import read_last_equity_quote
     from app.python_models.trading_backtest import _run, CHANNEL_BOTS, INDICATOR_BOTS, TWO_SYMBOL_BOTS
     from app.python_models.forecast_workbench import run_component, series
     from app.python_models.forecast_components import COMPONENTS
@@ -292,12 +292,12 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
             raise ValueError('Indicator rules are available on the composable strategy templates.')
         condition=strategy.forecast if strategy and payload.bot!='frogtrader' else None
         channel_limits = payload.bot in CHANNEL_BOTS and paper_limit is not None
-        trend_pyramids = bool(paper_limit and paper_limit.get('trendPyramids'))
+        trend_protection = bool(paper_limit and paper_limit.get('trendPyramids'))
         if paper_limit and paper_limit.get('baseAllocationPercent', 0) > paper_limit['capitalLimitPercent']:
             raise ValueError('Base allocation cannot exceed the simulated exposure cap.')
-        if trend_pyramids and (payload.bot != 'frogtrader' or not paper_limit.get('fastExit')
+        if trend_protection and (payload.bot != 'frogtrader' or not paper_limit.get('fastExit')
                 or not paper_limit.get('baseAllocationPercent')):
-            raise ValueError('Supertrend adds use FrogTrader, the five-session exit, and an explicit base allocation.')
+            raise ValueError('Supertrend protection uses FrogTrader, the five-session exit, and an explicit base allocation.')
         if channel_limits:
             if strategy is not None:
                 raise ValueError('Channel DAY-limit comparisons use the selected channel rules.')
@@ -310,14 +310,22 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
         end=_timestamp(payload.end)
         from datetime import datetime,timezone
         if end>datetime.now(timezone.utc): raise ValueError('Historical anchor must be completed.')
-        material={s:series(s,'1Day',end.isoformat())['rows'] for s in symbols}
+        frozen,counts,settings=None,{},None
+        if payload.bot=='frogtrader':
+            from app.python_models.quant_backtests import frog_study_counts
+
+            frozen,counts,settings=frog_study_counts(payload.projectId,symbols[0],end,payload.horizon,payload.offset)
+        material=({symbols[0]:frozen['rows']} if frozen else
+                  {s:series(s,'1Day',end.isoformat())['rows'] for s in symbols})
         rows=material[symbols[0]]
         index=len(rows)-1-payload.horizon*payload.offset
         if index<65: raise ValueError('Insufficient strategy warm-up.')
         actual=rows[index+1:index+1+payload.horizon]
         first=_timestamp(actual[0]['timestamp']).tz_convert('America/New_York').date().isoformat()
         last=(_timestamp(actual[-1]['timestamp']).tz_convert('America/New_York').date()+timedelta(days=1)).isoformat()
-        args=(payload.bot,symbols,first,last,payload.capital,payload.feeBps,payload.slippage)
+        # LumiBot advances past its start date before the first daily decision.
+        engine_first=(date.fromisoformat(first)-timedelta(days=1)).isoformat() if payload.bot=='frogtrader' else first
+        args=(payload.bot,symbols,engine_first,last,payload.capital,payload.feeBps,payload.slippage)
         if payload.forecastIds and payload.bot!='frogtrader':
             raise ValueError('Select an explicit decision-cutoff forecast condition in the strategy editor.')
         if condition:
@@ -337,9 +345,39 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
         def quote_reader(instrument, *, start, end):
             return quote(instrument, start, end)
 
-        tape_reader=lru_cache(maxsize=256)(read_equity_tape)
-        result=_run(*args,market_rows=material,settings=payload.settings,paper_limit=paper_limit,
-                    quote_reader=quote_reader,tape_reader=tape_reader)
+        options=dict(market_rows=material,settings=payload.settings,paper_limit=paper_limit,quote_reader=quote_reader)
+        count_receipt={}
+        if payload.bot=='frogtrader':
+            from app.python_models.trade_count import native_action_opportunities
+
+            window=sum(_timestamp(row['availableAfter']) in counts for row in rows[index:index+payload.horizon])
+            count_receipt=dict(status='available' if window else 'unavailable',
+                               matchedDecisionBars=window,requestedDecisionBars=payload.horizon)
+            if window:
+                options['market_feed']=frozen['feed']
+                count_receipt['marketSource']='retained study'
+                sign=-1 if paper_limit and paper_limit.get('side')=='short' else 1
+
+                def count_at(cutoff,action):
+                    record=counts.get(_timestamp(cutoff))
+                    if not record:
+                        return {}
+                    return dict(countProjection=record['countProjection'],
+                                directionalCount=sign*record['directionalCount'],
+                                investmentCount=sign*record['investmentCount'],
+                                decisionScope='add' if action.startswith('ADD') else 'position')
+
+                warm=next(target for source,target in zip(rows,rows[1:])
+                          if _timestamp(source['availableAfter']) in counts)
+                warm_day=_timestamp(warm['timestamp']).tz_convert('America/New_York').date()
+                reference_args=(payload.bot,symbols,(warm_day-timedelta(days=1)).isoformat(),*args[3:])
+                reference=_run(*reference_args,**options,count_at=count_at,count_thresholds=settings,
+                               count_adds=True,count_exits=False)
+                options.update(count_at=count_at,count_thresholds=settings,
+                               action_opportunities=native_action_opportunities(reference,rows))
+            else:
+                count_receipt['reason']='No matching retained daily Confidence Count evidence for this window.'
+        result=_run(*args,**options)
         conditioned=(_run(*args,market_rows=material,settings=payload.settings,context_at=context_at,paper_limit=paper_limit)
                      if condition else None)
         def summary(run):
@@ -370,12 +408,13 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
                 receipt['executionPolicy'].update(
                     priceSource='channel level for buy limits and last eligible IEX bid for exits',
                     protectiveOrders='one position; no simulated ATR stops or pyramiding in the channel comparison')
-            if trend_pyramids:
-                receipt['executionPolicy'].update(
-                    priceSource='reclaimed level for entry; last eligible IEX ask for adds and bid for exits',
-                    protectiveOrders='completed close through the five-session or Turtle ATR floor, or a down flip, queues a DAY exit',
-                    marketEvidence='completed daily price structure and IEX executions during the saved pre-close quote window',
-                    forecastUse='sizing of optional pyramid adds')
+        if payload.bot=='frogtrader':
+            receipt.setdefault('executionPolicy',dict(mode='market',fillModel='next-session opening price'))
+            receipt['executionPolicy'].update(
+                priceSource='eligible closing book quote' if paper_limit else 'next-session opening auction modeled by LumiBot',
+                protectiveOrders='Donchian channel exit with any configured ATR or other price protection',
+                forecastUse=f'base entry, {payload.settings.frogPyramidMode} Count additions and adaptive Count exits',
+                confidenceCount=count_receipt)
         status=retain(receipt)
         if status:
             receipt.update(workbenchRunId=payload.workbenchRunId,runRetention=status)

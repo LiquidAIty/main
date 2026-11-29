@@ -2,7 +2,7 @@
 # Relationship: Runs Quant's causal historical forecast and settles Trader's issued forecast against its matching target.
 
 from app.python_models.forecast_components import COMPONENTS, KRONOS_COUNT_HORIZON, forecast_recipe, supports_position_count
-from app.python_models.frogtrader_agreement import (FIT_HALF_LIFE, FIT_LATEST_SHARE, FIT_RESULTS, POSITION_HORIZON, SCORING_VERSION, fit_criterion_valid,
+from app.python_models.frogtrader_agreement import (FIT_HALF_LIFE, FIT_RESULTS, POSITION_HORIZON, SCORING_VERSION, fit_criterion_valid,
     fit_parameters_valid, kronos_count_path, measured_fit, resolved_answer, sign)
 from app.python_models.trading_contract import TradingBoundaryError
 from app.python_models.trading_forecast import _timestamp
@@ -11,7 +11,7 @@ RULE = SCORING_VERSION
 
 
 def qualification_plan(opportunity, side, frame, *, payoff=None, symbol=None,
-                       fit_window=FIT_RESULTS, fit_half_life=FIT_HALF_LIFE, latest_share=FIT_LATEST_SHARE,
+                       fit_window=FIT_RESULTS, fit_half_life=FIT_HALF_LIFE,
                        thresholds=None, kronos=None, management=None, model_ids=None):
     if not isinstance(opportunity,str) or not 1<=len(opportunity.strip())<=120 or side not in ('long','short'):
         raise TradingBoundaryError('trade_qualification_opportunity_invalid')
@@ -22,8 +22,6 @@ def qualification_plan(opportunity, side, frame, *, payoff=None, symbol=None,
         raise TradingBoundaryError('trade_fitness_parameters_invalid')
     from app.python_models.trade_count import count_threshold_settings
 
-    if type(latest_share) not in (int,float) or not 0<=latest_share<=1:
-        raise TradingBoundaryError('trade_fitness_parameters_invalid')
     if management is not None:
         from math import isfinite
 
@@ -50,7 +48,7 @@ def qualification_plan(opportunity, side, frame, *, payoff=None, symbol=None,
         if not supports_position_count(spec):
             continue
         criterion = dict(scoringVersion=SCORING_VERSION, symbol=symbol, component=key,
-                         frame=frame, horizon=POSITION_HORIZON, fitWindow=fit_window, fitHalfLife=fit_half_life, latestShare=latest_share)
+                         frame=frame, horizon=POSITION_HORIZON, fitWindow=fit_window, fitHalfLife=fit_half_life)
         if key == 'kronos-mini.ohlc':
             criterion.update(countPathHorizon=path_length,countPathDecay=decay)
         choices[key] = dict(uses=[spec.task], recipe=forecast_recipe(spec,frame), incompatible=None,

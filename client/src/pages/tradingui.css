@@ -417,11 +417,6 @@
 .wb-model-error { color: #f4ac98; }
 .wb-profile { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; }
 .wb-profile dd { margin: 0; }
-.wb-audit-table { border-collapse: collapse; width: 100%; text-align: left; }
-.wb-audit-table th, .wb-audit-table td { padding: 4px 6px; border-bottom: 1px solid #25343e; }
-.wb-audit-table td { vertical-align: top; }
-.wb-audit-detail code { overflow-wrap: anywhere; }
-.wb-audit-detail pre { max-height: 15rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .wb-layer-settings { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 7px; margin: 0 0 7px; border: 0; }
 .wb-layer-settings legend { padding: 0 0 4px; color: #dce7e9; }
 .wb-layer-settings label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; cursor: pointer; }

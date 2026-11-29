@@ -438,7 +438,7 @@ def submit_opening_order(project, deck, card, execution, symbol, quantity, limit
         raise TradingBoundaryError("paper_order_invalid_equity_quantity")
     if base_quantity is not None and (type(base_quantity) is not int or base_quantity<1):
         raise TradingBoundaryError("paper_order_invalid_base_quantity")
-    if count_entry_sizing and not qualification_run_id:
+    if count_entry_sizing and not qualification_run_id and strategy!="frogtrader":
         raise TradingBoundaryError("count_entry_requires_qualification")
     limit = _price(str(limit_price))
     if limit <= 0 or side not in {"buy", "sell"} or time_in_force not in {"day", "gtc"}:
@@ -514,6 +514,10 @@ def submit_opening_order(project, deck, card, execution, symbol, quantity, limit
         count_management=forecast_handoff.get('countManagement') or {}
         count_entry_sizing=count_management.get('entry',count_entry_sizing)
         base_investment=count_management.get('baseInvestmentUsd')
+        if strategy=="frogtrader":
+            count_entry_sizing=False
+            base_investment=limit*quantity
+            forecast_handoff['countManagement']=dict(entry=False,exit=True,pyramid=True)
         if base_investment is None and base_quantity is not None:
             base_investment=limit*base_quantity
         if base_investment is not None:
@@ -710,7 +714,7 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
                    strategy_allows_add=False,decision_scope=row.get('decisionScope','position'),
                    thresholds=row.get('countThresholds'))=='EXIT' for row in retained_evidence):
                 raise TradingBoundaryError('paper_count_exit_has_priority')
-        if action=="add" and count_pyramiding and retained_evidence is not None:
+        if action=="add" and (frog_trade or count_pyramiding and retained_evidence is not None):
             if draft.get('paperBotRunId'):
                 from app.python_models.workbench_bots import paper_rsi_decision
 
@@ -720,7 +724,7 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
                     if native['action']=='PYRAMID':
                         raise TradingBoundaryError('paper_native_pyramid_has_priority')
             count_capacity=max((_forecast_add_quantity(row,entries,closes,limit,
-                base_investment=current_selection.get('baseInvestmentUsd')) for row in retained_evidence
+                base_investment=current_selection.get('baseInvestmentUsd')) for row in (retained_evidence or ())
                 if not _add_already_requested(entries,row.get('cutoff'))),default=0)
             if quantity>count_capacity:
                 raise TradingBoundaryError("paper_add_exceeds_current_investment_count_target")
@@ -863,8 +867,9 @@ def _forecast_add_sizing(evidence, entries, closes, execution_price=None, *, bas
     if evidence.get('countProjection') != COUNT_PROJECTION or not base_investment or base_investment<=0:
         return {'quantity':0}
     sizing=evidence.get('investmentCount')
-    threshold=evidence.get('countThresholds',{}).get('pyramid',{}).get('value',1.0)
-    if sizing is None:
+    pyramid_rule=evidence.get('countThresholds',{}).get('pyramid',{})
+    threshold=pyramid_rule.get('value')
+    if sizing is None or threshold is None or pyramid_rule.get('status') not in ('calibrated','manual','raw'):
         return {'quantity':0}
     if not entries or _enum(entries[0].status) not in _TERMINAL:
         return {'quantity':0}
@@ -1081,8 +1086,8 @@ def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, ob
             "nextAddRequestId": (_bot_add_request(key, len(entries), len(closes))
                                  if can_close and not count_exit_ready and not native_pyramid and selection and terms.get("options") is False
                                  and (any(row.get("pyramidQuantity",0)>0 for row in forecast_evidence) if count_enabled and count_pyramiding
-                                      else selection.get("strategy")=="frogtrader"
-                                      or selection.get("botContractId") and _enum(entry.side)=="buy")
+                                      else selection.get("strategy")!="frogtrader"
+                                      and selection.get("botContractId") and _enum(entry.side)=="buy")
                                  else None),
             "realizedPnlBeforeFeesUsd": _realized_before_fees(entries, closes, review),
             "executionId": execution_id,

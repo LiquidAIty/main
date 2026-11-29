@@ -1,6 +1,6 @@
 /**
  * Entity: Project Knowledge Graph
- * Relationship: Derives acquisition-window visibility, the 2D working population, and presentation-only depth from the shared graph.
+ * Relationship: Derives acquisition-window visibility, the 2D working population, and latest-signal chronological depth for the 3D knowledge funnel.
  */
 
 import type { GraphMessageTimeline } from '../../features/hermes/graphMessageMetadata';
@@ -64,7 +64,10 @@ function supportRecords(properties: Record<string, unknown> = {}, authority?: st
 function latestGraphActivity(node: GraphProjectionNode): number {
   const latestEvidence = supportRecords(node.properties, node.authority).reduce((latest, record) =>
     Math.max(latest, record.acquiredAt ?? -Infinity), -Infinity);
-  return Math.max(latestEvidence, graphInstant(node.lastMentionedAt) ?? -Infinity,
+  return Math.max(latestEvidence,
+    graphInstant(node.lastMentionedAt ?? node.properties?.lastMentionedAt ?? node.properties?.last_mentioned_at) ?? -Infinity,
+    graphInstant(node.updatedAt ?? node.properties?.updatedAt ?? node.properties?.updated_at) ?? -Infinity,
+    graphInstant(node.ingestedAt ?? node.properties?.ingestedAt ?? node.properties?.ingested_at) ?? -Infinity,
     graphInstant(node.createdAt ?? node.properties?.createdAt ?? node.properties?.created_at) ?? -Infinity);
 }
 
@@ -73,26 +76,29 @@ function retainedProminence(node: GraphProjectionNode): number {
 }
 
 const MAX_GALAXY_DEPTH = 96;
-const SURFACE_BUOYANCY = 0.38;
+const MAX_GALAXY_AGE_DAYS = 365;
 type Buoyancy = ReadonlyMap<string, { z: number; priority: number; protected: boolean }>;
 
-export function galaxyBuoyancy(nodes: readonly GraphProjectionNode[], contributionSubjects: ReadonlySet<string>, asOf: number): Buoyancy {
+export function galaxyBuoyancy(nodes: readonly GraphProjectionNode[], _contributionSubjects: ReadonlySet<string>, asOf: number): Buoyancy {
   const day = 86_400_000;
-  const today = Math.floor(asOf / day) * day;
+  const latestById = new Map(nodes.map(node => [node.id, latestGraphActivity(node)]));
   return new Map(nodes.map(node => {
-    const prominence = retainedProminence(node);
-    const days = Math.max(0, (today - latestGraphActivity(node)) / day);
-    const priority = prominence + (1 - prominence) * 0.24 * (14 / (14 + days));
-    const protectedSurface = Boolean(node.properties?.savedCardId) || node.authority === 'agentgraph'
-      || node.authority === 'codegraph' || contributionSubjects.has(node.id) || prominence >= 0.56;
-    const z = protectedSurface || priority >= SURFACE_BUOYANCY ? 0
-      : -MAX_GALAXY_DEPTH * (1 - priority / SURFACE_BUOYANCY) ** 1.2;
-    return [node.id, { z, priority, protected: protectedSurface }];
+    const protectedSurface = Boolean(node.properties?.savedCardId) || node.authority === 'agentgraph';
+    const activity = latestById.get(node.id) ?? -Infinity;
+    const ageDays = Number.isFinite(activity) ? Math.max(0, (asOf - Math.min(activity, asOf)) / day) : Infinity;
+    const depth = Number.isFinite(ageDays)
+      ? Math.min(1, Math.log1p(ageDays) / Math.log1p(MAX_GALAXY_AGE_DAYS))
+      : 1;
+    return [node.id, {
+      z: protectedSurface || depth === 0 ? 0 : -MAX_GALAXY_DEPTH * depth,
+      priority: 1 - depth,
+      protected: protectedSurface,
+    }];
   }));
 }
 
 export function galaxyDepthOpacity(z: number): number {
-  return 1 - 0.84 * Math.min(1, Math.max(0, -z / MAX_GALAXY_DEPTH));
+  return 1 - 0.42 * Math.min(1, Math.max(0, -z / MAX_GALAXY_DEPTH));
 }
 
 export function galaxyDepthPresentation(range: KnowledgePresentation, buoyancy: Buoyancy,

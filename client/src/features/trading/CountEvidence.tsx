@@ -6,7 +6,7 @@ import { useState } from 'react';
 
 export type CountCandle = {
   target: string; availableAfter: string; count: number | null;
-  votes: { configurationId: string; component: string; vote: -1 | 0 | 1; fitFactor: number; contribution: number;
+  votes: { configurationId: string; component: string; vote: -1 | 0 | 1; fitFactor: number | null; contribution: number;
     prediction?: unknown; actual?: unknown; correct?: boolean | null }[];
 };
 export type CountGroup = {
@@ -16,7 +16,7 @@ export type CountGroup = {
   hasVotingEvidence?: boolean; management?: string;
   investmentCount?:number|null; kronosFutureContribution?:number|null;
   countManagement?:{entry:boolean;exit:boolean;pyramid:boolean};
-  countThresholds?:Record<'exit'|'pyramid',{value:number;status:string;eligible:number;decisionSteps:number}>;
+  countThresholds?:Record<'exit'|'pyramid',{value:number|null;status:string;eligible:number;decisionSteps:number}>;
   openingSize?:{baseInvestmentUsd?:number|null;multiplier?:number|null;requestedInvestmentUsd?:number|null;
     quantity?:number|null;status:string};
   pyramidSizing?:{targetInvestmentUsd?:number;additionalInvestmentUsd?:number;quantity:number};
@@ -24,7 +24,7 @@ export type CountGroup = {
 };
 export type CountDiagnostics = {
   byLead: { component: string; timeframe: string; lead: number; correct: number; incorrect: number; neutral: number; unresolved: number }[];
-  fitHistory: { component: string; timeframe: string; points: { origin: string; fitFactor: number }[] }[];
+  fitHistory: { component: string; timeframe: string; points: { origin: string; fitFactor: number | null }[] }[];
   correlations: { timeframe: string; a: string; b: string; vote: number | null; error: number | null; voteSamples: number; errorSamples: number }[];
   outcomes: { timeframe: string; sign: string; magnitude: number; favorable: number; adverse: number; flat: number }[];
 };
@@ -63,7 +63,7 @@ export function CountEvidence({ group, selected, onSelect, review, compareObserv
         {' · '}Later Kronos contribution {amount(group.kronosFutureContribution??null)}</p>}
       {group?.countThresholds&&<p>{(['exit','pyramid'] as const).map(action=>{
         const setting=group.countThresholds![action];
-        const status=group.countManagement?.[action]===false?'Off':thresholdStatus[setting.status]??setting.status;
+        const status=group.countManagement?.[action]===false?'Off':setting.value==null?'Not calibrated':thresholdStatus[setting.status]??setting.status;
         return <span key={action}>{action==='exit'?'Exit':' · Pyramid'} {amount(setting.value)} ({status}, {setting.eligible} eligible)</span>;
       })}</p>}
       {group?.openingSize&&<p>Original investment {dollars(group.openingSize.baseInvestmentUsd)}
@@ -85,7 +85,7 @@ export function CountEvidence({ group, selected, onSelect, review, compareObserv
               <td>{vote.correct == null ? 'Unresolved' : vote.correct ? 'Correct' : 'Incorrect'}</td>
             </>}
             <td>{amount(vote.vote)}</td>
-            <td>{pct(vote.fitFactor)}</td><td>{amount(vote.contribution)}</td>
+            <td>{vote.fitFactor==null?'Unavailable':pct(vote.fitFactor)}</td><td>{amount(vote.contribution)}</td>
           </tr>)}</tbody>
         </table>
       </details>}
@@ -131,8 +131,8 @@ export function CountEvidence({ group, selected, onSelect, review, compareObserv
         </details>
         <details><summary>Fit Factor history</summary>
           {fit.filter(row => row.component === activeModel).flatMap(row => row.points.map(point =>
-            <p key={row.timeframe + '/' + point.origin}><meter min={0} max={1} value={point.fitFactor}
-              aria-label={`Fit Factor ${pct(point.fitFactor)}`} /> {row.timeframe} · {new Date(point.origin).toLocaleString()} · {pct(point.fitFactor)}</p>))}
+            <p key={row.timeframe + '/' + point.origin}>{point.fitFactor!=null&&<meter min={0} max={1} value={point.fitFactor}
+              aria-label={`Fit Factor ${pct(point.fitFactor)}`} />} {row.timeframe} · {new Date(point.origin).toLocaleString()} · {point.fitFactor==null?'Unavailable':pct(point.fitFactor)}</p>))}
         </details>
         <details><summary>Next-candle vote and error correlations</summary>
           {diagnostics.correlations.filter(row => (!frame || row.timeframe === frame) && (row.a === activeModel || row.b === activeModel)).map(row =>

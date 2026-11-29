@@ -12,6 +12,10 @@ from app.python_models.indicator_bot_rules import RuleGroup, StrategyRules, TEMP
 class BotSettings(BaseModel):
     model_config = ConfigDict(extra='forbid')
     system: Literal[1,2] = 1
+    donchianEntryLength: int = Field(20,ge=2,le=120)
+    donchianExitLength: int = Field(10,ge=2,le=120)
+    frogPyramidMode: Literal['raw','adaptive'] = 'raw'
+    frogAtrStop: bool = False
     atrLength: int = Field(20,ge=2,le=60)
     unitRiskPercent: float = Field(1,gt=0,le=5)
     stopN: float = Field(2,gt=0,le=10)
@@ -215,7 +219,7 @@ def true_range_average(prefix, length):
     return average
 
 
-def base_signal(bot, prefix, settings, *, short=False):
+def base_signal(bot, prefix, settings):
     from app.python_models.trading_chart_context import supertrend
     if bot=='supertrend_long':
         trend=supertrend(prefix,settings.trendLength,settings.trendMultiplier)
@@ -224,70 +228,66 @@ def base_signal(bot, prefix, settings, *, short=False):
         state=points[-1]
         return dict(entry=state['direction']=='up',exit=state['direction']=='down',stop=state['value'],n=state['atr'])
     entry,exit=(20,10) if settings.system==1 else (55,20)
-    if bot=='frogtrader':
-        entry=21 if settings.system==1 else 56
     if len(prefix)<=max(entry,settings.atrLength):
         raise ValueError('Insufficient Turtle channel or N warm-up.')
     n=true_range_average(prefix,settings.atrLength)
     last=prefix[-1]['close']
-    if bot=='frogtrader' and short:
-        level=max(r['high'] for r in prefix[-entry-1:-1])
-        upper=max(r['high'] for r in prefix[-exit-1:-1])
-        return dict(entry=prefix[-1]['high']>level>last,exit=last>upper,entryChannel=level,exitChannel=upper,n=n)
-    if bot=='frogtrader':
-        level=min(r['low'] for r in prefix[-entry-1:-1])
-        entered=prefix[-1]['low']<level<last
-    else:
-        level=max(r['high'] for r in prefix[-entry-1:-1])
-        entered=last>level
+    level=max(r['high'] for r in prefix[-entry-1:-1])
+    entered=last>level
     lower=min(r['low'] for r in prefix[-exit-1:-1])
     return dict(entry=entered,exit=last<lower,entryChannel=level,exitChannel=lower,n=n)
 
 
-def _frog_pyramid_tape(prefix, trend, tape, *, short=False):
-    previous,current=prefix[-2],prefix[-1]
-    if short:
-        return bool(tape and trend and trend['direction']=='down' and current['high']<previous['high']
-                    and current['low']<previous['low'] and current['close']<=min(tape['pointOfControl'],tape['vwap']))
-    return bool(tape and trend and trend['direction']=='up' and current['high']>previous['high']
-                and current['low']>previous['low'] and current['close']>=max(tape['pointOfControl'],tape['vwap']))
-
-
 def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,capital_limit_percent=None,
-                 base_allocation_percent=None,fast_exit=False,count_at=None,tape_at=None,count_actions=False,paper_side='long',
+                 base_allocation_percent=None,fast_exit=False,count_at=None,trend_protection=False,count_actions=False,paper_side='long',
                  enable_pyramiding=None,count_entries=False,count_exits=None,count_adds=None,unit_quantity=None,
-                 count_thresholds=None, threshold_seed=(), fee_bps=0):
+                 count_thresholds=None, action_opportunities=None, fee_bps=0):
     from app.python_models.trading_forecast import _timestamp
     from app.python_models.trade_count import (COUNT_PROJECTION, action_thresholds, confidence_management, confidence_quantity,
         count_threshold_settings, investment_addition, resolve_count_step)
     from bisect import bisect_left
-    from collections import deque
     from decimal import Decimal
     sessions=[_timestamp(r['timestamp']).tz_convert('America/New_York').date() for r in bars]
-    channels=bot in ('channel_20_10','frogtrader')
-    frog_short=bot=='frogtrader' and quote_at is not None and paper_side=='short'
+    frog=bot=='frogtrader'
+    channels=bot=='channel_20_10'
+    frog_short=frog and quote_at is not None and paper_side=='short'
     named=channels or bot=='supertrend_long'
     rules=settings.strategy
-    policy=count_threshold_settings(count_thresholds) if count_thresholds is not None else None
+    if frog:
+        donchian=StrategyRules.model_validate(TEMPLATES['donchian_breakout']['template'])
+        entry=donchian.entry.rules[0].model_copy(update={'length':settings.donchianEntryLength})
+        exit=donchian.exit.rules[0].model_copy(update={'length':settings.donchianExitLength})
+        rules=donchian.model_copy(update={'entry':RuleGroup(rules=[entry]),'exit':RuleGroup(rules=[exit])})
+        if frog_short:
+            rules=rules.model_copy(update={'entry':RuleGroup(),
+                'short':RuleGroup(rules=[entry.model_copy(update={'comparison':'below'})]),
+                'exit':RuleGroup(rules=[exit.model_copy(update={'comparison':'above'})])})
+        count_entries=False
+        count_actions=count_at is not None
+    policy=(count_threshold_settings(count_thresholds,frogtrader=frog)
+            if count_thresholds is not None or frog and count_at is not None else None)
+    if policy and frog and settings.frogPyramidMode=='adaptive':
+        policy['pyramid']['mode']='adaptive'
     count_exits=count_actions if count_exits is None else count_exits
     count_adds=count_actions if count_adds is None else count_adds
     count_level_adds=count_adds and enable_pyramiding is not False
     managed_hold=bot=='buy_and_hold' and (enable_pyramiding is not None or unit_quantity is not None or base_allocation_percent is not None
                  or count_at is not None and (count_entries or count_exits or count_adds) or bool(rules and rules.pyramid))
-    own_rules=named or bot in TEMPLATES or managed_hold
-    atr_stop=rules.atrStop if rules and rules.atrStop is not None else bot=='channel_20_10'
+    own_rules=frog or named or bot in TEMPLATES or managed_hold
+    atr_stop=settings.frogAtrStop if frog else (rules.atrStop if rules and rules.atrStop is not None else channels)
     pyramid=rules.pyramid if rules and rules.pyramid is not None else bot=='channel_20_10'
     if channels and quote_at is not None:
         atr_stop=pyramid=False
     trend_points={}
-    if tape_at is not None:
+    if trend_protection:
         from app.python_models.trading_chart_context import supertrend
 
-        pyramid=True
         trend_points={p['timestamp']:p for p in supertrend(
             bars,settings.trendLength,settings.trendMultiplier)['points']}
     if enable_pyramiding is not None:
-        pyramid=enable_pyramiding and (bot!='frogtrader' or tape_at is not None)
+        pyramid=enable_pyramiding
+    if frog:
+        pyramid=False
 
     class ComposedStrategy(base):
         def initialize(self):
@@ -311,9 +311,6 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             self.filled_units=set()
             self.threshold_state=None
             self.count_step=None
-            if policy:
-                self.threshold_history=deque(threshold_seed,
-                    maxlen=max(item['historyLength'] for item in policy.values()))
 
         def submit_intent(self, quantity, side, intent, **options):
             order=self.create_order(symbol,quantity,side,**options)
@@ -359,7 +356,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
 
         def count_add_order(self, row, session, held, price, scored):
             action='ADD' if held>0 else 'ADD_SHORT'
-            if pyramid and self.units>=settings.maxUnits:
+            if (pyramid or frog and trend_protection) and self.units>=settings.maxUnits:
                 row.update(eligibleAction=action,orderStatus='strategy_unit_limit_reached')
                 return None
             directional=scored.get('directionalCount')
@@ -408,8 +405,8 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             action='ADD' if held>0 else 'ADD_SHORT'
             scored=count_at(cutoff,action) if count_at else {}
             sizing=scored.get('investmentCount') if scored.get('countProjection')==COUNT_PROJECTION else scored.get('directionalCount')
-            threshold=self.threshold_state['pyramid']['value'] if self.threshold_state else 1.0
-            if sizing is not None and sizing>0 and sizing<threshold and (scored.get('directionalCount') or 0)>0:
+            threshold=self.threshold_state['pyramid']['value'] if self.threshold_state else None
+            if sizing is not None and sizing>0 and (threshold is None or sizing<threshold) and (scored.get('directionalCount') or 0)>0:
                 row.update(eligibleAction=action,countSizing=scored,orderStatus='below_pyramid_threshold')
                 return
             proposal=self.count_add_order(row,session,held,price,scored)
@@ -421,7 +418,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 row.update(action=action,addPath='count_target',orderId=str(order.identifier),quantity=quantity,sizedQuantity=quantity)
 
         def observe_count_step(self, row, signal_day, held, price, mandatory, add_eligible):
-            if not policy or not count_at:
+            if not policy or not count_at or frog and (not held or mandatory):
                 return
             cutoff=row['cutoff']
             scored=count_at(cutoff,'COVER' if held<0 else 'EXIT')
@@ -444,6 +441,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             if proposal:
                 quantity,_,options=proposal
                 step['addOrder']=dict(quantity=quantity,limit=options.get('limit_price'))
+                step['cash']=float(self.get_cash())
                 step['stopDistance']=settings.stopN*self.unit_n if atr_stop and self.unit_n else None
 
 
@@ -512,23 +510,21 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                     settled=resolve_count_step(self.count_step,prefix[-1],limit_fill=self.broker.limit_order,
                                               stop_fill=self.broker.stop_order)
                     if settled:
-                        self.threshold_history.append(settled)
                         row['countResolvedStep']=settled
-                self.threshold_state=action_thresholds(policy,self.threshold_history,cutoff,previous=self.threshold_state)
+                self.threshold_state=action_thresholds(policy,action_opportunities or {},cutoff)
                 row['countThresholds']=self.threshold_state
                 self.count_step=dict(cutoff=cutoff,target=row['barTimestamp'])
             if not own_rules:
                 row['action']='STRATEGY_ITERATION'
                 return super().on_trading_iteration()
             if named:
-                signal=base_signal(bot,prefix,settings,short=True) if frog_short else base_signal(bot,prefix,settings)
+                signal=base_signal(bot,prefix,settings)
             else:
                 signal={'entry':managed_hold,'exit':False,'n':true_range_average(prefix,settings.atrLength)}
             readings={}
             if channels:
-                label='FrogTrader' if bot=='frogtrader' else 'Turtle'
-                readings={f'{label} entry channel':dict(value=signal['entryChannel'],onPrice=True),
-                          f'{label} exit channel':dict(value=signal['exitChannel'],onPrice=True)}
+                readings={'Turtle entry channel':dict(value=signal['entryChannel'],onPrice=True),
+                          'Turtle exit channel':dict(value=signal['exitChannel'],onPrice=True)}
             if bot=='supertrend_long':
                 readings={'Bot Supertrend':dict(value=signal['stop'],onPrice=True)}
             entry,short,exit=None,None,None
@@ -536,6 +532,8 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 (entry,short,exit,_),additional=evaluate((rules.entry,rules.short,rules.exit,RuleGroup(rules=rules.indicators)),
                                                         prefix,settings.trendMultiplier)
                 readings.update(additional)
+            if frog:
+                signal.update(entry=bool(short if frog_short else entry),exit=bool(exit))
             row.update(signal=signal,units=self.units,indicators=readings)
             position=self.get_position(symbol)
             held=float(position.quantity) if position else 0
@@ -545,7 +543,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             if self.close_order and self.close_order.is_active():
                 return
             trend=None
-            if tape_at is not None:
+            if trend_protection:
                 previous, current = prefix[-2], prefix[-1]
                 row['priceStructure'] = dict(higherHigh=current['high']>previous['high'],
                     higherLow=current['low']>previous['low'], lowerLow=current['low']<previous['low'],
@@ -585,13 +583,6 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                  and not any(order.is_active() for order in self.pending_count_adds)
                  and self.last_entry_cutoff!=cutoff
                  and (prefix[-1]['close']-self.last_fill)*(1 if held>0 else -1)>=settings.addN*(self.unit_n or signal['n']))
-            if add and tape_at is not None:
-                tape=tape_at(sessions[index-1])
-                row['tapeEvidence']=tape
-                if not _frog_pyramid_tape(prefix,trend,tape,short=held<0):
-                    row['eligibleAction']='ADD' if held>0 else 'ADD_SHORT'
-                    row['orderStatus']='pyramid_market_evidence_not_confirmed'
-                    add=False
             self.observe_count_step(row,sessions[index-1],held,float(prefix[-1]['close']),
                                     mandatory,not add)
             if count_exits and count_at is not None and held and not (exit or signal['exit'] or self.exit_requested):
@@ -635,8 +626,6 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 self.manage_count_add(row,sessions[index-1],cutoff,held,float(prefix[-1]['close']))
                 return
             long_entry=(not frog_short and bool(signal['entry'] and entry is not False)) if named or managed_hold else bool(entry)
-            if frog_short:
-                short=bool(signal['entry'] and short is not False)
             if not add and (held or long_entry==bool(short)):
                 return
             long=held>0 if add else long_entry
@@ -650,7 +639,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             maximum=int(max(0,min(self.get_cash(),equity-abs(held)*price))/price)
             cap=maximum
             self.unit_n=signal['n'] if not held else self.unit_n
-            if channels or bot in TEMPLATES or not long:
+            if channels or frog or bot in TEMPLATES or not long:
                 risk=equity*settings.unitRiskPercent/100
                 cap=min(cap,int(risk/self.unit_n)) if self.unit_n and self.unit_n>0 else 0
             if enable_pyramiding and quote_at is None:
@@ -679,8 +668,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 reference=options.get('limit_price',price)
                 base_investment=Decimal(cap)*Decimal(str(reference))
                 if base_allocation_percent is not None:
-                    already_allocated=0 if tape_at is not None and add else abs(held)*price
-                    allocation=max(0,equity*base_allocation_percent/100-already_allocated)
+                    allocation=max(0,equity*base_allocation_percent/100-abs(held)*price)
                     base_investment=min(base_investment,Decimal(str(allocation)))
                     cap=int(base_investment/Decimal(str(reference)))
                 if cap <= 0 and (not count_entries or add or base_investment<=0 or maximum<=0):

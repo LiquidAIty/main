@@ -39,8 +39,8 @@ _BOTS = {
         'rules':'Long-only daily breakout. System 1 uses 20/10 channels; System 2 uses 55/20. N sizes units, sets the protective stop and spaces additions.',
         'symbols':'One US stock/ETF.'},
     'frogtrader': {
-        'name':'FrogTrader', 'implementation':'LumiBot historical daily limit replay',
-        'rules':'Reclaim the prior 21- or 56-session low, then queue a DAY limit at that level. Compare the Turtle channel exit with a faster five-session floor.',
+        'name':'FrogTrader', 'implementation':'LumiBot historical daily strategy',
+        'rules':'Donchian breakout at unscaled ATR-risk size. Confidence Count targets added exposure and adapts exits alongside the Donchian channel exit.',
         'symbols':'One US stock/ETF.'},
     'buy_and_hold': {
         'name': 'Buy and hold', 'implementation': 'lumibot.example_strategies.stock_buy_and_hold.BuyAndHold',
@@ -106,34 +106,47 @@ def _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share, comp
     return names, first, last
 
 
-def _tape_levels(rows, start, end):
-    """Market evidence uses actual executed IEX volume, grouped by the reported trade price."""
-    from collections import defaultdict
-    from app.python_models.trading_forecast import _timestamp
+def _limit_stock_buy_fills(broker, adjustments, *, protect_position_adds=False):
+    """Apply the replay's cash limit at LumiBot's actual priced fill boundary."""
+    from lumibot.entities import Asset, Order
 
-    volume_at_price=defaultdict(float)
-    seen=0
-    for row in rows:
-        try:
-            observed=_timestamp(row['t'])
-            price, size=float(row['p']),float(row['s'])
-        except (KeyError, TypeError, ValueError):
-            continue
-        if start <= observed < end and 0 < price and 0 < size and math.isfinite(price) and math.isfinite(size):
-            volume_at_price[price]+=size
-            seen+=1
-    if not volume_at_price:
-        return None
-    volume=sum(volume_at_price.values())
-    return dict(pointOfControl=min(volume_at_price,key=lambda p:(-volume_at_price[p],p)),
-                vwap=sum(price*size for price,size in volume_at_price.items())/volume,
-                prints=seen,volume=volume,feed='iex',start=start.isoformat(),end=end.isoformat())
+    execute = broker._execute_filled_order
+
+    def execute_with_cash_limit(order, price, filled_quantity, strategy):
+        intent = getattr(strategy,'intents',{}).get(str(order.identifier)) if protect_position_adds else None
+        buy = order.side in (Order.OrderSide.BUY, Order.OrderSide.BUY_TO_OPEN)
+        if order.asset.asset_type == Asset.AssetType.STOCK and (buy or intent=='ADD_SHORT'):
+            # Stock principal settles through the executor queue. Drain older fills before checking cash.
+            strategy._executor.process_queue(skip_first_iteration_events=False)
+            position = broker.get_tracked_position(order.strategy,order.asset)
+            held = position.quantity if position is not None else 0
+            if (intent=='ADD' and held<=0) or (intent=='ADD_SHORT' and held>=0):
+                broker.cancel_order(order)
+                return
+            if not buy or held<0:
+                return execute(order,price,filled_quantity,strategy)
+            requested = Decimal(str(filled_quantity))
+            cash = Decimal(str(strategy.cash))
+            # The replay passes proportional fees, so one-share cost gives an exact whole-share cap.
+            unit_cost = Decimal(str(price))+broker.calculate_trade_cost(order,strategy,price,quantity=1)
+            affordable = max(Decimal(0),cash)//unit_cost
+            if affordable<requested:
+                adjustments.append(dict(orderId=str(order.identifier),price=price,cash=float(cash),
+                                        requested=float(requested),executed=int(affordable)))
+                if affordable==0:
+                    broker.cancel_order(order)
+                    return
+                order.quantity = affordable
+                filled_quantity = affordable
+        return execute(order,price,filled_quantity,strategy)
+
+    broker._execute_filled_order = execute_with_cash_limit
 
 
 def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, market_rows=None, context_at=None,
-         settings=None, paper_limit=None, count_at=None, quote_reader=None, tape_reader=None, count_actions=False,
+         settings=None, paper_limit=None, count_at=None, quote_reader=None, count_actions=False,
          enable_pyramiding=None, count_entries=False, count_exits=None, count_adds=None, unit_quantity=None,
-         count_thresholds=None, threshold_seed=(), market_feed='iex', base_allocation_percent=None) -> dict:
+         count_thresholds=None, action_opportunities=None, market_feed='iex', base_allocation_percent=None) -> dict:
     from app.python_models.workbench_bots import BotSettings, strategy_for
     settings = settings or BotSettings()
     if bot in TEMPLATES and settings.strategy is None:
@@ -144,8 +157,6 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
         raise ApplicationToolError('backtest_unit_quantity_requires_positive_whole_shares')
     if paper_limit and bot not in (*CHANNEL_BOTS, 'rsi_mean_reversion'):
         raise ApplicationToolError('paper_limit_replay_requires_rsi_or_channel_strategy')
-    if bot == 'frogtrader' and paper_limit is None:
-        raise ApplicationToolError('frogtrader_requires_paper_limit_replay')
     paper_side=(paper_limit or {}).get('side','long')
     if paper_side not in ('long','short') or paper_side=='short' and bot!='frogtrader':
         raise ApplicationToolError('short_paper_limit_replay_requires_frogtrader')
@@ -237,11 +248,9 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                 signal_bars=[dict(timestamp=t.isoformat(),availableAfter=(t+pd.Timedelta(hours=20)).isoformat(),**r)
                              for t,r in frame.to_dict('index').items()]
             quote_at = None
-            tape_at = None
             if paper_limit:
-                from app.python_models.alpaca_market_data import read_equity_tape, read_last_equity_quote
+                from app.python_models.alpaca_market_data import read_last_equity_quote
                 read_quote = quote_reader or read_last_equity_quote
-                read_tape = tape_reader or read_equity_tape
                 schedule = calendar.schedule(start_date=data_start,end_date=last-timedelta(days=1))
                 sessions = {stamp.date(): (row['market_open'], row['market_close'])
                             for stamp, row in schedule.iterrows()}
@@ -258,24 +267,28 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                     return read_quote(AlpacaInstrumentRef(names[0]), start=lower.isoformat(),
                                       end=market_close.isoformat())
 
-                if paper_limit.get('trendPyramids'):
-                    def tape_at(day):
-                        if day not in sessions:
-                            return None
-                        lower, market_close = close_window(day)
-                        tape=read_tape(AlpacaInstrumentRef(names[0]),start=lower.isoformat(),
-                                       end=market_close.isoformat(),feed='iex',include_quotes=False)['trades']
-                        return _tape_levels(tape['rows'],lower,market_close) if tape['status']=='available' else None
-
             strategy_class = strategy_for(Strategy if indicator_bot else strategy_class,
                 bot,names[0],signal_bars,settings,context_at,trace,quote_at=quote_at,
                 capital_limit_percent=paper_limit['capitalLimitPercent'] if paper_limit else None,
                 base_allocation_percent=(paper_limit or {}).get('baseAllocationPercent',base_allocation_percent),
-                fast_exit=(paper_limit or {}).get('fastExit',False), count_at=count_at,tape_at=tape_at,
+                fast_exit=(paper_limit or {}).get('fastExit',False), count_at=count_at,
+                trend_protection=bot=='frogtrader' and bool((paper_limit or {}).get('trendPyramids')),
                 count_actions=count_actions,paper_side=paper_side,enable_pyramiding=enable_pyramiding,
                 count_entries=count_entries,count_exits=count_exits,count_adds=count_adds,unit_quantity=unit_quantity,
-                count_thresholds=count_thresholds,threshold_seed=threshold_seed,fee_bps=fee_bps)
+                count_thresholds=count_thresholds,action_opportunities=action_opportunities,fee_bps=fee_bps)
             if indicator_bot: parameters=public_parameters={}
+        funding_adjustments = []
+
+        from lumibot.traders import Trader
+
+        class CashLimitedTrader(Trader):
+            def add_strategy(self, strategy):
+                if bot=='frogtrader':
+                    _limit_stock_buy_fills(strategy.broker,funding_adjustments,protect_position_adds=True)
+                else:
+                    _limit_stock_buy_fills(strategy.broker,funding_adjustments)
+                return super().add_strategy(strategy)
+
         with TemporaryDirectory(prefix='trading-backtest-') as scratch:
             root = Path(scratch)
             fees = [TradingFee(percent_fee=fee_bps / 10000)]
@@ -287,6 +300,7 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                 buy_trading_slippages=slips, sell_trading_slippages=slips,
                 show_plot=False, show_tearsheet=False, save_tearsheet=False, show_indicators=False,
                 show_progress_bar=False, quiet_logs=True, save_logfile=False, save_stats_file=True,
+                trader_class=CashLimitedTrader,
                 stats_file=str(root / 'stats.csv'), logfile='',
                 trades_file=str(root / 'trades.csv'), settings_file=str(root / 'settings.json'),
                 plot_file_html=str(root / 'plot.html'), indicators_file=str(root / 'indicators.html'),
@@ -314,6 +328,7 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                                       tradeCost=float(cost) if pd.notna(cost) else None))
             return {'engine': 'LumiBot', 'version': version('lumibot'), 'bot': bot, 'mode': 'historical_simulation_only',
                 'orders':orders,'fills':fills,'decisions':trace,'botSettings':settings.model_dump() if indicator_bot else {},
+                'fundingAdjustments':funding_adjustments,
                 'symbols': names, 'start': start, 'endExclusive': end, 'initialCapital': capital,
                 'parameters': public_parameters, 'startedAt': started_at,
                 'completedAt': datetime.now(timezone.utc).isoformat(),

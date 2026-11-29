@@ -1,10 +1,13 @@
 /**
  * Entity: Project Knowledge Graph
- * Relationship: This file verifies native XYZ settling, the shared link and collision parameters, and preservation of the canonical scene.
+ * Relationship: This file verifies bounded chronological spiral settling, relationship rivers, and preservation of anchored and planar scenes.
  */
 
 import { expect, it } from 'vitest';
-import { createSpatialLayout, type GraphDepthScene } from './knowledgeGraphSpatialLayout';
+import {
+  createSpatialLayout, galaxyRelationshipDirected, galaxyRelationshipWidth, knowledgeFunnelTargets,
+  relationshipRiverGroups, type GraphDepthScene,
+} from './knowledgeGraphSpatialLayout';
 
 it('settles real XYZ links with captured distances, springs and radii', () => {
   const scene: GraphDepthScene = { repel: 0,
@@ -45,4 +48,48 @@ it('retains the 2D plane and existing relationship bends without reflowing the g
   expect(nodes.map(({ x, y }) => [x, y])).toEqual([[65, 22], [-81, 30]]);
   expect(nodes.every(node => node.z === 0)).toBe(true);
   expect(links[0].edge.layout_bend).toBe(0.2);
+});
+
+it('settles stable community arms into an oldest-narrowest and current-widest spiral funnel', () => {
+  const scene: GraphDepthScene = { repel: 8, knowledgeDepth: new Map([['old', -96], ['middle', -48], ['current', 0]]),
+    nodes: [
+      { id: 'old', label: 'Old', community_id: 'launch', radius: 3, x: -25, y: 10 },
+      { id: 'middle', label: 'Middle', community_id: 'launch', radius: 3, x: -5, y: 25 },
+      { id: 'current', label: 'Current', community_id: 'launch', radius: 3, x: 20, y: 10 },
+    ], links: [] };
+  const targets = knowledgeFunnelTargets(scene);
+  const reordered = knowledgeFunnelTargets({ ...scene, nodes: [...scene.nodes].reverse() });
+  expect(reordered.get('middle')).toEqual(targets.get('middle'));
+  const radius = (id: string) => Math.hypot(targets.get(id)!.x, targets.get(id)!.y);
+  expect(radius('current')).toBeGreaterThan(radius('middle'));
+  expect(radius('middle')).toBeGreaterThan(radius('old'));
+  const angle = (id: string) => Math.atan2(targets.get(id)!.y, targets.get(id)!.x);
+  expect(Math.abs(angle('current') - angle('old'))).toBeGreaterThan(0.5);
+  const { nodes, simulation } = createSpatialLayout(scene);
+  simulation.tick(110);
+  const byId = new Map(nodes.map(node => [node.id, node]));
+  expect(byId.get('current')!.z).toBeGreaterThan(byId.get('middle')!.z);
+  expect(byId.get('middle')!.z).toBeGreaterThan(byId.get('old')!.z);
+  expect(Math.hypot(byId.get('current')!.x, byId.get('current')!.y))
+    .toBeGreaterThan(Math.hypot(byId.get('old')!.x, byId.get('old')!.y));
+});
+
+it('uses exact river routes, distinct record multiplicity, and explicit direction without changing edge identity', () => {
+  const edges = [
+    { id: 'a', source: 'one', target: 'two', predicate: 'SUPPORTS', river_route_id: '["community","one","two"]', river_peer_ids: ['b'] },
+    { id: 'b', source: 'three', target: 'four', predicate: 'SUPPORTS', river_route_id: '["community","one","two"]', river_peer_ids: ['a'] },
+    { id: 'c', source: 'four', target: 'five', predicate: 'SUPPORTS', river_route_id: '["entity","four"]', river_peer_ids: ['b'] },
+  ];
+  expect(relationshipRiverGroups(edges)).toEqual(new Map([
+    ['a', '["community","one","two"]'], ['b', '["community","one","two"]'],
+  ]));
+  const single = galaxyRelationshipWidth({ id: 'single', source: 'a', target: 'b', predicate: 'RELATES', visual_width: 1 });
+  const multiple = galaxyRelationshipWidth({ id: 'multiple', source: 'a', target: 'b', predicate: 'RELATES',
+    visual_width: 1, underlying_edge_ids: ['one', 'one', 'two'], properties: { supportingEpisodeUuids: ['k1', 'k2', 'k3'] } });
+  expect(multiple).toBeGreaterThan(single);
+  expect(multiple).toBeLessThanOrEqual(6);
+  expect(galaxyRelationshipDirected({ id: 'directed', source: 'a', target: 'b', predicate: 'RELATES' })).toBe(true);
+  expect(galaxyRelationshipDirected({ id: 'undirected', source: 'a', target: 'b', predicate: 'RELATES', directed: false })).toBe(false);
+  expect(galaxyRelationshipDirected({ id: 'legacy-undirected', source: 'a', target: 'b', predicate: 'RELATES',
+    properties: { directed: false } })).toBe(false);
 });

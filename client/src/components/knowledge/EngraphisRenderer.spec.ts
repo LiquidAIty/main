@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Entity: Project Knowledge Graph
- * Relationship: This file verifies the shared graph renderer's click arbitration, joined materials, edge transfer, and position preservation through its public deterministic seam.
+ * Relationship: This file verifies the shared renderer's click arbitration, joined materials, edge transfer, river routes, and position preservation through its deterministic seam.
  * Entity: ThinkGraph
  * Relationship: This file verifies ThinkGraph nodes and relationships retain their distinct renderer material and semantic edge values.
  * Entity: KnowGraph
@@ -182,10 +182,13 @@ describe('Engraphis graph renderer contracts', () => {
     const first = { id: 'ab', source: a, target: b };
     const second = { id: 'cd', source: c, target: d };
     const unrelated = { id: 'ef', source: e, target: f };
-    const guides = relationshipRiverGuides([a, b, c, d, e, f], [first, second, unrelated]);
+    const routes = new Map<string, string>();
+    const guides = relationshipRiverGuides([a, b, c, d, e, f], [first, second, unrelated], routes);
     expect(relationshipRiverCurvature(first, guides.get('ab'))).toBeCloseTo(-0.174);
     expect(relationshipRiverCurvature(second, guides.get('cd'))).toBeCloseTo(0.174);
     expect(guides.has('ef')).toBe(false);
+    expect(routes.get('ab')).toBe(routes.get('cd'));
+    expect(routes.has('ef')).toBe(false);
     expect(first).toEqual({ id: 'ab', source: a, target: b });
   });
 

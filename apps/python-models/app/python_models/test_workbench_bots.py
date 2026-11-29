@@ -8,7 +8,7 @@ import pytest
 
 from app.application_tool_error import ApplicationToolError
 from app.python_models import workbench_bots
-from app.python_models.trading_backtest import _inputs, _tape_levels
+from app.python_models.trading_backtest import _inputs
 
 
 class Order:
@@ -18,6 +18,9 @@ class Order:
 
 class CallbackFixture:
     def __init__(self):
+        from lumibot.backtesting import BacktestingBroker
+
+        self.broker=object.__new__(BacktestingBroker)
         self.orders=[]
         self.cancelled=[]
         self.position=SimpleNamespace(quantity=0)
@@ -48,6 +51,36 @@ class CallbackFixture:
 
     def get_datetime(self):
         return datetime(2025,4,1,14,tzinfo=timezone.utc)
+
+
+def test_stock_replay_cash_cap_settles_pending_principal_before_next_buy():
+    from decimal import Decimal
+    from lumibot.entities import Asset, Order
+    from app.python_models.trading_backtest import _limit_stock_buy_fills
+
+    pending, fills, adjustments = [], [], []
+    strategy = SimpleNamespace(cash=Decimal(1000))
+
+    def settle(**_):
+        strategy.cash -= sum(pending)
+        pending.clear()
+
+    def execute(order, price, quantity, state):
+        fills.append(quantity)
+        pending.append(Decimal(price)*quantity)
+        state.cash -= Decimal('.05')*quantity
+
+    strategy._executor = SimpleNamespace(process_queue=settle)
+    broker = SimpleNamespace(_execute_filled_order=execute,get_tracked_position=lambda *_: None,
+                             calculate_trade_cost=lambda *_,quantity: Decimal('.05')*quantity)
+    _limit_stock_buy_fills(broker,adjustments)
+    asset=Asset('GLD',asset_type=Asset.AssetType.STOCK)
+    for name in ('first','second'):
+        order=SimpleNamespace(asset=asset,side=Order.OrderSide.BUY,strategy='account',identifier=name,quantity=Decimal(6))
+        broker._execute_filled_order(order,100,Decimal(6),strategy)
+    settle()
+    assert fills==[6,3] and strategy.cash==Decimal('99.55')
+    assert adjustments==[dict(orderId='second',price=100,cash=399.7,requested=6.0,executed=3)]
 
 
 @pytest.fixture
@@ -149,69 +182,70 @@ def test_daily_paper_schedule_does_not_start_by_default(monkeypatch):
     assert not workbench_bots.paper_rsi_running()
 
 
-def test_frog_channels_use_complete_history_and_require_a_reclaim():
+@pytest.mark.parametrize(('length','expected'),[(20,'ENTER'),(30,None)])
+def test_frog_uses_the_prior_configured_donchian_channel(length,expected):
     bars=frog_bars()
-    bars[-30]['low']=95
-    bars[-1].update(low=97,close=100)
-    short=workbench_bots.base_signal('frogtrader',bars,workbench_bots.BotSettings(system=1))
-    long=workbench_bots.base_signal('frogtrader',bars,workbench_bots.BotSettings(system=2))
-    assert short['entryChannel']==99 and short['entry']
-    assert long['entryChannel']==95 and not long['entry']
-    bars[-1]['close']=99
-    assert not workbench_bots.base_signal('frogtrader',bars,workbench_bots.BotSettings())['entry']
+    bars[-30]['high']=110
+    bars[-1].update(high=108,close=104)
+    trace=[]
+    bot=workbench_bots.strategy_for(CallbackFixture,'frogtrader','SPY',bars,
+        workbench_bots.BotSettings(donchianEntryLength=length),None,trace)()
+    bot.on_trading_iteration()
+    assert trace[-1]['action']==expected
 
 
 @pytest.mark.parametrize('count', [None,0,-1,5])
 def test_obsolete_scalar_count_cannot_change_the_base_limit(count):
     bars=frog_bars()
-    bars[-1].update(low=97,close=100)
+    bars[-1].update(high=105,close=104)
     trace=[]
     bot=workbench_bots.strategy_for(CallbackFixture,'frogtrader','SPY',bars,workbench_bots.BotSettings(),
         lambda _ : workbench_bots.ForecastContext(required=('missing',)),trace,
-        quote_at=lambda _ : {'bid':100.0,'ask':100.1,'observedAt':'prior close'},
+        quote_at=lambda _ : {'bid':104.0,'ask':104.1,'observedAt':'prior close'},
         capital_limit_percent=3,base_allocation_percent=2,count_at=lambda _ : {'count':count})()
     bot.on_trading_iteration()
     assert trace[-1]['entryPermitted'] and trace[-1]['action']=='ENTER'
-    assert bot.orders[0].quantity==20
-    assert bot.orders[0].options=={'order_type':'limit','time_in_force':'day','limit_price':99}
+    assert bot.orders[0].quantity==19
+    assert bot.orders[0].options=={'order_type':'limit','time_in_force':'day','limit_price':104.1}
 
 
-@pytest.mark.parametrize(('count','shares'), [(None,20),(0,20),(-1,0),(-.5,10),(.25,25),(1,30),(2.8,30)])
-def test_count_entry_uses_supported_fractional_size_and_preserves_bot_base(count,shares):
+@pytest.mark.parametrize('count', [None,0,-1,-.5,.25,1,2.8])
+def test_frog_uses_unscaled_base_even_with_valid_count_entry_requested(count):
     from app.python_models.trade_count import COUNT_PROJECTION
 
     bars=frog_bars()
-    for bar in bars:
-        bar['low']=99.005
-    bars[-1].update(low=97,close=100)
+    bars[-1].update(high=105,close=104)
     trace=[]
     bot=workbench_bots.strategy_for(CallbackFixture,'frogtrader','SPY',bars,workbench_bots.BotSettings(),None,
-        trace,quote_at=lambda _: {'bid':100.0,'ask':100.1,'observedAt':'prior close'},
-        capital_limit_percent=3,base_allocation_percent=2,tape_at=lambda _: None,
+        trace,quote_at=lambda _: {'bid':104.0,'ask':104.105,'observedAt':'prior close'},
+        capital_limit_percent=3,base_allocation_percent=2,
         count_at=lambda _,action: dict(directionalCount=count,investmentCount=count,countProjection=COUNT_PROJECTION)
           if action=='ENTER' else {},count_entries=True)()
     bot.on_trading_iteration()
     assert trace[-1]['baseInvestment']==2000
-    if not shares:
-        assert not bot.orders and trace[-1]['orderStatus']=='below_executable_quantity'
-        return
     assert trace[-1]['entryPermitted'] and trace[-1]['action']=='ENTER'
-    assert bot.orders[0].quantity==shares
-    assert bot.orders[0].options=={'order_type':'limit','time_in_force':'day','limit_price':99.005}
+    assert bot.orders[0].quantity==19
+    assert 'entrySizing' not in trace[-1]
+    assert bot.orders[0].options=={'order_type':'limit','time_in_force':'day','limit_price':104.105}
 
 
 @pytest.mark.parametrize('quote_at', [None, lambda _: None])
-def test_frog_does_not_require_forecasts_or_a_quote_to_use_its_computed_entry_level(quote_at):
+def test_frog_market_entry_requires_no_forecast_and_explicit_limits_require_quotes(quote_at):
     bars=frog_bars()
-    bars[-1].update(low=97,close=100)
+    bars[-1].update(high=105,close=104)
     trace=[]
     bot=workbench_bots.strategy_for(CallbackFixture,'frogtrader','SPY',bars,workbench_bots.BotSettings(),
         lambda _: pytest.fail('FrogTrader must not query forecast prerequisites.'),trace,quote_at=quote_at)()
     bot.on_trading_iteration()
-    assert trace[-1]['action']=='ENTER'
-    if quote_at is not None:
-        assert bot.orders[0].options=={'order_type':'limit','time_in_force':'day','limit_price':99}
-        assert trace[-1]['quoteObservedAt'] is None
+    if quote_at is None:
+        assert trace[-1]['action']=='ENTER' and not bot.orders[0].options
+    else:
+        assert trace[-1]['orderStatus']=='historical_quote_unavailable' and not bot.orders
+
+
+def frog_exit_opportunities():
+    return {'exit':[dict(episode=str(day),cutoff=f'2025-03-{day:02}T20:00:00Z',
+        resolvedAt=f'2025-03-{day+1:02}T20:00:00Z',count=-.5,benefit=.01) for day in (3,5)]}
 
 
 def test_frog_action_count_can_request_an_early_day_limit_exit():
@@ -219,7 +253,8 @@ def test_frog_action_count_can_request_an_early_day_limit_exit():
     trace=[]
     bot=workbench_bots.strategy_for(CallbackFixture,'frogtrader','SPY',bars,workbench_bots.BotSettings(),None,
         trace,quote_at=lambda _: {'bid':99.905,'ask':100,'observedAt':'prior close'},
-        count_at=lambda _,action: dict(directionalCount=-1,investmentCount=2) if action=='EXIT' else {},count_actions=True)()
+        count_at=lambda _,action: dict(directionalCount=-1,investmentCount=2) if action=='EXIT' else {},count_actions=True,
+        action_opportunities=frog_exit_opportunities())()
     bot.position.quantity=2
     bot.on_trading_iteration()
     assert trace[-1]['exitReason']=='count_requested_early_exit' and trace[-1]['action']=='EXIT'
@@ -244,21 +279,7 @@ def test_frog_fast_exit_uses_the_prior_five_lows_and_no_future_bar(fast_exit):
         assert not bot.orders
 
 
-def test_tape_levels_use_reported_size_and_exclude_the_cutoff():
-    start=datetime(2025,4,1,19,58,tzinfo=timezone.utc)
-    end=start+timedelta(minutes=2)
-    info=_tape_levels([
-        {'t':start.isoformat(),'p':101,'s':4},
-        {'t':(start+timedelta(seconds=17)).isoformat(),'p':102,'s':6},
-        {'t':end.isoformat(),'p':109,'s':1000},
-    ],start,end)
-    assert (info['pointOfControl'],info['vwap'],info['volume'],info['prints'])==(102,101.6,10,2)
-
-
-@pytest.mark.parametrize(('has_tape','expected'), [
-    (False,'pyramid_market_evidence_not_confirmed'),(True,'ADD'),
-])
-def test_base_frog_add_preserves_its_tape_check(monkeypatch,has_tape,expected):
+def test_frog_supertrend_protection_has_no_competing_add(monkeypatch):
     from app.python_models import trading_chart_context
 
     bars=frog_bars()
@@ -266,18 +287,16 @@ def test_base_frog_add_preserves_its_tape_check(monkeypatch,has_tape,expected):
     monkeypatch.setattr(trading_chart_context,'supertrend',
         lambda rows,*args: {'points':[dict(timestamp=row['timestamp'],direction='up',value=95) for row in rows]})
     trace=[]
-    tape={'pointOfControl':105.0,'vwap':105.5}
     bot=workbench_bots.strategy_for(CallbackFixture,'frogtrader','SPY',bars,workbench_bots.BotSettings(),None,trace,
         quote_at=lambda _ : {'bid':106.0,'ask':106.1,'observedAt':'prior close'},
         capital_limit_percent=3,base_allocation_percent=2,fast_exit=True,
-        tape_at=lambda _ : tape if has_tape else None)()
+        trend_protection=True)()
     bot.position.quantity=10
     bot.last_fill=100
     bot.unit_n=2
     bot.units=1
     bot.on_trading_iteration()
-    assert trace[-1].get('orderStatus',trace[-1]['action'])==expected
-    assert bool(bot.orders)==(expected=='ADD')
+    assert trace[-1]['action'] is None and not bot.orders
 
 
 @pytest.mark.parametrize(('value','shares'),[(None,505),(0,505),(-.5,252),(-1,0),(.25,631),(2.8,943)])
@@ -342,16 +361,18 @@ def test_shared_management_targets_from_original_base_and_preserves_exit(name,mo
     options={}
     if name=='frogtrader':
         options=dict(quote_at=lambda _: {'bid':bars[-1]['close']-.1,'ask':bars[-1]['close']+.1,'observedAt':'prior close'},
-                     tape_at=lambda _: {'pointOfControl':bars[-1]['close']-.5,'vwap':bars[-1]['close']-.75})
+                     trend_protection=True,action_opportunities=frog_exit_opportunities())
     trace=[];votes=dict(position=None,add=None)
     def count_at(_,action):
         scope='add' if action=='ADD' else 'position'
         return dict(directionalCount=votes[scope],investmentCount=votes[scope],decisionScope=scope)
     bot=workbench_bots.strategy_for(CallbackFixture,name,'SPY',bars,settings,None,trace,
-        enable_pyramiding=True,count_at=count_at,count_exits=True,count_adds=True,unit_quantity=10,**options)()
+        enable_pyramiding=True,count_at=count_at,count_exits=True,count_adds=True,unit_quantity=10,
+        count_thresholds={'exit':{'mode':'manual','manual':-.5},'pyramid':{'mode':'manual','manual':1}},**options)()
     bot.on_trading_iteration()
     opener=bot.entry_order
     assert trace[-1]['action']=='ENTER' and opener.quantity==10
+    original_base=trace[-1]['baseInvestment']
     opener.status='fill'
     bot.position.quantity=10
     opener.transactions=[SimpleNamespace(price=100,quantity=10)]
@@ -373,8 +394,9 @@ def test_shared_management_targets_from_original_base_and_preserves_exit(name,mo
     assert trace[-1]['action']=='ADD' and addition is not opener
     mark=next(row['close'] for row in bars if row['availableAfter']==trace[-1]['cutoff'])
     price=addition.limit_price or mark
-    target=2772 if name=='frogtrader' else 2800
-    assert trace[-1]['targetInvestment']==target and trace[-1]['additionalInvestment']==target-1000
+    target=original_base*2.8
+    assert trace[-1]['targetInvestment']==pytest.approx(target)
+    assert trace[-1]['additionalInvestment']==pytest.approx(target-1000)
     assert addition.quantity==int((target-1000)/price)
     size=len(bot.orders)
     bot.on_trading_iteration()
@@ -411,11 +433,13 @@ def test_shared_frog_short_add_and_cover_use_the_held_side(monkeypatch):
     trace=[]
     bot=workbench_bots.strategy_for(CallbackFixture,'frogtrader','SPY',bars,workbench_bots.BotSettings(),None,trace,
         quote_at=lambda _: {'bid':bars[-1]['close']-.1,'ask':bars[-1]['close']+.1,'observedAt':'prior close'},
-        tape_at=lambda _: None,
-        enable_pyramiding=True,count_at=count_at,count_exits=True,count_adds=True,unit_quantity=10,paper_side='short')()
+        trend_protection=True,action_opportunities=frog_exit_opportunities(),
+        enable_pyramiding=True,count_at=count_at,count_exits=True,count_adds=True,unit_quantity=10,paper_side='short',
+        count_thresholds={'exit':{'mode':'manual','manual':-.5},'pyramid':{'mode':'manual'}})()
     bot.on_trading_iteration()
     opener=bot.entry_order
     assert trace[-1]['action']=='SHORT' and opener.side=='sell_short'
+    original_base=trace[-1]['baseInvestment']
     opener.status='fill'
     bot.position.quantity=-10
     opener.transactions=[SimpleNamespace(price=102,quantity=10)]
@@ -425,7 +449,7 @@ def test_shared_frog_short_add_and_cover_use_the_held_side(monkeypatch):
     addition=bot.pending_count_adds[-1]
     assert trace[-1]['action']=='ADD_SHORT' and addition.side=='sell_short'
     addition.status='fill'
-    assert addition.quantity==int(1020/addition.limit_price)
+    assert addition.quantity==int((2*original_base-1020)/addition.limit_price)
     bot.position.quantity-=addition.quantity
     addition.transactions=[SimpleNamespace(price=94,quantity=addition.quantity)]
     bot.on_filled_order(bot.position,addition,94,addition.quantity,1)
@@ -435,7 +459,7 @@ def test_shared_frog_short_add_and_cover_use_the_held_side(monkeypatch):
     assert (bot.close_order.side,bot.close_order.quantity)==('buy_to_cover',10+addition.quantity)
 
 
-def test_lumibot_paper_replay_reduces_native_add_without_changing_strategy_exit():
+def test_lumibot_frog_replay_fills_only_raw_count_adds_and_preserves_protection():
     from datetime import date, timedelta
     import pandas as pd
     import pandas_market_calendars as cal
@@ -456,22 +480,18 @@ def test_lumibot_paper_replay_reduces_native_add_without_changing_strategy_exit(
     def quote(instrument, *, start, end):
         price=changes.get(market_day(end),(100,102,99,100))[3]
         return dict(bid=price-.1,ask=price+.1,observedAt=start)
-    def tape(instrument, *, start, end, **kw):
-        price=changes.get(market_day(end),(100,102,99,100))[3]
-        return dict(trades=dict(status='available',rows=[dict(t=start,p=price-.2,s=1000)]))
     limits=dict(capitalLimitPercent=8,baseAllocationPercent=2,fastExit=True,trendPyramids=True,quoteMaxAgeSeconds=180)
-    inputs=dict(market_rows={'SPY':history},paper_limit=limits,quote_reader=quote,tape_reader=tape)
+    inputs=dict(market_rows={'SPY':history},paper_limit=limits,quote_reader=quote)
     base=_run('frogtrader',['SPY'],start.isoformat(),end.isoformat(),100000,0,0,**inputs)
     def count(cutoff,action):
-        return dict(directionalCount=-.5,investmentCount=-.5,decisionScope='add',participating=1,
+        return dict(directionalCount=2,investmentCount=2,decisionScope='add',participating=1,
                     countProjection=COUNT_PROJECTION)
     scaled=_run('frogtrader',['SPY'],start.isoformat(),end.isoformat(),100000,0,0,**inputs,count_at=count,count_actions=True)
-    assert any(row.get('action')=='ADD' for row in base['decisions'])
-    assert sum(fill['side']=='buy' for fill in base['fills'])>=2
-    native=next(row for row in scaled['decisions'] if row.get('nativeAddSizing') and row.get('orderId'))
-    assert native['nativeAddSizing']['multiplier']==.5
-    assert sum(f['quantity'] for f in scaled['fills'] if f['orderId']==native['orderId'])==native['sizedQuantity']>0
-    assert not any(row.get('addPath')=='count_target' and row.get('orderId') for row in scaled['decisions'])
+    assert not any(row.get('action')=='ADD' for row in base['decisions'])
+    addition=next(row for row in scaled['decisions'] if row.get('addPath')=='count_target')
+    assert addition['countThresholds']['pyramid']['status']=='raw'
+    assert sum(f['quantity'] for f in scaled['fills'] if f['orderId']==addition['orderId'])==addition['sizedQuantity']>0
+    assert not any(row.get('addPath')=='native' for row in scaled['decisions'])
     exits=lambda run: [(row['session'],row.get('exitReason')) for row in run['decisions'] if row.get('action')=='EXIT']
     assert exits(scaled)==exits(base)==[('2025-08-11','supertrend_flipped_down')]
     assert not base['brokerOrdersSubmitted'] and not scaled['brokerOrdersSubmitted']
@@ -489,7 +509,7 @@ def test_integrated_frog_exits_on_a_completed_supertrend_flip(monkeypatch,count_
     trace=[]
     bot=workbench_bots.strategy_for(CallbackFixture,'frogtrader','SPY',bars,workbench_bots.BotSettings(),None,trace,
         quote_at=lambda _ : {'bid':99.9,'ask':100,'observedAt':'prior close'},fast_exit=True,
-        tape_at=lambda _: pytest.fail('Exit does not need pyramid tape evidence.'),
+        trend_protection=True,
         count_at=lambda *args: pytest.fail('Exit does not depend on Count.'),count_actions=count_actions)()
     bot.position.quantity=2
     bot.last_fill=99

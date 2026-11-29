@@ -94,7 +94,7 @@ def test_rolling_fitness_has_exactly_thirty_resolved_targets():
     moment=lambda hour:bar(hour)['availableAfter']
     prior=measured_fit(None,observations+[new,future],criterion,as_of=moment(-1))
     assert (prior['correct'],prior['resolved'])==(1,30)
-    assert prior['fitFactor']==pytest.approx((2/3)*2**(-28/15)/sum(2**(-age/15) for age in range(29)))
+    assert prior['fitFactor']==pytest.approx(2**(-29/15)/sum(2**(-age/15) for age in range(30)))
     current=measured_fit(None,[*observations,new,future,wrong_model,old_rule,new],criterion,as_of=moment(0))
     assert (current['correct'],current['incorrect'],current['resolved'],current['fitFactor'])==(0,30,30,0)
     assert current['evidenceIds'][0]['forecastId']=='-29'
@@ -114,7 +114,7 @@ def test_signed_total_inverts_once_and_old_receipts_do_not_vote():
         configs.append(config)
     long, = qualified_trade_evidence(configs,rows,'long')
     short, = qualified_trade_evidence(configs,rows,'short')
-    assert long['directionalCount'] == pytest.approx(-1/3)
+    assert long['directionalCount'] == pytest.approx(-1/(1+2**(-1/15)))
     assert short['directionalCount'] == -long['directionalCount']
     assert short['volatilityCount'] is None
     assert confidence_management(long['directionalCount'],held=True,can_manage=True,strategy_allows_add=True) == 'STAY'
@@ -233,7 +233,8 @@ def test_latest_completed_outcome_reweights_the_next_vote():
     resolved.update(configurationId=config["configurationId"], status="EVALUATED", through=bar(1)["availableAfter"])
     event = dict(kind="forecast_validation", receipt=resolved, qualificationRunId="quant-run")
     at_next = forecast_view(selection, [event], [row])
-    assert at_next["members"][0]["fitFactor"] == pytest.approx(2/3)
+    older=2**(-1/15)+2**(-2/15)
+    assert at_next["members"][0]["fitFactor"] == pytest.approx(older/(1+older))
     assert at_next["forecastEvidence"][0]["directionalCount"] is None
 
     next_row = dict(row, cutoff=bar(1)["availableAfter"], issuedAt=bar(1)["availableAfter"],
@@ -249,9 +250,10 @@ def test_latest_completed_outcome_reweights_the_next_vote():
 
 def test_zero_fitness_still_retains_the_raw_model_vote():
     row, config, criterion = inputs("arima.return", -.03, [bar(1, 95)])
-    seed = receipt(row, criterion, -1, 0, "quant-last-backtest", False)
+    seed = [receipt(row, criterion, -2, -1, "quant-earlier", False),
+            receipt(row, criterion, -1, 0, "quant-last-backtest", False)]
     config["initialFit"] = dict(criterion=criterion, modelRecipe=row["modelRecipe"], use="return",
-                                fitnessReceipts=[seed])
+                                fitnessReceipts=seed)
     long, = qualified_trade_evidence([config], [row], "long")
     short, = qualified_trade_evidence([config], [row], "short")
     assert long["participating"] == short["participating"] == 1
@@ -280,7 +282,8 @@ def test_kronos_grades_leads_as_their_candles_close(monkeypatch):
     long,=qualified_trade_evidence([config],[row],'long')
     short,=qualified_trade_evidence([config],[row],'short')
     assert long['directionalCount']==1 and short['directionalCount']==-1
-    f2=2/3
+    older=2**(-1/15)
+    f2=older/(1+older)
     assert long['kronosFutureVotes'][0]['contribution']==pytest.approx(-.5*f2)
     assert long['kronosFutureVotes'][0]['resolved']==2
     assert long['kronosFutureVotes'][1]['contribution']==.25
@@ -317,25 +320,34 @@ def test_kronos_count_cannot_exceed_geometric_bound_or_turn_an_exit():
     assert long['kronosTotalContribution']==2-2**(1-h)<2
     assert short['kronosTotalContribution']==-long['kronosTotalContribution']
     assert confidence_management(-.5,held=True,can_manage=True,strategy_allows_add=True,
-                                 investment_count=.50)=='EXIT'
+                                 investment_count=.50,thresholds={
+                                     'exit':{'status':'manual','value':-.5},'pyramid':{'status':'manual','value':1}})=='EXIT'
 
 
-@pytest.mark.parametrize('outcomes,expected',[
-    ([True]*30,1), ([False]*30,0), ([False]*29+[True],1/3), ([True]*29+[False],2/3),
-    ([False]*28+[True,False],(2/3)/sum(2**(-age/15) for age in range(29))),
-    ([True]+[False]*29,(2/3)*2**(-28/15)/sum(2**(-age/15) for age in range(29))),
-    ([True],1/3),
+@pytest.mark.parametrize('outcomes,numerator',[
+    ([True]*30,sum(2**(-age/15) for age in range(30))),
+    ([False]*30,0), ([False]*29+[True],1),
+    ([True]*29+[False],sum(2**(-age/15) for age in range(1,30))),
+    ([False]*28+[True,False],2**(-1/15)),
+    ([True]+[False]*29,2**(-29/15)),
 ])
-def test_predetermined_latest_third_examples(outcomes,expected):
+def test_exponential_decay_uses_the_same_weight_function_for_every_observation(outcomes,numerator):
     row,_,criterion=inputs('arima.return',.03,[bar(1,105)])
     rows=[receipt(row,criterion,t-1,t,str(t),answer) for t,answer in
           zip(range(1-len(outcomes),1),outcomes,strict=True)]
+    expected=numerator/sum(2**(-age/15) for age in range(len(outcomes)))
     fit=measured_fit(None,rows,criterion,as_of=bar(0)['availableAfter'])
     assert fit['fitFactor']==pytest.approx(expected)
     assert fit['correct']==sum(outcomes) and fit['resolved']==len(outcomes)
-    assert fit['latestCorrectness']==outcomes[-1]
     assert fit['fitFactor']==fit['correctWeight']
-    assert fit['correctWeight']+fit['incorrectWeight']==pytest.approx(1 if len(outcomes)>1 else 1/3)
+    assert fit['correctWeight']+fit['incorrectWeight']==pytest.approx(1)
+
+
+def test_single_resolved_forecast_is_reported_without_a_fit_weight():
+    row,_,criterion=inputs('arima.return',.03,[bar(1,105)])
+    observed=receipt(row,criterion,-1,0,'lone',True)
+    fit=measured_fit(None,[observed],criterion,as_of=bar(0)['availableAfter'])
+    assert (fit['resolved'],fit['correct'],fit['fitFactor'])==(1,1,None)
 
 
 def test_fit_parameters_are_pinned_per_run():
@@ -346,37 +358,95 @@ def test_fit_parameters_are_pinned_per_run():
 
 @pytest.mark.parametrize('count,action', [(-1.5,'EXIT'),(-.5,'EXIT'),(-.4999,'STAY'),
                                          (0,'STAY'),(.4999,'PYRAMID'),(.5,'PYRAMID')])
-def test_exit_rounding_does_not_round_investment_support(count,action):
+def test_manual_exit_threshold_does_not_round_investment_support(count,action):
     assert confidence_management(count,held=True,can_manage=True,strategy_allows_add=True,
-                                 investment_count=2.8)==action
+                                 investment_count=2.8,thresholds={
+                                     'exit':{'status':'manual','value':-.5},'pyramid':{'status':'manual','value':1}})==action
     assert confidence_management(-.5,held=True,can_manage=True,strategy_allows_add=False,
                                  decision_scope='add')=='STAY'
 
 
-def test_adaptive_thresholds_choose_the_best_economic_subset_and_use_prior_steps_only():
+def test_adaptive_thresholds_choose_best_normalized_economic_subset():
     from app.python_models.trade_count import action_thresholds, count_threshold_settings
 
     settings=count_threshold_settings(dict(exit=dict(halfLife=None),pyramid=dict(halfLife=None)))
-    turns=[dict(cutoff=bar(j-1)['availableAfter'],resolvedAt=bar(j)['availableAfter'],
-                directionalCount=-c,investmentCount=s,exitAdvantage=a)
-           for j,(c,s,a) in enumerate(((.2,1.2,-.01),(.8,1.8,.03),(1.2,2.4,.02)),-3)]
-    adds=[dict(row,directionalCount=1,pyramidAdvantage=row['exitAdvantage'],exitAdvantage=None)
-          for row in turns]
-    assert action_thresholds(settings,turns,bar(0)['availableAfter'])['exit']['value']==-.8
-    assert action_thresholds(settings,adds,bar(0)['availableAfter'])['pyramid']['value']==1.8
-    no_op=dict(cutoff=bar(-1)['availableAfter'],resolvedAt=bar(0)['availableAfter'],
-               directionalCount=0,investmentCount=3,pyramidAdvantage=1)
-    pyramid=action_thresholds(settings,[*adds,no_op],bar(0)['availableAfter'])['pyramid']
-    assert pyramid['decisionSteps']==4 and pyramid['eligible']==3
-    assert pyramid['value']==1.8 and pyramid['score']==pytest.approx(1/60)
-    result=action_thresholds(settings,turns,bar(-3)['availableAfter'])
-    assert result['exit']['eligible']==1 and result['exit']['status']=='unsupported'
-    assert result['exit']['value']==-.5
-    exact=action_thresholds(settings,turns,bar(0)['availableAfter'])
-    assert exact['exit']['score']==pytest.approx(1/60)
-    assert action_thresholds(settings,[],bar(0)['availableAfter'],previous=exact)['exit']['status']=='stale'
+    def examples(values):
+        return [dict(episode=str(j),cutoff=bar(j-1)['availableAfter'],resolvedAt=bar(j)['availableAfter'],
+                     count=count,benefit=advantage)
+                for j,(count,advantage) in enumerate(values,-3)]
+    turns=examples(((-.2,-.01),(-.8,.03),(-1.2,.02)))
+    adds=examples(((1.2,-.01),(1.8,.03),(2.4,.02)))
+    outcomes={'exit':turns,'pyramid':adds}
+    no_history=action_thresholds(settings,{},bar(0)['availableAfter'])
+    assert no_history['exit']['value'] is None and no_history['pyramid']['value'] is None
+    full=action_thresholds(settings,outcomes,bar(0)['availableAfter'])
+    assert full['exit']['value']==-.8 and full['pyramid']['value']==1.8
+    assert full['exit']['score']==pytest.approx(1/60)
+    assert full['pyramid']['score']==pytest.approx(1/60)
+    only_loss=action_thresholds(settings,outcomes,bar(-3)['availableAfter'])
+    assert only_loss['exit']['eligible']==1 and only_loss['exit']['status']=='unsupported'
+    assert only_loss['exit']['value'] is None and only_loss['pyramid']['value'] is None
     manual=count_threshold_settings(dict(exit=dict(mode='manual',manual=-.9)))
-    assert action_thresholds(manual,turns,bar(0)['availableAfter'])['exit']['value']==-.9
+    assert action_thresholds(manual,outcomes,bar(0)['availableAfter'])['exit']['value']==-.9
+
+
+@pytest.mark.parametrize('status,value,expected',[
+    (None,-.5,'STAY'),('unsupported',None,'STAY'),('unsupported',-.5,'STAY'),
+    ('stale',-.5,'STAY'),('calibrated',-.8,'EXIT'),('manual',-.9,'EXIT'),
+])
+def test_exit_requires_a_current_calibration_or_an_explicit_manual_threshold(status,value,expected):
+    assert confidence_management(-1,held=True,can_manage=True,strategy_allows_add=False,
+        thresholds={'exit':{'status':status,'value':value},'pyramid':{'status':'manual','value':1}})==expected
+
+
+def test_exit_threshold_counts_the_first_trigger_per_position_and_depreciates_resolved_opportunities():
+    from app.python_models.trade_count import _action_threshold
+
+    def sample(episode, issue, resolved, count, benefit):
+        return dict(episode=episode,cutoff=bar(issue)['availableAfter'],resolvedAt=bar(resolved)['availableAfter'],
+                    count=count,benefit=benefit)
+
+    first=sample('long trade',-20,-3,-.6,.04)
+    second=sample('long trade',-18,-3,-.9,.07)
+    loss=sample('other trade',-8,-2,-.75,-.05)
+    another=sample('second winner',-9,-1,-1.2,.025)
+    future=sample('unresolved trade',-7,1,-.6,1)
+    config=dict(mode='adaptive',manual=-.5,historyLength=30,halfLife=15)
+    lone=_action_threshold('exit',config,[first,second,second,loss,future],bar(0)['availableAfter'])
+    assert lone['value'] is None and lone['eligible']==3
+    result=_action_threshold('exit',config,[first,second,second,loss,another,future],bar(0)['availableAfter'])
+    assert result['value']==-.9 and result['eligible']==4 and result['positions']==2
+    weights=sum(2**(-age/15) for age in range(4))
+    assert result['score']==pytest.approx((.025+.07*2**(-2/15))/weights)
+    assert result['scoreWithoutBestPosition']==pytest.approx(.025/weights)
+    assert _action_threshold('exit',config,[first,second,loss],bar(-4)['availableAfter'])['value'] is None
+
+
+@pytest.mark.parametrize('early_cash,native_price,native_fee,benefit',[
+    (999,94,.94,.05994), (1008.99,110,1.10,-.08991),
+])
+def test_exit_opportunity_uses_completed_native_liquidation_after_fees(early_cash,native_price,native_fee,benefit):
+    from app.python_models.trade_count import native_action_opportunities, timestamp
+    from zoneinfo import ZoneInfo
+
+    def fill(index, side, price, cost):
+        time=bar(index)['timestamp']
+        session=timestamp(time).astimezone(ZoneInfo('America/New_York')).date().isoformat()
+        return dict(id=index,orderId=str(index),timestamp=time,session=session,side=side,quantity=10,price=price,tradeCost=cost)
+
+    step=dict(cutoff=bar(0)['availableAfter'],resolvedAt=bar(1)['availableAfter'],directionalCount=-.9,
+              held=10,baseInvestment=1000,earlyExitCash=early_cash)
+    buy=fill(0,'buy',100,1)
+    sell=fill(3,'sell',native_price,native_fee)
+    market=[bar(n) for n in range(4)]
+    trace=[{'countResolvedStep':step}]
+    assert native_action_opportunities(dict(decisions=trace,fills=[buy]),market)=={'exit':[], 'pyramid':[]}
+    row,=native_action_opportunities(dict(decisions=trace,fills=[buy,sell]),market)['exit']
+    assert row['resolvedAt']==bar(3)['availableAfter'] and row['benefit']==pytest.approx(benefit)
+    add=dict(step,directionalCount=.9,investmentCount=2.3,pricedAdd={'price':100,'quantity':5,'cash':-500.5})
+    row,=native_action_opportunities(dict(decisions=[{'countResolvedStep':add}],fills=[buy,sell]),market)['pyramid']
+    expected=.04895 if native_price==110 else -.03097
+    assert row['resolvedAt']==bar(3)['availableAfter'] and row['benefit']==pytest.approx(expected)
 
 
 def test_count_step_grades_economic_direction_and_add_from_executable_next_bar():
@@ -387,15 +457,20 @@ def test_count_step_grades_economic_direction_and_add_from_executable_next_bar()
     replay=object.__new__(BacktestingBroker)
     here,then=bar(0), bar(1,96,opening=100,high=103,low=95)
     step=dict(cutoff=here['availableAfter'],target=then['timestamp'],held=10,initialInvestment=1000,
-              directionalCount=-.8,investmentCount=1.8,feeRate=.001,
+              directionalCount=-.8,investmentCount=1.8,feeRate=.001,cash=2000,
               exitOrder=dict(limit=None,quantity=10),addOrder=dict(limit=None,quantity=5))
     hit=resolve_count_step(step,then,limit_fill=replay.limit_order,stop_fill=replay.stop_order)
-    assert hit['exitAdvantage']==pytest.approx(.039)
-    assert hit['pyramidAdvantage']==pytest.approx(-.0205)
+    assert hit['earlyExitCash']==pytest.approx(999)
+    assert hit['pricedAdd']==dict(price=100,quantity=5,cash=pytest.approx(-500.5))
+    # At $100 and 0.1% per share, $425 buys four shares for $400.40. $100 buys none.
+    partial=resolve_count_step(dict(step,cash=425),then,limit_fill=replay.limit_order,stop_fill=replay.stop_order)
+    assert partial['pricedAdd']==dict(price=100,quantity=4,cash=pytest.approx(-400.40))
+    unfunded=resolve_count_step(dict(step,cash=100),then,limit_fill=replay.limit_order,stop_fill=replay.stop_order)
+    assert 'pricedAdd' not in unfunded
     assert resolve_count_step(step,here,limit_fill=replay.limit_order,stop_fill=replay.stop_order) is None
     missed=resolve_count_step(dict(step,addOrder=dict(limit=90,quantity=5)),then,
                               limit_fill=replay.limit_order,stop_fill=replay.stop_order)
-    assert missed['pyramidAdvantage']==0
+    assert 'pricedAdd' not in missed
     stopped=resolve_count_step(dict(step,mandatoryExit=True),then,
                                limit_fill=replay.limit_order,stop_fill=replay.stop_order)
-    assert stopped['exitAdvantage'] is None and stopped['pyramidAdvantage'] is None
+    assert 'earlyExitCash' not in stopped and 'pricedAdd' not in stopped

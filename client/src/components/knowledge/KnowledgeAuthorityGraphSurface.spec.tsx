@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Entity: Project Knowledge Graph
-// Relationship: Verifies opt-in Code loading and forwards exact visual edge selection to the shared 2D renderer.
+// Relationship: Verifies complete chronological 3D scene capture, opt-in Code loading, and exact visual edge selection without changing 2D.
 // Entity: Magnetic Tasks
 // Relationship: Verifies the original 2D scene has no collaboration geometry and that 3D keeps selectable Magnetic and worker homes without rebuilding them for activity.
 
@@ -11,10 +11,11 @@ import { agentContributionDiameter, agentContributionStroke, magneticKnowledgeHo
 import { emptyCodeGraphProjection } from './codeGraphProjection';
 import type { GraphProjectionV1 } from './knowledgeGraphProjection';
 
+const depthViewSpy = vi.hoisted(() => vi.fn());
 vi.mock('../../vendor/engraphis/vendor/d3.min.js', () => ({}));
 vi.mock('../../vendor/engraphis/vendor/force-graph.min.js', () => ({}));
 vi.mock('../../vendor/engraphis/engraphis-graph.js', () => ({}));
-vi.mock('./KnowledgeGraphDepthView', () => ({ default: () => null }));
+vi.mock('./KnowledgeGraphDepthView', () => ({ default: (props: unknown) => { depthViewSpy(props); return null; } }));
 vi.mock('../../features/hermes/hermesHost', () => ({
   hermesRequest: async () => ({ sessions: [{ id: 'bot-session' }] }),
   hermesWebappHost: () => ({ fetchJSON: async (path: string) => (await fetch(path)).json() }),
@@ -29,19 +30,43 @@ const codeGraph = { projection: emptyCodeGraphProjection('project'), status: 'id
   error: null, warning: null, freshness: 'unverified' };
 
 function mountGraph() {
+  const setData = vi.fn();
   const renderer = {
     setCollapse: vi.fn(), setPreset: vi.fn(() => ({})), setSettings: vi.fn(), setStyle: vi.fn(),
-    setThemeColors: vi.fn(), setData: vi.fn(), setHighlight: vi.fn(), setKnowledgePresentation: vi.fn(),
+    setThemeColors: vi.fn(), setData, setHighlight: vi.fn(), setKnowledgePresentation: vi.fn(),
     nodeWeights: vi.fn(() => ({})), resume: vi.fn(), pause: vi.fn(), destroy: vi.fn(),
     captureView: vi.fn(() => ({ positions: [], center: { x: 0, y: 0 }, zoom: 1 })),
-    captureDepthScene: vi.fn(() => ({ nodes: [], links: [] })),
+    captureDepthScene: vi.fn(() => {
+      const data = setData.mock.lastCall?.[0] as { nodes?: unknown[]; links?: unknown[] } | undefined;
+      return { nodes: data?.nodes || [], links: data?.links || [] };
+    }),
   };
   const create = vi.fn((_host, _options: Parameters<typeof window.EngraphisGraph.create>[1]) => renderer);
   vi.stubGlobal('EngraphisGraph', { create });
   return { renderer, create };
 }
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); depthViewSpy.mockClear(); vi.unstubAllGlobals(); });
+
+it('sends every enabled Entity into a chronological 3D funnel without requiring Magnetic', async () => {
+  const { renderer } = mountGraph();
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => window.setTimeout(() => callback(performance.now()), 0));
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => window.clearTimeout(id));
+  const nodes = Array.from({ length: 140 }, (_, index) => ({ id: `node-${index}`, label: `Node ${index}`,
+    properties: { supportingRecords: [{ id: `think-${index}`, authority: 'thinkgraph',
+      acquiredAt: Date.parse('2026-11-29T12:00:00Z') - index * 86_400_000 }] } }));
+  render(<JoinedKnowledgeGraphSurface projections={{
+    thinkgraph: { ...thinkgraph, nodes, edges: [] }, knowgraph,
+  }} />);
+  fireEvent.click(screen.getByRole('button', { name: '3D' }));
+  await waitFor(() => expect(depthViewSpy).toHaveBeenCalled());
+  const scene = (depthViewSpy.mock.lastCall?.[0] as { scene: { nodes: unknown[];
+    knowledgeDepth?: ReadonlyMap<string, number>; sharedPlane?: boolean } }).scene;
+  expect(scene.nodes).toHaveLength(140);
+  expect(scene.knowledgeDepth?.size).toBe(140);
+  expect(scene.sharedPlane).toBeUndefined();
+  expect(renderer.setData.mock.lastCall?.[0].nodes).toHaveLength(140);
+});
 
 it('opens the normal shared Entity Inspector from a canonical word link in a Card Work', async () => {
   const { create, renderer } = mountGraph();
