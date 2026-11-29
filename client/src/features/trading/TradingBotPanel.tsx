@@ -32,9 +32,6 @@ export type BotReplay = { endingValue: number; fills: BotFill[]; decisions: BotD
   orders?: BotOrder[]; metrics?: Record<string,unknown>; equity?: {datetime:string;portfolio_value:number}[] };
 export type Simulation = { cutoff: string; origin: ForecastBar; actual: ForecastBar[]; history: ForecastBar[]; capital: number;
   baseline: BotReplay; conditioned?: BotReplay; condition?: BotStrategy['forecast'];
-  countSized?: BotReplay;
-  countExperiment?: { matchedOrders:boolean;matchedBaseEntries?:boolean;scoredEntries:number;
-    resizedEntries:number;declinedAdds?:number };
   blockedDecisions?: {cutoff:string;session?:string;action:string;matchedBaseline?:boolean;forecasts:Record<string,EntryForecast>}[] };
 export type SimulationState = { status: 'queued'|'running'|'complete'|'unavailable'|'error'; data?: Simulation; message?: string };
 export const botLayers = {
@@ -87,8 +84,8 @@ export function botRunParameters(bot: Bot | undefined, values: Record<string,str
       capitalLimitPercent:Number(values.capitalLimitPercent ?? 3),
       baseAllocationPercent:Number(values.baseAllocationPercent ?? 2),
       fastExit:combined || (values.fastExit === undefined ? bot?.id === 'frogtrader' : values.fastExit === 'true'),
-      countSizing:bot?.id === 'frogtrader' && values.countSizing === 'true',
       ...(combined ? {trendPyramids:true} : {}),
+      ...(bot?.id === 'frogtrader' && values.paperSide === 'short' ? {side:'short'} : {}),
     }}:{}),
   };
 }
@@ -147,7 +144,7 @@ export function TradingBotPanel({ bots, bot, second, settings, disabled, timefra
   const editableRules = selected?.composable && !paperLimits;
   const forecastComponent = strategy.forecast?.kind==='direction_agrees' ? strategy.forecast.component : '';
   const result = run?.data;
-  const paired = result?.countSized ?? result?.conditioned;
+  const paired = result?.conditioned;
   const replay = compare && paired ? paired : result?.baseline;
   const fills = replay?.fills || [];
   const readings = new Map<string,{value:number;onPrice:boolean}>();
@@ -180,13 +177,15 @@ export function TradingBotPanel({ bots, bot, second, settings, disabled, timefra
             onChange={e=>onSetting('paperLimits',String(e.target.checked))}/> DAY limits</label>}
           {bot==='frogtrader'&&<label><input type="checkbox" checked={combined} disabled={disabled}
             onChange={e=>onSetting('trendPyramids',String(e.target.checked))}/> Supertrend and Turtle-style adds</label>}
+          {bot==='frogtrader'&&<label>Paper side <select value={settings.paperSide??'long'} disabled={disabled}
+            onChange={e=>onSetting('paperSide',e.target.value)}>
+            <option value="long">Long</option><option value="short">Short</option>
+          </select></label>}
           {paperLimits&&<label>Exit rule <select value={combined?'true':settings.fastExit ?? String(bot==='frogtrader')} disabled={disabled||combined}
             onChange={e=>onSetting('fastExit',e.target.value)}>
-            <option value="false">Channel low</option><option value="true">Five-session floor</option>
+            <option value="false">{settings.paperSide==='short'?'Channel high':'Channel low'}</option>
+            <option value="true">{settings.paperSide==='short'?'Five-session ceiling':'Five-session floor'}</option>
           </select></label>}
-          {bot==='frogtrader'&&<label><input type="checkbox" checked={settings.countSizing==='true'} disabled={disabled}
-            onChange={e=>onSetting('countSizing',String(e.target.checked))}/>
-            {combined?'Compare Count on adds':'Compare Count sizing'}</label>}
           {[...commonFields, ...(combined?[...turtleFields,...supertrendFields]:
             paperLimits?turtleFields.slice(0,2):strategyFields(selected)), ...(paperLimits?[
             {key:'baseAllocationPercent',label:'Base allocation (%)',value:2,min:0.01,max:3,step:0.01},
@@ -246,13 +245,9 @@ export function TradingBotPanel({ bots, bot, second, settings, disabled, timefra
       <div aria-label="Bot replay result">
         {result && replay ? <>
           {paired&&<div className="wb-bot-overlays" role="group" aria-label="Matched bot replays">
-            <button type="button" aria-pressed={!compare} onClick={()=>onCompare(false)}>{result.countSized?'Fixed sizing':'Bot only'}</button>
-            <button type="button" aria-pressed={compare} onClick={()=>onCompare(true)}>{result.countSized?'Count sizing':'With forecast'}</button>
-            {result.countExperiment ? <span>{result.countExperiment.resizedEntries} resized ·
-              {result.countExperiment.matchedOrders?' same order signals':
-                result.countExperiment.matchedBaseEntries?' base entries matched':' order paths diverged'}
-              {!!result.countExperiment.declinedAdds&&<> · {result.countExperiment.declinedAdds} adds declined</>}</span>
-              : <span>{result.blockedDecisions?.length||0} matched decisions blocked</span>}
+            <button type="button" aria-pressed={!compare} onClick={()=>onCompare(false)}>Bot only</button>
+            <button type="button" aria-pressed={compare} onClick={()=>onCompare(true)}>With forecast</button>
+            <span>{result.blockedDecisions?.length||0} matched decisions blocked</span>
           </div>}
           <strong>{((replay.endingValue / result.capital - 1) * 100).toFixed(2)}%</strong>
           {' · '}${(replay.endingValue-result.capital).toFixed(2)} P&amp;L · {fills.length} fills · {replay.computeSeconds}s

@@ -58,7 +58,7 @@ class ForecastRequest(BaseModel):
     symbol: str
     timeframe: str = "1Day"
     end: str | None = None
-    component: str = 'kronos-small.ohlc'
+    component: str = 'kronos-mini.ohlc'
     operation: str = 'current'
     horizon: int | None = None
     offset: int = 1
@@ -90,9 +90,8 @@ class PaperLimitReplay(BaseModel):
     capitalLimitPercent: float = Field(gt=0, le=3)
     baseAllocationPercent: float | None = Field(default=None, gt=0, le=3)
     fastExit: bool | None = None
-    countSizing: bool | None = None
     trendPyramids: bool | None = None
-    qualificationRunId: str | None = None
+    side: Literal['long','short'] | None = None
 
 
 class WorkspaceBotInputs(BaseModel):
@@ -124,6 +123,18 @@ class WorkbenchRunRequest(BaseModel):
     qualificationPlan: dict[str,Any] | None = None
 
 
+@router.get('/trading/forecast/backtests')
+def workbench_backtests(projectId: str, deckId: str, cardId: str, runId: str | None = None):
+    from app.python_models.quant_backtests import quant_backtests
+
+    try:
+        return quant_backtests(projectId, deckId, cardId, runId)
+    except (TradingBoundaryError, ApplicationToolError) as error:
+        raise HTTPException(status_code=400,detail=str(error)) from error
+    except (KeyError, OSError, ValueError):
+        raise HTTPException(status_code=503,detail='Saved backtests are temporarily unavailable.') from None
+
+
 @router.post('/trading/forecast/workbench-runs')
 def workbench_run_begin(payload: WorkbenchRunRequest):
     from app.python_models.trading_workbench_runs import begin_run, begin_trade_qualification
@@ -139,10 +150,11 @@ def workbench_run_begin(payload: WorkbenchRunRequest):
     try:
         if qualification is not None:
             return begin_trade_qualification(*scope[:3],symbol=payload.symbol,frame=payload.timeframe,
-                horizon=payload.horizon,end=payload.end,opportunity=qualification.get('opportunity'),
-                side=qualification.get('side','long'),models=qualification.get('models'),
-                acceptance=qualification.get('acceptance'),tolerances=qualification.get('tolerances'),
-                payoff=qualification.get('payoff'))
+                end=payload.end,opportunity=qualification.get('opportunity'),
+                side=qualification.get('side','long'),
+                payoff=qualification.get('payoff'),fitness=qualification.get('fitness'),
+                thresholds=qualification.get('thresholds'),kronos=qualification.get('kronos'),
+                management=qualification.get('management'),model_ids=qualification.get('modelIds'))
         return begin_run(*scope,bot_inputs=bot_inputs,**data)
     except (TradingBoundaryError,ValueError,TypeError) as error:
         raise HTTPException(status_code=400,detail=str(error)) from error
@@ -198,28 +210,6 @@ def read_paper_execution(execution_id: UUID, projectId: str, deckId: str, cardId
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
-class PaperForecastPreference(BaseModel):
-    model_config = ConfigDict(extra='forbid', strict=True)
-    projectId: str
-    deckId: str
-    cardId: str
-    executionId: str
-    countMode: Literal['with_count','without_count'] | None = None
-    configurationId: str | None = None
-    enabled: bool | None = None
-
-
-@router.post('/trading/paper-orders/executions/forecast-preference', dependencies=[Depends(require_paper_transport)])
-def set_paper_forecast_preference(payload: PaperForecastPreference):
-    from app.python_models.adaptive_trade_forecasts import set_trade_forecast_preference
-
-    try:
-        return set_trade_forecast_preference(payload.projectId,payload.deckId,payload.cardId,str(UUID(payload.executionId)),
-            count_mode=payload.countMode,configuration_id=payload.configurationId,enabled=payload.enabled)
-    except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error)) from error
-
-
 @router.post('/trading/paper-orders/executions/close', dependencies=[Depends(require_paper_transport)])
 def close_paper_execution(payload: PaperExecutionCloseRequest):
     from app.python_models.trading_paper_orders import manage_execution
@@ -244,87 +234,11 @@ def forecast_models(projectId: str, deckId: str, cardId: str, audit: bool = Fals
     from importlib.metadata import files
     shipped=sorted(item.stem for item in files('lumibot') or [] if item.parent.as_posix()=='lumibot/example_strategies'
                    and item.suffix=='.py' and not item.name.startswith('_'))
-    return {'market':'US equities · IEX','models':catalog(),
+    return {'market':'US equities Â· IEX','models':catalog(),
             'bots':[dict(id=k,composable=k in INDICATOR_BOTS,
                          secondTicker=k in TWO_SYMBOL_BOTS or k=='momentum_rotation',**v)
                     for k,v in _BOTS.items()],
             'indicators':list(discover_indicators().values()),'shippedBotExamples':shipped}
-
-
-from app.python_models.trade_count import TradeCountConfiguration, TradeTerms, configuration_version
-
-
-class TradeCountScope(BaseModel):
-    model_config = ConfigDict(extra='forbid', strict=True)
-    projectId: str
-    deckId: str
-    cardId: str
-
-
-class TradeCountSave(TradeCountScope):
-    configuration: TradeCountConfiguration
-
-
-class TradeCountPreview(TradeCountScope):
-    trade: TradeTerms
-    cutoff: str
-    configuration: TradeCountConfiguration | None = None
-    configurationVersion: str | None = None
-    historical: bool = False
-
-
-def _trade_count_scope(cursor, project, deck, card):
-    from app.python_models.trading_evidence import require_evidence_card
-    authority = require_evidence_card(cursor, project, deck, card, 'trading.read_evidence')
-    if authority['runtime_profile'] != 'quant-analyst':
-        raise TradingBoundaryError('Saved Quant is required to configure a proposed trade.')
-
-
-@router.get('/trading/trade-count/configuration')
-def trade_count_configuration(projectId: str, deckId: str, cardId: str):
-    from psycopg.rows import dict_row
-    from app.python_models.postgres import connect_postgres
-    from app.python_models.trade_count_store import read_configuration
-    try:
-        with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
-            _trade_count_scope(cursor, projectId, deckId, cardId)
-            configured = read_configuration(cursor, projectId, deckId, cardId)
-            return {'configuration': configured.model_dump(), 'configurationVersion': configuration_version(configured)}
-    except TradingBoundaryError as error:
-        raise HTTPException(status_code=400, detail=str(error)) from error
-
-
-@router.post('/trading/trade-count/configuration')
-def save_trade_count_configuration(payload: TradeCountSave):
-    from psycopg.rows import dict_row
-    from app.python_models.postgres import connect_postgres
-    from app.python_models.trade_count_store import save_configuration
-    scope = (payload.projectId, payload.deckId, payload.cardId)
-    try:
-        with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
-            _trade_count_scope(cursor, *scope)
-            return {'configurationVersion': save_configuration(cursor, *scope, payload.configuration)}
-    except TradingBoundaryError as error:
-        raise HTTPException(status_code=400, detail=str(error)) from error
-
-
-@router.post('/trading/trade-count/preview')
-def preview_trade_count(payload: TradeCountPreview):
-    from psycopg.rows import dict_row
-    from app.python_models.postgres import connect_postgres
-    from app.python_models.trade_count_store import calculate_series, read_configuration
-    scope = (payload.projectId, payload.deckId, payload.cardId)
-    try:
-        with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
-            _trade_count_scope(cursor, *scope)
-            if payload.configuration is not None and payload.configurationVersion:
-                raise TradingBoundaryError('Provide one draft or saved configuration version.')
-            config = payload.configuration or read_configuration(cursor, *scope, payload.configurationVersion)
-            result, _ = calculate_series(cursor, *scope, payload.trade, config, payload.cutoff,
-                                         historical=payload.historical)
-            return result
-    except (TradingBoundaryError, ValueError) as error:
-        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 class WorkspaceBotRequest(WorkspaceBotInputs):
@@ -442,72 +356,6 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
                     blocked.append(dict(cutoff=row['cutoff'],session=row['session'],action=row['eligibleAction'],
                                         matchedBaseline=matched,forecasts=row['forecasts']))
             comparison=dict(conditioned=summary(conditioned),condition=condition.model_dump(),blockedDecisions=blocked)
-        if payload.bot=='frogtrader' and paper_limit and paper_limit.get('countSizing'):
-            from psycopg import Error as PostgresError
-            from psycopg.rows import dict_row
-            from app.python_models.postgres import connect_postgres
-            from app.python_models.trade_count import confidence_management, qualified_trade_evidence
-            from app.python_models.trading_workbench_runs import qualified_forecast_handoff
-
-            pinned=[]
-            note=None
-            if qualification_id:=paper_limit.get('qualificationRunId'):
-                try:
-                    with connect_postgres() as con, con.cursor(row_factory=dict_row) as cursor:
-                        qualified=qualified_forecast_handoff(cursor,payload.projectId,payload.deckId,payload.cardId,
-                                                            qualification_id,symbols[0],'long')
-                    if _timestamp(qualified['qualificationCutoff'])>_timestamp(rows[index]['availableAfter']):
-                        raise TradingBoundaryError('trade_qualification_postdates_replay')
-                    pinned=qualified['forecastConfigurations']
-                except (TradingBoundaryError, PostgresError, ValueError, TypeError, KeyError) as error:
-                    note=str(error)
-            if not pinned and note is None:
-                note='Base replay uses ordinary size when there are no passing forecasts for this trade.'
-
-            @lru_cache(maxsize=64)
-            def observe(cutoff):
-                observations=[]
-                for configuration in pinned:
-                    try:
-                        question=configuration['modelRecipe'].get('marketQuestion',{})
-                        forecast=run_component(symbols[0],configuration['timeframe'],configuration['horizon'],
-                            configuration['component'],'current',cutoff,decision_cutoff=cutoff,
-                            benchmark=question.get('benchmark','SPY'),levels=question.get('levels'))
-                    except (TradingBoundaryError, ValueError, RuntimeError, OSError, TypeError, KeyError, ArithmeticError):
-                        continue
-                    if (forecast['status']=='complete' and forecast.get('modelRecipe')==configuration['modelRecipe']
-                            and forecast['native'].get('detail',{}).get('resolvedModel')==configuration['resolvedModel']):
-                        forecast.update(kind='workbench',forecastId=str(uuid4()),configurationId=configuration['configurationId'])
-                        source_forecasts.append(forecast)
-                        observations.append(forecast)
-                return qualified_trade_evidence(pinned,observations,'buy',reconstructed=True)
-
-            def count_at(cutoff, action):
-                evidence=observe(cutoff)
-                values=[row['count'] for row in evidence if row['count'] is not None]
-                count=sum(values) if values else None
-                if action=='EXIT':
-                    decision=confidence_management(count,held=True,can_manage=True,strategy_allows_add=False)
-                    return dict(count=count,evidence=evidence,earlyExit=decision=='EXIT')
-                return dict(count=count,evidence=evidence)
-
-            sized=(_run(*args,market_rows=material,settings=payload.settings,paper_limit=paper_limit,
-                        quote_reader=quote_reader,count_at=count_at,tape_reader=tape_reader,count_actions=True)
-                   if pinned else result)
-            def order_sequence(run, action=None):
-                return [(decision['session'],decision['action'],decision.get('limitPrice'))
-                        for decision in run['decisions'] if decision.get('orderId')
-                        and (action is None or decision['action']==action)]
-            comparison.update(countSized=summary(sized), countExperiment={
-                'component':'; '.join(item['component'] for item in pinned) or 'Base FrogTrader',
-                'evidenceMode':'reconstructed',
-                'sizeRule':note or 'Positive Count boosts eligible entry and add sizes within the exposure cap.',
-                'matchedOrders':order_sequence(result)==order_sequence(sized),
-                'matchedBaseEntries':order_sequence(result,'ENTER')==order_sequence(sized,'ENTER'),
-                'scoredEntries':sum(d.get('countSizing',{}).get('count') is not None for d in sized['decisions']),
-                'resizedEntries':sum(d.get('sizedQuantity')!=d.get('baseQuantity') for d in sized['decisions']),
-                'declinedAdds':sum(d.get('orderStatus')=='count_declined_optional_add' for d in sized['decisions']),
-            })
         receipt=dict(bot=payload.bot,engine='LumiBot',source='manual-workspace',start=first,endExclusive=last,
                     cutoff=rows[index]['availableAfter'],origin=rows[index],history=rows[max(0,index-149):index+1],actual=actual,
                     baseline=summary(result),capital=payload.capital,settings=payload.settings.model_dump(),

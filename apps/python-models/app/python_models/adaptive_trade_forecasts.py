@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Schedules FrogTrader forecast observation, validates issued forecasts, and derives participation from the paper execution ledger.
+# Relationship: Schedules position forecast observation and reads resolved model and action evidence from the paper execution ledger.
 
 from datetime import datetime, timedelta, timezone
 import json
@@ -9,10 +9,11 @@ from os import environ
 from psycopg.rows import dict_row
 
 from app.python_models.postgres import connect_postgres
-from app.python_models.trade_count import qualified_trade_evidence
+from app.python_models.trade_count import COUNT_PROJECTION, action_thresholds, count_kind, count_threshold_settings, qualified_trade_evidence
+from app.python_models.frogtrader_agreement import SCORING_VERSION, fit_criterion_valid, measured_fit
 from app.python_models.trading_contract import TradingBoundaryError
 from app.python_models.trading_forecast import _bar_windows, _timestamp
-from app.python_models.trading_trade_qualification import validate_issued_forecast
+from app.python_models.trading_trade_qualification import RULE, validate_issued_forecast
 
 
 def observe_open_trade_forecasts(project):
@@ -29,9 +30,9 @@ def observe_open_trade_forecasts(project):
             return
         cursor.execute("""SELECT r.lifecycle_run_id,r.deck_id,r.card_id FROM ag_catalog.trading_lifecycle_runs r
             WHERE r.project_id=%s AND r.mode='broker_paper' AND r.status='running'
-              AND (r.data_provenance->'executedPlan'->>'strategy'='frogtrader'
-                OR r.lifecycle_events @> '[{"action":"open","entryTerms":{"strategy":"frogtrader"}}]'::jsonb)
-            ORDER BY r.started_at""", (project,))
+              AND (r.data_provenance->'executedPlan'->>'qualificationRule'=%s
+                OR r.lifecycle_events @> %s::jsonb)
+            ORDER BY r.started_at""", (project,RULE,json.dumps([dict(action='open',entryTerms={'qualificationRule':RULE})])))
         runs=cursor.fetchall()
         if not runs:
             return
@@ -41,7 +42,7 @@ def observe_open_trade_forecasts(project):
                 read_portfolio_order(project,run['deck_id'],run['card_id'],observer=observer,
                                      execution_id=str(run['lifecycle_run_id']),advance_forecasts=True)
             except (APIError,PostgresError,ValueError,OSError,TypeError,KeyError) as error:
-                logging.getLogger(__name__).warning('FrogTrader forecast observation unavailable: %s',type(error).__name__)
+                logging.getLogger(__name__).warning('Position forecast observation unavailable: %s',type(error).__name__)
 
 
 def start_forecast_observation():
@@ -59,70 +60,109 @@ def start_forecast_observation():
 
 
 def forecast_view(selection, events, observations):
-    pinned=selection.get('forecastConfigurations',[])
+    pinned=[item for item in selection.get('forecastConfigurations',[])
+            if not selection.get('options') and selection.get('assetClass','equity')=='equity'
+            if fit_criterion_valid((item.get('initialFit') or {}).get('criterion'))]
     qualification=selection.get('qualificationRunId')
-    preference=next((event for event in reversed(events) if event.get('kind')=='forecast_preference'),{})
-    count_mode=preference.get('countMode','with_count')
-    disabled=set(preference.get('disabledConfigurations',[]))
-    qualified={item['configurationId'] for item in pinned
-               if any(use.get('status')=='PASS' for use in item.get('qualifiedUses',[]))}
-    revision=next((event.get('recordedAt') for event in reversed(events)
-                   if event.get('kind')=='forecast_qualification_revised'),None)
-    states={}
-    validations=[]
+    revisions=[event['recordedAt'] for event in events if event.get('kind')=='forecast_fit_attached']
+    revision=revisions[-1] if revisions else None
+    by_configuration={item['configurationId']:item for item in pinned}
+    voting_ids={key for key,item in by_configuration.items()
+                if count_kind(item['component'],item['initialFit']['criterion'])=='directional'}
+    measured={}
+    invalid=set()
+    newest={}
     failures={}
+    validations=[]
     for event in events:
-        kind=event.get('kind')
-        if kind=='forecast_validation':
+        if event.get('qualificationRunId')!=qualification:
+            continue
+        if event['kind']=='forecast_validation':
             receipt=event['receipt']
-            validations.append({**receipt,'recordedAt':event.get('recordedAt')})
-            if event.get('qualificationRunId')==qualification:
-                key=receipt['configurationId']
-                state=states.setdefault(key,{'invalidated':False})
-                if any(row['status']=='FAIL' for row in receipt['outcomes']):
-                    state['invalidated']=True
-                state['lastValidation']=receipt
-        elif kind=='forecast_refresh_unavailable' and event.get('qualificationRunId')==qualification:
-            failures[event['configurationId']]=event
-    observations=[item for item in observations
-                  if item.get('tradeQualificationId') in (qualification,None)
-                  and (not item.get('targetAvailability') or _timestamp(item['issuedAt'])<_timestamp(item['targetAvailability'][0]))
-                  and (not revision or item.get('issuedAt') and _timestamp(item['issuedAt'])>=_timestamp(revision))
-                  and (item['configurationId'] not in failures or
-                       _timestamp(item['cutoff'])>=_timestamp(failures[item['configurationId']]['cutoff']))]
-    eligible=[item for item in pinned if item['configurationId'] in qualified and item['configurationId'] not in disabled
-              and not states.get(item['configurationId'],{}).get('invalidated')]
-    group=qualified_trade_evidence(eligible,observations,selection['side'],payoff=selection.get('forecastPayoff'))
+            key=receipt['configurationId']
+            if receipt.get('scoringVersion')!=SCORING_VERSION or key not in by_configuration:
+                continue
+            validations.append(dict(receipt,recordedAt=event.get('recordedAt')))
+            measured.setdefault(key,[]).append(receipt)
+            if receipt['status']=='INVALID_OUTPUT':
+                invalid.add(receipt['forecastId'])
+            boundary=receipt.get('observedThrough') or receipt.get('through')
+        elif event['kind']=='forecast_refresh_unavailable':
+            key=event['configurationId']
+            if key not in by_configuration:
+                continue
+            failures[key]=event
+            boundary=event['cutoff']
+        else:
+            continue
+        if boundary and key in voting_ids:
+            config=by_configuration[key]
+            group=(config['timeframe'],config['horizon'])
+            cutoff=_timestamp(boundary)
+            newest[group]=max(newest.get(group,cutoff),cutoff)
+    observed={}
+    for row in sorted(observations,key=lambda item:(_timestamp(item['cutoff']),_timestamp(item.get('issuedAt') or item['cutoff']))):
+        key=row['configurationId']
+        if (key not in by_configuration or row.get('tradeQualificationId') not in (qualification,None)
+                or revision and (not row.get('issuedAt') or _timestamp(row['issuedAt'])<_timestamp(revision))
+                or row.get('targetAvailability') and _timestamp(row['issuedAt'])>=_timestamp(row['targetAvailability'][0])):
+            continue
+        group=(row['timeframe'],row['horizon'])
+        cutoff=_timestamp(row['cutoff'])
+        if key in voting_ids:
+            newest[group]=max(newest.get(group,cutoff),cutoff)
+        observed[key]=row
+    current=[row for row in observed.values() if row['forecastId'] not in invalid
+             and (row['configurationId'] not in voting_ids
+                  or _timestamp(row['cutoff'])==newest[row['timeframe'],row['horizon']])]
+    group=qualified_trade_evidence(pinned,current,selection['side'],payoff=selection.get('forecastPayoff'),
+                                   validations=validations)
     if not group:
-        group=[dict(timeframe=pinned[0]['timeframe'] if pinned else None,horizon=pinned[0]['horizon'] if pinned else None,
-                    cutoff=None,count=0,votes=[],sizeEvidence=[],managementEvidence=[],unavailableModels=[],
-                    supporting=0,opposing=0,neutral=0,participating=0,passingUses=0)]
+        group=[dict(timeframe=None,horizon=None,cutoff=None,count=None,directionalCount=None,volatilityCount=None,
+                    investmentCount=None,candles=[],votes=[],sizeEvidence=[],managementEvidence=[],
+                    unavailableModels=[],intervalModels=[],supporting=0,opposing=0,neutral=0,participating=0)]
+    settings=count_threshold_settings(selection.get('countThresholdSettings'))
+    resolved_steps=[event['step'] for event in events if event.get('kind')=='count_action_resolved'
+                    and event.get('qualificationRunId')==qualification and event.get('countProjection')==COUNT_PROJECTION]
+    previous=next((event.get('thresholds') for event in reversed(events)
+                   if event.get('kind')=='count_action_resolved' and event.get('qualificationRunId')==qualification
+                   and event.get('countProjection')==COUNT_PROJECTION),selection.get('initialCountThresholds'))
     for record in group:
-        if count_mode=='without_count':
-            record.update(count=0,votes=[],supporting=0,opposing=0,neutral=0,participating=0)
-        record['count']=record['count'] if record['count'] is not None else 0
         record['hasVotingEvidence']=bool(record['votes'])
-    votes={item['configurationId']:item['vote'] for record in group for item in record['votes']}
-    observed={item['configurationId']:item for item in observations}
+        if selection.get('countManagement'):
+            record['countManagement']=selection['countManagement']
+        at=record.get('cutoff') or selection.get('qualificationCutoff')
+        if at:
+            record['countThresholds']=action_thresholds(settings,resolved_steps,at,previous=previous)
+        else:
+            record['countThresholds']=action_thresholds(settings,(),datetime.now(timezone.utc).isoformat())
+
+    votes={item['configurationId']:item for record in group for item in record['votes']}
+    intervals={model for record in group for model in record['intervalModels']}
+    references={model for record in group for model in record.get('referenceModels',())}
     members=[]
     for item in pinned:
         key=item['configurationId']
-        state=states.get(key,{})
-        current=observed.get(key)
-        phase=('INVALIDATED' if state.get('invalidated') else
-               'INAPPLICABLE' if key not in qualified else 'DISABLED' if key in disabled else
-               'PARTICIPATING' if key in votes else 'UNAVAILABLE' if not current else 'AVAILABLE')
-        last=state.get('lastValidation')
-        members.append(dict(configurationId=key,component=item['component'],state=phase,qualified=key in qualified,
-                            vote=votes.get(key),
-                            validationStatus=(last['status'] if last and current and last['forecastId']==current['forecastId']
-                                              else 'AWAITING_MATURITY' if current else None),
-                            native={key:value for key,value in current.get('native',{}).items() if key in ('label','value')}
-                            if current else None,cutoff=current.get('cutoff') if current else None))
-    return dict(members=members,eligible=eligible,forecastEvidence=group,validations=validations,countMode=count_mode,
-                _observations=observations,
-                availableForecastIds=[item['forecastId'] for item in observations],
-                countHistory=[event for event in events if event.get('kind')=='adaptive_count_observed'],
+        row=observed.get(key)
+        state=('PARTICIPATING' if key in votes else
+               'REFERENCE_ONLY' if item['component'] in references else
+               'INTERVAL_ONLY' if item['component'] in intervals else
+               'INVALIDATED' if row and row['forecastId'] in invalid else 'UNAVAILABLE')
+        recent=measured.get(key,[])
+        last=recent[-1] if recent else None
+        initial=item['initialFit']
+        at=newest.get((item['timeframe'],item['horizon']))
+        fit=votes.get(key) or measured_fit(initial,recent,initial['criterion'],as_of=at.isoformat() if at else initial.get('through'))
+        members.append(dict(configurationId=key,component=item['component'],state=state,
+                            vote=fit.get('vote'),**{name:fit[name] for name in ('fitFactor','correct','incorrect','resolved','correctWeight','incorrectWeight','evidenceIds')},
+                            validationStatus=(last['status'] if last and row and last['forecastId']==row['forecastId']
+                                              else 'AWAITING_MATURITY' if row else None),
+                            cutoff=row['cutoff'] if row else None))
+    return dict(members=members,eligible=pinned,forecastEvidence=group,validations=validations,
+                _observations=list(observed.values()),availableForecastIds=[row['forecastId'] for row in current],
+                countHistory=[event for event in events if event.get('kind')=='adaptive_count_observed'
+                              and event.get('qualificationRunId')==qualification
+                              and event.get('countProjection')==COUNT_PROJECTION],
                 tradingDecisions=[event for event in events if event.get('kind') in (
                     'broker_order_acknowledged','forecast_management_evidence')],
                 refreshFailures=list(failures.values()))
@@ -144,37 +184,6 @@ def _append(cursor,project,deck,card,execution_id,events):
             WHERE project_id=%s AND deck_id=%s AND card_id=%s AND lifecycle_run_id=%s
               AND mode='broker_paper' AND status='running'""",
             (json.dumps(events,allow_nan=False),project,deck,card,execution_id))
-
-
-def set_trade_forecast_preference(project,deck,card,execution_id,*,count_mode=None,configuration_id=None,enabled=None):
-    from app.python_models.trading_evidence import require_evidence_card
-
-    mode_change=count_mode in ('with_count','without_count') and configuration_id is None and enabled is None
-    model_change=count_mode is None and configuration_id is not None and type(enabled) is bool
-    if not (mode_change or model_change):
-        raise TradingBoundaryError('paper_forecast_preference_invalid')
-    with connect_postgres() as connection,connection.transaction(),connection.cursor(row_factory=dict_row) as cursor:
-        authority=require_evidence_card(cursor,project,deck,card,'trading.get_state')
-        if authority['runtime_profile']!='trading':
-            raise TradingBoundaryError('paper_forecast_saved_trader_required')
-        booked=_booked(cursor,project,deck,card,execution_id,lock=True)
-        selection=booked['selection'] or {}
-        if booked['status']!='running' or selection.get('strategy')!='frogtrader':
-            raise TradingBoundaryError('paper_forecast_requires_active_paper_execution')
-        view=forecast_view(selection,booked['lifecycle_events'],[])
-        disabled={item['configurationId'] for item in view['members'] if item['state']=='DISABLED'}
-        if model_change:
-            member=next((item for item in view['members'] if item['configurationId']==configuration_id),None)
-            if not member or not member['qualified'] or member['state']=='INVALIDATED':
-                raise TradingBoundaryError('paper_forecast_configuration_not_eligible')
-            if enabled:
-                disabled.discard(configuration_id)
-            else:
-                disabled.add(configuration_id)
-        event=dict(kind='forecast_preference',countMode=count_mode or view['countMode'],
-                   disabledConfigurations=sorted(disabled),recordedAt=datetime.now(timezone.utc).isoformat())
-        _append(cursor,project,deck,card,execution_id,[event])
-        return event
 
 
 def retain_refresh_failure(project,deck,card,execution_id,qualification_id,configuration_id,cutoff,reason):
@@ -215,11 +224,12 @@ def adapt_trade_forecasts(project,deck,card,execution_id,booked,observations,*,v
     view=forecast_view(selection,events,observations)
     if not validate or booked['status']!='running':
         return view
-    pinned={item['configurationId']:item for item in selection.get('forecastConfigurations',[]) if item.get('qualifiedUses')}
+    pinned={item['configurationId']:item for item in selection.get('forecastConfigurations',[])
+            if fit_criterion_valid((item.get('initialFit') or {}).get('criterion'))}
     if not pinned:
         return view
     epoch=selection.get('qualificationRunId')
-    revision=next((event.get('recordedAt') for event in reversed(events) if event.get('kind')=='forecast_qualification_revised'),None)
+    revision=next((event.get('recordedAt') for event in reversed(events) if event.get('kind')=='forecast_fit_attached'),None)
     validated={event['receipt']['forecastId']:event for event in events
                if event.get('kind')=='forecast_validation' and event.get('qualificationRunId')==epoch}
     now=datetime.now(timezone.utc)
@@ -239,7 +249,7 @@ def adapt_trade_forecasts(project,deck,card,execution_id,booked,observations,*,v
             continue
         current_by_model[key]=row
         prior=validated.get(row['forecastId'],{})
-        if prior.get('receipt',{}).get('status')=='EVALUATED':
+        if prior.get('receipt',{}).get('status') in ('EVALUATED','INVALID_OUTPUT'):
             continue
         frame=row['timeframe']
         if frame not in bars:
@@ -255,10 +265,10 @@ def adapt_trade_forecasts(project,deck,card,execution_id,booked,observations,*,v
                          or _timestamp(now)-_timestamp(prior['recordedAt'])<timedelta(minutes=5)):
             continue
         try:
-            receipt=validate_issued_forecast(row,pinned[key],observed,selection.get('forecastTolerances'))
+            receipt=validate_issued_forecast(row,pinned[key],observed)
         except (ValueError,OSError,KeyError,TypeError,IndexError) as error:
             receipt=dict(status='UNAVAILABLE',forecastId=row['forecastId'],configurationId=key,
-                         component=row['component'],reason=str(error),outcomes=[])
+                         component=row['component'],reason=str(error),outcomes=[],scoringVersion=SCORING_VERSION)
         original=next((vote['vote'] for event in reversed(events) if event.get('kind')=='adaptive_count_observed'
                        for group in event['evidence'] for vote in group['votes']
                        if vote.get('forecastId')==row['forecastId']),None)
@@ -279,13 +289,17 @@ def adapt_trade_forecasts(project,deck,card,execution_id,booked,observations,*,v
         pending=[event for event in pending if (epoch,event['receipt']['forecastId'],event['observedAt'],event['attempt']) not in retained]
         current=forecast_view(latest_selection,latest_events+pending,list(current_by_model.values()))
         previous=next((event for event in reversed(latest_events) if event.get('kind')=='adaptive_count_observed'),None)
-        signature=[(group['cutoff'],group['count'],[vote['forecastId'] for vote in group['votes']])
+        signature=[[group['cutoff'],group.get('target'),
+                    [[vote['forecastId'],vote['correct'],vote['resolved'],vote['fitFactor']] for vote in group['votes']],
+                    [[vote['lead'],vote['correct'],vote['resolved'],vote['fitFactor']]
+                     for vote in group.get('kronosFutureVotes',())]]
                    for group in current['forecastEvidence']]
-        signature=[list(item) for item in signature]
-        if (not previous or previous.get('qualificationRunId')!=epoch
+        if (not previous or previous.get('qualificationRunId')!=epoch or previous.get('countProjection')!=COUNT_PROJECTION
                 or _timestamp(previous['recordedAt']) <= _timestamp(now) and previous.get('signature')!=signature):
             pending.append(dict(kind='adaptive_count_observed',qualificationRunId=epoch,recordedAt=now.isoformat(),
                                 signature=signature,
+                                countProjection=COUNT_PROJECTION,
+                                scoringVersion=SCORING_VERSION,
                                 evidence=current['forecastEvidence']))
         _append(cursor,project,deck,card,execution_id,pending)
     return current

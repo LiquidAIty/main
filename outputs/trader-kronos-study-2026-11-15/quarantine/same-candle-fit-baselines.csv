@@ -1,0 +1,13 @@
+origin,model,model_correct,resolved,always_up_correct,always_down_correct
+2025-01-24,arima.return,13,24,13,11
+2025-01-24,elasticnet.return,12,24,13,11
+2025-01-24,gaussiannb.direction,11,24,13,11
+2025-01-24,ridge.return,10,24,13,11
+2025-03-05,arima.return,23,41,23,18
+2025-03-05,elasticnet.return,22,41,23,18
+2025-03-05,gaussiannb.direction,17,41,23,18
+2025-03-05,ridge.return,21,41,23,18
+2025-03-07,arima.return,24,43,24,19
+2025-03-07,elasticnet.return,23,43,24,19
+2025-03-07,gaussiannb.direction,18,43,24,19
+2025-03-07,ridge.return,22,43,24,19

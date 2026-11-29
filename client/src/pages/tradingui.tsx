@@ -9,6 +9,7 @@ import { applicationFetch } from '../lib/applicationApi';
 import { resolveInstrument } from '../features/trading/instrument';
 import KronosForecastPanel from '../features/trading/KronosForecastPanel';
 import type { QualifiedForwardChart } from '../features/trading/ForecastWorkbench';
+import { QuantBacktests } from '../features/trading/QuantBacktests';
 import PortfolioAllocationPanel from '../features/trading/PortfolioAllocationPanel';
 import PortfolioExposureMap from '../features/trading/PortfolioExposureMap';
 import PortfolioRisk from '../features/trading/PortfolioRisk';
@@ -157,7 +158,8 @@ type TradingUIProps = {
 export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', card, forecastCard, workspace = 'trading',
   portfolioCardId, onSaveConfiguration }: TradingUIProps) {
   const [view, setView] = useState<'ticker' | 'portfolio' | 'journal' | 'forecast' | 'options'>('portfolio');
-  const [quantView, setQuantView] = useState<'candles' | 'options' | 'risk'>('candles');
+  const [quantView, setQuantView] = useState<'candles' | 'backtests' | 'options' | 'risk'>(() =>
+    new URLSearchParams(window.location.search).get('quantView') === 'backtests' ? 'backtests' : 'candles');
   const quantOptions = quantView === 'options';
   const [optionExpiry, setOptionExpiry] = useState<{ market: string; expiry: string }>();
   const [savedIdea, setSavedIdea] = useState<{ scope: string; idea: Idea }>();
@@ -231,6 +233,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const forecastSurface = projectId && forecastCard ? <KronosForecastPanel key={`${projectId}:${deckId}:${forecastCard.id}`}
     projectId={projectId} deckId={deckId} cardId={forecastCard.id} setupCardId={cardId}
     backtestEnabled={workspace === 'quant' && forecastCard.runtimeOptions?.tools?.includes('trading.backtest') === true}
+    countEnabled={workspace === 'quant' && forecastCard.runtimeOptions?.tools?.includes('backtest_market_bars') === true}
     symbol={market.symbol} timeframe={market.timeframe}
     qualifiedForward={qualifiedForward} clearQualifiedForward={()=>setQualifiedForward(undefined)}
     marketPending={symbolDraft.trim().toUpperCase() !== market.symbol}
@@ -274,12 +277,15 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     <header className="trading-toolbar">
       <nav aria-label="Quant views" role="tablist" className="trading-tabs">
         <button type="button" role="tab" aria-selected={quantView === 'candles'} onClick={() => setQuantView('candles')}>Candles</button>
+        <button type="button" role="tab" aria-selected={quantView === 'backtests'} onClick={() => setQuantView('backtests')}>Backtests</button>
         {optionsSurface && <button type="button" role="tab" aria-selected={quantOptions}
           onClick={() => setQuantView('options')}>Options</button>}
         <button type="button" role="tab" aria-selected={quantView === 'risk'} onClick={() => setQuantView('risk')}>Risk</button>
       </nav>
     </header>
     <div hidden={quantView !== 'candles'} className="trading-forecast-section">{forecastSurface}</div>
+    {quantView === 'backtests' && projectId && forecastCard && <QuantBacktests key={`${projectId}:${deckId}:${forecastCard.id}`}
+      projectId={projectId} deckId={deckId} cardId={forecastCard.id} renderEquity={points => <EquityChart points={points}/>}/>}
     {quantView === 'risk' && projectId && forecastCard && portfolioOwner && <div className="overflow-auto">
       <PortfolioRisk key={portfolioScope + ':' + forecastCard.id} projectId={projectId} deckId={deckId}
         cardId={forecastCard.id} portfolioCardId={portfolioOwner} />

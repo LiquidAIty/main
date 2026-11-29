@@ -5,11 +5,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
 import type { QualifiedForwardChart } from './ForecastWorkbench';
+import { CountEvidence, type CountDiagnostics, type CountGroup, type CountReview } from './CountEvidence';
 import { optionMoney } from './OptionPayoff';
-import type { TradeCountResult } from './TradeCountPanel';
 
 type Scope = {projectId:string;cardId:string;deckId:string};
-type CountMode = 'with_count' | 'without_count';
 type Receipt = {mode:'paper';orderId?:string;clientOrderId:string;status:string;symbol?:string;quantity?:number;
   limitPrice?:string;stopPrice?:string|null;filledQuantity?:number;filledAt?:string|null;averageFillPrice?:string|null;legs?:Receipt[]};
 
@@ -22,26 +21,47 @@ type ExecutionRead = {
   openQuantity?: number;
   realizedPnlBeforeFeesUsd?: number | null;
   paperBot?: { action: string | null } | null;
+  nativePyramidSizing?: CountGroup['openingSize'];
   operationalForecasts?: Array<{ forecastId: string; component: string; timeframe: string; horizon: number;
     cutoff: string; normalized?: { predictedReturn?: number; outcome?: string; direction?: string; variance?: number } }>;
-  forecastEvidence?: Array<{ timeframe: string | null; horizon: number | null; cutoff: string | null; count: number | null;
-    votes: Array<{ component: string; configurationId: string; vote: -1 | 0 | 1 }>;
+  forecastEvidence?: Array<CountGroup & { scoringVersion?: string;
+    votes: Array<{ component: string; configurationId: string; vote: -1 | 0 | 1; fitFactor: number; contribution: number }>;
     sizeEvidence: Array<{ component: string; configurationId: string; use: string; value: number | number[]; units: string }>;
     unavailableModels: string[]; supporting: number; opposing: number; neutral: number;
     hasVotingEvidence?: boolean; management?: string }>;
-  adaptiveForecasts?: { countMode: CountMode; members: Array<{ configurationId: string; component: string; state: string; qualified: boolean;
+  adaptiveForecasts?: { members: Array<{ configurationId: string; component: string; state: string; fitFactor: number; resolved: number;
     vote: number | null; validationStatus?: string; native?: { label?: string; value?: unknown } }>;
     validations: Array<{ forecastId: string; component: string; status: string; through?: string; recordedAt?: string;
-      originalVote?: number | null; reason?: string; outcomes: Array<{use:string;status:string;measurement?:{
-        score?:number;actual?:unknown;prediction?:unknown}}>}>;
+      originalVote?: number | null; reason?: string; outcomes: Array<{use:string;measurement?:{
+        rawFit?:number;actual?:unknown;prediction?:unknown}}>}>;
     countHistory: Array<{ recordedAt: string; evidence: Array<{count:number;participating:number}>}>;
+    countDiagnostics?: CountDiagnostics; tradingDecisions?: CountReview['management'];
     validationUnavailable?: string; refreshUnavailable?: string };
   qualifiedForwardChart?: QualifiedForwardChart | null;
   executedPlan?: {
+    entryForecastEvidence?: CountGroup[]; quantity?: number; countEntrySizing?:CountGroup['openingSize'];
     thesis?: string; entryConditions?: string; exitConditions?: string; invalidation?: string;
-    allocationUsd?: number; tradeCount?: TradeCountResult;
+    allocationUsd?: number;
   };
 };
+
+function countReview(execution: ExecutionRead): CountReview {
+  return {
+    diagnostics: execution.adaptiveForecasts?.countDiagnostics,
+    entry: execution.executedPlan?.entryForecastEvidence && { groups: execution.executedPlan.entryForecastEvidence,
+      quantity: execution.entry?.quantity ?? execution.executedPlan.quantity,sizing:execution.executedPlan.countEntrySizing },
+    management: execution.adaptiveForecasts?.tradingDecisions?.filter(event=>Array.isArray(event.forecastEvidence)),
+  };
+}
+
+function reviewChart(execution: ExecutionRead): QualifiedForwardChart | null {
+  const chart = execution.qualifiedForwardChart;
+  if (!chart) return null;
+  const group = execution.forecastEvidence?.find(row => row.timeframe === chart.timeframe &&
+    row.horizon === chart.targets.length && row.cutoff && Date.parse(row.cutoff) === Date.parse(chart.cutoff));
+  return { ...chart, count: group?.count, supporting: group?.supporting, opposing: group?.opposing, neutral: group?.neutral,
+    countEvidence: group, countReview: countReview(execution) };
+}
 
 export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusForecasts, liveForecastReview=false, onForecastSnapshot }: {
   scope: Scope; executionId: string; onDismiss: () => void; onFocusForecasts?: (chart: QualifiedForwardChart|null)=>void;
@@ -50,8 +70,7 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
   const [execution, setExecution] = useState<ExecutionRead>();
   const [version, setVersion] = useState(0);
   const [error, setError] = useState('');
-  const [savingPreference, setSavingPreference] = useState(false);
-  const [preferenceError, setPreferenceError] = useState('');
+  const [selectedCountCandle, setSelectedCountCandle] = useState<number|null>(null);
   const snapshot = useRef(onForecastSnapshot);
   snapshot.current = onForecastSnapshot;
   const query = new URLSearchParams(scope).toString();
@@ -71,10 +90,7 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
         failures=0;
         setExecution(body);setError('');
         if(liveForecastReview){
-          const chart=body.qualifiedForwardChart;
-          const group=chart&&body.forecastEvidence?.find(row=>row.timeframe===chart.timeframe&&row.horizon===chart.targets.length);
-          snapshot.current?.(chart?{...chart,count:group?.count,supporting:group?.supporting,
-            opposing:group?.opposing,neutral:group?.neutral}:null);
+          snapshot.current?.(reviewChart(body));
           if(['PENDING','PARTIAL_FILL','FILLED'].includes(body.lifecycleStatus??''))timer=setTimeout(load,30_000);
         }
       }catch(reason){
@@ -90,26 +106,7 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
   const plan = execution?.executedPlan;
   const legacyLevels = execution?.legacyExitLevels;
   const forwardChart = execution?.qualifiedForwardChart;
-  const canEditPreference = ['PENDING','PARTIAL_FILL','FILLED'].includes(execution?.lifecycleStatus??'');
-  const savePreference = async(changes: {countMode:CountMode}|{configurationId:string;enabled:boolean}) => {
-    setSavingPreference(true);setPreferenceError('');
-    try {
-      const response = await applicationFetch(path+'/forecast-preference',{
-        method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({...scope,executionId,...changes}),
-      });
-      if(!response.ok){
-        const body = await response.json();
-        throw new Error(body.error||'Forecast preference could not be saved.');
-      }
-      setVersion(value=>value+1);
-    }catch(reason){
-      setPreferenceError(reason instanceof Error ? reason.message : String(reason));
-    }finally{
-      setSavingPreference(false);
-    }
-  };
-  const voteLabel = (value: number) => value > 0 ? '+' + value : value.toString();
+  const voteLabel = (value: number) => value > 0 ? '+' + Number(value.toFixed(3)) : Number(value.toFixed(3)).toString();
   return <section className="trading-plan" aria-label={liveForecastReview?'Review Trade':'Paper execution'}>
     <header><strong>{execution?.entry?.symbol ?? 'Paper order'}</strong>
       <button type="button" onClick={onDismiss}>Dismiss</button></header>
@@ -124,16 +121,26 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
       {legacyLevels.takeProfitPrice != null && <> · {optionMoney(legacyLevels.takeProfitPrice)} target level</>}
     </p>}
     {execution?.paperBot && <p>Strategy {execution.paperBot.action}</p>}
-    {!execution?.forecastEvidence?.length&&plan?.tradeCount?.count != null && <p>Archived Trade Count {plan.tradeCount.count}</p>}
-    {(forwardChart||execution?.adaptiveForecasts)&&onFocusForecasts&&!liveForecastReview&&<button type="button" onClick={()=>{
-      const group=forwardChart&&execution?.forecastEvidence?.find(row=>row.timeframe===forwardChart.timeframe&&row.horizon===forwardChart.targets.length);
-      onFocusForecasts(forwardChart?{...forwardChart,count:group?.count,supporting:group?.supporting,
-                       opposing:group?.opposing,neutral:group?.neutral}:null);
-    }}>Review Trade</button>}
-    {execution?.forecastEvidence?.map(group => <section key={group.timeframe + '/' + group.horizon} aria-label="Qualified forecast evidence">
-      <p><strong>Count {group.count == null ? 'unavailable' : voteLabel(group.count)}</strong>{group.horizon!=null&&' · '+group.horizon+' × '+group.timeframe}
-        {group.hasVotingEvidence===false&&' · No qualified models voting'}{group.management&&' · '+group.management}</p>
-      {group.votes.map(vote => <p key={vote.configurationId}>{vote.component} · {voteLabel(vote.vote)}</p>)}
+    {execution?.nativePyramidSizing && <p>Native add multiplier {execution.nativePyramidSizing.multiplier}
+      {' · '}{execution.nativePyramidSizing.quantity} shares
+      {execution.nativePyramidSizing.requestedInvestmentUsd!=null&&<> · {optionMoney(execution.nativePyramidSizing.requestedInvestmentUsd)}</>}</p>}
+    {execution && !forwardChart && (execution.adaptiveForecasts || plan?.entryForecastEvidence) &&
+      <CountEvidence group={execution.forecastEvidence?.[0]} selected={selectedCountCandle} onSelect={setSelectedCountCandle}
+        review={countReview(execution)} />}
+    {execution&&(forwardChart||execution.adaptiveForecasts)&&onFocusForecasts&&!liveForecastReview&&
+      <button type="button" onClick={()=>onFocusForecasts(reviewChart(execution))}>Review Trade</button>}
+    {execution?.forecastEvidence?.map(group => <section key={group.timeframe + '/' + group.horizon} aria-label="Confidence Count evidence">
+      <p><strong>Next-candle Confidence Count {group.count == null ? 'unavailable' : voteLabel(group.count)}</strong>{group.horizon!=null&&' · '+group.horizon+' × '+group.timeframe}
+        {group.hasVotingEvidence===false&&' · No current forecast evidence'}{group.management&&' · '+group.management}</p>
+      {!!group.candles?.length && <details>
+        <summary>Count by forecast candle</summary>
+        {group.candles.map(candle=><p key={candle.target}>
+          <time dateTime={candle.availableAfter}>{new Date(candle.availableAfter).toLocaleString()}</time>
+          {' · '}{candle.count == null ? 'Unavailable' : voteLabel(candle.count)}
+        </p>)}
+      </details>}
+      {group.votes.map(vote => <p key={vote.configurationId}>{vote.component} · Vote {voteLabel(vote.vote)}
+        {' · Fit '+(100*vote.fitFactor).toLocaleString(undefined,{maximumFractionDigits:1})+'%'} · {voteLabel(vote.contribution)}</p>)}
       {group.sizeEvidence.map(item => <p key={item.configurationId + item.use}>
         Size · {item.component} · {(Array.isArray(item.value) ? item.value : [item.value])
           .map(value => value.toLocaleString(undefined,{maximumSignificantDigits:4})).join(', ')} {item.units}
@@ -141,19 +148,10 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
       {group.unavailableModels.length > 0 && <p>Unavailable · {group.unavailableModels.join(', ')}</p>}
     </section>)}
     {liveForecastReview&&execution?.adaptiveForecasts&&<details>
-      <summary>Model selection and validation history</summary>
-      <label>Paper management <select value={execution.adaptiveForecasts.countMode}
-        disabled={!canEditPreference||savingPreference}
-        onChange={event=>void savePreference({countMode:event.currentTarget.value==='without_count'?'without_count':'with_count'})}>
-        <option value="with_count">With Count</option>
-        <option value="without_count">Without Count</option>
-      </select></label>
-      {preferenceError&&<p role="alert">{preferenceError}</p>}
+      <summary>Model fit and validation history</summary>
       {execution.adaptiveForecasts.members.map(model=><p key={model.configurationId}>
-        <label><input type="checkbox" checked={model.qualified&&!['INVALIDATED','DISABLED'].includes(model.state)}
-          disabled={!canEditPreference||savingPreference||!model.qualified||model.state==='INVALIDATED'}
-          onChange={event=>void savePreference({configurationId:model.configurationId,enabled:event.currentTarget.checked})}/>
-          {model.component}</label> · {model.state.replaceAll('_',' ').toLowerCase()}
+        {model.component} · {model.state.replaceAll('_',' ').toLowerCase()}
+        {' · Fit '}{(100*model.fitFactor).toLocaleString(undefined,{maximumFractionDigits:1})}% · {model.resolved} observations
         {model.vote!=null&&' · '+voteLabel(model.vote)}
         {model.validationStatus&&' · '+model.validationStatus.replaceAll('_',' ').toLowerCase()}
         {model.native?.label&&' · '+model.native.label}
@@ -162,7 +160,7 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
         <summary>{validation.component} · {validation.through??validation.status}</summary>
         {validation.originalVote!=null&&<p>Original vote {voteLabel(validation.originalVote)}</p>}
         {validation.reason&&<p>{validation.reason}</p>}
-        {validation.outcomes.map(outcome=><p key={outcome.use}>{outcome.use} · {outcome.status}
+        {validation.outcomes.map(outcome=><p key={outcome.use}>{outcome.use}
           {outcome.measurement&&<> · Forecast {JSON.stringify(outcome.measurement.prediction)}
             {' · Actual '}{JSON.stringify(outcome.measurement.actual)}</>}</p>)}
       </details>)}

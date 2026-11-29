@@ -1,0 +1,1693 @@
+{
+  "source": "Archived SPY 50 market-clock decisions; all controls use identical issued directional votes and matching next target truth from independent-fit-check.json.",
+  "controls": {
+    "rolling": {
+      "correct": 36,
+      "resolved": 50,
+      "declinesCalled": 10,
+      "actualDeclines": 23,
+      "risesCalled": 26,
+      "actualRises": 27,
+      "support": 39,
+      "opposition": 11,
+      "neutral": 0
+    },
+    "fixedAtFirstDecision": {
+      "correct": 35,
+      "resolved": 50,
+      "declinesCalled": 9,
+      "actualDeclines": 23,
+      "risesCalled": 26,
+      "actualRises": 27,
+      "support": 40,
+      "opposition": 10,
+      "neutral": 0
+    },
+    "equal": {
+      "correct": 35,
+      "resolved": 50,
+      "declinesCalled": 9,
+      "actualDeclines": 23,
+      "risesCalled": 26,
+      "actualRises": 27,
+      "support": 40,
+      "opposition": 10,
+      "neutral": 0
+    },
+    "alwaysRise": {
+      "correct": 27,
+      "resolved": 50,
+      "declinesCalled": 0,
+      "actualDeclines": 23,
+      "risesCalled": 27,
+      "actualRises": 27,
+      "support": 50,
+      "opposition": 0,
+      "neutral": 0
+    },
+    "without:kronos-mini.ohlc": {
+      "correct": 28,
+      "resolved": 50,
+      "declinesCalled": 5,
+      "actualDeclines": 23,
+      "risesCalled": 23,
+      "actualRises": 27,
+      "support": 36,
+      "opposition": 8,
+      "neutral": 6
+    },
+    "without:mlp.direction": {
+      "correct": 32,
+      "resolved": 50,
+      "declinesCalled": 11,
+      "actualDeclines": 23,
+      "risesCalled": 21,
+      "actualRises": 27,
+      "support": 33,
+      "opposition": 17,
+      "neutral": 0
+    },
+    "without:ar.return": {
+      "correct": 32,
+      "resolved": 50,
+      "declinesCalled": 10,
+      "actualDeclines": 23,
+      "risesCalled": 22,
+      "actualRises": 27,
+      "support": 35,
+      "opposition": 14,
+      "neutral": 1
+    }
+  },
+  "byModel": {
+    "kronos-mini.ohlc": {
+      "firstWeight": 0.35714285714285715,
+      "medianWeight": 0.5833333333333334,
+      "all": {
+        "correct": 32,
+        "resolved": 50,
+        "declinesCalled": 16,
+        "actualDeclines": 23,
+        "risesCalled": 16,
+        "actualRises": 27,
+        "support": 23,
+        "opposition": 27,
+        "neutral": 0
+      },
+      "belowMedian": {
+        "correct": 15,
+        "resolved": 24,
+        "declinesCalled": 7,
+        "actualDeclines": 10,
+        "risesCalled": 8,
+        "actualRises": 14,
+        "support": 11,
+        "opposition": 13,
+        "neutral": 0
+      },
+      "atOrAboveMedian": {
+        "correct": 17,
+        "resolved": 26,
+        "declinesCalled": 9,
+        "actualDeclines": 13,
+        "risesCalled": 8,
+        "actualRises": 13,
+        "support": 12,
+        "opposition": 14,
+        "neutral": 0
+      }
+    },
+    "mlp.direction": {
+      "firstWeight": 0.4666666666666667,
+      "medianWeight": 0.5333333333333333,
+      "all": {
+        "correct": 32,
+        "resolved": 50,
+        "declinesCalled": 7,
+        "actualDeclines": 23,
+        "risesCalled": 25,
+        "actualRises": 27,
+        "support": 41,
+        "opposition": 9,
+        "neutral": 0
+      },
+      "belowMedian": {
+        "correct": 14,
+        "resolved": 18,
+        "declinesCalled": 3,
+        "actualDeclines": 6,
+        "risesCalled": 11,
+        "actualRises": 12,
+        "support": 14,
+        "opposition": 4,
+        "neutral": 0
+      },
+      "atOrAboveMedian": {
+        "correct": 18,
+        "resolved": 32,
+        "declinesCalled": 4,
+        "actualDeclines": 17,
+        "risesCalled": 14,
+        "actualRises": 15,
+        "support": 27,
+        "opposition": 5,
+        "neutral": 0
+      }
+    },
+    "ar.return": {
+      "firstWeight": 0.6666666666666666,
+      "medianWeight": 0.5333333333333333,
+      "all": {
+        "correct": 29,
+        "resolved": 50,
+        "declinesCalled": 5,
+        "actualDeclines": 23,
+        "risesCalled": 24,
+        "actualRises": 27,
+        "support": 42,
+        "opposition": 8,
+        "neutral": 0
+      },
+      "belowMedian": {
+        "correct": 10,
+        "resolved": 18,
+        "declinesCalled": 0,
+        "actualDeclines": 8,
+        "risesCalled": 10,
+        "actualRises": 10,
+        "support": 18,
+        "opposition": 0,
+        "neutral": 0
+      },
+      "atOrAboveMedian": {
+        "correct": 19,
+        "resolved": 32,
+        "declinesCalled": 5,
+        "actualDeclines": 15,
+        "risesCalled": 14,
+        "actualRises": 17,
+        "support": 24,
+        "opposition": 8,
+        "neutral": 0
+      }
+    }
+  },
+  "byDecision": [
+    {
+      "origin": "2025-01-10T20:00:00-05:00",
+      "target": "2025-01-13T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 0.7761904761904762,
+        "fixedAtFirstDecision": 0.7761904761904762,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.1333333333333333,
+        "without:mlp.direction": 0.30952380952380953,
+        "without:ar.return": 0.10952380952380952
+      }
+    },
+    {
+      "origin": "2025-01-13T20:00:00-05:00",
+      "target": "2025-01-14T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 0.9333333333333333,
+        "fixedAtFirstDecision": 0.7761904761904762,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.4,
+        "without:mlp.direction": 0.3333333333333333,
+        "without:ar.return": 0.13333333333333333
+      }
+    },
+    {
+      "origin": "2025-01-14T20:00:00-05:00",
+      "target": "2025-01-15T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 1.0333333333333334,
+        "fixedAtFirstDecision": 0.7761904761904762,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.5333333333333334,
+        "without:mlp.direction": 0.3,
+        "without:ar.return": 0.23333333333333334
+      }
+    },
+    {
+      "origin": "2025-01-15T20:00:00-05:00",
+      "target": "2025-01-16T05:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": 1.25,
+        "fixedAtFirstDecision": 0.7761904761904762,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.6666666666666667,
+        "without:mlp.direction": 0.38333333333333336,
+        "without:ar.return": 0.45
+      }
+    },
+    {
+      "origin": "2025-01-16T20:00:00-05:00",
+      "target": "2025-01-17T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 0.45454545454545453,
+        "fixedAtFirstDecision": 0.15714285714285714,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 0.0,
+        "without:mlp.direction": -0.14545454545454545,
+        "without:ar.return": 1.0545454545454545
+      }
+    },
+    {
+      "origin": "2025-01-17T20:00:00-05:00",
+      "target": "2025-01-21T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 1.7666666666666666,
+        "fixedAtFirstDecision": 1.4904761904761905,
+        "equal": 3.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.2666666666666666,
+        "without:mlp.direction": 1.1,
+        "without:ar.return": 1.1666666666666667
+      }
+    },
+    {
+      "origin": "2025-01-21T20:00:00-05:00",
+      "target": "2025-01-22T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 0.7589743589743589,
+        "fixedAtFirstDecision": 0.15714285714285714,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 0.06666666666666667,
+        "without:mlp.direction": 0.02564102564102564,
+        "without:ar.return": 1.4256410256410257
+      }
+    },
+    {
+      "origin": "2025-01-22T20:00:00-05:00",
+      "target": "2025-01-23T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 0.48095238095238096,
+        "fixedAtFirstDecision": 0.7761904761904762,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.2666666666666666,
+        "without:mlp.direction": -0.319047619047619,
+        "without:ar.return": 0.014285714285714285
+      }
+    },
+    {
+      "origin": "2025-01-23T20:00:00-05:00",
+      "target": "2025-01-24T05:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": -2.1333333333333333,
+        "fixedAtFirstDecision": -1.4904761904761905,
+        "equal": -3.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": -1.4,
+        "without:mlp.direction": -1.2666666666666666,
+        "without:ar.return": -1.6
+      }
+    },
+    {
+      "origin": "2025-01-24T20:00:00-05:00",
+      "target": "2025-01-27T05:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": -0.4666666666666667,
+        "fixedAtFirstDecision": -0.5571428571428572,
+        "equal": -1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 0.2,
+        "without:mlp.direction": -1.2,
+        "without:ar.return": 0.06666666666666667
+      }
+    },
+    {
+      "origin": "2025-01-27T20:00:00-05:00",
+      "target": "2025-01-28T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 0.5333333333333333,
+        "fixedAtFirstDecision": 0.7761904761904762,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.0,
+        "without:mlp.direction": 0.06666666666666667,
+        "without:ar.return": 0.0
+      }
+    },
+    {
+      "origin": "2025-01-28T20:00:00-05:00",
+      "target": "2025-01-29T05:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": 0.7666666666666667,
+        "fixedAtFirstDecision": 0.7761904761904762,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.2666666666666666,
+        "without:mlp.direction": 0.23333333333333334,
+        "without:ar.return": 0.03333333333333333
+      }
+    },
+    {
+      "origin": "2025-01-29T20:00:00-05:00",
+      "target": "2025-01-30T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 1.5714285714285714,
+        "fixedAtFirstDecision": 1.4904761904761905,
+        "equal": 3.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.0,
+        "without:mlp.direction": 1.1714285714285715,
+        "without:ar.return": 0.9714285714285714
+      }
+    },
+    {
+      "origin": "2025-01-30T20:00:00-05:00",
+      "target": "2025-01-31T05:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": 1.9333333333333333,
+        "fixedAtFirstDecision": 1.4904761904761905,
+        "equal": 3.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.3333333333333333,
+        "without:mlp.direction": 1.3333333333333333,
+        "without:ar.return": 1.2
+      }
+    },
+    {
+      "origin": "2025-01-31T20:00:00-05:00",
+      "target": "2025-02-03T05:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": 1.4,
+        "fixedAtFirstDecision": 1.4904761904761905,
+        "equal": 3.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 0.8666666666666667,
+        "without:mlp.direction": 1.0,
+        "without:ar.return": 0.9333333333333333
+      }
+    },
+    {
+      "origin": "2025-02-03T20:00:00-05:00",
+      "target": "2025-02-04T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 0.8666666666666667,
+        "fixedAtFirstDecision": 1.4904761904761905,
+        "equal": 3.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 0.5333333333333333,
+        "without:mlp.direction": 0.6,
+        "without:ar.return": 0.6
+      }
+    },
+    {
+      "origin": "2025-02-04T20:00:00-05:00",
+      "target": "2025-02-05T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 1.361904761904762,
+        "fixedAtFirstDecision": 1.4904761904761905,
+        "equal": 3.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 0.9333333333333333,
+        "without:mlp.direction": 0.8952380952380953,
+        "without:ar.return": 0.8952380952380953
+      }
+    },
+    {
+      "origin": "2025-02-05T20:00:00-05:00",
+      "target": "2025-02-06T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 0.717948717948718,
+        "fixedAtFirstDecision": 0.7761904761904762,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.3333333333333333,
+        "without:mlp.direction": 0.05128205128205128,
+        "without:ar.return": 0.05128205128205128
+      }
+    },
+    {
+      "origin": "2025-02-06T20:00:00-05:00",
+      "target": "2025-02-07T05:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": 0.8666666666666667,
+        "fixedAtFirstDecision": 0.7761904761904762,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.5333333333333334,
+        "without:mlp.direction": 0.13333333333333333,
+        "without:ar.return": 0.06666666666666667
+      }
+    },
+    {
+      "origin": "2025-02-07T20:00:00-05:00",
+      "target": "2025-02-10T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 1.8606060606060606,
+        "fixedAtFirstDecision": 1.4904761904761905,
+        "equal": 3.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.1333333333333333,
+        "without:mlp.direction": 1.3272727272727274,
+        "without:ar.return": 1.2606060606060605
+      }
+    },
+    {
+      "origin": "2025-02-10T20:00:00-05:00",
+      "target": "2025-02-11T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 2.1333333333333333,
+        "fixedAtFirstDecision": 1.4904761904761905,
+        "equal": 3.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.3333333333333333,
+        "without:mlp.direction": 1.5333333333333334,
+        "without:ar.return": 1.4
+      }
+    },
+    {
+      "origin": "2025-02-11T20:00:00-05:00",
+      "target": "2025-02-12T05:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": 2.2,
+        "fixedAtFirstDecision": 1.4904761904761905,
+        "equal": 3.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.4,
+        "without:mlp.direction": 1.6,
+        "without:ar.return": 1.4
+      }
+    },
+    {
+      "origin": "2025-02-12T20:00:00-05:00",
+      "target": "2025-02-13T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 1.5,
+        "fixedAtFirstDecision": 1.4904761904761905,
+        "equal": 3.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.0,
+        "without:mlp.direction": 1.0333333333333334,
+        "without:ar.return": 0.9666666666666667
+      }
+    },
+    {
+      "origin": "2025-02-13T20:00:00-05:00",
+      "target": "2025-02-14T05:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": 0.5523809523809524,
+        "fixedAtFirstDecision": 0.7761904761904762,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.2666666666666666,
+        "without:mlp.direction": -0.047619047619047616,
+        "without:ar.return": -0.11428571428571428
+      }
+    },
+    {
+      "origin": "2025-02-14T20:00:00-05:00",
+      "target": "2025-02-18T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 1.6666666666666667,
+        "fixedAtFirstDecision": 1.4904761904761905,
+        "equal": 3.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 0.9333333333333333,
+        "without:mlp.direction": 1.2,
+        "without:ar.return": 1.2
+      }
+    },
+    {
+      "origin": "2025-02-18T20:00:00-05:00",
+      "target": "2025-02-19T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 0.4095238095238095,
+        "fixedAtFirstDecision": 0.7761904761904762,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.2666666666666666,
+        "without:mlp.direction": -0.2571428571428571,
+        "without:ar.return": -0.19047619047619047
+      }
+    },
+    {
+      "origin": "2025-02-19T20:00:00-05:00",
+      "target": "2025-02-20T05:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": 0.680952380952381,
+        "fixedAtFirstDecision": 0.7761904761904762,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.4666666666666666,
+        "without:mlp.direction": -0.05238095238095238,
+        "without:ar.return": -0.05238095238095238
+      }
+    },
+    {
+      "origin": "2025-02-20T20:00:00-05:00",
+      "target": "2025-02-21T05:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": 0.4238095238095238,
+        "fixedAtFirstDecision": 0.7761904761904762,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.0666666666666667,
+        "without:mlp.direction": -0.10952380952380952,
+        "without:ar.return": -0.10952380952380952
+      }
+    },
+    {
+      "origin": "2025-02-21T20:00:00-05:00",
+      "target": "2025-02-24T05:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": -0.6923076923076923,
+        "fixedAtFirstDecision": -0.15714285714285714,
+        "equal": -1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 0.0,
+        "without:mlp.direction": -0.358974358974359,
+        "without:ar.return": -1.0256410256410255
+      }
+    },
+    {
+      "origin": "2025-02-24T20:00:00-05:00",
+      "target": "2025-02-25T05:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": -0.30256410256410254,
+        "fixedAtFirstDecision": 0.7761904761904762,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 0.4666666666666667,
+        "without:mlp.direction": -0.5692307692307692,
+        "without:ar.return": -0.5025641025641026
+      }
+    },
+    {
+      "origin": "2025-02-25T20:00:00-05:00",
+      "target": "2025-02-26T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 0.95,
+        "fixedAtFirstDecision": 1.4904761904761905,
+        "equal": 3.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 0.2,
+        "without:mlp.direction": 0.8166666666666667,
+        "without:ar.return": 0.8833333333333333
+      }
+    },
+    {
+      "origin": "2025-02-26T20:00:00-05:00",
+      "target": "2025-02-27T05:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": 1.5515151515151515,
+        "fixedAtFirstDecision": 1.4904761904761905,
+        "equal": 3.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 0.7333333333333333,
+        "without:mlp.direction": 1.1515151515151516,
+        "without:ar.return": 1.2181818181818183
+      }
+    },
+    {
+      "origin": "2025-02-27T20:00:00-05:00",
+      "target": "2025-02-28T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 1.1833333333333333,
+        "fixedAtFirstDecision": 1.4904761904761905,
+        "equal": 3.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 0.6,
+        "without:mlp.direction": 0.85,
+        "without:ar.return": 0.9166666666666666
+      }
+    },
+    {
+      "origin": "2025-02-28T20:00:00-05:00",
+      "target": "2025-03-03T05:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": 0.6923076923076923,
+        "fixedAtFirstDecision": 0.5571428571428572,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 0.0,
+        "without:mlp.direction": 1.2256410256410257,
+        "without:ar.return": 0.15897435897435896
+      }
+    },
+    {
+      "origin": "2025-03-03T20:00:00-05:00",
+      "target": "2025-03-04T05:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": 0.46153846153846156,
+        "fixedAtFirstDecision": 0.5571428571428572,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 0.0,
+        "without:mlp.direction": 0.8615384615384616,
+        "without:ar.return": 0.06153846153846154
+      }
+    },
+    {
+      "origin": "2025-03-04T20:00:00-05:00",
+      "target": "2025-03-05T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": -0.5333333333333333,
+        "fixedAtFirstDecision": -0.15714285714285714,
+        "equal": -1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": -0.13333333333333333,
+        "without:mlp.direction": -0.13333333333333333,
+        "without:ar.return": -0.8
+      }
+    },
+    {
+      "origin": "2025-03-05T20:00:00-05:00",
+      "target": "2025-03-06T05:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": -0.4,
+        "fixedAtFirstDecision": -0.15714285714285714,
+        "equal": -1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 0.0,
+        "without:mlp.direction": 0.06666666666666667,
+        "without:ar.return": -0.8666666666666667
+      }
+    },
+    {
+      "origin": "2025-03-06T20:00:00-05:00",
+      "target": "2025-03-07T05:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 1.5333333333333334,
+        "fixedAtFirstDecision": 1.4904761904761905,
+        "equal": 3.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.0666666666666667,
+        "without:mlp.direction": 0.8,
+        "without:ar.return": 1.2
+      }
+    },
+    {
+      "origin": "2025-03-07T20:00:00-05:00",
+      "target": "2025-03-10T04:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": -0.6615384615384615,
+        "fixedAtFirstDecision": -0.15714285714285714,
+        "equal": -1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": -0.2,
+        "without:mlp.direction": 0.07179487179487179,
+        "without:ar.return": -1.1948717948717948
+      }
+    },
+    {
+      "origin": "2025-03-10T20:00:00-04:00",
+      "target": "2025-03-11T04:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": -0.8153846153846154,
+        "fixedAtFirstDecision": -0.15714285714285714,
+        "equal": -1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": -0.2,
+        "without:mlp.direction": -0.2153846153846154,
+        "without:ar.return": -1.2153846153846153
+      }
+    },
+    {
+      "origin": "2025-03-11T20:00:00-04:00",
+      "target": "2025-03-12T04:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 0.4,
+        "fixedAtFirstDecision": 0.5571428571428572,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": -0.26666666666666666,
+        "without:mlp.direction": 0.9333333333333333,
+        "without:ar.return": 0.13333333333333333
+      }
+    },
+    {
+      "origin": "2025-03-12T20:00:00-04:00",
+      "target": "2025-03-13T04:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": 1.612121212121212,
+        "fixedAtFirstDecision": 1.4904761904761905,
+        "equal": 3.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.0666666666666667,
+        "without:mlp.direction": 1.0121212121212122,
+        "without:ar.return": 1.1454545454545455
+      }
+    },
+    {
+      "origin": "2025-03-13T20:00:00-04:00",
+      "target": "2025-03-14T04:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 1.3833333333333333,
+        "fixedAtFirstDecision": 1.4904761904761905,
+        "equal": 3.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 0.8,
+        "without:mlp.direction": 0.9166666666666666,
+        "without:ar.return": 1.05
+      }
+    },
+    {
+      "origin": "2025-03-14T20:00:00-04:00",
+      "target": "2025-03-17T04:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 0.5846153846153846,
+        "fixedAtFirstDecision": 0.7761904761904762,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.2,
+        "without:mlp.direction": -0.08205128205128205,
+        "without:ar.return": 0.05128205128205128
+      }
+    },
+    {
+      "origin": "2025-03-17T20:00:00-04:00",
+      "target": "2025-03-18T04:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": -0.5333333333333333,
+        "fixedAtFirstDecision": -0.5571428571428572,
+        "equal": -1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 0.0,
+        "without:mlp.direction": -1.2666666666666666,
+        "without:ar.return": 0.2
+      }
+    },
+    {
+      "origin": "2025-03-18T20:00:00-04:00",
+      "target": "2025-03-19T04:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 0.6285714285714286,
+        "fixedAtFirstDecision": 0.7761904761904762,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.2,
+        "without:mlp.direction": 0.09523809523809523,
+        "without:ar.return": -0.0380952380952381
+      }
+    },
+    {
+      "origin": "2025-03-19T20:00:00-04:00",
+      "target": "2025-03-20T04:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": -0.5333333333333333,
+        "fixedAtFirstDecision": -0.5571428571428572,
+        "equal": -1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": -0.13333333333333333,
+        "without:mlp.direction": -1.2,
+        "without:ar.return": 0.26666666666666666
+      }
+    },
+    {
+      "origin": "2025-03-20T20:00:00-04:00",
+      "target": "2025-03-21T04:00:00+00:00",
+      "actual": -1,
+      "positionCounts": {
+        "rolling": -0.8717948717948718,
+        "fixedAtFirstDecision": -0.5571428571428572,
+        "equal": -1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": -0.3333333333333333,
+        "without:mlp.direction": -1.405128205128205,
+        "without:ar.return": -0.005128205128205128
+      }
+    },
+    {
+      "origin": "2025-03-21T20:00:00-04:00",
+      "target": "2025-03-24T04:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 0.441025641025641,
+        "fixedAtFirstDecision": 0.7761904761904762,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": 1.1333333333333333,
+        "without:mlp.direction": 0.1076923076923077,
+        "without:ar.return": -0.358974358974359
+      }
+    },
+    {
+      "origin": "2025-03-24T20:00:00-04:00",
+      "target": "2025-03-25T04:00:00+00:00",
+      "actual": 1,
+      "positionCounts": {
+        "rolling": 0.1282051282051282,
+        "fixedAtFirstDecision": 0.15714285714285714,
+        "equal": 1.0,
+        "alwaysRise": 1.0,
+        "without:kronos-mini.ohlc": -0.3333333333333333,
+        "without:mlp.direction": -0.40512820512820513,
+        "without:ar.return": 0.9948717948717949
+      }
+    }
+  ],
+  "rollingExamples": {
+    "kronos-mini.ohlc": {
+      "at": "2025-01-23T20:00:00-05:00",
+      "oldCorrect": 11,
+      "oldResolved": 14,
+      "newCorrect": 11,
+      "newResolved": 15,
+      "entered": [
+        {
+          "forecastId": "archive/SPY/kronos-mini.ohlc/2025-01-22T20:00:00-05:00",
+          "target": "2025-01-23T05:00:00+00:00",
+          "lead": 1,
+          "correct": false
+        },
+        {
+          "forecastId": "archive/SPY/kronos-mini.ohlc/2025-01-16T20:00:00-05:00",
+          "target": "2025-01-23T05:00:00+00:00",
+          "lead": 4,
+          "correct": true
+        },
+        {
+          "forecastId": "archive/SPY/kronos-mini.ohlc/2025-01-15T20:00:00-05:00",
+          "target": "2025-01-23T05:00:00+00:00",
+          "lead": 5,
+          "correct": true
+        },
+        {
+          "forecastId": "archive/SPY/kronos-mini.ohlc/2025-01-17T20:00:00-05:00",
+          "target": "2025-01-23T05:00:00+00:00",
+          "lead": 3,
+          "correct": false
+        },
+        {
+          "forecastId": "archive/SPY/kronos-mini.ohlc/2025-01-21T20:00:00-05:00",
+          "target": "2025-01-23T05:00:00+00:00",
+          "lead": 2,
+          "correct": false
+        }
+      ],
+      "expired": [
+        {
+          "forecastId": "archive/SPY/kronos-mini.ohlc/2025-01-14T20:00:00-05:00",
+          "target": "2025-01-21T05:00:00+00:00",
+          "lead": 4,
+          "correct": true
+        },
+        {
+          "forecastId": "archive/SPY/kronos-mini.ohlc/2025-01-14T20:00:00-05:00",
+          "target": "2025-01-22T05:00:00+00:00",
+          "lead": 5,
+          "correct": false
+        },
+        {
+          "forecastId": "archive/SPY/kronos-mini.ohlc/2025-01-14T20:00:00-05:00",
+          "target": "2025-01-15T05:00:00+00:00",
+          "lead": 1,
+          "correct": false
+        },
+        {
+          "forecastId": "archive/SPY/kronos-mini.ohlc/2025-01-14T20:00:00-05:00",
+          "target": "2025-01-17T05:00:00+00:00",
+          "lead": 3,
+          "correct": true
+        }
+      ]
+    },
+    "mlp.direction": {
+      "at": "2025-01-24T20:00:00-05:00",
+      "oldCorrect": 13,
+      "oldResolved": 15,
+      "newCorrect": 11,
+      "newResolved": 15,
+      "entered": [
+        {
+          "forecastId": "archive/SPY/mlp.direction/2025-01-21T20:00:00-05:00",
+          "target": "2025-01-24T05:00:00+00:00",
+          "lead": 3,
+          "correct": false
+        },
+        {
+          "forecastId": "archive/SPY/mlp.direction/2025-01-17T20:00:00-05:00",
+          "target": "2025-01-24T05:00:00+00:00",
+          "lead": 4,
+          "correct": false
+        },
+        {
+          "forecastId": "archive/SPY/mlp.direction/2025-01-16T20:00:00-05:00",
+          "target": "2025-01-24T05:00:00+00:00",
+          "lead": 5,
+          "correct": false
+        },
+        {
+          "forecastId": "archive/SPY/mlp.direction/2025-01-22T20:00:00-05:00",
+          "target": "2025-01-24T05:00:00+00:00",
+          "lead": 2,
+          "correct": false
+        },
+        {
+          "forecastId": "archive/SPY/mlp.direction/2025-01-23T20:00:00-05:00",
+          "target": "2025-01-24T05:00:00+00:00",
+          "lead": 1,
+          "correct": true
+        }
+      ],
+      "expired": [
+        {
+          "forecastId": "archive/SPY/mlp.direction/2025-01-15T20:00:00-05:00",
+          "target": "2025-01-17T05:00:00+00:00",
+          "lead": 2,
+          "correct": false
+        },
+        {
+          "forecastId": "archive/SPY/mlp.direction/2025-01-15T20:00:00-05:00",
+          "target": "2025-01-23T05:00:00+00:00",
+          "lead": 5,
+          "correct": true
+        },
+        {
+          "forecastId": "archive/SPY/mlp.direction/2025-01-15T20:00:00-05:00",
+          "target": "2025-01-21T05:00:00+00:00",
+          "lead": 3,
+          "correct": true
+        },
+        {
+          "forecastId": "archive/SPY/mlp.direction/2025-01-15T20:00:00-05:00",
+          "target": "2025-01-22T05:00:00+00:00",
+          "lead": 4,
+          "correct": true
+        },
+        {
+          "forecastId": "archive/SPY/mlp.direction/2025-01-15T20:00:00-05:00",
+          "target": "2025-01-16T05:00:00+00:00",
+          "lead": 1,
+          "correct": false
+        }
+      ]
+    },
+    "ar.return": {
+      "at": "2025-01-22T20:00:00-05:00",
+      "oldCorrect": 10,
+      "oldResolved": 15,
+      "newCorrect": 7,
+      "newResolved": 15,
+      "entered": [
+        {
+          "forecastId": "archive/SPY/ar.return/2025-01-17T20:00:00-05:00",
+          "target": "2025-01-22T05:00:00+00:00",
+          "lead": 2,
+          "correct": false
+        },
+        {
+          "forecastId": "archive/SPY/ar.return/2025-01-21T20:00:00-05:00",
+          "target": "2025-01-22T05:00:00+00:00",
+          "lead": 1,
+          "correct": false
+        },
+        {
+          "forecastId": "archive/SPY/ar.return/2025-01-15T20:00:00-05:00",
+          "target": "2025-01-22T05:00:00+00:00",
+          "lead": 4,
+          "correct": false
+        },
+        {
+          "forecastId": "archive/SPY/ar.return/2025-01-14T20:00:00-05:00",
+          "target": "2025-01-22T05:00:00+00:00",
+          "lead": 5,
+          "correct": true
+        },
+        {
+          "forecastId": "archive/SPY/ar.return/2025-01-16T20:00:00-05:00",
+          "target": "2025-01-22T05:00:00+00:00",
+          "lead": 3,
+          "correct": false
+        }
+      ],
+      "expired": [
+        {
+          "forecastId": "archive/SPY/ar.return/2025-01-13T20:00:00-05:00",
+          "target": "2025-01-17T05:00:00+00:00",
+          "lead": 4,
+          "correct": true
+        },
+        {
+          "forecastId": "archive/SPY/ar.return/2025-01-13T20:00:00-05:00",
+          "target": "2025-01-21T05:00:00+00:00",
+          "lead": 5,
+          "correct": true
+        },
+        {
+          "forecastId": "archive/SPY/ar.return/2025-01-13T20:00:00-05:00",
+          "target": "2025-01-16T05:00:00+00:00",
+          "lead": 3,
+          "correct": false
+        },
+        {
+          "forecastId": "archive/SPY/ar.return/2025-01-13T20:00:00-05:00",
+          "target": "2025-01-14T05:00:00+00:00",
+          "lead": 1,
+          "correct": true
+        },
+        {
+          "forecastId": "archive/SPY/ar.return/2025-01-13T20:00:00-05:00",
+          "target": "2025-01-15T05:00:00+00:00",
+          "lead": 2,
+          "correct": true
+        }
+      ]
+    }
+  },
+  "freshAblation": {
+    "method": "Same five daily SPY, GLD and USO decisions as fresh paper replays, scoring exact raw historical close-to-close targets. Take each subtraction alone; no new inference or production rules.",
+    "pooled": {
+      "asShipped": {
+        "correct": 6,
+        "resolved": 15,
+        "upVotes": 11,
+        "downVotes": 4,
+        "neutral": 0,
+        "actualDeclines": 5,
+        "declinesCalled": 0
+      },
+      "without:ar.return": {
+        "correct": 6,
+        "resolved": 15,
+        "upVotes": 11,
+        "downVotes": 3,
+        "neutral": 1,
+        "actualDeclines": 5,
+        "declinesCalled": 0
+      },
+      "without:mlp.direction": {
+        "correct": 4,
+        "resolved": 15,
+        "upVotes": 7,
+        "downVotes": 6,
+        "neutral": 2,
+        "actualDeclines": 5,
+        "declinesCalled": 1
+      },
+      "without:kronos-mini.ohlc": {
+        "correct": 6,
+        "resolved": 15,
+        "upVotes": 11,
+        "downVotes": 4,
+        "neutral": 0,
+        "actualDeclines": 5,
+        "declinesCalled": 0
+      },
+      "alwaysRise": {
+        "correct": 10,
+        "resolved": 15,
+        "upVotes": 15,
+        "downVotes": 0,
+        "neutral": 0,
+        "actualDeclines": 5,
+        "declinesCalled": 0
+      }
+    },
+    "byModel": {
+      "ar.return": {
+        "correct": 6,
+        "resolved": 15,
+        "upVotes": 9,
+        "downVotes": 6,
+        "neutral": 0,
+        "actualDeclines": 5,
+        "declinesCalled": 1
+      },
+      "kronos-mini.ohlc": {
+        "correct": 7,
+        "resolved": 13,
+        "upVotes": 4,
+        "downVotes": 9,
+        "neutral": 0,
+        "actualDeclines": 5,
+        "declinesCalled": 4
+      },
+      "mlp.direction": {
+        "correct": 6,
+        "resolved": 15,
+        "upVotes": 11,
+        "downVotes": 4,
+        "neutral": 0,
+        "actualDeclines": 5,
+        "declinesCalled": 0
+      }
+    },
+    "byMarket": {
+      "SPY": {
+        "conditions": {
+          "asShipped": {
+            "correct": 1,
+            "resolved": 5,
+            "upVotes": 3,
+            "downVotes": 2,
+            "neutral": 0,
+            "actualDeclines": 2,
+            "declinesCalled": 0
+          },
+          "without:ar.return": {
+            "correct": 0,
+            "resolved": 5,
+            "upVotes": 2,
+            "downVotes": 2,
+            "neutral": 1,
+            "actualDeclines": 2,
+            "declinesCalled": 0
+          },
+          "without:mlp.direction": {
+            "correct": 0,
+            "resolved": 5,
+            "upVotes": 2,
+            "downVotes": 2,
+            "neutral": 1,
+            "actualDeclines": 2,
+            "declinesCalled": 0
+          },
+          "without:kronos-mini.ohlc": {
+            "correct": 1,
+            "resolved": 5,
+            "upVotes": 3,
+            "downVotes": 2,
+            "neutral": 0,
+            "actualDeclines": 2,
+            "declinesCalled": 0
+          },
+          "alwaysRise": {
+            "correct": 3,
+            "resolved": 5,
+            "upVotes": 5,
+            "downVotes": 0,
+            "neutral": 0,
+            "actualDeclines": 2,
+            "declinesCalled": 0
+          }
+        },
+        "modelVotes": {
+          "ar.return": {
+            "correct": 1,
+            "resolved": 5,
+            "upVotes": 3,
+            "downVotes": 2,
+            "neutral": 0,
+            "actualDeclines": 2,
+            "declinesCalled": 0
+          },
+          "kronos-mini.ohlc": {
+            "correct": 2,
+            "resolved": 4,
+            "upVotes": 0,
+            "downVotes": 4,
+            "neutral": 0,
+            "actualDeclines": 2,
+            "declinesCalled": 2
+          },
+          "mlp.direction": {
+            "correct": 1,
+            "resolved": 5,
+            "upVotes": 3,
+            "downVotes": 2,
+            "neutral": 0,
+            "actualDeclines": 2,
+            "declinesCalled": 0
+          }
+        },
+        "actuals": [
+          {
+            "origin": "2025-04-07T20:00:00-04:00",
+            "target": "2025-04-08T04:00:00+00:00",
+            "startClose": 504.45,
+            "targetClose": 496.6,
+            "actual": -1,
+            "rawVotes": {
+              "ar.return": 1,
+              "kronos-mini.ohlc": -1,
+              "mlp.direction": 1
+            },
+            "weightedVotes": {
+              "ar.return": 0.5333333333333333,
+              "kronos-mini.ohlc": -0.23076923076923078,
+              "mlp.direction": 0.4
+            },
+            "directionalCount": 0.7025641025641025
+          },
+          {
+            "origin": "2025-04-08T20:00:00-04:00",
+            "target": "2025-04-09T04:00:00+00:00",
+            "startClose": 496.6,
+            "targetClose": 542.955,
+            "actual": 1,
+            "rawVotes": {
+              "ar.return": 1,
+              "kronos-mini.ohlc": -1,
+              "mlp.direction": 1
+            },
+            "weightedVotes": {
+              "ar.return": 0.3333333333333333,
+              "kronos-mini.ohlc": -0.3333333333333333,
+              "mlp.direction": 0.3333333333333333
+            },
+            "directionalCount": 0.3333333333333333
+          },
+          {
+            "origin": "2025-04-09T20:00:00-04:00",
+            "target": "2025-04-10T04:00:00+00:00",
+            "startClose": 542.955,
+            "targetClose": 524.63,
+            "actual": -1,
+            "rawVotes": {
+              "ar.return": 1,
+              "kronos-mini.ohlc": -1,
+              "mlp.direction": 1
+            },
+            "weightedVotes": {
+              "ar.return": 0.5333333333333333,
+              "kronos-mini.ohlc": -0.25,
+              "mlp.direction": 0.6
+            },
+            "directionalCount": 0.8833333333333333
+          },
+          {
+            "origin": "2025-04-10T20:00:00-04:00",
+            "target": "2025-04-11T04:00:00+00:00",
+            "startClose": 524.63,
+            "targetClose": 534.0,
+            "actual": 1,
+            "rawVotes": {
+              "ar.return": -1,
+              "mlp.direction": -1
+            },
+            "weightedVotes": {
+              "ar.return": -0.4666666666666667,
+              "mlp.direction": -0.5333333333333333
+            },
+            "directionalCount": -1.0
+          },
+          {
+            "origin": "2025-04-11T20:00:00-04:00",
+            "target": "2025-04-14T04:00:00+00:00",
+            "startClose": 534.0,
+            "targetClose": 538.98,
+            "actual": 1,
+            "rawVotes": {
+              "ar.return": -1,
+              "kronos-mini.ohlc": -1,
+              "mlp.direction": -1
+            },
+            "weightedVotes": {
+              "ar.return": -0.26666666666666666,
+              "kronos-mini.ohlc": -0.4444444444444444,
+              "mlp.direction": -0.6
+            },
+            "directionalCount": -1.3111111111111111
+          }
+        ]
+      },
+      "GLD": {
+        "conditions": {
+          "asShipped": {
+            "correct": 3,
+            "resolved": 5,
+            "upVotes": 4,
+            "downVotes": 1,
+            "neutral": 0,
+            "actualDeclines": 1,
+            "declinesCalled": 0
+          },
+          "without:ar.return": {
+            "correct": 3,
+            "resolved": 5,
+            "upVotes": 4,
+            "downVotes": 1,
+            "neutral": 0,
+            "actualDeclines": 1,
+            "declinesCalled": 0
+          },
+          "without:mlp.direction": {
+            "correct": 1,
+            "resolved": 5,
+            "upVotes": 2,
+            "downVotes": 2,
+            "neutral": 1,
+            "actualDeclines": 1,
+            "declinesCalled": 0
+          },
+          "without:kronos-mini.ohlc": {
+            "correct": 3,
+            "resolved": 5,
+            "upVotes": 4,
+            "downVotes": 1,
+            "neutral": 0,
+            "actualDeclines": 1,
+            "declinesCalled": 0
+          },
+          "alwaysRise": {
+            "correct": 4,
+            "resolved": 5,
+            "upVotes": 5,
+            "downVotes": 0,
+            "neutral": 0,
+            "actualDeclines": 1,
+            "declinesCalled": 0
+          }
+        },
+        "modelVotes": {
+          "ar.return": {
+            "correct": 3,
+            "resolved": 5,
+            "upVotes": 2,
+            "downVotes": 3,
+            "neutral": 0,
+            "actualDeclines": 1,
+            "declinesCalled": 1
+          },
+          "kronos-mini.ohlc": {
+            "correct": 2,
+            "resolved": 5,
+            "upVotes": 3,
+            "downVotes": 2,
+            "neutral": 0,
+            "actualDeclines": 1,
+            "declinesCalled": 0
+          },
+          "mlp.direction": {
+            "correct": 3,
+            "resolved": 5,
+            "upVotes": 4,
+            "downVotes": 1,
+            "neutral": 0,
+            "actualDeclines": 1,
+            "declinesCalled": 0
+          }
+        },
+        "actuals": [
+          {
+            "origin": "2025-04-07T20:00:00-04:00",
+            "target": "2025-04-08T04:00:00+00:00",
+            "startClose": 273.48,
+            "targetClose": 275.26,
+            "actual": 1,
+            "rawVotes": {
+              "ar.return": 1,
+              "kronos-mini.ohlc": -1,
+              "mlp.direction": 1
+            },
+            "weightedVotes": {
+              "ar.return": 0.13333333333333333,
+              "kronos-mini.ohlc": -0.3333333333333333,
+              "mlp.direction": 0.4
+            },
+            "directionalCount": 0.2
+          },
+          {
+            "origin": "2025-04-08T20:00:00-04:00",
+            "target": "2025-04-09T04:00:00+00:00",
+            "startClose": 275.26,
+            "targetClose": 285.3,
+            "actual": 1,
+            "rawVotes": {
+              "ar.return": 1,
+              "kronos-mini.ohlc": -1,
+              "mlp.direction": 1
+            },
+            "weightedVotes": {
+              "ar.return": 0.4,
+              "kronos-mini.ohlc": -0.3333333333333333,
+              "mlp.direction": 0.6
+            },
+            "directionalCount": 0.6666666666666666
+          },
+          {
+            "origin": "2025-04-09T20:00:00-04:00",
+            "target": "2025-04-10T04:00:00+00:00",
+            "startClose": 285.3,
+            "targetClose": 292.31,
+            "actual": 1,
+            "rawVotes": {
+              "ar.return": -1,
+              "kronos-mini.ohlc": 1,
+              "mlp.direction": 1
+            },
+            "weightedVotes": {
+              "ar.return": -0.5333333333333333,
+              "kronos-mini.ohlc": 0.4,
+              "mlp.direction": 0.6666666666666666
+            },
+            "directionalCount": 0.5333333333333333
+          },
+          {
+            "origin": "2025-04-10T20:00:00-04:00",
+            "target": "2025-04-11T04:00:00+00:00",
+            "startClose": 292.31,
+            "targetClose": 297.89,
+            "actual": 1,
+            "rawVotes": {
+              "ar.return": -1,
+              "kronos-mini.ohlc": 1,
+              "mlp.direction": -1
+            },
+            "weightedVotes": {
+              "ar.return": -0.4666666666666667,
+              "kronos-mini.ohlc": 0.4666666666666667,
+              "mlp.direction": -0.6
+            },
+            "directionalCount": -0.6
+          },
+          {
+            "origin": "2025-04-11T20:00:00-04:00",
+            "target": "2025-04-14T04:00:00+00:00",
+            "startClose": 297.89,
+            "targetClose": 296.25,
+            "actual": -1,
+            "rawVotes": {
+              "ar.return": -1,
+              "kronos-mini.ohlc": 1,
+              "mlp.direction": 1
+            },
+            "weightedVotes": {
+              "ar.return": -0.3333333333333333,
+              "kronos-mini.ohlc": 0.5333333333333333,
+              "mlp.direction": 0.5333333333333333
+            },
+            "directionalCount": 0.7333333333333333
+          }
+        ]
+      },
+      "USO": {
+        "conditions": {
+          "asShipped": {
+            "correct": 2,
+            "resolved": 5,
+            "upVotes": 4,
+            "downVotes": 1,
+            "neutral": 0,
+            "actualDeclines": 2,
+            "declinesCalled": 0
+          },
+          "without:ar.return": {
+            "correct": 3,
+            "resolved": 5,
+            "upVotes": 5,
+            "downVotes": 0,
+            "neutral": 0,
+            "actualDeclines": 2,
+            "declinesCalled": 0
+          },
+          "without:mlp.direction": {
+            "correct": 3,
+            "resolved": 5,
+            "upVotes": 3,
+            "downVotes": 2,
+            "neutral": 0,
+            "actualDeclines": 2,
+            "declinesCalled": 1
+          },
+          "without:kronos-mini.ohlc": {
+            "correct": 2,
+            "resolved": 5,
+            "upVotes": 4,
+            "downVotes": 1,
+            "neutral": 0,
+            "actualDeclines": 2,
+            "declinesCalled": 0
+          },
+          "alwaysRise": {
+            "correct": 3,
+            "resolved": 5,
+            "upVotes": 5,
+            "downVotes": 0,
+            "neutral": 0,
+            "actualDeclines": 2,
+            "declinesCalled": 0
+          }
+        },
+        "modelVotes": {
+          "ar.return": {
+            "correct": 2,
+            "resolved": 5,
+            "upVotes": 4,
+            "downVotes": 1,
+            "neutral": 0,
+            "actualDeclines": 2,
+            "declinesCalled": 0
+          },
+          "kronos-mini.ohlc": {
+            "correct": 3,
+            "resolved": 4,
+            "upVotes": 1,
+            "downVotes": 3,
+            "neutral": 0,
+            "actualDeclines": 2,
+            "declinesCalled": 2
+          },
+          "mlp.direction": {
+            "correct": 2,
+            "resolved": 5,
+            "upVotes": 4,
+            "downVotes": 1,
+            "neutral": 0,
+            "actualDeclines": 2,
+            "declinesCalled": 0
+          }
+        },
+        "actuals": [
+          {
+            "origin": "2025-04-07T20:00:00-04:00",
+            "target": "2025-04-08T04:00:00+00:00",
+            "startClose": 66.01,
+            "targetClose": 63.38,
+            "actual": -1,
+            "rawVotes": {
+              "ar.return": 1,
+              "kronos-mini.ohlc": -1,
+              "mlp.direction": 1
+            },
+            "weightedVotes": {
+              "ar.return": 0.6,
+              "kronos-mini.ohlc": -0.45454545454545453,
+              "mlp.direction": 0.8
+            },
+            "directionalCount": 0.9454545454545454
+          },
+          {
+            "origin": "2025-04-08T20:00:00-04:00",
+            "target": "2025-04-09T04:00:00+00:00",
+            "startClose": 63.38,
+            "targetClose": 67.52,
+            "actual": 1,
+            "rawVotes": {
+              "ar.return": 1,
+              "kronos-mini.ohlc": -1,
+              "mlp.direction": 1
+            },
+            "weightedVotes": {
+              "ar.return": 0.4666666666666667,
+              "kronos-mini.ohlc": -0.38461538461538464,
+              "mlp.direction": 0.7333333333333333
+            },
+            "directionalCount": 0.8153846153846154
+          },
+          {
+            "origin": "2025-04-09T20:00:00-04:00",
+            "target": "2025-04-10T04:00:00+00:00",
+            "startClose": 67.52,
+            "targetClose": 65.36,
+            "actual": -1,
+            "rawVotes": {
+              "ar.return": 1,
+              "kronos-mini.ohlc": -1,
+              "mlp.direction": 1
+            },
+            "weightedVotes": {
+              "ar.return": 0.5333333333333333,
+              "kronos-mini.ohlc": -0.5384615384615384,
+              "mlp.direction": 0.8
+            },
+            "directionalCount": 0.7948717948717948
+          },
+          {
+            "origin": "2025-04-10T20:00:00-04:00",
+            "target": "2025-04-11T04:00:00+00:00",
+            "startClose": 65.36,
+            "targetClose": 66.45,
+            "actual": 1,
+            "rawVotes": {
+              "ar.return": 1,
+              "mlp.direction": 1
+            },
+            "weightedVotes": {
+              "ar.return": 0.4,
+              "mlp.direction": 0.6
+            },
+            "directionalCount": 1.0
+          },
+          {
+            "origin": "2025-04-11T20:00:00-04:00",
+            "target": "2025-04-14T04:00:00+00:00",
+            "startClose": 66.45,
+            "targetClose": 66.68,
+            "actual": 1,
+            "rawVotes": {
+              "ar.return": -1,
+              "kronos-mini.ohlc": 1,
+              "mlp.direction": -1
+            },
+            "weightedVotes": {
+              "ar.return": -0.6,
+              "kronos-mini.ohlc": 0.5555555555555556,
+              "mlp.direction": -0.4666666666666667
+            },
+            "directionalCount": -0.5111111111111111
+          }
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "timeframe": "1Day",
+  "forecastOrigins": {
+    "SPY": [
+      "2025-04-07",
+      "2025-04-08",
+      "2025-04-09",
+      "2025-04-10",
+      "2025-04-11"
+    ],
+    "GLD": [
+      "2025-04-07",
+      "2025-04-08",
+      "2025-04-09",
+      "2025-04-10",
+      "2025-04-11"
+    ],
+    "USO": [
+      "2025-04-07",
+      "2025-04-08",
+      "2025-04-09",
+      "2025-04-10",
+      "2025-04-11"
+    ]
+  },
+  "seedBefore": "2025-04-07 at the instrument completed candle",
+  "horizon": 1,
+  "models": [
+    "kronos-mini.ohlc",
+    "bolt.sequence",
+    "chronos2.sequence",
+    "timesfm.sequence",
+    "patchtst.return",
+    "nbeats.return",
+    "nhits.return",
+    "dlinear.return",
+    "nlinear.return",
+    "tcn.quantiles",
+    "catboost.reversal",
+    "randomforest.reversal",
+    "extratrees.reversal",
+    "mlp.direction",
+    "logistic.reversal",
+    "quantile.quantiles",
+    "arima.return",
+    "ets.return",
+    "locallevel.return",
+    "localtrend.return",
+    "hmm.direction",
+    "gaussiannb.direction",
+    "analogue.direction",
+    "matrixprofile.reversal",
+    "jev.direction_sequence",
+    "llm.direction_sequence"
+  ],
+  "fitWindow": 30,
+  "olderHalfLife": 15,
+  "latestWeight": 0.3333333333333333,
+  "scoringVersion": "investment-outcome.latest-third.v1",
+  "executionStart": "2025-04-08",
+  "executionEndExclusive": "2025-04-15",
+  "markets": "Preserved Alpaca IEX observations, prior saved quote/tape windows",
+  "modes": [
+    "base",
+    "exits",
+    "exits_and_adds"
+  ],
+  "initialShares": 2,
+  "feeBps": 5,
+  "slippagePerShare": 0
+}

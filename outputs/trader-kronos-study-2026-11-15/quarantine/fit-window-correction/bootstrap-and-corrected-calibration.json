@@ -1,0 +1,21 @@
+{
+  "bootstrapChecks": {
+    "initial_receipts": 83,
+    "initial_observations": 758,
+    "initial_direction_actuals": 560
+  },
+  "correctedWeightBands": {
+    "lower": {
+      "n": 708,
+      "hit": 397,
+      "down": 295,
+      "down_hit": 92
+    },
+    "higher": {
+      "n": 445,
+      "hit": 226,
+      "down": 229,
+      "down_hit": 66
+    }
+  }
+}

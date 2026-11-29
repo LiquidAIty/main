@@ -131,17 +131,24 @@ def _tape_levels(rows, start, end):
 
 
 def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, market_rows=None, context_at=None,
-         settings=None, paper_limit=None, count_at=None, quote_reader=None, tape_reader=None, count_actions=False) -> dict:
+         settings=None, paper_limit=None, count_at=None, quote_reader=None, tape_reader=None, count_actions=False,
+         enable_pyramiding=None, count_entries=False, count_exits=None, count_adds=None, unit_quantity=None,
+         count_thresholds=None, threshold_seed=(), market_feed='iex', base_allocation_percent=None) -> dict:
     from app.python_models.workbench_bots import BotSettings, strategy_for
     settings = settings or BotSettings()
     if bot in TEMPLATES and settings.strategy is None:
         settings = settings.model_copy(update={'strategy':StrategyRules.model_validate(TEMPLATES[bot]['template'])})
     trace = []
     names, first, last = _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share,market_rows is not None)
+    if unit_quantity is not None and (type(unit_quantity) is not int or unit_quantity<1):
+        raise ApplicationToolError('backtest_unit_quantity_requires_positive_whole_shares')
     if paper_limit and bot not in (*CHANNEL_BOTS, 'rsi_mean_reversion'):
         raise ApplicationToolError('paper_limit_replay_requires_rsi_or_channel_strategy')
     if bot == 'frogtrader' and paper_limit is None:
         raise ApplicationToolError('frogtrader_requires_paper_limit_replay')
+    paper_side=(paper_limit or {}).get('side','long')
+    if paper_side not in ('long','short') or paper_side=='short' and bot!='frogtrader':
+        raise ApplicationToolError('short_paper_limit_replay_requires_frogtrader')
     if not _RUN_LOCK.acquire(blocking=market_rows is not None):
         raise ApplicationToolError('backtest_busy_no_request_queued')
     try:
@@ -165,7 +172,10 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
         started_at = datetime.now(timezone.utc).isoformat()
         zone = 'America/New_York'
         indicator_bot = bot in INDICATOR_BOTS
-        data_start = first - timedelta(days=150 if indicator_bot else 14)
+        managed_hold=bot=='buy_and_hold' and (count_at is not None or enable_pyramiding is not None or unit_quantity is not None
+                                            or base_allocation_percent is not None
+                                            or bool(settings.strategy and settings.strategy.pyramid))
+        data_start = first - timedelta(days=150 if indicator_bot or managed_hold else 14)
         begin = pd.Timestamp(first, tz=zone).to_pydatetime()
         finish = pd.Timestamp(last, tz=zone).to_pydatetime()
         calendar = calendars.get_calendar('NYSE')
@@ -178,7 +188,7 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                     start=pd.Timestamp(data_start, tz=zone).isoformat(), end=finish.isoformat(), limit=1000)
             else:
                 from app.python_models.alpaca_market_data import HistoricalBars, MarketBar
-                history = HistoricalBars('alpaca','iex',symbol,'1Day','available',started_at,
+                history = HistoricalBars('alpaca',market_feed,symbol,'1Day','available',started_at,
                     bars=[MarketBar(**{field:r[field] for field in ('timestamp','open','high','low','close','volume')})
                           for r in market_rows[symbol]])
             if history.status != 'available' or history.truncated:
@@ -219,7 +229,7 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                 order_type='market',portfolio_weights=[dict(base_asset=Asset(symbol=name,asset_type='stock'),weight=value)
                                                        for name,value in zip(names,weights,strict=True)])
             public_parameters=dict(weights=dict(zip(names,map(float,weights),strict=True)),driftThreshold=float(threshold))
-        if indicator_bot or context_at:
+        if indicator_bot or managed_hold or context_at:
             from lumibot.strategies import Strategy
             if market_rows:
                 signal_bars=market_rows[names[0]]
@@ -260,9 +270,11 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
             strategy_class = strategy_for(Strategy if indicator_bot else strategy_class,
                 bot,names[0],signal_bars,settings,context_at,trace,quote_at=quote_at,
                 capital_limit_percent=paper_limit['capitalLimitPercent'] if paper_limit else None,
-                base_allocation_percent=(paper_limit or {}).get('baseAllocationPercent'),
+                base_allocation_percent=(paper_limit or {}).get('baseAllocationPercent',base_allocation_percent),
                 fast_exit=(paper_limit or {}).get('fastExit',False), count_at=count_at,tape_at=tape_at,
-                count_actions=count_actions)
+                count_actions=count_actions,paper_side=paper_side,enable_pyramiding=enable_pyramiding,
+                count_entries=count_entries,count_exits=count_exits,count_adds=count_adds,unit_quantity=unit_quantity,
+                count_thresholds=count_thresholds,threshold_seed=threshold_seed,fee_bps=fee_bps)
             if indicator_bot: parameters=public_parameters={}
         with TemporaryDirectory(prefix='trading-backtest-') as scratch:
             root = Path(scratch)
@@ -314,7 +326,7 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                 'metrics': json.loads(json.dumps(metrics, default=str), parse_constant=lambda _: None), 'equity': equity,
                 'computeSeconds': round(perf_counter() - started, 3), 'brokerOrdersSubmitted': False,
                 'limitations': ['Historical simulation, not a live or paper broker fill.',
-                    'Raw Alpaca IEX bars; corporate actions/dividends are not modeled here.',
+                    f"Raw Alpaca {sources[0]['feed'].upper()} bars; corporate actions and dividends are not modeled.",
                     'Upstream daily-bar fill assumptions and two-day momentum example are retained.',
                     'Historical reads are retrieved now, not a point-in-time archived data vintage.',
                     'No independent predictive-accuracy or profitability claim follows from this run.']}

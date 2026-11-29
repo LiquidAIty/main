@@ -1,0 +1,1 @@
+{"provenance": {"provider": "alpaca", "feed": "sip", "adjustment": "raw", "assetClass": "equity", "timeframe": "1Day", "symbol": "SPY", "fetchedAt": "2026-11-29T03:11:11.469845+00:00", "sourceInterval": "30Min", "regularSession": true, "method": "Aggregate observed SIP bars in each NYSE regular session."}, "rows": []}

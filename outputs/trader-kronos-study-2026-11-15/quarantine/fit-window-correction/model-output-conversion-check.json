@@ -1,0 +1,175 @@
+{
+  "checked_by_model": {
+    "kronos-mini.ohlc": {
+      "observations": 550,
+      "method": "per-candle modal direction of coherent sampled OHLC paths"
+    },
+    "bolt.sequence": {
+      "observations": 550,
+      "method": "adjacent closes along the stated point or median price path"
+    },
+    "chronos2.sequence": {
+      "observations": 550,
+      "method": "adjacent closes along the stated point or median price path"
+    },
+    "timesfm.sequence": {
+      "observations": 550,
+      "method": "adjacent closes along the stated point or median price path"
+    },
+    "patchtst.return": {
+      "observations": 550,
+      "method": "adjacent closes along the stated point or median price path"
+    },
+    "nbeats.return": {
+      "observations": 550,
+      "method": "adjacent closes along the stated point or median price path"
+    },
+    "nhits.return": {
+      "observations": 550,
+      "method": "adjacent closes along the stated point or median price path"
+    },
+    "dlinear.return": {
+      "observations": 550,
+      "method": "adjacent closes along the stated point or median price path"
+    },
+    "nlinear.return": {
+      "observations": 550,
+      "method": "adjacent closes along the stated point or median price path"
+    },
+    "tcn.quantiles": {
+      "observations": 550,
+      "method": "adjacent closes along the stated point or median price path"
+    },
+    "mlp.direction": {
+      "observations": 550,
+      "method": "native signed per-candle classes"
+    },
+    "ridge.return": {
+      "observations": 550,
+      "method": "sign of forecast per-candle log returns"
+    },
+    "elasticnet.return": {
+      "observations": 550,
+      "method": "sign of forecast per-candle log returns"
+    },
+    "ar.return": {
+      "observations": 550,
+      "method": "adjacent closes along the stated point or median price path"
+    },
+    "arima.return": {
+      "observations": 530,
+      "method": "adjacent closes along the stated point or median price path"
+    },
+    "ets.return": {
+      "observations": 550,
+      "method": "adjacent closes along the stated point or median price path"
+    },
+    "markov.variance": {
+      "observations": 550,
+      "method": "volatility odds through a per-candle variance estimate"
+    },
+    "hmm.direction": {
+      "observations": 550,
+      "method": "sign of forecast per-candle log returns"
+    },
+    "gaussiannb.direction": {
+      "observations": 550,
+      "method": "native signed per-candle classes"
+    },
+    "analogue.direction": {
+      "observations": 550,
+      "method": "native signed per-candle classes"
+    },
+    "garch.variance": {
+      "observations": 550,
+      "method": "volatility odds through a per-candle variance estimate"
+    },
+    "egarch.variance": {
+      "observations": 550,
+      "method": "volatility odds through a per-candle variance estimate"
+    },
+    "gjr.variance": {
+      "observations": 550,
+      "method": "volatility odds through a per-candle variance estimate"
+    },
+    "jev.direction_sequence": {
+      "observations": 550,
+      "method": "native signed per-candle classes"
+    },
+    "markov.return": {
+      "observations": 550,
+      "method": "adjacent closes along the stated point or median price path"
+    },
+    "ewma.variance": {
+      "observations": 300,
+      "method": "independent closed form of the flat conditional variance at every candle"
+    }
+  },
+  "issues": [],
+  "periods": [
+    {
+      "file": "spy-saved-corrected-votes.jsonl",
+      "period": "earlier",
+      "all": 27,
+      "correct": 18,
+      "adverse": 10,
+      "adverseHits": 1
+    },
+    {
+      "file": "spy-saved-corrected-votes.jsonl",
+      "period": "later",
+      "all": 28,
+      "correct": 13,
+      "adverse": 15,
+      "adverseHits": 0
+    },
+    {
+      "file": "spy-holdout-corrected-votes.jsonl",
+      "period": "earlier",
+      "all": 5,
+      "correct": 2,
+      "adverse": 2,
+      "adverseHits": 1
+    },
+    {
+      "file": "spy-holdout-corrected-votes.jsonl",
+      "period": "later",
+      "all": 5,
+      "correct": 3,
+      "adverse": 0,
+      "adverseHits": 0
+    },
+    {
+      "file": "gld-holdout-corrected-votes.jsonl",
+      "period": "earlier",
+      "all": 5,
+      "correct": 2,
+      "adverse": 3,
+      "adverseHits": 2
+    },
+    {
+      "file": "gld-holdout-corrected-votes.jsonl",
+      "period": "later",
+      "all": 5,
+      "correct": 3,
+      "adverse": 2,
+      "adverseHits": 0
+    },
+    {
+      "file": "uso-holdout-corrected-votes.jsonl",
+      "period": "earlier",
+      "all": 5,
+      "correct": 3,
+      "adverse": 1,
+      "adverseHits": 0
+    },
+    {
+      "file": "uso-holdout-corrected-votes.jsonl",
+      "period": "later",
+      "all": 5,
+      "correct": 1,
+      "adverse": 2,
+      "adverseHits": 1
+    }
+  ]
+}

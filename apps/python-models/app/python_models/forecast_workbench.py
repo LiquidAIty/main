@@ -14,7 +14,7 @@ import pandas as pd
 
 from app.python_models import forecast_estimators as estimators
 from app.python_models import forecast_neural as neural
-from app.python_models.forecast_components import COMPONENTS, forecast_recipe
+from app.python_models.forecast_components import COMPONENTS, RELATIVE_BASKET, forecast_recipe
 from app.python_models.forecast_features import make_example, loss
 from app.python_models.trading_forecast import (_MODELS, _PREDICTION_LOCK, _bar_windows, _future_timestamps,
     _predict_history, _prepare_history, _read_completed_pool, _timestamp, forecast_presentation, price_forecast_defaults)
@@ -177,6 +177,26 @@ def _inference(spec, data, symbol, frame, h, stamps, anchor, recipe=None, positi
     candle = None
     classes = {'direction':['Bearish','Neutral','Bullish'], 'barrier':['Lower first','Upper first','Neither'],
                'reversal':['Continuation','Reversal'],'breakout':['Breakout failed','Breakout held'],'tail':['No tail','Downside tail']}
+    if task=='direction_sequence':
+        from app.python_models.forecast_jev import direction_sequence
+        value,detail=direction_sequence(recipe['modelRef'],h,rows)
+        return dict(value=value,detail=detail,label='Per-bar directions',lines=[],bands=[],levels=[])
+    if (recipe or {}).get('countEvidence') in ('bar-directions.v1','bar-directions.v2'):
+        if method=='hmm':
+            value,detail=estimators.hmm_direction(q,h,data,443,lead_directions=True)
+        elif method=='gaussiannb':
+            value,detail=estimators.pattern_current(rows,frame,h,lead_directions=True)
+        else:
+            training=_training(data,spec,symbol,frame,h,q['cutoff'],anchor,frozen=frozen)
+            if method=='analogue':
+                value,detail=estimators.analogue(cfg,training,q,h,lead_directions=True)
+            else:
+                value,detail=estimators.supervised_lead_directions(cfg,training,q,443)
+            detail['latestTrainingOutcome']=max(item['labelEnd'] for item in training)
+        if method in ('ridge','elasticnet','hmm'):
+            lines=[_line(stamps,origin*np.exp(np.cumsum(detail['stepLogReturns'])))]
+        return dict(value=value,detail=dict(detail,countEvidence=recipe['countEvidence']),
+                    label='Per-bar directions',lines=lines,bands=[],levels=[])
     if method.startswith('kronos-'):
         variant = method.split('-')[1]
         params = price_forecast_defaults(frame)
@@ -191,7 +211,8 @@ def _inference(spec, data, symbol, frame, h, stamps, anchor, recipe=None, positi
             parameters=dict(historyLimit=len(window),seed=443,sampleCount=params['sample_count'],modelVariant=variant),
             runtime=dict(device='cpu',seconds=None)))
         if candle['chart']['status']!='available':
-            raise ValueError(candle['chart'].get('reason') or 'No coherent forecast paths.')
+            return dict(value=None, detail=dict(validPaths=0,requestedPaths=params['sample_count']),
+                        label='Kronos paths unavailable',lines=[],bands=[],levels=[],candles=candle)
         value = math.log(candle['chart']['steps'][-1]['mean']/origin)
         detail = dict(validPaths=candle['chart']['validPaths'],requestedPaths=params['sample_count'],statistic=candle['chart']['meanSource'])
     elif method=='garch':
@@ -259,7 +280,7 @@ def _inference(spec, data, symbol, frame, h, stamps, anchor, recipe=None, positi
         detail['latestTrainingOutcome'] = max(r['labelEnd'] for r in training)
     if not np.all(np.isfinite(value)): raise ValueError('Model returned nonfinite values.')
     if task in classes:
-        label = classes[task][int(np.argmax(value))] + f' · {max(value):.1%}'
+        label = classes[task][int(np.argmax(value))] + f' ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· {max(value):.1%}'
         if task=='barrier':
             levels = [origin*math.exp(-q['barrier']),origin*math.exp(q['barrier'])]
     elif task=='variance':
@@ -272,23 +293,25 @@ def _inference(spec, data, symbol, frame, h, stamps, anchor, recipe=None, positi
         if len(value)!=3 or not value[0]<=value[1]<=value[2]:
             raise ValueError('Model quantiles crossed. An ordered interval is unavailable.')
         if not bands: levels = [origin*math.exp(v) for v in value]
-        label = f'10–90%: {origin*math.exp(value[0]):.2f} – {origin*math.exp(value[-1]):.2f}'
+        label = f'10ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ90%: {origin*math.exp(value[0]):.2f} ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬ÃƒÂ¢Ã¢â€šÂ¬Ã…â€œ {origin*math.exp(value[-1]):.2f}'
     elif task=='time_event':
         label = f'Event by horizon: {1-value[-1]:.1%}'
     elif task in ('range','excess'):
         label = f'{math.expm1(value):+.2%} {spec.use.lower()}'
     else:
-        label = f'{origin*math.exp(value):.2f} · {math.expm1(value):+.2%}'
+        label = f'{origin*math.exp(value):.2f} ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· {math.expm1(value):+.2%}'
         if not lines and not candle: levels = [origin*math.exp(value)]
     state = detail.get('filteredEndpoint')
     if state:
         index = int(np.argmax(state))
-        label += f' · Regime {index + 1} ({state[index]:.0%})'
+        label += f' ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· Regime {index + 1} ({state[index]:.0%})'
     return dict(value=value,detail=detail,label=label,lines=lines,bands=bands,levels=levels,candles=candle)
 
 
 def normalized_result(spec, native):
     value=native['value']
+    if native['detail'].get('countEvidence'):
+        return {'direction_sequence':value}
     if native.get('scoreKind') == 'jev-choice':
         detail = native['detail']
         return {'outcome': detail['choice'], **({'probabilities': detail['probabilities']} if detail['probabilities'] else {})}
@@ -311,6 +334,8 @@ def score_observed_component(result,dataset,i,*,realized_days=None):
     recipe=result['modelRecipe']
     benchmark=recipe.get('marketQuestion',{}).get('benchmark','SPY')
     observations=dataset[f'{symbol}/{frame}']['rows']
+    if spec.task=='direction_sequence' or recipe.get('countEvidence'):
+        return
     if native.get('scoreKind') == 'jev-choice':
         from app.python_models.forecast_jev import market_label
         target_stamps = {_timestamp(t) for t in stamps}
@@ -351,6 +376,7 @@ def score_observed_component(result,dataset,i,*,realized_days=None):
             realized=(increments-native['detail']['meanPercentReturn']/100)**2
         else:
             realized=observation['varianceSteps']
+        result['realizedVarianceSteps']=list(map(float,realized))
         score=np.mean([loss('variance',v,y,1) for v,y in zip(native['detail']['stepVariance'],realized,strict=True)])
         result['metrics']=dict(label='Per-step QLIKE',value=float(score),actual=float(np.mean(realized)))
     else:
@@ -360,7 +386,8 @@ def score_observed_component(result,dataset,i,*,realized_days=None):
 
 
 def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cutoff=None,benchmark='SPY',levels=None,position=None,
-                  qualify_uses=(), qualification_criteria=None, qualification_tolerances=None, frozen_market=None):
+                  relative_basket=False,
+                  frozen_market=None, lead_directions=False, count_path_horizon=None):
     from datetime import date
     from time import process_time
     symbol=symbol.strip().upper()
@@ -368,7 +395,7 @@ def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cu
         raise ValueError('Unsupported timeframe, horizon, phase or historical window.')
     anchor = _timestamp(end or datetime.now(timezone.utc).isoformat())
     if anchor > datetime.now(timezone.utc): raise ValueError('Forecast cutoff is in the future.')
-    spec = COMPONENTS[component]
+    spec = RELATIVE_BASKET if relative_basket and component==RELATIVE_BASKET.id else COMPONENTS[component]
     result = dict(component=component,family=spec.family,use=spec.use,task=spec.task,type='forecast',symbol=symbol,
                   timeframe=frame,horizon=h,phase=phase,profile=asdict(spec),status='error',cutoff=anchor.isoformat())
     started = perf_counter()
@@ -378,14 +405,14 @@ def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cu
         benchmark = benchmark.strip().upper()
         if spec.task == 'relative' and (not re.fullmatch(r'[A-Z][A-Z0-9.-]{0,11}', benchmark) or symbol == benchmark):
             raise ValueError('Select a distinct US equity benchmark.')
-        recipe = forecast_recipe(spec,frame,benchmark=benchmark,levels=levels)
+        recipe = forecast_recipe(spec,frame,benchmark=benchmark,levels=levels,lead_directions=lead_directions)
         if position is not None and spec.method == 'jev' and spec.task == 'barrier':
             recipe['marketQuestion']['usesHeldPosition'] = True
         symbols=required_symbols(spec,symbol,benchmark)
         count=max(640,601+offset*h) if spec.method=='garch' and frame!='1Week' and phase=='backtest' else 640
         if frozen_market is not None:
-            if phase!='backtest' or offset!=1:
-                raise ValueError('This qualification uses one historical window.')
+            if offset!=1 or (phase!='backtest' and decision_cutoff is None):
+                raise ValueError('A frozen forecast needs its exact historical decision cutoff.')
             shared=frozen_market['series']
             absent=[s for s in symbols if s not in shared]
             if absent:
@@ -444,8 +471,32 @@ def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cu
                             observedRealizedVariance=float(np.mean([realized_days[day] for day in observed_days]))),
                 lines=[],bands=[_bands(stamps,close*np.exp(-sigma),close*np.exp(sigma))],levels=[])
         else:
-            native=_inference(spec,prefix,symbol,frame,h,stamps,anchor.isoformat(),frozen=frozen_market is not None,
-                              **({'recipe': recipe, 'position': position} if 'marketQuestion' in recipe else {}))
+            inference_stamps = stamps
+            if count_path_horizon is not None:
+                if (component!='kronos-mini.ohlc' or h!=1 or type(count_path_horizon) is not int
+                        or not 1<=count_path_horizon<=64):
+                    raise ValueError('Invalid Kronos Position Count path scope.')
+                inference_stamps = [s.isoformat() for s in _future_timestamps(
+                    observations[i]['timestamp'], frame, count_path_horizon)]
+            native=_inference(spec,prefix,symbol,frame,len(inference_stamps),inference_stamps,anchor.isoformat(),
+                              frozen=frozen_market is not None,
+                              **({'recipe': recipe,'position': position} if 'marketQuestion' in recipe
+                                 or spec.task=='direction_sequence' or recipe.get('countEvidence') else {}))
+            if spec.method.startswith('kronos-') and native['candles']['chart']['status']!='available':
+                result['native']=native
+                raise ValueError(native['candles']['chart'].get('reason') or 'No coherent forecast paths.')
+            if count_path_horizon is not None:
+                steps = native['candles']['chart']['steps']
+                path_times = dict(_bar_windows(_timestamp(inference_stamps[0]),
+                                                _timestamp(inference_stamps[-1])+timedelta(days=8),frame))
+                if [step['timestamp'] for step in steps] != inference_stamps:
+                    raise ValueError('Kronos path does not match the forecast target grid.')
+                native['countPath'] = [dict(target=s, availableAfter=path_times[_timestamp(s)].isoformat(),
+                                            close=step['mean'])
+                                       for s,step in zip(inference_stamps,steps,strict=True)]
+                close = steps[0]['mean']
+                native['value'] = math.log(close/observations[i]['close'])
+                native['label'] = f'Next projected close: {close:.2f}'
         normalized = normalized_result(spec,native)
         if native['detail'].get('filteredEndpoint'):
             normalized['regimeProbabilities'] = native['detail']['filteredEndpoint']
@@ -460,11 +511,6 @@ def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cu
                       issuedAt=datetime.now(timezone.utc).isoformat())
         if actual:
             score_observed_component(result,dataset,i,realized_days=realized_days if spec.method=='har_rv' else None)
-            if qualify_uses:
-                from app.python_models.trading_trade_qualification import qualification_trials
-
-                result['qualificationTrials'] = qualification_trials(
-                    result,dataset,i,spec,qualify_uses,qualification_criteria or {},qualification_tolerances or {})
     except Exception as exc:
         result.update(status='unavailable' if isinstance(exc,(ValueError,ImportError,OSError))
                       and 'optimizer_not_converged' not in str(exc) else 'error',

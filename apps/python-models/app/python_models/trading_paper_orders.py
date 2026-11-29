@@ -4,6 +4,7 @@
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from decimal import Decimal, InvalidOperation
+from math import floor
 from math import gcd
 import json
 import os
@@ -359,7 +360,7 @@ def _executed_trade(cursor, project, deck, card, execution_id):
                     WHERE e->>'kind'='broker_order_acknowledged' AND e->>'action'='open'
                       AND e ? 'entryTerms' LIMIT 1), data_provenance->'executedPlan') AS selection,
           (SELECT e->'qualification' FROM jsonb_array_elements(lifecycle_events) WITH ORDINALITY AS ev(e,n)
-            WHERE e->>'kind'='forecast_qualification_revised' ORDER BY n DESC LIMIT 1) AS forecast_qualification,
+            WHERE e->>'kind'='forecast_fit_attached' ORDER BY n DESC LIMIT 1) AS forecast_qualification,
           data_provenance->>'planId' AS "planId", data_provenance->'revision' AS revision
         FROM ag_catalog.trading_lifecycle_runs WHERE project_id=%s AND deck_id=%s AND card_id=%s
           AND mode='broker_paper' AND lifecycle_run_id=%s""",
@@ -430,17 +431,18 @@ def _pyramid_basis(cursor, project, deck, card, key, entries, closes):
 def submit_opening_order(project, deck, card, execution, symbol, quantity, limit_price,
                          allocation_usd=None, *, side="buy", time_in_force="day", backtest_receipt_ids=(),
                          bot_contract_id=None, qualification_run_id=None, opportunity=None, strategy=None,
-                         strategy_replay_run_id=None):
+                         strategy_replay_run_id=None, base_quantity=None, count_entry_sizing=False):
     """Open a regular-hours equity limit order on the existing Alpaca paper account."""
     symbol = symbol.strip().upper()
-    strategy = strategy or ("frogtrader" if qualification_run_id else None)
     if not _EQUITY.fullmatch(symbol) or type(quantity) is not int or quantity < 1:
         raise TradingBoundaryError("paper_order_invalid_equity_quantity")
+    if base_quantity is not None and (type(base_quantity) is not int or base_quantity<1):
+        raise TradingBoundaryError("paper_order_invalid_base_quantity")
+    if count_entry_sizing and not qualification_run_id:
+        raise TradingBoundaryError("count_entry_requires_qualification")
     limit = _price(str(limit_price))
     if limit <= 0 or side not in {"buy", "sell"} or time_in_force not in {"day", "gtc"}:
         raise TradingBoundaryError("paper_order_invalid_equity_terms")
-    ticket = Ticket(symbol, quantity, side, limit, time_in_force)
-    notional = limit * quantity
     _scope(project, deck, card)
 
     with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
@@ -509,6 +511,34 @@ def submit_opening_order(project, deck, card, execution, symbol, quantity, limit
                             handoff["forecastConfigurations"],observations,side,payoff=handoff.get("forecastPayoff"))
                 except (TradingBoundaryError, ValueError, TypeError, KeyError, ArithmeticError, psycopg.Error) as error:
                     forecast_handoff["entryForecastUnavailable"] = str(error)
+        count_management=forecast_handoff.get('countManagement') or {}
+        count_entry_sizing=count_management.get('entry',count_entry_sizing)
+        base_investment=count_management.get('baseInvestmentUsd')
+        if base_investment is None and base_quantity is not None:
+            base_investment=limit*base_quantity
+        if base_investment is not None:
+            base_quantity=floor(Decimal(str(base_investment))/limit)
+            forecast_handoff.update(baseQuantity=base_quantity,baseInvestmentUsd=float(base_investment),
+                                    baseReferencePrice=float(limit))
+        if count_entry_sizing:
+            from datetime import datetime, timezone
+            from app.python_models.trade_count import COUNT_PROJECTION, confidence_quantity, timestamp
+
+            if base_investment is None:
+                raise TradingBoundaryError('count_entry_requires_original_base')
+            now = datetime.now(timezone.utc)
+            evidence = next((row for row in forecast_handoff.get('entryForecastEvidence', ())
+                             if row.get('countProjection')==COUNT_PROJECTION and row.get('decisionScope')=='position'
+                             and row.get('availableAfter') and timestamp(row['availableAfter'])>now),{})
+            size = confidence_quantity(base_quantity,quantity,evidence.get('investmentCount'),
+                evidence.get('participating',0),side,directional_count=evidence.get('directionalCount'),
+                reference_price=float(limit),base_investment=base_investment)
+            if not size['quantity']:
+                return dict(mode='paper',status='not_submitted',reason=size['status'],openingSize=size)
+            quantity = size['quantity']
+            forecast_handoff['countEntrySizing'] = size
+        ticket = Ticket(symbol, quantity, side, limit, time_in_force)
+        notional = limit * quantity
         contract_terms = {}
         contract = None
         if bot_contract_id and strategy!="frogtrader":
@@ -555,7 +585,8 @@ def submit_opening_order(project, deck, card, execution, symbol, quantity, limit
                              **({"allocationEstimateUsd": float(allocation_usd)} if allocation_usd is not None else {})},
         })
         connection.commit()
-        return {**receipt, "executionId": execution_id}
+        return {**receipt, "executionId": execution_id,
+                **({'openingSize': forecast_handoff['countEntrySizing']} if count_entry_sizing else {})}
 
 
 def submit_portfolio_order(project, deck, card, plan_id, revision, action, quantity, limit_price, request_id,
@@ -604,11 +635,14 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
             return _receipt(existing)
         if action == "add":
             frog_trade = execution_id and draft.get("strategy")=="frogtrader"
-            if not (frog_trade or draft.get("botContractId") and side == "buy") or draft["options"]:
+            count_trade = (current_selection and current_selection.get('baseInvestmentUsd')
+                           and current_selection.get('forecastConfigurations')
+                           and (current_selection.get('countManagement') or {}).get('pyramid',True))
+            if not (frog_trade or count_trade or draft.get("botContractId") and side == "buy") or draft["options"]:
                 raise TradingBoundaryError("paper_add_managed_equity_trade_required")
             entries, closes = _booked_orders(api, key)
             held = _closeable(entries, closes)
-            if held <= 0 or frog_trade and _enum(entries[0].side) != side:
+            if held <= 0 or (frog_trade or count_trade) and _enum(entries[0].side) != side:
                 raise TradingBoundaryError("paper_add_position_side_or_quantity_mismatch")
             if str(UUID(request_id)) != _bot_add_request(key, len(entries), len(closes)):
                 raise TradingBoundaryError("paper_add_changed_refresh_broker_orders")
@@ -617,7 +651,7 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
             entries, closes = _booked_orders(api, key)
             held = _closeable(entries, closes)
             basis = _pyramid_basis(cursor, project, deck, card, key, entries, closes)
-            if not basis or side != "buy" or quantity != Decimal(entries[0].qty) or not draft.get("paperBotRunId"):
+            if not basis or side != "buy" or not draft.get("paperBotRunId"):
                 raise TradingBoundaryError("paper_pyramid_approved_position_required")
             signal = paper_rsi_decision(cursor, project, deck, ticket.symbol, draft["paperBotRunId"],
                                         held=True, add_basis=basis)
@@ -653,24 +687,49 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
             if side == "buy" or action == "add":
                 _funding(account, limit * quantity)
         retained_evidence = None
-        if current_selection and current_selection.get("forecastConfigurations"):
-            from app.python_models.trade_count import qualified_trade_evidence
-            from app.python_models.trading_workbench_runs import read_operating_forecasts
+        count_management=(current_selection or {}).get('countManagement') or {}
+        count_pyramiding=count_management.get('pyramid',True)
+        if current_selection and current_selection.get("forecastConfigurations") and not draft["options"]:
+            from app.python_models.trading_trade_qualification import RULE
 
-            try:
-                with connection.transaction():
-                    if current_selection.get("strategy")=="frogtrader":
-                        from app.python_models.adaptive_trade_forecasts import forecast_view, read_adaptive_issued_forecasts
+            if (current_selection.get("qualificationRule")==RULE
+                    and (count_management.get('exit',True) or count_pyramiding)):
+                from app.python_models.adaptive_trade_forecasts import forecast_view, read_adaptive_issued_forecasts
 
+                try:
+                    with connection.transaction():
                         observations=read_adaptive_issued_forecasts(cursor,project,deck,card,execution_id,
                                                                    current_selection.get("qualificationRunId"))
                         retained_evidence=forecast_view(current_selection,booked.get("lifecycle_events",[]),observations)["forecastEvidence"]
-                    else:
-                        observations=read_operating_forecasts(cursor,project,deck,card,execution_id,native=True)
-                        retained_evidence=qualified_trade_evidence(current_selection["forecastConfigurations"],observations,
-                                                                    current_selection["side"],payoff=current_selection.get("forecastPayoff"))
-            except (TradingBoundaryError,ValueError,TypeError,KeyError,ArithmeticError,psycopg.Error):
-                retained_evidence=[]
+                except (TradingBoundaryError,ValueError,TypeError,KeyError,ArithmeticError,psycopg.Error):
+                    retained_evidence=[]
+        if action in ('add','pyramid') and count_management.get('exit',True) and retained_evidence:
+            from app.python_models.trade_count import confidence_management
+
+            if any(confidence_management(row.get('directionalCount'),held=True,can_manage=True,
+                   strategy_allows_add=False,decision_scope=row.get('decisionScope','position'),
+                   thresholds=row.get('countThresholds'))=='EXIT' for row in retained_evidence):
+                raise TradingBoundaryError('paper_count_exit_has_priority')
+        if action=="add" and count_pyramiding and retained_evidence is not None:
+            if draft.get('paperBotRunId'):
+                from app.python_models.workbench_bots import paper_rsi_decision
+
+                basis=_pyramid_basis(cursor,project,deck,card,key,entries,closes)
+                if basis:
+                    native=paper_rsi_decision(cursor,project,deck,ticket.symbol,draft['paperBotRunId'],held=True,add_basis=basis)
+                    if native['action']=='PYRAMID':
+                        raise TradingBoundaryError('paper_native_pyramid_has_priority')
+            count_capacity=max((_forecast_add_quantity(row,entries,closes,limit,
+                base_investment=current_selection.get('baseInvestmentUsd')) for row in retained_evidence
+                if not _add_already_requested(entries,row.get('cutoff'))),default=0)
+            if quantity>count_capacity:
+                raise TradingBoundaryError("paper_add_exceeds_current_investment_count_target")
+        if action=='pyramid':
+            if count_pyramiding and retained_evidence is not None and _add_already_requested(entries,signal['cutoff']):
+                raise TradingBoundaryError('paper_pyramid_already_requested_for_candle')
+            adjusted=_native_pyramid_sizing(entries[0].qty,retained_evidence or () if count_pyramiding else (),signal['cutoff'],limit)
+            if quantity!=adjusted['quantity']:
+                raise TradingBoundaryError('paper_pyramid_quantity_changed_refresh_broker_orders')
         receipt = _send(observer, ticket, client_id, review)
         if receipt["status"] != "rejected":
             events = [{"kind": "broker_order_acknowledged", "action": action, "order": receipt}]
@@ -798,8 +857,67 @@ def _record_confirmed_fills(cursor, project, deck, card, key, orders):
             (json.dumps([event], default=str), project, deck, card, key, str(order.id), Decimal(order.filled_qty)))
 
 
+def _forecast_add_sizing(evidence, entries, closes, execution_price=None, *, base_investment=None):
+    from app.python_models.trade_count import COUNT_PROJECTION, investment_addition
+
+    if evidence.get('countProjection') != COUNT_PROJECTION or not base_investment or base_investment<=0:
+        return {'quantity':0}
+    sizing=evidence.get('investmentCount')
+    threshold=evidence.get('countThresholds',{}).get('pyramid',{}).get('value',1.0)
+    if sizing is None:
+        return {'quantity':0}
+    if not entries or _enum(entries[0].status) not in _TERMINAL:
+        return {'quantity':0}
+    filled = _filled_quantity(entries)
+    held = filled-_filled_quantity(closes)
+    if held<=0 or filled<=0 or not entries[0].filled_qty:
+        return {'quantity':0}
+    filled_entries = [row for row in entries if row.filled_qty and Decimal(row.filled_qty)>0]
+    price = execution_price if execution_price is not None else evidence.get('referencePrice')
+    if price is None or any(row.filled_avg_price is None for row in filled_entries):
+        return {'quantity':0}
+    price = Decimal(str(price))
+    if not price.is_finite() or price<=0:
+        return {'quantity':0}
+    # Use the execution ledger's average-cost convention for the remaining position.
+    notional = sum(Decimal(row.filled_qty)*Decimal(row.filled_avg_price) for row in filled_entries)
+    invested = notional*held/filled
+    pending = Decimal(0)
+    for row in entries[1:]:
+        if _enum(row.status) not in _TERMINAL:
+            remaining = max(Decimal(0),Decimal(row.qty or 0)-Decimal(row.filled_qty or 0))
+            if remaining and row.limit_price is None:
+                return {'quantity':0}
+            pending += remaining*Decimal(row.limit_price or 0)
+    target,additional = investment_addition(base_investment,invested,pending,evidence.get('directionalCount'),sizing)
+    if sizing<threshold:
+        additional=Decimal(0)
+    return dict(quantity=floor(additional/price),targetInvestmentUsd=float(target),additionalInvestmentUsd=float(additional))
+
+
+def _forecast_add_quantity(evidence, entries, closes, execution_price=None, *, base_investment=None):
+    return _forecast_add_sizing(evidence,entries,closes,execution_price,base_investment=base_investment)['quantity']
+
+
+def _native_pyramid_sizing(quantity, evidence, cutoff, limit=None):
+    from app.python_models.trade_count import COUNT_PROJECTION, confidence_quantity, timestamp
+
+    current=next((row for row in evidence if row.get('countProjection')==COUNT_PROJECTION
+                  and row.get('cutoff') and timestamp(row['cutoff'])==timestamp(cutoff)),{})
+    return confidence_quantity(int(quantity),None,current.get('investmentCount'),current.get('participating',0),'buy',
+                               directional_count=current.get('directionalCount'),reference_price=float(limit) if limit else None)
+
+
+def _add_already_requested(entries, cutoff):
+    from app.python_models.trade_count import timestamp
+
+    return bool(cutoff and any(timestamp(order.submitted_at.isoformat())>=timestamp(cutoff)
+                for order in entries[1:] if getattr(order,'submitted_at',None) and _enum(order.status)!='rejected'))
+
+
 def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, observer=None, execution_id=None,
                          advance_forecasts=False):
+    from app.python_models.trading_trade_qualification import RULE
     scope = _scope(project, deck, card)
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         if execution_id:
@@ -840,23 +958,22 @@ def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, ob
         forecasts = []
         forecast_evidence = []
         forecast_chart = None
+        count_enabled=bool(execution_id and selection and selection.get("qualificationRule")==RULE
+                           and not terms.get("options"))
         if execution_id and selection and selection.get("forecastConfigurations"):
-            from app.python_models.trade_count import qualified_trade_evidence
             from app.python_models.trading_workbench_runs import (
                 operating_forecast_summary, qualified_forward_chart, read_operating_forecasts,
             )
 
-            if selection.get("strategy")=="frogtrader":
+            if count_enabled:
                 from app.python_models.adaptive_trade_forecasts import read_adaptive_issued_forecasts
 
                 observations=read_adaptive_issued_forecasts(cursor,project,deck,card,execution_id,selection.get("qualificationRunId"))
             else:
                 observations = read_operating_forecasts(cursor, project, deck, card, execution_id, native=True)
                 forecasts = [operating_forecast_summary(row) for row in observations]
-                forecast_evidence = qualified_trade_evidence(selection["forecastConfigurations"],observations,selection["side"],
-                                                             payoff=selection.get("forecastPayoff"))
                 forecast_chart = qualified_forward_chart(selection["forecastConfigurations"],observations)
-    if execution_id and selection and selection.get("strategy")=="frogtrader":
+    if count_enabled:
         from app.python_models.adaptive_trade_forecasts import adapt_trade_forecasts, forecast_view
         from app.python_models.trading_workbench_runs import qualified_forward_chart
 
@@ -886,6 +1003,8 @@ def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, ob
             if date.fromisoformat(review["expiry"]) < datetime.now(ZoneInfo("America/New_York")).date():
                 management_status = "expiry_requires_broker_review"
     can_close = management_status == "open" and all(_enum(order.status) in _TERMINAL for order in [*entries, *closes])
+    native_pyramid=bool(can_close and bot_reading and bot_reading['action']=='PYRAMID')
+    native_size=None
     if adaptive is not None:
         from app.python_models.trading_workbench_runs import (
             operating_forecast_summary,qualified_forward_chart,read_operating_forecasts,refresh_active_trade_models,
@@ -893,7 +1012,7 @@ def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, ob
 
         observations=adaptive.get("_observations",observations)
         if (advance_forecasts and remaining>0 and management_status!="broker_position_mismatch"
-                and adaptive['countMode']=='with_count' and adaptive['eligible']):
+                and adaptive['eligible']):
             position=dict(adaptiveForecasts=adaptive,executedPlan=selection,openQuantity=float(remaining),
                           lifecycleStatus="FILLED" if _enum(entry.status)=="filled" else "PARTIAL_FILL",
                           managementStatus=management_status)
@@ -913,27 +1032,28 @@ def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, ob
         current=[row for row in observations if row["configurationId"] in eligible_ids and row["forecastId"] in available]
         forecasts=[operating_forecast_summary(row) for row in current]
         forecast_chart=qualified_forward_chart(adaptive["eligible"],current)
-    if selection and selection.get("strategy")=="frogtrader":
-        from app.python_models.trade_count import confidence_management
-        from app.python_models.workbench_bots import observed_frog_pyramid
-
-        allows_add=False
-        if can_close and any(row.get("count") is not None and row["count"]>0 for row in forecast_evidence):
-            replay_reference=selection.get("strategyReplayRunId")
-            if replay_reference:
-                try:
-                    with connect_postgres() as connection,connection.cursor(row_factory=dict_row) as cursor:
-                        cursor.execute("""SELECT data_provenance FROM ag_catalog.trading_lifecycle_runs
-                            WHERE project_id=%s AND deck_id=%s AND lifecycle_run_id=%s AND mode='workbench'""",
-                            (project,deck,str(UUID(replay_reference))))
-                        saved=cursor.fetchone()
-                    allows_add=bool(saved and observed_frog_pyramid(saved['data_provenance'],terms['symbol'],entries))
-                except (TradingBoundaryError,ValueError,OSError,psycopg.Error):
-                    allows_add=False
+    if count_enabled:
+        from app.python_models.trade_count import confidence_management, count_diagnostics
+        count_management=selection.get('countManagement') or {}
+        count_pyramiding=count_management.get('pyramid',True)
         for horizon in forecast_evidence:
-            horizon["management"]=confidence_management(horizon["count"],held=remaining>0,can_manage=can_close,
-                                                         strategy_allows_add=allows_add)
-    next_add = _pyramid_request(key, bot_reading["cutoff"]) if can_close and bot_reading and bot_reading["action"] == "PYRAMID" else None
+            if can_close and count_pyramiding and not native_pyramid and not _add_already_requested(entries,horizon.get('cutoff')):
+                horizon['pyramidSizing']=_forecast_add_sizing(horizon,entries,closes,
+                    base_investment=selection.get('baseInvestmentUsd'))
+            horizon['pyramidQuantity']=horizon.get('pyramidSizing',{}).get('quantity',0)
+            horizon["management"]=confidence_management(horizon.get("directionalCount"),held=remaining>0,can_manage=can_close,
+                strategy_allows_add=horizon["pyramidQuantity"]>0,decision_scope=horizon.get("decisionScope","position"),
+                investment_count=horizon.get("investmentCount"),thresholds=horizon.get("countThresholds"),
+                exits_enabled=count_management.get('exit',True))
+        if adaptive is not None and not advance_forecasts:
+            adaptive["countDiagnostics"] = count_diagnostics(
+                adaptive["countHistory"], adaptive["validations"], forecast_evidence, selection["side"])
+    if native_pyramid:
+        economic=forecast_evidence if count_enabled and count_pyramiding else ()
+        native_size=_native_pyramid_sizing(entry.qty,economic,bot_reading['cutoff'],entry.filled_avg_price)
+    count_exit_ready=any(row.get('management')=='EXIT' for row in forecast_evidence)
+    next_add = (_pyramid_request(key,bot_reading['cutoff']) if not count_exit_ready and native_size and native_size['quantity']
+                and (not count_enabled or not count_pyramiding or not _add_already_requested(entries,bot_reading['cutoff'])) else None)
     status = _enum(entry.status)
     if management_status == "closed":
         lifecycle = "CLOSED"
@@ -957,9 +1077,11 @@ def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, ob
             **({"adaptiveForecasts": adaptive} if adaptive is not None else {}),
             "nextCloseRequestId": _close_request(key, len(closes)) if can_close else None,
             "nextPyramidRequestId": next_add,
+            "nativePyramidSizing":native_size,
             "nextAddRequestId": (_bot_add_request(key, len(entries), len(closes))
-                                 if can_close and selection and terms.get("options") is False
-                                 and (selection.get("strategy")=="frogtrader"
+                                 if can_close and not count_exit_ready and not native_pyramid and selection and terms.get("options") is False
+                                 and (any(row.get("pyramidQuantity",0)>0 for row in forecast_evidence) if count_enabled and count_pyramiding
+                                      else selection.get("strategy")=="frogtrader"
                                       or selection.get("botContractId") and _enum(entry.side)=="buy")
                                  else None),
             "realizedPnlBeforeFeesUsd": _realized_before_fees(entries, closes, review),

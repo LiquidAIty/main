@@ -1,0 +1,23 @@
+{
+  "method": "Raw-output scoring outside the active interval Count: no derived legacy metrics used.",
+  "observed": {
+    "chronos.sequence": {
+      "interval observations": 145,
+      "correct terminal signs": 57
+    },
+    "student_t.tail": {
+      "native probabilities": 145,
+      "actual tail events": 23,
+      "tail warnings": 0,
+      "binary Brier loss": 0.13321426896551725
+    },
+    "jev.direction_sequence": {
+      "native candle observations": 1450,
+      "correct native candle signs": 810
+    },
+    "llm.direction_sequence": {
+      "native candle observations": 1450,
+      "correct native candle signs": 618
+    }
+  }
+}

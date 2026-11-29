@@ -21,6 +21,31 @@ PLAN = "00000000-0000-4000-8000-000000000001"
 LEGS = ("RKLB261218C00045000", "RKLB261218C00050000")
 
 
+def test_native_add_uses_matching_candle_and_signed_adjustment():
+    from app.python_models.trade_count import COUNT_PROJECTION
+
+    at='2026-02-27T21:00:00+00:00'
+    for count,shares in ((-.5,4),(0,8),(.75,14),(-1.5,0)):
+        evidence=[dict(cutoff=at,countProjection=COUNT_PROJECTION,investmentCount=count)]
+        assert paper._native_pyramid_sizing(8,evidence,at,100)['quantity']==shares
+        assert paper._native_pyramid_sizing(8,evidence,'2026-03-02T21:00:00+00:00',100)['quantity']==8
+
+
+def test_paper_add_capacity_uses_original_base_and_pending_remainder():
+    orders=[Record(qty='8',filled_qty='4',status='canceled',filled_avg_price='100',limit_price='100'),
+            Record(qty='5',filled_qty='2',status='partially_filled',filled_avg_price='100',limit_price='100')]
+    from app.python_models.trade_count import COUNT_PROJECTION
+
+    forecast=dict(directionalCount=2.9,investmentCount=3.9,referencePrice=100,countProjection=COUNT_PROJECTION)
+    assert paper._forecast_add_quantity(forecast,orders,[])==0
+    assert paper._forecast_add_quantity(dict(forecast,countProjection='retired-count'),orders,[],base_investment=500)==0
+    assert paper._forecast_add_quantity(forecast,orders,[],base_investment=500)==10
+    assert paper._forecast_add_quantity(forecast,orders,[],execution_price=111,base_investment=500)==9
+    assert paper._forecast_add_quantity(dict(forecast,directionalCount=-.5),orders,[],base_investment=500)==0
+    orders[0].status='partially_filled'
+    assert paper._forecast_add_quantity(forecast,orders,[],base_investment=500)==0
+
+
 @pytest.mark.parametrize(("side", "duration", "purpose", "handoff"), [
     ("buy", "day", "open", None),
     ("sell", "gtc", "short", None),
@@ -31,12 +56,12 @@ LEGS = ("RKLB261218C00045000", "RKLB261218C00050000")
     ("buy", "day", "open", "frog_invalid_forward"),
 ])
 def test_opening_order_keeps_forecast_handoff_and_allocation_optional(monkeypatch, side, duration, purpose, handoff):
-    from app.python_models.forecast_components import COMPONENTS, forecast_recipe
+    from app.python_models.forecast_components import RELATIVE_BASKET, forecast_recipe
     from app.python_models import trading_workbench_runs
 
     cursor = Mock()
     forecast_id = uuid4()
-    recipe = forecast_recipe(COMPONENTS['jev.relative'], '1Hour', benchmark='QQQ')
+    recipe = forecast_recipe(RELATIVE_BASKET, '1Hour', benchmark='QQQ')
     rows = [{"card_id": "trader"}]
     backtests = [{"forecast_id": forecast_id, "payload": {
         "kind": "workbench", "phase": "backtest", "status": "complete", "symbol": "FSLR", "timeframe": "1Hour",

@@ -1,0 +1,73 @@
+{
+  "horizon": 1,
+  "frame": "1Day",
+  "originDates": {
+    "SPY": [
+      "2025-04-03",
+      "2025-04-04",
+      "2025-04-07",
+      "2025-04-08",
+      "2025-04-09",
+      "2025-04-10",
+      "2025-04-11",
+      "2025-01-16",
+      "2025-01-17",
+      "2025-01-21",
+      "2025-01-22",
+      "2025-01-23",
+      "2025-01-24"
+    ],
+    "GLD": [
+      "2025-04-03",
+      "2025-04-04",
+      "2025-04-07",
+      "2025-04-08",
+      "2025-04-09",
+      "2025-04-10",
+      "2025-04-11"
+    ],
+    "USO": [
+      "2025-04-03",
+      "2025-04-04",
+      "2025-04-07",
+      "2025-04-08",
+      "2025-04-09",
+      "2025-04-10",
+      "2025-04-11"
+    ]
+  },
+  "candidates": [
+    "kronos-mini.ohlc",
+    "bolt.sequence",
+    "chronos2.sequence",
+    "timesfm.sequence",
+    "patchtst.return",
+    "nbeats.return",
+    "nhits.return",
+    "dlinear.return",
+    "nlinear.return",
+    "tcn.quantiles",
+    "lightgbm.barrier",
+    "catboost.reversal",
+    "randomforest.reversal",
+    "extratrees.reversal",
+    "mlp.direction",
+    "ridge.return",
+    "elasticnet.return",
+    "logistic.reversal",
+    "quantile.quantiles",
+    "ar.return",
+    "arima.return",
+    "ets.return",
+    "locallevel.return",
+    "localtrend.return",
+    "markov.return",
+    "hmm.direction",
+    "gaussiannb.direction",
+    "analogue.direction",
+    "matrixprofile.reversal",
+    "student_t.tail",
+    "jev.direction_sequence",
+    "llm.direction_sequence"
+  ]
+}

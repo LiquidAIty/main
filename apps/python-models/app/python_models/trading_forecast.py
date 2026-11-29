@@ -213,7 +213,7 @@ def _forecast_window(last_timestamp: str, timeframe: str, cutoff: Any, horizon: 
             raise TradingForecastError("trading_forecast_calendar_unavailable")
         start = weeks[0]
         end = (start.tz_convert("America/New_York") + pd.DateOffset(months=1)).tz_convert("UTC")
-        description = "Weekly starts within one calendar month from the next complete trading week (4–5 bars)."
+        description = "Weekly starts within one calendar month from the next complete trading week (4Ã¢â‚¬â€œ5 bars)."
     selected = [index for index, timestamp in enumerate(future) if start <= timestamp < end]
     if not selected or selected != list(range(selected[0], selected[-1] + 1)):
         raise TradingForecastError("trading_forecast_target_window_unsupported")
@@ -246,7 +246,7 @@ def _prepare_history(bars: HistoricalBars, cutoff: Any, history_limit: int, *, r
     completed = [{**row, "availableAfter": windows[stamp].isoformat()} for row, stamp in zip(rows, stamps) if stamp in windows and windows[stamp] <= cutoff]
     warnings = ["Alpaca raw IEX bars; not consolidated SIP. Provider aggregates may include extended-hours prints.",
                 "Historical archives fetched today may contain later corrections; cutoff filtering is not proof of an as-known-at-the-time data vintage.",
-                "Model output is not a calibrated probability or an order. Amount is estimated from OHLC mean × volume."]
+                "Model output is not a calibrated probability or an order. Amount is estimated from OHLC mean Ãƒâ€” volume."]
     if len(completed) != len(rows):
         warnings.append("Incomplete or out-of-session bar labels excluded before inference.")
     if len(completed) < (history_limit if require_full_window else 16):
@@ -751,7 +751,7 @@ def _forecast_market_bars(symbol: str, timeframe: str, *, start: str | None = No
 
 async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = None, *,
                                projectId: str, deckId: str, _callerCardId: str,
-                               component: str = 'kronos-small.ohlc', operation: str = 'current',
+                               component: str = 'kronos-mini.ohlc', operation: str = 'current',
                                horizon: int | None = None, offset: int = 1, workbenchRunId: str | None = None,
                                candidates: list[str] | None = None, benchmark: str | None = None,
                                levels: dict[str, float] | None = None,
@@ -808,7 +808,8 @@ async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = No
         return result
     if simulatedPosition is not None or paper_reference is not None:
         raise ApplicationToolError('Position references are accepted only by Jev position review.')
-    if timeframe not in FRAMES or component not in COMPONENTS or operation not in ('current','backtest'):
+    relative_basket=component=='jev.relative' and candidates is not None and operation=='current'
+    if timeframe not in FRAMES or (component not in COMPONENTS and not relative_basket) or operation not in ('current','backtest'):
         raise ApplicationToolError('Unsupported model, timeframe or operation.')
     h = price_forecast_defaults(timeframe)['horizon'] if horizon is None else horizon
     if type(h) is not int or not 1<=h<=64 or type(offset) is not int or not 1<=offset<=24:
@@ -816,6 +817,8 @@ async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = No
     if end and _timestamp(end) > datetime.now(timezone.utc):
         raise ApplicationToolError('trading_forecast_cutoff_in_future; omit end to use invocation time.')
     settings = {}
+    if relative_basket:
+        settings['relative_basket'] = True
     if benchmark is not None:
         if component != 'jev.relative':
             raise ApplicationToolError('A benchmark parameter requires the Jev relative model.')
@@ -830,25 +833,40 @@ async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = No
         from app.python_models.trading_workbench_runs import forecast_slot, retain_slot, trade_qualification_slot
 
         slot=forecast_slot(component,operation,offset)
+        frame,horizon=timeframe,h
         model_settings=dict(settings)
         choice=None
         if workbenchRunId:
             choice=trade_qualification_slot(projectId,deckId,_callerCardId,workbenchRunId,slot=slot,
-                instrument=instrument,frame=timeframe,horizon=h,anchor=anchor,component=component)
+                instrument=instrument,anchor=anchor,component=component)
             if choice:
                 if 'result' in choice:
                     return dict(choice['result'],workbenchRunId=workbenchRunId,runRetention='already_saved')
+                frame,horizon=choice['timeframe'],choice['horizon']
                 question=choice['recipe'].get('marketQuestion') or {}
                 model_settings.update(benchmark=question.get('benchmark','SPY'),levels=question.get('levels'),
-                                      qualify_uses=choice['uses'],qualification_criteria=choice.get('criteria'),
-                                      qualification_tolerances=choice.get('tolerances'),
+                                      lead_directions=bool(choice['recipe'].get('countEvidence')),
                                       frozen_market=choice.get('marketDataset'))
-        result=run_component(instrument,timeframe,h,component,operation,anchor,offset,**model_settings)
-        if choice:
-            result['qualificationOffset']=offset
+        if choice and choice.get('marketDataset'):
+            from app.python_models.trading_trade_qualification import bootstrap_receipts
+
+            identity=dict(symbol=instrument.strip().upper(),timeframe=frame,horizon=horizon,component=component)
+            frozen=choice['marketDataset']
+            receipts=bootstrap_receipts(identity,frozen,choice)
+            if receipts:
+                latest=receipts[-1]
+                result=dict(identity,**latest['forecast'],status='complete',phase='backtest',
+                    cutoff=latest['cutoff'],issuedAt=latest['issuedAt'],actual=latest['actual'],
+                    evidenceMode='reconstructed',qualificationOffset=offset,fitnessReceipts=receipts,
+                    seedWindowsRequested=next(iter(choice['criteria'].values()))['fitWindow'],
+                    bootstrapThrough=frozen['series'][identity['symbol']]['rows'][-1]['availableAfter'])
+            else:
+                result=dict(identity,status='unavailable',reason='No issued answers could be resolved on the frozen observations.')
+        else:
+            result=run_component(instrument,frame,horizon,component,operation,anchor,offset,**model_settings)
         if refs:
             result['evidenceRefs'] = refs
-        slot_scope=dict(slot=forecast_slot(component,operation,offset),symbol=instrument,timeframe=timeframe,horizon=h,end=anchor)
+        slot_scope=dict(slot=forecast_slot(component,operation,offset),symbol=instrument,timeframe=frame,horizon=horizon,end=anchor)
         if result['status']=='complete':
             forecast_id=str(uuid4())
             result.update(kind='workbench')

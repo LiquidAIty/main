@@ -1,0 +1,17 @@
+# Archived Original Chronos checkpoint and inference branches
+
+'chronos': ('amazon/chronos-t5-tiny', '129a2d204d6ab4205a0049a160402deefaf161b2'),
+
+    if kind=='chronos':
+        from chronos import ChronosPipeline
+        return ChronosPipeline.from_pretrained(ref,revision=revision,device_map='cpu',dtype=torch.float32,use_safetensors=True),ref,revision
+
+    if c['method']=='chronos':
+        qs=[.1,.2,.5,.8,.9]
+        with torch.random.fork_rng(devices=[]):
+            torch.random.default_generator.manual_seed(443)
+            samples=model.predict(torch.tensor(values,dtype=torch.float32),prediction_length=h,num_samples=20,
+                                  limit_prediction_length=True)[0].cpu().numpy()
+        dist=np.quantile(samples,qs,axis=0)
+        path=dist[qs.index(.5)]
+        statistic='median of sampled prices by bar'

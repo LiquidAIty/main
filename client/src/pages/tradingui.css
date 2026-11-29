@@ -330,7 +330,18 @@
   .trading-layout-chart { flex-direction: column; }
   .trading-controls { width: 100%; max-height: 30%; }
 }
-.forecast-topbar:has(.wb-horizon) { flex-wrap: nowrap; gap: 6px; overflow-x: auto; justify-content: flex-start; }
+.forecast-topbar:has(.wb-horizon) { flex-wrap: wrap; gap: 6px; justify-content: flex-start; }
+.forecast-topbar .wb-run-controls, .forecast-topbar .forecast-market-controls { flex-wrap: wrap; }
+.forecast-topbar .wb-run-controls { flex-shrink: 1; max-width: 100%; }
+.quant-backtests { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; overflow-y: auto; padding: 10px 14px; }
+.quant-backtests-toolbar { flex-wrap: wrap; justify-content: flex-start; padding: 0; }
+.quant-backtests-toolbar label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.quant-backtests-toolbar select { min-width: 0; max-width: min(260px, 100%); }
+.quant-backtests-status { margin: 0; color: #bdcbce; font-size: 12px; }
+.quant-backtest-evidence { display: grid; gap: 8px; padding: 4px 0; }
+.quant-backtest-evidence :is(h3,h4) { margin: 0; }
+.quant-backtest-metrics { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; }
+.quant-backtest-metrics dd { margin: 0; font-variant-numeric: tabular-nums; }
 .wb-horizon { display: inline-flex; align-items: center; gap: 5px; color: #adbec1; font-size: 12px; }
 .wb-horizon input { width: 44px; }
 .wb-run-controls { display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px 8px; }
@@ -418,6 +429,11 @@
 .wb-candle-inspector { display: flex; gap: 12px; overflow-x: auto; white-space: nowrap;
   padding: 4px 2px; border-bottom: 1px solid #294047; font-size: 11px; font-variant-numeric: tabular-nums; }
 .wb-candle-inspector time { color: #8ba3a9; }
+.wb-count-evidence { padding: .55rem .75rem; border-block: 1px solid #284148; overflow: auto; max-height: 13rem; }
+.wb-count-evidence p { margin: .35rem 0; }
+.wb-count-evidence table { width: 100%; text-align: left; font-variant-numeric: tabular-nums; }
+.wb-count-evidence th, .wb-count-evidence td { padding: .2rem .45rem; }
+.wb-count-evidence meter { width: 5rem; vertical-align: middle; }
 .wb-results button,.wb-results select {padding:3px 6px;}
 .forecast-detail fieldset { display:grid; gap:5px; border:0; padding:5px 0 12px; margin:0; }
 .forecast-detail legend { color:#77cbd1; padding:9px 0 5px;font-weight:600; }

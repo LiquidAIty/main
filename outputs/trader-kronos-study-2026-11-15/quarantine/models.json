@@ -1,0 +1,320 @@
+{
+  "quarantined": [
+    {
+      "id": "analogue.direction",
+      "label": "Historical Analogue",
+      "recipe": {
+        "profile": {
+          "id": "analogue.direction",
+          "family": "Historical Analogue",
+          "group": "Pattern",
+          "method": "analogue",
+          "task": "direction",
+          "inputs": "shape",
+          "policy": "single",
+          "use": "Direction",
+          "dependency": "scipy",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1",
+        "countEvidence": "bar-directions.v1"
+      },
+      "cachedStudyVote": true
+    },
+    {
+      "id": "arima.return",
+      "label": "ARIMA",
+      "recipe": {
+        "profile": {
+          "id": "arima.return",
+          "family": "ARIMA",
+          "group": "Time series",
+          "method": "arima",
+          "task": "return",
+          "inputs": "levels",
+          "policy": "single",
+          "use": "Return",
+          "dependency": "statsmodels",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      },
+      "cachedStudyVote": true
+    },
+    {
+      "id": "elasticnet.return",
+      "label": "Elastic Net",
+      "recipe": {
+        "profile": {
+          "id": "elasticnet.return",
+          "family": "Elastic Net",
+          "group": "Linear",
+          "method": "elasticnet",
+          "task": "return",
+          "inputs": "returns",
+          "policy": "single",
+          "use": "Return",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1",
+        "countEvidence": "bar-directions.v1"
+      },
+      "cachedStudyVote": true
+    },
+    {
+      "id": "ets.return",
+      "label": "ETS",
+      "recipe": {
+        "profile": {
+          "id": "ets.return",
+          "family": "ETS",
+          "group": "Time series",
+          "method": "ets",
+          "task": "return",
+          "inputs": "levels",
+          "policy": "single",
+          "use": "Return",
+          "dependency": "statsmodels",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      },
+      "cachedStudyVote": true
+    },
+    {
+      "id": "gaussiannb.direction",
+      "label": "Gaussian naive Bayes",
+      "recipe": {
+        "profile": {
+          "id": "gaussiannb.direction",
+          "family": "Gaussian naive Bayes",
+          "group": "Pattern",
+          "method": "gaussiannb",
+          "task": "direction",
+          "inputs": "shape",
+          "policy": "single",
+          "use": "Direction",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1",
+        "countEvidence": "bar-directions.v1"
+      },
+      "cachedStudyVote": true
+    },
+    {
+      "id": "hmm.direction",
+      "label": "Hidden Markov Model",
+      "recipe": {
+        "profile": {
+          "id": "hmm.direction",
+          "family": "Hidden Markov Model",
+          "group": "Regime",
+          "method": "hmm",
+          "task": "direction",
+          "inputs": "returns",
+          "policy": "single",
+          "use": "Direction",
+          "dependency": "hmmlearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1",
+        "countEvidence": "bar-directions.v2"
+      },
+      "cachedStudyVote": true
+    },
+    {
+      "id": "localtrend.return",
+      "label": "Local Trend",
+      "recipe": {
+        "profile": {
+          "id": "localtrend.return",
+          "family": "Local Trend",
+          "group": "Time series",
+          "method": "localtrend",
+          "task": "return",
+          "inputs": "levels",
+          "policy": "single",
+          "use": "Return",
+          "dependency": "statsmodels",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1",
+        "parameters": {
+          "logFitScale": 100
+        }
+      },
+      "cachedStudyVote": false
+    },
+    {
+      "id": "markov.return",
+      "label": "Markov switching",
+      "recipe": {
+        "profile": {
+          "id": "markov.return",
+          "family": "Markov switching",
+          "group": "Time series",
+          "method": "markov",
+          "task": "return",
+          "inputs": "returns",
+          "policy": "single",
+          "use": "Return",
+          "dependency": "statsmodels",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      },
+      "cachedStudyVote": true
+    },
+    {
+      "id": "nlinear.return",
+      "label": "NLinear",
+      "recipe": {
+        "profile": {
+          "id": "nlinear.return",
+          "family": "NLinear",
+          "group": "Neural",
+          "method": "nlinear",
+          "task": "return",
+          "inputs": "levels",
+          "policy": "single",
+          "use": "Return",
+          "dependency": "neuralforecast",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      },
+      "cachedStudyVote": true
+    },
+    {
+      "id": "patchtst.return",
+      "label": "PatchTST",
+      "recipe": {
+        "profile": {
+          "id": "patchtst.return",
+          "family": "PatchTST",
+          "group": "Neural",
+          "method": "patchtst",
+          "task": "return",
+          "inputs": "levels",
+          "policy": "pooled",
+          "use": "Return",
+          "dependency": "neuralforecast",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      },
+      "cachedStudyVote": true
+    },
+    {
+      "id": "quantile.quantiles",
+      "label": "Quantile Regression",
+      "recipe": {
+        "profile": {
+          "id": "quantile.quantiles",
+          "family": "Quantile Regression",
+          "group": "Linear",
+          "method": "quantile",
+          "task": "quantiles",
+          "inputs": "returns",
+          "policy": "pooled",
+          "use": "Return quantiles",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1",
+        "countEvidence": "bar-directions.v1"
+      },
+      "cachedStudyVote": false
+    },
+    {
+      "id": "ridge.return",
+      "label": "Ridge",
+      "recipe": {
+        "profile": {
+          "id": "ridge.return",
+          "family": "Ridge",
+          "group": "Linear",
+          "method": "ridge",
+          "task": "return",
+          "inputs": "returns",
+          "policy": "single",
+          "use": "Return",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1",
+        "countEvidence": "bar-directions.v1"
+      },
+      "cachedStudyVote": true
+    }
+  ],
+  "routine_qualification": [
+    "kronos-mini.ohlc",
+    "bolt.sequence",
+    "chronos2.sequence",
+    "timesfm.sequence",
+    "nbeats.return",
+    "nhits.return",
+    "dlinear.return",
+    "tcn.quantiles",
+    "lightgbm.barrier",
+    "catboost.reversal",
+    "randomforest.reversal",
+    "extratrees.reversal",
+    "mlp.direction",
+    "logistic.reversal",
+    "logistic.time_event",
+    "ar.return",
+    "locallevel.return",
+    "markov.variance",
+    "matrixprofile.reversal",
+    "garch.variance",
+    "egarch.variance",
+    "gjr.variance",
+    "ewma.variance",
+    "har_rv.variance",
+    "student_t.tail",
+    "jev.direction_sequence",
+    "llm.direction_sequence",
+    "lambdarank.ranking"
+  ],
+  "daily_candle_voters": [
+    "ar.return",
+    "bolt.sequence",
+    "chronos2.sequence",
+    "dlinear.return",
+    "egarch.variance",
+    "ewma.variance",
+    "garch.variance",
+    "gjr.variance",
+    "har_rv.variance",
+    "jev.direction_sequence",
+    "kronos-mini.ohlc",
+    "llm.direction_sequence",
+    "markov.variance",
+    "mlp.direction",
+    "nbeats.return",
+    "nhits.return",
+    "tcn.quantiles",
+    "timesfm.sequence"
+  ],
+  "priorityAddBacks": [
+    "gaussiannb.direction",
+    "ridge.return"
+  ],
+  "iteration": "2025 SPY recorded daily ablation; controlled add-backs from the saved full population"
+}

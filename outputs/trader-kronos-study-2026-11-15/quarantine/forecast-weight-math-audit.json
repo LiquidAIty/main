@@ -1,0 +1,260 @@
+{
+  "auditedVotes": 1153,
+  "mismatches": [],
+  "directionScores": [
+    {
+      "roster": "wide",
+      "diagnostic": "pooled",
+      "n": 55,
+      "up": 30,
+      "down": 25,
+      "correct": 30,
+      "downCaught": 0,
+      "incorrectBearish": 0
+    },
+    {
+      "roster": "wide",
+      "diagnostic": "next_only",
+      "n": 55,
+      "up": 30,
+      "down": 25,
+      "correct": 30,
+      "downCaught": 0,
+      "incorrectBearish": 0
+    },
+    {
+      "roster": "wide",
+      "diagnostic": "same_windows_next_only",
+      "n": 55,
+      "up": 30,
+      "down": 25,
+      "correct": 31,
+      "downCaught": 1,
+      "incorrectBearish": 0
+    },
+    {
+      "roster": "reduced",
+      "diagnostic": "pooled",
+      "n": 55,
+      "up": 30,
+      "down": 25,
+      "correct": 31,
+      "downCaught": 2,
+      "incorrectBearish": 1
+    },
+    {
+      "roster": "reduced",
+      "diagnostic": "next_only",
+      "n": 55,
+      "up": 30,
+      "down": 25,
+      "correct": 32,
+      "downCaught": 3,
+      "incorrectBearish": 1
+    },
+    {
+      "roster": "reduced",
+      "diagnostic": "same_windows_next_only",
+      "n": 55,
+      "up": 30,
+      "down": 25,
+      "correct": 31,
+      "downCaught": 2,
+      "incorrectBearish": 1
+    }
+  ],
+  "matchedStrengthBands": [
+    {
+      "diagnostic": "pooled",
+      "band": "low",
+      "side": "all",
+      "n": 507,
+      "correct": 280
+    },
+    {
+      "diagnostic": "pooled",
+      "band": "low",
+      "side": "up",
+      "n": 275,
+      "correct": 201
+    },
+    {
+      "diagnostic": "next_only",
+      "band": "low",
+      "side": "all",
+      "n": 238,
+      "correct": 129
+    },
+    {
+      "diagnostic": "next_only",
+      "band": "low",
+      "side": "up",
+      "n": 126,
+      "correct": 83
+    },
+    {
+      "diagnostic": "pooled",
+      "band": "high",
+      "side": "all",
+      "n": 457,
+      "correct": 233
+    },
+    {
+      "diagnostic": "pooled",
+      "band": "high",
+      "side": "up",
+      "n": 228,
+      "correct": 172
+    },
+    {
+      "diagnostic": "next_only",
+      "band": "high",
+      "side": "all",
+      "n": 726,
+      "correct": 384
+    },
+    {
+      "diagnostic": "next_only",
+      "band": "high",
+      "side": "up",
+      "n": 377,
+      "correct": 290
+    },
+    {
+      "diagnostic": "pooled",
+      "band": "low",
+      "side": "down",
+      "n": 232,
+      "correct": 79
+    },
+    {
+      "diagnostic": "next_only",
+      "band": "low",
+      "side": "down",
+      "n": 112,
+      "correct": 46
+    },
+    {
+      "diagnostic": "pooled",
+      "band": "high",
+      "side": "down",
+      "n": 229,
+      "correct": 61
+    },
+    {
+      "diagnostic": "next_only",
+      "band": "high",
+      "side": "down",
+      "n": 349,
+      "correct": 94
+    }
+  ],
+  "adverseMissWeights": {
+    "kronos-mini.ohlc": {
+      "wrongUp": 8,
+      "pooledWrongWeight": 2.489734936953292,
+      "matchedNextWrongWeight": 4.049312364644172
+    },
+    "bolt.sequence": {
+      "wrongUp": 9,
+      "pooledWrongWeight": 5.734430718745559,
+      "matchedNextWrongWeight": 5.624667330549683
+    },
+    "chronos2.sequence": {
+      "wrongUp": 24,
+      "pooledWrongWeight": 13.511274258236547,
+      "matchedNextWrongWeight": 13.48573544132681
+    },
+    "timesfm.sequence": {
+      "wrongUp": 19,
+      "pooledWrongWeight": 10.689943120022864,
+      "matchedNextWrongWeight": 12.825620795818265
+    },
+    "patchtst.return": {
+      "wrongUp": 12,
+      "pooledWrongWeight": 6.306341311132907,
+      "matchedNextWrongWeight": 5.119128501079084
+    },
+    "nbeats.return": {
+      "wrongUp": 17,
+      "pooledWrongWeight": 7.406095542733209,
+      "matchedNextWrongWeight": 11.514952222144867
+    },
+    "nhits.return": {
+      "wrongUp": 20,
+      "pooledWrongWeight": 11.269005851358948,
+      "matchedNextWrongWeight": 12.067639481984353
+    },
+    "dlinear.return": {
+      "wrongUp": 15,
+      "pooledWrongWeight": 7.319751951199839,
+      "matchedNextWrongWeight": 8.436911588196061
+    },
+    "nlinear.return": {
+      "wrongUp": 11,
+      "pooledWrongWeight": 4.50055870491089,
+      "matchedNextWrongWeight": 4.677703116403751
+    },
+    "tcn.quantiles": {
+      "wrongUp": 18,
+      "pooledWrongWeight": 8.417482724420541,
+      "matchedNextWrongWeight": 12.713061041396465
+    },
+    "mlp.direction": {
+      "wrongUp": 18,
+      "pooledWrongWeight": 9.988025004744824,
+      "matchedNextWrongWeight": 11.796501077651065
+    },
+    "ridge.return": {
+      "wrongUp": 24,
+      "pooledWrongWeight": 10.845042554524174,
+      "matchedNextWrongWeight": 13.672065651866802
+    },
+    "elasticnet.return": {
+      "wrongUp": 25,
+      "pooledWrongWeight": 12.59134273285595,
+      "matchedNextWrongWeight": 14.911900854340956
+    },
+    "ar.return": {
+      "wrongUp": 19,
+      "pooledWrongWeight": 9.65832933661728,
+      "matchedNextWrongWeight": 11.301066276607425
+    },
+    "arima.return": {
+      "wrongUp": 24,
+      "pooledWrongWeight": 12.652542993234345,
+      "matchedNextWrongWeight": 14.310769040512609
+    },
+    "ets.return": {
+      "wrongUp": 10,
+      "pooledWrongWeight": 3.457580019809237,
+      "matchedNextWrongWeight": 4.965137898593781
+    },
+    "hmm.direction": {
+      "wrongUp": 18,
+      "pooledWrongWeight": 7.543715979524931,
+      "matchedNextWrongWeight": 7.896070613036689
+    },
+    "gaussiannb.direction": {
+      "wrongUp": 14,
+      "pooledWrongWeight": 6.042359372356223,
+      "matchedNextWrongWeight": 7.132809720120166
+    },
+    "analogue.direction": {
+      "wrongUp": 20,
+      "pooledWrongWeight": 8.199187495317963,
+      "matchedNextWrongWeight": 13.144573101297569
+    },
+    "jev.direction_sequence": {
+      "wrongUp": 21,
+      "pooledWrongWeight": 10.991291985361734,
+      "matchedNextWrongWeight": 13.439830951242923
+    },
+    "markov.return": {
+      "wrongUp": 17,
+      "pooledWrongWeight": 7.2580016938106455,
+      "matchedNextWrongWeight": 8.353657755919773
+    }
+  },
+  "forecastsRefitted": 0
+}

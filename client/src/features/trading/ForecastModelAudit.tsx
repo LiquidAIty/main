@@ -64,10 +64,9 @@ type AuditModel = {
   units: string;
   temporal: string;
   suitability: string;
-  proposedNormalization: string;
+  behaviorScoring?: string;
   application: string;
   disposition: string;
-  tradeCountUse?: string;
   workingSetReason: string;
   implementation: string;
   sourceSha256: string;
@@ -110,8 +109,7 @@ function ModelEvidence({ model }: { model: AuditModel }) {
       <dt>Requirements</dt><dd>{model.requirements}</dd>
       <dt>Observed status</dt><dd>{model.status}</dd>
       <dt>Count suitability</dt><dd>{model.suitability}</dd>
-      {model.tradeCountUse && <><dt>Trade Count use</dt><dd>{model.tradeCountUse}</dd></>}
-      <dt>Proposed normalization</dt><dd>{model.proposedNormalization}</dd>
+      {model.behaviorScoring && <><dt>Qualification scoring</dt><dd>{model.behaviorScoring}</dd></>}
       <dt>Trade application</dt><dd>{model.application}</dd>
       <dt>Disposition</dt><dd>{model.disposition} · {model.workingSetReason}</dd>
     </dl>

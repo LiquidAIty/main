@@ -3,10 +3,11 @@
  * Relationship: Displays observed market candles, native forecasts and selected comparison layers on a shared chart.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { CandlestickSeries, ColorType, CrosshairMode, LineSeries, LineStyle, LineType, createChart, type CandlestickData, type IChartApi, type ISeriesApi, type UTCTimestamp, type WhitespaceData } from 'lightweight-charts';
+import { CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, LineSeries, LineStyle, LineType, createChart, type CandlestickData, type IChartApi, type ISeriesApi, type UTCTimestamp, type WhitespaceData } from 'lightweight-charts';
 import { attachBotLayers, attachComponentLayers, type ForecastDisplay } from './ForecastLayers';
 import type { BotDisplay, Simulation } from './TradingBotPanel';
 import type { ComponentResult } from './ForecastWorkbench';
+import type { CountCandle } from './CountEvidence';
 import { ForecastOrigin } from './ForecastOrigin';
 import { ForecastBands, type GarchShadowPoint } from './ForecastBands';
 import { ChartIndicators, OBSERVED_CANDLE_COLORS, INDICATOR_COLORS, SUPERTREND_COLORS, profileStripGeometry, timeframeZones, type ChartContext, type TrendSignal } from './ChartIndicators';
@@ -131,7 +132,7 @@ export function visibleHistoryStart(history: ForecastBar[], timeframe: string, c
   return history[Math.max(0, history.length - count)];
 }
 export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, actual = NO_ACTUALS, context = null, profileMessage = '', loadingHistory = false, priceLevels = 'custom',
-  symbol, timeframe, observedPrice, overlays, targets, origin, originLabel, runKey, colors, shownModels, display, onInspectTime, simulation, botDisplay,
+  symbol, timeframe, observedPrice, overlays, targets, origin, originLabel, runKey, colors, shownModels, display, onInspectTime, countCandles, onSelectForecastTime, simulation, botDisplay,
   visibleHistory = DEFAULT_VISIBLE_HISTORY[timeframe] || 60 }: {
   forecast?: Forecast | null; history?: ForecastBar[]; actual?: ForecastBar[]; symbol: string; timeframe: string;
   observedPrice?: string; context?: ChartContext | null;
@@ -139,6 +140,7 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
   priceLevels?: 'custom'|'evidence'|'both';
   origin?: ForecastBar; originLabel?: string; runKey?: string; colors?: Record<string, string>; shownModels?: Set<string>; display?: ForecastDisplay;
   onInspectTime?: (timestamp: number|null) => void;
+  countCandles?: CountCandle[]; onSelectForecastTime?: (timestamp: number) => void;
   simulation?: Simulation; botDisplay?: BotDisplay;
 }) {
   const layers = { ...CHART_LAYERS, zones: priceLevels!=='evidence', priceEvidence: priceLevels!=='custom' };
@@ -150,12 +152,13 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
   const points = forecast?.points || NO_ACTUALS;
   const originTime = origin?.timestamp || forecast?.history.at(-1)?.timestamp;
   const identity = [symbol, timeframe, runKey || forecast?.forecastId || forecast?.generatedAt || 'current'].join(':');
-  const live = useRef({ layers, history, points, forecast, context, loadingHistory, visibleHistory, showKronos, showVolatility, targets, actual, originTime, onInspectTime });
-  live.current = { layers, history, points, forecast, context, loadingHistory, visibleHistory, showKronos, showVolatility, targets, actual, originTime, onInspectTime };
+  const live = useRef({ layers, history, points, forecast, context, loadingHistory, visibleHistory, showKronos, showVolatility, targets, actual, originTime, onInspectTime, countCandles, onSelectForecastTime });
+  live.current = { layers, history, points, forecast, context, loadingHistory, visibleHistory, showKronos, showVolatility, targets, actual, originTime, onInspectTime, countCandles, onSelectForecastTime };
   const container = useRef<HTMLDivElement>(null);
   type Group = { mean: ISeriesApi<'Line'>; haze: ForecastBands; origin: ForecastOrigin };
   const chart = useRef<{ api: IChartApi; observed: ISeriesApi<'Candlestick'>; forwardCandles: ISeriesApi<'Candlestick'>; group: Group; paths: ISeriesApi<'Line'>[];
     trendSegments: ISeriesApi<'Line'>[];
+    count?: ISeriesApi<'Histogram'>;
     indicators: ChartIndicators; fitted: boolean; userViewport: boolean } | null>(null);
   const forecastLayers = useRef<ReturnType<typeof attachComponentLayers>|null>(null);
   const botLayers = useRef<ReturnType<typeof attachBotLayers>|null>(null);
@@ -245,6 +248,8 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
       } else {
         const timestamp = event.time * 1000;
         current.onInspectTime?.(current.targets?.some(target => Date.parse(target) === timestamp) ? timestamp : null);
+        const count = current.countCandles?.find(item => chartTime(item.target) === event.time);
+        if (count) labels.push(count.count == null ? 'Count unavailable' : 'Count ' + count.count.toFixed(3));
         const bar = event.seriesData.get(observed);
         if (bar && 'open' in bar) {
           const realized = current.originTime && event.time > chartTime(current.originTime);
@@ -289,9 +294,35 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
       }
       setHover(labels.join(' · '));
     });
+    api.subscribeClick(event => {
+      if (typeof event.time !== 'number') return;
+      const timestamp = event.time * 1000;
+      const current = live.current;
+      if (current.countCandles?.some(item => Date.parse(item.target) === timestamp)) {
+        current.onSelectForecastTime?.(timestamp);
+      }
+    });
     api.timeScale().subscribeSizeChange(() => { if (!instance.fitted && !live.current.loadingHistory) fit(); });
     return () => { if (pendingFit) cancelAnimationFrame(pendingFit); chart.current = null; api.remove(); };
   }, [identity]);
+  useEffect(() => {
+    const state = chart.current;
+    if (!state) return;
+    if (!countCandles?.length) {
+      if (state.count) state.api.removeSeries(state.count);
+      state.count = undefined;
+      return;
+    }
+    if (!state.count) {
+      state.count = state.api.addSeries(HistogramSeries, {
+        title: 'Count', base: 0, priceLineVisible: false, lastValueVisible: false,
+        priceFormat: { type: 'price', precision: 2, minMove: .01 },
+      }, 1);
+      state.api.panes()[1]?.setStretchFactor(.28);
+    }
+    state.count.setData(countCandles.map(item => item.count == null ? { time: chartTime(item.target) }
+      : { time: chartTime(item.target), value: item.count, color: item.count < 0 ? '#cb697f' : item.count > 0 ? '#59b9a6' : '#82949a' }));
+  }, [identity, countCandles]);
   useEffect(() => {
     const state = chart.current;
     if (!state) return;

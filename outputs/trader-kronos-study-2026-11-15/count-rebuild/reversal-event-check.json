@@ -1,0 +1,62 @@
+{
+  "target": "Terminal move against the pre-issuance eight-bar trend by the trained magnitude threshold.",
+  "interpretation": "A predicted reversal is an interval warning for the aligned exposure. A no-event result is not a continuation forecast.",
+  "source": "Retained raw SPY forecasts; no fresh inference. This does not qualify interval predictions for a candle decision.",
+  "models": {
+    "catboost.reversal": {
+      "observations": 145,
+      "correct": 101,
+      "alwaysNoReversalCorrect": 96,
+      "actualReversals": 49,
+      "warnings": 63,
+      "correctWarnings": 34,
+      "falseWarnings": 29,
+      "warnedWhenTrendDown": 46,
+      "warnedWhenTrendUp": 17
+    },
+    "randomforest.reversal": {
+      "observations": 145,
+      "correct": 101,
+      "alwaysNoReversalCorrect": 96,
+      "actualReversals": 49,
+      "warnings": 57,
+      "correctWarnings": 31,
+      "falseWarnings": 26,
+      "warnedWhenTrendDown": 44,
+      "warnedWhenTrendUp": 13
+    },
+    "extratrees.reversal": {
+      "observations": 145,
+      "correct": 96,
+      "alwaysNoReversalCorrect": 96,
+      "actualReversals": 49,
+      "warnings": 40,
+      "correctWarnings": 20,
+      "falseWarnings": 20,
+      "warnedWhenTrendDown": 30,
+      "warnedWhenTrendUp": 10
+    },
+    "logistic.reversal": {
+      "observations": 145,
+      "correct": 80,
+      "alwaysNoReversalCorrect": 96,
+      "actualReversals": 49,
+      "warnings": 56,
+      "correctWarnings": 20,
+      "falseWarnings": 36,
+      "warnedWhenTrendDown": 33,
+      "warnedWhenTrendUp": 23
+    },
+    "matrixprofile.reversal": {
+      "observations": 135,
+      "correct": 87,
+      "alwaysNoReversalCorrect": 94,
+      "actualReversals": 41,
+      "warnings": 17,
+      "correctWarnings": 5,
+      "falseWarnings": 12,
+      "warnedWhenTrendUp": 3,
+      "warnedWhenTrendDown": 14
+    }
+  }
+}

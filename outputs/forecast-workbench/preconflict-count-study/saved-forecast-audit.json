@@ -1,0 +1,614 @@
+{
+  "SPY": {
+    "kronos-mini.ohlc": {
+      "records": 166,
+      "expected": 166,
+      "status": {
+        "complete": 158,
+        "graded": 158,
+        "unavailable": 8
+      },
+      "reportedModel": []
+    },
+    "bolt.sequence": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "chronos2.sequence": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "timesfm.sequence": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "patchtst.return": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "nbeats.return": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "nhits.return": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "dlinear.return": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "nlinear.return": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "tcn.quantiles": {
+      "records": 136,
+      "expected": 160,
+      "status": {
+        "complete": 136,
+        "graded": 136
+      },
+      "reportedModel": []
+    },
+    "catboost.reversal": {
+      "records": 98,
+      "expected": 160,
+      "status": {
+        "complete": 98,
+        "abstain": 98
+      },
+      "reportedModel": []
+    },
+    "randomforest.reversal": {
+      "records": 78,
+      "expected": 160,
+      "status": {
+        "complete": 78,
+        "abstain": 78
+      },
+      "reportedModel": []
+    },
+    "extratrees.reversal": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "mlp.direction": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "logistic.reversal": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "quantile.quantiles": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "arima.return": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "ets.return": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "locallevel.return": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "localtrend.return": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "hmm.direction": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "gaussiannb.direction": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "analogue.direction": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "matrixprofile.reversal": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "jev.direction_sequence": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": [
+        "typesafe/jev-1.13-20260917"
+      ]
+    },
+    "llm.direction_sequence": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": [
+        "openai/gpt-6-luna"
+      ]
+    }
+  },
+  "GLD": {
+    "kronos-mini.ohlc": {
+      "records": 166,
+      "expected": 166,
+      "status": {
+        "unavailable": 60,
+        "complete": 106,
+        "graded": 106
+      },
+      "reportedModel": []
+    },
+    "bolt.sequence": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "chronos2.sequence": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "timesfm.sequence": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "patchtst.return": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "nbeats.return": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "nhits.return": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "dlinear.return": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "nlinear.return": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "tcn.quantiles": {
+      "records": 126,
+      "expected": 160,
+      "status": {
+        "complete": 126,
+        "graded": 126
+      },
+      "reportedModel": []
+    },
+    "catboost.reversal": {
+      "records": 75,
+      "expected": 160,
+      "status": {
+        "complete": 75,
+        "abstain": 75
+      },
+      "reportedModel": []
+    },
+    "randomforest.reversal": {
+      "records": 62,
+      "expected": 160,
+      "status": {
+        "complete": 62,
+        "abstain": 62
+      },
+      "reportedModel": []
+    },
+    "extratrees.reversal": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "mlp.direction": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "logistic.reversal": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "quantile.quantiles": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "arima.return": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "ets.return": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "locallevel.return": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "localtrend.return": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "hmm.direction": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "gaussiannb.direction": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "analogue.direction": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "matrixprofile.reversal": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "jev.direction_sequence": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": [
+        "typesafe/jev-1.13-20260917"
+      ]
+    },
+    "llm.direction_sequence": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": [
+        "openai/gpt-6-luna"
+      ]
+    }
+  },
+  "USO": {
+    "kronos-mini.ohlc": {
+      "records": 166,
+      "expected": 166,
+      "status": {
+        "unavailable": 10,
+        "complete": 156,
+        "graded": 156
+      },
+      "reportedModel": []
+    },
+    "bolt.sequence": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "chronos2.sequence": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "timesfm.sequence": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "patchtst.return": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "nbeats.return": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "nhits.return": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "dlinear.return": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "nlinear.return": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": []
+    },
+    "tcn.quantiles": {
+      "records": 111,
+      "expected": 160,
+      "status": {
+        "complete": 111,
+        "graded": 111
+      },
+      "reportedModel": []
+    },
+    "catboost.reversal": {
+      "records": 75,
+      "expected": 160,
+      "status": {
+        "complete": 75,
+        "abstain": 75
+      },
+      "reportedModel": []
+    },
+    "randomforest.reversal": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "extratrees.reversal": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "mlp.direction": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "logistic.reversal": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "quantile.quantiles": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "arima.return": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "ets.return": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "locallevel.return": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "localtrend.return": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "hmm.direction": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "gaussiannb.direction": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "analogue.direction": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "matrixprofile.reversal": {
+      "records": 0,
+      "expected": 160,
+      "status": {},
+      "reportedModel": []
+    },
+    "jev.direction_sequence": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": [
+        "typesafe/jev-1.13-20260917"
+      ]
+    },
+    "llm.direction_sequence": {
+      "records": 160,
+      "expected": 160,
+      "status": {
+        "complete": 160,
+        "graded": 160
+      },
+      "reportedModel": [
+        "openai/gpt-6-luna"
+      ]
+    }
+  }
+}

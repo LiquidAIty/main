@@ -1,0 +1,31 @@
+{
+  "candles": 550,
+  "checkedByComponent": {
+    "kronos-mini.ohlc": 550,
+    "bolt.sequence": 550,
+    "chronos2.sequence": 550,
+    "timesfm.sequence": 550,
+    "patchtst.return": 550,
+    "nbeats.return": 550,
+    "nhits.return": 550,
+    "dlinear.return": 550,
+    "nlinear.return": 550,
+    "tcn.quantiles": 550,
+    "mlp.direction": 550,
+    "ridge.return": 550,
+    "elasticnet.return": 550,
+    "ar.return": 550,
+    "arima.return": 530,
+    "ets.return": 550,
+    "markov.variance": 550,
+    "hmm.direction": 550,
+    "gaussiannb.direction": 550,
+    "analogue.direction": 550,
+    "garch.variance": 550,
+    "egarch.variance": 550,
+    "gjr.variance": 550,
+    "jev.direction_sequence": 550,
+    "markov.return": 550
+  },
+  "mismatches": []
+}

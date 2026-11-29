@@ -1,8 +1,8 @@
 # Entity: Trading
-# Relationship: Composes indicator and direction conditions with the daily LumiBot order lifecycle.
+# Relationship: Composes daily LumiBot entries, protective exits, and Count-based position management.
 
 from dataclasses import dataclass, field
-from math import isfinite
+from math import floor, isfinite
 from threading import Lock
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
@@ -215,7 +215,7 @@ def true_range_average(prefix, length):
     return average
 
 
-def base_signal(bot, prefix, settings):
+def base_signal(bot, prefix, settings, *, short=False):
     from app.python_models.trading_chart_context import supertrend
     if bot=='supertrend_long':
         trend=supertrend(prefix,settings.trendLength,settings.trendMultiplier)
@@ -230,6 +230,10 @@ def base_signal(bot, prefix, settings):
         raise ValueError('Insufficient Turtle channel or N warm-up.')
     n=true_range_average(prefix,settings.atrLength)
     last=prefix[-1]['close']
+    if bot=='frogtrader' and short:
+        level=max(r['high'] for r in prefix[-entry-1:-1])
+        upper=max(r['high'] for r in prefix[-exit-1:-1])
+        return dict(entry=prefix[-1]['high']>level>last,exit=last>upper,entryChannel=level,exitChannel=upper,n=n)
     if bot=='frogtrader':
         level=min(r['low'] for r in prefix[-entry-1:-1])
         entered=prefix[-1]['low']<level<last
@@ -240,65 +244,37 @@ def base_signal(bot, prefix, settings):
     return dict(entry=entered,exit=last<lower,entryChannel=level,exitChannel=lower,n=n)
 
 
-def _frog_pyramid_tape(prefix, trend, tape):
+def _frog_pyramid_tape(prefix, trend, tape, *, short=False):
     previous,current=prefix[-2],prefix[-1]
+    if short:
+        return bool(tape and trend and trend['direction']=='down' and current['high']<previous['high']
+                    and current['low']<previous['low'] and current['close']<=min(tape['pointOfControl'],tape['vwap']))
     return bool(tape and trend and trend['direction']=='up' and current['high']>previous['high']
                 and current['low']>previous['low'] and current['close']>=max(tape['pointOfControl'],tape['vwap']))
 
 
-def observed_frog_pyramid(config, symbol, entries):
-    """Evaluate the installed FrogTrader add conditions with the actual filled entry basis."""
-    from decimal import Decimal
-    from datetime import datetime, timedelta, timezone
-    from pandas_market_calendars import get_calendar
-    from app.python_models.alpaca_market_data import AlpacaInstrumentRef, read_equity_tape
-    from app.python_models.forecast_workbench import series
-    from app.python_models.trading_backtest import _tape_levels
-    from app.python_models.trading_chart_context import supertrend
-    from app.python_models.trading_forecast import _timestamp
-
-    approved=config.get('botInputs') or {}
-    limits=approved.get('paperLimit') or {}
-    filled=[order for order in entries if Decimal(order.filled_qty or 0)>0 and order.filled_at]
-    if (config.get('bot')!='frogtrader' or config.get('symbol')!=symbol or config.get('timeframe')!='1Day'
-            or not limits.get('trendPyramids')
-            or not approved.get('settings') or not filled):
-        return False
-    settings=BotSettings.model_validate(approved['settings'])
-    if len(filled)>=settings.maxUnits:
-        return False
-    end=datetime.now(timezone.utc).replace(second=0,microsecond=0)
-    history=series(symbol,'1Day',end.isoformat(),count=160)['rows']
-    first=min(filled,key=lambda order:order.filled_at)
-    last=max(filled,key=lambda order:order.filled_at)
-    entry_prefix=[row for row in history if _timestamp(row['availableAfter'])<_timestamp(first.filled_at)]
-    if len(history)<2 or len(entry_prefix)<=settings.atrLength or not last.filled_avg_price:
-        return False
-    unit=true_range_average(entry_prefix,settings.atrLength)
-    if history[-1]['close']-float(last.filled_avg_price)<settings.addN*unit:
-        return False
-    trend=supertrend(history,settings.trendLength,settings.trendMultiplier).get('points',[])
-    day=_timestamp(history[-1]['timestamp']).tz_convert('America/New_York').date()
-    session=get_calendar('NYSE').schedule(start_date=day,end_date=day)
-    if session.empty:
-        return False
-    close=session.iloc[-1].market_close
-    start=max(session.iloc[-1].market_open,close-timedelta(seconds=limits['quoteMaxAgeSeconds']))
-    evidence=read_equity_tape(AlpacaInstrumentRef(symbol),start=start.isoformat(),end=close.isoformat(),
-                              feed='iex',include_quotes=False)['trades']
-    tape=_tape_levels(evidence['rows'],start,close) if evidence['status']=='available' else None
-    return _frog_pyramid_tape(history,trend[-1] if trend else None,tape)
-
-
 def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,capital_limit_percent=None,
-                 base_allocation_percent=None,fast_exit=False,count_at=None,tape_at=None,count_actions=False):
+                 base_allocation_percent=None,fast_exit=False,count_at=None,tape_at=None,count_actions=False,paper_side='long',
+                 enable_pyramiding=None,count_entries=False,count_exits=None,count_adds=None,unit_quantity=None,
+                 count_thresholds=None, threshold_seed=(), fee_bps=0):
     from app.python_models.trading_forecast import _timestamp
+    from app.python_models.trade_count import (COUNT_PROJECTION, action_thresholds, confidence_management, confidence_quantity,
+        count_threshold_settings, investment_addition, resolve_count_step)
     from bisect import bisect_left
+    from collections import deque
+    from decimal import Decimal
     sessions=[_timestamp(r['timestamp']).tz_convert('America/New_York').date() for r in bars]
     channels=bot in ('channel_20_10','frogtrader')
+    frog_short=bot=='frogtrader' and quote_at is not None and paper_side=='short'
     named=channels or bot=='supertrend_long'
-    own_rules=named or bot in TEMPLATES
     rules=settings.strategy
+    policy=count_threshold_settings(count_thresholds) if count_thresholds is not None else None
+    count_exits=count_actions if count_exits is None else count_exits
+    count_adds=count_actions if count_adds is None else count_adds
+    count_level_adds=count_adds and enable_pyramiding is not False
+    managed_hold=bot=='buy_and_hold' and (enable_pyramiding is not None or unit_quantity is not None or base_allocation_percent is not None
+                 or count_at is not None and (count_entries or count_exits or count_adds) or bool(rules and rules.pyramid))
+    own_rules=named or bot in TEMPLATES or managed_hold
     atr_stop=rules.atrStop if rules and rules.atrStop is not None else bot=='channel_20_10'
     pyramid=rules.pyramid if rules and rules.pyramid is not None else bot=='channel_20_10'
     if channels and quote_at is not None:
@@ -310,6 +286,8 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
         pyramid=True
         trend_points={p['timestamp']:p for p in supertrend(
             bars,settings.trendLength,settings.trendMultiplier)['points']}
+    if enable_pyramiding is not None:
+        pyramid=enable_pyramiding and (bot!='frogtrader' or tape_at is not None)
 
     class ComposedStrategy(base):
         def initialize(self):
@@ -317,15 +295,25 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             else: self.sleeptime='1D'
             self.units=0
             self.last_fill=None
+            self.last_entry_cutoff=None
             self.stop_order=None
             self.unit_n=None
             self.position_stop=None
             self.fast_floor=None
             self.entry_order=self.close_order=None
+            self.opening_fill=0
+            self.base_investment=None
+            self.invested_orders={}
+            self.pending_count_adds=[]
             self.exit_requested=False
             self.stop_draining=False
             self.intents={}
             self.filled_units=set()
+            self.threshold_state=None
+            self.count_step=None
+            if policy:
+                self.threshold_history=deque(threshold_seed,
+                    maxlen=max(item['historyLength'] for item in policy.values()))
 
         def submit_intent(self, quantity, side, intent, **options):
             order=self.create_order(symbol,quantity,side,**options)
@@ -344,7 +332,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             from app.python_models.trading_contract import TradingBoundaryError
             from app.python_models.trading_paper_orders import _price
 
-            observed = reference if reference is not None else quote['ask' if side == 'buy' else 'bid']
+            observed = reference if reference is not None else quote['ask' if side in ('buy','buy_to_cover') else 'bid']
             try:
                 if bot == 'frogtrader':
                     price = float(str(observed))
@@ -366,6 +354,99 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 self.cancel_order(order)
             return not order.is_active()
 
+        def cancel_pending_entries(self):
+            return all([self.cancel_pending(order) for order in (self.entry_order,*self.pending_count_adds)])
+
+        def count_add_order(self, row, session, held, price, scored):
+            action='ADD' if held>0 else 'ADD_SHORT'
+            if pyramid and self.units>=settings.maxUnits:
+                row.update(eligibleAction=action,orderStatus='strategy_unit_limit_reached')
+                return None
+            directional=scored.get('directionalCount')
+            count=scored.get('investmentCount') if scored.get('countProjection')==COUNT_PROJECTION else directional
+            if directional is None:
+                row['orderStatus']='count_add_unavailable'
+                return None
+            row.update(eligibleAction=action,countSizing=scored,baseQuantity=self.opening_fill,sizedQuantity=0)
+            if directional<=0 or count is None or not isfinite(count) or count<=0:
+                row['orderStatus']='count_declined_optional_add' if directional<0 else 'count_add_no_support'
+                return None
+            self.pending_count_adds=[order for order in self.pending_count_adds if order.is_active()]
+            pending=[(order,max(Decimal(0),Decimal(str(order.quantity))-sum(
+                Decimal(str(fill.quantity)) for fill in order.transactions))) for order in self.pending_count_adds]
+            reserved=sum((quantity*Decimal(str(order.limit_price or price)) for order,quantity in pending),Decimal(0))
+            invested=[sum((Decimal(str(fill.price))*Decimal(str(fill.quantity)) for fill in order.transactions),Decimal(0))
+                      for order in self.invested_orders.values()]
+            if not invested or invested[0]<=0 or self.base_investment is None or price<=0:
+                row['orderStatus']='count_investment_basis_unavailable'
+                return None
+            target,additional=investment_addition(self.base_investment,sum(invested),reserved,directional,count)
+            row.update(baseInvestment=float(self.base_investment),targetInvestment=float(target),currentInvestment=float(sum(invested)),
+                       pendingInvestment=float(reserved),additionalInvestment=float(additional),
+                       pendingAddQuantity=float(sum(quantity for _,quantity in pending)))
+            if not additional:
+                row['orderStatus']='count_target_met'
+                return None
+            side='buy' if held>0 else 'sell_short'
+            options=self.limit_options(row,session,side)
+            if options is None:
+                return None
+            order_price=Decimal(str(options.get('limit_price',price)))
+            cash=self.get_cash()
+            equity=cash+held*price
+            exposure_limit=equity*(capital_limit_percent if capital_limit_percent is not None else 100)/100
+            budget=Decimal(str(min(cash,exposure_limit-abs(held)*price)))-reserved
+            quantity=floor(max(Decimal(0),min(additional,budget))/order_price)
+            if not quantity:
+                row['orderStatus']='allocation_below_one_share'
+                return None
+            return quantity, side, options
+
+        def manage_count_add(self, row, session, cutoff, held, price):
+            if self.last_entry_cutoff==cutoff:
+                return
+            action='ADD' if held>0 else 'ADD_SHORT'
+            scored=count_at(cutoff,action) if count_at else {}
+            sizing=scored.get('investmentCount') if scored.get('countProjection')==COUNT_PROJECTION else scored.get('directionalCount')
+            threshold=self.threshold_state['pyramid']['value'] if self.threshold_state else 1.0
+            if sizing is not None and sizing>0 and sizing<threshold and (scored.get('directionalCount') or 0)>0:
+                row.update(eligibleAction=action,countSizing=scored,orderStatus='below_pyramid_threshold')
+                return
+            proposal=self.count_add_order(row,session,held,price,scored)
+            if proposal:
+                quantity,side,options=proposal
+                order=self.submit_intent(quantity,side,action,**options)
+                self.pending_count_adds.append(order)
+                self.last_entry_cutoff=cutoff
+                row.update(action=action,addPath='count_target',orderId=str(order.identifier),quantity=quantity,sizedQuantity=quantity)
+
+        def observe_count_step(self, row, signal_day, held, price, mandatory, add_eligible):
+            if not policy or not count_at:
+                return
+            cutoff=row['cutoff']
+            scored=count_at(cutoff,'COVER' if held<0 else 'EXIT')
+            step=self.count_step
+            step.update(directionalCount=scored.get('directionalCount'),investmentCount=scored.get('investmentCount'),
+                        held=held,mandatoryExit=mandatory,stop=row['stop'],feeRate=fee_bps/10000)
+            orders=list(self.invested_orders.values())
+            if not held or mandatory or not orders or self.entry_order and self.entry_order.is_active():
+                return
+            fills=orders[0].transactions
+            initial=sum(float(fill.price)*float(fill.quantity) for fill in fills)
+            if initial<=0:
+                return
+            step['initialInvestment']=initial
+            step['baseInvestment']=float(self.base_investment) if self.base_investment is not None else None
+            exit_order=self.limit_options({},signal_day,'sell' if held>0 else 'buy_to_cover')
+            if exit_order is not None:
+                step['exitOrder']=dict(quantity=abs(held),limit=exit_order.get('limit_price'))
+            proposal=self.count_add_order({},signal_day,held,price,scored) if add_eligible else None
+            if proposal:
+                quantity,_,options=proposal
+                step['addOrder']=dict(quantity=quantity,limit=options.get('limit_price'))
+                step['stopDistance']=settings.stopN*self.unit_n if atr_stop and self.unit_n else None
+
+
         def protect_position(self, held):
             if not atr_stop or not held or not self.position_stop or self.exit_requested:
                 return
@@ -381,6 +462,9 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             intent=self.intents.get(identifier)
             held=float(position.quantity)
             if intent in ('ENTER','SHORT','ADD','ADD_SHORT'):
+                self.invested_orders[identifier]=order
+                if intent in ('ENTER','SHORT'):
+                    self.opening_fill=abs(held)
                 if identifier not in self.filled_units:
                     self.filled_units.add(identifier)
                     self.units+=1
@@ -388,14 +472,22 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 if atr_stop and self.unit_n and held:
                     level=round(self.last_fill+(-1 if held>0 else 1)*settings.stopN*self.unit_n,2)
                     if level>0:
+                        independent_add=any(str(candidate.identifier)==identifier for candidate in self.pending_count_adds)
+                        if independent_add and self.position_stop and held>0:
+                            level=max(level,self.position_stop)
+                        elif independent_add and self.position_stop:
+                            level=min(level,self.position_stop)
                         self.position_stop=level
                     self.protect_position(held)
             elif intent in ('EXIT','COVER','STOP'):
                 self.exit_requested=True
                 self.stop_draining=intent=='STOP' and bool(held)
-                self.cancel_pending(self.entry_order)
+                self.cancel_pending_entries()
                 if not held:
                     self.units=0
+                    self.opening_fill=0
+                    self.base_investment=None
+                    self.invested_orders.clear()
                     self.last_fill=self.position_stop=self.fast_floor=None
 
         def on_partially_filled_order(self,position,order,price,quantity,multiplier):
@@ -415,10 +507,23 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             row=dict(session=day.isoformat(),cutoff=cutoff,barTimestamp=bars[index]['timestamp'] if index<len(bars) else None,
                      indicatorTimestamp=prefix[-1]['timestamp'],consumed=[],missing=[],entryPermitted=True,forecasts={})
             trace.append(row)
+            if policy:
+                if self.count_step and self.count_step['cutoff']!=cutoff:
+                    settled=resolve_count_step(self.count_step,prefix[-1],limit_fill=self.broker.limit_order,
+                                              stop_fill=self.broker.stop_order)
+                    if settled:
+                        self.threshold_history.append(settled)
+                        row['countResolvedStep']=settled
+                self.threshold_state=action_thresholds(policy,self.threshold_history,cutoff,previous=self.threshold_state)
+                row['countThresholds']=self.threshold_state
+                self.count_step=dict(cutoff=cutoff,target=row['barTimestamp'])
             if not own_rules:
                 row['action']='STRATEGY_ITERATION'
                 return super().on_trading_iteration()
-            signal=base_signal(bot,prefix,settings) if named else {'entry':False,'exit':False,'n':true_range_average(prefix,settings.atrLength)}
+            if named:
+                signal=base_signal(bot,prefix,settings,short=True) if frog_short else base_signal(bot,prefix,settings)
+            else:
+                signal={'entry':managed_hold,'exit':False,'n':true_range_average(prefix,settings.atrLength)}
             readings={}
             if channels:
                 label='FrogTrader' if bot=='frogtrader' else 'Turtle'
@@ -457,21 +562,51 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                     if self.last_fill is not None and self.unit_n:
                         floor=self.last_fill-settings.stopN*self.unit_n
                         self.fast_floor=max(self.fast_floor or floor,floor)
+                elif held<0 and frog_short:
+                    if earlier and trend and earlier['direction']=='down' and trend['direction']=='up':
+                        exit=True
+                        row['exitReason']='supertrend_flipped_up'
+                    if self.last_fill is not None and self.unit_n:
+                        ceiling=self.last_fill+settings.stopN*self.unit_n
+                        self.fast_floor=min(self.fast_floor or ceiling,ceiling)
             if held>0 and fast_exit and self.fast_floor is not None:
                 self.fast_floor = max(self.fast_floor, min(bar['low'] for bar in prefix[-6:-1]))
                 signal['exit'] = prefix[-1]['close'] < self.fast_floor
                 row['exitFloor'] = self.fast_floor
                 readings['Fast exit floor'] = dict(value=self.fast_floor,onPrice=True)
-            if count_actions and count_at is not None and held>0 and not (exit or signal['exit'] or self.exit_requested):
-                scored=count_at(cutoff,'EXIT')
+            elif held<0 and frog_short and fast_exit and self.fast_floor is not None:
+                self.fast_floor=min(self.fast_floor,max(bar['high'] for bar in prefix[-6:-1]))
+                signal['exit']=prefix[-1]['close']>self.fast_floor
+                row['exitCeiling']=self.fast_floor
+                readings['Fast exit ceiling']=dict(value=self.fast_floor,onPrice=True)
+            mandatory=bool(exit or signal['exit'] or self.exit_requested)
+            add=(not mandatory and pyramid and held and self.units<settings.maxUnits and self.last_fill is not None
+                 and not (self.entry_order and self.entry_order.is_active())
+                 and not any(order.is_active() for order in self.pending_count_adds)
+                 and self.last_entry_cutoff!=cutoff
+                 and (prefix[-1]['close']-self.last_fill)*(1 if held>0 else -1)>=settings.addN*(self.unit_n or signal['n']))
+            if add and tape_at is not None:
+                tape=tape_at(sessions[index-1])
+                row['tapeEvidence']=tape
+                if not _frog_pyramid_tape(prefix,trend,tape,short=held<0):
+                    row['eligibleAction']='ADD' if held>0 else 'ADD_SHORT'
+                    row['orderStatus']='pyramid_market_evidence_not_confirmed'
+                    add=False
+            self.observe_count_step(row,sessions[index-1],held,float(prefix[-1]['close']),
+                                    mandatory,not add)
+            if count_exits and count_at is not None and held and not (exit or signal['exit'] or self.exit_requested):
+                scored=count_at(cutoff,'EXIT' if held>0 else 'COVER')
                 row['countExit']=scored
-                if scored.get('earlyExit'):
+                decision=confidence_management(scored.get('directionalCount'),held=True,can_manage=True,
+                    strategy_allows_add=False,decision_scope=scored.get('decisionScope','position'),
+                    thresholds=self.threshold_state)
+                if decision=='EXIT':
                     exit=True
                     row['exitReason']='count_requested_early_exit'
-            if held and (exit or (held>0 and signal['exit'])):
+            if held and (exit or ((held>0 or frog_short) and signal['exit'])):
                 self.exit_requested=True
             if self.exit_requested:
-                if not self.cancel_pending(self.entry_order):
+                if not self.cancel_pending_entries():
                     row['orderStatus']='entry_cancel_pending'
                     return
                 if self.stop_draining and self.stop_order and self.stop_order.is_active():
@@ -496,31 +631,30 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             self.protect_position(held)
             if self.entry_order and self.entry_order.is_active():
                 return
-            add=(pyramid and held and self.units<settings.maxUnits and self.last_fill is not None
-                 and (prefix[-1]['close']-self.last_fill)*(1 if held>0 else -1)>=settings.addN*(self.unit_n or signal['n']))
-            long_entry=bool(signal['entry'] and entry is not False) if named else bool(entry)
+            if held and count_level_adds and not add:
+                self.manage_count_add(row,sessions[index-1],cutoff,held,float(prefix[-1]['close']))
+                return
+            long_entry=(not frog_short and bool(signal['entry'] and entry is not False)) if named or managed_hold else bool(entry)
+            if frog_short:
+                short=bool(signal['entry'] and short is not False)
             if not add and (held or long_entry==bool(short)):
                 return
             long=held>0 if add else long_entry
             action=('ADD' if long else 'ADD_SHORT') if add else ('ENTER' if long else 'SHORT')
-            if quote_at is not None and not long:
+            if quote_at is not None and not long and not frog_short:
                 return
-            if tape_at is not None and add:
-                row['eligibleAction']='ADD'
-                tape=tape_at(sessions[index-1])
-                row['tapeEvidence']=tape
-                if not _frog_pyramid_tape(prefix,trend,tape):
-                    row['orderStatus']='pyramid_market_evidence_not_confirmed'
-                    return
             price=float(prefix[-1]['close'])
             if price<=0:
                 return
             equity=self.get_cash()+held*price
-            cap=int(max(0,min(self.get_cash(),equity-abs(held)*price))/price)
+            maximum=int(max(0,min(self.get_cash(),equity-abs(held)*price))/price)
+            cap=maximum
             self.unit_n=signal['n'] if not held else self.unit_n
             if channels or bot in TEMPLATES or not long:
                 risk=equity*settings.unitRiskPercent/100
                 cap=min(cap,int(risk/self.unit_n)) if self.unit_n and self.unit_n>0 else 0
+            if enable_pyramiding and quote_at is None:
+                cap=min(cap,int(max(0,equity)/(settings.maxUnits*price)))
             if cap<=0:
                 return
             row['eligibleAction']=action
@@ -535,30 +669,53 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 if options is None:
                     return
                 if capital_limit_percent is not None:
-                    price_per_share=options['limit_price']
+                    price_per_share=options.get('limit_price',price)
                     remaining = equity * capital_limit_percent / 100 - abs(held) * price
-                    maximum=min(cap,int(max(0,remaining)/price_per_share),int(self.get_cash()/price_per_share))
-                    cap=maximum
-                    if base_allocation_percent is not None:
-                        already_allocated=0 if tape_at is not None and add else abs(held)*price
-                        cap=min(maximum,int(max(0,equity*base_allocation_percent/100-already_allocated)/price_per_share))
-                    if cap <= 0:
-                        row['orderStatus'] = 'allocation_below_one_share'
-                        return
-                    if count_at is not None and (count_actions or tape_at is None or add):
-                        scored=count_at(cutoff,action) if count_actions else count_at(cutoff)
-                        count=scored['count']
-                        row.update(countSizing=scored,baseQuantity=cap)
-                        if tape_at is not None and add and count is not None and count<0:
-                            row.update(sizedQuantity=0,orderStatus='count_declined_optional_add')
+                    maximum=min(maximum,int(max(0,remaining)/price_per_share),int(self.get_cash()/price_per_share))
+                    cap=min(cap,maximum)
+                if unit_quantity is not None:
+                    cap=min(cap,unit_quantity)
+                    maximum=min(maximum,unit_quantity)
+                reference=options.get('limit_price',price)
+                base_investment=Decimal(cap)*Decimal(str(reference))
+                if base_allocation_percent is not None:
+                    already_allocated=0 if tape_at is not None and add else abs(held)*price
+                    allocation=max(0,equity*base_allocation_percent/100-already_allocated)
+                    base_investment=min(base_investment,Decimal(str(allocation)))
+                    cap=int(base_investment/Decimal(str(reference)))
+                if cap <= 0 and (not count_entries or add or base_investment<=0 or maximum<=0):
+                    row['orderStatus'] = 'allocation_below_one_share'
+                    return
+                if add:
+                    row['addPath']='native'
+                    if count_level_adds:
+                        scored=count_at(cutoff,action) if count_at else {}
+                        current=scored if scored.get('countProjection')==COUNT_PROJECTION else {}
+                        sizing=confidence_quantity(cap,maximum,current.get('investmentCount'),
+                            current.get('participating',0),side,directional_count=current.get('directionalCount'),
+                            reference_price=reference,base_investment=base_investment)
+                        cap=sizing['quantity']
+                        row.update(countSizing=scored,nativeAddSizing=sizing,sizedQuantity=cap)
+                        if not cap:
+                            row['orderStatus']=sizing['status']
                             return
-                        if count is not None:
-                            if count_actions and action=='ENTER':
-                                count=max(0,count)
-                            cap=min(maximum,max(1,round(cap*(1+.5*min(1,max(-1,count))))))
-                        row['sizedQuantity']=cap
+                else:
+                    row.update(baseQuantity=cap,baseInvestment=float(base_investment),entryReferencePrice=reference)
+                    if count_entries:
+                        scored=count_at(cutoff,action) if count_at else {}
+                        current=scored if scored.get('countProjection')==COUNT_PROJECTION else {}
+                        sizing=confidence_quantity(cap,maximum,current.get('investmentCount'),
+                            current.get('participating',0),side,directional_count=current.get('directionalCount'),
+                            reference_price=reference,base_investment=base_investment)
+                        cap=sizing['quantity']
+                        row.update(countSizing=scored,entrySizing=sizing,sizedQuantity=cap)
+                        if not cap:
+                            row.update(orderStatus=sizing['status'],entryPermitted=False)
+                            return
+                    self.base_investment=base_investment
                 if fast_exit and not held:
-                    self.fast_floor=prefix[-1]['low']
+                    self.fast_floor=prefix[-1]['low' if long else 'high']
                 self.entry_order=self.submit_intent(cap,side,action,**options)
+                self.last_entry_cutoff=cutoff
                 row.update(action=action,orderId=str(self.entry_order.identifier),quantity=cap)
     return ComposedStrategy

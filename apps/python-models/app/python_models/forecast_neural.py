@@ -98,8 +98,8 @@ def trained(c,q,h,seed,all_data,retain_native):
         statistic='MSE level forecast' if not quantiles and c['inputs'] not in ['returns','scaled_returns'] else 'direct marginal quantiles' if quantiles else 'sum of per-step MSE return forecasts')
 
 
-@lru_cache(maxsize=3)
-def pipeline(kind):
+@lru_cache(maxsize=5)
+def pipeline(kind, positive=True):
     import torch
     torch.set_num_threads(1)
     if kind not in PRETRAINED_MODELS:
@@ -114,6 +114,8 @@ def pipeline(kind):
     if kind=='timesfm':
         import timesfm
         model=timesfm.TimesFM_2p5_200M_torch.from_pretrained(ref,revision=revision,torch_compile=False)
+        model.compile(timesfm.ForecastConfig(max_context=256,max_horizon=128,per_core_batch_size=1,normalize_inputs=True,
+            use_continuous_quantile_head=True,force_flip_invariance=True,infer_is_positive=positive,fix_quantile_crossing=True))
         return model,ref,revision
 
 
@@ -133,28 +135,30 @@ def pretrained(c,q,h,all_data,retain_native):
         historical_scale=pd.Series(allreturns).shift(1).rolling(64,min_periods=32).std().to_numpy()[start+1:]
         if len(historical_scale)!=len(values) or not np.all(np.isfinite(historical_scale)):raise ValueError('insufficient_causal_scaling_history')
         values=values/np.maximum(historical_scale,1e-6)
-    model,ref,revision=pipeline(c['method'])
+    model,ref,revision=pipeline(c['method'], not transformed if c['method']=='timesfm' else True)
+    input_channels=['close']
     if c['method']=='bolt':
         tensor=model.predict(inputs=torch.tensor(values,dtype=torch.float32),prediction_length=h,limit_prediction_length=True)
         qs=model.quantiles; dist=tensor[0].cpu().numpy(); path=dist[qs.index(.5)];statistic='sum of per-step marginal medians, not terminal median or expectation' if transformed else 'terminal marginal median'
     elif c['method']=='chronos2':
-        item={'target':values}
-        if c['inputs']=='market':
-            market=all_data[f'SPY/{q["timeframe"]}'];lookup={int(slot):float(price) for slot,price in zip(market['slot'],market['close'])}
-            slots=d['slot'][-len(values):]
-            cov=np.array([math.log(lookup[int(slot)]/lookup[int(slot)-1]) if int(slot) in lookup and int(slot)-1 in lookup else np.nan for slot in slots])
-            item['past_covariates']={'market_return':cov}
-        tensor=model.predict(inputs=[item],prediction_length=h,context_length=len(values),batch_size=1,cross_learning=False,limit_prediction_length=True)
+        volume=d['volume'][start:]
+        if len(volume)!=len(close) or not np.all(np.isfinite(volume)&(volume>=0)):
+            raise ValueError('Chronos-2 requires aligned, finite volume for the same instrument.')
+        input_channels=['close','log1p_volume']
+        target=torch.as_tensor(np.stack((close,np.log1p(volume))),dtype=torch.float32)
+        tensor=model.predict(inputs=[target],prediction_length=h,context_length=len(close),batch_size=2,
+                             cross_learning=False,limit_prediction_length=True)
         qs=model.model.config.chronos_config.quantiles if hasattr(model.model.config.chronos_config,'quantiles') else model.model.config.chronos_config['quantiles']
-        dist=tensor[0][0].cpu().numpy();path=dist[qs.index(.5)];statistic='sum of marginal return medians' if transformed else 'terminal marginal median'
+        if tuple(tensor[0].shape)!=(2,len(qs),h):
+            raise ValueError('Chronos-2 did not return both aligned forecast channels.')
+        dist=tensor[0][0].cpu().numpy();path=dist[qs.index(.5)]
+        statistic='terminal close median from joint close and log-volume forecast'
     else:
-        import timesfm
-        model.compile(timesfm.ForecastConfig(max_context=256,max_horizon=128,per_core_batch_size=1,normalize_inputs=True,
-            use_continuous_quantile_head=True,force_flip_invariance=True,infer_is_positive=not transformed,fix_quantile_crossing=True))
-        point,full=model.forecast(horizon=h,inputs=[values]);path=np.asarray(full)[0,:,0][:h]
+        point,full=model.forecast(horizon=h,inputs=[values]);path=np.asarray(point)[0,:h]
         qs=[.1,.2,.3,.4,.5,.6,.7,.8,.9];dist=np.asarray(full)[0,:h,1:10].T
         statistic='point head'
     native_path=retain_native(c,q,h,443,dict(model=ref,revision=revision,statistic=statistic,values=np.asarray(path).tolist(),inputContext=len(values),quantiles={str(a):dist[j].tolist() for j,a in enumerate(qs)}))
     prediction=float(np.sum(path)*scale) if transformed else math.log(float(path[-1])/q['origin'])
     return prediction,dict(implementation=c['method'],model=ref,revision=revision,statistic=statistic,steps=path.tolist(),
-        context=len(values),nativeOutput=native_path,crossLearning=False,trainingContamination='full training inventory unknown; dates after pinned weight publication separately identifiable')
+        context=len(values),nativeOutput=native_path,inputChannels=input_channels,crossLearning=False,
+        trainingContamination='full training inventory unknown; dates after pinned weight publication separately identifiable')

@@ -1,0 +1,1355 @@
+{
+  "purpose": "Historical configuration definitions retired from ordinary ensemble execution",
+  "configurations": [
+    {
+      "profile": {
+        "id": "kronos-small.ohlc",
+        "family": "Kronos Small",
+        "group": "Foundation",
+        "method": "kronos-small",
+        "task": "ohlc",
+        "inputs": "ohlcv",
+        "policy": "single",
+        "use": "Candles and paths",
+        "dependency": "torch",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "kronos-small.ohlc",
+          "family": "Kronos Small",
+          "group": "Foundation",
+          "method": "kronos-small",
+          "task": "ohlc",
+          "inputs": "ohlcv",
+          "policy": "single",
+          "use": "Candles and paths",
+          "dependency": "torch",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1",
+        "modelRef": "NeoQuasar/Kronos-small",
+        "modelRevision": "901c26c1332695a2a8f243eb2f37243a37bea320",
+        "tokenizerRef": "NeoQuasar/Kronos-Tokenizer-base",
+        "tokenizerRevision": "0e0117387f39004a9016484a186a908917e22426",
+        "sourceRevision": "67b630e67f6a18c9e9be918d9b4337c960db1e9a+relative-import",
+        "parameters": {
+          "historyLimit": 40,
+          "seed": 443,
+          "sampleCount": 10,
+          "modelVariant": "small"
+        }
+      }
+    },
+    {
+      "profile": {
+        "id": "tcn.return",
+        "family": "TCN",
+        "group": "Neural",
+        "method": "tcn",
+        "task": "return",
+        "inputs": "market",
+        "policy": "pooled",
+        "use": "Return",
+        "dependency": "neuralforecast",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "tcn.return",
+          "family": "TCN",
+          "group": "Neural",
+          "method": "tcn",
+          "task": "return",
+          "inputs": "market",
+          "policy": "pooled",
+          "use": "Return",
+          "dependency": "neuralforecast",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "lightgbm.direction",
+        "family": "LightGBM",
+        "group": "Machine learning",
+        "method": "lightgbm",
+        "task": "direction",
+        "inputs": "market",
+        "policy": "pooled",
+        "use": "Direction",
+        "dependency": "lightgbm",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "lightgbm.direction",
+          "family": "LightGBM",
+          "group": "Machine learning",
+          "method": "lightgbm",
+          "task": "direction",
+          "inputs": "market",
+          "policy": "pooled",
+          "use": "Direction",
+          "dependency": "lightgbm",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "lightgbm.return",
+        "family": "LightGBM",
+        "group": "Machine learning",
+        "method": "lightgbm",
+        "task": "return",
+        "inputs": "returns",
+        "policy": "pooled",
+        "use": "Return",
+        "dependency": "lightgbm",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "lightgbm.return",
+          "family": "LightGBM",
+          "group": "Machine learning",
+          "method": "lightgbm",
+          "task": "return",
+          "inputs": "returns",
+          "policy": "pooled",
+          "use": "Return",
+          "dependency": "lightgbm",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "lightgbm.tail",
+        "family": "LightGBM",
+        "group": "Machine learning",
+        "method": "lightgbm",
+        "task": "tail",
+        "inputs": "market",
+        "policy": "pooled",
+        "use": "Downside tail",
+        "dependency": "lightgbm",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "lightgbm.tail",
+          "family": "LightGBM",
+          "group": "Machine learning",
+          "method": "lightgbm",
+          "task": "tail",
+          "inputs": "market",
+          "policy": "pooled",
+          "use": "Downside tail",
+          "dependency": "lightgbm",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "lightgbm.reversal",
+        "family": "LightGBM",
+        "group": "Machine learning",
+        "method": "lightgbm",
+        "task": "reversal",
+        "inputs": "candle",
+        "policy": "pooled",
+        "use": "Reversal",
+        "dependency": "lightgbm",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "lightgbm.reversal",
+          "family": "LightGBM",
+          "group": "Machine learning",
+          "method": "lightgbm",
+          "task": "reversal",
+          "inputs": "candle",
+          "policy": "pooled",
+          "use": "Reversal",
+          "dependency": "lightgbm",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "catboost.direction",
+        "family": "CatBoost",
+        "group": "Machine learning",
+        "method": "catboost",
+        "task": "direction",
+        "inputs": "market",
+        "policy": "pooled",
+        "use": "Direction",
+        "dependency": "catboost",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "catboost.direction",
+          "family": "CatBoost",
+          "group": "Machine learning",
+          "method": "catboost",
+          "task": "direction",
+          "inputs": "market",
+          "policy": "pooled",
+          "use": "Direction",
+          "dependency": "catboost",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "catboost.return",
+        "family": "CatBoost",
+        "group": "Machine learning",
+        "method": "catboost",
+        "task": "return",
+        "inputs": "returns",
+        "policy": "pooled",
+        "use": "Return",
+        "dependency": "catboost",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "catboost.return",
+          "family": "CatBoost",
+          "group": "Machine learning",
+          "method": "catboost",
+          "task": "return",
+          "inputs": "returns",
+          "policy": "pooled",
+          "use": "Return",
+          "dependency": "catboost",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "catboost.barrier",
+        "family": "CatBoost",
+        "group": "Machine learning",
+        "method": "catboost",
+        "task": "barrier",
+        "inputs": "candle",
+        "policy": "pooled",
+        "use": "Barrier order",
+        "dependency": "catboost",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "catboost.barrier",
+          "family": "CatBoost",
+          "group": "Machine learning",
+          "method": "catboost",
+          "task": "barrier",
+          "inputs": "candle",
+          "policy": "pooled",
+          "use": "Barrier order",
+          "dependency": "catboost",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "catboost.tail",
+        "family": "CatBoost",
+        "group": "Machine learning",
+        "method": "catboost",
+        "task": "tail",
+        "inputs": "market",
+        "policy": "pooled",
+        "use": "Downside tail",
+        "dependency": "catboost",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "catboost.tail",
+          "family": "CatBoost",
+          "group": "Machine learning",
+          "method": "catboost",
+          "task": "tail",
+          "inputs": "market",
+          "policy": "pooled",
+          "use": "Downside tail",
+          "dependency": "catboost",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "randomforest.direction",
+        "family": "Random Forest",
+        "group": "Machine learning",
+        "method": "randomforest",
+        "task": "direction",
+        "inputs": "market",
+        "policy": "pooled",
+        "use": "Direction",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "randomforest.direction",
+          "family": "Random Forest",
+          "group": "Machine learning",
+          "method": "randomforest",
+          "task": "direction",
+          "inputs": "market",
+          "policy": "pooled",
+          "use": "Direction",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "randomforest.return",
+        "family": "Random Forest",
+        "group": "Machine learning",
+        "method": "randomforest",
+        "task": "return",
+        "inputs": "returns",
+        "policy": "pooled",
+        "use": "Return",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "randomforest.return",
+          "family": "Random Forest",
+          "group": "Machine learning",
+          "method": "randomforest",
+          "task": "return",
+          "inputs": "returns",
+          "policy": "pooled",
+          "use": "Return",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "randomforest.barrier",
+        "family": "Random Forest",
+        "group": "Machine learning",
+        "method": "randomforest",
+        "task": "barrier",
+        "inputs": "candle",
+        "policy": "pooled",
+        "use": "Barrier order",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "randomforest.barrier",
+          "family": "Random Forest",
+          "group": "Machine learning",
+          "method": "randomforest",
+          "task": "barrier",
+          "inputs": "candle",
+          "policy": "pooled",
+          "use": "Barrier order",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "randomforest.tail",
+        "family": "Random Forest",
+        "group": "Machine learning",
+        "method": "randomforest",
+        "task": "tail",
+        "inputs": "market",
+        "policy": "pooled",
+        "use": "Downside tail",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "randomforest.tail",
+          "family": "Random Forest",
+          "group": "Machine learning",
+          "method": "randomforest",
+          "task": "tail",
+          "inputs": "market",
+          "policy": "pooled",
+          "use": "Downside tail",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "extratrees.direction",
+        "family": "Extra Trees",
+        "group": "Machine learning",
+        "method": "extratrees",
+        "task": "direction",
+        "inputs": "market",
+        "policy": "pooled",
+        "use": "Direction",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "extratrees.direction",
+          "family": "Extra Trees",
+          "group": "Machine learning",
+          "method": "extratrees",
+          "task": "direction",
+          "inputs": "market",
+          "policy": "pooled",
+          "use": "Direction",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "extratrees.return",
+        "family": "Extra Trees",
+        "group": "Machine learning",
+        "method": "extratrees",
+        "task": "return",
+        "inputs": "returns",
+        "policy": "pooled",
+        "use": "Return",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "extratrees.return",
+          "family": "Extra Trees",
+          "group": "Machine learning",
+          "method": "extratrees",
+          "task": "return",
+          "inputs": "returns",
+          "policy": "pooled",
+          "use": "Return",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "extratrees.barrier",
+        "family": "Extra Trees",
+        "group": "Machine learning",
+        "method": "extratrees",
+        "task": "barrier",
+        "inputs": "candle",
+        "policy": "pooled",
+        "use": "Barrier order",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "extratrees.barrier",
+          "family": "Extra Trees",
+          "group": "Machine learning",
+          "method": "extratrees",
+          "task": "barrier",
+          "inputs": "candle",
+          "policy": "pooled",
+          "use": "Barrier order",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "extratrees.tail",
+        "family": "Extra Trees",
+        "group": "Machine learning",
+        "method": "extratrees",
+        "task": "tail",
+        "inputs": "market",
+        "policy": "pooled",
+        "use": "Downside tail",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "extratrees.tail",
+          "family": "Extra Trees",
+          "group": "Machine learning",
+          "method": "extratrees",
+          "task": "tail",
+          "inputs": "market",
+          "policy": "pooled",
+          "use": "Downside tail",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "mlp.return",
+        "family": "MLP",
+        "group": "Machine learning",
+        "method": "mlp",
+        "task": "return",
+        "inputs": "returns",
+        "policy": "pooled",
+        "use": "Return",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "mlp.return",
+          "family": "MLP",
+          "group": "Machine learning",
+          "method": "mlp",
+          "task": "return",
+          "inputs": "returns",
+          "policy": "pooled",
+          "use": "Return",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "mlp.barrier",
+        "family": "MLP",
+        "group": "Machine learning",
+        "method": "mlp",
+        "task": "barrier",
+        "inputs": "candle",
+        "policy": "pooled",
+        "use": "Barrier order",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "mlp.barrier",
+          "family": "MLP",
+          "group": "Machine learning",
+          "method": "mlp",
+          "task": "barrier",
+          "inputs": "candle",
+          "policy": "pooled",
+          "use": "Barrier order",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "mlp.tail",
+        "family": "MLP",
+        "group": "Machine learning",
+        "method": "mlp",
+        "task": "tail",
+        "inputs": "market",
+        "policy": "pooled",
+        "use": "Downside tail",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "mlp.tail",
+          "family": "MLP",
+          "group": "Machine learning",
+          "method": "mlp",
+          "task": "tail",
+          "inputs": "market",
+          "policy": "pooled",
+          "use": "Downside tail",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "mlp.excess",
+        "family": "MLP",
+        "group": "Machine learning",
+        "method": "mlp",
+        "task": "excess",
+        "inputs": "market",
+        "policy": "pooled",
+        "use": "Excess return",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "mlp.excess",
+          "family": "MLP",
+          "group": "Machine learning",
+          "method": "mlp",
+          "task": "excess",
+          "inputs": "market",
+          "policy": "pooled",
+          "use": "Excess return",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "ridge.excess",
+        "family": "Ridge",
+        "group": "Linear",
+        "method": "ridge",
+        "task": "excess",
+        "inputs": "market",
+        "policy": "pooled",
+        "use": "Excess return",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "ridge.excess",
+          "family": "Ridge",
+          "group": "Linear",
+          "method": "ridge",
+          "task": "excess",
+          "inputs": "market",
+          "policy": "pooled",
+          "use": "Excess return",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "ridge.mfe",
+        "family": "Ridge",
+        "group": "Linear",
+        "method": "ridge",
+        "task": "mfe",
+        "inputs": "candle",
+        "policy": "pooled",
+        "use": "Favorable excursion",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "ridge.mfe",
+          "family": "Ridge",
+          "group": "Linear",
+          "method": "ridge",
+          "task": "mfe",
+          "inputs": "candle",
+          "policy": "pooled",
+          "use": "Favorable excursion",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "ridge.mae",
+        "family": "Ridge",
+        "group": "Linear",
+        "method": "ridge",
+        "task": "mae",
+        "inputs": "candle",
+        "policy": "pooled",
+        "use": "Adverse excursion",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "ridge.mae",
+          "family": "Ridge",
+          "group": "Linear",
+          "method": "ridge",
+          "task": "mae",
+          "inputs": "candle",
+          "policy": "pooled",
+          "use": "Adverse excursion",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "ridge.variance",
+        "family": "Ridge",
+        "group": "Linear",
+        "method": "ridge",
+        "task": "variance",
+        "inputs": "candle",
+        "policy": "pooled",
+        "use": "Volatility",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "ridge.variance",
+          "family": "Ridge",
+          "group": "Linear",
+          "method": "ridge",
+          "task": "variance",
+          "inputs": "candle",
+          "policy": "pooled",
+          "use": "Volatility",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "ridge.range",
+        "family": "Ridge",
+        "group": "Linear",
+        "method": "ridge",
+        "task": "range",
+        "inputs": "candle",
+        "policy": "pooled",
+        "use": "Range width",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "ridge.range",
+          "family": "Ridge",
+          "group": "Linear",
+          "method": "ridge",
+          "task": "range",
+          "inputs": "candle",
+          "policy": "pooled",
+          "use": "Range width",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "logistic.direction",
+        "family": "Logistic Regression",
+        "group": "Linear",
+        "method": "logistic",
+        "task": "direction",
+        "inputs": "returns",
+        "policy": "single",
+        "use": "Direction",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "logistic.direction",
+          "family": "Logistic Regression",
+          "group": "Linear",
+          "method": "logistic",
+          "task": "direction",
+          "inputs": "returns",
+          "policy": "single",
+          "use": "Direction",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "logistic.tail",
+        "family": "Logistic Regression",
+        "group": "Linear",
+        "method": "logistic",
+        "task": "tail",
+        "inputs": "market",
+        "policy": "pooled",
+        "use": "Downside tail",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "logistic.tail",
+          "family": "Logistic Regression",
+          "group": "Linear",
+          "method": "logistic",
+          "task": "tail",
+          "inputs": "market",
+          "policy": "pooled",
+          "use": "Downside tail",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "logistic.barrier",
+        "family": "Logistic Regression",
+        "group": "Linear",
+        "method": "logistic",
+        "task": "barrier",
+        "inputs": "candle",
+        "policy": "pooled",
+        "use": "Barrier order",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "logistic.barrier",
+          "family": "Logistic Regression",
+          "group": "Linear",
+          "method": "logistic",
+          "task": "barrier",
+          "inputs": "candle",
+          "policy": "pooled",
+          "use": "Barrier order",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "logistic.breakout",
+        "family": "Logistic Regression",
+        "group": "Linear",
+        "method": "logistic",
+        "task": "breakout",
+        "inputs": "candle",
+        "policy": "pooled",
+        "use": "Breakout",
+        "dependency": "sklearn",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "logistic.breakout",
+          "family": "Logistic Regression",
+          "group": "Linear",
+          "method": "logistic",
+          "task": "breakout",
+          "inputs": "candle",
+          "policy": "pooled",
+          "use": "Breakout",
+          "dependency": "sklearn",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "markov.return",
+        "family": "Markov switching",
+        "group": "Time series",
+        "method": "markov",
+        "task": "return",
+        "inputs": "returns",
+        "policy": "single",
+        "use": "Return",
+        "dependency": "statsmodels",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "markov.return",
+          "family": "Markov switching",
+          "group": "Time series",
+          "method": "markov",
+          "task": "return",
+          "inputs": "returns",
+          "policy": "single",
+          "use": "Return",
+          "dependency": "statsmodels",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "analogue.quantiles",
+        "family": "Historical Analogue",
+        "group": "Pattern",
+        "method": "analogue",
+        "task": "quantiles",
+        "inputs": "shape",
+        "policy": "single",
+        "use": "Return quantiles",
+        "dependency": "scipy",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "analogue.quantiles",
+          "family": "Historical Analogue",
+          "group": "Pattern",
+          "method": "analogue",
+          "task": "quantiles",
+          "inputs": "shape",
+          "policy": "single",
+          "use": "Return quantiles",
+          "dependency": "scipy",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "analogue.time_event",
+        "family": "Historical Analogue",
+        "group": "Pattern",
+        "method": "analogue",
+        "task": "time_event",
+        "inputs": "shape",
+        "policy": "single",
+        "use": "Time to event",
+        "dependency": "scipy",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "analogue.time_event",
+          "family": "Historical Analogue",
+          "group": "Pattern",
+          "method": "analogue",
+          "task": "time_event",
+          "inputs": "shape",
+          "policy": "single",
+          "use": "Time to event",
+          "dependency": "scipy",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "analogue.barrier",
+        "family": "Historical Analogue",
+        "group": "Pattern",
+        "method": "analogue",
+        "task": "barrier",
+        "inputs": "shape",
+        "policy": "pooled",
+        "use": "Barrier order",
+        "dependency": "scipy",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "analogue.barrier",
+          "family": "Historical Analogue",
+          "group": "Pattern",
+          "method": "analogue",
+          "task": "barrier",
+          "inputs": "shape",
+          "policy": "pooled",
+          "use": "Barrier order",
+          "dependency": "scipy",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "analogue.return",
+        "family": "Historical Analogue",
+        "group": "Pattern",
+        "method": "analogue",
+        "task": "return",
+        "inputs": "market",
+        "policy": "pooled",
+        "use": "Return",
+        "dependency": "scipy",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "analogue.return",
+          "family": "Historical Analogue",
+          "group": "Pattern",
+          "method": "analogue",
+          "task": "return",
+          "inputs": "market",
+          "policy": "pooled",
+          "use": "Return",
+          "dependency": "scipy",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "analogue.excess",
+        "family": "Historical Analogue",
+        "group": "Pattern",
+        "method": "analogue",
+        "task": "excess",
+        "inputs": "market",
+        "policy": "pooled",
+        "use": "Excess return",
+        "dependency": "scipy",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "analogue.excess",
+          "family": "Historical Analogue",
+          "group": "Pattern",
+          "method": "analogue",
+          "task": "excess",
+          "inputs": "market",
+          "policy": "pooled",
+          "use": "Excess return",
+          "dependency": "scipy",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "matrixprofile.return",
+        "family": "Matrix Profile",
+        "group": "Pattern",
+        "method": "matrixprofile",
+        "task": "return",
+        "inputs": "shape",
+        "policy": "single",
+        "use": "Return",
+        "dependency": "stumpy",
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "matrixprofile.return",
+          "family": "Matrix Profile",
+          "group": "Pattern",
+          "method": "matrixprofile",
+          "task": "return",
+          "inputs": "shape",
+          "policy": "single",
+          "use": "Return",
+          "dependency": "stumpy",
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "jev.direction",
+        "family": "Jev",
+        "group": "Market observation",
+        "method": "jev",
+        "task": "direction",
+        "inputs": "ohlcv",
+        "policy": "single",
+        "use": "Direction",
+        "dependency": null,
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "jev.direction",
+          "family": "Jev",
+          "group": "Market observation",
+          "method": "jev",
+          "task": "direction",
+          "inputs": "ohlcv",
+          "policy": "single",
+          "use": "Direction",
+          "dependency": null,
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1"
+      }
+    },
+    {
+      "profile": {
+        "id": "jev.continuation",
+        "family": "Jev",
+        "group": "Market observation",
+        "method": "jev",
+        "task": "continuation",
+        "inputs": "ohlcv",
+        "policy": "single",
+        "use": "Continuation or reversal",
+        "dependency": null,
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "jev.continuation",
+          "family": "Jev",
+          "group": "Market observation",
+          "method": "jev",
+          "task": "continuation",
+          "inputs": "ohlcv",
+          "policy": "single",
+          "use": "Continuation or reversal",
+          "dependency": null,
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1",
+        "marketQuestion": {
+          "version": "jev.market.v1",
+          "modelRevision": "typesafe/jev-1.13",
+          "question": "continuation",
+          "classes": [
+            "CONTINUE",
+            "REVERSE",
+            "NEITHER"
+          ],
+          "trendLookback": 12,
+          "neutralLogReturnBand": 0.005
+        }
+      }
+    },
+    {
+      "profile": {
+        "id": "jev.barrier",
+        "family": "Jev",
+        "group": "Market observation",
+        "method": "jev",
+        "task": "barrier",
+        "inputs": "ohlcv",
+        "policy": "single",
+        "use": "Barrier order",
+        "dependency": null,
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "jev.barrier",
+          "family": "Jev",
+          "group": "Market observation",
+          "method": "jev",
+          "task": "barrier",
+          "inputs": "ohlcv",
+          "policy": "single",
+          "use": "Barrier order",
+          "dependency": null,
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1",
+        "marketQuestion": {
+          "version": "jev.market.v1",
+          "modelRevision": "typesafe/jev-1.13",
+          "question": "barrier",
+          "classes": [
+            "LOWER_FIRST",
+            "UPPER_FIRST",
+            "NEITHER"
+          ],
+          "levels": null,
+          "levelRule": "workbench-volatility-band",
+          "sameBar": "unresolved unless the open establishes first hit"
+        }
+      }
+    },
+    {
+      "profile": {
+        "id": "jev.relative",
+        "family": "Jev",
+        "group": "Market observation",
+        "method": "jev",
+        "task": "relative",
+        "inputs": "ohlcv",
+        "policy": "single",
+        "use": "Benchmark-relative outcome",
+        "dependency": null,
+        "reason": null,
+        "type": "forecast"
+      },
+      "dailySettings": {
+        "profile": {
+          "id": "jev.relative",
+          "family": "Jev",
+          "group": "Market observation",
+          "method": "jev",
+          "task": "relative",
+          "inputs": "ohlcv",
+          "policy": "single",
+          "use": "Benchmark-relative outcome",
+          "dependency": null,
+          "reason": null,
+          "type": "forecast"
+        },
+        "version": "workbench.forecast.v1",
+        "marketQuestion": {
+          "version": "jev.market.v1",
+          "modelRevision": "typesafe/jev-1.13",
+          "question": "relative",
+          "classes": [
+            "UNDERPERFORM",
+            "NEITHER",
+            "OUTPERFORM"
+          ],
+          "benchmark": "SPY",
+          "neutralLogReturnBand": 0.002
+        }
+      }
+    }
+  ]
+}

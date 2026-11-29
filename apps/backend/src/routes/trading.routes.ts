@@ -88,7 +88,7 @@ export function createTradingRouter(deps: Dependencies = {
     }
   });
 
-  router.post(['/paper-orders/executions/close','/paper-orders/executions/forecast-preference'], async (req, res) => {
+  router.post('/paper-orders/executions/close', async (req, res) => {
     try {
       const scope = await requireOwnedProject(req,res,requiredText(req.body?.projectId,'project_id_required'));
       if (!scope) return undefined;
@@ -147,6 +147,22 @@ export function createTradingRouter(deps: Dependencies = {
     }
   });
 
+  router.get('/forecast/backtests', async (req, res) => {
+    try {
+      const projectId = requiredText(req.query.projectId, 'project_id_required');
+      const scope = await requireOwnedProject(req, res, projectId);
+      if (!scope) return undefined;
+      const params = new URLSearchParams({ projectId: scope.projectId,
+        deckId: requiredText(req.query.deckId,'deck_id_required'), cardId: requiredText(req.query.cardId,'card_id_required') });
+      const runId=optionalText(req.query.runId);
+      if(runId)params.set('runId',runId);
+      return res.json(await deps.requestRails(`/trading/forecast/backtests?${params}`, { method: 'GET' }));
+    } catch (error) {
+      return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
+        .json({ error: error instanceof Error ? error.message : 'saved_backtests_read_failed' });
+    }
+  });
+
   router.post('/forecast/workbench-runs', async (req, res) => {
     try {
       const reference = requiredText(req.body?.projectId, 'project_id_required');
@@ -173,35 +189,6 @@ export function createTradingRouter(deps: Dependencies = {
     } catch(error) {
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
         .json({error:error instanceof Error ? error.message : 'workbench_run_read_failed'});
-    }
-  });
-
-  router.get('/trade-count/configuration', async (req, res) => {
-    try {
-      const project = requiredText(req.query.projectId, 'project_id_required');
-      const scope = await requireOwnedProject(req, res, project);
-      if (!scope) return undefined;
-      const query = new URLSearchParams({ projectId: scope.projectId,
-        deckId: requiredText(req.query.deckId, 'deck_id_required'), cardId: requiredText(req.query.cardId, 'card_id_required') });
-      return res.json(await deps.requestRails('/trading/trade-count/configuration?' + query, { method: 'GET' }));
-    } catch (error) {
-      return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
-        .json({error: error instanceof Error ? error.message : 'trade_count_configuration_failed'});
-    }
-  });
-
-  router.post(['/trade-count/configuration', '/trade-count/preview'], async (req, res) => {
-    try {
-      const project = requiredText(req.body?.projectId, 'project_id_required');
-      const scope = await requireOwnedProject(req, res, project);
-      if (!scope) return undefined;
-      return res.json(await deps.requestRails('/trading' + req.path, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...req.body, projectId: scope.projectId }),
-      }));
-    } catch (error) {
-      return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
-        .json({error: error instanceof Error ? error.message : 'trade_count_request_failed'});
     }
   });
 

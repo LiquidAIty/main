@@ -2,6 +2,7 @@
 # Relationship: Implements fixed statistical, supervised, pattern and variance estimators for the market workbench and offline study.
 
 from collections import Counter
+from functools import lru_cache
 import hashlib
 import math
 import numpy as np
@@ -122,51 +123,126 @@ def supervised(c,training,q,h,seed,ablation):
     return float(np.exp(pred) if transformed else pred),{**details,'parameters':model.get_params(),'logTarget':transformed,'fitReused':reused}
 
 
-def statistical(c,q,h,all_data):
-    d=all_data[f'{q["symbol"]}/{q["timeframe"]}'];lp=np.log(contiguous(d,600));r=np.diff(lp)
+def supervised_lead_directions(c, training, q, seed):
+    """Use realized incremental returns at each lead, with features frozen at the origin."""
+    from sklearn.linear_model import ElasticNet, QuantileRegressor, Ridge
+    from sklearn.neural_network import MLPClassifier
+
+    X, x, _ = design(c,training,q,None)
+    increments = np.asarray([row['targets']['returnSteps'] for row in training])
+    h = increments.shape[1]
+    method = c['method']
+    if method in ('ridge','elasticnet'):
+        model = (Ridge(alpha=1,solver='svd') if method=='ridge' else
+                 ElasticNet(alpha=.0001,l1_ratio=.5,max_iter=2000,random_state=seed))
+        parameters = model.get_params()
+        prediction = model.fit(X,increments).predict(x)[0]
+        step_returns = [float(value) for value in prediction]
+        directions = np.sign(prediction).astype(int).tolist()
+    elif method=='quantile':
+        parameters = dict(quantile=.5,alpha=.001,solver='highs-ipm',solver_options={'threads':1})
+        step_returns = [float(QuantileRegressor(**parameters)
+                        .fit(X,target).predict(x)[0]) for target in increments.T]
+        directions = np.sign(step_returns).astype(int).tolist()
+    else:
+        classes = np.sign(increments).astype(int)+1
+        targets = np.eye(3,dtype=int)[classes].reshape(len(X),3*h)
+        model = MLPClassifier(hidden_layer_sizes=(32,16),activation='relu',solver='adam',alpha=.01,
+                              batch_size=64,learning_rate_init=.001,max_iter=100,shuffle=False,random_state=seed)
+        parameters = model.get_params()
+        scores = model.fit(X,targets).predict_proba(x)[0].reshape(h,3)
+        directions = [int(row.argmax())-1 if np.count_nonzero(row==row.max())==1 else 0 for row in scores]
+        step_returns = None
+    return directions,dict(implementation=method,parameters=parameters,trainingRows=len(X),features=X.shape[1],
+                           steps=h,stepLogReturns=step_returns)
+
+
+@lru_cache(maxsize=8)
+def _markov_fit(returns):
+    from statsmodels.tsa.regime_switching.markov_regression import MarkovRegression
+
+    fit=MarkovRegression(100*np.frombuffer(returns),k_regimes=2,trend='c',switching_variance=True).fit(
+        disp=False,maxiter=200,em_iter=10,search_reps=0)
+    if not fit.mle_retvals.get('converged',True):
+        raise ValueError('markov_optimizer_not_converged')
+    params=dict(zip(fit.model.param_names,fit.params,strict=True))
+    means=np.array([params[f'const[{i}]'] for i in range(2)])/100
+    variances=np.array([params[f'sigma2[{i}]'] for i in range(2)])/10000
+    return (np.asarray(fit.filtered_marginal_probabilities)[-1],
+            fit.model.regime_transition_matrix(fit.params)[:,:,0],means,variances)
+
+
+def statistical(c,q,h,all_data,*,history_limit=600,center_levels=True):
+    d=all_data[f'{q["symbol"]}/{q["timeframe"]}'];lp=np.log(contiguous(d,history_limit));r=np.diff(lp)
     if len(r)<100:raise ValueError('requires_100_past_returns')
     m=c['method'];detail={'implementation':'statsmodels','observations':len(lp),'maxIterations':200}
     if m=='ar':
         from statsmodels.tsa.ar_model import AutoReg
-        fit=AutoReg(r,lags=5,trend='c').fit();steps=fit.forecast(h);prediction=float(steps.sum());detail['logPricePath']=(lp[-1]+np.cumsum(steps)).tolist()
+        fit=AutoReg(r,lags=5,trend='c').fit()
+        steps=fit.forecast(h)
+        prediction=float(steps.sum())
+        detail.update(stepLogReturns=steps.tolist(),logPricePath=(lp[-1]+np.cumsum(steps)).tolist())
     elif m=='arima':
         from statsmodels.tsa.arima.model import ARIMA
-        fit=ARIMA(lp,order=(1,1,0),trend='t').fit(method_kwargs={'maxiter':200});steps=fit.forecast(h);prediction=float(steps[-1]-lp[-1]);detail['logPricePath']=steps.tolist()
+        anchor=lp[-1] if center_levels else 0.
+        fit=ARIMA(lp-anchor,order=(1,1,0),trend='t').fit(method_kwargs={'maxiter':200})
+        steps=fit.forecast(h)+anchor
+        prediction=float(steps[-1]-lp[-1])
+        detail.update(logPricePath=steps.tolist(),logLevelCenter=float(anchor) if center_levels else None,
+                      order=[1,1,0],trend='t')
     elif m=='ets':
         from statsmodels.tsa.exponential_smoothing.ets import ETSModel
         fit=ETSModel(lp,error='add',trend='add',damped_trend=True,seasonal=None).fit(maxiter=200,disp=False);steps=fit.forecast(h);prediction=float(steps[-1]-lp[-1]);detail['logPricePath']=steps.tolist()
     elif m in ['locallevel','localtrend']:
         from statsmodels.tsa.statespace.structural import UnobservedComponents
-        fit=UnobservedComponents(lp,level='local level' if m=='locallevel' else 'local linear trend').fit(disp=False,maxiter=200);steps=fit.forecast(h);prediction=float(steps[-1]-lp[-1]);detail['logPricePath']=steps.tolist()
+        # Percentage log units keep the optimizer's variance parameters away from roundoff.
+        anchor=lp[-1] if m=='localtrend' and center_levels else 0.
+        scale=100. if m=='localtrend' else 1.
+        fit=UnobservedComponents((lp-anchor)*scale,level='local level' if m=='locallevel' else 'local linear trend').fit(disp=False,maxiter=200)
+        steps=fit.forecast(h)/scale+anchor
+        prediction=float(steps[-1]-lp[-1])
+        detail['logPricePath']=steps.tolist()
+        if m=='localtrend':
+            detail['logLevelCenter']=float(anchor) if center_levels else None
+            detail['levelModel']='local linear trend'
+            detail['logFitScale']=scale
     elif m=='markov':
-        from statsmodels.tsa.regime_switching.markov_regression import MarkovRegression
         if len(r)<200:raise ValueError('requires_200_returns_for_regimes')
-        fit=MarkovRegression(100*r,k_regimes=2,trend='c',switching_variance=True).fit(disp=False,maxiter=200,em_iter=10,search_reps=0)
-        params=dict(zip(fit.model.param_names,fit.params));P=fit.model.regime_transition_matrix(fit.params)[:,:,0]
-        state=np.asarray(fit.filtered_marginal_probabilities)[-1];means=np.array([params[f'const[{i}]'] for i in range(2)])
+        state,P,means,variances=_markov_fit(np.asarray(r,dtype=np.float64).tobytes())
         detail['filteredEndpoint'] = state.tolist()
-        variances=np.array([params[f'sigma2[{i}]'] for i in range(2)]);steps=[]
+        steps=[];second_moments=[];regimes=[]
         for _ in range(h):
-            state=P@state;mu=float(state@means)
-            steps.append(float(state@(variances+means**2))/10000 if c['task']=='variance' else mu/100)
-        prediction=float(np.mean(steps) if c['task']=='variance' else np.sum(steps));detail.update(filteredStateOnly=True,transition=P.tolist(),stepForecasts=steps)
-        if c['task']=='variance':detail.update(stepVariance=steps,quantity='conditional raw second moment, aligned with squared-return proxy')
+            state=P@state
+            regimes.append(state.tolist())
+            steps.append(float(state@means))
+            second_moments.append(float(state@(variances+means**2)))
+        detail.update(
+            filteredStateOnly=True,transition=P.tolist(),stepForecasts=steps,regimeProbabilityPath=regimes,
+            regimeMeanLogReturn=means.tolist(),regimeReturnVariance=variances.tolist())
+        if c['task']=='variance':
+            detail.update(stepVariance=second_moments,quantity='conditional raw second moment, aligned with squared-return proxy')
+            prediction=float(np.mean(second_moments))
+        else:
+            detail['logPricePath']=(lp[-1]+np.cumsum(steps)).tolist()
+            prediction=float(np.sum(steps))
+        return prediction,{**detail,'method':m,'converged':True}
     else:raise NotImplementedError(m)
     convergence=getattr(fit,'mle_retvals',{}).get('converged',True)
     if not convergence:raise ValueError(f'{m}_optimizer_not_converged')
     return prediction,{**detail,'method':m,'converged':bool(convergence)}
 
 
-def volatility(c,q,h,all_data,seed):
+def volatility(c,q,h,all_data,seed,*,ewma_decay=.94):
     d=all_data[f'{q["symbol"]}/{q["timeframe"]}'];r=np.diff(np.log(contiguous(d)));m=c['method']
     if len(r)<200:raise ValueError('requires_200_completed_returns')
     details={'observations':len(r),'units':'decimal_log_return_squared_per_observed_step','gapPolicy':'overnight return included in next bar close-to-close increment'}
     if m=='historical':steps=np.repeat(np.mean(r[-64:]**2),h)
     elif m=='ewma':
         # Exact zero-mean EWMA recursion, a declared analytical baseline.
+        if not 0 < ewma_decay < 1:raise ValueError('EWMA decay must be between zero and one.')
         v=np.mean(r[:20]**2)
-        for value in r[20:]:v=.94*v+.06*value**2
-        steps=np.repeat(v,h);details['lambda']=.94
+        for value in r[20:]:v=ewma_decay*v+(1-ewma_decay)*value**2
+        steps=np.repeat(v,h);details['lambda']=ewma_decay
     elif m in ['garch','gjr','egarch']:
         from arch import arch_model
         fit=arch_model(100*r,mean='Zero',vol='EGARCH' if m=='egarch' else 'GARCH',p=1,o=int(m!='garch'),q=1,dist='normal',rescale=False).fit(disp='off',options={'maxiter':200})
@@ -208,7 +284,7 @@ def har_realized_variance(realized, horizon):
     return np.asarray(values[-horizon:]) / 10000
 
 
-def analogue(c,training,q,h):
+def analogue(c,training,q,h,*,lead_directions=False):
     pattern_start=q['shapeStart'] if c['inputs']=='shape' else q['patternStart']
     donors=[r for r in training if r['labelEnd']<pattern_start]
     if len(donors)<20:raise ValueError('insufficient_nonoverlapping_past_analogues')
@@ -227,19 +303,43 @@ def analogue(c,training,q,h):
         if len(chosen)==20:break
     if len(chosen)<5:raise ValueError('fewer_than_5_distinct_past_analogues')
     yy=np.array([yvalue(r,c['task']) for r in chosen]);task=c['task']
-    if task in CLASSES:prediction=((np.bincount(yy.astype(int),minlength=CLASSES[task])+.5)/(len(yy)+.5*CLASSES[task])).tolist()
+    if lead_directions:
+        directions=np.sign([r['targets']['returnSteps'] for r in chosen]).astype(int)
+        prediction=[]
+        for column in directions.T:
+            counts=np.bincount(column+1,minlength=3)
+            winners=np.flatnonzero(counts==counts.max())
+            prediction.append(int(winners[0])-1 if len(winners)==1 else 0)
+    elif task in CLASSES:prediction=((np.bincount(yy.astype(int),minlength=CLASSES[task])+.5)/(len(yy)+.5*CLASSES[task])).tolist()
     elif task=='quantiles':prediction=np.quantile(yy,[.1,.5,.9]).tolist()
     elif task=='time_event':prediction=[float(np.mean(yy>i)) for i in range(1,h+1)]
     else:prediction=float(np.mean(yy))
     return prediction,dict(implementation='stumpy MASS' if c['method']=='matrixprofile' else 'scipy cdist past-only kNN',donors=[{'symbol':r['symbol'],'origin':r['cutoff'],'labelEnd':r['labelEnd']} for r in chosen],queryPatternStart=pattern_start)
 
 
-def hmm_direction(q,h,all_data,seed):
+def hmm_direction(q,h,all_data,seed,*,lead_directions=False):
     from hmmlearn.hmm import GaussianHMM
     d=all_data[f'{q["symbol"]}/{q["timeframe"]}'];r=np.diff(np.log(contiguous(d)))
     if len(r)<200:raise ValueError('requires_200_returns_for_HMM')
     model=GaussianHMM(n_components=2,covariance_type='diag',n_iter=100,random_state=seed).fit((100*r)[:,None])
     _,posterior=model.score_samples((100*r)[:,None]);state=posterior[-1]
+    if lead_directions:
+        from scipy.special import ndtr
+
+        endpoint=state.tolist()
+        up=ndtr(model.means_[:,0]/np.sqrt(model.covars_[:,0,0]))
+        directions=[];regimes=[];step_returns=[];probabilities=[]
+        means=model.means_[:,0]/100
+        for _ in range(h):
+            state=state@model.transmat_
+            regimes.append(state.tolist())
+            step_returns.append(float(state@means))
+            probabilities.append(float(state@up))
+            directions.append(int(np.sign(step_returns[-1])))
+        return directions,dict(implementation='Gaussian HMM lead marginals',states=2,filteredEndpoint=endpoint,
+                               regimeProbabilityPath=regimes,regimeMeanLogReturn=means.tolist(),
+                               stepLogReturns=step_returns,upProbabilities=probabilities,
+                               regimeReturnVariance=(model.covars_[:,0,0]/10000).tolist())
     rng=np.random.default_rng(seed);returns=[]
     for _ in range(2000):
         s=rng.choice(2,p=state);total=0.
@@ -256,7 +356,7 @@ def one_tick_direction(start, end):
     return 0 if abs(move)<=tick or math.isclose(abs(move),tick,abs_tol=1e-12) else (1 if move>0 else -1)
 
 
-def pattern_current(rows, timeframe, h):
+def pattern_current(rows, timeframe, h, *, lead_directions=False):
     from sklearn.naive_bayes import GaussianNB
     from app.python_models.trading_forecast import _bar_windows, _timestamp
     rows = rows[-1000:]
@@ -280,8 +380,12 @@ def pattern_current(rows, timeframe, h):
         vector = shape(closes[end-19:end+1])
         if vector is not None:
             x.append(vector)
-            y.append(one_tick_direction(closes[end],closes[end+h]))
+            y.append([int(b>a)-int(b<a) for a,b in zip(closes[end:end+h],closes[end+1:end+h+1],strict=True)]
+                     if lead_directions else one_tick_direction(closes[end],closes[end+h]))
     if query is None or not contiguous(len(rows)-20, len(rows)) or len(x) < 5:
         raise ValueError('Discontinuous query or fewer than five eligible labels.')
+    if lead_directions:
+        votes=[int(GaussianNB(var_smoothing=1e-9).fit(x,labels).predict([query])[0]) for labels in np.asarray(y).T]
+        return votes,{'trainingCases':len(y),'steps':h}
     estimator = GaussianNB(var_smoothing=1e-9).fit(x, y)
     return int(estimator.predict([query])[0]), {'trainingCases': len(y), 'classCases': dict(Counter(y))}

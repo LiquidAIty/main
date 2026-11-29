@@ -1,0 +1,26 @@
+{
+  "forecastOrigins": [
+    "2025-04-07",
+    "2025-04-11"
+  ],
+  "symbols": [
+    "SPY",
+    "GLD",
+    "USO"
+  ],
+  "horizon": 10,
+  "roster": [
+    "ar.return",
+    "egarch.variance",
+    "ewma.variance",
+    "garch.variance",
+    "gjr.variance",
+    "har_rv.variance",
+    "kronos-mini.ohlc",
+    "markov.variance",
+    "mlp.direction"
+  ],
+  "bootstrap": "Any resolved answers from the last five historical forecast issuances.",
+  "scoringVersion": "trade-confidence.answer-correctness.v1",
+  "selection": "Locked before fresh inference. Distinct from archived January-March scoring and May pilot."
+}

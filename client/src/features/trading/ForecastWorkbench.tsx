@@ -13,9 +13,11 @@ import { TradingBotPanel, botRunParameters, botTemplate, defaultBotDisplay, type
 import { inspectForecastCandle } from './ForecastMiniVisual';
 import type { ChartContext, MarketEvidence } from './ChartIndicators';
 import type { ForecastBandPoint } from './ForecastBands';
+import { CountEvidence, type CountGroup, type CountReview } from './CountEvidence';
+import { CountSettings, countRunSettings, defaultCountSettings } from './CountSettings';
 
 type Model = {id:string; family:string; group:string; use:string; task:string; inputs?:string; policy?:string;
-  unavailableReason?:string; archiveOnly?:boolean};
+  unavailableReason?:string; archiveOnly?:boolean; countRole?:'candle'|'single_candle'|'other'};
 export type ComponentResult = {component:string; family:string; use:string; task:string; phase:string; status:string; reason?:string;
   cutoff:string; origin:ForecastBar; targets:string[]; actual:ForecastBar[]; history:ForecastBar[]; seconds:number;
   native?:{label:string; value:unknown; detail:Record<string,unknown>; candles?:Forecast; lines:{timestamp:string;value:number}[][]; bands:ForecastBandPoint[][]; levels:number[]};
@@ -25,17 +27,19 @@ export type ComponentResult = {component:string; family:string; use:string; task
   questionOutcome?:{label:string|null;firstHitBar?:number|null}};
 export type QualifiedForwardChart = { symbol: string; timeframe: string; history: ForecastBar[]; origin: ForecastBar;
   targets: string[]; cutoff: string; overlays: ComponentResult[]; meanPathCount: number;
-  count?: number | null; supporting?: number; opposing?: number; neutral?: number };
+  count?: number | null; supporting?: number; opposing?: number; neutral?: number;
+  countEvidence?: CountGroup; countReview?: CountReview };
 type JevInputs = {benchmark:string; lower:string; upper:string};
 type Setup = {symbol:string; timeframe:string; horizon:number; models:string[]; visible:string[]; bot?:string; second?:string;
   colors?:Record<string,string>; chartShare?:number; display?:ForecastDisplay; botSettings?:Record<string,string>;
   botDisplay?:BotDisplay; modelReplays?:boolean; botStrategy?:BotStrategy;
   qualifyForecasts?: boolean; qualificationWindows?:number; jevInputs?:JevInputs;
-  priceLevels?:'custom'|'evidence'|'both'; showTape?:boolean};
-type Props = {projectId:string;deckId:string;cardId:string;setupCardId?:string;backtestEnabled?:boolean;symbol:string;timeframe:string;marketControls?:React.ReactNode;marketPending?:boolean;
+  priceLevels?:'custom'|'evidence'|'both'; showTape?:boolean;countSettings?:typeof defaultCountSettings};
+type Props = {projectId:string;deckId:string;cardId:string;setupCardId?:string;backtestEnabled?:boolean;countEnabled?:boolean;symbol:string;timeframe:string;marketControls?:React.ReactNode;marketPending?:boolean;
   restoreMarket?:(symbol:string,frame:string)=>void; qualifiedForward?: QualifiedForwardChart; clearQualifiedForward?:()=>void};
 type State = {status:'queued'|'running'|'complete'|'unavailable'|'error'; result?:ComponentResult; message?:string};
 type SavedRun = {workbenchRunId:string;status:string;unresolvedSlots?:string[];
+  forecastFits?:{component:string;configurationId:string;status:string;use:string;fitFactor:number;resolved:number;reason?:string}[];
   forecastQualifications?:{component:string;use?:string;configurationId?:string;status:string;coverage:number;
     score?:number;criterion?:{threshold:number};metric?:string;reason?:string;
     measurement?:{prediction:unknown;actual:unknown;predictedPrice?:number;actualPrice?:number;agreeingBars?:number}}[]};
@@ -97,7 +101,7 @@ function readSetups(key:string):Record<string,Setup> {
   } catch {return {};}
 }
 
-export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=cardId,backtestEnabled=true,symbol,timeframe,marketControls,marketPending,restoreMarket,
+export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=cardId,backtestEnabled=true,countEnabled=backtestEnabled,symbol,timeframe,marketControls,marketPending,restoreMarket,
   qualifiedForward,clearQualifiedForward}:Props) {
   const scope=new URLSearchParams({projectId,deckId,cardId}).toString();
   const key='trading.forecast.setups.'+new URLSearchParams({projectId,deckId,cardId:setupCardId});
@@ -106,12 +110,14 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const [focused,setFocused]=useState<string|null>(null), [colors,setColors]=useState<Record<string,string>>({});
   const [display,setDisplay]=useState<ForecastDisplay>({});
   const [qualifyForecasts,setQualifyForecasts]=useState(false);
+  const [countSettings,setCountSettings]=useState(defaultCountSettings);
   const [jevInputs,setJevInputs]=useState<JevInputs>(defaultJevInputs);
   const [priceLevels,setPriceLevels]=useState<NonNullable<Setup['priceLevels']>>('custom');
   const [showTape,setShowTape]=useState(false);
   const [marketEvidence,setMarketEvidence]=useState<MarketEvidence|null>(null);
   const [chartExpanded,setChartExpanded]=useState(false);
   const [inspectionTime,setInspectionTime]=useState<number|null>(null);
+  const [selectedCountCandle,setSelectedCountCandle]=useState<{cutoff:string|null;time:number}>();
   const [chartShare,setChartShare]=useState(defaultChartShare);
   const split=useRef<HTMLDivElement>(null), searchBox=useRef<HTMLInputElement>(null), modelList=useRef<HTMLDivElement>(null);
   const [setupsOpen,setSetupsOpen]=useState(false),[search,setSearch]=useState('');
@@ -131,7 +137,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const [runReceipt,setRunReceipt]=useState<SavedRun|null>(null);
   const [runRetention,setRunRetention]=useState('');
-  const [catalogCount,setCatalogCount]=useState<{count:number|null;participating:number;supporting:number;opposing:number;neutral:number}>();
+  const [catalogCount,setCatalogCount]=useState<CountGroup>();
   const [observed,setObserved]=useState<ForecastBar[]>(empty),[context,setContext]=useState<ChartContext|null>(null);
   const [historyPending,setHistoryPending]=useState(false),[profilePending,setProfilePending]=useState(false);
   const epoch=useRef(0),pending=useRef<AbortController|null>(null),restoring=useRef(false),priorFrame=useRef(timeframe);
@@ -143,7 +149,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     .filter((r):r is ComponentResult=>r?.status==='complete'),[list,results,view]);
   const simulation=simulations[view]?.data;
   const botChart=useMemo(()=>{
-    const paired=simulation?.countSized??simulation?.conditioned;
+    const paired=simulation?.conditioned;
     return compareBot&&simulation&&paired?{...simulation,baseline:paired}:simulation;
   },
     [simulation,compareBot]);
@@ -242,11 +248,17 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     return ()=>ac.abort();
   },[end,scope,symbol,timeframe,view,priceLevels,showTape]);
   const captureSetup=():Setup=>({symbol,timeframe,horizon:Number(horizon),models:selected,visible,colors,chartShare,display,
-    bot,second,botSettings,botDisplay,modelReplays,botStrategy,priceLevels,showTape,
+    bot,second,botSettings,botDisplay,modelReplays,botStrategy,priceLevels,showTape,countSettings,
     qualifyForecasts:qualifyForecasts&&runModelBacktest&&!runBot,jevInputs,
     ...(qualifiesJev?{qualificationWindows:jevQualificationOffsets.length}:{})});
   const qualifyCatalog=async()=>{
-    if(pending.current||!backtestEnabled||!validH)return;
+    if(pending.current||!countEnabled||!symbol||!validH)return;
+    let settings;
+    try {settings=countRunSettings(countSettings);}
+    catch(error){setError(error instanceof Error?error.message:String(error));return;}
+    const modelIds=countSettings.selectedModelsOnly
+      ? models.filter(model=>model.countRole==='candle'&&selected.includes(model.id)).map(model=>model.id):undefined;
+    if(modelIds&&!modelIds.length){setError('Select a Count model in Forecast Models.');return;}
     const revision=++epoch.current, ac=new AbortController();
     const current=()=>epoch.current===revision&&!ac.signal.aborted;
     pending.current=ac;setBusy(true);setError('');setRunReceipt(null);setRunRetention('');setResults({});
@@ -262,7 +274,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       setObserved(market.history);
       const args={projectId,deckId,cardId,symbol,timeframe,end:cutoff,horizon:Number(horizon)};
       const plan=await post('/api/trading/forecast/workbench-runs',{...args,current:[],historical:[],
-        qualificationPlan:{opportunity:`${symbol} ${timeframe} forecast qualification ${cutoff}`,side:'long'}});
+        qualificationPlan:{opportunity:`${symbol} ${timeframe} initial forecast fit ${cutoff}`,side:'long',...settings,modelIds}});
       if(!current())return;
       const fixtures:string[]=plan.applicableSlots;
       const scheduled=fixtures.length;
@@ -284,20 +296,21 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       const saved:SavedRun=await request('/api/trading/forecast/workbench-runs/'+encodeURIComponent(plan.workbenchRunId)+'?'+scope+'&summary=true',{signal:ac.signal});
       if(!current())return;
       setRunReceipt(saved);
-      const passing=[...new Map((saved.forecastQualifications||[]).filter(row=>row.status==='PASS'&&row.configurationId)
+      const population=[...new Map((saved.forecastFits||[]).filter(row=>row.status!=='INCOMPATIBLE'&&row.configurationId)
         .map(row=>[row.configurationId,row.component])).entries()];
-      const ids=passing.map(([,component])=>component);
+      const ids=population.map(([,component])=>component);
       setSelected(ids);setVisible(ids);
       const forward=async()=>{
-        while(passing.length&&current()){
-          const [forwardConfigurationId,component]=passing.shift()!;
+        while(population.length&&current()){
+          const [forwardConfigurationId,component]=population.shift()!;
           try{
-            const result:ComponentResult & {forecastEvidence?:Array<NonNullable<typeof catalogCount>>}=await post('/api/trading/forecast',{...args,component,forwardConfigurationId,
+            const result:ComponentResult & {forecastEvidence?:CountGroup[];openingSize?:CountGroup['openingSize']}=await post('/api/trading/forecast',{...args,component,forwardConfigurationId,
               workbenchRunId:plan.workbenchRunId});
             if(current()){
               setResults(old=>({...old,[slot(component,0)]:{status:'complete',result}}));
               const evidence=result.forecastEvidence?.[0];
-              if(evidence)setCatalogCount(prior=>!prior||evidence.participating>=prior.participating?evidence:prior);
+              if(evidence)setCatalogCount(prior=>!prior||evidence.participating>=prior.participating?
+                {...evidence,openingSize:result.openingSize}:prior);
             }
           }catch(error){
             if(current())setResults(old=>({...old,[slot(component,0)]:{status:'unavailable',message:String(error)}}));
@@ -305,7 +318,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         }
       };
       await Promise.all([forward(),forward()]);
-      if(current())setRunRetention(`Input cutoff ${plan.inputCutoff}. Actuals through ${plan.actualThrough}. ${ids.length} passing configurations.`);
+      if(current())setRunRetention(`Input cutoff ${plan.inputCutoff}. Actuals through ${plan.actualThrough}. ${ids.length} fixed-population configurations.`);
     }catch(error){if(current())setError(String(error));}
     finally{if(current()){pending.current=null;setBusy(false);}}
   };
@@ -407,6 +420,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     setColors(setupColors(setup.colors));setChartShare(Number.isFinite(setup.chartShare)?clampShare(setup.chartShare!):defaultChartShare);
     setDisplay(setup.display||{});
     setQualifyForecasts(setup.qualifyForecasts===true);
+    setCountSettings(setup.countSettings||defaultCountSettings);
     setJevInputs(setup.jevInputs||defaultJevInputs);
     setPriceLevels(setup.priceLevels||'custom');
     setShowTape(setup.showTape===true);
@@ -445,6 +459,9 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const evidenceSummary=runRetention ? <p role="status">{runRetention}</p>
     : runReceipt && runReceipt.status!=='completed' ? <p role="status">Saved run is {runReceipt.status}.</p> : null;
   const tradeChart=qualifiedForward?.symbol===symbol && qualifiedForward.timeframe===timeframe ? qualifiedForward : undefined;
+  const countGroup=tradeChart ? tradeChart.countEvidence : view === 0 && catalogCount?.timeframe === timeframe &&
+    (!viewCutoff || Date.parse(catalogCount.cutoff??'') === Date.parse(viewCutoff)) ? catalogCount : undefined;
+  const chooseCountCandle=(time:number)=>setSelectedCountCandle({cutoff:countGroup?.cutoff??null,time});
   return <div className={'kronos-panel'+(chartExpanded?' wb-chart-expanded':'')}>
     <div className="forecast-topbar" role="group" aria-label="Forecast workbench controls">
       {marketControls||<span>{symbol} · {timeframe}</span>}
@@ -452,8 +469,6 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         onChange={e=>{clearRun();setHorizon(e.target.value);}} /></label>
       <div className="wb-run-controls" role="group" aria-label="Run operations">
         {backtestEnabled&&<>
-        <button type="button" disabled={busy||marketPending||!validH||!defaults[timeframe]}
-          onClick={()=>void qualifyCatalog()}>Qualify catalog</button>
         <label><input type="checkbox" checked={includeForecast} disabled={busy}
           onChange={event=>setIncludeForecast(event.target.checked)}/>Forecast</label>
         <label><input type="checkbox" checked={includeBacktest} disabled={busy}
@@ -479,7 +494,9 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       colors={tradeChart?{...Object.fromEntries(tradeChart.overlays.filter(row=>row.task==='variance')
         .map(row=>[row.component,'#9a76df'])),'qualified-forecast-mean':'#efae61'}:colors}
       shownModels={tradeChart?new Set(tradeChart.overlays.map(row=>row.component)):shownModels} display={display} onInspectTime={setInspectionTime}
-      runKey={tradeChart?.cutoff??[view,viewCutoff||'observed'].join('/')} targets={tradeChart?.targets??targets}
+      countCandles={countGroup?.candles} onSelectForecastTime={chooseCountCandle}
+      runKey={tradeChart?.cutoff??[view,viewCutoff||countGroup?.cutoff||'observed'].join('/')}
+      targets={tradeChart?.targets??countGroup?.candles?.map(candle=>candle.target)??targets}
       origin={tradeChart?.origin??(current?.origin||simulation?.origin||(view===0?observed.at(-1):undefined))}
       context={displayedContext}
       originLabel={tradeChart?'Forward forecast':view===0?'Now':'Replay cutoff'} simulation={tradeChart?undefined:botChart} botDisplay={botDisplay}
@@ -499,6 +516,8 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       }}><span /></div>}
     <div className="wb-results">
       {evidenceSummary}
+      <CountEvidence group={countGroup} review={tradeChart?.countReview} onSelect={chooseCountCandle}
+        selected={selectedCountCandle && selectedCountCandle.cutoff===countGroup?.cutoff ? selectedCountCandle.time : inspectionTime}/>
       <div className="wb-panel-handle">
         <div className="wb-panel-tabs" role="tablist" aria-label="Workbench panels">
           <button id="wb-model-tab" type="button" role="tab" aria-selected={panel==='models'} aria-controls="forecast-model-results"
@@ -580,10 +599,14 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         </>}
       </details>
       {backtestEnabled && <details>
-        <summary>Forecast qualification</summary>
+        <summary>Initial forecast fit</summary>
         {backtestEnabled&&<label><input type="checkbox" checked={qualifyForecasts} disabled={busy||!!bot}
           onChange={event=>{clearBacktest();setQualifyForecasts(event.target.checked);}}/> Include legacy research scoring</label>}
         {qualifiesJev&&<p>{jevQualificationOffsets.length} historical windows per selected Jev use.</p>}
+        {runReceipt?.forecastFits?.map(row=><p key={row.configurationId}>
+          {row.component} · {row.resolved?row.fitFactor.toLocaleString(undefined,{style:'percent',maximumFractionDigits:1}):'Fit unobserved'}
+          {' · '}{row.resolved} resolved{row.reason&&' · '+row.reason}
+        </p>)}
         {backtestEnabled&&runReceipt?.forecastQualifications?.map(q=><details key={q.component+'/'+(q.use??'')}>
           <summary>{q.component} · {q.use??q.metric} · {q.status}</summary>
           {q.score!=null&&<p>{q.metric} {q.score.toFixed(3)}{q.criterion&&' · tolerance '+q.criterion.threshold}</p>}
@@ -599,7 +622,12 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
           <strong style={{color:layerColor(item.id,colors)}}>{item.name}</strong> {item.value}
         </span>)}
       </div>}
-      {paletteModels.map(m=>{
+      {([
+        ['Count Models', paletteModels.filter(model=>model.countRole==='candle'||model.countRole==='single_candle')],
+        ['Other Forecast Models', paletteModels.filter(model=>!model.countRole||model.countRole==='other')],
+      ] as const).map(([name, grouped])=>grouped.length>0&&<details key={name} open>
+      <summary>{name} · {grouped.length}</summary>
+      {grouped.map(m=>{
         const offsets=historicalOffsets(m.id), state=results[slot(m.id,0)],past=offsets.map(i=>results[slot(m.id,i)]);
         const done=past.filter(s=>s?.status==='complete').length,failed=past.filter(s=>s?.status==='error'||s?.status==='unavailable');
         const inspected=results[slot(m.id,view)], r=inspected?.result;
@@ -629,8 +657,9 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
             <dt>Output</dt><dd>{m.use}</dd><dt>Horizon</dt><dd>{horizon} bars · shared run setting</dd>
             {m.inputs&&<><dt>Inputs</dt><dd>{m.inputs}</dd></>}
             {m.policy&&<><dt>Profile</dt><dd>{m.policy} · fixed</dd></>}
+            {m.countRole==='single_candle'&&<><dt>Count alignment</dt><dd>Requires a forecast issued for one candle.</dd></>}
             {m.unavailableReason&&<><dt>Availability</dt><dd>{m.unavailableReason}</dd></>}
-            {m.archiveOnly&&<><dt>Use</dt><dd>Archived research configuration</dd></>}
+            {m.archiveOnly&&<><dt>Use</dt><dd>Alternative checkpoint for independent forecasting</dd></>}
           </dl></>}>
             {view!==0&&state?.result?.native&&<p>Current forecast · {state.result.native.label}</p>}
             <div>{r?.native?.label || inspected?.message || m.unavailableReason || 'Awaiting forecast.'}
@@ -651,6 +680,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
             </div>
         </ForecastModelRow>;
       })}
+      </details>)}
       {!paletteModels.length&&models.length>0&&<p>No matching models.</p>}
       </div>
       {backtestEnabled&&<div id="trading-bot-results" className="wb-panel-content" role="tabpanel" aria-labelledby="wb-bot-tab"
@@ -673,6 +703,11 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         <p>US equities · saved in this browser</p>{Object.entries(saved).map(([n,s])=><button key={n} onClick={()=>{setName(n);apply(s);}}>{n} · {s.symbol} · {s.timeframe}</button>)}
           <label>Setup name<input value={name} onChange={e=>setName(e.target.value)}/></label>
           <button disabled={!name.trim()||!validH} onClick={save}>Save setup</button>
+          {countEnabled&&<>
+            <CountSettings value={countSettings} onChange={setCountSettings} disabled={busy} initiallyOpen/>
+            <button type="button" disabled={busy||marketPending||!symbol||!validH||!defaults[timeframe]}
+              onClick={()=>{setSetupsOpen(false);void qualifyCatalog();}}>Initialize Count fit</button>
+          </>}
     </aside>}
   </div>;
 }

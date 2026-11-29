@@ -365,14 +365,14 @@ def read_paper_closures(*, project_id, deck_id, card_id, closed_trade_id):
 
 def read_evidence(*, project_id, deck_id, card_id, proposal_id=None, decision_id=None,
                   assessment_id=None, job_id=None, forecast_id=None, candidate_id=None, underlying=None,
-                  asset_class=None, limit=50, offset=0, forecast_view='full', workbench_run_id=None, trade_count_request=None,
+                  asset_class=None, limit=50, offset=0, forecast_view='full', workbench_run_id=None,
                   quote_snapshot=None, include_option_chart=False, closed_trade_id=None, event_market=None,
                   candidate_book_id=None, latest_candidate_book=False,
                   exact_only=False):
     book = bool(candidate_id or underlying)
     if (sum(map(bool, (proposal_id, decision_id, assessment_id, job_id, forecast_id, workbench_run_id, closed_trade_id,
                      candidate_book_id, latest_candidate_book, book)))
-            + (trade_count_request is not None) + (quote_snapshot is not None)
+            + (quote_snapshot is not None)
             + (event_market is not None) != 1):
         raise TradingBoundaryError("trading_evidence_choose_one_source")
     if asset_class not in {None, "equity", "option", "future", "forex", "crypto", "prediction_market"}:
@@ -396,20 +396,6 @@ def read_evidence(*, project_id, deck_id, card_id, proposal_id=None, decision_id
             from app.python_models.trading_option_quotes import read_option_review
             return {'optionQuoteReview': read_option_review(
                 project_id, deck_id, card_id, quote_snapshot, include_chart=include_option_chart)}
-        if trade_count_request is not None:
-            from app.python_models.trade_count import TradeTerms
-            from app.python_models.trade_count_store import calculate_series, read_configuration
-            if authority['runtime_profile'] != 'quant-analyst':
-                raise TradingBoundaryError('Saved Quant is required for proposed-trade analysis.')
-            try:
-                trade = TradeTerms.model_validate(trade_count_request['trade'])
-                configuration = read_configuration(cursor, project_id, deck_id, card_id,
-                                                   trade_count_request.get('configurationVersion'))
-                result, _ = calculate_series(cursor, project_id, deck_id, card_id, trade, configuration,
-                                             trade_count_request['cutoff'])
-                return {'tradeCount': result}
-            except (KeyError, ValueError) as error:
-                raise TradingBoundaryError(str(error)) from error
         if workbench_run_id:
             from app.python_models.trading_workbench_runs import read_run
             run=read_run(cursor,project_id,deck_id,workbench_run_id)

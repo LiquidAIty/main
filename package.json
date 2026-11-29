@@ -3,6 +3,8 @@
   "version": "1.0.0",
   "license": "MIT",
   "scripts": {
+    "benchmark:gold": "apps\\python-models\\.venv\\Scripts\\python.exe -B scripts/benchmark-gold-forecasts.py",
+    "benchmark:forecast": "apps\\python-models\\.venv\\Scripts\\python.exe -B scripts/benchmark-gold-forecasts.py",
     "build": "npm run build --workspaces --if-present",
     "dev:stop": "kill-port 4000 5173 8003 8001 8765 4040 4174 9120",
     "dev:fresh": "npm run dev:stop && powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-dev-services.ps1",

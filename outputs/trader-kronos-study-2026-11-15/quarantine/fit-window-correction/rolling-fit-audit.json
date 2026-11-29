@@ -1,0 +1,3539 @@
+{
+  "results": {
+    "spy-saved-corrected-votes.jsonl": {
+      "counts": {
+        "audited": 1373,
+        "changed_fit": 1195,
+        "wide_recorded_hits": 30,
+        "wide_recorded_adverse_hits": 0,
+        "wide_corrected_hits": 31,
+        "wide_corrected_adverse_hits": 1,
+        "reduced_recorded_hits": 31,
+        "reduced_recorded_adverse_hits": 2,
+        "reduced_corrected_hits": 32,
+        "reduced_corrected_adverse_hits": 3,
+        "adverse_outcomes": 25
+      },
+      "oldFitMismatches": [],
+      "byModel": {
+        "kronos-mini.ohlc": {
+          "nextScored": 55,
+          "nextCorrect": 34,
+          "incorrectBullish": 8,
+          "originalMissWeight": 2.489734936953292,
+          "correctedMissWeight": 2.739854428288732
+        },
+        "bolt.sequence": {
+          "nextScored": 55,
+          "nextCorrect": 29,
+          "incorrectBullish": 9,
+          "originalMissWeight": 5.734430718745559,
+          "correctedMissWeight": 4.940160285557611
+        },
+        "chronos2.sequence": {
+          "nextScored": 55,
+          "nextCorrect": 29,
+          "incorrectBullish": 24,
+          "originalMissWeight": 13.511274258236547,
+          "correctedMissWeight": 11.657542038344557
+        },
+        "timesfm.sequence": {
+          "nextScored": 55,
+          "nextCorrect": 32,
+          "incorrectBullish": 19,
+          "originalMissWeight": 10.689943120022864,
+          "correctedMissWeight": 10.824230843900395
+        },
+        "patchtst.return": {
+          "nextScored": 55,
+          "nextCorrect": 26,
+          "incorrectBullish": 12,
+          "originalMissWeight": 6.306341311132907,
+          "correctedMissWeight": 6.304137247488939
+        },
+        "nbeats.return": {
+          "nextScored": 55,
+          "nextCorrect": 32,
+          "incorrectBullish": 17,
+          "originalMissWeight": 7.406095542733209,
+          "correctedMissWeight": 7.5400867163259
+        },
+        "nhits.return": {
+          "nextScored": 55,
+          "nextCorrect": 28,
+          "incorrectBullish": 20,
+          "originalMissWeight": 11.269005851358948,
+          "correctedMissWeight": 10.094689731983202
+        },
+        "dlinear.return": {
+          "nextScored": 55,
+          "nextCorrect": 27,
+          "incorrectBullish": 15,
+          "originalMissWeight": 7.319751951199839,
+          "correctedMissWeight": 7.880266075388027
+        },
+        "nlinear.return": {
+          "nextScored": 55,
+          "nextCorrect": 24,
+          "incorrectBullish": 11,
+          "originalMissWeight": 4.50055870491089,
+          "correctedMissWeight": 5.123218245169465
+        },
+        "tcn.quantiles": {
+          "nextScored": 55,
+          "nextCorrect": 34,
+          "incorrectBullish": 18,
+          "originalMissWeight": 8.417482724420541,
+          "correctedMissWeight": 9.716714180128815
+        },
+        "mlp.direction": {
+          "nextScored": 55,
+          "nextCorrect": 35,
+          "incorrectBullish": 18,
+          "originalMissWeight": 9.988025004744824,
+          "correctedMissWeight": 9.526537716152193
+        },
+        "ridge.return": {
+          "nextScored": 55,
+          "nextCorrect": 29,
+          "incorrectBullish": 24,
+          "originalMissWeight": 10.845042554524174,
+          "correctedMissWeight": 10.182049788658757
+        },
+        "elasticnet.return": {
+          "nextScored": 55,
+          "nextCorrect": 30,
+          "incorrectBullish": 25,
+          "originalMissWeight": 12.59134273285595,
+          "correctedMissWeight": 11.915194430536681
+        },
+        "ar.return": {
+          "nextScored": 55,
+          "nextCorrect": 32,
+          "incorrectBullish": 19,
+          "originalMissWeight": 9.65832933661728,
+          "correctedMissWeight": 9.525165105023483
+        },
+        "arima.return": {
+          "nextScored": 53,
+          "nextCorrect": 29,
+          "incorrectBullish": 24,
+          "originalMissWeight": 12.652542993234345,
+          "correctedMissWeight": 11.879452045463058
+        },
+        "ets.return": {
+          "nextScored": 55,
+          "nextCorrect": 31,
+          "incorrectBullish": 10,
+          "originalMissWeight": 3.457580019809237,
+          "correctedMissWeight": 4.527818365741261
+        },
+        "markov.variance": {
+          "nextScored": 55,
+          "nextCorrect": 22
+        },
+        "hmm.direction": {
+          "nextScored": 55,
+          "nextCorrect": 26,
+          "incorrectBullish": 18,
+          "originalMissWeight": 7.543715979524931,
+          "correctedMissWeight": 7.855320656264796
+        },
+        "gaussiannb.direction": {
+          "nextScored": 55,
+          "nextCorrect": 27,
+          "incorrectBullish": 14,
+          "originalMissWeight": 6.042359372356223,
+          "correctedMissWeight": 5.919349729735255
+        },
+        "analogue.direction": {
+          "nextScored": 55,
+          "nextCorrect": 31,
+          "incorrectBullish": 20,
+          "originalMissWeight": 8.199187495317963,
+          "correctedMissWeight": 8.185959857084956
+        },
+        "garch.variance": {
+          "nextScored": 55,
+          "nextCorrect": 29
+        },
+        "egarch.variance": {
+          "nextScored": 55,
+          "nextCorrect": 28
+        },
+        "gjr.variance": {
+          "nextScored": 55,
+          "nextCorrect": 27
+        },
+        "jev.direction_sequence": {
+          "nextScored": 55,
+          "nextCorrect": 32,
+          "incorrectBullish": 21,
+          "originalMissWeight": 10.991291985361734,
+          "correctedMissWeight": 10.452042057077461
+        },
+        "markov.return": {
+          "nextScored": 55,
+          "nextCorrect": 26,
+          "incorrectBullish": 17,
+          "originalMissWeight": 7.2580016938106455,
+          "correctedMissWeight": 6.939305383837251
+        }
+      },
+      "forecastOrigins": 55,
+      "asOf": "Each target admitted only at or after its recorded completion"
+    },
+    "spy-holdout-corrected-votes.jsonl": {
+      "counts": {
+        "audited": 155,
+        "changed_fit": 121,
+        "recorded_hits": 5,
+        "recorded_adverse_hits": 1,
+        "corrected_hits": 5,
+        "corrected_adverse_hits": 1,
+        "adverse_outcomes": 2
+      },
+      "oldFitMismatches": [],
+      "byModel": {
+        "kronos-mini.ohlc": {
+          "nextScored": 5,
+          "nextCorrect": 2,
+          "incorrectBullish": 1,
+          "originalMissWeight": 0.15384615384615385,
+          "correctedMissWeight": 0.09090909090909091
+        },
+        "bolt.sequence": {
+          "nextScored": 10,
+          "nextCorrect": 3
+        },
+        "chronos2.sequence": {
+          "nextScored": 10,
+          "nextCorrect": 7,
+          "incorrectBullish": 1,
+          "originalMissWeight": 0.6153846153846154,
+          "correctedMissWeight": 0.6363636363636364
+        },
+        "timesfm.sequence": {
+          "incorrectBullish": 1,
+          "originalMissWeight": 0.8,
+          "correctedMissWeight": 0.8,
+          "nextScored": 10,
+          "nextCorrect": 5
+        },
+        "nbeats.return": {
+          "incorrectBullish": 1,
+          "originalMissWeight": 0.8,
+          "correctedMissWeight": 0.8,
+          "nextScored": 10,
+          "nextCorrect": 9
+        },
+        "nhits.return": {
+          "nextScored": 10,
+          "nextCorrect": 8
+        },
+        "dlinear.return": {
+          "nextScored": 10,
+          "nextCorrect": 2
+        },
+        "tcn.quantiles": {
+          "incorrectBullish": 2,
+          "originalMissWeight": 1.3923076923076922,
+          "correctedMissWeight": 1.4272727272727272,
+          "nextScored": 10,
+          "nextCorrect": 6
+        },
+        "mlp.direction": {
+          "incorrectBullish": 2,
+          "originalMissWeight": 1.2153846153846155,
+          "correctedMissWeight": 1.2363636363636363,
+          "nextScored": 10,
+          "nextCorrect": 7
+        },
+        "ar.return": {
+          "incorrectBullish": 2,
+          "originalMissWeight": 1.4153846153846155,
+          "correctedMissWeight": 1.5272727272727273,
+          "nextScored": 10,
+          "nextCorrect": 2
+        },
+        "markov.variance": {
+          "nextScored": 10,
+          "nextCorrect": 7
+        },
+        "garch.variance": {
+          "nextScored": 10,
+          "nextCorrect": 1
+        },
+        "egarch.variance": {
+          "nextScored": 10,
+          "nextCorrect": 9
+        },
+        "gjr.variance": {
+          "nextScored": 10,
+          "nextCorrect": 7
+        },
+        "ewma.variance": {
+          "nextScored": 10,
+          "nextCorrect": 1
+        },
+        "patchtst.return": {
+          "incorrectBullish": 2,
+          "originalMissWeight": 0.6076923076923078,
+          "correctedMissWeight": 0.6636363636363636
+        }
+      },
+      "forecastOrigins": 10,
+      "asOf": "Each target admitted only at or after its recorded completion"
+    },
+    "gld-holdout-corrected-votes.jsonl": {
+      "counts": {
+        "audited": 152,
+        "changed_fit": 120,
+        "recorded_hits": 5,
+        "recorded_adverse_hits": 2,
+        "corrected_hits": 5,
+        "corrected_adverse_hits": 2,
+        "adverse_outcomes": 5
+      },
+      "oldFitMismatches": [],
+      "byModel": {
+        "bolt.sequence": {
+          "nextScored": 10,
+          "nextCorrect": 6,
+          "incorrectBullish": 2,
+          "originalMissWeight": 1.0,
+          "correctedMissWeight": 1.0909090909090908
+        },
+        "chronos2.sequence": {
+          "nextScored": 10,
+          "nextCorrect": 6,
+          "incorrectBullish": 2,
+          "originalMissWeight": 1.0,
+          "correctedMissWeight": 0.7272727272727273
+        },
+        "timesfm.sequence": {
+          "nextScored": 10,
+          "nextCorrect": 2,
+          "incorrectBullish": 3,
+          "originalMissWeight": 1.3263888888888888,
+          "correctedMissWeight": 1.3636363636363635
+        },
+        "nbeats.return": {
+          "nextScored": 10,
+          "nextCorrect": 5,
+          "incorrectBullish": 3,
+          "originalMissWeight": 1.5,
+          "correctedMissWeight": 1.5454545454545454
+        },
+        "nhits.return": {
+          "nextScored": 10,
+          "nextCorrect": 4,
+          "incorrectBullish": 5,
+          "originalMissWeight": 3.3909632034632033,
+          "correctedMissWeight": 3.454545454545455
+        },
+        "dlinear.return": {
+          "nextScored": 10,
+          "nextCorrect": 6,
+          "incorrectBullish": 1,
+          "originalMissWeight": 0.4444444444444444,
+          "correctedMissWeight": 0.7272727272727273
+        },
+        "tcn.quantiles": {
+          "nextScored": 10,
+          "nextCorrect": 6,
+          "incorrectBullish": 2,
+          "originalMissWeight": 1.0,
+          "correctedMissWeight": 1.2727272727272727
+        },
+        "mlp.direction": {
+          "nextScored": 10,
+          "nextCorrect": 4,
+          "incorrectBullish": 4,
+          "originalMissWeight": 2.0,
+          "correctedMissWeight": 2.5454545454545454
+        },
+        "ar.return": {
+          "nextScored": 10,
+          "nextCorrect": 4,
+          "incorrectBullish": 3,
+          "originalMissWeight": 1.310515873015873,
+          "correctedMissWeight": 1.2727272727272727
+        },
+        "markov.variance": {
+          "nextScored": 10,
+          "nextCorrect": 6
+        },
+        "garch.variance": {
+          "nextScored": 10,
+          "nextCorrect": 6
+        },
+        "egarch.variance": {
+          "nextScored": 10,
+          "nextCorrect": 6
+        },
+        "gjr.variance": {
+          "nextScored": 10,
+          "nextCorrect": 6
+        },
+        "ewma.variance": {
+          "nextScored": 10,
+          "nextCorrect": 8
+        },
+        "patchtst.return": {
+          "incorrectBullish": 3,
+          "originalMissWeight": 1.373015873015873,
+          "correctedMissWeight": 1.2727272727272727
+        },
+        "kronos-mini.ohlc": {
+          "nextScored": 2,
+          "nextCorrect": 1,
+          "incorrectBullish": 1,
+          "originalMissWeight": 1.0,
+          "correctedMissWeight": 1.0
+        }
+      },
+      "forecastOrigins": 10,
+      "asOf": "Each target admitted only at or after its recorded completion"
+    },
+    "uso-holdout-corrected-votes.jsonl": {
+      "counts": {
+        "audited": 160,
+        "changed_fit": 128,
+        "recorded_hits": 4,
+        "recorded_adverse_hits": 1,
+        "corrected_hits": 4,
+        "corrected_adverse_hits": 1,
+        "adverse_outcomes": 3
+      },
+      "oldFitMismatches": [],
+      "byModel": {
+        "kronos-mini.ohlc": {
+          "nextScored": 10,
+          "nextCorrect": 3,
+          "incorrectBullish": 2,
+          "originalMissWeight": 1.0454545454545454,
+          "correctedMissWeight": 1.1818181818181817
+        },
+        "bolt.sequence": {
+          "nextScored": 10,
+          "nextCorrect": 3,
+          "incorrectBullish": 1,
+          "originalMissWeight": 0.3125,
+          "correctedMissWeight": 0.2727272727272727
+        },
+        "chronos2.sequence": {
+          "nextScored": 10,
+          "nextCorrect": 4,
+          "incorrectBullish": 2,
+          "originalMissWeight": 1.1704545454545454,
+          "correctedMissWeight": 1.0909090909090908
+        },
+        "timesfm.sequence": {
+          "nextScored": 10,
+          "nextCorrect": 7,
+          "incorrectBullish": 3,
+          "originalMissWeight": 1.5464572192513368,
+          "correctedMissWeight": 1.2727272727272727
+        },
+        "nbeats.return": {
+          "nextScored": 10,
+          "nextCorrect": 3,
+          "incorrectBullish": 2,
+          "originalMissWeight": 1.1079545454545454,
+          "correctedMissWeight": 1.0
+        },
+        "nhits.return": {
+          "nextScored": 10,
+          "nextCorrect": 5,
+          "incorrectBullish": 1,
+          "originalMissWeight": 0.5454545454545454,
+          "correctedMissWeight": 0.5454545454545454
+        },
+        "dlinear.return": {
+          "nextScored": 10,
+          "nextCorrect": 6,
+          "incorrectBullish": 1,
+          "originalMissWeight": 0.45454545454545453,
+          "correctedMissWeight": 0.45454545454545453
+        },
+        "tcn.quantiles": {
+          "nextScored": 10,
+          "nextCorrect": 7,
+          "incorrectBullish": 3,
+          "originalMissWeight": 1.0594919786096257,
+          "correctedMissWeight": 0.7272727272727273
+        },
+        "mlp.direction": {
+          "nextScored": 10,
+          "nextCorrect": 7,
+          "incorrectBullish": 1,
+          "originalMissWeight": 0.45454545454545453,
+          "correctedMissWeight": 0.45454545454545453
+        },
+        "ar.return": {
+          "nextScored": 10,
+          "nextCorrect": 4,
+          "incorrectBullish": 2,
+          "originalMissWeight": 0.6477272727272727,
+          "correctedMissWeight": 0.5454545454545454
+        },
+        "markov.variance": {
+          "nextScored": 10,
+          "nextCorrect": 8
+        },
+        "garch.variance": {
+          "nextScored": 10,
+          "nextCorrect": 7
+        },
+        "egarch.variance": {
+          "nextScored": 10,
+          "nextCorrect": 8
+        },
+        "gjr.variance": {
+          "nextScored": 10,
+          "nextCorrect": 8
+        },
+        "ewma.variance": {
+          "nextScored": 10,
+          "nextCorrect": 4
+        },
+        "patchtst.return": {
+          "incorrectBullish": 2,
+          "originalMissWeight": 0.5852272727272727,
+          "correctedMissWeight": 0.5454545454545454
+        }
+      },
+      "forecastOrigins": 10,
+      "asOf": "Each target admitted only at or after its recorded completion"
+    }
+  },
+  "examples": [
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-01-06T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        4,
+        12
+      ],
+      "corrected": [
+        3,
+        11
+      ],
+      "most_recent_resolved": "2025-01-06T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-01-06T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        5,
+        12
+      ],
+      "corrected": [
+        4,
+        11
+      ],
+      "most_recent_resolved": "2025-01-06T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-01-06T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        5,
+        12
+      ],
+      "corrected": [
+        4,
+        11
+      ],
+      "most_recent_resolved": "2025-01-06T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-01-06T20:00:00-05:00",
+      "actual": -1,
+      "vote": -1,
+      "published": [
+        5,
+        12
+      ],
+      "corrected": [
+        3,
+        11
+      ],
+      "most_recent_resolved": "2025-01-06T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-01-07T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        4,
+        13
+      ],
+      "corrected": [
+        2,
+        11
+      ],
+      "most_recent_resolved": "2025-01-07T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-01-07T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        5,
+        13
+      ],
+      "corrected": [
+        3,
+        11
+      ],
+      "most_recent_resolved": "2025-01-07T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-01-07T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        5,
+        13
+      ],
+      "corrected": [
+        3,
+        11
+      ],
+      "most_recent_resolved": "2025-01-07T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-01-07T20:00:00-05:00",
+      "actual": 1,
+      "vote": -1,
+      "published": [
+        6,
+        13
+      ],
+      "corrected": [
+        4,
+        11
+      ],
+      "most_recent_resolved": "2025-01-07T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-01-08T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        5,
+        14
+      ],
+      "corrected": [
+        3,
+        11
+      ],
+      "most_recent_resolved": "2025-01-08T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-01-08T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        6,
+        14
+      ],
+      "corrected": [
+        4,
+        11
+      ],
+      "most_recent_resolved": "2025-01-08T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-01-08T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        6,
+        14
+      ],
+      "corrected": [
+        4,
+        11
+      ],
+      "most_recent_resolved": "2025-01-08T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-01-08T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        6,
+        14
+      ],
+      "corrected": [
+        3,
+        11
+      ],
+      "most_recent_resolved": "2025-01-08T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-01-10T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        5,
+        15
+      ],
+      "corrected": [
+        2,
+        11
+      ],
+      "most_recent_resolved": "2025-01-10T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-01-10T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        6,
+        15
+      ],
+      "corrected": [
+        3,
+        11
+      ],
+      "most_recent_resolved": "2025-01-10T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-01-10T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        6,
+        15
+      ],
+      "corrected": [
+        3,
+        11
+      ],
+      "most_recent_resolved": "2025-01-10T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-01-10T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        6,
+        15
+      ],
+      "corrected": [
+        3,
+        11
+      ],
+      "most_recent_resolved": "2025-01-10T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-01-13T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        6,
+        16
+      ],
+      "corrected": [
+        3,
+        11
+      ],
+      "most_recent_resolved": "2025-01-13T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-01-13T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        7,
+        16
+      ],
+      "corrected": [
+        4,
+        11
+      ],
+      "most_recent_resolved": "2025-01-13T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-01-13T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        7,
+        16
+      ],
+      "corrected": [
+        4,
+        11
+      ],
+      "most_recent_resolved": "2025-01-13T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-01-13T20:00:00-05:00",
+      "actual": 1,
+      "vote": -1,
+      "published": [
+        7,
+        16
+      ],
+      "corrected": [
+        4,
+        11
+      ],
+      "most_recent_resolved": "2025-01-13T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-01-14T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        7,
+        17
+      ],
+      "corrected": [
+        3,
+        11
+      ],
+      "most_recent_resolved": "2025-01-14T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-01-14T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        8,
+        17
+      ],
+      "corrected": [
+        4,
+        11
+      ],
+      "most_recent_resolved": "2025-01-14T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-01-14T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        8,
+        17
+      ],
+      "corrected": [
+        4,
+        11
+      ],
+      "most_recent_resolved": "2025-01-14T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-01-14T20:00:00-05:00",
+      "actual": 1,
+      "vote": -1,
+      "published": [
+        7,
+        17
+      ],
+      "corrected": [
+        3,
+        11
+      ],
+      "most_recent_resolved": "2025-01-14T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-01-15T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        7,
+        18
+      ],
+      "corrected": [
+        3,
+        11
+      ],
+      "most_recent_resolved": "2025-01-15T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-01-15T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        9,
+        18
+      ],
+      "corrected": [
+        4,
+        11
+      ],
+      "most_recent_resolved": "2025-01-15T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-01-15T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        9,
+        18
+      ],
+      "corrected": [
+        4,
+        11
+      ],
+      "most_recent_resolved": "2025-01-15T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-01-15T20:00:00-05:00",
+      "actual": -1,
+      "vote": -1,
+      "published": [
+        7,
+        18
+      ],
+      "corrected": [
+        3,
+        11
+      ],
+      "most_recent_resolved": "2025-01-15T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-01-16T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        8,
+        19
+      ],
+      "corrected": [
+        2,
+        11
+      ],
+      "most_recent_resolved": "2025-01-16T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-01-16T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        9,
+        19
+      ],
+      "corrected": [
+        3,
+        11
+      ],
+      "most_recent_resolved": "2025-01-16T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-01-16T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        9,
+        19
+      ],
+      "corrected": [
+        3,
+        11
+      ],
+      "most_recent_resolved": "2025-01-16T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-01-16T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        8,
+        19
+      ],
+      "corrected": [
+        4,
+        11
+      ],
+      "most_recent_resolved": "2025-01-16T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-01-17T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        9,
+        20
+      ],
+      "corrected": [
+        3,
+        11
+      ],
+      "most_recent_resolved": "2025-01-17T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-01-17T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        10,
+        20
+      ],
+      "corrected": [
+        4,
+        11
+      ],
+      "most_recent_resolved": "2025-01-17T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-01-17T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        10,
+        20
+      ],
+      "corrected": [
+        4,
+        11
+      ],
+      "most_recent_resolved": "2025-01-17T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-01-17T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        9,
+        20
+      ],
+      "corrected": [
+        4,
+        11
+      ],
+      "most_recent_resolved": "2025-01-17T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-01-22T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        10,
+        22
+      ],
+      "corrected": [
+        10,
+        21
+      ],
+      "most_recent_resolved": "2025-01-22T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-01-22T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        11,
+        22
+      ],
+      "corrected": [
+        11,
+        21
+      ],
+      "most_recent_resolved": "2025-01-22T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-01-22T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        12,
+        22
+      ],
+      "corrected": [
+        11,
+        21
+      ],
+      "most_recent_resolved": "2025-01-22T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-01-22T20:00:00-05:00",
+      "actual": 1,
+      "vote": -1,
+      "published": [
+        10,
+        22
+      ],
+      "corrected": [
+        9,
+        21
+      ],
+      "most_recent_resolved": "2025-01-22T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-01-23T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        10,
+        23
+      ],
+      "corrected": [
+        10,
+        21
+      ],
+      "most_recent_resolved": "2025-01-23T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-01-23T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        12,
+        23
+      ],
+      "corrected": [
+        11,
+        21
+      ],
+      "most_recent_resolved": "2025-01-23T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-01-23T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        13,
+        23
+      ],
+      "corrected": [
+        11,
+        21
+      ],
+      "most_recent_resolved": "2025-01-23T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-01-23T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        10,
+        23
+      ],
+      "corrected": [
+        8,
+        21
+      ],
+      "most_recent_resolved": "2025-01-23T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-01-24T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        10,
+        24
+      ],
+      "corrected": [
+        8,
+        21
+      ],
+      "most_recent_resolved": "2025-01-24T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-01-24T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        12,
+        24
+      ],
+      "corrected": [
+        9,
+        21
+      ],
+      "most_recent_resolved": "2025-01-24T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-01-24T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        13,
+        24
+      ],
+      "corrected": [
+        11,
+        21
+      ],
+      "most_recent_resolved": "2025-01-24T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-01-24T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        11,
+        24
+      ],
+      "corrected": [
+        8,
+        21
+      ],
+      "most_recent_resolved": "2025-01-24T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-01-27T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        10,
+        25
+      ],
+      "corrected": [
+        8,
+        21
+      ],
+      "most_recent_resolved": "2025-01-27T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-01-27T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        12,
+        25
+      ],
+      "corrected": [
+        9,
+        21
+      ],
+      "most_recent_resolved": "2025-01-27T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-01-27T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        13,
+        25
+      ],
+      "corrected": [
+        10,
+        21
+      ],
+      "most_recent_resolved": "2025-01-27T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-01-27T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        11,
+        25
+      ],
+      "corrected": [
+        8,
+        21
+      ],
+      "most_recent_resolved": "2025-01-27T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-01-28T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        11,
+        26
+      ],
+      "corrected": [
+        9,
+        21
+      ],
+      "most_recent_resolved": "2025-01-28T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-01-28T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        13,
+        26
+      ],
+      "corrected": [
+        11,
+        21
+      ],
+      "most_recent_resolved": "2025-01-28T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-01-28T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        14,
+        26
+      ],
+      "corrected": [
+        11,
+        21
+      ],
+      "most_recent_resolved": "2025-01-28T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-01-28T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        12,
+        26
+      ],
+      "corrected": [
+        9,
+        21
+      ],
+      "most_recent_resolved": "2025-01-28T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-01-29T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        11,
+        27
+      ],
+      "corrected": [
+        8,
+        21
+      ],
+      "most_recent_resolved": "2025-01-29T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-01-29T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        13,
+        27
+      ],
+      "corrected": [
+        11,
+        21
+      ],
+      "most_recent_resolved": "2025-01-29T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-01-29T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        14,
+        27
+      ],
+      "corrected": [
+        10,
+        21
+      ],
+      "most_recent_resolved": "2025-01-29T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-01-29T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        13,
+        27
+      ],
+      "corrected": [
+        8,
+        21
+      ],
+      "most_recent_resolved": "2025-01-29T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-01-30T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        14,
+        28
+      ],
+      "corrected": [
+        10,
+        21
+      ],
+      "most_recent_resolved": "2025-01-30T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-01-30T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        15,
+        28
+      ],
+      "corrected": [
+        10,
+        21
+      ],
+      "most_recent_resolved": "2025-01-30T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-01-30T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        13,
+        28
+      ],
+      "corrected": [
+        11,
+        21
+      ],
+      "most_recent_resolved": "2025-01-30T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-01-31T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        12,
+        29
+      ],
+      "corrected": [
+        5,
+        21
+      ],
+      "most_recent_resolved": "2025-01-31T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-01-31T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        14,
+        29
+      ],
+      "corrected": [
+        8,
+        21
+      ],
+      "most_recent_resolved": "2025-01-31T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-01-31T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        15,
+        29
+      ],
+      "corrected": [
+        9,
+        21
+      ],
+      "most_recent_resolved": "2025-01-31T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-01-31T20:00:00-05:00",
+      "actual": -1,
+      "vote": -1,
+      "published": [
+        14,
+        29
+      ],
+      "corrected": [
+        9,
+        21
+      ],
+      "most_recent_resolved": "2025-01-31T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-02-03T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        12,
+        30
+      ],
+      "corrected": [
+        8,
+        21
+      ],
+      "most_recent_resolved": "2025-02-03T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-02-03T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        14,
+        30
+      ],
+      "corrected": [
+        9,
+        21
+      ],
+      "most_recent_resolved": "2025-02-03T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-02-03T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        15,
+        30
+      ],
+      "corrected": [
+        9,
+        21
+      ],
+      "most_recent_resolved": "2025-02-03T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-02-03T20:00:00-05:00",
+      "actual": 1,
+      "vote": -1,
+      "published": [
+        14,
+        30
+      ],
+      "corrected": [
+        10,
+        21
+      ],
+      "most_recent_resolved": "2025-02-03T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-02-05T20:00:00-05:00",
+      "actual": 1,
+      "vote": -1,
+      "published": [
+        14,
+        32
+      ],
+      "corrected": [
+        15,
+        31
+      ],
+      "most_recent_resolved": "2025-02-05T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-02-05T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        16,
+        32
+      ],
+      "corrected": [
+        16,
+        31
+      ],
+      "most_recent_resolved": "2025-02-05T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-02-05T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        17,
+        32
+      ],
+      "corrected": [
+        16,
+        31
+      ],
+      "most_recent_resolved": "2025-02-05T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-02-05T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        14,
+        32
+      ],
+      "corrected": [
+        14,
+        31
+      ],
+      "most_recent_resolved": "2025-02-05T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-02-06T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        15,
+        33
+      ],
+      "corrected": [
+        14,
+        31
+      ],
+      "most_recent_resolved": "2025-02-06T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-02-06T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        17,
+        33
+      ],
+      "corrected": [
+        16,
+        31
+      ],
+      "most_recent_resolved": "2025-02-06T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-02-06T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        18,
+        33
+      ],
+      "corrected": [
+        16,
+        31
+      ],
+      "most_recent_resolved": "2025-02-06T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-02-06T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        15,
+        33
+      ],
+      "corrected": [
+        12,
+        31
+      ],
+      "most_recent_resolved": "2025-02-06T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-02-07T20:00:00-05:00",
+      "actual": 1,
+      "vote": -1,
+      "published": [
+        15,
+        34
+      ],
+      "corrected": [
+        11,
+        31
+      ],
+      "most_recent_resolved": "2025-02-07T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-02-07T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        17,
+        34
+      ],
+      "corrected": [
+        12,
+        31
+      ],
+      "most_recent_resolved": "2025-02-07T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-02-07T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        18,
+        34
+      ],
+      "corrected": [
+        16,
+        31
+      ],
+      "most_recent_resolved": "2025-02-07T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-02-07T20:00:00-05:00",
+      "actual": 1,
+      "vote": -1,
+      "published": [
+        15,
+        34
+      ],
+      "corrected": [
+        12,
+        31
+      ],
+      "most_recent_resolved": "2025-02-07T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-02-10T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        16,
+        35
+      ],
+      "corrected": [
+        13,
+        31
+      ],
+      "most_recent_resolved": "2025-02-10T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-02-10T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        18,
+        35
+      ],
+      "corrected": [
+        15,
+        31
+      ],
+      "most_recent_resolved": "2025-02-10T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-02-10T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        19,
+        35
+      ],
+      "corrected": [
+        16,
+        31
+      ],
+      "most_recent_resolved": "2025-02-10T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-02-10T20:00:00-05:00",
+      "actual": 1,
+      "vote": -1,
+      "published": [
+        15,
+        35
+      ],
+      "corrected": [
+        13,
+        31
+      ],
+      "most_recent_resolved": "2025-02-10T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-02-11T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        17,
+        36
+      ],
+      "corrected": [
+        15,
+        31
+      ],
+      "most_recent_resolved": "2025-02-11T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-02-11T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        19,
+        36
+      ],
+      "corrected": [
+        17,
+        31
+      ],
+      "most_recent_resolved": "2025-02-11T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-02-11T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        20,
+        36
+      ],
+      "corrected": [
+        17,
+        31
+      ],
+      "most_recent_resolved": "2025-02-11T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-02-11T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        15,
+        36
+      ],
+      "corrected": [
+        14,
+        31
+      ],
+      "most_recent_resolved": "2025-02-11T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-02-12T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        17,
+        37
+      ],
+      "corrected": [
+        13,
+        31
+      ],
+      "most_recent_resolved": "2025-02-12T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-02-12T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        19,
+        37
+      ],
+      "corrected": [
+        17,
+        31
+      ],
+      "most_recent_resolved": "2025-02-12T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-02-12T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        20,
+        37
+      ],
+      "corrected": [
+        16,
+        31
+      ],
+      "most_recent_resolved": "2025-02-12T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-02-12T20:00:00-05:00",
+      "actual": 1,
+      "vote": -1,
+      "published": [
+        15,
+        37
+      ],
+      "corrected": [
+        12,
+        31
+      ],
+      "most_recent_resolved": "2025-02-12T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-02-13T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        18,
+        38
+      ],
+      "corrected": [
+        14,
+        31
+      ],
+      "most_recent_resolved": "2025-02-13T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-02-13T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        20,
+        38
+      ],
+      "corrected": [
+        17,
+        31
+      ],
+      "most_recent_resolved": "2025-02-13T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-02-13T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        21,
+        38
+      ],
+      "corrected": [
+        16,
+        31
+      ],
+      "most_recent_resolved": "2025-02-13T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-02-13T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        16,
+        38
+      ],
+      "corrected": [
+        15,
+        31
+      ],
+      "most_recent_resolved": "2025-02-13T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-02-14T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        18,
+        39
+      ],
+      "corrected": [
+        9,
+        31
+      ],
+      "most_recent_resolved": "2025-02-14T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-02-14T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        20,
+        39
+      ],
+      "corrected": [
+        14,
+        31
+      ],
+      "most_recent_resolved": "2025-02-14T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-02-14T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        21,
+        39
+      ],
+      "corrected": [
+        15,
+        31
+      ],
+      "most_recent_resolved": "2025-02-14T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-02-14T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        16,
+        39
+      ],
+      "corrected": [
+        13,
+        31
+      ],
+      "most_recent_resolved": "2025-02-14T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-02-18T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        19,
+        40
+      ],
+      "corrected": [
+        15,
+        31
+      ],
+      "most_recent_resolved": "2025-02-18T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-02-18T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        21,
+        40
+      ],
+      "corrected": [
+        16,
+        31
+      ],
+      "most_recent_resolved": "2025-02-18T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-02-18T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        22,
+        40
+      ],
+      "corrected": [
+        16,
+        31
+      ],
+      "most_recent_resolved": "2025-02-18T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-02-18T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        16,
+        40
+      ],
+      "corrected": [
+        14,
+        31
+      ],
+      "most_recent_resolved": "2025-02-18T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-02-20T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        20,
+        42
+      ],
+      "corrected": [
+        19,
+        41
+      ],
+      "most_recent_resolved": "2025-02-20T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-02-20T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        22,
+        42
+      ],
+      "corrected": [
+        21,
+        41
+      ],
+      "most_recent_resolved": "2025-02-20T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-02-20T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        23,
+        42
+      ],
+      "corrected": [
+        22,
+        41
+      ],
+      "most_recent_resolved": "2025-02-20T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-02-20T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        17,
+        42
+      ],
+      "corrected": [
+        17,
+        41
+      ],
+      "most_recent_resolved": "2025-02-20T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-02-21T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        20,
+        43
+      ],
+      "corrected": [
+        19,
+        41
+      ],
+      "most_recent_resolved": "2025-02-21T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-02-21T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        22,
+        43
+      ],
+      "corrected": [
+        22,
+        41
+      ],
+      "most_recent_resolved": "2025-02-21T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-02-21T20:00:00-05:00",
+      "actual": -1,
+      "vote": -1,
+      "published": [
+        17,
+        43
+      ],
+      "corrected": [
+        14,
+        41
+      ],
+      "most_recent_resolved": "2025-02-21T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-02-24T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        20,
+        44
+      ],
+      "corrected": [
+        15,
+        41
+      ],
+      "most_recent_resolved": "2025-02-24T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-02-24T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        22,
+        44
+      ],
+      "corrected": [
+        16,
+        41
+      ],
+      "most_recent_resolved": "2025-02-24T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-02-24T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        23,
+        44
+      ],
+      "corrected": [
+        21,
+        42
+      ],
+      "most_recent_resolved": "2025-02-24T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-02-24T20:00:00-05:00",
+      "actual": -1,
+      "vote": -1,
+      "published": [
+        18,
+        44
+      ],
+      "corrected": [
+        16,
+        41
+      ],
+      "most_recent_resolved": "2025-02-24T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-02-25T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        20,
+        45
+      ],
+      "corrected": [
+        17,
+        41
+      ],
+      "most_recent_resolved": "2025-02-25T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-02-25T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        22,
+        45
+      ],
+      "corrected": [
+        19,
+        41
+      ],
+      "most_recent_resolved": "2025-02-25T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-02-25T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        23,
+        45
+      ],
+      "corrected": [
+        20,
+        41
+      ],
+      "most_recent_resolved": "2025-02-25T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-02-25T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        18,
+        45
+      ],
+      "corrected": [
+        18,
+        41
+      ],
+      "most_recent_resolved": "2025-02-25T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-02-26T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        21,
+        46
+      ],
+      "corrected": [
+        20,
+        41
+      ],
+      "most_recent_resolved": "2025-02-26T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-02-26T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        23,
+        46
+      ],
+      "corrected": [
+        21,
+        41
+      ],
+      "most_recent_resolved": "2025-02-26T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-02-26T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        24,
+        46
+      ],
+      "corrected": [
+        21,
+        41
+      ],
+      "most_recent_resolved": "2025-02-26T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-02-26T20:00:00-05:00",
+      "actual": -1,
+      "vote": -1,
+      "published": [
+        18,
+        46
+      ],
+      "corrected": [
+        21,
+        41
+      ],
+      "most_recent_resolved": "2025-02-26T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-02-27T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        21,
+        47
+      ],
+      "corrected": [
+        16,
+        41
+      ],
+      "most_recent_resolved": "2025-02-27T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-02-27T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        23,
+        47
+      ],
+      "corrected": [
+        21,
+        41
+      ],
+      "most_recent_resolved": "2025-02-27T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-02-27T20:00:00-05:00",
+      "actual": 1,
+      "vote": -1,
+      "published": [
+        19,
+        47
+      ],
+      "corrected": [
+        19,
+        41
+      ],
+      "most_recent_resolved": "2025-02-27T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-02-28T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        22,
+        48
+      ],
+      "corrected": [
+        18,
+        41
+      ],
+      "most_recent_resolved": "2025-02-28T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-02-28T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        24,
+        48
+      ],
+      "corrected": [
+        21,
+        41
+      ],
+      "most_recent_resolved": "2025-02-28T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-02-28T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        25,
+        48
+      ],
+      "corrected": [
+        21,
+        42
+      ],
+      "most_recent_resolved": "2025-02-28T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-02-28T20:00:00-05:00",
+      "actual": -1,
+      "vote": -1,
+      "published": [
+        19,
+        48
+      ],
+      "corrected": [
+        19,
+        41
+      ],
+      "most_recent_resolved": "2025-02-28T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-03-03T20:00:00-05:00",
+      "actual": -1,
+      "vote": -1,
+      "published": [
+        22,
+        49
+      ],
+      "corrected": [
+        13,
+        41
+      ],
+      "most_recent_resolved": "2025-03-03T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-03-03T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        24,
+        49
+      ],
+      "corrected": [
+        18,
+        41
+      ],
+      "most_recent_resolved": "2025-03-03T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-03-03T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        25,
+        49
+      ],
+      "corrected": [
+        19,
+        41
+      ],
+      "most_recent_resolved": "2025-03-03T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-03-03T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        19,
+        49
+      ],
+      "corrected": [
+        18,
+        41
+      ],
+      "most_recent_resolved": "2025-03-03T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-03-04T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        22,
+        50
+      ],
+      "corrected": [
+        19,
+        41
+      ],
+      "most_recent_resolved": "2025-03-04T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-03-04T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        24,
+        50
+      ],
+      "corrected": [
+        19,
+        41
+      ],
+      "most_recent_resolved": "2025-03-04T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-03-04T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        25,
+        50
+      ],
+      "corrected": [
+        19,
+        41
+      ],
+      "most_recent_resolved": "2025-03-04T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-03-04T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        19,
+        50
+      ],
+      "corrected": [
+        18,
+        41
+      ],
+      "most_recent_resolved": "2025-03-04T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-03-06T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        21,
+        42
+      ],
+      "corrected": [
+        20,
+        41
+      ],
+      "most_recent_resolved": "2025-03-06T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-03-06T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        22,
+        42
+      ],
+      "corrected": [
+        21,
+        41
+      ],
+      "most_recent_resolved": "2025-03-06T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-03-06T20:00:00-05:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        23,
+        42
+      ],
+      "corrected": [
+        22,
+        41
+      ],
+      "most_recent_resolved": "2025-03-06T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-03-06T20:00:00-05:00",
+      "actual": 1,
+      "vote": -1,
+      "published": [
+        18,
+        42
+      ],
+      "corrected": [
+        17,
+        41
+      ],
+      "most_recent_resolved": "2025-03-06T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-03-07T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        22,
+        43
+      ],
+      "corrected": [
+        22,
+        41
+      ],
+      "most_recent_resolved": "2025-03-07T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-03-07T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        23,
+        43
+      ],
+      "corrected": [
+        22,
+        41
+      ],
+      "most_recent_resolved": "2025-03-07T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-03-07T20:00:00-05:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        24,
+        43
+      ],
+      "corrected": [
+        22,
+        41
+      ],
+      "most_recent_resolved": "2025-03-07T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-03-07T20:00:00-05:00",
+      "actual": -1,
+      "vote": -1,
+      "published": [
+        18,
+        43
+      ],
+      "corrected": [
+        14,
+        41
+      ],
+      "most_recent_resolved": "2025-03-07T20:00:00-05:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-03-10T20:00:00-04:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        22,
+        44
+      ],
+      "corrected": [
+        18,
+        41
+      ],
+      "most_recent_resolved": "2025-03-10T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-03-10T20:00:00-04:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        23,
+        44
+      ],
+      "corrected": [
+        17,
+        41
+      ],
+      "most_recent_resolved": "2025-03-10T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-03-10T20:00:00-04:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        24,
+        44
+      ],
+      "corrected": [
+        21,
+        41
+      ],
+      "most_recent_resolved": "2025-03-10T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-03-10T20:00:00-04:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        19,
+        44
+      ],
+      "corrected": [
+        18,
+        41
+      ],
+      "most_recent_resolved": "2025-03-10T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-03-11T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        22,
+        45
+      ],
+      "corrected": [
+        20,
+        41
+      ],
+      "most_recent_resolved": "2025-03-11T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-03-11T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        23,
+        45
+      ],
+      "corrected": [
+        20,
+        41
+      ],
+      "most_recent_resolved": "2025-03-11T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-03-11T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        24,
+        45
+      ],
+      "corrected": [
+        21,
+        41
+      ],
+      "most_recent_resolved": "2025-03-11T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-03-11T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        19,
+        45
+      ],
+      "corrected": [
+        19,
+        41
+      ],
+      "most_recent_resolved": "2025-03-11T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-03-12T20:00:00-04:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        23,
+        46
+      ],
+      "corrected": [
+        21,
+        41
+      ],
+      "most_recent_resolved": "2025-03-12T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-03-12T20:00:00-04:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        24,
+        46
+      ],
+      "corrected": [
+        21,
+        41
+      ],
+      "most_recent_resolved": "2025-03-12T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-03-12T20:00:00-04:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        25,
+        46
+      ],
+      "corrected": [
+        22,
+        41
+      ],
+      "most_recent_resolved": "2025-03-12T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-03-12T20:00:00-04:00",
+      "actual": -1,
+      "vote": -1,
+      "published": [
+        20,
+        46
+      ],
+      "corrected": [
+        24,
+        41
+      ],
+      "most_recent_resolved": "2025-03-12T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-03-13T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        23,
+        47
+      ],
+      "corrected": [
+        19,
+        41
+      ],
+      "most_recent_resolved": "2025-03-13T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-03-13T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        24,
+        47
+      ],
+      "corrected": [
+        23,
+        41
+      ],
+      "most_recent_resolved": "2025-03-13T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-03-13T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        25,
+        47
+      ],
+      "corrected": [
+        21,
+        41
+      ],
+      "most_recent_resolved": "2025-03-13T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-03-13T20:00:00-04:00",
+      "actual": 1,
+      "vote": -1,
+      "published": [
+        21,
+        47
+      ],
+      "corrected": [
+        22,
+        41
+      ],
+      "most_recent_resolved": "2025-03-13T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-03-14T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        24,
+        48
+      ],
+      "corrected": [
+        20,
+        41
+      ],
+      "most_recent_resolved": "2025-03-14T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-03-14T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        25,
+        48
+      ],
+      "corrected": [
+        22,
+        41
+      ],
+      "most_recent_resolved": "2025-03-14T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-03-14T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        26,
+        48
+      ],
+      "corrected": [
+        22,
+        41
+      ],
+      "most_recent_resolved": "2025-03-14T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-03-14T20:00:00-04:00",
+      "actual": 1,
+      "vote": -1,
+      "published": [
+        22,
+        48
+      ],
+      "corrected": [
+        21,
+        41
+      ],
+      "most_recent_resolved": "2025-03-14T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-03-17T20:00:00-04:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        25,
+        49
+      ],
+      "corrected": [
+        17,
+        41
+      ],
+      "most_recent_resolved": "2025-03-17T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-03-17T20:00:00-04:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        26,
+        49
+      ],
+      "corrected": [
+        20,
+        41
+      ],
+      "most_recent_resolved": "2025-03-17T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-03-17T20:00:00-04:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        27,
+        49
+      ],
+      "corrected": [
+        21,
+        41
+      ],
+      "most_recent_resolved": "2025-03-17T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-03-17T20:00:00-04:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        22,
+        49
+      ],
+      "corrected": [
+        20,
+        41
+      ],
+      "most_recent_resolved": "2025-03-17T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-03-18T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        25,
+        50
+      ],
+      "corrected": [
+        22,
+        41
+      ],
+      "most_recent_resolved": "2025-03-18T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-03-18T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        26,
+        50
+      ],
+      "corrected": [
+        21,
+        41
+      ],
+      "most_recent_resolved": "2025-03-18T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-03-18T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        27,
+        50
+      ],
+      "corrected": [
+        21,
+        41
+      ],
+      "most_recent_resolved": "2025-03-18T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-03-18T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        22,
+        50
+      ],
+      "corrected": [
+        21,
+        41
+      ],
+      "most_recent_resolved": "2025-03-18T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-03-20T20:00:00-04:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        19,
+        42
+      ],
+      "corrected": [
+        18,
+        41
+      ],
+      "most_recent_resolved": "2025-03-20T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-03-20T20:00:00-04:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        20,
+        42
+      ],
+      "corrected": [
+        19,
+        41
+      ],
+      "most_recent_resolved": "2025-03-20T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-03-20T20:00:00-04:00",
+      "actual": -1,
+      "vote": 1,
+      "published": [
+        21,
+        42
+      ],
+      "corrected": [
+        20,
+        41
+      ],
+      "most_recent_resolved": "2025-03-20T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-03-20T20:00:00-04:00",
+      "actual": -1,
+      "vote": -1,
+      "published": [
+        17,
+        42
+      ],
+      "corrected": [
+        17,
+        41
+      ],
+      "most_recent_resolved": "2025-03-20T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-03-21T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        19,
+        43
+      ],
+      "corrected": [
+        19,
+        41
+      ],
+      "most_recent_resolved": "2025-03-21T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-03-21T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        20,
+        43
+      ],
+      "corrected": [
+        19,
+        41
+      ],
+      "most_recent_resolved": "2025-03-21T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-03-21T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        21,
+        43
+      ],
+      "corrected": [
+        19,
+        41
+      ],
+      "most_recent_resolved": "2025-03-21T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-03-21T20:00:00-04:00",
+      "actual": 1,
+      "vote": -1,
+      "published": [
+        18,
+        43
+      ],
+      "corrected": [
+        14,
+        41
+      ],
+      "most_recent_resolved": "2025-03-21T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "ridge.return",
+      "origin": "2025-03-24T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        20,
+        44
+      ],
+      "corrected": [
+        17,
+        41
+      ],
+      "most_recent_resolved": "2025-03-24T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "elasticnet.return",
+      "origin": "2025-03-24T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        21,
+        44
+      ],
+      "corrected": [
+        16,
+        41
+      ],
+      "most_recent_resolved": "2025-03-24T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "arima.return",
+      "origin": "2025-03-24T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        22,
+        44
+      ],
+      "corrected": [
+        19,
+        41
+      ],
+      "most_recent_resolved": "2025-03-24T20:00:00-04:00"
+    },
+    {
+      "dataset": "spy-saved-corrected-votes.jsonl",
+      "model": "gaussiannb.direction",
+      "origin": "2025-03-24T20:00:00-04:00",
+      "actual": 1,
+      "vote": 1,
+      "published": [
+        18,
+        44
+      ],
+      "corrected": [
+        16,
+        41
+      ],
+      "most_recent_resolved": "2025-03-24T20:00:00-04:00"
+    }
+  ],
+  "productionReconstructionMismatches": 0,
+  "newForecasts": 0
+}

@@ -88,6 +88,30 @@ describe('Trading agent UI', () => {
     new URL(visibleChart().getAttribute('src')!).hash.slice(1),
   ));
   const readResponse = (url: string | URL | Request) => new Response(JSON.stringify(String(url).includes('/forecasts?') ? { forecasts: [] } : String(url).includes('/history?') ? { history: [], status: 'available' } : snapshot), { status: 200 });
+  it('loads saved and pending results in Quant Backtests and keeps Count settings in Setups', async () => {
+    const quant:AgentCardInstance={...trader,id:'quant-one',title:'Quant',
+      runtime:{kind:'hermes',mode:'delegate',profile:'quant-analyst'},runtimeOptions:{tools:['backtest_market_bars']}};
+    const run={id:'active-study',title:'Active study',status:'running'};
+    const rows=[{
+      id:'original',instrument:'SPY',bot:'channel_20_10',mode:'Original bot',status:'completed',pnl:25,
+      details:{equity:[],fills:[],countHistory:[]},
+    },{id:'complete',instrument:'SPY',bot:'channel_20_10',mode:'Full Confidence Count',status:'pending'}];
+    const fetch=vi.fn(async (url:string|URL|Request)=>String(url).includes('/forecast/backtests?')
+      ? new Response(JSON.stringify({runs:[run],selected:{...run,rows}}))
+      : readResponse(url));
+    vi.stubGlobal('fetch',fetch);
+    render(<TradingUI workspace="quant" symbol="SPY" projectId="project-one" card={quant} forecastCard={quant}/>);
+    fireEvent.click(screen.getByRole('tab',{name:'Backtests'}));
+    await screen.findByText(/1 of 2 simulations saved/);
+    expect(screen.getByText('Pending')).toBeTruthy();
+    expect(screen.queryByText('Confidence Count settings')).toBeNull();
+    expect(fetch.mock.calls.some(([url])=>String(url).includes('/forecast/backtests?projectId=project-one'))).toBe(true);
+    fireEvent.click(screen.getByRole('button',{name:'Original bot'}));
+    expect(screen.getByText('No fills were recorded for this simulation.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab',{name:'Candles'}));
+    fireEvent.click(screen.getByRole('button',{name:'Setups'}));
+    expect(screen.getByText('Confidence Count settings')).toBeTruthy();
+  });
   it('opens the shared options view on demand and keeps missing quotes visible', async () => {
     const fetch = vi.fn(async (url: string | URL | Request) => String(url).includes('/options/chain?')
       ? new Response(JSON.stringify({ status: 'available', expiry: '2026-12-18', expirations: ['2026-12-18'],

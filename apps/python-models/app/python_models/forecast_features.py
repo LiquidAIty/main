@@ -70,7 +70,8 @@ def make_example(dataset,symbol,tf,i,h):
         breakout=int(future[-1]>upper if sign>0 else future[-1]<lower) if eligible else None,
         reversal=int(term*sign < -threshold) if sign else None,
         mfe=max(0.,float(np.log(d['high'][i+1:i+h+1].max()/origin))),mae=min(0.,float(np.log(d['low'][i+1:i+h+1].min()/origin))),
-        variance=float(np.mean(step**2)),varianceSteps=(step**2).tolist(),range=float(np.log(d['high'][i+1:i+h+1].max()/d['low'][i+1:i+h+1].min())),
+        returnSteps=step.tolist(),variance=float(np.mean(step**2)),varianceSteps=(step**2).tolist(),
+        range=float(np.log(d['high'][i+1:i+h+1].max()/d['low'][i+1:i+h+1].min())),
         tail=int(term< -barrier),time_event=int(crossing[0]+1) if len(crossing) else h+1,
         quantiles=term,excess=term-float(np.log(m['close'][mt]/m['close'][mi])) if market_valid else None)
     return result

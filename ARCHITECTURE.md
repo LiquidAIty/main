@@ -320,6 +320,16 @@ logins, Hermes browser sign-in, Bot Mode, and internal backend route protection 
 
 No source test proves a loaded secret, provider credential, remote connector, or deployed topology.
 
+## Trading strategy and Confidence Count
+
+**Basic Perfect** is trading discipline applied through a selected trading bot. It can use the bot's existing rules or improve its settings for risk/reward, initial sizing, protective stops, profit targets, exposure, diversification, or trade management. Each bot keeps its own executable strategy and safeguards and can operate independently of Count. Basic Perfect does not own a separate execution engine. Changes to Basic Perfect are a separate product task.
+
+**Confidence Count** is the shared adaptive forecast and investment-management calculation. It includes model-specific forecast backtesting, rolling fitness, position-relative confidence, and adaptive exit and pyramid thresholds. Later Kronos candles contribute less to sizing. Quant owns initial fitness and action calibration. Trader consumes the pinned settings and applies forward evidence as it resolves. Thresholds use eligible as-issued action evidence, with a labeled fallback when evidence is unavailable. A bot's own entry or add amount is multiplied by `max(0, 1 + sizing Count)`. A native add has priority when eligible. An independent Count add uses a target of original base investment times positive sizing Count, less committed and pending investment. One add path applies per decision. The initial executed investment normalizes economic calibration outcomes. Volatility Count has its own calculation.
+
+**FrogTrader** is a user-developed bot that can compose these capabilities with Turtle or other strategies. Shared Count mathematics and Basic Perfect have independent ownership. A compatible bot can be compared in five modes using the same strategy settings and data: original, Count entry sizing only, Count exits only, Count pyramiding only, and all three together. Verify each bot's actual controls before attributing a Basic Perfect capability to it.
+
+LumiBot's Opening Range Breakout example is a candidate for a future intraday study. Its opening-range signals require intraday observations, so the daily Confidence Count study keeps its existing bot roster.
+
 ## Proof tiers
 
 Report separately:

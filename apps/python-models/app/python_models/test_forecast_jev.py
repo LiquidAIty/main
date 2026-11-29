@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Verifies Jev question labels, independent qualification, and Project citation cutoffs without calling a provider.
+# Relationship: Verifies Jev question labels and Project citation cutoffs without calling a provider.
 
 from datetime import datetime, timedelta, timezone
 
@@ -8,10 +8,8 @@ from contextlib import nullcontext
 from types import SimpleNamespace
 
 from app.python_models import jev_upstream, trading_forecast_store
-from app.python_models.forecast_components import COMPONENTS, forecast_recipe
 from app.python_models.forecast_jev import market_label, market_question, question_recipe
 from app.python_models.jev_upstream import _project_know_evidence
-from app.python_models.trading_forecast_qualification import qualify_workbench_forecasts
 
 
 def bar(day, close=100):
@@ -91,29 +89,3 @@ async def test_candidate_book_retains_request_separately_from_observed_data(monk
     assert result['cutoff'] == saved[0]['cutoff'] == actual
     assert result['cutoffMode'] == expected_mode
     assert result['screenCoverage'] == {'complete': 1, 'total': 2}
-
-
-def test_qualification_separates_recipe_and_uses_held_out_independent_windows():
-    profile = forecast_recipe(COMPONENTS['jev.barrier'], '1Day')
-    labels = profile['marketQuestion']['classes']
-    forecasts = []
-    for day in range(17):
-        future = bar(day + 1)
-        truth = day % 3
-        forecasts.append({'forecastId': str(day), 'component': 'jev.barrier', 'symbol': 'PL',
-            'timeframe': '1Day', 'horizon': 1, 'marketData': {'feed': 'iex'}, 'modelRecipe': profile,
-            'status': 'complete', 'phase': 'backtest', 'evidenceMode': 'reconstructed',
-            'cutoff': bar(day)['availableAfter'], 'actual': [future], 'targets': [future['timestamp']],
-            'targetAvailability': [future['availableAfter']], 'questionOutcome': {'actual': truth},
-            'native': {'value': truth, 'detail': {'probabilities': {
-                label: .9 if i == truth else .05 for i, label in enumerate(labels)}, 'resolvedModel': 'fixture'}}})
-    qualified, = qualify_workbench_forecasts([*forecasts, dict(forecasts[0],forecastId='overlapping')],
-                                              bar(20)['availableAfter'])
-    assert qualified['independentCases'] == 17
-    assert qualified['heldOutCases'] + qualified['fitCases'] == qualified['coverage']
-    assert qualified['status'] == 'PASS'
-    assert qualified['score'] < qualified['baselineScore']
-    small, = qualify_workbench_forecasts(forecasts[:3], bar(20)['availableAfter'])
-    assert small['status'] == 'INSUFFICIENT_DATA'
-
-

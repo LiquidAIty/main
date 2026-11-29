@@ -228,7 +228,9 @@ def test_trading_tools_publish_separate_forecast_and_research_actions():
         assert 'backtest_market_bars' in definitions[tool].description
     assert set(definitions['backtest_market_bars'].parameters_schema['properties']['model']['enum']) == {
         model for model in COMPONENTS if forecast_tool_id(model)}
-    assert definitions['trading.refresh_forecast'].parameters_schema['required'] == ['executionId', 'configurationId']
+    refresh_schema = definitions['trading.refresh_forecast'].parameters_schema
+    assert refresh_schema['required'] == ['configurationId']
+    assert {'executionId','qualificationRunId','configurationId'} == set(refresh_schema['properties'])
     assert definitions['trading.refresh_forecast'].grant_profiles == frozenset({'trading'})
     assert definitions['trading.discover_stocks'].access == 'read'
     assert definitions['trading.discover_stocks'].parameters_schema['required'] == ['benchmark']

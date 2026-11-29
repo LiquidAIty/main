@@ -2,6 +2,7 @@
 # Relationship: Defines and submits versioned Jev market questions and labels their subsequent outcomes using completed market observations.
 
 from math import exp, isfinite, log
+import json
 import os
 import httpx
 from app.python_models.knowgraph_jev import JEV_ENDPOINT, JEV_MODEL, JEV_PROVIDER_TIMEOUT_SECONDS
@@ -17,6 +18,52 @@ TREND_LOOKBACK = 12
 TREND_BAND = .005
 RELATIVE_BAND = .002
 BAR_FIELDS = ('timestamp', 'availableAfter', 'open', 'high', 'low', 'close', 'volume')
+DIRECTION_LLM = 'openai/gpt-6-luna'
+
+
+def direction_sequence(model, horizon, rows):
+    """Send anonymous, completed OHLC ratios only. Each question describes one future bar."""
+    history = rows[-65:]
+    origin = history[-1]['close']
+    state = dict(completedBars=[[round(row[key]/origin,6) for key in ('open','high','low','close')]
+                                for row in history], horizon=horizon)
+    instruction = ('Forecast each future bar close relative to its immediately preceding close. '
+                   'For bar 1, the preceding close is the last supplied close. Use the supplied data only.')
+    if model==JEV_MODEL:
+        classes={'down':'Future close is lower than its preceding close.',
+                 'flat':'Future close is unchanged from its preceding close.',
+                 'up':'Future close is higher than its preceding close.'}
+        keys=[f'bar_{i}' for i in range(1,horizon+1)]
+        payload=dict(model=model,state=state,questions={key:dict(type='choice',criteria=classes,
+            instructions=f'{instruction} Answer for future bar {i}.') for i,key in enumerate(keys,1)})
+        result=observed_decisions(payload)
+        directions=[]
+        for key in keys:
+            found=result['answers'][key]
+            if found['type']!='choice' or found['choice'] not in classes:
+                raise ValueError('Provider did not return a valid per-bar Jev choice.')
+            directions.append(('down','flat','up').index(found['choice'])-1)
+    else:
+        key=os.environ.get('OPENROUTER_API_KEY')
+        if not key:
+            raise ValueError('Independent direction provider credential unavailable.')
+        schema=dict(type='object',properties={'direction':dict(type='array',minItems=horizon,maxItems=horizon,
+            items=dict(type='integer',enum=[-1,0,1]))},required=['direction'],additionalProperties=False)
+        result=httpx.post('https://openrouter.ai/api/v1/chat/completions',
+            headers={'Authorization':'Bearer '+key},timeout=JEV_PROVIDER_TIMEOUT_SECONDS,follow_redirects=False,
+            json=dict(model=model,max_tokens=max(512,8*horizon),
+                      reasoning={'effort':'low','exclude':True},
+                      provider={'require_parameters':True,'allow_fallbacks':False},
+                      messages=[dict(role='system',content=instruction+' Return -1 for down, 0 for flat, or +1 for up.'),
+                                dict(role='user',content=json.dumps(state))],
+                      response_format=dict(type='json_schema',json_schema=dict(name='bar_direction',strict=True,schema=schema))))
+        result.raise_for_status()
+        result=result.json()
+        directions=json.loads(result['choices'][0]['message']['content'])['direction']
+    if (not isinstance(directions,list) or len(directions)!=horizon
+            or any(type(value) is not int or value not in (-1,0,1) for value in directions)):
+        raise ValueError('Provider direction sequence does not match the forecast horizon.')
+    return directions,dict(resolvedModel=result.get('model') or model, input='anonymous completed OHLC ratios')
 
 
 def observed_decisions(payload, transport=None):

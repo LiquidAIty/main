@@ -13,7 +13,7 @@ from mcp.types import CallToolRequestParams
 
 from app import mcp_auth, mcp_catalog_runtime, mcp_host
 from app.python_models import alpaca_market_data as market, trading_evidence as records
-from app.python_models.trading_tool_operations import trading_tool_operation_definitions
+from app.python_models.trading_tool_operations import trading_backtest_model_tool, trading_tool_operation_definitions
 from app.python_models.test_trading_proposals import proposal, option
 from app.python_models.trading_proposals import parse_proposal, invert_terms
 
@@ -30,6 +30,30 @@ def dispatch(monkeypatch):
 
 def call(name, arguments, meta=None):
     return asyncio.run(mcp_host._server_call_tool(None, CallToolRequestParams(name=name, arguments=arguments, meta=meta))).model_dump(by_alias=True)
+
+
+def test_quant_preview_sizes_from_verified_position_count(monkeypatch):
+    from app.python_models import trading_workbench_runs
+
+    from app.python_models.trade_count import COUNT_PROJECTION
+
+    evidence=dict(investmentCount=3.,directionalCount=3.,countProjection='retired-count',sizingPopulation=4)
+    refresh=Mock(return_value=dict(forecastEvidence=[evidence],tradeSide='buy'))
+    monkeypatch.setattr(trading_workbench_runs,'refresh_execution_forecast',refresh)
+    options=dict(projectId='p',deckId='d',_callerCardId='quant',workbenchRunId='fit-run',
+                 forwardConfigurationId='pinned',baseQuantity=4,maximumOpeningQuantity=12)
+    result=asyncio.run(trading_backtest_model_tool(**options))
+    assert result['openingSize']['quantity']==4
+    assert result['openingSize']['status']=='original_size'
+    evidence.update(countProjection=COUNT_PROJECTION)
+    result=asyncio.run(trading_backtest_model_tool(**options))
+    assert result['openingSize']['quantity']==12
+    evidence.update(investmentCount=.75,referencePrice=100)
+    opening=asyncio.run(trading_backtest_model_tool(**options))['openingSize']
+    assert opening['quantity']==7 and opening['baseInvestmentUsd']==400
+    assert opening['requestedInvestmentUsd']==700
+    refresh.assert_called_with(project='p',deck='d',card='quant',execution_id=None,configuration_id='pinned',
+                               qualification_run_id='fit-run',quant_preview=True)
 
 
 
@@ -165,9 +189,9 @@ def test_independent_cross_symbol_payoff_uses_each_instrument_price(monkeypatch)
 def test_operating_forecast_rereads_exact_quant_model_on_new_bar(monkeypatch):
     from contextlib import nullcontext
     from app.python_models import forecast_workbench, trading_forecast, trading_forecast_store, trading_paper_orders, trading_workbench_runs
-    from app.python_models.forecast_components import COMPONENTS, forecast_recipe
+    from app.python_models.forecast_components import RELATIVE_BASKET, forecast_recipe
 
-    recipe = forecast_recipe(COMPONENTS['jev.relative'], '1Hour', benchmark='QQQ')
+    recipe = forecast_recipe(RELATIVE_BASKET, '1Hour', benchmark='QQQ')
     market = {'symbol': 'RKLB', 'timeframe': '1Hour', 'feed': 'iex', 'adjustment': 'raw'}
     config_id = 'fec85d02-1139-4d9a-ab41-d6690ff985a8'
     choice = dict(configurationId=config_id, backtestReceiptIds=['quant-history'], component='jev.relative', symbol='RKLB', timeframe='1Hour',
@@ -179,7 +203,7 @@ def test_operating_forecast_rereads_exact_quant_model_on_new_bar(monkeypatch):
 
     def run(symbol, frame, horizon, component, phase, cutoff, **settings):
         assert (symbol, frame, horizon, component, phase) == ('RKLB', '1Hour', 5, 'jev.relative', 'current')
-        assert settings == {'benchmark': 'QQQ', 'levels': None}
+        assert settings == {'benchmark': 'QQQ', 'levels': None, 'relative_basket': True}
         return {'status': 'complete', 'cutoff': cutoff, 'marketData': market, 'modelRecipe': recipe,
                 'native': {'detail': {'resolvedModel': 'provider-version'}}}
 

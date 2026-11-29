@@ -1,0 +1,153 @@
+def _qualify_jev_questions(forecasts, available_at):
+    """Score exact Jev question recipes on pre-origin baselines and independent outcomes."""
+    from collections import defaultdict
+    from app.python_models.jev_validation import validate_rounded_probability_distribution
+
+    groups = defaultdict(list)
+    for row in forecasts:
+        recipe = row.get('modelRecipe') or {}
+        if 'marketQuestion' in recipe:
+            resolved = row.get('native', {}).get('detail', {}).get('resolvedModel')
+            groups[json.dumps([row['symbol'], row['timeframe'], row['horizon'], row.get('marketData'), recipe, resolved],
+                              sort_keys=True)].append(row)
+    reports = []
+    for group in groups.values():
+        sample = group[0]
+        recipe = sample['modelRecipe']['marketQuestion']
+        classes = recipe['classes']
+        cases = []
+        for row in group:
+            try:
+                actual = row['actual']
+                truth = row['questionOutcome']['actual']
+                result = row['native']
+                if (row['status'] != 'complete' or row['phase'] != 'backtest' or row['evidenceMode'] != 'reconstructed'
+                        or truth not in range(len(classes)) or result['value'] not in range(len(classes))
+                        or len(actual) != row['horizon'] or not all(_valid_bar(bar) for bar in actual)
+                        or [_timestamp(bar['timestamp']) for bar in actual] != [_timestamp(t) for t in row['targets']]
+                        or [_timestamp(bar['availableAfter']) for bar in actual] != [_timestamp(t) for t in row['targetAvailability']]
+                        or not _timestamp(row['cutoff']) < _timestamp(actual[-1]['availableAfter']) <= _timestamp(available_at)):
+                    continue
+                raw = result['detail']['probabilities']
+                distribution = validate_rounded_probability_distribution(raw, classes) if raw is not None else None
+                cases.append({'cutoff': row['cutoff'], 'targetEnd': actual[-1]['availableAfter'], 'actual': truth,
+                              'prediction': result['value'], 'probabilities': distribution, 'forecastId': row['forecastId']})
+            except (KeyError, TypeError, ValueError, IndexError):
+                continue
+        independent = non_overlapping_cases(cases)
+        rated = with_preorigin_baseline(independent, tuple(range(len(classes))))
+        report = {
+            **{field: sample[field] for field in ('component','symbol','timeframe','horizon','marketData','modelRecipe')},
+            'rule': 'jev-question-holdout-v1', 'availableAt': available_at, 'status': 'INSUFFICIENT_DATA',
+            'resolvedModel': sample.get('native', {}).get('detail', {}).get('resolvedModel'),
+            'coverage': len(rated), 'scheduled': len(group), 'independentCases': len(independent),
+            'baseline': 'Pre-origin class frequencies', 'classes': classes,
+            'interpretation': recipe['question'],
+            'sourceForecastIds': [row['forecastId'] for row in rated],
+        }
+        if not rated:
+            report['reason'] = 'No independent forecast window has both a completed outcome and a pre-origin baseline.'
+            reports.append(report)
+            continue
+        fit_size = max(4, len(rated) // 3) if len(rated) >= 12 else 0
+        fit, held = rated[:fit_size], rated[fit_size:]
+        report.update(fitCases=len(fit), latestLabelAt=held[-1]['targetEnd'])
+        if fit:
+            report['heldOutCases'] = len(held)
+        has_probabilities = all(row['probabilities'] is not None for row in rated)
+        if not has_probabilities and len({row['actual'] for row in held}) < 2:
+            report['reason'] = 'Balanced accuracy needs observations in more than one outcome class.'
+            reports.append(report)
+            continue
+        report['confusion'] = [[sum(row['actual'] == i and row['prediction'] == j for row in held)
+                                for j in range(len(classes))] for i in range(len(classes))]
+        if has_probabilities:
+            def brier(rows, weight):
+                return sum(sum((weight * row['probabilities'][label] + (1 - weight) * row['baseline'][i]
+                                - int(row['actual'] == i)) ** 2 for i, label in enumerate(classes))
+                           for row in rows) / len(rows)
+
+            weight = min((i / 20 for i in range(21)), key=lambda w: brier(fit, w)) if fit else 1
+            score, baseline = brier(held, weight), brier(held, 0)
+            skill = baseline - score
+            report.update(metric='Held-out Brier loss' if fit else 'Observed Brier loss', rawScore=brier(held, 1))
+            if fit:
+                report['calibrationWeight'] = weight
+        else:
+            classified = [{**row, 'baseline': int(np.argmax(row['baseline']))} for row in held]
+            score, baseline, diagnostics = _metrics(PRIMITIVE_TESTS['DIRECTION'], classified)
+            skill = score - baseline
+            report.update(metric='Held-out balanced accuracy' if fit else 'Observed balanced accuracy', **diagnostics)
+        report.update(score=float(score), baselineScore=float(baseline), skill=float(skill))
+        if fit:
+            report.update(status='PASS' if skill > 1e-12 else 'FAIL',
+                          reason=None if skill > 1e-12 else 'The measured score did not beat the baseline.')
+        else:
+            report['reason'] = 'Observed scores are available. Formal qualification requires a held-out window set.'
+        reports.append(report)
+    return reports
+
+
+def qualify_workbench_forecasts(forecasts, available_at):
+    """Score completed model-only Workbench replays using the existing directional backtest rule."""
+    from app.python_models.forecast_components import COMPONENTS, forecast_recipe
+
+    reports = []
+    for component in sorted({row['component'] for row in forecasts}):
+        if component not in COMPONENTS:
+            continue
+        spec = COMPONENTS[component]
+        if spec.task not in ('direction', 'return', 'sequence', 'ohlc'):
+            continue
+        group = [row for row in forecasts if row['component'] == component]
+        current = group[0]
+        symbol, timeframe, horizon = (current[field] for field in ('symbol', 'timeframe', 'horizon'))
+        recipe = forecast_recipe(spec, timeframe)
+        market = dict(symbol=symbol, timeframe=timeframe, feed='iex', adjustment='raw')
+        cases = []
+        for row in group:
+            try:
+                origin = _timestamp(row['cutoff'])
+                actual, targets = row['actual'], row['targets']
+                if (row['modelRecipe'] != recipe or row['marketData'] != market
+                        or row['evidenceMode'] != 'reconstructed' or row['horizon'] != horizon
+                        or len(actual) != horizon or not all(_valid_bar(bar) for bar in actual)
+                        or [_timestamp(bar['timestamp']) for bar in actual] != [_timestamp(t) for t in targets]
+                        or [_timestamp(bar['availableAfter']) for bar in actual] != [_timestamp(t) for t in row['targetAvailability']]
+                        or _timestamp(actual[-1]['availableAfter']) > _timestamp(available_at)):
+                    continue
+                move = math.log(actual[-1]['close'] / row['origin']['close'])
+                changes = np.diff(np.log([bar['close'] for bar in row['history'][-65:]]))
+                if len(changes) < 64 or not np.isfinite(changes).all():
+                    continue
+                band = max(.002, .25 * max(float(changes.std(ddof=1)), 1e-6) * math.sqrt(horizon))
+                native = row['native']['value']
+                if spec.task == 'direction':
+                    predicted = _class(native) - 1
+                    truth = direction(actual[-1]['close'], row['origin']['close']) if spec.method == 'gaussiannb' else (int(move > band) - int(move < -band))
+                else:
+                    predicted = int(native > band) - int(native < -band)
+                    truth = int(move > band) - int(move < -band)
+                cases.append(dict(cutoff=row['cutoff'], targetEnd=actual[-1]['availableAfter'],
+                    actual=truth, prediction=predicted, forecastId=row['forecastId']))
+            except (ValueError, KeyError, TypeError, IndexError, OverflowError):
+                continue
+        # Reuse pre-origin outcomes and label them with the same band as the evaluated forecast.
+        archive = []
+        try:
+            snapshot = read(STUDY / 'data' / f'{symbol}-{timeframe}.json')
+            if snapshot['snapshot']['feed'] == market['feed']:
+                archive = market_outcomes(symbol, timeframe, horizon)
+        except (OSError, ValueError, KeyError):
+            pass
+        if spec.method == 'jev':
+            cases = non_overlapping_cases(cases)
+        rated = outcome_baseline(cases, 'thresholdDirection', archive, (-1, 0, 1))
+        report = qualify_primitive('DIRECTION', rated, len(group))
+        reports.append(dict(report, component=component, symbol=symbol, timeframe=timeframe, horizon=horizon,
+                     marketData=market, modelRecipe=recipe, interpretation=spec.task,
+                     availableAt=available_at, latestLabelAt=max((r['targetEnd'] for r in rated), key=_timestamp, default=None),
+                     sourceForecastIds=[r['forecastId'] for r in rated]))
+    return reports + _qualify_jev_questions(forecasts, available_at)
+
+

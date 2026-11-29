@@ -1,0 +1,6921 @@
+{
+  "method": "Independent native votes, true market targets, newest five issuance buckets with resolved evidence; no production helpers imported",
+  "check": {
+    "ar.return": {
+      "weightsMatched": 50,
+      "fitEvidenceObservations": 750
+    },
+    "egarch.variance": {
+      "weightsMatched": 50,
+      "fitEvidenceObservations": 750
+    },
+    "ewma.variance": {
+      "weightsMatched": 50,
+      "fitEvidenceObservations": 750
+    },
+    "garch.variance": {
+      "weightsMatched": 50,
+      "fitEvidenceObservations": 750
+    },
+    "gjr.variance": {
+      "weightsMatched": 50,
+      "fitEvidenceObservations": 750
+    },
+    "kronos-mini.ohlc": {
+      "weightsMatched": 50,
+      "fitEvidenceObservations": 677
+    },
+    "markov.variance": {
+      "weightsMatched": 50,
+      "fitEvidenceObservations": 750
+    },
+    "mlp.direction": {
+      "weightsMatched": 50,
+      "fitEvidenceObservations": 750
+    }
+  },
+  "byLead": [
+    {
+      "model": "ar.return",
+      "lead": 1,
+      "correct": 29,
+      "resolved": 49
+    },
+    {
+      "model": "ar.return",
+      "lead": 2,
+      "correct": 28,
+      "resolved": 48
+    },
+    {
+      "model": "ar.return",
+      "lead": 3,
+      "correct": 24,
+      "resolved": 47
+    },
+    {
+      "model": "ar.return",
+      "lead": 4,
+      "correct": 23,
+      "resolved": 46
+    },
+    {
+      "model": "ar.return",
+      "lead": 5,
+      "correct": 23,
+      "resolved": 45
+    },
+    {
+      "model": "ar.return",
+      "lead": 6,
+      "correct": 22,
+      "resolved": 44
+    },
+    {
+      "model": "ar.return",
+      "lead": 7,
+      "correct": 21,
+      "resolved": 43
+    },
+    {
+      "model": "ar.return",
+      "lead": 8,
+      "correct": 20,
+      "resolved": 42
+    },
+    {
+      "model": "ar.return",
+      "lead": 9,
+      "correct": 19,
+      "resolved": 41
+    },
+    {
+      "model": "ar.return",
+      "lead": 10,
+      "correct": 19,
+      "resolved": 40
+    },
+    {
+      "model": "egarch.variance",
+      "lead": 1,
+      "correct": 24,
+      "resolved": 49
+    },
+    {
+      "model": "egarch.variance",
+      "lead": 2,
+      "correct": 21,
+      "resolved": 48
+    },
+    {
+      "model": "egarch.variance",
+      "lead": 3,
+      "correct": 25,
+      "resolved": 47
+    },
+    {
+      "model": "egarch.variance",
+      "lead": 4,
+      "correct": 25,
+      "resolved": 46
+    },
+    {
+      "model": "egarch.variance",
+      "lead": 5,
+      "correct": 25,
+      "resolved": 45
+    },
+    {
+      "model": "egarch.variance",
+      "lead": 6,
+      "correct": 23,
+      "resolved": 44
+    },
+    {
+      "model": "egarch.variance",
+      "lead": 7,
+      "correct": 21,
+      "resolved": 43
+    },
+    {
+      "model": "egarch.variance",
+      "lead": 8,
+      "correct": 24,
+      "resolved": 42
+    },
+    {
+      "model": "egarch.variance",
+      "lead": 9,
+      "correct": 25,
+      "resolved": 41
+    },
+    {
+      "model": "egarch.variance",
+      "lead": 10,
+      "correct": 23,
+      "resolved": 40
+    },
+    {
+      "model": "ewma.variance",
+      "lead": 1,
+      "correct": 20,
+      "resolved": 49
+    },
+    {
+      "model": "ewma.variance",
+      "lead": 2,
+      "correct": 23,
+      "resolved": 48
+    },
+    {
+      "model": "ewma.variance",
+      "lead": 3,
+      "correct": 21,
+      "resolved": 47
+    },
+    {
+      "model": "ewma.variance",
+      "lead": 4,
+      "correct": 21,
+      "resolved": 46
+    },
+    {
+      "model": "ewma.variance",
+      "lead": 5,
+      "correct": 21,
+      "resolved": 45
+    },
+    {
+      "model": "ewma.variance",
+      "lead": 6,
+      "correct": 23,
+      "resolved": 44
+    },
+    {
+      "model": "ewma.variance",
+      "lead": 7,
+      "correct": 21,
+      "resolved": 43
+    },
+    {
+      "model": "ewma.variance",
+      "lead": 8,
+      "correct": 22,
+      "resolved": 42
+    },
+    {
+      "model": "ewma.variance",
+      "lead": 9,
+      "correct": 23,
+      "resolved": 41
+    },
+    {
+      "model": "ewma.variance",
+      "lead": 10,
+      "correct": 21,
+      "resolved": 40
+    },
+    {
+      "model": "garch.variance",
+      "lead": 1,
+      "correct": 25,
+      "resolved": 49
+    },
+    {
+      "model": "garch.variance",
+      "lead": 2,
+      "correct": 27,
+      "resolved": 48
+    },
+    {
+      "model": "garch.variance",
+      "lead": 3,
+      "correct": 26,
+      "resolved": 47
+    },
+    {
+      "model": "garch.variance",
+      "lead": 4,
+      "correct": 28,
+      "resolved": 46
+    },
+    {
+      "model": "garch.variance",
+      "lead": 5,
+      "correct": 28,
+      "resolved": 45
+    },
+    {
+      "model": "garch.variance",
+      "lead": 6,
+      "correct": 28,
+      "resolved": 44
+    },
+    {
+      "model": "garch.variance",
+      "lead": 7,
+      "correct": 25,
+      "resolved": 43
+    },
+    {
+      "model": "garch.variance",
+      "lead": 8,
+      "correct": 27,
+      "resolved": 42
+    },
+    {
+      "model": "garch.variance",
+      "lead": 9,
+      "correct": 28,
+      "resolved": 41
+    },
+    {
+      "model": "garch.variance",
+      "lead": 10,
+      "correct": 26,
+      "resolved": 40
+    },
+    {
+      "model": "gjr.variance",
+      "lead": 1,
+      "correct": 24,
+      "resolved": 49
+    },
+    {
+      "model": "gjr.variance",
+      "lead": 2,
+      "correct": 22,
+      "resolved": 48
+    },
+    {
+      "model": "gjr.variance",
+      "lead": 3,
+      "correct": 24,
+      "resolved": 47
+    },
+    {
+      "model": "gjr.variance",
+      "lead": 4,
+      "correct": 25,
+      "resolved": 46
+    },
+    {
+      "model": "gjr.variance",
+      "lead": 5,
+      "correct": 22,
+      "resolved": 45
+    },
+    {
+      "model": "gjr.variance",
+      "lead": 6,
+      "correct": 22,
+      "resolved": 44
+    },
+    {
+      "model": "gjr.variance",
+      "lead": 7,
+      "correct": 22,
+      "resolved": 43
+    },
+    {
+      "model": "gjr.variance",
+      "lead": 8,
+      "correct": 22,
+      "resolved": 42
+    },
+    {
+      "model": "gjr.variance",
+      "lead": 9,
+      "correct": 26,
+      "resolved": 41
+    },
+    {
+      "model": "gjr.variance",
+      "lead": 10,
+      "correct": 24,
+      "resolved": 40
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "lead": 1,
+      "correct": 31,
+      "resolved": 49
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "lead": 2,
+      "correct": 22,
+      "resolved": 39
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "lead": 3,
+      "correct": 24,
+      "resolved": 43
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "lead": 4,
+      "correct": 24,
+      "resolved": 39
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "lead": 5,
+      "correct": 17,
+      "resolved": 38
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "lead": 6,
+      "correct": 16,
+      "resolved": 37
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "lead": 7,
+      "correct": 22,
+      "resolved": 37
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "lead": 8,
+      "correct": 18,
+      "resolved": 35
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "lead": 9,
+      "correct": 16,
+      "resolved": 40
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "lead": 10,
+      "correct": 19,
+      "resolved": 32
+    },
+    {
+      "model": "markov.variance",
+      "lead": 1,
+      "correct": 19,
+      "resolved": 49
+    },
+    {
+      "model": "markov.variance",
+      "lead": 2,
+      "correct": 18,
+      "resolved": 48
+    },
+    {
+      "model": "markov.variance",
+      "lead": 3,
+      "correct": 20,
+      "resolved": 47
+    },
+    {
+      "model": "markov.variance",
+      "lead": 4,
+      "correct": 19,
+      "resolved": 46
+    },
+    {
+      "model": "markov.variance",
+      "lead": 5,
+      "correct": 17,
+      "resolved": 45
+    },
+    {
+      "model": "markov.variance",
+      "lead": 6,
+      "correct": 16,
+      "resolved": 44
+    },
+    {
+      "model": "markov.variance",
+      "lead": 7,
+      "correct": 16,
+      "resolved": 43
+    },
+    {
+      "model": "markov.variance",
+      "lead": 8,
+      "correct": 17,
+      "resolved": 42
+    },
+    {
+      "model": "markov.variance",
+      "lead": 9,
+      "correct": 18,
+      "resolved": 41
+    },
+    {
+      "model": "markov.variance",
+      "lead": 10,
+      "correct": 16,
+      "resolved": 40
+    },
+    {
+      "model": "mlp.direction",
+      "lead": 1,
+      "correct": 31,
+      "resolved": 49
+    },
+    {
+      "model": "mlp.direction",
+      "lead": 2,
+      "correct": 25,
+      "resolved": 48
+    },
+    {
+      "model": "mlp.direction",
+      "lead": 3,
+      "correct": 24,
+      "resolved": 47
+    },
+    {
+      "model": "mlp.direction",
+      "lead": 4,
+      "correct": 23,
+      "resolved": 46
+    },
+    {
+      "model": "mlp.direction",
+      "lead": 5,
+      "correct": 22,
+      "resolved": 45
+    },
+    {
+      "model": "mlp.direction",
+      "lead": 6,
+      "correct": 26,
+      "resolved": 44
+    },
+    {
+      "model": "mlp.direction",
+      "lead": 7,
+      "correct": 23,
+      "resolved": 43
+    },
+    {
+      "model": "mlp.direction",
+      "lead": 8,
+      "correct": 21,
+      "resolved": 42
+    },
+    {
+      "model": "mlp.direction",
+      "lead": 9,
+      "correct": 17,
+      "resolved": 41
+    },
+    {
+      "model": "mlp.direction",
+      "lead": 10,
+      "correct": 20,
+      "resolved": 40
+    }
+  ],
+  "rows": [
+    {
+      "model": "ar.return",
+      "decision": "2025-01-10T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-01-10T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-01-10T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-01-10T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-01-10T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-01-10T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 14,
+      "weight": 0.35714285714285715,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        4,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-01-10T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-01-10T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-01-13T20:00:00-05:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-01-13T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-01-13T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-01-13T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-01-13T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-01-13T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-01-13T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-01-13T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-01-14T20:00:00-05:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-01-14T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-01-14T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-01-14T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-01-14T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-01-14T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 14,
+      "weight": 0.5,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        2,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-01-14T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-01-14T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-01-15T20:00:00-05:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-01-15T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-01-15T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-01-15T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-01-15T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-01-15T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 12,
+      "weight": 0.4166666666666667,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        2,
+        2,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-01-15T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-01-15T20:00:00-05:00",
+      "correct": 13,
+      "resolved": 15,
+      "weight": 0.8666666666666667,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-01-16T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-01-16T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-01-16T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-01-16T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-01-16T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-01-16T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 11,
+      "weight": 0.45454545454545453,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        3,
+        3,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-01-16T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-01-16T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-01-17T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-01-17T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-01-17T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-01-17T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-01-17T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-01-17T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 12,
+      "weight": 0.5,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        4,
+        3,
+        2,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-01-17T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-01-17T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-01-21T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-01-21T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-01-21T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-01-21T20:00:00-05:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-01-21T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-01-21T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 13,
+      "weight": 0.6923076923076923,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        4,
+        3,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-01-21T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-01-21T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-01-22T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-01-22T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-01-22T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-01-22T20:00:00-05:00",
+      "correct": 13,
+      "resolved": 15,
+      "weight": 0.8666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-01-22T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-01-22T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 14,
+      "weight": 0.7857142857142857,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        4,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-01-22T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-01-22T20:00:00-05:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-01-23T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-01-23T20:00:00-05:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-01-23T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-01-23T20:00:00-05:00",
+      "correct": 15,
+      "resolved": 15,
+      "weight": 1.0,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-01-23T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-01-23T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-01-23T20:00:00-05:00",
+      "correct": 2,
+      "resolved": 15,
+      "weight": 0.13333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-01-23T20:00:00-05:00",
+      "correct": 13,
+      "resolved": 15,
+      "weight": 0.8666666666666667,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-01-24T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-01-24T20:00:00-05:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-01-24T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-01-24T20:00:00-05:00",
+      "correct": 15,
+      "resolved": 15,
+      "weight": 1.0,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-01-24T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-01-24T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-01-24T20:00:00-05:00",
+      "correct": 1,
+      "resolved": 15,
+      "weight": 0.06666666666666667,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-01-24T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-01-27T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-01-27T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-01-27T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-01-27T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-01-27T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-01-27T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-01-27T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-01-27T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-01-28T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-01-28T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-01-28T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-01-28T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-01-28T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-01-28T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 14,
+      "weight": 0.5,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        3,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-01-28T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-01-28T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-01-29T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-01-29T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-01-29T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-01-29T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-01-29T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-01-29T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 14,
+      "weight": 0.5714285714285714,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        4,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-01-29T20:00:00-05:00",
+      "correct": 3,
+      "resolved": 15,
+      "weight": 0.2,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-01-29T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-01-30T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-01-30T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-01-30T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-01-30T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-01-30T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-01-30T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-01-30T20:00:00-05:00",
+      "correct": 2,
+      "resolved": 15,
+      "weight": 0.13333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-01-30T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-01-31T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-01-31T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-01-31T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-01-31T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-01-31T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-01-31T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-01-31T20:00:00-05:00",
+      "correct": 1,
+      "resolved": 15,
+      "weight": 0.06666666666666667,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-01-31T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-02-03T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-02-03T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-02-03T20:00:00-05:00",
+      "correct": 3,
+      "resolved": 15,
+      "weight": 0.2,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-02-03T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-02-03T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-02-03T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-02-03T20:00:00-05:00",
+      "correct": 0,
+      "resolved": 15,
+      "weight": 0.0,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-02-03T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-02-04T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-02-04T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-02-04T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-02-04T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-02-04T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-02-04T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 14,
+      "weight": 0.42857142857142855,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-02-04T20:00:00-05:00",
+      "correct": 0,
+      "resolved": 15,
+      "weight": 0.0,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-02-04T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-02-05T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-02-05T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-02-05T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-02-05T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-02-05T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-02-05T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 13,
+      "weight": 0.6153846153846154,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-02-05T20:00:00-05:00",
+      "correct": 0,
+      "resolved": 15,
+      "weight": 0.0,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-02-05T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-02-06T20:00:00-05:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-02-06T20:00:00-05:00",
+      "correct": 0,
+      "resolved": 15,
+      "weight": 0.0,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-02-06T20:00:00-05:00",
+      "correct": 0,
+      "resolved": 15,
+      "weight": 0.0,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-02-06T20:00:00-05:00",
+      "correct": 2,
+      "resolved": 15,
+      "weight": 0.13333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-02-06T20:00:00-05:00",
+      "correct": 0,
+      "resolved": 15,
+      "weight": 0.0,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-02-06T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 12,
+      "weight": 0.6666666666666666,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        1,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-02-06T20:00:00-05:00",
+      "correct": 0,
+      "resolved": 15,
+      "weight": 0.0,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-02-06T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-02-07T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-02-07T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-02-07T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-02-07T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-02-07T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-02-07T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 11,
+      "weight": 0.7272727272727273,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        1,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-02-07T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-02-07T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-02-10T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-02-10T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-02-10T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-02-10T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-02-10T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-02-10T20:00:00-05:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-02-10T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-02-10T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-02-11T20:00:00-05:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-02-11T20:00:00-05:00",
+      "correct": 3,
+      "resolved": 15,
+      "weight": 0.2,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-02-11T20:00:00-05:00",
+      "correct": 3,
+      "resolved": 15,
+      "weight": 0.2,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-02-11T20:00:00-05:00",
+      "correct": 3,
+      "resolved": 15,
+      "weight": 0.2,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-02-11T20:00:00-05:00",
+      "correct": 3,
+      "resolved": 15,
+      "weight": 0.2,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-02-11T20:00:00-05:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-02-11T20:00:00-05:00",
+      "correct": 3,
+      "resolved": 15,
+      "weight": 0.2,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-02-11T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-02-12T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-02-12T20:00:00-05:00",
+      "correct": 2,
+      "resolved": 15,
+      "weight": 0.13333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-02-12T20:00:00-05:00",
+      "correct": 2,
+      "resolved": 15,
+      "weight": 0.13333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-02-12T20:00:00-05:00",
+      "correct": 2,
+      "resolved": 15,
+      "weight": 0.13333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-02-12T20:00:00-05:00",
+      "correct": 2,
+      "resolved": 15,
+      "weight": 0.13333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-02-12T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 14,
+      "weight": 0.5,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        3,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-02-12T20:00:00-05:00",
+      "correct": 2,
+      "resolved": 15,
+      "weight": 0.13333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-02-12T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-02-13T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-02-13T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-02-13T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-02-13T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-02-13T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-02-13T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 14,
+      "weight": 0.7142857142857143,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        4,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-02-13T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-02-13T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-02-14T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-02-14T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-02-14T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-02-14T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-02-14T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-02-14T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-02-14T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-02-14T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-02-18T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-02-18T20:00:00-05:00",
+      "correct": 3,
+      "resolved": 15,
+      "weight": 0.2,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-02-18T20:00:00-05:00",
+      "correct": 3,
+      "resolved": 15,
+      "weight": 0.2,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-02-18T20:00:00-05:00",
+      "correct": 3,
+      "resolved": 15,
+      "weight": 0.2,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-02-18T20:00:00-05:00",
+      "correct": 3,
+      "resolved": 15,
+      "weight": 0.2,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-02-18T20:00:00-05:00",
+      "correct": 12,
+      "resolved": 14,
+      "weight": 0.8571428571428571,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-02-18T20:00:00-05:00",
+      "correct": 3,
+      "resolved": 15,
+      "weight": 0.2,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-02-18T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-02-19T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-02-19T20:00:00-05:00",
+      "correct": 2,
+      "resolved": 15,
+      "weight": 0.13333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-02-19T20:00:00-05:00",
+      "correct": 2,
+      "resolved": 15,
+      "weight": 0.13333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-02-19T20:00:00-05:00",
+      "correct": 2,
+      "resolved": 15,
+      "weight": 0.13333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-02-19T20:00:00-05:00",
+      "correct": 2,
+      "resolved": 15,
+      "weight": 0.13333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-02-19T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 14,
+      "weight": 0.7857142857142857,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        2,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-02-19T20:00:00-05:00",
+      "correct": 2,
+      "resolved": 15,
+      "weight": 0.13333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-02-19T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-02-20T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-02-20T20:00:00-05:00",
+      "correct": 1,
+      "resolved": 15,
+      "weight": 0.06666666666666667,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-02-20T20:00:00-05:00",
+      "correct": 1,
+      "resolved": 15,
+      "weight": 0.06666666666666667,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-02-20T20:00:00-05:00",
+      "correct": 1,
+      "resolved": 15,
+      "weight": 0.06666666666666667,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-02-20T20:00:00-05:00",
+      "correct": 1,
+      "resolved": 15,
+      "weight": 0.06666666666666667,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-02-20T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 14,
+      "weight": 0.6428571428571429,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        3,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-02-20T20:00:00-05:00",
+      "correct": 1,
+      "resolved": 15,
+      "weight": 0.06666666666666667,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-02-20T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-02-21T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-02-21T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-02-21T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-02-21T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-02-21T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-02-21T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 13,
+      "weight": 0.6923076923076923,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        4,
+        4,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-02-21T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-02-21T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-02-24T20:00:00-05:00",
+      "correct": 3,
+      "resolved": 15,
+      "weight": 0.2,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-02-24T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-02-24T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-02-24T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-02-24T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-02-24T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 13,
+      "weight": 0.7692307692307693,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        2,
+        1,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-02-24T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-02-24T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-02-25T20:00:00-05:00",
+      "correct": 1,
+      "resolved": 15,
+      "weight": 0.06666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-02-25T20:00:00-05:00",
+      "correct": 3,
+      "resolved": 15,
+      "weight": 0.2,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-02-25T20:00:00-05:00",
+      "correct": 3,
+      "resolved": 15,
+      "weight": 0.2,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-02-25T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-02-25T20:00:00-05:00",
+      "correct": 3,
+      "resolved": 15,
+      "weight": 0.2,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-02-25T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 12,
+      "weight": 0.75,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        4,
+        3,
+        2,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-02-25T20:00:00-05:00",
+      "correct": 3,
+      "resolved": 15,
+      "weight": 0.2,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-02-25T20:00:00-05:00",
+      "correct": 2,
+      "resolved": 15,
+      "weight": 0.13333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-02-26T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-02-26T20:00:00-05:00",
+      "correct": 2,
+      "resolved": 15,
+      "weight": 0.13333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-02-26T20:00:00-05:00",
+      "correct": 2,
+      "resolved": 15,
+      "weight": 0.13333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-02-26T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-02-26T20:00:00-05:00",
+      "correct": 2,
+      "resolved": 15,
+      "weight": 0.13333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-02-26T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 11,
+      "weight": 0.8181818181818182,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        3,
+        3,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-02-26T20:00:00-05:00",
+      "correct": 2,
+      "resolved": 15,
+      "weight": 0.13333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-02-26T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-02-27T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-02-27T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-02-27T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-02-27T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-02-27T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-02-27T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 12,
+      "weight": 0.5833333333333334,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        3,
+        4,
+        2,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-02-27T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-02-27T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-02-28T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-02-28T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-02-28T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-02-28T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-02-28T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-02-28T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 13,
+      "weight": 0.6923076923076923,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        2,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-02-28T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-02-28T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-03-03T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-03-03T20:00:00-05:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-03-03T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-03-03T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-03-03T20:00:00-05:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-03-03T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 13,
+      "weight": 0.46153846153846156,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        3,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-03-03T20:00:00-05:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-03-03T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-03-04T20:00:00-05:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-03-04T20:00:00-05:00",
+      "correct": 14,
+      "resolved": 15,
+      "weight": 0.9333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-03-04T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-03-04T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-03-04T20:00:00-05:00",
+      "correct": 14,
+      "resolved": 15,
+      "weight": 0.9333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-03-04T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-03-04T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-03-04T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-03-05T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-03-05T20:00:00-05:00",
+      "correct": 13,
+      "resolved": 15,
+      "weight": 0.8666666666666667,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-03-05T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-03-05T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-03-05T20:00:00-05:00",
+      "correct": 13,
+      "resolved": 15,
+      "weight": 0.8666666666666667,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-03-05T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-03-05T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-03-05T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-03-06T20:00:00-05:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-03-06T20:00:00-05:00",
+      "correct": 13,
+      "resolved": 15,
+      "weight": 0.8666666666666667,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-03-06T20:00:00-05:00",
+      "correct": 2,
+      "resolved": 15,
+      "weight": 0.13333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-03-06T20:00:00-05:00",
+      "correct": 2,
+      "resolved": 15,
+      "weight": 0.13333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-03-06T20:00:00-05:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-03-06T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-03-06T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-03-06T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-03-07T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-03-07T20:00:00-05:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-03-07T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-03-07T20:00:00-05:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-03-07T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-03-07T20:00:00-05:00",
+      "correct": 6,
+      "resolved": 13,
+      "weight": 0.46153846153846156,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        3,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-03-07T20:00:00-05:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-03-07T20:00:00-05:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-03-10T20:00:00-04:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-03-10T20:00:00-04:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-03-10T20:00:00-04:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-03-10T20:00:00-04:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-03-10T20:00:00-04:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-03-10T20:00:00-04:00",
+      "correct": 8,
+      "resolved": 13,
+      "weight": 0.6153846153846154,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        4,
+        4,
+        2,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-03-10T20:00:00-04:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-03-10T20:00:00-04:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-03-11T20:00:00-04:00",
+      "correct": 4,
+      "resolved": 15,
+      "weight": 0.26666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-03-11T20:00:00-04:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-03-11T20:00:00-04:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-03-11T20:00:00-04:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-03-11T20:00:00-04:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-03-11T20:00:00-04:00",
+      "correct": 8,
+      "resolved": 12,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        2,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-03-11T20:00:00-04:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-03-11T20:00:00-04:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-03-12T20:00:00-04:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-03-12T20:00:00-04:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-03-12T20:00:00-04:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-03-12T20:00:00-04:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-03-12T20:00:00-04:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-03-12T20:00:00-04:00",
+      "correct": 6,
+      "resolved": 11,
+      "weight": 0.5454545454545454,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        3,
+        4,
+        1,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-03-12T20:00:00-04:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-03-12T20:00:00-04:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-03-13T20:00:00-04:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-03-13T20:00:00-04:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-03-13T20:00:00-04:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-03-13T20:00:00-04:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-03-13T20:00:00-04:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-03-13T20:00:00-04:00",
+      "correct": 7,
+      "resolved": 12,
+      "weight": 0.5833333333333334,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        4,
+        2,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-03-13T20:00:00-04:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-03-13T20:00:00-04:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-03-14T20:00:00-04:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-03-14T20:00:00-04:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-03-14T20:00:00-04:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-03-14T20:00:00-04:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-03-14T20:00:00-04:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-03-14T20:00:00-04:00",
+      "correct": 8,
+      "resolved": 13,
+      "weight": 0.6153846153846154,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        3,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-03-14T20:00:00-04:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-03-14T20:00:00-04:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-03-17T20:00:00-04:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-03-17T20:00:00-04:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-03-17T20:00:00-04:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-03-17T20:00:00-04:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-03-17T20:00:00-04:00",
+      "correct": 7,
+      "resolved": 15,
+      "weight": 0.4666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-03-17T20:00:00-04:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-03-17T20:00:00-04:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-03-17T20:00:00-04:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-03-18T20:00:00-04:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-03-18T20:00:00-04:00",
+      "correct": 9,
+      "resolved": 15,
+      "weight": 0.6,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-03-18T20:00:00-04:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-03-18T20:00:00-04:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-03-18T20:00:00-04:00",
+      "correct": 11,
+      "resolved": 15,
+      "weight": 0.7333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-03-18T20:00:00-04:00",
+      "correct": 8,
+      "resolved": 14,
+      "weight": 0.5714285714285714,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        4,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-03-18T20:00:00-04:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-03-18T20:00:00-04:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-03-19T20:00:00-04:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-03-19T20:00:00-04:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-03-19T20:00:00-04:00",
+      "correct": 13,
+      "resolved": 15,
+      "weight": 0.8666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-03-19T20:00:00-04:00",
+      "correct": 13,
+      "resolved": 15,
+      "weight": 0.8666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-03-19T20:00:00-04:00",
+      "correct": 14,
+      "resolved": 15,
+      "weight": 0.9333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-03-19T20:00:00-04:00",
+      "correct": 6,
+      "resolved": 15,
+      "weight": 0.4,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-03-19T20:00:00-04:00",
+      "correct": 13,
+      "resolved": 15,
+      "weight": 0.8666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-03-19T20:00:00-04:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-03-20T20:00:00-04:00",
+      "correct": 13,
+      "resolved": 15,
+      "weight": 0.8666666666666667,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-03-20T20:00:00-04:00",
+      "correct": 13,
+      "resolved": 15,
+      "weight": 0.8666666666666667,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-03-20T20:00:00-04:00",
+      "correct": 14,
+      "resolved": 15,
+      "weight": 0.9333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-03-20T20:00:00-04:00",
+      "correct": 14,
+      "resolved": 15,
+      "weight": 0.9333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-03-20T20:00:00-04:00",
+      "correct": 15,
+      "resolved": 15,
+      "weight": 1.0,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-03-20T20:00:00-04:00",
+      "correct": 7,
+      "resolved": 13,
+      "weight": 0.5384615384615384,
+      "vote": -1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        4,
+        4,
+        2,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-03-20T20:00:00-04:00",
+      "correct": 14,
+      "resolved": 15,
+      "weight": 0.9333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-03-20T20:00:00-04:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-03-21T20:00:00-04:00",
+      "correct": 12,
+      "resolved": 15,
+      "weight": 0.8,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-03-21T20:00:00-04:00",
+      "correct": 15,
+      "resolved": 15,
+      "weight": 1.0,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-03-21T20:00:00-04:00",
+      "correct": 15,
+      "resolved": 15,
+      "weight": 1.0,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-03-21T20:00:00-04:00",
+      "correct": 15,
+      "resolved": 15,
+      "weight": 1.0,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-03-21T20:00:00-04:00",
+      "correct": 15,
+      "resolved": 15,
+      "weight": 1.0,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-03-21T20:00:00-04:00",
+      "correct": 9,
+      "resolved": 13,
+      "weight": 0.6923076923076923,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        3,
+        3,
+        1,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-03-21T20:00:00-04:00",
+      "correct": 15,
+      "resolved": 15,
+      "weight": 1.0,
+      "vote": 1,
+      "actual": -1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-03-21T20:00:00-04:00",
+      "correct": 5,
+      "resolved": 15,
+      "weight": 0.3333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ar.return",
+      "decision": "2025-03-24T20:00:00-04:00",
+      "correct": 13,
+      "resolved": 15,
+      "weight": 0.8666666666666667,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "egarch.variance",
+      "decision": "2025-03-24T20:00:00-04:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "ewma.variance",
+      "decision": "2025-03-24T20:00:00-04:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "garch.variance",
+      "decision": "2025-03-24T20:00:00-04:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "gjr.variance",
+      "decision": "2025-03-24T20:00:00-04:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "kronos-mini.ohlc",
+      "decision": "2025-03-24T20:00:00-04:00",
+      "correct": 6,
+      "resolved": 13,
+      "weight": 0.46153846153846156,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        4,
+        4,
+        2,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "markov.variance",
+      "decision": "2025-03-24T20:00:00-04:00",
+      "correct": 10,
+      "resolved": 15,
+      "weight": 0.6666666666666666,
+      "vote": -1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    },
+    {
+      "model": "mlp.direction",
+      "decision": "2025-03-24T20:00:00-04:00",
+      "correct": 8,
+      "resolved": 15,
+      "weight": 0.5333333333333333,
+      "vote": 1,
+      "actual": 1,
+      "sampleCountPerIssuance": [
+        5,
+        4,
+        3,
+        2,
+        1
+      ]
+    }
+  ]
+}

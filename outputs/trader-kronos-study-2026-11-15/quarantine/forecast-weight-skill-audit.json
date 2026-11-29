@@ -1,0 +1,166 @@
+{
+  "method": "Same saved forecasts, no model refits, prototype weights only",
+  "scores": [
+    {
+      "population": "wide",
+      "diagnostic": "original",
+      "n": 55,
+      "correct": 30,
+      "downCaught": 0,
+      "falseBearish": 0,
+      "neutral": 0
+    },
+    {
+      "population": "wide",
+      "diagnostic": "majority_relative",
+      "n": 55,
+      "correct": 28,
+      "downCaught": 6,
+      "falseBearish": 5,
+      "neutral": 4
+    },
+    {
+      "population": "wide",
+      "diagnostic": "vote_relative",
+      "n": 55,
+      "correct": 31,
+      "downCaught": 13,
+      "falseBearish": 12,
+      "neutral": 0
+    },
+    {
+      "population": "reduced",
+      "diagnostic": "original",
+      "n": 55,
+      "correct": 31,
+      "downCaught": 2,
+      "falseBearish": 1,
+      "neutral": 0
+    },
+    {
+      "population": "reduced",
+      "diagnostic": "majority_relative",
+      "n": 55,
+      "correct": 28,
+      "downCaught": 6,
+      "falseBearish": 5,
+      "neutral": 4
+    },
+    {
+      "population": "reduced",
+      "diagnostic": "vote_relative",
+      "n": 55,
+      "correct": 34,
+      "downCaught": 13,
+      "falseBearish": 9,
+      "neutral": 0
+    }
+  ],
+  "incorrectBullishWeightsOnDownDays": {
+    "kronos-mini.ohlc": {
+      "original": 2.489734936953292,
+      "majority_relative": 0.0,
+      "vote_relative": 0.0
+    },
+    "bolt.sequence": {
+      "original": 5.734430718745559,
+      "majority_relative": 1.9854931300583474,
+      "vote_relative": 3.924859990552925
+    },
+    "chronos2.sequence": {
+      "original": 13.511274258236547,
+      "majority_relative": 1.898690779913017,
+      "vote_relative": 1.2664807538773075
+    },
+    "timesfm.sequence": {
+      "original": 10.689943120022864,
+      "majority_relative": 1.744687139710023,
+      "vote_relative": 1.4096808633426712
+    },
+    "nbeats.return": {
+      "original": 7.406095542733209,
+      "majority_relative": 0.0,
+      "vote_relative": 0.045454545454545456
+    },
+    "nhits.return": {
+      "original": 11.269005851358948,
+      "majority_relative": 1.54202868705157,
+      "vote_relative": 1.8215257912273062
+    },
+    "dlinear.return": {
+      "original": 7.319751951199839,
+      "majority_relative": 0.0,
+      "vote_relative": 0.42406584643426753
+    },
+    "tcn.quantiles": {
+      "original": 8.417482724420541,
+      "majority_relative": 0.24285714285714285,
+      "vote_relative": 0.2658491069048254
+    },
+    "mlp.direction": {
+      "original": 9.988025004744824,
+      "majority_relative": 0.9501566845607093,
+      "vote_relative": 0.7879598656815762
+    },
+    "ridge.return": {
+      "original": 10.845042554524174,
+      "majority_relative": 0.0,
+      "vote_relative": 0.0
+    },
+    "elasticnet.return": {
+      "original": 12.59134273285595,
+      "majority_relative": 0.0,
+      "vote_relative": 0.0
+    },
+    "arima.return": {
+      "original": 12.652542993234345,
+      "majority_relative": 0.0,
+      "vote_relative": 0.0
+    },
+    "analogue.direction": {
+      "original": 8.199187495317963,
+      "majority_relative": 0.0,
+      "vote_relative": 0.0
+    },
+    "jev.direction_sequence": {
+      "original": 10.991291985361734,
+      "majority_relative": 0.0,
+      "vote_relative": 0.039518652649851695
+    },
+    "nlinear.return": {
+      "original": 4.50055870491089,
+      "majority_relative": 0.05,
+      "vote_relative": 0.08888888888888889
+    },
+    "ar.return": {
+      "original": 9.65832933661728,
+      "majority_relative": 0.0,
+      "vote_relative": 0.0
+    },
+    "hmm.direction": {
+      "original": 7.543715979524931,
+      "majority_relative": 0.0,
+      "vote_relative": 0.0
+    },
+    "gaussiannb.direction": {
+      "original": 6.042359372356223,
+      "majority_relative": 0.0,
+      "vote_relative": 0.0
+    },
+    "patchtst.return": {
+      "original": 6.306341311132907,
+      "majority_relative": 0.2087301587301587,
+      "vote_relative": 0.40681240411099745
+    },
+    "ets.return": {
+      "original": 3.457580019809237,
+      "majority_relative": 0.0,
+      "vote_relative": 0.0
+    },
+    "markov.return": {
+      "original": 7.2580016938106455,
+      "majority_relative": 0.0,
+      "vote_relative": 0.0
+    }
+  }
+}

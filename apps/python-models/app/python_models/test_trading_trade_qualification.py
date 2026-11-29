@@ -1,305 +1,401 @@
 # Entity: Trading
-# Relationship: Exercises per-opportunity qualification, pinned forward votes, and independent Size evidence.
+# Relationship: Verifies hand-derived investment outcomes, market-time settlement, and linear sizing.
 
 from datetime import datetime, timedelta, timezone
-from uuid import uuid4
+from decimal import Decimal
+from unittest.mock import Mock
 
 import pytest
 
-from app.python_models import trading_workbench_runs as runs
-from app.python_models.forecast_components import COMPONENTS, forecast_recipe
-from app.python_models.trade_count import confidence_management, confidence_quantity, qualified_trade_evidence
-from app.python_models.trading_contract import TradingBoundaryError
-from app.python_models.trading_trade_qualification import qualification_plan, qualify_trade_forecasts
+from app.python_models.forecast_components import COMPONENTS, supports_position_count
+from app.python_models.frogtrader_agreement import SCORING_VERSION, answer, measured_fit, resolved_answer
+from app.python_models.trade_count import confidence_management, confidence_quantity, investment_addition, qualified_trade_evidence
+from app.python_models.trading_trade_qualification import bootstrap_receipts, qualification_plan, validate_issued_forecast
+
+ORIGIN = datetime(2025, 2, 3, 20, tzinfo=timezone.utc)
 
 
-def _run(symbol, opportunity, *, risk_score, direction_reversed):
-    models = [('elasticnet.return', ['return']), ('student_t.tail', ['tail'])]
-    plan = qualification_plan(opportunity,'long','1Day',[{'component':model,'uses':uses} for model,uses in models])
-    origin = datetime(2025, 4, 1, tzinfo=timezone.utc)
-    config = dict(symbol=symbol,timeframe='1Day',horizon=5,dataCutoff=(origin+timedelta(days=20)).isoformat(),
-                  setup=dict(tradeQualification=plan,qualificationWindows=3))
-    market = dict(symbol=symbol,timeframe='1Day',feed='iex',adjustment='raw')
-    rows=[]
-    for i,actual in enumerate((-1,)):
-        cutoff=(origin+timedelta(days=5*i)).isoformat()
-        end=(origin+timedelta(days=5*(i+1))).isoformat()
-        for model,uses in models:
-            trial = (dict(metric='Terminal error in ATR',score=1.5,matchedDirection=not direction_reversed,actual=actual)
-                     if model=='elasticnet.return' else dict(metric='Category match',score=float(risk_score<.25)))
-            rows.append(dict(forecastId=str(uuid4()),component=model,evidenceMode='reconstructed',status='complete',
-                symbol=symbol,timeframe='1Day',horizon=5,marketData=market,cutoff=cutoff,
-                actual=[{'availableAfter':end}],native={'detail':{}},
-                modelRecipe=forecast_recipe(COMPONENTS[model],'1Day'),qualificationTrials={uses[0]:trial}))
-    return config,rows
+def bar(n, close=100, opening=None, high=None, low=None):
+    end = ORIGIN + timedelta(hours=n)
+    return dict(timestamp=(end-timedelta(hours=1)).isoformat(), availableAfter=end.isoformat(),
+                open=close if opening is None else opening, close=close, high=close if high is None else high,
+                low=close if low is None else low, volume=10000)
 
 
-def test_different_opportunities_pin_only_their_passing_uses(monkeypatch):
-    first, first_rows = _run('AAPL','first',risk_score=.1,direction_reversed=True)
-    second, second_rows = _run('AAPL','second',risk_score=.8,direction_reversed=False)
-    snapshots = {}
-    for config, observations in ((first,first_rows),(second,second_rows)):
-        key=config['setup']['tradeQualification']['opportunity']
-        snapshots[key]=dict(workbenchRunId=str(uuid4()),configuration=config,unresolvedSlots=[],
-                            forecastQualifications=qualify_trade_forecasts(observations,config))
-    monkeypatch.setattr(runs,'read_run',lambda _,p,d,run_id,**kwargs: snapshots[run_id])
-    pinned = [runs.qualified_forecast_handoff(None,'project','deck','quant',key,'AAPL','long',opportunity=key)
-              for key in ('first','second')]
-    assert [[row['component'] for row in item['forecastConfigurations']] for item in pinned]==[
-        ['student_t.tail'],['elasticnet.return']]
-    assert pinned[0]['forecastConfigurations'][0]['qualifiedUses'][0]['coverage']==1
-    assert pinned[1]['forecastConfigurations'][0]['modelRecipe']==second_rows[0]['modelRecipe']
-    with pytest.raises(TradingBoundaryError,match='scope_mismatch'):
-        runs.qualified_forecast_handoff(None,'project','deck','quant','first','AAPL','long',opportunity='second')
+def inputs(component, value, actual, *, native=None, history=None):
+    dates = [row['availableAfter'] for row in actual]
+    h = len(actual)
+    choice = qualification_plan('test', 'long', '1Hour', symbol='SPY')['models'][component]
+    criterion = choice['criteria'][choice['uses'][0]]
+    cutoff = ORIGIN.isoformat()
+    row = dict(status='complete', configurationId=component, forecastId=f'{component}/current',
+        component=component, cutoff=cutoff, issuedAt=cutoff, evidenceMode='issued',
+        symbol='SPY', timeframe='1Hour', horizon=h, modelRecipe=choice['recipe'],
+        marketData={'adjustment':'raw'}, native=dict(value=value,**(native or {})),
+        history=history or [bar(k) for k in range(-64,1)], targets=[r['timestamp'] for r in actual],
+        targetAvailability=dates, actual=actual)
+    config = {key:row[key] for key in ('component','symbol','timeframe','horizon','modelRecipe','marketData','configurationId')}
+    return row,config,criterion
 
 
-def test_qualification_excludes_outcomes_after_the_trade_cutoff():
-    config, observations = _run('AAPL','earlier',risk_score=.1,direction_reversed=False)
-    config['dataCutoff']=observations[0]['cutoff']
-    reports=qualify_trade_forecasts(observations,config)
-    assert all(row['status'] in ('UNAVAILABLE','INCOMPATIBLE') and row['coverage']==0 for row in reports)
+@pytest.mark.parametrize('component', ['arima.return','ets.return','localtrend.return','kronos-mini.ohlc','chronos2.sequence','dlinear.return'])
+def test_terminal_sign(component):
+    row,_,_ = inputs(component, -.03, [bar(1,98)])
+    assert answer(row) == (-1,-1)
+    assert resolved_answer(row)['actual'] == -1
+    assert resolved_answer(dict(row,actual=[])) is None
+    two,_,_=inputs(component, -.03, [bar(1,105),bar(2,98)])
+    assert resolved_answer(two) is None
 
 
-def test_pinned_forward_direction_votes_are_integer_and_risk_is_separate():
-    models = [('gaussiannb.direction','direction',2),('extratrees.direction','direction',1),('lightgbm.tail','tail',[.9,.1])]
-    configs, observations = [], []
-    for model, use, value in models:
-        receipt = dict(configurationId=str(uuid4()),forecastId=str(uuid4()),component=model,symbol='AAPL',
-            timeframe='1Day',horizon=5,modelRecipe=forecast_recipe(COMPONENTS[model],'1Day'),
-            marketData=dict(symbol='AAPL',timeframe='1Day',feed='iex',adjustment='raw'),
-            status='complete',evidenceMode='issued',cutoff='2025-04-01T20:00:00-04:00',
-            native=dict(value=value,scoreKind='class' if use=='direction' else 'native'))
-        configs.append(dict(receipt,qualifiedUses=[dict(use=use,status='PASS')]))
-        if model!='extratrees.direction':
-            observations.append(receipt)
-    rejected = dict(observations[0],modelRecipe={'different':True})
-    group,=qualified_trade_evidence(configs,observations,'buy')
-    assert group['count']==1 and type(group['count']) is int
-    assert group['unavailableModels']==['extratrees.direction']
-    assert group['sizeEvidence'][0]['value']==[.9,.1]
-    assert qualified_trade_evidence(configs,[rejected],'buy')[0]['count'] is None
-    assert qualified_trade_evidence(configs,observations,'sell')[0]['count']==-1
+def test_native_median_direction_and_ties():
+    row,_,_ = inputs('quantile.quantiles', [-.08, .01, .15], [bar(1,90)])
+    assert answer(row) == (1,1)
+    assert resolved_answer(row)['actual'] == -1
+    row,_,_ = inputs('hmm.direction', [.4,.4,.2], [bar(1,90)])
+    assert answer(row) is None
 
 
-def test_catalog_keeps_archives_and_declares_one_directional_use_per_family():
-    from app.python_models.forecast_components import ARCHIVED_VARIANTS, directional_family
-
-    plan=qualification_plan('one trade','long','1Day',None)
-    assert set(plan['models'])==set(COMPONENTS)
-    assert all(plan['models'][key]['incompatible'] for key in ARCHIVED_VARIANTS)
-    assert not plan['models']['kronos-mini.ohlc']['incompatible']
-    assert not plan['models']['chronos2.sequence']['incompatible']
-    active=[directional_family(COMPONENTS[key]) for key,choice in plan['models'].items() if not choice['incompatible']]
-    assert len(active)==len(set(active))
+def test_position_scope_preserves_independent_tools():
+    plan=qualification_plan('test','short','1Day',symbol='SPY')
+    inactive={'ar.return','ridge.return','elasticnet.return','markov.return','lightgbm.barrier',
+              'student_t.tail','logistic.time_event','lambdarank.ranking'}
+    assert inactive <= COMPONENTS.keys()
+    assert not inactive.intersection(plan['models'])
+    assert {'hmm.direction','catboost.reversal','kronos-mini.ohlc','tcn.quantiles','arima.return'} <= plan['models'].keys()
 
 
-def test_count_supports_size_and_management_for_the_actual_trade():
-    assert confidence_quantity(100,200,10,20,'buy')['quantity']==150
-    assert confidence_quantity(100,200,10,20,'sell')['quantity']==150
-    assert confidence_quantity(100,200,-10,20,'sell')['quantity']==100
-    assert confidence_quantity(100,200,None,0,'buy')['quantity']==100
-    assert confidence_management(-1,held=True,can_manage=True,strategy_allows_add=False)=='EXIT'
-    assert confidence_management(0,held=True,can_manage=True,strategy_allows_add=True)=='STAY'
-    assert confidence_management(1,held=True,can_manage=True,strategy_allows_add=True)=='PYRAMID'
+@pytest.mark.parametrize('component', ['catboost.reversal','randomforest.reversal','extratrees.reversal',
+                                     'logistic.reversal','matrixprofile.reversal'])
+def test_reversal_is_an_event_against_preceding_trend(component):
+    history = [bar(k,100+k/10) for k in range(-64,1)]
+    row,_,_ = inputs(component,[.2,.8],[bar(1,97)],history=history)
+    assert answer(row) == (-1,1)
+    assert resolved_answer(row)['actual'] == 1
+    row['native']['value'] = [.8,.2]
+    assert answer(row) is None
 
 
-def test_volatility_votes_only_for_the_approved_movement_payoff():
-    model='garch.variance'
-    recipe=forecast_recipe(COMPONENTS[model],'1Day')
-    row=dict(configurationId='risk',forecastId='forecast',component=model,symbol='AAPL',timeframe='1Day',
-             horizon=4,marketData={},modelRecipe=recipe,evidenceMode='issued',status='complete',
-             cutoff='2025-01-07T20:00:00Z',native={'value':.0004})
-    config=dict(row,qualifiedUses=[dict(status='PASS',use='variance')])
-    assert qualified_trade_evidence([config],[row],'buy')[0]['count'] is None
-    asks_for_move=dict(minimumLogMovement=.02,movementMeasurement='horizon_volatility',movementPreference='above')
-    assert qualified_trade_evidence([config],[row],'sell',payoff=asks_for_move)[0]['count']==1
-    assert qualified_trade_evidence([config],[row],'buy',payoff={**asks_for_move,'movementPreference':'below'})[0]['count']==-1
-    assert qualified_trade_evidence([config],[row],'buy',payoff={**asks_for_move,'minimumLogMovement':.04})[0]['count']==0
+def receipt(row,criterion,cutoff,target,forecast_id,correct,version=SCORING_VERSION):
+    return dict(component=row['component'],symbol=row['symbol'],modelRecipe=row['modelRecipe'],
+        issuedAt=bar(cutoff)['availableAfter'],cutoff=bar(cutoff)['availableAfter'],
+        forecastId=forecast_id,scoringVersion=version,
+        outcomes=[dict(criterion=criterion,measurement=dict(scoringVersion=version,prediction=1,
+            actual=1 if correct else -1,through=bar(target)['availableAfter']))])
 
 
-def test_live_forecast_waits_for_the_actual_terminal_bar():
-    from app.python_models.trading_trade_qualification import validate_issued_forecast
+def test_rolling_fitness_has_exactly_thirty_resolved_targets():
+    row,_,criterion = inputs('arima.return',.03,[bar(1,105)])
+    observations=[receipt(row,criterion,t-1,t,str(t),t==-30) for t in range(-30,0)]
+    new=receipt(row,criterion,-1,0,'new',False)
+    future=receipt(row,criterion,0,1,'future',True)
+    wrong_model=dict(new,component='locallevel.return')
+    old_rule=receipt(row,criterion,-1,0,'old',True,'expired-scoring')
+    moment=lambda hour:bar(hour)['availableAfter']
+    prior=measured_fit(None,observations+[new,future],criterion,as_of=moment(-1))
+    assert (prior['correct'],prior['resolved'])==(1,30)
+    assert prior['fitFactor']==pytest.approx((2/3)*2**(-28/15)/sum(2**(-age/15) for age in range(29)))
+    current=measured_fit(None,[*observations,new,future,wrong_model,old_rule,new],criterion,as_of=moment(0))
+    assert (current['correct'],current['incorrect'],current['resolved'],current['fitFactor'])==(0,30,30,0)
+    assert current['evidenceIds'][0]['forecastId']=='-29'
+    assert current['evidenceIds'][-1]['forecastId']=='new'
+    assert measured_fit(None,[future],criterion,as_of=moment(0))['fitFactor'] is None
 
-    row=dict(component='elasticnet.return',configurationId='test',forecastId='issued',
-        cutoff='2025-04-01T20:00:00Z',evidenceMode='issued',targetAvailability=['2025-04-02T20:00:00Z'],horizon=1)
-    config=dict(qualifiedUses=[dict(status='PASS',use='return',criterion=dict(metric='Terminal error in ATR',threshold=2.))])
-    result=validate_issued_forecast(row,config,'2025-04-02T19:00:00Z')
-    assert result['status']=='AWAITING_MATURITY' and result['outcomes']==[]
+
+def test_signed_total_inverts_once_and_old_receipts_do_not_vote():
+    # AR's latest answer missed, so +1 Ãƒâ€” 0 contributes zero.
+    # Kronos's latest answer matched, so -1 Ãƒâ€” 1 contributes -1.
+    rows, configs = [], []
+    for component, value, correct in [('arima.return',.03,False),('chronos2.sequence',-.02,True)]:
+        row,config,criterion = inputs(component,value,[bar(1,90)])
+        history=[receipt(row,criterion,-3,-2,'first',True),receipt(row,criterion,-2,-1,'second',correct)]
+        config['initialFit']=dict(criterion=criterion,modelRecipe=row['modelRecipe'],use='return',fitnessReceipts=history)
+        rows.append(row)
+        configs.append(config)
+    long, = qualified_trade_evidence(configs,rows,'long')
+    short, = qualified_trade_evidence(configs,rows,'short')
+    assert long['directionalCount'] == pytest.approx(-1/3)
+    assert short['directionalCount'] == -long['directionalCount']
+    assert short['volatilityCount'] is None
+    assert confidence_management(long['directionalCount'],held=True,can_manage=True,strategy_allows_add=True) == 'STAY'
+    assert confidence_management(short['directionalCount'],held=True,can_manage=True,strategy_allows_add=True) == 'STAY'
+    assert investment_addition(1000,1500,0,1.4,2.8)==(Decimal('2800'),Decimal('1300'))
+    assert investment_addition(1000,1500,200,1.4,2.8)[1]==Decimal('1100')
+    assert investment_addition(1000,1500,0,0,2.8)[1]==0
+    assert confidence_quantity(4,10,3.2,4,'buy',directional_count=3.2)['quantity'] == 10
+    for config in configs:
+        config['initialFit']['criterion']['scoringVersion']='legacy'
+    assert qualified_trade_evidence(configs,rows,'long') == []
 
 
-def test_adaptive_count_removes_failed_votes_and_distinguishes_zero_evidence():
+def test_quant_and_trader_resolve_the_same_native_forecast(monkeypatch):
+    from app.python_models import forecast_workbench
+
+    row,config,criterion = inputs('arima.return',-.03,[bar(1,95)])
+    row.update(origin=row['history'][-1],normalized={})
+    model = Mock(side_effect=lambda *_,decision_cutoff,**kwargs:
+                 {**row,'actual':[]} if decision_cutoff==row['cutoff'] else {'status':'unavailable'})
+    market=dict(series={'SPY':dict(rows=[*row['history'],*row['actual']])})
+    monkeypatch.setattr(forecast_workbench,'run_component',model)
+    choice=dict(uses=['return'],criteria={'return':criterion},recipe=row['modelRecipe'])
+    q, = bootstrap_receipts(row,market,choice)
+    assert model.call_count==30
+    assert model.call_args.kwargs['decision_cutoff']==row['cutoff']
+    read = Mock(return_value=market['series']['SPY'])
+    monkeypatch.setattr(forecast_workbench,'series',read)
+    config['initialFit']=dict(criterion=criterion,use='return')
+    assert validate_issued_forecast(row,config,bar(0)['availableAfter'])['status']=='AWAITING_MATURITY'
+    read.assert_not_called()
+    f=validate_issued_forecast(row,config,bar(1)['availableAfter'])
+    assert f['status']=='EVALUATED'
+    assert q['outcomes'][0]['measurement']==f['outcomes'][0]['measurement']
+    assert f['outcomes'][0]['measurement']['actual']==-1
+
+
+def test_position_catalog_keeps_volatility_out():
+    plan=qualification_plan('test','short','1Day',symbol='SPY')
+    assert not any(COMPONENTS[k].task=='variance' for k in plan['models'])
+    assert not supports_position_count(COMPONENTS['logistic.time_event'])
+
+
+@pytest.mark.parametrize("frame", ["1Hour", "1Day", "1Week"])
+def test_quant_uses_selected_timeframe_and_only_one_candle(frame):
+    plan = qualification_plan("single step", "short", frame, symbol="SPY")
+    for choice in plan["models"].values():
+        criterion, = choice["criteria"].values()
+        assert criterion["horizon"] == 1
+        assert criterion["frame"] == frame
+
+
+def test_one_candle_signed_provider_prediction_uses_its_native_answer():
+    row, _, _ = inputs("jev.direction_sequence", [1], [bar(1, 105)])
+    assert answer(row) == (1, 1)
+    assert resolved_answer(row)["actual"] == 1
+    row["native"]["value"] = [1, -1]
+    assert answer(row) is None
+
+
+def test_workbench_count_plan_pins_its_scope_before_issuing_slots(monkeypatch):
+    from contextlib import nullcontext
+    from uuid import uuid4
+
+    import numpy as np
+
+    from app.python_models import forecast_workbench, trading_workbench_runs as runs
+
+    run_id = str(uuid4())
+    cursor = Mock()
+    cursor.fetchone.return_value = {"owner_user_id": "owner"}
+    connection = Mock()
+    connection.cursor.return_value = nullcontext(cursor)
+    monkeypatch.setattr(runs, "connect_postgres", lambda: nullcontext(connection))
+    monkeypatch.setattr(runs, "_require_forecast_card", lambda *_, **kwargs: {"runtime_profile": "quant-analyst"})
+    market = {"rows": [bar(n) for n in range(-64, 1)], "slot": np.arange(65)}
+    monkeypatch.setattr(forecast_workbench, "series", lambda *_, **kwargs: market)
+    begin = Mock(return_value={"workbenchRunId": run_id, "status": "running"})
+    monkeypatch.setattr(runs, "begin_run", begin)
+    end = bar(0)["availableAfter"]
+    plan = runs.begin_trade_qualification("project", "deck", "quant", symbol="SPY", frame="1Hour",
+                                           end=end, opportunity="test pinned horizon", side="long")
+    assert (plan["timeframe"], plan["horizon"]) == ("1Hour", 1)
+    kwargs = begin.call_args.kwargs
+    assert (kwargs["timeframe"], kwargs["horizon"]) == ("1Hour", 1)
+    cursor.fetchone.return_value = {
+        "data_provenance": {
+            "symbol": "SPY", "timeframe": "1Hour", "horizon": 1, "dataCutoff": end,
+            "expectedSlots": ["arima.return@1"], "marketDataset": kwargs["market_dataset"],
+            "setup": {"tradeQualification": kwargs["trade_qualification"]},
+        },
+        "lifecycle_events": [],
+    }
+    slot = runs.trade_qualification_slot("project", "deck", "quant", run_id,
+                      slot="arima.return@1", instrument="SPY", anchor=end, component="arima.return")
+    assert (slot["timeframe"], slot["horizon"]) == ("1Hour", 1)
+
+
+def test_latest_completed_outcome_reweights_the_next_vote():
     from app.python_models.adaptive_trade_forecasts import forecast_view
 
-    configs=[]
-    observations=[]
-    for component, output in (('gaussiannb.direction',2),('catboost.direction',0)):
-        recipe=forecast_recipe(COMPONENTS[component],'1Day')
-        row=dict(configurationId=component,forecastId=component+'-current',component=component,
-            symbol='AAPL',timeframe='1Day',horizon=1,modelRecipe=recipe,marketData={},
-            cutoff='2025-04-01T20:00:00Z',evidenceMode='issued',status='complete',native=dict(value=output,scoreKind='class'))
-        observations.append(row)
-        configs.append(dict(row,qualifiedUses=[dict(status='PASS',use='direction',criterion=dict(metric='Category match',threshold=1))]))
-    selection=dict(strategy='frogtrader',side='buy',forecastConfigurations=configs,qualificationRunId='first')
-    outcome=lambda model,state:dict(kind='forecast_validation',qualificationRunId='first',receipt=dict(
-        configurationId=model,forecastId=model+'-current',status='EVALUATED',outcomes=[dict(status=state)]))
-    first=forecast_view(selection,[],observations)
-    assert first['forecastEvidence'][0]['count']==0 and first['forecastEvidence'][0]['hasVotingEvidence']
-    assert all(row['validationStatus']=='AWAITING_MATURITY' for row in first['members'])
-    fail_opposition=outcome('catboost.direction','FAIL')
-    one=forecast_view(selection,[fail_opposition],observations)
-    assert one['forecastEvidence'][0]['count']==1
-    assert one['members'][1]['state']=='INVALIDATED'
-    no_evidence=forecast_view(selection,[fail_opposition,outcome('gaussiannb.direction','FAIL')],observations)
-    assert no_evidence['forecastEvidence'][0]['count']==0
-    assert not no_evidence['forecastEvidence'][0]['hasVotingEvidence']
-    still_invalid=forecast_view(selection,[fail_opposition,outcome('catboost.direction','PASS')],observations)
-    assert still_invalid['members'][1]['state']=='INVALIDATED'
+    row, config, criterion = inputs("arima.return", .03, [bar(1, 95)])
+    seed = receipt(row, criterion, -1, 0, "quant-last-backtest", True)
+    config["initialFit"] = dict(criterion=criterion, modelRecipe=row["modelRecipe"], use="return",
+                                through=bar(0)["availableAfter"], fitnessReceipts=[
+                                  receipt(row,criterion,-2,-1,'quant-earlier',True),seed])
+    # An old numeric summary cannot be used as a live Fit Factor.
+    config["currentFit"] = dict(fitFactor=0.25, correct=1, resolved=4)
+    selection = dict(forecastConfigurations=[config], qualificationRunId="quant-run", side="long")
+
+    first = forecast_view(selection, [], [row])
+    assert first["forecastEvidence"][0]["directionalCount"] == 1
+    assert first["members"][0]["fitFactor"] == 1
+
+    resolved = receipt(row, criterion, 0, 1, row["forecastId"], False)
+    resolved.update(configurationId=config["configurationId"], status="EVALUATED", through=bar(1)["availableAfter"])
+    event = dict(kind="forecast_validation", receipt=resolved, qualificationRunId="quant-run")
+    at_next = forecast_view(selection, [event], [row])
+    assert at_next["members"][0]["fitFactor"] == pytest.approx(2/3)
+    assert at_next["forecastEvidence"][0]["directionalCount"] is None
+
+    next_row = dict(row, cutoff=bar(1)["availableAfter"], issuedAt=bar(1)["availableAfter"],
+                    targets=[bar(2)["timestamp"]], targetAvailability=[bar(2)["availableAfter"]],
+                    forecastId="next-issued-forecast")
+    next_view = forecast_view(selection, [event], [row, next_row])
+    vote, = next_view["forecastEvidence"][0]["votes"]
+    assert vote["vote"]==1
+    assert vote["fitFactor"]==vote["contribution"]==at_next["members"][0]["fitFactor"]
+    assert next_view["forecastEvidence"][0]["directionalCount"]==vote["contribution"]
+    assert first["forecastEvidence"][0]["directionalCount"] == 1
 
 
-def test_invalid_probability_is_unavailable_but_a_valid_tie_can_be_neutral():
-    from app.python_models.forecast_features import forecast_category
-
-    assert forecast_category(dict(value=[.5,.5,0]),'direction') is None
-    with pytest.raises(ValueError,match='Invalid forecast probability'):
-        forecast_category(dict(value=[2,1,0]),'direction')
-    with pytest.raises(ValueError,match='Invalid forecast category'):
-        forecast_category(dict(value=-1,scoreKind='class'),'direction')
-
-
-def _observed_forecast(monkeypatch, component, count, native, *, highs=None):
-    import numpy as np
-    from app.python_models import forecast_workbench
-    from app.python_models.trading_forecast import _timestamp
-
-    origin=datetime(2025,4,1,20,tzinfo=timezone.utc)
-    labels=[(origin+timedelta(days=i)).isoformat() for i in range(-64,5)]
-    rows=[dict(timestamp=stamp,availableAfter=stamp,open=100,high=101,low=99,close=100,volume=1000)
-          for stamp in labels]
-    for index,high in enumerate(highs or ()):
-        rows[65+index]['high']=high
-    def series(symbol,frame,end):
-        known=[row for row in rows if _timestamp(row['availableAfter'])<=_timestamp(end)]
-        return dict(rows=known,slot=np.arange(len(known)),
-                    available=np.asarray([_timestamp(row['availableAfter']).timestamp() for row in known]),
-                    **{field:np.asarray([row[field] for row in known]) for field in ('open','high','low','close','volume')})
-    monkeypatch.setattr(forecast_workbench,'series',series)
-    return dict(component=component,configurationId='test',forecastId='issued',symbol='AAPL',timeframe='1Day',
-        cutoff=labels[64],origin=rows[64],history=rows[:65],
-        horizon=count,targets=labels[65:65+count],targetAvailability=labels[65:65+count],
-        evidenceMode='issued',native=native,modelRecipe=forecast_recipe(COMPONENTS[component],'1Day'))
+def test_zero_fitness_still_retains_the_raw_model_vote():
+    row, config, criterion = inputs("arima.return", -.03, [bar(1, 95)])
+    seed = receipt(row, criterion, -1, 0, "quant-last-backtest", False)
+    config["initialFit"] = dict(criterion=criterion, modelRecipe=row["modelRecipe"], use="return",
+                                fitnessReceipts=[seed])
+    long, = qualified_trade_evidence([config], [row], "long")
+    short, = qualified_trade_evidence([config], [row], "short")
+    assert long["participating"] == short["participating"] == 1
+    assert [(g["votes"][0]["vote"],g["votes"][0]["fitFactor"],g["directionalCount"])
+            for g in (long,short)] == [(-1,0.0,0.0),(1,0.0,0.0)]
 
 
-def test_live_first_hit_resolves_the_recorded_barriers_without_waiting_for_the_horizon(monkeypatch):
-    from app.python_models.trading_trade_qualification import validate_issued_forecast
-
-    row=_observed_forecast(monkeypatch,'lightgbm.barrier',4,dict(value=[.1,.8,.1],levels=[95,105]),highs=[106])
-    config=dict(qualifiedUses=[dict(status='PASS',use='barrier',criterion=dict(metric='Category match',threshold=1))])
-    observed=row['targetAvailability'][0]
-    result=validate_issued_forecast(row,config,observed)
-    assert result['completedEarly'] and result['outcomes'][0]['status']=='PASS'
-    row['native']['value']=[.8,.1,.1]
-    assert validate_issued_forecast(row,config,observed)['outcomes'][0]['status']=='FAIL'
-
-
-def test_live_price_path_only_fails_early_when_remaining_bars_cannot_save_it(monkeypatch):
-    from app.python_models.trading_trade_qualification import validate_issued_forecast
-
-    row=_observed_forecast(monkeypatch,'chronos2.sequence',4,dict(value=.2,lines=[]))
-    row['native']['lines']=[[dict(timestamp=stamp,value=value)
-                            for stamp,value in zip(row['targets'],[115,115,100,100],strict=True)]]
-    config=dict(qualifiedUses=[dict(status='PASS',use='return',criterion=dict(
-        metric='Path agreement',threshold=.5,strict=True,requiresDirection=True))])
-    assert validate_issued_forecast(row,config,row['targetAvailability'][0])['status']=='AWAITING_MATURITY'
-    result=validate_issued_forecast(row,config,row['targetAvailability'][1])
-    assert result['completedEarly'] and result['outcomes'][0]['status']=='FAIL'
-    assert result['maximumAgreement']==.5
-    row['history']=[{**bar,'volume':1010} for bar in row['history']]
-    assert validate_issued_forecast(row,config,row['targetAvailability'][1])['outcomes'][0]['status']=='FAIL'
-    row['native']['lines'][0][0]['value']=float('nan')
-    assert validate_issued_forecast(row,config,row['targetAvailability'][1])['status']=='AWAITING_MATURITY'
-
-
-def test_qualification_override_requires_same_forecast_primitive():
-    import pytest
-    from app.python_models.trading_contract import TradingBoundaryError
-    from app.python_models.trading_trade_qualification import qualification_plan
-
-    with pytest.raises(TradingBoundaryError,match='does_not_measure_model_output'):
-        qualification_plan('AAPL test','long','1Day',[{'component':'ewma.variance','acceptance':{
-            'variance':{'metric':'Terminal error in ATR','threshold':2},
-        }}])
-    report=qualification_plan('AAPL test','long','1Day',None,
-        acceptance={'return':{'metric':'Terminal error in ATR','threshold':1.5}})
-    assert report['models']['mlp.return']['criteria']['return']['threshold']==1.5
-    assert report['models']['chronos2.sequence']['criteria']['return']['metric']=='Path agreement'
-
-
-def test_workbench_garch_needs_only_the_approved_forecast_origin(monkeypatch):
-    from unittest.mock import Mock
-    import numpy as np
+def test_kronos_grades_leads_as_their_candles_close(monkeypatch):
     from app.python_models import forecast_workbench
 
-    closes=np.linspace(97,100,601)
-    dataset={'AAPL/1Day':dict(rows=[{'close':float(close)} for close in closes],close=closes,slot=np.arange(len(closes)))}
-    monkeypatch.setattr(forecast_workbench,'make_example',lambda *_: {'threshold':.005})
-    fit=Mock(return_value=dict(mean=.01,omega=.1,alpha=.1,beta=.8,lastVariance=.5,lastResidual=.1))
-    monkeypatch.setattr(forecast_workbench,'_fit_garch',fit)
-    native=forecast_workbench._inference(COMPONENTS['garch.variance'],dataset,'AAPL','1Day',2,
-        ['2025-04-02T20:00:00Z','2025-04-03T20:00:00Z'],None)
-    fit.assert_called_once()
-    assert len(fit.call_args.args[0])==600 and native['value']>0
+    row,config,criterion=inputs('kronos-mini.ohlc',.03,[bar(1,105)])
+    h=criterion['countPathHorizon']
+    predicted=[103,101,102]+[102]*(h-3)
+    row['native']['countPath']=[
+        dict(target=bar(n)['timestamp'],availableAfter=bar(n)['availableAfter'],close=close)
+        for n,close in enumerate(predicted,1)]
+    seed=receipt(row,criterion,-8,-4,'quant-run',True)
+    grade=seed['outcomes'][0]
+    seed['outcomes']=[dict(grade,measurement=dict(grade['measurement'],lead=n)) for n in (1,2,3)]
+    miss=receipt(row,criterion,-7,-3,'quant-miss',False)
+    miss['outcomes'][0]['measurement']['lead']=2
+    miss['outcomes'].extend(dict(grade,measurement=dict(miss['outcomes'][0]['measurement'],
+                              lead=n,actual=1)) for n in (1,3))
+    config['initialFit']=dict(criterion=criterion,modelRecipe=row['modelRecipe'],use='ohlc',
+                              fitnessReceipts=[seed,miss])
+    long,=qualified_trade_evidence([config],[row],'long')
+    short,=qualified_trade_evidence([config],[row],'short')
+    assert long['directionalCount']==1 and short['directionalCount']==-1
+    f2=2/3
+    assert long['kronosFutureVotes'][0]['contribution']==pytest.approx(-.5*f2)
+    assert long['kronosFutureVotes'][0]['resolved']==2
+    assert long['kronosFutureVotes'][1]['contribution']==.25
+    assert long['investmentCount']==pytest.approx(1-.5*f2+.25)
+    assert short['investmentCount']==-long['investmentCount']
+
+    rates=[*row['history'],bar(1,105),bar(2,102)]
+    monkeypatch.setattr(forecast_workbench,'series',lambda *args:dict(
+        rows=[b for b in rates if b['availableAfter']<=args[2]]))
+    early=validate_issued_forecast(row,config,bar(1)['availableAfter'])
+    partial=validate_issued_forecast(row,config,bar(2)['availableAfter'])
+    assert early['status']==partial['status']=='PARTIALLY_EVALUATED'
+    assert [o['measurement']['lead'] for o in early['outcomes']]==[1]
+    assert [(o['measurement']['lead'],o['measurement']['actual'])
+            for o in partial['outcomes']]==[(1,1),(2,-1)]
 
 
-def test_forecast_observer_advances_only_server_selected_executions(monkeypatch):
-    from contextlib import nullcontext
-    from unittest.mock import Mock
-    from app.python_models import adaptive_trade_forecasts, trading_paper_orders
+def test_kronos_count_cannot_exceed_geometric_bound_or_turn_an_exit():
+    row,config,criterion=inputs('kronos-mini.ohlc',.03,[bar(1,105)])
+    h=criterion['countPathHorizon']
+    assert h==7
+    row['native']['countPath']=[
+        dict(target=bar(n)['timestamp'],availableAfter=bar(n)['availableAfter'],close=100+n)
+        for n in range(1,h+1)]
+    seed=[receipt(row,criterion,t-1,t,str(t),True) for t in range(-29,1)]
+    for item in seed:
+        grade=item['outcomes'][0]
+        item['outcomes']=[dict(grade,measurement=dict(grade['measurement'],lead=lead)) for lead in range(1,h+1)]
+    config['initialFit']=dict(criterion=criterion,modelRecipe=row['modelRecipe'],use='ohlc',fitnessReceipts=seed)
+    # The modeled close increases on each candle. At full fitness the finite sum is 2 - 2**(1-h).
+    long,=qualified_trade_evidence([config],[row],'long')
+    short,=qualified_trade_evidence([config],[row],'short')
+    assert long['votes'][0]['resolved']==30
+    assert long['kronosTotalContribution']==2-2**(1-h)<2
+    assert short['kronosTotalContribution']==-long['kronosTotalContribution']
+    assert confidence_management(-.5,held=True,can_manage=True,strategy_allows_add=True,
+                                 investment_count=.50)=='EXIT'
 
-    cursor=Mock()
-    cursor.fetchone.return_value={'claimed':True}
-    cursor.fetchall.return_value=[{'lifecycle_run_id':'position','deck_id':'deck','card_id':'trader'}]
-    connection=Mock()
-    connection.cursor.return_value=nullcontext(cursor)
-    observer=object()
-    monkeypatch.setenv('ALPACA_PAPER_ORDER_PROJECT_ID','project')
-    monkeypatch.setattr(adaptive_trade_forecasts,'connect_postgres',lambda: nullcontext(connection))
-    monkeypatch.setattr(trading_paper_orders,'_observer',lambda: observer)
-    read=Mock()
-    monkeypatch.setattr(trading_paper_orders,'read_portfolio_order',read)
-    adaptive_trade_forecasts.observe_open_trade_forecasts('other-project')
-    read.assert_not_called()
-    adaptive_trade_forecasts.observe_open_trade_forecasts('project')
-    read.assert_called_once_with('project','deck','trader',observer=observer,execution_id='position',advance_forecasts=True)
+
+@pytest.mark.parametrize('outcomes,expected',[
+    ([True]*30,1), ([False]*30,0), ([False]*29+[True],1/3), ([True]*29+[False],2/3),
+    ([False]*28+[True,False],(2/3)/sum(2**(-age/15) for age in range(29))),
+    ([True]+[False]*29,(2/3)*2**(-28/15)/sum(2**(-age/15) for age in range(29))),
+    ([True],1/3),
+])
+def test_predetermined_latest_third_examples(outcomes,expected):
+    row,_,criterion=inputs('arima.return',.03,[bar(1,105)])
+    rows=[receipt(row,criterion,t-1,t,str(t),answer) for t,answer in
+          zip(range(1-len(outcomes),1),outcomes,strict=True)]
+    fit=measured_fit(None,rows,criterion,as_of=bar(0)['availableAfter'])
+    assert fit['fitFactor']==pytest.approx(expected)
+    assert fit['correct']==sum(outcomes) and fit['resolved']==len(outcomes)
+    assert fit['latestCorrectness']==outcomes[-1]
+    assert fit['fitFactor']==fit['correctWeight']
+    assert fit['correctWeight']+fit['incorrectWeight']==pytest.approx(1 if len(outcomes)>1 else 1/3)
 
 
-def test_invalidated_and_unqualified_models_cannot_be_enabled(monkeypatch):
-    from contextlib import nullcontext
-    from unittest.mock import Mock
-    import pytest
-    from app.python_models import adaptive_trade_forecasts, trading_evidence
-    from app.python_models.trading_contract import TradingBoundaryError
+def test_fit_parameters_are_pinned_per_run():
+    plan=qualification_plan('test','short','1Day',symbol='SPY',fit_window=17,fit_half_life=8)
+    criterion=plan['models']['arima.return']['criteria']['return']
+    assert (criterion['fitWindow'],criterion['fitHalfLife'])==(17,8)
 
-    cursor=Mock()
-    connection=Mock()
-    connection.cursor.return_value=nullcontext(cursor)
-    connection.transaction.side_effect=nullcontext
-    monkeypatch.setattr(adaptive_trade_forecasts,'connect_postgres',lambda: nullcontext(connection))
-    monkeypatch.setattr(trading_evidence,'require_evidence_card',lambda *_: {'runtime_profile':'trading'})
-    booked=dict(status='running',selection=dict(strategy='frogtrader',side='buy',qualificationRunId='q',
-        forecastConfigurations=[dict(component='mlp.return',configurationId='passing',timeframe='1Day',horizon=5,
-            qualifiedUses=[dict(use='return',status='PASS')])]),lifecycle_events=[])
-    monkeypatch.setattr(adaptive_trade_forecasts,'_booked',lambda *_,**__: booked)
-    append=Mock()
-    monkeypatch.setattr(adaptive_trade_forecasts,'_append',append)
-    def set_model(identity,enabled):
-        return adaptive_trade_forecasts.set_trade_forecast_preference('project','deck','trader','test',
-            configuration_id=identity,enabled=enabled)
-    with pytest.raises(TradingBoundaryError,match='not_eligible'):
-        set_model('unqualified',True)
-    disabled=set_model('passing',False)
-    assert disabled['disabledConfigurations']==['passing']
-    booked['lifecycle_events']=[disabled,{'kind':'forecast_validation','qualificationRunId':'q',
-        'receipt':{'configurationId':'passing','outcomes':[{'status':'FAIL'}]}}]
-    with pytest.raises(TradingBoundaryError,match='not_eligible'):
-        set_model('passing',True)
-    assert append.call_count==1
+
+@pytest.mark.parametrize('count,action', [(-1.5,'EXIT'),(-.5,'EXIT'),(-.4999,'STAY'),
+                                         (0,'STAY'),(.4999,'PYRAMID'),(.5,'PYRAMID')])
+def test_exit_rounding_does_not_round_investment_support(count,action):
+    assert confidence_management(count,held=True,can_manage=True,strategy_allows_add=True,
+                                 investment_count=2.8)==action
+    assert confidence_management(-.5,held=True,can_manage=True,strategy_allows_add=False,
+                                 decision_scope='add')=='STAY'
+
+
+def test_adaptive_thresholds_choose_the_best_economic_subset_and_use_prior_steps_only():
+    from app.python_models.trade_count import action_thresholds, count_threshold_settings
+
+    settings=count_threshold_settings(dict(exit=dict(halfLife=None),pyramid=dict(halfLife=None)))
+    turns=[dict(cutoff=bar(j-1)['availableAfter'],resolvedAt=bar(j)['availableAfter'],
+                directionalCount=-c,investmentCount=s,exitAdvantage=a)
+           for j,(c,s,a) in enumerate(((.2,1.2,-.01),(.8,1.8,.03),(1.2,2.4,.02)),-3)]
+    adds=[dict(row,directionalCount=1,pyramidAdvantage=row['exitAdvantage'],exitAdvantage=None)
+          for row in turns]
+    assert action_thresholds(settings,turns,bar(0)['availableAfter'])['exit']['value']==-.8
+    assert action_thresholds(settings,adds,bar(0)['availableAfter'])['pyramid']['value']==1.8
+    no_op=dict(cutoff=bar(-1)['availableAfter'],resolvedAt=bar(0)['availableAfter'],
+               directionalCount=0,investmentCount=3,pyramidAdvantage=1)
+    pyramid=action_thresholds(settings,[*adds,no_op],bar(0)['availableAfter'])['pyramid']
+    assert pyramid['decisionSteps']==4 and pyramid['eligible']==3
+    assert pyramid['value']==1.8 and pyramid['score']==pytest.approx(1/60)
+    result=action_thresholds(settings,turns,bar(-3)['availableAfter'])
+    assert result['exit']['eligible']==1 and result['exit']['status']=='unsupported'
+    assert result['exit']['value']==-.5
+    exact=action_thresholds(settings,turns,bar(0)['availableAfter'])
+    assert exact['exit']['score']==pytest.approx(1/60)
+    assert action_thresholds(settings,[],bar(0)['availableAfter'],previous=exact)['exit']['status']=='stale'
+    manual=count_threshold_settings(dict(exit=dict(mode='manual',manual=-.9)))
+    assert action_thresholds(manual,turns,bar(0)['availableAfter'])['exit']['value']==-.9
+
+
+def test_count_step_grades_economic_direction_and_add_from_executable_next_bar():
+    from app.python_models.trade_count import resolve_count_step
+    from lumibot.backtesting import BacktestingBroker
+
+    # The existing fill methods only read their price arguments.
+    replay=object.__new__(BacktestingBroker)
+    here,then=bar(0), bar(1,96,opening=100,high=103,low=95)
+    step=dict(cutoff=here['availableAfter'],target=then['timestamp'],held=10,initialInvestment=1000,
+              directionalCount=-.8,investmentCount=1.8,feeRate=.001,
+              exitOrder=dict(limit=None,quantity=10),addOrder=dict(limit=None,quantity=5))
+    hit=resolve_count_step(step,then,limit_fill=replay.limit_order,stop_fill=replay.stop_order)
+    assert hit['exitAdvantage']==pytest.approx(.039)
+    assert hit['pyramidAdvantage']==pytest.approx(-.0205)
+    assert resolve_count_step(step,here,limit_fill=replay.limit_order,stop_fill=replay.stop_order) is None
+    missed=resolve_count_step(dict(step,addOrder=dict(limit=90,quantity=5)),then,
+                              limit_fill=replay.limit_order,stop_fill=replay.stop_order)
+    assert missed['pyramidAdvantage']==0
+    stopped=resolve_count_step(dict(step,mandatoryExit=True),then,
+                               limit_fill=replay.limit_order,stop_fill=replay.stop_order)
+    assert stopped['exitAdvantage'] is None and stopped['pyramidAdvantage'] is None
