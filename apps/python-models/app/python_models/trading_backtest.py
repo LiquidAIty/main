@@ -146,7 +146,8 @@ def _limit_stock_buy_fills(broker, adjustments, *, protect_position_adds=False):
 def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, market_rows=None, context_at=None,
          settings=None, paper_limit=None, count_at=None, quote_reader=None, count_actions=False,
          enable_pyramiding=None, count_entries=False, count_exits=None, count_adds=None, unit_quantity=None,
-         count_thresholds=None, action_opportunities=None, market_feed='iex', base_allocation_percent=None) -> dict:
+         count_thresholds=None, action_opportunities=None, market_feed='iex', base_allocation_percent=None,
+         volatility_entry_at=None, volatility_pyramid_at=None) -> dict:
     from app.python_models.workbench_bots import BotSettings, strategy_for
     settings = settings or BotSettings()
     if bot in TEMPLATES and settings.strategy is None:
@@ -184,7 +185,7 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
         zone = 'America/New_York'
         indicator_bot = bot in INDICATOR_BOTS
         managed_hold=bot=='buy_and_hold' and (count_at is not None or enable_pyramiding is not None or unit_quantity is not None
-                                            or base_allocation_percent is not None
+                                            or base_allocation_percent is not None or volatility_entry_at is not None
                                             or bool(settings.strategy and settings.strategy.pyramid))
         data_start = first - timedelta(days=150 if indicator_bot or managed_hold else 14)
         begin = pd.Timestamp(first, tz=zone).to_pydatetime()
@@ -275,7 +276,8 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                 trend_protection=bot=='frogtrader' and bool((paper_limit or {}).get('trendPyramids')),
                 count_actions=count_actions,paper_side=paper_side,enable_pyramiding=enable_pyramiding,
                 count_entries=count_entries,count_exits=count_exits,count_adds=count_adds,unit_quantity=unit_quantity,
-                count_thresholds=count_thresholds,action_opportunities=action_opportunities,fee_bps=fee_bps)
+                count_thresholds=count_thresholds,action_opportunities=action_opportunities,fee_bps=fee_bps,
+                volatility_entry_at=volatility_entry_at,volatility_pyramid_at=volatility_pyramid_at)
             if indicator_bot: parameters=public_parameters={}
         funding_adjustments = []
 
@@ -283,7 +285,8 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
 
         class CashLimitedTrader(Trader):
             def add_strategy(self, strategy):
-                if bot=='frogtrader':
+                raw_adds = count_adds and (count_thresholds or {}).get('pyramid',{}).get('mode')=='raw'
+                if bot=='frogtrader' or raw_adds:
                     _limit_stock_buy_fills(strategy.broker,funding_adjustments,protect_position_adds=True)
                 else:
                     _limit_stock_buy_fills(strategy.broker,funding_adjustments)

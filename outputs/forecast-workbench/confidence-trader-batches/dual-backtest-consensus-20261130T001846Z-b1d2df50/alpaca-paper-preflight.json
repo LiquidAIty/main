@@ -1,0 +1,19 @@
+{
+  "checkedAt": "2026-11-30T00:26:14.956614+00:00",
+  "operation": "read_only",
+  "brokerOrdersSubmitted": false,
+  "status": "available",
+  "mode": "paper",
+  "endpoint": "https://paper-api.alpaca.markets",
+  "accountStatus": "ACTIVE",
+  "sdkPaperEndpointVerified": true,
+  "scopeEnabled": true,
+  "marketOpen": false,
+  "nextMarketOpen": "2026-11-30T09:30:00-05:00",
+  "connection": "available",
+  "cashUsd": 95247.86,
+  "buyingPowerUsd": 394966.8,
+  "equityUsd": 100239.06,
+  "openOrderCount": 0,
+  "positionCount": 2
+}

@@ -1,0 +1,98 @@
+[
+  {
+    "symbol": "GLD",
+    "bot": "frogtrader",
+    "mode": "entry_only",
+    "end": "2025-12-15",
+    "filled": 4,
+    "match": true,
+    "savedPnl": 1955.120905000018,
+    "replayedPnl": 1955.1209049999889,
+    "savedFillSha256": "2ae860773787e2b8f3e05d1b256814c018e7385e3cde4c5340b7666bcf10155a",
+    "replayedFillSha256": "2ae860773787e2b8f3e05d1b256814c018e7385e3cde4c5340b7666bcf10155a",
+    "fillLedger": [
+      [
+        "2025-12-02",
+        "buy",
+        61.0,
+        388.87
+      ],
+      [
+        "2025-12-04",
+        "buy",
+        50.0,
+        386.92
+      ],
+      [
+        "2025-12-05",
+        "buy",
+        68.0,
+        389.17
+      ],
+      [
+        "2025-12-08",
+        "buy",
+        78.0,
+        387.02
+      ]
+    ]
+  },
+  {
+    "symbol": "GLD",
+    "bot": "frogtrader",
+    "mode": "pyramiding_only",
+    "end": "2025-12-15",
+    "filled": 2,
+    "match": true,
+    "savedPnl": 1907.5971549999958,
+    "replayedPnl": 1907.5971549999958,
+    "savedFillSha256": "a6c7f31c78a296c97c12d6de3b2fdd24daecee8c6dba466cc3e28926db5052f7",
+    "replayedFillSha256": "a6c7f31c78a296c97c12d6de3b2fdd24daecee8c6dba466cc3e28926db5052f7",
+    "fillLedger": [
+      [
+        "2025-12-02",
+        "buy",
+        163.0,
+        388.87
+      ],
+      [
+        "2025-12-08",
+        "buy",
+        94.0,
+        387.02
+      ]
+    ]
+  },
+  {
+    "symbol": "GLD",
+    "bot": "frogtrader",
+    "mode": "both",
+    "end": "2025-12-15",
+    "filled": 3,
+    "match": true,
+    "savedPnl": 2101.394005000009,
+    "replayedPnl": 2101.394005000009,
+    "savedFillSha256": "b262af84590c39084d4d1cbac35d5df39bf4727d0d30a8693d8bf66a54e0656e",
+    "replayedFillSha256": "b262af84590c39084d4d1cbac35d5df39bf4727d0d30a8693d8bf66a54e0656e",
+    "fillLedger": [
+      [
+        "2025-12-02",
+        "buy",
+        61.0,
+        388.87
+      ],
+      [
+        "2025-12-04",
+        "buy",
+        50.0,
+        386.92
+      ],
+      [
+        "2025-12-08",
+        "buy",
+        146.0,
+        387.02
+      ]
+    ]
+  }
+]

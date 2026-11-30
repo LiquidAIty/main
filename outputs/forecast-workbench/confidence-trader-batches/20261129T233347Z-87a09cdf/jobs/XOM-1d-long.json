@@ -1,0 +1,28 @@
+{
+  "id": "XOM-1d-long",
+  "symbol": "XOM",
+  "frame": "1d",
+  "side": "long",
+  "historicalOnly": true,
+  "status": "failed",
+  "reason": "KeyError: '2022-08-01'",
+  "hypothesis": "Compare an energy equity to the USO oil-futures fund under the same rules.",
+  "scoredSessions": [
+    "2025-12-01",
+    "2025-12-02",
+    "2025-12-03",
+    "2025-12-04",
+    "2025-12-05",
+    "2025-12-08",
+    "2025-12-09",
+    "2025-12-10"
+  ],
+  "funding": 100000.0,
+  "feeBps": 5.0,
+  "slippagePerShare": 0,
+  "source": "fresh_as_of_forecasts",
+  "worker": 0,
+  "pid": 24664,
+  "startedAt": "2026-11-30T09:04:04.036992+00:00",
+  "finishedAt": "2026-11-30T09:04:06.206037+00:00"
+}

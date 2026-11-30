@@ -1,0 +1,71 @@
+{
+  "symbols": [
+    "NVDA"
+  ],
+  "timeframe": "1Day",
+  "scoringVersion": "position-count.resolved-answer.v2",
+  "feed": "sip",
+  "scoredSessions": [
+    "2025-12-01",
+    "2025-12-02",
+    "2025-12-03",
+    "2025-12-04",
+    "2025-12-05",
+    "2025-12-08",
+    "2025-12-09",
+    "2025-12-10"
+  ],
+  "models": [
+    "kronos-mini.ohlc",
+    "bolt.sequence",
+    "chronos2.sequence",
+    "timesfm.sequence",
+    "patchtst.return",
+    "nbeats.return",
+    "nhits.return",
+    "dlinear.return",
+    "nlinear.return",
+    "tcn.quantiles",
+    "catboost.reversal",
+    "randomforest.reversal",
+    "extratrees.reversal",
+    "mlp.direction",
+    "logistic.reversal",
+    "quantile.quantiles",
+    "arima.return",
+    "ets.return",
+    "locallevel.return",
+    "localtrend.return",
+    "hmm.direction",
+    "gaussiannb.direction",
+    "analogue.direction",
+    "jev.direction_sequence",
+    "llm.direction_sequence"
+  ],
+  "botRoster": [
+    "supertrend_long",
+    "channel_20_10",
+    "buy_and_hold",
+    "ema_crossover",
+    "sma_crossover",
+    "rsi_mean_reversion",
+    "macd_trend",
+    "bollinger_reversion",
+    "donchian_breakout",
+    "volume_trend"
+  ],
+  "thresholds": {
+    "exit": {
+      "mode": "adaptive",
+      "manual": -0.5,
+      "historyLength": 30,
+      "halfLife": 15
+    },
+    "pyramid": {
+      "mode": "adaptive",
+      "manual": 1.0,
+      "historyLength": 30,
+      "halfLife": 15
+    }
+  }
+}

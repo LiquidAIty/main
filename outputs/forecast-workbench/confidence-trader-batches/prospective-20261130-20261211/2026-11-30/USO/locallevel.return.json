@@ -1,0 +1,39 @@
+{
+  "model": "locallevel.return",
+  "symbol": "USO",
+  "origin": "2026-11-27",
+  "target": "2026-11-30",
+  "status": "unavailable",
+  "openedAt": "2026-11-30T14:30:00+00:00",
+  "sealedAt": "2026-11-29T23:58:01.917073+00:00",
+  "reusedArchive": false,
+  "raw": {
+    "component": "locallevel.return",
+    "family": "Local Level",
+    "use": "Return",
+    "task": "return",
+    "type": "forecast",
+    "symbol": "USO",
+    "timeframe": "1Day",
+    "horizon": 1,
+    "phase": "current",
+    "profile": {
+      "id": "locallevel.return",
+      "family": "Local Level",
+      "group": "Time series",
+      "method": "locallevel",
+      "task": "return",
+      "inputs": "levels",
+      "policy": "single",
+      "use": "Return",
+      "dependency": "statsmodels",
+      "reason": null,
+      "type": "forecast"
+    },
+    "status": "error",
+    "cutoff": "2026-11-27T18:00:00+00:00",
+    "reason": "locallevel_optimizer_not_converged",
+    "seconds": 4.75,
+    "cpuSeconds": 1.844
+  }
+}

@@ -1,0 +1,105 @@
+{
+  "id": "prospective-20261130-20261211",
+  "symbols": [
+    "SPY",
+    "GLD",
+    "USO"
+  ],
+  "prospective": true,
+  "timeframe": "1Day",
+  "positionModels": [
+    "kronos-mini.ohlc",
+    "bolt.sequence",
+    "chronos2.sequence",
+    "timesfm.sequence",
+    "patchtst.return",
+    "nbeats.return",
+    "nhits.return",
+    "dlinear.return",
+    "nlinear.return",
+    "tcn.quantiles",
+    "catboost.reversal",
+    "randomforest.reversal",
+    "extratrees.reversal",
+    "mlp.direction",
+    "logistic.reversal",
+    "quantile.quantiles",
+    "arima.return",
+    "ets.return",
+    "locallevel.return",
+    "localtrend.return",
+    "hmm.direction",
+    "gaussiannb.direction",
+    "analogue.direction",
+    "jev.direction_sequence",
+    "llm.direction_sequence"
+  ],
+  "volatilityModels": [
+    "markov.variance",
+    "garch.variance",
+    "gjr.variance"
+  ],
+  "targets": [
+    {
+      "origin": "2026-11-27",
+      "session": "2026-11-30",
+      "opensAt": "2026-11-30T14:30:00+00:00",
+      "closesAt": "2026-11-30T21:00:00+00:00"
+    },
+    {
+      "origin": "2026-11-30",
+      "session": "2026-12-01",
+      "opensAt": "2026-12-01T14:30:00+00:00",
+      "closesAt": "2026-12-01T21:00:00+00:00"
+    },
+    {
+      "origin": "2026-12-01",
+      "session": "2026-12-02",
+      "opensAt": "2026-12-02T14:30:00+00:00",
+      "closesAt": "2026-12-02T21:00:00+00:00"
+    },
+    {
+      "origin": "2026-12-02",
+      "session": "2026-12-03",
+      "opensAt": "2026-12-03T14:30:00+00:00",
+      "closesAt": "2026-12-03T21:00:00+00:00"
+    },
+    {
+      "origin": "2026-12-03",
+      "session": "2026-12-04",
+      "opensAt": "2026-12-04T14:30:00+00:00",
+      "closesAt": "2026-12-04T21:00:00+00:00"
+    },
+    {
+      "origin": "2026-12-04",
+      "session": "2026-12-07",
+      "opensAt": "2026-12-07T14:30:00+00:00",
+      "closesAt": "2026-12-07T21:00:00+00:00"
+    },
+    {
+      "origin": "2026-12-07",
+      "session": "2026-12-08",
+      "opensAt": "2026-12-08T14:30:00+00:00",
+      "closesAt": "2026-12-08T21:00:00+00:00"
+    },
+    {
+      "origin": "2026-12-08",
+      "session": "2026-12-09",
+      "opensAt": "2026-12-09T14:30:00+00:00",
+      "closesAt": "2026-12-09T21:00:00+00:00"
+    },
+    {
+      "origin": "2026-12-09",
+      "session": "2026-12-10",
+      "opensAt": "2026-12-10T14:30:00+00:00",
+      "closesAt": "2026-12-10T21:00:00+00:00"
+    },
+    {
+      "origin": "2026-12-10",
+      "session": "2026-12-11",
+      "opensAt": "2026-12-11T14:30:00+00:00",
+      "closesAt": "2026-12-11T21:00:00+00:00"
+    }
+  ],
+  "brokerOrdersSubmitted": false
+}

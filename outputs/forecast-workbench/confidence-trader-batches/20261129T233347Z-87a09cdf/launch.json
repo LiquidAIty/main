@@ -1,0 +1,35 @@
+{
+  "batchId": "20261129T233347Z-87a09cdf",
+  "location": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-batches\\20261129T233347Z-87a09cdf",
+  "historicalOnly": true,
+  "jobs": 110,
+  "workers": [
+    {
+      "lane": 0,
+      "pid": 24976,
+      "aliveAtVerification": true,
+      "queue": [
+        "SPY-1d-long",
+        "GLD-1d-long",
+        "NVDA-1d-long",
+        "XOM-1d-long",
+        "PL-1d-long"
+      ],
+      "log": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-batches\\20261129T233347Z-87a09cdf\\worker-0.log",
+      "errors": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-batches\\20261129T233347Z-87a09cdf\\worker-0.error.log"
+    },
+    {
+      "lane": 1,
+      "pid": 12636,
+      "aliveAtVerification": true,
+      "queue": [
+        "QQQ-1d-long",
+        "USO-1d-long",
+        "TSLA-1d-long",
+        "RKLB-1d-long"
+      ],
+      "log": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-batches\\20261129T233347Z-87a09cdf\\worker-1.log",
+      "errors": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-batches\\20261129T233347Z-87a09cdf\\worker-1.error.log"
+    }
+  ]
+}

@@ -1,0 +1,173 @@
+{
+  "title": "Ten-bot Count benchmark",
+  "symbols": [
+    "SPY",
+    "GLD",
+    "USO"
+  ],
+  "scoredSessions": [
+    "2025-12-01",
+    "2025-12-02",
+    "2025-12-03",
+    "2025-12-04",
+    "2025-12-05",
+    "2025-12-08",
+    "2025-12-09",
+    "2025-12-10",
+    "2025-12-11",
+    "2025-12-12",
+    "2025-12-15",
+    "2025-12-16",
+    "2025-12-17",
+    "2025-12-18",
+    "2025-12-19",
+    "2025-12-22",
+    "2025-12-23",
+    "2025-12-24",
+    "2025-12-26",
+    "2025-12-29",
+    "2025-12-30",
+    "2025-12-31",
+    "2026-01-02",
+    "2026-01-05",
+    "2026-01-06",
+    "2026-01-07",
+    "2026-01-08",
+    "2026-01-09",
+    "2026-01-12",
+    "2026-01-13",
+    "2026-01-14",
+    "2026-01-15",
+    "2026-01-16",
+    "2026-01-20",
+    "2026-01-21",
+    "2026-01-22",
+    "2026-01-23",
+    "2026-01-26",
+    "2026-01-27",
+    "2026-01-28",
+    "2026-01-29",
+    "2026-01-30",
+    "2026-02-02",
+    "2026-02-03",
+    "2026-02-04",
+    "2026-02-05",
+    "2026-02-06",
+    "2026-02-09",
+    "2026-02-10",
+    "2026-02-11",
+    "2026-02-12",
+    "2026-02-13",
+    "2026-02-17",
+    "2026-02-18",
+    "2026-02-19",
+    "2026-02-20",
+    "2026-02-23",
+    "2026-02-24",
+    "2026-02-25",
+    "2026-02-26",
+    "2026-02-27"
+  ],
+  "botRoster": [
+    "supertrend_long",
+    "channel_20_10",
+    "buy_and_hold",
+    "ema_crossover",
+    "sma_crossover",
+    "rsi_mean_reversion",
+    "macd_trend",
+    "bollinger_reversion",
+    "donchian_breakout",
+    "volume_trend"
+  ],
+  "modeLabels": {
+    "supertrend_long": {
+      "base": "Original bot",
+      "raw_adds": "Raw Count pyramiding",
+      "raw_adds_exits": "Raw pyramiding + adaptive exits"
+    },
+    "channel_20_10": {
+      "base": "Original bot",
+      "raw_adds": "Raw Count pyramiding",
+      "raw_adds_exits": "Raw pyramiding + adaptive exits"
+    },
+    "buy_and_hold": {
+      "base": "Original bot",
+      "raw_adds": "Raw Count pyramiding",
+      "raw_adds_exits": "Raw pyramiding + adaptive exits"
+    },
+    "ema_crossover": {
+      "base": "Original bot",
+      "raw_adds": "Raw Count pyramiding",
+      "raw_adds_exits": "Raw pyramiding + adaptive exits"
+    },
+    "sma_crossover": {
+      "base": "Original bot",
+      "raw_adds": "Raw Count pyramiding",
+      "raw_adds_exits": "Raw pyramiding + adaptive exits"
+    },
+    "rsi_mean_reversion": {
+      "base": "Original bot",
+      "raw_adds": "Raw Count pyramiding",
+      "raw_adds_exits": "Raw pyramiding + adaptive exits"
+    },
+    "macd_trend": {
+      "base": "Original bot",
+      "raw_adds": "Raw Count pyramiding",
+      "raw_adds_exits": "Raw pyramiding + adaptive exits"
+    },
+    "bollinger_reversion": {
+      "base": "Original bot",
+      "raw_adds": "Raw Count pyramiding",
+      "raw_adds_exits": "Raw pyramiding + adaptive exits"
+    },
+    "donchian_breakout": {
+      "base": "Original bot",
+      "raw_adds": "Raw Count pyramiding",
+      "raw_adds_exits": "Raw pyramiding + adaptive exits"
+    },
+    "volume_trend": {
+      "base": "Original bot",
+      "raw_adds": "Raw Count pyramiding",
+      "raw_adds_exits": "Raw pyramiding + adaptive exits"
+    }
+  },
+  "sourceReports": [
+    {
+      "file": "SPY-61-session-results.json",
+      "sha256": "f2e6f2adf799087790dbf87260d754a0ccff3c6b66d7730b5ef888082789a1fd"
+    },
+    {
+      "file": "GLD-61-session-results.json",
+      "sha256": "785099649581f66304f64899779d825874c997e8c074cecce1406ec6a3ba8654"
+    },
+    {
+      "file": "USO-61-session-results.json",
+      "sha256": "211606eb9be03eed667eba4f9ef0d65718968298a7abb98fd33e94cf310f7879"
+    },
+    {
+      "file": "SPY-100k-raw-no-exit.json",
+      "sha256": "066f0220a2e4cd6f1a138b7e7538ab801e53050779cf2ec1a1efe0702fc0e2f7"
+    },
+    {
+      "file": "GLD-100k-raw-no-exit.json",
+      "sha256": "701b16e45d49872111220de56aee4c6a8af15330020e248b4e0ef19949ea689b"
+    },
+    {
+      "file": "USO-100k-raw-no-exit.json",
+      "sha256": "5674e2f87586a26acab0d1609307d6cfd3ab63d3df24d2196b72c9f422f67bc2"
+    },
+    {
+      "file": "SPY-100k-raw-pyramid.json",
+      "sha256": "ab9545a2fff0f0496611d4487ce0346c94bd6043fdc1309076b412827566298d"
+    },
+    {
+      "file": "GLD-100k-raw-pyramid.json",
+      "sha256": "3099d70eec17ff2d420a227c867080e1613e6b51dc89cf1c44fcab108157d13c"
+    },
+    {
+      "file": "USO-100k-raw-pyramid.json",
+      "sha256": "c33f3eb722c414b694c91a7d4f7d9a0cb67633a1a80a0aa6eb22ffaead2d640c"
+    }
+  ]
+}

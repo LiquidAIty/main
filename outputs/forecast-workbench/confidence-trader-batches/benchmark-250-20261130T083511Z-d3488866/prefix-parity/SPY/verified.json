@@ -1,0 +1,245 @@
+{
+  "symbol": "SPY",
+  "matched": [
+    {
+      "bot": "supertrend_long",
+      "mode": "base",
+      "netPnl": -12.284760000000073,
+      "expected": -12.284759999995003,
+      "fills": 2,
+      "matched": true
+    },
+    {
+      "bot": "supertrend_long",
+      "mode": "raw_adds",
+      "netPnl": -99.91959000000051,
+      "expected": -99.91959000000497,
+      "fills": 5,
+      "matched": true
+    },
+    {
+      "bot": "supertrend_long",
+      "mode": "raw_adds_exits",
+      "netPnl": -99.91959000000051,
+      "expected": -99.91959000000497,
+      "fills": 5,
+      "matched": true
+    },
+    {
+      "bot": "channel_20_10",
+      "mode": "base",
+      "netPnl": -2357.7750950000013,
+      "expected": -2357.7750950000045,
+      "fills": 5,
+      "matched": true
+    },
+    {
+      "bot": "channel_20_10",
+      "mode": "raw_adds",
+      "netPnl": -3089.870114999997,
+      "expected": -3089.8701150000124,
+      "fills": 6,
+      "matched": true
+    },
+    {
+      "bot": "channel_20_10",
+      "mode": "raw_adds_exits",
+      "netPnl": -3089.870114999997,
+      "expected": -3089.8701150000124,
+      "fills": 6,
+      "matched": true
+    },
+    {
+      "bot": "buy_and_hold",
+      "mode": "base",
+      "netPnl": 14.161200000000145,
+      "expected": 14.161200000002282,
+      "fills": 1,
+      "matched": true
+    },
+    {
+      "bot": "buy_and_hold",
+      "mode": "raw_adds",
+      "netPnl": 52.640475000000905,
+      "expected": 52.640474999992875,
+      "fills": 7,
+      "matched": true
+    },
+    {
+      "bot": "buy_and_hold",
+      "mode": "raw_adds_exits",
+      "netPnl": 52.640475000000905,
+      "expected": 52.640474999992875,
+      "fills": 7,
+      "matched": true
+    },
+    {
+      "bot": "ema_crossover",
+      "mode": "base",
+      "netPnl": 73.0215600000057,
+      "expected": 73.02156000000832,
+      "fills": 2,
+      "matched": true
+    },
+    {
+      "bot": "ema_crossover",
+      "mode": "raw_adds",
+      "netPnl": -8.852099999992816,
+      "expected": -8.852100000003702,
+      "fills": 3,
+      "matched": true
+    },
+    {
+      "bot": "ema_crossover",
+      "mode": "raw_adds_exits",
+      "netPnl": -8.852099999992816,
+      "expected": -8.852100000003702,
+      "fills": 3,
+      "matched": true
+    },
+    {
+      "bot": "sma_crossover",
+      "mode": "base",
+      "netPnl": 0.0,
+      "expected": 0.0,
+      "fills": 0,
+      "matched": true
+    },
+    {
+      "bot": "sma_crossover",
+      "mode": "raw_adds",
+      "netPnl": 0.0,
+      "expected": 0.0,
+      "fills": 0,
+      "matched": true
+    },
+    {
+      "bot": "sma_crossover",
+      "mode": "raw_adds_exits",
+      "netPnl": 0.0,
+      "expected": 0.0,
+      "fills": 0,
+      "matched": true
+    },
+    {
+      "bot": "rsi_mean_reversion",
+      "mode": "base",
+      "netPnl": 0.0,
+      "expected": 0.0,
+      "fills": 0,
+      "matched": true
+    },
+    {
+      "bot": "rsi_mean_reversion",
+      "mode": "raw_adds",
+      "netPnl": 0.0,
+      "expected": 0.0,
+      "fills": 0,
+      "matched": true
+    },
+    {
+      "bot": "rsi_mean_reversion",
+      "mode": "raw_adds_exits",
+      "netPnl": 0.0,
+      "expected": 0.0,
+      "fills": 0,
+      "matched": true
+    },
+    {
+      "bot": "macd_trend",
+      "mode": "base",
+      "netPnl": -4498.120639999992,
+      "expected": -4498.120640000023,
+      "fills": 9,
+      "matched": true
+    },
+    {
+      "bot": "macd_trend",
+      "mode": "raw_adds",
+      "netPnl": -4550.54850499999,
+      "expected": -4550.548504999999,
+      "fills": 12,
+      "matched": true
+    },
+    {
+      "bot": "macd_trend",
+      "mode": "raw_adds_exits",
+      "netPnl": -4349.059419999997,
+      "expected": -4349.059420000005,
+      "fills": 12,
+      "matched": true
+    },
+    {
+      "bot": "bollinger_reversion",
+      "mode": "base",
+      "netPnl": 2174.679659999989,
+      "expected": 2174.6796599999943,
+      "fills": 4,
+      "matched": true
+    },
+    {
+      "bot": "bollinger_reversion",
+      "mode": "raw_adds",
+      "netPnl": 2174.679659999989,
+      "expected": 2174.6796599999943,
+      "fills": 4,
+      "matched": true
+    },
+    {
+      "bot": "bollinger_reversion",
+      "mode": "raw_adds_exits",
+      "netPnl": 2174.679659999989,
+      "expected": 2174.6796599999943,
+      "fills": 4,
+      "matched": true
+    },
+    {
+      "bot": "donchian_breakout",
+      "mode": "base",
+      "netPnl": -2604.205950000006,
+      "expected": -2604.205950000003,
+      "fills": 4,
+      "matched": true
+    },
+    {
+      "bot": "donchian_breakout",
+      "mode": "raw_adds",
+      "netPnl": -2669.6603250000053,
+      "expected": -2669.6603250000044,
+      "fills": 6,
+      "matched": true
+    },
+    {
+      "bot": "donchian_breakout",
+      "mode": "raw_adds_exits",
+      "netPnl": -2669.6603250000053,
+      "expected": -2669.6603250000044,
+      "fills": 6,
+      "matched": true
+    },
+    {
+      "bot": "volume_trend",
+      "mode": "base",
+      "netPnl": -1659.2592549999772,
+      "expected": -1659.2592549999827,
+      "fills": 9,
+      "matched": true
+    },
+    {
+      "bot": "volume_trend",
+      "mode": "raw_adds",
+      "netPnl": -1594.039204999975,
+      "expected": -1594.0392049999646,
+      "fills": 11,
+      "matched": true
+    },
+    {
+      "bot": "volume_trend",
+      "mode": "raw_adds_exits",
+      "netPnl": -1218.3071649999908,
+      "expected": -1218.3071649999765,
+      "fills": 11,
+      "matched": true
+    }
+  ]
+}

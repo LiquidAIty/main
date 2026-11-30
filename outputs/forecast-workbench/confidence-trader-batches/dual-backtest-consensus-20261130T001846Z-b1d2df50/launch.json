@@ -1,0 +1,9 @@
+{
+  "experimentId": "dual-backtest-consensus-20261130T001846Z-b1d2df50",
+  "location": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-batches\\dual-backtest-consensus-20261130T001846Z-b1d2df50",
+  "launcherPid": 20876,
+  "scheduledTask": "LiquidAIty research forecast 20261130-20261211",
+  "scheduledState": "Ready",
+  "nextScheduledRun": "2026-11-30T18:00:00.0000000-05:00",
+  "brokerOrders": false
+}

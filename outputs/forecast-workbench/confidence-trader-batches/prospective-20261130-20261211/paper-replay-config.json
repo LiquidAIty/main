@@ -1,0 +1,6 @@
+{
+  "seasonalBatch": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-batches\\seasonal-oct-trained-20261130T000959Z-be4eab56",
+  "initialInvestment": 100000,
+  "brokerOrders": false,
+  "requirePreOpenForecast": true
+}

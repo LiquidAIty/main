@@ -206,7 +206,8 @@ def count_threshold_settings(settings=None, *, frogtrader=False):
             raise ValueError(f'Invalid {action} threshold settings.')
         config.update(selected)
         value,history,half = config['manual'],config['historyLength'],config['halfLife']
-        if (config['mode'] not in ('adaptive','manual')
+        modes = ('adaptive','manual','raw') if action=='pyramid' else ('adaptive','manual')
+        if (config['mode'] not in modes
                 or type(value) not in (int,float) or not isfinite(value)
                 or (value>0 if action=='exit' else value<=0)
                 or type(history) is not int or history<=0

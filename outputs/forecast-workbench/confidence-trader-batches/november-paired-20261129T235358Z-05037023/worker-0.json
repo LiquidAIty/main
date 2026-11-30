@@ -1,0 +1,25 @@
+{
+  "pid": 20744,
+  "status": "running",
+  "startedAt": "2026-11-29T23:59:52.684501+00:00",
+  "queue": [
+    "november-2026-SPY-1d-long",
+    "november-2026-QQQ-1d-long",
+    "november-2026-GLD-1d-long",
+    "november-2026-USO-1d-long",
+    "november-2026-NVDA-1d-long",
+    "november-2026-TSLA-1d-long",
+    "november-2026-XOM-1d-long",
+    "november-2026-RKLB-1d-long",
+    "november-2026-PL-1d-long",
+    "november-2025-SPY-1d-long",
+    "november-2025-QQQ-1d-long",
+    "november-2025-GLD-1d-long",
+    "november-2025-USO-1d-long",
+    "november-2025-NVDA-1d-long",
+    "november-2025-TSLA-1d-long",
+    "november-2025-XOM-1d-long",
+    "november-2025-RKLB-1d-long",
+    "november-2025-PL-1d-long"
+  ]
+}

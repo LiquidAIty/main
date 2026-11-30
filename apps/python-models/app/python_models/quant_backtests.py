@@ -153,6 +153,9 @@ def _study_view(root, scope):
                 modes = {**modes, 'entry_adds':'Entry and pyramiding'}
             if 'fixed_complete' in arms or 'fixed_complete' in scope.get('modes',()):
                 modes = {**modes, 'fixed_complete':'Full Count · fixed −1 exits'}
+            declared = scope.get('modeLabels', {}).get(bot)
+            if isinstance(declared, dict) and declared and all(isinstance(label, str) for label in declared.values()):
+                modes = declared
             for key, mode in modes.items():
                 record = dict(id=f'{symbol}/{bot}/{key}',instrument=symbol,bot=bot,mode=mode,status='pending')
                 if arm := arms.get(key):
@@ -162,7 +165,7 @@ def _study_view(root, scope):
                         continue
                     attribution = arm.get('differenceFromBase') or {}
                     fills = dict(fills=arm.get('allFills', []))
-                    if key in ('exits','complete','fixed_exit','fixed_complete'):
+                    if key in ('exits','complete','fixed_exit','fixed_complete') or (arm.get('configuration') or {}).get('countExits') is True:
                         fills = _exit_evidence(arm, attribution, exit_only=key in ('exits','fixed_exit'))
                     record.update(status='completed',pnl=arm['endingEquity']-arm['startingEquity'],
                         returnRate=arm.get('netReturnOnStartingEquity'),drawdown=arm.get('maxDrawdown'),

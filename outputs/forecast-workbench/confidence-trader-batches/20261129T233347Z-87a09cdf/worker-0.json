@@ -1,0 +1,12 @@
+{
+  "pid": 24664,
+  "status": "running",
+  "startedAt": "2026-11-29T23:33:49.485543+00:00",
+  "queue": [
+    "SPY-1d-long",
+    "GLD-1d-long",
+    "NVDA-1d-long",
+    "XOM-1d-long",
+    "PL-1d-long"
+  ]
+}

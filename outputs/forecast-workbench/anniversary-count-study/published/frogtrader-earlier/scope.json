@@ -1,0 +1,65 @@
+{
+  "title": "FrogTrader comparison \u00b7 earlier period",
+  "symbols": [
+    "SPY",
+    "GLD",
+    "USO"
+  ],
+  "scoredSessions": [
+    "2025-10-17",
+    "2025-10-20",
+    "2025-10-21",
+    "2025-10-22",
+    "2025-10-23",
+    "2025-10-24",
+    "2025-10-27",
+    "2025-10-28",
+    "2025-10-29",
+    "2025-10-30",
+    "2025-10-31",
+    "2025-11-03",
+    "2025-11-04",
+    "2025-11-05",
+    "2025-11-06",
+    "2025-11-07",
+    "2025-11-10",
+    "2025-11-11",
+    "2025-11-12",
+    "2025-11-13",
+    "2025-11-14",
+    "2025-11-17",
+    "2025-11-18",
+    "2025-11-19",
+    "2025-11-20",
+    "2025-11-21",
+    "2025-11-24",
+    "2025-11-25",
+    "2025-11-26",
+    "2025-11-28"
+  ],
+  "botRoster": [
+    "donchian_breakout",
+    "channel_20_10",
+    "frogtrader"
+  ],
+  "modeLabels": {
+    "donchian_breakout": {
+      "A": "Ordinary Donchian"
+    },
+    "channel_20_10": {
+      "C": "Ordinary Turtle"
+    },
+    "frogtrader": {
+      "E": "FrogTrader price protection",
+      "F": "FrogTrader raw pyramiding",
+      "G": "FrogTrader adaptive exits",
+      "H": "FrogTrader raw pyramiding and adaptive exits"
+    }
+  },
+  "sourceReports": [
+    {
+      "file": "frogtrader-donchian-earlier-30-session-study.json",
+      "sha256": "07bff970cf619f00a429c9338234ef5f35ac3a5f5a4447d27f9b5f416be24ea1"
+    }
+  ]
+}

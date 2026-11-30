@@ -1,0 +1,626 @@
+{
+  "checkpoint": "73a64ed3e",
+  "cases": [
+    {
+      "symbol": "GLD",
+      "bot": "channel_20_10",
+      "mode": "base",
+      "end": "2025-12-15",
+      "fills": 2,
+      "orders": 7,
+      "sessions": 11,
+      "savedPnl": "776.9705425",
+      "replayedPnl": "776.9705425",
+      "matches": {
+        "fills": true,
+        "orders": true,
+        "decisions": true
+      },
+      "hashes": {
+        "fills": [
+          "7a8a9e8ca1265e64b5868e9836dea7adb5f3a44f5ab2279ee037c1951483f1fe",
+          "7a8a9e8ca1265e64b5868e9836dea7adb5f3a44f5ab2279ee037c1951483f1fe"
+        ],
+        "orders": [
+          "36d6a134fc91ba9ec3fe0abb7fe4cd94967a61437ed377f9b67be0900f662870",
+          "36d6a134fc91ba9ec3fe0abb7fe4cd94967a61437ed377f9b67be0900f662870"
+        ],
+        "decisions": [
+          "4096cb2a13abc3f9a00db7ab23cb31d3ad4e2c2d1d72fe5d36768b4da0ae454f",
+          "4096cb2a13abc3f9a00db7ab23cb31d3ad4e2c2d1d72fe5d36768b4da0ae454f"
+        ]
+      },
+      "fillLedger": [
+        [
+          "2025-12-02",
+          "buy",
+          163.0,
+          388.87,
+          31.692905
+        ],
+        [
+          "2025-12-12",
+          "buy",
+          91.0,
+          399.155,
+          18.1615525
+        ]
+      ],
+      "exitDecisions": []
+    },
+    {
+      "symbol": "GLD",
+      "bot": "channel_20_10",
+      "mode": "raw-no-exit",
+      "end": "2025-12-15",
+      "fills": 3,
+      "orders": 11,
+      "sessions": 11,
+      "savedPnl": "1873.179955",
+      "replayedPnl": "1873.179955",
+      "matches": {
+        "fills": true,
+        "orders": true,
+        "decisions": true
+      },
+      "hashes": {
+        "fills": [
+          "41c29fc6b20d8be9dca87ff8b036995f398ca9ad50f377b5a0bb1a3696a2f453",
+          "41c29fc6b20d8be9dca87ff8b036995f398ca9ad50f377b5a0bb1a3696a2f453"
+        ],
+        "orders": [
+          "1a4975ffa261afcccf3799d1aeb9ac573f95c944eee48ac71eeac3db15c65982",
+          "1a4975ffa261afcccf3799d1aeb9ac573f95c944eee48ac71eeac3db15c65982"
+        ],
+        "decisions": [
+          "b6397f11d2419b07a7ef765a2c541b1c5396e363582c9ce82103436420c3b2b4",
+          "b6397f11d2419b07a7ef765a2c541b1c5396e363582c9ce82103436420c3b2b4"
+        ]
+      },
+      "fillLedger": [
+        [
+          "2025-12-02",
+          "buy",
+          163.0,
+          388.87,
+          31.692905
+        ],
+        [
+          "2025-12-05",
+          "buy",
+          16.0,
+          389.17,
+          3.11336
+        ],
+        [
+          "2025-12-08",
+          "buy",
+          78.0,
+          387.02,
+          15.09378
+        ]
+      ],
+      "exitDecisions": []
+    },
+    {
+      "symbol": "GLD",
+      "bot": "channel_20_10",
+      "mode": "raw-pyramid",
+      "end": "2025-12-15",
+      "fills": 3,
+      "orders": 11,
+      "sessions": 11,
+      "savedPnl": "1873.179955",
+      "replayedPnl": "1873.179955",
+      "matches": {
+        "fills": true,
+        "orders": true,
+        "decisions": true
+      },
+      "hashes": {
+        "fills": [
+          "41c29fc6b20d8be9dca87ff8b036995f398ca9ad50f377b5a0bb1a3696a2f453",
+          "41c29fc6b20d8be9dca87ff8b036995f398ca9ad50f377b5a0bb1a3696a2f453"
+        ],
+        "orders": [
+          "1a4975ffa261afcccf3799d1aeb9ac573f95c944eee48ac71eeac3db15c65982",
+          "1a4975ffa261afcccf3799d1aeb9ac573f95c944eee48ac71eeac3db15c65982"
+        ],
+        "decisions": [
+          "eb73a31b0a2149519e3fd3b9047e3bb939f63839fd11bb63d4027208e9a8a519",
+          "eb73a31b0a2149519e3fd3b9047e3bb939f63839fd11bb63d4027208e9a8a519"
+        ]
+      },
+      "fillLedger": [
+        [
+          "2025-12-02",
+          "buy",
+          163.0,
+          388.87,
+          31.692905
+        ],
+        [
+          "2025-12-05",
+          "buy",
+          16.0,
+          389.17,
+          3.11336
+        ],
+        [
+          "2025-12-08",
+          "buy",
+          78.0,
+          387.02,
+          15.09378
+        ]
+      ],
+      "exitDecisions": []
+    },
+    {
+      "symbol": "GLD",
+      "bot": "donchian_breakout",
+      "mode": "base",
+      "end": "2025-12-15",
+      "fills": 1,
+      "orders": 2,
+      "sessions": 11,
+      "savedPnl": "1099.527095",
+      "replayedPnl": "1099.527095",
+      "matches": {
+        "fills": true,
+        "orders": true,
+        "decisions": true
+      },
+      "hashes": {
+        "fills": [
+          "53df574a7e03c627c3cf313fe2ff8d59eaf3982a5e08a967b3357cc9daa85ce1",
+          "53df574a7e03c627c3cf313fe2ff8d59eaf3982a5e08a967b3357cc9daa85ce1"
+        ],
+        "orders": [
+          "1104ca118529b30a9f56e85f56b9b00989121f5bf08f96a56b49fe1dc424c2be",
+          "1104ca118529b30a9f56e85f56b9b00989121f5bf08f96a56b49fe1dc424c2be"
+        ],
+        "decisions": [
+          "22bd44152586a1e2340b2071a954ccd1855f76dcdd71f029e125e2365cc7948e",
+          "22bd44152586a1e2340b2071a954ccd1855f76dcdd71f029e125e2365cc7948e"
+        ]
+      },
+      "fillLedger": [
+        [
+          "2025-12-02",
+          "buy",
+          163.0,
+          388.87,
+          31.692905
+        ]
+      ],
+      "exitDecisions": []
+    },
+    {
+      "symbol": "GLD",
+      "bot": "donchian_breakout",
+      "mode": "raw-no-exit",
+      "end": "2025-12-15",
+      "fills": 3,
+      "orders": 6,
+      "sessions": 11,
+      "savedPnl": "1873.179955",
+      "replayedPnl": "1873.179955",
+      "matches": {
+        "fills": true,
+        "orders": true,
+        "decisions": true
+      },
+      "hashes": {
+        "fills": [
+          "7bf5a73f7326c6144154eee90f5396da58d819769cae27ced0c67d8ef1e75baa",
+          "7bf5a73f7326c6144154eee90f5396da58d819769cae27ced0c67d8ef1e75baa"
+        ],
+        "orders": [
+          "df09c55c8cab81ac3f91199bc798b75c77fcd3f29230e51fa0ce74aa77aeadbc",
+          "df09c55c8cab81ac3f91199bc798b75c77fcd3f29230e51fa0ce74aa77aeadbc"
+        ],
+        "decisions": [
+          "f0c2dc8e0b770a83ca810df3f283136e988712db95c35f2013bf9a17017f0003",
+          "f0c2dc8e0b770a83ca810df3f283136e988712db95c35f2013bf9a17017f0003"
+        ]
+      },
+      "fillLedger": [
+        [
+          "2025-12-02",
+          "buy",
+          163.0,
+          388.87,
+          31.692905
+        ],
+        [
+          "2025-12-05",
+          "buy",
+          16.0,
+          389.17,
+          3.11336
+        ],
+        [
+          "2025-12-08",
+          "buy",
+          78.0,
+          387.02,
+          15.09378
+        ]
+      ],
+      "exitDecisions": []
+    },
+    {
+      "symbol": "GLD",
+      "bot": "donchian_breakout",
+      "mode": "raw-pyramid",
+      "end": "2025-12-15",
+      "fills": 3,
+      "orders": 6,
+      "sessions": 11,
+      "savedPnl": "1873.179955",
+      "replayedPnl": "1873.179955",
+      "matches": {
+        "fills": true,
+        "orders": true,
+        "decisions": true
+      },
+      "hashes": {
+        "fills": [
+          "7bf5a73f7326c6144154eee90f5396da58d819769cae27ced0c67d8ef1e75baa",
+          "7bf5a73f7326c6144154eee90f5396da58d819769cae27ced0c67d8ef1e75baa"
+        ],
+        "orders": [
+          "df09c55c8cab81ac3f91199bc798b75c77fcd3f29230e51fa0ce74aa77aeadbc",
+          "df09c55c8cab81ac3f91199bc798b75c77fcd3f29230e51fa0ce74aa77aeadbc"
+        ],
+        "decisions": [
+          "8069ecd2749d207407a6045c2b335c7044adb090033c7072072d974c56af5c0d",
+          "8069ecd2749d207407a6045c2b335c7044adb090033c7072072d974c56af5c0d"
+        ]
+      },
+      "fillLedger": [
+        [
+          "2025-12-02",
+          "buy",
+          163.0,
+          388.87,
+          31.692905
+        ],
+        [
+          "2025-12-05",
+          "buy",
+          16.0,
+          389.17,
+          3.11336
+        ],
+        [
+          "2025-12-08",
+          "buy",
+          78.0,
+          387.02,
+          15.09378
+        ]
+      ],
+      "exitDecisions": []
+    },
+    {
+      "symbol": "SPY",
+      "bot": "volume_trend",
+      "mode": "base",
+      "end": "2026-01-30",
+      "fills": 7,
+      "orders": 14,
+      "sessions": 42,
+      "savedPnl": "-741.642315",
+      "replayedPnl": "-741.642315",
+      "matches": {
+        "fills": true,
+        "orders": true,
+        "decisions": true
+      },
+      "hashes": {
+        "fills": [
+          "ce1a6b1f131265b5f789f871d65950f1633702454b4f225fa5e5c74ca7470337",
+          "ce1a6b1f131265b5f789f871d65950f1633702454b4f225fa5e5c74ca7470337"
+        ],
+        "orders": [
+          "163bb88366a127bbf8b2f0754cc01620474e750d22800476619742f3f2b8c0f8",
+          "163bb88366a127bbf8b2f0754cc01620474e750d22800476619742f3f2b8c0f8"
+        ],
+        "decisions": [
+          "574095f977cee85109affacf58b1db4619cb5a509a67add9f28b36070b3232b4",
+          "574095f977cee85109affacf58b1db4619cb5a509a67add9f28b36070b3232b4"
+        ]
+      },
+      "fillLedger": [
+        [
+          "2025-12-22",
+          "buy",
+          134.0,
+          683.93,
+          45.82331
+        ],
+        [
+          "2025-12-31",
+          "sell",
+          134.0,
+          687.13,
+          46.03771
+        ],
+        [
+          "2026-01-06",
+          "buy",
+          145.0,
+          687.93,
+          49.874925
+        ],
+        [
+          "2026-01-09",
+          "sell",
+          145.0,
+          690.65,
+          50.072125
+        ],
+        [
+          "2026-01-16",
+          "buy",
+          144.0,
+          693.67,
+          49.94424
+        ],
+        [
+          "2026-01-20",
+          "sell",
+          144.0,
+          681.49,
+          49.06728
+        ],
+        [
+          "2026-01-23",
+          "buy",
+          143.0,
+          688.15,
+          49.202725
+        ]
+      ],
+      "exitDecisions": []
+    },
+    {
+      "symbol": "SPY",
+      "bot": "volume_trend",
+      "mode": "raw-no-exit",
+      "end": "2026-01-30",
+      "fills": 8,
+      "orders": 16,
+      "sessions": 42,
+      "savedPnl": "-724.336255",
+      "replayedPnl": "-724.336255",
+      "matches": {
+        "fills": true,
+        "orders": true,
+        "decisions": true
+      },
+      "hashes": {
+        "fills": [
+          "c6e90b361d5556a7a7c02eef87bd9f851848e0615b94d4bafed945a6810ed65f",
+          "c6e90b361d5556a7a7c02eef87bd9f851848e0615b94d4bafed945a6810ed65f"
+        ],
+        "orders": [
+          "1cd7c9f2f6e68a484ac347a430629575406d1f4cd42e951f377351c6270f81a6",
+          "1cd7c9f2f6e68a484ac347a430629575406d1f4cd42e951f377351c6270f81a6"
+        ],
+        "decisions": [
+          "abe89f7bb7fb59b139a4286511bd6a21cc2c1d327b63f6a2a8e9a88e40fc4785",
+          "abe89f7bb7fb59b139a4286511bd6a21cc2c1d327b63f6a2a8e9a88e40fc4785"
+        ]
+      },
+      "fillLedger": [
+        [
+          "2025-12-22",
+          "buy",
+          134.0,
+          683.93,
+          45.82331
+        ],
+        [
+          "2025-12-23",
+          "buy",
+          12.0,
+          683.93,
+          4.10358
+        ],
+        [
+          "2025-12-31",
+          "sell",
+          146.0,
+          687.13,
+          50.16049
+        ],
+        [
+          "2026-01-06",
+          "buy",
+          145.0,
+          687.93,
+          49.874925
+        ],
+        [
+          "2026-01-09",
+          "sell",
+          145.0,
+          690.65,
+          50.072125
+        ],
+        [
+          "2026-01-16",
+          "buy",
+          145.0,
+          693.67,
+          50.291075
+        ],
+        [
+          "2026-01-20",
+          "sell",
+          145.0,
+          681.49,
+          49.408025
+        ],
+        [
+          "2026-01-23",
+          "buy",
+          143.0,
+          688.15,
+          49.202725
+        ]
+      ],
+      "exitDecisions": []
+    },
+    {
+      "symbol": "SPY",
+      "bot": "volume_trend",
+      "mode": "raw-pyramid",
+      "end": "2026-01-30",
+      "fills": 9,
+      "orders": 18,
+      "sessions": 42,
+      "savedPnl": "-722.519185",
+      "replayedPnl": "-722.519185",
+      "matches": {
+        "fills": true,
+        "orders": true,
+        "decisions": true
+      },
+      "hashes": {
+        "fills": [
+          "5fe1f41a32fad49358107b93c3865fdbd11be070e657e7502b72fc7c1369e784",
+          "5fe1f41a32fad49358107b93c3865fdbd11be070e657e7502b72fc7c1369e784"
+        ],
+        "orders": [
+          "75a09fe7e03a6bece0dd795868bac8d7f150104bf3ac2621d9a419e143ed2799",
+          "75a09fe7e03a6bece0dd795868bac8d7f150104bf3ac2621d9a419e143ed2799"
+        ],
+        "decisions": [
+          "2b89334fb1195befb964ada91c5f9dcf803ed539d15572d7637aac4d62aa07a3",
+          "2b89334fb1195befb964ada91c5f9dcf803ed539d15572d7637aac4d62aa07a3"
+        ]
+      },
+      "fillLedger": [
+        [
+          "2025-12-22",
+          "buy",
+          134.0,
+          683.93,
+          45.82331
+        ],
+        [
+          "2025-12-23",
+          "buy",
+          12.0,
+          683.93,
+          4.10358
+        ],
+        [
+          "2025-12-29",
+          "sell",
+          146.0,
+          687.55,
+          50.19115
+        ],
+        [
+          "2026-01-06",
+          "buy",
+          145.0,
+          687.93,
+          49.874925
+        ],
+        [
+          "2026-01-09",
+          "sell",
+          145.0,
+          690.65,
+          50.072125
+        ],
+        [
+          "2026-01-16",
+          "buy",
+          145.0,
+          693.67,
+          50.291075
+        ],
+        [
+          "2026-01-20",
+          "sell",
+          145.0,
+          681.49,
+          49.408025
+        ],
+        [
+          "2026-01-23",
+          "buy",
+          143.0,
+          688.15,
+          49.202725
+        ],
+        [
+          "2026-01-30",
+          "sell",
+          143.0,
+          691.78,
+          49.46227
+        ]
+      ],
+      "exitDecisions": [
+        {
+          "session": "2025-12-29",
+          "cutoff": "2025-12-26T21:00:00+00:00",
+          "exitReason": "count_requested_early_exit",
+          "countThresholds": {
+            "exit": {
+              "value": -0.1952065775646778,
+              "status": "calibrated",
+              "score": 0.005668774631244532,
+              "decisionSteps": 2,
+              "eligible": 2,
+              "positions": 2,
+              "scoreWithoutBestPosition": 0.0026748318300541247
+            },
+            "pyramid": {
+              "value": 0.0,
+              "status": "manual",
+              "score": null,
+              "decisionSteps": 10,
+              "eligible": 10,
+              "positions": 2,
+              "diagnostic": "raw positive target"
+            }
+          }
+        },
+        {
+          "session": "2026-01-30",
+          "cutoff": "2026-01-29T21:00:00+00:00",
+          "exitReason": "count_requested_early_exit",
+          "countThresholds": {
+            "exit": {
+              "value": -0.1952065775646778,
+              "status": "calibrated",
+              "score": 0.003906395908720501,
+              "decisionSteps": 3,
+              "eligible": 3,
+              "positions": 3,
+              "scoreWithoutBestPosition": 0.0019568891308014507
+            },
+            "pyramid": {
+              "value": 0.0,
+              "status": "manual",
+              "score": null,
+              "decisionSteps": 13,
+              "eligible": 13,
+              "positions": 2,
+              "diagnostic": "raw positive target"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "id": "ETH-1d-long",
+  "symbol": "ETH",
+  "frame": "1d",
+  "side": "long",
+  "historicalOnly": true,
+  "status": "unsupported",
+  "reason": "The shared Count simulator accepts US equity and ETF inputs only.",
+  "hypothesis": null,
+  "scoredSessions": [
+    "2025-12-01",
+    "2025-12-02",
+    "2025-12-03",
+    "2025-12-04",
+    "2025-12-05",
+    "2025-12-08",
+    "2025-12-09",
+    "2025-12-10"
+  ],
+  "funding": 100000.0,
+  "feeBps": 5.0,
+  "slippagePerShare": 0,
+  "source": "fresh_as_of_forecasts"
+}

@@ -1,0 +1,28 @@
+{
+  "id": "TSLA-1d-long",
+  "symbol": "TSLA",
+  "frame": "1d",
+  "side": "long",
+  "historicalOnly": true,
+  "status": "failed",
+  "reason": "ValueError: buy_and_hold: incorrect historical evaluation interval or simulated execution authority.",
+  "hypothesis": null,
+  "scoredSessions": [
+    "2025-12-01",
+    "2025-12-02",
+    "2025-12-03",
+    "2025-12-04",
+    "2025-12-05",
+    "2025-12-08",
+    "2025-12-09",
+    "2025-12-10"
+  ],
+  "funding": 100000.0,
+  "feeBps": 5.0,
+  "slippagePerShare": 0,
+  "source": "fresh_as_of_forecasts",
+  "worker": 1,
+  "pid": 37368,
+  "startedAt": "2026-11-29T23:43:59.523323+00:00",
+  "finishedAt": "2026-11-30T08:55:19.908936+00:00"
+}

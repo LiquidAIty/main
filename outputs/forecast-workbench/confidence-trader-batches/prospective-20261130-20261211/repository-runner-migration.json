@@ -1,0 +1,7 @@
+{
+  "scheduledEntry": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-batches\\prospective-20261130-20261211\\collect.ps1",
+  "previousRunner": "C:/Users/jerem/.codex/visualizations/2026/11/26/01a21708-ac6d-7b13-b8d1-f90c14ce419d/.confidence-trader-prospective.py",
+  "currentRunner": "C:\\Projects\\LiquidAIty\\main\\scripts\\confidence_trader_forward.py",
+  "forecastsReissued": false,
+  "brokerOrdersSubmitted": false
+}

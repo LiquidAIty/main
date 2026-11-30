@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Selects the default volatility research roster and grades and normalizes its variance votes.
+# Relationship: Selects the volatility roster, grades and normalizes its variance votes, and converts the total into an investment multiplier.
 
 from math import fsum, isfinite
 from statistics import median
@@ -55,3 +55,11 @@ def volatility_ensemble_count(evidence, *, model_ids=ACTIVE_VOLATILITY_MODELS):
             return None
         votes.append((record['forecastVote'],fitness))
     return normalized_volatility_count(votes)
+
+
+def volatility_multiplier(count):
+    if count is None:
+        return 1.0
+    if type(count) not in (int, float) or not isfinite(count) or not -1 <= count <= 1:
+        raise ValueError('Volatility Count must be a finite number between -1 and 1.')
+    return 1.0 + count

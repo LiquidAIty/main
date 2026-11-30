@@ -241,10 +241,12 @@ def base_signal(bot, prefix, settings):
 def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,capital_limit_percent=None,
                  base_allocation_percent=None,fast_exit=False,count_at=None,trend_protection=False,count_actions=False,paper_side='long',
                  enable_pyramiding=None,count_entries=False,count_exits=None,count_adds=None,unit_quantity=None,
-                 count_thresholds=None, action_opportunities=None, fee_bps=0):
+                 count_thresholds=None, action_opportunities=None, fee_bps=0,
+                 volatility_entry_at=None, volatility_pyramid_at=None):
     from app.python_models.trading_forecast import _timestamp
     from app.python_models.trade_count import (COUNT_PROJECTION, action_thresholds, confidence_management, confidence_quantity,
         count_threshold_settings, investment_addition, resolve_count_step)
+    from app.python_models.volatility_count import volatility_multiplier
     from bisect import bisect_left
     from decimal import Decimal
     sessions=[_timestamp(r['timestamp']).tz_convert('America/New_York').date() for r in bars]
@@ -377,6 +379,10 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             if not invested or invested[0]<=0 or self.base_investment is None or price<=0:
                 row['orderStatus']='count_investment_basis_unavailable'
                 return None
+            if volatility_pyramid_at is not None:
+                factor=volatility_multiplier(volatility_pyramid_at(self.count_step['cutoff']))
+                row['volatilityMultiplier']=factor
+                count*=factor
             target,additional=investment_addition(self.base_investment,sum(invested),reserved,directional,count)
             row.update(baseInvestment=float(self.base_investment),targetInvestment=float(target),currentInvestment=float(sum(invested)),
                        pendingInvestment=float(reserved),additionalInvestment=float(additional),
@@ -689,6 +695,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                             return
                 else:
                     row.update(baseQuantity=cap,baseInvestment=float(base_investment),entryReferencePrice=reference)
+                    entry_investment=base_investment
                     if count_entries:
                         scored=count_at(cutoff,action) if count_at else {}
                         current=scored if scored.get('countProjection')==COUNT_PROJECTION else {}
@@ -699,6 +706,14 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                         row.update(countSizing=scored,entrySizing=sizing,sizedQuantity=cap)
                         if not cap:
                             row.update(orderStatus=sizing['status'],entryPermitted=False)
+                            return
+                        entry_investment=Decimal(str(sizing['requestedInvestmentUsd']))
+                    if volatility_entry_at is not None:
+                        factor=volatility_multiplier(volatility_entry_at(cutoff))
+                        cap=min(maximum,int(entry_investment*Decimal(str(factor))/Decimal(str(reference))))
+                        row['volatilityMultiplier']=factor
+                        if cap<=0:
+                            row['orderStatus']='volatility_allocation_below_one_share'
                             return
                     self.base_investment=base_investment
                 if fast_exit and not held:

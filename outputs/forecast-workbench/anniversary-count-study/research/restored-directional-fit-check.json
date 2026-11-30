@@ -1,0 +1,116 @@
+{
+  "GLD": {
+    "exactCountRows": 121,
+    "totalRows": 121,
+    "modelsWithMeasuredVotes": {
+      "bolt.sequence": 119,
+      "chronos2.sequence": 119,
+      "timesfm.sequence": 119,
+      "patchtst.return": 119,
+      "nbeats.return": 119,
+      "nhits.return": 119,
+      "dlinear.return": 119,
+      "nlinear.return": 119,
+      "tcn.quantiles": 119,
+      "mlp.direction": 119,
+      "quantile.quantiles": 119,
+      "arima.return": 110,
+      "ets.return": 119,
+      "locallevel.return": 117,
+      "localtrend.return": 119,
+      "hmm.direction": 119,
+      "gaussiannb.direction": 119,
+      "jev.direction_sequence": 119,
+      "llm.direction_sequence": 119,
+      "kronos-mini.ohlc": 74,
+      "analogue.direction": 97,
+      "logistic.reversal": 4
+    },
+    "proof": {
+      "longShortPairs": 121,
+      "maturityChecks": 99458
+    },
+    "neverVoted": [
+      "catboost.reversal",
+      "extratrees.reversal",
+      "randomforest.reversal"
+    ],
+    "scoredRows": 61
+  },
+  "SPY": {
+    "exactCountRows": 121,
+    "totalRows": 121,
+    "modelsWithMeasuredVotes": {
+      "kronos-mini.ohlc": 113,
+      "bolt.sequence": 119,
+      "chronos2.sequence": 119,
+      "timesfm.sequence": 119,
+      "patchtst.return": 119,
+      "nbeats.return": 119,
+      "nhits.return": 119,
+      "dlinear.return": 119,
+      "nlinear.return": 119,
+      "tcn.quantiles": 119,
+      "mlp.direction": 119,
+      "quantile.quantiles": 119,
+      "arima.return": 112,
+      "ets.return": 119,
+      "localtrend.return": 119,
+      "hmm.direction": 119,
+      "gaussiannb.direction": 119,
+      "analogue.direction": 102,
+      "jev.direction_sequence": 119,
+      "llm.direction_sequence": 119,
+      "locallevel.return": 113
+    },
+    "proof": {
+      "longShortPairs": 121,
+      "maturityChecks": 106061
+    },
+    "neverVoted": [
+      "catboost.reversal",
+      "extratrees.reversal",
+      "logistic.reversal",
+      "randomforest.reversal"
+    ],
+    "scoredRows": 61
+  },
+  "USO": {
+    "exactCountRows": 121,
+    "totalRows": 121,
+    "modelsWithMeasuredVotes": {
+      "kronos-mini.ohlc": 117,
+      "bolt.sequence": 119,
+      "chronos2.sequence": 119,
+      "timesfm.sequence": 119,
+      "patchtst.return": 119,
+      "nbeats.return": 119,
+      "nhits.return": 119,
+      "dlinear.return": 119,
+      "nlinear.return": 119,
+      "tcn.quantiles": 119,
+      "mlp.direction": 119,
+      "quantile.quantiles": 119,
+      "ets.return": 119,
+      "localtrend.return": 119,
+      "hmm.direction": 119,
+      "gaussiannb.direction": 119,
+      "jev.direction_sequence": 119,
+      "llm.direction_sequence": 119,
+      "arima.return": 112,
+      "analogue.direction": 102,
+      "locallevel.return": 113
+    },
+    "proof": {
+      "longShortPairs": 121,
+      "maturityChecks": 106279
+    },
+    "neverVoted": [
+      "catboost.reversal",
+      "extratrees.reversal",
+      "logistic.reversal",
+      "randomforest.reversal"
+    ],
+    "scoredRows": 61
+  }
+}
