@@ -1,1 +1,1 @@
-{"pid":12876,"startedAt":"2026-11-30T10:14:36.870409+00:00","status":"forecasting","plannedForecastJobs":84,"plannedSimulations":150,"progress":{},"versions":{"lumibot":"4.6.48+mcp2.1","pandas":"3.0.5","pandas-market-calendars":"5.4.0"}}
+{"pid":12876,"startedAt":"2026-11-30T10:14:36.870409+00:00","status":"forecasting","plannedForecastJobs":84,"plannedSimulations":150,"progress":{"USO/ets.return":{"complete":311},"GLD/ets.return":{"complete":311},"SPY/ets.return":{"complete":311}},"versions":{"lumibot":"4.6.48+mcp2.1","pandas":"3.0.5","pandas-market-calendars":"5.4.0"}}
