@@ -14,6 +14,7 @@
  * Relationship: This file attaches declared Code categories to matching overview Entities and reveals their separate CBM File identities only in an expanded code view.
  */
 
+import { entitySignalTimes } from './knowledgeRange';
 import { GRAPH_THEME } from '../graph/graphVisualTokens';
 import {
   isCanonicalEntityDirectory,
@@ -339,6 +340,7 @@ function presentationNode(
     ...solarpunkMaterialFields(sourceKind, false, false),
     properties: {
       ...(primary.node.properties || {}),
+      ...(variants.length > 1 && { memberSignalTimes: variants.flatMap(variant => entitySignalTimes(variant.node)) }),
       attachedWordCount: variants.reduce((total, variant) => total + attachedWordCount(variant.node), 0),
       supportingRecordIds: variants.flatMap(variant => {
         const ids = variant.node.properties?.supportingRecordIds;

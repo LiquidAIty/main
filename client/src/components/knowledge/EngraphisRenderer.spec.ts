@@ -182,13 +182,12 @@ describe('Engraphis graph renderer contracts', () => {
     const first = { id: 'ab', source: a, target: b };
     const second = { id: 'cd', source: c, target: d };
     const unrelated = { id: 'ef', source: e, target: f };
-    const routes = new Map<string, string>();
-    const guides = relationshipRiverGuides([a, b, c, d, e, f], [first, second, unrelated], routes);
+    const guides = relationshipRiverGuides([a, b, c, d, e, f], [first, second, unrelated]);
     expect(relationshipRiverCurvature(first, guides.get('ab'))).toBeCloseTo(-0.174);
     expect(relationshipRiverCurvature(second, guides.get('cd'))).toBeCloseTo(0.174);
     expect(guides.has('ef')).toBe(false);
-    expect(routes.get('ab')).toBe(routes.get('cd'));
-    expect(routes.has('ef')).toBe(false);
+    expect(guides.get('ab')?.map((peer: { id: string }) => peer.id)).toEqual(['cd']);
+    expect(guides.get('cd')?.map((peer: { id: string }) => peer.id)).toEqual(['ab']);
     expect(first).toEqual({ id: 'ab', source: a, target: b });
   });
 

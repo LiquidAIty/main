@@ -41,7 +41,8 @@ type ExecutionRead = {
   executedPlan?: {
     entryForecastEvidence?: CountGroup[]; quantity?: number; countEntrySizing?:CountGroup['openingSize'];
     thesis?: string; entryConditions?: string; exitConditions?: string; invalidation?: string;
-    allocationUsd?: number;
+    allocationUsd?: number; baseInvestmentUsd?:number; strategy?:string; strategyReplayRunId?:string;
+    qualificationRunId?:string; qualificationCutoff?:string; countManagement?:CountGroup['countManagement'];
   };
 };
 
@@ -110,7 +111,7 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
   return <section className="trading-plan" aria-label={liveForecastReview?'Review Trade':'Paper execution'}>
     <header><strong>{execution?.entry?.symbol ?? 'Paper order'}</strong>
       <button type="button" onClick={onDismiss}>Dismiss</button></header>
-    {execution && <p>{execution.lifecycleStatus?.replaceAll('_', ' ')} · {execution.openQuantity ?? 0} open
+    {execution && <p>Paper account · {execution.lifecycleStatus?.replaceAll('_', ' ')} · {execution.openQuantity ?? 0} open
       {execution.realizedPnlBeforeFeesUsd != null && <> · {optionMoney(execution.realizedPnlBeforeFeesUsd)} realized before fees</>}</p>}
     {receipts.map(order => <p key={order.orderId ?? order.clientOrderId}>{order.status.replaceAll('_', ' ')} · {order.filledQuantity ?? 0} filled
       {order.limitPrice && <> · {optionMoney(Number(order.limitPrice))} limit</>}
@@ -120,7 +121,7 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
       {legacyLevels.stopPrice != null && <> · {optionMoney(legacyLevels.stopPrice)} stop level</>}
       {legacyLevels.takeProfitPrice != null && <> · {optionMoney(legacyLevels.takeProfitPrice)} target level</>}
     </p>}
-    {execution?.paperBot && <p>Strategy {execution.paperBot.action}</p>}
+    {execution?.paperBot?.action && <p>Strategy signal {execution.paperBot.action}</p>}
     {execution?.nativePyramidSizing && <p>Native add multiplier {execution.nativePyramidSizing.multiplier}
       {' · '}{execution.nativePyramidSizing.quantity} shares
       {execution.nativePyramidSizing.requestedInvestmentUsd!=null&&<> · {optionMoney(execution.nativePyramidSizing.requestedInvestmentUsd)}</>}</p>}
@@ -180,6 +181,14 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
     {plan && <div>
       {plan.thesis && <p>{plan.thesis}</p>}
       <dl className="trading-plan-terms">
+        {plan.strategy&&<div><dt>Selected strategy</dt><dd>{plan.strategy==='frogtrader'?'FrogTrader':plan.strategy.replaceAll('_',' ')}</dd></div>}
+        {plan.strategyReplayRunId&&<div><dt>Pinned strategy backtest</dt><dd>{plan.strategyReplayRunId}</dd></div>}
+        {plan.qualificationRunId&&<div><dt>Qualification run</dt><dd>{plan.qualificationRunId}</dd></div>}
+        {plan.qualificationCutoff&&<div><dt>Qualified as of</dt><dd><time dateTime={plan.qualificationCutoff}>{plan.qualificationCutoff}</time></dd></div>}
+        {plan.countManagement&&<div><dt>Confidence Count</dt><dd>{[
+          plan.countManagement.entry&&'Entry',plan.countManagement.exit&&'Exits',plan.countManagement.pyramid&&'Pyramiding',
+        ].filter(Boolean).join(' · ')||'Off'}</dd></div>}
+        {plan.baseInvestmentUsd!=null&&<div><dt>Original base investment</dt><dd>{optionMoney(plan.baseInvestmentUsd)}</dd></div>}
         {plan.allocationUsd != null && <div><dt>Allocation</dt><dd>{optionMoney(plan.allocationUsd)}</dd></div>}
         {plan.entryConditions && <div><dt>Entry</dt><dd>{plan.entryConditions}</dd></div>}
         {plan.exitConditions && <div><dt>Exit</dt><dd>{plan.exitConditions}</dd></div>}

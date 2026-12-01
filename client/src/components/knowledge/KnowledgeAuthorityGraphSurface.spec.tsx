@@ -68,6 +68,21 @@ it('sends every enabled Entity into a chronological 3D funnel without requiring 
   expect(renderer.setData.mock.lastCall?.[0].nodes).toHaveLength(140);
 });
 
+it('preserves individual Engraphis relationship widths in the 3D scene', async () => {
+  const { renderer } = mountGraph();
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => window.setTimeout(() => callback(performance.now()), 0));
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => window.clearTimeout(id));
+  const links = [
+    { id: 'thinkgraph:strong', source: 'thinkgraph:a', target: 'thinkgraph:b', predicate: 'SUPPORTS', visual_width: 2.75 },
+    { id: 'thinkgraph:weak', source: 'thinkgraph:b', target: 'thinkgraph:a', predicate: 'RELATES', visual_width: 0.65 },
+  ];
+  renderer.captureDepthScene.mockReturnValue({ nodes: [], links });
+  render(<JoinedKnowledgeGraphSurface projections={{ thinkgraph, knowgraph }} />);
+  fireEvent.click(screen.getByRole('button', { name: '3D' }));
+  await waitFor(() => expect(depthViewSpy).toHaveBeenCalled());
+  expect(depthViewSpy.mock.lastCall?.[0].scene.links).toMatchObject(links);
+});
+
 it('opens the normal shared Entity Inspector from a canonical word link in a Card Work', async () => {
   const { create, renderer } = mountGraph();
   const subject = { label: 'Rocket Lab', canonicalName: 'Rocket Lab', projectId: 'project' };

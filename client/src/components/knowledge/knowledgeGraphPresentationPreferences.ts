@@ -34,6 +34,7 @@ export type RendererStyle = Exclude<PresentationStyle, 'solarpunk'>;
 export type GraphPresentationPreferences = {
   schemaVersion?: 2 | 3 | 4 | 5 | 6 | 7 | 8;
   layout?: RendererLayout;
+  galaxyLayout?: RendererLayout | 'constellation';
   physicsProfile?: JevGraphPhysicsProfile;
   style?: PresentationStyle;
   workingEntityLimit?: WorkingEntityLimit;
@@ -104,6 +105,8 @@ export function safePresentationPreferences(
       ...(KNOWLEDGE_PRESENTATION_LAYOUTS.has(source.layout as RendererLayout)
         ? { layout: source.layout as RendererLayout }
         : {}),
+      ...(source.galaxyLayout === 'constellation' || KNOWLEDGE_PRESENTATION_LAYOUTS.has(source.galaxyLayout as RendererLayout)
+        ? { galaxyLayout: source.galaxyLayout as RendererLayout | 'constellation' } : {}),
       ...(JEV_PHYSICS.has(source.physicsProfile as JevGraphPhysicsProfile)
         ? { physicsProfile: source.physicsProfile as JevGraphPhysicsProfile }
         : {}),

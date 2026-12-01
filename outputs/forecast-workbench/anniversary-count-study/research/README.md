@@ -23,4 +23,4 @@ The [original evidence archive](61-session-original-evidence.zip) preserves the 
 - [Volatility Count reconstruction](restored-roster-check.json) checks the same candle targets and the exact saved values for all 363 rows. Eight warm-up rows lacked sufficient fitness to produce a Count. Every evaluation row had a value.
 - [Volatility sizing replay](restored-volatility-trade-check.json) verifies the original research overlay on GLD FrogTrader with the three approved models. Entry only, pyramiding only, and both independently reproduce the saved fills. The archive retains the overlay as research source. The application code is the restored checkpoint.
 
-These are historical simulations with saved forecasts. They provide a regression reference for the year-long extension and do not estimate performance on the missing sessions.
+These historical simulations provide a regression reference for the saved 61-session period.

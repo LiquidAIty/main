@@ -154,8 +154,10 @@ export function createTradingRouter(deps: Dependencies = {
       if (!scope) return undefined;
       const params = new URLSearchParams({ projectId: scope.projectId,
         deckId: requiredText(req.query.deckId,'deck_id_required'), cardId: requiredText(req.query.cardId,'card_id_required') });
-      const runId=optionalText(req.query.runId);
-      if(runId)params.set('runId',runId);
+      for (const key of ['runId', 'start', 'end', 'results', 'replayDate']) {
+        const value = optionalText(req.query[key]);
+        if (value) params.set(key, value);
+      }
       return res.json(await deps.requestRails(`/trading/forecast/backtests?${params}`, { method: 'GET' }));
     } catch (error) {
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))

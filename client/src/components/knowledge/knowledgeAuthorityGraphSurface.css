@@ -21,6 +21,23 @@
 .knowledge-depth-view canvas { position:absolute; inset:0; display:block; width:100%; height:100%; touch-action:none; cursor:grab; }
 .knowledge-depth-view canvas:active { cursor:grabbing; }
 .knowledge-depth-view .knowledge-depth-labels { pointer-events:none; }
+.knowledge-depth-view > .knowledge-authority-empty { z-index:3; }
+.knowledge-viewport-tools { position:absolute; z-index:4; left:6px; top:16px; bottom:16px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:6px; pointer-events:none; }
+.knowledge-viewport-tools > * { pointer-events:auto; }
+.knowledge-viewport-tools .knowledge-range { position:relative; inset:auto; flex:1; min-height:0; }
+.knowledge-navigation-compass { flex:none; display:grid; grid-template:repeat(3, 20px) / repeat(3, 20px); place-content:center; width:64px; height:64px; box-sizing:border-box; border:1px solid #35454a; border-radius:50%; background:#101b20; box-shadow:0 4px 16px rgba(0,0,0,.18); }
+@media (pointer:coarse) {
+  .knowledge-navigation-compass { width:76px; height:76px; grid-template:repeat(3, 24px) / repeat(3, 24px); }
+}
+.knowledge-navigation-compass button { display:grid; place-items:center; padding:0; border:0; border-radius:8px; background:transparent; color:#dce8e8; cursor:pointer; font-size:12px; font-weight:600; }
+.knowledge-navigation-compass button:hover { background:#192d35; }
+.knowledge-navigation-compass button[aria-pressed="true"] { background:#24414a; color:#f0f9fa; }
+.knowledge-navigation-compass [data-position="north"] { grid-area:1 / 2; font-size:17px; }
+.knowledge-navigation-compass [data-position="west"] { grid-area:2 / 1; }
+.knowledge-navigation-compass [data-position="center"] { grid-area:2 / 2; }
+.knowledge-navigation-compass [data-position="east"] { grid-area:2 / 3; }
+.knowledge-navigation-compass [data-position="south"] { grid-area:3 / 2; font-size:17px; }
+.knowledge-compass-fit { width:11px; height:11px; border:1.25px solid currentColor; clip-path:polygon(0 0, 42% 0, 42% 42%, 58% 42%, 58% 0, 100% 0, 100% 42%, 58% 42%, 58% 58%, 100% 58%, 100% 100%, 58% 100%, 58% 58%, 42% 58%, 42% 100%, 0 100%, 0 58%, 42% 58%, 42% 42%, 0 42%); }
 .knowledge-range { position:absolute; z-index:4; left:6px; top:16px; bottom:16px; width:23px; padding:7px 2px; border:1px solid #35454a; border-radius:7px; background:rgba(16,27,32,.94); }
 .knowledge-range-track { position:relative; height:100%; }
 .knowledge-range-track::before { content:''; position:absolute; top:6px; bottom:6px; left:8px; width:1px; background:#49616a; }
@@ -32,6 +49,7 @@
 .knowledge-range-ticks i.active-tick { left:3px; width:9px; }
 .knowledge-range-band { position:absolute; left:10px; width:2px; background:#54939e; opacity:.75; }
 .knowledge-range-track input { appearance:none; writing-mode:vertical-lr; direction:rtl; position:absolute; inset:0; width:100%; height:100%; margin:0; background:none; pointer-events:none; }
+.knowledge-range[data-acquisitions] input { direction:ltr; }
 .knowledge-range-track input::-webkit-slider-runnable-track { width:2px; background:transparent; }
 .knowledge-range-track input::-webkit-slider-thumb { appearance:none; width:18px; height:12px; margin-left:-8px; border:1px solid #c1e6e9; border-radius:3px; background:#528d99; pointer-events:auto; cursor:ns-resize; }
 .knowledge-range-track input::-moz-range-thumb { width:18px; height:12px; border:1px solid #c1e6e9; border-radius:3px; background:#528d99; pointer-events:auto; cursor:ns-resize; }

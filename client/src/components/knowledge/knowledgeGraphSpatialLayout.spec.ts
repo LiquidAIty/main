@@ -1,27 +1,25 @@
 /**
  * Entity: Project Knowledge Graph
- * Relationship: This file verifies bounded chronological spiral settling, relationship rivers, and preservation of anchored and planar scenes.
+ * Relationship: Verifies the historical planar constellation layout, relationship multiplicity, and retained agent anchors.
  */
 
 import { expect, it } from 'vitest';
-import {
-  createSpatialLayout, galaxyRelationshipDirected, galaxyRelationshipWidth, knowledgeFunnelTargets,
-  relationshipRiverGroups, type GraphDepthScene,
-} from './knowledgeGraphSpatialLayout';
+import { createSpatialLayout, galaxyRelationshipDirected, galaxyRelationshipWidth, spatialLayoutChanges, type GraphDepthScene } from './knowledgeGraphSpatialLayout';
 
-it('settles real XYZ links with captured distances, springs and radii', () => {
-  const scene: GraphDepthScene = { repel: 0,
+it('settles links in the constellation plane using distances, springs and radii', () => {
+  const scene: GraphDepthScene = { repel: 0, gravity: 0,
     nodes: [{ id: 'a', label: 'A', x: -100, y: 0, radius: 4 }, { id: 'b', label: 'B', x: 0, y: 0, radius: 5 }],
-    links: [{ id: 'ab', source: 'a', target: 'b', predicate: 'SUPPORTS', rest_length: 18, spring_strength: 0.36 }],
+    links: [{ id: 'ab', source: 'a', target: 'b', predicate: 'SUPPORTS', rest_length: 18, spring_strength: 0.36,
+      members: [{ id: 'ab', records: ['ab-first', 'ab-second'] }] }],
   };
   const { nodes, links, simulation } = createSpatialLayout(scene);
-  expect(simulation.numDimensions()).toBe(3);
+  expect(simulation.numDimensions()).toBe(2);
   expect(simulation.force('links').distance()(links[0])).toBe(18);
   expect(simulation.force('links').strength()(links[0])).toBe(0.36);
   expect(simulation.force('collision').radius()(nodes[1])).toBe(6.5);
   simulation.tick(110);
-  expect(Math.abs(nodes[0].z - nodes[1].z)).toBeGreaterThan(0.1);
-  expect(Math.hypot(nodes[0].x - nodes[1].x, nodes[0].y - nodes[1].y, nodes[0].z - nodes[1].z)).toBeCloseTo(18, 1);
+  expect(nodes.map(node => node.z)).toEqual([0, 0]);
+  expect(Math.hypot(nodes[0].x - nodes[1].x, nodes[0].y - nodes[1].y, nodes[0].z - nodes[1].z)).toBeLessThan(20);
   expect(scene.nodes[0].x).toBe(-100);
   expect(scene.links[0].source).toBe('a');
 });
@@ -39,57 +37,39 @@ it('keeps Magnetic and worker homes fixed in world space while settling ordinary
   expect(Math.hypot(nodes[2].x, nodes[2].y, nodes[2].z)).toBeGreaterThanOrEqual(39);
 });
 
-it('retains the 2D plane and existing relationship bends without reflowing the galaxy', () => {
-  const scene: GraphDepthScene = { sharedPlane: true, nodes: [
+it('retains prior world positions and individual relationship bends', () => {
+  const scene: GraphDepthScene = { nodes: [
     { id: 'a', label: 'A', x: 65, y: 22 }, { id: 'b', label: 'B', x: -81, y: 30 },
   ], links: [{ id: 'ab', source: 'a', target: 'b', predicate: 'SUPPORTS', layout_bend: 0.2 }] };
-  const { nodes, links, simulation } = createSpatialLayout(scene, new Map([['a', { x: 300, y: 500, z: 200 }]]));
-  simulation.tick(110);
-  expect(nodes.map(({ x, y }) => [x, y])).toEqual([[65, 22], [-81, 30]]);
-  expect(nodes.every(node => node.z === 0)).toBe(true);
+  const { nodes, links, simulation } = createSpatialLayout(scene, new Map([['a', { x: 30, y: 50, z: -20 }]]));
+  expect(nodes[0]).toMatchObject({ x: 30, y: 50, z: -20 });
+  simulation.tick(10);
+  expect(nodes[0].z).toBe(-20);
   expect(links[0].edge.layout_bend).toBe(0.2);
 });
 
-it('settles stable community arms into an oldest-narrowest and current-widest spiral funnel', () => {
-  const scene: GraphDepthScene = { repel: 8, knowledgeDepth: new Map([['old', -96], ['middle', -48], ['current', 0]]),
-    nodes: [
-      { id: 'old', label: 'Old', community_id: 'launch', radius: 3, x: -25, y: 10 },
-      { id: 'middle', label: 'Middle', community_id: 'launch', radius: 3, x: -5, y: 25 },
-      { id: 'current', label: 'Current', community_id: 'launch', radius: 3, x: 20, y: 10 },
-    ], links: [] };
-  const targets = knowledgeFunnelTargets(scene);
-  const reordered = knowledgeFunnelTargets({ ...scene, nodes: [...scene.nodes].reverse() });
-  expect(reordered.get('middle')).toEqual(targets.get('middle'));
-  const radius = (id: string) => Math.hypot(targets.get(id)!.x, targets.get(id)!.y);
-  expect(radius('current')).toBeGreaterThan(radius('middle'));
-  expect(radius('middle')).toBeGreaterThan(radius('old'));
-  const angle = (id: string) => Math.atan2(targets.get(id)!.y, targets.get(id)!.x);
-  expect(Math.abs(angle('current') - angle('old'))).toBeGreaterThan(0.5);
-  const { nodes, simulation } = createSpatialLayout(scene);
-  simulation.tick(110);
-  const byId = new Map(nodes.map(node => [node.id, node]));
-  expect(byId.get('current')!.z).toBeGreaterThan(byId.get('middle')!.z);
-  expect(byId.get('middle')!.z).toBeGreaterThan(byId.get('old')!.z);
-  expect(Math.hypot(byId.get('current')!.x, byId.get('current')!.y))
-    .toBeGreaterThan(Math.hypot(byId.get('old')!.x, byId.get('old')!.y));
+it('uses the historical width curve and preserves explicit relationship direction', () => {
+  const edge = { id: 'edge', source: 'a', target: 'b', predicate: 'RELATES' };
+  expect(galaxyRelationshipWidth(1)).toBe(1.05);
+  expect(galaxyRelationshipWidth(4)).toBeCloseTo(1.67);
+  expect(galaxyRelationshipWidth(100)).toBe(3.3);
+  expect(galaxyRelationshipDirected(edge)).toBe(true);
+  expect(galaxyRelationshipDirected({ ...edge, directed: false })).toBe(false);
+  expect(galaxyRelationshipDirected({ ...edge, properties: { directed: false } })).toBe(false);
 });
 
-it('uses exact river routes, distinct record multiplicity, and explicit direction without changing edge identity', () => {
-  const edges = [
-    { id: 'a', source: 'one', target: 'two', predicate: 'SUPPORTS', river_route_id: '["community","one","two"]', river_peer_ids: ['b'] },
-    { id: 'b', source: 'three', target: 'four', predicate: 'SUPPORTS', river_route_id: '["community","one","two"]', river_peer_ids: ['a'] },
-    { id: 'c', source: 'four', target: 'five', predicate: 'SUPPORTS', river_route_id: '["entity","four"]', river_peer_ids: ['b'] },
-  ];
-  expect(relationshipRiverGroups(edges)).toEqual(new Map([
-    ['a', '["community","one","two"]'], ['b', '["community","one","two"]'],
-  ]));
-  const single = galaxyRelationshipWidth({ id: 'single', source: 'a', target: 'b', predicate: 'RELATES', visual_width: 1 });
-  const multiple = galaxyRelationshipWidth({ id: 'multiple', source: 'a', target: 'b', predicate: 'RELATES',
-    visual_width: 1, underlying_edge_ids: ['one', 'one', 'two'], properties: { supportingEpisodeUuids: ['k1', 'k2', 'k3'] } });
-  expect(multiple).toBeGreaterThan(single);
-  expect(multiple).toBeLessThanOrEqual(6);
-  expect(galaxyRelationshipDirected({ id: 'directed', source: 'a', target: 'b', predicate: 'RELATES' })).toBe(true);
-  expect(galaxyRelationshipDirected({ id: 'undirected', source: 'a', target: 'b', predicate: 'RELATES', directed: false })).toBe(false);
-  expect(galaxyRelationshipDirected({ id: 'legacy-undirected', source: 'a', target: 'b', predicate: 'RELATES',
-    properties: { directed: false } })).toBe(false);
+it('seeds incoming knowledge near its linked neighborhood and holds remote landmarks through a local settle', () => {
+  const before: GraphDepthScene = { nodes: [{ id: 'home', label: 'Home' }, { id: 'remote', label: 'Remote' }], links: [] };
+  const after: GraphDepthScene = { nodes: [...before.nodes, { id: 'new', label: 'New' }], links: [
+    { id: 'new-link', source: 'new', target: 'home', predicate: 'SUPPORTS' },
+  ] };
+  const previous = new Map([['home', { x: 95, y: 54, z: -25 }], ['remote', { x: -90, y: 30, z: 0 }]]);
+  const local = spatialLayoutChanges(before, after);
+  expect(local).toEqual(new Set(['new', 'home']));
+  const { nodes, simulation } = createSpatialLayout(after, previous, local);
+  expect(Math.hypot(nodes[2].x - 95, nodes[2].y - 54)).toBeCloseTo(8);
+  simulation.tick(100);
+  expect(nodes[1]).toMatchObject({ x: -90, y: 30 });
+  expect(nodes[0].z).toBe(-25);
+  expect(spatialLayoutChanges(after, { ...after, style: 'solar' })?.size).toBe(0);
 });

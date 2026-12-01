@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it } from 'vitest';
 import KnowledgeRangeSlider from './KnowledgeRangeSlider';
-import { buildKnowledgeRange, galaxyBuoyancy, galaxyDepthOpacity, galaxyDepthPresentation, graphEvidenceWasAvailable, knowledgePresentation, workingKnowledgePresentation } from './knowledgeRange';
+import { buildGalaxyKnowledgeRange, buildKnowledgeRange, galaxyBuoyancy, galaxyDepthOpacity, galaxyDepthPresentation, galaxyRangePresentation, graphEvidenceWasAvailable, KNOWLEDGE_SURFACE_Z, knowledgePresentation, workingKnowledgePresentation } from './knowledgeRange';
 import type { GraphProjectionV1 } from './knowledgeGraphProjection';
 import { graphMessageMetadata } from '../../features/hermes/graphMessageMetadata';
 
@@ -64,41 +64,53 @@ it('uses the latest genuine signal for chronological depth without letting impor
   ] } };
   const depth = galaxyBuoyancy([old, current], new Set(), late);
   expect(depth.get(old.id)?.z).toBeLessThan(-70);
-  expect(depth.get(current.id)?.z).toBe(0);
+  expect(depth.get(current.id)?.z).toBe(KNOWLEDGE_SURFACE_Z);
   const refreshed = galaxyBuoyancy([{ ...old, updatedAt: new Date(late).toISOString() }, current], new Set(), late);
-  expect(refreshed.get(old.id)?.z).toBe(0);
+  expect(refreshed.get(old.id)?.z).toBe(KNOWLEDGE_SURFACE_Z);
   const ingested = galaxyBuoyancy([{ ...old, ingestedAt: new Date(late).toISOString() }, current], new Set(), late);
-  expect(ingested.get(old.id)?.z).toBe(0);
+  expect(ingested.get(old.id)?.z).toBe(KNOWLEDGE_SURFACE_Z);
   const mentioned = galaxyBuoyancy([{ ...old, lastMentionedAt: new Date(late).toISOString() }, current], new Set(), late);
-  expect(mentioned.get(old.id)?.z).toBe(0);
+  expect(mentioned.get(old.id)?.z).toBe(KNOWLEDGE_SURFACE_Z);
   const future = galaxyBuoyancy([{ ...old, updatedAt: new Date(late + day).toISOString() }, current], new Set(), late);
-  expect(future.get(old.id)?.z).toBe(0);
+  expect(future.get(old.id)?.z).toBe(depth.get(old.id)?.z);
 });
 
 it('preserves every eligible Entity and relationship at any depth and keeps the historical cutoff', () => {
   const nodes = Array.from({ length: 400 }, (_, i) => ({ id: String(i), label: String(i) }));
   const range = { nodeOpacity: new Map(nodes.map(n => [n.id, n.id === '0' ? 0 : 1])),
     linkOpacity: new Map([['past', 1], ['future', 0]]) };
-  const result = galaxyDepthPresentation(range, galaxyBuoyancy(nodes, new Set(), late), new Set(['1']));
+  const result = galaxyDepthPresentation(range, galaxyBuoyancy(nodes, new Set(), late));
   expect([...result.nodeOpacity.values()].filter(value => value > 0)).toHaveLength(399);
   expect(result.nodeOpacity.get('0')).toBe(0);
   expect(result.linkOpacity).toEqual(range.linkOpacity);
-  expect(result.depth?.get('1')).toBe(0);
-  expect(result.depth?.get('2')).toBe(-96);
+  expect(result.depth?.get('1')).toBe(KNOWLEDGE_SURFACE_Z - 192);
+  expect(result.depth?.get('2')).toBe(KNOWLEDGE_SURFACE_Z - 192);
 });
 
 it('keeps every historical depth readable without promoting old important knowledge to the top', () => {
   const nodes = [{ id: 'a', label: 'A', visual_jev_weight: 0.8, updatedAt: new Date(early).toISOString() },
     { id: 'b', label: 'B', updatedAt: new Date(late).toISOString() }, { id: 'c', label: 'C' }];
   const range = { nodeOpacity: new Map([['a', 1], ['b', 1], ['c', 1]]), linkOpacity: new Map() };
-  const result = galaxyDepthPresentation(range, galaxyBuoyancy(nodes, new Set(), late), null);
+  const result = galaxyDepthPresentation(range, galaxyBuoyancy(nodes, new Set(), late));
   expect(result.depth?.get('a')).toBeLessThan(0);
   expect(result.nodeOpacity.get('a')).toBe(1);
-  expect(result.depth?.get('b')).toBe(0);
+  expect(result.depth?.get('b')).toBe(KNOWLEDGE_SURFACE_Z);
   expect(result.nodeOpacity.get('b')).toBe(1);
-  expect(result.depth?.get('c')).toBe(-96);
-  expect(galaxyDepthOpacity(result.depth!.get('c')!)).toBeCloseTo(0.58);
+  expect(result.depth?.get('c')).toBe(KNOWLEDGE_SURFACE_Z - 192);
+  expect(galaxyDepthOpacity(result.depth!.get('c')!)).toBeCloseTo(0.5);
   expect(galaxyDepthOpacity(-20)).toBeGreaterThan(galaxyDepthOpacity(-80));
+});
+
+it('builds the acquisition rail without chat or dates inferred from incident relationships', () => {
+  const model = buildGalaxyKnowledgeRange({
+    ...projection,
+    nodes: [{ id: 'dated', label: 'Dated', createdAt: new Date(early).toISOString() }, { id: 'undated', label: 'Undated' }],
+    edges: [{ id: 'link', source: 'dated', target: 'undated', predicate: 'RELATED_TO', properties: { acquiredAt: late } }],
+  });
+  expect(model.ticks.map(({ time }) => time)).toEqual([early]);
+  expect(model.chronologyByEntity.has('undated')).toBe(false);
+  expect(galaxyRangePresentation(model, { start: early, end: early }).nodeOpacity.get('undated')).toBe(0);
+  expect(galaxyRangePresentation(model, { start: -Infinity, end: Infinity }).nodeOpacity.get('undated')).toBe(1);
 });
 
 it.each([50, 100, 200, 500])('applies a %i-Entity 2D budget without changing range eligibility', limit => {

@@ -1,17 +1,17 @@
-# Confidence Count mathematics and one-year study plan
+# Confidence Count mathematics and historical verification
 
 ## Opening investment
 
 The bot decides whether there is an entry. Its original sizing supplies the base investment `B`. The benchmark uses 1/60 of account equity for Buy and Hold and Supertrend, subject to existing caps. Turtle and the indicator presets continue to use their existing risk and ATR sizing. The reference accounts start at $100,000 each.
 
-| Opening size | Requested dollars | Full-year use |
+| Opening size | Requested dollars | Role |
 | --- | --- | --- |
-| Original bot | `B` | Every comparison arm |
-| Earlier Directional Count adjustment | `B × max(0, 1 + S)` | Disabled |
-| Volatility entry diagnostic | `B × (1 + V)` | Disabled |
-| Applying both overlays | `B × max(0, 1 + S) × (1 + V)` | Disabled |
+| Original bot | `B` | Reference opening size |
+| Earlier Directional Count adjustment | `B × max(0, 1 + S)` | Earlier experiment |
+| Volatility entry diagnostic | `B × (1 + V)` | Diagnostic arms |
+| Applying both overlays | `B × max(0, 1 + S) × (1 + V)` | Formula comparison |
 
-`S` is the position-relative sizing Count. Positive `S` can be several units, so the earlier opening multiplier can consume most of the account immediately. `V` is the separately normalized Volatility Count. Its multiplier is bounded from zero to two, but zero can still skip an otherwise valid trade and two can still increase initial exposure. For a $10,000 base and `S = 4`, the earlier Count requested $50,000. With `V = +0.25`, the volatility-only diagnostic requests $12,500 and the two overlays together would request $62,500. The full-year opening request in every arm remains $10,000 in this example, before the original execution caps.
+`S` is the position-relative sizing Count. Positive `S` can be several units, so the earlier opening multiplier can consume most of the account immediately. `V` is the separately normalized Volatility Count. Its multiplier is bounded from zero to two, but zero can still skip an otherwise valid trade and two can still increase initial exposure. For a $10,000 base and `S = 4`, the earlier Count requested $50,000. With `V = +0.25`, the volatility-only diagnostic requests $12,500 and the two overlays together would request $62,500. The original opening requests $10,000 before the original execution caps.
 
 ## Directional forecast and fitness
 
@@ -76,17 +76,3 @@ A uses raw Count pyramiding and adaptive exits with original entry. B adds the v
 GLD A bought 177 shares at $388.99, added 75 at $399.155, and sold 252 at $455.81. GLD D opened 255 shares at $388.99 and sold them at the same $455.81. Its $961.95 larger realized gain came from committing most of the capital earlier. It made no add on that position. The realized return on gross purchase principal was 16.17% in A and 17.07% in D. This comparison does not establish a better pyramid mechanism. For the SPY trade, `V = −1` made the diagnostic opening multiplier zero and the bot opened nothing. The original-entry arms bought 147 shares and retained the winner. The volatility entry setting is therefore an experimental control only.
 
 Exact fills, additional orders, thresholds, recorded multipliers, and economic calculations are saved in [volatility-sizing-cases.json](volatility-sizing-cases.json). The selected winners are regression cases. They establish what changed mechanically and do not establish general profitability.
-
-## Full-year design
-
-The saved Alpaca SIP regular-session candles cover all 250 completed sessions from December 1, 2025 through November 27, 2026 for SPY, GLD, and USO. The November 30 session was still ahead when the data scope was checked. Run one continuous account history per original bot, market, and comparison mode. Opening sizes and bot settings are identical across modes. Reuse the compatible raw forecast evidence and calculate only the missing observations. Share each instrument's forecasts and resolved fitness across all ten strategies.
-
-| Annual mode | Original entry | Raw Count adds | Adaptive Count exits | Volatility on Count add target |
-| --- | --- | --- | --- | --- |
-| Original bot | Yes | — | — | — |
-| Raw pyramiding | Yes | Yes | — | — |
-| Raw pyramiding and adaptive exits | Yes | Yes | Yes | — |
-| Volatility-adjusted raw pyramiding | Yes | Yes | — | Yes |
-| Adaptive exits and volatility-adjusted raw pyramiding | Yes | Yes | Yes | Yes |
-
-Save monthly and cumulative realized P&L, marked open P&L, capital deployed, returns per invested dollar, drawdown, trade counts, fills, and costs. Compare the three pairs that isolate raw pyramiding, adaptive exits, and volatility on additions. Keep the 61-session originals as separate research evidence. The plan leaves entry overlays off and excludes a strategy selector, new model ablation, UI work, application startup, and broker orders. All research files are local. At report time, the full-year computation had not started.

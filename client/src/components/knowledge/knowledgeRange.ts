@@ -9,11 +9,12 @@ import { graphEntryTime } from './knowledgeGraphDates';
 
 type SupportSource = { sessionId: string; userHash: string; replyHash: string };
 type Support = { id: string; authority: 'thinkgraph' | 'knowgraph'; acquiredAt: number | null; source?: SupportSource };
-export type KnowledgeTick = { id: string; time: number; thinks: number; knows: number };
+export type KnowledgeTick = { id: string; time: number; thinks: number; knows: number; entities?: number };
 export type KnowledgePresentation = {
   nodeOpacity: Map<string, number>;
   linkOpacity: Map<string, number>;
   depth?: ReadonlyMap<string, number>;
+  topSurface?: ReadonlySet<string>;
   attention?: { nodes: ReadonlyMap<string, number>; links: ReadonlyMap<string, number> };
 };
 export type KnowledgeWindow = { start: number; end: number };
@@ -61,50 +62,101 @@ function supportRecords(properties: Record<string, unknown> = {}, authority?: st
   return [...supports.values()];
 }
 
-function latestGraphActivity(node: GraphProjectionNode): number {
-  const latestEvidence = supportRecords(node.properties, node.authority).reduce((latest, record) =>
-    Math.max(latest, record.acquiredAt ?? -Infinity), -Infinity);
-  return Math.max(latestEvidence,
-    graphInstant(node.lastMentionedAt ?? node.properties?.lastMentionedAt ?? node.properties?.last_mentioned_at) ?? -Infinity,
-    graphInstant(node.updatedAt ?? node.properties?.updatedAt ?? node.properties?.updated_at) ?? -Infinity,
-    graphInstant(node.ingestedAt ?? node.properties?.ingestedAt ?? node.properties?.ingested_at) ?? -Infinity,
-    graphInstant(node.createdAt ?? node.properties?.createdAt ?? node.properties?.created_at) ?? -Infinity);
+export function entitySignalTimes(node: GraphProjectionNode): number[] {
+  const properties = node.properties ?? {};
+  return [node.lastMentionedAt, properties.lastMentionedAt, properties.last_mentioned_at,
+    node.updatedAt, properties.updatedAt, properties.updated_at,
+    node.ingestedAt, properties.ingestedAt, properties.ingested_at,
+    node.createdAt, properties.createdAt, properties.created_at]
+    .map(graphInstant).filter((time): time is number => time !== null);
+}
+
+function allEntitySignals(node: GraphProjectionNode): number[] {
+  const joined = node.authority === 'joined' && Array.isArray(node.properties?.memberSignalTimes)
+    ? node.properties.memberSignalTimes.filter((t): t is number => typeof t === 'number' && Number.isFinite(t)) : [];
+  return [...entitySignalTimes(node), ...joined, ...supportRecords(node.properties, node.authority)
+    .flatMap(record => record.acquiredAt === null ? [] : [record.acquiredAt])];
 }
 
 function retainedProminence(node: GraphProjectionNode): number {
   return Math.min(1, Math.max(0, node.nodeImportance?.value ?? 0, node.visual_jev_weight ?? 0));
 }
 
-const MAX_GALAXY_DEPTH = 96;
-const MAX_GALAXY_AGE_DAYS = 365;
+export const MAX_GALAXY_DEPTH = 192;
+export const KNOWLEDGE_SURFACE_Z = -48;
+const DAY = 86_400_000;
 type Buoyancy = ReadonlyMap<string, { z: number; priority: number; protected: boolean }>;
 
 export function galaxyBuoyancy(nodes: readonly GraphProjectionNode[], _contributionSubjects: ReadonlySet<string>, asOf: number): Buoyancy {
-  const day = 86_400_000;
-  const latestById = new Map(nodes.map(node => [node.id, latestGraphActivity(node)]));
+  const latest = new Map(nodes.map(node => [node.id, Math.max(-Infinity, ...allEntitySignals(node).filter(t => t <= asOf))]));
+  const moments = [...new Set(nodes.filter(node => !node.properties?.savedCardId && node.authority !== 'agentgraph')
+    .map(node => latest.get(node.id)!).filter(Number.isFinite))].sort((a, b) => a - b);
+  const first = moments[0], last = moments[moments.length - 1];
+  const span = Math.max(DAY, last - first || 0);
+  // The elapsed-time component preserves calendar distance. The empirical component
+  // separates distinct observations during dense bursts. Equal timestamps share Z.
+  const depthByTime = new Map(moments.map((time, index) => {
+    const calendar = Math.min(1, (asOf - time) / Math.max(span, asOf - first, DAY));
+    const order = moments.length > 1 ? 1 - index / (moments.length - 1) : 0;
+    return [time, 0.72 * order + 0.28 * calendar];
+  }));
   return new Map(nodes.map(node => {
-    const protectedSurface = Boolean(node.properties?.savedCardId) || node.authority === 'agentgraph';
-    const activity = latestById.get(node.id) ?? -Infinity;
-    const ageDays = Number.isFinite(activity) ? Math.max(0, (asOf - Math.min(activity, asOf)) / day) : Infinity;
-    const depth = Number.isFinite(ageDays)
-      ? Math.min(1, Math.log1p(ageDays) / Math.log1p(MAX_GALAXY_AGE_DAYS))
-      : 1;
-    return [node.id, {
-      z: protectedSurface || depth === 0 ? 0 : -MAX_GALAXY_DEPTH * depth,
-      priority: 1 - depth,
-      protected: protectedSurface,
-    }];
+    const anchored = Boolean(node.properties?.savedCardId) || node.authority === 'agentgraph';
+    const depth = depthByTime.get(latest.get(node.id)!);
+    // Unstamped nodes have no chronological rank. Keep them accessible at full range.
+    return [node.id, { z: anchored ? 0 : KNOWLEDGE_SURFACE_Z - MAX_GALAXY_DEPTH * (depth ?? 1),
+      priority: depth === undefined ? -1 : 1 - depth, protected: anchored }];
   }));
 }
 
 export function galaxyDepthOpacity(z: number): number {
-  return 1 - 0.42 * Math.min(1, Math.max(0, -z / MAX_GALAXY_DEPTH));
+  return 1 - 0.50 * Math.min(1, Math.max(0, (KNOWLEDGE_SURFACE_Z - z) / MAX_GALAXY_DEPTH));
 }
 
-export function galaxyDepthPresentation(range: KnowledgePresentation, buoyancy: Buoyancy,
-  revealed: ReadonlySet<string> | null): KnowledgePresentation {
-  const depth = new Map([...buoyancy].map(([id, target]) => [id, revealed?.has(id) ? 0 : target.z]));
-  return { ...range, depth };
+export function galaxyDepthPresentation(range: KnowledgePresentation, buoyancy: Buoyancy): KnowledgePresentation {
+  const depth = new Map([...buoyancy].map(([id, target]) => [id, target.z]));
+  const candidates = [...buoyancy].filter(([id, target]) => target.priority >= 0 && !target.protected
+    && (range.nodeOpacity.get(id) ?? 1) > 0).sort(([a, x], [b, y]) => y.priority - x.priority || a.localeCompare(b));
+  const topSurface = new Set(candidates.slice(0, 64).map(([id]) => id));
+  for (const [id, target] of buoyancy) if (target.protected) topSurface.add(id);
+  return { ...range, depth, topSurface };
+}
+
+export function buildGalaxyKnowledgeRange(projection: GraphProjectionV1 | null, now = Date.now()) {
+  const nodes = (projection?.nodes || []).map(node => ({
+    node, supports: supportRecords(node.properties, node.authority),
+    persistent: node.authority === 'agentgraph' || node.authority === 'codegraph' || Boolean(node.properties?.savedCardId),
+  }));
+  const chronologyByEntity = new Map<string, number>();
+  const ticks = new Map<number, KnowledgeTick>();
+  const entities = nodes.map(({ node, supports, persistent }) => {
+    const latest = Math.max(-Infinity, ...allEntitySignals(node).filter(time => time <= now));
+    // Relationships carry their own provenance. They never advance Entity chronology.
+    if (!persistent && Number.isFinite(latest)) {
+      chronologyByEntity.set(node.id, latest);
+      const tick = ticks.get(latest) ?? { id: `acquired:${latest}`, time: latest, thinks: 0, knows: 0, entities: 0 };
+      tick.entities = (tick.entities ?? 0) + 1;
+      if (supports.some(item => item.authority === 'thinkgraph')) tick.thinks += 1;
+      if (supports.some(item => item.authority === 'knowgraph')) tick.knows += 1;
+      ticks.set(latest, tick);
+    }
+    return { id: node.id, persistent };
+  });
+  return { entities, edges: projection?.edges || [], ticks: [...ticks.values()].sort((a, b) => a.time - b.time),
+    chronologyByEntity };
+}
+
+export function galaxyRangePresentation(model: ReturnType<typeof buildGalaxyKnowledgeRange>, range: KnowledgeWindow): KnowledgePresentation {
+  const { start, end } = range;
+  const all = start === -Infinity && end === Infinity;
+  const nodeOpacity = new Map(model.entities.map(({ id, persistent }) => {
+    const date = model.chronologyByEntity.get(id);
+    return [id, all || persistent || (date !== undefined && date >= start && date <= end) ? 1 : 0];
+  }));
+  const linkOpacity = new Map(model.edges.map(edge => [edge.id,
+    nodeOpacity.get(edge.source) && nodeOpacity.get(edge.target) ? 1 : 0,
+  ]));
+  return { nodeOpacity, linkOpacity };
 }
 
 export function buildKnowledgeRange(projection: GraphProjectionV1 | null, messages?: GraphMessageTimeline | null) {

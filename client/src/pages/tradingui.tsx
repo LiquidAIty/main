@@ -9,7 +9,7 @@ import { applicationFetch } from '../lib/applicationApi';
 import { resolveInstrument } from '../features/trading/instrument';
 import KronosForecastPanel from '../features/trading/KronosForecastPanel';
 import type { QualifiedForwardChart } from '../features/trading/ForecastWorkbench';
-import { QuantBacktests } from '../features/trading/QuantBacktests';
+import { QuantBacktests, type SavedReplaySelection } from '../features/trading/QuantBacktests';
 import PortfolioAllocationPanel from '../features/trading/PortfolioAllocationPanel';
 import PortfolioExposureMap from '../features/trading/PortfolioExposureMap';
 import PortfolioRisk from '../features/trading/PortfolioRisk';
@@ -173,6 +173,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const [readRevision, setReadRevision] = useState(0);
   const [executionId, setExecutionId] = useState<string>();
   const [qualifiedForward,setQualifiedForward] = useState<QualifiedForwardChart>();
+  const [savedReplay,setSavedReplay] = useState<SavedReplaySelection>();
   const [reviewOpen,setReviewOpen] = useState(false);
   const cardId = card?.id ?? portfolioCardId ?? '';
   const portfolioOwner = portfolioCardId || (workspace === 'designer' ? '' : cardId);
@@ -200,7 +201,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     setState(current => reconcileTradingState(current, incoming));
     setStateError(false);
   }, [cardId]);
-  useEffect(() => { setState(null); setSelectedJobId(null); setExecutionId(undefined); setQualifiedForward(undefined); setChartOpen(false); }, [projectId, deckId, cardId, forecastCard?.id]);
+  useEffect(() => { setState(null); setSelectedJobId(null); setExecutionId(undefined); setQualifiedForward(undefined); setSavedReplay(undefined); setChartOpen(false); }, [projectId, deckId, cardId, forecastCard?.id]);
   useEffect(() => {
     if (!query) return;
     const controller = new AbortController();
@@ -235,6 +236,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     backtestEnabled={workspace === 'quant' && forecastCard.runtimeOptions?.tools?.includes('trading.backtest') === true}
     symbol={market.symbol} timeframe={market.timeframe}
     qualifiedForward={qualifiedForward} clearQualifiedForward={()=>setQualifiedForward(undefined)}
+    savedReplay={workspace==='quant'?savedReplay:undefined} closeSavedReplay={()=>setSavedReplay(undefined)}
     marketPending={symbolDraft.trim().toUpperCase() !== market.symbol}
     restoreMarket={(ticker,frame)=>{setSymbolDraft(ticker);setMarket({symbol:ticker,timeframe:frame as ChartTimeframe});}}
     marketControls={<form className="forecast-market-controls" onSubmit={event => { event.preventDefault(); applyForecastMarket(); }}>
@@ -284,7 +286,10 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     </header>
     <div hidden={quantView !== 'candles'} className="trading-forecast-section">{forecastSurface}</div>
     {quantView === 'backtests' && projectId && forecastCard && <QuantBacktests key={`${projectId}:${deckId}:${forecastCard.id}`}
-      projectId={projectId} deckId={deckId} cardId={forecastCard.id} renderEquity={points => <EquityChart points={points}/>}/>}
+      projectId={projectId} deckId={deckId} cardId={forecastCard.id} renderEquity={points => <EquityChart points={points}/>}
+      onReviewCandles={selection=>{
+        setSavedReplay(selection);setSymbolDraft(selection.symbol);setMarket({symbol:selection.symbol,timeframe:'1Day'});setQuantView('candles');
+      }}/>}
     {quantView === 'risk' && projectId && forecastCard && portfolioOwner && <div className="overflow-auto">
       <PortfolioRisk key={portfolioScope + ':' + forecastCard.id} projectId={projectId} deckId={deckId}
         cardId={forecastCard.id} portfolioCardId={portfolioOwner} />

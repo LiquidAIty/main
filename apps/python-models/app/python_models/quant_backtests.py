@@ -5,6 +5,7 @@ import json
 from math import fsum, isclose, isfinite
 from os import environ
 from pathlib import Path
+from statistics import mean
 from zoneinfo import ZoneInfo
 
 from psycopg.rows import dict_row
@@ -17,6 +18,7 @@ from app.python_models.trading_workbench_runs import read_run
 
 MODES = {'base':'Original bot','entry':'Entry adjustment','exits':'Exit adjustment',
          'adds':'Pyramiding adjustment','complete':'Full Confidence Count'}
+ANNUAL_STUDY = 'confidence-trader-annual-2025-12-01-to-2026-11-30'
 
 
 def _attached_study(project):
@@ -153,9 +155,6 @@ def _study_view(root, scope):
                 modes = {**modes, 'entry_adds':'Entry and pyramiding'}
             if 'fixed_complete' in arms or 'fixed_complete' in scope.get('modes',()):
                 modes = {**modes, 'fixed_complete':'Full Count · fixed −1 exits'}
-            declared = scope.get('modeLabels', {}).get(bot)
-            if isinstance(declared, dict) and declared and all(isinstance(label, str) for label in declared.values()):
-                modes = declared
             for key, mode in modes.items():
                 record = dict(id=f'{symbol}/{bot}/{key}',instrument=symbol,bot=bot,mode=mode,status='pending')
                 if arm := arms.get(key):
@@ -165,7 +164,7 @@ def _study_view(root, scope):
                         continue
                     attribution = arm.get('differenceFromBase') or {}
                     fills = dict(fills=arm.get('allFills', []))
-                    if key in ('exits','complete','fixed_exit','fixed_complete') or (arm.get('configuration') or {}).get('countExits') is True:
+                    if key in ('exits','complete','fixed_exit','fixed_complete'):
                         fills = _exit_evidence(arm, attribution, exit_only=key in ('exits','fixed_exit'))
                     record.update(status='completed',pnl=arm['endingEquity']-arm['startingEquity'],
                         returnRate=arm.get('netReturnOnStartingEquity'),drawdown=arm.get('maxDrawdown'),
@@ -182,6 +181,148 @@ def _study_view(root, scope):
               'partial' if settled<= {'completed','failed'} else
               'pending' if (root/'stop-workers').exists() else 'running')
     return dict(id='active-study',title=f'{len(days)}-session study',status=status,start=days[0],end=days[-1],rows=rows)
+
+
+def _annual_study_view(root, scope, *, start=None, end=None, result_ids=()):
+    days = scope['scoredSessions']
+    start = start or days[0]
+    end = end or days[-1]
+    if start not in days or end not in days or start > end:
+        raise TradingBoundaryError('The display range must use sessions within the saved study.')
+    full = start == days[0] and end == days[-1]
+    progress = _read_report(root, 'replay-progress.json') or {}
+    result_ids = set(result_ids)
+    rows = []
+    for symbol in scope['symbols']:
+        baseline = (_read_report(root, f'{symbol}-baseline.json') or {}).get('bots', {})
+        compared = (_read_report(root, f'{symbol}-{len(days)}-session-results.json') or {}).get('bots', {})
+        for bot in scope['botRoster']:
+            name = f'{bot}/long'
+            arms = {**baseline.get(name, {}), **compared.get(name, {})}
+            for key, mode in scope['modeLabels'][bot].items():
+                result_id = f'{symbol}/{bot}/{key}'
+                record = dict(id=result_id, instrument=symbol, bot=bot, mode=mode, modeKey=key, status='pending')
+                rows.append(record)
+                arm = arms.get(key)
+                if not arm:
+                    if progress.get('stage') == 'complete':
+                        record.update(status='unavailable', reason='No simulation was saved for this configuration.')
+                    elif progress.get('market') == symbol and progress.get('bot') == bot and progress.get('stage') == 'replaying':
+                        record['status'] = 'incomplete'
+                    continue
+                if arm.get('status') in ('failed', 'error', 'unavailable', 'running', 'pending'):
+                    record.update(status='failed' if arm['status'] == 'error' else arm['status'], reason=arm.get('reason'))
+                    continue
+                points = arm.get('equitySeries', ())
+                by_day = {point['session']: point for point in points}
+                first, last = days.index(start), days.index(end)
+                if not all(day in by_day for day in days[max(0, first - 1):last + 1]):
+                    record.update(status='incomplete', reason='Daily equity is missing for part of the display range.')
+                    continue
+                capital = arm['startingEquity'] if not first else by_day[days[first - 1]]['equity']
+                period = [by_day[day] for day in days[first:last + 1]]
+                fills = [fill for fill in arm.get('allFills', ()) if start <= fill['session'] <= end]
+                pnl = (arm['endingEquity'] if full else period[-1]['equity']) - capital
+                equity = _equity(period, capital)
+                fees = [_number(fill.get('tradeCost')) for fill in fills]
+                exposure = [_number(point.get('exposure')) for point in period]
+                holds = arm.get('holdingSessions') or []
+                trades = arm.get('tradeCount')
+                record.update(status='completed', zeroTrades=not fills and all(point.get('exposure') == 0 for point in period), pnl=pnl,
+                    returnRate=pnl / capital if capital > 0 else None,
+                    drawdown=arm.get('maxDrawdown') if full else max(-point['drawdownPercent'] / 100 for point in equity),
+                    costs=fsum(fees) if None not in fees else None,
+                    exposure=arm.get('peakExposure') if full else max((value for value in exposure if value is not None), default=None),
+                    capitalEfficiency=arm.get('netReturnOnGrossCommittedCapital') if full else None,
+                    trades=trades if full else None, averageHolding=mean(holds) if full and holds else None,
+                    fillCount=len(fills))
+                if result_id in result_ids:
+                    attribution = (arm.get('differenceFromBase') or {}) if full else {}
+                    evidence = (_exit_evidence(arm, attribution, exit_only=False)
+                                if key.endswith('_exits') and full else {'fills': fills})
+                    record['details'] = dict(equity=equity, **evidence,
+                        countHistory=[step for step in _count_history(arm) if start <= step['session'] <= end],
+                        realized=arm.get('realizedNet') if full else None, open=arm.get('unrealizedMark') if full else None,
+                        lossAvoided=attribution.get('lossAvoided'), missedGain=attribution.get('prematureExitCost'),
+                        pyramidRealized=arm.get('pyramidRealizedNet') if full else None,
+                        pyramidOpen=arm.get('pyramidUnrealizedMark') if full else None)
+    return dict(id='annual-study', title=f'{len(days)}-session Confidence Trader study',
+                status='completed' if all(row['status'] == 'completed' for row in rows) else 'partial',
+                start=days[0], end=days[-1], sessions=days, rangeStart=start, rangeEnd=end, rows=rows)
+
+
+def _annual_candle(root, scope, result_id, day):
+    from app.python_models.trade_count import timestamp
+    from app.python_models.trading_chart_context import read_chart_context, supertrend
+
+    parts = result_id.split('/')
+    if len(parts) != 3:
+        raise TradingBoundaryError('Select a saved annual simulation.')
+    symbol, bot, mode = parts
+    days = scope['scoredSessions']
+    if symbol not in scope['symbols'] or mode not in scope['modeLabels'].get(bot, {}) or day not in days:
+        raise TradingBoundaryError('Select a saved simulation and session in the annual study.')
+    market = _read_report(root, f'market/{symbol}-daily.json')
+    if not market:
+        raise TradingBoundaryError('Market candles are unavailable for this simulation.')
+    bars = market['rows']
+    index = next((i for i, bar in enumerate(bars) if bar['session'] == day), None)
+    if not index:
+        raise TradingBoundaryError('The historical decision and outcome candles are unavailable.')
+    origin, outcome = bars[index - 1:index + 1]
+    cutoff = timestamp(origin['availableAfter'])
+    overlays, coverage = [], []
+    for model in scope['models'] + scope['volatilityModels']:
+        path = (root / 'forecasts' / f'{symbol}-{model}.jsonl').resolve()
+        found = None
+        if path.is_relative_to(root) and path.is_file():
+            with path.open(encoding='utf-8') as ledger:
+                for line in ledger:
+                    if not line.endswith('\n') or cutoff.date().isoformat() not in line:
+                        continue
+                    row = json.loads(line)
+                    if timestamp(row['cutoff']) == cutoff and row['component'] == model and row['symbol'] == symbol:
+                        found = row
+                        break
+        if not found:
+            coverage.append(dict(component=model,status='pending'))
+            continue
+        coverage.append(dict(component=model,status=found['status'],reason=found.get('reason')))
+        if found['status'] == 'complete':
+            overlays.append({key:found[key] for key in ('component','family','use','task','phase','status','cutoff',
+                             'origin','targets','native','normalized','seconds') if key in found})
+            overlays[-1].update(history=[],actual=[outcome])
+
+    report = _read_report(root, f'{symbol}-{len(days)}-session-results.json') or {}
+    name = f'{bot}/long'
+    arm = report.get('bots', {}).get(name, {}).get(mode)
+    if arm is None and mode == 'base':
+        arm = ((_read_report(root, f'{symbol}-baseline.json') or {}).get('bots', {}).get(name, {}).get(mode))
+    count = next((value for key,value in report.get('counts', {}).items() if timestamp(key) == cutoff), None)
+    if count:
+        for candle in count.get('candles', ()):
+            for vote in candle.get('votes', ()):
+                audits = report.get('models', {}).get(vote['component'], ())
+                match = next((row for row in audits if row.get('forecastId') == vote.get('forecastId')), None)
+                measurement = next((item['measurement'] for item in match.get('outcomes', ())
+                                    if item['measurement'].get('lead') == 1), None) if match else None
+                if measurement:
+                    vote.update(prediction=measurement['prediction'], actual=measurement['actual'],
+                                correct=measurement['prediction'] == measurement['actual'])
+    volatility = (_read_report(root, f'{symbol}-volatility-count-active-ledger.json') or {}).get('rows', {})
+    risk = next((value for key,value in volatility.items() if timestamp(key) == cutoff), None)
+    history = bars[max(0, index - days.index(day) - 30):index]
+    context = read_chart_context(bars[:index], symbol, scope['timeframe'], scope['feed'],
+                                 lambda *_: {}, current_window=5, profile_window=48, read_profile=False)
+    context['supertrend'] = supertrend(history)
+    simulation = None if arm is None else dict(endingValue=arm['endingEquity'], computeSeconds=0,
+                                               fills=arm.get('allFills', []), decisions=arm.get('sessionDecisions', []))
+    return dict(symbol=symbol, timeframe=scope['timeframe'], date=day, cutoff=cutoff.isoformat(), origin=origin,
+                actual=[outcome], history=history, context=context, overlays=overlays, coverage=coverage,
+                resultId=result_id, title=scope['modeLabels'][bot][mode], simulation=simulation,
+                capital=arm['startingEquity'] if arm is not None else None, countEvidence=count,
+                volatilityCount=risk.get('volatilityCount') if risk else None,
+                volatilityModels=risk.get('models', {}) if risk else {})
 
 
 def _saved_row(run, instrument, bot, key, mode, capital):
@@ -226,7 +367,7 @@ def _workbench_rows(run):
     return rows
 
 
-def quant_backtests(project,deck,card,run_id=None):
+def quant_backtests(project,deck,card,run_id=None, *, start=None, end=None, result_ids=(), replay_date=None):
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         authority = _require_forecast_card(cursor,project,deck,card)
         if authority['runtime_profile']!='quant-analyst':
@@ -240,14 +381,25 @@ def quant_backtests(project,deck,card,run_id=None):
         choices = [dict(id=key,title=f"{row['bot'] or 'Simulation'} · {', '.join(row['symbols'] or [])}",
                         status=row['status'],createdAt=row['created_at'].isoformat()) for key,row in saved.items()]
         root,scope = _attached_study(project)
-        active = _study_view(root,scope) if scope else None
-        if active:
-            choices.insert(0,{k:active[k] for k in ('id','title','status')})
+        annual_root = (root.parent / ANNUAL_STUDY).resolve() if root else None
+        annual_scope = (_read_report(annual_root, 'scope.json')
+                        if annual_root and annual_root.parent == root.parent else None)
+        previous = scope if root and root != annual_root else None
+        if previous:
+            choices.insert(0,dict(id='active-study',title=f"{len(previous['scoredSessions'])}-session study",
+                                  status='saved'))
+        if annual_scope:
+            choices.insert(0,dict(id='annual-study',title=f"{len(annual_scope['scoredSessions'])}-session Confidence Trader study",
+                                  status='saved'))
         if not choices:
             return {'runs':[],'selected':None}
         selected = run_id or choices[0]['id']
-        if active and selected==active['id']:
-            return {'runs':choices,'selected':active}
+        if annual_scope and selected=='annual-study':
+            if replay_date and len(result_ids) == 1:
+                return {'replay': _annual_candle(annual_root, annual_scope, result_ids[0], replay_date)}
+            return {'runs':choices,'selected':_annual_study_view(annual_root,annual_scope,start=start,end=end,result_ids=result_ids)}
+        if previous and selected=='active-study':
+            return {'runs':choices,'selected':_study_view(root,previous)}
         if selected not in saved:
             raise TradingBoundaryError('Saved backtest is unavailable in this Quant view.')
         row = saved[selected]

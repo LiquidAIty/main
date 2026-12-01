@@ -1,31 +1,41 @@
 /**
  * Entity: Project Knowledge Graph
- * Relationship: Renders the chronological spiral funnel and bundled relationship rivers in WebGL while owning 3D camera interaction and picking.
+ * Relationship: Renders the constellation layout and historical knowledge depth with shared relationship trunks and 3D picking.
  */
 
 import {
   AmbientLight, BackSide, Box3, BufferGeometry, CanvasTexture, Color, ConeGeometry,
-  CubicBezierCurve3, DirectionalLight, Group, InstancedBufferAttribute, Mesh, MeshBasicMaterial, MeshPhongMaterial,
-  PerspectiveCamera, QuadraticBezierCurve3, Quaternion, Raycaster, Scene,  SphereGeometry, Spherical, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
+  DirectionalLight, Group, InstancedBufferAttribute, Mesh, MeshBasicMaterial, MeshPhongMaterial,
+  PerspectiveCamera, QuadraticBezierCurve3, Quaternion, Raycaster, Scene, SphereGeometry, Spherical, SRGBColorSpace, Vector2, Vector3, WebGLRenderer,
 } from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { CODE_GRAPH_LAYER_COLOR, DEFAULT_SOLARPUNK_COLORS } from './knowledgeGraphProjection';
-import { galaxyDepthOpacity, type KnowledgePresentation } from './knowledgeRange';
+import { galaxyDepthOpacity, KNOWLEDGE_SURFACE_Z, type KnowledgePresentation } from './knowledgeRange';
 import {
   MAGNETIC_HORIZON_COLOR, MAGNETIC_HORIZON_RATIO,
 } from './MagneticGraphActivity';
 import type { GraphActivityPoint, GraphActivityPositions } from './MagneticGraphActivity';
 import {
-  createSpatialLayout, galaxyRelationshipDirected, galaxyRelationshipWidth, relationshipRiverGroups, spatialLayoutSignature,
-  type GraphDepthScene, type SpatialNode,
+  createSpatialLayout, galaxyRelationshipDirected, galaxyRelationshipWidth, spatialLayoutChanges,
+  type GalaxyLink, type GraphDepthScene, type SpatialNode,
 } from './knowledgeGraphSpatialLayout';
 
 type Focus = { node: string | null; edge: string | null; labels: boolean; font?: number; labelDensity?: number };
-type Callbacks = { node: (id: string) => void; edge: (id: string) => void; clear: () => void };
+export type GalaxyPerspective = 'top' | 'side';
+type Callbacks = { node: (id: string) => void; edge: (id: string, choices?: string[]) => void; clear: () => void;
+  camera?: (perspective: GalaxyPerspective | null) => void };
 const KNOWLEDGE_MATERIAL_EXTENT = 1.12;
+
+const MAGNETIC_CLEARANCE_PLANE = 36;
+const MAGNETIC_CLEARANCE_HEIGHT = 24;
+function magneticClearanceAtHeight(z: number, padding = 0) {
+  // Use the largest ellipsoid semiaxis ratio to conservatively clear a rendered sphere.
+  const scale = 1 + padding / MAGNETIC_CLEARANCE_HEIGHT;
+  return MAGNETIC_CLEARANCE_PLANE * scale * Math.sqrt(Math.max(0, 1 - (z / (MAGNETIC_CLEARANCE_HEIGHT * scale)) ** 2));
+}
 
 export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas: HTMLCanvasElement, callbacks: Callbacks) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -37,7 +47,10 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
   light.position.set(-120, 160, 180);
   graph.add(light);
   const camera = new PerspectiveCamera(34, 1, 0.1, 4000);
-  camera.position.set(25, -25, 110);
+  const top = new Vector3(0, -0.000001, 1).normalize();
+  const side = new Vector3(0, -1, 0);
+  camera.up.set(0, 0, 1);
+  camera.position.copy(top).multiplyScalar(110);
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = false;
   controls.zoomSpeed = 0.75;
@@ -45,10 +58,11 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
   const sphere = new SphereGeometry(1, 14, 10);
   const cone = new ConeGeometry(1, 1, 9);
   const up = new Vector3(0, 1, 0);
+  const orbitFrame = new Quaternion().setFromUnitVectors(camera.up, up);
+  const worldFrame = orbitFrame.clone().invert();
   const scratch = new Vector3();
   const cameraRotation = new Quaternion();
   const curve = new QuadraticBezierCurve3();
-  const riverCurve = new CubicBezierCurve3();
   const perpendicular = new Vector3();
   const raycaster = new Raycaster();
   const pointer = new Vector2();
@@ -57,7 +71,6 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
   const activityPoint = new Vector3();
   const labelCtx = labelCanvas.getContext('2d');
   const box = new Box3();
-  const zoomDirection = new Vector3(0.18, -0.43, 1).normalize();
   const knowledgeTextures = new Map<string, CanvasTexture>();
   const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -65,20 +78,29 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
   type VisibleNode = { node: SpatialNode; mesh: MeshShape; rim: Mesh<BufferGeometry, MeshBasicMaterial> | null };
   type VisibleLink = { id: string; from: VisibleNode; to: VisibleNode; width: number; paintWidth: number; line: Line2;
     color: string; bend: number; planeBend: number; arrow: Mesh<BufferGeometry, MeshBasicMaterial>;
-    directed: boolean; riverGroup?: string; riverLane?: number; path: Vector3[]; drawable: boolean; hasArrow: boolean };
+    directed: boolean; weight?: number; feeder?: Line2; feederPath: Vector3[]; drawOutlet: boolean; choices?: string[]; members: NonNullable<GalaxyLink['members']>; availability: number; records: Set<string>;
+    branch?: Vector3; river?: Parameters<Window['EngraphisGraph']['relationshipRiverCurvature']>[1];
+    path: Vector3[]; drawable: boolean; hasArrow: boolean };
   let nodes: VisibleNode[] = [], links: VisibleLink[] = [];
-  let riverLinks = new Map<string, VisibleLink[]>();
-  let riverRoutes = new Map<string, { kind: 'entity' | 'community'; left: string; right?: string }>();
+  type River = { line: Line2; path: Vector3[]; members: VisibleLink[]; width: number };
+  const rivers: River[] = [];
+  const adjacency = new Map<string, Set<string>>();
+  const topVisible = (node: SpatialNode) => perspective !== 'top' || !knowledge?.topSurface
+    || Boolean(node.layout_anchor) || knowledge.topSurface.has(node.id);
+  let riversDirty = false;
   let knowledge: KnowledgePresentation | null = null;
   let layout: ReturnType<typeof createSpatialLayout> | null = null;
-  let signature = '', frame = 0, layoutStart = 0, ticks = 0, width = 0, height = 0;
+  let layoutScene: GraphDepthScene | null = null;
+  let frame = 0, layoutStart = 0, ticks = 0, width = 0, height = 0;
   let active = true, settling = false, fitted = false, fittedKnowledge = false, disposed = false, refitOnSettle = false;
-  let chronologyInLayout = false;
   let surfaceCamera: GraphDepthScene['surfaceCamera'];
+  let transition: { start: number; angle: Quaternion; initial: Vector3; distance: number;
+    startZ: number; targetZ: number } | null = null;
+  let perspective: GalaxyPerspective | null = 'top';
   let cameraExplored = false;
   let focus: Focus = { node: null, edge: null, labels: true };
   let neighbours = new Set<string>();
-  let coreClearance = 0;
+  let coreAnchor: SpatialNode['layout_anchor'];
   let corePaint: { id: string; horizon: Mesh<BufferGeometry, MeshBasicMaterial>;
     rim: Mesh<BufferGeometry, MeshBasicMaterial> } | null = null;
   let coordinating = false;
@@ -137,154 +159,271 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     content.clear();
     for (const texture of knowledgeTextures.values()) texture.dispose();
     knowledgeTextures.clear();
-    riverLinks.clear();
-    riverRoutes.clear();
+    rivers.length = 0;
+    adjacency.clear();
   }
-  const nodeCommunity = (node: SpatialNode) => {
-    const community = node.community_id ?? node.community ?? node.properties?.community_id ?? node.properties?.community;
-    return community === undefined || community === null ? 'unclustered' : String(community);
-  };
-  const riverSideKey = (node: SpatialNode) => `${nodeCommunity(node)}:${node.id}`;
-  const riverForward = (link: VisibleLink, routeId: string) => {
-    const route = riverRoutes.get(routeId);
-    if (route?.kind === 'entity') {
-      if (link.from.node.id === route.left) return true;
-      if (link.to.node.id === route.left) return false;
-    } else if (route?.kind === 'community' && route.right) {
-      const from = nodeCommunity(link.from.node), to = nodeCommunity(link.to.node);
-      if (from === route.left && to === route.right) return true;
-      if (from === route.right && to === route.left) return false;
+
+  function crossesMagneticClearance(a: Vector3, b: Vector3) {
+    if (!coreAnchor) return false;
+    const x = (a.x - coreAnchor.x) / MAGNETIC_CLEARANCE_PLANE;
+    const y = (a.y + coreAnchor.y) / MAGNETIC_CLEARANCE_PLANE;
+    const z = a.z / MAGNETIC_CLEARANCE_HEIGHT;
+    const dx = (b.x - a.x) / MAGNETIC_CLEARANCE_PLANE, dy = (b.y - a.y) / MAGNETIC_CLEARANCE_PLANE;
+    const dz = (b.z - a.z) / MAGNETIC_CLEARANCE_HEIGHT;
+    const t = Math.max(0, Math.min(1, -(x * dx + y * dy + z * dz) / (dx * dx + dy * dy + dz * dz || 1)));
+    return Math.hypot(x + t * dx, y + t * dy, z + t * dz) < 1.08;
+  }
+
+  function overheadMagneticBend(from: SpatialNode, to: SpatialNode) {
+    if (!coreAnchor?.curveRadius) return undefined;
+    const { x, y, curveRadius: radius } = coreAnchor;
+    const dx = to.x - from.x, dy = to.y - from.y;
+    const length = Math.hypot(dx, dy);
+    if (!length || Math.hypot(from.x - x, from.y - y) < radius || Math.hypot(to.x - x, to.y - y) < radius) return undefined;
+    const t = ((x - from.x) * dx + (y - from.y) * dy) / (length * length);
+    if (t <= 0 || t >= 1) return undefined;
+    const distance = ((x - from.x) * dy - (y - from.y) * dx) / length;
+    const clearance = radius - Math.abs(distance);
+    if (clearance <= 0) return undefined;
+    const side = distance > 0 || (distance === 0 && (dx < 0 || (dx === 0 && dy < 0))) ? -1 : 1;
+    return side * Math.min(1.8, clearance / (Math.max(0.1, 2 * t * (1 - t)) * length));
+  }
+
+  function writePath(line: Line2, path: Vector3[], startCap: boolean, endCap: boolean) {
+    const n = path.length - 1;
+    const starts = line.geometry.getAttribute('instanceStart'), ends = line.geometry.getAttribute('instanceEnd');
+    if (starts?.count === n && ends?.count === n) {
+      for (let i = 0; i < n; i++) {
+        starts.setXYZ(i, path[i].x, path[i].y, path[i].z);
+        ends.setXYZ(i, path[i + 1].x, path[i + 1].y, path[i + 1].z);
+      }
+      starts.needsUpdate = true;
+      line.geometry.computeBoundingSphere();
+    } else {
+      line.geometry.dispose();
+      line.geometry = new LineGeometry().setPositions(path.flatMap(point => point.toArray()));
+      line.geometry.setAttribute('pathCaps', new InstancedBufferAttribute(new Float32Array(n * 2), 2));
     }
-    return riverSideKey(link.from.node) <= riverSideKey(link.to.node);
-  };
+    const caps = line.geometry.getAttribute('pathCaps');
+    caps.setX(0, startCap ? 1 : 0); caps.setY(n - 1, endCap ? 1 : 0); caps.needsUpdate = true;
+  }
+
+  function sampleCurve(path: Vector3[], divisions: number, start = 0, end = 1) {
+    path.length = divisions + 1;
+    for (let i = 0; i <= divisions; i++) path[i] = curve.getPoint(start + (end - start) * i / divisions, path[i]);
+  }
+
+  function updateRivers() {
+    for (const river of rivers) river.line.visible = false;
+    for (const link of links) {
+      link.branch = undefined; link.choices = undefined; link.drawOutlet = true;
+      if (link.feeder) link.feeder.visible = false;
+    }
+    canvas.dataset.bundledRelationships = '0';
+    canvas.dataset.meanSharedFraction = '0';
+    if (neighbours.size) return;
+    adjacency.clear();
+    for (const item of links) if (item.availability > 0) {
+      for (const [a, b] of [[item.from.node.id, item.to.node.id], [item.to.node.id, item.from.node.id]]) {
+        const connected = adjacency.get(a) ?? new Set<string>();
+        connected.add(b); adjacency.set(a, connected);
+      }
+    }
+    const routes = links.filter(link => link.availability && link.directed).map(link => {
+      const a = link.from.mesh.position, b = link.to.mesh.position;
+      const direction = b.clone().sub(a);
+      const length = direction.length();
+      return { link, direction: direction.normalize(), length, midpoint: a.clone().lerp(b, 0.5) };
+    }).filter(({link, length}) => length > link.from.node.radius + link.to.node.radius + 8)
+      .sort((a, b) => b.link.width - a.link.width || a.link.id.localeCompare(b.link.id));
+    type Route = typeof routes[number];
+    const incident = new Map<string, Route[]>();
+    for (const route of routes) for (const node of [route.link.from, route.link.to]) {
+      const bucket = incident.get(node.node.id) ?? [];
+      bucket.push(route); incident.set(node.node.id, bucket);
+    }
+    const assigned = new Set<VisibleLink>();
+    let index = 0, spanSum = 0, bundled = 0;
+    for (const seed of routes) {
+      const { link, direction, length, midpoint } = seed;
+      if (assigned.has(link)) continue;
+      const candidates = new Set([...(incident.get(link.from.node.id) ?? []), ...(incident.get(link.to.node.id) ?? [])]);
+      for (const neighbor of adjacency.get(link.from.node.id) ?? []) {
+        for (const route of incident.get(neighbor) ?? []) candidates.add(route);
+      }
+      const group = [seed];
+      for (const candidate of candidates) {
+        const peer = candidate.link;
+        if (peer === link || assigned.has(peer) || peer.color !== link.color) continue;
+        const shared = peer.from === link.from || peer.to === link.to;
+        if (!shared && !(adjacency.get(link.from.node.id)?.has(peer.from.node.id)
+          && adjacency.get(link.to.node.id)?.has(peer.to.node.id))) continue;
+        const alignment = direction.dot(candidate.direction);
+        const scale = Math.min(length, candidate.length) / Math.max(length, candidate.length);
+        const spacing = midpoint.distanceTo(candidate.midpoint) / ((length + candidate.length) * 0.5);
+        const overlap = 1 - Math.abs(candidate.midpoint.clone().sub(midpoint).dot(direction)) / Math.min(length, candidate.length);
+        const weightSimilarity = 1 - 0.25 * Math.abs((peer.weight ?? 0) - (link.weight ?? 0));
+        if (alignment < (shared ? 0.35 : 0.76) || scale < 0.37 || spacing > 0.82 || overlap < 0.38) continue;
+        if (alignment * Math.sqrt(scale) * weightSimilarity / (1 + spacing) < (shared ? 0.23 : 0.44)) continue;
+        group.push(candidate);
+      }
+      if (group.length < 2) continue;
+      const members = group.map(route => route.link);
+      const start = new Vector3(), end = new Vector3();
+      const weights = new Map<string, number>();
+      let total = 0;
+      for (const member of members) {
+        const influence = member.width;
+        total += influence;
+        start.addScaledVector(member.from.mesh.position, influence);
+        end.addScaledVector(member.to.mesh.position, influence);
+        for (const key of member.records) weights.set(key, Math.max(weights.get(key) ?? 0, member.weight ?? 0));
+      }
+      start.divideScalar(total); end.divideScalar(total);
+      const axis = end.clone().sub(start);
+      const span = axis.length();
+      if (span < 12) continue;
+      axis.normalize();
+      // Bound the common path by the intersection of the projected intervals.
+      let enter = -Infinity, leave = Infinity;
+      for (const member of members) {
+        enter = Math.max(enter, member.from.mesh.position.clone().sub(start).dot(axis) + member.from.node.radius);
+        leave = Math.min(leave, member.to.mesh.position.clone().sub(start).dot(axis) - member.to.node.radius);
+      }
+      const overlap = leave - enter;
+      if (overlap < 0.30 * Math.min(...group.map(route => route.length))) continue;
+      const commonOrigin = members.every(member => member.from === link.from);
+      const inlet = start.clone().addScaledVector(axis, enter + (commonOrigin ? 0 : overlap * 0.19));
+      const outlet = start.clone().addScaledVector(axis, leave - overlap * 0.22);
+      if (crossesMagneticClearance(inlet, outlet)) continue;
+      const lane = new Vector3(-axis.y, axis.x, 0.32 * (axis.x - axis.y)).normalize();
+      if (!lane.lengthSq()) lane.set(Math.sign(axis.z), 0, 0);
+      const semanticSum = [...weights.values()].reduce((sum, w) => sum + w, 0);
+      const peak = Math.max(...members.map(member => member.width));
+      const peakWeight = Math.max(...weights.values(), 0);
+      const width = peak * Math.min(3, Math.sqrt(1 + Math.max(0, semanticSum - peakWeight)));
+      const control = inlet.clone().lerp(outlet, 0.5)
+        .addScaledVector(lane, Math.min(span * 0.14, 24) + width);
+      // Each directed corridor bends to its own left; reversing a route reverses its normal.
+      if (!commonOrigin) inlet.addScaledVector(lane, width);
+      outlet.addScaledVector(lane, width);
+      let river = rivers[index++];
+      if (!river) {
+        const trunk = new Line2(new LineGeometry(), link.line.material.clone());
+        trunk.material.onBeforeCompile = link.line.material.onBeforeCompile;
+        river = { line: trunk, path: [], members: [], width: 0 };
+        rivers.push(river); content.add(trunk);
+      }
+      river.members = members; river.width = width; river.line.visible = true;
+      river.line.material.color.set(link.color);
+      river.line.material.opacity = Math.min(0.9, Math.max(...members.map(member => member.line.material.opacity)) * 1.55);
+      curve.v0.copy(inlet); curve.v1.copy(control); curve.v2.copy(outlet);
+      sampleCurve(river.path, 16); writePath(river.line, river.path, commonOrigin, false);
+      const exits = new Map<VisibleNode, VisibleLink>(), entrances = new Set<VisibleNode>();
+      for (const member of members) {
+        assigned.add(member); member.branch = outlet;
+        const exit = exits.get(member.to);
+        if (exit) { member.drawOutlet = false; exit.choices!.push(member.id); }
+        else { member.choices = [member.id]; exits.set(member.to, member); }
+        if (commonOrigin || entrances.has(member.from)) continue;
+        entrances.add(member.from);
+        if (!member.feeder) {
+          member.feeder = new Line2(new LineGeometry(), member.line.material);
+          content.add(member.feeder);
+        }
+        const source = member.from.mesh.position;
+        curve.v0.copy(source); curve.v2.copy(inlet);
+        curve.v1.copy(inlet).addScaledVector(axis, -source.distanceTo(inlet) * 0.38);
+        const clip = Math.min(0.9, member.from.node.radius / Math.max(1, 2 * source.distanceTo(curve.v1)));
+        sampleCurve(member.feederPath, 10, clip); writePath(member.feeder, member.feederPath, true, false);
+        member.feeder.visible = true;
+        member.feeder.userData.choices = members.filter(item => item.from === member.from).map(item => item.id);
+      }
+      bundled += members.length;
+      spanSum += inlet.distanceTo(outlet) / (group.reduce((sum, route) => sum + route.length, 0) / group.length);
+    }
+    canvas.dataset.bundledRelationships = String(bundled);
+    canvas.dataset.meanSharedFraction = index ? (spanSum / index).toFixed(3) : '0';
+  }
   function moveObjects() {
     for (const { node, mesh, rim } of nodes) {
       mesh.position.set(node.x, -node.y, node.z);
       rim?.position.copy(mesh.position);
     }
-    const riverControls = new Map<string, { left: Vector3; right: Vector3 }>();
-    for (const [id, grouped] of riverLinks) {
-      const low = new Vector3(), high = new Vector3();
-      let bend = 0;
-      for (const link of grouped) {
-        const forward = riverForward(link, id);
-        low.add(forward ? link.from.mesh.position : link.to.mesh.position);
-        high.add(forward ? link.to.mesh.position : link.from.mesh.position);
-        bend += link.planeBend;
-      }
-      low.multiplyScalar(1 / grouped.length);
-      high.multiplyScalar(1 / grouped.length);
-      const left = low.clone().lerp(high, 0.36), right = low.clone().lerp(high, 0.64);
-      const averageBend = Math.max(-0.22, Math.min(0.22, bend / grouped.length));
-      if (averageBend) {
-        const dx = high.x - low.x, dy = high.y - low.y;
-        for (const point of [left, right]) {
-          point.x -= dy * averageBend;
-          point.y += dx * averageBend;
-        }
-      }
-      riverControls.set(id, { left, right });
-    }
+    updateRivers();
+    canvas.dataset.rivers = String(rivers.filter(river => river.line.visible).length);
+    riversDirty = false;
     for (const link of links) {
-      const { id, from, to, width, line, bend, planeBend, arrow } = link;
-      const a = from.mesh.position, b = to.mesh.position;
+      const { from, to, width, line, bend, arrow } = link;
+      const a = link.branch ?? from.mesh.position, b = to.mesh.position;
       const length = a.distanceTo(b);
-      let detour = 0;
-      if (!planeBend && coreClearance && length > 0 && a.length() > coreClearance && b.length() > coreClearance) {
-        scratch.subVectors(b, a);
-        const t = -a.dot(scratch) / (length * length);
-        if (t > 0 && t < 1) {
-          perpendicular.copy(a).addScaledVector(scratch, t);
-          const clearance = perpendicular.length();
-          if (clearance < coreClearance) {
-            detour = (coreClearance - clearance) / Math.max(0.18, 2 * Math.min(t, 1 - t));
-            if (clearance < 0.01) perpendicular.copy(scratch).cross(up);
-            if (perpendicular.lengthSq() < 0.0001) perpendicular.set(1, 0, 0);
-          }
-        }
+      const overheadBend = overheadMagneticBend(from.node, to.node);
+      const planeBend = overheadBend ?? window.EngraphisGraph.relationshipRiverCurvature({ source: from.node, target: to.node }, link.river)
+        ?? link.planeBend;
+      curve.v0.copy(a);
+      curve.v2.copy(b);
+      curve.v1.copy(a).lerp(b, 0.5);
+      if (planeBend) {
+        curve.v1.x -= (b.y - a.y) * planeBend;
+        curve.v1.y += (b.x - a.x) * planeBend;
+      } else if (bend) {
+        perpendicular.subVectors(b, a).cross(up);
+        if (perpendicular.lengthSq() < 0.0001) perpendicular.set(1, 0, 0);
+        curve.v1.addScaledVector(perpendicular.normalize(), 2 * bend);
       }
-      const river = link.riverGroup ? riverControls.get(link.riverGroup) : undefined;
-      let pathCurve: QuadraticBezierCurve3 | CubicBezierCurve3 = curve;
-      if (river) {
-        const forward = riverForward(link, link.riverGroup!);
-        riverCurve.v0.copy(a); riverCurve.v3.copy(b);
-        riverCurve.v1.copy(forward ? river.left : river.right);
-        riverCurve.v2.copy(forward ? river.right : river.left);
-        if (link.riverLane) {
-          const dx = river.right.x - river.left.x, dy = river.right.y - river.left.y;
-          const length2d = Math.hypot(dx, dy) || 1;
-          riverCurve.v1.x -= dy / length2d * link.riverLane;
-          riverCurve.v1.y += dx / length2d * link.riverLane;
-          riverCurve.v2.x -= dy / length2d * link.riverLane;
-          riverCurve.v2.y += dx / length2d * link.riverLane;
+      let clearanceBend = 0;
+      if (coreAnchor) {
+        let nx = a.y - b.y, ny = b.x - a.x;
+        const span = Math.hypot(nx, ny);
+        if (span) { nx /= span; ny /= span; } else { nx = 1; }
+        const side = (curve.v1.x - coreAnchor.x) * nx + (curve.v1.y + coreAnchor.y) * ny;
+        if (side < 0 || (side === 0 && (nx < 0 || (nx === 0 && ny < 0)))) {
+          nx = -nx; ny = -ny;
         }
-        pathCurve = riverCurve;
-      } else {
-        curve.v0.copy(a);
-        curve.v2.copy(b);
-        curve.v1.copy(a).lerp(b, 0.5);
-        if (planeBend) {
-          curve.v1.x -= (b.y - a.y) * planeBend;
-          curve.v1.y += (b.x - a.x) * planeBend;
-        } else if (detour || bend) {
-          if (!detour) {
-            perpendicular.subVectors(b, a).cross(up);
-            if (perpendicular.lengthSq() < 0.0001) perpendicular.set(1, 0, 0);
-          }
-          curve.v1.addScaledVector(perpendicular.normalize(), 2 * (detour || bend));
+        for (let i = 1; i < 24; i++) {
+          const t = i / 24;
+          curve.getPoint(t, scratch);
+          const x = scratch.x - coreAnchor.x, y = scratch.y + coreAnchor.y;
+          const allowed = magneticClearanceAtHeight(scratch.z, 2);
+          if (x * x + y * y >= allowed * allowed) continue;
+          const along = x * nx + y * ny, across = x * ny - y * nx;
+          clearanceBend = Math.max(clearanceBend, (Math.sqrt(Math.max(0, allowed * allowed - across * across)) - along) / (2 * t * (1 - t)));
+        }
+        if (clearanceBend) {
+          curve.v1.x += nx * clearanceBend; curve.v1.y += ny * clearanceBend;
         }
       }
       const arrowLength = Math.min(4.6, Math.max(2.8, 1.5 + width));
-      link.drawable = length > 0.01;
-      link.hasArrow = link.directed && length > from.node.radius + to.node.radius + arrowLength + 0.7;
+      link.drawable = link.drawOutlet && length > 0.01;
+      link.hasArrow = link.drawOutlet && link.directed && length > (link.branch ? 0 : from.node.radius) + to.node.radius + arrowLength + 0.7;
       let start = 0, end = 1;
       if (link.hasArrow) {
         // Keep the arrow tip outside the target and its base joined to the same curve.
         let low = 0, high = 1;
         for (let i = 0; i < 9; i++) {
           const t = (low + high) / 2;
-          if (pathCurve.getPoint(t, scratch).distanceTo(b) > to.node.radius + 0.4) low = t;
+          if (curve.getPoint(t, scratch).distanceTo(b) > to.node.radius + 0.4) low = t;
           else high = t;
         }
         const tip = (low + high) / 2;
-        pathCurve.getPoint(tip, arrow.position);
-        const sample = Math.max(0, tip - 0.02);
-        pathCurve.getPoint(sample, perpendicular);
-        const speed = arrow.position.distanceTo(perpendicular) / Math.max(0.001, tip - sample);
-        end = Math.max(0, tip - arrowLength / Math.max(1, speed));
-        pathCurve.getPoint(end, perpendicular);
+        const tangent = scratch.subVectors(curve.v1, a).lerp(perpendicular.subVectors(b, curve.v1), tip);
+        end = Math.max(0, tip - arrowLength / (2 * tangent.length() || 1));
+        curve.getPoint(end, perpendicular);
+        curve.getPoint(tip, arrow.position);
         scratch.subVectors(arrow.position, perpendicular);
         arrow.scale.y = scratch.length();
         arrow.position.lerp(perpendicular, 0.5);
         arrow.quaternion.setFromUnitVectors(up, scratch.normalize());
-        const startSample = Math.min(end, 0.02);
-        pathCurve.getPoint(startSample, scratch);
-        const startSpeed = a.distanceTo(scratch) / Math.max(0.001, startSample);
-        start = Math.min(end, from.node.radius / Math.max(1, startSpeed));
+        if (!link.branch) start = Math.min(end, from.node.radius / (2 * scratch.copy(curve.v1).sub(a).length() || 1));
       }
-      const divisions = river ? Math.max(10, Math.min(16, Math.ceil(length / 18)))
-        : planeBend || detour || bend ? 16 : 1;
+      const divisions = clearanceBend ? 24 : planeBend || bend ? 16 : 1;
       link.path.length = divisions + 1;
       for (let i = 0; i <= divisions; i++) {
-        link.path[i] = pathCurve.getPoint(start + (end - start) * i / divisions, link.path[i]);
+        link.path[i] = curve.getPoint(start + (end - start) * i / divisions, link.path[i]);
       }
-      const starts = line.geometry.getAttribute('instanceStart'), ends = line.geometry.getAttribute('instanceEnd');
-      if (starts?.count === divisions && ends?.count === divisions) {
-        for (let i = 0; i < divisions; i++) {
-          const start = link.path[i], end = link.path[i + 1];
-          starts.setXYZ(i, start.x, start.y, start.z);
-          ends.setXYZ(i, end.x, end.y, end.z);
-        }
-        starts.needsUpdate = true;
-        line.geometry.computeBoundingSphere();
-      } else {
-        line.geometry.dispose();
-        line.geometry = new LineGeometry().setPositions(link.path.flatMap(point => point.toArray()));
-        const caps = new Float32Array(divisions * 2);
-        caps[0] = caps[caps.length - 1] = 1;
-        line.geometry.setAttribute('pathCaps', new InstancedBufferAttribute(caps, 2));
-      }
-      const available = (knowledge?.linkOpacity.get(id) ?? 1) > 0;
+      writePath(line, link.path, !link.branch, true);
+      if (link.feeder) link.feeder.visible &&= link.availability > 0;
+      const available = link.availability > 0;
       line.visible = available && link.drawable;
       arrow.visible = available && link.hasArrow;
     }
@@ -296,11 +435,16 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
   }
 
   function sizeStrokes() {
+    const screenScale = (point: Vector3) => Math.min(2.1, Math.max(1.2, pixelsPerUnit(point)));
+    for (const river of rivers) if (river.line.visible) {
+      river.line.material.linewidth = river.width * screenScale(river.path[8]);
+    }
     for (const link of links) {
-      if (link.line.visible) {
-        const middle = (link.path.length - 1) / 2;
-        const center = perpendicular.copy(link.path[Math.floor(middle)]).lerp(link.path[Math.ceil(middle)], 0.5);
-        link.line.material.linewidth = link.paintWidth * pixelsPerUnit(center);
+      const visiblePath = link.line.visible ? link.path : link.feeder?.visible ? link.feederPath : null;
+      if (visiblePath?.length) {
+        const middle = (visiblePath.length - 1) / 2;
+        const center = perpendicular.copy(visiblePath[Math.floor(middle)]).lerp(visiblePath[Math.ceil(middle)], 0.5);
+        link.line.material.linewidth = link.paintWidth * screenScale(center);
       }
       if (link.arrow.visible) {
         const radius = (0.62 + link.line.material.linewidth * 0.50) / pixelsPerUnit(link.arrow.position);
@@ -353,7 +497,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       return [{ id: node.id, x: (p.x + 1) * width / 2 + offset + 1.6, y: (1 - p.y) * height / 2,
         r: offset, text: node.label || node.id, rank, isHilite: node.id === focus.node, opacity: mesh.material.opacity }];
     });
-    const labelLimit = Math.max(1, focus.labelDensity || 40);
+    const labelLimit = Math.max(1, Math.min(focus.labelDensity || 40, Math.floor(width * height / (font * font * 105))));
     const priority = candidates.filter(candidate => candidate.isHilite || neighbours.has(candidate.id));
     const priorityIds = new Set(priority.map(candidate => candidate.id));
     const bounded = [...priority, ...candidates.filter(candidate => !priorityIds.has(candidate.id))]
@@ -365,6 +509,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       labelCtx.strokeStyle = '#0b161c'; labelCtx.lineWidth = 3; labelCtx.strokeText(text, x, y);
       labelCtx.fillStyle = '#e0eded'; labelCtx.fillText(text, x, y);
     }
+    canvas.dataset.labelsPainted = String(Math.min(labels.length, labelLimit));
     labelCtx.globalAlpha = 1;
   }
 
@@ -372,6 +517,8 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     if (!nodes.length || !width || !height) return;
     const visible = nodes.filter(({ mesh, node }) => mesh.visible || node.layout_anchor);
     if (!visible.length) return;
+    transition = null;
+    const direction = camera.position.clone().sub(controls.target).normalize();
     box.makeEmpty();
     for (const { mesh, node } of visible) {
       box.expandByPoint(scratch.copy(mesh.position).addScalar(node.radius));
@@ -382,7 +529,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     if (center && Number.isFinite(center.x) && Number.isFinite(center.y)) {
       controls.target.set(center.x, -center.y, 0);
     } else box.getCenter(controls.target);
-    camera.position.copy(controls.target).add(zoomDirection);
+    camera.position.copy(controls.target).add(direction);
     camera.lookAt(controls.target);
     cameraRotation.copy(camera.quaternion).invert();
     const tangentY = Math.tan(camera.fov * Math.PI / 360) * 0.86;
@@ -397,7 +544,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     controls.maxDistance = distance * 3;
     const scaleDistance = fromSurface && Number.isFinite(fromSurface.zoom) && fromSurface.zoom > 0
       ? height / (2 * fromSurface.zoom * Math.tan(camera.fov * Math.PI / 360)) : distance;
-    camera.position.copy(controls.target).addScaledVector(zoomDirection,
+    camera.position.copy(controls.target).addScaledVector(direction,
       Math.max(controls.minDistance, Math.min(controls.maxDistance, scaleDistance)));
     camera.far = Math.max(4000, distance * 8);
     camera.updateProjectionMatrix();
@@ -407,10 +554,25 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     schedule();
   }
 
+  function sideTargetZ(distance: number) {
+    return -0.46 * distance * Math.tan(camera.fov * Math.PI / 360);
+  }
+
   function draw() {
     frame = 0;
     if (disposed || !active || !width || !height) return;
     const began = performance.now();
+    if (transition) {
+      const t = prefersReducedMotion ? 1 : Math.min(1, (began - transition.start) / 420);
+      const eased = t * t * (3 - 2 * t);
+      cameraRotation.identity().slerp(transition.angle, eased);
+      controls.target.z = transition.startZ + (transition.targetZ - transition.startZ) * eased;
+      camera.position.copy(controls.target).addScaledVector(
+        scratch.copy(transition.initial).applyQuaternion(cameraRotation), transition.distance);
+      controls.update();
+      if (t === 1) transition = null;
+      else schedule();
+    }
     if (settling && layout) {
       const batch = prefersReducedMotion ? 18 : 4;
       for (let i = 0; i < batch && layout.simulation.alpha() >= 0.009 && ticks < 110; i += 1) {
@@ -429,7 +591,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       }
     }
     let depthMoving = false;
-    if (knowledge?.depth && !chronologyInLayout) {
+    if (knowledge?.depth) {
       let changed = false;
       let deepest = 0;
       for (const { node } of nodes) {
@@ -442,10 +604,11 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       }
       for (const { node } of nodes) deepest = Math.min(deepest, node.z);
       canvas.dataset.depth = String(Math.round(-deepest * 10) / 10);
-      if (changed) { moveObjects(); paintFocus(); }
+      if (changed) { paintFocus(); moveObjects(); }
     }
+    if (riversDirty) moveObjects();
     if (!fitted && nodes.length && (!prefersReducedMotion || !settling)) {
-      fit(true);
+      fit();
       refitOnSettle = settling;
     }
     if (!prefersReducedMotion || !settling) {
@@ -458,13 +621,18 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       canvas.dataset.geometries = String(renderer.info.memory.geometries);
       canvas.dataset.camera = camera.position.toArray().map(value => value.toFixed(3)).join(',');
       const eye = scratch.copy(camera.position).sub(controls.target);
-      canvas.dataset.overheadAngle = (Math.atan2(Math.hypot(eye.x, eye.y), Math.abs(eye.z)) * 180 / Math.PI).toFixed(1);
+      const angle = Math.atan2(Math.hypot(eye.x, eye.y), Math.abs(eye.z)) * 180 / Math.PI;
+      canvas.dataset.overheadAngle = angle.toFixed(1);
+      const orientation = angle < 1 && eye.z > 0 ? 'top' : angle > 89 && eye.y < 0 ? 'side' : null;
+      if (perspective !== orientation) { perspective = orientation; callbacks.camera?.(orientation); paintFocus(); schedule(); }
       canvas.dataset.zoomRatio = String(controls.maxDistance / Math.max(1, camera.position.distanceTo(controls.target)));
       const diameter = nodes.map(({ node, mesh }) => node.radius * 2 * pixelsPerUnit(mesh.position));
       const strokes = links.filter(link => link.line.visible).map(({ line }) => line.material.linewidth);
       if (knowledge?.depth) {
         const observed = nodes.filter(({ mesh, node }) => mesh.visible && !node.layout_anchor);
-        const surface = observed.filter(({ node }) => node.z === 0);
+        const surface = observed.filter(({ node }) => Math.abs(node.z - KNOWLEDGE_SURFACE_Z) < 1);
+        canvas.dataset.visibleKnowledge = String(observed.length);
+        canvas.dataset.zRange = observed.length ? [Math.min(...observed.map(item => item.node.z)), Math.max(...observed.map(item => item.node.z))].map(v => v.toFixed(1)).join(',') : '';
         canvas.dataset.visibleDepthLevels = String(new Set(observed.map(({ node }) => Math.round(node.z))).size);
         canvas.dataset.surfaceNodes = String(surface.length);
         canvas.dataset.submergedNodes = String(observed.length - surface.length);
@@ -500,7 +668,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       const selected = entry.node.id === focus.node;
       const available = knowledge?.nodeOpacity.get(entry.node.id) ?? 1;
       const opacity = available * depthOpacity(entry.node) * (selected ? 1 : neighbours.size && !neighbours.has(entry.node.id) ? 0.19 : 1);
-      entry.mesh.visible = available > 0 && !entry.node.layout_anchor;
+      entry.mesh.visible = available > 0 && !entry.node.layout_anchor && topVisible(entry.node);
       setOpacity(entry.mesh, opacity);
       if (entry.rim) { entry.rim.visible = entry.mesh.visible; setOpacity(entry.rim, opacity * 0.9); }
     }
@@ -508,16 +676,23 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       const { id, line, arrow, from, to, color, width, drawable, hasArrow } = link;
       const selected = id === focus.edge;
       const matches = from.node.id === focus.node || to.node.id === focus.node;
-      const available = knowledge?.linkOpacity.get(id) ?? 1;
+      const records = new Set<string>();
+      let available = 0;
+      for (const member of link.members) {
+        const opacity = knowledge?.linkOpacity.get(member.id) ?? 1;
+        if (opacity > 0) for (const record of member.records) records.add(record);
+        available = Math.max(available, opacity);
+      }
+      if (!topVisible(from.node) || !topVisible(to.node)) available = 0;
+      link.availability = available;
+      link.records = records;
       const muted = neighbours.size > 0;
       const emphasis = selected ? 0.96 : matches ? 0.85 : muted ? 0.06 : 0.4;
-      const groupSize = link.riverGroup ? riverLinks.get(link.riverGroup)?.length || 1 : 1;
-      const groupOpacity = selected || matches || muted ? 1 : 1 / Math.sqrt(groupSize);
-      const opacity = emphasis * groupOpacity * available * Math.min(depthOpacity(from.node), depthOpacity(to.node));
+      const opacity = emphasis * available * Math.min(depthOpacity(from.node), depthOpacity(to.node));
       line.visible = available > 0 && drawable;
       arrow.visible = available > 0 && hasArrow;
-      line.material.color.set(selected ? '#eff7f7' : color);
-      link.paintWidth = selected ? Math.max(2, width * 1.6) : width * (matches ? 1.25 : 1);
+      line.material.color.set(color);
+      link.paintWidth = width * galaxyRelationshipWidth(records.size);
       line.material.opacity = opacity;
       arrow.material.color.copy(line.material.color);
       setOpacity(arrow, opacity);
@@ -526,8 +701,8 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       const opacity = !neighbours.size || neighbours.has(corePaint.id) ? 1 : 0.12;
       setOpacity(corePaint.horizon, opacity);
       setOpacity(corePaint.rim, opacity * (coordinating ? 0.7 : 0.35));
-
     }
+    riversDirty = true;
   }
 
   function setKnowledgePresentation(value: KnowledgePresentation) {
@@ -537,15 +712,16 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
 
   function setScene(scene: GraphDepthScene) {
     surfaceCamera = scene.surfaceCamera;
-    chronologyInLayout = Boolean(scene.knowledgeDepth);
-    const nextSignature = spatialLayoutSignature(scene);
-    const changed = signature !== nextSignature;
-    signature = nextSignature;
+    const local = layoutScene ? spatialLayoutChanges(layoutScene, scene) : undefined;
+    const changed = !local || local.size > 0;
+    layoutScene = scene;
     const oldPositions = new Map(nodes.map(({ node }) => [node.id, { x: node.x, y: node.y, z: node.z }]));
     clearObjects();
     corePaint = null;
-    layout = createSpatialLayout(scene, oldPositions);
-    coreClearance = layout.nodes.find(node => node.layout_anchor?.curveRadius)?.layout_anchor?.curveRadius ?? 0;
+    const priorAlpha = layout?.simulation.alpha() ?? 1;
+    layout = createSpatialLayout(scene, oldPositions, local);
+    if (!changed) layout.simulation.alpha(priorAlpha);
+    coreAnchor = layout.nodes.find(node => node.layout_anchor?.curveRadius)?.layout_anchor;
     nodes = layout.nodes.map(node => {
       const isKnow = node.material_role === 'KNOW_MATERIAL' || node.authority === 'knowgraph' || node.authority === 'graphiti';
       const paired = node.material_role === 'PAIRED_CYBER_MATERIAL';
@@ -567,7 +743,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     if (!fittedKnowledge && !cameraExplored && nodes.some(({ node }) => !node.layout_anchor)) fitted = false;
     const byId = new Map(nodes.map(node => [node.node.id, node]));
     const parallel = new Map<string, number>();
-    const riverGroupByEdge = relationshipRiverGroups(scene.links);
+    const rivers = coreAnchor ? window.EngraphisGraph.relationshipRiverGuides(layout.nodes, scene.links) : undefined;
     links = layout.links.map(({ edge }) => {
       const color = edge.material_color || (edge.layer === 'codegraph' ? CODE_GRAPH_LAYER_COLOR
         : edge.layer === 'knowgraph' ? DEFAULT_SOLARPUNK_COLORS.knowRelationship : DEFAULT_SOLARPUNK_COLORS.thinkRelationship);
@@ -593,31 +769,15 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       const pair = JSON.stringify([edge.source, edge.target].sort());
       const index = parallel.get(pair) ?? 0;
       parallel.set(pair, index + 1);
-      const planeBend = scene.sharedPlane || scene.knowledgeDepth ? edge.layout_bend ?? 0 : 0;
+      const planeBend = edge.layout_bend ?? scene.curve ?? 0;
       const bend = (index % 2 ? 1 : -1) * (edge.source < edge.target ? 1 : -1) * Math.min(16, 4 * Math.ceil(index / 2));
-      const width = galaxyRelationshipWidth(edge, edge.visual_width ?? 1);
+      const width = edge.visual_width ?? 1;
+      const members = edge.members ?? [{ id: edge.id, records: [edge.id] }];
       return { id: edge.id, from: byId.get(edge.source)!, to: byId.get(edge.target)!, width, paintWidth: width,
         line, color, bend, planeBend, arrow, directed: galaxyRelationshipDirected(edge),
-        riverGroup: riverGroupByEdge.get(edge.id), path: [], drawable: false, hasArrow: false };
+        weight: edge.relationship_strength, feederPath: [], drawOutlet: true, members, availability: 1, records: new Set(members.flatMap(member => member.records)),
+        river: rivers?.get(edge.id), path: [], drawable: false, hasArrow: false };
     });
-    riverLinks = new Map();
-    for (const link of links) if (link.riverGroup) {
-      riverLinks.set(link.riverGroup, [...(riverLinks.get(link.riverGroup) || []), link]);
-    }
-    for (const grouped of riverLinks.values()) grouped.sort((left, right) => left.id.localeCompare(right.id))
-      .forEach((link, index) => { link.riverLane = Math.max(-2.5, Math.min(2.5, (index - (grouped.length - 1) / 2) * 0.45)); });
-    riverRoutes = new Map();
-    for (const route of riverLinks.keys()) {
-      try {
-        const value = JSON.parse(route);
-        if (Array.isArray(value) && value[0] === 'entity' && typeof value[1] === 'string') {
-          riverRoutes.set(route, { kind: 'entity', left: value[1] });
-        } else if (Array.isArray(value) && value[0] === 'community'
-          && typeof value[1] === 'string' && typeof value[2] === 'string') {
-          riverRoutes.set(route, { kind: 'community', left: value[1], right: value[2] });
-        }
-      } catch { /* Invalid capture metadata leaves this group on stable endpoint ordering. */ }
-    }
     moveObjects();
     const core = nodes.find(({ node }) => node.layout_anchor?.curveRadius);
     if (core) {
@@ -629,20 +789,16 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       corePaint = { id: core.node.id, horizon, rim };
     }
     updateFocus(focus);
-    if (changed || settling) { ticks = 0; settling = !scene.sharedPlane && nodes.length > 0; layoutStart = performance.now(); }
-    if (scene.sharedPlane && nodes.length) {
-      const depths = nodes.map(({ node }) => node.z);
-      canvas.dataset.depth = String(Math.round((Math.max(...depths) - Math.min(...depths)) * 10) / 10);
-    }
+    if (changed || settling) { ticks = 0; settling = nodes.length > 0; layoutStart = performance.now(); }
     canvas.dataset.settled = String(!settling);
     canvas.dataset.nodes = String(nodes.length);
     canvas.dataset.links = String(links.length);
-    canvas.dataset.rivers = String(riverLinks.size);
     canvas.dataset.undirectedLinks = String(links.filter(link => !link.directed).length);
     schedule();
   }
 
   function zoom(factor: number) {
+    transition = null;
     cameraExplored = true;
     refitOnSettle = false;
     scratch.subVectors(camera.position, controls.target);
@@ -654,23 +810,28 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     event.preventDefault(); event.stopImmediatePropagation();
     zoom(Math.exp(Math.max(-0.24, Math.min(0.24, event.deltaY * 0.0025))));
   }
-  function nearbyLink(): string | null {
-    let nearest: string | null = null, best = 6;
-    for (const link of links) {
-      if (!link.line.visible) continue;
-      segmentStart.copy(link.path[0]).project(camera);
-      for (let i = 1; i < link.path.length; i++) {
-        segmentEnd.copy(link.path[i]).project(camera);
+  function nearbyLink(): string[] | null {
+    let nearest: string[] | null = null, best = 6;
+    const consider = (line: Line2, path: Vector3[], ids: () => string[]) => {
+      if (!line.visible || path.length < 2) return;
+      segmentStart.copy(path[0]).project(camera);
+      for (let i = 1; i < path.length; i++) {
+        segmentEnd.copy(path[i]).project(camera);
         if (segmentStart.z <= 1 && segmentEnd.z <= 1 && segmentStart.z >= -1 && segmentEnd.z >= -1) {
           const dx = (segmentEnd.x - segmentStart.x) * width / 2, dy = (segmentEnd.y - segmentStart.y) * height / 2;
           const x = (pointer.x - segmentStart.x) * width / 2, y = (pointer.y - segmentStart.y) * height / 2;
           const t = Math.max(0, Math.min(1, (x * dx + y * dy) / (dx * dx + dy * dy || 1)));
-          const distance = Math.hypot(x - t * dx, y - t * dy) + (link.line.material.opacity < 0.2 ? 2 : 0);
-          if (distance < best) { nearest = link.id; best = distance; }
+          const distance = Math.hypot(x - t * dx, y - t * dy) + (line.material.opacity < 0.2 ? 2 : 0);
+          if (distance < best) { nearest = ids(); best = distance; }
         }
         segmentStart.copy(segmentEnd);
       }
+    };
+    for (const link of links) {
+      consider(link.line, link.path, () => link.choices ?? [link.id]);
+      if (link.feeder) consider(link.feeder, link.feederPath, () => link.feeder!.userData.choices);
     }
+    for (const river of rivers) consider(river.line, river.path, () => river.members.map(member => member.id));
     return nearest;
   }
   function hitObject(event: MouseEvent) {
@@ -686,8 +847,9 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     if (!start || event.button !== 0 || Math.hypot(start.x - event.clientX, start.y - event.clientY) > 5) return;
     const picked = hitObject(event);
     if (typeof picked?.userData.node === 'string') { callbacks.node(picked.userData.node); return; }
-    const edge = typeof picked?.userData.edge === 'string' ? picked.userData.edge : nearbyLink();
-    if (edge) callbacks.edge(edge); else callbacks.clear();
+    const edge = typeof picked?.userData.edge === 'string' ? links.find(link => link.id === picked.userData.edge) : undefined;
+    const ids = edge ? edge.choices ?? [edge.id] : nearbyLink();
+    if (ids?.length) callbacks.edge(ids[0], ids); else callbacks.clear();
   }
   function focusNode(event: MouseEvent) {
     const id = hitObject(event)?.userData.node;
@@ -707,16 +869,23 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
   }
   const remember = (event: PointerEvent) => { down = { x: event.clientX, y: event.clientY }; };
   function keyboard(event: KeyboardEvent) {
+    if (event.key === 'Home' || ['+', '=', '-'].includes(event.key)) {
+      event.preventDefault();
+      if (event.key === 'Home') fit();
+      else zoom(event.key === '-' ? 1.18 : 1 / 1.18);
+      return;
+    }
     const axes = new Map([['ArrowLeft', [-1, 0]], ['ArrowRight', [1, 0]], ['ArrowUp', [0, -1]], ['ArrowDown', [0, 1]]]);
     const axis = axes.get(event.key);
     if (!axis) return;
     cameraExplored = true;
     event.preventDefault();
     refitOnSettle = false;
-    const view = new Spherical().setFromVector3(scratch.subVectors(camera.position, controls.target));
+    transition = null;
+    const view = new Spherical().setFromVector3(scratch.subVectors(camera.position, controls.target).applyQuaternion(orbitFrame));
     view.theta += axis[0] * 0.09;
     view.phi += axis[1] * 0.09;
-    camera.position.copy(controls.target).add(scratch.setFromSpherical(view.makeSafe()));
+    camera.position.copy(controls.target).add(scratch.setFromSpherical(view.makeSafe()).applyQuaternion(worldFrame));
     controls.update(); schedule();
   }
   const observer = new ResizeObserver(resize);
@@ -727,7 +896,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
   canvas.addEventListener('dblclick', focusNode);
   canvas.addEventListener('keydown', keyboard);
   controls.addEventListener('change', schedule);
-  controls.addEventListener('start', () => { cameraExplored = true; refitOnSettle = false; });
+  controls.addEventListener('start', () => { cameraExplored = true; refitOnSettle = false; transition = null; });
   resize();
 
   const projectActivityNodes: GraphActivityPositions = ids => {
@@ -750,6 +919,17 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
 
   return {
     setScene, updateFocus, setKnowledgePresentation, projectActivityNodes, fit, zoom,
+    orient(view: GalaxyPerspective) {
+      cameraExplored = true;
+      refitOnSettle = false;
+      const offset = new Vector3().subVectors(camera.position, controls.target);
+      const distance = offset.length();
+      const initial = offset.normalize();
+      transition = { start: performance.now(), initial, distance,
+        startZ: controls.target.z, targetZ: view === 'side' ? sideTargetZ(distance) : 0,
+        angle: new Quaternion().setFromUnitVectors(initial, view === 'top' ? top : side) };
+      schedule();
+    },
     setCoordinationActive(value: boolean) { coordinating = value; paintFocus(); schedule(); },
     setActive(value: boolean) {
       active = value; controls.enabled = value;

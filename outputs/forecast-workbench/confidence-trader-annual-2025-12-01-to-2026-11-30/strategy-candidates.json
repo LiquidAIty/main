@@ -1,0 +1,832 @@
+{
+  "compatible": [
+    {
+      "id": "internal_bar_strength",
+      "title": "Internal Bar Strength",
+      "engine": "custom_indicator",
+      "source": "https://arxiv.org/abs/2306.12434",
+      "settingsNote": "IBS below 0.20 opens. IBS above 0.80 closes.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_internal_bar_strength",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_internal_bar_strength",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "connors_rsi2",
+      "title": "Connors RSI-2",
+      "engine": "custom_indicator",
+      "source": "https://chartschool.stockcharts.com/table-of-contents/trading-strategies-and-models/trading-strategies/rsi-2",
+      "settingsNote": "Above SMA 200 with RSI(2) below 5. Exit above SMA 5.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_connors_rsi2",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_connors_rsi2",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "connors_rsi",
+      "title": "ConnorsRSI",
+      "engine": "custom_indicator",
+      "source": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/connorsrsi",
+      "settingsNote": "CRSI(3,2,100) crosses below 10 above SMA 200. Exit above 90.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_connors_rsi",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_connors_rsi",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "keltner_breakout",
+      "title": "Keltner Breakout",
+      "engine": "custom_indicator",
+      "source": "https://www.tradingview.com/support/solutions/43000644929-keltner-channels-strategy/",
+      "settingsNote": "Cross EMA(20) plus twice Wilder ATR(10). Exit on lower-channel cross.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_keltner_breakout",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_keltner_breakout",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "adx_trend",
+      "title": "ADX Trend",
+      "engine": "custom_indicator",
+      "source": "https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/overview",
+      "settingsNote": "Wilder ADX(14) at least 25 and positive DMI dominant. Exit when negative DMI dominates.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_adx_trend",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_adx_trend",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "aroon_trend",
+      "title": "Aroon Trend",
+      "engine": "custom_indicator",
+      "source": "https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/aroon-indicator",
+      "settingsNote": "25-period Aroon Up crosses Down. Exit on reverse cross.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_aroon_trend",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_aroon_trend",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ichimoku_cloud",
+      "title": "Ichimoku",
+      "engine": "custom_indicator",
+      "source": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-overlays/ichimoku-cloud",
+      "settingsNote": "9/26/52 with 26-bar cloud displacement. Close above cloud and conversion above base. Exit on a reverse conversion/base cross or close below cloud.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_ichimoku_cloud",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_ichimoku_cloud",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "parabolic_sar",
+      "title": "Parabolic SAR",
+      "engine": "custom_indicator",
+      "source": "https://github.com/je-suis-tm/quant-trading/blob/master/Parabolic%20SAR%20backtest.py",
+      "settingsNote": "Wilder acceleration 0.02, increment 0.02, maximum 0.20. Long on bullish reversal, exit on bearish reversal.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_parabolic_sar",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_parabolic_sar",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "rate_of_change",
+      "title": "Rate of Change",
+      "engine": "custom_indicator",
+      "source": "https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html",
+      "settingsNote": "10-period ROC crosses above zero. Exit on crossing below zero.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_rate_of_change",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_rate_of_change",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "williams_r",
+      "title": "Williams %R Reversion",
+      "engine": "custom_indicator",
+      "source": "https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/williams-r",
+      "settingsNote": "%R(14) crosses back above -80. Exit on crossing down through -20.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_williams_r",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_williams_r",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "stochastic_reversion",
+      "title": "Stochastic Reversion",
+      "engine": "custom_indicator",
+      "source": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/stochastic-oscillator-fast-slow-and-full",
+      "settingsNote": "Slow stochastic 14/3/3. Cross above signal under 20 and reverse cross above 80.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_stochastic_reversion",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_stochastic_reversion",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "cci_reversion",
+      "title": "CCI Reversion",
+      "engine": "custom_indicator",
+      "source": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/commodity-channel-index-cci",
+      "settingsNote": "CCI(20) crosses up through -100. Exit crossing down through +100.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_cci_reversion",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_cci_reversion",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "zscore_reentry",
+      "title": "Z-Score Reentry",
+      "engine": "custom_indicator",
+      "source": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-overlays/bollinger-bands",
+      "settingsNote": "20-period population Z-score reenters above -2. Exit when it crosses above the mean.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_zscore_reentry",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_zscore_reentry",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "bollinger_squeeze",
+      "title": "Bollinger Squeeze",
+      "engine": "custom_indicator",
+      "source": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/ttm-squeeze",
+      "settingsNote": "20/2 Bollinger and original 20/1.5 Keltner. Release with positive rising 20-bar momentum. Exit after two consecutive momentum declines.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_bollinger_squeeze",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_bollinger_squeeze",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "chaikin_money_flow",
+      "title": "Chaikin Money Flow",
+      "engine": "custom_indicator",
+      "source": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/chaikin-money-flow-cmf",
+      "settingsNote": "20-period CMF crosses above +0.05. Exit on a cross below -0.05.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_chaikin_money_flow",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_chaikin_money_flow",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "money_flow_index",
+      "title": "Money Flow Index",
+      "engine": "custom_indicator",
+      "source": "https://www.fidelity.com/learning-center/trading-investing/technical-analysis/technical-indicator-guide/mfi",
+      "settingsNote": "MFI(14) crosses out of oversold below 20. Exit on a down-cross of 80.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_money_flow_index",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_money_flow_index",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "time_series_momentum",
+      "title": "Time-Series Momentum",
+      "engine": "custom_indicator",
+      "source": "https://www.aqr.com/Insights/Datasets/Time-Series-Momentum-Original-Paper-Data",
+      "settingsNote": "Single-asset long/cash adaptation. Monthly signal from 12 completed month-end closes.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_time_series_momentum",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_time_series_momentum",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "turn_of_month",
+      "title": "Turn-of-the-Month",
+      "engine": "custom_indicator",
+      "source": "https://papers.ssrn.com/sol3/papers.cfm?abstract_id=1135217",
+      "settingsNote": "Hold at the last session and first three sessions of the month, using the benchmark next-open fills.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_turn_of_month",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_turn_of_month",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "heikin_ashi_reversal",
+      "title": "Heikin-Ashi Reversal",
+      "engine": "custom_indicator",
+      "source": "https://github.com/je-suis-tm/quant-trading/blob/master/Heikin-Ashi%20backtest.py",
+      "settingsNote": "Published bearish-body long signal and bullish-body exit. Uses one position and the existing benchmark fill rules.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_heikin_ashi_reversal",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_heikin_ashi_reversal",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "awesome_saucer",
+      "title": "Awesome Oscillator Saucer",
+      "engine": "custom_indicator",
+      "source": "https://github.com/je-suis-tm/quant-trading/blob/master/Awesome%20Oscillator%20backtest.py",
+      "settingsNote": "5/34 median-price oscillator. Positive saucer opens and mirrored negative saucer closes.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_awesome_saucer",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_awesome_saucer",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "awesome_zero",
+      "title": "Awesome Oscillator Centerline",
+      "engine": "custom_indicator",
+      "source": "https://www.tradingview.com/support/solutions/43000501826-awesome-oscillator-ao/",
+      "settingsNote": "5/34 median-price oscillator crosses zero up/down.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_awesome_zero",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_awesome_zero",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "vortex_trend",
+      "title": "Vortex Trend",
+      "engine": "custom_indicator",
+      "source": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/vortex-indicator",
+      "settingsNote": "14-period +VI/-VI crossover and reverse crossover.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_vortex_trend",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_vortex_trend",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "tsi_centerline",
+      "title": "True Strength Index Centerline",
+      "engine": "custom_indicator",
+      "source": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/true-strength-index",
+      "settingsNote": "25 then 13 EMA smoothing of change and absolute change. Cross zero up/down.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_tsi_centerline",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_tsi_centerline",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "trix_signal",
+      "title": "TRIX Signal",
+      "engine": "custom_indicator",
+      "source": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/trix",
+      "settingsNote": "15-period triple EMA percent change crosses 9-period EMA of TRIX.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_trix_signal",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_trix_signal",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ppo_signal",
+      "title": "PPO Signal",
+      "engine": "custom_indicator",
+      "source": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/percentage-price-oscillator-ppo",
+      "settingsNote": "12/26 percent EMA spread crosses its 9-period EMA.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_ppo_signal",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_ppo_signal",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "sma200_trend",
+      "title": "200-Day SMA Trend",
+      "engine": "custom_indicator",
+      "source": "https://chartschool.stockcharts.com/table-of-contents/trading-strategies-and-models/trading-strategies/rsi-2",
+      "settingsNote": "Price crosses its 200-day simple moving average. Tests the documented trend filter on its own.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_sma200_trend",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_sma200_trend",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "bollinger_breakout",
+      "title": "Bollinger Breakout",
+      "engine": "custom_indicator",
+      "source": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-overlays/bollinger-bands",
+      "settingsNote": "Close crosses above the 20/2 upper band. Exit on crossing below the lower band.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_bollinger_breakout",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_bollinger_breakout",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "chande_reversion",
+      "title": "Chande Momentum Reversion",
+      "engine": "custom_indicator",
+      "source": "https://www.fidelity.com/webcontent/ap010098-etf-content/18.07.0/help/research/learn_er_glossary_1.shtml",
+      "settingsNote": "20-period CMO crosses up through -50. Exit on down-cross of +50.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_chande_reversion",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_chande_reversion",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "chaikin_oscillator",
+      "title": "Chaikin Oscillator",
+      "engine": "custom_indicator",
+      "source": "https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/chaikin-oscillator",
+      "settingsNote": "3/10 EMA difference of the accumulation/distribution line crosses zero.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_chaikin_oscillator",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_chaikin_oscillator",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "percent_b_money_flow",
+      "title": "Percent B Money Flow",
+      "engine": "custom_indicator",
+      "source": "https://chartschool.stockcharts.com/table-of-contents/trading-strategies-and-models/trading-strategies/percent-b-money-flow",
+      "settingsNote": "20/2 Percent B above 0.80 and MFI(10) above 80. Close when Percent B below 0.20 and MFI below 20.",
+      "rules": {
+        "entry": {
+          "rules": [
+            {
+              "indicator": "study_percent_b_money_flow",
+              "comparison": "above",
+              "level": 0.0
+            }
+          ]
+        },
+        "exit": {
+          "rules": [
+            {
+              "indicator": "study_percent_b_money_flow",
+              "comparison": "below",
+              "level": 0.0
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "alreadyCovered": [
+    {
+      "request": "On-Balance Volume",
+      "existing": "volume_trend"
+    }
+  ],
+  "separate": [
+    {
+      "request": "Dual Thrust",
+      "reason": "Referenced execution requires intraday opening prices and subsequent crossings.",
+      "source": "https://github.com/je-suis-tm/quant-trading/blob/master/Dual%20Thrust%20backtest.py"
+    },
+    {
+      "request": "Pairs, options, London Breakout, portfolio strategies",
+      "reason": "Additional assets or intraday execution are required."
+    }
+  ],
+  "interpretation": "Single-asset long/cash implementations. Signals use completed daily bars and the existing next-session execution."
+}

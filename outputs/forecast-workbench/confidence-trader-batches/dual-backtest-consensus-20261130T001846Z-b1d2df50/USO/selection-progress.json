@@ -1,9 +1,0 @@
-{
-  "status": "awaiting_completed_november_replays",
-  "symbol": "USO",
-  "checkedAt": "2026-11-30T03:12:49.596713+00:00",
-  "needed": [
-    "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-batches\\seasonal-oct-trained-20261130T000959Z-be4eab56\\november-2026-USO-1d-long\\result.json",
-    "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-batches\\seasonal-oct-trained-20261130T000959Z-be4eab56\\november-december-2025-USO-1d-long\\result.json"
-  ]
-}

@@ -3,15 +3,14 @@
  * Relationship: This file keeps the 3D renderer mounted and binds its camera and shared graph presentation to the Inspector.
  */
 
-import { useEffect, useRef, useState, type RefObject } from 'react';
-import { GraphNavigationControls } from '../graph/GraphCanvasChrome';
-import { createKnowledgeGraphWebGL } from './knowledgeGraphWebGL';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createKnowledgeGraphWebGL, type GalaxyPerspective } from './knowledgeGraphWebGL';
 import type { GraphDepthScene } from './knowledgeGraphSpatialLayout';
 import type { KnowledgePresentation } from './knowledgeRange';
 import type { GraphActivityPositions } from './MagneticGraphActivity';
 
 export default function KnowledgeGraphDepthView({ scene, active, coordinating = false, selectedId, selectedEdgeId, labels,
-  font, labelDensity, presentation, activityPositions, onNode, onEdge, onClear }: {
+  font, labelDensity, presentation, activityPositions, range, onNode, onEdge, onClear }: {
   scene: GraphDepthScene;
   active: boolean;
   coordinating?: boolean;
@@ -22,8 +21,9 @@ export default function KnowledgeGraphDepthView({ scene, active, coordinating = 
   labelDensity?: number;
   presentation: KnowledgePresentation;
   activityPositions?: RefObject<GraphActivityPositions | null>;
+  range?: ReactNode;
   onNode: (id: string) => void;
-  onEdge: (id: string) => void;
+  onEdge: (id: string, choices?: string[]) => void;
   onClear: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -32,6 +32,7 @@ export default function KnowledgeGraphDepthView({ scene, active, coordinating = 
   const callbacks = useRef({ onNode, onEdge, onClear });
   callbacks.current = { onNode, onEdge, onClear };
   const [error, setError] = useState<string | null>(null);
+  const [perspective, setPerspective] = useState<GalaxyPerspective | null>('top');
 
   useEffect(() => {
     const surface = canvas.current, overlay = labelCanvas.current;
@@ -39,7 +40,8 @@ export default function KnowledgeGraphDepthView({ scene, active, coordinating = 
     let renderer: ReturnType<typeof createKnowledgeGraphWebGL>;
     try {
       renderer = createKnowledgeGraphWebGL(surface, overlay, {
-        node: id => callbacks.current.onNode(id), edge: id => callbacks.current.onEdge(id), clear: () => callbacks.current.onClear(),
+        node: id => callbacks.current.onNode(id), edge: (id, choices) => callbacks.current.onEdge(id, choices), clear: () => callbacks.current.onClear(),
+        camera: setPerspective,
       });
     } catch {
       setError('3D needs WebGL in this browser. Use 2D to continue.');
@@ -65,10 +67,23 @@ export default function KnowledgeGraphDepthView({ scene, active, coordinating = 
   }, [selectedId, selectedEdgeId, labels, font, labelDensity]);
 
   return <div className="knowledge-depth-view" style={{ visibility: active ? 'visible' : 'hidden' }} aria-hidden={!active || undefined}>
-    <canvas ref={canvas} aria-label="3D project graph" tabIndex={active ? 0 : -1} />
+    <canvas ref={canvas} aria-label="3D project graph" tabIndex={active ? 0 : -1}
+      aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Plus Minus Home" />
     <canvas ref={labelCanvas} className="knowledge-depth-labels" aria-hidden="true" />
-    {error ? <p className="knowledge-authority-empty" role="alert">{error}</p> :
-      <GraphNavigationControls onZoomIn={() => view.current?.zoom(1 / 1.18)}
-        onZoomOut={() => view.current?.zoom(1.18)} onFit={() => view.current?.fit()} />}
+    <div className="knowledge-viewport-tools">
+      {range}
+      {!error ? <div className="knowledge-navigation-compass" role="group" aria-label="Graph navigation controls">
+        <button type="button" data-position="north" aria-label="Zoom in" onClick={() => view.current?.zoom(1 / 1.18)}>+</button>
+        <button type="button" data-position="west" aria-label="Top"
+          aria-pressed={perspective === 'top'} onClick={() => view.current?.orient('top')}>T</button>
+        <button type="button" data-position="center" aria-label="Fit view" onClick={() => view.current?.fit()}>
+          <span className="knowledge-compass-fit" aria-hidden="true" />
+        </button>
+        <button type="button" data-position="east" aria-label="Front"
+          aria-pressed={perspective === 'side'} onClick={() => view.current?.orient('side')}>F</button>
+        <button type="button" data-position="south" aria-label="Zoom out" onClick={() => view.current?.zoom(1.18)}>−</button>
+      </div> : null}
+    </div>
+    {error ? <p className="knowledge-authority-empty" role="alert">{error}</p> : null}
   </div>;
 }

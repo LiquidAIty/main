@@ -14,34 +14,46 @@ type Evidence = {equity:Equity;fills:Fill[];countHistory:CountStep[];realized?:n
   entryImpact?:number|null;lossAvoided?:number|null;missedGain?:number|null;pyramidRealized?:number|null;pyramidOpen?:number|null;
   exitBenefit?:number|null;drawdownImprovement?:number|null;improvedExits?:number;worsenedExits?:number;
   unmatchedExits?:number;reentryCount?:number;reentryFees?:number|null};
-type Run = {id:string;title:string;status:string;createdAt?:string;start?:string;end?:string;endExclusive?:string};
-type Row = {id:string;instrument:string;bot:string;mode:string;status:string;reason?:string;
-  pnl?:number|null;returnRate?:number|null;drawdown?:number|null;costs?:number|null;exposure?:number|null;details?:Evidence};
+type Run = {id:string;title:string;status:string;createdAt?:string;start?:string;end?:string;endExclusive?:string;
+  sessions?:string[];rangeStart?:string;rangeEnd?:string};
+type Row = {id:string;instrument:string;bot:string;mode:string;modeKey?:string;status:string;reason?:string;
+  pnl?:number|null;returnRate?:number|null;drawdown?:number|null;costs?:number|null;exposure?:number|null;details?:Evidence;
+  zeroTrades?:boolean;trades?:number|null;fillCount?:number;averageHolding?:number|null;capitalEfficiency?:number|null};
 type BacktestsResponse = {runs:Run[];selected:(Run & {rows:Row[]})|null};
+export type SavedReplaySelection = { resultId:string; symbol:string; sessions:string[]; date:string };
 
 const usd = new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'});
 const pct = new Intl.NumberFormat(undefined,{style:'percent',maximumFractionDigits:2});
 const count = new Intl.NumberFormat(undefined,{maximumFractionDigits:3});
 const show = (value:number|null|undefined, format: Intl.NumberFormat) => value==null?'—':format.format(value);
 const botName = (name:string) => name==='channel_20_10'?'Turtle':name.replaceAll('_',' ');
-const statusName:Record<string,string>={completed:'Completed',running:'Running',pending:'Pending',failed:'Failed',partial:'Partial'};
+const statusName:Record<string,string>={completed:'Completed',running:'Running',pending:'Pending',failed:'Failed',partial:'Partial',
+  incomplete:'Incomplete',unavailable:'Unavailable'};
 
-export function QuantBacktests({projectId,deckId,cardId,renderEquity}: {
+export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCandles}: {
   projectId:string;deckId:string;cardId:string;renderEquity:(points:Equity)=>ReactNode;
+  onReviewCandles?:(selection:SavedReplaySelection)=>void;
 }) {
   const [runId,setRunId]=useState('');
   const [instrument,setInstrument]=useState('');
   const [bot,setBot]=useState('');
   const [rowId,setRowId]=useState('');
+  const [chartRows,setChartRows]=useState<string[]>([]);
+  const [start,setStart]=useState('');
+  const [end,setEnd]=useState('');
   const [refresh,setRefresh]=useState(0);
   const [data,setData]=useState<BacktestsResponse>();
   const [error,setError]=useState('');
   const [loading,setLoading]=useState(true);
+  const requestedResults=[...new Set([...chartRows,rowId].filter(Boolean))].join(',');
 
   useEffect(()=>{
     const controller=new AbortController();
     const params=new URLSearchParams({projectId,deckId,cardId});
     if(runId)params.set('runId',runId);
+    if(start)params.set('start',start);
+    if(end)params.set('end',end);
+    if(requestedResults)params.set('results',requestedResults);
     setLoading(true);
     setError('');
     (async()=>{
@@ -57,7 +69,7 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity}: {
       }
     })();
     return ()=>controller.abort();
-  },[projectId,deckId,cardId,runId,refresh]);
+  },[projectId,deckId,cardId,runId,refresh,start,end,requestedResults]);
 
   const run=data?.selected;
   const rows=run?.rows??[];
@@ -65,27 +77,52 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity}: {
   const availableBots=[...new Set(rows.map(row=>row.bot))];
   const displayed=rows.filter(row=>(!instrument||row.instrument===instrument)&&(!bot||row.bot===bot));
   const selected=displayed.find(row=>row.id===rowId);
+  const sessions=run?.sessions;
+  const charted=displayed.filter(row=>chartRows.includes(row.id)&&row.details?.equity.length);
+  const matching=(row:Row,key:string)=>rows.find(item=>item.instrument===row.instrument&&item.bot===row.bot&&item.modeKey===key);
+  const delta=(row:Row,key:string)=>{
+    const reference=matching(row,key)?.pnl;
+    return reference==null||row.pnl==null?null:row.pnl-reference;
+  };
+  const exitDelta=selected?.modeKey==='raw_adds_exits'?delta(selected,'raw_adds'):
+    selected?.modeKey==='volatility_adds_exits'?delta(selected,'volatility_adds'):null;
+  const volatilityDelta=selected?.modeKey==='volatility_adds'?delta(selected,'raw_adds'):
+    selected?.modeKey==='volatility_adds_exits'?delta(selected,'raw_adds_exits'):null;
   const details=selected?.details;
   const showExitFills=details?.fills.some(fill=>!!fill.countExit);
   const completed=rows.filter(row=>row.status==='completed').length;
-  const comparisons=run?.id==='active-study' ? rows.filter(row=>!row.id.endsWith('/base')) : null;
+  const comparisons=run?.id==='active-study'||sessions ? rows.filter(row=>!row.id.endsWith('/base')) : null;
   const completedComparisons=comparisons?.filter(row=>row.status==='completed').length ?? 0;
   const completedBaselines=completed-completedComparisons;
 
   return <section className="quant-backtests" aria-label="Quant Backtests">
     <div className="forecast-topbar quant-backtests-toolbar">
       {!!data?.runs.length&&<label>Saved backtest <select value={runId||run?.id||''}
-        onChange={e=>{setRunId(e.target.value);setInstrument('');setBot('');setRowId('');}}>
+        onChange={e=>{setRunId(e.target.value);setInstrument('');setBot('');setRowId('');setChartRows([]);setStart('');setEnd('');}}>
         {data.runs.map(item=><option value={item.id} key={item.id}>{item.title}{item.createdAt?' · '+item.createdAt.slice(0,10):''}</option>)}
       </select></label>}
-      {availableMarkets.length>1&&<label>Instrument <select value={instrument} onChange={e=>{setInstrument(e.target.value);setRowId('');}}>
+      {availableMarkets.length>1&&<label>Instrument <select value={instrument} onChange={e=>{setInstrument(e.target.value);setRowId('');setChartRows([]);}}>
         <option value="">All instruments</option>{availableMarkets.map(item=><option key={item}>{item}</option>)}
       </select></label>}
-      {availableBots.length>1&&<label>Strategy <select value={bot} onChange={e=>{setBot(e.target.value);setRowId('');}}>
+      {availableBots.length>1&&<label>Strategy <select value={bot} onChange={e=>{setBot(e.target.value);setRowId('');setChartRows([]);}}>
         <option value="">All strategies</option>{availableBots.map(item=><option key={item} value={item}>{botName(item)}</option>)}
       </select></label>}
       <button type="button" onClick={()=>setRefresh(n=>n+1)} disabled={loading}>Refresh</button>
     </div>
+    {!!sessions?.length&&<div className="forecast-topbar quant-backtests-toolbar" aria-label="Performance date range">
+      <button type="button" aria-pressed={!start&&!end} onClick={()=>{setStart('');setEnd('');}}>Full year</button>
+      <button type="button" aria-pressed={start===sessions.at(-30)&&!end} onClick={()=>{setStart(sessions.at(-30)??sessions[0]);setEnd('');}}>Last 30 sessions</button>
+      <label>Month <select value={start&&end&&start.slice(0,7)===end.slice(0,7)?start.slice(0,7):''} onChange={e=>{
+        const month=sessions.filter(day=>day.startsWith(e.target.value));
+        setStart(e.target.value?(month[0]??''):'');setEnd(e.target.value?(month.at(-1)??''):'');
+      }}><option value="">Select month</option>{[...new Set(sessions.map(day=>day.slice(0,7)))].map(month=><option key={month}>{month}</option>)}</select></label>
+      <label>From <select value={start||sessions[0]} onChange={e=>setStart(e.target.value)}>
+        {sessions.filter(day=>!end||day<=end).map(day=><option key={day}>{day}</option>)}
+      </select></label>
+      <label>Through <select value={end||sessions.at(-1)} onChange={e=>setEnd(e.target.value)}>
+        {sessions.filter(day=>!start||day>=start).map(day=><option key={day}>{day}</option>)}
+      </select></label>
+    </div>}
     {error&&<p className="forecast-error" role="alert">{error}</p>}
     {loading&&!run&&<p role="status">Reading saved backtests…</p>}
     {!loading&&!error&&!run&&<p>No backtests have been saved by this Quant Card.</p>}
@@ -93,30 +130,54 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity}: {
       <p className="quant-backtests-status" role="status">{comparisons
         ? `${completedComparisons} of ${comparisons.length} Count comparisons saved · ${completedBaselines} baseline${completedBaselines===1?'':'s'} saved`
         : `${statusName[run.status]??run.status} · ${completed} of ${rows.length} simulations saved`}
-        {run.start&&run.end&&` · ${run.start} to ${run.end}`}
+        {run.start&&run.end&&` · ${run.rangeStart??run.start} to ${run.rangeEnd??run.end}`}
         {run.start&&run.endExclusive&&` · ${run.start} to ${run.endExclusive} (end exclusive)`}</p>
       <div className="options-table-wrap"><table className="options-table">
-        <thead><tr>{['Instrument','Strategy','Mode','Status','P&L','Return','Drawdown','Costs','Exposure'].map(label=>
+        <thead><tr>{['Instrument','Strategy','Mode','Status','Total P&L',...(sessions?['Original P&L','Count difference']:[]),
+          'Return','Drawdown','Costs','Exposure',...(sessions?['Equity curve']:[])].map(label=>
           <th scope="col" key={label}>{label}</th>)}</tr></thead>
         <tbody>{displayed.map(row=><tr key={row.id} data-selected={row.id===rowId}>
           <th scope="row">{row.instrument}</th><td>{botName(row.bot)}</td>
-          <td>{row.details?<button type="button" onClick={()=>setRowId(row.id)} aria-pressed={row.id===rowId}>{row.mode}</button>:row.mode}</td>
-          <td title={row.reason}>{statusName[row.status]??row.status}</td>
-          <td>{show(row.pnl,usd)}</td><td>{show(row.returnRate,pct)}</td><td>{show(row.drawdown,pct)}</td>
+          <td>{row.details||sessions?<button type="button" onClick={()=>setRowId(row.id)} aria-pressed={row.id===rowId}>{row.mode}</button>:row.mode}</td>
+          <td title={row.reason}>{row.zeroTrades?'Completed · zero trades':statusName[row.status]??row.status}</td>
+          <td><strong>{show(row.pnl,usd)}</strong></td>
+          {sessions&&<><td>{show(matching(row,'base')?.pnl,usd)}</td><td>{row.modeKey==='base'?'—':show(delta(row,'base'),usd)}</td></>}
+          <td>{show(row.returnRate,pct)}</td><td>{show(row.drawdown,pct)}</td>
           <td>{show(row.costs,usd)}</td><td>{show(row.exposure,usd)}</td>
+          {sessions&&<td><input type="checkbox" aria-label={`Compare equity for ${row.instrument} ${botName(row.bot)} ${row.mode}`}
+            checked={chartRows.includes(row.id)} disabled={row.status!=='completed'||(!chartRows.includes(row.id)&&chartRows.length>=5)}
+            onChange={event=>setChartRows(previous=>event.target.checked?[...previous,row.id]:previous.filter(id=>id!==row.id))}/></td>}
         </tr>)}</tbody>
       </table></div>
     </>}
+    {selected&&sessions&&onReviewCandles&&<div className="forecast-topbar quant-backtests-toolbar">
+      <button type="button" onClick={()=>onReviewCandles({resultId:selected.id,symbol:selected.instrument,sessions,
+        date:run?.rangeEnd??sessions.at(-1)??''})}>Review saved candles · {selected.instrument} · {botName(selected.bot)} · {selected.mode}</button>
+    </div>}
+    {!!charted.length&&<section className="quant-backtest-evidence" aria-label="Compared equity curves">
+      <h3>Simulated equity curves</h3>
+      {charted.map(row=><section key={row.id} aria-label={`${row.instrument} ${botName(row.bot)} ${row.mode}`}>
+        <h4>{row.instrument} · {botName(row.bot)} · {row.mode} · {show(row.pnl,usd)}</h4>
+        {renderEquity(row.details!.equity)}
+      </section>)}
+    </section>}
     {selected&&details&&<section className="quant-backtest-evidence" aria-label="Selected result evidence">
       <h3>{selected.instrument} · {botName(selected.bot)} · {selected.mode}</h3>
-      {!!details.equity.length&&renderEquity(details.equity)}
+      {!!details.equity.length&&!chartRows.includes(selected.id)&&renderEquity(details.equity)}
       <dl className="quant-backtest-metrics">
         {([
+          ['Total P&L',selected.pnl],['Original bot P&L',matching(selected,'base')?.pnl],
+          ['Count difference',selected.modeKey==='base'?null:delta(selected,'base')],
+          ['Adaptive exit difference',exitDelta],['Volatility sizing difference',volatilityDelta],
           ['Realized P&L',details.realized],['Open P&L',details.open],['Entry sizing impact',details.entryImpact],
           ['Losses avoided',details.lossAvoided],['Gains missed on exits',details.missedGain],
           ['Net exit benefit',details.exitBenefit],['Re-entry fees',details.reentryFees],
           ['Realized pyramid P&L',details.pyramidRealized],['Open pyramid P&L',details.pyramidOpen],
         ] as const).filter(([,value])=>value!=null).map(([label,value])=><div key={label}><dt>{label}</dt><dd>{show(value,usd)}</dd></div>)}
+        {selected.capitalEfficiency!=null&&<div><dt>Return on gross capital committed</dt><dd>{show(selected.capitalEfficiency,pct)}</dd></div>}
+        {selected.trades!=null&&<div><dt>Trades</dt><dd>{selected.trades}</dd></div>}
+        {selected.averageHolding!=null&&<div><dt>Average holding period</dt><dd>{show(selected.averageHolding,count)} sessions</dd></div>}
+        {selected.fillCount!=null&&<div><dt>Fills in range</dt><dd>{selected.fillCount}</dd></div>}
         {details.drawdownImprovement!=null&&<div><dt>Drawdown improvement</dt><dd>{show(details.drawdownImprovement,pct)}</dd></div>}
         {details.improvedExits!=null&&<div><dt>Matched Count exits</dt><dd>{details.improvedExits} improved · {details.worsenedExits} worsened</dd></div>}
         {!!details.unmatchedExits&&<div><dt>Unmatched Count exits</dt><dd>{details.unmatchedExits}</dd></div>}

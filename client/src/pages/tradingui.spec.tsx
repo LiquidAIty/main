@@ -113,6 +113,40 @@ describe('Trading agent UI', () => {
     expect(screen.getByRole('button',{name:'Save setup'})).toBeTruthy();
     expect(screen.queryByRole('button',{name:'Initialize Count fit'})).toBeNull();
   });
+  it('compares saved annual results and opens the matching candle without running forecasts', async () => {
+    const quant:AgentCardInstance={...trader,id:'quant-one',title:'Quant',
+      runtime:{kind:'hermes',mode:'delegate',profile:'quant-analyst'},runtimeOptions:{tools:['trading.backtest','backtest_market_bars']}};
+    const sessions=['2025-12-01','2025-12-02'];
+    const run={id:'annual-study',title:'Annual study',status:'partial',start:sessions[0],end:sessions[1],sessions};
+    const common={instrument:'SPY',bot:'supertrend_long'};
+    const rows=[{...common,id:'SPY/supertrend_long/base',mode:'Original bot',modeKey:'base',status:'completed',pnl:25},
+      {...common,id:'SPY/supertrend_long/raw_adds',mode:'Raw Count pyramiding',modeKey:'raw_adds',status:'completed',pnl:40},
+      {...common,id:'SPY/supertrend_long/raw_adds_exits',mode:'Adaptive exits',modeKey:'raw_adds_exits',status:'pending'}];
+    const origin={timestamp:'2025-12-01T05:00:00Z',open:100,high:103,low:99,close:102,volume:123};
+    const fetch=vi.fn(async (url:string|URL|Request)=>{
+      if(!String(url).includes('/forecast/backtests?'))return readResponse(url);
+      const params=new URL(String(url),'http://test.local').searchParams;
+      if(params.has('replayDate'))return new Response(JSON.stringify({replay:{...common,symbol:'SPY',timeframe:'1Day',
+        cutoff:'2025-12-01T21:00:00Z',date:params.get('replayDate'),resultId:params.get('results'),title:'Raw Count pyramiding',
+        origin,actual:[],overlays:[],history:[origin],context:{profile:{status:'unavailable'}},coverage:[],volatilityModels:{}}}));
+      return new Response(JSON.stringify({runs:[run],selected:{...run,rows:rows.map(row=>params.get('results')?.includes(row.id)
+        ? {...row,details:{equity:[],fills:[],countHistory:[]}}:row)}}));
+    });
+    vi.stubGlobal('fetch',fetch);
+    render(<TradingUI workspace="quant" symbol="SPY" projectId="project-one" card={quant} forecastCard={quant}/>);
+    fireEvent.click(screen.getByRole('tab',{name:'Backtests'}));
+    await screen.findByRole('columnheader',{name:'Count difference'});
+    expect(screen.getByText('$15.00')).toBeTruthy();
+    expect(screen.getByText('Pending')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button',{name:'Raw Count pyramiding'}));
+    fireEvent.click(screen.getByRole('button',{name:/Review saved candles/}));
+    await screen.findByText(/Forecast cutoff 2025-12-01/);
+    expect((screen.getByRole('button',{name:'Run'}) as HTMLButtonElement).disabled).toBe(true);
+    expect(fetch.mock.calls.some(([url])=>String(url).includes('replayDate=2025-12-02'))).toBe(true);
+    fireEvent.click(screen.getByRole('button',{name:'Previous session'}));
+    await waitFor(()=>expect(fetch.mock.calls.some(([url])=>String(url).includes('replayDate=2025-12-01'))).toBe(true));
+    expect(fetch.mock.calls.some(([url])=>String(url).includes('/workbench-runs'))).toBe(false);
+  });
   it('opens the shared options view on demand and keeps missing quotes visible', async () => {
     const fetch = vi.fn(async (url: string | URL | Request) => String(url).includes('/options/chain?')
       ? new Response(JSON.stringify({ status: 'available', expiry: '2026-12-18', expirations: ['2026-12-18'],

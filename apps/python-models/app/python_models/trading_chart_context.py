@@ -173,7 +173,7 @@ def profile_price_evidence(profile: dict[str, Any]) -> dict[str, Any]:
 
 def read_chart_context(history: list[dict[str, Any]], symbol: str, timeframe: str, feed: str,
                        higher_history: Any, *, current_window: int = 1, higher_window: int = 1,
-                       profile_window: int | None = None) -> dict[str, Any]:
+                       profile_window: int | None = None, read_profile: bool = True) -> dict[str, Any]:
     from app.python_models.trading_forecast import _timestamp, TradingForecastError
     for value in (current_window, higher_window, profile_window):
         if value is not None and (type(value) is not int or not 1 <= value <= 400):
@@ -207,9 +207,12 @@ def read_chart_context(history: list[dict[str, Any]], symbol: str, timeframe: st
             higher_levels["reason"] = result["diagnostics"]
     except ValueError as error:
         higher_levels = {"status": "unavailable", "timeframe": higher, "reason": str(error)}
-    profile = (read_volume_profile(observed[-requested_profile:], symbol, timeframe, feed)
-               if requested_profile and len(observed) >= requested_profile else {"status": "unavailable",
-               "reason": f"Requires {requested_profile} completed profile reference bars; {len(observed)} available. No substitute window."})
+    if not read_profile:
+        profile = {"status": "unavailable", "reason": "Lower-timeframe volume was not saved with this backtest."}
+    elif requested_profile and len(observed) >= requested_profile:
+        profile = read_volume_profile(observed[-requested_profile:], symbol, timeframe, feed)
+    else:
+        profile = {"status": "unavailable", "reason": f"Requires {requested_profile} completed profile reference bars; {len(observed)} available. No substitute window."}
     profile["referenceBars"] = requested_profile
     return {"current": current, "higher": higher_levels, "profile": profile, "priceEvidence": profile_price_evidence(profile),
             "referenceClose": history[-1]["close"] if history else None}

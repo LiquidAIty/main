@@ -124,11 +124,16 @@ class WorkbenchRunRequest(BaseModel):
 
 
 @router.get('/trading/forecast/backtests')
-def workbench_backtests(projectId: str, deckId: str, cardId: str, runId: str | None = None):
+def workbench_backtests(projectId: str, deckId: str, cardId: str, runId: str | None = None,
+                        start: str | None = None, end: str | None = None, results: str = '', replayDate: str | None = None):
     from app.python_models.quant_backtests import quant_backtests
 
     try:
-        return quant_backtests(projectId, deckId, cardId, runId)
+        result_ids = results.split(',') if results else ()
+        if len(result_ids) > 6 or (replayDate and len(result_ids) != 1):
+            raise TradingBoundaryError('Select one replay result or up to five charts and one detailed result.')
+        return quant_backtests(projectId, deckId, cardId, runId, start=start, end=end,
+                               result_ids=result_ids, replay_date=replayDate)
     except (TradingBoundaryError, ApplicationToolError) as error:
         raise HTTPException(status_code=400,detail=str(error)) from error
     except (KeyError, OSError, ValueError):
