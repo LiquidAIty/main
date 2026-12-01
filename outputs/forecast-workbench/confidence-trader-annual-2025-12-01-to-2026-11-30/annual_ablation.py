@@ -72,7 +72,7 @@ def plans():
 
 def match_magnitude(value, full):
     if value is None or full is None:
-        return value if full is None and value is None else None
+        return None
     return math.copysign(abs(full),value) if value else 0.
 
 
@@ -81,7 +81,8 @@ def readings(counts, variances, variant, scope):
     selected_vol=[m for m in scope['volatilityModels'] if m not in excluded]
     output={}
     risk={}
-    diagnostic=dict(signChanges=0,compared=0,absoluteReference=0.,absoluteAblated=0.)
+    diagnostic=dict(signChanges=0,compared=0,absoluteReference=0.,absoluteAblated=0.,
+                    directionalUnchanged=True,volatilityUnchanged=True)
     for at, group in counts.items():
         eligible=[v for v in group['votes'] if v['component'] not in excluded]
         later=[] if 'kronos-mini.ohlc' in excluded else group['kronosFutureVotes']
@@ -90,6 +91,7 @@ def readings(counts, variances, variant, scope):
         full=group['directionalCount']
         if variant['matched'] and excluded.intersection(scope['models']):
             value=match_magnitude(value,full)
+        diagnostic['directionalUnchanged'] &= value == full
         if value is not None and full is not None:
             diagnostic['compared']+=1
             diagnostic['signChanges']+=((value>0)-(value<0))!=((full>0)-(full<0))
@@ -104,6 +106,7 @@ def readings(counts, variances, variant, scope):
         normalized=raw/weight if weight else None
         if variant['matched'] and excluded.intersection(scope['volatilityModels']):
             normalized=match_magnitude(normalized,variances[at]['volatilityCount'])
+        diagnostic['volatilityUnchanged'] &= normalized == variances[at]['volatilityCount']
         risk[at]=dict(normalized=normalized,additive=raw)
     return output,risk,diagnostic
 
@@ -127,12 +130,11 @@ def evaluate(variant, bot, selected_modes=None):
     record=load(path) if path.exists() else dict(variant=variant,bot=bot,ticker=market_name,arms={},
                                                training=None,diagnostics=diagnostic,elapsedSeconds=0.)
     old=ticker_baselines[bot+'/long']['base']
-    is_vol=not set(variant['removed']).intersection(SCOPE['models'])
     for mode,definition in modes.items():
         if mode in record['arms']:
             continue
-        if is_vol and definition[2] is False and definition[1]!='volatility':
-            record['arms'][mode]=dict(reference=f'{market_name}/{bot}/long/{mode}',reason='Selected policy does not consume volatility.')
+        if diagnostic['directionalUnchanged'] and (diagnostic['volatilityUnchanged'] or not definition[2]):
+            record['arms'][mode]=dict(reference=f'{market_name}/{bot}/long/{mode}',reason='All consumed signed Count readings equal the full ensemble at every cutoff.')
             save(path,record)
             continue
         started=perf_counter()
@@ -158,12 +160,17 @@ def main(*, pilot=False, workers=4):
         save(path,manifest)
     if pilot:
         prepare('SPY',*market_data('SPY'))
-        print(evaluate(manifest['variants'][0],'buy_and_hold',{'raw_adds':MODES['raw_adds']}),flush=True)
+        for variant in manifest['variants'][:2]:
+            print(evaluate(variant,'buy_and_hold',{'raw_adds':MODES['raw_adds']}),flush=True)
         return
     total=0
     for ticker in SCOPE['symbols']:
-        with ProcessPoolExecutor(max_workers=workers,initializer=prepare,initargs=(ticker,*market_data(ticker))) as pool:
+        counts,risks=market_data(ticker)
+        with ProcessPoolExecutor(max_workers=workers,initializer=prepare,initargs=(ticker,counts,risks)) as pool:
             for variant in manifest['variants']:
+                projected,vol,diag=readings(counts,risks,variant,SCOPE)
+                save(OUTPUT/variant['id']/f'{ticker}-counts.json.gz',dict(ticker=ticker,variant=variant,diagnostics=diag,
+                    daily={at.isoformat():dict(direction=r['directionalCount'],volatility=vol[at]) for at,r in projected.items()}))
                 futures=[pool.submit(evaluate,variant,bot) for bot in SCOPE['botRoster']]
                 for future in as_completed(futures):
                     receipt=future.result()
@@ -171,6 +178,40 @@ def main(*, pilot=False, workers=4):
                     save(OUTPUT/'progress.json',dict(stage='running',pid=os.getpid(),completedBotEnsembles=total,
                          expectedBotEnsembles=len(manifest['variants'])*len(SCOPE['botRoster'])*len(SCOPE['symbols']),receipt=receipt))
     save(OUTPUT/'progress.json',dict(stage='complete',completedBotEnsembles=total))
+
+
+def select_groups():
+    from optimization_runs import scoped_score
+    manifest=load(ROOT/'ablation-manifest.json'); score_mode='adaptive_volatility_adds_exits'
+    selected={}; table=[]
+    for ticker in SCOPE['symbols']:
+        primary=annual.baseline.read(f'{ticker}-251-session-results.json')['bots']
+        groups=[dict(id='full',removed=[],matched=False)]+[g for g in manifest['variants'] if not g['matched']]
+        by_cut={cut:[] for cut in ('2026-05-29','2026-08-31')}
+        for g in groups:
+            summaries={cut:[] for cut in by_cut}
+            for bot in SCOPE['botRoster']:
+                arm=primary[bot+'/long'][score_mode]
+                if g['removed']:
+                    arm_data=load(OUTPUT/g['id']/f'{ticker}-{bot}.json.gz')['arms'][score_mode]
+                    if 'reference' not in arm_data: arm=arm_data
+                for cut in by_cut: summaries[cut].append(scoped_score(arm,SCOPE['scoredSessions'][0],cut))
+            for cut,rows in summaries.items():
+                deployed=math.fsum(r['grossCommitted'] for r in rows); pnl=math.fsum(r['netPnl'] for r in rows)
+                by_cut[cut].append(dict(id=g['id'],removed=g['removed'],trainingThrough=cut,netPnl=pnl,
+                        returnOnGrossCommitted=pnl/deployed if deployed else None,
+                        medianBotReturn=median(r['accountReturn'] for r in rows),maximumBotDrawdown=max(r['drawdown'] for r in rows),
+                        workloadSeconds=math.fsum(s for m,s in manifest['medianConcurrentWallSeconds'].items() if m not in g['removed'] and s is not None)))
+        selected[ticker]={}
+        for cut,rows in by_cut.items():
+            qualified=[r for r in rows if r['netPnl']>0 and (r['returnOnGrossCommitted'] or 0)>0]
+            chosen=[]
+            for goal,key,take in [('fastest_qualified','workloadSeconds',min),('capital_efficient','returnOnGrossCommitted',max),('economic','netPnl',max)]:
+                if qualified: chosen.append(dict(take(qualified,key=lambda x:(x[key],x['id'])),selection=goal))
+            selected[ticker][cut]=chosen
+            table.extend(dict(r,ticker=ticker) for r in rows)
+    save(OUTPUT/'chronological-selections.json',selected)
+    save(OUTPUT/'training-ensemble-comparisons.json',table)
 
 
 if __name__ == '__main__':

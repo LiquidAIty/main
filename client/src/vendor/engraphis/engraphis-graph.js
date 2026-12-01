@@ -307,7 +307,7 @@
     return String(node && node.community !== undefined && node.community !== null
       ? node.community : 0);
   }
-  function relationshipRiverGuides(nodes, links) {
+  function relationshipRiverGuides(nodes, links, selectedRoutes) {
     const byId = new Map(nodes.map(node => [node.id, node]));
     const groups = new Map();
     const routeByLink = new Map();
@@ -330,6 +330,7 @@
     return new Map([...routeByLink].flatMap(([id, routes]) => {
       const route = routes.find(key => groups.get(key)?.length >= 2);
       if (!route) return [];
+      if (selectedRoutes) selectedRoutes.set(id, route);
       const peers = groups.get(route).slice(0, 10).filter(peer => peer.id !== id);
       return [[id, peers]];
     }));
@@ -2908,6 +2909,8 @@
     api.captureDepthScene = () => {
       const { nodes, links } = fg.graphData();
       const byId = new Map(nodes.map(node => [node.id, node]));
+      const riverRoutes = new Map();
+      const riverGuides = relationshipRiverGuides(nodes, links, riverRoutes);
       const settings = state.settings;
       const width = state.settings.linkw || 1;
       return {
@@ -2917,6 +2920,8 @@
           ...link,
           source: linkEndpoint(link, 'source'), target: linkEndpoint(link, 'target'),
           layout_bend: captureLinkCurvature(link),
+          river_route_id: riverRoutes.get(String(link.id)),
+          river_peer_ids: (riverGuides.get(String(link.id)) || []).map(peer => peer.id),
           visual_width: semanticRelationshipWidth(link, width) ?? 0.82 * width,
           rest_length: semanticRelationshipDistance(link, settings.link, (PRESETS[settings.mode] || PRESETS.compact).link),
           spring_strength: relationshipSpring(link, byId),
@@ -3471,7 +3476,6 @@
 
   window.EngraphisGraph = {
     create, fitEntityLabels, paintKnowledgeMaterial, PRESETS, PALETTES, STYLE_LAYERS, COMMUNITY_PALS, GRAPH_HEAT, THEME_ETYPE, STYLE_PAL,
-    relationshipRiverGuides, relationshipRiverCurvature, codeCategoryForce,
     /* Pure helpers, exported so the offline test suite can assert real behaviour (escaping,
        component labelling, bridge detection, stack safety) without a browser or a bundler.
        Nothing in the dashboard uses these; treat them as the engine's unit-test seam. */

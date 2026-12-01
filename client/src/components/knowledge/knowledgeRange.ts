@@ -78,48 +78,50 @@ function allEntitySignals(node: GraphProjectionNode): number[] {
     .flatMap(record => record.acquiredAt === null ? [] : [record.acquiredAt])];
 }
 
+function latestGraphActivity(node: GraphProjectionNode): number {
+  const latestEvidence = supportRecords(node.properties, node.authority).reduce((latest, record) =>
+    Math.max(latest, record.acquiredAt ?? -Infinity), -Infinity);
+  return Math.max(latestEvidence,
+    graphInstant(node.lastMentionedAt ?? node.properties?.lastMentionedAt ?? node.properties?.last_mentioned_at) ?? -Infinity,
+    graphInstant(node.updatedAt ?? node.properties?.updatedAt ?? node.properties?.updated_at) ?? -Infinity,
+    graphInstant(node.ingestedAt ?? node.properties?.ingestedAt ?? node.properties?.ingested_at) ?? -Infinity,
+    graphInstant(node.createdAt ?? node.properties?.createdAt ?? node.properties?.created_at) ?? -Infinity);
+}
+
 function retainedProminence(node: GraphProjectionNode): number {
   return Math.min(1, Math.max(0, node.nodeImportance?.value ?? 0, node.visual_jev_weight ?? 0));
 }
 
-export const MAX_GALAXY_DEPTH = 192;
-export const KNOWLEDGE_SURFACE_Z = -48;
-const DAY = 86_400_000;
+const MAX_GALAXY_DEPTH = 96;
+const MAX_GALAXY_AGE_DAYS = 365;
 type Buoyancy = ReadonlyMap<string, { z: number; priority: number; protected: boolean }>;
 
 export function galaxyBuoyancy(nodes: readonly GraphProjectionNode[], _contributionSubjects: ReadonlySet<string>, asOf: number): Buoyancy {
-  const latest = new Map(nodes.map(node => [node.id, Math.max(-Infinity, ...allEntitySignals(node).filter(t => t <= asOf))]));
-  const moments = [...new Set(nodes.filter(node => !node.properties?.savedCardId && node.authority !== 'agentgraph')
-    .map(node => latest.get(node.id)!).filter(Number.isFinite))].sort((a, b) => a - b);
-  const first = moments[0], last = moments[moments.length - 1];
-  const span = Math.max(DAY, last - first || 0);
-  // The elapsed-time component preserves calendar distance. The empirical component
-  // separates distinct observations during dense bursts. Equal timestamps share Z.
-  const depthByTime = new Map(moments.map((time, index) => {
-    const calendar = Math.min(1, (asOf - time) / Math.max(span, asOf - first, DAY));
-    const order = moments.length > 1 ? 1 - index / (moments.length - 1) : 0;
-    return [time, 0.72 * order + 0.28 * calendar];
-  }));
+  const day = 86_400_000;
+  const latestById = new Map(nodes.map(node => [node.id, latestGraphActivity(node)]));
   return new Map(nodes.map(node => {
-    const anchored = Boolean(node.properties?.savedCardId) || node.authority === 'agentgraph';
-    const depth = depthByTime.get(latest.get(node.id)!);
-    // Unstamped nodes have no chronological rank. Keep them accessible at full range.
-    return [node.id, { z: anchored ? 0 : KNOWLEDGE_SURFACE_Z - MAX_GALAXY_DEPTH * (depth ?? 1),
-      priority: depth === undefined ? -1 : 1 - depth, protected: anchored }];
+    const protectedSurface = Boolean(node.properties?.savedCardId) || node.authority === 'agentgraph';
+    const activity = latestById.get(node.id) ?? -Infinity;
+    const ageDays = Number.isFinite(activity) ? Math.max(0, (asOf - Math.min(activity, asOf)) / day) : Infinity;
+    const depth = Number.isFinite(ageDays)
+      ? Math.min(1, Math.log1p(ageDays) / Math.log1p(MAX_GALAXY_AGE_DAYS))
+      : 1;
+    return [node.id, {
+      z: protectedSurface || depth === 0 ? 0 : -MAX_GALAXY_DEPTH * depth,
+      priority: 1 - depth,
+      protected: protectedSurface,
+    }];
   }));
 }
 
 export function galaxyDepthOpacity(z: number): number {
-  return 1 - 0.50 * Math.min(1, Math.max(0, (KNOWLEDGE_SURFACE_Z - z) / MAX_GALAXY_DEPTH));
+  return 1 - 0.42 * Math.min(1, Math.max(0, -z / MAX_GALAXY_DEPTH));
 }
 
-export function galaxyDepthPresentation(range: KnowledgePresentation, buoyancy: Buoyancy): KnowledgePresentation {
-  const depth = new Map([...buoyancy].map(([id, target]) => [id, target.z]));
-  const candidates = [...buoyancy].filter(([id, target]) => target.priority >= 0 && !target.protected
-    && (range.nodeOpacity.get(id) ?? 1) > 0).sort(([a, x], [b, y]) => y.priority - x.priority || a.localeCompare(b));
-  const topSurface = new Set(candidates.slice(0, 64).map(([id]) => id));
-  for (const [id, target] of buoyancy) if (target.protected) topSurface.add(id);
-  return { ...range, depth, topSurface };
+export function galaxyDepthPresentation(range: KnowledgePresentation, buoyancy: Buoyancy,
+  revealed: ReadonlySet<string> | null): KnowledgePresentation {
+  const depth = new Map([...buoyancy].map(([id, target]) => [id, revealed?.has(id) ? 0 : target.z]));
+  return { ...range, depth };
 }
 
 export function buildGalaxyKnowledgeRange(projection: GraphProjectionV1 | null, now = Date.now()) {

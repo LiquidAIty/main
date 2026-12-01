@@ -1,13 +1,11 @@
 # Entity: Trading
 # Relationship: Reuses dated annual and compatible seasonal receipts for causal calendar-window fitness and volatility comparisons.
 
-import calendar
 import json
 import math
 from bisect import bisect_left
 from collections import defaultdict
 from datetime import date, timedelta
-from functools import lru_cache
 from statistics import quantiles
 
 import annual_replay as annual
@@ -26,6 +24,11 @@ def period_intervals(target, method):
     recent=(month_start(day,-1),day)
     seasonal=(month_start(day,-12),month_start(day,-11))
     annual_period=(month_start(day,-12),day)
+    if method=='T6':
+        d=date.fromisoformat(target[:10])
+        try: anniversary=d.replace(year=d.year-1)
+        except ValueError: return [recent]
+        return [recent,(anniversary,anniversary+timedelta(days=1))]
     return {'T1':[recent],'T2':[seasonal],'T3':[annual_period],
             'T4':[recent,seasonal],'T5':[recent,seasonal,annual_period]}[method]
 
@@ -36,6 +39,10 @@ def history_groups(rows, method, target, cutoff, coverage=None, window=30):
     if method=='R30':
         return [mature[-window:]]
     intervals=period_intervals(target,method)
+    if method=='T6':
+        if coverage is not None and not coverage(*intervals[0]): return []
+        included=[r for r in mature if any(lo<=date.fromisoformat(r[0][:10])<hi for lo,hi in intervals)]
+        return [included] if included else []
     if coverage is not None and any(not coverage(lo,hi) for lo,hi in intervals):
         return []
     groups=[[] for _ in intervals]
@@ -166,6 +173,7 @@ class MarketEvidence:
         self.fit_cache={}
         self.calendar_cache={}
         self.date_lookup=self.source['targets']
+        self.first_annual_origin=next(at for at,day in self.date_lookup.items() if day==SCOPE['scoredSessions'][0])
 
     def covered(self, model, lo, hi):
         key=(model,lo,hi)
@@ -174,18 +182,24 @@ class MarketEvidence:
             self.calendar_cache[key]=first<last and all(d in self.coverage.get(model,set()) for d in self.days[first:last])
         return self.calendar_cache[key]
 
-    def fit(self, model, lead, at, method, weighting, freeze=None):
-        key=(model,str(lead),at if not freeze else min(at,freeze),self.date_lookup[at][:7],method,weighting)
+    def sample(self,model,lead,at,method,freeze=None,window=30):
+        source=self.source['grades'].get(f'{model}@{lead}',[])
+        if method=='R30' and at>=self.first_annual_origin:
+            source=[r for r in source if r[2]>=self.first_annual_origin]
+        return history_groups(source,method,self.date_lookup[at],min(at,freeze) if freeze else at,
+                              lambda lo,hi:self.covered(model,lo,hi),window=window)
+
+    def fit(self, model, lead, at, method, weighting, freeze=None,window=30,half_life=15):
+        period=self.date_lookup[at] if method=='T6' else self.date_lookup[at][:7]
+        key=(model,str(lead),at if not freeze else min(at,freeze),period,method,weighting,window,half_life)
         if key not in self.fit_cache:
-            source=self.source['grades'].get(f'{model}@{lead}',[])
-            groups=history_groups(source,method,self.date_lookup[at],key[2],lambda lo,hi:self.covered(model,lo,hi))
-            weighted=weighted_groups(groups,15 if weighting=='decay' else None)
+            groups=self.sample(model,lead,at,method,freeze,window)
+            weighted=weighted_groups(groups,half_life if weighting=='decay' else None)
             self.fit_cache[key]=math.fsum(w*r[1] for r,w in weighted) if len(weighted)>=2 else None
         return self.fit_cache[key]
 
-    def scores(self, dfit='R30',vfit='R30',dw='decay',vw='decay',kind='change',excluded=(),kronos='K2',freeze=None):
+    def scores(self, dfit='R30',vfit='R30',dw='decay',vw='decay',kind='change',excluded=(),kronos='K2',freeze=None,window=30,half_life=15):
         removed=set(excluded); result={}
-        start=SCOPE['scoredSessions'][0]
         for at,event in sorted(self.source['events'].items()):
             votes=[]; future=[]
             for model,leads in event['votes'].items():
@@ -193,7 +207,7 @@ class MarketEvidence:
                 for lead_text,vote in leads.items():
                     lead=int(lead_text)
                     if kronos=='K1' and lead>1: continue
-                    fitness=self.fit(model,lead,at,dfit,dw,freeze)
+                    fitness=self.fit(model,lead,at,dfit,dw,freeze,window,half_life)
                     # The locked annual R30 starts cold at December 1. Reuse the annual fitted
                     # values from the published Count when an exact reference comparison is requested.
                     value=vote*(fitness if fitness is not None else 0.)*2**(1-lead)
@@ -205,7 +219,7 @@ class MarketEvidence:
                 if model in removed: continue
                 item=event['risk'].get(model)
                 if not item or item[kind] is None: break
-                fit=self.fit(model,kind,at,vfit,vw,freeze)
+                fit=self.fit(model,kind,at,vfit,vw,freeze,window,half_life)
                 if fit is None: break
                 measured.append((item[kind],fit))
                 if item['forecast']>0 and item['reference']>0: ratios.append((item['reference']/item['forecast'],fit))

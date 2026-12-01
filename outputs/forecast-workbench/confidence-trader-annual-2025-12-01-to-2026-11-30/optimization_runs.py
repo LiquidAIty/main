@@ -7,6 +7,7 @@ import json
 import math
 import os
 import random
+import sqlite3
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -41,6 +42,9 @@ def reference_modes():
     modes={'base':Policy()}
     for group in (annual.MODES,annual.ADDITIVE_MODES,annual.KRONOS_MODES):
         modes.update({name:policy_of(name,v) for name,v in group.items()})
+    for name in ('raw_adds','raw_adds_exits','volatility_adds','volatility_adds_exits','adaptive_adds',
+                 'adaptive_adds_exits','adaptive_volatility_adds','adaptive_volatility_adds_exits','directional_exits_only'):
+        modes['vol_entry__'+name]=replace(modes[name],entry='vol',entry_vol='norm',entry_sign=1)
     return modes
 
 
@@ -79,7 +83,8 @@ def controls():
     add('calibration','frozen rolling 30 reference',common)
     for dimension,weight in (('directional_fit','directional_weight'),('volatility_fit','volatility_weight'),
             ('add_history','add_weight'),('exit_history','exit_weight'),('vol_history','vol_weight')):
-        for method in ('R30','T1','T2','T3','T4','T5'):
+        methods=('R30','T1','T2','T3','T4','T5','T6') if dimension in ('directional_fit','volatility_fit') else ('R30','T1','T2','T3','T4','T5')
+        for method in methods:
             for decay in ('decay','equal'):
                 add('calibration',dimension+' '+method+' '+decay,replace(common,**{dimension:method,weight:decay}))
     return list(unique.values())
@@ -126,7 +131,10 @@ def annotated_base(config, policy, end, freeze):
     # Fill economics depend on the original strategy, entry, and hypothetical add sizing.
     # Neither a previous ensemble nor a different proposed amount may donate its calibrated threshold.
     neutral=replace(policy,authorization='original',exit='original',entry='original' if policy.entry=='authorize' else policy.entry)
-    key=stable_id([configuration_id(config),asdict(neutral),end,freeze])
+    reference_fields={field:getattr(neutral,field) for field in ('entry','entry_vol','entry_sign','target','add_vol','add_sign',
+                      'kronos','directional_fit','volatility_fit','directional_weight','volatility_weight','signal','omit',
+                      'fit_window','half_life','volatility_strength')}
+    key=stable_id([configuration_id(config),reference_fields,end,freeze,getattr(engine,'RESEARCH_CONTEXT',None)])
     path=STORE/'training'/engine.TICKER/(key+'.json.gz')
     if path.exists(): return load(path)
     args=config['bot'],config['engine'],config['settings']
@@ -135,17 +143,30 @@ def annotated_base(config, policy, end, freeze):
     return ref
 
 
-def extended_result(config, policy, first, last, *, freeze=None, stage='research'):
+def publish_record(path,record):
+    from annual_research import index_policy
+    save(path,record)
+    db=sqlite3.connect(ROOT/'annual-research.sqlite',timeout=120)
+    try:
+        with db: index_policy(db,path,record)
+    finally:
+        db.close()
+
+
+def extended_result(config, policy, first, last, *, freeze=None, stage='research',starting_capital=None):
     ticker=engine.TICKER
-    key=stable_id([configuration_id(config),policy.active(),first,last,freeze,ticker])
+    context=getattr(engine,'RESEARCH_CONTEXT',None)
+    parts=[configuration_id(config),policy.active(),first,last,freeze,ticker]
+    if starting_capital is not None: parts.append(starting_capital)
+    key=stable_id(parts+[context] if context else parts)
     path=STORE/'receipts'/ticker/(key+'.json.gz')
     if path.exists(): return load(path)
     started=perf_counter()
-    if policy.active()==Policy().active() and config['bot']+'/long' in engine.BASES and first==FIRST and configuration_id(config)==configuration_id(baseline_config(config['bot'])):
+    if not context and starting_capital is None and policy.active()==Policy().active() and config['bot']+'/long' in engine.BASES and first==FIRST and configuration_id(config)==configuration_id(baseline_config(config['bot'])):
         old=engine.BASES[config['bot']+'/long']['base']
         record=dict(id=key,ticker=ticker,config=config,policy=asdict(policy),first=first,last=last,stage=stage,
             result=scoped_score(old,first,last),source=f'{ticker}-baseline.json#'+config['bot']+'/long/base',seconds=0.)
-        save(path,record)
+        publish_record(path,record)
         return record
     args=config['bot'],config['engine'],config['settings']; allocation=config.get('allocation')
     # Freeze economic outcomes before a held-out fold. The same frozen date applies to all candidates.
@@ -154,23 +175,26 @@ def extended_result(config, policy, first, last, *, freeze=None, stage='research
     training=annotated_base(config,policy,train_end,freeze) if needs_training else dict(exit=[],pyramid=[],entry=[])
     if policy.authorization!='original' and policy.exit in ('adaptive','conditional','joint','add'):
         unexited=replace(policy,exit='original')
-        refkey=stable_id([configuration_id(config),unexited.active(),train_end,freeze])
+        refkey=stable_id([configuration_id(config),unexited.active(),train_end,freeze,context])
         refpath=STORE/'exit-reference'/ticker/(refkey+'.json.gz')
         if refpath.exists(): exits=load(refpath)
         else:
             _,opps=engine.run_account(*args,unexited,FIRST,train_end,training,allocation,freeze)
             exits=opps['exit']; save(refpath,exits)
         training=dict(training,exit=exits)
-    arm,_=engine.run_account(*args,policy,first,last,training,allocation,freeze)
-    stats=scoped_score(arm,first,last)
+    if any(window!='R30' for window in (policy.add_history,policy.exit_history,policy.vol_history)):
+        training=engine.compatible_prior(config,policy,training)
+    arm,_=engine.run_account(*args,policy,first,last,training,allocation,freeze,starting_capital)
+    stats=scoped_score(arm,first,last,starting_capital if starting_capital is not None else SCOPE['startingCapital'])
     stats.update(realizedPnl=arm['realizedNet'],openPnl=arm['unrealizedMark'],pyramidRealized=arm['pyramidRealizedNet'],
                  pyramidOpen=arm['pyramidUnrealizedMark'],profitableAdds=arm['profitableAdds'],losingAdds=arm['unprofitableAdds'],
                  pyramidFills=arm['pyramidFillCount'],countExits=arm['filledCountExitOrders'],holdingSessions=arm['holdingSessions'])
     record=dict(id=key,ticker=ticker,config=config,policy=asdict(policy),first=first,last=last,stage=stage,
-        freeze=freeze,seconds=perf_counter()-started,result=stats,brokerOrdersSubmitted=False,thresholdTraining=training,
+        freeze=freeze,startingCapital=starting_capital if starting_capital is not None else SCOPE['startingCapital'],
+        seconds=perf_counter()-started,result=stats,brokerOrdersSubmitted=False,thresholdTraining=training,researchContext=context,
         decisions=arm['sessionDecisions'],fills=arm['allFills'],orders=arm['orderEvents'],dailyEquity=arm['equitySeries'],
         completedTrades=arm['completedTrades'],openTrade=arm['openTrade'],blocked=arm['orderStatuses'])
-    save(path,record)
+    publish_record(path,record)
     return record
 
 
@@ -182,16 +206,23 @@ def run_policy(spec,bot):
     return result['id']
 
 
-def run_controls(workers=4):
-    specs=controls(); quantity=len(specs)*len(SCOPE['symbols'])*len(SCOPE['botRoster'])
+def run_controls(specs, batch, workers=4, checkpoint=None):
+    quantity=len(specs)*len(SCOPE['symbols'])*len(SCOPE['botRoster'])
     total=0
-    for stage in ('dimensions','interactions','calibration'):
-        for ticker in SCOPE['symbols']:
-            with ProcessPoolExecutor(max_workers=workers,initializer=engine.ticker_setup,initargs=(ticker,)) as pool:
-                for spec in (s for s in specs if s['stage']==stage):
-                    completed={pool.submit(run_policy,spec,bot): bot for bot in SCOPE['botRoster']}
-                    for f in as_completed(completed):
-                        identifier=f.result(); total+=1
-                        save(STORE/'policy-progress.json',dict(phase=stage,ticker=ticker,bot=completed[f],
-                             resultId=identifier,completed=total,expected=quantity,pid=os.getpid()))
-    save(STORE/'policy-progress.json',dict(phase='complete',completed=total,expected=quantity))
+    for ticker in SCOPE['symbols']:
+        with ProcessPoolExecutor(max_workers=workers,initializer=engine.ticker_setup,initargs=(ticker,)) as pool:
+            for spec in specs:
+                completed={pool.submit(run_policy,spec,bot):bot for bot in SCOPE['botRoster']}
+                for f in as_completed(completed):
+                    bot=completed[f]
+                    try:
+                        identifier=f.result()
+                    except Exception as exc:
+                        save(STORE/'policy-progress.json',dict(phase=batch,status='failed',ticker=ticker,bot=bot,
+                             configuration=spec,completed=total,expected=quantity,error=repr(exc),pid=os.getpid()))
+                        raise
+                    total+=1
+                    save(STORE/'policy-progress.json',dict(phase=batch,status='running',ticker=ticker,bot=bot,
+                         resultId=identifier,completed=total,expected=quantity,pid=os.getpid()))
+                if checkpoint: checkpoint()
+    save(STORE/f'{batch}-complete.json',dict(phase=batch,status='complete',completed=total,expected=quantity))

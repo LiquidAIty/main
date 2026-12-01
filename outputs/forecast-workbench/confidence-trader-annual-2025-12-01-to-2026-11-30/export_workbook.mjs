@@ -2,6 +2,7 @@
 // Relationship: Publishes indexed annual research evidence in a filterable Excel workbook.
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import os from 'node:os';
 import {createRequire} from 'node:module';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
@@ -47,9 +48,18 @@ for (const [name, matrix] of Object.entries(snapshot)) {
 }
 wb.recalculate();
 const output = path.join(study,'confidence-trader-research.xlsx');
-const temp = path.join(study, 'confidence-trader-research.tmp.xlsx');
-await (await SpreadsheetFile.exportXlsx(wb)).save(temp);
-await fs.rename(temp,output);
+const working = await fs.mkdtemp(path.join(os.tmpdir(),'annual-research-export-'));
+const temp = path.join(working,'export.xlsx');
+try {
+  await (await SpreadsheetFile.exportXlsx(wb)).save(temp);
+  const pending=path.join(study,'confidence-trader-research.next.xlsx');
+  await fs.copyFile(temp,pending);
+  await fs.rename(pending,output);
+} finally {
+  await fs.rm(temp,{force:true});
+  await fs.rm(temp+'.inspect.ndjson',{force:true});
+  await fs.rmdir(working).catch(()=>{});
+}
 if (process.env.RESEARCH_PREVIEW_DIR) {
   await fs.mkdir(process.env.RESEARCH_PREVIEW_DIR,{recursive:true});
   for (const [name,matrix] of Object.entries(snapshot)) {

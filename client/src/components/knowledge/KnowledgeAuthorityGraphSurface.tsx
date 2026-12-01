@@ -434,7 +434,7 @@ export function KnowledgeGraphProjectionSurface({
   const messageRange = useState<RangeIds>({ start: null, end: null });
   const acquisitionRange = useState<RangeIds>({ start: null, end: null });
   const [rangeIds, setRangeIds] = graphMode === '3d' ? acquisitionRange : messageRange;
-  const capturedDepth = useRef<{ mode: string; graph: EngraphisRenderer; scene: unknown; settings: unknown; depth: unknown } | null>(null);
+  const capturedDepth = useRef<{ graph: EngraphisRenderer; scene: unknown; settings: unknown; depth: unknown } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [riverChoices, setRiverChoices] = useState<string[]>([]);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
@@ -472,7 +472,6 @@ export function KnowledgeGraphProjectionSurface({
     [authority],
   );
   const [layout, setLayout] = useState<RendererLayout>(savedPresentation.layout || 'compact');
-  const [galaxyLayout, setGalaxyLayout] = useState<RendererLayout | 'constellation'>(savedPresentation.galaxyLayout ?? savedPresentation.layout ?? 'constellation');
   const [style, setStyle] = useState<PresentationStyle>(savedPresentation.style
     || (authority === 'codegraph' ? 'cyber' : 'solarpunk'));
   const [physicsProfile, setPhysicsProfile] = useState<JevGraphPhysicsProfile>(savedPresentation.physicsProfile || 'galaxy');
@@ -748,7 +747,7 @@ export function KnowledgeGraphProjectionSurface({
   const visibleBudget = Math.max(28, Math.min(112, Math.round((64 + 32 * Math.log2(paperViewport.zoom)) * graphSpace / 8) * 8));
   const overviewLabelDensity = Math.max(10, Math.min(Number(settings.labelDensity) || 40, Math.round(visibleBudget * 0.36)));
   const depthPresentation = useMemo(() => displayProjection
-    ? galaxyDepthPresentation(rangePresentation, buoyancy)
+    ? galaxyDepthPresentation(rangePresentation, buoyancy, null)
     : rangePresentation, [buoyancy, displayProjection, rangePresentation]);
   const agentWires: GraphAgentWire[] = [...contributionWires.filter(wire => (rangePresentation.nodeOpacity.get(wire.to) ?? 1) > 0),
     ...membershipWires];
@@ -1030,7 +1029,7 @@ export function KnowledgeGraphProjectionSurface({
 
   const savePresentation = (patch: Record<string, unknown>) => {
     window.localStorage.setItem(presentationStorageKey(authority), JSON.stringify({
-      schemaVersion: 8, layout, galaxyLayout, style, physicsProfile, settings, solarpunkColors, workingEntityLimit, ...patch,
+      schemaVersion: 8, layout, style, physicsProfile, settings, solarpunkColors, workingEntityLimit, ...patch,
     }));
   };
   const changeSettings = (patch: Record<string, number | boolean>) => {
@@ -1271,7 +1270,7 @@ export function KnowledgeGraphProjectionSurface({
     const graph = graphRef.current;
     if (!graph || paintedProjection.current?.mode !== '3d') return;
     const previous = capturedDepth.current;
-    if (previous?.mode === galaxyLayout && previous.graph === graph && previous.scene === rendererData.current && previous.settings === settings
+    if (previous?.graph === graph && previous.scene === rendererData.current && previous.settings === settings
       && previous.depth === depthPresentation.depth) return;
     const captured = graph.captureDepthScene();
     const nodes = captured.nodes.map(node => {
@@ -1279,15 +1278,9 @@ export function KnowledgeGraphProjectionSurface({
       if (node.material_role || !variants?.length) return node;
       return { ...node, ...solarpunkMaterialFields(visualSourceKind(variants), false, false, solarpunkColors) };
     });
-    capturedDepth.current = { mode: galaxyLayout, graph, scene: rendererData.current, settings, depth: depthPresentation.depth };
+    capturedDepth.current = { graph, scene: rendererData.current, settings, depth: depthPresentation.depth };
     const { center, zoom } = graph.captureView();
-    setDepthScene({ ...captured, nodes, knowledgeDepth: depthPresentation.depth, topSurface: depthPresentation.topSurface,
-      mode: galaxyLayout, gravity: Number(settings.gravity) || 0,
-      repel: Number(settings.repel ?? captured.repel ?? 42),
-      links: captured.links.map(edge => ({ ...edge,
-        members: [{ id: edge.id, records: (edge.underlying_edge_ids?.length ? edge.underlying_edge_ids : [edge.id])
-          .map(id => [edge.material_authority ?? edge.layer ?? '', id].join(':')) }],
-      })),
+    setDepthScene({ ...captured, nodes, knowledgeDepth: depthPresentation.depth,
       surfaceCamera: { center, zoom } });
   }
 
@@ -1302,7 +1295,7 @@ export function KnowledgeGraphProjectionSurface({
     });
     return () => cancelAnimationFrame(frame);
   }, [activeJoinedPresentation, authority, depthPresentation, displayProjection, galaxyAnchors,
-    graphMode, galaxyLayout, layout, settings, solarpunkColors, style]);
+    graphMode, layout, settings, solarpunkColors, style]);
 
 
   useEffect(() => {
@@ -1810,19 +1803,12 @@ export function KnowledgeGraphProjectionSurface({
             }}>
               {WORKING_ENTITY_LIMITS.map(limit => <option key={limit} value={limit}>{limit === 'all' ? 'All' : limit}</option>)}
             </select><output>{workingView.visible} of {workingView.eligible} eligible</output></label> : null}
-            <label>Layout<select aria-label="Layout" value={graphMode === '3d' ? galaxyLayout : layout}
-              onChange={event => {
-                if (graphMode === '2d') changeLayout(event.target.value as RendererLayout);
-                else {
-                  const next = event.target.value as typeof galaxyLayout;
-                  setGalaxyLayout(next); savePresentation({ galaxyLayout: next });
-                }
-              }}>
-              {graphMode === '3d' && <option value="constellation">Constellation flow</option>}
+{graphMode === '2d' && <label>Layout<select aria-label="Layout" value={layout}
+              onChange={event => changeLayout(event.target.value as RendererLayout)}>
               <option value="compact">Compact clusters</option>
               <option value="original">Original force</option>
               <option value="communities">Community islands</option>
-            </select></label>
+            </select></label>}
             {authority !== 'codegraph' ? <label>Physics profile<select aria-label="Physics profile" value={physicsProfile}
               onChange={event => { setPhysicsProfile(event.target.value as JevGraphPhysicsProfile); savePresentation({ physicsProfile: event.target.value }); }}>
               {JEV_GRAPH_PHYSICS_PROFILES.map(profile => <option key={profile} value={profile}>{JEV_GRAPH_PHYSICS_PROFILE_LABELS[profile]}</option>)}
