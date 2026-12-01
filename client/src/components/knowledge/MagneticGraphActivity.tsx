@@ -205,7 +205,7 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false, 
         if (point && center && worker.home && !worker.knowledgeHome) {
           const home = worker.home;
           let angle = angles.get(worker.id) ?? Math.atan2(home.y, home.x);
-          if (!reduced?.matches && (worker.task?.executing || worker.working) && worker.id !== selectedId)
+          if (!reduced?.matches && worker.id !== selectedId)
             angle += 2 * Math.PI * dt / 60_000;
           angles.set(worker.id, angle);
           const radius = Math.hypot(home.x, home.y);
@@ -251,7 +251,7 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false, 
           : 0.38 : 1;
         line.style.opacity = String(emphasis * Math.min(fade(wire.from), fade(wire.to)));
       }
-      const animate = !quiet && !reduced?.matches && workers.some(worker => !worker.knowledgeHome && (worker.task?.executing || worker.working));
+      const animate = !quiet && !reduced?.matches && workers.some(worker => !worker.knowledgeHome && worker.id !== selectedId);
       timer = window.setTimeout(() => { frame = requestAnimationFrame(paint); }, animate ? 24 : quiet ? 500 : 65);
     };
     frame = requestAnimationFrame(paint);

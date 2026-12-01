@@ -1,6 +1,6 @@
 /**
  * Entity: Project Knowledge Graph
- * Relationship: Settles real relationships inside a bounded latest-signal spiral funnel while preserving anchored collaboration geometry.
+ * Relationship: Settles Jev-weighted knowledge inside the chronological spiral while retaining separate render positions for the execution layer.
  */
 
 import { forceCollide, forceLink, forceManyBody, forceSimulation, forceZ } from 'd3-force-3d';
@@ -9,10 +9,9 @@ import type { GraphLayoutAnchor } from './MagneticGraphActivity';
 
 type DepthNode = GraphProjectionNode & { x?: number; y?: number; radius?: number; color?: string;
   community?: string | number; layout_anchor?: GraphLayoutAnchor };
-export type GraphDepthLink = GraphProjectionEdge & { layout_bend?: number; river_route_id?: string; river_peer_ids?: string[] };
+export type GraphDepthLink = GraphProjectionEdge & { layout_bend?: number };
 export type GraphDepthScene = { nodes: DepthNode[]; links: GraphDepthLink[];
-  repel?: number; sharedPlane?: boolean; knowledgeDepth?: ReadonlyMap<string, number>;
-  surfaceCamera?: { center: { x: number; y: number }; zoom: number } };
+  repel?: number; sharedPlane?: boolean; knowledgeDepth?: ReadonlyMap<string, number> };
 export type SpatialPosition = { x: number; y: number; z: number };
 export type SpatialNode = DepthNode & SpatialPosition & { radius: number;
   vx?: number; vy?: number; vz?: number; fx?: number; fy?: number; fz?: number };
@@ -45,13 +44,31 @@ export function knowledgeFunnelTargets(scene: GraphDepthScene): ReadonlyMap<stri
   const knowledgeNodes = scene.nodes.filter(isKnowledgeNode);
   const depths = knowledgeNodes.map(node => scene.knowledgeDepth!.get(node.id)).filter(Number.isFinite) as number[];
   const deepest = Math.min(-1, ...depths);
-  const depthSpan = Math.max(1, -deepest);
+  const depthSpan = Math.max(1, Math.max(deepest, ...depths) - deepest);
   const capturedExtent = Math.max(0, ...knowledgeNodes.flatMap(node =>
     Number.isFinite(node.x) && Number.isFinite(node.y) ? [Math.hypot(node.x!, node.y!)] : []));
   const fallbackExtent = 64 + Math.ceil(Math.sqrt(Math.max(1, knowledgeNodes.length)) / 4) * 24;
-  const outerRadius = Math.max(72, Math.min(220, Math.ceil((capturedExtent || fallbackExtent) / 24) * 24));
+  const outerRadius = Math.max(fallbackExtent, Math.min(220, Math.ceil(capturedExtent / 24) * 24));
   const originRadius = Math.max(10, outerRadius * 0.08);
   const communityCenters = new Map<string, { x: number; y: number; count: number }>();
+  const knowledgeById = new Map(knowledgeNodes.map(node => [node.id, node]));
+  const connected = new Set<string>();
+  const relatedBearings = new Map<string, { x: number; y: number }>();
+  for (const edge of scene.links) {
+    const from = knowledgeById.get(edge.source), to = knowledgeById.get(edge.target);
+    if (!from || !to || edge.layer === 'agentgraph') continue;
+    connected.add(from.id); connected.add(to.id);
+    const weight = edge.relationship_strength ?? edge.spring_strength ?? 0;
+    for (const [node, related] of [[from, to], [to, from]]) {
+      const x = related.x ?? 0, y = related.y ?? 0;
+      const radius = Math.hypot(x, y);
+      if (!radius) continue;
+      const bearing = relatedBearings.get(node.id) ?? { x: 0, y: 0 };
+      bearing.x += weight * x / radius;
+      bearing.y += weight * y / radius;
+      relatedBearings.set(node.id, bearing);
+    }
+  }
   for (const node of knowledgeNodes) {
     if (!Number.isFinite(node.x) || !Number.isFinite(node.y)) continue;
     const key = communityKey(node), center = communityCenters.get(key) || { x: 0, y: 0, count: 0 };
@@ -60,22 +77,25 @@ export function knowledgeFunnelTargets(scene: GraphDepthScene): ReadonlyMap<stri
   }
   return new Map(knowledgeNodes.map(node => {
     const z = Math.max(deepest, Math.min(0, scene.knowledgeDepth!.get(node.id) ?? deepest));
-    const recency = Math.max(0, Math.min(1, 1 + z / depthSpan));
+    const recency = Math.max(0, Math.min(1, (z - deepest) / depthSpan));
     const community = communityKey(node);
     const center = communityCenters.get(community);
-    const communityAngle = center && Math.hypot(center.x, center.y) > 0.001
-      ? Math.atan2(center.y, center.x)
+    const related = relatedBearings.get(node.id);
+    const hint = related && Math.hypot(related.x, related.y) > 0.001 ? related : center;
+    const communityAngle = hint && Math.hypot(hint.x, hint.y) > 0.001
+      ? Math.atan2(hint.y, hint.x)
       : stableUnit(`community:${community}`) * FULL_TURN;
     const capturedAngle = Number.isFinite(node.x) && Number.isFinite(node.y) && Math.hypot(node.x!, node.y!) > 0.001
       ? Math.atan2(node.y!, node.x!) : null;
     const capturedOffset = capturedAngle === null ? null
       : Math.atan2(Math.sin(capturedAngle - communityAngle), Math.cos(capturedAngle - communityAngle));
-    const phase = communityAngle
-      + SPIRAL_TWIST * recency
-      + (capturedOffset === null ? (stableUnit(`entity-phase:${node.id}`) - 0.5) * 1.2 : capturedOffset * 0.42);
     const envelope = originRadius + (outerRadius - originRadius) * recency ** 0.82;
-    const radialFill = Math.sqrt(stableUnit(`entity-radius:${node.id}`));
-    const radius = Math.max((node.radius ?? 2.5) + 2, envelope * radialFill);
+    const radialFill = connected.has(node.id)
+      ? 0.40 * recency + (1 - 0.40 * recency) * Math.sqrt(stableUnit(`entity-radius:${node.id}`))
+      : 0.45 + 0.15 * stableUnit(`entity-radius:${node.id}`);
+    const radius = Math.max((node.radius ?? 2.5) + 2, originRadius + (envelope - originRadius) * radialFill);
+    const phase = communityAngle + SPIRAL_TWIST * (0.45 * recency + 0.55 * radius / outerRadius)
+      + (capturedOffset === null ? (stableUnit(`entity-phase:${node.id}`) - 0.5) * 1.2 : capturedOffset * 0.60);
     return [node.id, { x: Math.cos(phase) * radius, y: Math.sin(phase) * radius, z, recency, community }];
   }));
 }
@@ -124,23 +144,11 @@ export function galaxyRelationshipDirected(edge: GraphProjectionEdge): boolean {
   return edge.directed !== false && edge.properties?.directed !== false;
 }
 
-export function relationshipRiverGroups(edges: readonly GraphDepthLink[]): ReadonlyMap<string, string> {
-  const members = new Map<string, string[]>();
-  for (const edge of edges) {
-    if (!edge.river_route_id) continue;
-    members.set(edge.river_route_id, [...(members.get(edge.river_route_id) || []), edge.id]);
-  }
-  const result = new Map<string, string>();
-  for (const [route, group] of members) {
-    if (group.length < 2) continue;
-    for (const id of group) result.set(id, route);
-  }
-  return result;
-}
-
 export function createSpatialLayout(scene: GraphDepthScene, previous = new Map<string, SpatialPosition>()) {
   const funnelTargets = knowledgeFunnelTargets(scene);
-  const nodes: SpatialNode[] = scene.nodes.map((node, index) => {
+  let knowledgeIndex = 0;
+  const nodes: SpatialNode[] = scene.nodes.map(node => {
+    const index = isKnowledgeNode(node) ? knowledgeIndex++ : 0;
     const target = funnelTargets.get(node.id);
     const prior = !scene.sharedPlane ? previous.get(node.id) : undefined;
     return {
@@ -169,15 +177,18 @@ export function createSpatialLayout(scene: GraphDepthScene, previous = new Map<s
       node.fx = node.x; node.fy = node.y; node.fz = node.z;
     }
   }
-  const simulation = forceSimulation(nodes, 3).stop()
+  const knowledge = nodes.filter(isKnowledgeNode);
+  const springs = links.filter(({ edge, source, target }) =>
+    edge.layer !== 'agentgraph' && isKnowledgeNode(source) && isKnowledgeNode(target));
+  const simulation = forceSimulation(knowledge, 3).stop()
     .alphaDecay(0.045).alphaMin(0.009).velocityDecay(0.4)
-    .force('links', forceLink(links).id((node: SpatialNode) => node.id)
+    .force('links', forceLink(springs).id((node: SpatialNode) => node.id)
       .distance(({ edge }: typeof links[number]) => edge.rest_length ?? 20)
       .strength(({ edge }: typeof links[number]) => edge.spring_strength ?? 1))
     .force('charge', forceManyBody().strength(-Math.min(120, Math.max(0, scene.repel ?? 42)))
       .distanceMin(5).distanceMax(120))
     .force('collision', forceCollide((node: SpatialNode) =>
-      (node.layout_anchor?.collisionRadius ?? node.radius) + 1.5).strength(0.92).iterations(2));
+      node.radius + (funnelTargets.size ? Math.max(2.5, node.radius * 0.48) : 1.5)).strength(0.92).iterations(2));
   if (funnelTargets.size) {
     simulation
       .force('funnel', knowledgeFunnelForce(funnelTargets))
@@ -188,9 +199,10 @@ export function createSpatialLayout(scene: GraphDepthScene, previous = new Map<s
 }
 
 export function spatialLayoutSignature(scene: GraphDepthScene): string {
-  return JSON.stringify([scene.repel, scene.sharedPlane, scene.nodes.map(node =>
-    [node.id, node.radius, node.layout_anchor, scene.knowledgeDepth?.get(node.id),
-      ...(scene.sharedPlane ? [node.x, node.y] : [])]),
-    scene.links.map(edge => [edge.id, edge.source, edge.target, edge.rest_length, edge.spring_strength,
-      edge.layout_bend, edge.river_route_id, edge.river_peer_ids])]);
+  const knowledge = scene.nodes.filter(isKnowledgeNode);
+  const ids = new Set(knowledge.map(node => node.id));
+  return JSON.stringify([scene.repel, scene.sharedPlane, knowledge.map(node =>
+    [node.id, node.radius, node.x, node.y, communityKey(node), scene.knowledgeDepth?.get(node.id)]),
+    scene.links.filter(edge => edge.layer !== 'agentgraph' && ids.has(edge.source) && ids.has(edge.target))
+      .map(edge => [edge.id, edge.source, edge.target, edge.rest_length, edge.spring_strength, edge.relationship_strength])]);
 }

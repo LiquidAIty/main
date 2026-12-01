@@ -313,7 +313,7 @@ type GraphViewport = {
 };
 type EngraphisRenderer = {
   captureView: () => GraphViewport;
-  captureDepthScene: () => GraphDepthScene;
+  captureDepthScene: (data: { nodes: unknown[]; links?: unknown[] }, settings: Record<string, number | boolean | string>) => GraphDepthScene;
   setKnowledgePresentation: (presentation: KnowledgePresentation) => void;
   pause: () => void;
   resume: () => void;
@@ -338,6 +338,7 @@ type EngraphisRenderer = {
 declare global {
   interface Window {
     EngraphisGraph: {
+      PRESETS: { constellation: Record<string, number | boolean | string> };
       relationshipRiverGuides: (nodes: SpatialNode[], edges: GraphProjectionEdge[]) => Map<string, { source: SpatialNode; target: SpatialNode }[]>;
       relationshipRiverCurvature: (edge: { source: SpatialNode; target: SpatialNode }, peers?: { source: SpatialNode; target: SpatialNode }[]) => number | undefined;
       codeCategoryForce: (nodes: SpatialNode[]) => ((alpha: number) => void) | null;
@@ -475,7 +476,11 @@ export function KnowledgeGraphProjectionSurface({
   const [style, setStyle] = useState<PresentationStyle>(savedPresentation.style
     || (authority === 'codegraph' ? 'cyber' : 'solarpunk'));
   const [physicsProfile, setPhysicsProfile] = useState<JevGraphPhysicsProfile>(savedPresentation.physicsProfile || 'galaxy');
-  const [settings, setSettings] = useState<Record<string, number | boolean | string>>({ labels: true, ...(savedPresentation.settings || {}) });
+  const [planarSettings, setSettings] = useState<Record<string, number | boolean | string>>({ labels: true, ...(savedPresentation.settings || {}) });
+  const [depthSettings, setDepthSettings] = useState<Record<string, number | boolean | string>>(savedPresentation.depthSettings || {});
+  const settings = useMemo(() => graphMode === '3d' ? {
+    ...window.EngraphisGraph.PRESETS.constellation, labels: true, linkw: 1, ...depthSettings,
+  } as Record<string, number | boolean | string> : planarSettings, [graphMode, depthSettings, planarSettings]);
   const [workingEntityLimit, setWorkingEntityLimit] = useState(savedPresentation.workingEntityLimit ?? DEFAULT_WORKING_ENTITY_LIMIT);
   const settingsOverrides = useRef<Record<string, number | boolean | string>>({ ...(savedPresentation.settings || {}) });
   const [solarpunkColors, setSolarpunkColors] = useState<SolarpunkColors>(
@@ -1029,10 +1034,14 @@ export function KnowledgeGraphProjectionSurface({
 
   const savePresentation = (patch: Record<string, unknown>) => {
     window.localStorage.setItem(presentationStorageKey(authority), JSON.stringify({
-      schemaVersion: 8, layout, style, physicsProfile, settings, solarpunkColors, workingEntityLimit, ...patch,
+      schemaVersion: 8, layout, style, physicsProfile, settings: planarSettings, depthSettings, solarpunkColors, workingEntityLimit, ...patch,
     }));
   };
   const changeSettings = (patch: Record<string, number | boolean>) => {
+    if (graphMode === '3d') {
+      const next = { ...depthSettings, ...patch };
+      setDepthSettings(next); savePresentation({ depthSettings: next }); return;
+    }
     const next = { ...settings, ...patch };
     settingsOverrides.current = { ...settingsOverrides.current, ...patch };
     graphRef.current?.setSettings(patch);
@@ -1268,20 +1277,18 @@ export function KnowledgeGraphProjectionSurface({
 
   function updateDepthScene() {
     const graph = graphRef.current;
-    if (!graph || paintedProjection.current?.mode !== '3d') return;
+    if (!graph || !rendererData.current || paintedProjection.current?.mode !== '3d') return;
     const previous = capturedDepth.current;
     if (previous?.graph === graph && previous.scene === rendererData.current && previous.settings === settings
       && previous.depth === depthPresentation.depth) return;
-    const captured = graph.captureDepthScene();
+    const captured = graph.captureDepthScene(rendererData.current, depthSettings);
     const nodes = captured.nodes.map(node => {
       const variants = activeJoinedPresentation?.nodeVariants.get(node.id);
       if (node.material_role || !variants?.length) return node;
       return { ...node, ...solarpunkMaterialFields(visualSourceKind(variants), false, false, solarpunkColors) };
     });
     capturedDepth.current = { graph, scene: rendererData.current, settings, depth: depthPresentation.depth };
-    const { center, zoom } = graph.captureView();
-    setDepthScene({ ...captured, nodes, knowledgeDepth: depthPresentation.depth,
-      surfaceCamera: { center, zoom } });
+    setDepthScene({ ...captured, nodes, knowledgeDepth: depthPresentation.depth });
   }
 
   useEffect(() => {
@@ -1295,7 +1302,7 @@ export function KnowledgeGraphProjectionSurface({
     });
     return () => cancelAnimationFrame(frame);
   }, [activeJoinedPresentation, authority, depthPresentation, displayProjection, galaxyAnchors,
-    graphMode, layout, settings, solarpunkColors, style]);
+    graphMode, depthSettings, settings, solarpunkColors, style]);
 
 
   useEffect(() => {
@@ -1835,6 +1842,9 @@ export function KnowledgeGraphProjectionSurface({
               </label>;
             })}
             <button type="button" onClick={() => {
+              if (graphMode === '3d') {
+                setDepthSettings({}); savePresentation({ depthSettings: {} }); return;
+              }
               const defaults = graphRef.current?.setPreset(layout) || {};
               changeSettings({ ...defaults, labels: true, linkw: Math.max(1, Number(defaults.linkw) || 1) } as Record<string, number | boolean>);
             }}>Reset to preset defaults</button>

@@ -34,6 +34,7 @@ export type RendererStyle = Exclude<PresentationStyle, 'solarpunk'>;
 export type GraphPresentationPreferences = {
   schemaVersion?: 2 | 3 | 4 | 5 | 6 | 7 | 8;
   layout?: RendererLayout;
+  depthSettings?: GraphPresentationPreferences['settings'];
   galaxyLayout?: RendererLayout | 'constellation';
   physicsProfile?: JevGraphPhysicsProfile;
   style?: PresentationStyle;
@@ -112,6 +113,7 @@ export function safePresentationPreferences(
         : {}),
       ...(['classic', 'cyber', 'galaxy', 'solar', 'solarpunk'].includes(String(source.style))
         ? { style: source.style as PresentationStyle } : {}),
+      ...(source.depthSettings ? { depthSettings: safePresentationSettings(source.depthSettings) } : {}),
       ...(settings ? { settings } : {}),
       ...(WORKING_ENTITY_LIMITS.includes(source.workingEntityLimit as WorkingEntityLimit)
         ? { workingEntityLimit: source.workingEntityLimit as WorkingEntityLimit } : {}),

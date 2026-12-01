@@ -42,7 +42,7 @@ function mountGraph() {
     }),
   };
   const create = vi.fn((_host, _options: Parameters<typeof window.EngraphisGraph.create>[1]) => renderer);
-  vi.stubGlobal('EngraphisGraph', { create });
+  vi.stubGlobal('EngraphisGraph', { create, PRESETS: { constellation: { link: 16, repel: 34, size: 5 } } });
   return { renderer, create };
 }
 

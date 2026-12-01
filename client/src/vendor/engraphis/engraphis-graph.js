@@ -1523,7 +1523,6 @@
     let raw = { nodes: [], links: [], suggestions: [], communities: [], community_bridges: [], meta: {} };
     let adj = Object.create(null), liveAdj = Object.create(null), hilite = null, hoverSet = null, maxDeg = 1;
     let selectedLinkId = null;
-    let captureLinkCurvature = () => 0;
     // The classic renderer treats label density as a hard ranked cap, not merely a looser
     // degree threshold. Keeping chosen IDs outside the paint callback bounds fillText work.
     let labelRanks = new Map();
@@ -2527,9 +2526,6 @@
         const curve = dense ? 0 : ((PRESETS[state.settings.mode] || PRESETS.compact).curve || 0);
         const anchor = data.nodes.find(node => node.layout_anchor?.curveRadius != null)?.layout_anchor;
         const rivers = anchor ? relationshipRiverGuides(data.nodes, data.links) : null;
-        captureLinkCurvature = link => anchor && opts.linkCurvature
-          ? opts.linkCurvature(link.source, link.target, { x: anchor.x, y: anchor.y, radius: anchor.curveRadius })
-            ?? relationshipRiverCurvature(link, rivers.get(String(link.id))) ?? curve : curve;
         fg.linkCurvature(anchor && opts.linkCurvature ? link => {
           const bypass = opts.linkCurvature(link.source, link.target, { x: anchor.x, y: anchor.y, radius: anchor.curveRadius });
           if (bypass !== undefined) return bypass;
@@ -2906,27 +2902,29 @@
       el.dataset.attentionEntities = String(presentation.attention?.nodes.size ?? 0);
       invalidate();
     };
-    api.captureDepthScene = () => {
-      const { nodes, links } = fg.graphData();
+    api.captureDepthScene = ({ nodes, links }, overrides) => {
+      const preset = PRESETS.constellation;
+      const settings = { ...preset, linkw: 1, ...overrides };
       const byId = new Map(nodes.map(node => [node.id, node]));
-      const riverRoutes = new Map();
-      const riverGuides = relationshipRiverGuides(nodes, links, riverRoutes);
-      const settings = state.settings;
-      const width = state.settings.linkw || 1;
-      return {
-        nodes: nodes.map(node => ({ ...node })),
-        repel: settings.mode === 'communities' ? Math.max(10, settings.repel * 0.68) : settings.repel,
-        links: links.map(link => ({
-          ...link,
-          source: linkEndpoint(link, 'source'), target: linkEndpoint(link, 'target'),
-          layout_bend: captureLinkCurvature(link),
-          river_route_id: riverRoutes.get(String(link.id)),
-          river_peer_ids: (riverGuides.get(String(link.id)) || []).map(peer => peer.id),
-          visual_width: semanticRelationshipWidth(link, width) ?? 0.82 * width,
-          rest_length: semanticRelationshipDistance(link, settings.link, (PRESETS[settings.mode] || PRESETS.compact).link),
-          spring_strength: relationshipSpring(link, byId),
-        })),
-      };
+      const degree = new Map();
+      for (const link of links) {
+        const source = byId.get(link.source), target = byId.get(link.target);
+        if (!source || !target || link.layer === 'agentgraph' || source.layout_anchor || target.layout_anchor) continue;
+        degree.set(source.id, (degree.get(source.id) || 0) + 1);
+        degree.set(target.id, (degree.get(target.id) || 0) + 1);
+      }
+      const maximum = Math.max(1, ...degree.values());
+      const ranked = nodes.map(node => {
+        const count = degree.get(node.id) || 0;
+        return { ...node, degree: count, radius: node.layout_anchor?.radius ?? graphNodeRadius(node, settings.size, count / maximum) };
+      });
+      const rankedById = new Map(ranked.map(node => [node.id, node]));
+      return { nodes: ranked, repel: settings.repel, links: links.map(link => ({ ...link,
+        layout_bend: Number(link.curvature ?? preset.curve),
+        visual_width: semanticRelationshipWidth(link, settings.linkw) ?? 0.82 * settings.linkw,
+        rest_length: semanticRelationshipDistance(link, settings.link, preset.link),
+        spring_strength: relationshipSpring(link, rankedById),
+      })) };
     };
     api.setData = (data, restoredView, paintOnly = false) => {
       if (destroyed) return;
