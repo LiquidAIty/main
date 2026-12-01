@@ -30,6 +30,8 @@ def answer(row):
     closes = [float(bar['close']) for bar in row['history']]
     if not closes or any(not isfinite(p) or p <= 0 for p in closes):
         return None
+    if task == 'ohlc' and value is None:
+        return None
     if task in ('return', 'sequence', 'ohlc', 'quantiles'):
         movement = float(value[1] if task == 'quantiles' else value)
         return (sign(movement), sign(movement)) if isfinite(movement) else None
@@ -104,7 +106,7 @@ def fit_criterion_valid(criterion):
 
 
 def kronos_count_path(row, expected):
-    """Read exactly the coherent close path retained by the pinned Kronos inference."""
+    """Read the pinned Kronos close grid, including explicitly unavailable leads."""
     if row['component'] != 'kronos-mini.ohlc':
         return ()
     path = (row.get('native') or {}).get('countPath') or ()
@@ -116,9 +118,17 @@ def kronos_count_path(row, expected):
             or starts[0] != _timestamp(row['targets'][0])
             or ends[0] != _timestamp(row['targetAvailability'][0])
             or any(start >= end for start, end in zip(starts, ends, strict=True))
-            or any(not isfinite(step['close']) or step['close'] <= 0 for step in path)):
+            or any(step['close'] is not None and (not isfinite(step['close']) or step['close'] <= 0) for step in path)
+            or not any(step['close'] is not None for step in path)):
         return ()
     return path
+
+
+def kronos_future_directions(path):
+    """Yield original leads with consecutive valid closes, never a move across a gap."""
+    for lead, (previous, step) in enumerate(zip(path, path[1:]), 2):
+        if previous['close'] is not None and step['close'] is not None:
+            yield lead, previous, step, sign(step['close'] - previous['close'])
 
 
 def measured_fit(initial, receipts, criterion, *, as_of=None, lead=1):

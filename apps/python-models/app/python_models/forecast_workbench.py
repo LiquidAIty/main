@@ -17,7 +17,7 @@ from app.python_models import forecast_neural as neural
 from app.python_models.forecast_components import COMPONENTS, RELATIVE_BASKET, forecast_recipe
 from app.python_models.forecast_features import make_example, loss
 from app.python_models.trading_forecast import (_MODELS, _PREDICTION_LOCK, _bar_windows, _future_timestamps,
-    _predict_history, _prepare_history, _read_completed_pool, _timestamp, forecast_presentation, price_forecast_defaults)
+    _predict_history, _prepare_history, _read_completed_pool, _timestamp, _valid_bar, forecast_presentation, price_forecast_defaults)
 from app.python_models.trading_statistics import _fit_garch, _variance_forecast
 from app.python_models.alpaca_market_data import AlpacaInstrumentRef, get_historical_bars
 
@@ -308,6 +308,33 @@ def _inference(spec, data, symbol, frame, h, stamps, anchor, recipe=None, positi
     return dict(value=value,detail=detail,label=label,lines=lines,bands=bands,levels=levels,candles=candle)
 
 
+def project_kronos_count(native, targets, availability, origin_close):
+    """Average valid sampled closes on their issued target, retaining missing leads as gaps."""
+    by_target = {_timestamp(target): [] for target in targets}
+    for sample in native['candles']['samplePaths']:
+        candidates = {}
+        for candle in sample['points']:
+            try:
+                target = _timestamp(candle['timestamp'])
+            except (KeyError, ValueError, TypeError):
+                continue
+            if target in by_target:
+                candidates[target] = None if target in candidates or not _valid_bar(candle) else candle['close']
+        for target, close in candidates.items():
+            if close is not None:
+                by_target[target].append(close)
+    path = []
+    for target, end in zip(targets, availability, strict=True):
+        closes = by_target[_timestamp(target)]
+        path.append(dict(target=target, availableAfter=end, close=math.fsum(closes)/len(closes) if closes else None,
+                         validSamples=len(closes)))
+    native['countPath'] = path
+    first = path[0]['close']
+    native['value'] = math.log(first/origin_close) if first is not None else None
+    native['label'] = f'Next projected close: {first:.2f}' if first is not None else 'Next projected close unavailable'
+    return any(step['close'] is not None for step in path)
+
+
 def normalized_result(spec, native):
     value=native['value']
     if native['detail'].get('countEvidence'):
@@ -315,6 +342,8 @@ def normalized_result(spec, native):
     if native.get('scoreKind') == 'jev-choice':
         detail = native['detail']
         return {'outcome': detail['choice'], **({'probabilities': detail['probabilities']} if detail['probabilities'] else {})}
+    if spec.task == 'ohlc' and value is None:
+        return {}
     if spec.task in ('return','ohlc','sequence'):
         return dict(predictedReturn=math.expm1(value), direction='BUY' if value>0 else 'SELL' if value<0 else 'NO_TRADE')
     if spec.task=='direction':
@@ -482,21 +511,16 @@ def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cu
                               frozen=frozen_market is not None,
                               **({'recipe': recipe,'position': position} if 'marketQuestion' in recipe
                                  or spec.task=='direction_sequence' or recipe.get('countEvidence') else {}))
-            if spec.method.startswith('kronos-') and native['candles']['chart']['status']!='available':
-                result['native']=native
-                raise ValueError(native['candles']['chart'].get('reason') or 'No coherent forecast paths.')
             if count_path_horizon is not None:
-                steps = native['candles']['chart']['steps']
                 path_times = dict(_bar_windows(_timestamp(inference_stamps[0]),
                                                 _timestamp(inference_stamps[-1])+timedelta(days=8),frame))
-                if [step['timestamp'] for step in steps] != inference_stamps:
-                    raise ValueError('Kronos path does not match the forecast target grid.')
-                native['countPath'] = [dict(target=s, availableAfter=path_times[_timestamp(s)].isoformat(),
-                                            close=step['mean'])
-                                       for s,step in zip(inference_stamps,steps,strict=True)]
-                close = steps[0]['mean']
-                native['value'] = math.log(close/observations[i]['close'])
-                native['label'] = f'Next projected close: {close:.2f}'
+                path_ends = [path_times[_timestamp(stamp)].isoformat() for stamp in inference_stamps]
+                if not project_kronos_count(native, inference_stamps, path_ends, observations[i]['close']):
+                    result['native'] = native
+                    raise ValueError('No valid sampled candles on the Kronos target grid.')
+            elif spec.method.startswith('kronos-') and native['candles']['chart']['status']!='available':
+                result['native']=native
+                raise ValueError(native['candles']['chart'].get('reason') or 'No coherent forecast paths.')
         normalized = normalized_result(spec,native)
         if native['detail'].get('filteredEndpoint'):
             normalized['regimeProbabilities'] = native['detail']['filteredEndpoint']
@@ -509,7 +533,7 @@ def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cu
                       modelRecipe=recipe, targetAvailability=target_availability,
                       evidenceMode='reconstructed' if reconstructed else 'issued',
                       issuedAt=datetime.now(timezone.utc).isoformat())
-        if actual:
+        if actual and (count_path_horizon is None or native['value'] is not None):
             score_observed_component(result,dataset,i,realized_days=realized_days if spec.method=='har_rv' else None)
     except Exception as exc:
         result.update(status='unavailable' if isinstance(exc,(ValueError,ImportError,OSError))

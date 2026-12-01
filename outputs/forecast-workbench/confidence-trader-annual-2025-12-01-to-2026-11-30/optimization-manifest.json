@@ -1,0 +1,432 @@
+{
+  "kind": "annual offline experiment",
+  "dateRange": [
+    "2025-12-01",
+    "2026-11-30"
+  ],
+  "sessions": 251,
+  "symbols": [
+    "SPY",
+    "GLD",
+    "USO"
+  ],
+  "botRoster": [
+    "supertrend_long",
+    "channel_20_10",
+    "buy_and_hold",
+    "ema_crossover",
+    "sma_crossover",
+    "rsi_mean_reversion",
+    "macd_trend",
+    "bollinger_reversion",
+    "donchian_breakout",
+    "volume_trend",
+    "internal_bar_strength",
+    "connors_rsi2",
+    "connors_rsi",
+    "keltner_breakout",
+    "adx_trend",
+    "aroon_trend",
+    "ichimoku_cloud",
+    "parabolic_sar",
+    "rate_of_change",
+    "williams_r",
+    "stochastic_reversion",
+    "cci_reversion",
+    "zscore_reentry",
+    "bollinger_squeeze",
+    "chaikin_money_flow",
+    "money_flow_index",
+    "time_series_momentum",
+    "turn_of_month",
+    "heikin_ashi_reversal",
+    "awesome_saucer",
+    "awesome_zero",
+    "vortex_trend",
+    "tsi_centerline",
+    "trix_signal",
+    "ppo_signal",
+    "sma200_trend",
+    "bollinger_breakout",
+    "chande_reversion",
+    "chaikin_oscillator",
+    "percent_b_money_flow"
+  ],
+  "directionModels": [
+    "kronos-mini.ohlc",
+    "bolt.sequence",
+    "chronos2.sequence",
+    "timesfm.sequence",
+    "patchtst.return",
+    "nbeats.return",
+    "nhits.return",
+    "dlinear.return",
+    "nlinear.return",
+    "tcn.quantiles",
+    "catboost.reversal",
+    "randomforest.reversal",
+    "extratrees.reversal",
+    "mlp.direction",
+    "logistic.reversal",
+    "quantile.quantiles",
+    "arima.return",
+    "ets.return",
+    "locallevel.return",
+    "localtrend.return",
+    "hmm.direction",
+    "gaussiannb.direction",
+    "analogue.direction",
+    "jev.direction_sequence",
+    "llm.direction_sequence"
+  ],
+  "volatilityModels": [
+    "markov.variance",
+    "garch.variance",
+    "gjr.variance"
+  ],
+  "forecastRecords": 21084,
+  "usableForecasts": 21022,
+  "failedOptimizerRecords": 62,
+  "referenceBaselines": 120,
+  "stages": {
+    "primary": {
+      "configurations": [
+        {
+          "id": "baseline.original",
+          "mode": "base",
+          "entry": "original",
+          "pyramid": "strategy",
+          "exit": "strategy",
+          "source": "saved baseline"
+        },
+        {
+          "id": "raw_adds.fcf39e6f6017",
+          "mode": "raw_adds",
+          "entry": "original",
+          "pyramid": "raw",
+          "exit": "strategy",
+          "volatilityPyramid": "off",
+          "kronos": "K2",
+          "exitTrainingReference": "base"
+        },
+        {
+          "id": "raw_adds_exits.18d49927107f",
+          "mode": "raw_adds_exits",
+          "entry": "original",
+          "pyramid": "raw",
+          "exit": "directional",
+          "volatilityPyramid": "off",
+          "kronos": "K2",
+          "exitTrainingReference": "raw_adds"
+        },
+        {
+          "id": "volatility_adds.7a643d1dc0d8",
+          "mode": "volatility_adds",
+          "entry": "original",
+          "pyramid": "raw",
+          "exit": "strategy",
+          "volatilityPyramid": "normalized_multiplier",
+          "kronos": "K2",
+          "exitTrainingReference": "base"
+        },
+        {
+          "id": "volatility_adds_exits.6aee8b3d7b8f",
+          "mode": "volatility_adds_exits",
+          "entry": "original",
+          "pyramid": "raw",
+          "exit": "directional",
+          "volatilityPyramid": "normalized_multiplier",
+          "kronos": "K2",
+          "exitTrainingReference": "volatility_adds"
+        },
+        {
+          "id": "adaptive_adds.bc4f7189fdf8",
+          "mode": "adaptive_adds",
+          "entry": "original",
+          "pyramid": "adaptive",
+          "exit": "strategy",
+          "volatilityPyramid": "off",
+          "kronos": "K2",
+          "exitTrainingReference": "base"
+        },
+        {
+          "id": "adaptive_adds_exits.2b9abd6ad5ef",
+          "mode": "adaptive_adds_exits",
+          "entry": "original",
+          "pyramid": "adaptive",
+          "exit": "directional",
+          "volatilityPyramid": "off",
+          "kronos": "K2",
+          "exitTrainingReference": "adaptive_adds"
+        },
+        {
+          "id": "adaptive_volatility_adds.43a2433b5ae8",
+          "mode": "adaptive_volatility_adds",
+          "entry": "original",
+          "pyramid": "adaptive",
+          "exit": "strategy",
+          "volatilityPyramid": "normalized_multiplier",
+          "kronos": "K2",
+          "exitTrainingReference": "base"
+        },
+        {
+          "id": "adaptive_volatility_adds_exits.268eeb90ac7b",
+          "mode": "adaptive_volatility_adds_exits",
+          "entry": "original",
+          "pyramid": "adaptive",
+          "exit": "directional",
+          "volatilityPyramid": "normalized_multiplier",
+          "kronos": "K2",
+          "exitTrainingReference": "adaptive_volatility_adds"
+        },
+        {
+          "id": "raw_adds_volatility_exits.c4d4648d4582",
+          "mode": "raw_adds_volatility_exits",
+          "entry": "original",
+          "pyramid": "raw",
+          "exit": "volatility",
+          "volatilityPyramid": "off",
+          "kronos": "K2",
+          "exitTrainingReference": "raw_adds"
+        },
+        {
+          "id": "volatility_adds_volatility_exits.87142af5a0da",
+          "mode": "volatility_adds_volatility_exits",
+          "entry": "original",
+          "pyramid": "raw",
+          "exit": "volatility",
+          "volatilityPyramid": "normalized_multiplier",
+          "kronos": "K2",
+          "exitTrainingReference": "volatility_adds"
+        },
+        {
+          "id": "adaptive_adds_volatility_exits.6dcf53f7c5dc",
+          "mode": "adaptive_adds_volatility_exits",
+          "entry": "original",
+          "pyramid": "adaptive",
+          "exit": "volatility",
+          "volatilityPyramid": "off",
+          "kronos": "K2",
+          "exitTrainingReference": "adaptive_adds"
+        },
+        {
+          "id": "adaptive_volatility_adds_volatility_exits.ae787721c09e",
+          "mode": "adaptive_volatility_adds_volatility_exits",
+          "entry": "original",
+          "pyramid": "adaptive",
+          "exit": "volatility",
+          "volatilityPyramid": "normalized_multiplier",
+          "kronos": "K2",
+          "exitTrainingReference": "adaptive_volatility_adds"
+        },
+        {
+          "id": "directional_exits_only.ae8137e2350f",
+          "mode": "directional_exits_only",
+          "entry": "original",
+          "pyramid": "strategy",
+          "exit": "directional",
+          "volatilityPyramid": "off",
+          "kronos": "K2",
+          "exitTrainingReference": "base"
+        },
+        {
+          "id": "volatility_exits_only.55f5eea7914b",
+          "mode": "volatility_exits_only",
+          "entry": "original",
+          "pyramid": "strategy",
+          "exit": "volatility",
+          "volatilityPyramid": "off",
+          "kronos": "K2",
+          "exitTrainingReference": "base"
+        }
+      ],
+      "rows": 1800,
+      "rankings": "annual-rankings.json"
+    },
+    "additive-volatility": {
+      "configurations": [
+        {
+          "id": "additive_raw.ef4fc5e39187",
+          "mode": "additive_raw",
+          "entry": "original",
+          "pyramid": "raw",
+          "exit": "strategy",
+          "volatilityPyramid": "additive",
+          "kronos": "K2",
+          "exitTrainingReference": "base"
+        },
+        {
+          "id": "additive_adaptive.25a8fd199209",
+          "mode": "additive_adaptive",
+          "entry": "original",
+          "pyramid": "adaptive",
+          "exit": "strategy",
+          "volatilityPyramid": "additive",
+          "kronos": "K2",
+          "exitTrainingReference": "base"
+        },
+        {
+          "id": "additive_raw_directional_exits.b14eb8892238",
+          "mode": "additive_raw_directional_exits",
+          "entry": "original",
+          "pyramid": "raw",
+          "exit": "directional",
+          "volatilityPyramid": "additive",
+          "kronos": "K2",
+          "exitTrainingReference": "additive_raw"
+        },
+        {
+          "id": "additive_adaptive_directional_exits.5e80dd36bd7a",
+          "mode": "additive_adaptive_directional_exits",
+          "entry": "original",
+          "pyramid": "adaptive",
+          "exit": "directional",
+          "volatilityPyramid": "additive",
+          "kronos": "K2",
+          "exitTrainingReference": "additive_adaptive"
+        },
+        {
+          "id": "raw_adds_additive_exits.7c28d9b675b4",
+          "mode": "raw_adds_additive_exits",
+          "entry": "original",
+          "pyramid": "raw",
+          "exit": "additive",
+          "volatilityPyramid": "off",
+          "kronos": "K2",
+          "exitTrainingReference": "raw_adds"
+        },
+        {
+          "id": "adaptive_adds_additive_exits.3752bbafe183",
+          "mode": "adaptive_adds_additive_exits",
+          "entry": "original",
+          "pyramid": "adaptive",
+          "exit": "additive",
+          "volatilityPyramid": "off",
+          "kronos": "K2",
+          "exitTrainingReference": "adaptive_adds"
+        },
+        {
+          "id": "additive_raw_additive_exits.9a18232cac21",
+          "mode": "additive_raw_additive_exits",
+          "entry": "original",
+          "pyramid": "raw",
+          "exit": "additive",
+          "volatilityPyramid": "additive",
+          "kronos": "K2",
+          "exitTrainingReference": "additive_raw"
+        },
+        {
+          "id": "additive_adaptive_additive_exits.186673b1d24c",
+          "mode": "additive_adaptive_additive_exits",
+          "entry": "original",
+          "pyramid": "adaptive",
+          "exit": "additive",
+          "volatilityPyramid": "additive",
+          "kronos": "K2",
+          "exitTrainingReference": "additive_adaptive"
+        },
+        {
+          "id": "additive_exits_only.d94a0fe53333",
+          "mode": "additive_exits_only",
+          "entry": "original",
+          "pyramid": "strategy",
+          "exit": "additive",
+          "volatilityPyramid": "off",
+          "kronos": "K2",
+          "exitTrainingReference": "base"
+        },
+        {
+          "id": "normalized_volatility_entry_only.08b1fe78b79e",
+          "mode": "normalized_volatility_entry_only",
+          "entry": "normalized",
+          "pyramid": "strategy",
+          "exit": "strategy",
+          "volatilityPyramid": "off",
+          "kronos": "K2",
+          "exitTrainingReference": "base"
+        },
+        {
+          "id": "additive_volatility_entry_only.7956aa8509b7",
+          "mode": "additive_volatility_entry_only",
+          "entry": "additive",
+          "pyramid": "strategy",
+          "exit": "strategy",
+          "volatilityPyramid": "off",
+          "kronos": "K2",
+          "exitTrainingReference": "base"
+        }
+      ],
+      "rows": 1320,
+      "rankings": "additive-volatility-rankings.json"
+    },
+    "kronos": {
+      "configurations": [
+        {
+          "id": "k1_volatility_adds.3818220dcc46",
+          "mode": "k1_volatility_adds",
+          "entry": "original",
+          "pyramid": "raw",
+          "exit": "strategy",
+          "volatilityPyramid": "normalized_multiplier",
+          "kronos": "K1",
+          "exitTrainingReference": "base"
+        },
+        {
+          "id": "k1_volatility_adds_exits.b318a4bc365f",
+          "mode": "k1_volatility_adds_exits",
+          "entry": "original",
+          "pyramid": "raw",
+          "exit": "directional",
+          "volatilityPyramid": "normalized_multiplier",
+          "kronos": "K1",
+          "exitTrainingReference": "k1_volatility_adds"
+        },
+        {
+          "id": "k3_volatility_adds.947109b3c8c1",
+          "mode": "k3_volatility_adds",
+          "entry": "original",
+          "pyramid": "raw",
+          "exit": "strategy",
+          "volatilityPyramid": "normalized_multiplier",
+          "kronos": "K3",
+          "exitTrainingReference": "base"
+        },
+        {
+          "id": "k3_volatility_adds_exits.866689a183d4",
+          "mode": "k3_volatility_adds_exits",
+          "entry": "original",
+          "pyramid": "raw",
+          "exit": "directional",
+          "volatilityPyramid": "normalized_multiplier",
+          "kronos": "K3",
+          "exitTrainingReference": "k3_volatility_adds"
+        }
+      ],
+      "rows": 480,
+      "rankings": "kronos-comparison-rankings.json"
+    }
+  },
+  "calibrationEvidence": {
+    "reference": "Rolling 30 resolved results with 15-result half-life",
+    "recent": "October 2026 resolved outcomes",
+    "seasonal": "November 2025 resolved outcomes",
+    "annual": "November 2025 through October 2026 resolved outcomes",
+    "mixed": "No implicit duplicate weighting; blend setting must be declared before evaluation",
+    "evaluation": "November 2026, excluded from initial calibration"
+  },
+  "deferredExperiments": [
+    "other requested entry variants and polarity controls",
+    "adaptive volatility pyramid authorization",
+    "inverse forecast-volatility sizing and volatility levels",
+    "conditional directional and ATR exit variants",
+    "recent, seasonal, annual and mixed fits and thresholds as economic backtests",
+    "equal weighting and robust ranking sensitivity",
+    "FrogTrader forward qualification"
+  ],
+  "outputFiles": {
+    "progress": "replay-progress.json",
+    "forecastAudit": "forecast-repair-audit.json",
+    "config": "scope.json",
+    "runner": "annual_replay.py"
+  }
+}

@@ -3,7 +3,7 @@
 
 from app.python_models.forecast_components import COMPONENTS, KRONOS_COUNT_HORIZON, forecast_recipe, supports_position_count
 from app.python_models.frogtrader_agreement import (FIT_HALF_LIFE, FIT_RESULTS, POSITION_HORIZON, SCORING_VERSION, fit_criterion_valid,
-    fit_parameters_valid, kronos_count_path, measured_fit, resolved_answer, sign)
+    fit_parameters_valid, kronos_count_path, kronos_future_directions, measured_fit, resolved_answer, sign)
 from app.python_models.trading_contract import TradingBoundaryError
 from app.python_models.trading_forecast import _timestamp
 
@@ -73,14 +73,13 @@ def count_outcomes(row, criterion, use, observed):
         return []
     measurement = resolved_answer(dict(row,actual=[first])) if first else None
     outcomes = [dict(use=use,criterion=criterion,measurement=dict(measurement,lead=1))] if measurement else []
-    for lead,(previous,step) in enumerate(zip(path,path[1:]),2):
+    for lead,previous,step,predicted in kronos_future_directions(path):
         before = by_end.get(_timestamp(previous['availableAfter']))
         after = by_end.get(_timestamp(step['availableAfter']))
         if (not before or not after
                 or _timestamp(before['timestamp'])!=_timestamp(previous['target'])
                 or _timestamp(after['timestamp'])!=_timestamp(step['target'])):
             continue
-        predicted = sign(step['close']-previous['close'])
         realized = sign(after['close']-before['close'])
         value = dict(scoringVersion=SCORING_VERSION,lead=lead,vote=predicted,prediction=predicted,
                      actual=realized,through=step['availableAfter'],target=step['target'])

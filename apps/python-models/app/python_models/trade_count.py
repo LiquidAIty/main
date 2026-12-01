@@ -7,7 +7,8 @@ from math import floor, fsum, isclose, isfinite
 from zoneinfo import ZoneInfo
 
 from app.python_models.forecast_components import COMPONENTS, supports_position_count
-from app.python_models.frogtrader_agreement import SCORING_VERSION, answer, fit_criterion_valid, kronos_count_path, measured_fit, sign
+from app.python_models.frogtrader_agreement import (SCORING_VERSION, answer, fit_criterion_valid, kronos_count_path,
+    kronos_future_directions, measured_fit)
 
 COUNT_PROJECTION = 'position-count.adaptive.v1'
 
@@ -70,29 +71,32 @@ def qualified_trade_evidence(configurations, observations, side, *, payoff=None,
             predicted = answer(row)
         except (KeyError, TypeError, ValueError, IndexError, ArithmeticError):
             continue
-        if predicted is None:
-            continue
         history = receipts.get(config['configurationId'],())
         path = kronos_count_path(row,criterion.get('countPathHorizon'))
         if criterion.get('countPathHorizon') and not path:
             continue
-        fit = measured_fit(initial,history,criterion,as_of=row['cutoff'])
-        vote, native_answer = predicted
-        position_vote = exposure * vote
-        members[model] = dict(component=model,configurationId=config['configurationId'],
-             forecastId=row['forecastId'],family=COMPONENTS[model].family,use=initial['use'],countKind='directional',
-             origin=cutoff.isoformat(),referencePrice=row['history'][-1]['close'],prediction=native_answer,vote=position_vote,**fit,
-             contribution=position_vote*(fit['fitFactor'] or 0.0))
+        if predicted is None and not path:
+            continue
+        member = {}
+        if predicted is not None:
+            fit = measured_fit(initial,history,criterion,as_of=row['cutoff'])
+            vote, native_answer = predicted
+            position_vote = exposure * vote
+            member = dict(component=model,configurationId=config['configurationId'],
+                 forecastId=row['forecastId'],family=COMPONENTS[model].family,use=initial['use'],countKind='directional',
+                 origin=cutoff.isoformat(),referencePrice=row['history'][-1]['close'],prediction=native_answer,vote=position_vote,**fit,
+                 contribution=position_vote*(fit['fitFactor'] or 0.0))
         if path:
             future = []
-            for lead,(previous,step) in enumerate(zip(path,path[1:]),2):
-                lead_vote = exposure*sign(step['close']-previous['close'])
+            for lead,_,step,direction in kronos_future_directions(path):
+                lead_vote = exposure*direction
                 weight = criterion.get('countPathDecay',.5)**(lead-1)
                 lead_fit = measured_fit(initial,history,criterion,as_of=row['cutoff'],lead=lead)
                 future.append(dict(lead=lead,target=step['target'],availableAfter=step['availableAfter'],
                                    vote=lead_vote,distanceWeight=weight,
                                    contribution=weight*lead_vote*(lead_fit['fitFactor'] or 0.0),**lead_fit))
-            members[model]['futureVotes'] = future
+            member['futureVotes'] = future
+        members[model] = member
 
     evidence = []
     latest = {}
@@ -101,14 +105,14 @@ def qualified_trade_evidence(configurations, observations, side, *, payoff=None,
     for (frame,h,cutoff,starts,ends),members in groups.items():
         if cutoff != latest[frame,h]:
             continue
-        votes = list(members.values())
+        votes = [member for member in members.values() if 'vote' in member]
         immediate = fsum(v['contribution'] for v in votes)
         kronos = members.get('kronos-mini.ohlc') or {}
         future = kronos.get('futureVotes',[])
         later = fsum(v['contribution'] for v in future)
         kronos_now = kronos.get('contribution',0.0)
         count = immediate if votes else None
-        investment = fsum((immediate,later)) if votes else None
+        investment = fsum((immediate,later)) if votes or future else None
         candles = [dict(target=t.isoformat(),availableAfter=end.isoformat(),votes=[],
                         count=None,directionalCount=None,volatilityCount=None,investmentCount=None)
                    for t,end in zip(starts,ends,strict=True)]

@@ -5,7 +5,6 @@
 
 import { forceCollide, forceLink, forceManyBody, forceRadial, forceSimulation, forceX, forceY } from 'd3-force-3d';
 import type { GraphProjectionEdge, GraphProjectionNode } from './knowledgeGraphProjection';
-import { KNOWLEDGE_SURFACE_Z, MAX_GALAXY_DEPTH } from './knowledgeRange';
 import type { GraphLayoutAnchor } from './MagneticGraphActivity';
 
 export type DepthNode = GraphProjectionNode & { x?: number; y?: number; radius?: number; color?: string;
@@ -13,10 +12,7 @@ export type DepthNode = GraphProjectionNode & { x?: number; y?: number; radius?:
 export type GalaxyLink = GraphProjectionEdge & { layout_bend?: number;
   members?: { id: string; records: string[] }[] };
 export type GraphDepthScene = { nodes: DepthNode[]; links: GalaxyLink[];
-  repel?: number; gravity?: number; mode?: string; curve?: number; style?: string;
-  knowledgeDepth?: ReadonlyMap<string, number>;
-  topSurface?: ReadonlySet<string>;
-  surfaceCamera?: { center: { x: number; y: number }; zoom: number } };
+  knowledgeDepth?: ReadonlyMap<string, number>; repel?: number; gravity?: number; mode?: string; curve?: number; style?: string };
 export type SpatialPosition = { x: number; y: number; z: number };
 export type SpatialNode = DepthNode & SpatialPosition & { radius: number; fx?: number; fy?: number; fz?: number };
 
@@ -26,6 +22,28 @@ export function galaxyRelationshipWidth(count: number): number {
 
 export function galaxyRelationshipDirected(edge: GraphProjectionEdge): boolean {
   return edge.directed !== false && edge.properties?.directed !== false;
+}
+
+export function directedGalaxyRelationships(edges: readonly GraphProjectionEdge[]) {
+  const groups = new Map<string, Map<string, GraphProjectionEdge>>();
+  for (const edge of edges) {
+    const endpoints = JSON.stringify([edge.source, edge.target, edge.material_authority ?? edge.layer, galaxyRelationshipDirected(edge)]);
+    let group = groups.get(endpoints);
+    if (!group) groups.set(endpoints, group = new Map());
+    group.set(edge.id, edge);
+  }
+  return [...groups.entries()].map(([endpoints, byId]) => {
+    const edges = [...byId.values()];
+    const lead = edges[0];
+    const link: GalaxyLink = { ...lead, id: edges.length === 1 ? lead.id : `directed:${endpoints}`,
+      members: edges.map(edge => ({
+        id: edge.id,
+        records: (edge.underlying_edge_ids?.length ? edge.underlying_edge_ids : [edge.id])
+          .map(id => `${edge.material_authority ?? edge.layer ?? ''}:${id}`),
+      })),
+    };
+    return { link, edges };
+  });
 }
 
 const spatialLinks = (scene: GraphDepthScene) => scene.links.filter(edge => edge.layer !== 'agentgraph' && edge.spring_strength !== 0);
@@ -41,10 +59,6 @@ export function spatialLayoutChanges(previous: GraphDepthScene, next: GraphDepth
   const oldNodes = new Map(previous.nodes.map(node => [node.id, footprint(node)]));
   const newNodes = new Map(next.nodes.map(node => [node.id, footprint(node)]));
   for (const [id, shape] of newNodes) if (oldNodes.get(id) !== shape) touched.add(id);
-  for (const { id } of next.nodes) {
-    if (next.topSurface?.has(id) !== previous.topSurface?.has(id)
-      || Math.abs((next.knowledgeDepth?.get(id) ?? 0) - (previous.knowledgeDepth?.get(id) ?? 0)) > 0.1) touched.add(id);
-  }
   for (const id of oldNodes.keys()) if (!newNodes.has(id)) touched.add(id);
   const before = new Map(spatialLinks(previous).map(edge => [edge.id, edge]));
   const after = new Map(spatialLinks(next).map(edge => [edge.id, edge]));
@@ -61,47 +75,6 @@ export function spatialLayoutChanges(previous: GraphDepthScene, next: GraphDepth
     if (touched.has(target)) neighborhood.add(source);
   }
   return neighborhood;
-}
-
-// Traverse the actual weighted neighborhood. Consecutive strongly connected
-// Entities receive nearby guide positions, including links between communities.
-function spiralPositions(scene: GraphDepthScene) {
-  const bodies = scene.nodes.filter(node => !node.layout_anchor && node.authority !== 'agentgraph' && !node.properties?.savedCardId);
-  const neighbors = new Map(bodies.map(node => [node.id, new Map<string, number>()]));
-  for (const edge of spatialLinks(scene)) {
-    const from = neighbors.get(edge.source), to = neighbors.get(edge.target);
-    if (!from || !to || edge.source === edge.target) continue;
-    const weight = edge.relationship_strength ?? edge.spring_strength ?? 0;
-    from.set(edge.target, Math.max(weight, from.get(edge.target) ?? 0));
-    to.set(edge.source, Math.max(weight, to.get(edge.source) ?? 0));
-  }
-  const strength = (id: string) => [...neighbors.get(id)!.values()].reduce((sum, w) => sum + w, 0);
-  const roots = bodies.map(node => ({ id: node.id, strength: strength(node.id) }))
-    .sort((a, b) => b.strength - a.strength || a.id.localeCompare(b.id));
-  const order = new Set<string>();
-  for (const root of roots) {
-    const pending = [root.id];
-    while (pending.length) {
-      const id = pending.pop()!;
-      if (order.has(id)) continue;
-      order.add(id);
-      const adjacent = [...neighbors.get(id)!].sort(([a, x], [b, y]) => x - y || b.localeCompare(a));
-      for (const [neighbor] of adjacent) if (!order.has(neighbor)) pending.push(neighbor);
-    }
-  }
-  const ids = [...order];
-  const upper = ids.filter(id => scene.topSurface?.has(id));
-  const upperRank = new Map(upper.map((id, index) => [id, (index + 0.5) / upper.length]));
-  const reach = Math.max(145, Math.min(240, 24 * Math.sqrt(bodies.length)));
-  return new Map(ids.map((id, index) => {
-    const z = scene.knowledgeDepth?.get(id) ?? KNOWLEDGE_SURFACE_Z;
-    const age = Math.max(0, Math.min(1, (KNOWLEDGE_SURFACE_Z - z) / MAX_GALAXY_DEPTH));
-    const fraction = upperRank.get(id) ?? (index + 0.5) / ids.length;
-    const envelope = reach * (0.15 + 0.85 * (1 - age) ** 0.65);
-    const radius = envelope * (0.25 + 0.75 * fraction);
-    const angle = 2 * Math.PI * (1.55 * radius / reach - 0.18 * age);
-    return [id, { x: radius * Math.cos(angle), y: radius * Math.sin(angle) }];
-  }));
 }
 
 export function createSpatialLayout(scene: GraphDepthScene, previous = new Map<string, SpatialPosition>(), local?: ReadonlySet<string>) {
@@ -151,7 +124,10 @@ export function createSpatialLayout(scene: GraphDepthScene, previous = new Map<s
     .alphaDecay(0.045).alphaMin(0.009).velocityDecay(0.38)
     .force('links', forceLink(links.filter(({ edge }) => edge.layer !== 'agentgraph')).id((node: SpatialNode) => node.id)
       .distance(({ edge }: typeof links[number]) => edge.rest_length ?? 20)
-      .strength(({ edge }: typeof links[number]) => edge.spring_strength ?? 1))
+      .strength(({ edge }: typeof links[number]) => {
+        const strength = edge.spring_strength ?? 1;
+        return strength * (1 + Math.min(0.3, 0.12 * Math.log2(Math.max(1, distinctRecords(edge)))));
+      }))
     .force('charge', forceManyBody().strength(-(community ? Math.max(10, (scene.repel ?? 42) * 0.68) : scene.repel ?? 42)))
     .force('x', forceX(0).strength(centering))
     .force('y', forceY(0).strength(centering))
@@ -159,28 +135,10 @@ export function createSpatialLayout(scene: GraphDepthScene, previous = new Map<s
       (node.layout_anchor?.collisionRadius ?? node.radius) + 1.5).strength(0.92).iterations(nodes.length > 300 ? 1 : 2));
   if (scene.mode === 'radial') simulation.force('radial', forceRadial(100).strength(0.44));
   if (scene.mode === 'constellation') {
-    const guide = spiralPositions(scene);
-    simulation.force('x', null).force('y', null);
-    for (const node of nodes) {
-      const target = guide.get(node.id);
-      if (target && !previous.has(node.id)) { node.x = target.x; node.y = target.y; }
-    }
-    simulation.force('constellation', (alpha: number) => {
-      for (const node of nodes) {
-        const target = guide.get(node.id);
-        if (!target || node.fx !== undefined) continue;
-        const body = node as SpatialNode & { vx: number; vy: number };
-        const retained = 1 - simulation.velocityDecay();
-        const dx = node.x + retained * body.vx - target.x, dy = node.y + retained * body.vy - target.y;
-        const distance = Math.hypot(dx, dy);
-        // A soft band lets Jev springs, charge, and collisions spread neighboring
-        // bodies along the winding, while bounding a hub's pull across distant turns.
-        const band = Math.max(9, node.radius * 2.5);
-        const scale = distance ? Math.min(1 - 0.14 * alpha, band / distance) : 1;
-        body.vx = (target.x + dx * scale - node.x) / retained;
-        body.vy = (target.y + dy * scale - node.y) / retained;
-      }
-    });
+    const reach = Math.max(160, Math.min(330, 80 + Math.sqrt(nodes.length) * 10));
+    const slot = (i: number) => 48 + i / Math.max(1, nodes.length - 1) * reach;
+    simulation.force('x', forceX((_node: SpatialNode, i: number) => Math.cos(i * 2.39996) * slot(i) * 1.18).strength(0.18));
+    simulation.force('y', forceY((_node: SpatialNode, i: number) => Math.sin(i * 2.39996) * slot(i) * 0.76).strength(0.18));
   }
   if (typeof window !== 'undefined') {
     const categories = window.EngraphisGraph?.codeCategoryForce(nodes);
@@ -195,3 +153,4 @@ export function createSpatialLayout(scene: GraphDepthScene, previous = new Map<s
   }
   return { nodes, links, simulation };
 }
+

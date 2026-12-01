@@ -301,6 +301,38 @@ def test_kronos_grades_leads_as_their_candles_close(monkeypatch):
             for o in partial['outcomes']]==[(1,1),(2,-1)]
 
 
+def test_kronos_malformed_candles_leave_gaps_without_shifting_lead_weights():
+    from app.python_models.forecast_workbench import project_kronos_count
+    from app.python_models.trading_trade_qualification import count_outcomes
+
+    row, config, criterion = inputs('kronos-mini.ohlc', .03, [bar(1, 105)])
+    actual = [bar(n, 100+n) for n in range(1,8)]
+    sample = [dict(point,high=99) if i in (0,3) else point for i,point in enumerate(actual)]
+    other = [dict(sample[1],high=99),dict(sample[2],close=106,high=107)]
+    row['native']['candles'] = dict(samplePaths=[dict(points=sample),dict(points=other)])
+    assert project_kronos_count(row['native'], [point['timestamp'] for point in actual],
+                               [point['availableAfter'] for point in actual], 100)
+    path = row['native']['countPath']
+    assert [item['validSamples'] for item in path] == [0,1,2,0,1,1,1]
+    assert [item['close'] for item in path] == [None,102,104.5,None,105,106,107]
+    assert row['native']['value'] is None
+
+    grades = count_outcomes(row,criterion,'ohlc',actual)
+    assert [grade['measurement']['lead'] for grade in grades] == [3,6,7]
+    seed = [receipt(row,criterion,t-1,t,str(t),True) for t in (-2,-1)]
+    for item in seed:
+        grade = item['outcomes'][0]
+        item['outcomes'] = [dict(grade,measurement=dict(grade['measurement'],lead=lead)) for lead in (1,3,6,7)]
+    config['initialFit'] = dict(criterion=criterion,modelRecipe=row['modelRecipe'],use='ohlc',fitnessReceipts=seed)
+    long, = qualified_trade_evidence([config],[row],'long')
+    short, = qualified_trade_evidence([config],[row],'short')
+    assert long['directionalCount'] is None and long['participating'] == 0
+    assert long['kronosImmediateContribution'] == 0
+    assert [(item['lead'],item['contribution']) for item in long['kronosFutureVotes']] == [(3,.25),(6,.03125),(7,.015625)]
+    assert long['kronosTotalContribution'] == .296875
+    assert short['kronosTotalContribution'] == -.296875
+
+
 def test_kronos_count_cannot_exceed_geometric_bound_or_turn_an_exit():
     row,config,criterion=inputs('kronos-mini.ohlc',.03,[bar(1,105)])
     h=criterion['countPathHorizon']
