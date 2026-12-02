@@ -193,7 +193,20 @@ def _annual_study_view(root, scope, *, start=None, end=None, result_ids=()):
     progress = _read_report(root, 'replay-progress.json') or {}
     result_ids = set(result_ids)
     rows = []
+    summaries = _read_report(root, 'annual-rankings.json') if full else None
     for symbol in scope['symbols']:
+        if summaries and summaries.get('window')==days and not any(i.startswith(symbol+'/') for i in result_ids):
+            published={(r['bot'],r['mode']):r for r in summaries['markets'].get(symbol,[])}
+            planned=[(bot,key,label) for bot in scope['botRoster'] for key,label in scope['modeLabels'][bot].items()]
+            if all((bot,key) in published for bot,key,_ in planned):
+                for bot,key,label in planned:
+                    r=published[bot,key]
+                    rows.append(dict(id=f'{symbol}/{bot}/{key}',instrument=symbol,bot=bot,mode=label,modeKey=key,
+                        status='completed',zeroTrades=r['fills']==0 and r['peakExposure']==0,pnl=r['netPnl'],
+                        returnRate=r['accountReturn'],drawdown=r['drawdown'],costs=r['fees'],exposure=r['peakExposure'],
+                        capitalEfficiency=r['returnOnGrossCommitted'],trades=r['tradeCount'],fillCount=r['fills'],
+                        averageHolding=mean(r['holdingSessions']) if r['holdingSessions'] else None))
+                continue
         baseline = (_read_report(root, f'{symbol}-baseline.json') or {}).get('bots', {})
         compared = (_read_report(root, f'{symbol}-{len(days)}-session-results.json') or {}).get('bots', {})
         for bot in scope['botRoster']:

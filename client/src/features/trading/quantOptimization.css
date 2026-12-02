@@ -1,0 +1,18 @@
+.quant-optimization { overflow: auto; min-height: 0; padding: 1rem; }
+.quant-optimization .lab-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; margin: .75rem 0; }
+.quant-optimization h2, .quant-optimization h3 { margin: 0; }
+.quant-optimization .lab-parameters { display: grid; grid-template-columns: repeat(auto-fit,minmax(9rem,1fr)); gap: .75rem; margin: .75rem 0; }
+.quant-optimization fieldset { border: 1px solid #355259; padding: .5rem; }
+.quant-optimization fieldset label { display: flex; align-items: center; gap: .4rem; }
+.quant-optimization input[type=number] { width: 6rem; }
+.quant-optimization select { max-width: 100%; }
+.quant-optimization .quant-backtests-toolbar { flex-wrap: wrap; }
+.quant-optimization details { padding: .5rem 0; }
+.quant-optimization summary { cursor: pointer; }
+.quant-optimization figure { margin: .5rem 0 1rem; }
+.quant-optimization svg { width: 100%; background: #0a191d; border: 1px solid #355259; border-radius: .35rem; }
+.quant-optimization svg line { stroke: #55737a; }
+.quant-optimization svg text { fill: #c2d2d4; font-size: 11px; }
+.quant-optimization svg circle, .quant-optimization svg polyline { cursor: pointer; }
+.quant-optimization figcaption { font-size: .8rem; margin-top: .25rem; }
+.quant-optimization .lab-bin { display: flex; align-items: center; gap: 1rem; margin: .4rem 0; }

@@ -107,6 +107,8 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const scope=new URLSearchParams({projectId,deckId,cardId}).toString();
   const key='trading.forecast.setups.'+new URLSearchParams({projectId,deckId,cardId:setupCardId});
   const [models,setModels]=useState<Model[]>([]);
+  const [catalogStatus,setCatalogStatus]=useState('loading');
+  const [catalogRefresh,setCatalogRefresh]=useState(0);
   const [selected,setSelected]=useState<string[]>(initial),[visible,setVisible]=useState<string[]>(initial);
   const [focused,setFocused]=useState<string|null>(null), [colors,setColors]=useState<Record<string,string>>({});
   const [display,setDisplay]=useState<ForecastDisplay>({});
@@ -217,15 +219,17 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   }
   useEffect(()=>{
     const ac=new AbortController();
+    setCatalogStatus('loading');
     request('/api/trading/forecast/models?'+scope,{signal:ac.signal}).then(body=>{
       if(!ac.signal.aborted){
         setModels(body.models||[]);setBots(body.bots||[]);
         setIndicators(body.indicators||[]);setExamples(body.shippedBotExamples||[]);
+        setCatalogStatus('ready');
       }
     })
-      .catch(e=>{if(!ac.signal.aborted)setError(e.message);});
+      .catch(e=>{if(!ac.signal.aborted)setCatalogStatus(e.message||'Forecast catalog unavailable.');});
     return ()=>ac.abort();
-  },[scope]);
+  },[scope,catalogRefresh]);
   useLayoutEffect(()=>{
     if (reviewing) return;
     clearRun();setError('');setObserved(empty);
@@ -377,7 +381,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     try{localStorage.setItem(key,JSON.stringify(next));setSaved(next);setSetupsOpen(false);}catch{setError('Setup could not be saved in this browser.');}
   };
   const validH=Number.isInteger(Number(horizon))&&Number(horizon)>=1&&Number(horizon)<=64;
-  const history=reviewing?(replay?.history??empty):current?.history||simulation?.history||(view===0?observed:empty);
+  const history=reviewing?(replay?.history??(replayDay===savedReplay?.date?savedReplay?.previewHistory:undefined)??empty):current?.history||simulation?.history||(view===0?observed:empty);
   const actual=reviewing?(replay?.actual??empty):current?.actual||simulation?.actual||empty;
   const loadingHistory=view===0?historyPending:[...list.map(model=>results[slot(model.id,view)]),simulations[view]]
     .some(state=>state?.status==='queued'||state?.status==='running');
@@ -411,20 +415,22 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   return <div className={'kronos-panel'+(chartExpanded?' wb-chart-expanded':'')}>
     <div className="forecast-topbar" role="group" aria-label="Forecast workbench controls">
       {marketControls||<span>{symbol} · {timeframe}</span>}
-      <label className="wb-horizon">Horizon <input aria-label="Forecast horizon" type="number" min="1" max="64" value={horizon}
+      <label className="wb-horizon">{reviewing?'Next run horizon':'Horizon'} <input aria-label="Forecast horizon" disabled={reviewing} type="number" min="1" max="64" value={horizon}
         onChange={e=>{clearRun();setHorizon(e.target.value);}} /></label>
       <div className="wb-run-controls" role="group" aria-label="Run operations">
         {backtestEnabled&&<>
-        <label><input type="checkbox" checked={includeForecast} disabled={busy}
+        <label><input type="checkbox" checked={includeForecast} disabled={busy||reviewing}
           onChange={event=>setIncludeForecast(event.target.checked)}/>Forecast</label>
-        <label><input type="checkbox" checked={includeBacktest} disabled={busy}
+        <label><input type="checkbox" checked={includeBacktest} disabled={busy||reviewing}
           onChange={event=>setIncludeBacktest(event.target.checked)}/>Backtest</label></>}
         <button className="forecast-run" disabled={reviewing||busy||marketPending||!validH||(!runForecast&&!runBacktest)||!defaults[timeframe]}
-          title={botIssue||undefined}
+          title={reviewing?'Close saved replay to configure a new run.':botIssue||undefined}
           onClick={()=>void run()}>{busy?'Running…':'Run'}</button>
       </div>
     </div>
     {!reviewing&&error&&<div className="forecast-error" role="alert">{error}</div>}
+    {catalogStatus!=='ready'&&catalogStatus!=='loading'&&<div className="forecast-error" role="alert">{catalogStatus}
+      <button onClick={()=>setCatalogRefresh(n=>n+1)}>Retry model catalog</button></div>}
     {reviewing&&<div className="forecast-topbar quant-backtests-toolbar" aria-label="Saved candle replay">
       <button type="button" disabled={replayIndex<=0} onClick={()=>moveReplay(days[replayIndex-1])}>Previous session</button>
       <label>Outcome session <select value={replayDay} onChange={event=>moveReplay(event.target.value)}>
@@ -483,7 +489,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       <div className="wb-panel-handle">
         <div className="wb-panel-tabs" role="tablist" aria-label="Workbench panels">
           <button id="wb-model-tab" type="button" role="tab" aria-selected={panel==='models'} aria-controls="forecast-model-results"
-            onClick={()=>openPanel('models')}>Forecast Models <small>{list.length}/{models.length}</small></button>
+            onClick={()=>openPanel('models')}>Forecast Models <small>{catalogStatus==='loading'?'Loading…':catalogStatus==='ready'?list.length+'/'+models.length:'Unavailable'}</small></button>
           {backtestEnabled&&<button id="wb-bot-tab" type="button" role="tab" aria-selected={panel==='bots'} aria-controls="trading-bot-results"
             onClick={()=>openPanel('bots')}>Trading Bots{bot&&<small>1 selected</small>}</button>}
         </div>

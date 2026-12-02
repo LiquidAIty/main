@@ -153,16 +153,16 @@ def publish_record(path,record):
         db.close()
 
 
-def extended_result(config, policy, first, last, *, freeze=None, stage='research',starting_capital=None):
+def extended_result(config, policy, first, last, *, freeze=None, stage='research',starting_capital=None, publish=True):
     ticker=engine.TICKER
     context=getattr(engine,'RESEARCH_CONTEXT',None)
     parts=[configuration_id(config),policy.active(),first,last,freeze,ticker]
     if starting_capital is not None: parts.append(starting_capital)
     key=stable_id(parts+[context] if context else parts)
     path=STORE/'receipts'/ticker/(key+'.json.gz')
-    if path.exists(): return load(path)
+    if publish and path.exists(): return load(path)
     started=perf_counter()
-    if not context and starting_capital is None and policy.active()==Policy().active() and config['bot']+'/long' in engine.BASES and first==FIRST and configuration_id(config)==configuration_id(baseline_config(config['bot'])):
+    if publish and not context and starting_capital is None and policy.active()==Policy().active() and config['bot']+'/long' in engine.BASES and first==FIRST and configuration_id(config)==configuration_id(baseline_config(config['bot'])):
         old=engine.BASES[config['bot']+'/long']['base']
         record=dict(id=key,ticker=ticker,config=config,policy=asdict(policy),first=first,last=last,stage=stage,
             result=scoped_score(old,first,last),source=f'{ticker}-baseline.json#'+config['bot']+'/long/base',seconds=0.)
@@ -194,7 +194,7 @@ def extended_result(config, policy, first, last, *, freeze=None, stage='research
         seconds=perf_counter()-started,result=stats,brokerOrdersSubmitted=False,thresholdTraining=training,researchContext=context,
         decisions=arm['sessionDecisions'],fills=arm['allFills'],orders=arm['orderEvents'],dailyEquity=arm['equitySeries'],
         completedTrades=arm['completedTrades'],openTrade=arm['openTrade'],blocked=arm['orderStatuses'])
-    publish_record(path,record)
+    if publish: publish_record(path,record)
     return record
 
 
@@ -210,6 +210,7 @@ def run_controls(specs, batch, workers=4, checkpoint=None):
     quantity=len(specs)*len(SCOPE['symbols'])*len(SCOPE['botRoster'])
     total=0
     for ticker in SCOPE['symbols']:
+        engine.compact_readings(ticker)
         with ProcessPoolExecutor(max_workers=workers,initializer=engine.ticker_setup,initargs=(ticker,)) as pool:
             for spec in specs:
                 completed={pool.submit(run_policy,spec,bot):bot for bot in SCOPE['botRoster']}

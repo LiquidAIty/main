@@ -1,1 +1,1 @@
-{"stage":"entry_comparisons","ticker":"SPY","bot":"ema_crossover","pid":27920,"newCompleted":36,"newExpected":1080,"workers":1}
+{"stage":"entry_comparisons","ticker":"USO","bot":"supertrend_long","pid":38212,"newCompleted":747,"newExpected":1080,"workers":2}

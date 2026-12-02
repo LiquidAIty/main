@@ -6,6 +6,8 @@ import os
 for thread_setting in ('OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','OMP_NUM_THREADS','NUMEXPR_NUM_THREADS'):
     os.environ[thread_setting]='1'
 import time
+import subprocess
+import sys
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 from statistics import median
@@ -89,6 +91,16 @@ def sources(ticker):
     return counts,risk
 
 
+def refresh_workbook():
+    # A long-running simulation may have an earlier Policy type loaded in memory.
+    # The publication process must read the current receipt schema, and can retry independently.
+    result=subprocess.run([sys.executable,'-B','-u',str(ROOT/'run_optimization.py'),'--publish-only'],cwd=ROOT)
+    if result.returncode:
+        save(OUTPUT/'publication-error.json',dict(returncode=result.returncode,
+             recordedAt=time.time(),command='run_optimization.py --publish-only'))
+    return result.returncode
+
+
 def snapshot():
     cells=matrix()
     rows=[]; split_scores=[]
@@ -154,7 +166,9 @@ def run(workers):
     import msvcrt
     process=psutil.Process()
     cpus=process.cpu_affinity()
-    workers=min(workers,max(1,(len(cpus)//2)-6),2)
+    replay_done=load(ROOT/'replay-progress.json').get('stage')=='complete'
+    reserved=4 if replay_done else 6
+    workers=min(workers,max(1,(len(cpus)//2)-reserved),2)
     process.cpu_affinity(cpus[-workers:])
     if os.name=='nt': process.nice(psutil.BELOW_NORMAL_PRIORITY_CLASS)
     OUTPUT.mkdir(exist_ok=True)
@@ -165,8 +179,19 @@ def run(workers):
              exits='Original rules and stops throughout; the optional economic exit uses the same unified Directional Count.',
              reusablePerBot=11,newPerBot=9,totalRows=2400,markets=SCOPE['symbols'],botRoster=SCOPE['botRoster'],ablation='suspended'))
         completed=0
+        required={c['id'] for c in matrix() if c['source']=='count-first'}
         try:
             for ticker in SCOPE['symbols']:
+                remaining=[]
+                for bot in SCOPE['botRoster']:
+                    path=OUTPUT/ticker/f'{bot}.json.gz'
+                    receipt=load(path) if path.exists() else {}
+                    if receipt and receipt['ticker']==ticker and receipt['bot']==bot and required==set(receipt['arms']):
+                        completed+=len(required)
+                    else:
+                        remaining.append(bot)
+                if not remaining:
+                    continue
                 if not available(ticker):
                     save(OUTPUT/'progress.json',dict(stage='waiting_for_saved_Count',ticker=ticker,pid=os.getpid(),newCompleted=completed))
                     while not available(ticker):
@@ -176,14 +201,13 @@ def run(workers):
                 save(OUTPUT/'progress.json',dict(stage='entry_comparisons',ticker=ticker,pid=os.getpid(),
                     newCompleted=completed,newExpected=1080,workers=workers))
                 with ProcessPoolExecutor(max_workers=workers,initializer=prepare,initargs=(ticker,counts,risk)) as pool:
-                    pending={pool.submit(run_bot,bot):bot for bot in SCOPE['botRoster']}
+                    pending={pool.submit(run_bot,bot):bot for bot in remaining}
                     for future in as_completed(pending):
                         bot=future.result(); completed+=9
                         save(OUTPUT/'progress.json',dict(stage='entry_comparisons',ticker=ticker,bot=bot,pid=os.getpid(),
                             newCompleted=completed,newExpected=1080,workers=workers))
                 snapshot()
-                from run_optimization import publish
-                publish()
+                refresh_workbook()
             # The normalized entry-only reference already belongs to the originally launched study.
             # Its producer is the sole writer for that arm.
             n=snapshot()
@@ -192,9 +216,9 @@ def run(workers):
                 time.sleep(60)
                 ranking=ROOT/'additive-volatility-rankings.json'
                 if ranking.exists() and set(load(ranking).get('markets',{}))==set(SCOPE['symbols']): n=snapshot()
-            from run_optimization import publish
-            publish()
-            save(OUTPUT/'progress.json',dict(stage='complete',pid=os.getpid(),completed=n,expected=2400,newCompleted=completed))
+            publication=refresh_workbook()
+            save(OUTPUT/'progress.json',dict(stage='complete',pid=os.getpid(),completed=n,expected=2400,newCompleted=completed,
+                publicationExitCode=publication))
         except BaseException as exc:
             save(OUTPUT/'progress.json',dict(stage='failed',pid=os.getpid(),newCompleted=completed,error=repr(exc)))
             raise

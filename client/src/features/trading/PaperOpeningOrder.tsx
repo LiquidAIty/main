@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Displays the broker execution and retained forecast validation for the selected trade.
+ * Relationship: Reviews pinned forecast and broker evidence and submits an explicitly sized paper close against the selected execution's current broker receipt.
  */
 import { useEffect, useRef, useState } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
@@ -13,6 +13,9 @@ type Receipt = {mode:'paper';orderId?:string;clientOrderId:string;status:string;
   limitPrice?:string;stopPrice?:string|null;filledQuantity?:number;filledAt?:string|null;averageFillPrice?:string|null;legs?:Receipt[]};
 
 type ExecutionRead = {
+  mode?: 'paper';
+  nextCloseRequestId?: string|null;
+  managementStatus?: string;
   lifecycleStatus?: string;
   legacyExitLevels?: { stopPrice?: number; takeProfitPrice?: number };
   entry: Receipt | null;
@@ -72,10 +75,19 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
   const [version, setVersion] = useState(0);
   const [error, setError] = useState('');
   const [selectedCountCandle, setSelectedCountCandle] = useState<number|null>(null);
+  const [closeQty,setCloseQty]=useState('');
+  const [closePrice,setClosePrice]=useState('');
+  const [sending,setSending]=useState(false);
+  const submitting=useRef(false);
+  const [ack,setAck]=useState<{id:string;message:string}>();
+  const [closeError,setCloseError]=useState('');
+  const [receiptScope,setReceiptScope]=useState('');
   const snapshot = useRef(onForecastSnapshot);
   snapshot.current = onForecastSnapshot;
   const query = new URLSearchParams(scope).toString();
   const path = '/api/trading/paper-orders/executions';
+  const scopeKey=query+'/'+executionId;
+  useEffect(()=>{setCloseQty('');setClosePrice('');setAck(undefined);setCloseError('');},[scopeKey]);
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>|undefined;
@@ -89,7 +101,7 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
         if(controller.signal.aborted)return;
         const body=parsed as ExecutionRead;
         failures=0;
-        setExecution(body);setError('');
+        setExecution(body);setReceiptScope(query+'/'+executionId);setError('');
         if(liveForecastReview){
           snapshot.current?.(reviewChart(body));
           if(['PENDING','PARTIAL_FILL','FILLED'].includes(body.lifecycleStatus??''))timer=setTimeout(load,30_000);
@@ -107,11 +119,30 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
   const plan = execution?.executedPlan;
   const legacyLevels = execution?.legacyExitLevels;
   const forwardChart = execution?.qualifiedForwardChart;
+  const closeId=receiptScope===scopeKey&&execution?.mode==='paper'&&execution.entry?.mode==='paper'?execution.nextCloseRequestId:null;
+  const qty=Number(closeQty);
+  const validClose=!!closeId&&Number.isSafeInteger(qty)&&qty>0&&qty<=(execution?.openQuantity??0)&&
+    /^\d+(\.\d+)?$/.test(closePrice)&&Number.isFinite(Number(closePrice))&&Number(closePrice)>0;
+  async function closePosition(){
+    if(!validClose||!closeId||submitting.current||ack?.id===closeId)return;
+    submitting.current=true;setSending(true);setCloseError('');
+    try{
+      const response=await applicationFetch(path+'/close',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({...scope,executionId,requestId:closeId,quantity:qty,limitPrice:closePrice})});
+      const order=await response.json();
+      if(!response.ok)throw new Error(order.error||'The paper close could not be submitted.');
+      setAck({id:closeId,message:'Paper close · '+String(order.status??'receipt returned').replaceAll('_',' ')});
+      setCloseQty('');setClosePrice('');setVersion(v=>v+1);
+    }catch(reason){
+      setCloseError(reason instanceof Error?reason.message:'Paper close status unavailable.');
+      setVersion(v=>v+1);
+    }finally{submitting.current=false;setSending(false);}
+  }
   const voteLabel = (value: number) => value > 0 ? '+' + Number(value.toFixed(3)) : Number(value.toFixed(3)).toString();
   return <section className="trading-plan" aria-label={liveForecastReview?'Review Trade':'Paper execution'}>
     <header><strong>{execution?.entry?.symbol ?? 'Paper order'}</strong>
       <button type="button" onClick={onDismiss}>Dismiss</button></header>
-    {execution && <p>Paper account · {execution.lifecycleStatus?.replaceAll('_', ' ')} · {execution.openQuantity ?? 0} open
+    {execution && <p>Paper account · {execution.lifecycleStatus?.replaceAll('_', ' ')} · {execution.openQuantity==null?'Open quantity unavailable':execution.openQuantity+' open'}
       {execution.realizedPnlBeforeFeesUsd != null && <> · {optionMoney(execution.realizedPnlBeforeFeesUsd)} realized before fees</>}</p>}
     {receipts.map(order => <p key={order.orderId ?? order.clientOrderId}>{order.status.replaceAll('_', ' ')} · {order.filledQuantity ?? 0} filled
       {order.limitPrice && <> · {optionMoney(Number(order.limitPrice))} limit</>}
@@ -148,11 +179,27 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
       </p>)}
       {group.unavailableModels.length > 0 && <p>Unavailable · {group.unavailableModels.join(', ')}</p>}
     </section>)}
+    {execution&&<section aria-label="Paper management">
+      <h4>Paper management</h4>
+      {execution.managementStatus&&<p>{execution.managementStatus.replaceAll('_',' ')}</p>}
+      {!closeId&&!execution.managementStatus&&<p>This receipt has no available closing order.</p>}
+      {closeId&&<form onSubmit={e=>{e.preventDefault();void closePosition();}} className="forecast-topbar quant-backtests-toolbar">
+        <label>Quantity to close <input type="number" min="1" max={execution.openQuantity} step="1" required value={closeQty}
+          disabled={sending} onChange={e=>setCloseQty(e.target.value)}/></label>
+        <label>Limit price <input type="number" min="0" step="any" required value={closePrice} disabled={sending}
+          onChange={e=>setClosePrice(e.target.value)}/></label>
+        <button type="submit" disabled={!validClose||sending||ack?.id===closeId}>Submit paper close</button>
+      </form>}
+      {ack&&<p role="status">{ack.message}</p>}
+      {closeError&&<p role="alert">{closeError}</p>}
+      {plan?.qualificationRunId&&<p>Forecast configuration pinned at entry. Quant configures the next trade.</p>}
+    </section>}
     {liveForecastReview&&execution?.adaptiveForecasts&&<details>
       <summary>Model fit and validation history</summary>
       {execution.adaptiveForecasts.members.map(model=><p key={model.configurationId}>
         {model.component} · {model.state.replaceAll('_',' ').toLowerCase()}
-        {' · Fit '}{(100*model.fitFactor).toLocaleString(undefined,{maximumFractionDigits:1})}% · {model.resolved} observations
+        {Number.isFinite(model.fitFactor)?' · Fit '+(100*model.fitFactor).toLocaleString(undefined,{maximumFractionDigits:1})+'%':' · Fitness unavailable'}
+        {Number.isFinite(model.resolved)&&' · '+model.resolved+' observations'}
         {model.vote!=null&&' · '+voteLabel(model.vote)}
         {model.validationStatus&&' · '+model.validationStatus.replaceAll('_',' ').toLowerCase()}
         {model.native?.label&&' · '+model.native.label}

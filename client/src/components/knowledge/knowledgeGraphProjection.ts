@@ -157,6 +157,30 @@ export type JoinedGraphNodeVariant = {
   node: GraphProjectionNode;
 };
 
+/** Keep saved Cards and their edges out of Jev and the 3D knowledge forces. */
+export function knowledgePhysicsProjection(projection: GraphProjectionV1): GraphProjectionV1 {
+  const scene = projection.scene;
+  const actorIds = new Set([...projection.nodes, ...(scene?.nodes ?? [])]
+    .filter(node => node.authority === 'agentgraph' || node.properties?.savedCardId || ('layout_anchor' in node && node.layout_anchor))
+    .map(node => node.id));
+  const operational = (edge: GraphProjectionEdge) => edge.layer === 'agentgraph'
+    || edge.properties?.providerSemanticLayer === 'agentgraph' || actorIds.has(edge.source) || actorIds.has(edge.target);
+  const sceneLinks = Array.isArray(scene?.links) ? scene.links as GraphProjectionEdge[] : undefined;
+  if (!actorIds.size && !projection.edges.some(operational)
+    && !scene?.edges?.some(operational) && !sceneLinks?.some(operational)) return projection;
+
+  const edges = projection.edges.filter(edge => !operational(edge));
+  const subjects = projection.nodes.filter(node => !actorIds.has(node.id));
+  const importance = graphNodeImportance(subjects, edges);
+  const withImportance = (node: GraphProjectionNode) => node.nodeImportance && node.authority !== 'codegraph'
+    ? { ...node, nodeImportance: importance.get(node.id) } : node;
+  const nodes = subjects.map(withImportance);
+  return { ...projection, nodes, edges, counts: { nodes: nodes.length, edges: edges.length },
+    ...(scene && { scene: { ...scene, nodes: scene.nodes.filter(node => !actorIds.has(node.id)).map(withImportance),
+      edges: (scene.edges ?? sceneLinks ?? []).filter(edge => !operational(edge)),
+      ...(sceneLinks && { links: sceneLinks.filter(edge => !operational(edge)) }) } }) };
+}
+
 function attachedWordCount(node: GraphProjectionNode): number {
   const value = Number(node.properties?.attachedWordCount);
   return Number.isFinite(value) && value > 0 ? value : 0;

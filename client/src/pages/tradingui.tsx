@@ -7,9 +7,11 @@ import './tradingui.css';
 import type { AgentCardInstance } from '../types/agentgraph';
 import { applicationFetch } from '../lib/applicationApi';
 import { resolveInstrument } from '../features/trading/instrument';
-import KronosForecastPanel from '../features/trading/KronosForecastPanel';
+import KronosForecastPanel, { ForecastCandles } from '../features/trading/KronosForecastPanel';
 import type { QualifiedForwardChart } from '../features/trading/ForecastWorkbench';
 import { QuantBacktests, type SavedReplaySelection } from '../features/trading/QuantBacktests';
+import { QuantOptimization } from '../features/trading/QuantOptimization';
+import { SavedBotResults, readTickerResults, type SavedStudyChoice } from '../features/trading/SavedBotResults';
 import PortfolioAllocationPanel from '../features/trading/PortfolioAllocationPanel';
 import PortfolioExposureMap from '../features/trading/PortfolioExposureMap';
 import PortfolioRisk from '../features/trading/PortfolioRisk';
@@ -157,9 +159,13 @@ type TradingUIProps = {
 
 export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', card, forecastCard, workspace = 'trading',
   portfolioCardId, onSaveConfiguration }: TradingUIProps) {
-  const [view, setView] = useState<'ticker' | 'portfolio' | 'journal' | 'forecast' | 'options'>('portfolio');
-  const [quantView, setQuantView] = useState<'candles' | 'backtests' | 'options' | 'risk'>(() =>
-    new URLSearchParams(window.location.search).get('quantView') === 'backtests' ? 'backtests' : 'candles');
+  const [view, setView] = useState<'ticker' | 'portfolio' | 'journal' | 'forecast' | 'options' | 'bots'>('portfolio');
+  const [selectedStudy,setSelectedStudy]=useState<SavedStudyChoice>();
+  const [homeError,setHomeError]=useState('');
+  const [quantView, setQuantView] = useState<'candles' | 'backtests' | 'optimization' | 'options' | 'risk' | 'bots'>(() => {
+    const selected = new URLSearchParams(window.location.search).get('quantView');
+    return selected === 'backtests' || selected === 'optimization' || selected==='bots' ? selected : 'candles';
+  });
   const quantOptions = quantView === 'options';
   const [optionExpiry, setOptionExpiry] = useState<{ market: string; expiry: string }>();
   const [savedIdea, setSavedIdea] = useState<{ scope: string; idea: Idea }>();
@@ -202,6 +208,22 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     setStateError(false);
   }, [cardId]);
   useEffect(() => { setState(null); setSelectedJobId(null); setExecutionId(undefined); setQualifiedForward(undefined); setSavedReplay(undefined); setChartOpen(false); }, [projectId, deckId, cardId, forecastCard?.id]);
+  const forecastCardId=forecastCard?.id;
+  const isTraderMarketView=workspace==='trading'&&(view==='ticker'||view==='options'||view==='forecast');
+  const marketEdited=useRef(false);
+  useEffect(()=>{
+    const reader=workspace==='quant'?forecastCardId:cardId;
+    if((workspace!=='quant'&&!isTraderMarketView)||initialSymbol||!projectId||!reader||marketEdited.current)return;
+    const controller=new AbortController();
+    setHomeError('');
+    readTickerResults({projectId,deckId,cardId:reader},'','',controller.signal).then(data=>{
+      if(controller.signal.aborted||marketEdited.current||!data.replay)return;
+      if(workspace==='quant')setSavedReplay(data.replay);
+      setMarket(current=>current.symbol?current:{symbol:data.ticker,timeframe:'1Day'});
+      setSymbolDraft(current=>current||data.ticker);
+    }).catch(e=>{if(!controller.signal.aborted)setHomeError(String(e.message));});
+    return ()=>controller.abort();
+  },[workspace,initialSymbol,projectId,deckId,forecastCardId,cardId,isTraderMarketView]);
   useEffect(() => {
     if (!query) return;
     const controller = new AbortController();
@@ -220,6 +242,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const applyForecastMarket = (nextTimeframe = market.timeframe) => {
     const nextSymbol = symbolDraft.trim().toUpperCase();
     if (!nextSymbol) { setSymbolDraft(market.symbol); return; }
+    marketEdited.current=true;
     setSymbolDraft(nextSymbol);
     setMarket({ symbol: nextSymbol, timeframe: nextTimeframe });
   };
@@ -279,12 +302,20 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
       <nav aria-label="Quant views" role="tablist" className="trading-tabs">
         <button type="button" role="tab" aria-selected={quantView === 'candles'} onClick={() => setQuantView('candles')}>Candles</button>
         <button type="button" role="tab" aria-selected={quantView === 'backtests'} onClick={() => setQuantView('backtests')}>Backtests</button>
+        <button type="button" role="tab" aria-selected={quantView === 'bots'} onClick={() => setQuantView('bots')}>Bots</button>
+        <button type="button" role="tab" aria-selected={quantView === 'optimization'} onClick={() => setQuantView('optimization')}>Optimization</button>
         {optionsSurface && <button type="button" role="tab" aria-selected={quantOptions}
           onClick={() => setQuantView('options')}>Options</button>}
         <button type="button" role="tab" aria-selected={quantView === 'risk'} onClick={() => setQuantView('risk')}>Risk</button>
       </nav>
     </header>
     <div hidden={quantView !== 'candles'} className="trading-forecast-section">{forecastSurface}</div>
+    {homeError&&quantView==='candles'&&!market.symbol&&<p role="status">{homeError}</p>}
+    {quantView==='bots'&&projectId&&forecastCard&&<SavedBotResults scope={{projectId,deckId,cardId:forecastCard.id}} symbol={market.symbol}
+      onStudy={s=>{setSelectedStudy(s);setQuantView('optimization');}}
+      onMarket={(ticker,replay)=>{marketEdited.current=true;setSavedReplay(replay??undefined);setMarket({symbol:ticker,timeframe:'1Day'});setSymbolDraft(ticker);setQuantView('candles');}}/>}
+    {quantView === 'optimization' && projectId && forecastCard && <QuantOptimization
+      key={JSON.stringify([projectId,deckId,forecastCard.id])} initialStudy={selectedStudy} projectId={projectId} deckId={deckId} cardId={forecastCard.id}/>}
     {quantView === 'backtests' && projectId && forecastCard && <QuantBacktests key={`${projectId}:${deckId}:${forecastCard.id}`}
       projectId={projectId} deckId={deckId} cardId={forecastCard.id} renderEquity={points => <EquityChart points={points}/>}
       onReviewCandles={selection=>{
@@ -303,7 +334,8 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
         <button type="button" role="tab" aria-selected={view === 'ticker'} onClick={() => { setView('ticker'); setSelectedJobId(null); }}>Add trade</button>
         <button type="button" role="tab" aria-selected={view === 'portfolio'} onClick={showPortfolio}>Portfolio</button>
         <button type="button" role="tab" aria-selected={view === 'journal'} onClick={() => setView('journal')}>Journal</button>
-        {forecastCard && <button type="button" role="tab" aria-selected={view === 'forecast'} onClick={() => setView('forecast')}>Forecast</button>}
+        {projectId&&card&&<button type="button" role="tab" aria-selected={view==='bots'} onClick={()=>setView('bots')}>Bots</button>}
+        {(forecastCard||card) && <button type="button" role="tab" aria-selected={view === 'forecast'} onClick={() => setView('forecast')}>Forecast</button>}
         {optionsSurface && <button type="button" role="tab" aria-selected={view === 'options'}
           onClick={() => setView('options')}>Options</button>}
       </nav>
@@ -323,21 +355,33 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
       <label>Timeframe<select aria-label="Trading timeframe" value={market.timeframe} onChange={event => setMarket(value => ({ ...value, timeframe: event.target.value as ChartTimeframe }))}>
         {!market.timeframe && <option value="" disabled>Select timeframe</option>}{Object.keys(CHART_INTERVALS).map(value => <option key={value}>{value}</option>)}</select></label>
     </form> : null}
-    <main hidden={view === 'options'} className={'trading-layout min-h-0 flex-1' + (showingChart ? ' trading-layout-chart' : '') + (view === 'forecast' ? ' trading-layout-forecast' : '')}>
+    {view==='bots'&&projectId&&card&&<SavedBotResults scope={{projectId,deckId,cardId:card.id}} symbol={market.symbol}
+      onMarket={ticker=>{marketEdited.current=true;setSymbolDraft(ticker);setMarket({symbol:ticker,timeframe:'1Day'});setView('ticker');setSelectedJobId(null);}}/>}
+    <main hidden={view === 'options'||view==='bots'} className={'trading-layout min-h-0 flex-1' + (showingChart ? ' trading-layout-chart' : '') + (view === 'forecast' ? ' trading-layout-forecast' : '')}>
       <section aria-label={showingChart ? 'Market chart' : view === 'portfolio' ? 'Portfolio' : view === 'forecast' ? 'Forecast' : 'Journal'} className={'trading-content relative min-h-0 flex-1 ' + (view === 'forecast' ? 'trading-forecast-content' : 'overflow-auto')}>
         <div hidden={!showingChart} className="trading-main-chart">
           {chartSymbol && chartTimeframe ? <TVChart key={`${chartSymbol}:${chartTimeframe}`} symbol={chartSymbol} timeframe={chartTimeframe} locked={!!selectedJob} /> : <p>Choose a ticker and supported timeframe to open its chart.</p>}
         </div>
         {view === 'forecast' && <div className="trading-forecast-section">
+          {(managed?.length??0)>1&&<label>Paper position <select value={reviewExecutionId??''} onChange={e=>{
+            setExecutionId(e.target.value||undefined);setQualifiedForward(undefined);setReviewOpen(!!e.target.value);
+          }}><option value="">Choose a position</option>{managed?.filter(item=>item.executionId).map(item=>
+            <option key={item.executionId} value={item.executionId}>{item.symbols.join(', ')} · {item.executionId!.slice(0,8)}</option>)}</select></label>}
           {workspace==='trading'&&projectId&&reviewExecutionId&&<details open={reviewOpen}
             onToggle={event=>setReviewOpen(event.currentTarget.open)}>
             <summary>Review Trade</summary>
-            <PaperExecutionOrder key={reviewExecutionId}
+            {reviewOpen&&<PaperExecutionOrder key={reviewExecutionId}
               scope={{projectId,deckId,cardId:portfolioOwner}} executionId={reviewExecutionId} liveForecastReview
               onForecastSnapshot={chart=>{if(reviewOpen)setQualifiedForward(chart??undefined);}}
-              onDismiss={()=>{setReviewOpen(false);setQualifiedForward(undefined);}}/>
+              onDismiss={()=>{setReviewOpen(false);setQualifiedForward(undefined);}}/>}
           </details>}
-          {forecastSurface}
+          {forecastCard?forecastSurface:qualifiedForward&&reviewOpen?<ForecastCandles symbol={qualifiedForward.symbol}
+            timeframe={qualifiedForward.timeframe} history={qualifiedForward.history} origin={qualifiedForward.origin}
+            targets={qualifiedForward.targets} overlays={qualifiedForward.overlays} originLabel="Pinned forward forecast"
+            shownModels={new Set(qualifiedForward.overlays.map(row=>row.component))} runKey={qualifiedForward.cutoff}/>:<div className="quant-backtests">
+            <p>{reviewExecutionId?'Open Review Trade to inspect the forecasts pinned to this position.':managed?.length?'Choose a paper position to review its retained evidence.':'No managed paper execution is available for review.'}</p>
+            <button onClick={()=>setView('bots')}>View saved bot studies</button>
+          </div>}
         </div>}
         {!showingChart && view === 'portfolio' ? <div className="grid gap-3 p-3" data-testid="trading-portfolio">
           <div className="portfolio-overview">

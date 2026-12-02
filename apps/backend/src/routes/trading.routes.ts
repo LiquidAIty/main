@@ -165,6 +165,21 @@ export function createTradingRouter(deps: Dependencies = {
     }
   });
 
+  router.post('/forecast/optimization', async (req, res) => {
+    try {
+      const projectId = requiredText(req.body?.projectId, 'project_id_required');
+      const scope = await requireOwnedProject(req, res, projectId);
+      if (!scope) return undefined;
+      return res.json(await deps.requestRails('/trading/forecast/optimization', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...req.body, ...scope }),
+      }));
+    } catch (error) {
+      return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
+        .json({ error: error instanceof Error ? error.message : 'optimization_read_failed' });
+    }
+  });
+
   router.post('/forecast/workbench-runs', async (req, res) => {
     try {
       const reference = requiredText(req.body?.projectId, 'project_id_required');

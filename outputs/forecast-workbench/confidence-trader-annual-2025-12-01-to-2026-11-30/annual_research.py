@@ -226,6 +226,36 @@ def index_experiments(db):
                     [p['session'] for p in points],[p['equity'] for p in points],arm['startingEquity'],len(arm['allFills']),
                     path.name,arm_identity(bot,arm,label))
         record_stamp(db,path)
+    for path in (ROOT/'calibration').glob('*-november-fitness.json.gz'):
+        if unchanged(db,path): continue
+        rows=compressed(path)
+        db.executemany('INSERT OR REPLACE INTO fitness_calibration VALUES (?,?,?,?,?,?,?,?,?,?)',[
+            (o['ticker'],o['model'],o['lead'],o['cutoff'],o['resolvedAt'],o['method'],o['fitness'],o['correct'],
+             o['trainingSample'],str(path.relative_to(ROOT))) for o in rows['observations']])
+        record_stamp(db,path)
+    for path in (ROOT/'evolution').glob('*/*/regions/*.json'):
+        if unchanged(db,path): continue
+        r=read(path)
+        db.execute('INSERT OR REPLACE INTO parameter_region VALUES (?,?,?,?,?,?,?,?,?,?)',(
+            path.parents[2].name,r['center'],r['trainingThrough'],r['centerPnl'],r['medianPnl'],r['lowerQuartilePnl'],
+            r['minimumPnl'],r['profitableFrequency'],r['worstDrawdown'],str(path.relative_to(ROOT))))
+        record_stamp(db,path)
+    for path in (ROOT/'evolution').glob('*/*/forecast-value-and-friction.json'):
+        if unchanged(db,path): continue
+        r=read(path)
+        for c in r['records']:
+            m=c['metrics']
+            db.execute('INSERT OR REPLACE INTO robustness_control VALUES (?,?,?,?,?,?,?,?,?,?)',(
+                path.parents[1].name,r['start'],r['end'],c['family'],json.dumps(c['control'],sort_keys=True),c['id'],
+                m['netPnl'],m['drawdown'],m['averageClosingExposure'],str(path.relative_to(ROOT))))
+        record_stamp(db,path)
+    for path in (ROOT/'evolution').glob('*/*/switching.json'):
+        if unchanged(db,path): continue
+        r=read(path)
+        for c in r['cases']:
+            db.execute('INSERT OR REPLACE INTO switching VALUES (?,?,?,?,?,?,?,?,?)',(
+                r['ticker'],*r['window'],c['family'],c['window'],c['netPnl'],c['drawdown'],c['status'],str(path.relative_to(ROOT))))
+        record_stamp(db,path)
 
 
 def export_snapshot(db, scope):
@@ -442,6 +472,14 @@ def main():
         CREATE TABLE IF NOT EXISTS evolution_validation(ticker TEXT,train_end TEXT,first TEXT,last TEXT,family TEXT,genome TEXT,pnl REAL,
             drawdown REAL,fills INTEGER,source TEXT,PRIMARY KEY(ticker,train_end,family));
         CREATE TABLE IF NOT EXISTS pareto_profile(ticker TEXT PRIMARY KEY,status TEXT,family TEXT,genome TEXT,source TEXT);
+        CREATE TABLE IF NOT EXISTS fitness_calibration(ticker TEXT,model TEXT,lead TEXT,cutoff TEXT,resolved_at TEXT,method TEXT,
+            fitness REAL,correct INTEGER,training_count INTEGER,source TEXT,PRIMARY KEY(ticker,model,lead,cutoff,method));
+        CREATE TABLE IF NOT EXISTS parameter_region(ticker TEXT,genome TEXT,through TEXT,center REAL,median REAL,lower_quartile REAL,
+            worst REAL,positive_fraction REAL,max_drawdown REAL,source TEXT,PRIMARY KEY(ticker,genome,through));
+        CREATE TABLE IF NOT EXISTS robustness_control(ticker TEXT,first TEXT,last TEXT,family TEXT,control TEXT,result_id TEXT,
+            pnl REAL,drawdown REAL,exposure REAL,source TEXT,PRIMARY KEY(ticker,first,last,family,control));
+        CREATE TABLE IF NOT EXISTS switching(ticker TEXT,first TEXT,last TEXT,family TEXT,method TEXT,pnl REAL,drawdown REAL,status TEXT,
+            source TEXT,PRIMARY KEY(ticker,first,last,family,method));
     ''')
     scope = read('scope.json')
     sharpe_evidence.schema(db)

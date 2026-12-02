@@ -27,7 +27,7 @@ CLASSES=('original','original_count','composed','composed_count')
 
 def genome(config, policy, lineage, *, composed=False):
     category=('composed' if composed else 'original')+('_count' if policy.active()!=Policy().active() else '')
-    return dict(id=stable_id([runs.configuration_id(config),policy.active()]),strategy=config,policy=asdict(policy),
+    return dict(id=stable_id([runs.configuration_id(config),policy.effective()]),strategy=config,policy=asdict(policy),
                 category=category,parents=lineage)
 
 
@@ -85,8 +85,10 @@ def default_frog():
     return dict(bot='frogtrader',engine='frogtrader',settings=settings,allocation=None)
 
 
-def crossover(a,b,rng):
+def crossover(a,b,rng, *, locked_strategy=False):
     first=copy.deepcopy(a['strategy']); second=b['strategy']
+    if locked_strategy:
+        return first
     entry=as_rules(first); exit_rules=as_rules(second)
     if entry and exit_rules and exit_rules.get('exit',{}).get('rules'):
         entry['exit']=copy.deepcopy(exit_rules['exit'])
@@ -95,12 +97,14 @@ def crossover(a,b,rng):
         if first['allocation'] is None and first['bot'] in SCOPE['cashSizingStudyBots']:
             first['allocation']=SCOPE['cashSizingStudyAllocation']*100
         first['bot']='evolved'
-    elif first['engine'] not in ('frogtrader','channel_20_10','supertrend_long') and not entry:
-        first=default_frog()
+    elif first['engine'] != second['engine']:
+        return None
     return first
 
 
-def mutate(config,rng):
+def mutate(config,rng, *, locked_strategy=False):
+    if locked_strategy:
+        return
     settings=config['settings']; rules=as_rules(config); engine=config['engine']
     choices=[]
     if rules:
@@ -196,7 +200,9 @@ def run_fold(ticker,fold):
         population[g['id']]=evaluate(g,runs.FIRST,train_end,'evolution-training',costs)
     originals=[r['genome'] for r in population.values() if as_rules(r['genome']['strategy'])]
     for _ in range(6):
-        a,b=rng.sample(originals,2); cfg=crossover(a,b,rng); mutate(cfg,rng)
+        a,b=rng.sample(originals,2); cfg=crossover(a,b,rng)
+        if cfg is None: continue
+        mutate(cfg,rng)
         g=genome(cfg,recipe(a['policy']),[a['id'],b['id']],composed=True)
         if g['id'] not in population:
             population[g['id']]=evaluate(g,runs.FIRST,train_end,'evolution-training',costs)
@@ -219,7 +225,9 @@ def run_fold(ticker,fold):
         for attempt in range(OFFSPRING*8):
             if new==OFFSPRING: break
             a,b=(rng.choice(parents)['genome'] for _ in range(2))
-            cfg=crossover(a,b,rng); mutate(cfg,rng)
+            cfg=crossover(a,b,rng)
+            if cfg is None: continue
+            mutate(cfg,rng)
             p=recipe(rng.choice((a,b))['policy']) if rng.random()<.75 else rng.choice(allowed)
             if rng.random()<.25: cfg['allocation']=rng.choice((None,SCOPE['cashSizingStudyAllocation']*100))
             g=genome(cfg,p,[a['id'],b['id']],composed=True)

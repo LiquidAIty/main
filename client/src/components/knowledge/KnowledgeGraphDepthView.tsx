@@ -7,13 +7,13 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { createKnowledgeGraphWebGL, type GalaxyPerspective } from './knowledgeGraphWebGL';
 import type { GraphDepthScene } from './knowledgeGraphSpatialLayout';
 import type { KnowledgePresentation } from './knowledgeRange';
-import type { GraphActivityPositions } from './MagneticGraphActivity';
+import type { GraphActivityHome, GraphActivityPositions } from './MagneticGraphActivity';
 
-export default function KnowledgeGraphDepthView({ scene, active, coordinating = false, selectedId, selectedEdgeId, labels,
+export default function KnowledgeGraphDepthView({ scene, activityHomes, active, selectedId, selectedEdgeId, labels,
   font, labelDensity, presentation, activityPositions, range, onNode, onEdge, onClear }: {
   scene: GraphDepthScene;
+  activityHomes?: readonly GraphActivityHome[];
   active: boolean;
-  coordinating?: boolean;
   selectedId: string | null;
   selectedEdgeId: string | null;
   labels: boolean;
@@ -23,7 +23,7 @@ export default function KnowledgeGraphDepthView({ scene, active, coordinating = 
   activityPositions?: RefObject<GraphActivityPositions | null>;
   range?: ReactNode;
   onNode: (id: string) => void;
-  onEdge: (id: string, choices?: string[]) => void;
+  onEdge: (id: string, memberIds?: string[]) => void;
   onClear: () => void;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -40,7 +40,7 @@ export default function KnowledgeGraphDepthView({ scene, active, coordinating = 
     let renderer: ReturnType<typeof createKnowledgeGraphWebGL>;
     try {
       renderer = createKnowledgeGraphWebGL(surface, overlay, {
-        node: id => callbacks.current.onNode(id), edge: (id, choices) => callbacks.current.onEdge(id, choices), clear: () => callbacks.current.onClear(),
+        node: id => callbacks.current.onNode(id), edge: (id, members) => callbacks.current.onEdge(id, members), clear: () => callbacks.current.onClear(),
         camera: setPerspective,
       });
     } catch {
@@ -54,8 +54,8 @@ export default function KnowledgeGraphDepthView({ scene, active, coordinating = 
   }, []);
 
   useEffect(() => { view.current?.setScene(scene); }, [scene]);
+  useEffect(() => { view.current?.setActivityHomes(activityHomes ?? []); }, [activityHomes]);
   useEffect(() => { view.current?.setKnowledgePresentation(presentation); }, [presentation]);
-  useEffect(() => { view.current?.setCoordinationActive?.(coordinating); }, [coordinating]);
   useEffect(() => { view.current?.setActive(active && !error); }, [active, error]);
   useEffect(() => {
     if (!activityPositions || !active || error) return;

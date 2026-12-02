@@ -10,7 +10,7 @@ import KnowledgeGraphDepthView from './KnowledgeGraphDepthView';
 import { createKnowledgeGraphWebGL } from './knowledgeGraphWebGL';
 
 vi.mock('./knowledgeGraphWebGL', () => ({ createKnowledgeGraphWebGL: vi.fn(() => ({
-  setScene: vi.fn(), setActive: vi.fn(), setKnowledgePresentation: vi.fn(), updateFocus: vi.fn(), destroy: vi.fn(),
+  setScene: vi.fn(), setActivityHomes: vi.fn(), setActive: vi.fn(), setKnowledgePresentation: vi.fn(), updateFocus: vi.fn(), destroy: vi.fn(),
   orient: vi.fn(), zoom: vi.fn(), fit: vi.fn(),
 })) }));
 
@@ -25,9 +25,12 @@ it('applies the range as presentation and keeps the renderer across view switche
   const view = vi.mocked(createKnowledgeGraphWebGL).mock.results[0].value;
   const appearance = { ...props.presentation, nodeOpacity: new Map([['edge-endpoint', 0.24]]) };
   rerender(<KnowledgeGraphDepthView {...props} active={false} presentation={appearance} />);
-  rerender(<KnowledgeGraphDepthView {...props} presentation={appearance} />);
+  const homes = [{ id: 'worker', label: 'Worker', anchor: { x: 60, y: 8, radius: 7 } }];
+  rerender(<KnowledgeGraphDepthView {...props} presentation={appearance} activityHomes={homes} />);
   expect(createKnowledgeGraphWebGL).toHaveBeenCalledTimes(1);
   expect(view.setScene).toHaveBeenCalledTimes(1);
+  expect(view.setActivityHomes).toHaveBeenLastCalledWith(homes);
+  expect(view.fit).not.toHaveBeenCalled();
   expect(view.setKnowledgePresentation).toHaveBeenLastCalledWith(appearance);
 });
 

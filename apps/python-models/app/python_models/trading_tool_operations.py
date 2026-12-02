@@ -27,6 +27,29 @@ async def _evidence_call(function, arguments):
         raise ApplicationToolError(str(error)) from None
 
 
+async def quant_backtest_operation(*, projectId, deckId, _callerCardId, _sourceExecution, study=None, **inputs):
+    if study is None:
+        if not {'bot','symbols','start','end','capital'}.issubset(inputs):
+            raise ApplicationToolError('Provide the backtest inputs or a bounded study.')
+        return await trading_backtest(projectId=projectId,deckId=deckId,_callerCardId=_callerCardId,
+                                      _sourceExecution=_sourceExecution,**inputs)
+    if inputs: raise ApplicationToolError('Submit one study or one ordinary backtest per call.')
+    from uuid import NAMESPACE_URL, uuid5
+    from app.python_models.postgres import connect_postgres
+    from app.python_models.quant_count_studies import StudyRequest, digest, study_action
+    from app.python_models.trading_jobs import _execution_reference
+    def evaluate():
+        turn=_execution_reference(_sourceExecution,'quant-analyst')
+        with connect_postgres() as db:
+            owner=db.execute('SELECT owner_user_id FROM ag_catalog.projects WHERE id=%s',(projectId,)).fetchone()
+        if not owner: raise TradingBoundaryError('Project unavailable.')
+        request=StudyRequest(projectId=projectId,deckId=deckId,cardId=_callerCardId,ownerUserId=str(owner[0]),
+            action=study['action'],definition=study['definition'],studyId=uuid5(NAMESPACE_URL,digest([projectId,deckId,_callerCardId,turn])))
+        return study_action(request,source_turn=turn)
+    try: return await asyncio.to_thread(evaluate)
+    except (ValueError,KeyError,TradingBoundaryError) as error: raise ApplicationToolError(str(error)) from None
+
+
 async def trading_read_portfolio_policy(portfolioCardId, *, projectId, deckId, _callerCardId):
     from app.python_models.trading_jobs import read_saved_portfolio_policy
 
@@ -637,7 +660,8 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                         "Historical simulation only: no broker connection or orders. Explicit 7-366 day dates, end exclusive. "
                         "Persists the completed result and input snapshot in Trading with actual producing Card/Hermes references. "
                         "Returns a backtestId, native metrics, equity and actual data/cost assumptions; not proof of profitable execution. "
-                        "Inspect trading.list_bots before choosing a bot. No background queue or arbitrary code.",
+                        "Alternatively pass study alone to preview or submit a bounded historical Count grid using saved annual forecasts. "
+                        "Use trading.get_backtest by symbol first to inspect completed work. Study dates are inclusive.",
             parameters_schema={"type": "object", "properties": {
                 "bot": {"type": "string", "enum": list(CARD_BACKTEST_BOTS)},
                 "symbols": {"type": "array", "minItems": 1, "maxItems": 5, "uniqueItems": True,
@@ -646,22 +670,28 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                 "capital": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000000},
                 "fee_bps": {"type": "number", "minimum": 0, "maximum": 1000, "default": 0},
                 "slippage_per_share": {"type": "number", "const": 0, "default": 0},
-            }, "required": ["bot","symbols","start","end","capital"], "additionalProperties": False},
-            output_schema={"type": "object"}, handler=trading_backtest, available=True, publishers=internal,
+                "study": {"type":"object","properties":{"action":{"type":"string","enum":["plan","submit"]},
+                    "definition":{"type":"object","description":"name, ticker, bot, first, last, budget (1–8), alternatives. Optional objectives and limits. Example alternatives: {authorization: [raw], kronos: [K1,K2]}. Use the original bot ID."}},
+                    "required":["action","definition"],"additionalProperties":False},
+            }, "additionalProperties": False},
+            output_schema={"type": "object"}, handler=quant_backtest_operation, available=True, publishers=internal,
             access="write", namespace="trading", grant_eligible=True, grant_profiles=frozenset({"quant-analyst"}), external_source_id="python_runtime",
             dispatcher_context_arguments=frozenset({"projectId", "deckId", "_callerCardId", "_sourceExecution"}),
             annotations=_annotations(read_only=False, destructive=False, idempotent=False, open_world=True),
         ),
         OperationDefinition(
-            canonical_id="trading.get_backtest", title="Read a saved backtest",
-            description="Read one exact completed Trading backtest in this Project/deck, preserving its producing Card, native execution references, data cutoff, costs, assumptions and actual results. This does not rerun a strategy or submit an order.",
+            canonical_id="trading.get_backtest", title="Read saved backtest or ticker results",
+            description="Supply a symbol to read this Project's completed annual bot rankings, original strategy comparisons and bounded Quant studies before commissioning more work. Supply a backtestId to read an individual retained Trading backtest. Historical inspection submits no orders.",
             parameters_schema={"type": "object", "properties": {
                 "backtestId": {"type": "string", "format": "uuid"},
-            }, "required": ["backtestId"], "additionalProperties": False},
+                "symbol": symbol,
+                "limit": {"type":"integer","minimum":1,"maximum":40,"default":5},
+                "mode": {"type":"string","description":"Optional saved configuration key for ticker rankings, e.g. base or raw_adds."},
+            }, "additionalProperties": False},
             output_schema={"type": "object"}, handler=trading_get_backtest,
             available=True, publishers=internal, access="read", namespace="trading", grant_eligible=True, grant_profiles=frozenset({"quant-analyst"}),
             external_source_id="python_runtime", annotations=read_closed,
-            dispatcher_context_arguments=frozenset({"projectId", "deckId"}),
+            dispatcher_context_arguments=frozenset({"projectId", "deckId", "_callerCardId"}),
         ),
         OperationDefinition(
             canonical_id="trading.open_paper_order",

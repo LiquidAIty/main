@@ -10,6 +10,8 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 from app.python_models.trading_broker_observation import lumibot_readiness
 from app.python_models.trading_contract import TradingBoundaryError
+from app.python_models.quant_optimization import BotLookup, DesignQuery, quant_optimization, ticker_results
+from app.python_models.quant_count_studies import StudyRequest, study_action
 from app.application_tool_error import ApplicationToolError
 from app.python_models.trading_jobs import read_trading_state
 from app.python_models.trading_forecast import TradingForecastError, forecast_market_bars, read_forecast_history
@@ -121,6 +123,18 @@ class WorkbenchRunRequest(BaseModel):
     botInputs: WorkspaceBotInputs | None = None
     setup: dict[str,Any] = Field(default_factory=dict)
     qualificationPlan: dict[str,Any] | None = None
+
+
+@router.post('/trading/forecast/optimization')
+def workbench_optimization(payload: StudyRequest | BotLookup | DesignQuery):
+    try:
+        if isinstance(payload, StudyRequest):
+            return study_action(payload)
+        if isinstance(payload, BotLookup):
+            return ticker_results(payload.projectId,payload.deckId,payload.cardId,payload.ticker,payload.mode,payload.resultId)
+        return quant_optimization(payload)
+    except TradingBoundaryError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 @router.get('/trading/forecast/backtests')

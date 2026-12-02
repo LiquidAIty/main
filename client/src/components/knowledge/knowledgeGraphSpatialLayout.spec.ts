@@ -1,11 +1,11 @@
 /**
  * Entity: Project Knowledge Graph
- * Relationship: This file verifies bounded chronological spiral settling, relationship rivers, and preservation of anchored and planar scenes.
+ * Relationship: This file verifies radial knowledge clearance, planar Jev force inputs, and execution-layer independence.
  */
 
 import { expect, it } from 'vitest';
 import {
-  createSpatialLayout, galaxyRelationshipDirected, galaxyRelationshipWidth, knowledgeFunnelTargets,
+  createSpatialLayout, galaxyRelationshipDirected, knowledgeFunnelTargets,
   type GraphDepthScene,
 } from './knowledgeGraphSpatialLayout';
 
@@ -26,23 +26,23 @@ it('settles real XYZ links with captured distances, springs and radii', () => {
   expect(scene.links[0].source).toBe('a');
 });
 
-it('keeps worker contribution links in the scene while excluding execution bodies from knowledge physics', () => {
+it('excludes worker contributions from both drawable relationships and knowledge physics', () => {
   const scene: GraphDepthScene = { nodes: [
     { id: 'magnetic', label: 'Magnetic', layout_anchor: { x: 0, y: 0, radius: 32, collisionRadius: 39 } },
     { id: 'worker', label: 'Worker', layout_anchor: { x: 48, y: -30, radius: 9 } },
     { id: 'subject', label: 'Subject', radius: 3, x: 2, y: 0 },
   ], links: [{ id: 'contribution', source: 'worker', target: 'subject', predicate: 'CONTRIBUTED_TO', layer: 'agentgraph',
-    spring_strength: 1 }] };
+    spring_strength: 1 }], knowledgeDepth: new Map([['subject', -10]]) };
   const { nodes, links, simulation } = createSpatialLayout(scene, new Map([['worker', { x: 100, y: 90, z: 80 }]]));
   simulation.tick(100);
   expect(nodes[0]).toMatchObject({ x: 0, y: 0, z: 0, radius: 32 });
   expect(nodes[1]).toMatchObject({ x: 48, y: -30, z: 0, radius: 9 });
-  const isolated = createSpatialLayout({ nodes: [scene.nodes[2]], links: [] });
+  const isolated = createSpatialLayout({ nodes: [scene.nodes[2]], links: [], knowledgeDepth: scene.knowledgeDepth });
   isolated.simulation.tick(100);
   expect(nodes[2]).toMatchObject({ x: isolated.nodes[0].x, y: isolated.nodes[0].y, z: isolated.nodes[0].z });
   expect(simulation.nodes().map((node: { id: string }) => node.id)).toEqual(['subject']);
   expect(simulation.force('links').links()).toEqual([]);
-  expect(links.map(({ edge }) => edge.id)).toEqual(['contribution']);
+  expect(links).toEqual([]);
 });
 
 it('retains the 2D plane and existing relationship bends without reflowing the galaxy', () => {
@@ -56,7 +56,7 @@ it('retains the 2D plane and existing relationship bends without reflowing the g
   expect(links[0].edge.layout_bend).toBe(0.2);
 });
 
-it('settles stable community arms into an oldest-narrowest and current-widest spiral funnel', () => {
+it('keeps chronological knowledge outside the opening without changing signal depths', () => {
   const scene: GraphDepthScene = { repel: 8, knowledgeDepth: new Map([['old', -96], ['middle', -48], ['current', 0]]),
     nodes: [
       { id: 'old', label: 'Old', community_id: 'launch', radius: 3, x: -25, y: 10 },
@@ -72,22 +72,64 @@ it('settles stable community arms into an oldest-narrowest and current-widest sp
   const angle = (id: string) => Math.atan2(targets.get(id)!.y, targets.get(id)!.x);
   expect(Math.abs(angle('current') - angle('old'))).toBeGreaterThan(0.5);
   const { nodes, simulation } = createSpatialLayout(scene);
+  expect(simulation.numDimensions()).toBe(2);
   simulation.tick(110);
+  expect(nodes.map(node => node.z)).toEqual([-96, -48, 0]);
+  expect(nodes.every(node => Math.hypot(node.x, node.y) >= targets.get(node.id)!.minimumRadius - 0.001)).toBe(true);
   const byId = new Map(nodes.map(node => [node.id, node]));
   expect(byId.get('current')!.z).toBeGreaterThan(byId.get('middle')!.z);
   expect(byId.get('middle')!.z).toBeGreaterThan(byId.get('old')!.z);
   expect(Math.hypot(byId.get('current')!.x, byId.get('current')!.y))
     .toBeGreaterThan(Math.hypot(byId.get('old')!.x, byId.get('old')!.y));
+  const displaced = createSpatialLayout(scene, new Map([['current', { x: 0, y: 0, z: -70 }]]));
+  displaced.simulation.tick();
+  const current = displaced.nodes.find(node => node.id === 'current')!;
+  expect(Math.hypot(current.x, current.y)).toBeGreaterThanOrEqual(targets.get('current')!.minimumRadius - 0.001);
+  expect(current.z).toBe(0);
 });
 
-it('preserves individual relationship width and explicit direction', () => {
-  const single = galaxyRelationshipWidth({ id: 'single', source: 'a', target: 'b', predicate: 'RELATES', visual_width: 1 });
-  const multiple = galaxyRelationshipWidth({ id: 'multiple', source: 'a', target: 'b', predicate: 'RELATES',
-    visual_width: 1, underlying_edge_ids: ['one', 'one', 'two'], properties: { supportingEpisodeUuids: ['k1', 'k2', 'k3'] } });
-  expect(multiple).toBeGreaterThan(single);
-  expect(multiple).toBeLessThanOrEqual(6);
+it('places a shared hub inward with branches spaced by the supplied Jev distances', () => {
+  const scene: GraphDepthScene = {
+    nodes: ['hub', 'near', 'far'].map(id => ({ id, label: id })),
+    links: [
+      { id: 'near-link', source: 'hub', target: 'near', predicate: 'RELATES', relationship_strength: 0.9,
+        spring_strength: 0.25, rest_length: 14 },
+      { id: 'far-link', source: 'hub', target: 'far', predicate: 'RELATES', relationship_strength: 0.3,
+        spring_strength: 0.04, rest_length: 35 },
+    ],
+    knowledgeDepth: new Map([['hub', -6], ['near', -6], ['far', -6]]),
+  };
+  const layout = createSpatialLayout(scene);
+  const [hub, near, far] = layout.nodes;
+  const radius = (node: typeof hub) => Math.hypot(node.x, node.y);
+  expect(radius(hub)).toBeLessThan(radius(near));
+  expect(radius(near)).toBeLessThan(radius(far));
+  expect(layout.links.map(link => layout.simulation.force('links').distance()(link))).toEqual([14, 35]);
+  expect(layout.links.map(link => layout.simulation.force('links').strength()(link))).toEqual([0.25, 0.04]);
+});
+
+it('preserves explicit relationship direction', () => {
   expect(galaxyRelationshipDirected({ id: 'directed', source: 'a', target: 'b', predicate: 'RELATES' })).toBe(true);
   expect(galaxyRelationshipDirected({ id: 'undirected', source: 'a', target: 'b', predicate: 'RELATES', directed: false })).toBe(false);
   expect(galaxyRelationshipDirected({ id: 'legacy-undirected', source: 'a', target: 'b', predicate: 'RELATES',
     properties: { directed: false } })).toBe(false);
+});
+
+it('settles local additions by their strongest known link and pins distant settled knowledge exactly', () => {
+  const nodes = ['strong', 'weak', 'far', 'far-peer', 'isolated'].map(id => ({ id, label: id, radius: 3 }));
+  const relation = (id: string, source: string, target: string, weight: number, distance: number) => ({
+    id, source, target, predicate: 'RELATES', layer: 'thinkgraph', relationship_strength: weight, spring_strength: weight / 3, rest_length: distance,
+  });
+  const before = { nodes, links: [relation('local', 'strong', 'weak', .6, 23), relation('remote', 'far', 'far-peer', .7, 21)],
+    knowledgeDepth: new Map(nodes.map(node => [node.id, -20])) };
+  const previous = new Map(nodes.map((node, i) => [node.id, { x: 110 + 10 * i, y: i * 18, z: -20 }]));
+  const after = { nodes: [...nodes, { id: 'entry', label: 'Entry', radius: 3 }],
+    links: [...before.links, relation('high', 'entry', 'strong', .9, 16), relation('low', 'entry', 'weak', .2, 34)],
+    knowledgeDepth: new Map([...before.knowledgeDepth, ['entry', -3]]) };
+  const layout = createSpatialLayout(after, previous, before);
+  const entry = layout.nodes.find(node => node.id === 'entry')!, strong = previous.get('strong')!;
+  expect(Math.hypot(entry.x - strong.x, entry.y - strong.y)).toBeCloseTo(16);
+  expect(entry.z).toBe(-3);
+  layout.simulation.tick(110);
+  for (const id of ['far', 'far-peer', 'isolated']) expect(layout.nodes.find(node => node.id === id)).toMatchObject(previous.get(id)!);
 });

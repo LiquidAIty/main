@@ -418,6 +418,27 @@
     });
     return centers;
   }
+  function graphVelocityLimit(linkDistance) {
+    const link = Math.max(8, Number(linkDistance) || 16);
+    return Math.max(MIN_NODE_SPEED, Math.min(MAX_NODE_SPEED, link * 0.9));
+  }
+
+  function limitGraphVelocity(nodes, limit) {
+    let maximumSpeed = 0;
+    for (const node of nodes) {
+      node.vx = !node.ghost && Number.isFinite(node.vx) ? node.vx : 0;
+      node.vy = !node.ghost && Number.isFinite(node.vy) ? node.vy : 0;
+      maximumSpeed = Math.max(maximumSpeed, Math.hypot(node.vx, node.vy));
+    }
+    // One scale preserves the relative impulses across the whole layout.
+    if (maximumSpeed <= limit) return;
+    const scale = limit / maximumSpeed;
+    for (const node of nodes) {
+      node.vx *= scale;
+      node.vy *= scale;
+    }
+  }
+
   function semanticRelationshipStrength(link) {
     if (!link) return null;
     const value = Number(link.relationship_strength);
@@ -1616,36 +1637,8 @@
 
     let velocityGuardForce = null;
 
-    function nodeSpeedLimit() {
-      const link = Math.max(8, Number(state.settings.link) || 16);
-      return Math.max(MIN_NODE_SPEED, Math.min(MAX_NODE_SPEED, link * 0.9));
-    }
-
     function makeVelocityGuardForce() {
-      const force = () => {
-        const nodes = force.nodes || fg.graphData().nodes || [];
-        const limit = nodeSpeedLimit();
-        let maximumSpeed = 0;
-        nodes.forEach(node => {
-          if (node.ghost) {
-            node.vx = 0;
-            node.vy = 0;
-            return;
-          }
-          node.vx = Number.isFinite(node.vx) ? node.vx : 0;
-          node.vy = Number.isFinite(node.vy) ? node.vy : 0;
-          maximumSpeed = Math.max(maximumSpeed, Math.hypot(node.vx, node.vy));
-        });
-        /* One common scale preserves every equal-and-opposite impulse and therefore total
-           evidence-mass momentum. Per-node clipping made the light side of a contact lose more
-           velocity than its star, manufacturing the same system drift the guard should prevent. */
-        const scale = maximumSpeed > limit ? limit / maximumSpeed : 1;
-        if (scale < 1) nodes.forEach(node => {
-          if (node.ghost) return;
-          node.vx *= scale;
-          node.vy *= scale;
-        });
-      };
+      const force = () => limitGraphVelocity(force.nodes || fg.graphData().nodes || [], graphVelocityLimit(state.settings.link));
       force.initialize = nodes => { force.nodes = nodes; };
       return force;
     }
@@ -2919,8 +2912,8 @@
         return { ...node, degree: count, radius: node.layout_anchor?.radius ?? graphNodeRadius(node, settings.size, count / maximum) };
       });
       const rankedById = new Map(ranked.map(node => [node.id, node]));
-      return { nodes: ranked, repel: settings.repel, links: links.map(link => ({ ...link,
-        layout_bend: Number(link.curvature ?? preset.curve),
+      return { nodes: ranked, repel: settings.repel, velocityLimit: graphVelocityLimit(settings.link), links: links.map(link => ({ ...link,
+        layout_bend: Number(link.curvature ?? PRESETS.custom.curve),
         visual_width: semanticRelationshipWidth(link, settings.linkw) ?? 0.82 * settings.linkw,
         rest_length: semanticRelationshipDistance(link, settings.link, preset.link),
         spring_strength: relationshipSpring(link, rankedById),
@@ -3203,6 +3196,17 @@
       hilite = id == null ? null : id;
       hoverSet = id == null ? null : new Set([id].concat(adj[id] || []));
       selectedLinkId = edgeId == null ? null : String(edgeId);
+      const selected = selectedLinkId === null ? undefined : fg.graphData().links.find(link => String(link.id) === selectedLinkId);
+      if (selected) {
+        const force = fg.d3Force('link');
+        el.dataset.relationshipMetrics = JSON.stringify({
+          id: selected.id, weight: semanticRelationshipStrength(selected),
+          distance: force?.distance?.()?.(selected), spring: force?.strength?.()?.(selected),
+          baseWidth: semanticRelationshipWidth(selected, state.settings.linkw || 1),
+          paintedWidth: fg.linkWidth()(selected), arrowLength: fg.linkDirectionalArrowLength()(selected),
+          arrowPosition: fg.linkDirectionalArrowRelPos()(selected), arrowAspect: 1.6,
+        });
+      } else delete el.dataset.relationshipMetrics;
       invalidate();
     };
     api.setScope = patch => {
@@ -3473,7 +3477,7 @@
   }
 
   window.EngraphisGraph = {
-    create, fitEntityLabels, paintKnowledgeMaterial, PRESETS, PALETTES, STYLE_LAYERS, COMMUNITY_PALS, GRAPH_HEAT, THEME_ETYPE, STYLE_PAL,
+    create, fitEntityLabels, paintKnowledgeMaterial, limitGraphVelocity, PRESETS, PALETTES, STYLE_LAYERS, COMMUNITY_PALS, GRAPH_HEAT, THEME_ETYPE, STYLE_PAL,
     /* Pure helpers, exported so the offline test suite can assert real behaviour (escaping,
        component labelling, bridge detection, stack safety) without a browser or a bundler.
        Nothing in the dashboard uses these; treat them as the engine's unit-test seam. */

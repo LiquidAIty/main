@@ -104,7 +104,7 @@ def option_chain(symbol: str, close: float, session: date, expiry: date | None =
         raise ValueError('Expiration must be within the next 45 calendar days.')
     source = alpaca.read_option_open_interest(alpaca.AlpacaInstrumentRef(symbol),
         strike_low=round(close * .9, 2), strike_high=round(close * 1.1, 2),
-        first_expiration=session.isoformat(), last_expiration=last.isoformat(), deliverables=True)
+        first_expiration=session.isoformat(), last_expiration=last.isoformat(), deliverables=True, page_size=10_000)
     contracts = {}
     for row in source.get('rows', []):
         try:

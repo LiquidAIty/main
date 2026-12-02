@@ -1,8 +1,8 @@
 /**
  * Entity: Magnetic Tasks
- * Relationship: Defines the spacing of saved worker homes and renders individually selectable agents and their confirmed execution transitions.
+ * Relationship: Positions the saved workers around Magnetic and opens each worker’s existing Inspector.
  * Entity: Project Knowledge Graph
- * Relationship: Draws observed contribution links and saved Magnetic membership around the current shared graph layout.
+ * Relationship: Projects stationary worker bodies and their labels into the knowledge view.
  */
 
 import { useEffect, useId, useRef } from 'react';
@@ -25,20 +25,11 @@ export type KnowledgeGraphAgents = {
   cardTitlesByProfile: Record<string, string>;
 };
 
-export type GraphActivityPoint = { x: number; y: number; scale?: number; radius?: number;
-  sceneCore?: boolean;
-  orbit?: (phase: number, radius: number) => { x: number; y: number } };
+export type GraphActivityPoint = { x: number; y: number; scale?: number; radius?: number; sceneCore?: boolean };
 export type GraphActivityPositions = (ids: readonly string[]) => ReadonlyMap<string, GraphActivityPoint>;
 export type GraphLayoutAnchor = { x: number; y: number; radius: number; collisionRadius?: number; curveRadius?: number };
-type Worker = { id: string; title: string; diameter: number; task: MagneticTask | undefined; home?: GraphLayoutAnchor; knowledgeHome?: boolean; icon?: ProfessionalIcon; color?: string; working?: boolean; outputting?: boolean };
-export type GraphAgentWire = { from: string; to: string; kind: 'membership' | 'contribution'; contributionCount?: number };
-
-export function agentContributionStroke(count = 1): number {
-  return Math.min(3.3, 1.05 + 0.64 * Math.log2(Math.max(1, count)));
-}
-
-const CONTRIBUTION_ARROW_LENGTH = 3.1;
-
+export type GraphActivityHome = { id: string; label: string; anchor: GraphLayoutAnchor };
+type Worker = { id: string; title: string; diameter: number; task: MagneticTask | undefined; icon?: ProfessionalIcon; color?: string; working?: boolean; outputting?: boolean };
 export function magneticWireCurvature(from: GraphActivityPoint, to: GraphActivityPoint, center: GraphLayoutAnchor): number | undefined {
   if (!from || !to) return undefined;
   const dx = to.x - from.x, dy = to.y - from.y;
@@ -63,6 +54,7 @@ const CORE_RADIUS = 44;
 export const MAGNETIC_HORIZON_RATIO = 0.46;
 export const MAGNETIC_HORIZON_COLOR = '#020308';
 const workerRadius = (diameter: number) => diameter * 0.3;
+const workerBodyRadius = (diameter: number) => 6 + 2 * Math.min(1, Math.max(0, (diameter - 22) / 20));
 
 export function magneticLayoutAnchors(coreId: string, workers: readonly (Pick<Worker, 'id' | 'diameter'> & { relevance?: number })[]) {
   const anchors = new Map<string, GraphLayoutAnchor>();
@@ -88,69 +80,10 @@ export function magneticLayoutAnchors(coreId: string, workers: readonly (Pick<Wo
   return anchors;
 }
 
-export function magneticKnowledgeHomes(coreId: string, orbits: ReadonlyMap<string, GraphLayoutAnchor>,
-  positions: readonly { id: string; x?: number; y?: number; radius?: number }[], wires: readonly GraphAgentWire[],
-  previous: ReadonlyMap<string, GraphActivityPoint>) {
-  const subjects = new Map(positions.flatMap(({ id, x, y, radius }) =>
-    !orbits.has(id) && x !== undefined && y !== undefined && Number.isFinite(x) && Number.isFinite(y)
-      ? [[id, { x, y, radius: radius ?? 3 }] as const] : []));
-  const homes = new Map<string, GraphActivityPoint>();
-  const occupied: { x: number; y: number; radius: number }[] = [...subjects.values()];
-  for (const [id, orbit] of orbits) {
-    if (id === coreId) occupied.push({ ...orbit, radius: orbit.collisionRadius ?? orbit.radius });
-    else occupied.push({ ...(previous.get(id) ?? orbit), radius: orbit.radius });
-  }
-  const firstAnchor = occupied.length - orbits.size;
-  let anchorIndex = firstAnchor;
-  for (const [id, orbit] of orbits) {
-    const currentIndex = anchorIndex++;
-    if (id === coreId) continue;
-    const old = previous.get(id);
-    const evidence = wires.filter(wire => wire.kind === 'contribution' && wire.from === id && subjects.has(wire.to))
-      .sort((a, b) => (b.contributionCount ?? 1) - (a.contributionCount ?? 1) || a.to.localeCompare(b.to)).slice(0, 5);
-    if (evidence.reduce((n, wire) => n + (wire.contributionCount ?? 1), 0) < 2) {
-      if (old) homes.set(id, old);
-      continue;
-    }
-    let weight = 0, x = 0, y = 0;
-    for (const wire of evidence) {
-      const subject = subjects.get(wire.to)!;
-      const strength = 1 + Math.log2(wire.contributionCount ?? 1);
-      weight += strength; x += subject.x * strength; y += subject.y * strength;
-    }
-    x /= weight; y /= weight;
-    const fits = (p: GraphActivityPoint) => occupied.every((other, index) => index === currentIndex
-      || Math.hypot(p.x - other.x, p.y - other.y) >= orbit.radius + other.radius + 5);
-    const distance = old ? Math.hypot(x - old.x, y - old.y) : Infinity;
-    if (old && distance < 29 && fits(old)) { homes.set(id, old); continue; }
-    const start = Math.atan2(orbit.y, orbit.x);
-    let goal: GraphActivityPoint | undefined;
-    for (const reach of [0, 16, 25, 36, 48, 61, 74]) {
-      for (let index = 0; index < (reach ? 12 : 1); index++) {
-        const angle = start + index * Math.PI / 6;
-        const candidate = { x: x + reach * Math.cos(angle), y: y + reach * Math.sin(angle) };
-        if (fits(candidate)) { goal = candidate; break; }
-      }
-      if (goal) break;
-    }
-    if (goal && old) {
-      const delta = Math.hypot(goal.x - old.x, goal.y - old.y);
-      if (delta > 20) {
-        const step = { x: old.x + (goal.x - old.x) * 20 / delta, y: old.y + (goal.y - old.y) * 20 / delta };
-        goal = fits(step) ? step : old;
-      }
-    }
-    const home = goal ?? old;
-    if (home) { homes.set(id, home); occupied[currentIndex] = { ...home, radius: orbit.radius }; }
-  }
-  return homes;
-}
-
-export default function MagneticGraphActivity({ magnetic, coordinating = false, workers, wires, selectedId, foregroundIds, getPositions, onMagnetic, onAgent, onWorker }: {
+export default function MagneticGraphActivity({ magnetic, coordinating = false, workers, selectedId, foregroundIds, getPositions, onMagnetic, onAgent, onWorker }: {
   magnetic?: { id: string; title: string };
   coordinating?: boolean;
   workers: Worker[];
-  wires: GraphAgentWire[];
   selectedId: string | null;
   foregroundIds: ReadonlySet<string> | null;
   getPositions: GraphActivityPositions;
@@ -161,27 +94,22 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false, 
   const layer = useRef<HTMLDivElement>(null);
   const core = useRef<HTMLButtonElement>(null);
   const anchors = useRef(new Map<string, HTMLButtonElement>());
-  const lines = useRef(new Map<string, SVGPathElement>());
   const arrowId = useId();
-  const inputs = useRef({ magnetic, workers, wires, selectedId, foregroundIds, getPositions });
-  inputs.current = { magnetic, workers, wires, selectedId, foregroundIds, getPositions };
+  const inputs = useRef({ magnetic, workers, foregroundIds, getPositions });
+  inputs.current = { magnetic, workers, foregroundIds, getPositions };
 
   useEffect(() => {
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    const angles = new Map<string, number>();
-    let previousFrame: number | undefined;
     let timer = 0;
     let frame = 0;
-    const paint = (now: number) => {
+    const paint = () => {
       const host = layer.current;
       if (!host) return;
-      const { magnetic, workers, wires, selectedId, foregroundIds, getPositions } = inputs.current;
+      const { magnetic, workers, foregroundIds, getPositions } = inputs.current;
       const width = host.clientWidth, height = host.clientHeight;
       const quiet = document.hidden || width === 0 || height === 0;
-      const ids = new Set(wires.flatMap(wire => [wire.from, wire.to]));
-      for (const worker of workers) ids.add(worker.id);
-      if (magnetic) ids.add(magnetic.id);
-      const points = quiet ? new Map<string, GraphActivityPoint>() : new Map(getPositions([...ids]));
+      const ids = workers.map(worker => worker.id);
+      if (magnetic) ids.push(magnetic.id);
+      const points = quiet ? new Map<string, GraphActivityPoint>() : getPositions(ids);
       const center = magnetic && points.get(magnetic.id);
       const visible = (point: GraphActivityPoint | undefined) => point && point.x >= -24
         && point.x <= width + 24 && point.y >= -24 && point.y <= height + 24;
@@ -197,83 +125,41 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false, 
       const scale = center?.scale;
       place(core.current, center, magnetic ? fade(magnetic.id) : 1, 2 * CORE_RADIUS * (scale ?? 1.6875));
       if (core.current) core.current.dataset.sceneCore = String(center?.sceneCore === true);
-      const dt = quiet || previousFrame === undefined ? 0 : now - previousFrame;
-      previousFrame = quiet ? undefined : now;
-      for (const id of angles.keys()) if (!ids.has(id)) angles.delete(id);
+      const bodies: { button: HTMLButtonElement; point: GraphActivityPoint; radius: number; name: string }[] = [];
       for (const worker of workers) {
-        let point = points.get(worker.id);
-        if (point && center && worker.home && !worker.knowledgeHome) {
-          const home = worker.home;
-          let angle = angles.get(worker.id) ?? Math.atan2(home.y, home.x);
-          if (!reduced?.matches && worker.id !== selectedId)
-            angle += 2 * Math.PI * dt / 60_000;
-          angles.set(worker.id, angle);
-          const radius = Math.hypot(home.x, home.y);
-          point = { ...point, ...(center.orbit?.(angle, radius) ?? {
-            x: center.x + Math.cos(angle) * radius * (scale ?? 1),
-            y: center.y + Math.sin(angle) * radius * (scale ?? 1),
-          }) };
-          points.set(worker.id, point);
+        const point = points.get(worker.id);
+        const button = anchors.current.get(worker.id);
+        const radius = workerBodyRadius(worker.diameter) * Math.max(2.25, point?.scale ?? 0);
+        place(button, point, fade(worker.id), 2 * radius);
+        if (point && button && !button.hidden) bodies.push({ button, point, radius, name: worker.title });
+      }
+      const labels: { x: number; y: number; halfWidth: number }[] = [];
+      for (const body of bodies) {
+        const { button, point, radius, name } = body;
+        const halfWidth = Math.max(radius + 5, name.length * 3.5);
+        let best = { distance: radius + 8, overlap: Infinity };
+        for (const extra of [0, 14, 28]) for (const sign of [1, -1]) {
+          const distance = sign * (radius + 8 + extra);
+          const y = point.y + distance - 4;
+          const overlap = labels.filter(label => Math.abs(label.x - point.x) < label.halfWidth + halfWidth
+            && Math.abs(label.y - y) < 13).length
+            + bodies.filter(other => other !== body && Math.abs(other.point.x - point.x) < other.radius + halfWidth
+              && Math.abs(other.point.y - y) < other.radius + 6).length
+            + (y < 8 || y > height - 8 ? 2 : 0);
+          if (overlap < best.overlap) best = { distance, overlap };
         }
-        const diameter = point?.scale === undefined ? worker.diameter : 2 * workerRadius(worker.diameter) * point.scale;
-        place(anchors.current.get(worker.id), point, fade(worker.id), diameter);
+        labels.push({ x: point.x, y: point.y + best.distance - 4, halfWidth });
+        const bow = Math.sign(best.distance) * 6;
+        button.querySelector('path[data-worker-label]')?.setAttribute('d',
+          `M ${radius - halfWidth},${radius + best.distance - bow} Q ${radius},${radius + best.distance + bow} ${radius + halfWidth},${radius + best.distance - bow}`);
       }
-      for (const wire of wires) {
-        const line = lines.current.get(JSON.stringify([wire.kind, wire.from, wire.to]));
-        if (!line) continue;
-        const from = points.get(wire.from), to = points.get(wire.to);
-        if (quiet || !from || !to) { line.removeAttribute('d'); continue; }
-        const dx = to.x - from.x, dy = to.y - from.y;
-        const length = Math.hypot(dx, dy);
-        const directional = wire.kind === 'contribution';
-        const arrowLength = directional ? CONTRIBUTION_ARROW_LENGTH * agentContributionStroke(wire.contributionCount) : 0;
-        const start = directional ? (from.radius ?? 7) + 2
-          : wire.from === magnetic?.id ? CORE_RADIUS * (scale ?? 1.6875) * 0.56 : 0;
-        const end = directional ? (to.radius ?? 7) + 1 : 0;
-        if (length <= start + end + arrowLength + 2) { line.removeAttribute('d'); continue; }
-        const a = { x: from.x + dx * start / length, y: from.y + dy * start / length };
-        const b = { x: to.x - dx * end / length, y: to.y - dy * end / length };
-        const detour = directional && center && scale !== undefined
-          ? magneticWireCurvature(a, b, { ...center, radius: CORE_RADIUS * 0.62 * scale }) : undefined;
-        if (directional) {
-          const curvature = detour ?? Math.min(0.07, 10 / length);
-          const controlX = (a.x + b.x) / 2 + curvature * (b.y - a.y);
-          const controlY = (a.y + b.y) / 2 - curvature * (b.x - a.x);
-          const tangentX = b.x - controlX, tangentY = b.y - controlY;
-          const inset = arrowLength / Math.hypot(tangentX, tangentY);
-          // Finish the stroke at the arrow's base and let the marker reach the node rim.
-          const route = inset < 0.95
-            ? `Q ${controlX},${controlY} ${b.x - inset * tangentX},${b.y - inset * tangentY}`
-            : `L ${b.x - arrowLength * dx / length},${b.y - arrowLength * dy / length}`;
-          line.setAttribute('d', `M ${a.x},${a.y} ${route}`);
-        } else line.setAttribute('d', `M ${a.x},${a.y} L ${b.x},${b.y}`);
-        const emphasis = directional ? line.dataset.selected === 'true' ? 0.82
-          : 0.38 : 1;
-        line.style.opacity = String(emphasis * Math.min(fade(wire.from), fade(wire.to)));
-      }
-      const animate = !quiet && !reduced?.matches && workers.some(worker => !worker.knowledgeHome && worker.id !== selectedId);
-      timer = window.setTimeout(() => { frame = requestAnimationFrame(paint); }, animate ? 24 : quiet ? 500 : 65);
+      timer = window.setTimeout(() => { frame = requestAnimationFrame(paint); }, quiet ? 500 : 65);
     };
     frame = requestAnimationFrame(paint);
     return () => { window.clearTimeout(timer); cancelAnimationFrame(frame); };
   }, []);
 
   return <div className="magnetic-graph-activity" ref={layer}>
-    <svg className="graph-agent-wires" aria-hidden="true">
-      <defs><marker id={arrowId} markerUnits="strokeWidth" markerWidth={CONTRIBUTION_ARROW_LENGTH} markerHeight="1.8"
-        viewBox={`0 -0.9 ${CONTRIBUTION_ARROW_LENGTH} 1.8`} refX="0" refY="0" orient="auto">
-        <path className="graph-agent-arrow" d={`M 0,-0.9 L ${CONTRIBUTION_ARROW_LENGTH},0 L 0,0.9 Z`} />
-      </marker></defs>
-      {wires.filter(wire => wire.kind === 'contribution' || selectedId === wire.from || selectedId === wire.to).map(wire => {
-        const key = JSON.stringify([wire.kind, wire.from, wire.to]);
-        return <path key={key} className="graph-agent-contribution" data-kind={wire.kind}
-          data-contributions={wire.contributionCount}
-          strokeWidth={wire.kind === 'contribution' ? agentContributionStroke(wire.contributionCount) : undefined}
-          markerEnd={wire.kind === 'contribution' ? `url(#${arrowId})` : undefined}
-          data-selected={selectedId === wire.from || selectedId === wire.to}
-          ref={element => { if (element) lines.current.set(key, element); else lines.current.delete(key); }} />;
-      })}
-    </svg>
     {magnetic ? <button type="button" hidden ref={core} className="magnetic-graph-core"
       data-coordinating={coordinating}
       aria-label={`Inspect ${magnetic.title}`} aria-pressed={selectedId === magnetic.id}
@@ -281,25 +167,28 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false, 
       <svg className="magnetic-core-art" viewBox="-100 -100 200 200" aria-hidden="true">
         <defs>
           <radialGradient id={`${arrowId}-halo`}>
-            <stop stopColor="#9d7bff" stopOpacity=".3" />
+            <stop offset={MAGNETIC_HORIZON_RATIO} stopColor="#9d7bff" stopOpacity="0" />
             <stop offset=".54" stopColor="#7750dc" stopOpacity=".17" />
             <stop offset="1" stopColor="#7750dc" stopOpacity="0" />
           </radialGradient>
         </defs>
         <circle r="99" fill={`url(#${arrowId}-halo)`} />
-        <circle r={MAGNETIC_HORIZON_RATIO * 100} fill={MAGNETIC_HORIZON_COLOR} stroke="#bba1ff" strokeOpacity=".3" />
+        <circle className="magnetic-core-horizon" r={MAGNETIC_HORIZON_RATIO * 100} fill={MAGNETIC_HORIZON_COLOR} stroke="#bba1ff" strokeOpacity=".3" />
       </svg>
       </button> : null}
-    {workers.map(worker => <button type="button" hidden key={worker.id}
+    {workers.map((worker, index) => <button type="button" hidden key={worker.id}
       ref={element => { if (element) anchors.current.set(worker.id, element); else anchors.current.delete(worker.id); }}
-      className="magnetic-graph-worker magnetic-graph-home" style={{ width: worker.diameter, height: worker.diameter, color: worker.color,
+      className="magnetic-graph-worker magnetic-graph-home" style={{ color: worker.color,
         ...(worker.color && { background: "radial-gradient(circle, currentColor, transparent 68%)" }) }}
       data-working={Boolean(worker.task || worker.working)} data-outputting={worker.outputting || undefined}
       onDoubleClick={() => { if (worker.task) onWorker(worker.id, worker.task); }}
-      data-home={worker.knowledgeHome ? 'knowledge' : 'magnetic'}
+      data-home="magnetic"
       aria-label={`Inspect ${worker.title}`} aria-pressed={selectedId === worker.id} onClick={() => onAgent(worker.id)}>
       {worker.icon && <ProfessionalGlyph icon={worker.icon} size={Math.max(12, worker.diameter / 2)} />}
-      <span className="graph-worker-title">{worker.title}</span>
+      <svg className="graph-worker-title" aria-hidden="true">
+        <defs><path id={`${arrowId}-worker-${index}`} data-worker-label="" /></defs>
+        <text textAnchor="middle"><textPath href={`#${arrowId}-worker-${index}`} startOffset="50%">{worker.title}</textPath></text>
+      </svg>
     </button>)}
   </div>;
 }

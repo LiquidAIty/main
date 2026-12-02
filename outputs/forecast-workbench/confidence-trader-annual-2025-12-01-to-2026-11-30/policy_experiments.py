@@ -4,7 +4,7 @@
 import hashlib
 import json
 import math
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, replace
 from datetime import date, timedelta
 from statistics import median
 
@@ -12,73 +12,16 @@ import annual_replay as annual
 from annual_ablation import ROOT, SCOPE, load, save
 from research_evidence import MarketEvidence, history_groups, iso, weighted_groups
 from app.python_models import workbench_bots
+from app.python_models.quant_study_policy import CountStudyPolicy
 
 
-@dataclass(frozen=True)
-class Policy:
-    entry: str = 'original'
-    entry_vol: str = 'norm'
-    entry_sign: int = 1
-    authorization: str = 'original'
-    target: str = 'direction'
-    add_vol: str = 'norm'
-    add_sign: int = 1
-    exit: str = 'original'
-    exit_vol: str = 'norm'
-    exit_sign: int = 1
-    signal: str = 'change'
-    kronos: str = 'K2'
-    directional_fit: str = 'R30'
-    volatility_fit: str = 'R30'
-    add_history: str = 'R30'
-    exit_history: str = 'R30'
-    vol_history: str = 'R30'
-    directional_weight: str = 'decay'
-    volatility_weight: str = 'decay'
-    add_weight: str = 'decay'
-    exit_weight: str = 'decay'
-    vol_weight: str = 'decay'
-    rank: str = 'reference'
-    omit: tuple = ()
-    fit_window: int = 30
-    half_life: float = 15.
-    pyramid_sensitivity: float = 1.
-    exit_sensitivity: float = 1.
-    volatility_strength: float = 1.
-
-    def active(self):
-        spec=asdict(self)
-        for field,base in (('fit_window',30),('half_life',15.),('pyramid_sensitivity',1.),('exit_sensitivity',1.),('volatility_strength',1.)):
-            if spec[field]==base: spec.pop(field)
-        entry_uses_v=self.entry not in ('original','direction')
-        add_uses_v=self.authorization!='original' and (self.target!='direction' or self.authorization in ('joint','raw_gate','conditional'))
-        exit_uses_v=self.exit in ('add','joint','conditional','protect')
-        uses_d=self.entry in ('direction','add','multiply') or self.authorization!='original' or self.exit!='original'
-        uses_v=entry_uses_v or add_uses_v or exit_uses_v
-        if not entry_uses_v: spec.pop('entry_vol'); spec.pop('entry_sign')
-        if not add_uses_v: spec.pop('add_vol'); spec.pop('add_sign')
-        elif self.target in ('inverse_vol','inverse_var') and self.authorization in ('raw','adaptive'): spec.pop('add_vol')
-        if not exit_uses_v or self.exit=='conditional':
-            spec.pop('exit_vol'); spec.pop('exit_sign')
-        if self.authorization=='conditional' and self.target=='direction':
-            spec.pop('add_vol',None);spec.pop('add_sign',None)
-        if self.authorization=='original': spec.pop('target')
-        if self.authorization not in ('adaptive','joint','conditional'):
-            spec.pop('add_history'); spec.pop('add_weight')
-        if self.exit in ('original','fixed','protect'):
-            spec.pop('exit_history'); spec.pop('exit_weight'); spec.pop('rank')
-        if not (self.entry=='authorize' or self.authorization in ('joint','raw_gate','conditional') or self.exit in ('joint','conditional')):
-            spec.pop('vol_history'); spec.pop('vol_weight')
-        if not uses_d:
-            for field in ('kronos','directional_fit','directional_weight'): spec.pop(field)
-        if not uses_v:
-            for field in ('volatility_fit','volatility_weight','signal'): spec.pop(field)
-        spec['omit']=sorted(m for m in self.omit if (uses_d and m in SCOPE['models']) or (uses_v and m in SCOPE['volatilityModels']))
-        return spec
+class Policy(CountStudyPolicy):
+    def active(self, *unused):
+        return super().active(SCOPE['models'], SCOPE['volatilityModels'])
 
     @property
     def key(self):
-        return stable_id(self.active())
+        return stable_id(self.effective())
 
 
 def stable_id(value):
@@ -119,14 +62,13 @@ def economic_threshold(rows, action, history, weighting, ranking, target, cutoff
     return result
 
 
-def ticker_setup(ticker):
-    global TICKER, BARS, BASES, VALUES, RAW, CAL, ECOVER, ARCHIVED
-    TICKER=ticker
-    BARS=annual.replay.data[ticker]['rows']
-    BASES=annual.baseline.read(f'{ticker}-baseline.json')['bots']
+def compact_readings(ticker, *, write_cache=True):
+    cache=ROOT/'optimization'/'count-history'/f'{ticker}.json.gz'
+    if cache.exists(): return load(cache)['rows']
     primary=annual.baseline.read(f'{ticker}-251-session-results.json')
+    if primary.get('kronosConfiguration')!='K2': raise ValueError('Require the corrected unified reference.')
     risk=annual.baseline.read(f'{ticker}-volatility-count-active-ledger.json')['rows']
-    RAW={}
+    result={}
     risk={iso(k):v for k,v in risk.items()}
     for origin,g in primary['counts'].items():
         at=iso(origin); r=risk[at]; measured=r['models']; den=0.; ratios=[]
@@ -136,9 +78,23 @@ def ticker_setup(ticker):
             raw=math.fsum(measured[m]['forecastVote']*measured[m]['fit']['fitFactor'] for m in SCOPE['volatilityModels'])
             ratios=[(measured[m]['forecastRisk']['referenceVariance']/measured[m]['forecast'])*measured[m]['fit']['fitFactor']
                     for m in SCOPE['volatilityModels'] if measured[m]['forecast']>0 and measured[m]['forecastRisk']['referenceVariance']>0]
-        RAW[at]=dict(d=g['directionalCount'],s=g['investmentCount'],n=g['participating'],raw=raw,norm=r['volatilityCount'],
+        compact_vol={m:{'status':e['status'],'forecastVote':e.get('forecastVote'),'fit':{'fitFactor':(e.get('fit') or {}).get('fitFactor')},
+                        'forecast':e.get('forecast'),'forecastRisk':{'referenceVariance':(e.get('forecastRisk') or {}).get('referenceVariance')}}
+                     for m,e in measured.items()}
+        result[at]=dict(d=g['directionalCount'],s=g['investmentCount'],n=g['participating'],raw=raw,norm=r['volatilityCount'],
             varRatio=math.fsum(ratios)/den if den and len(ratios)==len(SCOPE['volatilityModels']) else None,
-            votes=[(v['component'],v['contribution']) for v in g['votes']],later=g['kronosFutureContribution'],vol=measured)
+            votes=[(v['component'],v['contribution']) for v in g['votes']],later=g['kronosFutureContribution'],vol=compact_vol)
+    assert len(result)==len(SCOPE['scoredSessions'])
+    if write_cache: save(cache,dict(ticker=ticker,source=f'{ticker}-251-session-results.json',projection='K2',rows=result))
+    return result
+
+
+def ticker_setup(ticker, *, write_cache=True):
+    global TICKER, BARS, BASES, VALUES, RAW, CAL, ECOVER, ARCHIVED
+    TICKER=ticker
+    BARS=annual.replay.data[ticker]['rows']
+    BASES=annual.baseline.read(f'{ticker}-baseline.json')['bots']
+    RAW=compact_readings(ticker, write_cache=write_cache)
     VALUES={}; CAL=None; ARCHIVED=None
     ECOVER=set(SCOPE['scoredSessions'])
     annual.baseline.enable_study_signals(BARS)

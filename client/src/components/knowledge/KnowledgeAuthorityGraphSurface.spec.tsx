@@ -7,7 +7,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { JoinedKnowledgeGraphSurface } from './KnowledgeAuthorityGraphSurface';
-import { agentContributionDiameter, agentContributionStroke, magneticKnowledgeHomes, magneticLayoutAnchors, magneticWireCurvature } from './MagneticGraphActivity';
+import { agentContributionDiameter, magneticLayoutAnchors, magneticWireCurvature } from './MagneticGraphActivity';
 import { emptyCodeGraphProjection } from './codeGraphProjection';
 import type { GraphProjectionV1 } from './knowledgeGraphProjection';
 
@@ -113,15 +113,11 @@ it('opens the normal shared Entity Inspector from a canonical word link in a Car
     fireEvent.click(screen.getByRole('button', { name: '3D' }));
     const geometryUpdates = renderer.setData.mock.calls.length;
     act(() => events.onNodeClick({ id: 'agentgraph:project:worker' }));
-    expect(document.querySelectorAll('.graph-agent-contribution')).toHaveLength(1);
+    expect(document.querySelectorAll('.graph-agent-contribution')).toHaveLength(0);
     fireEvent.click(await screen.findByRole('button', { name: 'Updated evidence for Rocket Lab.' }));
     fireEvent.click(screen.getByRole('button', { name: 'Open Rocket Lab in graph' }));
     expect(screen.getByRole('complementary', { name: 'Rocket Lab' })).toBeTruthy();
-    expect(document.querySelectorAll('.graph-agent-contribution[data-kind="contribution"]')).toHaveLength(1);
-    const wire = document.querySelector('.graph-agent-contribution[data-kind="contribution"]');
-    expect(wire?.getAttribute('data-contributions')).toBe('2');
-    expect(Number(wire?.getAttribute('stroke-width'))).toBeCloseTo(1.69);
-    expect(wire?.getAttribute('marker-end')).toMatch(/^url\(#.+\)$/);
+    expect(document.querySelectorAll('.graph-agent-contribution')).toHaveLength(0);
     fireEvent.click(await screen.findByRole('button', { name: original }));
     await screen.findByRole('heading', { name: original });
     const workerLink = screen.getByRole('button', { name: 'Open Worker in graph' });
@@ -176,15 +172,22 @@ it('keeps Magnetic out of the 2D scene and one selectable home in 3D when the ex
     act(() => create.mock.lastCall?.[1].onBackgroundClick());
     const geometryUpdates = renderer.setData.mock.calls.length;
     const projected = renderer.setData.mock.lastCall?.[0] as { nodes: Array<{ id: string; layout_anchor?: { x: number; y: number; radius: number } }>; links: Array<{ id: string }> };
-    expect(projected.nodes.filter(node => node.id === anchor)).toHaveLength(1);
-    expect(projected.nodes.some(node => node.id === 'agentgraph:project:learner' || node.id === 'agentgraph:project:team')).toBe(false);
-    expect(projected.nodes.find(node => node.id === anchor)?.layout_anchor?.radius).toBeCloseTo(6.6);
-    expect(projected.nodes.find(node => node.id === 'agentgraph:project:bus')?.layout_anchor).toMatchObject({ x: 0, y: 0, radius: 44 });
+    expect(projected.nodes.map(node => node.id)).toEqual(['thinkgraph:a', 'thinkgraph:b']);
+    expect(projected.nodes.some(node => node.layout_anchor)).toBe(false);
+    await waitFor(() => expect(depthViewSpy).toHaveBeenCalled());
+    const view = depthViewSpy.mock.lastCall![0];
+    expect(view.scene.nodes.map((node: { id: string }) => node.id)).toEqual(['thinkgraph:a', 'thinkgraph:b']);
+    expect(view.activityHomes).toEqual([
+      expect.objectContaining({ id: 'agentgraph:project:bus', anchor: expect.objectContaining({ x: 0, y: 0, radius: 44 }) }),
+      expect.objectContaining({ id: anchor, anchor: expect.objectContaining({ radius: expect.closeTo(6.6) }) }),
+    ]);
     expect(document.querySelector('.magnetic-graph-core')?.getAttribute('data-coordinating')).toBe('false');
     expect(document.querySelector('.magnetic-graph-core')?.textContent).toBe('');
     expect(document.querySelector('.magnetic-graph-core')?.hasAttribute('title')).toBe(false);
     const home = document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Worker"]')!;
-    expect(home.style.width).toBe('22px');
+    const name = home.querySelector('textPath');
+    expect(name?.textContent).toBe('Worker');
+    expect(name?.getAttribute('href')).toBe(`#${home.querySelector('path[data-worker-label]')?.id}`);
     expect(document.querySelectorAll('.graph-agent-contribution[data-kind="membership"]')).toHaveLength(0);
     expect(projected.links.some(link => link.id === 'thinkgraph:edge')).toBe(true);
     await act(async () => { release(Response.json({ columns: [{ tasks: [mission, worker] }] })); });
@@ -194,7 +197,9 @@ it('keeps Magnetic out of the 2D scene and one selectable home in 3D when the ex
     expect(document.querySelector('.magnetic-graph-core')?.getAttribute('data-coordinating')).toBe('true');
     expect(renderer.setData).toHaveBeenCalledTimes(geometryUpdates);
     fireEvent.click(home);
-    expect(document.querySelectorAll('.graph-agent-contribution[data-kind="membership"]')).toHaveLength(1);
+    expect(document.querySelectorAll('.graph-agent-contribution')).toHaveLength(0);
+    expect(depthViewSpy.mock.lastCall![0].scene).toBe(view.scene);
+    expect(depthViewSpy.mock.lastCall![0].selectedId).toBeNull();
     expect(screen.getByRole('region', { name: 'Worker details' })).toBeTruthy();
     await screen.findByText('No published Works.');
     fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Magnetic"]')!);
@@ -212,13 +217,6 @@ it('keeps Magnetic out of the 2D scene and one selectable home in 3D when the ex
     expect(renderer.setData.mock.lastCall?.[0]).toEqual(scene2D);
     expect(document.querySelector('.magnetic-graph-core')).toBeNull();
   } finally { fetchMock.mockRestore(); }
-});
-
-it('gives repeated contributions more wire weight with an upper bound', () => {
-  expect(agentContributionStroke()).toBe(agentContributionStroke(1));
-  expect(agentContributionStroke(2)).toBeGreaterThan(agentContributionStroke(1));
-  expect(agentContributionStroke(4)).toBeGreaterThan(agentContributionStroke(2));
-  expect(agentContributionStroke(100)).toBe(3.3);
 });
 
 it('spaces mixed contribution sizes around Magnetic without collisions or a uniform ring', () => {
@@ -241,18 +239,6 @@ it('tightens a mission orbit without increasing the worker body', () => {
   const inner = magneticLayoutAnchors('Magnetic', [{ ...worker, relevance: 1 }]).get(worker.id)!;
   expect(inner.radius).toBe(outer.radius);
   expect(Math.hypot(outer.x, outer.y) - Math.hypot(inner.x, inner.y)).toBeCloseTo(23);
-});
-
-it('places a worker between verified subjects and leaves an unproven home near Magnetic', () => {
-  const orbits = magneticLayoutAnchors('Magnetic', [{ id: 'Analyst', diameter: 26 }, { id: 'New', diameter: 22 }]);
-  const positions = [{ id: 'a', x: 110, y: 50, radius: 5 }, { id: 'b', x: 170, y: 50, radius: 5 }];
-  const wires = [{ from: 'Analyst', to: 'a', kind: 'contribution' as const, contributionCount: 2 },
-    { from: 'Analyst', to: 'b', kind: 'contribution' as const, contributionCount: 2 },
-    { from: 'New', to: 'a', kind: 'contribution' as const, contributionCount: 1 }];
-  const homes = magneticKnowledgeHomes('Magnetic', orbits, positions, wires, new Map());
-  expect(homes.get('Analyst')).toEqual({ x: 140, y: 50 });
-  expect(homes.has('New')).toBe(false);
-  expect(magneticKnowledgeHomes('Magnetic', orbits, positions, wires, homes)).toEqual(homes);
 });
 
 it('bends a center-crossing wire and leaves other relationships in their existing arrangement', () => {

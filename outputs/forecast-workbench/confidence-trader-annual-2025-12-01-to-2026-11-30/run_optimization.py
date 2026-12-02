@@ -184,11 +184,15 @@ def main(parent_pid, workers):
         def state(phase,**extra):
             save(progress,dict(pid=os.getpid(),phase=phase,updatedAt=stamp(),workers=workers,**extra))
         specs=research_manifest(workers,launched=True)
+        assert all(not row['policy']['omit'] for row in specs)
         try:
             state('publishing_verified_results',ablation='suspended')
+            if not (ROOT/'calibration'/'fitness-review.json').exists(): fitness_audit.main()
+            if (ROOT/'annual-rankings.json').exists() and not (ROOT/'annual-leaders-and-trade-audit.json').exists(): economic_review.main()
             publish()
             state('waiting_for_existing_comparisons',annualPid=parent_pid)
             wait_for_original(parent_pid)
+            if not (ROOT/'annual-leaders-and-trade-audit.json').exists(): economic_review.main()
             publish()
             last_refresh=time.monotonic()
             def checkpoint():

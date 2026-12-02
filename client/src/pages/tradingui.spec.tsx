@@ -102,7 +102,7 @@ describe('Trading agent UI', () => {
     vi.stubGlobal('fetch',fetch);
     render(<TradingUI workspace="quant" symbol="SPY" projectId="project-one" card={quant} forecastCard={quant}/>);
     fireEvent.click(screen.getByRole('tab',{name:'Backtests'}));
-    await screen.findByText(/0 of 1 Count comparisons saved · 1 baseline saved/);
+    await screen.findByText(/0 of 1 Count comparisons saved Â· 1 baseline saved/);
     expect(screen.getByText('Pending')).toBeTruthy();
     expect(screen.queryByText('Confidence Count settings')).toBeNull();
     expect(fetch.mock.calls.some(([url])=>String(url).includes('/forecast/backtests?projectId=project-one'))).toBe(true);
@@ -272,7 +272,7 @@ describe('Trading agent UI', () => {
     await waitFor(() => expect(screen.getAllByText('$100,000.00').length).toBeGreaterThan(0));
     expect(screen.getByRole('tab', { name: 'Portfolio' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.getByTestId('trading-candles').closest('[hidden]')).toBeTruthy();
-    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Add trade', 'Portfolio', 'Journal', 'Forecast', 'Options']);
+    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Add trade', 'Portfolio', 'Journal', 'Bots', 'Forecast', 'Options']);
     expect(screen.queryByText('Run local proof')).toBeNull();
     expect(screen.queryByText('Paper only')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Enter trade' })).toBeNull();
@@ -430,37 +430,36 @@ describe('Trading agent UI', () => {
     expect(vi.getTimerCount()).toBe(1);
   });
 
-  it('reads retained forecast evidence and saves preferences without enabling an invalidated model', async () => {
-    const preferences: Record<string,unknown>[] = [];
-    let countMode='with_count';
-    let active=true;
-    const fetcher=vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+  it('keeps model membership pinned and submits an explicit paper close using its broker-authorized request ID', async () => {
+    const orders: Record<string,unknown>[] = [];
+    const scope={projectId:'project',deckId:'deck',cardId:'trader'};
+    vi.stubGlobal('fetch',vi.fn(async(url:string|URL|Request,init?:RequestInit)=>{
       if(init?.method==='POST'){
-        const change=JSON.parse(String(init.body));
-        preferences.push(change);
-        if(change.countMode)countMode=change.countMode;
-        if(typeof change.enabled==='boolean')active=change.enabled;
-        return new Response('{}');
+        expect(String(url)).toContain('/paper-orders/executions/close');
+        orders.push(JSON.parse(String(init.body)));
+        return new Response(JSON.stringify({mode:'paper',status:'accepted'}));
       }
-      return new Response(JSON.stringify({lifecycleStatus:'FILLED',entry:null,closes:[],
-        adaptiveForecasts:{countMode,members:[
-          {configurationId:'qualified',component:'mlp.return',state:active?'PARTICIPATING':'DISABLED',qualified:true},
-          {configurationId:'invalidated',component:'ar.return',state:'INVALIDATED',qualified:true},
+      return new Response(JSON.stringify({mode:'paper',lifecycleStatus:'FILLED',managementStatus:orders.length?'pending':'open',
+        entry:{mode:'paper',clientOrderId:'entry',status:'filled',symbol:'SPY',filledQuantity:3},
+        openQuantity:3,nextCloseRequestId:orders.length?null:'receipt-close-id',closes:[],
+        executedPlan:{qualificationRunId:'pinned-run'},adaptiveForecasts:{members:[
+          {configurationId:'qualified',component:'mlp.return',state:'PARTICIPATING',fitFactor:.6,resolved:10},
+          {configurationId:'invalidated',component:'ar.return',state:'INVALIDATED',fitFactor:0,resolved:10},
         ],validations:[],countHistory:[]}}));
-    });
-    vi.stubGlobal('fetch',fetcher);
-    render(<PaperExecutionOrder scope={{projectId:'project',deckId:'deck',cardId:'trader'}}
-      executionId="paper-execution" liveForecastReview onDismiss={()=>{}}/>);
-    const mode=await screen.findByLabelText<HTMLSelectElement>('Paper management');
-    expect(mode.value).toBe('with_count');
-    expect(screen.getByLabelText<HTMLInputElement>('ar.return').disabled).toBe(true);
-    fireEvent.change(mode,{target:{value:'without_count'}});
-    await waitFor(()=>expect(mode.value).toBe('without_count'));
-    fireEvent.click(screen.getByLabelText('mlp.return'));
-    await waitFor(()=>expect(preferences).toMatchObject([
-      {executionId:'paper-execution',countMode:'without_count'},
-      {executionId:'paper-execution',configurationId:'qualified',enabled:false},
-    ]));
-    expect(fetcher.mock.calls.every(([url])=>!String(url).includes('forecastReview'))).toBe(true);
+    }));
+    render(<PaperExecutionOrder scope={scope} executionId="paper-execution" liveForecastReview onDismiss={()=>{}}/>);
+    const submit=await screen.findByRole<HTMLButtonElement>('button',{name:'Submit paper close'});
+    expect(screen.getByText(/ar.return.*invalidated/)).toBeTruthy();
+    expect(screen.queryByRole('checkbox',{name:'ar.return'})).toBeNull();
+    expect(submit.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Quantity to close'),{target:{value:'4'}});
+    fireEvent.change(screen.getByLabelText('Limit price'),{target:{value:'112.50'}});
+    expect(submit.disabled).toBe(true);
+    expect(orders).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText('Quantity to close'),{target:{value:'2'}});
+    fireEvent.click(submit);
+    await screen.findByText('Paper close · accepted');
+    expect(orders).toEqual([{...scope,executionId:'paper-execution',requestId:'receipt-close-id',quantity:2,limitPrice:'112.50'}]);
+    await waitFor(()=>expect(screen.queryByRole('button',{name:'Submit paper close'})).toBeNull());
   });
 });

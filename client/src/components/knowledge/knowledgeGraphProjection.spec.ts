@@ -18,8 +18,12 @@ import {
   composeThinkKnowPresentation as composeAuthorityThinkKnowPresentation,
   composeVisibleGraphLayers,
   displayedEntityMap,
+  graphNodeImportance,
+  knowledgePhysicsProjection,
   type GraphProjectionV1,
 } from './knowledgeGraphProjection';
+import { applyJevGraphPhysics } from './jevGraphPhysics';
+import { createSpatialLayout } from './knowledgeGraphSpatialLayout';
 
 const empty = (authority: 'thinkgraph' | 'knowgraph'): GraphProjectionV1 => ({
   schemaVersion: authority === 'thinkgraph'
@@ -29,6 +33,36 @@ const empty = (authority: 'thinkgraph' | 'knowgraph'): GraphProjectionV1 => ({
   projectId: 'project-1',
   nodes: [],
   edges: [],
+});
+
+it('produces identical Jev weights, node mass and settled XYZ with or without agent connections', () => {
+  const subjects = [{ id: 'trader-subject', label: 'Trader' }, { id: 'energy', label: 'Energy' }];
+  const worker = { id: 'saved-worker', label: 'Trader', properties: { savedCardId: 'worker' } };
+  const relationship = { id: 'knowledge', source: 'trader-subject', target: 'energy', predicate: 'SUPPORTS',
+    properties: { jev: { status: 'success', winner: 'SUPPORTS', distribution: { SUPPORTS: 0.8 } } } };
+  const contribution = { ...relationship, id: 'contribution', source: worker.id };
+  const operational = { ...relationship, id: 'operational', properties: { ...relationship.properties, providerSemanticLayer: 'agentgraph' } };
+  const stored = { ...empty('thinkgraph'), nodes: [...subjects, worker], edges: [relationship, contribution, operational] };
+  const withCounts = (projection: GraphProjectionV1) => {
+    const importance = graphNodeImportance(projection.nodes, projection.edges);
+    const nodes = projection.nodes.map(node => ({ ...node, nodeImportance: importance.get(node.id) }));
+    return { ...projection, nodes, scene: { nodes, edges: projection.edges, links: projection.edges } };
+  };
+  const observed = withCounts(stored);
+  const actual = applyJevGraphPhysics(knowledgePhysicsProjection(observed), 'galaxy');
+  const expected = applyJevGraphPhysics(withCounts({ ...stored, nodes: subjects, edges: [relationship] }), 'galaxy');
+  expect(actual.nodes).toEqual(expected.nodes);
+  expect(actual.edges).toEqual(expected.edges);
+  expect(actual.scene).toEqual(expected.scene);
+  expect(observed.edges.map(edge => edge.id)).toEqual(['knowledge', 'contribution', 'operational']);
+
+  const settle = (projection: GraphProjectionV1) => {
+    const { simulation, nodes } = createSpatialLayout({ nodes: projection.nodes, links: projection.edges,
+      knowledgeDepth: new Map([['trader-subject', -8], ['energy', -42]]) });
+    simulation.tick(110);
+    return nodes.map(({ id, x, y, z }) => ({ id, x, y, z }));
+  };
+  expect(settle(actual)).toEqual(settle(expected));
 });
 
 it('omits empty ThinkGraph shells while keeping supported isolates and existing links', () => {

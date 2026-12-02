@@ -277,6 +277,7 @@ def _validated_timestamp(value: Optional[str], field: str) -> Optional[str]:
 
 def read_option_open_interest(instrument: AlpacaInstrumentRef, *, strike_low: float, strike_high: float,
                               first_expiration: str, last_expiration: str, deliverables: bool = False,
+                              page_size: int = 500,
                               transport: Optional[Transport] = None):
     """Read a bounded chain of dated interest from the existing paper credential."""
     symbol = _validated_symbol(instrument)
@@ -285,7 +286,7 @@ def read_option_open_interest(instrument: AlpacaInstrumentRef, *, strike_low: fl
         return dict(status=blocking, rows=[])
     url = f'{creds.paper_trading_url}/v2/options/contracts'
     params = dict(underlying_symbols=symbol, strike_price_gte=strike_low, strike_price_lte=strike_high,
-                  expiration_date_gte=first_expiration, expiration_date_lte=last_expiration, limit=500)
+                  expiration_date_gte=first_expiration, expiration_date_lte=last_expiration, limit=page_size)
     if deliverables:
         params['show_deliverables'] = 'true'
     return _read_evidence_pages(transport or _default_get, url, _auth_headers(creds), params, 'option_contracts', 3)

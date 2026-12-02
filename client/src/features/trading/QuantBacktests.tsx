@@ -5,6 +5,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
 import type { TradingState } from './tradingState';
+import type { ForecastBar } from './KronosForecastPanel';
 
 type Equity = TradingState['portfolio']['equityCurve'];
 type Fill = {id:number;session:string;side:string;quantity:number;price:number;tradeCost?:number|null;
@@ -20,7 +21,7 @@ type Row = {id:string;instrument:string;bot:string;mode:string;modeKey?:string;s
   pnl?:number|null;returnRate?:number|null;drawdown?:number|null;costs?:number|null;exposure?:number|null;details?:Evidence;
   zeroTrades?:boolean;trades?:number|null;fillCount?:number;averageHolding?:number|null;capitalEfficiency?:number|null};
 type BacktestsResponse = {runs:Run[];selected:(Run & {rows:Row[]})|null};
-export type SavedReplaySelection = { resultId:string; symbol:string; sessions:string[]; date:string };
+export type SavedReplaySelection = { resultId:string; symbol:string; sessions:string[]; date:string;previewHistory?:ForecastBar[] };
 
 const usd = new Intl.NumberFormat(undefined,{style:'currency',currency:'USD'});
 const pct = new Intl.NumberFormat(undefined,{style:'percent',maximumFractionDigits:2});

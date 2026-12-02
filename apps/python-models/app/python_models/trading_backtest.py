@@ -454,7 +454,18 @@ def read_backtest(project_id: str, deck_id: str, backtest_id: str) -> dict:
     return _public_backtest(row)
 
 
-async def trading_get_backtest(*, backtestId: str, projectId: str, deckId: str) -> dict:
+async def trading_get_backtest(*, backtestId: str | None = None, symbol: str | None = None, projectId: str, deckId: str,
+                              _callerCardId: str | None = None, limit: int = 5, mode: str = '') -> dict:
+    if symbol:
+        if backtestId or not _callerCardId: raise TradingBoundaryError('Choose one ticker lookup or one saved backtest ID.')
+        from app.python_models.quant_optimization import ticker_results
+        if not 1<=limit<=40: raise TradingBoundaryError('Select between 1 and 40 strategies.')
+        result=await asyncio.to_thread(ticker_results,projectId,deckId,_callerCardId,symbol,mode)
+        result.pop('replay',None)
+        result['totalStrategies']=len(result['ranking'])
+        result['ranking']=result['ranking'][:limit]
+        return result
+    if not backtestId: raise TradingBoundaryError('Supply a ticker or a saved backtest ID.')
     return await asyncio.to_thread(read_backtest, projectId, deckId, backtestId)
 
 
