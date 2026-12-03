@@ -28,7 +28,8 @@ def stable_id(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':')).encode()).hexdigest()[:24]
 
 
-def economic_threshold(rows, action, history, weighting, ranking, target, cutoff, frozen, coverage=None):
+def economic_threshold(rows, action, history, weighting, ranking, target, cutoff, frozen, coverage=None,
+                       *, window=30, half_life=15):
     at=min(cutoff,frozen) if frozen else cutoff
     unique={}
     for row in rows:
@@ -37,8 +38,8 @@ def economic_threshold(rows, action, history, weighting, ranking, target, cutoff
         if not origin<maturity<=at or (row['count']>=0 if action=='exit' else row['count']<=0): continue
         if not math.isfinite(row['count']) or not math.isfinite(row['benefit']): continue
         unique.setdefault((row['episode'],origin),(maturity,origin,row['episode'],row['count'],row['benefit']))
-    groups=history_groups(sorted(unique.values()),history,target,at,coverage)
-    weighted=weighted_groups(groups,15 if weighting=='decay' else None)
+    groups=history_groups(sorted(unique.values()),history,target,at,coverage,window=window)
+    weighted=weighted_groups(groups,half_life if weighting=='decay' else None)
     evidence=sorted((origin,episode,count,benefit,weight) for (_,origin,episode,count,benefit),weight in weighted)
     result=dict(value=None,status='unsupported',score=None,decisionSteps=len(evidence),eligible=len(evidence))
     best=0.; candidates=[]
@@ -89,12 +90,12 @@ def compact_readings(ticker, *, write_cache=True):
     return result
 
 
-def ticker_setup(ticker, *, write_cache=True):
+def ticker_setup(ticker, *, write_cache=True, bot_only=False):
     global TICKER, BARS, BASES, VALUES, RAW, CAL, ECOVER, ARCHIVED
     TICKER=ticker
     BARS=annual.replay.data[ticker]['rows']
     BASES=annual.baseline.read(f'{ticker}-baseline.json')['bots']
-    RAW=compact_readings(ticker, write_cache=write_cache)
+    RAW={} if bot_only else compact_readings(ticker, write_cache=write_cache)
     VALUES={}; CAL=None; ARCHIVED=None
     ECOVER=set(SCOPE['scoredSessions'])
     annual.baseline.enable_study_signals(BARS)
@@ -108,7 +109,9 @@ def price_coverage(lo,hi,extra=()):
 def compatible_prior(config, policy, training):
     """Admit recorded older cash-flow observations only when the original position policy and eligibility match."""
     global ARCHIVED
-    if config['bot'] not in SCOPE['originalBotRoster'] or policy.entry!='original' or policy.omit or policy.kronos!='K2' or policy.directional_fit!='R30' or policy.directional_weight!='decay':
+    if (config['bot'] not in SCOPE['originalBotRoster'] or policy.entry!='original' or policy.omit
+            or policy.kronos!='K2' or policy.directional_fit!='R30' or policy.directional_weight!='decay'
+            or policy.fit_window!=30 or policy.half_life!=15):
         return training
     source=ROOT.parent/'anniversary-count-study'/f'{TICKER}-61-session-results.json'
     if ARCHIVED is None:
@@ -188,12 +191,14 @@ def end_after(day):
     return (date.fromisoformat(day)+timedelta(days=1)).isoformat()
 
 
-def run_account(bot, engine, settings, policy, first, last, training=None, allocation=None, freeze=None, starting_capital=None):
+def run_account(bot, engine, settings, policy, first, last, training=None, allocation=None, freeze=None,
+                starting_capital=None, *, bot_only=False):
     from app.python_models import trade_count
-    dates=[day for day in SCOPE['scoredSessions'] if first<=day<=last]
+    eligible_dates=(bar['session'] for bar in BARS) if bot_only else SCOPE['scoredSessions']
+    dates=[day for day in eligible_dates if first<=day<=last]
     if not dates: raise ValueError('No scored sessions in the requested interval.')
     bars=[bar for bar in BARS if bar['session']<=dates[-1]]
-    series=scores(policy,freeze)
+    series={} if bot_only else scores(policy,freeze)
     target_by_cutoff={iso(a['availableAfter']):b['session'] for a,b in zip(bars,bars[1:])}
     ctx={}
     training=training or {'exit':[],'pyramid':[],'entry':[]}
@@ -204,13 +209,14 @@ def run_account(bot, engine, settings, policy, first, last, training=None, alloc
                     countProjection=trade_count.COUNT_PROJECTION,decisionScope='add' if action.startswith('ADD') else 'position',
                     volatilityRaw=r.get('raw'),volatilityNormalized=r.get('norm'))
 
-    def threshold(rows, action, evidence, target, at, history, weight, rank='reference'):
+    def threshold(rows, action, evidence, target, at, history, weight, rank='reference', *, window=30, half_life=15):
         converted=[]
         for row in rows:
             score=evidence(row)
             if score is not None: converted.append(dict(row,count=score))
         prior=training.get('coverage',{}).get(action,())
-        return economic_threshold(converted,action,history,weight,rank,target,at,freeze,lambda lo,hi: price_coverage(lo,hi,prior))
+        return economic_threshold(converted,action,history,weight,rank,target,at,freeze,
+                                  lambda lo,hi: price_coverage(lo,hi,prior),window=window,half_life=half_life)
 
     def economic_settings(settings, ignored, cutoff):
         at=iso(cutoff); r=series.get(at,{}); target=target_by_cutoff.get(at,at[:10])
@@ -233,11 +239,13 @@ def run_account(bot, engine, settings, policy, first, last, training=None, alloc
             exit_rule=dict(value=-1.,status='manual',eligible=0,decisionSteps=0)
         else:
             exit_rule=threshold(erows,'exit',exit_evidence if policy.exit=='add' else lambda x:x['count'],target,at,
-                                policy.exit_history,policy.exit_weight,policy.rank)
+                                policy.exit_history,policy.exit_weight,policy.rank,
+                                window=policy.exit_window,half_life=policy.exit_half_life)
         if policy.authorization in ('original','raw','raw_gate'):
             pyramid=dict(value=0.,status='raw',eligible=0,decisionSteps=0)
         else:
-            pyramid=threshold(prows,'pyramid',lambda x:x['count'],target,at,policy.add_history,policy.add_weight)
+            pyramid=threshold(prows,'pyramid',lambda x:x['count'],target,at,policy.add_history,policy.add_weight,
+                              window=policy.add_window,half_life=policy.add_half_life)
         gates={}
         for enabled,label,action,rows,kind,sign in (
             (policy.authorization in ('joint','raw_gate'),'volatilityPyramid','pyramid',prows,policy.add_vol,policy.add_sign),
@@ -338,12 +346,14 @@ def run_account(bot, engine, settings, policy, first, last, training=None, alloc
         options=dict(settings=config)
         if allocation is not None: options['base_allocation_percent']=allocation
         elif bot in SCOPE['cashSizingStudyBots']: options['base_allocation_percent']=SCOPE['cashSizingStudyAllocation']*100
-        result=annual.replay.simulate(engine,TICKER,dates[0],end_after(dates[-1]),count_at=reading,
+        result=annual.replay.simulate(engine,TICKER,dates[0],end_after(dates[-1]),count_at=None if bot_only else reading,
                 count_thresholds=policy_settings,action_opportunities=training,count_entries=policy.entry!='original',
-                count_adds=policy.authorization!='original',count_exits=policy.exit!='original',**options)
+                count_adds=policy.authorization!='original',count_exits=policy.exit!='original',
+                continuous_bot_history=bot_only,**options)
         if result['brokerOrdersSubmitted'] or [r['session'] for r in result['decisions']]!=dates:
             raise ValueError('Simulation scope or order boundary mismatch')
         arm=annual.replay.stats(result,bars,result['decisions'])
+        if bot_only: return arm,training
         ops=annual.native_action_opportunities(result,bars)
         by_order={row.get('orderId'):row for row in result['decisions'] if row.get('orderId')}
         by_day={row['session']:row for row in bars}

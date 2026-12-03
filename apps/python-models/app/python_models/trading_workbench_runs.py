@@ -196,6 +196,11 @@ def begin_trade_qualification(project, deck, card, *, symbol, frame, end, opport
         raise TradingBoundaryError('trade_fitness_parameters_invalid')
     from app.python_models.frogtrader_agreement import FIT_HALF_LIFE, FIT_RESULTS
 
+    from app.python_models.quant_backtests import _attached_study, _read_report, ANNUAL_STUDY
+    attached,_=_attached_study(project)
+    root=(attached.parent/ANNUAL_STUDY).resolve() if attached else None
+    study=(_read_report(root,'scope.json') or {}) if root and root.parent==attached.parent else {}
+    if model_ids is None and study.get('models'): model_ids=study['models']
     plan=qualification_plan(opportunity,side,frame,payoff=payoff,symbol=symbol,
                             fit_window=fitness.get('window',FIT_RESULTS),
                             fit_half_life=fitness.get('halfLife',FIT_HALF_LIFE),
@@ -270,7 +275,38 @@ def trade_qualification_slot(project, deck, card, run_id, *, slot, instrument, a
         prior=next((event for event in row['lifecycle_events'] if event['slot']==slot),None)
         if prior:
             return {'result': _run_forecasts(cursor,project,deck,card,[prior]).get(prior.get('forecastId'),prior)}
-    return dict(choice,marketDataset=config.get('marketDataset'),timeframe=config['timeframe'],horizon=config['horizon'])
+        from app.python_models.quant_backtests import _attached_study
+        attached,_=_attached_study(project)
+        saved=None
+        previous_fit=[]
+        if attached:
+            cursor.execute("""SELECT payload FROM ag_catalog.trading_forecasts WHERE project_id=%s AND deck_id=%s AND card_id=%s
+                AND payload->>'symbol'=%s AND payload->>'timeframe'=%s AND payload->>'component'=%s
+                AND payload->>'status'='complete' AND payload->>'phase'='current' AND payload->>'evidenceMode'='issued'
+                AND payload->'modelRecipe'=%s::jsonb AND payload->'marketData'->>'feed'='iex'
+                AND payload->'marketData'->>'adjustment'='raw' ORDER BY created_at ASC""",
+                (project,deck,card,instrument.strip().upper(),config['timeframe'],component,json.dumps(choice['recipe'])))
+            saved={}
+            for item in cursor.fetchall():
+                value=item['payload']
+                if (value.get('horizon')==config['horizon'] and value.get('targetAvailability') and value.get('targets')
+                    and value.get('issuedAt') and _timestamp(value['issuedAt'])<_timestamp(value['targetAvailability'][0])
+                    and _timestamp(value['issuedAt'])<=_timestamp(plan['actualThrough'])):
+                    saved.setdefault(_timestamp(value['cutoff']),value)
+            cursor.execute("""SELECT payload FROM ag_catalog.trading_forecasts WHERE project_id=%s AND deck_id=%s AND card_id=%s
+                AND payload->>'symbol'=%s AND payload->>'timeframe'=%s AND payload->>'component'=%s
+                AND payload->'modelRecipe'=%s::jsonb AND payload ? 'fitnessReceipts' AND payload->'marketData'->>'feed'='iex'
+                AND payload->'marketData'->>'adjustment'='raw' AND (payload->>'bootstrapThrough')::timestamptz<=%s
+                ORDER BY (payload->>'bootstrapThrough')::timestamptz DESC,created_at DESC LIMIT 1""",
+                (project,deck,card,instrument.strip().upper(),config['timeframe'],component,json.dumps(choice['recipe']),_timestamp(plan['actualThrough'])))
+            prior_fit=cursor.fetchone()
+            if prior_fit:
+                seed=prior_fit['payload']
+                if seed.get('horizon')==config['horizon']:
+                    previous_fit=seed['fitnessReceipts']
+                    saved.setdefault(_timestamp(seed['cutoff']),seed)
+    return dict(choice,marketDataset=config.get('marketDataset'),timeframe=config['timeframe'],horizon=config['horizon'],
+                savedIssues=saved,previousFit=previous_fit)
 
 
 def qualified_forecast_handoff(cursor, project, deck, quant, run_id, symbol, side, *, opportunity=None):

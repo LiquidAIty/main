@@ -16,7 +16,7 @@ from app.python_models.trading_contract import TradingBoundaryError
 from app.python_models.trading_forecast_store import _require_forecast_card
 
 
-METRICS = {'pnl': 'Net P&L ($)', 'capital_return': 'Return on deployed capital',
+METRICS = {'peak_commitment':'Peak committed principal ($)', 'pnl': 'Net P&L ($)', 'capital_return': 'Return on deployed capital',
            'drawdown': 'Maximum drawdown', 'exposure': 'Peak closing exposure ($)', 'fees': 'Fees ($)',
            'trades': 'Completed trades', 'pyramid_fills': 'Pyramid fills', 'count_exits': 'Count exits'}
 PARAMETERS = ('entry', 'pyramid', 'exit', 'volatilityPyramid', 'kronos')
@@ -49,8 +49,10 @@ def ticker_results(project, deck, card, ticker='', mode='', result_id=''):
         modes=sorted({c['mode'] for stage in manifest['stages'].values() for c in stage['configurations']})
         if mode and mode not in modes: raise TradingBoundaryError('Unknown study configuration.')
         # Return only historical summaries published by a Quant Card in this Project and deck.
-        cur.execute("""SELECT r.lifecycle_run_id AS id,r.status,r.data_provenance->'definition' AS definition,
-            (SELECT coalesce(jsonb_agg(jsonb_build_object('id',e->'id','status',e->'status','metrics',e->'metrics','reason',e->'reason')),'[]')
+        cur.execute("""SELECT r.lifecycle_run_id AS id,coalesce(r.data_provenance->>'control',r.status) AS status,
+            r.data_provenance->'definition' AS definition,r.data_provenance->'savedSolutions' AS selected,
+            (SELECT coalesce(jsonb_agg(jsonb_build_object('id',e->'id','status',e->'status','metrics',e->'metrics','reason',e->'reason',
+                         'phase',e->'phase','family',e->'genome'->'category','genes',e->'genome'->'genes','receipt',e->'sourceReceipt')),'[]')
              FROM jsonb_array_elements(r.lifecycle_events) e) AS candidates
             FROM ag_catalog.trading_lifecycle_runs r JOIN ag_catalog.agent_card_revisions rev ON rev.revision_id=r.card_revision_id
             WHERE r.project_id=%s AND r.deck_id=%s AND rev.runtime_profile='quant-analyst' AND r.mode='workbench'
@@ -58,6 +60,7 @@ def ticker_results(project, deck, card, ticker='', mode='', result_id=''):
             ORDER BY r.created_at DESC""",(project,deck,ticker))
         studies=cur.fetchall()
     report=dict(ticker=ticker,markets=manifest['symbols'],modes=modes,period=manifest['dateRange'],
+                pnlBasis='Ending marked account equity minus starting equity, after recorded simulated transaction fees.',
                 startingCapital=None,simulations=0,ranking=[],studies=studies,replay=None)
     if ticker not in manifest['symbols']: return report
     scope=_read_report(root,'scope.json')
@@ -71,7 +74,8 @@ def ticker_results(project, deck, card, ticker='', mode='', result_id=''):
             return dict(simulation=dict(row),months=[dict(r) for r in db.execute(
                 'SELECT month,pnl,equity FROM month WHERE simulation=? ORDER BY month',(result_id,))],
                 fills=[dict(r) for r in db.execute('SELECT session,side,price,quantity,fee FROM fill WHERE simulation=? ORDER BY session,id',(result_id,))])
-        records=[dict(r) for r in db.execute("""SELECT id,bot,mode,pnl,drawdown,capital_return,trades,pyramid_fills,start
+        records=[dict(r) for r in db.execute("""SELECT id,bot,mode,pnl,realized,unrealized,fees,drawdown,deployed,
+                 exposure,capital_return,trades,pyramid_fills,start,end
                  FROM simulation WHERE ticker=? ORDER BY pnl DESC,id""",(ticker,)) if r['mode'] in modes]
     bases={r['bot']:r for r in records if r['mode']=='base'}
     best={}
@@ -94,14 +98,15 @@ class DesignQuery(BaseModel):
     model_config = ConfigDict(extra='forbid')
     ownerUserId: str | None = None
     studyId: str | None = None
+    cohort: Literal['training','validation'] | None = None
     projectId: str
     deckId: str
     cardId: str
     ticker: str = ''
     bot: str = ''
     parameters: dict[str, list[str]] = Field(default_factory=dict, max_length=5)
-    objectives: dict[str, str] = Field(default_factory=lambda: {'pnl': 'max', 'drawdown': 'min', 'exposure': 'min'}, min_length=1, max_length=12)
-    limits: dict[str, tuple[float | None, float | None]] = Field(default_factory=dict, max_length=12)
+    objectives: dict[str, str] = Field(default_factory=lambda: {'pnl': 'max', 'drawdown': 'min', 'peak_commitment': 'min'}, min_length=1, max_length=24)
+    limits: dict[str, tuple[float | None, float | None]] = Field(default_factory=dict, max_length=24)
     solution: str = Field(default='', max_length=250)
 
 
@@ -109,7 +114,7 @@ def frontier(rows, objectives):
     """Keep ties. A feasible point dominates another only if strictly better on at least one objective."""
     best = []
     for row in rows:
-        values = [row[key] for key in objectives]
+        values = [row.get(key) for key in objectives]
         if any(value is None or not isfinite(value) for value in values):
             continue
         point = tuple(value if direction == 'max' else -value for value, direction in zip(values, objectives.values()))
@@ -143,10 +148,18 @@ def explore(root: Path, query: DesignQuery):
     with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as db:
         db.row_factory = sqlite3.Row
         db.execute('BEGIN')
+        from itertools import groupby
+        from app.python_models.quant_study_policy import principal_balances
+        fills=db.execute('''SELECT f.simulation,f.side,f.quantity,f.price,f.fee AS tradeCost FROM fill f
+            JOIN simulation s ON s.id=f.simulation WHERE s.ticker=? ORDER BY f.simulation,f.session,
+            CAST(substr(f.id,length(f.simulation)+2) AS INTEGER)''',(ticker,))
+        peaks={key:max(principal for _,principal,_ in principal_balances(group))
+               for key,group in groupby(fills,key=lambda f:f['simulation'])}
         candidates = db.execute('SELECT * FROM simulation WHERE ticker=? ORDER BY bot,mode', (ticker,))
         rows = []
         detail = None
         for item in candidates:
+            item=dict(item,peak_commitment=peaks.get(item["id"],0. if item["exposure"]==0 else None))
             config = configurations.get(item['mode'])
             if config is None or (query.bot and item['bot'] != query.bot):
                 continue

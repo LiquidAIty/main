@@ -24,6 +24,7 @@ RELATIONS = ('SUPPORTS', 'CHALLENGES', 'EVALUATES', 'SUPERSEDES', 'EXECUTED_AS',
 CAPABILITY_REQUEST = 'capability_request'
 KNOWGRAPH_FINDING = 'knowgraph_finding'
 KNOWGRAPH_VALIDATION = 'knowgraph_validation'
+SUBJECT_WORK = 'subject_work'
 
 
 def _text(value, field, maximum):
@@ -126,7 +127,19 @@ def read_owned_work(project, deck, card, identifier):
         if record['card_id'] != card or record['record_kind'] in {CAPABILITY_REQUEST, KNOWGRAPH_FINDING, KNOWGRAPH_VALIDATION}:
             raise ApplicationToolError('agentgraph_owned_work_not_found')
         return {'cardId': card, 'content': record['content'], 'title': (record['details'] or {}).get('title'),
-                'resultKind': 'publication', 'sourceReferences': record['source_references']}
+                'resultKind': 'publication', 'sourceReferences': record['source_references'],
+                **({'subjectRef': record['details']['subjectRef'], **_review_receipts(cursor, project, deck, _public(record))}
+                   if record['record_kind'] == SUBJECT_WORK else {})}
+
+
+def read_owner_subject_work(project, deck, work_id):
+    with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute('SET TRANSACTION READ ONLY')
+        record = _public(_record(cursor, project, deck, work_id))
+        if record['record_kind'] != SUBJECT_WORK:
+            raise ApplicationToolError('subject_work_not_found')
+        return {'workId': record['record_id'], 'cardId': record['card_id'], 'subjectRef': record['details']['subjectRef'],
+                'content': record['content'], 'publishedAt': record['created_at'], 'sourceReferences': record['source_references']}
 
 
 def read_card_work(project, deck, card):
@@ -227,6 +240,34 @@ def read_card_work_counts(project, deck):
     return dict(rows)
 
 
+def read_latest_subject_works(project, deck):
+    """Only an exact saved Hermes turn and a matching deliberate Work can produce an activity arrow."""
+    with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("SET TRANSACTION READ ONLY")
+        cursor.execute("SELECT EXISTS(SELECT 1 FROM ag_catalog.agent_records WHERE project_id=%s AND deck_id=%s AND record_kind=%s) AS present",
+                       (project, deck, SUBJECT_WORK))
+        if not cursor.fetchone()["present"]:
+            return []
+        cursor.execute("LOAD 'age'")
+        cursor.execute("SET LOCAL search_path=ag_catalog,public")
+        turns = execute_fixed_agentgraph_query(cursor, """
+            MATCH (c:Card {projectId:$project,deckId:$deck})
+            WHERE c.lastWorkOutcome='completed' AND c.lastWorkTurnId IS NOT NULL
+              AND size(coalesce(c.activeWorkTurns,[]))=0
+            RETURN c.cardId,c.lastWorkSessionId,c.lastWorkTurnId""", {"project": project, "deck": deck},
+            "card_id agtype, session_id agtype, turn_id agtype")
+        if not turns:
+            return []
+        cursor.execute("""SELECT r.card_id AS "cardId", r.record_id::text AS "workId", t.turn_id AS "turnId",
+                          r.details->'subjectRef' AS "subjectRef"
+            FROM jsonb_to_recordset(%s::jsonb) AS t(card_id text,session_id text,turn_id text)
+            JOIN ag_catalog.agent_records r ON r.card_id=t.card_id AND r.source_execution->>'sessionId'=t.session_id
+              AND r.source_execution->>'turnId'=t.turn_id
+            WHERE r.project_id=%s AND r.deck_id=%s AND r.record_kind=%s ORDER BY r.card_id,r.created_at,r.record_id""",
+            (json.dumps(turns), project, deck, SUBJECT_WORK))
+        return cursor.fetchall()
+
+
 def record_know_validation(project, deck, card, proposal, know_id, entity_id):
     """Retain provenance for the Graphiti write, without storing Know content here."""
     return publish(project=project, deck=deck, card=card, kind=KNOWGRAPH_VALIDATION,
@@ -292,11 +333,15 @@ def _project(records, link=None):
 
 
 def _validate_worker_handoff(kind, details, sources, execution):
-    if kind not in (CAPABILITY_REQUEST, KNOWGRAPH_FINDING):
+    if kind not in (CAPABILITY_REQUEST, KNOWGRAPH_FINDING, SUBJECT_WORK):
         return
     if (not isinstance(execution, dict) or execution.get('runtime') != 'hermes'
             or not all(execution.get(field) for field in ('profile', 'sessionId', 'turnId', 'toolCallId'))):
         raise ApplicationToolError('agentgraph_worker_handoff_execution_required')
+    if kind == SUBJECT_WORK:
+        from .project_subjects import subject_reference
+        subject_reference(details.get('subjectRef'))
+        return
     if kind == KNOWGRAPH_FINDING:
         if details.get('entity') is not None:
             _text(details['entity'], 'finding_entity', 300)
@@ -330,10 +375,13 @@ def _validate_worker_handoff(kind, details, sources, execution):
         raise ApplicationToolError('agentgraph_capability_request_status_invalid')
 
 
-def publish(*, project, deck, card, kind, content, details, sources, event_at, key, execution=None, _verified_know=False):
+def publish(*, project, deck, card, kind, content, details, sources, event_at, key, execution=None, _verified_know=False,
+            _subject_submission=False):
     kind, content, key = _text(kind, 'kind', 80), _text(content, 'content', 32000), _text(key, 'idempotency_key', 160)
     if kind == KNOWGRAPH_VALIDATION and not _verified_know:
         raise ApplicationToolError('knowgraph_validation_requires_actual_graphiti_write')
+    if (kind == SUBJECT_WORK) != _subject_submission:
+        raise ApplicationToolError('subject_work_requires_explicit_submission')
     if not isinstance(details, dict) or not isinstance(sources, list) or len(sources) > 32:
         raise ApplicationToolError('agentgraph_record_details_invalid')
     if any(not isinstance(ref, str) or not ref.strip() or len(ref) > 4096 for ref in sources):
@@ -356,9 +404,14 @@ def publish(*, project, deck, card, kind, content, details, sources, event_at, k
         raise ApplicationToolError('agentgraph_record_size_exceeded')
     digest = hashlib.sha256(encoded.encode('utf-8')).hexdigest()
     with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
-        authority = _scope(cursor, project, deck, card, 'agentgraph.publish')
+        authority = _scope(cursor, project, deck, card, 'agentgraph.submit_work' if _subject_submission else 'agentgraph.publish')
         if execution is not None and execution.get('profile') != authority['runtime_profile']:
             raise ApplicationToolError('hermes_execution_profile_mismatch')
+        if kind == SUBJECT_WORK:
+            from .project_subjects import lock_subjects, read_project_subject
+            ref = details['subjectRef']
+            lock_subjects(connection, project, ref['authority'])
+            read_project_subject(project, ref)
         cursor.execute('''INSERT INTO ag_catalog.agent_records
             (record_id,project_id,deck_id,card_id,card_revision_id,record_kind,content,details,source_references,
              source_execution,event_at,idempotency_key,payload_sha256)
@@ -389,9 +442,46 @@ def read(*, project, deck, card, record_id):
             AND (source_id=%s OR target_id=%s) ORDER BY created_at,link_id LIMIT 101''',
             (project, deck, record['record_id'], record['record_id']))
         links = cursor.fetchall()
-        return {'ok': True, 'record': record, 'links': [_public(row) for row in links[:100]],
+        response = {'ok': True, 'record': record, 'links': [_public(row) for row in links[:100]],
                 'linksTruncated': len(links) > 100,
                 'linkLimit': 100, 'note': 'A retained publication is attributed evidence, not proof that its claims or execution status are true.'}
+        if record['record_kind'] == SUBJECT_WORK:
+            response.update(_review_receipts(cursor, project, deck, record))
+    return response
+
+
+def _review_receipts(cursor, project, deck, record):
+    if record['details']['subjectRef']['authority'] == 'knowgraph':
+        cursor.execute("""SELECT details->>'knowId' AS id FROM ag_catalog.agent_records
+            WHERE project_id=%s AND deck_id=%s AND record_kind=%s AND details->>'proposalId'=%s
+            ORDER BY created_at,record_id""", (project, deck, KNOWGRAPH_VALIDATION, record['record_id']))
+        return {'acceptedKnows': [row['id'] for row in cursor.fetchall()]}
+    from .engraphis import get_service, SERVICE_LOCK
+    import sqlite3
+    try:
+        with SERVICE_LOCK:
+            store = get_service(project).store
+            result = store.conn.execute("""SELECT m.id FROM memories m JOIN workspaces w ON w.id=m.workspace_id
+                WHERE w.name=? AND m.claim_kind='think' AND m.valid_to IS NULL AND m.expired_at IS NULL
+                  AND json_extract(m.metadata,'$.thinkgraph_origin.work_reference')=? ORDER BY m.id""",
+                (project, 'work:' + record['record_id'])).fetchall()
+        return {'acceptedThinks': [row['id'] for row in result]}
+    except (OSError, RuntimeError, sqlite3.Error) as error:
+        return {'thinkReadback': {'status': 'unavailable', 'errorType': type(error).__name__}}
+
+
+def read_think_review_work(project, reference):
+    from app import mcp_auth
+    context = mcp_auth.authenticated_project_context() or {}
+    if context.get('projectId') != project or context.get('callerCardId') != 'card_thinkgraph':
+        raise ApplicationToolError('work_review_requires_saved_thinkgraph_card')
+    with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute('SET TRANSACTION READ ONLY')
+        _scope(cursor, project, context['deckId'], context['callerCardId'], 'agentgraph.read')
+        work = _public(_record(cursor, project, context['deckId'], reference.removeprefix('work:')))
+    if work['record_kind'] != SUBJECT_WORK or work['details']['subjectRef']['authority'] != 'thinkgraph':
+        raise ApplicationToolError('think_review_requires_thinkgraph_subject_work')
+    return work
 
 
 def search(*, project, deck, card, query=None, kind=None, limit=10):

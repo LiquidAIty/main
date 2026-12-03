@@ -1,5 +1,5 @@
 # Entity: AgentGraph
-# Relationship: Projects confirmed Hermes delivery and task completions into existing Run and Card relationships and retains the exact native result and available usage.
+# Relationship: Projects native worker turn boundaries, deliveries and task completions onto saved Cards and Runs and retains the exact result and available usage.
 """Passive, Project-scoped projection of Hermes execution metadata."""
 
 from datetime import datetime, timezone
@@ -143,6 +143,60 @@ def _native_time(value: Any) -> datetime:
     except (OverflowError, OSError, ValueError):
         pass
     raise CardDomainError("invalid_hermes_observation_timestamp")
+
+
+def observe_worker_turn(payload: dict[str, Any]) -> dict[str, Any]:
+    """Keep the observed worker state on its Project Card for latest-turn Work readback."""
+    project = _ref(payload.get("projectId"), _REF, "project")
+    profile = _ref(payload.get("profile"), _PROFILE, "profile")
+    session = _ref(payload.get("sessionId"), _REF, "session")
+    turn = _ref(payload.get("turnId"), _REF, "turn")
+    outcome = payload.get("outcome")
+    if outcome not in {"running", "completed", "failed", "interrupted"}:
+        raise ValueError("worker_turn_outcome_invalid")
+    when = datetime.fromisoformat(str(payload.get("observedAt") or "").replace("Z", "+00:00"))
+    if when.utcoffset() is None:
+        raise ValueError("worker_turn_time_invalid")
+    with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("""SELECT c.card_id FROM ag_catalog.agent_cards c
+            JOIN ag_catalog.agent_card_revisions r ON r.revision_id=c.current_revision_id
+            JOIN ag_catalog.deck_card_memberships m ON m.project_id=c.project_id AND m.deck_id=c.deck_id AND m.card_id=c.card_id
+            WHERE c.project_id=%s AND c.deck_id=%s AND r.runtime_kind='hermes' AND r.runtime_profile=%s AND r.enabled
+            FOR UPDATE OF c""", (project, _DECK, profile))
+        cards = cursor.fetchall()
+        if len(cards) != 1:
+            raise ValueError("worker_turn_card_identity_unavailable")
+        card = cards[0]["card_id"]
+        cursor.execute("LOAD 'age'")
+        cursor.execute("SET LOCAL search_path=ag_catalog,public")
+        scope = {"project": project, "deck": _DECK, "card": card}
+        rows = agentgraph_query.execute_fixed_agentgraph_query(cursor, """
+            MATCH (c:Card {projectId:$project,deckId:$deck,cardId:$card})
+            RETURN coalesce(c.activeWorkTurns,[]),c.lastWorkTurnUs,c.lastWorkSessionId,c.lastWorkTurnId,c.lastWorkOutcome""",
+            scope, "active agtype, at agtype, session agtype, turn agtype, outcome agtype")
+        if not rows:
+            return {"ok": True, "cardId": card, "turnId": turn, "changed": False}
+        state = rows[0]
+        active = set(state["active"])
+        token = session + "|" + turn
+        at = int(when.timestamp() * 1000000)
+        latest = (state["at"] or 0, state["session"] or "", state["turn"] or "")
+        if outcome == "running":
+            if (session, turn) != latest[1:]:
+                active.add(token)
+        else:
+            active.discard(token)
+        terminal_changed = outcome != "running" and (at, session, turn) > latest
+        changed = terminal_changed or active != set(state["active"])
+        if changed:
+            if terminal_changed:
+                state.update(at=at, session=session, turn=turn, outcome=outcome)
+            agentgraph_query.execute_fixed_agentgraph_query(cursor, """
+                MATCH (c:Card {projectId:$project,deckId:$deck,cardId:$card})
+                SET c.activeWorkTurns=$active,c.lastWorkTurnUs=$at,c.lastWorkSessionId=$session,
+                    c.lastWorkTurnId=$turn,c.lastWorkOutcome=$outcome RETURN c.cardId""",
+                {**scope, **state, "active": sorted(active)}, "id agtype")
+    return {"ok": True, "cardId": card, "turnId": turn, "changed": changed}
 
 
 def retain_native_report(scope: dict[str, Any], result: str, usage: dict[str, Any]) -> None:

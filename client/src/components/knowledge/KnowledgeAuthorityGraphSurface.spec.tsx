@@ -128,6 +128,35 @@ it('opens the normal shared Entity Inspector from a canonical word link in a Car
   } finally { fetchMock.mockRestore(); }
 });
 
+it('shows only the latest published subject Work as an overlay and never as a knowledge spring', async () => {
+  mountGraph();
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => window.setTimeout(() => callback(performance.now()), 0));
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => window.clearTimeout(id));
+  const contribution = { cardId: 'worker', workId: 'work-a', turnId: 'turn-a',
+    subjectRef: { authority: 'thinkgraph', entityId: 'a' } };
+  let latest = [contribution];
+  const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async input => {
+    const path = String(input);
+    if (path.includes('view=counts')) return Response.json({projectId:'project', workCounts:{worker: 1}, latestSubjectWorks:latest});
+    return Response.json({projectId:'project', cardId:'bus', rootIds:[]});
+  });
+  const agents = { cards: [{cardId:'bus', profile:'magnetic', title:'Magnetic', hasTaskHistory:false},
+    {cardId:'worker', profile:'worker', title:'Worker', hasTaskHistory:false}], magneticCardId:'bus',
+    blueWorkers:['worker'], cardTitlesByProfile:{magnetic:'Magnetic', worker:'Worker'} };
+  try {
+    const view = render(<JoinedKnowledgeGraphSurface projections={{thinkgraph, knowgraph}} agents={agents} workVersion={0} />);
+    fireEvent.click(screen.getByRole('button', {name:'3D'}));
+    await waitFor(() => expect(document.querySelector('[aria-label="Open Worker Work for this subject"]')).toBeTruthy());
+    await waitFor(() => expect(depthViewSpy).toHaveBeenCalled());
+    const links = depthViewSpy.mock.lastCall![0].scene.links;
+    expect(links.map((link: {id: string}) => link.id)).toEqual(['thinkgraph:edge']);
+    latest = [];
+    view.rerender(<JoinedKnowledgeGraphSurface projections={{thinkgraph, knowgraph}} agents={agents} workVersion={1} />);
+    await waitFor(() => expect(document.querySelector('[aria-label="Open Worker Work for this subject"]')).toBeNull());
+    expect(depthViewSpy.mock.lastCall![0].scene.links).toEqual(links);
+  } finally { fetchMock.mockRestore(); }
+});
+
 it('keeps Magnetic out of the 2D scene and one selectable home in 3D when the exact blue worker starts', async () => {
   const { renderer, create } = mountGraph();
   const mission = { id: 'root', assignee: 'magnetic', title: 'Mission', status: 'blocked', session_id: 'bot-session',

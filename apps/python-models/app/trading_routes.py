@@ -63,6 +63,7 @@ class ForecastRequest(BaseModel):
     component: str = 'kronos-mini.ohlc'
     operation: str = 'current'
     horizon: int | None = None
+    countPathHorizon: int | None = Field(default=None,ge=1,le=64)
     offset: int = 1
     workbenchRunId: str | None = None
     forwardConfigurationId: str | None = None
@@ -253,7 +254,12 @@ def forecast_models(projectId: str, deckId: str, cardId: str, audit: bool = Fals
     from importlib.metadata import files
     shipped=sorted(item.stem for item in files('lumibot') or [] if item.parent.as_posix()=='lumibot/example_strategies'
                    and item.suffix=='.py' and not item.name.startswith('_'))
-    return {'market':'US equities Â· IEX','models':catalog(),
+    from app.python_models.quant_backtests import _attached_study, _read_report, ANNUAL_STUDY
+    attached,_=_attached_study(projectId)
+    annual_root=(attached.parent/ANNUAL_STUDY).resolve() if attached else None
+    manifest=(_read_report(annual_root,'scope.json') or {}) if annual_root and annual_root.parent==attached.parent else {}
+    ensemble=list(manifest.get('models',[]))+list(manifest.get('volatilityModels',[]))
+    return {'market':'US equities Â· IEX','models':catalog(),'studyEnsemble':ensemble,
             'bots':[dict(id=k,composable=k in INDICATOR_BOTS and k!='frogtrader',
                          secondTicker=k in TWO_SYMBOL_BOTS or k=='momentum_rotation',**v)
                     for k,v in _BOTS.items()],

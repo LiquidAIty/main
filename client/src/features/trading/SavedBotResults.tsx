@@ -13,7 +13,7 @@ type Bot={id:string;bot:string;mode:string;pnl:number;drawdown:number;trades:num
 export type SavedStudyChoice={id:string;definition:{name:string;first:string;last:string;bot:string;ticker:string;
   objectives:Record<string,string>;limits:Record<string,[number|null,number|null]>}};
 type Study=SavedStudyChoice & {status:string;
-  candidates:{id:string;status:string;reason?:string;metrics?:{pnl:number;net_return:number;drawdown:number;pyramid_fills:number}}[]};
+  candidates:{id:string;status:string;phase?:string;family?:string;reason?:string;metrics?:{pnl:number;net_return:number;drawdown:number;pyramid_fills:number}}[]};
 type Evidence={ticker:string;markets:string[];modes:string[];period:string[];simulations:number;startingCapital:number|null;
   ranking:Bot[];studies:Study[];replay:SavedReplaySelection|null};
 const usd=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2});
@@ -98,7 +98,7 @@ export function SavedBotResults({scope,symbol,onMarket,onStudy}:{scope:Scope;sym
       {data.studies.length===0&&<p>No bounded study has been saved for this ticker.</p>}
       {data.studies.map(s=><details key={s.id}><summary>{s.definition.name} · {s.status}</summary>
         <p>{s.definition.first} – {s.definition.last} · {botName(s.definition.bot)}</p>
-        {s.candidates.map(c=><p key={c.id}>Candidate {c.id.slice(0,8)} · {c.status} · {c.metrics?
+        {s.candidates.map(c=><p key={c.id}>{c.phase&&c.phase+' · '}{c.family&&c.family.replaceAll('_',' ')+' · '}Candidate {c.id.slice(0,8)} · {c.status} · {c.metrics?
           usd.format(c.metrics.pnl)+' net · '+percent.format(c.metrics.net_return)+' return · '+percent.format(c.metrics.drawdown)+' drawdown · '+c.metrics.pyramid_fills+' pyramid fills':c.reason}</p>)}
         {onStudy&&<button onClick={()=>onStudy(s)}>Inspect study in Optimization</button>}</details>)}
     </>}

@@ -228,4 +228,6 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(); parser.add_argument('--workers',type=int,default=2); parser.add_argument('--snapshot',action='store_true')
     args=parser.parse_args()
     if args.snapshot: print(snapshot())
+    elif (OUTPUT.parent/'optimization'/'exhaustive-stop.json').exists():
+        raise SystemExit('The exhaustive entry comparison was checkpointed and stopped.')
     else: run(max(1,min(args.workers,4)))

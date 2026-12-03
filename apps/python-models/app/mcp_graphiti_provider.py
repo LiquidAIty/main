@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 import copy
 import inspect
 import json
@@ -18,6 +19,7 @@ import math
 import os
 from importlib import metadata as importlib_metadata
 from typing import Any
+from uuid import UUID
 
 from mcp.types import CallToolResult, TextContent, Tool
 
@@ -228,6 +230,66 @@ async def graphiti_tools() -> list[Tool]:
     return list(_GRAPHITI_TOOLS or ())
 
 
+@asynccontextmanager
+async def _know_subject_write(project: str, *, removing: str | None = None):
+    """Allow concurrent Know additions; an empty-Entity check excludes them until it commits."""
+    from app.python_models.postgres import connect_postgres
+    from app.python_models.project_subjects import lock_subjects, require_no_work
+
+    connection = await asyncio.to_thread(connect_postgres, autocommit=False)
+    try:
+        await asyncio.to_thread(lock_subjects, connection, project, "knowgraph", removing=removing is not None)
+        if removing is not None:
+            await asyncio.to_thread(require_no_work, connection, project, "knowgraph", removing)
+        yield
+    finally:
+        await asyncio.to_thread(connection.close)
+
+
+async def remove_empty_knowgraph_entity(*, projectId: str, entity_uuid: str, confirmed: bool) -> dict:
+    from app.mcp_provider_operations import graphiti_project_group_id
+
+    if confirmed is not True or not isinstance(entity_uuid, str) or str(UUID(entity_uuid)) != entity_uuid:
+        raise ValueError("exact_entity_and_confirmation_required")
+    group = graphiti_project_group_id(projectId)
+    await ensure_graphiti_service()
+    async with _know_subject_write(projectId, removing=entity_uuid):
+        async with _GRAPHITI_MODULE.graphiti_client.driver.transaction() as tx:
+            locked = await tx.run("MATCH (e:Entity {group_id:$group,uuid:$id}) SET e.uuid=e.uuid RETURN e.name AS name",
+                                  group=group, id=entity_uuid)
+            owners = await locked.data()
+            if not owners:
+                return {"ok": True, "removed": False, "entityId": entity_uuid}
+            if len(owners) != 1:
+                raise ValueError("entity_identity_ambiguous")
+            result = await tx.run("""
+                MATCH (e:Entity {group_id:$group,uuid:$id})
+                WHERE NOT EXISTS { MATCH (know:Know {group_id:$group}) WHERE know.entity_uuid=e.uuid }
+                  AND NOT EXISTS { MATCH (e)-[r]-(other)
+                    WHERE NOT (type(r)='HAS_MEMBER' AND other:Community AND other.group_id=$group) }
+                OPTIONAL MATCH (e)-[membership:HAS_MEMBER]-(c:Community {group_id:$group})
+                WITH e,collect(membership) AS memberships
+                FOREACH (m IN memberships | DELETE m)
+                DELETE e RETURN $id AS removed
+                """, group=group, id=entity_uuid)
+            if not await result.data():
+                raise ValueError("entity_has_evidence_or_relationships")
+    return {"ok": True, "removed": True, "entityId": entity_uuid, "name": owners[0]["name"]}
+
+
+def entity_maintenance_definition():
+    from app.python_models.operation_definition import OperationDefinition
+    return OperationDefinition(canonical_id="knowgraph.remove_entity", namespace="knowgraph", available=True,
+        title="Remove an empty KnowGraph Entity",
+        description="Remove one explicitly selected Project Entity after its Knows and knowledge relationships are clear.",
+        parameters_schema={"type": "object", "additionalProperties": False, "required": ["entity_uuid", "confirmed"],
+            "properties": {"entity_uuid": {"type": "string", "format": "uuid"}, "confirmed": {"type": "boolean", "const": True}}},
+        output_schema={"type": "object"}, handler=remove_empty_knowgraph_entity, access="write", grant_eligible=True,
+        grant_profiles=frozenset({"knowgraph", "builder"}), publishers=frozenset({"internal-plugin"}),
+        dispatcher_context_arguments=frozenset({"projectId"}),
+        annotations={"readOnlyHint": False, "destructiveHint": True, "idempotentHint": True, "openWorldHint": False})
+
+
 def graphiti_unavailability() -> dict[str, Any] | None:
     """Return a copy of the current provider availability failure, if any."""
     return copy.deepcopy(_GRAPHITI_UNAVAILABLE)
@@ -299,13 +361,17 @@ async def call_graphiti_tool(name: str, arguments: dict[str, Any]) -> Any:
                 raise PermissionError("know_finding_requires_saved_knowgraph_card")
             finding = (await asyncio.to_thread(agentgraph_records.read, project=project_id,
                 deck=context["deckId"], card=context["callerCardId"], record_id=finding_id))["record"]
-            if finding["record_kind"] != agentgraph_records.KNOWGRAPH_FINDING:
+            if finding["record_kind"] not in {agentgraph_records.KNOWGRAPH_FINDING, agentgraph_records.SUBJECT_WORK}:
                 raise ApplicationToolError("know_finding_record_kind_invalid")
             details = finding["details"]
             citation = args.get("citation") or {}
             same_reference = (details["documentPassageId"] == document_passage if details.get("documentPassageId")
                               else details.get("sourceUrl") in (citation.get("url"), citation.get("resolvedUrl")))
-            if (not same_reference or details.get("evidence") != citation.get("evidence")
+            if finding["record_kind"] == agentgraph_records.SUBJECT_WORK:
+                ref = details.get("subjectRef") or {}
+                if ref.get("authority") != "knowgraph" or ref.get("entityId") != args.get("entity_uuid"):
+                    raise ApplicationToolError("reviewed_work_subject_mismatch")
+            elif (not same_reference or details.get("evidence") != citation.get("evidence")
                     or any(details.get(field) is not None and details[field] != args.get(argument)
                            for field, argument in (("datum", "observation"), ("interpretation", "interpretation")))):
                 raise ApplicationToolError("know_finding_does_not_match_validated_evidence")
@@ -317,17 +383,6 @@ async def call_graphiti_tool(name: str, arguments: dict[str, Any]) -> Any:
             args["research_origin_think_id"] = request["researchOriginThinkId"]
         if args.get("citation") is not None:
             args["citation"] = KnowCitation.model_validate(args["citation"])
-        if geo is not None:
-            from app.python_models.knowgraph_geospatial import SiteObservation, observation_identity, existing_observation
-            geo = SiteObservation.model_validate(geo)
-            geo_key = observation_identity(geo, args['citation'].url)
-            duplicate = await asyncio.to_thread(existing_observation, args['group_id'], key=geo_key,
-                entity_id=args.get('entity_uuid'), entity_name=args.get('entity_name'))
-            if duplicate:
-                payload = {**dict(duplicate), 'group_id': args['group_id'], 'status': 'completed', 'created': False,
-                           'message': 'The cited site observation already exists.'}
-                return CallToolResult(content=[TextContent(type='text', text=json.dumps(payload))],
-                                      structuredContent={'result': payload})
         if args.get("direction"):
             args["direction"] = KnowDirection.model_validate(args["direction"])
         if name == "add_know" and args.get("relationships") is not None:
@@ -361,7 +416,40 @@ async def call_graphiti_tool(name: str, arguments: dict[str, Any]) -> Any:
                 structuredContent={"result": payload}, isError=payload["status"] != "completed",
             )
         args["reference_time"] = utc_now()
-        written = await graphiti_module_ref.graphiti_client.add_know(**args)
+        async with _know_subject_write(project_id):
+            if finding:
+                from app.python_models.project_subjects import read_project_subject
+                subject_id, subject_name = args.get("entity_uuid"), args.get("entity_name") or ""
+                subject = await asyncio.to_thread(read_project_subject, project_id,
+                    {"authority": "knowgraph", "entityId": subject_id}) if subject_id else None
+                if subject:
+                    subject_name = subject["name"]
+                if not (subject and subject["relationships"]) and not any(
+                    ((not edge.source_entity_uuid or edge.source_entity_uuid == subject_id)
+                     and edge.target_entity_name.strip().casefold() != subject_name.casefold())
+                    or (edge.source_entity_uuid and edge.source_entity_uuid != subject_id
+                        and edge.target_entity_name.strip().casefold() == subject_name.casefold())
+                    for edge in args.get("relationships") or []
+                ):
+                    raise ApplicationToolError("reviewed_work_needs_supported_subject_relationship")
+            if geo is not None:
+                from app.python_models.knowgraph_geospatial import SiteObservation, observation_identity, existing_observation
+                geo = SiteObservation.model_validate(geo)
+                geo_key = observation_identity(geo, args['citation'].url)
+                duplicate = await asyncio.to_thread(existing_observation, args['group_id'], key=geo_key,
+                    entity_id=args.get('entity_uuid'), entity_name=args.get('entity_name'))
+                if duplicate:
+                    payload = {**dict(duplicate), 'group_id': args['group_id'], 'status': 'completed', 'created': False,
+                               'message': 'The cited site observation already exists.'}
+                    if finding:
+                        if not (subject and subject["relationships"]):
+                            raise ApplicationToolError("existing_site_observation_requires_relationship_review")
+                        receipt = await asyncio.to_thread(agentgraph_records.record_know_validation, project_id,
+                            context["deckId"], context["callerCardId"], finding, duplicate["know_uuid"], duplicate["entity_uuid"])
+                        payload.update(contributorReceiptId=receipt["record"]["record_id"], contributorCardId=finding["card_id"])
+                    return CallToolResult(content=[TextContent(type='text', text=json.dumps(payload))],
+                                          structuredContent={'result': payload})
+            written = await graphiti_module_ref.graphiti_client.add_know(**args)
         payload = {
             "status": "completed", "know_uuid": written.know.uuid,
             "message": "Know stored." if written.created else "Know already exists.",

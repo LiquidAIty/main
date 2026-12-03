@@ -16,6 +16,7 @@ type ExecutionRead = {
   mode?: 'paper';
   nextCloseRequestId?: string|null;
   managementStatus?: string;
+  observedProtection?:{observedAt:string;linkedStops:Receipt[];workingQuantity:number;withoutObservedWorkingStop:number};
   lifecycleStatus?: string;
   legacyExitLevels?: { stopPrice?: number; takeProfitPrice?: number };
   entry: Receipt | null;
@@ -181,9 +182,11 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
     </section>)}
     {execution&&<section aria-label="Paper management">
       <h4>Paper management</h4>
+      {execution.observedProtection&&<div><p>Broker-linked stops · {execution.observedProtection.workingQuantity} shares covered · {execution.observedProtection.withoutObservedWorkingStop} shares without an observed working stop · {new Date(execution.observedProtection.observedAt).toLocaleString()}</p>
+        {execution.observedProtection.linkedStops.map(s=><p key={s.orderId}>{s.status} · {s.quantity} shares{s.stopPrice&&' · Stop '+optionMoney(Number(s.stopPrice))}</p>)}</div>}
       {execution.managementStatus&&<p>{execution.managementStatus.replaceAll('_',' ')}</p>}
       {!closeId&&!execution.managementStatus&&<p>This receipt has no available closing order.</p>}
-      {closeId&&<form onSubmit={e=>{e.preventDefault();void closePosition();}} className="forecast-topbar quant-backtests-toolbar">
+      {closeId&&<form onSubmit={e=>{e.preventDefault();void closePosition();}} className="trading-market-controls">
         <label>Quantity to close <input type="number" min="1" max={execution.openQuantity} step="1" required value={closeQty}
           disabled={sending} onChange={e=>setCloseQty(e.target.value)}/></label>
         <label>Limit price <input type="number" min="0" step="any" required value={closePrice} disabled={sending}

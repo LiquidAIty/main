@@ -153,14 +153,16 @@ def publish_record(path,record):
         db.close()
 
 
-def extended_result(config, policy, first, last, *, freeze=None, stage='research',starting_capital=None, publish=True):
+def extended_result(config, policy, first, last, *, freeze=None, stage='research',starting_capital=None, publish=True,
+                    bot_only=False):
     ticker=engine.TICKER
     context=getattr(engine,'RESEARCH_CONTEXT',None)
     parts=[configuration_id(config),policy.active(),first,last,freeze,ticker]
     if starting_capital is not None: parts.append(starting_capital)
+    if bot_only: parts.append('continuous-bot-only')
     key=stable_id(parts+[context] if context else parts)
     path=STORE/'receipts'/ticker/(key+'.json.gz')
-    if publish and path.exists(): return load(path)
+    if publish and path.exists(): return {**load(path),'replayedFromCache':True}
     started=perf_counter()
     if publish and not context and starting_capital is None and policy.active()==Policy().active() and config['bot']+'/long' in engine.BASES and first==FIRST and configuration_id(config)==configuration_id(baseline_config(config['bot'])):
         old=engine.BASES[config['bot']+'/long']['base']
@@ -184,7 +186,7 @@ def extended_result(config, policy, first, last, *, freeze=None, stage='research
         training=dict(training,exit=exits)
     if any(window!='R30' for window in (policy.add_history,policy.exit_history,policy.vol_history)):
         training=engine.compatible_prior(config,policy,training)
-    arm,_=engine.run_account(*args,policy,first,last,training,allocation,freeze,starting_capital)
+    arm,_=engine.run_account(*args,policy,first,last,training,allocation,freeze,starting_capital,bot_only=bot_only)
     stats=scoped_score(arm,first,last,starting_capital if starting_capital is not None else SCOPE['startingCapital'])
     stats.update(realizedPnl=arm['realizedNet'],openPnl=arm['unrealizedMark'],pyramidRealized=arm['pyramidRealizedNet'],
                  pyramidOpen=arm['pyramidUnrealizedMark'],profitableAdds=arm['profitableAdds'],losingAdds=arm['unprofitableAdds'],

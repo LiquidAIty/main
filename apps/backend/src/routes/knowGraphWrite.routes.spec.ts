@@ -83,6 +83,20 @@ afterEach(() => {
 });
 
 describe('KnowGraph document project authority', () => {
+  it('rejects an unconfirmed or foreign empty-Entity removal before forwarding it', async () => {
+    const { server, baseUrl } = await createApiServer('owner');
+    const post = (confirmed: boolean) => fetch(baseUrl + '/remove-entity', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ projectId: 'foreign', entityId: 'exact', confirmed }),
+    });
+    try {
+      expect((await post(false)).status).toBe(400);
+      expect(mocks.getOwnedProjectByReference).not.toHaveBeenCalled();
+      mocks.getOwnedProjectByReference.mockResolvedValueOnce(null);
+      expect((await post(true)).status).toBe(404);
+      expect(mocks.getOwnedProjectByReference).toHaveBeenCalledExactlyOnceWith('foreign', 'owner');
+    } finally { await closeServer(server); }
+  });
   it('edits only the exact record in the authenticated Project and discards owner overrides', async () => {
     process.env.KNOWGRAPH_URL = 'http://knowgraph.test';
     mocks.getOwnedProjectByReference.mockResolvedValueOnce({ id: 'project-canonical' });

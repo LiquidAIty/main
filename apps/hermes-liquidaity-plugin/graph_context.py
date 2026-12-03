@@ -1,5 +1,5 @@
 # Entity: Project Knowledge Graph
-# Relationship: Reads the displayed Entity identity map once per turn and adds it only to outgoing model requests, with open-node detail for Main only.
+# Relationship: Supplies the displayed Entity map to Main, Builder and the graph specialists for their current request, including open-node detail for Main.
 # Entity: Hermes Plugin
 # Relationship: Preserves ordinary Hermes compaction and gives ThinkGraph only its current turn and tool results, plus request-only graph selection.
 """Current graph context; ThinkGraph extraction does not replay prior turns."""
@@ -73,6 +73,8 @@ class GraphContextEngine(ContextCompressor):
 
     def select_context(self, request_messages, *, conversation_messages=None,
                        incoming_message=None, budget_tokens=0):
+        if self.profile not in {"main", "builder", "thinkgraph", "knowgraph"}:
+            return list(request_messages)
         if self._graph_context is None:
             result = self.read(self.project, self.profile)
             if result.get("ok") is not True or result.get("projectId") != self.project:

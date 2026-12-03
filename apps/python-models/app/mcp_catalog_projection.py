@@ -19,7 +19,7 @@ from mcp.types import Tool
 from app import mcp_auth, mcp_cbm_provider, mcp_graphiti_provider, mcp_provider_operations
 from app.python_models.operation_definition import allowed_operation_keys
 from app.python_models.tool_catalog import code_owned_tool_projection, project_server_injected_schema
-from app.python_models.tool_registry import operation_definition, tool_access
+from app.python_models.tool_registry import graph_operation_allowed, operation_definition, tool_access
 
 
 def catalog_identity(tools: list[Tool]) -> tuple[int, str]:
@@ -180,6 +180,8 @@ def catalog_for_request(tools: list[Tool]) -> list[Tool]:
     ]
     principal = mcp_auth.internal_mcp_principal()
     kind = str((principal or {}).get("kind") or "")
+    context = mcp_auth.authenticated_project_context()
+    visible = [tool for tool in visible if graph_operation_allowed(operation_definition(tool.name), principal, context)]
     if kind == "graph-read":
         granted = mcp_auth.validated_principal_tool_names(principal.get("grantedTools"))
         visible = [tool for tool in visible if (

@@ -4,7 +4,7 @@
  * Use codebase-memory-mcp cli to search tags, trace structure both ways, check coverage, then read source.
  * Change the smallest existing path; remove what it replaces, never duplicate, and update tags when meaning changes.
  * Entity: KnowGraph
- * Relationship: Transports authenticated bounded PDF passage indexing and exact Know edits/removal to the existing Project-scoped KnowGraph owners.
+ * Relationship: Transports PDF passage indexing, exact Know maintenance and guarded empty-Entity removal through the authenticated Project's KnowGraph services.
  * Entity: Authentication
  * Relationship: This file requires an authenticated Project owner before forwarding KnowGraph writes.
  */
@@ -14,6 +14,8 @@ import multer from 'multer';
 import { getOwnedProjectByReference } from '../services/projectStore';
 import { isDevelopmentEnvironment } from '../services/requestPayloadLimits';
 import { notifyThinkGraphChanged } from './thinkGraph.routes';
+import { requestPythonRailsJson } from '../services/pythonRailsClient';
+import { requireOwnedProject } from './projectAccess';
 
 const router = Router();
 
@@ -277,6 +279,26 @@ router.post('/edit-know', async (req, res) => {
     return res.status(response.status).json(result);
   } catch {
     return res.status(502).json({ error: 'KnowGraph edit service is unavailable.' });
+  }
+});
+
+router.post('/remove-entity', async (req, res) => {
+  const { projectId, entityId, confirmed } = req.body || {};
+  if (typeof projectId !== 'string' || !projectId.trim() || typeof entityId !== 'string'
+    || !entityId.trim() || entityId.length > 200 || confirmed !== true) {
+    return res.status(400).json({ error: 'exact_entity_and_confirmation_required' });
+  }
+  const scope = await requireOwnedProject(req, res, projectId);
+  if (!scope) return undefined;
+  try {
+    const result = await requestPythonRailsJson('/knowgraph/remove-entity', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ projectId: scope.projectId, entityId, confirmed: true }),
+    });
+    notifyThinkGraphChanged(scope.projectId, 'knowgraph');
+    return res.json(result);
+  } catch (error) {
+    return res.status(409).json({ error: error instanceof Error ? error.message : 'entity_removal_failed' });
   }
 });
 

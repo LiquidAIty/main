@@ -32,6 +32,6 @@ it('changes chart dimensions locally and requests the chosen simulation from the
   await waitFor(()=>expect(api.mock.calls.length).toBeGreaterThan(before));
   expect(JSON.parse(String(api.mock.calls.at(-1)?.[1]?.body))).toMatchObject({
     projectId:'project',deckId:'deck',cardId:'quant',solution:'selected-id',
-    objectives:{pnl:'max',drawdown:'min',exposure:'min'},
+    objectives:{pnl:'max',drawdown:'min',peak_commitment:'min'},
   });
 });

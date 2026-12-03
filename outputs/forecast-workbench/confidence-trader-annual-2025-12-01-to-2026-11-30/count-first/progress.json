@@ -1,1 +1,14 @@
-{"stage":"entry_comparisons","ticker":"USO","bot":"supertrend_long","pid":38212,"newCompleted":747,"newExpected":1080,"workers":2}
+{
+ "stage": "entry_comparisons",
+ "ticker": "USO",
+ "bot": "ichimoku_cloud",
+ "pid": 38212,
+ "newCompleted": 882,
+ "newExpected": 1080,
+ "workers": 2,
+ "status": "stopped",
+ "checkpoint": "optimization/exhaustive-stop.json",
+ "stoppedAt": "2026-12-02T14:13:05.093554+00:00",
+ "reason": "Owner stopped exhaustive sweeps; completed evidence retained.",
+ "lastCoordinatorCount": 873
+}

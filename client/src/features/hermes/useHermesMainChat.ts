@@ -150,7 +150,7 @@ function base64(dataUrl: string): string {
   return marker >= 0 ? dataUrl.slice(marker + 1) : dataUrl;
 }
 
-async function openBotChat(
+export async function openBotChat(
   gateway: HermesGateway, profile: string, createIfMissing: boolean, omitMessages = false,
   isCurrent: () => boolean = () => true,
 ) {

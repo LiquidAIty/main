@@ -152,6 +152,22 @@ def test_quant_and_trader_resolve_the_same_native_forecast(monkeypatch):
     assert f['outcomes'][0]['measurement']['actual']==-1
 
 
+def test_saved_issue_bootstrap_grades_without_historical_inference(monkeypatch):
+    from app.python_models import forecast_workbench
+    from app.python_models.trading_forecast import _timestamp
+    row,_,criterion=inputs('arima.return',-.03,[bar(1,95)])
+    row.update(origin=row['history'][-1],normalized={})
+    market={'series':{'SPY':{'rows':[*row['history'],*row['actual']]}}}
+    choice=dict(uses=['return'],criteria={'return':criterion},recipe=row['modelRecipe'])
+    model=Mock(side_effect=AssertionError('Historical inference was requested'))
+    monkeypatch.setattr(forecast_workbench,'run_component',model)
+    saved={_timestamp(row['cutoff']):row}
+    record,=bootstrap_receipts(row,market,choice,saved=saved)
+    assert record['outcomes'][0]['measurement']['actual']==-1
+    assert bootstrap_receipts(row,market,choice,saved={})==[]
+    model.assert_not_called()
+
+
 def test_position_catalog_keeps_volatility_out():
     plan=qualification_plan('test','short','1Day',symbol='SPY')
     assert not any(COMPONENTS[k].task=='variance' for k in plan['models'])

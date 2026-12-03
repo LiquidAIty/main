@@ -37,6 +37,8 @@ type KnowledgeGraphState = {
   statuses: Record<KnowledgeGraphKind, 'idle' | 'loading' | 'ready' | 'error'>;
   removeThinkGraphEvidence: (memoryId: string) => Promise<void>;
   removeKnowGraphEvidence: (episodeId: string) => Promise<void>;
+  removeEmptyEntity: (authority: KnowledgeGraphKind, entityId: string) => Promise<void>;
+  workVersion: number;
   refreshThinkGraph: () => Promise<void>;
   codeGraph: {
     projection: GraphProjectionV1;
@@ -162,6 +164,7 @@ export default function useAgentBuilderKnowledgeGraphs({
   const worldViewRef = useRef(worldView);
   worldViewRef.current = worldView;
   const [projections, setProjections] = useState(() => emptyGraphs(projectId));
+  const [workVersion, setWorkVersion] = useState(0);
   const [errors, setErrors] = useState<Partial<Record<KnowledgeGraphKind, string>>>({});
   const [statuses, setStatuses] = useState<KnowledgeGraphState['statuses']>({
     thinkgraph: 'loading',
@@ -332,6 +335,7 @@ export default function useAgentBuilderKnowledgeGraphs({
     let disposed = false;
     const actions = new Map<string, AbortController>();
     const refresh = () => { void refreshThinkGraph(); };
+    const refreshWork = () => setWorkVersion(version => version + 1);
     const refreshKnow = () => {
       void refreshKnowGraph();
       // The shared Entity directory is returned with the Think projection.
@@ -379,6 +383,7 @@ export default function useAgentBuilderKnowledgeGraphs({
     stream.addEventListener('ready', ready as EventListener);
     stream.addEventListener('changed', refresh);
     stream.addEventListener('knowgraph-changed', refreshKnow);
+    stream.addEventListener('work-changed', refreshWork);
     stream.addEventListener('code-categories', categoriesChanged as EventListener);
     stream.addEventListener('error', disconnected);
     stream.addEventListener('worldview-action', runWorldViewAction as EventListener);
@@ -389,6 +394,7 @@ export default function useAgentBuilderKnowledgeGraphs({
       stream.removeEventListener('ready', ready as EventListener);
       stream.removeEventListener('changed', refresh);
       stream.removeEventListener('knowgraph-changed', refreshKnow);
+      stream.removeEventListener('work-changed', refreshWork);
       stream.removeEventListener('code-categories', categoriesChanged as EventListener);
       stream.removeEventListener('error', disconnected);
       stream.removeEventListener('worldview-action', runWorldViewAction as EventListener);
@@ -583,12 +589,23 @@ export default function useAgentBuilderKnowledgeGraphs({
     await Promise.all([refreshKnowGraph(), refreshThinkGraph()]);
   }, [projectId, refreshKnowGraph, refreshThinkGraph]);
 
+  const removeEmptyEntity = useCallback(async (authority: KnowledgeGraphKind, entityId: string) => {
+    const response = await applicationFetch(`/api/${authority}/remove-entity`, { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId, entityId, confirmed: true }) });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || result?.ok !== true) throw new Error(String(result?.error || 'Entity removal failed.'));
+    if (authority === 'knowgraph') await Promise.all([refreshKnowGraph(), refreshThinkGraph()]);
+    else await refreshThinkGraph();
+  }, [projectId, refreshKnowGraph, refreshThinkGraph]);
+
   return {
     projections,
     errors,
     statuses,
     removeThinkGraphEvidence,
     removeKnowGraphEvidence,
+    removeEmptyEntity,
+    workVersion,
     refreshThinkGraph,
     codeGraph,
     loadCodeGraph,

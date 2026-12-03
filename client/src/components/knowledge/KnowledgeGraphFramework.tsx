@@ -41,6 +41,8 @@ type Props = {
   statuses?: Partial<Record<KnowledgeGraphKind, 'idle' | 'loading' | 'ready' | 'error'>>;
   onRemoveThinkGraphEvidence?: (memoryId: string) => Promise<void>;
   onRemoveKnowGraphEvidence?: (episodeId: string) => Promise<void>;
+  onRemoveEmptyEntity?: (authority: KnowledgeGraphKind, entityId: string) => Promise<void>;
+  workVersion?: number;
   entityFocusRequest?: CanonicalEntityFocusRequest | null;
   codeGraph: {
     projection: GraphProjectionV1;
@@ -69,6 +71,8 @@ export default function KnowledgeGraphFramework({
   statuses,
   onRemoveThinkGraphEvidence,
   onRemoveKnowGraphEvidence,
+  onRemoveEmptyEntity,
+  workVersion,
   entityFocusRequest,
   codeGraph,
   onOpenCodeGraph,
@@ -116,6 +120,8 @@ export default function KnowledgeGraphFramework({
             }}
             onRemoveThinkGraphEvidence={onRemoveThinkGraphEvidence}
             onRemoveKnowGraphEvidence={onRemoveKnowGraphEvidence}
+            onRemoveEmptyEntity={onRemoveEmptyEntity}
+            workVersion={workVersion}
             entityFocusRequest={entityFocusRequest}
             codeGraph={codeGraph}
             onOpenCodeGraph={onOpenCodeGraph}

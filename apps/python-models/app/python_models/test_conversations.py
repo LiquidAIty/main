@@ -138,7 +138,7 @@ def test_magnetic_root_retains_result_without_opening_thinkgraph(monkeypatch):
     })
     retained = []
     monkeypatch.setattr(agentgraph_observations, "retain_native_report", lambda scope, result, _: retained.append((scope, result)))
-    automatic.capture_worker_completion({"projectId": "project-one", "kind": "kanban", "lineage": [{"taskId": "root"}],
+    automatic.retain_completed_task_report({"projectId": "project-one", "kind": "kanban", "lineage": [{"taskId": "root"}],
         "attemptId": "attempt", "board": "project-board", "workerSessionId": "session"}, "observed-run")
     assert retained[0][0]["rootTaskId"] == "root"
     assert retained[0][1] == "Original completed report"
@@ -196,7 +196,7 @@ def test_automatic_delivery_uses_chunks_of_the_exact_completed_pair(archive, mon
     assert "Unrelated" not in message
 
 
-def test_worker_pair_uses_same_chunk_delivery_and_preserves_producing_card(archive, monkeypatch):
+def test_historical_worker_pair_stays_readable_without_another_automatic_write(archive, monkeypatch):
     from app.python_models import thinkgraph_automatic as automatic
 
     deliveries = []
@@ -210,8 +210,8 @@ def test_worker_pair_uses_same_chunk_delivery_and_preserves_producing_card(archi
         worker_origin={"source": {"cardId": "card-analyst", "taskId": "t_exact"}, "recordIds": [], "artifacts": []})
     request_ids, response_id = [pair[0]["messageId"]], pair[1]["messageId"]
     result = automatic._run_completed_pair("project-one", "worker-session", request_ids, response_id, "thinkgraph")
-    assert result["operation"] == "no_write"
-    assert "ASSIGNMENT [msg_" in deliveries[0]["message"] and "WORKER [msg_" in deliveries[0]["message"]
+    assert result["status"] == "skipped"
+    assert deliveries == []
     stored = conversations.read_pair("project-one", "worker-session", request_ids, response_id)
     assert stored["workerOrigin"]["source"] == {"cardId": "card-analyst", "taskId": "t_exact"}
 

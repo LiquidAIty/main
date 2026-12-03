@@ -78,7 +78,8 @@ async def trading_list_bots() -> dict:
                             'No arbitrary Python, live broker run, options, or futures in this bounded tool.']}
 
 
-def _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share, completed_window=False):
+def _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share, completed_window=False,
+            *, continuous_bot_history=False):
     if bot not in _BOTS or not isinstance(symbols, list) or any(not isinstance(value, str) for value in symbols):
         raise ApplicationToolError('backtest_bot_or_symbols_invalid')
     names = [value.strip().upper() for value in symbols]
@@ -92,7 +93,9 @@ def _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share, comp
     except (TypeError, ValueError):
         raise ApplicationToolError('backtest_dates_require_YYYY_MM_DD') from None
     today = datetime.now(ZoneInfo('America/New_York')).date()
-    if not (1 if completed_window else 7) <= (last - first).days <= 366 or last > today + timedelta(days=int(completed_window)):
+    span = (last - first).days
+    if (span < (1 if completed_window else 7) or (span > 366 and not continuous_bot_history)
+            or last > today + timedelta(days=int(completed_window))):
         raise ApplicationToolError('backtest_requires_7_to_366_historical_days_end_exclusive')
     for value, maximum in [(capital, 1000000), (fee_bps, 1000), (slippage_per_share, 100)]:
         if type(value) not in (int, float) or not math.isfinite(value) or not 0 <= value <= maximum:
@@ -147,13 +150,17 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
          settings=None, paper_limit=None, count_at=None, quote_reader=None, count_actions=False,
          enable_pyramiding=None, count_entries=False, count_exits=None, count_adds=None, unit_quantity=None,
          count_thresholds=None, action_opportunities=None, market_feed='iex', base_allocation_percent=None,
-         volatility_entry_at=None, volatility_pyramid_at=None) -> dict:
+         volatility_entry_at=None, volatility_pyramid_at=None, continuous_bot_history=False) -> dict:
     from app.python_models.workbench_bots import BotSettings, strategy_for
     settings = settings or BotSettings()
     if bot in TEMPLATES and settings.strategy is None:
         settings = settings.model_copy(update={'strategy':StrategyRules.model_validate(TEMPLATES[bot]['template'])})
     trace = []
-    names, first, last = _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share,market_rows is not None)
+    if continuous_bot_history and (market_rows is None or any((paper_limit, count_at, count_actions, count_entries,
+            count_exits, count_adds, volatility_entry_at, volatility_pyramid_at))):
+        raise ApplicationToolError('continuous_history_requires_saved_bot_only_replay')
+    names, first, last = _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share,
+                                 market_rows is not None, continuous_bot_history=continuous_bot_history)
     if unit_quantity is not None and (type(unit_quantity) is not int or unit_quantity<1):
         raise ApplicationToolError('backtest_unit_quantity_requires_positive_whole_shares')
     if paper_limit and bot not in (*CHANNEL_BOTS, 'rsi_mean_reversion'):
@@ -454,8 +461,14 @@ def read_backtest(project_id: str, deck_id: str, backtest_id: str) -> dict:
     return _public_backtest(row)
 
 
-async def trading_get_backtest(*, backtestId: str | None = None, symbol: str | None = None, projectId: str, deckId: str,
+async def trading_get_backtest(*, backtestId: str | None = None, studyId: str | None = None,
+                              symbol: str | None = None, projectId: str, deckId: str,
                               _callerCardId: str | None = None, limit: int = 5, mode: str = '') -> dict:
+    if studyId:
+        if backtestId or symbol or mode or not _callerCardId:
+            raise TradingBoundaryError('Choose one exact Quant study ID.')
+        from app.python_models.quant_count_studies import read_study_summary
+        return await asyncio.to_thread(read_study_summary, projectId, deckId, _callerCardId, studyId)
     if symbol:
         if backtestId or not _callerCardId: raise TradingBoundaryError('Choose one ticker lookup or one saved backtest ID.')
         from app.python_models.quant_optimization import ticker_results

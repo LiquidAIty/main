@@ -2,7 +2,7 @@
  * Entity: Magnetic Tasks
  * Relationship: Positions the saved workers around Magnetic and opens each worker’s existing Inspector.
  * Entity: Project Knowledge Graph
- * Relationship: Projects stationary worker bodies and their labels into the knowledge view.
+ * Relationship: Projects stationary workers and the exact published Work of their latest completed turn into the knowledge view.
  */
 
 import { useEffect, useId, useRef } from 'react';
@@ -29,6 +29,7 @@ export type GraphActivityPoint = { x: number; y: number; scale?: number; radius?
 export type GraphActivityPositions = (ids: readonly string[]) => ReadonlyMap<string, GraphActivityPoint>;
 export type GraphLayoutAnchor = { x: number; y: number; radius: number; collisionRadius?: number; curveRadius?: number };
 export type GraphActivityHome = { id: string; label: string; anchor: GraphLayoutAnchor };
+export type SubjectWorkLink = { key: string; from: string; to: string; cardId: string; author: string; workIds: string[] };
 type Worker = { id: string; title: string; diameter: number; task: MagneticTask | undefined; icon?: ProfessionalIcon; color?: string; working?: boolean; outputting?: boolean };
 export function magneticWireCurvature(from: GraphActivityPoint, to: GraphActivityPoint, center: GraphLayoutAnchor): number | undefined {
   if (!from || !to) return undefined;
@@ -80,10 +81,12 @@ export function magneticLayoutAnchors(coreId: string, workers: readonly (Pick<Wo
   return anchors;
 }
 
-export default function MagneticGraphActivity({ magnetic, coordinating = false, workers, selectedId, foregroundIds, getPositions, onMagnetic, onAgent, onWorker }: {
+export default function MagneticGraphActivity({ magnetic, coordinating = false, workers, workLinks, selectedId, foregroundIds, getPositions, onMagnetic, onAgent, onWorker, onWorkLink }: {
   magnetic?: { id: string; title: string };
   coordinating?: boolean;
   workers: Worker[];
+  workLinks: readonly SubjectWorkLink[];
+  onWorkLink: (link: SubjectWorkLink) => void;
   selectedId: string | null;
   foregroundIds: ReadonlySet<string> | null;
   getPositions: GraphActivityPositions;
@@ -94,9 +97,10 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false, 
   const layer = useRef<HTMLDivElement>(null);
   const core = useRef<HTMLButtonElement>(null);
   const anchors = useRef(new Map<string, HTMLButtonElement>());
+  const paths = useRef(new Map<string, SVGPathElement>());
   const arrowId = useId();
-  const inputs = useRef({ magnetic, workers, foregroundIds, getPositions });
-  inputs.current = { magnetic, workers, foregroundIds, getPositions };
+  const inputs = useRef({ magnetic, workers, workLinks, foregroundIds, getPositions });
+  inputs.current = { magnetic, workers, workLinks, foregroundIds, getPositions };
 
   useEffect(() => {
     let timer = 0;
@@ -104,10 +108,11 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false, 
     const paint = () => {
       const host = layer.current;
       if (!host) return;
-      const { magnetic, workers, foregroundIds, getPositions } = inputs.current;
+      const { magnetic, workers, workLinks, foregroundIds, getPositions } = inputs.current;
       const width = host.clientWidth, height = host.clientHeight;
       const quiet = document.hidden || width === 0 || height === 0;
       const ids = workers.map(worker => worker.id);
+      for (const link of workLinks) ids.push(link.to);
       if (magnetic) ids.push(magnetic.id);
       const points = quiet ? new Map<string, GraphActivityPoint>() : getPositions(ids);
       const center = magnetic && points.get(magnetic.id);
@@ -153,6 +158,19 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false, 
         button.querySelector('path[data-worker-label]')?.setAttribute('d',
           `M ${radius - halfWidth},${radius + best.distance - bow} Q ${radius},${radius + best.distance + bow} ${radius + halfWidth},${radius + best.distance - bow}`);
       }
+      for (const link of workLinks) {
+        const line = paths.current.get(link.key), from = points.get(link.from), to = points.get(link.to);
+        if (!line) continue;
+        if (!from || !to || quiet) { line.removeAttribute('d'); continue; }
+        const dx = to.x - from.x, dy = to.y - from.y, length = Math.hypot(dx, dy);
+        const start = (from.radius ?? 0) + 2, end = (to.radius ?? 0) + 1;
+        if (length <= start + end) { line.removeAttribute('d'); continue; }
+        const a = { x: from.x + dx * start / length, y: from.y + dy * start / length };
+        const b = { x: to.x - dx * end / length, y: to.y - dy * end / length };
+        const bend = center && scale ? magneticWireCurvature(a, b, { ...center, radius: CORE_RADIUS * 0.62 * scale }) : undefined;
+        const curvature = bend ?? Math.min(0.07, 10 / length);
+        line.setAttribute('d', `M ${a.x},${a.y} Q ${(a.x + b.x) / 2 + curvature * (b.y - a.y)},${(a.y + b.y) / 2 - curvature * (b.x - a.x)} ${b.x},${b.y}`);
+      }
       timer = window.setTimeout(() => { frame = requestAnimationFrame(paint); }, quiet ? 500 : 65);
     };
     frame = requestAnimationFrame(paint);
@@ -160,6 +178,15 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false, 
   }, []);
 
   return <div className="magnetic-graph-activity" ref={layer}>
+    {workLinks.length > 0 && <svg className="graph-published-work-links">
+      <defs><marker id={arrowId} orient="auto" markerUnits="strokeWidth" markerWidth="3.1" markerHeight="1.8" viewBox="0 -0.9 3.1 1.8" refX="3.1" refY="0">
+        <path d="M 0,-0.9 L 3.1,0 L 0,0.9 Z" fill="currentColor" />
+      </marker></defs>
+      {workLinks.map(link => <path key={link.key} ref={el => { if (el) paths.current.set(link.key, el); else paths.current.delete(link.key); }}
+        role="button" tabIndex={0} aria-label={`Open ${link.author} Work for this subject`}
+        markerEnd={`url(#${arrowId})`} strokeWidth={Math.min(3.3, 1.05 + 0.64 * Math.log2(link.workIds.length))}
+        onClick={() => onWorkLink(link)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onWorkLink(link); } }} />)}
+    </svg>}
     {magnetic ? <button type="button" hidden ref={core} className="magnetic-graph-core"
       data-coordinating={coordinating}
       aria-label={`Inspect ${magnetic.title}`} aria-pressed={selectedId === magnetic.id}

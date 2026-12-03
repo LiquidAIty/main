@@ -43,6 +43,10 @@ The 3,600 annual comparisons span 251 daily sessions. Each bot and market used i
 
 ## Open items
 
+Opening a paper investment still uses Quant's existing `trading.open_paper_order` operation. A qualified forecast-backed entry can pin its qualification run; an ordinary recorded bot backtest stays historical evidence until a separate trade decision. Trader reads and manages the resulting execution. Its manual paper close uses the existing authenticated `/paper-orders/executions/close` route and the broker book's current request ID. Opening the study, switching tabs and refreshing receipts do not submit that close.
+
+Authenticated acceptance found two broker-matched position buttons in Trader. Opening one showed an open paper receipt and the quantity and limit-price controls. Submit was disabled with empty terms. No order was submitted from the acceptance browser. The focused suite passed all 33 UI/transport tests and 22 Python study/Options/paper-order tests. [Paper position management](trader-paper-management.png)
+
 - Following the owner's request to refactor paper management, Trader preserves the trade's pinned configuration and uses its actual paper-execution receipt for management. When that receipt supplies a close request ID, the user can enter a whole-share quantity and limit price and explicitly submit a paper close. Reading the trade or changing research settings sends no order. A submitted order and a broker-confirmed fill are displayed separately. The test for invented in-position model switches was replaced with coverage of pinned membership, invalid quantities, explicit submission and suppression of a second close while an order is pending.
-- The production client build succeeded. A workspace typecheck reported a protected Three.js `Curve` constructor in `client/src/components/knowledge/knowledgeRiverRoutes.ts`, outside the trading changes.
+- The production client build and the final workspace typecheck passed for both client and backend.
 - The annual simulation list, model catalog, durable study, portfolio state, journal, options chain, payoff and ranking were verified separately. Broker submission and forward trade qualification were outside this verification.

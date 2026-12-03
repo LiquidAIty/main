@@ -660,7 +660,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                         "Historical simulation only: no broker connection or orders. Explicit 7-366 day dates, end exclusive. "
                         "Persists the completed result and input snapshot in Trading with actual producing Card/Hermes references. "
                         "Returns a backtestId, native metrics, equity and actual data/cost assumptions; not proof of profitable execution. "
-                        "Alternatively pass study alone to preview or submit a bounded historical Count grid using saved annual forecasts. "
+                        "Alternatively pass study alone to preview or submit a bounded historical comparison using saved forecasts or candles. "
                         "Use trading.get_backtest by symbol first to inspect completed work. Study dates are inclusive.",
             parameters_schema={"type": "object", "properties": {
                 "bot": {"type": "string", "enum": list(CARD_BACKTEST_BOTS)},
@@ -671,7 +671,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                 "fee_bps": {"type": "number", "minimum": 0, "maximum": 1000, "default": 0},
                 "slippage_per_share": {"type": "number", "const": 0, "default": 0},
                 "study": {"type":"object","properties":{"action":{"type":"string","enum":["plan","submit"]},
-                    "definition":{"type":"object","description":"name, ticker, bot, first, last, budget (1–8), alternatives. Optional objectives and limits. Example alternatives: {authorization: [raw], kronos: [K1,K2]}. Use the original bot ID."}},
+                    "definition":{"type":"object","description":"Supply name, ticker, original bot ID as bot, inclusive first/last sessions, budget and alternatives. A targeted comparison allows up to eight evaluations. For continuous original-bot screening on saved candles, use periodMode=bot_only and empty alternatives. A derived study can supply parentStudyId. For evolutionary search include evolution with validationStart and optional population, generations, crossover, mutation, tournament, cores, seed, patience, baseBots, entrySources, exitSources, entryLengths, exitLengths, allocations and stopMultiples. Objectives and limits are optional. Read saved study results first and preview the budget with plan."}},
                     "required":["action","definition"],"additionalProperties":False},
             }, "additionalProperties": False},
             output_schema={"type": "object"}, handler=quant_backtest_operation, available=True, publishers=internal,
@@ -681,9 +681,10 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
         ),
         OperationDefinition(
             canonical_id="trading.get_backtest", title="Read saved backtest or ticker results",
-            description="Supply a symbol to read this Project's completed annual bot rankings, original strategy comparisons and bounded Quant studies before commissioning more work. Supply a backtestId to read an individual retained Trading backtest. Historical inspection submits no orders.",
+            description="Supply a symbol to read annual rankings and available Quant studies. Supply a studyId for an exact bounded Quant study's definition, outcomes and saved configurations, or a backtestId for one retained Trading backtest. Historical inspection submits no orders.",
             parameters_schema={"type": "object", "properties": {
                 "backtestId": {"type": "string", "format": "uuid"},
+                "studyId": {"type": "string", "format": "uuid"},
                 "symbol": symbol,
                 "limit": {"type":"integer","minimum":1,"maximum":40,"default":5},
                 "mode": {"type":"string","description":"Optional saved configuration key for ticker rankings, e.g. base or raw_adds."},

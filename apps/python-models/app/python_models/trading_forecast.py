@@ -753,6 +753,7 @@ async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = No
                                projectId: str, deckId: str, _callerCardId: str,
                                component: str = 'kronos-mini.ohlc', operation: str = 'current',
                                horizon: int | None = None, offset: int = 1, workbenchRunId: str | None = None,
+                               countPathHorizon: int | None = None,
                                candidates: list[str] | None = None, benchmark: str | None = None,
                                levels: dict[str, float] | None = None,
                                evidenceRefs: dict[str, list[str]] | None = None,
@@ -835,6 +836,10 @@ async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = No
         slot=forecast_slot(component,operation,offset)
         frame,horizon=timeframe,h
         model_settings=dict(settings)
+        if countPathHorizon is not None:
+            if component!='kronos-mini.ohlc' or operation!='current' or horizon!=1:
+                raise TradingForecastError('A Count path applies to a current, one-candle Kronos forecast.')
+            model_settings['count_path_horizon']=countPathHorizon
         choice=None
         if workbenchRunId:
             choice=trade_qualification_slot(projectId,deckId,_callerCardId,workbenchRunId,slot=slot,
@@ -852,7 +857,7 @@ async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = No
 
             identity=dict(symbol=instrument.strip().upper(),timeframe=frame,horizon=horizon,component=component)
             frozen=choice['marketDataset']
-            receipts=bootstrap_receipts(identity,frozen,choice)
+            receipts=bootstrap_receipts(identity,frozen,choice,saved=choice.get('savedIssues'))
             if receipts:
                 latest=receipts[-1]
                 result=dict(identity,**latest['forecast'],status='complete',phase='backtest',

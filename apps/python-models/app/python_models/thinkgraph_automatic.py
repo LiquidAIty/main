@@ -1,16 +1,17 @@
-"""Completed Card pair intake through the existing Hermes and Engraphis owners."""
+"""Completed Main pair intake through the existing Hermes and Engraphis owners."""
 
 # Graph + less = more: less code that does the same work as more code is more useful.
 # Entity names the feature; Relationship explains why this file belongs and what it contributes.
 # Use codebase-memory-mcp cli to search tags, trace structure both ways, check coverage, then read source.
 # Change the smallest existing path; remove what it replaces, never duplicate, and update tags when meaning changes.
 # Entity: ThinkGraph
-# Relationship: Delivers eligible completed Card and worker pairs to the saved ThinkGraph writer while retaining Magnetic reports without extracting Thinks.
+# Relationship: Delivers completed Main exchanges to the saved ThinkGraph Card for substantive user and Project knowledge.
+# Entity: Magnetic Tasks
+# Relationship: Reads original completed Hermes task reports for the existing Work Inspector.
 
 from __future__ import annotations
 
 from contextlib import closing
-from hashlib import sha256
 import json
 import logging
 import os
@@ -200,15 +201,15 @@ def _writer_target(cards, edges, main_id):
     return matches[0]
 
 
-def _delivery_message(chunks: list[dict[str, Any]], reference: str, *, worker: bool = False) -> str:
-    request_label, answer_label = ("ASSIGNMENT", "WORKER") if worker else ("USER", "MAIN")
+def _delivery_message(chunks: list[dict[str, Any]], reference: str) -> str:
     exchange = "\n\n".join(
-        f"{request_label if chunk['role'] == 'user' else answer_label} [{chunk['id']}]:\n{chunk['content']}"
+        f"{'USER' if chunk['role'] == 'user' else 'MAIN'} [{chunk['id']}]:\n{chunk['content']}"
         for chunk in chunks
     )
     return (
-        f"Completed {'worker' if worker else 'Main'} exchange. Source reference: {reference}\n\n"
-        "Retain only substantive Project reasoning. If the exchange only requests, reports, or tests "
+        f"Completed Main exchange. Source reference: {reference}\n\n"
+        "Retain what mattered to the user in this turn: a substantive Project idea, goal, decision, constraint or open question. "
+        "If the exchange only requests, reports, or tests "
         "agent coordination, tools, or execution, write nothing. Agent names, Card identities, and "
         "handoff or execution status belong to operational provenance. For a mixed exchange retain "
         "only the independently useful reasoning. Reuse a canonical Entity when it exists. Otherwise "
@@ -231,12 +232,14 @@ def _automatic_run(project: str, arguments: dict[str, Any], saved: list[dict[str
 
 def _run_completed_pair(project: str, conversation: str, request_ids: list[str], response_id: str,
                         writer_profile: str) -> dict[str, Any]:
-    """Run the same chunk-first extraction for either trusted completed-pair source."""
+    """Deliver the exact completed Main pair to its saved graph writer."""
     from .conversations import read_pair, register_source_pair, source_chunks
     from .thinkgraph_completed_pair_preparation import pair_reference, existing_source_pair_thinks
     from .engraphis import get_service, SERVICE_LOCK
 
     source = read_pair(project, conversation, request_ids, response_id)
+    if source.get("workerOrigin"):
+        return {"status": "skipped", "reason": "not_main", "changed": False, "thinkMemoryIds": []}
     reference = pair_reference(source)
     register_source_pair(project, reference, source["sourceReferences"][0])
     chunks = source_chunks(project, source["sourceReferences"], prepare=True)
@@ -250,7 +253,7 @@ def _run_completed_pair(project: str, conversation: str, request_ids: list[str],
             "profileHome": str(_profile_home(writer_profile)),
             "profile": writer_profile,
             "deliveryId": delivery_id,
-            "message": _delivery_message(chunks, reference, worker=bool(source.get("workerOrigin"))),
+            "message": _delivery_message(chunks, reference),
             "timeoutSeconds": _DELIVERY_TIMEOUT_SECONDS,
         },
         timeout=_DELIVERY_TIMEOUT_SECONDS + 30.0,
@@ -284,30 +287,10 @@ def process_completed_turn(
     """Process the exact pair from a qualified direct user turn in this Project."""
     from .conversations import record_hook_pair
 
+    if profile == "thinkgraph":
+        raise AutomaticThinkGraphError("thinkgraph_producer_ineligible")
     if profile != "main":
-        from .saved_cards import load_deck
-
-        if profile == "thinkgraph":
-            raise AutomaticThinkGraphError("thinkgraph_producer_ineligible")
-        deck = load_deck(project, _DECK_ID)["deck"]
-        cards = {card["id"]: card for card in deck["nodes"] if card.get("enabled") is not False
-                 and (card.get("runtime") or {}).get("kind") == "hermes"}
-        producers = [card for card in cards.values() if card["runtime"].get("profile") == profile]
-        mains = [card for card in cards.values() if card["runtime"].get("mode") == "main"]
-        if len(producers) != 1 or len(mains) != 1:
-            raise AutomaticThinkGraphError("thinkgraph_producer_identity_unavailable")
-        producer = producers[0]
-        if producer["id"] == "card_magentic":
-            return {"ok": True, "status": "skipped", "reason": "thinkgraph_producer_ineligible", "thinkMemoryIds": []}
-        target = _writer_target(cards, deck["edges"], mains[0]["id"])
-        source = {"projectId": project, "deckId": _DECK_ID, "cardId": producer["id"],
-                  "profile": profile, "sessionId": session_id, "turnId": turn_id, "completedAt": completed_at}
-        request, response = record_hook_pair(project, profile=profile, session_id=session_id,
-            turn_id=turn_id, user_message=user_message, assistant_response=assistant_response, completed_at=completed_at,
-            producer={"kind": "card", "label": producer["title"], "cardId": producer["id"], "profile": profile},
-            worker_origin={"source": source, "recordIds": [], "artifacts": []})
-        return {"ok": True, **_run_completed_pair(project, session_id, [request["messageId"]],
-                                                   response["messageId"], target["profile"])}
+        return {"ok": True, "status": "skipped", "reason": "thinkgraph_producer_ineligible", "thinkMemoryIds": []}
     saved = record_hook_pair(
         project, profile=profile, session_id=session_id, turn_id=turn_id,
         user_message=user_message, assistant_response=assistant_response,
@@ -317,99 +300,36 @@ def process_completed_turn(
     return {"ok": result["status"] == "completed", **result}
 
 
-def capture_worker_completion(observation: dict[str, Any], run_id: str) -> None:
-    """Run after the observation response, using the accepted Run and the exact Hermes result."""
+def retain_completed_task_report(observation: dict[str, Any], run_id: str) -> None:
+    """Keep the original completed Hermes task result and usage for the Work Inspector."""
     from psycopg.rows import dict_row
-    from .engraphis import SERVICE_LOCK, get_service
+    from .agentgraph_observations import retain_native_report
     from .postgres import connect_postgres
 
-    project = observation["projectId"]
-    task = observation["lineage"][-1] if observation.get("kind") == "kanban" else None
-    if not task and observation.get("rootTaskId"):
-        return  # This delivery admitted a taskgraph. Its completion has its own event.
+    if observation.get("kind") != "kanban" or not observation.get("lineage"):
+        return
+    project, attempt = observation["projectId"], str(observation["attemptId"])
     try:
         with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
-            cursor.execute("""SELECT r.hermes_session_ref,r.provider_turn_ref,r.finished_at,c.card_id,c.title,
-                c.runtime_profile,c.revision_id FROM ag_catalog.agent_runs r
-                JOIN ag_catalog.agent_card_revisions c ON c.revision_id=r.target_card_revision_id
-                WHERE r.project_id=%s AND r.deck_id=%s AND r.run_id=%s AND r.state='completed'""",
-                           (project, _DECK_ID, run_id))
+            cursor.execute("""SELECT r.hermes_session_ref,r.finished_at,c.card_id,c.runtime_profile,c.revision_id
+                FROM ag_catalog.agent_runs r JOIN ag_catalog.agent_card_revisions c
+                  ON c.revision_id=r.target_card_revision_id
+                WHERE r.project_id=%s AND r.deck_id=%s AND r.run_id=%s
+                  AND r.state='completed' AND r.provider_turn_ref=%s""", (project, _DECK_ID, run_id, attempt))
             owner = cursor.fetchone()
-            if not owner or owner["runtime_profile"] in {"main", "thinkgraph"}:
-                return
-            coordinator = owner["card_id"] == "card_magentic"
-            if coordinator and not task:
-                return
-            completion = str(observation["attemptId"] if task else observation["admissionId"])
-            if owner["provider_turn_ref"] != completion:
-                return  # A second delivery cannot replace the accepted completion.
-            profile = owner["runtime_profile"]
-            session = owner["hermes_session_ref"]
-            scope = {"projectId": project, "deckId": _DECK_ID, "cardId": owner["card_id"],
-                     "cardRevisionId": str(owner["revision_id"]), "profile": profile, "runId": run_id,
-                     "completionId": completion, "sessionId": session,
-                     "completedAt": owner["finished_at"].isoformat()}
-            if task:
-                scope.update(taskId=task["taskId"], rootTaskId=observation["lineage"][0]["taskId"],
-                             board=observation["board"])
-                # A Kanban attempt ID and a Hermes model turn ID are different identities.
-                if session != observation.get("workerSessionId"):
-                    scope["sessionId"] = session = None
-            record_ids = []
-            if not coordinator:
-                cursor.execute("""SELECT record_id
-                    FROM ag_catalog.agent_records WHERE project_id=%s AND deck_id=%s AND card_id=%s
-                    AND source_execution->>'sessionId'=%s AND (%s OR source_execution->>'turnId'=%s)
-                    ORDER BY event_at,record_id LIMIT 6""",
-                               (project, _DECK_ID, owner["card_id"], session, bool(task), completion))
-                record_ids = [str(row["record_id"]) for row in cursor.fetchall()]
-
-        if not coordinator:
-            reference = "worker_" + sha256(f"{project}\0{run_id}\0{completion}".encode()).hexdigest()
-            service = get_service(project)
-            with SERVICE_LOCK:
-                workspace = service.store.get_or_create_workspace(project)
-                prior = _worker_source(service.store, workspace, reference)
-                if prior and (prior.get("settled") or worker_completion_thinks(service.store, workspace, reference)):
-                    return
-        evidence = _bridge_request({"operation": "read_completed_work", **scope,
-                                    **({"profileHome": str(_profile_home(profile))} if not task else {})},
-                                   timeout=35)
-        if task and evidence.get("result"):
-            from .agentgraph_observations import retain_native_report
-            try:
-                retain_native_report(scope, evidence["result"], evidence.get("usage") or {})
-            except Exception:
-                _LOGGER.exception("AgentGraph could not retain the Hermes report for Run %s", run_id)
-        if coordinator:
+        if not owner or owner["runtime_profile"] in {"main", "thinkgraph"}:
             return
-        if task and evidence.get("sourceSessionId"):
-            session = evidence["sourceSessionId"]
-            scope["sessionId"] = session
-        if not session or not evidence.get("assignment") or not evidence.get("result"):
-            _LOGGER.warning("ThinkGraph worker pair is incomplete for Run %s", run_id)
-            return
-
-        from .saved_cards import load_deck
-
-        deck = load_deck(project, _DECK_ID)["deck"]
-        cards = {card["id"]: card for card in deck["nodes"] if card.get("enabled") is not False}
-        main = next(card for card in cards.values() if (card.get("runtime") or {}).get("mode") == "main")
-        target = _writer_target(cards, deck["edges"], main["id"])
-        from .conversations import record_hook_pair
-
-        request, response = record_hook_pair(project, profile=profile, session_id=session,
-            turn_id=f"worker:{run_id}:{completion}", user_message=_redact_trade_tokens(evidence["assignment"]),
-            assistant_response=_redact_trade_tokens(evidence["result"]), completed_at=scope["completedAt"],
-            producer={"kind": "card", "label": owner["title"], "cardId": owner["card_id"], "profile": profile},
-            worker_origin={"source": scope, "recordIds": record_ids, "artifacts": evidence.get("artifacts", [])[:8]})
-        _run_completed_pair(project, session, [request["messageId"]], response["messageId"], target["profile"])
+        session = owner["hermes_session_ref"]
+        scope = {"projectId": project, "deckId": _DECK_ID, "cardId": owner["card_id"],
+                 "cardRevisionId": str(owner["revision_id"]), "completedAt": owner["finished_at"].isoformat(),
+                 "profile": owner["runtime_profile"], "runId": run_id, "completionId": attempt,
+                 "taskId": observation["lineage"][-1]["taskId"], "rootTaskId": observation["lineage"][0]["taskId"],
+                 "board": observation["board"], "sessionId": session if session == observation.get("workerSessionId") else None}
+        evidence = _bridge_request({"operation": "read_completed_work", **scope}, timeout=35)
+        if evidence.get("result"):
+            retain_native_report(scope, evidence["result"], evidence.get("usage") or {})
     except Exception:
-        _LOGGER.exception("ThinkGraph worker capture failed for Project %s Run %s", project, run_id)
-
-
-def _redact_trade_tokens(text: str) -> str:
-    return re.sub(r"\bt[ps]1\.[A-Za-z0-9_=-]+\.[a-f0-9]{64}\b", "[signed trade reference]", text)
+        _LOGGER.exception("Could not retain completed Hermes task report for Project %s Run %s", project, run_id)
 
 
 def _worker_source(store: Any, workspace: str, reference: str) -> dict | None:

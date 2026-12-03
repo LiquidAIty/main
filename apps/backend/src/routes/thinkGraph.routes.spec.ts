@@ -66,6 +66,23 @@ afterEach(() => {
 });
 
 describe('ThinkGraph Engraphis read transport', () => {
+  it('requires exact confirmation and canonical ownership before asking the provider to remove an Entity', async () => {
+    const {server,baseUrl} = await createApiServer();
+    const post = (body: object) => fetch(baseUrl + '/remove-entity', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+    });
+    try {
+      expect((await post({projectId:'alias', entityId:'e'})).status).toBe(400);
+      expect(mocks.requestPythonRailsJson).not.toHaveBeenCalled();
+      mocks.requireOwnedProject.mockResolvedValueOnce({ownerUserId:'owner', projectId:'canonical'});
+      mocks.requestPythonRailsJson.mockResolvedValueOnce({ok:true,removed:false,entityId:'e'});
+      expect((await post({projectId:'alias',entityId:'e',confirmed:true})).status).toBe(200);
+      expect(mocks.requestPythonRailsJson).toHaveBeenCalledExactlyOnceWith('/thinkgraph/operation', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({projectId:'canonical',operation:'remove_entity',arguments:{entityId:'e',confirmed:true}})
+      });
+    } finally { await closeServer(server); }
+  });
   it('reads Card work and mission identities only under the canonical owned Project', async () => {
     mocks.requireOwnedProject.mockImplementation(async (_req, response, project) => {
       if (project === 'trading') return { ownerUserId: 'owner-one', projectId: 'canonical-project' };

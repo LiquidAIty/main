@@ -24,9 +24,11 @@ _modeling_spec.loader.exec_module(_modeling_tools)
 
 
 def application_operation_definitions() -> list[OperationDefinition]:
+    from app.mcp_graphiti_provider import entity_maintenance_definition
     external = frozenset({"internal-plugin", "external-mcp"})
     internal = frozenset({"internal-plugin"})
     return [
+        entity_maintenance_definition(),
         *main_worldview_operation_definitions(external, internal),
         *agentgraph_operation_definitions(external),
         *canvas_card_operation_definitions(external),

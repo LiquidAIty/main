@@ -199,6 +199,8 @@
 }
 
 .magnetic-graph-activity button[hidden] { display: none; }
+.graph-published-work-links { position: absolute; inset: 0; width: 100%; height: 100%; color: #a182ff; pointer-events: none; }
+.graph-published-work-links > path { stroke: currentColor; fill: none; opacity: .55; pointer-events: stroke; cursor: pointer; }
 .magnetic-graph-activity button[aria-hidden="true"] { pointer-events: none; }
 
 .magnetic-graph-core {

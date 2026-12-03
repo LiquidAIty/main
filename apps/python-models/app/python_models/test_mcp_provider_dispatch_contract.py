@@ -132,6 +132,24 @@ def test_card_runtime_uses_only_backend_resolved_saved_grants(monkeypatch):
     assert mcp_request_dispatch.request_tool_is_allowed("trading.accept_assignment") is False
 
 
+def test_ordinary_card_stale_graph_grant_is_denied_at_listing_and_dispatch(monkeypatch, clear_live_provider_operations):
+    tool = Tool(name="get_know", inputSchema={"type":"object","properties":{"uuid":{"type":"string"}}},
+                annotations={"readOnlyHint": True})
+    projected = mcp_provider_operations.namespace_provider_tools("graphiti", [tool])
+    mcp_provider_operations.register_graphiti_catalog(projected)
+    scope = {"projectId": "p", "deckId": "deck_builder", "callerCardId": "worker",
+             "grantedTools": ["graphiti.get_know"]}
+    monkeypatch.setattr(mcp_auth, "authenticated_project_context", lambda: scope)
+    monkeypatch.setattr(mcp_auth, "internal_mcp_principal", lambda: {"kind": "card-runtime", "profile": "worker"})
+    monkeypatch.setattr(mcp_catalog_runtime, "published_mcp_tool_names", lambda: frozenset(scope["grantedTools"]))
+    assert not mcp_catalog_projection.catalog_for_request(projected)
+    assert not mcp_request_dispatch.request_tool_is_allowed("graphiti.get_know")
+    scope["callerCardId"] = "card_knowgraph"
+    monkeypatch.setattr(mcp_auth, "internal_mcp_principal", lambda: {"kind": "card-runtime", "profile": "knowgraph"})
+    assert [item.name for item in mcp_catalog_projection.catalog_for_request(projected)] == ["graphiti.get_know"]
+    assert mcp_request_dispatch.request_tool_is_allowed("graphiti.get_know")
+
+
 def test_shared_project_bearer_requires_exact_saved_card_context(monkeypatch):
     import jwt
 
@@ -574,6 +592,49 @@ def test_relationship_removal_uses_graphitis_dictionary_response(monkeypatch):
     assert wire["isError"] is False
     assert wire["structuredContent"]["result"]["relationship_uuid"] == "edge-one"
     assert calls == [{"uuid": "edge-one", "group_id": "liquidaity-project-1"}, ("project-1", "completed")]
+
+
+def test_subject_work_know_requires_a_connected_owner_and_returns_the_contributor_receipt(monkeypatch):
+    import asyncio
+    from contextlib import nullcontext
+    from unittest.mock import AsyncMock, Mock
+    from app.application_tool_error import ApplicationToolError
+    from app.python_models import agentgraph_records, project_subjects
+
+    project, owner = "fixture-project", "native-entity"
+    subject = {"id": owner, "name": "Wind contracts", "relationships": []}
+    work = {"record_id": "work-id", "record_kind": "subject_work", "card_id": "worker",
+            "details": {"subjectRef": {"authority": "knowgraph", "entityId": owner}}}
+    written = SimpleNamespace(know=SimpleNamespace(uuid="known-id", content_hash="hash",
+        group_id="liquidaity-fixture-project", entity_uuid=owner), entity=SimpleNamespace(name=subject["name"]),
+        created=True, entity_created=False, relationships=[])
+    add = AsyncMock(return_value=written)
+    monkeypatch.setattr(mcp_graphiti_provider, "_GRAPHITI_MODULE", SimpleNamespace(
+        graphiti_client=SimpleNamespace(add_know=add), _know_result=lambda know: {"uuid": know.uuid}))
+    monkeypatch.setattr(mcp_graphiti_provider, "_know_subject_write", lambda *_: nullcontext())
+    monkeypatch.setattr(mcp_graphiti_provider, "_notify_know_change", AsyncMock())
+    monkeypatch.setattr(mcp_auth, "internal_mcp_principal", lambda: {"kind":"card-runtime","profile":"knowgraph"})
+    monkeypatch.setattr(mcp_auth, "authenticated_project_context",
+                        lambda: {"callerCardId":"card_knowgraph","deckId":"deck_builder","projectId":project})
+    monkeypatch.setattr(agentgraph_records, "read", lambda **_: {"record": work})
+    monkeypatch.setattr(project_subjects, "read_project_subject", lambda *_: subject)
+    receipt = Mock(return_value={"record":{"record_id":"accepted-receipt"}})
+    monkeypatch.setattr(agentgraph_records, "record_know_validation", receipt)
+    evidence = "The maintenance contract includes a two-year warranty."
+    args = {"group_id": "liquidaity-fixture-project", "entity_uuid": owner, "proposedFindingId": "work-id",
+            "name": "Warranty duration", "observation": evidence, "interpretation": "The stated period bounds coverage.",
+            "citation": {"url": "https://example.test/contract", "title": "Contract", "publisher": "Test source",
+                         "evidence": evidence}}
+    with pytest.raises(ApplicationToolError, match="needs_supported_subject_relationship"):
+        asyncio.run(mcp_graphiti_provider.call_graphiti_tool("add_know", args))
+    with pytest.raises(ApplicationToolError, match="subject_mismatch"):
+        asyncio.run(mcp_graphiti_provider.call_graphiti_tool("add_know", {**args, "entity_uuid": "other"}))
+    add.assert_not_awaited()
+    subject["relationships"] = [{"id": "existing-directed-edge"}]
+    result = asyncio.run(mcp_graphiti_provider.call_graphiti_tool("add_know", args))
+    assert result.structured_content["result"]["contributorReceiptId"] == "accepted-receipt"
+    assert add.await_args.kwargs["citation"].evidence == evidence
+    receipt.assert_called_once_with(project, "deck_builder", "card_knowgraph", work, "known-id", owner)
 
 
 def test_duplicate_relationship_submission_retries_incomplete_settlement(monkeypatch):

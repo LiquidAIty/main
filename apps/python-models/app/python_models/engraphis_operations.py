@@ -106,6 +106,7 @@ def operation_definitions() -> list[Any]:
             raise RuntimeError("engraphis_operation_definitions_unavailable") from error
 
         from app.python_models.operation_definition import OperationDefinition
+        from app.python_models.tool_registry import GRAPH_READ_PROFILES
 
         definitions = []
         for item in engraphis_contracts:
@@ -145,9 +146,10 @@ def operation_definitions() -> list[Any]:
                     "engraphis_conflict_review", "engraphis_session",
                 },
                 grant_profiles=(
-                    frozenset({"thinkgraph", "builder"}) if name == "engraphis_retire"
+                    frozenset() if name in {"engraphis_conflict_review", "engraphis_session"}
+                    else GRAPH_READ_PROFILES if name in READ_TOOLS or name == "engraphis_recall_context"
+                    else frozenset({"thinkgraph", "builder"}) if name == "engraphis_retire"
                     else frozenset({"thinkgraph"})
-                    if name in {"engraphis_update_memory", "engraphis_add_thinks", "engraphis_correct"} else frozenset()
                 ),
                 external_source_id="engraphis",
                 output_schema=deepcopy(item.get("outputSchema")),
@@ -172,6 +174,18 @@ def operation_definitions() -> list[Any]:
             annotations={"readOnlyHint": True, "destructiveHint": False,
                          "idempotentHint": True, "openWorldHint": False},
             dispatcher_context_arguments=frozenset({"projectId"}),
+        ))
+        definitions.append(OperationDefinition(
+            canonical_id="engraphis_remove_entity", namespace="engraphis", available=True,
+            title="Remove an empty ThinkGraph Entity",
+            description="Remove one explicitly named Project Entity after its Thinks have been retired and its relationships are clear.",
+            parameters_schema={"type": "object", "additionalProperties": False, "required": ["entity_id", "confirmed"],
+                "properties": {"entity_id": {"type": "string", "minLength": 1, "maxLength": 200},
+                               "confirmed": {"type": "boolean", "const": True}}},
+            handler=remove_entity_operation, access="write", grant_eligible=True,
+            grant_profiles=frozenset({"thinkgraph", "builder"}), publishers=frozenset({"internal-plugin"}),
+            output_schema={"type": "object"}, dispatcher_context_arguments=frozenset({"projectId"}),
+            annotations={"readOnlyHint": False, "destructiveHint": True, "idempotentHint": True, "openWorldHint": False},
         ))
         definitions.append(OperationDefinition(
             canonical_id="engraphis_retire_relationship", namespace="engraphis", available=True,
@@ -230,6 +244,14 @@ async def retire_relationship_operation(*, projectId: str, edge_id: str, confirm
     result = await asyncio.to_thread(private_operation, projectId, "retire_relationship", {"edgeId": edge_id})
     from app.backend_operation_transport import notify_graph_changed
     await asyncio.to_thread(notify_graph_changed, projectId, project_principal(projectId)["id"], "thinkgraph")
+    return result
+
+
+async def remove_entity_operation(*, projectId: str, entity_id: str, confirmed: bool) -> dict:
+    result = await asyncio.to_thread(private_operation, projectId, "remove_entity", {"entityId": entity_id, "confirmed": confirmed})
+    if result["removed"]:
+        from app.backend_operation_transport import notify_graph_changed
+        await asyncio.to_thread(notify_graph_changed, projectId, project_principal(projectId)["id"], "thinkgraph")
     return result
 
 
@@ -336,7 +358,7 @@ def _invoke_tool_sync(project: str, name: str, arguments: dict) -> dict:
     # here deadlocks a handler that resolves its source pair through get_service.
     # Engraphis owns storage transactions; get_service locks its own creation.
     reference = arguments.get("source_reference")
-    if name != "engraphis_add_thinks" or not str(reference or "").startswith(("worker_", "pair_")):
+    if name != "engraphis_add_thinks" or not str(reference or "").startswith(("worker_", "pair_", "work:")):
         return asyncio.run(_invoke_tool(project, name, arguments))
     # A repeat from the same Hermes completion returns its already written identities.
     from .thinkgraph_automatic import _worker_source, worker_completion_thinks
@@ -351,6 +373,15 @@ def _invoke_tool_sync(project: str, name: str, arguments: dict) -> dict:
                     raise ValueError("think_worker_completion_not_found")
                 written = worker_completion_thinks(service.store, workspace["id"], reference)
                 settled = source["settled"]
+            elif reference.startswith("work:"):
+                from .agentgraph_records import read_think_review_work
+                read_think_review_work(project, reference)
+                rows = service.store.conn.execute(
+                    "SELECT id FROM memories WHERE workspace_id=? AND claim_kind='think' "
+                    "AND json_extract(metadata,'$.thinkgraph_origin.work_reference')=? ORDER BY id",
+                    (workspace["id"], reference),
+                ).fetchall() if workspace else []
+                written, settled = [str(row["id"]) for row in rows], False
             else:
                 rows = service.store.conn.execute(
                     "SELECT id FROM memories WHERE workspace_id=? AND claim_kind='think' "
@@ -362,6 +393,8 @@ def _invoke_tool_sync(project: str, name: str, arguments: dict) -> dict:
         if written or settled:
             return {"stored": bool(written), "count": len(written),
                     "thinks": [{"id": identifier} for identifier in written], "duplicate": True}
+        if reference.startswith("worker_"):
+            raise ValueError("worker_automatic_thinks_disabled")
         return asyncio.run(_invoke_tool(project, name, arguments))
 
 
@@ -376,6 +409,22 @@ async def _invoke_tool(project: str, name: str, arguments: dict) -> dict:
     arguments = dict(arguments)
     if name == "engraphis_add_thinks" and "thinks" in arguments:
         _reject_card_entities(project, arguments["thinks"])
+        reference = arguments.get("source_reference")
+        if isinstance(reference, str) and reference.startswith("work:"):
+            from .agentgraph_records import read_think_review_work
+            from .project_subjects import read_project_subject
+            work = await asyncio.to_thread(read_think_review_work, project, reference)
+            subject = await asyncio.to_thread(read_project_subject, project, work["details"]["subjectRef"])
+            if any(t.get("entity_id") not in (None, subject["id"]) or t.get("entity_name") != subject["name"]
+                   for t in arguments["thinks"]):
+                raise ValueError("reviewed_work_subject_mismatch")
+            if not subject["relationships"] and not any(
+                edge.get("target") and edge["target"].strip().casefold() != subject["name"].casefold()
+                and str(edge.get("relation") or "").strip()
+                for think in arguments["thinks"] for edge in think.get("relationships") or []
+            ):
+                raise ValueError("reviewed_work_needs_supported_subject_relationship")
+            arguments["thinks"] = [{**t, "entity_id": subject["id"]} for t in arguments["thinks"]]
         # Foreign-provider and joined canvas references are not Engraphis IDs.
         # Keep the authored subject name; Engraphis owns exact-name reuse/creation.
         arguments["thinks"] = [
@@ -562,6 +611,32 @@ def private_operation(project: str, operation: str, arguments: dict) -> dict | l
         with SERVICE_LOCK:
             return get_service(project).retire(memory_id, workspace=project,
                 reason="Removed in ThinkGraph", actor="user")
+    if operation == "remove_entity":
+        from .project_subjects import removing_subject
+        entity_id = arguments.get("entityId")
+        if set(arguments) != {"entityId", "confirmed"} or arguments["confirmed"] is not True or not isinstance(entity_id, str) or not 0 < len(entity_id.strip()) <= 200:
+            raise ValueError("exact_entity_and_confirmation_required")
+        with removing_subject(project, "thinkgraph", entity_id), SERVICE_LOCK:
+            store = get_service(project).store
+            with store.write_transaction():
+                db = store.conn
+                entity = db.execute("""SELECT e.workspace_id, e.name FROM entities e JOIN workspaces w
+                    ON w.id=e.workspace_id WHERE e.id=? AND w.name=?""", (entity_id, project)).fetchone()
+                if not entity:
+                    return {"ok": True, "removed": False, "entityId": entity_id}
+                workspace = entity["workspace_id"]
+                if db.execute("SELECT 1 FROM edges WHERE src=? OR dst=? LIMIT 1", (entity_id, entity_id)).fetchone():
+                    raise ValueError("entity_has_relationships")
+                if db.execute("SELECT 1 FROM entities WHERE canonical_id=? AND id<>? LIMIT 1", (entity_id, entity_id)).fetchone():
+                    raise ValueError("entity_has_canonical_dependents")
+                if db.execute("""SELECT 1 FROM memory_entities me LEFT JOIN memories m ON m.id=me.memory_id
+                    WHERE me.entity_id=? AND (me.workspace_id IS NOT ? OR m.workspace_id IS NOT ?
+                    OR (m.valid_to IS NULL AND m.expired_at IS NULL)) LIMIT 1""", (entity_id, workspace, workspace)).fetchone():
+                    raise ValueError("entity_has_live_or_unresolved_evidence")
+                db.execute("DELETE FROM memory_entities WHERE workspace_id=? AND entity_id=?", (workspace, entity_id))
+                db.execute("DELETE FROM entities WHERE workspace_id=? AND id=?", (workspace, entity_id))
+                store.audit("user", "remove_entity", entity_id, str(entity["name"] or ""), commit=False)
+                return {"ok": True, "removed": True, "entityId": entity_id, "name": entity["name"]}
     if operation == "retire_relationship":
         if set(arguments) != {"edgeId"}:
             raise ValueError("engraphis_relationship_reference_invalid")

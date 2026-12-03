@@ -87,7 +87,7 @@ def count_outcomes(row, criterion, use, observed):
     return outcomes
 
 
-def bootstrap_receipts(row, frozen, choice):
+def bootstrap_receipts(row, frozen, choice, *, saved=None):
     """Run a fresh chronological backtest on the Quant snapshot and retain resolved answers."""
     from app.python_models.forecast_workbench import run_component
 
@@ -101,12 +101,28 @@ def bootstrap_receipts(row, frozen, choice):
     through = observed[-1]['availableAfter']
     first = max(0,len(observed)-criterion.get('fitWindow', FIT_RESULTS)-path_length)
     receipts = []
+    earlier={_timestamp(r['cutoff']):r for r in choice.get('previousFit',[]) if
+             r.get('cutoff') and r.get('modelRecipe')==choice['recipe'] and r.get('scoringVersion')==SCORING_VERSION}
     latest = None
     for i in range(first,len(observed)-1):
         cutoff = observed[i]['availableAfter']
         settings = {'count_path_horizon':path_length} if 'countPathHorizon' in criterion else {}
-        replay = run_component(symbol,frame,horizon,component,'current',through,decision_cutoff=cutoff,
-                               frozen_market=frozen,**settings)
+        if saved is None:
+            replay = run_component(symbol,frame,horizon,component,'current',through,decision_cutoff=cutoff,
+                                   frozen_market=frozen,**settings)
+        else:
+            replay=saved.get(_timestamp(cutoff))
+            if not replay:
+                prior=earlier.get(_timestamp(cutoff))
+                if prior:
+                    outcomes=[o for o in prior.get('outcomes',[]) if o.get('use')==use and o.get('criterion')==criterion
+                              and _timestamp(o['measurement']['through'])<=_timestamp(through)]
+                    if outcomes: receipts.append(dict(prior,outcomes=outcomes))
+                continue
+            origin=replay.get('origin') or {}
+            if any(origin.get(k)!=observed[i].get(k) for k in ('open','high','low','close','volume')): continue
+            if _timestamp(replay['targets'][0])!=_timestamp(observed[i+1]['timestamp']): continue
+            if settings and not kronos_count_path(replay,path_length): continue
         if (replay['status']!='complete' or replay['modelRecipe']!=choice['recipe']
                 or _timestamp(replay['cutoff'])!=_timestamp(cutoff)):
             continue
@@ -114,7 +130,7 @@ def bootstrap_receipts(row, frozen, choice):
         outcomes = count_outcomes(replay,criterion,use,actual)
         provider = replay['native'].get('detail',{}).get('resolvedModel')
         receipts.append(dict(symbol=symbol,component=component,modelRecipe=replay['modelRecipe'],
-            forecastId=f'{component}/{cutoff}',cutoff=cutoff,issuedAt=cutoff,scoringVersion=SCORING_VERSION,
+            forecastId=replay.get('forecastId') or f'{component}/{cutoff}',cutoff=cutoff,issuedAt=replay.get('issuedAt') or cutoff,scoringVersion=SCORING_VERSION,
             resolvedModel=provider,outcomes=outcomes))
         latest = dict(forecast={k:replay[k] for k in ('native','normalized','modelRecipe','marketData','origin','history',
                          'targets','targetAvailability')}, actual=actual[:horizon])

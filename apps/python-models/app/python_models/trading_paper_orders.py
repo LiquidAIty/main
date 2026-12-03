@@ -121,6 +121,18 @@ def _receipt(order):
     }
 
 
+def _observed_stops(entry, closes, remaining):
+    side='sell' if _enum(entry.side)=='buy' else 'buy'
+    stops={}
+    for order in closes:
+        if order.symbol==entry.symbol and _enum(order.side)==side and _enum(order.type) in ('stop','stop_limit','trailing_stop'):
+            stops[str(order.id)]=_receipt(order)
+    working=sum(max(0.,row['quantity']-row['filledQuantity']) for row in stops.values()
+                if row['status'] in ('new','partially_filled'))
+    return dict(observedAt=datetime.now(timezone.utc).isoformat(),linkedStops=list(stops.values()),
+                workingQuantity=min(float(remaining),working),withoutObservedWorkingStop=max(0.,float(remaining)-working))
+
+
 def _assert_ticket(order, ticket):
     if (Decimal(order.qty) != ticket.quantity or Decimal(order.limit_price) != ticket.limit
             or _enum(order.time_in_force) != ticket.duration or _enum(order.type) != "limit"):
@@ -1097,6 +1109,8 @@ def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, ob
                {"planId": plan_id, "revision": revision}),
             "quoteReference": review["reference"] if review else None,
             "sourceRefs": terms.get("sourceRefs", []), "entryThesis": terms.get("thesis")}
+    if _enum(getattr(entry,'asset_class',None))=='us_equity' and remaining>0:
+        result['observedProtection']=_observed_stops(entry,closes,remaining)
     settled = [row for row in closes if Decimal(row.filled_qty or 0) > 0]
     if (management_status == "closed" and entry.filled_at and settled
             and all(row.filled_at for row in settled)

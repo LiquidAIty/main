@@ -1,1 +1,14 @@
-{"phase":"dimensions","status":"running","ticker":"SPY","bot":"vortex_trend","resultId":"69f65a8345d4ab32e6419472","completed":1512,"expected":13440,"pid":1876}
+{
+ "phase": "dimensions",
+ "status": "stopped",
+ "ticker": "SPY",
+ "bot": "tsi_centerline",
+ "resultId": "d87aef8ecf41d8a7afda4c8c",
+ "completed": 1554,
+ "expected": 13440,
+ "pid": 1876,
+ "checkpoint": "optimization/exhaustive-stop.json",
+ "stoppedAt": "2026-12-02T14:13:05.093554+00:00",
+ "reason": "Owner stopped exhaustive sweeps; completed evidence retained.",
+ "lastCoordinatorCount": 1553
+}

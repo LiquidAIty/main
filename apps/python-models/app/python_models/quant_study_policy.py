@@ -35,6 +35,10 @@ class CountStudyPolicy:
     pyramid_sensitivity: float = 1.
     exit_sensitivity: float = 1.
     volatility_strength: float = 1.
+    exit_window: int = 30
+    add_window: int = 30
+    exit_half_life: float = 15.
+    add_half_life: float = 15.
 
     def active(self, directional_models=(), volatility_models=()):
         spec=asdict(self)
@@ -63,15 +67,27 @@ class CountStudyPolicy:
             for field in ('kronos','directional_fit','directional_weight'): spec.pop(field)
         if not uses_v:
             for field in ('volatility_fit','volatility_weight','signal'): spec.pop(field)
+        # Preserve the identity of existing research receipts at their original settings.
+        for role in ('exit', 'add'):
+            if f'{role}_history' not in spec or spec[f'{role}_window'] == 30:
+                spec.pop(f'{role}_window')
+            if f'{role}_history' not in spec or spec[f'{role}_half_life'] == 15.:
+                spec.pop(f'{role}_half_life')
         spec['omit']=sorted(m for m in self.omit if (uses_d and m in directional_models) or (uses_v and m in volatility_models))
         return spec
 
     def effective(self, directional_models=(), volatility_models=()):
         """Canonical behavior for new evaluations; historical receipt identities stay readable."""
         spec = self.active(directional_models, volatility_models)
-        if 'directional_fit' not in spec and 'volatility_fit' not in spec:
+        if not any(spec.get(f'{kind}_fit') == 'R30' for kind in ('directional', 'volatility')):
             spec.pop('fit_window', None)
+        if not any(spec.get(f'{kind}_weight') == 'decay' for kind in ('directional', 'volatility')):
             spec.pop('half_life', None)
+        for role in ('exit', 'add'):
+            if spec.get(f'{role}_history') != 'R30':
+                spec.pop(f'{role}_window', None)
+            if spec.get(f'{role}_weight') != 'decay':
+                spec.pop(f'{role}_half_life', None)
         if self.authorization not in ('adaptive', 'joint', 'conditional'):
             spec.pop('pyramid_sensitivity', None)
         if self.exit not in ('adaptive', 'add', 'conditional', 'joint'):
@@ -79,3 +95,30 @@ class CountStudyPolicy:
         if self.authorization == 'original' or self.target not in ('add', 'multiply'):
             spec.pop('volatility_strength', None)
         return spec
+
+
+def principal_balances(fills):
+    from collections import deque
+    lots=deque()
+    invested=cash_used=0.
+    for f in fills:
+        qty=float(f['quantity'])
+        amount=qty*f['price']
+        if qty<=0 or f['price']<=0: raise ValueError('Invalid simulated fill.')
+        if f['side']=='buy':
+            lots.append([qty,f['price']])
+            invested+=amount
+            cash_used+=amount
+        elif f['side']=='sell':
+            cash_used-=amount
+            while qty>1e-9:
+                if not lots: raise ValueError('Sell exceeds the recorded long inventory.')
+                units,price=lots[0]
+                sold=min(units,qty)
+                invested-=sold*price
+                qty-=sold
+                lots[0][0]-=sold
+                if lots[0][0]<=1e-9: lots.popleft()
+        else: raise ValueError('Unsupported simulated fill side.')
+        cash_used+=f['tradeCost']
+        yield f,invested,cash_used

@@ -7,7 +7,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
 import { graphEvidenceWasAvailable } from './knowledgeRange';
 
-type WorkRun = { id: string; author: string; cardId?: string };
+type WorkRun = { id: string; author: string; cardId?: string; publication?: boolean };
 type WorkSubject = { id: string; title: string };
 type QuoteReview = { reference: string; symbol: string; expiry: string; underlyingAsOf?: string; basis?: string;
   assumptions?: { asOf?: string };
@@ -116,6 +116,14 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
       const pending = [...references.values()];
       for (let index = 0; index < pending.length && !controller.signal.aborted; index += 4) {
         const batch = await Promise.allSettled(pending.slice(index, index + 4).map(async (run): Promise<Work> => {
+          if (run.publication) {
+            const work = await request(new URLSearchParams({ projectId, workId: run.id }));
+            if (work.projectId !== projectId || work.workId !== run.id || work.cardId !== run.cardId || typeof work.content !== 'string') {
+              throw new Error('Published Work unavailable.');
+            }
+            return { id: run.id, title: workTitle(work.content), author: run.author, cardId: work.cardId,
+              content: work.content, acquiredAt: work.publishedAt, sources: work.sourceReferences };
+          }
           const work = await request(new URLSearchParams({ projectId, runId: run.id }));
           if (work.projectId !== projectId || work.runId !== run.id || (run.cardId && work.cardId !== run.cardId)
             || !['result', 'report'].includes(work.resultKind) || typeof work.content !== 'string' || !work.content.trim()) {

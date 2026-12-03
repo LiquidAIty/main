@@ -150,14 +150,15 @@ for (const resource of ['card-work', 'card-missions'] as const) {
     const projectId = String(req.query.projectId || '').trim();
     const cardId = String(req.query.cardId || '').trim();
     const runId = resource === 'card-work' ? String(req.query.runId || '').trim() : '';
+    const workId = resource === 'card-work' ? String(req.query.workId || '').trim() : '';
     const counts = resource === 'card-work' && req.query.view === 'counts';
-    if (!projectId || (counts ? Boolean(cardId || runId) : Boolean(cardId) === Boolean(runId))
-      || cardId.length > 160 || runId.length > 160 || (req.query.view !== undefined && !counts))
+    if (!projectId || (counts ? Boolean(cardId || runId || workId) : [cardId, runId, workId].filter(Boolean).length !== 1)
+      || cardId.length > 160 || runId.length > 160 || workId.length > 160 || (req.query.view !== undefined && !counts))
       return res.status(400).json({ error: 'Project and exact Card or Work run required.' });
     const scope = await requireOwnedProject(req, res, projectId);
     if (!scope) return undefined;
     try {
-      const query = new URLSearchParams({ projectId: scope.projectId, ...(counts ? { view: 'counts' } : runId ? { runId } : { cardId }) });
+      const query = new URLSearchParams({ projectId: scope.projectId, ...(counts ? { view: 'counts' } : workId ? { workId } : runId ? { runId } : { cardId }) });
       return res.json(await requestPythonRailsJson(`/agentgraph/${resource}?${query}`, { method: 'GET' }));
     } catch {
       return res.status(502).json({ error: 'Card records are unavailable.' });
@@ -181,10 +182,11 @@ thinkGraphRoutes.get('/source-search', async (req, res) => {
   }
 });
 
-export function notifyThinkGraphChanged(projectId: string, authority: 'thinkgraph' | 'knowgraph' = 'thinkgraph'): void {
+export function notifyThinkGraphChanged(projectId: string, authority: 'thinkgraph' | 'knowgraph' | 'work' = 'thinkgraph'): void {
+  const event = authority === 'work' ? 'work-changed' : authority === 'knowgraph' ? 'knowgraph-changed' : 'changed';
   for (const [response, scope] of graphStreams) {
     if (scope.projectId !== projectId || response.destroyed || response.writableEnded) continue;
-    if (!response.write(`event: ${authority === 'knowgraph' ? 'knowgraph-changed' : 'changed'}\ndata: ${JSON.stringify({ projectId })}\n\n`)) response.end();
+    if (!response.write(`event: ${event}\ndata: ${JSON.stringify({ projectId })}\n\n`)) response.end();
   }
 }
 
@@ -233,6 +235,26 @@ thinkGraphRoutes.post('/worldview-action-result', async (req, res) => {
   if (!scope?.pending) return res.status(409).json({ error: 'worldview_result_not_pending' });
   scope.pending.finish({ ok: result.ok !== false, dispatched: true, confirmed: true, result });
   return res.json({ ok: true });
+});
+
+thinkGraphRoutes.post('/remove-entity', async (req, res) => {
+  const { projectId, entityId, confirmed } = req.body || {};
+  if (typeof projectId !== 'string' || !projectId.trim() || typeof entityId !== 'string'
+    || !entityId.trim() || entityId.length > 200 || confirmed !== true) {
+    return res.status(400).json({ error: 'exact_entity_and_confirmation_required' });
+  }
+  const scope = await requireOwnedProject(req, res, projectId);
+  if (!scope) return undefined;
+  try {
+    const result = await requestPythonRailsJson('/thinkgraph/operation', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ projectId: scope.projectId, operation: 'remove_entity', arguments: { entityId, confirmed: true } }),
+    });
+    notifyThinkGraphChanged(scope.projectId);
+    return res.json(result);
+  } catch (error) {
+    return res.status(409).json({ error: error instanceof Error ? error.message : 'entity_removal_failed' });
+  }
 });
 
 thinkGraphRoutes.post('/retire', async (req, res) => {

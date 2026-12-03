@@ -3,9 +3,9 @@
 # Entity: TaskGraphs
 # Relationship: Registers the one categorized Team/Magnetic admission tool while Hermes retains the task ledger, dispatch, workers, and completion.
 # Entity: ThinkGraph
-# Relationship: Sends exact completed human Card turns to authenticated, chunk-first ThinkGraph intake.
+# Relationship: Sends the exact completed User/Main exchange to authenticated ThinkGraph intake.
 # Entity: AgentGraph
-# Relationship: Sends confirmed Hermes delivery and task completions to AgentGraph outside agent execution.
+# Relationship: Sends native worker turn boundaries and confirmed delivery and task completions to AgentGraph.
 # Entity: Project Knowledge Graph
 # Relationship: Registers request-only selection of the displayed graph without altering prompt submission or conversation history.
 """Official Hermes binding for Card Python, taskgraphs, and ThinkGraph."""
@@ -212,11 +212,13 @@ def _register_agentgraph(ctx: Any) -> None:
                 **({"workerSessionId": worker_session} if isinstance(worker_session, str) and worker_session else {})}
 
     def publish(payload: dict[str, Any]) -> None:
-        identity = payload.get("deliveryId") or payload.get("taskId")
+        identity = payload.get("deliveryId") or payload.get("taskId") or payload.get("turnId")
         try:
             origin = _loopback_origin(ctx.get_config("python_rails_url", _DEFAULT_PYTHON_RAILS_URL))
             headers = _observer_headers()
-            if payload.get("kind") == "kanban":
+            if payload.get("kind") == "worker_turn":
+                observation = payload
+            elif payload.get("kind") == "kanban":
                 observation = task_lineage(payload["taskId"], payload.get("board"), payload["runId"])
                 if observation is None:
                     return
@@ -228,13 +230,18 @@ def _register_agentgraph(ctx: Any) -> None:
                     if task_id := admitted_root(get_hermes_home(), payload["admissionId"]):
                         observation["rootTaskId"] = task_id
             result = _post_json(origin, "/agentgraph/hermes-observation", observation, timeout=3, headers=headers)
-            _LOGGER.info("AgentGraph observed Hermes execution %s as %s", identity, result["runId"])
+            _LOGGER.info("AgentGraph observed Hermes execution %s as %s", identity, result.get("runId") or result.get("turnId"))
         except Exception:
             _LOGGER.exception("AgentGraph could not observe Hermes execution %s", identity)
 
+    turn_observations = asyncio.Lock()
+
     def schedule(payload: dict[str, Any]) -> None:
-        identity = payload.get("deliveryId") or payload.get("taskId")
-        work = asyncio.to_thread(publish, payload)
+        identity = payload.get("deliveryId") or payload.get("taskId") or payload.get("turnId")
+        async def publish_turn():
+            async with turn_observations:
+                await asyncio.to_thread(publish, payload)
+        work = publish_turn() if payload.get("kind") == "worker_turn" else asyncio.to_thread(publish, payload)
         try:
             ctx.spawn_task(work, name=f"agentgraph:{identity}")
         except RuntimeError:
@@ -250,6 +257,22 @@ def _register_agentgraph(ctx: Any) -> None:
             schedule({**payload, "kind": "kanban"})
 
     ctx.register_hook("gateway_platform_event", settled)
+    if ctx.profile_name not in {"main", "builder", "thinkgraph", "knowgraph", "card_magentic"}:
+        started = set()
+        def observe_turn(session_id, turn_id, outcome):
+            schedule({"kind": "worker_turn", "projectId": _project_id(ctx), "profile": ctx.profile_name,
+                      "sessionId": session_id, "turnId": turn_id, "outcome": outcome,
+                      "observedAt": datetime.now(timezone.utc).isoformat(timespec="microseconds")})
+        def start_turn(*, session_id="", turn_id="", **_):
+            if session_id and turn_id and (session_id, turn_id) not in started:
+                started.add((session_id, turn_id))
+                observe_turn(session_id, turn_id, "running")
+        def finished_turn(*, session_id="", turn_id="", completed=False, failed=False, interrupted=False, **_):
+            if session_id and turn_id and (completed or failed or interrupted):
+                started.discard((session_id, turn_id))
+                observe_turn(session_id, turn_id, "interrupted" if interrupted else "failed" if failed else "completed")
+        ctx.register_hook("pre_llm_call", start_turn)
+        ctx.register_hook("on_session_end", finished_turn)
 
 
 def register(ctx: Any) -> None:
@@ -279,7 +302,7 @@ def register(ctx: Any) -> None:
         ),
         emoji="🕸️",
     )
-    if ctx.profile_name == "thinkgraph":
+    if ctx.profile_name != "main":
         return
 
     pending: dict[tuple[str, str], dict[str, Any] | None] = {}

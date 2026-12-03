@@ -107,6 +107,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const scope=new URLSearchParams({projectId,deckId,cardId}).toString();
   const key='trading.forecast.setups.'+new URLSearchParams({projectId,deckId,cardId:setupCardId});
   const [models,setModels]=useState<Model[]>([]);
+  const [ensemble,setEnsemble]=useState<string[]>([]);
   const [catalogStatus,setCatalogStatus]=useState('loading');
   const [catalogRefresh,setCatalogRefresh]=useState(0);
   const [selected,setSelected]=useState<string[]>(initial),[visible,setVisible]=useState<string[]>(initial);
@@ -222,7 +223,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     setCatalogStatus('loading');
     request('/api/trading/forecast/models?'+scope,{signal:ac.signal}).then(body=>{
       if(!ac.signal.aborted){
-        setModels(body.models||[]);setBots(body.bots||[]);
+        setEnsemble(body.studyEnsemble||[]);setModels(body.models||[]);setBots(body.bots||[]);
         setIndicators(body.indicators||[]);setExamples(body.shippedBotExamples||[]);
         setCatalogStatus('ready');
       }
@@ -271,24 +272,27 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   },[end,scope,symbol,timeframe,view,priceLevels,showTape,reviewing]);
   const captureSetup=():Setup=>({symbol,timeframe,horizon:Number(horizon),models:selected,visible,colors,chartShare,display,
     bot,second,botSettings,botDisplay,modelReplays,botStrategy,priceLevels,showTape,jevInputs});
-  const run=async()=>{
-    if(pending.current || (!runForecast&&!runBacktest))return;
+  const run=async(quick?:string[])=>{
+    const current=!!quick||runForecast, historical=!quick&&runModelBacktest, simulateBot=!quick&&runBot;
+    const ids=quick??list.map(m=>m.id), leads=quick?1:Number(horizon);
+    if(quick){setSelected(quick);setVisible(quick);setHorizon("1");setIncludeForecast(true);setIncludeBacktest(false);setSimulations({});}
+    if(pending.current || (!current&&!runBacktest))return;
     const revision=++epoch.current, ac=new AbortController();
     const isCurrent=()=>epoch.current===revision&&!ac.signal.aborted;
     pending.current=ac;setBusy(true);setError('');
     setRunReceipt(null);setRunRetention('');
-    setFocused(null);setInspectionTime(null);setView(runForecast?0:backtestOffsets[0]);
-    const jobs=list.flatMap(model=>[...(runForecast?[0]:[]),...(runModelBacktest?backtestOffsets:[])]
-      .map(offset=>({id:model.id,offset})));
+    setFocused(null);setInspectionTime(null);setView(current?0:backtestOffsets[0]);
+    const jobs=ids.flatMap(id=>[...(current?[0]:[]),...(historical?backtestOffsets:[])]
+      .map(offset=>({id,offset})));
     const modelKeys=jobs.map(job=>slot(job.id,job.offset));
-    const simulationOffsets=runBot?backtestOffsets:[];
-    const botInputs=runBot?{...botRunParameters(activeBot,botSettings,botStrategy),
+    const simulationOffsets=simulateBot?backtestOffsets:[];
+    const botInputs=simulateBot?{...botRunParameters(activeBot,botSettings,botStrategy),
       secondSymbol:second||null,forecastComponents:list.map(model=>model.id)}:null;
     setResults(previous=>({
-      ...Object.fromEntries(Object.entries(previous).filter(([key])=>key.endsWith('@0')?!runForecast:!runBacktest)),
+      ...(quick?{}:Object.fromEntries(Object.entries(previous).filter(([key])=>key.endsWith('@0')?!current:!runBacktest))),
       ...Object.fromEntries(modelKeys.map(key=>[key,{status:'queued'} as State])),
     }));
-    if(runBot){setSimulations(Object.fromEntries(simulationOffsets.map(offset=>[offset,{status:'queued'}])));setCompareBot(false);}
+    if(simulateBot){setSimulations(Object.fromEntries(simulationOffsets.map(offset=>[offset,{status:'queued'}])));setCompareBot(false);}
     try {
       const market=await request('/api/trading/forecast/history?'+scope+'&'+new URLSearchParams({symbol,timeframe}),{signal:ac.signal});
       if(!isCurrent())return;
@@ -299,8 +303,8 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       try{
         const receipt:SavedRun=await request('/api/trading/forecast/workbench-runs',{method:'POST',signal:ac.signal,
           headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,deckId,cardId,symbol,timeframe,
-            horizon:Number(horizon),end:cutoff,current:jobs.filter(job=>job.offset===0).map(job=>job.id),
-            historical:runModelBacktest?list.map(model=>model.id):[],bot:runBot?bot:null,botInputs,setup:captureSetup()})});
+            horizon:leads,end:cutoff,current:jobs.filter(job=>job.offset===0).map(job=>job.id),
+            historical:historical?ids:[],bot:simulateBot?bot:null,botInputs,setup:quick?{...captureSetup(),models:ids,visible:ids,horizon:leads,bot:undefined}:captureSetup()})});
         if(!isCurrent())return;
         runId=receipt.workbenchRunId;
       }catch{if(isCurrent())setRunRetention('Run history unavailable. Results can still be inspected here.');}
@@ -310,7 +314,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         update({status:'running'});
         try {
           const data=await request('/api/trading/forecast/bot-backtest',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({projectId,deckId,cardId,symbol,timeframe,end:cutoff,horizon:Number(horizon),offset,bot,
+            body:JSON.stringify({projectId,deckId,cardId,symbol,timeframe,end:cutoff,horizon:leads,offset,bot,
               ...botInputs,workbenchRunId:runId})});
           if(isCurrent()&&data.runRetention==='unconfirmed')setRunRetention('Some run results could not be retained.');
           update({status:'complete',data});
@@ -322,8 +326,9 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
           setResults(old=>isCurrent()?{...old,[k]:{status:'running'}}:old);
           try {
             const r:ComponentResult=await request('/api/trading/forecast',{method:'POST',signal:ac.signal,headers:{'Content-Type':'application/json'},
-              body:JSON.stringify({projectId,deckId,cardId,symbol,timeframe,component:job.id,horizon:Number(horizon),end:cutoff,
+              body:JSON.stringify({projectId,deckId,cardId,symbol,timeframe,component:job.id,horizon:leads,end:cutoff,
                 operation:job.offset?'backtest':'current',offset:job.offset||1,workbenchRunId:runId,
+                ...(quick&&job.id==='kronos-mini.ohlc'?{countPathHorizon:7}:{}),
                 ...(job.id==='jev.relative'?{benchmark:jevInputs.benchmark}:{}),
                 ...(job.id==='jev.barrier'&&(jevInputs.lower||jevInputs.upper)
                   ?{levels:{lower:Number(jevInputs.lower),upper:Number(jevInputs.upper)}}:{})})});
@@ -415,6 +420,11 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   return <div className={'kronos-panel'+(chartExpanded?' wb-chart-expanded':'')}>
     <div className="forecast-topbar" role="group" aria-label="Forecast workbench controls">
       {marketControls||<span>{symbol} · {timeframe}</span>}
+      {!reviewing&&<details><summary>Forecast next candle</summary>
+        {(['kronos-mini.ohlc','bolt.sequence','chronos2.sequence'] as const).map(id=><button key={id} disabled={busy||marketPending||!symbol||!defaults[timeframe]||!models.some(m=>m.id===id&&!m.unavailableReason)}
+          onClick={()=>void run([id])}>{models.find(m=>m.id===id)?.family??id}</button>)}
+        {ensemble.length>0&&<button disabled={busy||marketPending||!symbol||!defaults[timeframe]} onClick={()=>void run(ensemble)}>Full study ensemble ({ensemble.length})</button>}
+      </details>}
       <label className="wb-horizon">{reviewing?'Next run horizon':'Horizon'} <input aria-label="Forecast horizon" disabled={reviewing} type="number" min="1" max="64" value={horizon}
         onChange={e=>{clearRun();setHorizon(e.target.value);}} /></label>
       <div className="wb-run-controls" role="group" aria-label="Run operations">

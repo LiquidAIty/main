@@ -8,7 +8,7 @@
 # Entity: ThinkGraph
 # Relationship: Exposes Engraphis reads, authenticated completed-pair intake, preparation, and settlement routes.
 # Entity: AgentGraph
-# Relationship: Accepts authenticated Hermes handoff observations for the existing AgentGraph projection and schedules independent ThinkGraph intake after the response.
+# Relationship: Records authenticated Hermes turn and handoff observations and exposes exact Work and latest-turn contributions to the Project Inspector.
 # Entity: KnowGraph
 # Relationship: This file exposes Graphiti reads and bounded Jev fact classification while Graphiti remains writer.
 # Entity: CodeGraph
@@ -57,19 +57,26 @@ async def hermes_observation(payload: dict[str, Any], background_tasks: Backgrou
                              secret: str = Header(default="", alias="X-LiquidAIty-Internal-MCP-Secret"),
                              authorization: str = Header(default="")):
     import asyncio
-    from app.python_models.agentgraph_observations import observe_bot_delivery, observe_kanban_completion
+    from app.python_models.agentgraph_observations import observe_bot_delivery, observe_kanban_completion, observe_worker_turn
     from app.python_models.saved_card_contract import CardDomainError
 
     project = _observed_project(payload, secret, authorization)
     try:
+        if payload.get("kind") == "worker_turn":
+            result = await asyncio.to_thread(observe_worker_turn, {**payload, "projectId": project})
+            if result["changed"]:
+                from app.backend_operation_transport import notify_graph_changed
+                from app.python_models.engraphis import project_principal
+                background_tasks.add_task(notify_graph_changed, project, project_principal(project)["id"], "work")
+            return result
         observe = observe_kanban_completion if payload.get("kind") == "kanban" else observe_bot_delivery
         observation = {**payload, "projectId": project}
         result = await asyncio.to_thread(observe, observation)
-        if result.get("state") == "completed":
-            from app.python_models.thinkgraph_automatic import capture_worker_completion
-            background_tasks.add_task(capture_worker_completion, observation, result["runId"])
+        if payload.get("kind") == "kanban" and result.get("state") == "completed":
+            from app.python_models.thinkgraph_automatic import retain_completed_task_report
+            background_tasks.add_task(retain_completed_task_report, observation, result["runId"])
         return result
-    except CardDomainError as error:
+    except (CardDomainError, ValueError) as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
 
 
@@ -265,6 +272,8 @@ async def project_visual_attention(payload: dict[str, Any]):
 @graph_read_router.post("/project/entity-map/read")
 async def project_entity_map_read(payload: dict[str, Any]):
     from app.python_models.project_entity_map import build_project_entity_map
+    if payload.get("profile") not in {"main", "builder", "thinkgraph", "knowgraph"}:
+        raise HTTPException(status_code=403, detail="project_entity_map_profile_ineligible")
     entity_map = build_project_entity_map(str(payload["projectId"]), include_open_node=payload.get("profile") == "main")
     open_node = entity_map.pop("openNode", None)
     return {"ok": True, "projectId": entity_map["projectId"],
@@ -331,16 +340,22 @@ def agentgraph_card_missions(projectId: str, cardId: str):
 
 
 @graph_read_router.get("/agentgraph/card-work")
-def agentgraph_card_work(projectId: str, cardId: str | None = None, runId: str | None = None, view: str | None = None):
+def agentgraph_card_work(projectId: str, cardId: str | None = None, runId: str | None = None,
+                         workId: str | None = None, view: str | None = None):
     from app.application_tool_error import ApplicationToolError
-    from app.python_models.agentgraph_records import read_card_work, read_card_work_counts, read_original_run_work
+    from app.python_models.agentgraph_records import read_card_work, read_card_work_counts, read_latest_subject_works, read_original_run_work, read_owner_subject_work
 
     try:
-        if view == 'counts' and cardId is None and runId is None:
-            return {"projectId": projectId, "workCounts": read_card_work_counts(projectId, "deck_builder")}
+        if view == 'counts' and cardId is None and runId is None and workId is None:
+            return {"projectId": projectId, "workCounts": read_card_work_counts(projectId, "deck_builder"),
+                    "latestSubjectWorks": read_latest_subject_works(projectId, "deck_builder")}
         if view is not None:
             raise HTTPException(status_code=400, detail="Invalid Card Work view.")
-        if runId and not cardId:
+        if sum(bool(value) for value in (runId, cardId, workId)) != 1:
+            raise HTTPException(status_code=400, detail="An exact Card, Run or published Work is required.")
+        if workId:
+            return {"projectId": projectId, **read_owner_subject_work(projectId, "deck_builder", workId)}
+        if runId:
             return {"projectId": projectId, **read_original_run_work(projectId, "deck_builder", runId)}
         if not cardId or runId:
             raise HTTPException(status_code=400, detail="An exact Card or Work run is required.")
@@ -348,6 +363,17 @@ def agentgraph_card_work(projectId: str, cardId: str | None = None, runId: str |
     except ApplicationToolError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
     return {"projectId": projectId, "cardId": cardId, **records}
+
+
+@graph_settlement_router.post("/knowgraph/remove-entity")
+async def knowgraph_remove_entity(payload: dict[str, Any]):
+    from app.mcp_graphiti_provider import remove_empty_knowgraph_entity
+    if set(payload) != {"projectId", "entityId", "confirmed"}:
+        raise HTTPException(status_code=400, detail="exact_entity_and_confirmation_required")
+    try:
+        return await remove_empty_knowgraph_entity(projectId=payload["projectId"], entity_uuid=payload["entityId"], confirmed=payload["confirmed"])
+    except (ValueError, TypeError) as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
 
 
 @graph_read_router.get("/knowgraph/projection")

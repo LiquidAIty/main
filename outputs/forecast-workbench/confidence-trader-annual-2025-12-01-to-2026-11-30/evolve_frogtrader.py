@@ -26,7 +26,7 @@ CLASSES=('original','original_count','composed','composed_count')
 
 
 def genome(config, policy, lineage, *, composed=False):
-    category=('composed' if composed else 'original')+('_count' if policy.active()!=Policy().active() else '')
+    category=('composed' if composed else 'original')+('_count' if policy.effective()!=Policy().effective() else '')
     return dict(id=stable_id([runs.configuration_id(config),policy.effective()]),strategy=config,policy=asdict(policy),
                 category=category,parents=lineage)
 
@@ -50,11 +50,11 @@ def fronts(items):
         remaining=[r for r in remaining if r['genome']['id'] not in ids]
 
 
-def select_parents(records):
-    active=[r for r in records if r['result']['fills']>0]
+def select_parents(records, size=PARENTS, *, include_zero_fills=False):
+    active=[r for r in records if include_zero_fills or r['result']['fills']>0]
     pool=[]
     for front in fronts(active):
-        if len(pool)+len(front)<=PARENTS:
+        if len(pool)+len(front)<=size:
             pool.extend(front)
         else:
             distance={r['genome']['id']:0. for r in front}
@@ -65,9 +65,100 @@ def select_parents(records):
                 distance[order[0]['genome']['id']]=distance[order[-1]['genome']['id']]=math.inf
                 for i in range(1,len(order)-1):
                     distance[order[i]['genome']['id']]+=(order[i+1]['objectives'][k]-order[i-1]['objectives'][k])/spread
-            pool.extend(sorted(front,key=lambda r:(-distance[r['genome']['id']],r['genome']['id']))[:PARENTS-len(pool)])
-        if len(pool)==PARENTS: break
+            pool.extend(sorted(front,key=lambda r:(-distance[r['genome']['id']],r['genome']['id']))[:size-len(pool)])
+        if len(pool)==size: break
     return pool
+
+
+def design_space(definition):
+    e=definition['evolution']; bot=definition['bot']
+    return {**definition['alternatives'],'baseBot':list(dict.fromkeys([bot,*e.get('baseBots',[])])),
+            'entrySource':list(dict.fromkeys([None,*e['entrySources']])),
+            'exitSource':list(dict.fromkeys([None,*e['exitSources']])),
+            'entryLength':[None,*e['entryLengths']], 'exitLength':[None,*e['exitLengths']],
+            'allocation':[None,*e.get('allocations',[])],'stopMultiple':[None,*e.get('stopMultiples',[])]}
+
+
+def assemble(definition,genes,parents):
+    bot=genes['baseBot']; config=copy.deepcopy(runs.baseline_config(bot))
+    policy=Policy(**{k:genes[k] for k in definition['alternatives']})
+    rules=as_rules(config); changed=False
+    for role in ('entry','exit'):
+        source=genes[role+'Source'] or bot; length=genes[role+'Length']
+        if source==bot and length is None: continue
+        donor=as_rules(runs.baseline_config(source))
+        if not rules or not donor or not donor.get(role,{}).get('rules'): return None
+        group=copy.deepcopy(donor[role])
+        if length is not None:
+            rule=group['rules'][0]
+            if rule['indicator'] not in ('ema','sma','donchian','rsi','bands','obv') or length<=rule.get('fastLength',0):
+                return None
+            rule['length']=length
+        if group!=rules[role]:
+            rules[role]=group; changed=True
+    if genes['stopMultiple'] is not None:
+        if not rules and bot!='channel_20_10': return None
+        config['settings']['stopN']=genes['stopMultiple']
+        if rules and rules.get('atrStop') is not True:
+            rules['atrStop']=True
+            changed=True
+    if changed:
+        if bot in SCOPE['cashSizingStudyBots']: config['allocation']=SCOPE['cashSizingStudyAllocation']*100
+        config.update(bot='evolved',engine='custom_indicator')
+        config['settings']['strategy']=StrategyRules.model_validate(rules).model_dump(mode='json')
+    if genes['allocation'] is not None: config['allocation']=genes['allocation']
+    g=genome(config,policy,parents,composed=changed or genes['allocation'] is not None or genes['stopMultiple'] is not None)
+    return dict(g,genes=genes)
+
+
+def selectable(records,objectives,limits):
+    ranked=[]
+    for row in records:
+        if row.get('status')!='completed': continue
+        m=row['metrics']
+        if any(m.get(k) is None or not math.isfinite(m[k]) for k in {*objectives,*limits}): continue
+        if any((lo is not None and m[k]<lo) or (hi is not None and m[k]>hi) for k,(lo,hi) in limits.items()): continue
+        ranked.append(dict(row,objectives=[m[k] if sense=='max' else -m[k] for k,sense in objectives.items()]))
+    return ranked
+
+
+def next_population(definition,generation,records,count):
+    """Sample the declared space without constructing its Cartesian product."""
+    e=definition['evolution']; space=design_space(definition)
+    rng=random.Random(f"{e['seed']}/{definition['ticker']}/{generation}")
+    prior=selectable(records,definition['objectives'],definition['limits'])
+    pool=select_parents(prior,e['population'],include_zero_fills=True)
+    seen={r['genome']['id'] for r in records}; children=[]
+    base={k:v[0] for k,v in space.items()}
+    seeds=[]
+    # Seed all permitted reference families before random exploration; no performance ranking across future bars.
+    for source in space['exitSource']:
+        for auth in space.get('authorization',[None]):
+            for bot in definition.get('trainingSeedOrder',space['baseBot']):
+                genes=dict(base,exitSource=source,baseBot=bot)
+                if auth is not None: genes['authorization']=auth
+                seeds.append(genes)
+    def tournament():
+        sample=rng.sample(pool,min(len(pool),e['tournament']))
+        return select_parents(sample,1,include_zero_fills=True)[0]['genome']
+    for attempt in range(max(40,count*40)):
+        lineage=[]
+        if not generation and attempt<len(seeds):
+            genes=seeds[attempt]
+        elif pool:
+            a=tournament(); genes=dict(a['genes']);lineage=[a['id']]
+            if rng.random()<e['crossover']:
+                b=tournament();lineage.append(b['id'])
+                for k in space:
+                    if rng.random()<.5: genes[k]=b['genes'][k]
+            for k,options in space.items():
+                if len(options)>1 and rng.random()<e['mutation']: genes[k]=rng.choice(options)
+        else: genes={k:rng.choice(options) for k,options in space.items()}
+        g=assemble(definition,genes,lineage)
+        if g and g['id'] not in seen:
+            children.append(g);seen.add(g['id'])
+            if len(children)==count: break
+    return children
 
 
 def recipe(row):

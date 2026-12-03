@@ -102,7 +102,7 @@ describe('Trading agent UI', () => {
     vi.stubGlobal('fetch',fetch);
     render(<TradingUI workspace="quant" symbol="SPY" projectId="project-one" card={quant} forecastCard={quant}/>);
     fireEvent.click(screen.getByRole('tab',{name:'Backtests'}));
-    await screen.findByText(/0 of 1 Count comparisons saved Â· 1 baseline saved/);
+    await screen.findByText(/0 of 1 Count comparisons saved · 1 baseline saved/);
     expect(screen.getByText('Pending')).toBeTruthy();
     expect(screen.queryByText('Confidence Count settings')).toBeNull();
     expect(fetch.mock.calls.some(([url])=>String(url).includes('/forecast/backtests?projectId=project-one'))).toBe(true);

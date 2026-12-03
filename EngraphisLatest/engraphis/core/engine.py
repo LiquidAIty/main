@@ -1397,17 +1397,6 @@ class MemoryEngine:
                 raise ValueError("entity belongs to a different workspace")
             if entity.repo_id not in (None, repo_id):
                 raise ValueError("entity belongs to a different repo")
-            if entity.id:
-                existing = self.store.conn.execute(
-                    "SELECT name, workspace_id, repo_id FROM entities WHERE id=?",
-                    (entity.id,),
-                ).fetchone()
-                if existing is not None and (
-                    existing["name"] != name
-                    or existing["workspace_id"] != workspace_id
-                    or existing["repo_id"] != repo_id
-                ):
-                    raise ValueError("entity id does not match the exact Entity")
             exact_entities.append(Node(
                 id=str(entity.id or ""),
                 name=name,
@@ -1427,11 +1416,18 @@ class MemoryEngine:
                 memory = self.store.get_memory(memory_id)
                 if memory is None:
                     raise RuntimeError("entity memory was not stored")
-                entity_id = self.store.upsert_entity(
-                    entity,
-                    commit=False,
-                    _derive_text_incidence=False,
-                )
+                existing = self.store.conn.execute(
+                    "SELECT name, workspace_id, repo_id FROM entities WHERE id=?", (entity.id,),
+                ).fetchone() if entity.id else None
+                if existing is not None:
+                    if (existing["name"] != entity.name or existing["workspace_id"] != workspace_id
+                            or existing["repo_id"] != repo_id):
+                        raise ValueError("entity id does not match the exact Entity")
+                    entity_id = entity.id
+                else:
+                    entity_id = self.store.upsert_entity(
+                        entity, commit=False, _derive_text_incidence=False,
+                    )
                 self.store.link_memory_entity(
                     memory_id=memory_id,
                     entity_id=entity_id,

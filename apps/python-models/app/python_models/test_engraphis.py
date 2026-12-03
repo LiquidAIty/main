@@ -127,7 +127,7 @@ def test_operation_definitions_can_initialize_inside_an_active_event_loop():
 
     assert {definition.canonical_id for definition in definitions} == (
         operations.READ_TOOLS | operations.WRITE_TOOLS
-        | {"engraphis_research", "engraphis_retire_relationship", "engraphis_read_entity"}
+        | {"engraphis_research", "engraphis_retire_relationship", "engraphis_read_entity", "engraphis_remove_entity"}
     )
 
 
@@ -222,6 +222,81 @@ def test_inspector_removal_retires_only_selected_memory(engraphis_adapter):
     projected = projection_adapter.projection("project-one")
     assert all(saved["id"] != evidence["id"] for node in projected["nodes"]
                for evidence in node["properties"]["evidence"])
+
+
+def test_empty_entity_removal_is_scoped_and_preserves_existing_edges(engraphis_adapter, monkeypatch):
+    from contextlib import nullcontext
+    from engraphis.core.interfaces import Node, Edge
+    from . import project_subjects
+    project = "isolated-removal-test"
+    service = engraphis_adapter.get_service(project)
+    workspace = service.store.get_or_create_workspace(project)
+    def entity(name):
+        return service.store.upsert_entity(Node(id="", name=name, ntype="concept", workspace_id=workspace))
+    empty, source, target = (entity(name) for name in ("Empty", "Origin", "Destination"))
+    service.store.upsert_edge(Edge(id="", src=source, dst=target, relation="SUPPORTS", workspace_id=workspace))
+    monkeypatch.setattr(project_subjects, "removing_subject", lambda *_: nullcontext())
+    def remove(owner, identifier, confirmed=True):
+        return operations.private_operation(owner, "remove_entity", {"entityId": identifier, "confirmed": confirmed})
+    with pytest.raises(ValueError, match="confirmation"):
+        remove(project, empty, False)
+    assert remove("another-removal-test", empty)["removed"] is False
+    with pytest.raises(ValueError, match="entity_has_relationships"):
+        remove(project, source)
+    assert remove(project, empty)["removed"] is True
+    assert remove(project, empty)["removed"] is False
+    assert service.store.conn.execute("SELECT id FROM entities WHERE id IN (?,?)", (source, target)).fetchall()
+
+
+def test_reviewed_work_cannot_be_written_as_an_unconnected_or_different_subject(monkeypatch):
+    from unittest.mock import AsyncMock
+    from types import SimpleNamespace
+    from . import project_subjects, agentgraph_records
+    server = SimpleNamespace(call_tool=AsyncMock())
+    async def catalog():
+        return {"engraphis_add_thinks": (server, SimpleNamespace(input_schema={"properties": {}}))}
+    monkeypatch.setattr(operations, "_tool_catalog", catalog)
+    monkeypatch.setattr(operations, "_reject_card_entities", lambda *_: None)
+    monkeypatch.setattr(agentgraph_records, "read_think_review_work",
+                        lambda *_: {"details": {"subjectRef": {"authority": "thinkgraph", "entityId": "exact"}}})
+    monkeypatch.setattr(project_subjects, "read_project_subject",
+                        lambda *_: {"id": "exact", "name": "Wind contracts", "relationships": []})
+    def review(think):
+        return asyncio.run(operations._invoke_tool("project-one", "engraphis_add_thinks",
+            {"source_reference": "work:fixture", "thinks": [think]}))
+    with pytest.raises(ValueError, match="subject_mismatch"):
+        review({"entity_name": "Other", "content": "Evidence for the other subject."})
+    with pytest.raises(ValueError, match="needs_supported_subject_relationship"):
+        review({"entity_id": "exact", "entity_name": "Wind contracts", "content": "Evidence without a connection."})
+    server.call_tool.assert_not_awaited()
+
+
+def test_reviewed_work_adds_evidence_to_a_connected_subject_and_reuses_receipt(engraphis_adapter, monkeypatch):
+    from engraphis.core.interfaces import Node, Edge
+    from . import agentgraph_records
+    project = "review-work-test"
+    store = engraphis_adapter.get_service(project).store
+    workspace = store.get_or_create_workspace(project)
+    def entity(name):
+        return store.upsert_entity(Node(id="", name=name, ntype="concept", workspace_id=workspace))
+    subject, neighbor = entity("Warranty exposure"), entity("Wind contracts")
+    store.upsert_edge(Edge(id="", src=subject, dst=neighbor, relation="AFFECTS", workspace_id=workspace,
+            provenance={"jev": {"winner": "AFFECTS", "distribution": {"AFFECTS": 1.0}, "label_confidence": 1.0}}))
+    ref = {"authority": "thinkgraph", "entityId": subject}
+    original = "The warranty assumption changes the wind contract estimate."
+    source = {"record_id": "test-work", "card_id": "worker", "details": {"subjectRef": ref},
+              "content": original, "source_references": []}
+    monkeypatch.setattr(agentgraph_records, "read_think_review_work", lambda *_: source)
+    monkeypatch.setattr(operations, "_reject_card_entities", lambda *_: None)
+    args = {"source_reference": "work:test-work",
+            "thinks": [{"entity_name": "Warranty exposure", "entity_id": subject, "content": original}]}
+    result = asyncio.run(operations.invoke_tool(project, "engraphis_add_thinks", args))
+    assert result["count"] == 1 and result["thinks"][0]["entity_id"] == subject
+    assert store.conn.execute("SELECT etype FROM entities WHERE id=?", (subject,)).fetchone()["etype"] == "concept"
+    memory_id = result["thinks"][0]["id"]
+    assert store.get_memory(memory_id).metadata["thinkgraph_origin"]["work_reference"] == "work:test-work"
+    repeat = asyncio.run(operations.invoke_tool(project, "engraphis_add_thinks", args))
+    assert repeat["duplicate"] is True and repeat["thinks"] == [{"id": memory_id}]
 
 
 def test_inspector_removal_retires_only_selected_relationship(engraphis_adapter):

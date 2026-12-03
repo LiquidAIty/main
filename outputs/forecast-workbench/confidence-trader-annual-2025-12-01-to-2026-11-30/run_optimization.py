@@ -172,6 +172,8 @@ def await_focus():
 
 
 def main(parent_pid, workers):
+    if (ROOT/'optimization'/'exhaustive-stop.json').exists():
+        raise SystemExit('Exhaustive sweeps are stopped. Use a bounded Quant study or --publish-only.')
     process=psutil.Process()
     available=process.cpu_affinity()
     process.cpu_affinity(available[:max(1,min(len(available)//2,6))])

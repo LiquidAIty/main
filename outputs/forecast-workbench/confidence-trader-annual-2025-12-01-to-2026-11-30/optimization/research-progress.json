@@ -1,1 +1,10 @@
-{"pid":1876,"phase":"dimensions","updatedAt":"2026-12-01T21:33:40+00:00","workers":4}
+{
+ "pid": 1876,
+ "phase": "dimensions",
+ "updatedAt": "2026-12-01T21:33:40+00:00",
+ "workers": 4,
+ "status": "stopped",
+ "checkpoint": "optimization/exhaustive-stop.json",
+ "stoppedAt": "2026-12-02T14:13:05.093554+00:00",
+ "reason": "Owner stopped exhaustive sweeps; completed evidence retained."
+}

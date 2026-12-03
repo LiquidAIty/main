@@ -12,14 +12,16 @@ type Point = { id:string; bot:string; mode:string } & Record<string,string|numbe
 type Design = {ticker:string; bot:string; parameters:Record<string,string[]>; objectives:Record<string,string>;
   limits:Record<string,[number|null,number|null]>};
 type Detail = {simulation:Point; configuration:Record<string,string>; strategy:{engine:string;settings:unknown};
+  statistics?:{sr_annual:number|null;dsr_all:number|null;trials:number;valid_trials:number;reason?:string}|null;
+  neighborhood?:{trainingNeighbors:number;medianTrainingPnl:number|null;worstTrainingDrawdown:number|null};
   baseline:{id:string;pnl:number;drawdown:number;exposure:number}|null;validation:string;referenceModels:Record<string,string[]>;
   months:{month:string;pnl:number;equity:number}[];
   fills:{order_id:string;session:string;side:string;quantity:number;price:number;fee:number}[]};
 type Results = {period:string[]; markets:string[]; bots:string[]; parameters:string[]; metrics:Record<string,string>;
-  studyStatus?:string;expected?:number;settled?:number;reused?:number;failures?:string[];failure?:string;
+  search?:{phase?:string;currentGeneration?:number;seconds?:number};studyStatus?:string;expected?:number;settled?:number;reused?:number;failures?:string[];failure?:string;
   configurations:Record<string,Record<string,string>>;rows:Point[];frontier:string[];detail:Detail|null;
-  generations:{train_end:string;generation:number;evaluated:number;pareto:number;bestPnl:number}[]};
-const initial:Design = {ticker:'',bot:'',parameters:{},objectives:{pnl:'max',drawdown:'min',exposure:'min'},limits:{}};
+  generations:{train_end:string;generation:number;evaluated:number;pareto:number;bestPnl:number;frontierChanged?:boolean;population?:string[]}[]};
+const initial:Design = {ticker:'',bot:'',parameters:{},objectives:{pnl:'max',drawdown:'min',peak_commitment:'min'},limits:{}};
 const names:Record<string,string>={entry:'Entry',pyramid:'Pyramiding',exit:'Exit',volatilityPyramid:'Volatility sizing',kronos:'Kronos'};
 const pct = new Intl.NumberFormat(undefined,{style:'percent',maximumFractionDigits:2});
 const num = new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
@@ -44,6 +46,8 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy}:{projec
     parameters:{},objectives:initialStudy.definition.objectives,limits:initialStudy.definition.limits}:initial);
   const [solution,select]=useState('');
   const [studyId,setStudyId]=useState(initialStudy?.id??'');
+  const [cohort,setCohort]=useState<"training"|"validation"|null>(null);
+  const [savedSolution,setSavedSolution]=useState('');
   const [result,setResult]=useState<Results>();
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(true);
@@ -60,7 +64,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy}:{projec
     (async()=>{
       try {
         const response=await applicationFetch('/api/trading/forecast/optimization',{method:'POST',credentials:'include',
-          headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,deckId,cardId,...design,solution,studyId:studyId||null}),signal:controller.signal});
+          headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,deckId,cardId,...design,cohort,solution,studyId:studyId||null}),signal:controller.signal});
         const payload=await response.json();
         if(!response.ok)throw new Error(payload.error||'Could not read the optimization study.');
         if(!controller.signal.aborted)setResult(payload);
@@ -68,9 +72,9 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy}:{projec
       finally{if(!controller.signal.aborted)setBusy(false);}
     })();
     return ()=>controller.abort();
-  },[projectId,deckId,cardId,design,solution,refresh,studyId]);
+  },[projectId,deckId,cardId,design,solution,refresh,studyId,cohort]);
   useEffect(()=>{
-    if(!studyId||result?.studyStatus!=='running'||busy||error)return;
+    if(!studyId||!['running','stopping'].includes(result?.studyStatus??'')||busy||error)return;
     const timer=window.setTimeout(()=>setRefresh(v=>v+1),4000);
     return ()=>window.clearTimeout(timer);
   },[studyId,result,busy,error]);
@@ -87,7 +91,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy}:{projec
   }
   const histogramCounts=new Map<string,number>();
   for(const row of rows){
-    const value=result?.configurations[row.mode]?.[histogram]??'unspecified';
+    const value=String(result?.configurations[row.mode]?.[histogram]??'unspecified');
     histogramCounts.set(value,(histogramCounts.get(value)??0)+1);
   }
   const largestBin=Math.max(1,...histogramCounts.values());
@@ -111,11 +115,11 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy}:{projec
         <span>{studyId?'Project study':'Saved annual simulations'} · {result.period.join(' – ')} · Daily</span>
       </div>
       {result.studyStatus&&<p role="status">{result.studyStatus} · {result.settled}/{result.expected} settled · {result.reused} reused
-        {result.failure&&' · '+result.failure}{result.failures?.map((msg,i)=><span key={i}> · {msg}</span>)}</p>}
+        {result.search?.phase&&' · '+result.search.phase}{result.search?.currentGeneration&&' · generation '+result.search.currentGeneration}{result.search?.seconds!=null&&' · '+Math.round(result.search.seconds)+' seconds'}{result.failure&&' · '+result.failure}{result.failures?.map((msg,i)=><span key={i}> · {msg}</span>)}</p>}
       <details><summary>Design space and constraints</summary>
         <p>Choose alternatives within each parameter. An empty selection includes all its evaluated alternatives.</p>
         <div className="lab-parameters">{result.parameters.map(key=><fieldset key={key}><legend>{names[key]||key}</legend>
-          {[...new Set(Object.values(result.configurations).map(c=>c[key]??'unspecified'))].map(v=><label key={v}>
+          {[...new Set(Object.values(result.configurations).map(c=>String(c[key]??'unspecified')))].map(v=><label key={v}>
             <input type="checkbox" checked={design.parameters[key]?.includes(v)??false} onChange={()=>toggleParameter(key,v)}/>{v.replaceAll('_',' ')}</label>)}</fieldset>)}</div>
         <div className="options-table-wrap"><table className="options-table"><thead><tr><th>Metric</th><th>Objective</th><th>Minimum</th><th>Maximum</th></tr></thead>
           <tbody>{Object.entries(result.metrics).map(([key,label])=><tr key={key}><th>{label}</th><td><select aria-label={label+' objective'}
@@ -132,10 +136,11 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy}:{projec
             <option value="">Choose saved design</option>{Object.keys(saved).map(k=><option key={k}>{k}</option>)}</select></label>}
         </div>
       </details>
+      {studyId&&result.generations.length>0&&<div className="forecast-topbar"><button onClick={()=>{setCohort('training');select('');}}>Training population</button><button onClick={()=>{setCohort('validation');select('');}}>Frozen validation</button></div>}
       <div className="lab-heading"><strong>{busy?'Updating selection…':error?'Results unavailable':result.rows.length.toLocaleString()+' feasible solutions · '+front.size+' Pareto optimal'}</strong>
         <label><input type="checkbox" checked={onlyFront} onChange={e=>setOnlyFront(e.target.checked)}/> Pareto only</label></div>
       <div className="forecast-topbar quant-backtests-toolbar"><label>View <select value={view} onChange={e=>setView(e.target.value)}>
-        {(studyId?['Bubble chart','Parallel coordinates']:['Bubble chart','Parallel coordinates','Parameter histogram','Convergence']).map(s=><option key={s}>{s}</option>)}</select></label>
+        {(studyId?['Bubble chart','Parallel coordinates',...(result.parameters.length?['Parameter histogram']:[]),...(result.generations.length?['Convergence']:[])]:['Bubble chart','Parallel coordinates','Parameter histogram','Convergence']).map(s=><option key={s}>{s}</option>)}</select></label>
         {(view==='Bubble chart'||view==='Parallel coordinates')&&axes.map((axis,i)=><label key={i}>{view==='Bubble chart'?['X','Y','Color','Area'][i]:'Axis '+(i+1)}
           <select value={view==='Bubble chart'&&i===2?colorBy:axis} onChange={e=>{
             if(view==='Bubble chart'&&i===2)setColorBy(e.target.value);
@@ -148,7 +153,8 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy}:{projec
         {[...histogramCounts].map(([v,n])=><button className="lab-bin" key={v} onClick={()=>change({parameters:{...design.parameters,[histogram]:[v]}})}>
           {v} <meter min={0} max={largestBin} value={n}/> {n}</button>)}</div>
         :view==='Convergence'?<div>{result.generations.length?result.generations.map(g=><p key={g.train_end+g.generation}>
-          {g.train_end} · Generation {g.generation} · {g.evaluated} evaluated · {g.pareto} on frontier · Best P&L ${format('pnl',g.bestPnl)}</p>):
+          {g.train_end} · Generation {g.generation} · {g.evaluated} evaluated · {g.population?.length??g.evaluated} in population · {g.pareto} on frontier
+          {g.frontierChanged!=null&&(g.frontierChanged?' · Frontier changed':' · Same frontier')} · Best P&L ${format('pnl',g.bestPnl)}</p>):
           <p>No evolutionary generations have been published for this market.</p>}</div>
         :<figure><svg viewBox="0 0 720 270" aria-label={view+' of feasible simulations'}>
           {(view==='Bubble chart'?[0,1]:[0,1,2,3]).map(i=>view==='Bubble chart'?<g key={i}>
@@ -176,8 +182,20 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy}:{projec
       {!!tableRows.length&&<details><summary>Pareto solutions</summary><table className="options-table"><tbody>{tableRows.map(row=><tr key={row.id}>
         <td><button onClick={()=>select(row.id)}>{row.id}</button></td>{Object.keys(design.objectives).map(k=><td key={k}>{result.metrics[k]} {format(k,row[k])}</td>)}</tr>)}</tbody></table></details>}
       {result.detail&&result.detail.simulation.id===solution&&!busy&&<section><div className="lab-heading"><h3>{solution}</h3>
+        {studyId&&<button onClick={async()=>{
+          try{
+            const r=await applicationFetch('/api/trading/forecast/optimization',{method:'POST',credentials:'include',
+              headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,deckId,cardId,action:'save_solution',studyId,solution})});
+            if(!r.ok)throw new Error((await r.json()).error||'Could not save configuration.');
+            setSavedSolution(studyId+solution);
+          }catch(e){setError(e instanceof Error?e.message:'Could not save configuration.');}
+        }}>{savedSolution===studyId+solution?'Configuration saved':'Save bot configuration'}</button>}
         <button onClick={()=>exportSolution({design,period:result.period,...result.detail})}>Export solution</button></div>
         <p>{result.detail.validation}</p>
+        {result.detail.statistics&&<p>Annualized Sharpe {format('sharpe',result.detail.statistics.sr_annual)} · Deflated Sharpe probability {format('net_return',result.detail.statistics.dsr_all)}
+          {' · '}{result.detail.statistics.valid_trials} estimable of {result.detail.statistics.trials} trials {result.detail.statistics.reason}</p>}
+        {result.detail.neighborhood&&<p>{result.detail.neighborhood.trainingNeighbors} measured single-parameter training neighbors
+          {result.detail.neighborhood.trainingNeighbors>0&&' · Median training P&L $'+format('pnl',result.detail.neighborhood.medianTrainingPnl)+' · Worst drawdown '+format('drawdown',result.detail.neighborhood.worstTrainingDrawdown)}</p>}
         {result.detail.baseline&&<p>Original bot P&L ${format('pnl',result.detail.baseline.pnl)} · Difference ${format('pnl',Number(result.detail.simulation.pnl)-result.detail.baseline.pnl)}</p>}
         <details><summary>Original strategy settings and reference model roster</summary>
           <pre>{JSON.stringify({strategy:result.detail.strategy,referenceModels:result.detail.referenceModels},null,2)}</pre></details>
@@ -187,8 +205,9 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy}:{projec
         <details><summary>Simulated fills ({result.detail.fills.length})</summary>{result.detail.fills.map(f=><p key={f.order_id+f.session}>{f.session} · {f.side} {f.quantity} @ ${num.format(f.price)} · Fee ${num.format(f.fee)}</p>)}</details>
       </section>}
     </>}
-    <QuantStudyControls scope={{projectId,deckId,cardId}} selected={studyId} onOpen={(id,d)=>{
-      setStudyId(id);select('');setError('');setResult(undefined);setOnlyFront(false);setView('Bubble chart');
+    <QuantStudyControls scope={{projectId,deckId,cardId}} selected={studyId}
+      reference={{ticker:design.ticker||result?.markets[0]||'',bot:design.bot}} onOpen={(id,d)=>{
+      setStudyId(id);setCohort(null);select('');setError('');setResult(undefined);setOnlyFront(false);setView('Bubble chart');
       setDesign(d?{ticker:d.ticker,bot:d.bot+'/long',parameters:{},objectives:d.objectives,limits:d.limits}:initial);
     }}/>
   </section>;

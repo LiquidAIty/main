@@ -205,6 +205,7 @@ def index_experiments(db):
                                           *record['window'],result['fills'],str(path.relative_to(ROOT)))
         record_stamp(db,path)
     for path in (ROOT/'evolution').glob('*/*/validation.json'):
+        if path.parent.parent.name=='project-studies': continue
         if unchanged(db,path): continue
         row=read(path)
         for cls,r in row['classes'].items():
@@ -435,6 +436,17 @@ def export_snapshot(db, scope):
     table('37 Timing and Friction',['Market','From','Through','Family','Control','Net P&L','Drawdown','Mean exposure','Fills','Exposure difference','Result ID','Source'],stress)
     table('38 Strategy Switching',['Market','Training through','From','Through','Candidate families','Ranking history','Ending equity','Net P&L',
           'Drawdown','Fills','Status','Source'],switching)
+    if query("SELECT name FROM sqlite_master WHERE name='quant_evolution_study'"):
+        populations=[]; validation=[]
+        for identifier,ticker,definition,history,final in query('SELECT * FROM quant_evolution_study ORDER BY ticker,study_id'):
+            for g in json.loads(history):
+                populations.append([identifier,ticker,g['generation'],g['evaluated'],g['pareto'],g['frontierChanged'],json.dumps(g['population']),json.dumps(g['frontier'])])
+            for r in json.loads(final):
+                m=r.get('metrics') or {}
+                validation.append([identifier,ticker,r['genome']['category'],r['genome']['id'],r['status'],m.get('pnl'),m.get('peak_commitment'),m.get('drawdown'),r.get('sourceReceipt')])
+        table('39 Evolutionary generations',['Study','Market','Generation','Training attempts','Front size','Front changed','Population IDs','Frontier IDs'],populations)
+        table('40 Evolutionary validation',['Study','Market','Family','Genome','Status','Net P&L','Peak principal','Drawdown','Receipt'],validation)
+
     target = ROOT/'workbook-snapshot.json'
     target.write_text(json.dumps(sheet,ensure_ascii=False,allow_nan=False),encoding='utf-8')
 

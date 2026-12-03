@@ -62,7 +62,7 @@ mcpInternalRoutes.post('/graph-changed', async (req, res) => {
   }
   const { projectId, ownerUserId, authority } = req.body || {};
   if (typeof projectId !== 'string' || typeof ownerUserId !== 'string'
-    || !['thinkgraph', 'knowgraph'].includes(authority)) {
+    || !['thinkgraph', 'knowgraph', 'work'].includes(authority)) {
     return res.status(400).json({ ok: false, error: 'graph_change_scope_required' });
   }
   const project = await getOwnedProjectByReference(projectId, ownerUserId);

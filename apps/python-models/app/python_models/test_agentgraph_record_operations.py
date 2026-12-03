@@ -96,6 +96,33 @@ def test_ungranted_tool_is_rejected(context):
     context[1].assert_not_called()
 
 
+def test_subject_work_has_its_own_grant_execution_and_existing_subject_reference(context):
+    from . import agentgraph_record_operations as operations
+    from .project_subjects import subject_reference
+    ref = {"authority": "knowgraph", "entityId": "native-subject"}
+    assert subject_reference(ref) == ("knowgraph", "native-subject")
+    with pytest.raises(ApplicationToolError):
+        subject_reference({**ref, "projectId": "other"})
+    with pytest.raises(ApplicationToolError, match="execution_required"):
+        records._validate_worker_handoff(records.SUBJECT_WORK, {"subjectRef": ref}, [], None)
+    definition = next(op for op in operations.record_operation_definitions() if op.canonical_id == "agentgraph.submit_work")
+    assert definition.requires_execution_reference
+    args = {"subjectRef": ref, "content": "Original worker analysis.", "idempotencyKey": "my-work"}
+    execution = {"profile": "research", "sessionId": "session", "turnId": "turn", "toolCallId": "call"}
+    def submit():
+        return asyncio.run(mcp_host._server_call_tool(None, CallToolRequestParams(name="agentgraph.submit_work",
+            arguments=args, meta={"hermes.execution": execution}))).model_dump(by_alias=True)
+    assert submit()["isError"] is True
+    context[1].assert_not_called()
+    context[0]["grantedTools"].append("agentgraph.submit_work")
+    context[1].return_value = {"ok": True, "saved": True, "record": {"record_id": "publication"}}
+    result = submit()
+    assert result["isError"] is False and result["structuredContent"]["workRef"] == "work:publication"
+    assert context[1].call_args.kwargs["_subject_submission"] is True
+    assert context[1].call_args.kwargs["details"] == {"subjectRef": ref}
+    assert context[1].call_args.kwargs["execution"]["turnId"] == "turn"
+
+
 def test_storage_failure_is_an_honest_tool_result_and_next_independent_call_still_works(context):
     context[1].side_effect = psycopg.OperationalError('test database unavailable')
     failed = call()
