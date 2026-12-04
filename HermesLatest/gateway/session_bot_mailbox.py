@@ -1,14 +1,8 @@
 """Authority-local async serialization; file locks cover only short synchronous mailbox I/O."""
 import asyncio
 from contextlib import asynccontextmanager
-import logging
-from pathlib import Path
-import time
 
 from tools.bot_live_delivery import _locked, _read, _write
-
-logger = logging.getLogger(__name__)
-
 
 @asynccontextmanager
 async def mailbox_lock(authority):
@@ -60,10 +54,9 @@ async def read_receipt(home, key):
 
 
 _UNCHECKED = object()
-_TERMINAL_DELIVERY = {'settled', 'failed', 'cancelled'}
 
 
-def _write_receipt(home, record, expect=_UNCHECKED, notify=None):
+def _write_receipt(home, record, expect=_UNCHECKED):
     with _locked(home) as root:
         path = root / f"{record['delivery_id']}.json"
         current = _read(path)
@@ -77,68 +70,13 @@ def _write_receipt(home, record, expect=_UNCHECKED, notify=None):
                     or (current.get('admission_id') and current['admission_id'] != record.get('admission_id'))):
                 raise AuthorityRefusal('admission_conflict')
         merged = {**(current or {}), **record}
-        if merged == current:
-            return True
-        if merged.get('admission_id'):
-            now = time.time()
-            if not (current or {}).get('admission_id'):
-                merged['accepted_at'] = now
-            if merged.get('status') in _TERMINAL_DELIVERY and (current or {}).get('status') not in _TERMINAL_DELIVERY:
-                merged['settled_at'] = now
-        _write(path, merged)
-    if notify is not None:
-        try:
-            report = delivery_settlement_metadata(home, merged)
-            if report is not None:
-                notify(home, report)
-        except Exception:
-            logger.debug('Bot receipt committed without an observation', exc_info=True)
-    return True
+        if merged != current:
+            _write(path, merged)
+        return True
 
 
 async def write_receipt(home, record, *, expect=_UNCHECKED):
-    loop = asyncio.get_running_loop()
-
-    def schedule(target_home, report):
-        try:
-            loop.call_soon_threadsafe(lambda: asyncio.create_task(
-                notify_committed_platform_event(target_home, 'bot_delivery_settled', report)))
-        except RuntimeError:
-            logger.debug('Bot delivery observer loop closed after receipt commit')
-
-    return await _mailbox_io(_write_receipt, home, record, expect, schedule)
-
-
-def delivery_settlement_metadata(home, record):
-    """Project only terminal identifiers for a local Bot delivery."""
-    status = record.get('status')
-    admission = record.get('retry_admission_id') or record.get('admission_id')
-    author = record.get('author')
-    sender = author.get('id') if isinstance(author, dict) else None
-    if (status not in _TERMINAL_DELIVERY or not admission or not record.get('session_id')
-            or not isinstance(sender, str) or not sender.startswith('bot:') or '/' in sender):
-        return None
-    from hermes_constants import profile_name_for_home
-
-    return {'deliveryId': record['delivery_id'], 'senderProfile': sender.removeprefix('bot:'),
-            'targetProfile': profile_name_for_home(Path(home)), 'sessionId': record['session_id'],
-            'admissionId': admission, 'state': 'completed' if status == 'settled' else status,
-            'acceptedAt': record.get('accepted_at'), 'finishedAt': record.get('settled_at')}
-
-
-async def notify_committed_platform_event(home, event_type, payload):
-    """Publish native receipt metadata off the delivery path in the owning profile."""
-    from hermes_cli.lifecycle import ainvoke_hook
-    from hermes_constants import reset_hermes_home_override, set_hermes_home_override
-
-    try:
-        scope = set_hermes_home_override(home)
-        try:
-            await ainvoke_hook('gateway_platform_event', platform='local', event_type=event_type, payload=payload)
-        finally:
-            reset_hermes_home_override(scope)
-    except Exception:
-        logger.debug('Committed platform observation failed: %s', event_type, exc_info=True)
+    return await _mailbox_io(_write_receipt, home, record, expect)
 
 
 def _scan_receipts(home, pins=None):

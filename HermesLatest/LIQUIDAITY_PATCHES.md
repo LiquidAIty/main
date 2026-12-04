@@ -97,6 +97,10 @@ applies upstream redaction to task titles and body text for both ordinary work a
 The corresponding existing Bot/profile contract tests are retained. No additional name aliases,
 fallback roster, delivery transport, reply formatter, or security-policy change is part of this update.
 
+Bot mailbox writes, delivery acknowledgements, and managed-worker completion use the upstream
+v0.23.3 implementations. AgentGraph consumes supported plugin hooks outside these execution paths.
+The task reader retains its existing bounded body, summary, and comment views.
+
 ## Subsequent owner-approved KnowGraph completion formatter correction
 
 - **Purpose / files:** `gateway/run_notifications.py::GatewayNotificationsMixin._build_process_completion_event`

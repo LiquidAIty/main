@@ -8,7 +8,7 @@
 # Entity: ThinkGraph
 # Relationship: Exposes Engraphis reads, authenticated completed-pair intake, preparation, and settlement routes.
 # Entity: AgentGraph
-# Relationship: Records authenticated Hermes handoff observations and retains completed task reports for the existing AgentGraph projection.
+# Relationship: Receives authenticated turn and artifact observations produced by supported Hermes plugin hooks.
 # Entity: KnowGraph
 # Relationship: This file exposes Graphiti reads and bounded Jev fact classification while Graphiti remains writer.
 # Entity: CodeGraph
@@ -57,22 +57,18 @@ async def hermes_observation(payload: dict[str, Any], background_tasks: Backgrou
                              secret: str = Header(default="", alias="X-LiquidAIty-Internal-MCP-Secret"),
                              authorization: str = Header(default="")):
     import asyncio
-    from app.python_models.agentgraph_observations import observe_bot_delivery, observe_kanban_completion, observe_turn
+    from app.python_models.agentgraph_observations import observe_turn
     from app.python_models.saved_card_contract import CardDomainError
 
     project = _observed_project(payload, secret, authorization)
+    if payload.get("kind") not in {"turn", "files", "knowledge"}:
+        raise HTTPException(status_code=400, detail="unsupported_hermes_observation_kind")
     try:
-        observe = observe_turn if payload.get("kind") in {"turn","files","knowledge"} else (
-            observe_kanban_completion if payload.get("kind") == "kanban" else observe_bot_delivery)
         observation = {**payload, "projectId": project}
-        result = await asyncio.to_thread(observe, observation)
-        if payload.get("kind") in {"turn", "files", "knowledge"}:
-            from app.backend_operation_transport import notify_graph_changed
-            from app.python_models.engraphis import project_principal
-            background_tasks.add_task(lambda: notify_graph_changed(project, project_principal(project)["id"], "agentgraph"))
-        if payload.get("kind") == "kanban" and result.get("state") == "completed":
-            from app.python_models.thinkgraph_automatic import retain_completed_task_report
-            background_tasks.add_task(retain_completed_task_report, observation, result["runId"])
+        result = await asyncio.to_thread(observe_turn, observation)
+        from app.backend_operation_transport import notify_graph_changed
+        from app.python_models.engraphis import project_principal
+        background_tasks.add_task(lambda: notify_graph_changed(project, project_principal(project)["id"], "agentgraph"))
         return result
     except CardDomainError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error

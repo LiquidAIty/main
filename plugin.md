@@ -80,7 +80,7 @@ hooks, auxiliary work, and tools. Neither surface imports Hermes Desktop.
 | Project reasoning | Engraphis / ThinkGraph | Keep its existing MCP authority and writer. |
 | Sourced knowledge | Graphiti / KnowGraph | Keep its existing MCP authority and provenance. |
 | Repository structure | Codebase Memory / CodeGraph | Expose bounded saved grants, especially to Builder. |
-| Topology and execution observations | AGE / AgentGraph | Store saved topology and completed Hermes activity for explicit provenance lookups. |
+| Topology and execution observations | AGE / AgentGraph | Store saved topology and turn and artifact observations from Hermes plugin hooks for explicit provenance lookups. |
 
 ## Main chat and runtime transport
 

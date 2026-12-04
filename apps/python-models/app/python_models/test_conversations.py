@@ -120,30 +120,6 @@ def test_magnetic_direct_turn_does_not_enter_think_capture(archive, monkeypatch)
     assert call("read", conversation="session-one") == []
 
 
-def test_magnetic_root_retains_result_without_opening_thinkgraph(monkeypatch):
-    from contextlib import nullcontext
-    from datetime import datetime
-    from types import SimpleNamespace
-    from app.python_models import agentgraph_observations, engraphis, postgres, thinkgraph_automatic as automatic
-
-    owner = {"runtime_profile": "card_magentic", "card_id": "card_magentic", "provider_turn_ref": "attempt",
-             "hermes_session_ref": "session", "finished_at": datetime.fromisoformat("2026-11-06T18:00:00+00:00"),
-             "revision_id": "revision"}
-    cursor = SimpleNamespace(execute=lambda *_: None, fetchone=lambda: owner)
-    monkeypatch.setattr(postgres, "connect_postgres", lambda: nullcontext(SimpleNamespace(
-        cursor=lambda **_: nullcontext(cursor))))
-    monkeypatch.setattr(engraphis, "get_service", lambda _: pytest.fail("Magnetic must not open ThinkGraph"))
-    monkeypatch.setattr(automatic, "_bridge_request", lambda *_args, **_kwargs: {
-        "result": "Original completed report", "assignment": "Original mission assignment",
-    })
-    retained = []
-    monkeypatch.setattr(agentgraph_observations, "retain_native_report", lambda scope, result, _: retained.append((scope, result)))
-    automatic.retain_completed_task_report({"projectId": "project-one", "kind": "kanban", "lineage": [{"taskId": "root"}],
-        "attemptId": "attempt", "board": "project-board", "workerSessionId": "session"}, "observed-run")
-    assert retained[0][0]["rootTaskId"] == "root"
-    assert retained[0][1] == "Original completed report"
-
-
 def test_failed_batch_rolls_back_sequence_and_content(archive):
     call("append", messages=[user()])
     with pytest.raises(ValueError, match="message_id_invalid"):

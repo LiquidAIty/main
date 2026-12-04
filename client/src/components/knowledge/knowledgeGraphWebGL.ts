@@ -1,6 +1,6 @@
 /**
  * Entity: Project Knowledge Graph
- * Relationship: Renders knowledge relationships, curved Entity captions, and the chronological spiral funnel while owning 3D camera interaction and picking.
+ * Relationship: Renders individual knowledge relationships and the chronological spiral funnel in WebGL while owning 3D camera interaction and picking.
  */
 
 import {
@@ -29,40 +29,8 @@ export type GalaxyPerspective = 'top' | 'side';
 type Callbacks = { camera?: (perspective: GalaxyPerspective | null) => void; node: (id: string) => void;
   edge: (id: string, memberIds?: string[]) => void; clear: () => void };
 const KNOWLEDGE_MATERIAL_EXTENT = 1.12;
-const CAPTION_RISE = 2.5;
-
-function paintKnowledgeCaption(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
-  sphereRadius: number, font: number, glyphWidths: Map<string, number>) {
-  const width = ctx.measureText(text).width;
-  const radius = Math.max(sphereRadius + font, width * 0.95, width * width / (8 * CAPTION_RISE));
-  const halfAngle = width / (2 * radius);
-  const rise = radius * (1 - Math.cos(halfAngle));
-  const glyphs = Array.from(text.normalize('NFC')).map(glyph => {
-    let advance = glyphWidths.get(glyph);
-    if (advance === undefined) {
-      advance = ctx.measureText(glyph).width;
-      glyphWidths.set(glyph, advance);
-    }
-    return { glyph, advance };
-  });
-  const rawWidth = glyphs.reduce((sum, item) => sum + item.advance, 0);
-  if (!rawWidth || !width) return;
-  const spacing = width / rawWidth;
-  let offset = -width / 2;
-  for (const { glyph, advance } of glyphs) {
-    const step = advance * spacing;
-    const angle = (offset + step / 2) / radius;
-    offset += step;
-    if (!glyph.trim()) continue;
-    ctx.save();
-    ctx.translate(x + width / 2 + Math.sin(angle) * radius,
-      y + rise / 2 - radius * (1 - Math.cos(angle)));
-    ctx.textAlign = 'center';
-    ctx.strokeText(glyph, 0, 0);
-    ctx.fillText(glyph, 0, 0);
-    ctx.restore();
-  }
-}
+const KNOWLEDGE_STROKE_SCALE = 1.4;
+const KNOWLEDGE_ARROW_SCALE = 1.55;
 
 export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas: HTMLCanvasElement, callbacks: Callbacks) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -261,8 +229,8 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
         const leader = group.leader;
         leader.arrow.userData.choices = group.members.map(link => link.id);
         leader.direction.copy(group.heading).negate();
-        leader.arrowTravel = leader.arrowLength;
-        leader.arrow.position.copy(group.path[0]).addScaledVector(leader.direction, leader.arrowTravel / 2);
+        leader.arrowTravel = leader.arrowLength * KNOWLEDGE_ARROW_SCALE;
+        leader.arrow.position.copy(group.path[0]).addScaledVector(leader.direction, leader.arrowLength - leader.arrowTravel / 2);
       }
     });
     canvas.dataset.rivers = String(groups.length);
@@ -315,8 +283,9 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       link.hasArrow = individualArrow || Boolean(join?.incoming && arrow.userData.choices);
       if (individualArrow) {
         const tip = start + arrowLength + (end - start - arrowLength) * arrowPosition;
+        const length = Math.min(tip - start, arrowLength * (link.knowledge ? KNOWLEDGE_ARROW_SCALE : 1));
         path.getPointAt(tip / arc, arrow.position);
-        path.getPointAt((tip - arrowLength) / arc, perpendicular);
+        path.getPointAt((tip - length) / arc, perpendicular);
         link.direction.subVectors(arrow.position, perpendicular);
         link.arrowTravel = link.direction.length();
         link.direction.normalize();
@@ -347,7 +316,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       // out as the camera turns to Front; individual Jev strokes stay in pixels.
       const center = river.path[Math.floor(river.path.length / 2)];
       const topScale = Math.max(1.85, Math.min(2.35, pixelsPerUnit(center)));
-      river.line.material.linewidth = river.width * (1 + overhead * (topScale - 1));
+      river.line.material.linewidth = KNOWLEDGE_STROKE_SCALE * river.width * (1 + overhead * (topScale - 1));
       const emphasis = !neighbours.size || river.members.some(member => member.id === focus.edge
         || member.from.node.id === focus.node || member.to.node.id === focus.node);
       const strength = Math.max(...river.members.map(member => member.line.material.opacity));
@@ -382,17 +351,11 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     schedule();
   }
 
-  const captionGlyphWidths = new Map<string, number>();
-  let captionFont = 0;
   function drawLabels() {
     if (!labelCtx || !width || !height) return;
     labelCtx.clearRect(0, 0, width, height);
     if (!focus.labels) return;
     const font = Math.max(12, focus.font || 13);
-    if (captionFont !== font) {
-      captionGlyphWidths.clear();
-      captionFont = font;
-    }
     labelCtx.font = `500 ${font}px system-ui`;
     labelCtx.textBaseline = 'middle';
     const reserved: { left: number; right: number; top: number; bottom: number }[] = [];
@@ -429,17 +392,8 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       const offset = node.radius * pixelsPerUnit(mesh.position);
       const p = scratch.copy(mesh.position).project(camera);
       if (p.z < -1 || p.z > 1) return [];
-      const x = (p.x + 1) * width / 2, y = (1 - p.y) * height / 2;
-      const text = node.label || node.id;
-      const isHilite = node.id === focus.node;
-      const curved = offset >= Math.max(5, font * 0.42)
-        && node.authority !== 'codegraph' && node.authority !== 'agentgraph';
-      const captionWidth = Math.min(width / 3, isHilite ? 220 : 160, labelCtx.measureText(text).width);
-      return [{ id: node.id,
-        x: curved ? Math.max(0, Math.min(width - captionWidth, x - captionWidth / 2)) : x + offset + 1.6,
-        y: curved ? y + offset + font / 2 + CAPTION_RISE + 2 : y,
-        r: curved ? undefined : offset, sphereRadius: offset, curved, text, rank, isHilite,
-        opacity: mesh.material.opacity }];
+      return [{ id: node.id, x: (p.x + 1) * width / 2 + offset + 1.6, y: (1 - p.y) * height / 2,
+        r: offset, text: node.label || node.id, rank, isHilite: node.id === focus.node, opacity: mesh.material.opacity }];
     });
     const labelLimit = Math.max(1, focus.labelDensity || 40);
     const priority = candidates.filter(candidate => candidate.isHilite || neighbours.has(candidate.id));
@@ -447,13 +401,11 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     const bounded = [...priority, ...candidates.filter(candidate => !priorityIds.has(candidate.id))]
       .slice(0, Math.max(labelLimit * 4, priority.length));
     const labels = window.EngraphisGraph.fitEntityLabels(bounded, (x, y) => ({ x, y }),
-      text => labelCtx.measureText(text).width, width, height, font + 2 * CAPTION_RISE, 1, reserved);
-    for (const { x, y, text, opacity, curved, sphereRadius } of labels.slice(0, labelLimit)) {
+      text => labelCtx.measureText(text).width, width, height, font + 3, 1, reserved);
+    for (const { x, y, text, opacity } of labels.slice(0, labelLimit)) {
       labelCtx.globalAlpha = opacity;
-      labelCtx.strokeStyle = '#0b161c'; labelCtx.lineWidth = 3;
-      labelCtx.fillStyle = '#e0eded';
-      if (curved) paintKnowledgeCaption(labelCtx, text, x, y, sphereRadius, font, captionGlyphWidths);
-      else { labelCtx.strokeText(text, x, y); labelCtx.fillText(text, x, y); }
+      labelCtx.strokeStyle = '#0b161c'; labelCtx.lineWidth = 3; labelCtx.strokeText(text, x, y);
+      labelCtx.fillStyle = '#e0eded'; labelCtx.fillText(text, x, y);
     }
     labelCtx.globalAlpha = 1;
   }
@@ -634,7 +586,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       // Use the same focus and selection treatment that Engraphis applies after the Jev transfer.
       const baseWidth = link.branchWidth ?? link.width;
       const width = focus.node ? matches ? baseWidth * 1.7 : Math.max(0.25, baseWidth * 0.35) : baseWidth;
-      line.material.linewidth = selected ? Math.max(2, width * 1.6) : width;
+      line.material.linewidth = (selected ? Math.max(2, width * 1.6) : width) * (link.knowledge ? KNOWLEDGE_STROKE_SCALE : 1);
       line.material.opacity = opacity;
       arrow.material.color.copy(line.material.color);
       setOpacity(arrow, opacity);

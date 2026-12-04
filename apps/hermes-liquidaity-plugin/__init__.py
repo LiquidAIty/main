@@ -5,7 +5,7 @@
 # Entity: ThinkGraph
 # Relationship: Sends the exact completed User/Main exchange to authenticated ThinkGraph intake.
 # Entity: AgentGraph
-# Relationship: Sends confirmed Hermes delivery and task completions to AgentGraph outside agent execution.
+# Relationship: Sends turn and artifact metadata to AgentGraph through supported Hermes plugin hooks.
 # Entity: Project Knowledge Graph
 # Relationship: Registers request-only selection of the displayed graph without altering prompt submission or conversation history.
 """Official Hermes binding for Card Python, taskgraphs, and ThinkGraph."""
@@ -16,7 +16,6 @@ import asyncio
 import json
 import logging
 import os
-import re
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -162,94 +161,24 @@ def _observer_headers() -> dict[str, str]:
 
 
 def _register_agentgraph(ctx: Any) -> None:
-    def admitted_root(target: Path, admission_id: str) -> str | None:
-        from gateway.session_results import admission_result
-        from persistence_assembly import open_persistence_reader
-
-        with open_persistence_reader(target) as store:
-            retained = admission_result(store, admission_id) or {}
-        roots = set()
-        for row in (retained.get("result") or {}).get("messages", []):
-            if row.get("role") != "tool" or row.get("name") != "taskgraph_start":
-                continue
-            try:
-                receipt = json.loads(row.get("content") or "null")
-            except (TypeError, ValueError):
-                continue
-            if (isinstance(receipt, dict) and receipt.get("ok") is True and receipt.get("status") == "accepted"
-                    and re.fullmatch(r"t_[a-f0-9]{8}", str(receipt.get("rootTaskId", "")))):
-                roots.add(receipt["rootTaskId"])
-        return next(iter(roots)) if len(roots) == 1 else None
-
-    def task_lineage(task_id: str, board: str | None, run_id: int) -> dict[str, Any] | None:
-        lineage: list[dict[str, Any]] = []
-        seen: set[str] = set()
-        while task_id and task_id not in seen and len(lineage) < 8:
-            seen.add(task_id)
-            reply = ctx.dispatch_tool("kanban_show", {"task_id": task_id, **({"board": board} if board else {})})
-            data = json.loads(reply)
-            task = data.get("task") or {}
-            if task.get("id") != task_id:
-                return None
-            if not lineage:
-                attempt = next((run for run in data.get("runs", []) if run["id"] == run_id), None)
-                if (not attempt or attempt.get("outcome") != "completed"
-                        or attempt.get("profile") != ctx.profile_name):
-                    return None
-            lineage.append({"taskId": task_id, "profile": task["assignee"],
-                            "sessionId": task.get("session_id"), "createdAt": task.get("created_at"),
-                            "workflow": task.get("workflow_template_id")})
-            creation = data.get("creation")
-            if not isinstance(creation, dict):
-                return None
-            task_id = creation.get("creator_task_id")
-        if task_id or not lineage or lineage[-1]["workflow"] not in {"auto-team-v1", "liquidaity-magnetic-v1"}:
-            return None
-        metadata = attempt.get("metadata")
-        worker_session = metadata.get("worker_session_id") if isinstance(metadata, dict) else None
-        return {"kind": "kanban", "board": board or "default", "lineage": list(reversed(lineage)),
-                "attemptId": run_id, "startedAt": attempt.get("started_at"), "finishedAt": attempt.get("ended_at"),
-                **({"workerSessionId": worker_session} if isinstance(worker_session, str) and worker_session else {})}
-
     def publish(payload: dict[str, Any]) -> None:
-        identity = payload.get("deliveryId") or payload.get("taskId")
+        identity = payload["turnId"]
         try:
             origin = _loopback_origin(ctx.get_config("python_rails_url", _DEFAULT_PYTHON_RAILS_URL))
             headers = _observer_headers()
-            if payload.get("kind") == "kanban":
-                observation = task_lineage(payload["taskId"], payload.get("board"), payload["runId"])
-                if observation is None:
-                    return
-            else:
-                observation = dict(payload)
-                if payload.get("kind") not in {"turn", "files", "knowledge"} and taskgraph_available(ctx):
-                    from hermes_constants import get_hermes_home
-
-                    if task_id := admitted_root(get_hermes_home(), payload["admissionId"]):
-                        observation["rootTaskId"] = task_id
-            result = _post_json(origin, "/agentgraph/hermes-observation", observation, timeout=3, headers=headers)
+            result = _post_json(origin, "/agentgraph/hermes-observation", payload, timeout=3, headers=headers)
             _LOGGER.info("AgentGraph observed Hermes execution %s", result.get("runId") or result.get("turnId"))
         except Exception:
             _LOGGER.exception("AgentGraph could not observe Hermes execution %s", identity)
 
     def schedule(payload: dict[str, Any]) -> None:
-        identity = payload.get("deliveryId") or payload.get("taskId")
+        identity = payload["turnId"]
         work = asyncio.to_thread(publish, payload)
         try:
             ctx.spawn_task(work, name=f"agentgraph:{identity}")
         except RuntimeError:
             work.close()
             _LOGGER.exception("AgentGraph could not schedule Hermes execution %s", identity)
-
-    def settled(*, platform: str, event_type: str, payload: dict[str, Any], **_: Any) -> None:
-        if platform != "local" or payload.get("targetProfile") != ctx.profile_name:
-            return
-        if event_type == "bot_delivery_settled" and payload.get("state") == "completed":
-            schedule(payload)
-        elif event_type == "kanban_attempt_finished":
-            schedule({**payload, "kind": "kanban"})
-
-    ctx.register_hook("gateway_platform_event", settled)
 
     inflight: set[tuple[str, str]] = set()
 

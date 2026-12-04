@@ -168,13 +168,13 @@ async def trading_refresh_forecast_tool(executionId=None, configurationId=None, 
 
 
 async def trading_discover_stocks_tool(benchmark, *, projectId, deckId, _callerCardId):
-    from app.python_models.jev_upstream import discover_market_stocks
+    from app.python_models.jev_upstream import discover_for_hedger
 
     try:
-        return await discover_market_stocks(benchmark, projectId, deckId, _callerCardId)
+        return await discover_for_hedger(benchmark, projectId, deckId, _callerCardId)
     except (TradingBoundaryError, TradingForecastError, ApplicationToolError, OSError, psycopg.Error) as error:
         return quant_diagnostic('trading.discover_stocks', error, {'benchmark': benchmark},
-                                'Check the saved stock-discovery grant and the available stock universe and market bars.')
+                                'Check the saved Hedger grant and the available stock universe and market bars.')
 
 
 async def trading_pick_stocks_tool(candidates, **arguments):
@@ -365,9 +365,9 @@ def _evidence_definitions():
          {"portfolioCardId": key}, ["portfolioCardId"]),
         ("read_evidence", trading_read_evidence_tool, True,
          "Read existing Project/deck evidence by one proposalId, decisionId, jobId, assessmentId, forecastId or workbenchRunId, or search by candidateId/underlying. "
-         "Use candidateBookId with limit and offset for Analyst's picks, requested cutoff, actual data cutoff, coverage, "
+         "Use candidateBookId with limit and offset for saved candidates, requested cutoff, actual data cutoff, coverage, "
          "save time, model and sources. After an uncertain save, check latestCandidateBook and match the request before retrying. "
-         "Use latestCandidateBook=true to discover the newest saved Analyst book, including its status. "
+         "Use latestCandidateBook=true to discover the newest saved Candidate Book, including its status. "
          "An exact receipt ID returns that event. Use a separate explicit lookup for another receipt. "
          "Use closedTradeId for an actual broker-paper closure. Use eventMarket with a marketSlug to reopen an exact public event reference. Count does not authorize or block an order or broker receipt read. For stored Jev relative forecasts, forecastView=counts includes the outcome and probabilities without the full history. Use forecastView=full only when raw forecast data is needed. Producer identity remains intact.",
          {"proposalId": uuid, "decisionId": uuid, "assessmentId": uuid, "jobId": uuid, "forecastId": uuid, "workbenchRunId": uuid,
@@ -521,16 +521,16 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
              "forwardConfigurationId": execution_id,
              "baseQuantity": {"type":"integer","minimum":1},
              "maximumOpeningQuantity": {"type":"integer","minimum":1}},
-         list(model_scope), False, ('quant-analyst',)),
+         list(model_scope), False, 'quant-analyst'),
         ("trading.refresh_forecast", "Refresh one qualified trade forecast", "Trader runs the pinned configuration on the newest completed bar. Use qualificationRunId before opening for sizing evidence, or executionId to manage an actual position. Directional Count drives exits. Positive Directional Count permits sizing and adds based on Investment Count, the sum of Directional and Volatility Counts. Same-bar repeats reopen the retained result.",
          trading_refresh_forecast_tool, {"executionId": execution_id, "qualificationRunId": execution_id,
                                           "configurationId": execution_id},
-         ["configurationId"], False, ('trading',)),
+         ["configurationId"], False, 'trading'),
         ("trading.review_position", "Review an open paper position", "Assess the observed holding condition of one confirmed long equity position using Jev Trade CC and its recorded entry and protection.",
          trading_review_position_tool, {"executionId": execution_id, "symbol": symbol, "horizon": horizon},
-         ["executionId", "symbol"], False, ('trading',)),
-        ("trading.discover_stocks", "Discover stocks from market observations", "Read a bounded market universe and its observed activity, relative strength, and volume. Supply the benchmark against which to measure it.",
-         trading_discover_stocks_tool, {"benchmark": symbol}, ["benchmark"], True, ('signal-analyst', 'bear')),
+         ["executionId", "symbol"], False, 'trading'),
+        ("trading.discover_stocks", "Discover candidates for Hedger's Jev screen", "Read a bounded market universe, activity, relative strength and volume to source candidates for Hedger's fundamental screen. Supply the comparison benchmark.",
+         trading_discover_stocks_tool, {"benchmark": symbol}, ["benchmark"], True, 'bear'),
     ]
     return [
         *_evidence_definitions(),
@@ -595,10 +595,10 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
         *(OperationDefinition(canonical_id=identity, title=title, description=description, handler=handler,
              parameters_schema={"type": "object", "properties": properties, "required": required, "additionalProperties": False},
              output_schema={"type": "object"}, available=True, publishers=internal, access="read" if read else "write",
-             namespace="trading", grant_eligible=True, grant_profiles=frozenset(profiles), external_source_id="python_runtime",
+             namespace="trading", grant_eligible=True, grant_profiles=frozenset({profile}), external_source_id="python_runtime",
              dispatcher_context_arguments=frozenset({"projectId", "deckId", "_callerCardId"}),
              annotations=_annotations(read_only=read, destructive=False, idempotent=read or identity == 'trading.refresh_forecast', open_world=True))
-          for identity, title, description, handler, properties, required, read, profiles in individual_tools),
+          for identity, title, description, handler, properties, required, read, profile in individual_tools),
         OperationDefinition(
             canonical_id="trading.calibrain_evaluate", title="Evaluate saved forecasts with upstream Calibrain",
             description="Run the pinned Calibrain repository's original question validation, independent-window "

@@ -608,6 +608,7 @@ function MainProjectChatMessageBubble({
 
 export default function MainProjectChat({
   messages,
+  captureEnabled, onCaptureChange, savingCapture,
   directChatTargets = [],
   onSend,
   knowledgeProjectId,
@@ -631,6 +632,9 @@ export default function MainProjectChat({
   onEvidenceFocus,
 }: {
   messages: MainProjectChatMessage[];
+  captureEnabled?: boolean | null;
+  onCaptureChange?: (enabled: boolean) => void;
+  savingCapture?: boolean;
   directChatTargets?: DirectChatTarget[];
   onSend: (t: string, runInput?: MainChatRunInput) => void | boolean | Promise<boolean | void>;
   knowledgeProjectId: string;
@@ -670,7 +674,7 @@ export default function MainProjectChat({
   const imageReadRef = useRef(false);
   const imageReadEpochRef = useRef(0);
   const submissionRef = useRef(false);
-  const interactionDisabled = Boolean(historyLoading || submissionPending);
+  const interactionDisabled = Boolean(historyLoading || submissionPending || savingCapture);
   useEffect(() => {
     imageReadEpochRef.current += 1;
     imageReadRef.current = false;
@@ -989,6 +993,11 @@ export default function MainProjectChat({
             knowledgeProjectId={knowledgeProjectId}
             disabled={!knowledgeProjectId}
           />
+          {onCaptureChange && <button type="button" aria-label="Automatic Think capture" aria-pressed={captureEnabled ?? 'mixed'}
+            disabled={interactionDisabled || busy} title="Change automatic Think capture for this Main conversation"
+            onClick={() => onCaptureChange(captureEnabled === false)}>
+            {savingCapture ? 'Saving…' : captureEnabled === false ? 'Thinks off' : captureEnabled ? 'Thinks on' : 'Pause Thinks'}
+          </button>}
           <input ref={imageInputRef} type="file" multiple accept={COMPOSER_IMAGE_TYPES.join(",")}
             aria-label="Image files" style={{ display: "none" }}
             onChange={(event) => {

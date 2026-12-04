@@ -338,6 +338,8 @@ Quant's daily candle-only optimizer reserves one opening evaluation per selected
 
 Quant can advance the profitable training parents of a completed candle swarm into a Profit 16 study. The derived study pins each parent's full rule and allocation configuration. The study runner reuses compatible forecast receipts and acquires missing forecasts for the selected dates against its pinned market snapshot. The chronological holdout follows the period used to select those parents. Market runs share a campaign ID and retain their own execution and receipt IDs.
 
+The active daily roster excludes the three archived bot definitions while retaining their historical receipts. New Count work uses the shared 16 directional models and the separate GARCH and GJR-GARCH pair. Quant uses `trading.get_backtest` to locate a saved study by symbol and can select one exact configuration receipt within a study. Analyst selects opportunities from dated market and research evidence. Hedger owns the Jev fundamental discovery and Candidate Book workflow.
+
 Quant submits historical portfolio evolution through the same study runner. The evaluator uses one LumiBot account and attributes orders, fills and FIFO inventory to each constituent, including different bots sharing a ticker. One cash owner reserves pending buys and checks fees and available capital at the priced fill boundary. This path requires retained forecast coverage and supports raw Count additions with original entries and exits. The existing paper contract stores the exact validated strategy or portfolio, with allocation and risk settings. Paper qualification requires independent validation evidence and Trader reads the pinned constituent identities to reconcile shares against the shared Alpaca Paper account.
 
 Quant's candle tool offers Kronos Base for optional sampled underlying-price scenarios. The Quant Candles view can attach a saved daily Kronos forecast to its Options draft. Options uses the sampled candles at the exact expiry session and the draft's own premiums and fees to calculate payoff scenarios. The Profit 16 roster continues to use Kronos Mini.
@@ -346,7 +348,7 @@ Quant's candle tool offers Kronos Base for optional sampled underlying-price sce
 
 **Confidence Count** is the shared adaptive forecast and investment-management calculation. It includes model-specific forecast backtesting, rolling fitness, position-relative confidence, and adaptive exit and pyramid thresholds. Later Kronos candles contribute less to sizing. Quant owns initial fitness and action calibration. Trader consumes the pinned settings and applies forward evidence as it resolves. Historical fitness uses one normalized exponential decay across the resolved window for each model and lead. Adaptive exits compare liquidation with completed cash flows under the original bot rules. Adaptive optional adds track the affordable lot at the simulated fill price through the original bot exit and include both fees. Calibration credits the first qualifying opportunity per completed position and requires positive weighted economic evidence. Manual thresholds apply only when explicitly selected. A bot's own entry or add amount is multiplied by `max(0, 1 + sizing Count)`. An add from the bot's own rules has priority when eligible. An independent Count add uses a target of original base investment times positive sizing Count, less committed and pending investment. One add path applies per decision. The original unmultiplied base investment normalizes economic calibration outcomes. Volatility Count has its own calculation.
 
-**FrogTrader** uses the tested Donchian breakout and channel exit with configurable lengths. It enters at the unscaled ATR-risk base and targets additions from raw Confidence Count by default. Adaptive Count exits use resolved FrogTrader outcomes alongside price protections. Dated Workbench windows may reuse matching retained Count evidence. Ordinary Donchian and Turtle remain separate benchmarks. Shared Count mathematics and Basic Perfect have independent ownership.
+**FrogTrader** is a bot with Confidence Count management. The original Donchian-based FrogTrader remains a reusable implementation with configurable lengths and its saved management policies. The Profit 16 optimization baseline keeps each bot's original entries and exits and uses Count for additions from the executed opening principal by default. Dated Workbench windows may reuse matching retained Count evidence. Ordinary Donchian and Turtle remain separate benchmarks. Shared Count mathematics and Basic Perfect have independent ownership.
 
 LumiBot's Opening Range Breakout example is a candidate for a future intraday study. Its opening-range signals require intraday observations, so the daily Confidence Count study keeps its existing bot roster.
 
@@ -477,20 +479,9 @@ snapshot. The fork adds one internal loader option scoped to the Kanban lookup. 
 and that caller together if upstream provides an equivalent exact-profile read. Existing task and
 profile data require no migration. The baseline and upstream reference are in the Hermes row above.
 
-Passive AgentGraph observations extend the same Hermes baseline at
-`gateway/session_bot_mailbox.py::write_receipt`, `tools/bot_mode_dm.py::_start_delivery`, and
-`tools/kanban_tools.py::_handle_show`. The Gateway's managed-worker finish path in
-`gateway/session_managed_worker.py` calls `gateway/session_kanban.py::observe_finished_attempt`,
-so the observation outlives the one-turn worker. Public tool and profile APIs already provide the real handoff
-and Kanban receipts. They did not publish an event after the final mailbox write or expose creator
-identity independently of the capped event list. The fork emits a metadata-only event after commit
-through the existing scoped plugin hook, timestamps the first admitted and terminal mailbox writes,
-adds the exact local target to the existing Bot ack, and
-exposes native creator and session IDs in the existing task read. Bot admission, retries, worker
-selection, task storage and the completion path remain Hermes-owned. The application plugin schedules
-observations on its host and Python rails writes the existing AGE projection. Focused mailbox,
-Kanban and plugin tests cover the boundary. Remove the native additions and their exact observer
-callers together once equivalent upstream facts are available. Existing records require no migration.
+Hermes owns Bot Mode admission, delivery replies, and Kanban completion. AgentGraph receives turn
+and artifact observations through supported plugin hooks. Historical delivery and task projections
+remain readable. Exact current delivery and task results come from the existing Hermes interfaces.
 
 The owner-approved KnowGraph reply correction changes only
 `HermesLatest/gateway/run_notifications.py::GatewayNotificationsMixin._build_process_completion_event`.

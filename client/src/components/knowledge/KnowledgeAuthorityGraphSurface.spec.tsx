@@ -83,6 +83,37 @@ it('preserves individual Engraphis relationship widths in the 3D scene', async (
   expect(depthViewSpy.mock.lastCall?.[0].scene.links).toMatchObject(links);
 });
 
+it('shows recorded historical wires on selection and only the latest completed turn at rest', async () => {
+  const { create } = mountGraph();
+  const turn = { card: 'worker', session: 'session' };
+  let latestTurn = 'latest';
+  vi.stubGlobal('fetch', async (input: string) => String(input).includes('view=activity') ? Response.json({
+    projectId: 'project', latest: [{ ...turn, turn: latestTurn, outcome: 'completed' }], activeSessions: [],
+    workSubjects: [{ ...turn, turn: 'older', authority: 'thinkgraph', entity: 'a' },
+      { ...turn, turn: 'latest', authority: 'thinkgraph', entity: 'b' }], knowledge: [], codeFiles: [],
+  }) : Response.json({ projectId: 'project', works: [], reports: [], thinks: [] }));
+  const graph = (activityRevision: number, working = false) => <JoinedKnowledgeGraphSurface
+    projections={{ thinkgraph, knowgraph }} activityRevision={activityRevision} agents={{
+      cards: [{ cardId: 'bus', profile: 'magnetic', title: 'Magnetic', hasTaskHistory: false },
+        { cardId: 'worker', profile: 'worker', title: 'Worker', hasTaskHistory: false, runtimeKnown: true, working }],
+      magneticCardId: 'bus', blueWorkers: ['worker'], cardTitlesByProfile: { worker: 'Worker' },
+    }} />;
+  const { rerender } = render(graph(0));
+  fireEvent.click(screen.getByRole('button', { name: '3D' }));
+  await screen.findByRole('button', { name: 'Worker contribution to B' });
+  expect(screen.queryByRole('button', { name: 'Worker contribution to A' })).toBeNull();
+  fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Worker"]')!);
+  expect(screen.getByRole('button', { name: 'Worker contribution to A' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Worker contribution to B' })).toBeTruthy();
+  act(() => create.mock.lastCall![1].onBackgroundClick());
+  expect(screen.queryByRole('button', { name: 'Worker contribution to A' })).toBeNull();
+  rerender(graph(0, true));
+  expect(screen.queryByRole('button', { name: 'Worker contribution to B' })).toBeNull();
+  latestTurn = 'no-contributions';
+  rerender(graph(1));
+  await waitFor(() => expect(screen.queryByRole('button', { name: /Worker contribution to/ })).toBeNull());
+});
+
 it('opens the normal shared Entity Inspector from a canonical word link in a Card Work', async () => {
   const { create, renderer } = mountGraph();
   const subject = { label: 'Rocket Lab', canonicalName: 'Rocket Lab', projectId: 'project' };

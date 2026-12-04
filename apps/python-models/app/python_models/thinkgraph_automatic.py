@@ -308,38 +308,6 @@ def process_completed_turn(
     return {"ok": result["status"] == "completed", **result}
 
 
-def retain_completed_task_report(observation: dict[str, Any], run_id: str) -> None:
-    """Keep the original completed Hermes task result and usage for the Work Inspector."""
-    from psycopg.rows import dict_row
-    from .agentgraph_observations import retain_native_report
-    from .postgres import connect_postgres
-
-    if observation.get("kind") != "kanban" or not observation.get("lineage"):
-        return
-    project, attempt = observation["projectId"], str(observation["attemptId"])
-    try:
-        with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
-            cursor.execute("""SELECT r.hermes_session_ref,r.finished_at,c.card_id,c.runtime_profile,c.revision_id
-                FROM ag_catalog.agent_runs r JOIN ag_catalog.agent_card_revisions c
-                  ON c.revision_id=r.target_card_revision_id
-                WHERE r.project_id=%s AND r.deck_id=%s AND r.run_id=%s
-                  AND r.state='completed' AND r.provider_turn_ref=%s""", (project, _DECK_ID, run_id, attempt))
-            owner = cursor.fetchone()
-        if not owner or owner["runtime_profile"] in {"main", "thinkgraph"}:
-            return
-        session = owner["hermes_session_ref"]
-        scope = {"projectId": project, "deckId": _DECK_ID, "cardId": owner["card_id"],
-                 "cardRevisionId": str(owner["revision_id"]), "completedAt": owner["finished_at"].isoformat(),
-                 "profile": owner["runtime_profile"], "runId": run_id, "completionId": attempt,
-                 "taskId": observation["lineage"][-1]["taskId"], "rootTaskId": observation["lineage"][0]["taskId"],
-                 "board": observation["board"], "sessionId": session if session == observation.get("workerSessionId") else None}
-        evidence = _bridge_request({"operation": "read_completed_work", **scope}, timeout=35)
-        if evidence.get("result"):
-            retain_native_report(scope, evidence["result"], evidence.get("usage") or {})
-    except Exception:
-        _LOGGER.exception("Could not retain completed Hermes task report for Project %s Run %s", project, run_id)
-
-
 def _worker_source(store: Any, workspace: str, reference: str) -> dict | None:
     rows = store.conn.execute(
         "SELECT kind,content FROM events WHERE workspace_id=? AND kind IN "

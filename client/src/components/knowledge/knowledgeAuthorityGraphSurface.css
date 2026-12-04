@@ -194,6 +194,10 @@
   pointer-events: auto;
 }
 
+.magnetic-graph-home {
+  background: radial-gradient(circle, #cff3f5 9%, #3eb0bf 22%, #555fab 35%, rgba(117, 79, 164, .36) 49%, transparent 68%);
+}
+
 .magnetic-graph-activity button[hidden] { display: none; }
 .magnetic-graph-activity button[aria-hidden="true"] { pointer-events: none; }
 
@@ -206,17 +210,7 @@
 .magnetic-graph-worker {
   width: 24px;
   height: 24px;
-  box-sizing: border-box;
-  border: 1px solid color-mix(in srgb, currentColor 35%, #273447);
-  background:
-    radial-gradient(circle at 30% 23%, color-mix(in srgb, currentColor 18%, transparent), transparent 53%),
-    radial-gradient(circle at 36% 34%, #1d2b3d, #0a111e 76%);
-  box-shadow: 0 2px 5px #02050b99;
-}
-
-.magnetic-graph-worker[data-orbiting="true"] {
-  border-color: color-mix(in srgb, currentColor 66%, #273447);
-  box-shadow: 0 0 11px color-mix(in srgb, currentColor 48%, transparent);
+  background: radial-gradient(circle, #d9f9ff 12%, #21dff3 23%, #8d61ff 33%, rgba(236, 79, 196, .26) 44%, transparent 67%);
 }
 
 .magnetic-graph-home > .graph-worker-title {
@@ -248,4 +242,4 @@
 .graph-work-list button { width: 100%; text-align: left; padding: .4rem .5rem; }
 .graph-work-list small { display: block; opacity: .78; }
 .graph-turn-contributions { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; color: #aa92d6; }
-.graph-turn-contributions > path { fill: none; stroke: currentColor; stroke-width: 1.5; pointer-events: stroke; cursor: pointer; }
+.graph-turn-contributions > path { fill: none; stroke: currentColor; stroke-width: 2; pointer-events: stroke; cursor: pointer; }

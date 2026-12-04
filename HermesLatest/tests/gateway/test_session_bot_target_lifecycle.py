@@ -43,30 +43,6 @@ async def _target_id(bot):
     return ref.session_id
 
 
-def test_mailbox_timestamps_follow_admission_and_settlement_once(tmp_path, monkeypatch):
-    from gateway import session_bot_mailbox as mailbox
-
-    ticks = iter((1000.25, 1002.75, 1008.0))
-    monkeypatch.setattr(mailbox, 'time', SimpleNamespace(time=lambda: next(ticks)))
-    receipt = {'delivery_id': 'a' * 64, 'admission_id': 'test-admission',
-               'session_id': 'test-chat', 'status': 'claimed', 'author': {'id': 'bot:main'}}
-    observed = []
-
-    def notify(_home, payload):
-        observed.append(payload)
-
-    assert mailbox._write_receipt(tmp_path, receipt, notify=notify)
-    _, admitted = mailbox._read_receipt(tmp_path, receipt['delivery_id'])
-    assert admitted['accepted_at'] == 1000.25 and 'settled_at' not in admitted
-    assert not observed
-    settled = {**receipt, 'status': 'settled'}
-    assert mailbox._write_receipt(tmp_path, settled, notify=notify)
-    assert mailbox._write_receipt(tmp_path, settled, notify=notify)
-    assert len(observed) == 1
-    assert mailbox._write_receipt(tmp_path, {**settled, 'reply': 'Terminal metadata'}, notify=notify)
-    assert [(event['acceptedAt'], event['finishedAt']) for event in observed] == [(1000.25, 1002.75)] * 2
-
-
 @pytest.mark.asyncio
 async def test_renamed_or_deleted_bot_chat_gets_a_fresh_replacement(bot):
     from gateway.session_ingress_media import native_inputs_root

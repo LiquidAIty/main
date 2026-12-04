@@ -14,7 +14,7 @@
  * Entity: Jev Decisions
  * Relationship: This file presents validated relationship probabilities as transient physics without writing graph meaning.
  * Entity: Magnetic Tasks
- * Relationship: Displays saved Cards around Magnetic independently of knowledge physics and opens their missions and Works in the Inspector.
+ * Relationship: Displays saved Cards and their recorded contribution wires independently of knowledge physics and opens their missions and Works in the Inspector.
  */
 
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
@@ -723,15 +723,19 @@ export function KnowledgeGraphProjectionSurface({
   const historicalSubjects = useMemo(() => selectedAgent ? new Set(workerSubjects.filter(ref => ref.card === selectedAgent.cardId)
     .map(ref => ref.subject)) : null, [selectedAgent, workerSubjects]);
   const arrows = new Map<string, { from: string; to: string; label: string }>();
-  if (!selectedId && !selectedEdgeId && rangeEnd === Infinity && rangeStart === -Infinity) {
+  const showLastTurn = !selectedId && !selectedEdgeId && rangeEnd === Infinity && rangeStart === -Infinity;
+  if (graphMode === '3d' && (selectedAgent || showLastTurn)) {
     for (const worker of workers) {
-      if (!worker.runtimeKnown || worker.executing || worker.working || worker.outputting ||
-        observed?.activeSessions.some(turn => turn.card === worker.cardId)) continue;
-      const last = observed?.latest.find(turn => turn.card === worker.cardId && turn.outcome === 'completed');
-      if (!last) continue;
-      for (const ref of workerSubjects) if (ref.card === worker.cardId && ref.session === last.session && ref.turn === last.turn) {
-        const label = displayProjection?.nodes.find(node => node.id === ref.subject)?.label;
-        if (label) arrows.set(JSON.stringify([worker.id, ref.subject]), { from: worker.id, to: ref.subject, label: `${worker.title} contribution to ${label}` });
+      const selected = selectedAgent?.id === worker.id;
+      if (!selected && (!showLastTurn || !worker.runtimeKnown || worker.executing || worker.working || worker.outputting ||
+        observed?.activeSessions.some(turn => turn.card === worker.cardId))) continue;
+      const last = selected ? undefined : observed?.latest.find(turn => turn.card === worker.cardId && turn.outcome === 'completed');
+      const subjects = selected ? historicalSubjects ?? [] : last ? workerSubjects.filter(ref =>
+        ref.card === worker.cardId && ref.session === last.session && ref.turn === last.turn).map(ref => ref.subject) : [];
+      for (const subject of subjects) {
+        if ((rangePresentation.nodeOpacity.get(subject) ?? 1) <= 0) continue;
+        const label = displayProjection?.nodes.find(node => node.id === subject)?.label;
+        if (label) arrows.set(JSON.stringify([worker.id, subject]), { from: worker.id, to: subject, label: `${worker.title} contribution to ${label}` });
       }
     }
   }

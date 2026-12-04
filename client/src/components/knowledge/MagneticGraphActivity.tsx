@@ -2,7 +2,7 @@
  * Entity: Magnetic Tasks
  * Relationship: Positions the saved workers around Magnetic and opens each worker’s existing Inspector.
  * Entity: Project Knowledge Graph
- * Relationship: Projects worker bodies, saved glyphs or curved names, and verified last-turn contribution arrows independently of knowledge physics.
+ * Relationship: Projects worker bodies, curved labels and verified last-turn contribution arrows independently of knowledge physics.
  */
 
 import { useEffect, useId, useRef } from 'react';
@@ -55,7 +55,7 @@ const CORE_RADIUS = 44;
 export const MAGNETIC_HORIZON_RATIO = 0.46;
 export const MAGNETIC_HORIZON_COLOR = '#020308';
 const workerRadius = (diameter: number) => diameter * 0.3;
-const workerBodyRadius = (diameter: number) => 8.25 + 2.5 * Math.min(1, Math.max(0, (diameter - 22) / 20));
+const workerBodyRadius = (diameter: number) => 6 + 2 * Math.min(1, Math.max(0, (diameter - 22) / 20));
 
 export function magneticLayoutAnchors(coreId: string, workers: readonly (Pick<Worker, 'id' | 'diameter'> & { relevance?: number })[]) {
   const anchors = new Map<string, GraphLayoutAnchor>();
@@ -150,8 +150,6 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false, 
       const labels: { x: number; y: number; halfWidth: number }[] = [];
       for (const body of bodies) {
         const { button, point, radius, name } = body;
-        const labelPath = button.querySelector('path[data-worker-label]');
-        if (!labelPath) continue;
         const halfWidth = Math.max(radius + 5, name.length * 3.5);
         let best = { distance: radius + 8, overlap: Infinity };
         for (const extra of [0, 14, 28]) for (const sign of [1, -1]) {
@@ -166,7 +164,7 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false, 
         }
         labels.push({ x: point.x, y: point.y + best.distance - 4, halfWidth });
         const bow = Math.sign(best.distance) * 6;
-        labelPath.setAttribute('d',
+        button.querySelector('path[data-worker-label]')?.setAttribute('d',
           `M ${radius - halfWidth},${radius + best.distance - bow} Q ${radius},${radius + best.distance + bow} ${radius + halfWidth},${radius + best.distance - bow}`);
       }
       for (const arrow of arrows) {
@@ -216,17 +214,17 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false, 
       </button> : null}
     {workers.map((worker, index) => <button type="button" hidden key={worker.id}
       ref={element => { if (element) anchors.current.set(worker.id, element); else anchors.current.delete(worker.id); }}
-      className="magnetic-graph-worker magnetic-graph-home" style={{ color: worker.color ?? '#8bd9ea' }}
+      className="magnetic-graph-worker magnetic-graph-home" style={{ color: worker.color,
+        ...(worker.color && { background: "radial-gradient(circle, currentColor, transparent 68%)" }) }}
       data-working={Boolean(worker.task || worker.working)} data-orbiting={Boolean(worker.executing)} data-outputting={worker.outputting || undefined}
       onDoubleClick={() => { if (worker.task) onWorker(worker.id, worker.task); }}
       data-home="magnetic"
-      title={worker.title} aria-label={`Inspect ${worker.title}`} aria-pressed={selectedId === worker.id} onClick={() => onAgent(worker.id)}>
-      {worker.icon ? <ProfessionalGlyph icon={worker.icon} size={Math.round(workerBodyRadius(worker.diameter) * 2.45)} active /> : (
-        <svg className="graph-worker-title" aria-hidden="true">
+      aria-label={`Inspect ${worker.title}`} aria-pressed={selectedId === worker.id} onClick={() => onAgent(worker.id)}>
+      {worker.icon && <ProfessionalGlyph icon={worker.icon} size={Math.max(12, worker.diameter / 2)} />}
+      <svg className="graph-worker-title" aria-hidden="true">
         <defs><path id={`${arrowId}-worker-${index}`} data-worker-label="" /></defs>
         <text textAnchor="middle"><textPath href={`#${arrowId}-worker-${index}`} startOffset="50%">{worker.title}</textPath></text>
-        </svg>
-      )}
+      </svg>
     </button>)}
   </div>;
 }

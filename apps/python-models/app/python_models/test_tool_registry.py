@@ -213,10 +213,7 @@ def test_trading_tools_publish_separate_forecast_and_research_actions():
         assert item.external_source_id == 'python_runtime' and item.namespace == 'trading'
         assert item.publishers == frozenset({'internal-plugin'})
         assert item.grant_eligible
-        if item.canonical_id == 'trading.discover_stocks':
-            assert item.grant_profiles == frozenset({'signal-analyst', 'bear'})
-        else:
-            assert len(item.grant_profiles) == 1
+        assert len(item.grant_profiles) == 1
         assert item.dispatcher_context_arguments == frozenset({'projectId', 'deckId', '_callerCardId'})
         assert item.parameters_schema['additionalProperties'] is False
         assert {'operation', 'component', 'mode'}.isdisjoint(item.parameters_schema['properties'])
@@ -240,6 +237,7 @@ def test_trading_tools_publish_separate_forecast_and_research_actions():
     assert {'executionId','qualificationRunId','configurationId'} == set(refresh_schema['properties'])
     assert definitions['trading.refresh_forecast'].grant_profiles == frozenset({'trading'})
     assert definitions['trading.discover_stocks'].access == 'read'
+    assert definitions['trading.discover_stocks'].grant_profiles == frozenset({'bear'})
     assert definitions['trading.discover_stocks'].parameters_schema['required'] == ['benchmark']
     assert definitions['trading.pick_stocks'].parameters_schema['required'] == ['benchmark', 'candidates']
 

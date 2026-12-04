@@ -593,16 +593,11 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     const buses = saved.filter(card => card.enabled !== false && card.runtime.mode === 'magentic_one');
     const magnetic = buses.length === 1 ? buses[0] : null;
     return {
-      cards: saved.map(card => {
-        const workspace = cardRailWorkspace(card);
-        const sidebarIcon = workspace === 'knowledge' ? undefined : workspace ?? undefined;
-        return { cardId: card.id, title: card.title, profile: card.runtime.profile,
-          hasTaskHistory: hasTaskLedger(card),
-          icon: workspace === 'hedger' ? workspace : professionalIcon(card) ?? sidebarIcon, color: card.stellarColorOverride,
-          outputting: Boolean(cardRuntimeSnapshots[card.id]?.streamingSessionIds?.length), working: cardRuntimeSnapshots[card.id]?.running === true,
-          executingSessions: cardRuntimeSnapshots[card.id]?.executingSessionIds,
-          runtimeKnown: cardRuntimeSnapshots[card.id]?.available === true };
-      }),
+      cards: saved.map(card => ({ cardId: card.id, title: card.title, profile: card.runtime.profile,
+        hasTaskHistory: hasTaskLedger(card), icon: professionalIcon(card), color: card.stellarColorOverride,
+        outputting: Boolean(cardRuntimeSnapshots[card.id]?.streamingSessionIds?.length), working: cardRuntimeSnapshots[card.id]?.running === true,
+        executingSessions: cardRuntimeSnapshots[card.id]?.executingSessionIds,
+        runtimeKnown: cardRuntimeSnapshots[card.id]?.available === true })),
       magneticCardId: magnetic?.id || null,
       blueWorkers: magnetic ? wiredBotTargets(savedGraphBoard, magnetic.id)
         .filter(worker => worker.edgeType === 'magentic_option' && worker.cardRevisionId).map(worker => worker.cardId) : [],
@@ -1162,21 +1157,6 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
                     style={graphDrawerButtonStyle({})} onClick={() => void showAnalystWorkspace()}>Open Analyst</button>}
                   {tab === 'Prompt' && visibleRailItems.showHedger && selectedCard.id === hedgerCard?.id && <button type="button"
                     style={graphDrawerButtonStyle({})} onClick={showHedgerWorkspace}>Open Hedger Screener</button>}
-                  {tab === 'Runtime' && selectedCard.id === mainCardId && (
-                    <div style={graphDrawerSectionStyle({
-                      display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 10px',
-                    })}>
-                      <span>AutoThinks</span>
-                      <button type="button" role="switch" aria-label="AutoThinks"
-                        aria-checked={mainChat.captureEnabled === true}
-                        title="Curate completed User/Main exchanges in ThinkGraph"
-                        disabled={mainChat.captureEnabled === null || mainChat.savingCapture || mainChat.busy || mainChat.historyLoading}
-                        style={graphDrawerButtonStyle({})}
-                        onClick={() => void mainChat.changeCapture(mainChat.captureEnabled === false)}>
-                        {mainChat.savingCapture ? 'Saving…' : mainChat.captureEnabled === null ? 'Unavailable' : mainChat.captureEnabled ? 'On' : 'Off'}
-                      </button>
-                    </div>
-                  )}
                   <CardEditor
                     key="deck-card-editor"
                     cardId={selectedCard.id}
@@ -1309,6 +1289,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
           messages={mainChat.messages}
           directChatTargets={mainChatTargets}
           onSend={mainChat.send}
+          captureEnabled={mainChat.captureEnabled} onCaptureChange={mainChat.changeCapture} savingCapture={mainChat.savingCapture}
           busy={mainChat.busy}
           historyLoading={mainChat.historyLoading}
           error={mainChat.error}

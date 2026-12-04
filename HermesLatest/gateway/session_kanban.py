@@ -337,17 +337,6 @@ def _record_worker_result(context, code, last_output):
                  'last_output': last_output}, run_id=context['run_id'])
 
 
-def observe_finished_attempt(home, policy):
-    """Schedule the owner's attempt observation after the worker's durable finish."""
-    from gateway.session_bot_mailbox import notify_committed_platform_event
-
-    with contextlib.suppress(KeyError, TypeError, ValueError):
-        context = json.loads(policy.kanban_json)
-        metadata = {'taskId': context['task_id'], 'runId': context['run_id'],
-                    'board': context['board'], 'targetProfile': context['profile']}
-        asyncio.create_task(notify_committed_platform_event(home, 'kanban_attempt_finished', metadata))
-
-
 def record_worker_loss(policy, reason, *, pid=None, bound=False):
     """Append a run-scoped ``worker_lost`` event for this attempt to the card's board.
 
