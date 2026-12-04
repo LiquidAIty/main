@@ -842,11 +842,17 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
   controls.addEventListener('start', () => { cameraExplored = true; refitOnSettle = false; });
   resize();
 
-  const projectActivityNodes: GraphActivityPositions = ids => {
+  const projectActivityNodes: GraphActivityPositions = (ids, angles) => {
     const points = new Map<string, GraphActivityPoint>();
     if (active) for (const { node, mesh } of nodes) {
       if ((!mesh.visible && !node.layout_anchor) || !ids.includes(node.id)) continue;
-      activityPoint.copy(mesh.position).project(camera);
+      activityPoint.copy(mesh.position);
+      const angle = node.layout_anchor && angles?.get(node.id);
+      if (angle) {
+        const { x, y } = activityPoint;
+        activityPoint.set(x * Math.cos(angle) - y * Math.sin(angle), x * Math.sin(angle) + y * Math.cos(angle), activityPoint.z);
+      }
+      activityPoint.project(camera);
       if (activityPoint.z < -1 || activityPoint.z > 1) continue;
       const scale = pixelsPerUnit(mesh.position);
       points.set(node.id, { x: (activityPoint.x + 1) * width / 2, y: (1 - activityPoint.y) * height / 2,

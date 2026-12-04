@@ -25,7 +25,38 @@ const forecast: Forecast = {
 };
 afterEach(() => { cleanup(); window.localStorage.clear(); vi.resetAllMocks(); });
 const openSettings = () => { const button = screen.getByRole('button', { name: 'Settings' }); if (button.getAttribute('aria-expanded') !== 'true') fireEvent.click(button); };
+async function selectModel(name: string) {
+  const checkbox = await screen.findByRole<HTMLInputElement>('checkbox', { name: `Selected ${name}` });
+  if (!checkbox.checked) fireEvent.click(checkbox);
+}
 describe('Kronos forecast presentation', () => {
+  it('passes the saved daily Kronos Base paths to Options', async () => {
+    const bar={...forecast.history[0],availableAfter:forecast.cutoff};
+    const targets=[forecast.points[0].timestamp];
+    const component='kronos-base.ohlc';
+    const send=vi.fn();
+    vi.mocked(applicationFetch).mockImplementation(async (url,init)=>{
+      const path=String(url);
+      if(path.includes('/models?'))return Response.json({models:[{id:component,family:'Kronos Base',group:'Foundation',use:'Candles',task:'ohlc'}]});
+      if(path.includes('/history?'))return Response.json({history:[bar],status:'available',feed:'iex'});
+      if(path.endsWith('/workbench-runs')||path.includes('/workbench-runs/'))return Response.json({workbenchRunId:'fixture-run',status:'completed'});
+      expect(JSON.parse(String(init?.body))).toMatchObject({component,operation:'current'});
+      return Response.json({component,status:'complete',phase:'current',task:'ohlc',family:'Kronos Base',
+        forecastId:forecast.forecastId,cutoff:bar.availableAfter,origin:bar,history:[bar],actual:[],targets,
+        native:{label:'Sampled candles',lines:[],bands:[],levels:[],candles:{...forecast,
+          chart:{status:'available',quality:'available',steps:[],trajectories:[]},
+          samplePaths:[{sampleIndex:1,valid:true,points:[{...forecast.points[0],high:107,valid:true}]}]}}});
+    });
+    render(<KronosForecastPanel projectId="p" deckId="d" cardId="c" symbol="SPY" timeframe="1Day"
+      backtestEnabled={false} onUseOptionsForecast={send}/>);
+    const model=await screen.findByRole('group',{name:'Kronos Base Candles'});
+    await selectModel('Kronos Base Candles');
+    fireEvent.click(within(model).getByRole('button',{name:'Expand details for Kronos Base Candles'}));
+    fireEvent.click(screen.getByRole('button',{name:'Run'}));
+    fireEvent.click(await within(model).findByRole('button',{name:'Use in Options'}));
+    expect(send).toHaveBeenCalledWith(forecast.forecastId,targets);
+  });
+
   it('runs the current forecast when a checked daily bot is invalid at 1H', async () => {
     const bar={...forecast.history[0],availableAfter:'2026-11-06T21:00:00Z'};
     const work: Array<Record<string,unknown>>=[];
@@ -50,6 +81,8 @@ describe('Kronos forecast presentation', () => {
     fireEvent.click(screen.getByRole('tab',{name:/Trading Bots/}));
     await screen.findByRole('option',{name:'Turtle'});
     fireEvent.change(screen.getByLabelText('Historical strategy'),{target:{value:'turtle'}});
+    fireEvent.click(screen.getByRole('tab',{name:/Forecast Models/}));
+    await selectModel('Chronos-Bolt Price path');
     expect(screen.getByRole('status',{name:'Backtest run status'}).textContent).toContain('daily timeframe');
     expect(screen.getByRole('button',{name:'Run'})).toHaveProperty('disabled',false);
     fireEvent.click(screen.getByRole('button',{name:'Run'}));
@@ -75,6 +108,7 @@ describe('Kronos forecast presentation', () => {
       return Response.json({status:'unavailable',reason:'Historical origin unavailable'});
     });
     render(<KronosForecastPanel projectId="p" deckId="d" cardId="c" symbol="SPY" timeframe="1Day"/>);
+    await selectModel('Chronos-Bolt Price path');
     await waitFor(()=>expect(screen.getByRole('button',{name:'Run'})).toHaveProperty('disabled',false));
     fireEvent.click(screen.getByRole('checkbox',{name:'Forecast'}));
     fireEvent.click(screen.getByRole('button',{name:'Run'}));
@@ -109,6 +143,8 @@ describe('Kronos forecast presentation', () => {
             steps:[{timestamp:bar.timestamp,mean:103,p10:100,p90:105}],trajectories:[{points:[{timestamp:bar.timestamp,close:103}]}]}}} : {})},seconds:1}));
     });
     render(<KronosForecastPanel projectId="p" deckId="d" cardId="c" symbol="SPY" timeframe="1Day"/>);
+    await selectModel('Kronos Small Candles');
+    await selectModel('Chronos-Bolt Price path');
     await waitFor(()=>expect((screen.getByRole('button',{name:'Run'}) as HTMLButtonElement).disabled).toBe(false));
     const extra = screen.getByLabelText('Selected Unavailable model Price path');
     expect((extra as HTMLInputElement).checked).toBe(false);
@@ -126,6 +162,8 @@ describe('Kronos forecast presentation', () => {
     const chart = screen.getByLabelText('Interactive forecast candle chart');
     const show = kronos.getByLabelText('Show on chart Kronos Small Candles');
     const showBolt = bolt.getByLabelText('Show on chart Chronos-Bolt Price path');
+    if(show.getAttribute('aria-pressed')!=='true')fireEvent.click(show);
+    if(showBolt.getAttribute('aria-pressed')!=='true')fireEvent.click(showBolt);
     fireEvent.click(show);
     expect(show.getAttribute('aria-pressed')).toBe('false');
     expect((kronos.getByRole('checkbox',{name:'Selected Kronos Small Candles'}) as HTMLInputElement).checked).toBe(true);
@@ -153,10 +191,11 @@ describe('Kronos forecast presentation', () => {
     fireEvent.click(kronos.getByRole('button',{name:'Expand details for Kronos Small Candles'}));
     expect(kronos.getByText('Ensemble mean')).toBeTruthy();
     const divider=screen.getByRole('separator',{name:'Resize chart and model palette'});
+    const chartPercent=Number(divider.getAttribute('aria-valuenow'));
     fireEvent.keyDown(divider,{key:'ArrowDown'});
-    expect(divider.getAttribute('aria-valuenow')).toBe('66');
+    expect(divider.getAttribute('aria-valuenow')).toBe(String(chartPercent+4));
     fireEvent.keyDown(divider,{key:'ArrowUp'});
-    expect(divider.getAttribute('aria-valuenow')).toBe('62');
+    expect(divider.getAttribute('aria-valuenow')).toBe(String(chartPercent));
     fireEvent.click(screen.getByRole('button',{name:/Expand chart/}));
     expect(screen.queryByRole('combobox',{name:'Forecast view'})).toBeNull();
     expect(screen.getByRole('region',{name:'Interactive forecast candle chart'})).toBe(chart);
@@ -174,7 +213,7 @@ describe('Kronos forecast presentation', () => {
     const setup=JSON.parse(localStorage.getItem('trading.forecast.setups.projectId=p&deckId=d&cardId=c')!).Daily;
     expect(setup.models).toContain('kronos-small.ohlc');expect(setup.visible).not.toContain('kronos-small.ohlc');
     expect(setup.colors).toEqual({'kronos-small.ohlc':'#eb9db0'});
-    expect(setup.chartShare).toBe(0.62);
+    expect(setup.chartShare).toBeCloseTo(chartPercent/100);
     expect(setup.display).toEqual({'kronos-small.ohlc':{samples:true}});
     expect(calls).toHaveLength(count);
     await act(async()=>release());
@@ -221,6 +260,7 @@ describe('Kronos forecast presentation', () => {
         targets:[bar.timestamp],seconds:1,native:{label:'Model result',lines:[],levels:[],bands:[]}});
     });
     render(<KronosForecastPanel projectId="p" deckId="d" cardId="c" symbol="SPY" timeframe="1Day"/>);
+    await selectModel('Chronos-Bolt Price path');
     await waitFor(()=>expect((screen.getByRole('button',{name:'Run'}) as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(screen.getByRole('tab',{name:/Trading Bots/}));
     fireEvent.change(screen.getByLabelText('Historical strategy'),{target:{value:'turtle'}});
@@ -297,6 +337,7 @@ describe('Kronos forecast presentation', () => {
         native:{label:`Horizon ${args.horizon} output`,lines:[],levels:[],bands:[]}});
     });
     render(<KronosForecastPanel projectId="p" deckId="d" cardId="c" symbol="SPY" timeframe="1Day"/>);
+    await selectModel('Chronos-Bolt Price path');
     await waitFor(()=>expect(screen.getByRole('button',{name:'Run'})).toHaveProperty('disabled',false));
     fireEvent.click(screen.getByRole('checkbox',{name:'Backtest'}));
     fireEvent.click(screen.getByRole('button',{name:'Run'}));

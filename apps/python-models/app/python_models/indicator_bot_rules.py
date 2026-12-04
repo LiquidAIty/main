@@ -7,6 +7,7 @@ from math import isfinite
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+from app.python_models.daily_strategy_rules import DAILY_RULES, FIXED_LOOKBACK_RULES, daily_signal
 
 
 class IndicatorRule(BaseModel):
@@ -85,6 +86,11 @@ def discover_indicators():
         if name not in catalog:
             catalog[name]=dict(id=name,label=label,category='workbench',description=label,fields=['high','low','close'],
                                parameters=['length'],configurableLength=True,enabled=True,reason=None,warmup=None)
+    for key,(name,family,length,level,description,source) in DAILY_RULES.items():
+        variable_length=key not in FIXED_LOOKBACK_RULES
+        catalog[key]=dict(id=key,label=name,category=family,description=description,fields=['open','high','low','close','volume'],
+                          parameters=[p for p,used in [('length',variable_length),('level',level!=0)] if used],
+                          configurableLength=variable_length,enabled=True,reason=None,warmup=255 if key=='negative_volume_regime' else None,source=source)
     return catalog
 
 
@@ -146,9 +152,19 @@ TEMPLATES = {
     'volume_trend': _preset('Volume trend', _rule('obv','crosses_above',length=20), _rule('obv','crosses_below',length=20)),
     'custom_indicator': _preset('Custom indicator bot'),
 }
+for key,(label,family,length,threshold,description,source) in DAILY_RULES.items():
+    TEMPLATES[key]=dict(_preset(label,_rule(key,'above',length=length,level=threshold),_rule(key,'below',length=length,level=threshold)),
+                        family=family,rules=description,source=source,timeframes=['1Day'],group='Daily and positional')
 
 
-def evaluate(groups, prefix, trend_multiplier):
+def registered_daily_config(bot):
+    from app.python_models.workbench_bots import BotSettings
+    if bot not in DAILY_RULES:raise ValueError('No registered daily strategy '+bot)
+    rules=StrategyRules.model_validate(TEMPLATES[bot]['template'])
+    return dict(bot=bot,engine=bot,settings=BotSettings(strategy=rules).model_dump(mode='json'),allocation=None)
+
+
+def evaluate(groups, prefix, trend_multiplier, *, indicator_reader=None):
     """Return matches and inspection values from the same completed candles."""
     import pandas as pd
     from pandas_ta_classic import adx, atr, bbands, ema, macd, obv, rsi, sma
@@ -165,8 +181,11 @@ def evaluate(groups, prefix, trend_multiplier):
         name, length = rule.indicator, rule.length
         high, low = bars['high'], bars['low']
         above = rule.comparison in ('above','at_least','crosses_above')
+        if name in DAILY_RULES:
+            line=daily_signal(bars,rule)
+            return line,0.,line,DAILY_RULES[name][0],False
         if name not in INDICATORS or (name=='macd' and rule.output):
-            return configured_indicator(bars,rule,discover_indicators())
+            return (indicator_reader or configured_indicator)(bars,rule,discover_indicators())
         label, line = INDICATORS[name], None
         if name == 'supertrend':
             from app.python_models.trading_chart_context import supertrend

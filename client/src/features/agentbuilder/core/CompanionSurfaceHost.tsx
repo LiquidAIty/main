@@ -11,6 +11,7 @@ type CompanionSurfaceHostProps = {
   workspaceView: string;
   knowledgeSurface: ReactNode;
   analystSurface?: ReactNode;
+  hedgerSurface?: ReactNode;
   tradingSurface: ReactNode;
   worldviewSurface?: ReactNode;
 };
@@ -19,6 +20,7 @@ export default function CompanionSurfaceHost({
   workspaceView,
   knowledgeSurface,
   analystSurface,
+  hedgerSurface,
   tradingSurface,
   worldviewSurface,
 }: CompanionSurfaceHostProps) {
@@ -49,6 +51,7 @@ export default function CompanionSurfaceHost({
         >
           {workspaceView === 'knowledge' && knowledgeSurface}
           {workspaceView === 'analyst' && analystSurface}
+          {workspaceView === 'hedger' && hedgerSurface}
           {(workspaceView === 'trading' || workspaceView === 'quant' || workspaceView === 'designer') && tradingSurface}
           {workspaceView === 'worldview' && worldviewSurface}
         </div>

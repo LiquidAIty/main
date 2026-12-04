@@ -361,17 +361,13 @@ async def call_graphiti_tool(name: str, arguments: dict[str, Any]) -> Any:
                 raise PermissionError("know_finding_requires_saved_knowgraph_card")
             finding = (await asyncio.to_thread(agentgraph_records.read, project=project_id,
                 deck=context["deckId"], card=context["callerCardId"], record_id=finding_id))["record"]
-            if finding["record_kind"] not in {agentgraph_records.KNOWGRAPH_FINDING, agentgraph_records.SUBJECT_WORK}:
+            if finding["record_kind"] != agentgraph_records.KNOWGRAPH_FINDING:
                 raise ApplicationToolError("know_finding_record_kind_invalid")
             details = finding["details"]
             citation = args.get("citation") or {}
             same_reference = (details["documentPassageId"] == document_passage if details.get("documentPassageId")
                               else details.get("sourceUrl") in (citation.get("url"), citation.get("resolvedUrl")))
-            if finding["record_kind"] == agentgraph_records.SUBJECT_WORK:
-                ref = details.get("subjectRef") or {}
-                if ref.get("authority") != "knowgraph" or ref.get("entityId") != args.get("entity_uuid"):
-                    raise ApplicationToolError("reviewed_work_subject_mismatch")
-            elif (not same_reference or details.get("evidence") != citation.get("evidence")
+            if (not same_reference or details.get("evidence") != citation.get("evidence")
                     or any(details.get(field) is not None and details[field] != args.get(argument)
                            for field, argument in (("datum", "observation"), ("interpretation", "interpretation")))):
                 raise ApplicationToolError("know_finding_does_not_match_validated_evidence")
@@ -383,6 +379,17 @@ async def call_graphiti_tool(name: str, arguments: dict[str, Any]) -> Any:
             args["research_origin_think_id"] = request["researchOriginThinkId"]
         if args.get("citation") is not None:
             args["citation"] = KnowCitation.model_validate(args["citation"])
+        if geo is not None:
+            from app.python_models.knowgraph_geospatial import SiteObservation, observation_identity, existing_observation
+            geo = SiteObservation.model_validate(geo)
+            geo_key = observation_identity(geo, args['citation'].url)
+            duplicate = await asyncio.to_thread(existing_observation, args['group_id'], key=geo_key,
+                entity_id=args.get('entity_uuid'), entity_name=args.get('entity_name'))
+            if duplicate:
+                payload = {**dict(duplicate), 'group_id': args['group_id'], 'status': 'completed', 'created': False,
+                           'message': 'The cited site observation already exists.'}
+                return CallToolResult(content=[TextContent(type='text', text=json.dumps(payload))],
+                                      structuredContent={'result': payload})
         if args.get("direction"):
             args["direction"] = KnowDirection.model_validate(args["direction"])
         if name == "add_know" and args.get("relationships") is not None:
@@ -417,38 +424,6 @@ async def call_graphiti_tool(name: str, arguments: dict[str, Any]) -> Any:
             )
         args["reference_time"] = utc_now()
         async with _know_subject_write(project_id):
-            if finding:
-                from app.python_models.project_subjects import read_project_subject
-                subject_id, subject_name = args.get("entity_uuid"), args.get("entity_name") or ""
-                subject = await asyncio.to_thread(read_project_subject, project_id,
-                    {"authority": "knowgraph", "entityId": subject_id}) if subject_id else None
-                if subject:
-                    subject_name = subject["name"]
-                if not (subject and subject["relationships"]) and not any(
-                    ((not edge.source_entity_uuid or edge.source_entity_uuid == subject_id)
-                     and edge.target_entity_name.strip().casefold() != subject_name.casefold())
-                    or (edge.source_entity_uuid and edge.source_entity_uuid != subject_id
-                        and edge.target_entity_name.strip().casefold() == subject_name.casefold())
-                    for edge in args.get("relationships") or []
-                ):
-                    raise ApplicationToolError("reviewed_work_needs_supported_subject_relationship")
-            if geo is not None:
-                from app.python_models.knowgraph_geospatial import SiteObservation, observation_identity, existing_observation
-                geo = SiteObservation.model_validate(geo)
-                geo_key = observation_identity(geo, args['citation'].url)
-                duplicate = await asyncio.to_thread(existing_observation, args['group_id'], key=geo_key,
-                    entity_id=args.get('entity_uuid'), entity_name=args.get('entity_name'))
-                if duplicate:
-                    payload = {**dict(duplicate), 'group_id': args['group_id'], 'status': 'completed', 'created': False,
-                               'message': 'The cited site observation already exists.'}
-                    if finding:
-                        if not (subject and subject["relationships"]):
-                            raise ApplicationToolError("existing_site_observation_requires_relationship_review")
-                        receipt = await asyncio.to_thread(agentgraph_records.record_know_validation, project_id,
-                            context["deckId"], context["callerCardId"], finding, duplicate["know_uuid"], duplicate["entity_uuid"])
-                        payload.update(contributorReceiptId=receipt["record"]["record_id"], contributorCardId=finding["card_id"])
-                    return CallToolResult(content=[TextContent(type='text', text=json.dumps(payload))],
-                                          structuredContent={'result': payload})
             written = await graphiti_module_ref.graphiti_client.add_know(**args)
         payload = {
             "status": "completed", "know_uuid": written.know.uuid,

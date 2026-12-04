@@ -29,6 +29,8 @@ type Props = {
   role?: 'designer' | 'quant' | 'trader'; portfolioValue?: number | null;
   portfolioCardId?: string; optionsBuyingPower?: number | null;
   initialIdea?: Idea;
+  forecastEvidence?: {id:string;targets:string[]};
+  onForecastEvidence?:(id:string)=>void;
 };
 const templates = {
   call: { label: 'Long call', right: 'call', vertical: false },
@@ -70,7 +72,7 @@ function shareDeliverable(row: Contract, symbol: string) {
 
 export default function OptionsWorkbench({
   active, projectId, deckId, cardId, symbol, symbolDraft, onSymbolDraft, onLoadSymbol, expiry, onExpiry,
-  role = 'trader', portfolioValue, portfolioCardId, optionsBuyingPower, initialIdea,
+  role = 'trader', portfolioValue, portfolioCardId, optionsBuyingPower, initialIdea, forecastEvidence, onForecastEvidence,
 }: Props) {
   const saved = initialIdea;
   const [template, setTemplate] = useState<Template>(saved?.contract && saved.side === 'long' ? saved.contract.right : saved?.contract ? 'custom' : 'call');
@@ -137,11 +139,14 @@ export default function OptionsWorkbench({
     : priced.some(leg => !leg) ? 'Select every leg with a valid quantity, a quoted contract and verified share deliverable.'
     : templates[template].vertical && priced[0]!.premium <= priced[1]!.premium
       ? 'The selected quotes do not price this as a debit spread.' : '';
+  const forecastCoversExpiry=!forecastEvidence?.targets.length||forecastEvidence.targets.some(stamp=>stamp.slice(0,10)===selectedExpiry);
   const key = !selectedExpiry || invalid || !symbol ? '' : JSON.stringify({
     projectId, deckId, cardId, portfolioCardId, legs: priced.slice(0, legs.length), hedge: hedge ? priced.at(-1) : null,
     expiry: selectedExpiry, spot: chain?.underlyingPrice ?? null, feesPerContract: feeValue,
     asOf: asOf || null, rate: number(rate) == null ? null : Number(rate) / 100,
     dividendYield: number(dividend) == null ? null : Number(dividend) / 100,
+    ...(role==='quant'&&forecastCoversExpiry&&forecastEvidence?.id
+      ?{underlying:symbol,forecastId:forecastEvidence.id}:{}),
   });
   const result = scenario?.key === key ? scenario : undefined;
   const valuation = result?.value;
@@ -302,6 +307,10 @@ export default function OptionsWorkbench({
     <details className="options-assumptions"><summary>Valuation assumptions</summary>
       <p>American or European binomial model with constant IV, rate and dividend yield through exit. Scenarios use theoretical marks and the stated round-trip fees.</p>
       <div className="options-controls">
+        {role==='quant'&&<label>Saved Kronos forecast ID
+          <input key={forecastEvidence?.id??symbol} maxLength={36} defaultValue={forecastEvidence?.id??''}
+            onBlur={event=>{const id=event.target.value.trim();if(id!==(forecastEvidence?.id??''))onForecastEvidence?.(id);}}/>
+        </label>}
         <label>Round-trip fees / contract<input aria-label="Round-trip fees per contract" type="number" min="0" step=".01" value={fees}
           onChange={event => setFees(event.target.value)} /></label>
         <label>Valuation date<input type="date" value={asOf} onChange={event => setAsOf(event.target.value)} /></label>
@@ -351,6 +360,15 @@ export default function OptionsWorkbench({
     </section>
     <section className="options-dashboard-section" aria-label="Position alternatives">
       <h3>Position alternatives</h3>
+      {selectedExpiry&&!forecastCoversExpiry&&<p>Choose an expiry covered by the forecast, through {forecastEvidence?.targets.at(-1)?.slice(0,10)}.</p>}
+      {valuation?.forecastExpiry&&<div aria-label="Forecast expiry scenarios">
+        <p>{valuation.forecastExpiry.model} · {valuation.forecastExpiry.completeRangeSamples}/{valuation.forecastExpiry.samples} complete ranges · {valuation.forecastExpiry.positivePayoffs}/{valuation.forecastExpiry.validTerminalSamples} positive modeled expiry payoffs</p>
+        {valuation.forecastExpiry.completeRangeSamples>0&&<p>Sampled underlying range {money(Math.min(...valuation.forecastExpiry.sampledLows))} to {money(Math.max(...valuation.forecastExpiry.sampledHighs))}</p>}
+        {valuation.forecastExpiry.touches.map(touch=><p key={touch.right+touch.strike}>
+          {touch.right} {money(touch.strike)} · {touch.observed}/{valuation.forecastExpiry!.samples} observed touches
+          {touch.unknown>0&&` · ${touch.unknown} unresolved paths`}
+        </p>)}
+      </div>}
       {valuation ? <OptionRiskComparison data={valuation} spot={chain?.underlyingPrice}
         allocation={saved?.strategyAllocationUsd ?? 0}
         portfolio={portfolioValue != null && portfolioValue > 0 ? portfolioValue : undefined}

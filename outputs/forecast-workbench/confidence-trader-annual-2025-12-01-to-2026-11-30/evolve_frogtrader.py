@@ -11,6 +11,7 @@ from statistics import median
 import optimization_runs as runs
 from annual_ablation import ROOT, SCOPE, load, save
 from app.python_models.indicator_bot_rules import TEMPLATES, StrategyRules
+from app.python_models.daily_strategy_rules import DAILY_RULES, FIXED_LOOKBACK_RULES
 from policy_experiments import Policy, stable_id
 from research_evidence import iso
 import robustness
@@ -72,7 +73,7 @@ def select_parents(records, size=PARENTS, *, include_zero_fills=False):
 
 def design_space(definition):
     e=definition['evolution']; bot=definition['bot']
-    return {**definition['alternatives'],'baseBot':list(dict.fromkeys([bot,*e.get('baseBots',[])])),
+    return {**definition['alternatives'],**({'forecastRoster':['studied','reduced']} if e.get('rosterOmissions') else {}),'baseBot':list(dict.fromkeys([bot,*e.get('baseBots',[])])),
             'entrySource':list(dict.fromkeys([None,*e['entrySources']])),
             'exitSource':list(dict.fromkeys([None,*e['exitSources']])),
             'entryLength':[None,*e['entryLengths']], 'exitLength':[None,*e['exitLengths']],
@@ -81,7 +82,9 @@ def design_space(definition):
 
 def assemble(definition,genes,parents):
     bot=genes['baseBot']; config=copy.deepcopy(runs.baseline_config(bot))
-    policy=Policy(**{k:genes[k] for k in definition['alternatives']})
+    policy=Policy(**{**definition.get('seedPolicy',{}),**{k:genes[k] for k in definition['alternatives']}})
+    if genes.get('forecastRoster')=='reduced':
+        policy=recipe({**asdict(policy),'omit':sorted(set(policy.omit)|set(definition['evolution']['rosterOmissions']))})
     rules=as_rules(config); changed=False
     for role in ('entry','exit'):
         source=genes[role+'Source'] or bot; length=genes[role+'Length']
@@ -91,7 +94,8 @@ def assemble(definition,genes,parents):
         group=copy.deepcopy(donor[role])
         if length is not None:
             rule=group['rules'][0]
-            if rule['indicator'] not in ('ema','sma','donchian','rsi','bands','obv') or length<=rule.get('fastLength',0):
+            lengths={'ema','sma','donchian','rsi','bands','obv'}|(DAILY_RULES.keys()-FIXED_LOOKBACK_RULES)
+            if rule['indicator'] not in lengths or length<=rule.get('fastLength',0):
                 return None
             rule['length']=length
         if group!=rules[role]:
@@ -108,6 +112,8 @@ def assemble(definition,genes,parents):
         config['settings']['strategy']=StrategyRules.model_validate(rules).model_dump(mode='json')
     if genes['allocation'] is not None: config['allocation']=genes['allocation']
     g=genome(config,policy,parents,composed=changed or genes['allocation'] is not None or genes['stopMultiple'] is not None)
+    if definition.get('periodMode')=='bot_only':
+        g['id']=stable_id([bot,g['id']])
     return dict(g,genes=genes)
 
 
@@ -115,6 +121,10 @@ def selectable(records,objectives,limits):
     ranked=[]
     for row in records:
         if row.get('status')!='completed': continue
+        review=row.get('eligibility')
+        if row.get('controlBaseline') or (review and not (
+                review['eligibleForValidation'] or review['status']=='baseline_eligible')):
+            continue
         m=row['metrics']
         if any(m.get(k) is None or not math.isfinite(m[k]) for k in {*objectives,*limits}): continue
         if any((lo is not None and m[k]<lo) or (hi is not None and m[k]>hi) for k,(lo,hi) in limits.items()): continue
@@ -124,11 +134,7 @@ def selectable(records,objectives,limits):
 
 def next_population(definition,generation,records,count):
     """Sample the declared space without constructing its Cartesian product."""
-    e=definition['evolution']; space=design_space(definition)
-    rng=random.Random(f"{e['seed']}/{definition['ticker']}/{generation}")
-    prior=selectable(records,definition['objectives'],definition['limits'])
-    pool=select_parents(prior,e['population'],include_zero_fills=True)
-    seen={r['genome']['id'] for r in records}; children=[]
+    space=design_space(definition)
     base={k:v[0] for k,v in space.items()}
     seeds=[]
     # Seed all permitted reference families before random exploration; no performance ranking across future bars.
@@ -138,6 +144,18 @@ def next_population(definition,generation,records,count):
                 genes=dict(base,exitSource=source,baseBot=bot)
                 if auth is not None: genes['authorization']=auth
                 seeds.append(genes)
+    return breed_population(definition,space,seeds,generation,records,count,
+                            lambda genes,parents:assemble(definition,genes,parents))
+
+
+def breed_population(definition,space,seeds,generation,records,count,build):
+    e=definition['evolution']
+    rng=random.Random(f"{e['seed']}/{definition['ticker']}/{generation}")
+    prior=selectable(records,definition['objectives'],definition['limits'])
+    pool=select_parents(prior,e['population'],include_zero_fills=True)
+    if generation and not pool: return []
+    seen={r['genome']['id'] for r in records}; children=[]
+
     def tournament():
         sample=rng.sample(pool,min(len(pool),e['tournament']))
         return select_parents(sample,1,include_zero_fills=True)[0]['genome']
@@ -154,11 +172,35 @@ def next_population(definition,generation,records,count):
             for k,options in space.items():
                 if len(options)>1 and rng.random()<e['mutation']: genes[k]=rng.choice(options)
         else: genes={k:rng.choice(options) for k,options in space.items()}
-        g=assemble(definition,genes,lineage)
+        g=build(genes,lineage)
         if g and g['id'] not in seen:
             children.append(g);seen.add(g['id'])
             if len(children)==count: break
     return children
+
+
+def next_portfolio_population(definition,pinned,generation,records,count):
+    """Vary ticker membership, evaluated configurations and capital weights with the same selector."""
+    by_ticker={}
+    for row in pinned:
+        if row['phase']!='training' or row['metrics']['pnl']<=0 or not row['eligibility']['eligibleForValidation']:
+            raise ValueError('Portfolio genes require a profitable, matched Count training receipt.')
+        by_ticker.setdefault(row['ticker'],{})[row['receiptId']]=row
+    weights=definition['weightPercents']
+    if len(by_ticker)<2 or not weights or any(type(w) is not int or not 0<w<100 for w in weights):
+        raise ValueError('Portfolio search needs multiple markets and explicit integer capital weights.')
+    space={ticker:[None,*((key,weight) for key in sorted(rows) for weight in sorted(set(weights)))]
+           for ticker,rows in sorted(by_ticker.items())}
+
+    def build(genes,parents):
+        selected=[(t,key,weight) for t,gene in sorted(genes.items()) if gene is not None for key,weight in (gene,)]
+        if not 2<=len(selected)<=5 or sum(weight for _,_,weight in selected)>100:
+            return None
+        members=[dict(by_ticker[t][key],weight=weight/100) for t,key,weight in selected]
+        return dict(id=stable_id(selected),genes=genes,parents=parents,category='portfolio_count',members=members)
+
+    training=[row for row in records if row.get('phase')=='training']
+    return breed_population(dict(definition,ticker='portfolio'),space,[],generation,training,count,build)
 
 
 def recipe(row):

@@ -132,7 +132,6 @@ export default function PortfolioRisk({ projectId, deckId, cardId, portfolioCard
     running.current = request;
     setBusy(true);
     setError(undefined);
-    setResult(undefined);
     const proposalIds = [primary, alternative].filter(Boolean);
     try {
       const data = await read<Risk>('risk', { method: 'POST', signal: request.signal,
@@ -144,7 +143,7 @@ export default function PortfolioRisk({ projectId, deckId, cardId, portfolioCard
       if (!request.signal.aborted) setError(error instanceof RiskRequestError ? error.diagnostic : {
         operation: 'portfolio.risk_distribution', reference: { portfolioCardId, proposalIds },
         reason: error instanceof Error ? error.message : 'Risk data unavailable.',
-        correctiveAction: 'Check the Portfolio connection and selected proposals, then retry.',
+        correctiveAction: 'Retry the selected comparison.',
       });
     } finally {
       if (!request.signal.aborted) setBusy(false);
@@ -174,8 +173,8 @@ export default function PortfolioRisk({ projectId, deckId, cardId, portfolioCard
       <p><strong>ERROR</strong> · {error.operation}</p>
       <p>{error.reason}</p>
       <p>{error.correctiveAction}</p>
-      <small>{Object.entries(error.reference).filter(([, value]) => value != null).map(([key, value]) =>
-        `${key} ${typeof value === 'string' ? value : JSON.stringify(value)}`).join(' · ')}</small>
+      <details><summary>Request details</summary><small>{Object.entries(error.reference).filter(([, value]) => value != null).map(([key, value]) =>
+        `${key} ${typeof value === 'string' ? value : JSON.stringify(value)}`).join(' · ')}</small></details>
     </div>}
     {slice && result && <>
       <div role="group" aria-label="Scenario horizon" className="portfolio-exposure-controls">

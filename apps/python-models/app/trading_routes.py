@@ -254,11 +254,13 @@ def forecast_models(projectId: str, deckId: str, cardId: str, audit: bool = Fals
     from importlib.metadata import files
     shipped=sorted(item.stem for item in files('lumibot') or [] if item.parent.as_posix()=='lumibot/example_strategies'
                    and item.suffix=='.py' and not item.name.startswith('_'))
-    from app.python_models.quant_backtests import _attached_study, _read_report, ANNUAL_STUDY
+    from app.python_models.quant_backtests import _attached_study, ANNUAL_STUDY
+    from app.python_models.quant_study_archive import DATA, completed_archive, studied_profile
     attached,_=_attached_study(projectId)
     annual_root=(attached.parent/ANNUAL_STUDY).resolve() if attached else None
-    manifest=(_read_report(annual_root,'scope.json') or {}) if annual_root and annual_root.parent==attached.parent else {}
-    ensemble=list(manifest.get('models',[]))+list(manifest.get('volatilityModels',[]))
+    bundle=completed_archive() if annual_root==DATA else None
+    profile=studied_profile(bundle) if bundle else None
+    ensemble=[*profile['directional'],*profile['volatility']] if profile else []
     return {'market':'US equities Â· IEX','models':catalog(),'studyEnsemble':ensemble,
             'bots':[dict(id=k,composable=k in INDICATOR_BOTS and k!='frogtrader',
                          secondTicker=k in TWO_SYMBOL_BOTS or k=='momentum_rotation',**v)
@@ -478,6 +480,58 @@ async def trading_stock_picker(payload: StockPickerRequest):
         raise HTTPException(status_code=400, detail=str(err)) from err
 
 
+@router.get("/trading/analyst-evidence")
+async def analyst_evidence(projectId: str, deckId: str, cardId: str,
+                           section: Literal["market","instruments","filings","prediction","market-activity","news","sentiment","documents","passage"],
+                           query: str = "", marketSlug: str | None = None,
+                           marketScope: Literal["active","historical"] = "active", subject: str | None = None):
+    import asyncio
+    import time
+    import httpx
+    from app.python_models.analyst_research import instruments_for_subjects, issuer_filings, market_series, news_evidence
+    from app.python_models.document_tool_operations import read_document_passage, search_documents
+    from app.python_models.prediction_market_evidence import read_event_markets, read_market_activity
+    from app.python_models.trading_forecast_store import require_forecast_card
+    try:
+        if (not query.strip() and not (section in {"prediction","market-activity"} and marketSlug)) or len(query) > 256 or len(subject or "") > 160:
+            raise ApplicationToolError("analyst_exact_query_required")
+        grant = {"documents":"documents.search","passage":"documents.get_passage","prediction":"trading.event_markets",
+                 "market-activity":"trading.event_markets"}.get(
+            section, "get_historical_bars")
+        card = await asyncio.to_thread(require_forecast_card, projectId, deckId, cardId, grant=grant)
+        if card["runtime_profile"] != "signal-analyst" or not card["enabled"]:
+            raise ApplicationToolError("saved_analyst_required")
+        if section == "market":
+            return await asyncio.to_thread(market_series, query)
+        if section == "instruments":
+            if query == "*":
+                from app.python_models.canonical_entity_directory import build_canonical_entity_directory
+                directory = await asyncio.to_thread(build_canonical_entity_directory, projectId)
+                subjects = [row["canonicalName"] for row in directory["entities"]]
+            else:
+                subjects = [name.strip() for name in query.split("\n") if name.strip()]
+                if not 1 <= len(subjects) <= 10:
+                    raise ApplicationToolError("analyst_subject_scope_invalid")
+            return await asyncio.to_thread(instruments_for_subjects, subjects)
+        if section == "filings":
+            return await asyncio.to_thread(issuer_filings, query)
+        if section == "prediction":
+            return await asyncio.to_thread(read_event_markets, query=None if marketSlug else query,
+                                           market_slug=marketSlug, include_history=True, scope=marketScope, subject=subject)
+        if section == "market-activity":
+            try:
+                return await asyncio.to_thread(read_market_activity, marketSlug or "", int(time.time())//60)
+            except (httpx.HTTPError, ValueError):
+                return {"status":"provider_unavailable","marketSlug":marketSlug}
+        if section == "documents":
+            return await search_documents(query, 8, projectId=projectId)
+        if section == "passage":
+            return await read_document_passage(query, 0, projectId=projectId)
+        return await asyncio.to_thread(news_evidence, query, section)
+    except (TradingBoundaryError, ApplicationToolError, ValueError) as err:
+        raise HTTPException(status_code=400, detail=str(err)) from err
+
+
 @router.get("/trading/forecasts")
 def trading_forecasts(projectId: str, deckId: str, cardId: str, forecastId: str | None = None, compare: bool = False,
                       neutralReturnPercent: float = 0., directionSharePercent: float = 50., kind: str = "forecast",
@@ -581,6 +635,7 @@ async def workbench_option_ideas(projectId: str, deckId: str, cardId: str, symbo
 
 class OptionScenarioRequest(ScenarioDraft):
     portfolioCardId: str | None = None
+    forecastId: str | None = None
 
 
 @router.post('/trading/options/scenarios')
@@ -593,6 +648,11 @@ def workbench_option_scenarios(payload: OptionScenarioRequest):
         with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
             require_evidence_card(cursor, payload.projectId, payload.deckId, payload.cardId, 'trading.read_evidence')
         result = option_scenarios(payload)
+        if payload.forecastId:
+            from app.python_models.trading_forecast_store import read_forecasts
+            from app.python_models.trading_option_scenarios import forecast_expiry_scenarios
+            forecast=read_forecasts(payload.projectId,payload.deckId,payload.cardId,payload.forecastId)
+            result['forecastExpiry']=forecast_expiry_scenarios(payload,forecast,result)
         return result
     except TradingBoundaryError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error

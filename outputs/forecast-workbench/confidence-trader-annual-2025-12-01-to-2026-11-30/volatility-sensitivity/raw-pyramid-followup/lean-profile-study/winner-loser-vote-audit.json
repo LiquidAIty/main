@@ -1,0 +1,2283 @@
+{
+  "source": "annual-research.sqlite: saved raw_adds long accounts, net closed trades and archived forecast grades",
+  "method": "Top quintile within positive and negative closed trades. Unique ticker/cutoff, excluding cross-cohort dates. Actual Count adds must match executed buy fills. Native forecast labels determine correctness, rather than eventual whole-trade P&L.",
+  "selection": {
+    "winner": {
+      "population": 293,
+      "trades": [
+        {
+          "simulation": "USO/trix_signal/long/raw_adds",
+          "number": 1,
+          "opened": "2025-12-31",
+          "closed": "2026-04-02",
+          "pnl": 93567.77116,
+          "opening_order": "bt_5",
+          "ticker": "USO",
+          "bot": "trix_signal/long",
+          "accountPnl": 96854.32399499998
+        },
+        {
+          "simulation": "USO/awesome_zero/long/raw_adds",
+          "number": 0,
+          "opened": "2026-01-12",
+          "closed": "2026-06-01",
+          "pnl": 84429.21451999996,
+          "opening_order": "bt_1",
+          "ticker": "USO",
+          "bot": "awesome_zero/long",
+          "accountPnl": 105845.09891499998
+        },
+        {
+          "simulation": "USO/aroon_trend/long/raw_adds",
+          "number": 0,
+          "opened": "2026-01-14",
+          "closed": "2026-06-01",
+          "pnl": 80229.24925499997,
+          "opening_order": "bt_1",
+          "ticker": "USO",
+          "bot": "aroon_trend/long",
+          "accountPnl": 59343.14619999999
+        },
+        {
+          "simulation": "USO/ema_crossover/long/raw_adds",
+          "number": 0,
+          "opened": "2026-01-13",
+          "closed": "2026-06-09",
+          "pnl": 77249.254495,
+          "opening_order": "bt_1",
+          "ticker": "USO",
+          "bot": "ema_crossover/long",
+          "accountPnl": 58363.33465999999
+        },
+        {
+          "simulation": "USO/tsi_centerline/long/raw_adds",
+          "number": 0,
+          "opened": "2026-01-13",
+          "closed": "2026-06-09",
+          "pnl": 77249.254495,
+          "opening_order": "bt_1",
+          "ticker": "USO",
+          "bot": "tsi_centerline/long",
+          "accountPnl": 58363.33465999999
+        },
+        {
+          "simulation": "USO/awesome_saucer/long/raw_adds",
+          "number": 0,
+          "opened": "2026-01-26",
+          "closed": "2026-06-09",
+          "pnl": 76080.60796,
+          "opening_order": "bt_1",
+          "ticker": "USO",
+          "bot": "awesome_saucer/long",
+          "accountPnl": 95020.15566250001
+        },
+        {
+          "simulation": "USO/chaikin_oscillator/long/raw_adds",
+          "number": 1,
+          "opened": "2026-01-28",
+          "closed": "2026-05-27",
+          "pnl": 71301.59928999998,
+          "opening_order": "bt_4",
+          "ticker": "USO",
+          "bot": "chaikin_oscillator/long",
+          "accountPnl": 77112.7122675
+        },
+        {
+          "simulation": "USO/vortex_trend/long/raw_adds",
+          "number": 2,
+          "opened": "2026-01-06",
+          "closed": "2026-04-20",
+          "pnl": 67836.52740000002,
+          "opening_order": "bt_6",
+          "ticker": "USO",
+          "bot": "vortex_trend/long",
+          "accountPnl": 77398.86889999994
+        },
+        {
+          "simulation": "USO/donchian_breakout/long/raw_adds",
+          "number": 0,
+          "opened": "2026-01-12",
+          "closed": "2026-04-20",
+          "pnl": 62911.17892000001,
+          "opening_order": "bt_1",
+          "ticker": "USO",
+          "bot": "donchian_breakout/long",
+          "accountPnl": 45052.02747
+        },
+        {
+          "simulation": "USO/ichimoku_cloud/long/raw_adds",
+          "number": 0,
+          "opened": "2026-01-14",
+          "closed": "2026-04-21",
+          "pnl": 61420.018575,
+          "opening_order": "bt_1",
+          "ticker": "USO",
+          "bot": "ichimoku_cloud/long",
+          "accountPnl": 48673.143575000024
+        },
+        {
+          "simulation": "USO/chaikin_money_flow/long/raw_adds",
+          "number": 1,
+          "opened": "2026-02-02",
+          "closed": "2026-06-15",
+          "pnl": 61087.95502,
+          "opening_order": "bt_5",
+          "ticker": "USO",
+          "bot": "chaikin_money_flow/long",
+          "accountPnl": 76533.64764000001
+        },
+        {
+          "simulation": "USO/channel_20_10/long/raw_adds",
+          "number": 1,
+          "opened": "2026-01-28",
+          "closed": "2026-04-20",
+          "pnl": 56437.38759,
+          "opening_order": "bt_5",
+          "ticker": "USO",
+          "bot": "channel_20_10/long",
+          "accountPnl": 33320.378465000016
+        },
+        {
+          "simulation": "USO/sma_crossover/long/raw_adds",
+          "number": 0,
+          "opened": "2026-01-21",
+          "closed": "2026-06-17",
+          "pnl": 54562.230569999985,
+          "opening_order": "bt_1",
+          "ticker": "USO",
+          "bot": "sma_crossover/long",
+          "accountPnl": 80957.053595
+        },
+        {
+          "simulation": "USO/keltner_breakout/long/raw_adds",
+          "number": 0,
+          "opened": "2026-01-14",
+          "closed": "2026-06-16",
+          "pnl": 54552.524040000004,
+          "opening_order": "bt_1",
+          "ticker": "USO",
+          "bot": "keltner_breakout/long",
+          "accountPnl": 66399.13221000001
+        },
+        {
+          "simulation": "USO/bollinger_breakout/long/raw_adds",
+          "number": 0,
+          "opened": "2026-01-14",
+          "closed": "2026-06-17",
+          "pnl": 53357.022089999984,
+          "opening_order": "bt_1",
+          "ticker": "USO",
+          "bot": "bollinger_breakout/long",
+          "accountPnl": 69400.23742000005
+        },
+        {
+          "simulation": "USO/volume_trend/long/raw_adds",
+          "number": 4,
+          "opened": "2026-02-27",
+          "closed": "2026-04-09",
+          "pnl": 43900.263184999996,
+          "opening_order": "bt_12",
+          "ticker": "USO",
+          "bot": "volume_trend/long",
+          "accountPnl": 41102.56599000003
+        },
+        {
+          "simulation": "USO/chaikin_money_flow/long/raw_adds",
+          "number": 3,
+          "opened": "2026-07-14",
+          "closed": "2026-10-14",
+          "pnl": 38555.574885000024,
+          "opening_order": "bt_13",
+          "ticker": "USO",
+          "bot": "chaikin_money_flow/long",
+          "accountPnl": 76533.64764000001
+        },
+        {
+          "simulation": "USO/rate_of_change/long/raw_adds",
+          "number": 3,
+          "opened": "2026-02-18",
+          "closed": "2026-03-27",
+          "pnl": 38106.21807,
+          "opening_order": "bt_10",
+          "ticker": "USO",
+          "bot": "rate_of_change/long",
+          "accountPnl": 24628.19126300003
+        },
+        {
+          "simulation": "USO/adx_trend/long/raw_adds",
+          "number": 0,
+          "opened": "2026-02-23",
+          "closed": "2026-04-20",
+          "pnl": 37233.529235,
+          "opening_order": "bt_1",
+          "ticker": "USO",
+          "bot": "adx_trend/long",
+          "accountPnl": 26287.22655250001
+        },
+        {
+          "simulation": "USO/parabolic_sar/long/raw_adds",
+          "number": 3,
+          "opened": "2026-02-20",
+          "closed": "2026-03-24",
+          "pnl": 32991.80110999999,
+          "opening_order": "bt_11",
+          "ticker": "USO",
+          "bot": "parabolic_sar/long",
+          "accountPnl": 69101.24146000002
+        },
+        {
+          "simulation": "USO/trix_signal/long/raw_adds",
+          "number": 5,
+          "opened": "2026-08-18",
+          "closed": "2026-09-28",
+          "pnl": 27447.24591249998,
+          "opening_order": "bt_21",
+          "ticker": "USO",
+          "bot": "trix_signal/long",
+          "accountPnl": 96854.32399499998
+        },
+        {
+          "simulation": "USO/sma_crossover/long/raw_adds",
+          "number": 1,
+          "opened": "2026-08-05",
+          "closed": "2026-11-20",
+          "pnl": 26394.823025000027,
+          "opening_order": "bt_5",
+          "ticker": "USO",
+          "bot": "sma_crossover/long",
+          "accountPnl": 80957.053595
+        },
+        {
+          "simulation": "USO/parabolic_sar/long/raw_adds",
+          "number": 7,
+          "opened": "2026-08-18",
+          "closed": "2026-09-18",
+          "pnl": 24510.61441999999,
+          "opening_order": "bt_30",
+          "ticker": "USO",
+          "bot": "parabolic_sar/long",
+          "accountPnl": 69101.24146000002
+        },
+        {
+          "simulation": "USO/awesome_zero/long/raw_adds",
+          "number": 1,
+          "opened": "2026-07-20",
+          "closed": "2026-11-09",
+          "pnl": 21415.884395000005,
+          "opening_order": "bt_6",
+          "ticker": "USO",
+          "bot": "awesome_zero/long",
+          "accountPnl": 105845.09891499998
+        },
+        {
+          "simulation": "USO/vortex_trend/long/raw_adds",
+          "number": 5,
+          "opened": "2026-08-17",
+          "closed": "2026-09-30",
+          "pnl": 19683.59658499997,
+          "opening_order": "bt_23",
+          "ticker": "USO",
+          "bot": "vortex_trend/long",
+          "accountPnl": 77398.86889999994
+        },
+        {
+          "simulation": "USO/awesome_saucer/long/raw_adds",
+          "number": 1,
+          "opened": "2026-08-11",
+          "closed": "2026-11-19",
+          "pnl": 18939.547702500015,
+          "opening_order": "bt_5",
+          "ticker": "USO",
+          "bot": "awesome_saucer/long",
+          "accountPnl": 95020.15566250001
+        },
+        {
+          "simulation": "USO/aroon_trend/long/raw_adds",
+          "number": 2,
+          "opened": "2026-09-01",
+          "closed": "2026-10-14",
+          "pnl": 18631.332990000017,
+          "opening_order": "bt_9",
+          "ticker": "USO",
+          "bot": "aroon_trend/long",
+          "accountPnl": 59343.14619999999
+        },
+        {
+          "simulation": "GLD/ichimoku_cloud/long/raw_adds",
+          "number": 0,
+          "opened": "2025-12-01",
+          "closed": "2026-02-12",
+          "pnl": 18267.6786875,
+          "opening_order": "bt_1",
+          "ticker": "GLD",
+          "bot": "ichimoku_cloud/long",
+          "accountPnl": 2167.84212500001
+        },
+        {
+          "simulation": "USO/bollinger_breakout/long/raw_adds",
+          "number": 1,
+          "opened": "2026-07-16",
+          "closed": "2026-11-10",
+          "pnl": 16043.21533000002,
+          "opening_order": "bt_5",
+          "ticker": "USO",
+          "bot": "bollinger_breakout/long",
+          "accountPnl": 69400.23742000005
+        },
+        {
+          "simulation": "GLD/volume_trend/long/raw_adds",
+          "number": 1,
+          "opened": "2025-12-11",
+          "closed": "2026-02-18",
+          "pnl": 16035.8366125,
+          "opening_order": "bt_3",
+          "ticker": "GLD",
+          "bot": "volume_trend/long",
+          "accountPnl": 1027.5773285000032
+        },
+        {
+          "simulation": "USO/ichimoku_cloud/long/raw_adds",
+          "number": 3,
+          "opened": "2026-08-21",
+          "closed": "2026-10-08",
+          "pnl": 15771.372030000017,
+          "opening_order": "bt_14",
+          "ticker": "USO",
+          "bot": "ichimoku_cloud/long",
+          "accountPnl": 48673.143575000024
+        },
+        {
+          "simulation": "GLD/adx_trend/long/raw_adds",
+          "number": 0,
+          "opened": "2025-12-19",
+          "closed": "2026-03-16",
+          "pnl": 15031.419367499993,
+          "opening_order": "bt_1",
+          "ticker": "GLD",
+          "bot": "adx_trend/long",
+          "accountPnl": 8327.690027499993
+        },
+        {
+          "simulation": "USO/williams_r/long/raw_adds",
+          "number": 4,
+          "opened": "2026-10-02",
+          "closed": "2026-10-28",
+          "pnl": 14639.638695000012,
+          "opening_order": "bt_22",
+          "ticker": "USO",
+          "bot": "williams_r/long",
+          "accountPnl": 5656.14049250001
+        },
+        {
+          "simulation": "USO/volume_trend/long/raw_adds",
+          "number": 10,
+          "opened": "2026-08-18",
+          "closed": "2026-09-23",
+          "pnl": 13736.504789999986,
+          "opening_order": "bt_36",
+          "ticker": "USO",
+          "bot": "volume_trend/long",
+          "accountPnl": 41102.56599000003
+        },
+        {
+          "simulation": "USO/percent_b_money_flow/long/raw_adds",
+          "number": 0,
+          "opened": "2026-03-04",
+          "closed": "2026-06-24",
+          "pnl": 13137.249300000009,
+          "opening_order": "bt_1",
+          "ticker": "USO",
+          "bot": "percent_b_money_flow/long",
+          "accountPnl": 21828.779689999996
+        },
+        {
+          "simulation": "USO/chaikin_oscillator/long/raw_adds",
+          "number": 7,
+          "opened": "2026-10-06",
+          "closed": "2026-11-03",
+          "pnl": 13055.05281249999,
+          "opening_order": "bt_32",
+          "ticker": "USO",
+          "bot": "chaikin_oscillator/long",
+          "accountPnl": 77112.7122675
+        },
+        {
+          "simulation": "USO/cci_reversion/long/raw_adds",
+          "number": 3,
+          "opened": "2026-10-08",
+          "closed": "2026-10-28",
+          "pnl": 12326.429070000007,
+          "opening_order": "bt_15",
+          "ticker": "USO",
+          "bot": "cci_reversion/long",
+          "accountPnl": 2727.359325000012
+        },
+        {
+          "simulation": "SPY/parabolic_sar/long/raw_adds",
+          "number": 4,
+          "opened": "2026-04-02",
+          "closed": "2026-05-19",
+          "pnl": 12254.114105000006,
+          "opening_order": "bt_12",
+          "ticker": "SPY",
+          "bot": "parabolic_sar/long",
+          "accountPnl": -4919.515750000006
+        },
+        {
+          "simulation": "USO/keltner_breakout/long/raw_adds",
+          "number": 1,
+          "opened": "2026-07-22",
+          "closed": "2026-11-05",
+          "pnl": 11846.608169999981,
+          "opening_order": "bt_5",
+          "ticker": "USO",
+          "bot": "keltner_breakout/long",
+          "accountPnl": 66399.13221000001
+        },
+        {
+          "simulation": "SPY/rate_of_change/long/raw_adds",
+          "number": 6,
+          "opened": "2026-04-07",
+          "closed": "2026-06-08",
+          "pnl": 11610.446000000004,
+          "opening_order": "bt_17",
+          "ticker": "SPY",
+          "bot": "rate_of_change/long",
+          "accountPnl": 6603.824699999997
+        },
+        {
+          "simulation": "SPY/macd_trend/long/raw_adds",
+          "number": 5,
+          "opened": "2026-04-06",
+          "closed": "2026-05-19",
+          "pnl": 11220.23619,
+          "opening_order": "bt_16",
+          "ticker": "SPY",
+          "bot": "macd_trend/long",
+          "accountPnl": 3921.786212499981
+        },
+        {
+          "simulation": "SPY/ppo_signal/long/raw_adds",
+          "number": 5,
+          "opened": "2026-04-06",
+          "closed": "2026-05-19",
+          "pnl": 11220.23619,
+          "opening_order": "bt_15",
+          "ticker": "SPY",
+          "bot": "ppo_signal/long",
+          "accountPnl": 4171.683109999998
+        },
+        {
+          "simulation": "USO/turn_of_month/long/raw_adds",
+          "number": 3,
+          "opened": "2026-03-31",
+          "closed": "2026-04-07",
+          "pnl": 10641.231285000005,
+          "opening_order": "bt_10",
+          "ticker": "USO",
+          "bot": "turn_of_month/long",
+          "accountPnl": -4066.2567799999815
+        },
+        {
+          "simulation": "SPY/volume_trend/long/raw_adds",
+          "number": 6,
+          "opened": "2026-04-07",
+          "closed": "2026-05-20",
+          "pnl": 10355.677395000008,
+          "opening_order": "bt_15",
+          "ticker": "SPY",
+          "bot": "volume_trend/long",
+          "accountPnl": -2936.1967989999976
+        },
+        {
+          "simulation": "SPY/awesome_zero/long/raw_adds",
+          "number": 2,
+          "opened": "2026-04-13",
+          "closed": "2026-06-15",
+          "pnl": 10278.078280000005,
+          "opening_order": "bt_8",
+          "ticker": "SPY",
+          "bot": "awesome_zero/long",
+          "accountPnl": 2621.204100000017
+        },
+        {
+          "simulation": "SPY/trix_signal/long/raw_adds",
+          "number": 2,
+          "opened": "2026-04-10",
+          "closed": "2026-05-26",
+          "pnl": 10114.467970000005,
+          "opening_order": "bt_7",
+          "ticker": "SPY",
+          "bot": "trix_signal/long",
+          "accountPnl": 6267.968874999977
+        },
+        {
+          "simulation": "GLD/trix_signal/long/raw_adds",
+          "number": 1,
+          "opened": "2026-01-13",
+          "closed": "2026-02-10",
+          "pnl": 9861.580904999995,
+          "opening_order": "bt_5",
+          "ticker": "GLD",
+          "bot": "trix_signal/long",
+          "accountPnl": 3907.3894899999723
+        },
+        {
+          "simulation": "USO/chaikin_oscillator/long/raw_adds",
+          "number": 6,
+          "opened": "2026-09-01",
+          "closed": "2026-09-30",
+          "pnl": 9629.003664999995,
+          "opening_order": "bt_28",
+          "ticker": "USO",
+          "bot": "chaikin_oscillator/long",
+          "accountPnl": 77112.7122675
+        },
+        {
+          "simulation": "SPY/ichimoku_cloud/long/raw_adds",
+          "number": 1,
+          "opened": "2026-04-14",
+          "closed": "2026-06-16",
+          "pnl": 9342.55532,
+          "opening_order": "bt_4",
+          "ticker": "SPY",
+          "bot": "ichimoku_cloud/long",
+          "accountPnl": 11571.01268499995
+        },
+        {
+          "simulation": "USO/macd_trend/long/raw_adds",
+          "number": 3,
+          "opened": "2026-03-31",
+          "closed": "2026-04-02",
+          "pnl": 9335.162165000005,
+          "opening_order": "bt_11",
+          "ticker": "USO",
+          "bot": "macd_trend/long",
+          "accountPnl": 9481.564288000023
+        },
+        {
+          "simulation": "GLD/keltner_breakout/long/raw_adds",
+          "number": 0,
+          "opened": "2025-12-02",
+          "closed": "2026-03-20",
+          "pnl": 9302.938004999998,
+          "opening_order": "bt_1",
+          "ticker": "GLD",
+          "bot": "keltner_breakout/long",
+          "accountPnl": 3895.489733999988
+        },
+        {
+          "simulation": "SPY/chaikin_oscillator/long/raw_adds",
+          "number": 4,
+          "opened": "2026-04-09",
+          "closed": "2026-06-09",
+          "pnl": 9141.165159999999,
+          "opening_order": "bt_11",
+          "ticker": "SPY",
+          "bot": "chaikin_oscillator/long",
+          "accountPnl": -3747.475389999978
+        },
+        {
+          "simulation": "SPY/sma200_trend/long/raw_adds",
+          "number": 0,
+          "opened": "2026-04-09",
+          "closed": "2026-11-19",
+          "pnl": 8975.833230000004,
+          "opening_order": "bt_1",
+          "ticker": "SPY",
+          "bot": "sma200_trend/long",
+          "accountPnl": 8975.833230000018
+        },
+        {
+          "simulation": "USO/heikin_ashi_reversal/long/raw_adds",
+          "number": 4,
+          "opened": "2026-04-16",
+          "closed": "2026-04-22",
+          "pnl": 8458.97799,
+          "opening_order": "bt_14",
+          "ticker": "USO",
+          "bot": "heikin_ashi_reversal/long",
+          "accountPnl": 12823.169459999976
+        },
+        {
+          "simulation": "USO/macd_trend/long/raw_adds",
+          "number": 1,
+          "opened": "2025-12-24",
+          "closed": "2026-02-13",
+          "pnl": 8271.111730000011,
+          "opening_order": "bt_4",
+          "ticker": "USO",
+          "bot": "macd_trend/long",
+          "accountPnl": 9481.564288000023
+        },
+        {
+          "simulation": "USO/ppo_signal/long/raw_adds",
+          "number": 1,
+          "opened": "2025-12-24",
+          "closed": "2026-02-13",
+          "pnl": 8271.111730000011,
+          "opening_order": "bt_4",
+          "ticker": "USO",
+          "bot": "ppo_signal/long",
+          "accountPnl": -6445.561322499983
+        },
+        {
+          "simulation": "USO/heikin_ashi_reversal/long/raw_adds",
+          "number": 9,
+          "opened": "2026-08-26",
+          "closed": "2026-09-01",
+          "pnl": 8175.486719999994,
+          "opening_order": "bt_32",
+          "ticker": "USO",
+          "bot": "heikin_ashi_reversal/long",
+          "accountPnl": 12823.169459999976
+        },
+        {
+          "simulation": "GLD/chaikin_oscillator/long/raw_adds",
+          "number": 5,
+          "opened": "2026-08-03",
+          "closed": "2026-08-17",
+          "pnl": 8057.540594999993,
+          "opening_order": "bt_18",
+          "ticker": "GLD",
+          "bot": "chaikin_oscillator/long",
+          "accountPnl": -4148.1861855000025
+        },
+        {
+          "simulation": "USO/money_flow_index/long/raw_adds",
+          "number": 0,
+          "opened": "2026-06-26",
+          "closed": "2026-07-27",
+          "pnl": 7954.852837500009,
+          "opening_order": "bt_1",
+          "ticker": "USO",
+          "bot": "money_flow_index/long",
+          "accountPnl": 7954.852837500017
+        }
+      ]
+    },
+    "loser": {
+      "population": 328,
+      "trades": [
+        {
+          "simulation": "USO/aroon_trend/long/raw_adds",
+          "number": 3,
+          "opened": "2026-10-22",
+          "closed": "2026-11-10",
+          "pnl": -30664.25815499999,
+          "opening_order": "bt_13",
+          "ticker": "USO",
+          "bot": "aroon_trend/long",
+          "accountPnl": 59343.14619999999
+        },
+        {
+          "simulation": "USO/chaikin_money_flow/long/raw_adds",
+          "number": 4,
+          "opened": "2026-10-19",
+          "closed": "2026-11-19",
+          "pnl": -28232.369024999985,
+          "opening_order": "bt_20",
+          "ticker": "USO",
+          "bot": "chaikin_money_flow/long",
+          "accountPnl": 76533.64764000001
+        },
+        {
+          "simulation": "USO/trix_signal/long/raw_adds",
+          "number": 6,
+          "opened": "2026-10-22",
+          "closed": "2026-11-05",
+          "pnl": -24393.955815000012,
+          "opening_order": "bt_25",
+          "ticker": "USO",
+          "bot": "trix_signal/long",
+          "accountPnl": 96854.32399499998
+        },
+        {
+          "simulation": "USO/heikin_ashi_reversal/long/raw_adds",
+          "number": 7,
+          "opened": "2026-06-08",
+          "closed": "2026-07-09",
+          "pnl": -21359.19925499999,
+          "opening_order": "bt_25",
+          "ticker": "USO",
+          "bot": "heikin_ashi_reversal/long",
+          "accountPnl": 12823.169459999976
+        },
+        {
+          "simulation": "USO/ema_crossover/long/raw_adds",
+          "number": 1,
+          "opened": "2026-07-22",
+          "closed": "2026-08-10",
+          "pnl": -18885.919835,
+          "opening_order": "bt_6",
+          "ticker": "USO",
+          "bot": "ema_crossover/long",
+          "accountPnl": 58363.33465999999
+        },
+        {
+          "simulation": "USO/tsi_centerline/long/raw_adds",
+          "number": 1,
+          "opened": "2026-07-22",
+          "closed": "2026-08-10",
+          "pnl": -18885.919835,
+          "opening_order": "bt_6",
+          "ticker": "USO",
+          "bot": "tsi_centerline/long",
+          "accountPnl": 58363.33465999999
+        },
+        {
+          "simulation": "USO/channel_20_10/long/raw_adds",
+          "number": 2,
+          "opened": "2026-04-30",
+          "closed": "2026-05-07",
+          "pnl": -16542.21366499999,
+          "opening_order": "bt_14",
+          "ticker": "USO",
+          "bot": "channel_20_10/long",
+          "accountPnl": 33320.378465000016
+        },
+        {
+          "simulation": "GLD/percent_b_money_flow/long/raw_adds",
+          "number": 1,
+          "opened": "2026-08-07",
+          "closed": "2026-11-23",
+          "pnl": -16132.2412185,
+          "opening_order": "bt_5",
+          "ticker": "GLD",
+          "bot": "percent_b_money_flow/long",
+          "accountPnl": -10660.524358499984
+        },
+        {
+          "simulation": "USO/ichimoku_cloud/long/raw_adds",
+          "number": 4,
+          "opened": "2026-10-20",
+          "closed": "2026-11-13",
+          "pnl": -14587.919639999998,
+          "opening_order": "bt_18",
+          "ticker": "USO",
+          "bot": "ichimoku_cloud/long",
+          "accountPnl": 48673.143575000024
+        },
+        {
+          "simulation": "USO/donchian_breakout/long/raw_adds",
+          "number": 2,
+          "opened": "2026-07-20",
+          "closed": "2026-08-05",
+          "pnl": -14237.606724999994,
+          "opening_order": "bt_11",
+          "ticker": "USO",
+          "bot": "donchian_breakout/long",
+          "accountPnl": 45052.02747
+        },
+        {
+          "simulation": "GLD/ichimoku_cloud/long/raw_adds",
+          "number": 2,
+          "opened": "2026-03-03",
+          "closed": "2026-03-19",
+          "pnl": -13472.950439999997,
+          "opening_order": "bt_8",
+          "ticker": "GLD",
+          "bot": "ichimoku_cloud/long",
+          "accountPnl": 2167.84212500001
+        },
+        {
+          "simulation": "USO/chaikin_oscillator/long/raw_adds",
+          "number": 2,
+          "opened": "2026-06-03",
+          "closed": "2026-06-12",
+          "pnl": -12538.020424999988,
+          "opening_order": "bt_8",
+          "ticker": "USO",
+          "bot": "chaikin_oscillator/long",
+          "accountPnl": 77112.7122675
+        },
+        {
+          "simulation": "USO/vortex_trend/long/raw_adds",
+          "number": 4,
+          "opened": "2026-07-14",
+          "closed": "2026-08-05",
+          "pnl": -12216.167385,
+          "opening_order": "bt_16",
+          "ticker": "USO",
+          "bot": "vortex_trend/long",
+          "accountPnl": 77398.86889999994
+        },
+        {
+          "simulation": "GLD/aroon_trend/long/raw_adds",
+          "number": 0,
+          "opened": "2026-03-10",
+          "closed": "2026-03-19",
+          "pnl": -12044.670659999998,
+          "opening_order": "bt_1",
+          "ticker": "GLD",
+          "bot": "aroon_trend/long",
+          "accountPnl": -10970.282645999992
+        },
+        {
+          "simulation": "GLD/cci_reversion/long/raw_adds",
+          "number": 1,
+          "opened": "2026-05-04",
+          "closed": "2026-07-24",
+          "pnl": -11978.800724999997,
+          "opening_order": "bt_6",
+          "ticker": "GLD",
+          "bot": "cci_reversion/long",
+          "accountPnl": -24169.035835000017
+        },
+        {
+          "simulation": "USO/williams_r/long/raw_adds",
+          "number": 2,
+          "opened": "2026-06-02",
+          "closed": "2026-07-28",
+          "pnl": -11031.769480000003,
+          "opening_order": "bt_11",
+          "ticker": "USO",
+          "bot": "williams_r/long",
+          "accountPnl": 5656.14049250001
+        },
+        {
+          "simulation": "USO/cci_reversion/long/raw_adds",
+          "number": 2,
+          "opened": "2026-06-02",
+          "closed": "2026-07-28",
+          "pnl": -10950.857395000003,
+          "opening_order": "bt_9",
+          "ticker": "USO",
+          "bot": "cci_reversion/long",
+          "accountPnl": 2727.359325000012
+        },
+        {
+          "simulation": "USO/stochastic_reversion/long/raw_adds",
+          "number": 1,
+          "opened": "2026-06-02",
+          "closed": "2026-07-20",
+          "pnl": -10752.685555000005,
+          "opening_order": "bt_5",
+          "ticker": "USO",
+          "bot": "stochastic_reversion/long",
+          "accountPnl": -1331.683669999984
+        },
+        {
+          "simulation": "GLD/heikin_ashi_reversal/long/raw_adds",
+          "number": 2,
+          "opened": "2026-03-06",
+          "closed": "2026-03-31",
+          "pnl": -10662.1638675,
+          "opening_order": "bt_7",
+          "ticker": "GLD",
+          "bot": "heikin_ashi_reversal/long",
+          "accountPnl": -20538.64687999997
+        },
+        {
+          "simulation": "GLD/williams_r/long/raw_adds",
+          "number": 4,
+          "opened": "2026-09-04",
+          "closed": "2026-11-11",
+          "pnl": -9663.942794999995,
+          "opening_order": "bt_16",
+          "ticker": "GLD",
+          "bot": "williams_r/long",
+          "accountPnl": 3377.0973820000218
+        },
+        {
+          "simulation": "USO/channel_20_10/long/raw_adds",
+          "number": 3,
+          "opened": "2026-07-20",
+          "closed": "2026-07-28",
+          "pnl": -9500.928299999981,
+          "opening_order": "bt_20",
+          "ticker": "USO",
+          "bot": "channel_20_10/long",
+          "accountPnl": 33320.378465000016
+        },
+        {
+          "simulation": "USO/turn_of_month/long/raw_adds",
+          "number": 10,
+          "opened": "2026-10-30",
+          "closed": "2026-11-05",
+          "pnl": -9445.325905000005,
+          "opening_order": "bt_33",
+          "ticker": "USO",
+          "bot": "turn_of_month/long",
+          "accountPnl": -4066.2567799999815
+        },
+        {
+          "simulation": "USO/aroon_trend/long/raw_adds",
+          "number": 1,
+          "opened": "2026-07-23",
+          "closed": "2026-08-19",
+          "pnl": -8853.177890000019,
+          "opening_order": "bt_5",
+          "ticker": "USO",
+          "bot": "aroon_trend/long",
+          "accountPnl": 59343.14619999999
+        },
+        {
+          "simulation": "GLD/chaikin_money_flow/long/raw_adds",
+          "number": 2,
+          "opened": "2026-06-03",
+          "closed": "2026-06-11",
+          "pnl": -8784.580550000004,
+          "opening_order": "bt_9",
+          "ticker": "GLD",
+          "bot": "chaikin_money_flow/long",
+          "accountPnl": -17798.777617500033
+        },
+        {
+          "simulation": "GLD/internal_bar_strength/long/raw_adds",
+          "number": 6,
+          "opened": "2026-03-13",
+          "closed": "2026-03-20",
+          "pnl": -8762.295355000002,
+          "opening_order": "bt_16",
+          "ticker": "GLD",
+          "bot": "internal_bar_strength/long",
+          "accountPnl": -12197.496179999915
+        },
+        {
+          "simulation": "GLD/connors_rsi/long/raw_adds",
+          "number": 1,
+          "opened": "2026-03-19",
+          "closed": "2026-08-06",
+          "pnl": -8655.598919999999,
+          "opening_order": "bt_4",
+          "ticker": "GLD",
+          "bot": "connors_rsi/long",
+          "accountPnl": -6365.957137500023
+        },
+        {
+          "simulation": "USO/adx_trend/long/raw_adds",
+          "number": 2,
+          "opened": "2026-07-27",
+          "closed": "2026-08-04",
+          "pnl": -8567.887297500003,
+          "opening_order": "bt_12",
+          "ticker": "USO",
+          "bot": "adx_trend/long",
+          "accountPnl": 26287.22655250001
+        },
+        {
+          "simulation": "USO/donchian_breakout/long/raw_adds",
+          "number": 1,
+          "opened": "2026-04-30",
+          "closed": "2026-05-28",
+          "pnl": -8408.189314999996,
+          "opening_order": "bt_6",
+          "ticker": "USO",
+          "bot": "donchian_breakout/long",
+          "accountPnl": 45052.02747
+        },
+        {
+          "simulation": "USO/rate_of_change/long/raw_adds",
+          "number": 6,
+          "opened": "2026-05-18",
+          "closed": "2026-05-27",
+          "pnl": -8233.30160200001,
+          "opening_order": "bt_22",
+          "ticker": "USO",
+          "bot": "rate_of_change/long",
+          "accountPnl": 24628.19126300003
+        },
+        {
+          "simulation": "USO/macd_trend/long/raw_adds",
+          "number": 4,
+          "opened": "2026-04-29",
+          "closed": "2026-05-07",
+          "pnl": -7945.418369999996,
+          "opening_order": "bt_14",
+          "ticker": "USO",
+          "bot": "macd_trend/long",
+          "accountPnl": 9481.564288000023
+        },
+        {
+          "simulation": "GLD/time_series_momentum/long/raw_adds",
+          "number": 0,
+          "opened": "2025-12-01",
+          "closed": "2026-11-02",
+          "pnl": -7921.859992499992,
+          "opening_order": "bt_1",
+          "ticker": "GLD",
+          "bot": "time_series_momentum/long",
+          "accountPnl": -7921.859992499987
+        },
+        {
+          "simulation": "USO/ichimoku_cloud/long/raw_adds",
+          "number": 2,
+          "opened": "2026-07-24",
+          "closed": "2026-07-28",
+          "pnl": -7898.967355,
+          "opening_order": "bt_11",
+          "ticker": "USO",
+          "bot": "ichimoku_cloud/long",
+          "accountPnl": 48673.143575000024
+        },
+        {
+          "simulation": "USO/volume_trend/long/raw_adds",
+          "number": 8,
+          "opened": "2026-07-09",
+          "closed": "2026-08-05",
+          "pnl": -7870.54017,
+          "opening_order": "bt_26",
+          "ticker": "USO",
+          "bot": "volume_trend/long",
+          "accountPnl": 41102.56599000003
+        },
+        {
+          "simulation": "GLD/trix_signal/long/raw_adds",
+          "number": 5,
+          "opened": "2026-11-10",
+          "closed": "2026-11-18",
+          "pnl": -7359.023752500001,
+          "opening_order": "bt_20",
+          "ticker": "GLD",
+          "bot": "trix_signal/long",
+          "accountPnl": 3907.3894899999723
+        },
+        {
+          "simulation": "USO/rate_of_change/long/raw_adds",
+          "number": 10,
+          "opened": "2026-08-18",
+          "closed": "2026-08-26",
+          "pnl": -7280.580290000004,
+          "opening_order": "bt_35",
+          "ticker": "USO",
+          "bot": "rate_of_change/long",
+          "accountPnl": 24628.19126300003
+        },
+        {
+          "simulation": "GLD/parabolic_sar/long/raw_adds",
+          "number": 4,
+          "opened": "2026-06-16",
+          "closed": "2026-06-25",
+          "pnl": -7006.949094999995,
+          "opening_order": "bt_14",
+          "ticker": "GLD",
+          "bot": "parabolic_sar/long",
+          "accountPnl": -13350.839838500018
+        },
+        {
+          "simulation": "USO/ppo_signal/long/raw_adds",
+          "number": 4,
+          "opened": "2026-04-29",
+          "closed": "2026-05-07",
+          "pnl": -6904.603649999996,
+          "opening_order": "bt_14",
+          "ticker": "USO",
+          "bot": "ppo_signal/long",
+          "accountPnl": -6445.561322499983
+        },
+        {
+          "simulation": "GLD/adx_trend/long/raw_adds",
+          "number": 1,
+          "opened": "2026-08-21",
+          "closed": "2026-09-02",
+          "pnl": -6703.729339999999,
+          "opening_order": "bt_4",
+          "ticker": "GLD",
+          "bot": "adx_trend/long",
+          "accountPnl": 8327.690027499993
+        },
+        {
+          "simulation": "GLD/internal_bar_strength/long/raw_adds",
+          "number": 22,
+          "opened": "2026-11-12",
+          "closed": "2026-11-27",
+          "pnl": -6357.72456499999,
+          "opening_order": "bt_68",
+          "ticker": "GLD",
+          "bot": "internal_bar_strength/long",
+          "accountPnl": -12197.496179999915
+        },
+        {
+          "simulation": "GLD/volume_trend/long/raw_adds",
+          "number": 2,
+          "opened": "2026-02-27",
+          "closed": "2026-03-16",
+          "pnl": -6085.276290000006,
+          "opening_order": "bt_6",
+          "ticker": "GLD",
+          "bot": "volume_trend/long",
+          "accountPnl": 1027.5773285000032
+        },
+        {
+          "simulation": "USO/ppo_signal/long/raw_adds",
+          "number": 3,
+          "opened": "2026-04-06",
+          "closed": "2026-04-09",
+          "pnl": -6033.267655000005,
+          "opening_order": "bt_11",
+          "ticker": "USO",
+          "bot": "ppo_signal/long",
+          "accountPnl": -6445.561322499983
+        },
+        {
+          "simulation": "USO/ichimoku_cloud/long/raw_adds",
+          "number": 1,
+          "opened": "2026-04-29",
+          "closed": "2026-06-02",
+          "pnl": -6031.360034999999,
+          "opening_order": "bt_5",
+          "ticker": "USO",
+          "bot": "ichimoku_cloud/long",
+          "accountPnl": 48673.143575000024
+        },
+        {
+          "simulation": "USO/macd_trend/long/raw_adds",
+          "number": 6,
+          "opened": "2026-07-09",
+          "closed": "2026-08-05",
+          "pnl": -5952.182994999999,
+          "opening_order": "bt_20",
+          "ticker": "USO",
+          "bot": "macd_trend/long",
+          "accountPnl": 9481.564288000023
+        },
+        {
+          "simulation": "GLD/trix_signal/long/raw_adds",
+          "number": 2,
+          "opened": "2026-04-14",
+          "closed": "2026-05-05",
+          "pnl": -5881.889062500001,
+          "opening_order": "bt_8",
+          "ticker": "GLD",
+          "bot": "trix_signal/long",
+          "accountPnl": 3907.3894899999723
+        },
+        {
+          "simulation": "USO/turn_of_month/long/raw_adds",
+          "number": 7,
+          "opened": "2026-07-31",
+          "closed": "2026-08-06",
+          "pnl": -5749.829910000004,
+          "opening_order": "bt_23",
+          "ticker": "USO",
+          "bot": "turn_of_month/long",
+          "accountPnl": -4066.2567799999815
+        },
+        {
+          "simulation": "GLD/awesome_saucer/long/raw_adds",
+          "number": 1,
+          "opened": "2026-08-20",
+          "closed": "2026-09-24",
+          "pnl": -5683.917850000003,
+          "opening_order": "bt_4",
+          "ticker": "GLD",
+          "bot": "awesome_saucer/long",
+          "accountPnl": -3852.787004999991
+        },
+        {
+          "simulation": "GLD/chaikin_money_flow/long/raw_adds",
+          "number": 4,
+          "opened": "2026-10-15",
+          "closed": "2026-11-12",
+          "pnl": -5460.065010000002,
+          "opening_order": "bt_15",
+          "ticker": "GLD",
+          "bot": "chaikin_money_flow/long",
+          "accountPnl": -17798.777617500033
+        },
+        {
+          "simulation": "GLD/keltner_breakout/long/raw_adds",
+          "number": 1,
+          "opened": "2026-08-10",
+          "closed": "2026-09-29",
+          "pnl": -5407.448271000001,
+          "opening_order": "bt_5",
+          "ticker": "GLD",
+          "bot": "keltner_breakout/long",
+          "accountPnl": 3895.489733999988
+        },
+        {
+          "simulation": "SPY/heikin_ashi_reversal/long/raw_adds",
+          "number": 4,
+          "opened": "2026-02-17",
+          "closed": "2026-04-02",
+          "pnl": -5373.674425000007,
+          "opening_order": "bt_11",
+          "ticker": "SPY",
+          "bot": "heikin_ashi_reversal/long",
+          "accountPnl": 10931.940960000007
+        },
+        {
+          "simulation": "USO/chaikin_oscillator/long/raw_adds",
+          "number": 8,
+          "opened": "2026-11-13",
+          "closed": "2026-11-18",
+          "pnl": -5322.347984999986,
+          "opening_order": "bt_38",
+          "ticker": "USO",
+          "bot": "chaikin_oscillator/long",
+          "accountPnl": 77112.7122675
+        },
+        {
+          "simulation": "GLD/macd_trend/long/raw_adds",
+          "number": 3,
+          "opened": "2026-05-08",
+          "closed": "2026-05-19",
+          "pnl": -5236.282632000006,
+          "opening_order": "bt_13",
+          "ticker": "GLD",
+          "bot": "macd_trend/long",
+          "accountPnl": -116.78988450001634
+        },
+        {
+          "simulation": "GLD/sma_crossover/long/raw_adds",
+          "number": 0,
+          "opened": "2026-08-17",
+          "closed": "2026-10-01",
+          "pnl": -5192.571334999991,
+          "opening_order": "bt_1",
+          "ticker": "GLD",
+          "bot": "sma_crossover/long",
+          "accountPnl": -5192.5713350000005
+        },
+        {
+          "simulation": "USO/ppo_signal/long/raw_adds",
+          "number": 6,
+          "opened": "2026-07-09",
+          "closed": "2026-08-05",
+          "pnl": -5189.89101,
+          "opening_order": "bt_19",
+          "ticker": "USO",
+          "bot": "ppo_signal/long",
+          "accountPnl": -6445.561322499983
+        },
+        {
+          "simulation": "GLD/ppo_signal/long/raw_adds",
+          "number": 3,
+          "opened": "2026-05-08",
+          "closed": "2026-05-19",
+          "pnl": -5103.746934000006,
+          "opening_order": "bt_13",
+          "ticker": "GLD",
+          "bot": "ppo_signal/long",
+          "accountPnl": -6492.950301500008
+        },
+        {
+          "simulation": "GLD/donchian_breakout/long/raw_adds",
+          "number": 1,
+          "opened": "2026-04-20",
+          "closed": "2026-04-29",
+          "pnl": -4895.156629999994,
+          "opening_order": "bt_5",
+          "ticker": "GLD",
+          "bot": "donchian_breakout/long",
+          "accountPnl": 3834.1702340000047
+        },
+        {
+          "simulation": "GLD/internal_bar_strength/long/raw_adds",
+          "number": 8,
+          "opened": "2026-04-20",
+          "closed": "2026-04-29",
+          "pnl": -4868.3366949999945,
+          "opening_order": "bt_22",
+          "ticker": "GLD",
+          "bot": "internal_bar_strength/long",
+          "accountPnl": -12197.496179999915
+        },
+        {
+          "simulation": "USO/turn_of_month/long/raw_adds",
+          "number": 4,
+          "opened": "2026-04-30",
+          "closed": "2026-05-06",
+          "pnl": -4791.466229999993,
+          "opening_order": "bt_14",
+          "ticker": "USO",
+          "bot": "turn_of_month/long",
+          "accountPnl": -4066.2567799999815
+        },
+        {
+          "simulation": "GLD/stochastic_reversion/long/raw_adds",
+          "number": 1,
+          "opened": "2026-05-01",
+          "closed": "2026-08-14",
+          "pnl": -4728.937913999992,
+          "opening_order": "bt_5",
+          "ticker": "GLD",
+          "bot": "stochastic_reversion/long",
+          "accountPnl": -14502.630514000004
+        },
+        {
+          "simulation": "GLD/rsi_mean_reversion/long/raw_adds",
+          "number": 0,
+          "opened": "2026-03-23",
+          "closed": "2026-08-06",
+          "pnl": -4508.59298,
+          "opening_order": "bt_1",
+          "ticker": "GLD",
+          "bot": "rsi_mean_reversion/long",
+          "accountPnl": -4657.85272000001
+        },
+        {
+          "simulation": "GLD/trix_signal/long/raw_adds",
+          "number": 3,
+          "opened": "2026-05-12",
+          "closed": "2026-05-21",
+          "pnl": -4472.0683,
+          "opening_order": "bt_13",
+          "ticker": "GLD",
+          "bot": "trix_signal/long",
+          "accountPnl": 3907.3894899999723
+        },
+        {
+          "simulation": "GLD/chaikin_oscillator/long/raw_adds",
+          "number": 4,
+          "opened": "2026-05-21",
+          "closed": "2026-06-08",
+          "pnl": -4316.419430000005,
+          "opening_order": "bt_14",
+          "ticker": "GLD",
+          "bot": "chaikin_oscillator/long",
+          "accountPnl": -4148.1861855000025
+        },
+        {
+          "simulation": "GLD/bollinger_reversion/long/raw_adds",
+          "number": 2,
+          "opened": "2026-06-08",
+          "closed": "2026-07-07",
+          "pnl": -4119.591475,
+          "opening_order": "bt_7",
+          "ticker": "GLD",
+          "bot": "bollinger_reversion/long",
+          "accountPnl": -2601.1619749999663
+        },
+        {
+          "simulation": "GLD/heikin_ashi_reversal/long/raw_adds",
+          "number": 4,
+          "opened": "2026-05-18",
+          "closed": "2026-06-16",
+          "pnl": -4101.5462400000015,
+          "opening_order": "bt_15",
+          "ticker": "GLD",
+          "bot": "heikin_ashi_reversal/long",
+          "accountPnl": -20538.64687999997
+        },
+        {
+          "simulation": "SPY/chaikin_money_flow/long/raw_adds",
+          "number": 2,
+          "opened": "2026-02-23",
+          "closed": "2026-03-25",
+          "pnl": -4085.010600000013,
+          "opening_order": "bt_6",
+          "ticker": "SPY",
+          "bot": "chaikin_money_flow/long",
+          "accountPnl": -4578.760865000018
+        },
+        {
+          "simulation": "GLD/chaikin_oscillator/long/raw_adds",
+          "number": 8,
+          "opened": "2026-10-09",
+          "closed": "2026-10-23",
+          "pnl": -4047.6994875000073,
+          "opening_order": "bt_26",
+          "ticker": "GLD",
+          "bot": "chaikin_oscillator/long",
+          "accountPnl": -4148.1861855000025
+        },
+        {
+          "simulation": "GLD/chaikin_oscillator/long/raw_adds",
+          "number": 6,
+          "opened": "2026-08-20",
+          "closed": "2026-09-02",
+          "pnl": -4034.060370000001,
+          "opening_order": "bt_21",
+          "ticker": "GLD",
+          "bot": "chaikin_oscillator/long",
+          "accountPnl": -4148.1861855000025
+        }
+      ]
+    }
+  },
+  "metrics": {
+    "held": {
+      "uniqueWinners": 282,
+      "uniqueLosers": 199,
+      "sharedExcluded": 184,
+      "models": [
+        {
+          "model": "analogue.direction",
+          "winner": {
+            "scored": 230,
+            "correct": 96,
+            "opposed": 121,
+            "correctOpposition": 38,
+            "wrongOpposition": 83,
+            "wrongFirstHalf": 57,
+            "wrongSecondHalf": 26
+          },
+          "loser": {
+            "scored": 185,
+            "correct": 63,
+            "opposed": 16,
+            "correctOpposition": 7,
+            "wrongOpposition": 9,
+            "wrongFirstHalf": 1,
+            "wrongSecondHalf": 8
+          }
+        },
+        {
+          "model": "arima.return",
+          "winner": {
+            "scored": 274,
+            "correct": 144,
+            "opposed": 43,
+            "correctOpposition": 16,
+            "wrongOpposition": 27,
+            "wrongFirstHalf": 23,
+            "wrongSecondHalf": 4
+          },
+          "loser": {
+            "scored": 186,
+            "correct": 84,
+            "opposed": 4,
+            "correctOpposition": 1,
+            "wrongOpposition": 3,
+            "wrongFirstHalf": 1,
+            "wrongSecondHalf": 2
+          }
+        },
+        {
+          "model": "bolt.sequence",
+          "winner": {
+            "scored": 282,
+            "correct": 138,
+            "opposed": 139,
+            "correctOpposition": 58,
+            "wrongOpposition": 81,
+            "wrongFirstHalf": 40,
+            "wrongSecondHalf": 41
+          },
+          "loser": {
+            "scored": 199,
+            "correct": 99,
+            "opposed": 102,
+            "correctOpposition": 54,
+            "wrongOpposition": 48,
+            "wrongFirstHalf": 18,
+            "wrongSecondHalf": 30
+          }
+        },
+        {
+          "model": "chronos2.sequence",
+          "winner": {
+            "scored": 282,
+            "correct": 159,
+            "opposed": 162,
+            "correctOpposition": 80,
+            "wrongOpposition": 82,
+            "wrongFirstHalf": 52,
+            "wrongSecondHalf": 30
+          },
+          "loser": {
+            "scored": 199,
+            "correct": 96,
+            "opposed": 87,
+            "correctOpposition": 45,
+            "wrongOpposition": 42,
+            "wrongFirstHalf": 22,
+            "wrongSecondHalf": 20
+          }
+        },
+        {
+          "model": "dlinear.return",
+          "winner": {
+            "scored": 282,
+            "correct": 128,
+            "opposed": 239,
+            "correctOpposition": 103,
+            "wrongOpposition": 136,
+            "wrongFirstHalf": 73,
+            "wrongSecondHalf": 63
+          },
+          "loser": {
+            "scored": 199,
+            "correct": 101,
+            "opposed": 38,
+            "correctOpposition": 23,
+            "wrongOpposition": 15,
+            "wrongFirstHalf": 5,
+            "wrongSecondHalf": 10
+          }
+        },
+        {
+          "model": "ets.return",
+          "winner": {
+            "scored": 282,
+            "correct": 149,
+            "opposed": 128,
+            "correctOpposition": 58,
+            "wrongOpposition": 70,
+            "wrongFirstHalf": 37,
+            "wrongSecondHalf": 33
+          },
+          "loser": {
+            "scored": 199,
+            "correct": 115,
+            "opposed": 106,
+            "correctOpposition": 64,
+            "wrongOpposition": 42,
+            "wrongFirstHalf": 16,
+            "wrongSecondHalf": 26
+          }
+        },
+        {
+          "model": "gaussiannb.direction",
+          "winner": {
+            "scored": 281,
+            "correct": 145,
+            "opposed": 125,
+            "correctOpposition": 54,
+            "wrongOpposition": 71,
+            "wrongFirstHalf": 52,
+            "wrongSecondHalf": 19
+          },
+          "loser": {
+            "scored": 199,
+            "correct": 103,
+            "opposed": 32,
+            "correctOpposition": 21,
+            "wrongOpposition": 11,
+            "wrongFirstHalf": 3,
+            "wrongSecondHalf": 8
+          }
+        },
+        {
+          "model": "hmm.direction",
+          "winner": {
+            "scored": 282,
+            "correct": 136,
+            "opposed": 6,
+            "correctOpposition": 2,
+            "wrongOpposition": 4,
+            "wrongSecondHalf": 2,
+            "wrongFirstHalf": 2
+          },
+          "loser": {
+            "scored": 187,
+            "correct": 65,
+            "opposed": 3,
+            "correctOpposition": 1,
+            "wrongOpposition": 2,
+            "wrongFirstHalf": 1,
+            "wrongSecondHalf": 1
+          }
+        },
+        {
+          "model": "jev.direction_sequence",
+          "winner": {
+            "scored": 277,
+            "correct": 161,
+            "opposed": 42,
+            "correctOpposition": 21,
+            "wrongOpposition": 21,
+            "wrongFirstHalf": 10,
+            "wrongSecondHalf": 11
+          },
+          "loser": {
+            "scored": 198,
+            "correct": 91,
+            "opposed": 16,
+            "correctOpposition": 7,
+            "wrongOpposition": 9,
+            "wrongFirstHalf": 4,
+            "wrongSecondHalf": 5
+          }
+        },
+        {
+          "model": "kronos-mini.ohlc",
+          "winner": {
+            "scored": 282,
+            "correct": 148,
+            "opposed": 119,
+            "correctOpposition": 53,
+            "wrongOpposition": 66,
+            "wrongFirstHalf": 37,
+            "wrongSecondHalf": 29
+          },
+          "loser": {
+            "scored": 198,
+            "correct": 86,
+            "opposed": 116,
+            "correctOpposition": 55,
+            "wrongOpposition": 61,
+            "wrongFirstHalf": 23,
+            "wrongSecondHalf": 38
+          }
+        },
+        {
+          "model": "llm.direction_sequence",
+          "winner": {
+            "scored": 282,
+            "correct": 138,
+            "opposed": 129,
+            "correctOpposition": 53,
+            "wrongOpposition": 76,
+            "wrongFirstHalf": 35,
+            "wrongSecondHalf": 41
+          },
+          "loser": {
+            "scored": 199,
+            "correct": 82,
+            "opposed": 97,
+            "correctOpposition": 43,
+            "wrongOpposition": 54,
+            "wrongFirstHalf": 20,
+            "wrongSecondHalf": 34
+          }
+        },
+        {
+          "model": "locallevel.return",
+          "winner": {
+            "scored": 270,
+            "correct": 133,
+            "opposed": 154,
+            "correctOpposition": 66,
+            "wrongOpposition": 88,
+            "wrongFirstHalf": 49,
+            "wrongSecondHalf": 39
+          },
+          "loser": {
+            "scored": 199,
+            "correct": 116,
+            "opposed": 93,
+            "correctOpposition": 58,
+            "wrongOpposition": 35,
+            "wrongFirstHalf": 14,
+            "wrongSecondHalf": 21
+          }
+        },
+        {
+          "model": "localtrend.return",
+          "winner": {
+            "scored": 282,
+            "correct": 152,
+            "opposed": 43,
+            "correctOpposition": 17,
+            "wrongOpposition": 26,
+            "wrongFirstHalf": 22,
+            "wrongSecondHalf": 4
+          },
+          "loser": {
+            "scored": 199,
+            "correct": 96,
+            "opposed": 15,
+            "correctOpposition": 9,
+            "wrongOpposition": 6,
+            "wrongFirstHalf": 1,
+            "wrongSecondHalf": 5
+          }
+        },
+        {
+          "model": "logistic.reversal",
+          "winner": {
+            "scored": 7,
+            "correct": 6,
+            "opposed": 1,
+            "correctOpposition": 1,
+            "wrongOpposition": 0,
+            "wrongSecondHalf": 0
+          },
+          "loser": {
+            "scored": 3,
+            "correct": 1
+          }
+        },
+        {
+          "model": "mlp.direction",
+          "winner": {
+            "scored": 265,
+            "correct": 118,
+            "opposed": 93,
+            "correctOpposition": 32,
+            "wrongOpposition": 61,
+            "wrongFirstHalf": 21,
+            "wrongSecondHalf": 40
+          },
+          "loser": {
+            "scored": 181,
+            "correct": 73,
+            "opposed": 80,
+            "correctOpposition": 37,
+            "wrongOpposition": 43,
+            "wrongFirstHalf": 22,
+            "wrongSecondHalf": 21
+          }
+        },
+        {
+          "model": "nbeats.return",
+          "winner": {
+            "scored": 282,
+            "correct": 151,
+            "opposed": 76,
+            "correctOpposition": 33,
+            "wrongOpposition": 43,
+            "wrongFirstHalf": 20,
+            "wrongSecondHalf": 23
+          },
+          "loser": {
+            "scored": 199,
+            "correct": 108,
+            "opposed": 65,
+            "correctOpposition": 40,
+            "wrongOpposition": 25,
+            "wrongFirstHalf": 6,
+            "wrongSecondHalf": 19
+          }
+        },
+        {
+          "model": "nhits.return",
+          "winner": {
+            "scored": 282,
+            "correct": 146,
+            "opposed": 71,
+            "correctOpposition": 28,
+            "wrongOpposition": 43,
+            "wrongFirstHalf": 18,
+            "wrongSecondHalf": 25
+          },
+          "loser": {
+            "scored": 199,
+            "correct": 91,
+            "opposed": 44,
+            "correctOpposition": 21,
+            "wrongOpposition": 23,
+            "wrongFirstHalf": 8,
+            "wrongSecondHalf": 15
+          }
+        },
+        {
+          "model": "nlinear.return",
+          "winner": {
+            "scored": 282,
+            "correct": 143,
+            "opposed": 154,
+            "correctOpposition": 68,
+            "wrongOpposition": 86,
+            "wrongFirstHalf": 39,
+            "wrongSecondHalf": 47
+          },
+          "loser": {
+            "scored": 199,
+            "correct": 108,
+            "opposed": 145,
+            "correctOpposition": 80,
+            "wrongOpposition": 65,
+            "wrongFirstHalf": 27,
+            "wrongSecondHalf": 38
+          }
+        },
+        {
+          "model": "patchtst.return",
+          "winner": {
+            "scored": 282,
+            "correct": 143,
+            "opposed": 114,
+            "correctOpposition": 48,
+            "wrongOpposition": 66,
+            "wrongFirstHalf": 31,
+            "wrongSecondHalf": 35
+          },
+          "loser": {
+            "scored": 199,
+            "correct": 88,
+            "opposed": 95,
+            "correctOpposition": 45,
+            "wrongOpposition": 50,
+            "wrongFirstHalf": 24,
+            "wrongSecondHalf": 26
+          }
+        },
+        {
+          "model": "quantile.quantiles",
+          "winner": {
+            "scored": 282,
+            "correct": 161,
+            "opposed": 4,
+            "correctOpposition": 2,
+            "wrongOpposition": 2,
+            "wrongSecondHalf": 1,
+            "wrongFirstHalf": 1
+          },
+          "loser": {
+            "scored": 199,
+            "correct": 93
+          }
+        },
+        {
+          "model": "tcn.quantiles",
+          "winner": {
+            "scored": 282,
+            "correct": 141,
+            "opposed": 146,
+            "correctOpposition": 63,
+            "wrongOpposition": 83,
+            "wrongFirstHalf": 59,
+            "wrongSecondHalf": 24
+          },
+          "loser": {
+            "scored": 199,
+            "correct": 100,
+            "opposed": 45,
+            "correctOpposition": 26,
+            "wrongOpposition": 19,
+            "wrongFirstHalf": 5,
+            "wrongSecondHalf": 14
+          }
+        },
+        {
+          "model": "timesfm.sequence",
+          "winner": {
+            "scored": 282,
+            "correct": 127,
+            "opposed": 146,
+            "correctOpposition": 56,
+            "wrongOpposition": 90,
+            "wrongFirstHalf": 56,
+            "wrongSecondHalf": 34
+          },
+          "loser": {
+            "scored": 199,
+            "correct": 99,
+            "opposed": 118,
+            "correctOpposition": 62,
+            "wrongOpposition": 56,
+            "wrongFirstHalf": 15,
+            "wrongSecondHalf": 41
+          }
+        }
+      ]
+    },
+    "actualAdds": {
+      "uniqueWinners": 45,
+      "uniqueLosers": 67,
+      "sharedExcluded": 10,
+      "models": [
+        {
+          "model": "analogue.direction",
+          "winner": {
+            "scored": 38,
+            "correct": 17,
+            "opposed": 23,
+            "correctOpposition": 7,
+            "wrongOpposition": 16,
+            "wrongFirstHalf": 10,
+            "wrongSecondHalf": 6
+          },
+          "loser": {
+            "scored": 63,
+            "correct": 24,
+            "opposed": 17,
+            "correctOpposition": 9,
+            "wrongOpposition": 8,
+            "wrongSecondHalf": 6,
+            "wrongFirstHalf": 2
+          }
+        },
+        {
+          "model": "arima.return",
+          "winner": {
+            "scored": 41,
+            "correct": 28,
+            "opposed": 7,
+            "correctOpposition": 4,
+            "wrongOpposition": 3,
+            "wrongFirstHalf": 3
+          },
+          "loser": {
+            "scored": 64,
+            "correct": 24,
+            "opposed": 1,
+            "correctOpposition": 0,
+            "wrongOpposition": 1,
+            "wrongSecondHalf": 1
+          }
+        },
+        {
+          "model": "bolt.sequence",
+          "winner": {
+            "scored": 45,
+            "correct": 23,
+            "opposed": 17,
+            "correctOpposition": 5,
+            "wrongOpposition": 12,
+            "wrongFirstHalf": 9,
+            "wrongSecondHalf": 3
+          },
+          "loser": {
+            "scored": 67,
+            "correct": 33,
+            "opposed": 24,
+            "correctOpposition": 15,
+            "wrongOpposition": 9,
+            "wrongFirstHalf": 4,
+            "wrongSecondHalf": 5
+          }
+        },
+        {
+          "model": "chronos2.sequence",
+          "winner": {
+            "scored": 45,
+            "correct": 26,
+            "opposed": 22,
+            "correctOpposition": 9,
+            "wrongOpposition": 13,
+            "wrongFirstHalf": 8,
+            "wrongSecondHalf": 5
+          },
+          "loser": {
+            "scored": 67,
+            "correct": 29,
+            "opposed": 30,
+            "correctOpposition": 16,
+            "wrongOpposition": 14,
+            "wrongFirstHalf": 9,
+            "wrongSecondHalf": 5
+          }
+        },
+        {
+          "model": "dlinear.return",
+          "winner": {
+            "scored": 45,
+            "correct": 19,
+            "opposed": 33,
+            "correctOpposition": 11,
+            "wrongOpposition": 22,
+            "wrongFirstHalf": 12,
+            "wrongSecondHalf": 10
+          },
+          "loser": {
+            "scored": 67,
+            "correct": 34,
+            "opposed": 39,
+            "correctOpposition": 23,
+            "wrongOpposition": 16,
+            "wrongFirstHalf": 7,
+            "wrongSecondHalf": 9
+          }
+        },
+        {
+          "model": "ets.return",
+          "winner": {
+            "scored": 45,
+            "correct": 25,
+            "opposed": 17,
+            "correctOpposition": 6,
+            "wrongOpposition": 11,
+            "wrongFirstHalf": 5,
+            "wrongSecondHalf": 6
+          },
+          "loser": {
+            "scored": 67,
+            "correct": 31,
+            "opposed": 20,
+            "correctOpposition": 12,
+            "wrongOpposition": 8,
+            "wrongFirstHalf": 3,
+            "wrongSecondHalf": 5
+          }
+        },
+        {
+          "model": "gaussiannb.direction",
+          "winner": {
+            "scored": 45,
+            "correct": 27,
+            "opposed": 19,
+            "correctOpposition": 8,
+            "wrongOpposition": 11,
+            "wrongSecondHalf": 5,
+            "wrongFirstHalf": 6
+          },
+          "loser": {
+            "scored": 66,
+            "correct": 31,
+            "opposed": 17,
+            "correctOpposition": 11,
+            "wrongOpposition": 6,
+            "wrongFirstHalf": 4,
+            "wrongSecondHalf": 2
+          }
+        },
+        {
+          "model": "hmm.direction",
+          "winner": {
+            "scored": 45,
+            "correct": 24
+          },
+          "loser": {
+            "scored": 63,
+            "correct": 21
+          }
+        },
+        {
+          "model": "jev.direction_sequence",
+          "winner": {
+            "scored": 45,
+            "correct": 33,
+            "opposed": 3,
+            "correctOpposition": 3,
+            "wrongOpposition": 0,
+            "wrongFirstHalf": 0,
+            "wrongSecondHalf": 0
+          },
+          "loser": {
+            "scored": 66,
+            "correct": 31,
+            "opposed": 4,
+            "correctOpposition": 4,
+            "wrongOpposition": 0,
+            "wrongSecondHalf": 0,
+            "wrongFirstHalf": 0
+          }
+        },
+        {
+          "model": "kronos-mini.ohlc",
+          "winner": {
+            "scored": 45,
+            "correct": 25,
+            "opposed": 15,
+            "correctOpposition": 5,
+            "wrongOpposition": 10,
+            "wrongFirstHalf": 5,
+            "wrongSecondHalf": 5
+          },
+          "loser": {
+            "scored": 67,
+            "correct": 27,
+            "opposed": 32,
+            "correctOpposition": 16,
+            "wrongOpposition": 16,
+            "wrongFirstHalf": 7,
+            "wrongSecondHalf": 9
+          }
+        },
+        {
+          "model": "llm.direction_sequence",
+          "winner": {
+            "scored": 45,
+            "correct": 26,
+            "opposed": 20,
+            "correctOpposition": 8,
+            "wrongOpposition": 12,
+            "wrongFirstHalf": 5,
+            "wrongSecondHalf": 7
+          },
+          "loser": {
+            "scored": 67,
+            "correct": 28,
+            "opposed": 31,
+            "correctOpposition": 16,
+            "wrongOpposition": 15,
+            "wrongFirstHalf": 10,
+            "wrongSecondHalf": 5
+          }
+        },
+        {
+          "model": "locallevel.return",
+          "winner": {
+            "scored": 44,
+            "correct": 19,
+            "opposed": 24,
+            "correctOpposition": 7,
+            "wrongOpposition": 17,
+            "wrongFirstHalf": 9,
+            "wrongSecondHalf": 8
+          },
+          "loser": {
+            "scored": 67,
+            "correct": 34,
+            "opposed": 29,
+            "correctOpposition": 18,
+            "wrongOpposition": 11,
+            "wrongFirstHalf": 4,
+            "wrongSecondHalf": 7
+          }
+        },
+        {
+          "model": "localtrend.return",
+          "winner": {
+            "scored": 45,
+            "correct": 32,
+            "opposed": 8,
+            "correctOpposition": 5,
+            "wrongOpposition": 3,
+            "wrongFirstHalf": 3
+          },
+          "loser": {
+            "scored": 67,
+            "correct": 27
+          }
+        },
+        {
+          "model": "logistic.reversal",
+          "winner": {},
+          "loser": {
+            "scored": 1,
+            "correct": 1
+          }
+        },
+        {
+          "model": "mlp.direction",
+          "winner": {
+            "scored": 38,
+            "correct": 15,
+            "opposed": 9,
+            "correctOpposition": 2,
+            "wrongOpposition": 7,
+            "wrongFirstHalf": 3,
+            "wrongSecondHalf": 4
+          },
+          "loser": {
+            "scored": 58,
+            "correct": 25,
+            "opposed": 25,
+            "correctOpposition": 12,
+            "wrongOpposition": 13,
+            "wrongFirstHalf": 9,
+            "wrongSecondHalf": 4
+          }
+        },
+        {
+          "model": "nbeats.return",
+          "winner": {
+            "scored": 45,
+            "correct": 26,
+            "opposed": 10,
+            "correctOpposition": 3,
+            "wrongOpposition": 7,
+            "wrongFirstHalf": 6,
+            "wrongSecondHalf": 1
+          },
+          "loser": {
+            "scored": 67,
+            "correct": 31,
+            "opposed": 6,
+            "correctOpposition": 5,
+            "wrongOpposition": 1,
+            "wrongFirstHalf": 1,
+            "wrongSecondHalf": 0
+          }
+        },
+        {
+          "model": "nhits.return",
+          "winner": {
+            "scored": 45,
+            "correct": 23,
+            "opposed": 9,
+            "correctOpposition": 1,
+            "wrongOpposition": 8,
+            "wrongFirstHalf": 6,
+            "wrongSecondHalf": 2
+          },
+          "loser": {
+            "scored": 67,
+            "correct": 30,
+            "opposed": 5,
+            "correctOpposition": 4,
+            "wrongOpposition": 1,
+            "wrongSecondHalf": 0,
+            "wrongFirstHalf": 1
+          }
+        },
+        {
+          "model": "nlinear.return",
+          "winner": {
+            "scored": 45,
+            "correct": 19,
+            "opposed": 25,
+            "correctOpposition": 7,
+            "wrongOpposition": 18,
+            "wrongFirstHalf": 10,
+            "wrongSecondHalf": 8
+          },
+          "loser": {
+            "scored": 67,
+            "correct": 39,
+            "opposed": 38,
+            "correctOpposition": 25,
+            "wrongOpposition": 13,
+            "wrongFirstHalf": 6,
+            "wrongSecondHalf": 7
+          }
+        },
+        {
+          "model": "patchtst.return",
+          "winner": {
+            "scored": 45,
+            "correct": 26,
+            "opposed": 18,
+            "correctOpposition": 7,
+            "wrongOpposition": 11,
+            "wrongFirstHalf": 7,
+            "wrongSecondHalf": 4
+          },
+          "loser": {
+            "scored": 67,
+            "correct": 30,
+            "opposed": 23,
+            "correctOpposition": 13,
+            "wrongOpposition": 10,
+            "wrongFirstHalf": 7,
+            "wrongSecondHalf": 3
+          }
+        },
+        {
+          "model": "quantile.quantiles",
+          "winner": {
+            "scored": 45,
+            "correct": 30
+          },
+          "loser": {
+            "scored": 67,
+            "correct": 28,
+            "opposed": 1,
+            "correctOpposition": 1,
+            "wrongOpposition": 0,
+            "wrongFirstHalf": 0
+          }
+        },
+        {
+          "model": "tcn.quantiles",
+          "winner": {
+            "scored": 45,
+            "correct": 19,
+            "opposed": 15,
+            "correctOpposition": 2,
+            "wrongOpposition": 13,
+            "wrongFirstHalf": 11,
+            "wrongSecondHalf": 2
+          },
+          "loser": {
+            "scored": 67,
+            "correct": 33,
+            "opposed": 26,
+            "correctOpposition": 16,
+            "wrongOpposition": 10,
+            "wrongFirstHalf": 4,
+            "wrongSecondHalf": 6
+          }
+        },
+        {
+          "model": "timesfm.sequence",
+          "winner": {
+            "scored": 45,
+            "correct": 19,
+            "opposed": 35,
+            "correctOpposition": 12,
+            "wrongOpposition": 23,
+            "wrongFirstHalf": 10,
+            "wrongSecondHalf": 13
+          },
+          "loser": {
+            "scored": 67,
+            "correct": 40,
+            "opposed": 39,
+            "correctOpposition": 26,
+            "wrongOpposition": 13,
+            "wrongFirstHalf": 6,
+            "wrongSecondHalf": 7
+          }
+        }
+      ]
+    }
+  }
+}

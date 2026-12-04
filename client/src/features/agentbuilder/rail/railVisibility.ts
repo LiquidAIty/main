@@ -28,6 +28,11 @@ export function isAnalystCard(card: AgentCardInstance): boolean {
   return card.runtime.kind === 'hermes' && card.runtime.profile === 'signal-analyst';
 }
 
+export function isHedgerScreenerCard(card: AgentCardInstance): boolean {
+  return card.runtime.kind === 'hermes' && card.runtime.profile === 'bear'
+    && card.runtimeOptions?.tools?.includes('trading.pick_stocks') === true;
+}
+
 export function cardWorkspace(card: AgentCardInstance): 'worldview' | 'trading' | 'knowledge' | 'quant' | 'analyst' | null {
   if (isWorldViewCard(card)) return 'worldview';
   if (isTradingAgentCard(card)) return 'trading';
@@ -38,6 +43,8 @@ export function cardWorkspace(card: AgentCardInstance): 'worldview' | 'trading' 
 }
 
 export function cardRailWorkspace(card: AgentCardInstance) {
+  if (isHedgerScreenerCard(card)) return 'hedger';
+  if (card.runtime.kind === 'hermes' && card.runtime.profile === 'agent-gjt2ed') return 'designer';
   const workspace = cardWorkspace(card);
   return workspace === 'knowledge' && card.runtime.profile !== 'thinkgraph' ? null : workspace;
 }
@@ -46,6 +53,7 @@ export const PROFESSIONAL_ICONS = {
   analyst: 'Research', trading: 'Execution', quant: 'Sigma', draft: 'Drafting',
   shield: 'Risk', book: 'Learning', building: 'Building', code: 'Code', home: 'Property',
   person: 'Agent', worldview: 'Earth/Moon Worldcycler',
+  hedger: 'Counterbalance', designer: 'Sun',
 } as const;
 export type ProfessionalIcon = keyof typeof PROFESSIONAL_ICONS;
 
@@ -84,6 +92,7 @@ type ProgressiveRailVisibility = {
   showTrading: boolean;
   showQuant: boolean;
   showAnalyst: boolean;
+  showHedger: boolean;
 };
 
 function hasConnectedEnabledCard(
@@ -115,5 +124,6 @@ export function deriveVisibleRailItems({
     showTrading: hasConnectedEnabledCard(deck, card => cardRailWorkspace(card) === 'trading'),
     showQuant: hasConnectedEnabledCard(deck, card => cardRailWorkspace(card) === 'quant'),
     showAnalyst: hasConnectedEnabledCard(deck, card => cardRailWorkspace(card) === 'analyst'),
+    showHedger: hasConnectedEnabledCard(deck, isHedgerScreenerCard),
   };
 }

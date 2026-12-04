@@ -343,7 +343,7 @@
 .quant-backtest-metrics { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; }
 .quant-backtest-metrics dd { margin: 0; font-variant-numeric: tabular-nums; }
 .wb-horizon { display: inline-flex; align-items: center; gap: 5px; color: #adbec1; font-size: 12px; }
-.wb-horizon input { width: 44px; }
+.wb-horizon input { width: 64px; }
 .wb-run-controls { display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px 8px; }
 .wb-run-controls label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .wb-run-controls input { margin: 0; accent-color: #79cbd1; }
@@ -424,11 +424,14 @@
 .wb-candle-inspector { display: flex; gap: 12px; overflow-x: auto; white-space: nowrap;
   padding: 4px 2px; border-bottom: 1px solid #294047; font-size: 11px; font-variant-numeric: tabular-nums; }
 .wb-candle-inspector time { color: #8ba3a9; }
-.wb-count-evidence { padding: .55rem .75rem; border-block: 1px solid #284148; overflow: auto; max-height: 13rem; }
+.wb-count-evidence { padding: .55rem .75rem; border-block: 1px solid #284148; min-width: 0; }
+.trading-plan .paper-execution-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; flex-wrap: wrap; }
+.trading-layout select, .quant-backtests select, .portfolio-allocation select, .kronos-panel select { color-scheme: dark; }
 .wb-count-evidence p { margin: .35rem 0; }
 .wb-count-evidence table { width: 100%; text-align: left; font-variant-numeric: tabular-nums; }
 .wb-count-evidence th, .wb-count-evidence td { padding: .2rem .45rem; }
 .wb-count-evidence meter { width: 5rem; vertical-align: middle; }
+.backtest-row-context { display: block; max-width: 15rem; white-space: normal; font-weight: normal; }
 .wb-results button,.wb-results select {padding:3px 6px;}
 .forecast-detail fieldset { display:grid; gap:5px; border:0; padding:5px 0 12px; margin:0; }
 .forecast-detail legend { color:#77cbd1; padding:9px 0 5px;font-weight:600; }

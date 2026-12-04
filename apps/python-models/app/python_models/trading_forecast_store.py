@@ -15,6 +15,7 @@ from app.python_models.postgres import connect_postgres
 from app.python_models.trading_contract import TradingBoundaryError
 
 ANALYST_SCREEN = 'analyst_fundamental_screen'
+HEDGER_SCREEN = 'hedger_fundamental_screen'
 STOCK_PICKER_GRANT = 'trading.pick_stocks'
 
 
@@ -59,8 +60,12 @@ def require_forecast_card(project_id: str, deck_id: str, card_id: str, *, grant:
 def save_forecast(project_id: str, deck_id: str, card_id: str, result: dict[str, Any], card_revision_id: str,
                   *, immutable_cache: bool = False, grant: str | None = None) -> None:
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
-        grant = STOCK_PICKER_GRANT if result.get('kind') == ANALYST_SCREEN else grant
-        _require_forecast_card(cursor, project_id, deck_id, card_id, grant=grant)
+        if result.get('kind') == ANALYST_SCREEN:
+            raise TradingBoundaryError('historical_analyst_screen_read_only')
+        grant = STOCK_PICKER_GRANT if result.get('kind') == HEDGER_SCREEN else grant
+        owner = _require_forecast_card(cursor, project_id, deck_id, card_id, grant=grant)
+        if result.get('kind') == HEDGER_SCREEN and owner['runtime_profile'] != 'bear':
+            raise TradingBoundaryError('trading_hedger_screener_card_required')
         _insert_forecast(cursor,project_id,deck_id,card_id,result,card_revision_id,immutable_cache=immutable_cache)
 
 
@@ -86,7 +91,7 @@ def read_qualification_forecast(project_id: str, deck_id: str, forecast_id: str)
 def read_forecasts(project_id: str, deck_id: str, card_id: str, forecast_id: str | None = None, *,
                    neutral_return_percent: float = 0., direction_share_percent: float = 50., kind: str = "forecast",
                    limit: int = 20, offset: int = 0, symbol: str | None = None, timeframe: str | None = None) -> dict[str, Any]:
-    if kind not in {"forecast", "validation", "study", ANALYST_SCREEN}:
+    if kind not in {"forecast", "validation", "study", ANALYST_SCREEN, HEDGER_SCREEN}:
         raise TradingBoundaryError("trading_forecast_kind_invalid")
     if type(limit) is not int or not 1 <= limit <= 100 or type(offset) is not int or offset < 0:
         raise TradingBoundaryError("trading_forecast_page_invalid")
@@ -96,10 +101,31 @@ def read_forecasts(project_id: str, deck_id: str, card_id: str, forecast_id: str
         except ValueError:
             raise TradingBoundaryError("trading_forecast_id_invalid") from None
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
-        grant = STOCK_PICKER_GRANT if kind == ANALYST_SCREEN else None
+        grant = STOCK_PICKER_GRANT if kind in {ANALYST_SCREEN, HEDGER_SCREEN} else None
         card = _require_forecast_card(cursor, project_id, deck_id, card_id, write=False, grant=grant)
+        if kind == HEDGER_SCREEN:
+            if card['runtime_profile'] != 'bear' or not card['enabled'] or not card['can_forecast']:
+                raise TradingBoundaryError('trading_hedger_screener_card_required')
+            cursor.execute("""SELECT f.forecast_id,f.card_id,f.created_at,r.title AS producer,
+                    CASE WHEN %s::uuid IS NULL THEN NULL ELSE f.payload END AS original,
+                    jsonb_array_length(f.payload->'candidates') AS count
+                FROM ag_catalog.trading_forecasts f JOIN ag_catalog.agent_card_revisions r ON r.revision_id=f.card_revision_id
+                WHERE f.project_id=%s AND f.deck_id=%s AND (%s::uuid IS NULL OR f.forecast_id=%s)
+                  AND ((r.runtime_profile='signal-analyst' AND f.payload->>'kind'=%s)
+                    OR (f.card_id=%s AND r.runtime_profile='bear' AND f.payload->>'kind'=%s))
+                ORDER BY f.created_at DESC,f.forecast_id DESC LIMIT %s OFFSET %s""",
+                (forecast_id,project_id,deck_id,forecast_id,forecast_id,ANALYST_SCREEN,card_id,HEDGER_SCREEN,limit+1,offset))
+            screens = cursor.fetchall()
+            if forecast_id:
+                if not screens:
+                    raise TradingBoundaryError('trading_forecast_not_found')
+                row = screens[0]
+                return {**row['original'],'candidateBookId':forecast_id,'producerCardId':row['card_id'],'producer':row['producer']}
+            return {'forecasts':[{'forecastId':str(row['forecast_id']),'savedAt':row['created_at'].isoformat(),
+                                  'producer':row['producer'],'producerCardId':row['card_id'],'candidateCount':row['count']}
+                                 for row in screens[:limit]],'nextOffset':offset+limit if len(screens)>limit else None}
         if kind == ANALYST_SCREEN:
-            if card['runtime_profile'] != 'signal-analyst' or not card['enabled'] or not card['can_forecast']:
+            if card['runtime_profile'] != 'signal-analyst' or not card['enabled']:
                 raise TradingBoundaryError('trading_analyst_screener_card_required')
             if not forecast_id:
                 cursor.execute("""SELECT forecast_id, created_at,
@@ -140,7 +166,7 @@ def read_forecasts(project_id: str, deck_id: str, card_id: str, forecast_id: str
         result = dict(payloads[0])
         if kind == ANALYST_SCREEN and result.get('kind') != ANALYST_SCREEN:
             raise TradingBoundaryError('trading_forecast_not_found')
-        if result.get('kind') == ANALYST_SCREEN:
+        if result.get('kind') in {ANALYST_SCREEN, HEDGER_SCREEN}:
             return {**result, 'candidateBookId': forecast_id}
         if result.get("kind") in ("validation", "workbench", "calibrain_evaluation", "jev_trade_cc_review"):
             return result

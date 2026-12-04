@@ -37,12 +37,12 @@ type Props = {
   surfaceRole?: 'large' | 'companion';
   projections: Record<KnowledgeGraphKind, GraphProjectionV1>;
   messageTimeline?: GraphMessageTimeline | null;
+  activityRevision?: number;
   errors: Partial<Record<KnowledgeGraphKind, string>>;
   statuses?: Partial<Record<KnowledgeGraphKind, 'idle' | 'loading' | 'ready' | 'error'>>;
   onRemoveThinkGraphEvidence?: (memoryId: string) => Promise<void>;
   onRemoveKnowGraphEvidence?: (episodeId: string) => Promise<void>;
   onRemoveEmptyEntity?: (authority: KnowledgeGraphKind, entityId: string) => Promise<void>;
-  workVersion?: number;
   entityFocusRequest?: CanonicalEntityFocusRequest | null;
   codeGraph: {
     projection: GraphProjectionV1;
@@ -67,12 +67,12 @@ export default function KnowledgeGraphFramework({
   surfaceRole = minHeight > 320 ? 'large' : 'companion',
   projections,
   messageTimeline,
+  activityRevision,
   errors,
   statuses,
   onRemoveThinkGraphEvidence,
   onRemoveKnowGraphEvidence,
   onRemoveEmptyEntity,
-  workVersion,
   entityFocusRequest,
   codeGraph,
   onOpenCodeGraph,
@@ -104,6 +104,7 @@ export default function KnowledgeGraphFramework({
         <JoinedKnowledgeGraphSurface
             agents={agents}
             messageTimeline={messageTimeline}
+            activityRevision={activityRevision}
             projections={{
               thinkgraph: projections.thinkgraph,
               knowgraph: projections.knowgraph,
@@ -121,7 +122,6 @@ export default function KnowledgeGraphFramework({
             onRemoveThinkGraphEvidence={onRemoveThinkGraphEvidence}
             onRemoveKnowGraphEvidence={onRemoveKnowGraphEvidence}
             onRemoveEmptyEntity={onRemoveEmptyEntity}
-            workVersion={workVersion}
             entityFocusRequest={entityFocusRequest}
             codeGraph={codeGraph}
             onOpenCodeGraph={onOpenCodeGraph}

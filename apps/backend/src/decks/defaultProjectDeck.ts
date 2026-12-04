@@ -89,7 +89,6 @@ const MAIN_TOOLS = [
 ];
 
 const THINKGRAPH_TOOLS = [
-  'agentgraph.read',
   'engraphis_recall_context',
   'engraphis_get_memory',
   'engraphis_add_thinks',

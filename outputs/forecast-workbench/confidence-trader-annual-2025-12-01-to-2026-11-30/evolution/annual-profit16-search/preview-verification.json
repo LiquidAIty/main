@@ -1,0 +1,20 @@
+{
+  "SPY": {
+    "study": "ab832877-c621-559f-925a-1c7d9af5a353",
+    "selected": "6dc13ffbd173d9a75b603c4c78194445ae65d61ce7a9699a51a0bdef65af2be4",
+    "plotted": 73,
+    "pnl": 11571.012684999965
+  },
+  "GLD": {
+    "study": "19c2bfb4-0bd3-5736-b2e3-7166a5555881",
+    "selected": "8099cb61cc0278a75dbfcf67509ad6a1bc6bbaba5951edbd7ef0b2b82bf5acde",
+    "plotted": 34,
+    "pnl": 15363.872928000012
+  },
+  "USO": {
+    "study": "849b0b82-26aa-57ae-9082-7b2b3ba06fae",
+    "selected": "d1bcfc9e3a1fee43d362529dd37ad5ed7cda18f1dec98a98a93e2b89a3138a01",
+    "plotted": 84,
+    "pnl": 109282.15789249996
+  }
+}

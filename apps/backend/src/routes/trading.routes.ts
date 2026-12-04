@@ -240,6 +240,25 @@ export function createTradingRouter(deps: Dependencies = {
     }
   });
 
+  router.get('/analyst-evidence', async (req, res) => {
+    try {
+      const projectId = requiredText(req.query.projectId, 'project_id_required');
+      const scope = await requireOwnedProject(req, res, projectId);
+      if (!scope) return;
+      const params = new URLSearchParams({ projectId: scope.projectId });
+      for (const field of ['deckId', 'cardId', 'section', 'query', 'marketSlug', 'marketScope', 'subject']) {
+        const value = req.query[field];
+        if (typeof value === 'string') params.set(field, value);
+      }
+      return res.json(await deps.requestRails('/trading/analyst-evidence?' + params, { method: 'GET' }, {
+        timeoutMs: params.get('section') === 'sentiment' ? 55000 : 30000,
+      }));
+    } catch (error) {
+      return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
+        .json({ error: error instanceof Error ? error.message : 'analyst_evidence_unavailable' });
+    }
+  });
+
   router.get('/forecasts', async (req, res) => {
     try {
       const projectId = requiredText(req.query.projectId, 'project_id_required');

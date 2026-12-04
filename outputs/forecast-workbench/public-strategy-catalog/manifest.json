@@ -1,0 +1,218 @@
+{
+  "checkedAt": "2026-12-04T05:47:28.233499+00:00",
+  "repositories": [
+    {
+      "repository": "QuantConnect/Lean",
+      "revision": "bbcf0cbc645931a276c63f0833f48812c1e2e738",
+      "license": "Apache-2.0",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 198
+    },
+    {
+      "repository": "freqtrade/freqtrade-strategies",
+      "revision": "f3340ce11f5bdf62f598522e64d1f5638eaa13f5",
+      "license": "GPL-3.0",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 68
+    },
+    {
+      "repository": "je-suis-tm/quant-trading",
+      "revision": "611b73f2c3f577ac5b28aaa19ac8c43d3236c7a5",
+      "license": "Apache-2.0",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 13
+    },
+    {
+      "repository": "Lumiwealth/lumibot",
+      "revision": "a57dd9aa68d614f80894a50e766b349a3d10f4bc",
+      "license": "GPL-3.0",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 64
+    },
+    {
+      "repository": "mementum/backtrader",
+      "revision": "b853d7c90b6721476eb5a5ea3135224e33db1f14",
+      "license": "GPL-3.0",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 84
+    },
+    {
+      "repository": "quantopian/zipline",
+      "revision": "014f1fc339dc8b7671d29be2d85ce57d3daec343",
+      "license": "Apache-2.0",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 6
+    },
+    {
+      "repository": "gbeced/pyalgotrade",
+      "revision": "273371c89d361cac58bf28f318cc41086c16b100",
+      "license": "Apache-2.0",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 26,
+      "licenseSource": "https://github.com/gbeced/pyalgotrade/blob/273371c89d361cac58bf28f318cc41086c16b100/LICENSE"
+    },
+    {
+      "repository": "jesse-ai/example-strategies",
+      "revision": "7c91e0a37bf62165790120d730442e4f6eb00364",
+      "license": "MIT",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 11
+    },
+    {
+      "repository": "vnpy/vnpy_ctastrategy",
+      "revision": "7a8768de9784dda35a7b261a7ade1dbfbff50919",
+      "license": "MIT",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 9
+    },
+    {
+      "repository": "vnpy/vnpy_portfoliostrategy",
+      "revision": "326ad694ac8439807690f085f8d1c36337a705e3",
+      "license": "MIT",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 4
+    },
+    {
+      "repository": "hummingbot/hummingbot",
+      "revision": "3351adad0a09f6a57a202219d3e52fe794672421",
+      "license": "Apache-2.0",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 46
+    },
+    {
+      "repository": "nautechsystems/nautilus_trader",
+      "revision": "78733a5928f91144b8942dbdddf1ae4739506dfc",
+      "license": "LGPL-3.0",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 0
+    },
+    {
+      "repository": "quantstart/qstrader",
+      "revision": "e6d86a3ac3dc507b26e27b1f20c2949a69438ef7",
+      "license": "MIT",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 4
+    },
+    {
+      "repository": "paperswithbacktest/awesome-systematic-trading",
+      "revision": "e02f4143de651855c0538341cd32a3c1c3ac4644",
+      "license": "unidentified",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 60
+    },
+    {
+      "repository": "lvlh2/alpha101",
+      "revision": "b6bd3f4fb53fdf62a9f8454c477561651f764952",
+      "license": "MIT",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 1
+    },
+    {
+      "repository": "msd-rs/py-alpha-lib",
+      "revision": "f102e5ee93477a1349618aed4481b1983cda6248",
+      "license": "BSD-2-Clause",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 6,
+      "licenseSource": "https://github.com/msd-rs/py-alpha-lib/blob/f102e5ee93477a1349618aed4481b1983cda6248/LICENSE"
+    },
+    {
+      "repository": "kernc/backtesting.py",
+      "revision": "ca2e2611621e472542ba90f7243a1fa06a7d7108",
+      "license": "AGPL (see file)",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 5
+    },
+    {
+      "repository": "pmorissette/bt",
+      "revision": "7163740a3e1f6c65df35d8a08da35af333b77988",
+      "license": "MIT",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 10
+    },
+    {
+      "repository": "fja05680/pinkfish",
+      "revision": "46e9c69258623d500c1cc5d2898dc5fcf4c83563",
+      "license": "MIT",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 36
+    },
+    {
+      "repository": "casoon/pine-scripts",
+      "revision": "ab123bfa4436f7855824b0126fed00e09e582371",
+      "license": "MIT",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 6
+    },
+    {
+      "repository": "michaelchu/optopsy",
+      "revision": "e6b31379891d87eccdad7b3bda4327a351e59903",
+      "license": "AGPL (see file)",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 7
+    },
+    {
+      "repository": "StockSharp/AlgoTrading",
+      "revision": "d841aed60dc90942783a452d8a505ee01219c418",
+      "license": "StockSharp-Custom (proprietary)",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 3811,
+      "licenseSource": "https://github.com/StockSharp/AlgoTrading/blob/d841aed60dc90942783a452d8a505ee01219c418/LICENSE"
+    },
+    {
+      "repository": "RoboticAutomations/freqtradestrategies",
+      "revision": "52c4bd40414645f079a980cf4486dc7af4061efb",
+      "license": "unidentified",
+      "treeTruncated": false,
+      "status": "indexed",
+      "sourceFiles": 909
+    }
+  ],
+  "sourceFiles": 5384,
+  "uniqueSourceBlobs": 5341,
+  "counts": {
+    "Lumiwealth/lumibot": 64,
+    "QuantConnect/Lean": 198,
+    "RoboticAutomations/freqtradestrategies": 909,
+    "StockSharp/AlgoTrading": 3811,
+    "casoon/pine-scripts": 6,
+    "fja05680/pinkfish": 36,
+    "freqtrade/freqtrade-strategies": 68,
+    "gbeced/pyalgotrade": 26,
+    "hummingbot/hummingbot": 46,
+    "je-suis-tm/quant-trading": 13,
+    "jesse-ai/example-strategies": 11,
+    "kernc/backtesting.py": 5,
+    "lvlh2/alpha101": 1,
+    "mementum/backtrader": 84,
+    "michaelchu/optopsy": 7,
+    "msd-rs/py-alpha-lib": 6,
+    "paperswithbacktest/awesome-systematic-trading": 60,
+    "pmorissette/bt": 10,
+    "quantopian/zipline": 6,
+    "quantstart/qstrader": 4,
+    "vnpy/vnpy_ctastrategy": 9,
+    "vnpy/vnpy_portfoliostrategy": 4
+  }
+}

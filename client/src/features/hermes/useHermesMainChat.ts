@@ -2,7 +2,7 @@
  * Entity: Main Chat
  * Relationship: Projects Main's native history and the current view's addressed Hermes turns without loading another Bot's transcript.
  * Entity: Project Knowledge Graph
- * Relationship: Requests visual attention for a new human Main turn and exposes only exact provider Entity pointers.
+ * Relationship: Requests visual attention for human Main turns and reads and changes their session-scoped automatic Think capture setting.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -376,6 +376,45 @@ export default function useHermesMainChat(
     openPromiseRef.current = tracked;
     return tracked;
   }, [profile, ownerName]);
+
+  const [capture, setCapture] = useState<{ scope: string; enabled: boolean } | null>(null);
+  const [savingCapture, setSavingCapture] = useState(false);
+  const captureScope = JSON.stringify([projectId, graphSessionId]);
+  const captureWrite = useRef(0);
+  useEffect(() => {
+    if (!graphSessionId || !projectId || profile !== 'main') return;
+    const abort = new AbortController();
+    const load = async () => {
+      const epoch = captureWrite.current;
+      try {
+        const response = await applicationFetch('/api/thinkgraph/capture?' + new URLSearchParams({ projectId, sessionId: graphSessionId }), { signal: abort.signal });
+        if (!response.ok) throw Error();
+        const value = await response.json();
+        if (!abort.signal.aborted && epoch === captureWrite.current && value.sessionId === graphSessionId && typeof value.enabled === 'boolean')
+          setCapture({ scope: captureScope, enabled: value.enabled });
+      } catch { if (!abort.signal.aborted && epoch === captureWrite.current) setCapture(null); }
+    };
+    void load();
+    window.addEventListener('focus', load);
+    return () => { abort.abort(); window.removeEventListener('focus', load); };
+  }, [projectId, graphSessionId, captureScope, profile]);
+  const changeCapture = async (enabled: boolean) => {
+    if (savingCapture || profile !== 'main') return;
+    setSavingCapture(true);
+    try {
+      const sessionId = await openChat(true);
+      if (!sessionId) throw Error();
+      captureWrite.current++;
+      const response = await applicationFetch('/api/thinkgraph/capture', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId, sessionId, enabled }) });
+      if (!response.ok) throw Error();
+      const saved = await response.json();
+      if (saved.sessionId !== sessionId || saved.enabled !== enabled) throw Error();
+      captureWrite.current++;
+      setCapture({ scope: JSON.stringify([projectId, sessionId]), enabled });
+    } catch { setError('Automatic Think capture setting could not be confirmed.'); setCapture(null); }
+    finally { setSavingCapture(false); }
+  };
 
   useEffect(() => {
     const project = String(projectId || '').trim();
@@ -934,7 +973,8 @@ export default function useHermesMainChat(
 
   return {
     messages: visibleMessages, busy: busy || directBusy, historyLoading: historyLoading || Boolean(projectId && boundProfileRef.current !== profile && !error), error, voiceError, voicePhase,
-    messageTimeline,
+    messageTimeline, captureEnabled: capture?.scope === captureScope ? capture.enabled : graphSessionId ? null : true,
+    changeCapture, savingCapture,
     pendingRequest: pendingRequests[0] || null,
     answerApproval, answerClarify, cancelRequest,
     send, stop, startVoice, stopVoice,

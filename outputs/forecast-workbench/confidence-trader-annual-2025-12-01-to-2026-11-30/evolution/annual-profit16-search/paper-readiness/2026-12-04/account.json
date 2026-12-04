@@ -1,0 +1,32 @@
+{
+  "paper": true,
+  "status": "ACTIVE",
+  "cash": 95247.86,
+  "equity": 100631.65,
+  "buyingPower": 396066.05,
+  "optionsLevel": 3,
+  "marketOpen": false,
+  "clock": "2026-12-04T00:15:31.929915-05:00",
+  "nextOpen": "2026-12-04T09:30:00-05:00",
+  "lastCompleted": "2026-12-03",
+  "currentPositions": [
+    {
+      "symbol": "FSLR",
+      "side": "long",
+      "quantity": 16.0,
+      "marketValueUsd": 2441.6,
+      "costBasisUsd": 2302.63
+    },
+    {
+      "symbol": "RKLB",
+      "side": "long",
+      "quantity": 51.0,
+      "marketValueUsd": 2942.19,
+      "costBasisUsd": 2449.490016
+    }
+  ],
+  "openOrders": [],
+  "knownOpenBuyReserve": 0,
+  "reserveExact": true,
+  "projectPaperEnabled": true
+}

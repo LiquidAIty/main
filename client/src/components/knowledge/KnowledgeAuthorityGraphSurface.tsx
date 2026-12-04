@@ -101,10 +101,11 @@ import type { CanonicalEntityDirectory } from './canonicalEntityDirectory';
 import { CodeGraphChangeReview } from './CodeGraphChangeReview';
 import { applicationFetch } from '../../lib/applicationApi';
 import MagneticGraphActivity, {
-  agentContributionDiameter, magneticLayoutAnchors, magneticWireCurvature, type GraphActivityPoint, type GraphActivityPositions, type KnowledgeGraphAgents, type SubjectWorkLink,
+  agentContributionDiameter, magneticLayoutAnchors, magneticWireCurvature, type GraphActivityPoint, type GraphActivityPositions, type KnowledgeGraphAgents,
 } from './MagneticGraphActivity';
 import MagneticTaskHistory, { TaskgraphInspector, useTaskgraphStatus } from '../../features/agentbuilder/tasks/MagneticTasksTab';
 import AgentGraphWorkInspector from './AgentGraphWorkInspector';
+import type { RecordSubject } from './WorkerRecordInspector';
 import './knowledgeAuthorityGraphSurface.css';
 
 const KnowledgeGraphDepthView = lazy(() => import('./KnowledgeGraphDepthView'));
@@ -113,13 +114,13 @@ export function JoinedKnowledgeGraphSurface({
   agents,
   projections,
   messageTimeline,
+  activityRevision,
   statuses,
   errors,
   codeGraph,
   onRemoveThinkGraphEvidence,
   onRemoveKnowGraphEvidence,
   onRemoveEmptyEntity,
-  workVersion,
   entityFocusRequest,
   onOpenCodeGraph,
   onReadCodeGraphFiles,
@@ -130,6 +131,7 @@ export function JoinedKnowledgeGraphSurface({
   agents?: KnowledgeGraphAgents;
   projections: Record<GraphAuthority, GraphProjectionV1>;
   messageTimeline?: GraphMessageTimeline | null;
+  activityRevision?: number;
   statuses?: Partial<Record<GraphAuthority, 'idle' | 'loading' | 'ready' | 'error'>>;
   errors?: Partial<Record<GraphAuthority, string>>;
   codeGraph?: {
@@ -145,7 +147,6 @@ export function JoinedKnowledgeGraphSurface({
   onRemoveThinkGraphEvidence?: (memoryId: string) => Promise<void>;
   onRemoveKnowGraphEvidence?: (episodeId: string) => Promise<void>;
   onRemoveEmptyEntity?: (authority: GraphAuthority, entityId: string) => Promise<void>;
-  workVersion?: number;
   entityFocusRequest?: CanonicalEntityFocusRequest | null;
   onOpenCodeGraph?: () => Promise<GraphProjectionV1 | null>;
   onReadCodeGraphFiles?: (filePaths: string[]) => Promise<GraphProjectionV1 | null>;
@@ -270,6 +271,7 @@ export function JoinedKnowledgeGraphSurface({
       agents={agents}
       authority="joined"
       messageTimeline={messageTimeline}
+      activityRevision={activityRevision}
       canonicalEntityDirectory={
         projections.thinkgraph.canonicalEntityDirectory
       }
@@ -283,7 +285,6 @@ export function JoinedKnowledgeGraphSurface({
       onRemoveEvidence={onRemoveThinkGraphEvidence}
       onRemoveKnowEvidence={onRemoveKnowGraphEvidence}
       onRemoveEmptyEntity={onRemoveEmptyEntity}
-      workVersion={workVersion}
       onReadCodeGraphFiles={onReadCodeGraphFiles}
       onReadCodeGraphSource={onReadCodeGraphSource}
       onLoadCodeCategories={onOpenCodeGraph}
@@ -369,6 +370,7 @@ declare global {
 export function KnowledgeGraphProjectionSurface({
   agents,
   messageTimeline,
+  activityRevision = 0,
   projection,
   status,
   error,
@@ -378,7 +380,6 @@ export function KnowledgeGraphProjectionSurface({
   onRemoveEvidence,
   onRemoveKnowEvidence,
   onRemoveEmptyEntity,
-  workVersion = 0,
   canonicalEntityDirectory,
   entityFocusRequest,
   onReadCodeGraphFiles,
@@ -400,6 +401,7 @@ export function KnowledgeGraphProjectionSurface({
 }: {
   agents?: KnowledgeGraphAgents;
   messageTimeline?: GraphMessageTimeline | null;
+  activityRevision?: number;
   projection: GraphProjectionV1 | null;
   status: 'idle' | 'loading' | 'ready' | 'error';
   error: string | null;
@@ -409,7 +411,6 @@ export function KnowledgeGraphProjectionSurface({
   onRemoveEvidence?: (memoryId: string) => Promise<void>;
   onRemoveKnowEvidence?: (episodeId: string) => Promise<void>;
   onRemoveEmptyEntity?: (authority: GraphAuthority, entityId: string) => Promise<void>;
-  workVersion?: number;
   canonicalEntityDirectory?: CanonicalEntityDirectory | null;
   entityFocusRequest?: CanonicalEntityFocusRequest | null;
   onReadCodeGraphFiles?: (filePaths: string[]) => Promise<GraphProjectionV1 | null>;
@@ -526,17 +527,33 @@ export function KnowledgeGraphProjectionSurface({
   const baseProjection = useMemo(() => physicsProjection
     ? applyCodeGraphPhysics(authority === 'codegraph' ? physicsProjection : applyJevGraphPhysics(physicsProjection, physicsProfile))
     : null, [authority, physicsProfile, physicsProjection]);
-  const savedMagnetic = expandedCodeFeatureId ? undefined : agents?.cards.find(card => card.cardId === agents.magneticCardId);
+  const savedMagnetic = !expandedCodeFeatureId && agents?.cards.find(card => card.cardId === agents.magneticCardId);
   const workProjectId = baseProjection?.projectId;
   const magneticStatus = useTaskgraphStatus(savedMagnetic ? savedMagnetic.profile : '', '', savedMagnetic && workProjectId
     ? { projectId: workProjectId, cardId: savedMagnetic.cardId } : undefined);
   const [workCounts, setWorkCounts] = useState<ReadonlyMap<string, number>>(() => new Map());
-  type PublishedContribution = { cardId: string; workId: string; turnId: string; subjectRef: { authority: GraphAuthority; entityId: string } };
-  const [workReceipt, setWorkReceipt] = useState<{ scope: string; works: PublishedContribution[] } | null>(null);
   const workRevision = joinedPresentation?.providerProjections.thinkgraph.revision;
+  type NativeTurn = { card: string; session: string; turn: string };
+  type Activity = { projectId: string; latest: (NativeTurn & { outcome: string })[];
+    activeSessions: { card: string; session: string }[]; workSubjects: (NativeTurn & { authority: GraphAuthority; entity: string })[];
+    codeFiles: (NativeTurn & { file: string })[]; knowledge: (NativeTurn & { authority: GraphAuthority; record: string; role: string })[] };
+  const [activity, setActivity] = useState<Activity | null>(null);
+  useEffect(() => {
+    if (!workProjectId || authority !== 'joined' || graphMode !== '3d') return;
+    const controller = new AbortController();
+    const query = new URLSearchParams({ projectId: workProjectId, view: 'activity' });
+    void applicationFetch(`/api/thinkgraph/card-work?${query}`, { signal: controller.signal }).then(async response => {
+      if (!response.ok) throw Error();
+      const data = await response.json();
+      if (data.projectId !== workProjectId || !Array.isArray(data.latest) ||
+          !Array.isArray(data.activeSessions) || !Array.isArray(data.workSubjects)) throw Error();
+      if (!controller.signal.aborted) setActivity(data);
+    }).catch(() => { if (!controller.signal.aborted) setActivity(null); });
+    return () => controller.abort();
+  }, [activityRevision, authority, graphMode, workProjectId]);
+  const observed = activity?.projectId === workProjectId ? activity : null;
   const completedTaskIds = magneticStatus.run?.tasks.filter(task => task.status === 'done')
     .map(task => task.taskId).sort().join(',');
-  const workScope = JSON.stringify([workProjectId, workVersion, completedTaskIds]);
   useEffect(() => {
     if (authority !== 'joined' || !workProjectId || !savedMagnetic) return undefined;
     const controller = new AbortController();
@@ -548,14 +565,9 @@ export function KnowledgeGraphProjectionSurface({
         || typeof result.workCounts !== 'object' || Array.isArray(result.workCounts)) return;
       setWorkCounts(new Map(Object.entries(result.workCounts).flatMap(([id, count]) =>
         typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? [[id, count]] : [])));
-      const works = Array.isArray(result.latestSubjectWorks) ? result.latestSubjectWorks.filter((w: PublishedContribution) =>
-        w && typeof w.cardId === 'string' && typeof w.workId === 'string' && typeof w.turnId === 'string'
-        && (w.subjectRef?.authority === 'thinkgraph' || w.subjectRef?.authority === 'knowgraph')
-        && typeof w.subjectRef.entityId === 'string') : [];
-      setWorkReceipt({ scope: workScope, works });
     }).catch(() => undefined);
     return () => controller.abort();
-  }, [authority, savedMagnetic?.cardId, workProjectId, workScope, workRevision]);
+  }, [authority, completedTaskIds, savedMagnetic, workProjectId, workRevision]);
   const graphAgents = useMemo(() => {
     if (!baseProjection || !agents || expandedCodeFeatureId) return [];
     const contributionsByCard = new Map<string, { subjects: Set<string>; thinks: Set<string>; knows: Set<string> }>();
@@ -637,6 +649,8 @@ export function KnowledgeGraphProjectionSurface({
   const workingTasks = magneticStatus.error ? [] : magneticStatus.run?.tasks.filter(task =>
     task.executing && task.taskId !== magneticStatus.run?.rootTaskId) || [];
   const workers = blueWorkers.map(card => ({ ...card,
+    executing: Boolean(workingTasks.some(task => task.assignee === card.profile) ||
+      observed?.activeSessions.some(turn => turn.card === card.cardId && card.executingSessions?.includes(turn.session))),
     task: workingTasks.find(task => task.assignee === card.profile) }));
   const magneticCoordinating = !magneticStatus.error && Boolean(magneticStatus.run?.tasks.some(task => task.executing));
   const rangeProjection = graphMode === '3d' ? rendererProjection : displayProjection;
@@ -656,8 +670,8 @@ export function KnowledgeGraphProjectionSurface({
   const rangeControl = <KnowledgeRangeSlider ticks={ticks} start={startIndex} end={endIndex}
     unlinked={rangeModel.unlinked} acquisitions={graphMode === '3d'}
     onChange={(start, end) => setRangeIds({ start: ticks[start]?.id ?? null, end: ticks[end]?.id ?? null })} />;
-  const activityPositions: GraphActivityPositions = ids => {
-    if (graphMode === '3d') return depthPositions.current?.(ids) || new Map();
+  const activityPositions: GraphActivityPositions = (ids, angles) => {
+    if (graphMode === '3d') return depthPositions.current?.(ids, angles) || new Map();
     const graph = graphRef.current;
     const viewport = graph?.captureView();
     const points = new Map<string, GraphActivityPoint>();
@@ -674,52 +688,76 @@ export function KnowledgeGraphProjectionSurface({
     && (rangePresentation.nodeOpacity.get(node.id) ?? 1) > 0);
   const selectedAgent = graphAgents.find(card => card.id === selectedId);
   const selectedKnowledgeId = graphMode === '3d' && selectedAgent ? null : selectedId;
-  const workLinks = new Map<string, SubjectWorkLink>();
-  if (graphMode === '3d' && rangeStart === -Infinity && rangeEnd === Infinity && !magneticStatus.error
-    && !magneticStatus.loading && workReceipt?.scope === workScope) {
-    for (const work of workReceipt.works) {
-      const worker = workers.find(item => item.cardId === work.cardId);
-      const to = activeJoinedPresentation?.visualNodeIdByProviderMember.get(providerMemberKey(work.subjectRef.authority, work.subjectRef.entityId));
-      if (!worker || worker.working || worker.outputting || worker.task?.executing || !to || !baseProjection?.nodes.some(node => node.id === to)) continue;
-      const key = JSON.stringify([worker.id, to, work.turnId]);
-      const link: SubjectWorkLink = workLinks.get(key) ?? { key, from: worker.id, to, cardId: work.cardId, author: worker.title, workIds: [] };
-      if (!link.workIds.includes(work.workId)) link.workIds.push(work.workId);
-      workLinks.set(key, link);
-    }
-  }
   const contributionRecords = useMemo(() => {
-    const all: Array<{ subjectId: string; cardId: string; recordId: string; authority: GraphAuthority; runId?: string }> = [];
+    const all: Array<{ subjectId: string; cardId: string; recordId: string; authority: GraphAuthority; role?: string; runId?: string; findingId?: string; sessionId?: string; turnId?: string }> = [];
     for (const [subjectId, variants] of activeJoinedPresentation?.nodeVariants || []) {
-      for (const { node } of variants) {
+      for (const { node, authority: provider } of variants) {
+        const ids = node.properties?.supportingRecordIds;
+        if (Array.isArray(ids)) for (const entry of observed?.knowledge ?? []) {
+          if (entry.authority === provider && ids.includes(entry.record)) all.push({ subjectId, cardId:entry.card,
+            recordId:entry.record, authority:provider, role:entry.role, sessionId:entry.session, turnId:entry.turn });
+        }
         const references = node.properties?.contributionRefs;
         if (!Array.isArray(references)) continue;
         for (const ref of references) {
           if (!ref || typeof ref.cardId !== 'string') continue;
           if (typeof ref.thinkId === 'string') all.push({ subjectId, cardId: ref.cardId,
-            recordId: ref.thinkId, authority: 'thinkgraph', ...(typeof ref.runId === 'string' ? { runId: ref.runId } : {}) });
+            recordId: ref.thinkId, authority: 'thinkgraph', sessionId: ref.sessionId, turnId: ref.turnId, ...(typeof ref.runId === 'string' ? { runId: ref.runId } : {}) });
           if (typeof ref.knowId === 'string') all.push({ subjectId, cardId: ref.cardId,
-            recordId: ref.knowId, authority: 'knowgraph' });
+            recordId: ref.knowId, authority: 'knowgraph', sessionId: ref.sessionId, turnId: ref.turnId, findingId: typeof ref.findingId === 'string' ? ref.findingId : undefined });
         }
       }
     }
     return [...new Map(all.map(ref => [JSON.stringify([ref.subjectId, ref.cardId, ref.authority, ref.recordId, ref.runId]), ref])).values()];
-  }, [activeJoinedPresentation]);
+  }, [activeJoinedPresentation, observed]);
+  const workerSubjects = useMemo(() => [
+    ...contributionRecords.map(ref => ({ card: ref.cardId, session: ref.sessionId, turn: ref.turnId, subject: ref.subjectId })),
+    ...(observed?.workSubjects ?? []).flatMap(ref => {
+      const subject = activeJoinedPresentation?.visualNodeIdByProviderMember.get(providerMemberKey(ref.authority, ref.entity));
+      return subject ? [{ ...ref, subject }] : [];
+    }),
+    ...(observed?.codeFiles ?? []).flatMap(ref => [...(activeJoinedPresentation?.codeNodeVariants ?? [])].flatMap(([subject, variant]) =>
+      (variant.properties?.filePath === ref.file || (Array.isArray(variant.properties?.memberFilePaths) &&
+        variant.properties.memberFilePaths.includes(ref.file))) ? [{ ...ref, subject }] : [])),
+  ], [contributionRecords, observed, activeJoinedPresentation]);
+  const historicalSubjects = useMemo(() => selectedAgent ? new Set(workerSubjects.filter(ref => ref.card === selectedAgent.cardId)
+    .map(ref => ref.subject)) : null, [selectedAgent, workerSubjects]);
+  const arrows = new Map<string, { from: string; to: string; label: string }>();
+  if (!selectedId && !selectedEdgeId && rangeEnd === Infinity && rangeStart === -Infinity) {
+    for (const worker of workers) {
+      if (!worker.runtimeKnown || worker.executing || worker.working || worker.outputting ||
+        observed?.activeSessions.some(turn => turn.card === worker.cardId)) continue;
+      const last = observed?.latest.find(turn => turn.card === worker.cardId && turn.outcome === 'completed');
+      if (!last) continue;
+      for (const ref of workerSubjects) if (ref.card === worker.cardId && ref.session === last.session && ref.turn === last.turn) {
+        const label = displayProjection?.nodes.find(node => node.id === ref.subject)?.label;
+        if (label) arrows.set(JSON.stringify([worker.id, ref.subject]), { from: worker.id, to: ref.subject, label: `${worker.title} contribution to ${label}` });
+      }
+    }
+  }
   const selectedContributions = contributionRecords.filter(ref => selectedAgent
     ? ref.cardId === selectedAgent.cardId : ref.subjectId === selectedId);
-  const originalRuns = selectedContributions.flatMap(ref => ref.runId && ref.cardId !== magnetic?.cardId ? [[ref.runId, {
-    id: ref.runId, cardId: ref.cardId, author: graphAgents.find(card => card.cardId === ref.cardId)?.title || ref.cardId,
-  }] as const] : []);
-  const publications = [...workLinks.values()].filter(link => link.from === selectedId || link.to === selectedId)
-    .flatMap(link => link.workIds.map(id => [id, { id, cardId: link.cardId, author: link.author, publication: true }] as const));
-  const workRuns = [...new Map([...originalRuns, ...publications]).values()];
+  const workRuns = [...new Map(selectedContributions.flatMap(ref => {
+    const id = ref.runId || ref.findingId;
+    return id && ref.cardId !== magnetic?.cardId ? [[id, { id, finding: Boolean(ref.findingId),
+      cardId: ref.cardId, author: graphAgents.find(card => card.cardId === ref.cardId)?.title || ref.cardId,
+    }] as const] : [];
+  })).values()];
   const subjectsByRun = new Map<string, { id: string; title: string }[]>();
   for (const ref of selectedContributions) {
-    if (!ref.runId) continue;
-    const subjects = subjectsByRun.get(ref.runId) || [];
+    const workId = ref.runId || ref.findingId;
+    if (!workId) continue;
+    const subjects = subjectsByRun.get(workId) || [];
     const subject = displayProjection?.nodes.find(node => node.id === ref.subjectId);
     if (subject && !subjects.some(item => item.id === subject.id)) {
-      subjectsByRun.set(ref.runId, [...subjects, { id: subject.id, title: subject.label }]);
+      subjectsByRun.set(workId, [...subjects, { id: subject.id, title: subject.label }]);
     }
+  }
+  function resolveWorkSubject(member: RecordSubject) {
+    const visualId = activeJoinedPresentation?.visualNodeIdByProviderMember.get(providerMemberKey(member.authority, member.id))
+      ?? (authority === member.authority ? member.id : undefined);
+    const node = displayProjection?.nodes.find(item => item.id === visualId);
+    return node && { title: node.label, open: () => openNodeInspector(node.id) };
   }
   const foregroundIds = useMemo(() => {
     const edges = displayProjection?.edges || [];
@@ -757,9 +795,16 @@ export function KnowledgeGraphProjectionSurface({
     new Set(), depthAsOf), [rendererProjection, depthAsOf]);
   const visibleBudget = Math.max(28, Math.min(112, Math.round((64 + 32 * Math.log2(paperViewport.zoom)) * graphSpace / 8) * 8));
   const overviewLabelDensity = Math.max(10, Math.min(Number(settings.labelDensity) || 40, Math.round(visibleBudget * 0.36)));
-  const depthPresentation = useMemo(() => rendererProjection
-    ? galaxyDepthPresentation(rangePresentation, buoyancy, null)
-    : rangePresentation, [buoyancy, rendererProjection, rangePresentation]);
+  const depthPresentation = useMemo(() => {
+    if (!rendererProjection) return rangePresentation;
+    const base = galaxyDepthPresentation(rangePresentation, buoyancy, null);
+    if (!historicalSubjects) return base;
+    return { ...base,
+      nodeOpacity: new Map(rendererProjection.nodes.map(node => [node.id, (base.nodeOpacity.get(node.id) ?? 1) * (historicalSubjects.has(node.id) ? 1 : 0.18)])),
+      linkOpacity: new Map(rendererProjection.edges.map(edge => [edge.id, (base.linkOpacity.get(edge.id) ?? 1) *
+        (historicalSubjects.has(edge.source) && historicalSubjects.has(edge.target) ? 1 : 0.18)])),
+    };
+  }, [buoyancy, rendererProjection, rangePresentation, historicalSubjects]);
   const availableCodeNode = authority === 'codegraph'
     ? selectedVisual
     : selectedVisual && authority === 'joined'
@@ -818,6 +863,13 @@ export function KnowledgeGraphProjectionSurface({
       : activeJoinedPresentation?.providerProjections[inspectedAuthority] || null
     : displayProjection;
   const selectedProperties = selected?.properties || {};
+  const filePaths = new Set<string>();
+  for (const ref of observed?.codeFiles ?? []) if (selectedAgent?.cardId === ref.card) filePaths.add(ref.file);
+  if (typeof availableCodeNode?.properties?.filePath === 'string') filePaths.add(availableCodeNode.properties.filePath);
+  if (Array.isArray(availableCodeNode?.properties?.memberFilePaths))
+    for (const file of availableCodeNode.properties.memberFilePaths) if (typeof file === 'string') filePaths.add(file);
+  const workFiles = [...filePaths].map(path => ({ path, authors: [...new Set((observed?.codeFiles ?? [])
+    .filter(ref => ref.file === path).map(ref => ref.card))] }));
   useEffect(() => {
     if (restoringSelection.current) return;
     codeSourceSelectionRef.current += 1;
@@ -1646,7 +1698,7 @@ export function KnowledgeGraphProjectionSurface({
         </Suspense> : null}
         {graphMode === '3d' && magnetic ? <MagneticGraphActivity key={magnetic.id} magnetic={magnetic}
           coordinating={magneticCoordinating} workers={workers}
-          workLinks={[...workLinks.values()]} onWorkLink={link => inspectNodeRef.current(link.to)}
+          arrows={[...arrows.values()]} onSubject={openNodeInspector}
           selectedId={selectedId} foregroundIds={foregroundIds} getPositions={activityPositions} onAgent={id => inspectNodeRef.current(id)}
           onMagnetic={() => { if (magnetic) inspectNodeRef.current(magnetic.id); }}
           onWorker={(id, task) => { inspectNodeRef.current(id); setSelectedTaskId(task.taskId); }} /> : null}
@@ -1886,9 +1938,12 @@ export function KnowledgeGraphProjectionSurface({
             initialRootId={selectedMissionId} renderText={renderLinkedText} /> : null}
           {projection?.projectId && !selectedTaskId && selectedAgent.id !== magnetic?.id ? <AgentGraphWorkInspector key={`${projection.projectId}:${selectedAgent.cardId}`}
             projectId={projection.projectId} cardId={selectedAgent.cardId} author={selectedAgent.title} subjectsByRun={subjectsByRun} onSubject={openNodeInspector} runs={workRuns} renderText={renderLinkedText} through={turnCutoff}
+            resolveSubject={resolveWorkSubject} cardName={id => graphAgents.find(agent => agent.cardId === id)?.title}
+            files={workFiles} readFile={onReadCodeGraphSource}
             onTeamReport={magnetic ? rootId => { openNodeInspector(magnetic.id); setSelectedMissionId(rootId); } : undefined} /> : null}
           {selectedAgent.id !== magnetic?.id && selectedContributions.length ? <details><summary>Contributed Entities and evidence</summary><ul>
-            {selectedContributions.map(ref => <li key={`${ref.authority}:${ref.subjectId}:${ref.recordId}`}>
+            {selectedContributions.map(ref => <li key={`${ref.authority}:${ref.cardId}:${ref.subjectId}:${ref.recordId}`}>
+              {ref.role && <span>{ref.role} · </span>}
               <button type="button" onClick={() => openNodeInspector(ref.subjectId)}>
                 {displayProjection?.nodes.find(node => node.id === ref.subjectId)?.label || ref.subjectId}
               </button>{' '}
@@ -2031,8 +2086,11 @@ export function KnowledgeGraphProjectionSurface({
         {inspectedAuthority === 'knowgraph' && selected && !selectedEdge
           ? <KnowSourceList records={currentKnowList} />
           : null}
-        {!selectedAgent && selected && !selectedEdge && projection?.projectId && workRuns.length ? <AgentGraphWorkInspector
+        {!selectedAgent && selected && !selectedEdge && projection?.projectId && (workRuns.length || selectedNodeVariant || workFiles.length) ? <AgentGraphWorkInspector
           key={`${projection.projectId}:${selected.id}`} projectId={projection.projectId} subjectsByRun={subjectsByRun} onSubject={openNodeInspector} runs={workRuns} renderText={renderLinkedText} through={turnCutoff}
+          subject={selectedNodeVariant && { authority: selectedNodeVariant.authority, id: selectedNodeVariant.node.id }}
+          resolveSubject={resolveWorkSubject} cardName={id => graphAgents.find(agent => agent.cardId === id)?.title}
+          files={workFiles} readFile={onReadCodeGraphSource}
           contributorAction={cardId => {
             const agent = graphAgents.find(card => card.cardId === cardId);
             return agent && (() => { changeGraphMode('3d'); openNodeInspector(agent.id); });

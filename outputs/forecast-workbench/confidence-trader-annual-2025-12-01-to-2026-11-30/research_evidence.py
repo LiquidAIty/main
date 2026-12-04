@@ -5,7 +5,7 @@ import json
 import math
 from bisect import bisect_left
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from statistics import quantiles
 
 import annual_replay as annual
@@ -57,12 +57,28 @@ def history_groups(rows, method, target, cutoff, coverage=None, window=30):
     return groups if all(groups) else []
 
 
-def weighted_groups(groups, half_life):
+def weighted_groups(groups, half_life, *, unit='observations', latest_share=None):
     if not groups or any(not group for group in groups):
         return []
+    if latest_share is not None:
+        # Ties keep the latest row in the existing chronological order.
+        group,index=max(((g,i) for g,rows in enumerate(groups) for i in range(len(rows))),
+                        key=lambda pair:(groups[pair[0]][pair[1]][0],pair))
+        latest=groups[group][index]
+        remainder=[list(rows) for rows in groups]
+        del remainder[group][index]
+        rest=weighted_groups([rows for rows in remainder if rows],half_life,unit=unit)
+        if not rest:
+            return [(latest,1.)]
+        return [(row,weight*(1-latest_share)) for row,weight in rest]+[(latest,latest_share)]
     result=[]
     for group in groups:
-        weights=[1. if half_life is None else 2**(-age/half_life) for age in range(len(group)-1,-1,-1)]
+        if unit=='minutes' and half_life is not None:
+            latest=max(datetime.fromisoformat(row[0]) for row in group)
+            ages=[(latest-datetime.fromisoformat(row[0])).total_seconds()/60 for row in group]
+        else:
+            ages=range(len(group)-1,-1,-1)
+        weights=[1. if half_life is None else 2**(-age/half_life) for age in ages]
         total=math.fsum(weights)*len(groups)
         result.extend((row,weight/total) for row,weight in zip(group,weights,strict=True))
     return result
@@ -189,16 +205,17 @@ class MarketEvidence:
         return history_groups(source,method,self.date_lookup[at],min(at,freeze) if freeze else at,
                               lambda lo,hi:self.covered(model,lo,hi),window=window)
 
-    def fit(self, model, lead, at, method, weighting, freeze=None,window=30,half_life=15):
+    def fit(self, model, lead, at, method, weighting, freeze=None,window=30,half_life=15,*,unit='observations',latest_share=None):
         period=self.date_lookup[at] if method=='T6' else self.date_lookup[at][:7]
-        key=(model,str(lead),at if not freeze else min(at,freeze),period,method,weighting,window,half_life)
+        key=(model,str(lead),at if not freeze else min(at,freeze),period,method,weighting,window,half_life,unit,latest_share)
         if key not in self.fit_cache:
             groups=self.sample(model,lead,at,method,freeze,window)
-            weighted=weighted_groups(groups,half_life if weighting=='decay' else None)
+            weighted=weighted_groups(groups,half_life if weighting=='decay' else None,unit=unit,latest_share=latest_share)
             self.fit_cache[key]=math.fsum(w*r[1] for r,w in weighted) if len(weighted)>=2 else None
         return self.fit_cache[key]
 
-    def scores(self, dfit='R30',vfit='R30',dw='decay',vw='decay',kind='change',excluded=(),kronos='K2',freeze=None,window=30,half_life=15):
+    def scores(self, dfit='R30',vfit='R30',dw='decay',vw='decay',kind='change',excluded=(),kronos='K2',freeze=None,window=30,half_life=15,
+               *,unit='observations',latest_share=None):
         removed=set(excluded); result={}
         for at,event in sorted(self.source['events'].items()):
             votes=[]; future=[]
@@ -207,7 +224,7 @@ class MarketEvidence:
                 for lead_text,vote in leads.items():
                     lead=int(lead_text)
                     if kronos=='K1' and lead>1: continue
-                    fitness=self.fit(model,lead,at,dfit,dw,freeze,window,half_life)
+                    fitness=self.fit(model,lead,at,dfit,dw,freeze,window,half_life,unit=unit,latest_share=latest_share)
                     # The locked annual R30 starts cold at December 1. Reuse the annual fitted
                     # values from the published Count when an exact reference comparison is requested.
                     value=vote*(fitness if fitness is not None else 0.)*2**(1-lead)
@@ -219,7 +236,7 @@ class MarketEvidence:
                 if model in removed: continue
                 item=event['risk'].get(model)
                 if not item or item[kind] is None: break
-                fit=self.fit(model,kind,at,vfit,vw,freeze,window,half_life)
+                fit=self.fit(model,kind,at,vfit,vw,freeze,window,half_life,unit=unit,latest_share=latest_share)
                 if fit is None: break
                 measured.append((item[kind],fit))
                 if item['forecast']>0 and item['reference']>0: ratios.append((item['reference']/item['forecast'],fit))

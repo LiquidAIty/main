@@ -26,6 +26,8 @@ export const COMPANION_MIN_WIDTHS = Object.freeze({
   canvas: 520,
   knowledge: 520,
   trading: 520,
+  // Analyst's responsive charts and scrollable grid fit the visible companion pane.
+  analyst: 0,
   worldview: 720,
 });
 

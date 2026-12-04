@@ -9,6 +9,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.python_models.indicator_bot_rules import RuleGroup, StrategyRules, TEMPLATES, evaluate
 
 
+ATR_TRAIL_EXITS = ('atr_trailing', 'count_armed_atr')
+
+
 class BotSettings(BaseModel):
     model_config = ConfigDict(extra='forbid')
     system: Literal[1,2] = 1
@@ -242,11 +245,12 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                  base_allocation_percent=None,fast_exit=False,count_at=None,trend_protection=False,count_actions=False,paper_side='long',
                  enable_pyramiding=None,count_entries=False,count_exits=None,count_adds=None,unit_quantity=None,
                  count_thresholds=None, action_opportunities=None, fee_bps=0,
-                 volatility_entry_at=None, volatility_pyramid_at=None):
+                 volatility_entry_at=None, volatility_pyramid_at=None, volatility_research=None, indicator_reader=None):
     from app.python_models.trading_forecast import _timestamp
     from app.python_models.trade_count import (COUNT_PROJECTION, action_thresholds, confidence_management, confidence_quantity,
         count_threshold_settings, investment_addition, resolve_count_step)
     from app.python_models.volatility_count import volatility_multiplier
+    from app.python_models.trading_contract import TradingBoundaryError
     from bisect import bisect_left
     from decimal import Decimal
     sessions=[_timestamp(r['timestamp']).tz_convert('America/New_York').date() for r in bars]
@@ -272,8 +276,15 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
         policy['pyramid']['mode']='adaptive'
     count_exits=count_actions if count_exits is None else count_exits
     count_adds=count_actions if count_adds is None else count_adds
-    count_level_adds=count_adds and enable_pyramiding is not False
+    research=volatility_research or {}
+    pyramid_strength=research.get('pyramid_strength',1.)
+    count_level_adds=count_adds and enable_pyramiding is not False and pyramid_strength>0
+    research_exit=research.get('exit','original')
+    reverse=research.get('reverse_pyramid')
+    atr_trail=research_exit in ATR_TRAIL_EXITS
+    trailing=atr_trail or research_exit=='trailing'
     managed_hold=bot=='buy_and_hold' and (enable_pyramiding is not None or unit_quantity is not None or base_allocation_percent is not None
+                 or bool(research)
                  or count_at is not None and (count_entries or count_exits or count_adds) or bool(rules and rules.pyramid))
     own_rules=frog or named or bot in TEMPLATES or managed_hold
     atr_stop=settings.frogAtrStop if frog else (rules.atrStop if rules and rules.atrStop is not None else channels)
@@ -301,6 +312,10 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             self.stop_order=None
             self.unit_n=None
             self.position_stop=None
+            self.volatility_stop=None
+            self.volatility_anchor=None
+            self.atr_trail_armed=False
+            self.stop_sources={}
             self.fast_floor=None
             self.entry_order=self.close_order=None
             self.opening_fill=0
@@ -313,6 +328,14 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             self.filled_units=set()
             self.threshold_state=None
             self.count_step=None
+            if reverse:
+                self.reverse_pyramid_enabled=True
+                self.count_add_ids=set()
+                self.count_lots=[]
+                self.reduction_order=None
+                self.reduction_target=False
+                self.reduction_reading=(None,0)
+                self.reduction_fill_day=None
 
         def submit_intent(self, quantity, side, intent, **options):
             order=self.create_order(symbol,quantity,side,**options)
@@ -375,18 +398,28 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 Decimal(str(fill.quantity)) for fill in order.transactions))) for order in self.pending_count_adds]
             reserved=sum((quantity*Decimal(str(order.limit_price or price)) for order,quantity in pending),Decimal(0))
             invested=[sum((Decimal(str(fill.price))*Decimal(str(fill.quantity)) for fill in order.transactions),Decimal(0))
-                      for order in self.invested_orders.values()]
-            if not invested or invested[0]<=0 or self.base_investment is None or price<=0:
+                      for identifier,order in self.invested_orders.items() if not reverse or identifier not in self.count_add_ids]
+            if reverse:
+                invested.extend(quantity*fill_price for quantity,fill_price in self.count_lots)
+            executed_basis=research.get('executed_opening')
+            if not invested or invested[0]<=0 or (not executed_basis and self.base_investment is None) or price<=0:
                 row['orderStatus']='count_investment_basis_unavailable'
                 return None
             if volatility_pyramid_at is not None:
                 factor=volatility_multiplier(volatility_pyramid_at(self.count_step['cutoff']))
                 row['volatilityMultiplier']=factor
                 count*=factor
-            target,additional=investment_addition(self.base_investment,sum(invested),reserved,directional,count)
-            row.update(baseInvestment=float(self.base_investment),targetInvestment=float(target),currentInvestment=float(sum(invested)),
+            if pyramid_strength!=1.:
+                row['pyramidStrength']=pyramid_strength
+                count*=pyramid_strength
+            basis=invested[0] if executed_basis else self.base_investment
+            target,additional=investment_addition(basis,sum(invested),reserved,directional,count)
+            row.update(baseInvestment=float(basis),targetInvestment=float(target),currentInvestment=float(sum(invested)),
                        pendingInvestment=float(reserved),additionalInvestment=float(additional),
                        pendingAddQuantity=float(sum(quantity for _,quantity in pending)))
+            if executed_basis:
+                row.update(openingBase='executed-opening.v1',plannedOpeningInvestment=(
+                    float(self.base_investment) if self.base_investment is not None else None))
             if not additional:
                 row['orderStatus']='count_target_met'
                 return None
@@ -420,8 +453,49 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 quantity,side,options=proposal
                 order=self.submit_intent(quantity,side,action,**options)
                 self.pending_count_adds.append(order)
+                if reverse:
+                    self.count_add_ids.add(str(order.identifier))
                 self.last_entry_cutoff=cutoff
                 row.update(action=action,addPath='count_target',orderId=str(order.identifier),quantity=quantity,sizedQuantity=quantity)
+
+        def count_reduction_room(self, held):
+            added=sum((quantity for quantity,_ in self.count_lots),Decimal(0))
+            return max(Decimal(0),min(added,abs(Decimal(str(held)))-Decimal(str(self.opening_fill))))
+
+        def manage_count_reduction(self, row, session, cutoff, previous_cutoff, held):
+            direction,future=reverse['read'](cutoff)
+            side=1 if held>0 else -1
+            immediate=side*direction if direction is not None else None
+            later=side*future if future is not None else None
+            adverse=immediate is not None and immediate<0
+            last,streak=self.reduction_reading
+            if last!=cutoff:
+                streak=(streak+1 if last==previous_cutoff else 1) if adverse else 0
+                self.reduction_reading=(cutoff,streak)
+            confirmed=(streak>=2 if reverse['mode']=='two_negative' else adverse and later is not None and later<0)
+            working=self.reduction_order is not None and self.reduction_order.is_active()
+            room=self.count_reduction_room(held)
+            if confirmed and room:
+                self.reduction_target=True
+            elif immediate is not None and immediate>0 and not working and self.reduction_fill_day!=row['session']:
+                self.reduction_target=False
+            row['reversePyramid']=dict(mode=reverse['mode'],immediate=immediate,later=later,negativeBars=streak,
+                confirmed=confirmed,working=working,openingUnits=self.opening_fill,heldBefore=abs(held),
+                countUnits=float(room),targetUnits=abs(held)-float(room) if self.reduction_target else None)
+            if working:
+                return True
+            if not self.reduction_target:
+                return False
+            if room and not self.cancel_pending_entries():
+                row['orderStatus']='reduction_entry_cancel_pending'
+            elif room and last!=cutoff:
+                close_side='sell' if held>0 else 'buy_to_cover'
+                options=self.limit_options(row,session,close_side)
+                if options is not None:
+                    action='REDUCE' if held>0 else 'REDUCE_SHORT'
+                    self.reduction_order=self.submit_intent(float(room),close_side,action,**options)
+                    row.update(action=action,orderId=str(self.reduction_order.identifier),quantity=float(room))
+            return True
 
         def observe_count_step(self, row, signal_day, held, price, mandatory, add_eligible):
             if not policy or not count_at or frog and (not held or mandatory):
@@ -439,7 +513,8 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             if initial<=0:
                 return
             step['initialInvestment']=initial
-            step['baseInvestment']=float(self.base_investment) if self.base_investment is not None else None
+            step['baseInvestment']=initial if research.get('executed_opening') else (
+                float(self.base_investment) if self.base_investment is not None else None)
             exit_order=self.limit_options({},signal_day,'sell' if held>0 else 'buy_to_cover')
             if exit_order is not None:
                 step['exitOrder']=dict(quantity=abs(held),limit=exit_order.get('limit_price'))
@@ -451,22 +526,83 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 step['stopDistance']=settings.stopN*self.unit_n if atr_stop and self.unit_n else None
 
 
+        def research_input(self, cutoff, source):
+            value=research['read'](cutoff,source)
+            if value is None or not isfinite(value) or not -1<=value<=1:
+                raise TradingBoundaryError('saved_volatility_unavailable:'+source+':'+cutoff)
+            return value
+
+        def update_volatility_stop(self, row, close, held, cutoff):
+            if research_exit=='original' or not held or not self.unit_n or not self.invested_orders:
+                return False
+            fills=next(iter(self.invested_orders.values())).transactions
+            quantity=sum(float(fill.quantity) for fill in fills)
+            if not quantity:
+                return False
+            opening=sum(float(fill.price)*float(fill.quantity) for fill in fills)/quantity
+            side=1 if held>0 else -1
+            anchor=opening
+            if trailing:
+                anchor=side*max(side*opening,side*close,side*(self.volatility_anchor or opening))
+            self.volatility_anchor=anchor
+            base_distance=settings.stopN*self.unit_n
+            if atr_trail:
+                score=count_at(cutoff,'EXIT' if held>0 else 'COVER') if research_exit=='count_armed_atr' and count_at else {}
+                count=score.get('directionalCount')
+                adverse=count is not None and isfinite(count) and count<0
+                newly_armed=not self.atr_trail_armed and (research_exit=='atr_trailing' or adverse)
+                self.atr_trail_armed=self.atr_trail_armed or newly_armed
+                row['atrTrail']=dict(mode=research_exit,armed=self.atr_trail_armed,newlyArmed=newly_armed,
+                                     immediateCount=count,anchor=anchor,atr=self.unit_n,distance=base_distance,
+                                     strategyStop=self.position_stop,stop=self.volatility_stop)
+                if not self.atr_trail_armed:
+                    return False
+                distance=base_distance
+            else:
+                source=research['source']
+                value=self.research_input(cutoff,source)
+                distance=base_distance*2**(research['weight']*value)
+            candidate=round(anchor-side*distance,2)
+            if trailing and self.volatility_stop is not None:
+                candidate=side*max(side*candidate,side*self.volatility_stop)
+            self.volatility_stop=candidate if candidate>0 else None
+            if atr_trail:
+                row['atrTrail']['stop']=self.volatility_stop
+                # Submit protection for the next executable bar through the normal stop-order path.
+                return False
+            row['volatilityExit']=dict(source=source,input=value,weight=research['weight'],mode=research_exit,
+                anchor=anchor,baseDistance=base_distance,distance=distance,
+                stop=self.volatility_stop,strategyStop=self.position_stop)
+            return self.volatility_stop is not None and side*(close-self.volatility_stop)<=0
+
         def protect_position(self, held):
-            if not atr_stop or not held or not self.position_stop or self.exit_requested:
+            if not held or self.exit_requested:
                 return
+            levels=[]
+            if atr_stop and self.position_stop:
+                levels.append((self.position_stop,'strategy_stop'))
+            if self.volatility_stop:
+                levels.append((self.volatility_stop,research_exit if atr_trail else 'volatility_'+research_exit))
+            if not levels:
+                return
+            level,source=(max if held>0 else min)(levels,key=lambda item:item[0])
             stop=self.stop_order
-            if stop and stop.is_active() and float(stop.quantity)==abs(held) and float(stop.stop_price)==self.position_stop:
+            if stop and stop.is_active() and float(stop.quantity)==abs(held) and float(stop.stop_price)==level:
                 return
             if self.cancel_pending(stop):
                 self.stop_order=self.submit_intent(abs(held),'sell' if held>0 else 'buy_to_cover',
-                                                   'STOP',stop_price=self.position_stop)
+                                                   'STOP',stop_price=level)
+                if research:
+                    self.stop_sources[str(self.stop_order.identifier)]=source
 
-        def observe_fill(self,position,order,price):
+        def observe_fill(self,position,order,price,quantity):
             identifier=str(order.identifier)
             intent=self.intents.get(identifier)
             held=float(position.quantity)
             if intent in ('ENTER','SHORT','ADD','ADD_SHORT'):
                 self.invested_orders[identifier]=order
+                if reverse and identifier in self.count_add_ids:
+                    self.count_lots.append([Decimal(str(quantity)),Decimal(str(price))])
                 if intent in ('ENTER','SHORT'):
                     self.opening_fill=abs(held)
                 if identifier not in self.filled_units:
@@ -483,23 +619,51 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                             level=min(level,self.position_stop)
                         self.position_stop=level
                     self.protect_position(held)
+                elif atr_trail and self.volatility_stop:
+                    self.protect_position(held)
+            elif reverse and intent in ('REDUCE','REDUCE_SHORT'):
+                remaining=Decimal(str(quantity))
+                while remaining>0:
+                    units,basis=self.count_lots[0]
+                    used=min(units,remaining)
+                    remaining-=used
+                    if units==used:
+                        self.count_lots.pop(0)
+                    else:
+                        self.count_lots[0]=[units-used,basis]
+                self.reduction_fill_day=self.get_datetime().date().isoformat()
+                self.protect_position(held)
             elif intent in ('EXIT','COVER','STOP'):
+                if research and intent=='STOP' and trace:
+                    trace[-1].setdefault('protectiveFills',[]).append(
+                        dict(orderId=identifier,reason=self.stop_sources.get(identifier,'strategy_stop'),price=float(price)))
                 self.exit_requested=True
                 self.stop_draining=intent=='STOP' and bool(held)
                 self.cancel_pending_entries()
+                if reverse:
+                    self.cancel_pending(self.reduction_order)
                 if not held:
                     self.units=0
                     self.opening_fill=0
                     self.base_investment=None
                     self.invested_orders.clear()
                     self.last_fill=self.position_stop=self.fast_floor=None
+                    self.volatility_stop=self.volatility_anchor=None
+                    self.atr_trail_armed=False
+                    if reverse:
+                        self.count_lots.clear()
+                        self.count_add_ids.clear()
+                        self.reduction_order=None
+                        self.reduction_target=False
+                        self.reduction_reading=(None,0)
+                        self.reduction_fill_day=None
 
         def on_partially_filled_order(self,position,order,price,quantity,multiplier):
-            if own_rules: self.observe_fill(position,order,price)
+            if own_rules: self.observe_fill(position,order,price,quantity)
             else: super().on_partially_filled_order(position,order,price,quantity,multiplier)
 
         def on_filled_order(self,position,order,price,quantity,multiplier):
-            if own_rules: self.observe_fill(position,order,price)
+            if own_rules: self.observe_fill(position,order,price,quantity)
             else: super().on_filled_order(position,order,price,quantity,multiplier)
 
         def on_trading_iteration(self):
@@ -535,8 +699,11 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 readings={'Bot Supertrend':dict(value=signal['stop'],onPrice=True)}
             entry,short,exit=None,None,None
             if rules and (rules.entry.rules or rules.short.rules or rules.exit.rules or rules.indicators):
-                (entry,short,exit,_),additional=evaluate((rules.entry,rules.short,rules.exit,RuleGroup(rules=rules.indicators)),
-                                                        prefix,settings.trendMultiplier)
+                groups=(rules.entry,rules.short,rules.exit,RuleGroup(rules=rules.indicators))
+                if indicator_reader is None:
+                    (entry,short,exit,_),additional=evaluate(groups,prefix,settings.trendMultiplier)
+                else:
+                    (entry,short,exit,_),additional=evaluate(groups,prefix,settings.trendMultiplier,indicator_reader=indicator_reader)
                 readings.update(additional)
             if frog:
                 signal.update(entry=bool(short if frog_short else entry),exit=bool(exit))
@@ -584,7 +751,12 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 row['exitCeiling']=self.fast_floor
                 readings['Fast exit ceiling']=dict(value=self.fast_floor,onPrice=True)
             mandatory=bool(exit or signal['exit'] or self.exit_requested)
-            add=(not mandatory and pyramid and held and self.units<settings.maxUnits and self.last_fill is not None
+            if research_exit!='original' and held and not mandatory and self.update_volatility_stop(
+                    row,float(prefix[-1]['close']),held,cutoff):
+                exit=mandatory=True
+                row['exitReason']='volatility_'+research_exit+'_close'
+            add=(not mandatory and pyramid and not research.get('disable_native_additions',False) and held
+                 and self.units<settings.maxUnits and self.last_fill is not None
                  and not (self.entry_order and self.entry_order.is_active())
                  and not any(order.is_active() for order in self.pending_count_adds)
                  and self.last_entry_cutoff!=cutoff
@@ -609,6 +781,9 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 if self.stop_draining and self.stop_order and self.stop_order.is_active():
                     row['action']='STOP_WORKING'
                     return
+                if reverse and not self.cancel_pending(self.reduction_order):
+                    row['orderStatus']='reduction_cancel_pending'
+                    return
                 if not self.cancel_pending(self.stop_order):
                     row['orderStatus']='protection_cancel_pending'
                     return
@@ -622,11 +797,15 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                         return
                     self.close_order=self.submit_intent(abs(held),side,action,**options)
                     row.update(action=action,orderId=str(self.close_order.identifier))
+                    if research: row.setdefault('exitReason','original_strategy_exit')
                     return
                 self.exit_requested=self.stop_draining=False
                 return
             self.protect_position(held)
             if self.entry_order and self.entry_order.is_active():
+                return
+            if reverse and held and self.manage_count_reduction(
+                    row,sessions[index-1],cutoff,prefix[-2]['availableAfter'] if index>1 else None,held):
                 return
             if held and count_level_adds and not add:
                 self.manage_count_add(row,sessions[index-1],cutoff,held,float(prefix[-1]['close']))
@@ -671,13 +850,27 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 if unit_quantity is not None:
                     cap=min(cap,unit_quantity)
                     maximum=min(maximum,unit_quantity)
+                research_ceiling=cap
                 reference=options.get('limit_price',price)
                 base_investment=Decimal(cap)*Decimal(str(reference))
+                opening_atr=research.get('opening_atr_percent') if not add else None
+                if opening_atr is not None:
+                    if self.unit_n is None or self.unit_n<=0:
+                        row['orderStatus']='opening_atr_unavailable'
+                        return
+                    planned_units=Decimal(str(equity))*Decimal(str(opening_atr))/100/Decimal(str(self.unit_n))
+                    base_investment=min(base_investment,planned_units*Decimal(str(reference)))
+                    cap=int(base_investment/Decimal(str(reference)))
                 if base_allocation_percent is not None:
                     allocation=max(0,equity*base_allocation_percent/100-abs(held)*price)
                     base_investment=min(base_investment,Decimal(str(allocation)))
                     cap=int(base_investment/Decimal(str(reference)))
-                if cap <= 0 and (not count_entries or add or base_investment<=0 or maximum<=0):
+                if not add and research.get('opening_allocation',1.)!=1.:
+                    base_investment*=Decimal(str(research['opening_allocation']))
+                    cap=int(base_investment/Decimal(str(reference)))
+                opening_agreement=research.get('opening_agreement') if not add else None
+                if cap <= 0 and (add or base_investment<=0 or research_ceiling<=0
+                                 or (not count_entries and opening_agreement is None)):
                     row['orderStatus'] = 'allocation_below_one_share'
                     return
                 if add:
@@ -712,6 +905,24 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                         factor=volatility_multiplier(volatility_entry_at(cutoff))
                         cap=min(maximum,int(entry_investment*Decimal(str(factor))/Decimal(str(reference))))
                         row['volatilityMultiplier']=factor
+                        if cap<=0:
+                            row['orderStatus']='volatility_allocation_below_one_share'
+                            return
+                    if research.get('opening') or opening_agreement is not None:
+                        if opening_agreement is None:
+                            value=self.research_input(cutoff,'candles')
+                            factor=2**value
+                        else:
+                            value=opening_agreement(cutoff)
+                            factor=2 if value is True else 1
+                        requested=base_investment*Decimal(str(factor))
+                        cap=min(research_ceiling,int(requested/Decimal(str(reference))))
+                        row['volatilityOpening']=dict(input=value,requestedMultiplier=factor,originalInvestment=float(base_investment),
+                            requestedInvestment=float(requested),effectiveInvestment=float(Decimal(cap)*Decimal(str(reference))))
+                        if opening_agreement is not None:
+                            row['volatilityOpening'].update(maximumPermittedUnits=research_ceiling,
+                                accountMaximumUnits=maximum,unitRiskPercent=settings.unitRiskPercent,
+                                allocationPercent=base_allocation_percent,entryAtr=self.unit_n,plannedAtrPercent=opening_atr)
                         if cap<=0:
                             row['orderStatus']='volatility_allocation_below_one_share'
                             return

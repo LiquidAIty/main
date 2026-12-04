@@ -1,8 +1,8 @@
 # Entity: Trading
-# Relationship: Calculates expiry payoffs and explicitly modeled early-exit scenarios for an unexecuted same-expiry option draft.
+# Relationship: Calculates expiry and early-exit scenarios for an unexecuted option draft and projects payoff on saved underlying forecast paths.
 
 from datetime import date, timedelta
-from math import exp, sqrt
+from math import exp, fsum, isfinite, sqrt
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -66,6 +66,64 @@ def _modeled_option(leg, spot, days, rate, dividend):
             hold = discount * (prob * values[i + 1] + (1 - prob) * values[i])
             values[i] = max(hold, option_intrinsic(leg.right, leg.strike, spot * up ** (2 * i - level))) if leg.style == 'american' else hold
     return values[0]
+
+
+def forecast_expiry_scenarios(draft, forecast, valuation):
+    from app.python_models.forecast_components import COMPONENTS
+
+    market=forecast.get('marketData',{})
+    component=COMPONENTS.get(forecast.get('component'))
+    if (forecast.get('status')!='complete' or not component or component.task!='ohlc' or not component.method.startswith('kronos-')
+            or market.get('timeframe')!='1Day' or not draft.underlying
+            or market.get('symbol')!=draft.underlying.upper()):
+        raise TradingBoundaryError('Choose a saved daily Kronos forecast for the draft underlying.')
+    if draft.asOf and (forecast.get('cutoff') or '')[:10]>draft.asOf:
+        raise TradingBoundaryError('The forecast cutoff is after the requested scenario date.')
+    targets=forecast.get('targets',[])
+    try:
+        lead=[stamp[:10] for stamp in targets].index(draft.expiry)+1
+    except ValueError as error:
+        raise TradingBoundaryError('The selected forecast does not cover the exact expiry session.') from error
+    paths=forecast.get('native',{}).get('candles',{}).get('samplePaths',[])
+    if not paths:
+        raise TradingBoundaryError('The selected forecast has no sampled candles.')
+
+    ranges=[]
+    closes=[]
+    legs=[*draft.legs,draft.hedge] if draft.hedge else draft.legs
+    strikes=sorted({(leg.right,leg.strike) for leg in legs})
+    touches={strike:[0,0] for strike in strikes}
+    for path in paths:
+        points=[None]*lead
+        for cell in path.get('points',[]):
+            step=cell.get('step')
+            if type(step) is not int or not 1<=step<=lead or cell.get('valid') is False:
+                continue
+            bounds=[cell.get(k) for k in ('low','open','close','high')]
+            if (all(type(v) in (int,float) and isfinite(v) and v>0 for v in bounds)
+                    and bounds[0]<=min(bounds[1:3])<=max(bounds[1:3])<=bounds[-1]
+                    and cell.get('timestamp','')[:10]==targets[step-1][:10]):
+                points[step-1]=bounds
+        observed=[point for point in points if point is not None]
+        incomplete=len(observed)<lead
+        if not incomplete:
+            ranges.append((min(point[0] for point in observed),max(point[-1] for point in observed)))
+        if points[-1] is not None:
+            closes.append(points[-1][2])
+        for right,strike in strikes:
+            hit=any(point[-1]>=strike if right=='call' else point[0]<=strike for point in observed)
+            touches[right,strike][0]+=int(hit)
+            touches[right,strike][1]+=int(incomplete and not hit)
+
+    entry=valuation['combined' if draft.hedge else 'idea']['entryCost']
+    payoffs=[fsum(option_intrinsic(leg.right,leg.strike,close)*_units(leg) for leg in legs)-entry for close in closes]
+    return dict(forecastId=forecast.get('forecastId'),model=component.family,cutoff=forecast.get('cutoff'),expiry=draft.expiry,lead=lead,
+                samples=len(paths),completeRangeSamples=len(ranges),validTerminalSamples=len(closes),
+                sampledLows=[low for low,_ in ranges],sampledHighs=[high for _,high in ranges],terminalCloses=closes,
+                touches=[dict(right=right,strike=strike,observed=touches[right,strike][0],unknown=touches[right,strike][1])
+                         for right,strike in strikes],
+                expiryPayoffs=payoffs,positivePayoffs=sum(value>0 for value in payoffs),
+                basis='Sample frequencies and expiry scenarios using the draft premium and fees')
 
 
 def option_scenarios(draft: ScenarioDraft) -> dict:

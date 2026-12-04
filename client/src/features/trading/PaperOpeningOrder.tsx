@@ -141,10 +141,12 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
   }
   const voteLabel = (value: number) => value > 0 ? '+' + Number(value.toFixed(3)) : Number(value.toFixed(3)).toString();
   return <section className="trading-plan" aria-label={liveForecastReview?'Review Trade':'Paper execution'}>
-    <header><strong>{execution?.entry?.symbol ?? 'Paper order'}</strong>
+    <header className="paper-execution-heading"><strong>{execution?.entry?.symbol ?? 'Paper order'}</strong>
       <button type="button" onClick={onDismiss}>Dismiss</button></header>
     {execution && <p>Paper account · {execution.lifecycleStatus?.replaceAll('_', ' ')} · {execution.openQuantity==null?'Open quantity unavailable':execution.openQuantity+' open'}
       {execution.realizedPnlBeforeFeesUsd != null && <> · {optionMoney(execution.realizedPnlBeforeFeesUsd)} realized before fees</>}</p>}
+    {liveForecastReview&&execution&&<p>{forwardChart?'Pinned forecast available for this execution.':
+      'This execution has no retained forecast chart. Saved Count evidence appears below when available.'}</p>}
     {receipts.map(order => <p key={order.orderId ?? order.clientOrderId}>{order.status.replaceAll('_', ' ')} · {order.filledQuantity ?? 0} filled
       {order.limitPrice && <> · {optionMoney(Number(order.limitPrice))} limit</>}
       {order.stopPrice && <> · {optionMoney(Number(order.stopPrice))} stop</>}</p>)}

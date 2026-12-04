@@ -77,7 +77,8 @@ import AgentBuilderProjectDrawer from '../features/agentbuilder/project/AgentBui
 import useAgentBuilderSelection from '../features/agentbuilder/state/useAgentBuilderSelection';
 import useAgentBuilderKnowledgeGraphs from '../features/agentbuilder/state/useAgentBuilderKnowledgeGraphs';
 import TradingUI from './tradingui';
-import { AnalystPicks } from '../features/trading/AnalystPicks';
+import { HedgerScreener } from '../features/trading/AnalystPicks';
+import { AnalystResearch } from '../features/trading/AnalystResearch';
 import TradingUiInspectorPanel from '../features/trading/TradingUiInspectorPanel';
 import type { KnowledgeGraphAgents } from '../components/knowledge/MagneticGraphActivity';
 import {
@@ -109,6 +110,7 @@ import {
 import {
   cardRailWorkspace, professionalIcon,
   isAnalystCard,
+  isHedgerScreenerCard,
   deriveVisibleRailItems,
   isWorldViewCard,
   isQuantCard,
@@ -254,6 +256,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     | 'trading'
     | 'quant'
     | 'analyst'
+    | 'hedger'
     | 'designer'
     | 'worldview'
     | 'nrgsim'
@@ -262,6 +265,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     if (params.get('workspace') === 'knowledge') return 'knowledge';
     if (params.get('workspace') === 'quant') return 'quant';
     if (params.get('workspace') === 'analyst') return 'analyst';
+    if (params.get('workspace') === 'hedger') return 'hedger';
     if (params.get('workspace') === 'trading') return 'trading';
     if (params.get('workspace') === 'worldview') return 'worldview';
     if (params.get('workspace') === 'nrgsim') return 'nrgsim';
@@ -386,6 +390,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       trading: visibleRailItems.showTrading,
       quant: visibleRailItems.showQuant,
       analyst: visibleRailItems.showAnalyst,
+      hedger: visibleRailItems.showHedger,
     };
     if (!canonicalDeckReady || visibility[workspaceView] !== false) return;
     setWorkspaceView('canvas');
@@ -470,8 +475,8 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
   );
   const forecastCard = tradingForecastCard(tradingCard);
   const quantCard = tradingForecastCard(deck.nodes.find(isQuantCard) || null);
-  const analystCard = deck.nodes.find(card => card.enabled !== false && isAnalystCard(card)
-    && card.runtimeOptions?.tools?.includes('trading.pick_stocks')) || null;
+  const analystCard = deck.nodes.find(card => card.enabled !== false && isAnalystCard(card)) || null;
+  const hedgerCard = deck.nodes.find(card => card.enabled !== false && isHedgerScreenerCard(card));
   const designerCard = deck.nodes.find(node => node.enabled !== false && node.runtime?.kind === 'hermes'
     && node.runtime.profile === 'agent-gjt2ed');
   const conversationId = canvasProjectId;
@@ -589,7 +594,9 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     return {
       cards: saved.map(card => ({ cardId: card.id, title: card.title, profile: card.runtime.profile,
         hasTaskHistory: hasTaskLedger(card), icon: professionalIcon(card), color: card.stellarColorOverride,
-        outputting: Boolean(cardRuntimeSnapshots[card.id]?.streamingSessionIds?.length), working: cardRuntimeSnapshots[card.id]?.running === true })),
+        outputting: Boolean(cardRuntimeSnapshots[card.id]?.streamingSessionIds?.length), working: cardRuntimeSnapshots[card.id]?.running === true,
+        executingSessions: cardRuntimeSnapshots[card.id]?.executingSessionIds,
+        runtimeKnown: cardRuntimeSnapshots[card.id]?.available === true })),
       magneticCardId: magnetic?.id || null,
       blueWorkers: magnetic ? wiredBotTargets(savedGraphBoard, magnetic.id)
         .filter(worker => worker.edgeType === 'magentic_option' && worker.cardRevisionId).map(worker => worker.cardId) : [],
@@ -1143,7 +1150,9 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
                       setWorkspaceView('designer');
                     }}>Open Options</button>}
                   {tab === 'Prompt' && visibleRailItems.showAnalyst && selectedCard.id === analystCard?.id && <button type="button"
-                    style={graphDrawerButtonStyle({})} onClick={() => void showAnalystWorkspace()}>Open Analyst Screener</button>}
+                    style={graphDrawerButtonStyle({})} onClick={() => void showAnalystWorkspace()}>Open Analyst</button>}
+                  {tab === 'Prompt' && visibleRailItems.showHedger && selectedCard.id === hedgerCard?.id && <button type="button"
+                    style={graphDrawerButtonStyle({})} onClick={showHedgerWorkspace}>Open Hedger Screener</button>}
                   <CardEditor
                     key="deck-card-editor"
                     cardId={selectedCard.id}
@@ -1276,6 +1285,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
           messages={mainChat.messages}
           directChatTargets={mainChatTargets}
           onSend={mainChat.send}
+          captureEnabled={mainChat.captureEnabled} onCaptureChange={mainChat.changeCapture} savingCapture={mainChat.savingCapture}
           busy={mainChat.busy}
           historyLoading={mainChat.historyLoading}
           error={mainChat.error}
@@ -1450,11 +1460,11 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
             surfaceRole={surfaceRole}
             agents={knowledgeGraphAgents}
             projections={knowledgeGraphs.projections}
+            activityRevision={knowledgeGraphs.activityRevision}
             messageTimeline={mainChat.messageTimeline}
             onRemoveThinkGraphEvidence={knowledgeGraphs.removeThinkGraphEvidence}
             onRemoveKnowGraphEvidence={knowledgeGraphs.removeKnowGraphEvidence}
             onRemoveEmptyEntity={knowledgeGraphs.removeEmptyEntity}
-            workVersion={knowledgeGraphs.workVersion}
             errors={knowledgeGraphs.errors}
             statuses={knowledgeGraphs.statuses}
             entityFocusRequest={entityFocusRequest}
@@ -1509,6 +1519,15 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     params.set('workspace', 'trading');
     window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
   }, [setDeckStatusMessage, setInspectorDrawerOpen, tradingCard?.id]);
+
+  async function showHedgerWorkspace() {
+    if (!canvasProjectId || !hedgerCard || !visibleRailItems.showHedger || (cardLeaveRef.current && !(await cardLeaveRef.current()))) return;
+    setInspectorDrawerOpen(false);
+    setWorkspaceView('hedger');
+    const params = new URLSearchParams(window.location.search);
+    params.set('workspace', 'hedger');
+    window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
+  }
 
   const showQuantWorkspace = useCallback(async () => {
     if (cardLeaveRef.current && !(await cardLeaveRef.current())) return;
@@ -1567,6 +1586,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       onShowTradingWorkspace={showTradingWorkspace}
       onShowQuantWorkspace={showQuantWorkspace}
       onShowAnalystWorkspace={showAnalystWorkspace}
+      onShowHedgerWorkspace={canvasProjectId && hedgerCard ? showHedgerWorkspace : undefined}
       onOpenNavigationDrawer={() => setOpenDrawer('navigation')}
     />
   );
@@ -1582,9 +1602,23 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
           surfaceRole: 'companion',
         })
       }
-      analystSurface={canvasProjectId && analystCard ? <div className="h-full overflow-auto p-3">
-        <AnalystPicks key={canvasProjectId + ':' + analystCard.id} projectId={canvasProjectId}
-          deckId={BUILDER_DECK_ID} cardId={analystCard.id} />
+      analystSurface={canvasProjectId && analystCard ? <AnalystResearch
+        key={canvasProjectId + ':' + analystCard.id} projectId={canvasProjectId} deckId={BUILDER_DECK_ID} cardId={analystCard.id}
+        directory={isCanonicalEntityDirectory(knowledgeGraphs.projections.thinkgraph.canonicalEntityDirectory)
+          ? knowledgeGraphs.projections.thinkgraph.canonicalEntityDirectory : undefined}
+        projections={knowledgeGraphs.projections}
+        onEntity={(entity, evidence) => {
+          const directory = knowledgeGraphs.projections.thinkgraph.canonicalEntityDirectory;
+          const members = readCanonicalEntityProviderPointers(entity);
+          if (activeProject && members?.length && isCanonicalEntityDirectory(directory))
+            handleCanonicalEntityFocus({ projectId:activeProject, directorySha256:directory.sha256,
+              canonicalName:entity.canonicalName, view:evidence?.authority ?? 'all', members,
+              ...(evidence?.authority==='thinkgraph' ? {engraphisMemoryId:evidence.id}
+                : evidence?.authority==='knowgraph' ? {graphitiEpisodeId:evidence.id} : {}) });
+        }} /> : null}
+      hedgerSurface={canvasProjectId && hedgerCard ? <div className="h-full overflow-auto p-3">
+        <HedgerScreener key={canvasProjectId + ':' + hedgerCard.id} projectId={canvasProjectId}
+          deckId={BUILDER_DECK_ID} cardId={hedgerCard.id} />
       </div> : null}
       tradingSurface={
         <TradingUI

@@ -168,6 +168,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   });
   const quantOptions = quantView === 'options';
   const [optionExpiry, setOptionExpiry] = useState<{ market: string; expiry: string }>();
+  const [optionForecast,setOptionForecast] = useState<{scope:string;id:string;targets:string[]}>();
   const [savedIdea, setSavedIdea] = useState<{ scope: string; idea: Idea }>();
   const [evidenceOpen, setEvidenceOpen] = useState(false);
   const [evidenceSymbol, setEvidenceSymbol] = useState('');
@@ -254,12 +255,16 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const button: React.CSSProperties = { border: `1px solid ${DARK.edge}`, borderRadius: 8, background: '#0b1220', color: DARK.ink, padding: '6px 10px', cursor: 'pointer' };
   const openJob = (job: TradeJob) => { setSelectedJobId(job.jobId); setView('portfolio'); setChartOpen(true); };
   const showPortfolio = () => { setView('portfolio'); setChartOpen(false); setSelectedJobId(null); };
+  const optionsMarket = `${projectId}:${deckId}:${market.symbol}`;
+  const optionsCard = workspace === 'quant' ? forecastCard : card;
+  const optionsScope = `${optionsMarket}:${optionsCard?.id}`;
   const forecastSurface = projectId && forecastCard ? <KronosForecastPanel key={`${projectId}:${deckId}:${forecastCard.id}`}
     projectId={projectId} deckId={deckId} cardId={forecastCard.id} setupCardId={cardId}
     backtestEnabled={workspace === 'quant' && forecastCard.runtimeOptions?.tools?.includes('trading.backtest') === true}
     symbol={market.symbol} timeframe={market.timeframe}
     qualifiedForward={qualifiedForward} clearQualifiedForward={()=>setQualifiedForward(undefined)}
     savedReplay={workspace==='quant'?savedReplay:undefined} closeSavedReplay={()=>setSavedReplay(undefined)}
+    onUseOptionsForecast={workspace==='quant'?(id,targets)=>{setOptionForecast({scope:optionsScope,id,targets});setQuantView('options');}:undefined}
     marketPending={symbolDraft.trim().toUpperCase() !== market.symbol}
     restoreMarket={(ticker,frame)=>{setSymbolDraft(ticker);setMarket({symbol:ticker,timeframe:frame as ChartTimeframe});}}
     marketControls={<form className="forecast-market-controls" onSubmit={event => { event.preventDefault(); applyForecastMarket(); }}>
@@ -271,8 +276,6 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
         {Object.keys(CHART_INTERVALS).map(value => <option key={value} value={value}>{{ '1Hour': '1H', '2Hour': '2H', '4Hour': '4H', '1Day': '1D', '1Week': '1W' }[value]}</option>)}
       </select>
     </form>} /> : <p>Select a Project with an enabled forecast Card.</p>;
-  const optionsMarket = `${projectId}:${deckId}:${market.symbol}`;
-  const optionsCard = workspace === 'quant' ? forecastCard : card;
   const evidenceIdea = savedIdea?.scope === portfolioScope ? savedIdea.idea : undefined;
   const openEvidenceIdea = (idea: Idea) => {
     const ticker = evidenceSymbol || market.symbol;
@@ -293,9 +296,20 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     expiry={optionExpiry?.market === optionsMarket ? optionExpiry.expiry : undefined}
     onExpiry={expiry => setOptionExpiry({ market: optionsMarket, expiry })}
     initialIdea={evidenceIdea}
+    forecastEvidence={optionForecast?.scope===optionsScope?optionForecast:undefined}
+    onForecastEvidence={id=>setOptionForecast({scope:optionsScope,id,targets:[]})}
     /> : null;
   if (workspace === 'designer') return <div data-testid="designer-options-workspace" className="trading-workspace flex h-full min-h-0 flex-col"
-    style={{ background: DARK.bg, color: DARK.ink }}>{optionsSurface}</div>;
+    style={{ background: DARK.bg, color: DARK.ink }}>
+    {market.symbol ? optionsSurface : <section className="options-workbench" aria-label="Designer options">
+      <header className="options-heading"><h2>Designer</h2></header>
+      <form className="options-controls" onSubmit={event=>{event.preventDefault();applyForecastMarket();}}>
+        <label>Underlying <input aria-label="Options ticker" value={symbolDraft} maxLength={32} required
+          onChange={event=>setSymbolDraft(event.target.value.toUpperCase())}/></label>
+        <button type="submit">Open options chain</button>
+      </form>
+    </section>}
+  </div>;
   if(workspace==='quant') return <div data-testid="quant-workspace" className="trading-workspace flex h-full min-h-0 flex-col"
     style={{ background: DARK.bg, color: DARK.ink }}>
     <header className="trading-toolbar">
@@ -315,7 +329,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
       onStudy={s=>{setSelectedStudy(s);setQuantView('optimization');}}
       onMarket={(ticker,replay)=>{marketEdited.current=true;setSavedReplay(replay??undefined);setMarket({symbol:ticker,timeframe:'1Day'});setSymbolDraft(ticker);setQuantView('candles');}}/>}
     {quantView === 'optimization' && projectId && forecastCard && <QuantOptimization
-      key={JSON.stringify([projectId,deckId,forecastCard.id])} initialStudy={selectedStudy} projectId={projectId} deckId={deckId} cardId={forecastCard.id}/>}
+      key={JSON.stringify([projectId,deckId,forecastCard.id])} initialStudy={selectedStudy} projectId={projectId} deckId={deckId} cardId={forecastCard.id} renderEquity={points=><EquityChart points={points}/>}/>}
     {quantView === 'backtests' && projectId && forecastCard && <QuantBacktests key={`${projectId}:${deckId}:${forecastCard.id}`}
       projectId={projectId} deckId={deckId} cardId={forecastCard.id} renderEquity={points => <EquityChart points={points}/>}
       onReviewCandles={selection=>{
@@ -344,7 +358,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
         {showingChart ? <button type="button" style={button} aria-label={fullscreen ? 'Exit Fullscreen' : 'Fullscreen'} onClick={() => setFullscreen(value => !value)}>&#9974;</button> : null}
       </div>
     </header>
-    {view !== 'forecast' && view !== 'options' && (stateError || (showingChart && view === 'portfolio')) && <div className="flex shrink-0 items-center gap-2 border-b px-2 py-1" style={border}>
+    {view !== 'forecast' && view !== 'options' && ((stateError && view !== 'portfolio') || (showingChart && view === 'portfolio')) && <div className="flex shrink-0 items-center gap-2 border-b px-2 py-1" style={border}>
       {showingChart && view === 'portfolio' ? <button type="button" style={button} onClick={showPortfolio}>Back</button> : null}
       {showingChart && selectedJob ? <span>{selectedJob.symbol}</span> : null}
       {stateError ? <span role="alert" style={{ color: RED, fontSize: 12 }}>Connection unavailable</span> : null}
@@ -384,7 +398,11 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
           </div>}
         </div>}
         {!showingChart && view === 'portfolio' ? <div className="grid gap-3 p-3" data-testid="trading-portfolio">
-          <div className="portfolio-overview">
+          {(!state||stateError) && <div role={stateError?'alert':'status'} className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2" style={border}>
+            <span>{stateError ? (state ? 'Broker refresh failed. Showing the prior snapshot.' : 'Broker snapshot unavailable.') : 'Reading broker snapshot…'}</span>
+            {stateError && <button type="button" style={button} onClick={()=>{setStateError(false);setReadRevision(value=>value+1);}}>Retry broker read</button>}
+          </div>}
+          {state && <div className="portfolio-overview">
             <PortfolioExposureMap positions={state?.connection.status === 'available' ? state.positions : undefined}
               orders={state?.workingOrders} />
             {state && <dl aria-label="Broker capital" className="portfolio-capital">
@@ -393,20 +411,28 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
                 .filter(([, value]) => value != null).map(([label, value]) =>
                   <div key={label}><dt>{label}</dt><dd>{money(value)}</dd></div>)}
             </dl>}
-          </div>
+          </div>}
           <section aria-label="Broker positions and orders">
             <h3>Broker positions</h3>
-            {state?.positions.length ? state.positions.map(position => <div key={position.instrumentId || position.symbol}>
-              {position.symbol} · {position.side} {position.quantity} · {money(position.marketValueUsd)} market value
-              {state.managedExecutions?.find(item => item.executionId && item.symbols.includes(position.symbol))?.executionId &&
-                <button type="button" style={button} onClick={() => setExecutionId(state.managedExecutions?.find(
-                  item => item.executionId && item.symbols.includes(position.symbol))?.executionId)}>Read {position.symbol} position</button>}
-            </div>) : <p className="options-status">{state?.connection.status === 'available' ? 'No open positions.' : 'Broker positions unavailable.'}</p>}
+            {state?.positions.length ? <div className="options-table-wrap"><table className="options-table" aria-label="Broker positions">
+              <thead><tr><th>Symbol</th><th>Side</th><th>Quantity</th><th>Market value</th><th>Evidence</th></tr></thead>
+              <tbody>{state.positions.map(position=>{
+                const execution=state.managedExecutions?.find(item=>item.executionId&&item.symbols.includes(position.symbol));
+                return <tr key={position.instrumentId||position.symbol}>
+                  <th scope="row">{position.symbol}</th><td>{position.side}</td><td>{position.quantity}</td><td>{money(position.marketValueUsd)}</td>
+                  <td>{execution ? <button type="button" aria-label={`Open ${position.symbol} execution`} onClick={()=>setExecutionId(execution.executionId)}>Open</button> : '—'}</td>
+                </tr>;
+              })}</tbody>
+            </table></div> : state&&<p className="options-status">{state.connection.status==='available'?'No open positions.':'Broker positions unavailable.'}</p>}
             <h3>Working orders</h3>
-            {state?.workingOrders?.length ? state.workingOrders.map(order => <div key={order.orderId}>
-              {order.symbol} · {order.side} {order.quantity ?? "—"}{order.limitPrice == null ? "" : " at " + money(order.limitPrice)} · {order.status} · {order.filledQuantity ?? "—"} filled
-              {order.executionId && <button type="button" style={button} onClick={() => setExecutionId(order.executionId)}>Read {order.symbol} order</button>}
-            </div>) : <p className="options-status">{state?.workingOrders ? 'No working orders.' : 'Working orders unavailable.'}</p>}
+            {state?.workingOrders?.length ? <div className="options-table-wrap"><table className="options-table" aria-label="Working orders">
+              <thead><tr><th>Symbol</th><th>Side</th><th>Quantity</th><th>Limit</th><th>Filled</th><th>Status</th><th>Evidence</th></tr></thead>
+              <tbody>{state.workingOrders.map(order=><tr key={order.orderId}>
+                <th scope="row">{order.symbol}</th><td>{order.side}</td><td>{order.quantity??'—'}</td>
+                <td>{money(order.limitPrice)}</td><td>{order.filledQuantity??'—'}</td><td>{order.status}</td>
+                <td>{order.executionId ? <button type="button" aria-label={`Open ${order.symbol} order`} onClick={()=>setExecutionId(order.executionId)}>Open</button> : '—'}</td>
+              </tr>)}</tbody>
+            </table></div> : state&&<p className="options-status">{state.workingOrders?'No working orders.':'Working orders unavailable.'}</p>}
           </section>
           {projectId && executionId && <PaperExecutionOrder key={executionId}
             scope={{ projectId, deckId, cardId: portfolioOwner }} executionId={executionId}

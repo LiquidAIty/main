@@ -35,6 +35,7 @@ COMPONENTS = {
                                          USES[task],dependency,reason)
     for name,group,method,task,inputs,policy,dependency,reason in (
         ('Kronos Mini', 'Foundation', 'kronos-mini', 'ohlc', 'ohlcv', 'single', 'torch', None),
+        ('Kronos Base', 'Foundation', 'kronos-base', 'ohlc', 'ohlcv', 'single', 'torch', None),
         ('Chronos', 'Foundation', 'chronos', 'sequence', 'levels', 'single', 'chronos', 'Archived Original Chronos; existing study evidence remains readable.'),
         ('Chronos-Bolt', 'Foundation', 'bolt', 'sequence', 'levels', 'single', 'chronos', None),
         ('Chronos-2', 'Foundation', 'chronos2', 'sequence', 'ohlcv', 'single', 'chronos', None),
@@ -103,13 +104,13 @@ KRONOS_COUNT_HORIZON = 7
 
 
 def supports_position_count(spec: ForecastComponent) -> bool:
-    return not spec.reason and (spec.task in (
-        'ohlc', 'sequence', 'quantiles', 'direction', 'direction_sequence', 'reversal',
+    return not spec.reason and (spec.id == 'kronos-mini.ohlc' or spec.task in (
+        'sequence', 'quantiles', 'direction', 'direction_sequence', 'reversal',
     ) or (spec.task == 'return' and spec.inputs == 'levels'))
 
 
 FORECAST_TOOL_PURPOSES = {
-    'ohlc': ('forecast_candles', 'Forecast open, high, low and close paths using Kronos.'),
+    'ohlc': ('forecast_candles', 'Forecast open, high, low and close paths using Kronos. Select Kronos Base for optional underlying-price range scenarios and specify a horizon covering the option expiry.'),
     'sequence': ('forecast_price_path', 'Forecast a price sequence using a pretrained time-series model.'),
     'return': ('forecast_return', 'Forecast the terminal price return over a completed-bar horizon.'),
     'direction': ('forecast_direction', 'Estimate down, neutral or up terminal movement.'),

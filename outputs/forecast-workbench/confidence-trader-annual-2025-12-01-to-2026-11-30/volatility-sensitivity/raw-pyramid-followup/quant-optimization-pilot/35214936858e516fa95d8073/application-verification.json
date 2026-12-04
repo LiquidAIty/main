@@ -1,0 +1,189 @@
+{
+  "markets": {
+    "USO": {
+      "eligible": 12,
+      "frontier": [
+        "b4c3429fda14956d51dbb547",
+        "59fe8bfe81d133aa560d82c5",
+        "926f2c57480ab57e94e984bc"
+      ]
+    },
+    "SPY": {
+      "eligible": 5,
+      "frontier": [
+        "464c094d0a571add4f999210",
+        "60e2e0ae4c9434192d4491b6"
+      ]
+    },
+    "GLD": {
+      "eligible": 5,
+      "frontier": [
+        "15bde014b36fa53e31e43bfd",
+        "a7f8b8b41e6d4087a2f5e704",
+        "5d0c35449a71640a21a22fed",
+        "b24708503ecb1fb597eec5d0",
+        "61f27f99a0933d18730539b0"
+      ]
+    }
+  },
+  "mappingsAndRetention": true,
+  "newTickerEvidence": {
+    "ticker": "QQQ",
+    "timeframe": "1Day",
+    "sessions": 251,
+    "requiredForecasts": 4518,
+    "cachedForecasts": 0,
+    "missingForecasts": 4518,
+    "forecastSeconds": 32638.4085,
+    "bots": [
+      "supertrend_long",
+      "channel_20_10",
+      "buy_and_hold",
+      "ema_crossover",
+      "sma_crossover",
+      "rsi_mean_reversion",
+      "macd_trend",
+      "bollinger_reversion",
+      "donchian_breakout",
+      "volume_trend",
+      "internal_bar_strength",
+      "connors_rsi2",
+      "connors_rsi",
+      "keltner_breakout",
+      "adx_trend",
+      "aroon_trend",
+      "ichimoku_cloud",
+      "parabolic_sar",
+      "rate_of_change",
+      "williams_r",
+      "stochastic_reversion",
+      "cci_reversion",
+      "zscore_reentry",
+      "bollinger_squeeze",
+      "chaikin_money_flow",
+      "money_flow_index",
+      "time_series_momentum",
+      "turn_of_month",
+      "heikin_ashi_reversal",
+      "awesome_saucer",
+      "awesome_zero",
+      "vortex_trend",
+      "tsi_centerline",
+      "trix_signal",
+      "ppo_signal",
+      "sma200_trend",
+      "bollinger_breakout",
+      "chande_reversion",
+      "chaikin_oscillator",
+      "percent_b_money_flow"
+    ],
+    "replayBudget": 1,
+    "screenAvailable": true,
+    "message": "Daily candle screening is available. The Count replay needs compatible saved forecast evidence.",
+    "profile": "profit16"
+  },
+  "clonePlan": {
+    "requested": 1,
+    "distinct": 2,
+    "reused": 2,
+    "new": 0,
+    "profitGate": "matched-positive-profit.v1",
+    "baselineAdded": true,
+    "coverage": {
+      "marketAvailable": [
+        "2022-08-01",
+        "2026-11-30"
+      ],
+      "forecastEvaluation": [
+        "2025-12-01",
+        "2026-11-30"
+      ],
+      "evaluationSessions": 251,
+      "marketBarsBeforeStart": 837,
+      "newForecasts": 0
+    },
+    "timing": null
+  },
+  "submittedStudy": "d0e54365-c082-488d-9af6-a94dffc0d307",
+  "completedCloneInspection": true,
+  "quantAgentResponse": "ThinkGraph received the exact Work and accepted Think references for read-only comparison. I asked it to report any coverage gaps\u2014or return the existing Think if already covered\u2014without another write. No Quant call, study or order was initiated.",
+  "fullAccountReference": {
+    "accounts": [
+      "USO\ttrix signal\t$100,000\t$109,282.16\t$209,282.16",
+      "USO\tawesome zero\t$100,000\t$107,843.05\t$207,843.05",
+      "USO\taroon trend\t$100,000\t$61,415.13\t$161,415.13",
+      "SPY\trate of change\t$100,000\t$6,649.67\t$106,649.67",
+      "GLD\tadx trend\t$100,000\t$8,327.69\t$108,327.69"
+    ],
+    "combined": "Combined\t$500,000\t$293,517.7\t$793,517.7"
+  },
+  "agentSubmittedStudy": "a29e8159-8b34-5d51-92cf-edadec3b7c86",
+  "agentReceiptProfits": [
+    49225.31932500002,
+    99792.24297999998
+  ],
+  "annualCharts": {
+    "SPY": {
+      "evaluations": 1200,
+      "nondominated": 106,
+      "frontierCoordinates": 15
+    },
+    "GLD": {
+      "evaluations": 1200,
+      "nondominated": 57,
+      "frontierCoordinates": 9
+    },
+    "USO": {
+      "evaluations": 1200,
+      "nondominated": 158,
+      "frontierCoordinates": 25
+    }
+  },
+  "unitPairsVerified": true,
+  "baselineDashboard": {
+    "*": {
+      "plotted": 91,
+      "frontier": 12,
+      "coverage": {
+        "originals": 120,
+        "profitableOriginals": 82,
+        "profit16": 9
+      }
+    },
+    "SPY": {
+      "plotted": 36,
+      "frontier": 7,
+      "coverage": {
+        "originals": 40,
+        "profitableOriginals": 31,
+        "profit16": 5
+      }
+    },
+    "GLD": {
+      "plotted": 14,
+      "frontier": 5,
+      "coverage": {
+        "originals": 40,
+        "profitableOriginals": 13,
+        "profit16": 1
+      }
+    },
+    "USO": {
+      "plotted": 41,
+      "frontier": 11,
+      "coverage": {
+        "originals": 40,
+        "profitableOriginals": 38,
+        "profit16": 3
+      }
+    }
+  },
+  "fourMappingsLocal": true,
+  "selectedReceipt": "62f0207af4f9202961158808",
+  "linkedSpreadsheet": {
+    "selectedNode": "62f0207af4f9202961158808",
+    "selectedLine": "USO/adx_trend/long/base",
+    "distributionRows": 38,
+    "totalRows": 41
+  }
+}

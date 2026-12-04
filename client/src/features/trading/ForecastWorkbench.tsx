@@ -42,6 +42,7 @@ type Setup = {symbol:string; timeframe:string; horizon:number; models:string[]; 
   priceLevels?:'custom'|'evidence'|'both'; showTape?:boolean};
 type Props = {projectId:string;deckId:string;cardId:string;setupCardId?:string;backtestEnabled?:boolean;symbol:string;timeframe:string;marketControls?:React.ReactNode;marketPending?:boolean;
   restoreMarket?:(symbol:string,frame:string)=>void; qualifiedForward?: QualifiedForwardChart; clearQualifiedForward?:()=>void;
+  onUseOptionsForecast?:(forecastId:string,targets:string[])=>void;
   savedReplay?:SavedReplaySelection; closeSavedReplay?:()=>void};
 type State = {status:'queued'|'running'|'complete'|'unavailable'|'error'; result?:ComponentResult; message?:string};
 type SavedRun = {workbenchRunId:string;status:string;unresolvedSlots?:string[]};
@@ -102,7 +103,7 @@ function readSetups(key:string):Record<string,Setup> {
   } catch {return {};}
 }
 
-export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=cardId,backtestEnabled=true,symbol,timeframe,marketControls,marketPending,restoreMarket,
+export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=cardId,backtestEnabled=true,symbol,timeframe,marketControls,marketPending,restoreMarket,onUseOptionsForecast,
   qualifiedForward,clearQualifiedForward,savedReplay,closeSavedReplay}:Props) {
   const scope=new URLSearchParams({projectId,deckId,cardId}).toString();
   const key='trading.forecast.setups.'+new URLSearchParams({projectId,deckId,cardId:setupCardId});
@@ -423,7 +424,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       {!reviewing&&<details><summary>Forecast next candle</summary>
         {(['kronos-mini.ohlc','bolt.sequence','chronos2.sequence'] as const).map(id=><button key={id} disabled={busy||marketPending||!symbol||!defaults[timeframe]||!models.some(m=>m.id===id&&!m.unavailableReason)}
           onClick={()=>void run([id])}>{models.find(m=>m.id===id)?.family??id}</button>)}
-        {ensemble.length>0&&<button disabled={busy||marketPending||!symbol||!defaults[timeframe]} onClick={()=>void run(ensemble)}>Full study ensemble ({ensemble.length})</button>}
+        {ensemble.length>0&&<button disabled={busy||marketPending||!symbol||!defaults[timeframe]} onClick={()=>void run(ensemble)}>Profit 16 and volatility ({ensemble.length})</button>}
       </details>}
       <label className="wb-horizon">{reviewing?'Next run horizon':'Horizon'} <input aria-label="Forecast horizon" disabled={reviewing} type="number" min="1" max="64" value={horizon}
         onChange={e=>{clearRun();setHorizon(e.target.value);}} /></label>
@@ -557,6 +558,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
           status:r?'complete':savedModel.status==='pending'?'queued':'unavailable',result:r,message:savedModel.reason,
         }:undefined):results[slot(m.id,view)];
         const detailLayers=displayLayers(m,r);
+        const optionForecastId=timeframe==='1Day'&&r?.phase==='current'&&r.native?.candles?.samplePaths?.length?r.forecastId:undefined;
         return <ForecastModelRow key={m.id} name={m.family} use={m.use} task={m.task} color={layerColor(m.id,colors)}
           result={r} status={(reviewing?inspected:state)|| (m.unavailableReason?{status:'unavailable',message:m.unavailableReason}:undefined)}
           inspectedStatus={inspected} historical={reviewing||view!==0}
@@ -588,6 +590,8 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
           </dl></>}>
             {view!==0&&state?.result?.native&&<p>Current forecast · {state.result.native.label}</p>}
             <div>{r?.native?.label || inspected?.message || m.unavailableReason || 'Awaiting forecast.'}
+              {onUseOptionsForecast&&optionForecastId&&r&&
+                <button type="button" onClick={()=>onUseOptionsForecast(optionForecastId,r.targets)}>Use in Options</button>}
               {r?.normalized?.predictedReturn!==undefined&&r.actual.length>0&&r.origin.close&&r.actual.at(-1)?.close!=null&&
                 <p>Predicted {(r.normalized.predictedReturn*100).toFixed(2)}% · realized {((r.actual.at(-1)!.close!/r.origin.close-1)*100).toFixed(2)}%</p>}
               {r?.task==='direction'&&Array.isArray(r.native?.value)&&r.native.value.length===3&&

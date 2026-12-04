@@ -178,7 +178,8 @@ def _analyst_screen(cursor, project_id, deck_id, forecast_id):
     cursor.execute("""SELECT f.forecast_id,f.card_id,f.card_revision_id,f.created_at,f.payload FROM ag_catalog.trading_forecasts f
         JOIN ag_catalog.agent_card_revisions r ON r.revision_id=f.card_revision_id
         WHERE f.project_id=%s AND f.deck_id=%s AND (%s::uuid IS NULL OR f.forecast_id=%s)
-          AND r.runtime_profile='signal-analyst' AND f.payload->>'kind'='analyst_fundamental_screen'
+          AND ((r.runtime_profile='signal-analyst' AND f.payload->>'kind'='analyst_fundamental_screen')
+            OR (r.runtime_profile='bear' AND f.payload->>'kind'='hedger_fundamental_screen'))
         ORDER BY f.created_at DESC,f.forecast_id DESC LIMIT 1""",
         (project_id, deck_id, exact_id, exact_id))
     row = cursor.fetchone()

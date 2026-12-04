@@ -8,7 +8,7 @@
 # Entity: ThinkGraph
 # Relationship: Exposes Engraphis reads, authenticated completed-pair intake, preparation, and settlement routes.
 # Entity: AgentGraph
-# Relationship: Records authenticated Hermes turn and handoff observations and exposes exact Work and latest-turn contributions to the Project Inspector.
+# Relationship: Records authenticated Hermes handoff observations and retains completed task reports for the existing AgentGraph projection.
 # Entity: KnowGraph
 # Relationship: This file exposes Graphiti reads and bounded Jev fact classification while Graphiti remains writer.
 # Entity: CodeGraph
@@ -57,26 +57,24 @@ async def hermes_observation(payload: dict[str, Any], background_tasks: Backgrou
                              secret: str = Header(default="", alias="X-LiquidAIty-Internal-MCP-Secret"),
                              authorization: str = Header(default="")):
     import asyncio
-    from app.python_models.agentgraph_observations import observe_bot_delivery, observe_kanban_completion, observe_worker_turn
+    from app.python_models.agentgraph_observations import observe_bot_delivery, observe_kanban_completion, observe_turn
     from app.python_models.saved_card_contract import CardDomainError
 
     project = _observed_project(payload, secret, authorization)
     try:
-        if payload.get("kind") == "worker_turn":
-            result = await asyncio.to_thread(observe_worker_turn, {**payload, "projectId": project})
-            if result["changed"]:
-                from app.backend_operation_transport import notify_graph_changed
-                from app.python_models.engraphis import project_principal
-                background_tasks.add_task(notify_graph_changed, project, project_principal(project)["id"], "work")
-            return result
-        observe = observe_kanban_completion if payload.get("kind") == "kanban" else observe_bot_delivery
+        observe = observe_turn if payload.get("kind") in {"turn","files","knowledge"} else (
+            observe_kanban_completion if payload.get("kind") == "kanban" else observe_bot_delivery)
         observation = {**payload, "projectId": project}
         result = await asyncio.to_thread(observe, observation)
+        if payload.get("kind") in {"turn", "files", "knowledge"}:
+            from app.backend_operation_transport import notify_graph_changed
+            from app.python_models.engraphis import project_principal
+            background_tasks.add_task(lambda: notify_graph_changed(project, project_principal(project)["id"], "agentgraph"))
         if payload.get("kind") == "kanban" and result.get("state") == "completed":
             from app.python_models.thinkgraph_automatic import retain_completed_task_report
             background_tasks.add_task(retain_completed_task_report, observation, result["runId"])
         return result
-    except (CardDomainError, ValueError) as error:
+    except CardDomainError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
 
 
@@ -239,6 +237,21 @@ async def thinkgraph_completed_pair_prepare(payload: dict[str, Any]):
         raise HTTPException(status_code=502, detail=str(err)) from err
 
 
+@graph_read_router.get("/thinkgraph/capture")
+def read_think_capture(projectId: str, sessionId: str):
+    from app.python_models.conversations import automatic_think_capture
+    return {"sessionId": sessionId, "enabled": automatic_think_capture(projectId, sessionId)}
+
+
+@graph_settlement_router.put("/thinkgraph/capture")
+def set_think_capture(payload: dict[str, Any]):
+    from app.python_models.conversations import automatic_think_capture
+    if set(payload) != {"projectId", "sessionId", "enabled"} or type(payload["enabled"]) is not bool:
+        raise HTTPException(status_code=400, detail="Exact session and capture setting required")
+    return {"sessionId": payload["sessionId"], "enabled": automatic_think_capture(
+        payload["projectId"], payload["sessionId"], enabled=payload["enabled"])}
+
+
 @graph_settlement_router.post("/thinkgraph/completed-pair/process")
 async def thinkgraph_completed_turn_process(payload: dict[str, Any],
                                             secret: str = Header(default="", alias="X-LiquidAIty-Internal-MCP-Secret"),
@@ -272,8 +285,6 @@ async def project_visual_attention(payload: dict[str, Any]):
 @graph_read_router.post("/project/entity-map/read")
 async def project_entity_map_read(payload: dict[str, Any]):
     from app.python_models.project_entity_map import build_project_entity_map
-    if payload.get("profile") not in {"main", "builder", "thinkgraph", "knowgraph"}:
-        raise HTTPException(status_code=403, detail="project_entity_map_profile_ineligible")
     entity_map = build_project_entity_map(str(payload["projectId"]), include_open_node=payload.get("profile") == "main")
     open_node = entity_map.pop("openNode", None)
     return {"ok": True, "projectId": entity_map["projectId"],
@@ -340,26 +351,55 @@ def agentgraph_card_missions(projectId: str, cardId: str):
 
 
 @graph_read_router.get("/agentgraph/card-work")
-def agentgraph_card_work(projectId: str, cardId: str | None = None, runId: str | None = None,
-                         workId: str | None = None, view: str | None = None):
+def agentgraph_card_work(projectId: str, cardId: str | None = None, runId: str | None = None, view: str | None = None,
+                         authority: str | None = None, entityId: str | None = None, offset: int = 0,
+                         recordId: str | None = None, version: int | None = None, page: int = 0):
     from app.application_tool_error import ApplicationToolError
-    from app.python_models.agentgraph_records import read_card_work, read_card_work_counts, read_latest_subject_works, read_original_run_work, read_owner_subject_work
+    from app.python_models.agentgraph_records import read_card_work, read_card_work_counts, read_original_run_work, read_validated_finding
+    from app.python_models.worker_records import inspect_worker_version, worker_work_page
 
     try:
-        if view == 'counts' and cardId is None and runId is None and workId is None:
-            return {"projectId": projectId, "workCounts": read_card_work_counts(projectId, "deck_builder"),
-                    "latestSubjectWorks": read_latest_subject_works(projectId, "deck_builder")}
+        if view == 'domain' and not runId and not page and version is None and bool(cardId) != bool(entityId):
+            from app.python_models.agentgraph_records import domain_works
+            from app.python_models.worker_artifacts import subject_members
+            entity = None
+            if entityId:
+                if recordId:
+                    raise HTTPException(status_code=400, detail="Use the original author for an exact read")
+                members = subject_members(projectId, {"authority":authority,"id":entityId})
+                entity = next((item["id"] for item in members if item["authority"] == "knowgraph"), None)
+                if entity is None:
+                    return {"projectId":projectId, "records":[], "nextOffset":None}
+            return {"projectId":projectId, **domain_works(projectId,"deck_builder",card=cardId,entity=entity,
+                                                         record=recordId,offset=offset)}
+        if page < 0 or (page and (not cardId or runId or view is not None)):
+            raise HTTPException(status_code=400, detail="Invalid Card Work page.")
+        if view == 'finding' and cardId and recordId and not any((authority, entityId, offset, runId, version)):
+            return {"projectId": projectId, "cardId": cardId,
+                    "finding": read_validated_finding(projectId, "deck_builder", cardId, recordId)}
+        if view == 'originals' and not runId and not recordId and version is None:
+            if bool(authority) != bool(entityId) or bool(cardId) == bool(entityId) or offset < 0:
+                raise HTTPException(status_code=400, detail="Select one Card or provider Entity.")
+            subject = {"authority": authority, "id": entityId} if entityId else None
+            page = worker_work_page(projectId, "deck_builder", card=cardId, subject=subject, offset=offset)
+            return {"projectId": projectId, "cardId": cardId, "subject": subject, **page}
+        if view == 'record' and cardId and recordId and version and not any((runId, authority, entityId, offset)):
+            return {"projectId": projectId, "cardId": cardId,
+                    "record": inspect_worker_version(projectId, "deck_builder", cardId, recordId, version)}
+        if any((authority, entityId, recordId, offset)) or version is not None:
+            raise HTTPException(status_code=400, detail="Invalid original Work reference.")
+        if view == 'activity' and cardId is None and runId is None:
+            from app.python_models.worker_artifacts import contribution_activity
+            return {"projectId": projectId, **contribution_activity(projectId, "deck_builder")}
+        if view == 'counts' and cardId is None and runId is None:
+            return {"projectId": projectId, "workCounts": read_card_work_counts(projectId, "deck_builder")}
         if view is not None:
             raise HTTPException(status_code=400, detail="Invalid Card Work view.")
-        if sum(bool(value) for value in (runId, cardId, workId)) != 1:
-            raise HTTPException(status_code=400, detail="An exact Card, Run or published Work is required.")
-        if workId:
-            return {"projectId": projectId, **read_owner_subject_work(projectId, "deck_builder", workId)}
-        if runId:
+        if runId and not cardId:
             return {"projectId": projectId, **read_original_run_work(projectId, "deck_builder", runId)}
         if not cardId or runId:
             raise HTTPException(status_code=400, detail="An exact Card or Work run is required.")
-        records = read_card_work(projectId, "deck_builder", cardId)
+        records = read_card_work(projectId, "deck_builder", cardId, page=page)
     except ApplicationToolError as error:
         raise HTTPException(status_code=404, detail=str(error)) from error
     return {"projectId": projectId, "cardId": cardId, **records}

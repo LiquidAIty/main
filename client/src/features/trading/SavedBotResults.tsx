@@ -34,16 +34,18 @@ export function SavedBotResults({scope,symbol,onMarket,onStudy}:{scope:Scope;sym
   const [mode,setMode]=useState('');
   const [error,setError]=useState('');
   const [data,setData]=useState<Evidence>();
+  const [loading,setLoading]=useState(true);
   const [chosen,setChosen]=useState('');
   const [detail,setDetail]=useState<BotDetail>();
   const [detailError,setDetailError]=useState('');
   const [refresh,setRefresh]=useState(0);
   const {projectId,deckId,cardId}=scope;
   useEffect(()=>{
-    const controller=new AbortController();setError('');setData(undefined);setChosen('');
+    const controller=new AbortController();setError('');setLoading(true);
     readTickerResults({projectId,deckId,cardId},ticker,mode,controller.signal).then(v=>{
       if(!controller.signal.aborted)setData(v);
-    }).catch(e=>{if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Study unavailable.');});
+    }).catch(e=>{if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Study unavailable.');})
+      .finally(()=>{if(!controller.signal.aborted)setLoading(false);});
     return ()=>controller.abort();
   },[projectId,deckId,cardId,ticker,mode,refresh]);
   const market=data?.ticker;
@@ -64,11 +66,11 @@ export function SavedBotResults({scope,symbol,onMarket,onStudy}:{scope:Scope;sym
   return <section aria-label="Saved bot performance" className="quant-backtests quant-optimization">
     <div className="lab-heading"><h2>Bot performance</h2><button onClick={()=>setRefresh(n=>n+1)}>Refresh saved work</button></div>
     {error&&<p role="alert">{error}</p>}
-    {!error&&!data&&<p role="status">Reading Project results…</p>}
+    {loading&&<p role="status">{data?'Refreshing Project results…':'Reading Project results…'}</p>}
     {data&&<>
-      <div className="forecast-topbar quant-backtests-toolbar"><label>Study ticker <select value={data.ticker} onChange={e=>setTicker(e.target.value)}>
+      <div className="forecast-topbar quant-backtests-toolbar"><label>Study ticker <select value={data.ticker} onChange={e=>{setTicker(e.target.value);setData(undefined);setChosen('');}}>
         {[...new Set([data.ticker,...data.markets])].map(s=><option key={s}>{s}</option>)}</select></label>
-        <label>Configuration <select value={mode} onChange={e=>setMode(e.target.value)}><option value="">Best recorded per bot</option>
+        <label>Configuration <select value={mode} onChange={e=>{setMode(e.target.value);setData(undefined);setChosen('');}}><option value="">Highest net P&L per bot</option>
           {data.modes.map(s=><option key={s} value={s}>{s.replaceAll('_',' ')}</option>)}</select></label>
         {onMarket&&<button onClick={()=>onMarket(data.ticker,data.replay)}>Review {data.ticker} market</button>}
       </div>

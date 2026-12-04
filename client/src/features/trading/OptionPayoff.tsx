@@ -24,6 +24,9 @@ export type Scenarios = {
   heatmap: { dates: string[]; rows: { price: number; values: number[] }[] } | null;
   heatmapReason?: string;
   sizingImpact?: OptionSizingImpact;
+  forecastExpiry?: { model:string;lead:number;samples:number;completeRangeSamples:number;validTerminalSamples:number;
+    sampledLows:number[];sampledHighs:number[];
+    positivePayoffs:number;touches:{right:'call'|'put';strike:number;observed:number;unknown:number}[] };
 };
 const usd = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 export const optionMoney = (value?: number | null) => value == null ? '—' : usd.format(Math.abs(value) < .005 ? 0 : value);

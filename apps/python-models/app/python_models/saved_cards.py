@@ -46,7 +46,7 @@ from app.python_models.saved_card_contract import (
 def resolve_project_record(cursor: Any, project_id: str) -> dict[str, Any]:
     cursor.execute(
         """
-        SELECT id, code
+        SELECT id, code, name
         FROM ag_catalog.projects
         WHERE id::text = %s OR code = %s
         ORDER BY CASE WHEN id::text = %s THEN 0 ELSE 1 END
@@ -387,6 +387,7 @@ def load_saved_deck_with_cursor(
             "promptTemplates": templates,
         },
         "meta": {
+            "projectName": project["name"],
             "deckRevision": deck_row["revision"],
             "deckSavedAt": deck_row["saved_at"].isoformat(),
         },

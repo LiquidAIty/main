@@ -1,11 +1,11 @@
 # Entity: Worker Records
-# Relationship: Provisions and accesses Project-scoped PostgreSQL work owned by eligible saved blue-wired Cards.
+# Relationship: Provisions worker tables, appends exact result versions and enforces the saved roster for original and subject-index reads.
 
 import hashlib
 import json
 from uuid import UUID, uuid4
 
-from psycopg import sql
+from psycopg import Error as PostgresError, sql
 from psycopg.rows import dict_row
 
 from app.application_tool_error import ApplicationToolError
@@ -162,7 +162,8 @@ def read_worker_record(project, deck, card, record, *, owner_card=None, version=
 
 
 def write_worker_record(project, deck, card, execution, workflow, record_type, status, payload, *,
-                        record=None, previous_version=None, source_card=None, source_record=None, source_version=None):
+                        record=None, previous_version=None, source_card=None, source_record=None, source_version=None,
+                        subject=None):
     workflow = _id(workflow)
     if not isinstance(record_type, str) or not record_type.strip() or len(record_type) > 80:
         raise ApplicationToolError("worker_record_type_invalid")
@@ -187,6 +188,8 @@ def write_worker_record(project, deck, card, execution, workflow, record_type, s
                 or execution.get("profile") != owner["runtime_profile"]
                 or not all(execution.get(key) for key in ("sessionId", "turnId", "toolCallId"))):
             raise ApplicationToolError("worker_execution_reference_invalid")
+        from .worker_artifacts import index_worker_version, subject_members, version_subjects
+        members = subject_members(project, subject) if subject is not None else []
         operation_key = hashlib.sha256(json.dumps(execution, sort_keys=True).encode()).hexdigest()
         cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (owner["table_name"],))
         cursor.execute(sql.SQL("SELECT record_id,version FROM {} WHERE operation_key=%s").format(table), (operation_key,))
@@ -200,6 +203,10 @@ def write_worker_record(project, deck, card, execution, workflow, record_type, s
                     or saved["version"] != (previous_version or 0) + 1
                     or (str(saved["source_record_id"]) if saved["source_record_id"] else None) != source_record):
                 raise ApplicationToolError("worker_record_retry_conflict")
+            if subject:
+                indexed = version_subjects(cursor, project, deck, card, saved)
+                if not any(member in indexed for member in members):
+                    raise ApplicationToolError("worker_record_retry_conflict")
             return saved
         created_at = None
         if record:
@@ -221,4 +228,42 @@ def write_worker_record(project, deck, card, execution, workflow, record_type, s
             VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s::jsonb,%s,COALESCE(%s,NOW()))""").format(table),
             (identifier,version,project,deck,card,owner["revision_id"],workflow,record_type,status,source_card,
              source_record,source_version,json.dumps(execution),body,operation_key,created_at))
-        return _record(cursor, table, identifier, version)
+        saved = _record(cursor, table, identifier, version)
+        try:
+            with connection.transaction():
+                index_worker_version(cursor, project, deck, card, saved, subject)
+        except (PostgresError, ApplicationToolError):
+            if subject is not None:
+                raise
+            saved["indexStatus"] = "unavailable"
+        return saved
+
+
+def worker_work_page(project, deck, *, subject=None, card=None, offset=0, limit=12, reader=None):
+    from .worker_artifacts import indexed_versions, subject_members
+    if bool(card) == bool(subject) or type(offset) is not int or offset < 0 or type(limit) is not int or not 1 <= limit <= 40:
+        raise ApplicationToolError("worker_work_page_invalid")
+    with connect_postgres(autocommit=False) as conn, conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("SET TRANSACTION READ ONLY")
+        roster = None
+        if reader:
+            caller = _ownership(cursor, project, deck, reader, operation="worker.read")
+            cursor.execute("""SELECT card_id FROM ag_catalog.worker_work_ownership
+                WHERE project_id=%s AND deck_id=%s AND magnetic_card_id=%s AND storage_kind='worker'""",
+                (project, deck, caller["magnetic_card_id"]))
+            roster = [row["card_id"] for row in cursor.fetchall()]
+            if not roster:
+                return {"records": [], "nextOffset": None}
+        members = subject_members(project, subject) if subject else []
+        rows = indexed_versions(cursor, project, deck, members, offset, limit + 1, card=card, roster=roster)
+        return {"records": rows[:limit], "nextOffset": offset + limit if len(rows) > limit else None}
+
+
+def inspect_worker_version(project, deck, card, record, version):
+    """HTTP callers establish Project ownership before using this reader."""
+    if type(version) is not int or version < 1:
+        raise ApplicationToolError("worker_record_version_invalid")
+    with connect_postgres(autocommit=False) as conn, conn.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("SET TRANSACTION READ ONLY")
+        table = _relation(_ownership(cursor, project, deck, card), project, deck, card)
+        return _record(cursor, table, record, version)

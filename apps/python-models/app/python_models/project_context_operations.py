@@ -16,10 +16,11 @@ from app.python_models.document_tool_operations import read_document_passage, se
 from app.python_models.engraphis import SERVICE_LOCK, exact_think_entity_ids, get_service, project_principal, validated_think_metadata
 from app.python_models.engraphis_operations import inspect_scoped_memory
 from app.python_models.operation_definition import OperationDefinition
-from app.python_models.tool_registry import graph_card_profile
 
 
 TOOL = "project.retrieve"
+PROFILES = frozenset({"main", "builder", "worldview", "signal-analyst", "agent-gjt2ed",
+                      "bear", "quant-analyst", "trading"})
 MAX_RESULT_BYTES = 2500
 
 
@@ -259,9 +260,6 @@ async def retrieve_project_context(*, query: str | None = None, reference: dict 
     card_request = principal.get("kind") in {"card-runtime", "graph-read"} or bool(scope.get("callerCardId"))
     if not research and card_request and (scope.get("projectId") or principal.get("projectId")) != projectId:
         raise PermissionError("Project context requires the authenticated Project")
-    graph_access = not card_request or graph_card_profile(principal, scope) is not None
-    if reference and reference.get("type") in {"THINK", "KNOW"} and not graph_access:
-        raise PermissionError("Direct Think and Know reads require a graph-authorized Card")
     if research:
         principal = mcp_auth.internal_mcp_principal() or {}
         project = mcp_auth.authenticated_project_context() or {}
@@ -272,13 +270,32 @@ async def retrieve_project_context(*, query: str | None = None, reference: dict 
         rows = await asyncio.to_thread(_research_requests, projectId, limit)
     elif reference is not None:
         identifier, kind = reference["id"], reference["type"]
-        if kind == "SUBJECT":
-            from .project_subjects import read_project_subject
-            row = await asyncio.to_thread(read_project_subject, projectId,
-                                         {"authority": reference.get("authority"), "entityId": identifier})
+        if kind == "ENTITY_WORKS":
+            from .worker_records import worker_work_page
+            card, deck = scope.get("callerCardId"), scope.get("deckId")
+            if principal.get("kind") != "card-runtime" or scope.get("projectId") != projectId or not card or not deck:
+                raise PermissionError("Subject Works require an authenticated Project Card")
+            offset = reference.get("offset", 0)
+            member = {"authority": reference.get("authority"), "id": identifier}
+            page = await asyncio.to_thread(worker_work_page, projectId, deck, reader=card, subject=member,
+                                          offset=offset, limit=limit)
+            records = []
+            row = {"type": kind, "id": identifier, "authority": member["authority"], "records": records}
+            for entry in page["records"]:
+                records.append({key: entry[key] for key in ("ownerCardId", "recordId", "version", "title", "recordedAt")})
+                next_page = offset + len(records)
+                row["nextReference"] = {**reference, "offset": next_page}
+                if len(json.dumps(row, ensure_ascii=False, separators=(",", ":")).encode()) > MAX_RESULT_BYTES:
+                    records.pop()
+                    if not records:
+                        raise ApplicationToolError("project_subject_page_exceeds_budget_use_worker_read")
+                    break
+            if len(records) == len(page["records"]) and page["nextOffset"] is None:
+                row.pop("nextReference", None)
+            else:
+                row["nextReference"] = {**reference, "offset": offset + len(records)}
         elif kind in {"WORK", "PUBLISHED_WORK"}:
             from .agentgraph_records import read_owned_work, read as read_publication
-            identifier = identifier.removeprefix("work:")
 
             principal = mcp_auth.internal_mcp_principal() or {}
             scope = mcp_auth.authenticated_project_context() or {}
@@ -306,20 +323,9 @@ async def retrieve_project_context(*, query: str | None = None, reference: dict 
             row = {"type": kind, "id": identifier, "title": _short(work.get("title"), 90),
                    "authorCardId": work.get("cardId", card), "content": body[offset:end], "offset": offset,
                    "nextOffset": end if end < len(body) else None, "resultKind": work["resultKind"]}
-            if work.get("subjectRef"):
-                row["subjectRef"] = work["subjectRef"]
-                for key in ("acceptedThinks", "acceptedKnows"):
-                    if key in work:
-                        row[key] = work[key][:3]
-                if "thinkReadback" in work:
-                    row["thinkReadback"] = work["thinkReadback"]
-                row["sourceReferenceCount"] = len(work.get("sourceReferences") or [])
+            if end < len(body):
+                row["nextReference"] = {"type": kind, "id": identifier, "offset": end}
             if kind == "PUBLISHED_WORK":
-                if record["record_kind"] == "subject_work":
-                    row["subjectRef"] = record["details"]["subjectRef"]
-                    for key in ("acceptedThinks", "acceptedKnows"):
-                        if key in publication:
-                            row[key] = publication[key][:3]
                 row.update(recordKind=record["record_kind"], publishedAt=record.get("created_at"),
                            evidenceAt=record.get("event_at"), verification=record.get("verification"),
                            sourceReferenceCount=len(record.get("source_references") or []),
@@ -358,13 +364,11 @@ async def retrieve_project_context(*, query: str | None = None, reference: dict 
             result = await search_documents(query, limit, projectId=projectId)
             return [_passage_row(item, length=180) for item in result["matches"]]
 
-        readers = []
-        if graph_access:
-            readers.extend([("THINK", asyncio.to_thread(_find_thinks, projectId, query, limit)), ("KNOW", knows())])
-        readers.append(("PASSAGE", passages()))
-        outcomes = await asyncio.gather(*(asyncio.wait_for(read, 15) for _, read in readers), return_exceptions=True)
+        outcomes = await asyncio.gather(
+            asyncio.wait_for(asyncio.to_thread(_find_thinks, projectId, query, limit), 15),
+            asyncio.wait_for(knows(), 15), asyncio.wait_for(passages(), 15), return_exceptions=True)
         ranked = []
-        for (kind, _), outcome in zip(readers, outcomes, strict=True):
+        for kind, outcome in zip(("THINK", "KNOW", "PASSAGE"), outcomes, strict=True):
             if isinstance(outcome, BaseException):
                 status[kind] = "unavailable"
                 ranked.append([])
@@ -394,19 +398,19 @@ def project_context_operation_definitions() -> list[OperationDefinition]:
     return [OperationDefinition(
         canonical_id=TOOL, title="Retrieve bounded Project context",
         description=(
-            "Reopen an exact Project subject with reference type SUBJECT, authority and provider id. "
-            "Ordinary workers can read this bounded subject, document passages and authorized Works. "
-            "Graph-authorized Cards can also search and reopen Thinks and Knows. "
+            "Search existing Project knowledge or reopen an exact Think, Know, passage or Work. "
             "Work text is paged with nextOffset. Published Work requires the existing AgentGraph read grant "
             "and returns author, evidence time and verification status. Use agentgraph.read with the same "
             "record to reopen its source references and links. With an exact Think or Know, neighborhood=true "
             "returns supported directed relationships and distinguishes an empty neighborhood from a timed-out, "
             "unavailable or unlinked read. Main can review open research with research=true. No writes or external research."
+            " For worker records use ENTITY_WORKS with a provider Entity ID and authority. It requires worker.read. "
+            "Pass ownerCardId, recordId and version to worker.read to reopen each original, or use nextReference to continue."
         ),
         parameters_schema={"type": "object", "additionalProperties": False, "properties": {
             "query": {"type": "string", "minLength": 1, "maxLength": 800},
             "reference": {"type": "object", "required": ["type", "id"], "additionalProperties": False,
-                          "properties": {"type": {"enum": ["SUBJECT", "THINK", "KNOW", "PASSAGE", "WORK", "PUBLISHED_WORK"],
+                          "properties": {"type": {"enum": ["THINK", "KNOW", "PASSAGE", "WORK", "PUBLISHED_WORK", "ENTITY_WORKS"],
                                                   "description": "WORK reopens your own original. PUBLISHED_WORK reads a shared Project publication with your existing agentgraph.read grant."},
                                          "id": {"type": "string", "minLength": 1, "maxLength": 200},
                                          "authority": {"enum": ["thinkgraph", "knowgraph"]},
@@ -416,7 +420,7 @@ def project_context_operation_definitions() -> list[OperationDefinition]:
             "limit": {"type": "integer", "minimum": 1, "maximum": 5, "default": 4},
         }},
         handler=retrieve_project_context, access="read", available=True, grant_eligible=True,
-        namespace="project", external_source_id="python_runtime",
+        namespace="project", external_source_id="python_runtime", grant_profiles=PROFILES,
         publishers=frozenset({"internal-plugin"}), output_schema={"type": "object"},
         annotations={"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False},
         dispatcher_context_arguments=frozenset({"projectId"}),

@@ -313,6 +313,7 @@ def _annual_candle(root, scope, result_id, day):
         arm = ((_read_report(root, f'{symbol}-baseline.json') or {}).get('bots', {}).get(name, {}).get(mode))
     count = next((value for key,value in report.get('counts', {}).items() if timestamp(key) == cutoff), None)
     if count:
+        count = dict(count,recordedKronosPolicy=report.get('kronosConfiguration'))
         for candle in count.get('candles', ()):
             for vote in candle.get('votes', ()):
                 audits = report.get('models', {}).get(vote['component'], ())

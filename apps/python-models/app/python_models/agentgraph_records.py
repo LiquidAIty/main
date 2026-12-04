@@ -24,7 +24,6 @@ RELATIONS = ('SUPPORTS', 'CHALLENGES', 'EVALUATES', 'SUPERSEDES', 'EXECUTED_AS',
 CAPABILITY_REQUEST = 'capability_request'
 KNOWGRAPH_FINDING = 'knowgraph_finding'
 KNOWGRAPH_VALIDATION = 'knowgraph_validation'
-SUBJECT_WORK = 'subject_work'
 
 
 def _text(value, field, maximum):
@@ -127,23 +126,13 @@ def read_owned_work(project, deck, card, identifier):
         if record['card_id'] != card or record['record_kind'] in {CAPABILITY_REQUEST, KNOWGRAPH_FINDING, KNOWGRAPH_VALIDATION}:
             raise ApplicationToolError('agentgraph_owned_work_not_found')
         return {'cardId': card, 'content': record['content'], 'title': (record['details'] or {}).get('title'),
-                'resultKind': 'publication', 'sourceReferences': record['source_references'],
-                **({'subjectRef': record['details']['subjectRef'], **_review_receipts(cursor, project, deck, _public(record))}
-                   if record['record_kind'] == SUBJECT_WORK else {})}
+                'resultKind': 'publication', 'sourceReferences': record['source_references']}
 
 
-def read_owner_subject_work(project, deck, work_id):
-    with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
-        cursor.execute('SET TRANSACTION READ ONLY')
-        record = _public(_record(cursor, project, deck, work_id))
-        if record['record_kind'] != SUBJECT_WORK:
-            raise ApplicationToolError('subject_work_not_found')
-        return {'workId': record['record_id'], 'cardId': record['card_id'], 'subjectRef': record['details']['subjectRef'],
-                'content': record['content'], 'publishedAt': record['created_at'], 'sourceReferences': record['source_references']}
-
-
-def read_card_work(project, deck, card):
+def read_card_work(project, deck, card, *, page=0):
     """Read recent publications and confirmed native reports for the Project owner's Inspector."""
+    if type(page) is not int or page < 0:
+        raise ApplicationToolError('agentgraph_work_page_invalid')
     with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute('SET TRANSACTION READ ONLY')
         cursor.execute('''SELECT 1 FROM ag_catalog.agent_cards
@@ -153,8 +142,9 @@ def read_card_work(project, deck, card):
         cursor.execute('''SELECT * FROM ag_catalog.agent_records
             WHERE project_id=%s AND deck_id=%s AND card_id=%s
               AND record_kind NOT IN ('capability_request','knowgraph_finding','knowgraph_validation')
-            ORDER BY event_at DESC, record_id DESC LIMIT 8''', (project, deck, card))
-        works = [_public(row) for row in cursor.fetchall()]
+            ORDER BY event_at DESC, record_id DESC LIMIT 9 OFFSET %s''', (project, deck, card, page * 8))
+        publications = cursor.fetchall()
+        works = [_public(row) for row in publications[:8]]
         cursor.execute('''SELECT run.run_id, run.hermes_session_ref, run.finished_at, run.final_result,
             COALESCE(run.effective_provider,run.provider) AS provider, run.provider_model_id,
             run.provider_input_tokens, run.provider_output_tokens, run.provider_cached_tokens,
@@ -163,15 +153,17 @@ def read_card_work(project, deck, card):
                 ON revision.revision_id=run.target_card_revision_id
             WHERE run.project_id=%s AND run.deck_id=%s AND revision.card_id=%s
               AND run.state='completed' AND run.run_id LIKE 'hermes-task:%%' AND run.final_result IS NOT NULL
-            ORDER BY run.finished_at DESC, run.run_id DESC LIMIT 6''', (project, deck, card))
-        reports = cursor.fetchall()
+            ORDER BY run.finished_at DESC, run.run_id DESC LIMIT 7 OFFSET %s''', (project, deck, card, page * 6))
+        report_page = cursor.fetchall()
+        reports = report_page[:6]
         cursor.execute('''SELECT run.run_id AS id, revision.title AS author
             FROM ag_catalog.agent_runs run JOIN ag_catalog.agent_card_revisions revision
                 ON revision.revision_id=run.target_card_revision_id
             WHERE run.project_id=%s AND run.deck_id=%s AND revision.card_id=%s
               AND run.state='completed' AND run.run_id LIKE 'hermes-task:%%' AND run.final_result IS NULL
-            ORDER BY run.finished_at DESC, run.run_id DESC LIMIT 100''', (project, deck, card))
-        retained_runs = cursor.fetchall()
+            ORDER BY run.finished_at DESC, run.run_id DESC LIMIT 101 OFFSET %s''', (project, deck, card, page * 100))
+        run_page = cursor.fetchall()
+        retained_runs = run_page[:100]
         execution_by_work = {
             work['record_id']: (work['source_execution'] or {}).get('sessionId') for work in works
             if isinstance(work.get('source_execution'), dict)
@@ -220,7 +212,8 @@ def read_card_work(project, deck, card):
                                     ('reference', 'symbol', 'expiry', 'underlyingAsOf', 'basis', 'assumptions', 'legs')}
         except (TradingBoundaryError, ValueError, KeyError, TypeError):
             work['original_unavailable'] = True
-    return {"works": works, "reports": reports, "retainedRuns": retained_runs}
+    more = len(publications) > 8 or len(report_page) > 6 or len(run_page) > 100
+    return {"works": works, "reports": reports, "retainedRuns": retained_runs, "nextPage": page + 1 if more else None}
 
 
 def read_card_work_counts(project, deck):
@@ -240,34 +233,6 @@ def read_card_work_counts(project, deck):
     return dict(rows)
 
 
-def read_latest_subject_works(project, deck):
-    """Only an exact saved Hermes turn and a matching deliberate Work can produce an activity arrow."""
-    with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
-        cursor.execute("SET TRANSACTION READ ONLY")
-        cursor.execute("SELECT EXISTS(SELECT 1 FROM ag_catalog.agent_records WHERE project_id=%s AND deck_id=%s AND record_kind=%s) AS present",
-                       (project, deck, SUBJECT_WORK))
-        if not cursor.fetchone()["present"]:
-            return []
-        cursor.execute("LOAD 'age'")
-        cursor.execute("SET LOCAL search_path=ag_catalog,public")
-        turns = execute_fixed_agentgraph_query(cursor, """
-            MATCH (c:Card {projectId:$project,deckId:$deck})
-            WHERE c.lastWorkOutcome='completed' AND c.lastWorkTurnId IS NOT NULL
-              AND size(coalesce(c.activeWorkTurns,[]))=0
-            RETURN c.cardId,c.lastWorkSessionId,c.lastWorkTurnId""", {"project": project, "deck": deck},
-            "card_id agtype, session_id agtype, turn_id agtype")
-        if not turns:
-            return []
-        cursor.execute("""SELECT r.card_id AS "cardId", r.record_id::text AS "workId", t.turn_id AS "turnId",
-                          r.details->'subjectRef' AS "subjectRef"
-            FROM jsonb_to_recordset(%s::jsonb) AS t(card_id text,session_id text,turn_id text)
-            JOIN ag_catalog.agent_records r ON r.card_id=t.card_id AND r.source_execution->>'sessionId'=t.session_id
-              AND r.source_execution->>'turnId'=t.turn_id
-            WHERE r.project_id=%s AND r.deck_id=%s AND r.record_kind=%s ORDER BY r.card_id,r.created_at,r.record_id""",
-            (json.dumps(turns), project, deck, SUBJECT_WORK))
-        return cursor.fetchall()
-
-
 def record_know_validation(project, deck, card, proposal, know_id, entity_id):
     """Retain provenance for the Graphiti write, without storing Know content here."""
     return publish(project=project, deck=deck, card=card, kind=KNOWGRAPH_VALIDATION,
@@ -281,13 +246,67 @@ def read_know_contributions(project, know_ids):
     if not know_ids:
         return []
     with connect_postgres() as connection:
-        return [{**details, 'validatedAt': stored.isoformat()} for details, stored in connection.execute('''
-            SELECT DISTINCT ON (details->>'knowId',details->>'contributorCardId') details, created_at
-            FROM ag_catalog.agent_records
-            WHERE project_id=%s AND deck_id='deck_builder' AND record_kind=%s
-                AND details->>'knowId'=ANY(%s)
-            ORDER BY details->>'knowId',details->>'contributorCardId',created_at ASC''',
+        return [{**details, 'validatedAt': stored.isoformat(), 'execution':execution} for details, stored, execution in connection.execute('''
+            SELECT DISTINCT ON (v.details->>'knowId',v.details->>'contributorCardId') v.details,v.created_at,f.source_execution
+            FROM ag_catalog.agent_records v LEFT JOIN ag_catalog.agent_records f
+              ON f.project_id=v.project_id AND f.deck_id=v.deck_id AND f.record_id::text=v.details->>'proposalId'
+              AND f.card_id=v.details->>'contributorCardId' AND f.record_kind='knowgraph_finding'
+            WHERE v.project_id=%s AND v.deck_id='deck_builder' AND v.record_kind=%s
+                AND v.details->>'knowId'=ANY(%s)
+            ORDER BY v.details->>'knowId',v.details->>'contributorCardId',v.created_at ASC''',
             (project, KNOWGRAPH_VALIDATION, know_ids)).fetchall()]
+
+
+def read_validated_finding(project, deck, card, identifier):
+    """Resolve the contributor's original only through a matching specialist receipt."""
+    with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute('''SELECT f.* FROM ag_catalog.agent_records f
+            WHERE f.project_id=%s AND f.deck_id=%s AND f.card_id=%s AND f.record_id=%s AND f.record_kind=%s
+            AND EXISTS (SELECT 1 FROM ag_catalog.agent_records v WHERE v.project_id=f.project_id AND v.deck_id=f.deck_id
+                AND v.record_kind=%s AND v.details->>'proposalId'=f.record_id::text
+                AND v.details->>'contributorCardId'=f.card_id)''',
+            (project, deck, card, _id(identifier), KNOWGRAPH_FINDING, KNOWGRAPH_VALIDATION))
+        row = cursor.fetchone()
+        if not row:
+            raise ApplicationToolError('validated_finding_unavailable')
+        return _public(row)
+
+
+def domain_works(project, deck, *, card=None, entity=None, offset=0, record=None):
+    """Follow exact domain identities and specialist-validated subject provenance."""
+    if offset < 0 or not (card or entity):
+        raise ApplicationToolError("domain_work_scope_required")
+    with connect_postgres(autocommit=False) as db, db.cursor(row_factory=dict_row) as cur:
+        cur.execute("SET TRANSACTION READ ONLY")
+        cur.execute("""WITH originals AS (
+            SELECT forecast_id AS id,card_id,created_at,'forecast' AS kind,
+                   coalesce(nullif(payload->>'title',''),payload->>'kind','Forecast') AS title,
+                   payload->>'symbol' AS symbol FROM ag_catalog.trading_forecasts WHERE project_id=%(p)s AND deck_id=%(d)s
+            UNION ALL SELECT proposal_id,card_id,created_at,'proposal',inversion_type,proposal->>'symbol'
+                   FROM ag_catalog.trading_proposals WHERE project_id=%(p)s AND deck_id=%(d)s
+            UNION ALL SELECT assessment_id,card_id,created_at,'assessment',kind,content->>'symbol'
+                   FROM ag_catalog.trading_assessments WHERE project_id=%(p)s AND deck_id=%(d)s)
+            SELECT o.id,o.card_id,o.kind,o.title,o.symbol,o.created_at FROM originals o
+            WHERE (%(card)s::text IS NULL OR o.card_id=%(card)s) AND (%(id)s::uuid IS NULL OR o.id=%(id)s)
+            AND (%(entity)s::text IS NULL OR EXISTS (SELECT 1 FROM ag_catalog.agent_records v
+                JOIN ag_catalog.agent_records f ON f.project_id=v.project_id AND f.deck_id=v.deck_id
+                   AND f.record_id::text=v.details->>'proposalId' AND f.record_kind='knowgraph_finding'
+                WHERE v.project_id=%(p)s AND v.deck_id=%(d)s AND v.record_kind='knowgraph_validation'
+                   AND v.details->>'entityId'=%(entity)s AND f.source_references ? o.id::text))
+            ORDER BY o.created_at DESC,o.id LIMIT 13 OFFSET %(offset)s""",
+            {"p":project,"d":deck,"card":card,"entity":entity,"id":_id(record) if record else None,"offset":offset})
+        rows = cur.fetchall()
+    if record:
+        if len(rows) != 1:
+            raise ApplicationToolError("domain_work_original_unavailable")
+        from .trading_evidence import read_evidence
+        original = rows[0]
+        return {"recordId":record, "kind":original["kind"], "cardId":original["card_id"],
+                "original":read_evidence(project_id=project, deck_id=deck, card_id=original["card_id"],
+                    **{original["kind"]+"_id":record}, exact_only=True)}
+    return {"records":[{"id":str(row["id"]), "cardId":row["card_id"], "acquiredAt":row["created_at"].isoformat(),
+                        "title":" · ".join(filter(None, (row["title"], row["symbol"]))), "kind":row["kind"]}
+                       for row in rows[:12]], "nextOffset":offset+12 if len(rows)>12 else None}
 
 
 def _project_record(cursor, record):
@@ -333,15 +352,11 @@ def _project(records, link=None):
 
 
 def _validate_worker_handoff(kind, details, sources, execution):
-    if kind not in (CAPABILITY_REQUEST, KNOWGRAPH_FINDING, SUBJECT_WORK):
+    if kind not in (CAPABILITY_REQUEST, KNOWGRAPH_FINDING):
         return
     if (not isinstance(execution, dict) or execution.get('runtime') != 'hermes'
             or not all(execution.get(field) for field in ('profile', 'sessionId', 'turnId', 'toolCallId'))):
         raise ApplicationToolError('agentgraph_worker_handoff_execution_required')
-    if kind == SUBJECT_WORK:
-        from .project_subjects import subject_reference
-        subject_reference(details.get('subjectRef'))
-        return
     if kind == KNOWGRAPH_FINDING:
         if details.get('entity') is not None:
             _text(details['entity'], 'finding_entity', 300)
@@ -375,13 +390,10 @@ def _validate_worker_handoff(kind, details, sources, execution):
         raise ApplicationToolError('agentgraph_capability_request_status_invalid')
 
 
-def publish(*, project, deck, card, kind, content, details, sources, event_at, key, execution=None, _verified_know=False,
-            _subject_submission=False):
+def publish(*, project, deck, card, kind, content, details, sources, event_at, key, execution=None, _verified_know=False):
     kind, content, key = _text(kind, 'kind', 80), _text(content, 'content', 32000), _text(key, 'idempotency_key', 160)
     if kind == KNOWGRAPH_VALIDATION and not _verified_know:
         raise ApplicationToolError('knowgraph_validation_requires_actual_graphiti_write')
-    if (kind == SUBJECT_WORK) != _subject_submission:
-        raise ApplicationToolError('subject_work_requires_explicit_submission')
     if not isinstance(details, dict) or not isinstance(sources, list) or len(sources) > 32:
         raise ApplicationToolError('agentgraph_record_details_invalid')
     if any(not isinstance(ref, str) or not ref.strip() or len(ref) > 4096 for ref in sources):
@@ -404,14 +416,9 @@ def publish(*, project, deck, card, kind, content, details, sources, event_at, k
         raise ApplicationToolError('agentgraph_record_size_exceeded')
     digest = hashlib.sha256(encoded.encode('utf-8')).hexdigest()
     with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
-        authority = _scope(cursor, project, deck, card, 'agentgraph.submit_work' if _subject_submission else 'agentgraph.publish')
+        authority = _scope(cursor, project, deck, card, 'agentgraph.publish')
         if execution is not None and execution.get('profile') != authority['runtime_profile']:
             raise ApplicationToolError('hermes_execution_profile_mismatch')
-        if kind == SUBJECT_WORK:
-            from .project_subjects import lock_subjects, read_project_subject
-            ref = details['subjectRef']
-            lock_subjects(connection, project, ref['authority'])
-            read_project_subject(project, ref)
         cursor.execute('''INSERT INTO ag_catalog.agent_records
             (record_id,project_id,deck_id,card_id,card_revision_id,record_kind,content,details,source_references,
              source_execution,event_at,idempotency_key,payload_sha256)
@@ -442,46 +449,9 @@ def read(*, project, deck, card, record_id):
             AND (source_id=%s OR target_id=%s) ORDER BY created_at,link_id LIMIT 101''',
             (project, deck, record['record_id'], record['record_id']))
         links = cursor.fetchall()
-        response = {'ok': True, 'record': record, 'links': [_public(row) for row in links[:100]],
+        return {'ok': True, 'record': record, 'links': [_public(row) for row in links[:100]],
                 'linksTruncated': len(links) > 100,
                 'linkLimit': 100, 'note': 'A retained publication is attributed evidence, not proof that its claims or execution status are true.'}
-        if record['record_kind'] == SUBJECT_WORK:
-            response.update(_review_receipts(cursor, project, deck, record))
-    return response
-
-
-def _review_receipts(cursor, project, deck, record):
-    if record['details']['subjectRef']['authority'] == 'knowgraph':
-        cursor.execute("""SELECT details->>'knowId' AS id FROM ag_catalog.agent_records
-            WHERE project_id=%s AND deck_id=%s AND record_kind=%s AND details->>'proposalId'=%s
-            ORDER BY created_at,record_id""", (project, deck, KNOWGRAPH_VALIDATION, record['record_id']))
-        return {'acceptedKnows': [row['id'] for row in cursor.fetchall()]}
-    from .engraphis import get_service, SERVICE_LOCK
-    import sqlite3
-    try:
-        with SERVICE_LOCK:
-            store = get_service(project).store
-            result = store.conn.execute("""SELECT m.id FROM memories m JOIN workspaces w ON w.id=m.workspace_id
-                WHERE w.name=? AND m.claim_kind='think' AND m.valid_to IS NULL AND m.expired_at IS NULL
-                  AND json_extract(m.metadata,'$.thinkgraph_origin.work_reference')=? ORDER BY m.id""",
-                (project, 'work:' + record['record_id'])).fetchall()
-        return {'acceptedThinks': [row['id'] for row in result]}
-    except (OSError, RuntimeError, sqlite3.Error) as error:
-        return {'thinkReadback': {'status': 'unavailable', 'errorType': type(error).__name__}}
-
-
-def read_think_review_work(project, reference):
-    from app import mcp_auth
-    context = mcp_auth.authenticated_project_context() or {}
-    if context.get('projectId') != project or context.get('callerCardId') != 'card_thinkgraph':
-        raise ApplicationToolError('work_review_requires_saved_thinkgraph_card')
-    with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
-        cursor.execute('SET TRANSACTION READ ONLY')
-        _scope(cursor, project, context['deckId'], context['callerCardId'], 'agentgraph.read')
-        work = _public(_record(cursor, project, context['deckId'], reference.removeprefix('work:')))
-    if work['record_kind'] != SUBJECT_WORK or work['details']['subjectRef']['authority'] != 'thinkgraph':
-        raise ApplicationToolError('think_review_requires_thinkgraph_subject_work')
-    return work
 
 
 def search(*, project, deck, card, query=None, kind=None, limit=10):

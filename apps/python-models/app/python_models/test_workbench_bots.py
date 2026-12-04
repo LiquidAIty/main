@@ -83,6 +83,31 @@ def test_stock_replay_cash_cap_settles_pending_principal_before_next_buy():
     assert adjustments==[dict(orderId='second',price=100,cash=399.7,requested=6.0,executed=3)]
 
 
+def test_reverse_reduction_and_resting_protection_share_the_actual_position_cap():
+    from decimal import Decimal
+    from lumibot.entities import Asset, Order
+    from app.python_models.trading_backtest import _limit_stock_buy_fills
+
+    held=SimpleNamespace(quantity=16)
+    filled,canceled=[],[]
+    strategy=SimpleNamespace(intents={'reduce':'REDUCE','stop':'STOP','stale':'REDUCE'},
+        reverse_pyramid_enabled=True,count_reduction_room=lambda quantity:max(Decimal(0),Decimal(quantity)-10),
+        _executor=SimpleNamespace(process_queue=lambda **_:None))
+    def execute(order,price,quantity,_):
+        held.quantity-=quantity
+        filled.append((order.identifier,quantity))
+    broker=SimpleNamespace(_execute_filled_order=execute,get_tracked_position=lambda *_:held,
+                           cancel_order=lambda order:canceled.append(order.identifier))
+    _limit_stock_buy_fills(broker,[],protect_position_adds=True)
+    asset=Asset('USO',asset_type=Asset.AssetType.STOCK)
+    for name,quantity in [('reduce',8),('stop',16),('stale',4)]:
+        order=SimpleNamespace(asset=asset,side=Order.OrderSide.SELL,strategy='account',
+                              identifier=name,quantity=quantity,transactions=[])
+        broker._execute_filled_order(order,100,quantity,strategy)
+    assert filled==[('reduce',6),('stop',10)]
+    assert canceled==['stale'] and held.quantity==0
+
+
 @pytest.fixture
 def strategy(monkeypatch):
     monkeypatch.setattr(workbench_bots,'base_signal',
@@ -172,6 +197,61 @@ def append_next_bar(bars,**changes):
                 for key in ('timestamp','availableAfter')})
 
 
+@pytest.mark.parametrize(('side','favorable','pullback','trigger','close_action'),[
+    (1,110,104,106,'EXIT'),(-1,90,96,94,'COVER'),
+])
+def test_count_armed_atr_stop_survives_positive_or_missing_count_and_pyramid(side,favorable,pullback,trigger,close_action):
+    readings=[]
+    position_count=0
+
+    def count_at(cutoff,action):
+        readings.append((cutoff,action))
+        return {'directionalCount':position_count}
+
+    settings=workbench_bots.BotSettings(strategy=workbench_bots.StrategyRules(atrStop=False,pyramid=False))
+    bot=workbench_bots.strategy_for(CallbackFixture,'channel_20_10','SPY',frog_bars(),settings,None,[],
+        count_at=count_at,volatility_research={'exit':'count_armed_atr','executed_opening':True})()
+    bot.unit_n=2
+    opener=bot.submit_intent(10,'buy' if side>0 else 'sell_short','ENTER' if side>0 else 'SHORT')
+    opener.status='fill'
+    opener.transactions=[SimpleNamespace(price=100,quantity=10)]
+    bot.position.quantity=10*side
+    bot.on_filled_order(bot.position,opener,100,10,1)
+
+    row={}
+    assert not bot.update_volatility_stop(row,favorable,10*side,'completed-1')
+    assert not row['atrTrail']['armed'] and bot.volatility_stop is None
+    assert readings[-1]==('completed-1',close_action)
+    position_count=-.25
+    row={}
+    assert not bot.update_volatility_stop(row,pullback,10*side,'completed-2')
+    assert row['atrTrail']['newlyArmed'] and bot.volatility_stop==trigger
+    bot.protect_position(10*side)
+    stop=bot.stop_order
+    assert stop.stop_price==trigger and stop.quantity==10
+
+    position_count=None
+    row={}
+    assert not bot.update_volatility_stop(row,pullback,10*side,'completed-3')
+    assert row['atrTrail']['armed'] and bot.volatility_stop==trigger
+    position_count=1
+    bot.update_volatility_stop({},pullback,10*side,'completed-4')
+    add=bot.submit_intent(5,'buy' if side>0 else 'sell_short','ADD' if side>0 else 'ADD_SHORT')
+    add.status='fill'
+    add.transactions=[SimpleNamespace(price=pullback,quantity=5)]
+    bot.position.quantity=15*side
+    bot.on_filled_order(bot.position,add,pullback,5,1)
+    assert stop.status=='cancelling'
+    stop.status='canceled'
+    bot.protect_position(15*side)
+    assert bot.stop_order.quantity==15 and bot.stop_order.stop_price==trigger
+
+    bot.stop_order.status='fill'
+    bot.position.quantity=0
+    bot.on_filled_order(bot.position,bot.stop_order,trigger,15,1)
+    assert bot.volatility_stop is None and not bot.atr_trail_armed
+
+
 def test_daily_paper_schedule_does_not_start_by_default(monkeypatch):
     from app.python_models import trading_paper_orders
 
@@ -180,6 +260,100 @@ def test_daily_paper_schedule_does_not_start_by_default(monkeypatch):
     monkeypatch.setattr(trading_paper_orders,'_observer',lambda: pytest.fail('Disabled scheduling must not open a broker.'))
     workbench_bots.start_paper_rsi()
     assert not workbench_bots.paper_rsi_running()
+
+
+@pytest.mark.parametrize(('allocation','agreement','limit','quantity'),[
+    (.06,True,None,1),(.06,False,None,0),(.1,True,None,2),(.1,True,1,1),
+])
+def test_volatility_opening_rounds_after_boost_and_respects_independent_cap(monkeypatch,allocation,agreement,limit,quantity):
+    monkeypatch.setattr(workbench_bots,'base_signal',
+                        lambda *_:dict(entry=True,exit=False,n=2,entryChannel=110,exitChannel=90))
+    rows=[]
+    bot=workbench_bots.strategy_for(CallbackFixture,'channel_20_10','SPY',frog_bars(),workbench_bots.BotSettings(),
+        None,rows,base_allocation_percent=allocation,unit_quantity=limit,enable_pyramiding=False,
+        volatility_research={'opening_agreement':lambda _:agreement,'executed_opening':True})()
+    bot.on_trading_iteration()
+    assert len(bot.orders)==int(bool(quantity))
+    opening=rows[-1]['volatilityOpening']
+    assert opening['originalInvestment']==pytest.approx(allocation*1000)
+    assert opening['requestedInvestment']==pytest.approx(allocation*1000*(2 if agreement else 1))
+    assert opening['effectiveInvestment']==quantity*100
+    if quantity:
+        assert bot.orders[0].quantity==quantity
+
+
+@pytest.mark.parametrize(('agreement','expected'),[(False,50),(True,100)])
+def test_planned_atr_allocation_is_independent_of_maximum(monkeypatch,agreement,expected):
+    monkeypatch.setattr(workbench_bots,'base_signal',
+                        lambda *_:dict(entry=True,exit=False,n=10,entryChannel=110,exitChannel=90))
+    rows=[]
+    bot=workbench_bots.strategy_for(CallbackFixture,'channel_20_10','SPY',frog_bars(),workbench_bots.BotSettings(),
+        None,rows,enable_pyramiding=False,volatility_research={'opening_atr_percent':.5,
+             'opening_agreement':lambda _:agreement})()
+    bot.on_trading_iteration()
+    assert rows[-1]['volatilityOpening']['maximumPermittedUnits']==100
+    assert rows[-1]['baseQuantity']==50
+    assert bot.orders[0].quantity==expected
+
+
+@pytest.mark.parametrize(('multiplier','strength','target','quantity'),[
+    (1.,1.,2000,10),(1.5,1.,3000,20),(2.,1.,4000,30),(2.,.5,2000,10),(2.,0.,0,0),
+])
+def test_raw_target_applies_distinct_volatility_and_pyramid_strength(multiplier,strength,target,quantity):
+    bars=frog_bars()
+    bot=workbench_bots.strategy_for(CallbackFixture,'channel_20_10','SPY',bars,workbench_bots.BotSettings(),
+        None,[],enable_pyramiding=False,volatility_pyramid_at=lambda _:multiplier-1,
+        volatility_research={'executed_opening':True,'pyramid_strength':strength})()
+    bot.invested_orders={'opening':SimpleNamespace(transactions=[SimpleNamespace(price=100,quantity=10)])}
+    bot.count_step={'cutoff':bars[-1]['availableAfter']}
+    row={}
+    session=datetime.fromisoformat(bars[-1]['timestamp']).date()
+    order=bot.count_add_order(row,session,10,100,dict(directionalCount=2))
+    assert row['targetInvestment']==target
+    assert (order[0] if order else 0)==quantity
+
+
+@pytest.mark.parametrize('side',[1,-1])
+def test_reduction_uses_consecutive_bars_and_only_removes_count_added_lots(side):
+    signal={key:(value*side,None) if value is not None else (None,None)
+            for key,value in [('a',-1),('b',None),('c',-1),('d',-1),('e',1)]}
+    bot=workbench_bots.strategy_for(CallbackFixture,'channel_20_10','SPY',frog_bars(),
+        workbench_bots.BotSettings(),None,[],enable_pyramiding=False,
+        volatility_research={'reverse_pyramid':dict(mode='two_negative',read=signal.__getitem__)})()
+    bot.position.quantity=side*10
+    opener=bot.submit_intent(10,'buy' if side>0 else 'sell_short','ENTER' if side>0 else 'SHORT')
+    opener.status='fill'
+    opener.transactions=[SimpleNamespace(quantity=10,price=100)]
+    bot.on_filled_order(bot.position,opener,100,10,1)
+    native=bot.submit_intent(2,'buy' if side>0 else 'sell_short','ADD' if side>0 else 'ADD_SHORT')
+    bot.position.quantity=side*12
+    bot.on_filled_order(bot.position,native,102,2,1)
+    added=bot.submit_intent(4,'buy' if side>0 else 'sell_short','ADD' if side>0 else 'ADD_SHORT')
+    bot.count_add_ids.add(added.identifier)
+    bot.position.quantity=side*16
+    bot.on_filled_order(bot.position,added,105,4,1)
+    date=bot.get_datetime().date()
+    for before,cutoff in [(None,'a'),('a','b'),('b','c')]:
+        assert not bot.manage_count_reduction(dict(session=date.isoformat()),date,cutoff,before,side*16)
+    row=dict(session=date.isoformat())
+    assert bot.manage_count_reduction(row,date,'d','c',side*16)
+    order=bot.reduction_order
+    assert (order.quantity,row['reversePyramid']['targetUnits'])==(4,12)
+    order.status='partial_fill'
+    bot.position.quantity=side*14
+    bot.on_partially_filled_order(bot.position,order,110,2,1)
+    assert bot.count_reduction_room(side*14)==2
+    assert bot.manage_count_reduction(dict(session=date.isoformat()),date,'d','c',side*14)
+    assert bot.reduction_order is order
+    order.status='fill'
+    bot.position.quantity=side*12
+    bot.on_filled_order(bot.position,order,110,2,1)
+    assert bot.count_reduction_room(side*12)==0
+    assert bot.manage_count_reduction(dict(session=date.isoformat()),date,'d','c',side*12)
+    assert bot.reduction_order is order
+    next_day=date+timedelta(days=1)
+    assert not bot.manage_count_reduction(dict(session=next_day.isoformat()),next_day,'e','d',side*12)
+    assert bot.opening_fill==10
 
 
 @pytest.mark.parametrize(('length','expected'),[(20,'ENTER'),(30,None)])
@@ -416,6 +590,28 @@ def test_shared_management_targets_from_original_base_and_preserves_exit(name,mo
         bot.on_trading_iteration()
     assert trace[-1]['action']=='EXIT'
     assert bot.close_order.quantity==bot.position.quantity
+
+
+@pytest.mark.parametrize('executed,base,target,addition',[(False,1000,3000,500),(True,2000,6000,3500)])
+def test_count_pyramid_uses_selected_opening_basis_once(executed,base,target,addition):
+    from decimal import Decimal
+
+    bars=frog_bars()
+    bot=workbench_bots.strategy_for(CallbackFixture,'channel_20_10','SPY',bars,
+        workbench_bots.BotSettings(),None,[],enable_pyramiding=False,
+        volatility_research={'executed_opening':True} if executed else None)()
+    bot.base_investment=Decimal(1000)
+    bot.invested_orders={
+        'opening':SimpleNamespace(transactions=[SimpleNamespace(price=100,quantity=20)]),
+        'later-add':SimpleNamespace(transactions=[SimpleNamespace(price=100,quantity=5)]),
+    }
+    row={}
+    session=datetime.fromisoformat(bars[-1]['timestamp']).date()
+    bot.count_add_order(row,session,25,100,dict(directionalCount=3))
+    assert row['baseInvestment']==base
+    assert row['targetInvestment']==target
+    assert row['additionalInvestment']==addition
+    assert row['currentInvestment']==2500
 
 
 def test_shared_frog_short_add_and_cover_use_the_held_side(monkeypatch):

@@ -91,6 +91,9 @@ def controls():
 
 
 def baseline_config(bot):
+    from app.python_models.indicator_bot_rules import DAILY_RULES, registered_daily_config
+    if bot in DAILY_RULES:
+        return registered_daily_config(bot)
     old=engine.BASES[bot+'/long']['base']
     return dict(bot=bot,engine=old['engine'],settings=old['settings'],allocation=None)
 
@@ -198,6 +201,49 @@ def extended_result(config, policy, first, last, *, freeze=None, stage='research
         completedTrades=arm['completedTrades'],openTrade=arm['openTrade'],blocked=arm['orderStatuses'])
     if publish: publish_record(path,record)
     return record
+
+
+def run_portfolio(members,first,last,*,freeze=None):
+    """Evaluate a candidate in the same LumiBot account and fee path as single-bot research."""
+    from datetime import date,timedelta
+    import pandas as pd
+    from app.python_models.trading_backtest import _run
+    from app.python_models.quant_study_policy import principal_balances
+
+    if freeze and freeze[:10]>=first:
+        raise ValueError('The portfolio holdout must begin after the selection freeze.')
+    names=[member['ticker'] for member in members]
+    if len(names)!=len(set(names)) or not 1<=len(names)<=5:
+        raise ValueError('Use one pinned configuration per ticker.')
+    if first not in SCOPE['scoredSessions'] or last not in SCOPE['scoredSessions'] or first>last:
+        raise ValueError('Choose a shared evaluation period covered by all archived forecasts.')
+    constituents,market={},{}
+    for member in members:
+        ticker=member['ticker']
+        config=member['config']
+        policy=Policy(**member['policy'])
+        constituents[ticker],market[ticker]=engine.portfolio_inputs(ticker,config,policy,member['weight'],freeze=freeze)
+    result=_run('portfolio',sorted(names),(date.fromisoformat(first)-timedelta(days=1)).isoformat(),engine.end_after(last),100000,
+                SCOPE['feeBps'],SCOPE['slippagePerShare'],constituents=constituents,market_rows=market,market_feed=SCOPE['feed'])
+    equity=[float(row['portfolio_value']) for row in result['equity']]
+    first_day=float(result['initialCapital'])
+    peak=first_day
+    drawdown=dollars=0.
+    for value in equity:
+        peak=max(peak,value)
+        dollars=max(dollars,peak-value)
+        drawdown=max(drawdown,1-value/peak)
+    peak_principal=max((invested for _,invested,_ in principal_balances(result['fills'])),default=0.)
+    pnl=result['endingPortfolioValue']-first_day
+    result['portfolioMetrics']=dict(pnl=pnl,peak_commitment=peak_principal,drawdown=drawdown,dollar_drawdown=dollars,
+                                    net_return=pnl/first_day,fees=math.fsum(row['tradeCost'] for row in result['fills']),
+                                    exposure=max((float(row['portfolio_value'])-float(row['cash']) for row in result['equity']),default=0.),
+                                    peak_efficiency=pnl/peak_principal if peak_principal else None)
+    prices=pd.DataFrame({symbol:pd.Series({row['session']:row['close'] for row in market[symbol]
+                                          if first<=row['session']<=last}) for symbol in names})
+    correlations=prices.pct_change(fill_method=None).dropna().corr()
+    result['underlyingReturnCorrelation']=json.loads(correlations.to_json())
+    return result
 
 
 def run_policy(spec,bot):

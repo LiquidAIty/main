@@ -6,14 +6,192 @@ import sys
 from copy import deepcopy
 from dataclasses import replace
 from datetime import datetime, timezone
+from itertools import product
 from unittest import TestCase
 
 from app.python_models.quant_count_studies import DATA, effective_policies
-from app.python_models.quant_study_policy import CountStudyPolicy
+from app.python_models.quant_study_policy import (
+    COUNT_PROFILE_NAMES, ENTRY_VOLATILITY_MODELS, EXIT_QUANTILE_MODELS, EXECUTED_OPENING, CountStudyPolicy,
+    adverse_closing_quantile, compare_profit, count_profile_rosters, exit_count_decision,
+    position_reversal, signed_count, study_comparisons, volatility_agreement,
+)
 from app.python_models.quant_study_runner import commitment
 
 
 class QuantStudyTests(TestCase):
+    def test_archived_pilot_switches_markets_and_ranks_the_selected_population(self):
+        from app.python_models.quant_optimization import DesignQuery
+        from app.python_models.quant_count_studies import saved_view
+        from app.python_models.quant_study_archive import archive_study, completed_archive, examples
+        markets=examples(completed_archive())
+        self.assertEqual({entry['definition']['ticker'] for entry in markets},{'SPY','GLD','USO'})
+        for entry in markets:
+            ticker=entry['definition']['ticker']
+            study=archive_study(entry['id'])
+            query=DesignQuery(projectId='project',deckId='deck',cardId='quant',ticker=ticker,pilotOnly=True,objectives={'peak_commitment':'min','pnl':'max'})
+            view=saved_view(study,query)
+            self.assertEqual(set(view['marketStudies']),{'SPY','GLD','USO'})
+            points=[row for row in view['rows'] if row['id'] in view['feasibleIds']]
+            self.assertEqual(len(points),12 if ticker=='USO' else len(study['receipts']))
+            expected=[r['id'] for r in points if not any(
+                s['pnl']>=r['pnl'] and s['peak_commitment']<=r['peak_commitment'] and
+                (s['pnl']>r['pnl'] or s['peak_commitment']<r['peak_commitment']) for s in points)]
+            self.assertEqual(set(expected),set(view['frontier']))
+            if ticker=='USO':
+                single=saved_view(study,query.model_copy(update={'bot':'aroon_trend/long','profitRetention':.95}))
+                self.assertTrue(all(r['bot']=='aroon_trend/long' for r in single['rows']))
+                self.assertTrue(all(r['pnl']>=.95*single['references']['aroon_trend'] for r in
+                                    single['rows'] if r['id'] in single['eligibleIds']))
+
+    def test_named_role_profiles_have_exact_overlap_and_no_duplicate_forecasts(self):
+        import json
+        with (DATA/'scope.json').open(encoding='utf-8') as source:
+            models=json.load(source)['models']
+        rosters=count_profile_rosters(models)
+        self.assertEqual(list(rosters),list(COUNT_PROFILE_NAMES))
+        self.assertEqual([len(set(r)) for r in rosters.values()],[15,17,25])
+        self.assertEqual(set(rosters['profit-17'])-set(rosters['lean-15']),{'tcn.quantiles','quantile.quantiles'})
+        self.assertEqual(len(set(rosters['lean-15']+ENTRY_VOLATILITY_MODELS+EXIT_QUANTILE_MODELS)),18)
+
+    def test_group_normalization_keeps_neutral_and_distinguishes_unknown(self):
+        self.assertEqual(signed_count([(1,.6),(-1,.3),(0,.1),(None,None)]),
+                         dict(raw=.3,normalized=.3,weight=1.,measured=3,unknown=1))
+        self.assertIsNone(signed_count([(1,0),(None,None)])['normalized'])
+        self.assertAlmostEqual(signed_count([(-1,.7),(-1,.8)])['normalized'],-1)
+
+    def test_garch_agreement_and_opening_basis_identity_are_explicit(self):
+        a,b=ENTRY_VOLATILITY_MODELS
+        up=dict(status='complete',forecastVote=1,fit={'fitFactor':.6})
+        down=dict(status='complete',forecastVote=-1,fit={'fitFactor':.6})
+        self.assertTrue(volatility_agreement({a:up,b:up},1))
+        self.assertFalse(volatility_agreement({a:up,b:down},1))
+        self.assertIsNone(volatility_agreement({a:up},1))
+        raw=CountStudyPolicy(authorization='raw')
+        self.assertNotIn('opening_basis',raw.effective())
+        self.assertEqual(replace(raw,opening_basis=EXECUTED_OPENING).effective()['opening_basis'],EXECUTED_OPENING)
+        self.assertNotIn('opening_basis',CountStudyPolicy(opening_basis=EXECUTED_OPENING).effective())
+
+    def test_raw_pyramid_strength_keeps_reference_identity_and_deduplicates_inactive_values(self):
+        from app.python_models.quant_count_studies import PROFIT16_DIMENSIONS
+        from app.python_models.quant_study_archive import completed_archive, studied_profile
+
+        policy=studied_profile(completed_archive())['policy']
+        reference=CountStudyPolicy(**policy)
+        strengths=PROFIT16_DIMENSIONS['pyramid_strength']
+        variants=list(effective_policies({'pyramid_strength':strengths},reference,PROFIT16_DIMENSIONS))
+        self.assertEqual([p.pyramid_strength for p in variants],strengths)
+        self.assertNotIn('pyramid_strength',CountStudyPolicy(**{**policy,'pyramid_strength':1.}).effective())
+        self.assertEqual(variants[0].effective()['pyramid_strength'],0.)
+        original=list(effective_policies({'pyramid_strength':strengths},CountStudyPolicy(),PROFIT16_DIMENSIONS))
+        self.assertEqual(len(original),1)
+
+    def test_ticker_evidence_distinguishes_available_replay_from_forecast_coverage(self):
+        import json
+        from app.python_models.quant_count_studies import StudyDefinition, ticker_evidence
+
+        scope=json.loads((DATA/'scope.json').read_bytes())
+        first,last=scope['scoredSessions'][0],scope['scoredSessions'][-1]
+        study=StudyDefinition(name='Evidence check',ticker='SPY',bot=scope['botRoster'][0],
+                              first=first,last=last,alternatives={},budget=2)
+        saved=ticker_evidence(study,scope)
+        fresh=ticker_evidence(study.model_copy(update={'ticker':'AAPL'}),scope)
+        self.assertTrue(saved['countAvailable'])
+        self.assertGreater(saved['cachedForecasts'],0)
+        self.assertFalse(fresh['countAvailable'])
+        self.assertTrue(fresh['screenAvailable'])
+        self.assertEqual(fresh['replayBudget'],len(fresh['bots']))
+
+    def test_exit_count_requires_two_independent_groups(self):
+        for r,q,v in product((False,True),repeat=3):
+            votes=dict(R=r,Q=q,V=v)
+            with self.subTest(votes=votes):
+                result=exit_count_decision('count_two',votes)
+                self.assertEqual(result['score'],sum(votes.values()))
+                self.assertEqual(result['triggered'],sum(votes.values())>=2)
+                for rule,expected in [('count_rq',r and q),('count_rv',r and v),('count_qv',q and v),
+                                      ('count_quantile',q)]:
+                    self.assertEqual(exit_count_decision(rule,votes)['triggered'],expected)
+
+    def test_exit_count_missing_evidence_does_not_enable_a_pair_fallback(self):
+        for missing in ('R','Q','V'):
+            votes=dict(R=True,Q=True,V=True)
+            votes[missing]=None
+            for rule in ('count_two','count_rq','count_rv','count_qv'):
+                result=exit_count_decision(rule,votes)
+                self.assertFalse(result['triggered'])
+                self.assertIsNone(result['score'])
+                self.assertEqual(result['missing'],[missing])
+        self.assertTrue(exit_count_decision('count_quantile',dict(R=None,Q=True,V=None))['triggered'])
+        self.assertFalse(exit_count_decision('count_quantile',dict(R=True,Q=None,V=True))['triggered'])
+
+    def test_exit_probability_and_closing_quantile_invert_by_position(self):
+        self.assertTrue(position_reversal(1,1,.4,.35))
+        self.assertFalse(position_reversal(-1,1,.4,.35))
+        self.assertTrue(position_reversal(-1,-1,.4,.35))
+        self.assertFalse(position_reversal(1,-1,.4,.35))
+        self.assertIsNone(position_reversal(1,1,.4,None))
+        self.assertTrue(adverse_closing_quantile(1,100,95,103,5))
+        self.assertFalse(adverse_closing_quantile(-1,100,95,103,5))
+        self.assertTrue(adverse_closing_quantile(-1,100,97,106,5))
+        self.assertIsNone(adverse_closing_quantile(-1,100,108,106,5))
+
+    def test_saved_exit_count_compares_against_the_raw_pyramid_control(self):
+        def event(key,pnl,valid=0,exits=0):
+            return dict(id=key,status='completed',clock={'start':'a','end':'b'},fills=[],
+                equity=[dict(session='2026-11-02',equity=100000+pnl)],
+                metrics=dict(pnl=pnl,drawdown=0,peak_commitment=100,fees=0,count_exits=exits,minimum_cash=0),
+                exitCountSummary={'valid':valid})
+        raw=CountStudyPolicy(authorization='raw',kronos='K3')
+        plan=dict(exitCountStudy={'study':True},baselineId='control',strategy={'startingCapital':100000},
+          definition={'limits':{'minimum_cash':(0,None)}},candidates=[
+              dict(id='control',policy=raw.effective()),
+              dict(id='exit',policy=replace(raw,exit='count_two').effective())])
+        base=event('control',100)
+        self.assertEqual(study_comparisons(plan,[base,event('exit',120)])['exit']['status'],'exit_evidence_insufficient')
+        result=study_comparisons(plan,[base,event('exit',120,valid=8,exits=1)])['exit']
+        self.assertEqual(result['incrementalNetProfit'],20)
+        self.assertTrue(result['eligibleForValidation'])
+        self.assertFalse(study_comparisons(plan,[base,event('exit',100,valid=8,exits=1)])['exit']['eligibleForValidation'])
+
+    def test_profit_screen_requires_a_valid_profitable_matched_original(self):
+        def evaluation(pnl):
+            return dict(id=str(pnl),status='completed',clock={'start':'a','end':'b'},fills=[],
+                        equity=[dict(session='2026-11-02',equity=100000+pnl)],
+                        metrics=dict(pnl=pnl,drawdown=0,peak_commitment=100,fees=0))
+        def review(original, candidate, **kwargs):
+            return compare_profit(original,candidate,capital=100000,limits=kwargs.pop('limits',{}),**kwargs)
+        for base in (-10,0):
+            self.assertEqual(review(evaluation(base),evaluation(15))['status'],'baseline_failed')
+        self.assertEqual(review(None,evaluation(15))['status'],'baseline_missing')
+        self.assertEqual(review({'status':'failed','reason':'Bar unavailable'},evaluation(15))['reason'],'Bar unavailable')
+        self.assertEqual(review(evaluation(10),evaluation(10))['status'],'no_improvement')
+        self.assertEqual(review(evaluation(10),evaluation(9))['status'],'no_improvement')
+        advance=review(evaluation(10),evaluation(10.0001))
+        self.assertTrue(advance['eligibleForValidation'])
+        self.assertFalse(advance['qualified'])
+        self.assertEqual(review(evaluation(10),evaluation(11),limits={'peak_commitment':(None,90)})['status'],'constraint_failed')
+        plan=dict(strategy={'startingCapital':100000},definition={'limits':{}},
+                  candidates=[dict(id='10',policy={'entry':'original','exit':'original','authorization':'original'}),
+                              dict(id='11',policy={'entry':'original','exit':'original','authorization':'raw'})])
+        changed=evaluation(11)|{'clock':{'start':'different','end':'b'}}
+        self.assertEqual(study_comparisons(plan,[evaluation(10),changed])['11']['status'],'incomparable')
+
+    def test_fitness_minutes_and_explicit_latest_allocation(self):
+        sys.path.insert(0,str(DATA))
+        try:
+            from research_evidence import weighted_groups
+            rows=[(f'2026-11-02T00:{minute:02}:00+00:00',correct) for minute,correct in [(0,False),(15,True),(30,True)]]
+            minute_weights=dict(weighted_groups([rows],15,unit='minutes'))
+            self.assertAlmostEqual(minute_weights[rows[0]],1/7)
+            self.assertAlmostEqual(minute_weights[rows[-1]],4/7)
+            explicit=dict(weighted_groups([rows],15,unit='minutes',latest_share=1/3))
+            self.assertAlmostEqual(explicit[rows[-1]],1/3)
+            self.assertAlmostEqual(explicit[rows[0]],2/9)
+            self.assertAlmostEqual(sum(explicit.values()),1)
+            self.assertEqual(weighted_groups([[rows[-1]]],15,latest_share=1/3),[(rows[-1],1.)])
+        finally:
+            sys.path.remove(str(DATA))
+
     def test_evolution_samples_only_allowed_components_and_preserves_original(self):
         from unittest.mock import patch
         from app.python_models.workbench_bots import BotSettings

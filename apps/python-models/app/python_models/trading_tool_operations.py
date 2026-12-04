@@ -44,7 +44,8 @@ async def quant_backtest_operation(*, projectId, deckId, _callerCardId, _sourceE
             owner=db.execute('SELECT owner_user_id FROM ag_catalog.projects WHERE id=%s',(projectId,)).fetchone()
         if not owner: raise TradingBoundaryError('Project unavailable.')
         request=StudyRequest(projectId=projectId,deckId=deckId,cardId=_callerCardId,ownerUserId=str(owner[0]),
-            action=study['action'],definition=study['definition'],studyId=uuid5(NAMESPACE_URL,digest([projectId,deckId,_callerCardId,turn])))
+            action=study['action'],definition=study.get('definition'),portfolio=study.get('portfolio'),
+            studyId=uuid5(NAMESPACE_URL,digest([projectId,deckId,_callerCardId,turn])))
         return study_action(request,source_turn=turn)
     try: return await asyncio.to_thread(evaluate)
     except (ValueError,KeyError,TradingBoundaryError) as error: raise ApplicationToolError(str(error)) from None
@@ -165,10 +166,10 @@ async def trading_refresh_forecast_tool(executionId=None, configurationId=None, 
 
 
 async def trading_discover_stocks_tool(benchmark, *, projectId, deckId, _callerCardId):
-    from app.python_models.jev_upstream import discover_for_analyst
+    from app.python_models.jev_upstream import discover_for_hedger
 
     try:
-        return await discover_for_analyst(benchmark, projectId, deckId, _callerCardId)
+        return await discover_for_hedger(benchmark, projectId, deckId, _callerCardId)
     except (TradingBoundaryError, TradingForecastError, ApplicationToolError, OSError, psycopg.Error) as error:
         return quant_diagnostic('trading.discover_stocks', error, {'benchmark': benchmark},
                                 'Check the Analyst grant and the available stock universe and market bars.')
@@ -182,7 +183,7 @@ async def trading_pick_stocks_tool(candidates, **arguments):
         reference['candidates'] = candidates
         return quant_diagnostic("trading.pick_stocks", error, reference,
                                 "Check the Analyst grant and the market or filing evidence for these candidates.")
-    if result.get("kind") == "analyst_fundamental_screen":
+    if result.get("kind") == "hedger_fundamental_screen":
         return {key: result[key] for key in ("status", "kind", "source", "forecastId", "candidateBookId", "benchmark",
                 "cutoff", "asOf", "shortlist") if key in result} | {
             **candidate_book_provenance(result),
@@ -529,7 +530,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
          trading_review_position_tool, {"executionId": execution_id, "symbol": symbol, "horizon": horizon},
          ["executionId", "symbol"], False, 'trading'),
         ("trading.discover_stocks", "Discover stocks from market observations", "Read a bounded market universe and its observed activity, relative strength, and volume. Supply the benchmark against which to measure it.",
-         trading_discover_stocks_tool, {"benchmark": symbol}, ["benchmark"], True, 'signal-analyst'),
+         trading_discover_stocks_tool, {"benchmark": symbol}, ["benchmark"], True, 'bear'),
     ]
     return [
         *_evidence_definitions(),
@@ -660,7 +661,11 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                         "Historical simulation only: no broker connection or orders. Explicit 7-366 day dates, end exclusive. "
                         "Persists the completed result and input snapshot in Trading with actual producing Card/Hermes references. "
                         "Returns a backtestId, native metrics, equity and actual data/cost assumptions; not proof of profitable execution. "
-                        "Alternatively pass study alone to preview or submit a bounded historical comparison using saved forecasts or candles. "
+                        "For evolution, pass study alone. Use action plan to preview the evaluation budget. "
+                        "A daily candle-only evolutionary study with no baseBots specified seeds the full compatible roster. "
+                        "New Count studies default to frozen Profit 16 with a separate GARCH/GJR-GARCH agreement policy. "
+                        "Use action evidence to inspect compatible saved forecasts and model gaps. "
+                        "Use action submit only when authorized to run the requested evaluations. "
                         "Use trading.get_backtest by symbol first to inspect completed work. Study dates are inclusive.",
             parameters_schema={"type": "object", "properties": {
                 "bot": {"type": "string", "enum": list(CARD_BACKTEST_BOTS)},
@@ -670,9 +675,10 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                 "capital": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000000},
                 "fee_bps": {"type": "number", "minimum": 0, "maximum": 1000, "default": 0},
                 "slippage_per_share": {"type": "number", "const": 0, "default": 0},
-                "study": {"type":"object","properties":{"action":{"type":"string","enum":["plan","submit"]},
-                    "definition":{"type":"object","description":"Supply name, ticker, original bot ID as bot, inclusive first/last sessions, budget and alternatives. A targeted comparison allows up to eight evaluations. For continuous original-bot screening on saved candles, use periodMode=bot_only and empty alternatives. A derived study can supply parentStudyId. For evolutionary search include evolution with validationStart and optional population, generations, crossover, mutation, tournament, cores, seed, patience, baseBots, entrySources, exitSources, entryLengths, exitLengths, allocations and stopMultiples. Objectives and limits are optional. Read saved study results first and preview the budget with plan."}},
-                    "required":["action","definition"],"additionalProperties":False},
+                "study": {"type":"object","properties":{"action":{"type":"string","enum":["evidence","plan","submit"]},
+                    "definition":{"type":"object","description":"Supply name, ticker, original bot ID as bot, inclusive first/last sessions, budget and alternatives. A targeted comparison allows up to eight evaluations. For candle-only evolution, use periodMode=bot_only, empty alternatives and evolution settings. An empty baseBots list seeds all compatible daily bots. Profit 16 supports alternatives.pyramid_strength [0,0.25,0.5,0.75,1,1.5,2]; 1 retains the studied policy and 0 disables Count-managed additions. Existing entry and exit policies are opt-in alternatives. Use validationStart to reserve a chronological holdout."},
+                    "portfolio":{"type":"object","description":"Plan only. Supply receipts [{studyId, solution}], inclusive first and last dates, validationStart, weightPercents, trainingBudget, generations, and validationBudget. Constituents must be profitable matched Count training receipts on multiple tickers."}},
+                    "required":["action"],"anyOf":[{"required":["definition"]},{"required":["portfolio"]}],"additionalProperties":False},
             }, "additionalProperties": False},
             output_schema={"type": "object"}, handler=quant_backtest_operation, available=True, publishers=internal,
             access="write", namespace="trading", grant_eligible=True, grant_profiles=frozenset({"quant-analyst"}), external_source_id="python_runtime",
@@ -767,7 +773,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
         ),
         OperationDefinition(
             canonical_id="trading.pick_stocks",
-            title="Pick stocks for the Analyst Opportunity Book",
+            title="Screen companies for Hedger's Candidate Book",
             description=("Supply two to eight candidate symbols and a separate benchmark to screen fundamentals with the pinned Jev screener. "
                          "Pass exact Project Know IDs by symbol in evidenceRefs when relevant. The saved result updates the Opportunity Book."),
             parameters_schema={"type": "object", "properties": {
@@ -779,7 +785,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             }, "required": ["benchmark", "candidates"], "additionalProperties": False},
             output_schema={"type": "object"}, handler=trading_pick_stocks_tool, available=True,
             publishers=internal, access="write", namespace="trading", grant_eligible=True,
-            grant_profiles=frozenset({'signal-analyst'}), external_source_id="python_runtime",
+            grant_profiles=frozenset({'bear'}), external_source_id="python_runtime",
             dispatcher_context_arguments=frozenset({"projectId", "deckId", "_callerCardId"}),
             annotations=_annotations(read_only=False, destructive=False, idempotent=False, open_world=True),
         ),

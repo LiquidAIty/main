@@ -1,0 +1,32 @@
+[
+  {
+    "ticker": "USO",
+    "bot": "awesome_zero",
+    "best": {
+      "opening": false,
+      "exit": "protective",
+      "weight": 0.5,
+      "source": "candles",
+      "disableNativeAdditions": false
+    },
+    "fitUplift": 0.0,
+    "historicalStudy": "e7477f46-1b78-5b91-bb09-3c458b40e8ed",
+    "exitSolution": "560540fd8c061129ca45025a4858b86ffd1793592975ee4d37a2c5e69a4ca1b5",
+    "combine": false
+  },
+  {
+    "ticker": "USO",
+    "bot": "channel_20_10",
+    "best": {
+      "opening": false,
+      "exit": "protective",
+      "weight": 0.5,
+      "source": "candles",
+      "disableNativeAdditions": false
+    },
+    "fitUplift": 0.0,
+    "historicalStudy": "81a7459a-b9f2-548b-b66c-cf675526548f",
+    "exitSolution": "0843420f093c0308b5495ffe609a8d6e6797951dbe92bb0360235b75791f9ab6",
+    "combine": false
+  }
+]

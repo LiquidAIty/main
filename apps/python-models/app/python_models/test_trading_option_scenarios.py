@@ -4,7 +4,7 @@
 import pytest
 from pydantic import ValidationError
 
-from app.python_models.trading_option_scenarios import ScenarioDraft, ScenarioLeg, option_scenarios
+from app.python_models.trading_option_scenarios import ScenarioDraft, ScenarioLeg, forecast_expiry_scenarios, option_scenarios
 
 
 def leg(right='call', side='buy', strike=45, premium=5.33, quantity=1, multiplier=100, volatility=None):
@@ -16,6 +16,34 @@ def draft(legs, **kwargs):
     return ScenarioDraft(projectId='project', deckId='deck', cardId='designer',
                          expiry='2026-12-18', legs=legs,
                          **{'feesPerContract': 0, **kwargs})
+
+
+def test_kronos_base_is_selectable_for_candles_without_a_count_vote():
+    from app.python_models.forecast_components import COMPONENTS, forecast_tool_id, supports_position_count
+
+    base='kronos-base.ohlc'
+    assert forecast_tool_id(base)=='trading.forecast_candles'
+    assert not supports_position_count(COMPONENTS[base])
+    assert supports_position_count(COMPONENTS['kronos-mini.ohlc'])
+
+
+@pytest.mark.parametrize(('component','model'),[('kronos-mini.ohlc','Kronos Mini'),('kronos-base.ohlc','Kronos Base')])
+def test_saved_paths_keep_unknown_touches_and_terminal_validity_separate(component,model):
+    request=draft([leg(strike=50,premium=2)],underlying='SPY',feesPerContract=1)
+    targets=['2026-12-17T05:00:00+00:00','2026-12-18T05:00:00+00:00']
+    def cell(step,low,close,high):
+        return dict(step=step,timestamp=targets[step-1],low=low,open=close,close=close,high=high)
+    forecast=dict(status='complete',component=component,marketData=dict(symbol='SPY',timeframe='1Day'),
+                  targets=targets,native=dict(candles=dict(samplePaths=[
+                      dict(points=[cell(1,45,46,49),cell(2,46,48,49)]),
+                      dict(points=[cell(1,45,47,49)]),
+                      dict(points=[cell(2,48,53,54)]),
+                  ])))
+    result=forecast_expiry_scenarios(request,forecast,option_scenarios(request))
+    assert result['model']==model
+    assert result['samples']==3 and result['completeRangeSamples']==1 and result['validTerminalSamples']==2
+    assert result['touches']==[dict(right='call',strike=50.,observed=1,unknown=1)]
+    assert result['expiryPayoffs']==[-201.,99.]
 
 
 @pytest.mark.parametrize(('spot', 'pnl'), [(48, -233), (60, 967)])

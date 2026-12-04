@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Displays the saved Analyst's observed market discovery and dated Jev Opportunity Book with source evidence.
+ * Relationship: Displays Hedger's Jev screening workspace and preserves original Candidate Book evidence and authorship.
  */
 import { useEffect, useRef, useState } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
@@ -20,14 +20,15 @@ export type CandidatePick = {
 type Basket = {benchmark:string; timeframe:string;horizon:number;cutoff:string|null;candidates:CandidatePick[];
   objective?:string; candidateBookId?:string; shortlist?:string[]; asOf?:string; ranking?:string; status?:string;
   fundamentalCandidates?:string[];
+  producer?:string; requestedCutoff?:string | null;
   coverage?: { seeds:number; measured:number; universe:string; errors:string[]; barsFeed:string }};
-type SavedScreen = {forecastId:string;savedAt?:string;candidateCount:number};
+type SavedScreen = {forecastId:string;savedAt?:string;candidateCount:number;producer?:string};
 type ScreenPage = {forecasts:SavedScreen[];nextOffset:number|null};
 
 function savedScreenLabel(screen:SavedScreen) {
   const date = screen.savedAt && new Date(screen.savedAt).toLocaleString(undefined,
     { month:'short', day:'numeric', hour:'numeric', minute:'2-digit', second:'2-digit', timeZone:'America/New_York' });
-  return `${date || 'Just saved'} · ${screen.candidateCount} stocks`;
+  return `${screen.producer || 'Hedger'} · ${date || 'Just saved'} · ${screen.candidateCount} stocks`;
 }
 
 async function readScreen<T>(query:string, signal?:AbortSignal):Promise<T> {
@@ -60,17 +61,18 @@ function PriceSparkline({ bars }: { bars: {timestamp:string;close:number}[] }) {
     <span>Price history unavailable</span>;
 }
 
-export function AnalystPicks({projectId,deckId,cardId}: {projectId:string; deckId:string; cardId:string}) {
+export function HedgerScreener({projectId,deckId,cardId}: {projectId:string; deckId:string; cardId:string}) {
   const [symbols,setSymbols]=useState('');
   const [benchmark,setBenchmark]=useState('SPY');
   const [basket,setBasket]=useState<Basket>();
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
-  const [showInputs,setShowInputs]=useState(true);
+  const [showInputs,setShowInputs]=useState(false);
+  const [showBooks,setShowBooks]=useState(false);
   const [selected,setSelected]=useState<string>();
   const [screens,setScreens]=useState<ScreenPage>({forecasts:[],nextOffset:null});
   const [loading,setLoading]=useState(true);
-  const scope=new URLSearchParams({projectId,deckId,cardId,kind:'analyst_fundamental_screen'}).toString();
+  const scope=new URLSearchParams({projectId,deckId,cardId,kind:'hedger_fundamental_screen'}).toString();
   useEffect(()=>{
     const controller=new AbortController();
     void (async()=>{
@@ -81,7 +83,7 @@ export function AnalystPicks({projectId,deckId,cardId}: {projectId:string; deckI
         if(page.forecasts[0]) {
           const saved=await readScreen<Basket>(scope+'&forecastId='+encodeURIComponent(page.forecasts[0].forecastId),controller.signal);
           if(controller.signal.aborted)return;
-          setBasket(saved);setShowInputs(false);
+          setBasket(saved);
         }
       }catch(failure){if(!controller.signal.aborted)setError(failure instanceof Error?failure.message:'Saved screens unavailable.');}
       finally{if(!controller.signal.aborted)setLoading(false);}
@@ -92,7 +94,7 @@ export function AnalystPicks({projectId,deckId,cardId}: {projectId:string; deckI
     setBusy(true);setError('');
     try {
       setBasket(await readScreen<Basket>(scope+'&forecastId='+encodeURIComponent(forecastId)));
-      setShowInputs(false);setSelected(undefined);
+      setShowInputs(false);setShowBooks(false);setSelected(undefined);
     }catch(failure){setError(failure instanceof Error?failure.message:'Saved screen unavailable.');}
     finally{setBusy(false);}
   };
@@ -129,37 +131,42 @@ export function AnalystPicks({projectId,deckId,cardId}: {projectId:string; deckI
   const discovered=basket?.coverage;
   const discoveredCompanies=basket?.fundamentalCandidates??[];
   const pct=(value:number)=>(value*100).toFixed(1)+'%';
-  return <section className="analyst-screener portfolio-plans" aria-label="Analyst Screener">
-    <header><h2>Analyst Screener</h2>{cardId&&<div>
-      <button type="button" disabled={busy||loading||!benchmark} onClick={()=>void scan()}>Discover stocks</button>
-      {discovered&&discoveredCompanies.length>=2&&<button type="button" disabled={busy}
-        onClick={()=>void scan(discoveredCompanies)}>Screen {discoveredCompanies.length} companies</button>}
-      <button type="button" aria-expanded={showInputs} onClick={()=>setShowInputs(!showInputs)}>{showInputs?'Hide scan setup':'New screen'}</button>
+  return <section className="analyst-screener portfolio-plans" aria-label="Hedger Screener">
+    <header><h2>Hedger Screener</h2>{cardId&&<div>
+      {screens.forecasts.length>0&&<button type="button" aria-expanded={showBooks}
+        onClick={()=>{setShowBooks(!showBooks);setShowInputs(false);}}>Saved books</button>}
+      <button type="button" aria-expanded={showInputs} onClick={()=>{setShowInputs(!showInputs);setShowBooks(false);}}>{showInputs?'Close screen setup':'New screen'}</button>
     </div>}</header>
     {cardId&&showInputs&&<form className="portfolio-plan-form" onSubmit={event=>{event.preventDefault();void scan(candidates);}}>
       <label>Symbols <small>(2–8)</small><input value={symbols} onChange={event=>setSymbols(event.target.value)}
         maxLength={104} required /></label>
       <label>Benchmark<input value={benchmark} onChange={event=>setBenchmark(event.target.value.toUpperCase())} maxLength={12} required /></label>
       <div>
+        <button type="button" disabled={busy||loading||!benchmark} onClick={()=>void scan()}>Discover stocks</button>
         <button type="submit" disabled={loading||busy||candidates.length<2||candidates.length>8}>Screen fundamentals</button>
       </div>
     </form>}
-    {loading&&<p role="status">Loading Analyst screens…</p>}
+    {loading&&<p role="status">Loading saved screens…</p>}
     {busy&&<p role="status">Reading screen…</p>}
-    {!cardId&&<p>Analyst stock screening is unavailable.</p>}
+    {!cardId&&<p>Hedger stock screening is unavailable.</p>}
     {error&&<p role="alert">{error}</p>}
-    {screens.forecasts.length>0&&<nav className="analyst-saved-screens" aria-label="Saved Analyst screens">
+    {showBooks&&screens.forecasts.length>0&&<nav className="analyst-saved-screens" aria-label="Saved Candidate Books">
       {screens.forecasts.map(screen=><button key={screen.forecastId} type="button" disabled={busy}
         aria-current={basket?.candidateBookId===screen.forecastId}
         onClick={()=>void openSaved(screen.forecastId)}>{savedScreenLabel(screen)}</button>)}
       {screens.nextOffset!=null&&<button type="button" disabled={busy} onClick={()=>void loadOlder()}>Older screens</button>}
     </nav>}
+    {!loading&&!busy&&!basket&&!error&&cardId&&<p role="status">No Candidate Books yet. New screen opens the research controls.</p>}
     {basket&&<>
       <p className="analyst-screen-meta">{discovered ? `${discovered.measured} of ${discovered.seeds} measured · ${discovered.universe} · ${discovered.barsFeed.toUpperCase()} bars` :
         `${ranked.length} stocks · ${basket.benchmark} benchmark · ${basket.objective ?? (basket.horizon+' bars')}`}
-        {' · '}{basket.cutoff ? 'Through '+(basket.asOf ?? basket.cutoff.slice(0,10)) : 'Common cutoff unavailable'}</p>
+        {' · '}{basket.cutoff ? 'Data through '+new Date(basket.cutoff).toLocaleString() : 'Common cutoff unavailable'}
+        {basket.candidateBookId && ` · ${basket.producer || 'Hedger'} · Requested cutoff ${basket.requestedCutoff
+          ? new Date(basket.requestedCutoff).toLocaleString() : 'unrecorded'}`}</p>
       {discovered&&!ranked.length&&<p role="status">{basket.status?.replaceAll('_',' ') || 'No comparable bars'}</p>}
       {!!discovered?.errors.length&&<p role="status">Unavailable source {discovered.errors.join(', ')}</p>}
+      {discovered&&discoveredCompanies.length>=2&&<button type="button" disabled={busy}
+        onClick={()=>void scan(discoveredCompanies)}>Screen {discoveredCompanies.length} companies</button>}
       <div className="analyst-screen-grid">
       {ranked.map(pick=>{
         const bars=pick.history?.filter(bar=>Number.isFinite(bar.close)&&bar.close>0)??[];

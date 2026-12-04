@@ -106,7 +106,6 @@ def operation_definitions() -> list[Any]:
             raise RuntimeError("engraphis_operation_definitions_unavailable") from error
 
         from app.python_models.operation_definition import OperationDefinition
-        from app.python_models.tool_registry import GRAPH_READ_PROFILES
 
         definitions = []
         for item in engraphis_contracts:
@@ -146,10 +145,9 @@ def operation_definitions() -> list[Any]:
                     "engraphis_conflict_review", "engraphis_session",
                 },
                 grant_profiles=(
-                    frozenset() if name in {"engraphis_conflict_review", "engraphis_session"}
-                    else GRAPH_READ_PROFILES if name in READ_TOOLS or name == "engraphis_recall_context"
-                    else frozenset({"thinkgraph", "builder"}) if name == "engraphis_retire"
+                    frozenset({"thinkgraph", "builder"}) if name == "engraphis_retire"
                     else frozenset({"thinkgraph"})
+                    if name in {"engraphis_update_memory", "engraphis_add_thinks", "engraphis_correct"} else frozenset()
                 ),
                 external_source_id="engraphis",
                 output_schema=deepcopy(item.get("outputSchema")),
@@ -358,7 +356,7 @@ def _invoke_tool_sync(project: str, name: str, arguments: dict) -> dict:
     # here deadlocks a handler that resolves its source pair through get_service.
     # Engraphis owns storage transactions; get_service locks its own creation.
     reference = arguments.get("source_reference")
-    if name != "engraphis_add_thinks" or not str(reference or "").startswith(("worker_", "pair_", "work:")):
+    if name != "engraphis_add_thinks" or not str(reference or "").startswith(("worker_", "pair_")):
         return asyncio.run(_invoke_tool(project, name, arguments))
     # A repeat from the same Hermes completion returns its already written identities.
     from .thinkgraph_automatic import _worker_source, worker_completion_thinks
@@ -373,15 +371,6 @@ def _invoke_tool_sync(project: str, name: str, arguments: dict) -> dict:
                     raise ValueError("think_worker_completion_not_found")
                 written = worker_completion_thinks(service.store, workspace["id"], reference)
                 settled = source["settled"]
-            elif reference.startswith("work:"):
-                from .agentgraph_records import read_think_review_work
-                read_think_review_work(project, reference)
-                rows = service.store.conn.execute(
-                    "SELECT id FROM memories WHERE workspace_id=? AND claim_kind='think' "
-                    "AND json_extract(metadata,'$.thinkgraph_origin.work_reference')=? ORDER BY id",
-                    (workspace["id"], reference),
-                ).fetchall() if workspace else []
-                written, settled = [str(row["id"]) for row in rows], False
             else:
                 rows = service.store.conn.execute(
                     "SELECT id FROM memories WHERE workspace_id=? AND claim_kind='think' "
@@ -409,22 +398,6 @@ async def _invoke_tool(project: str, name: str, arguments: dict) -> dict:
     arguments = dict(arguments)
     if name == "engraphis_add_thinks" and "thinks" in arguments:
         _reject_card_entities(project, arguments["thinks"])
-        reference = arguments.get("source_reference")
-        if isinstance(reference, str) and reference.startswith("work:"):
-            from .agentgraph_records import read_think_review_work
-            from .project_subjects import read_project_subject
-            work = await asyncio.to_thread(read_think_review_work, project, reference)
-            subject = await asyncio.to_thread(read_project_subject, project, work["details"]["subjectRef"])
-            if any(t.get("entity_id") not in (None, subject["id"]) or t.get("entity_name") != subject["name"]
-                   for t in arguments["thinks"]):
-                raise ValueError("reviewed_work_subject_mismatch")
-            if not subject["relationships"] and not any(
-                edge.get("target") and edge["target"].strip().casefold() != subject["name"].casefold()
-                and str(edge.get("relation") or "").strip()
-                for think in arguments["thinks"] for edge in think.get("relationships") or []
-            ):
-                raise ValueError("reviewed_work_needs_supported_subject_relationship")
-            arguments["thinks"] = [{**t, "entity_id": subject["id"]} for t in arguments["thinks"]]
         # Foreign-provider and joined canvas references are not Engraphis IDs.
         # Keep the authored subject name; Engraphis owns exact-name reuse/creation.
         arguments["thinks"] = [

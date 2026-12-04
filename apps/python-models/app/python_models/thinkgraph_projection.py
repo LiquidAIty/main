@@ -442,6 +442,8 @@ def _project_scene_nodes(
                 contributors.add(card_id)
                 run_id = completion.get("runId")
                 contribution_refs.append({"cardId": card_id, "thinkId": item["id"],
+                    **({"sessionId": completion["sessionId"], "turnId": completion["turnId"]}
+                       if completion.get("sessionId") and completion.get("turnId") else {}),
                     **({"runId": run_id} if isinstance(run_id, str) and run_id else {})})
         nodes.append({
             **node,

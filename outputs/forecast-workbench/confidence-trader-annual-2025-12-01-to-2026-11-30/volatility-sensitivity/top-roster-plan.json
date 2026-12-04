@@ -1,0 +1,32 @@
+{
+  "kept": [
+    "chronos2.sequence",
+    "jev.direction_sequence",
+    "mlp.direction"
+  ],
+  "omitted": [
+    "analogue.direction",
+    "arima.return",
+    "bolt.sequence",
+    "catboost.reversal",
+    "dlinear.return",
+    "ets.return",
+    "extratrees.reversal",
+    "gaussiannb.direction",
+    "hmm.direction",
+    "kronos-mini.ohlc",
+    "llm.direction_sequence",
+    "locallevel.return",
+    "localtrend.return",
+    "logistic.reversal",
+    "nbeats.return",
+    "nhits.return",
+    "nlinear.return",
+    "patchtst.return",
+    "quantile.quantiles",
+    "randomforest.reversal",
+    "tcn.quantiles",
+    "timesfm.sequence"
+  ],
+  "decision": "Retrospective selection from annual pooled next-candle binary hit rate strictly above both 50% and the matched always-up benchmark, with at least 100 comparable forecasts."
+}

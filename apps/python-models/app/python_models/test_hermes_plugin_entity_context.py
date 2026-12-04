@@ -54,35 +54,11 @@ def test_graph_map_injection_is_absent_for_all_four_profiles():
     for profile in ("main", "builder", "thinkgraph", "knowgraph", "worker", "card_magentic"):
         context = Context(profile)
         plugin.register(context)
-        expected = _THINKGRAPH_HOOKS if profile == "main" else {"pre_llm_call", "on_session_end"} if profile == "worker" else set()
+        expected = _THINKGRAPH_HOOKS if profile == "main" else set()
         assert set(context.hooks) == _OBSERVATION_HOOKS | expected
         assert set(context.tools) == {"card_python", "taskgraph_start"}
     manifest = yaml.safe_load(Path(plugin.__file__).with_name("plugin.yaml").read_text(encoding="utf-8"))
     assert set(manifest["provides_hooks"]) == _OBSERVATION_HOOKS | _THINKGRAPH_HOOKS
-
-
-def test_worker_turn_reports_membership_of_work_overlay_without_sending_any_conversation(monkeypatch):
-    import asyncio
-    from types import SimpleNamespace
-    plugin = _load_plugin()
-    hooks, jobs, calls = {}, [], []
-    context = SimpleNamespace(profile_name="worker", get_config=lambda key, default: "project-one" if key == "project_id" else default,
-        register_hook=lambda name, fn: hooks.update({name: fn}), register_tool=lambda **_: None,
-        spawn_task=lambda coro, **_: jobs.append(coro))
-    monkeypatch.setattr(plugin, "_observer_headers", lambda: {})
-    monkeypatch.setattr(plugin, "_post_json", lambda origin, path, payload, **_: calls.append((path, payload)) or {})
-    plugin.register(context)
-    details = {"session_id": "session", "turn_id": "turn", "user_message": "Private conversation"}
-    hooks["pre_llm_call"](**details)
-    hooks["pre_llm_call"](**details)
-    hooks["on_session_end"](**details, completed=True, assistant_response="Private analysis")
-    for job in jobs:
-        asyncio.run(job)
-    assert [payload["outcome"] for path, payload in calls] == ["running", "completed"]
-    assert all(path == "/agentgraph/hermes-observation" for path, payload in calls)
-    assert all(set(payload) == {"kind", "projectId", "profile", "sessionId", "turnId", "outcome", "observedAt"}
-               for path, payload in calls)
-    assert "post_llm_call" not in hooks
 
 
 def test_post_llm_hook_schedules_only_its_supplied_pair_without_database_reads(monkeypatch):

@@ -21,6 +21,7 @@ import { randomUUID } from 'node:crypto';
 import {
   fetchThinkGraphNeighborhood,
   fetchThinkGraphProjection,
+  PythonRailsHttpError,
   requestPythonRailsJson,
 } from '../services/pythonRailsClient';
 import { requireOwnedProject } from './projectAccess';
@@ -95,6 +96,23 @@ thinkGraphRoutes.post('/view-context', async (req, res) => {
 });
 
 
+thinkGraphRoutes.route('/capture').get(async (req, res) => {
+  const { projectId, sessionId } = req.query;
+  if (typeof projectId !== 'string' || typeof sessionId !== 'string' || !sessionId || sessionId.length > 256)
+    return res.status(400).json({ error: 'Project and session required.' });
+  if (!await requireOwnedProject(req, res, projectId)) return;
+  try { return res.json(await requestPythonRailsJson(`/thinkgraph/capture?${new URLSearchParams({ projectId, sessionId })}`, { method: 'GET' })); }
+  catch { return res.status(503).json({ error: 'Capture setting unavailable.' }); }
+}).put(async (req, res) => {
+  const { projectId, sessionId, enabled } = req.body ?? {};
+  if (typeof projectId !== 'string' || typeof sessionId !== 'string' || !sessionId || sessionId.length > 256 || typeof enabled !== 'boolean')
+    return res.status(400).json({ error: 'Project, session and boolean capture setting required.' });
+  if (!await requireOwnedProject(req, res, projectId)) return;
+  try { return res.json(await requestPythonRailsJson('/thinkgraph/capture', { method: 'PUT',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectId, sessionId, enabled }) })); }
+  catch { return res.status(503).json({ error: 'Capture setting could not be saved.' }); }
+});
+
 thinkGraphRoutes.post('/visual-attention', async (req, res) => {
   const scope = await requireOwnedProject(req, res, String(req.body?.projectId || '').trim());
   if (!scope) return undefined;
@@ -148,17 +166,38 @@ thinkGraphRoutes.get('/record', async (req, res) => {
 for (const resource of ['card-work', 'card-missions'] as const) {
   thinkGraphRoutes.get(`/${resource}`, async (req, res) => {
     const projectId = String(req.query.projectId || '').trim();
+    if (resource === 'card-work' && (req.query.view === 'originals' || req.query.view === 'record' || req.query.view === 'finding' || req.query.view === 'domain')) {
+      const scope = await requireOwnedProject(req, res, projectId);
+      if (!scope) return undefined;
+      const query = new URLSearchParams({ projectId: scope.projectId, view: req.query.view });
+      for (const key of ['cardId', 'authority', 'entityId', 'recordId', 'version', 'offset', 'runId']) {
+        const value = req.query[key];
+        if (value === undefined) continue;
+        if (typeof value !== 'string' || !value || value.length > 1024)
+          return res.status(400).json({ error: 'Invalid Work reference.' });
+        query.set(key, value);
+      }
+      try {
+        return res.json(await requestPythonRailsJson(`/agentgraph/card-work?${query}`, { method: 'GET' }));
+      } catch (error) {
+        const status = error instanceof PythonRailsHttpError && [400, 404, 422].includes(error.status) ? error.status : 502;
+        return res.status(status).json({ error: 'Original Work unavailable.' });
+      }
+    }
     const cardId = String(req.query.cardId || '').trim();
     const runId = resource === 'card-work' ? String(req.query.runId || '').trim() : '';
-    const workId = resource === 'card-work' ? String(req.query.workId || '').trim() : '';
-    const counts = resource === 'card-work' && req.query.view === 'counts';
-    if (!projectId || (counts ? Boolean(cardId || runId || workId) : [cardId, runId, workId].filter(Boolean).length !== 1)
-      || cardId.length > 160 || runId.length > 160 || workId.length > 160 || (req.query.view !== undefined && !counts))
+    const counts = resource === 'card-work' && (req.query.view === 'counts' || req.query.view === 'activity');
+    const page = req.query.page;
+    if (page !== undefined && (resource !== 'card-work' || !cardId || counts || typeof page !== 'string' || !/^\d{1,8}$/.test(page)))
+      return res.status(400).json({ error: 'Invalid Work page.' });
+    if (!projectId || (counts ? Boolean(cardId || runId) : Boolean(cardId) === Boolean(runId))
+      || cardId.length > 160 || runId.length > 160 || (req.query.view !== undefined && !counts))
       return res.status(400).json({ error: 'Project and exact Card or Work run required.' });
     const scope = await requireOwnedProject(req, res, projectId);
     if (!scope) return undefined;
     try {
-      const query = new URLSearchParams({ projectId: scope.projectId, ...(counts ? { view: 'counts' } : workId ? { workId } : runId ? { runId } : { cardId }) });
+      const query = new URLSearchParams({ projectId: scope.projectId, ...(counts ? { view: String(req.query.view) } : runId ? { runId } : { cardId }) });
+      if (typeof page === 'string') query.set('page', page);
       return res.json(await requestPythonRailsJson(`/agentgraph/${resource}?${query}`, { method: 'GET' }));
     } catch {
       return res.status(502).json({ error: 'Card records are unavailable.' });
@@ -182,8 +221,8 @@ thinkGraphRoutes.get('/source-search', async (req, res) => {
   }
 });
 
-export function notifyThinkGraphChanged(projectId: string, authority: 'thinkgraph' | 'knowgraph' | 'work' = 'thinkgraph'): void {
-  const event = authority === 'work' ? 'work-changed' : authority === 'knowgraph' ? 'knowgraph-changed' : 'changed';
+export function notifyThinkGraphChanged(projectId: string, authority: 'thinkgraph' | 'knowgraph' | 'agentgraph' = 'thinkgraph'): void {
+  const event = { thinkgraph: 'changed', knowgraph: 'knowgraph-changed', agentgraph: 'agent-activity' }[authority];
   for (const [response, scope] of graphStreams) {
     if (scope.projectId !== projectId || response.destroyed || response.writableEnded) continue;
     if (!response.write(`event: ${event}\ndata: ${JSON.stringify({ projectId })}\n\n`)) response.end();

@@ -25,6 +25,7 @@ type RailVisibility = {
   showTrading: boolean;
   showQuant?: boolean;
   showAnalyst?: boolean;
+  showHedger?: boolean;
 };
 
 type AgentBuilderRailProps = {
@@ -40,6 +41,7 @@ type AgentBuilderRailProps = {
   onShowTradingWorkspace: () => void;
   onShowQuantWorkspace?: () => void;
   onShowAnalystWorkspace?: () => void;
+  onShowHedgerWorkspace?: () => void;
   onOpenNavigationDrawer: () => void;
 };
 
@@ -78,7 +80,19 @@ const professionalPaths = {
   person: 'M20 21a8 8 0 0 0-16 0m12-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',
 };
 
-export function ProfessionalGlyph({ icon, size = 22 }: { icon: ProfessionalIcon; size?: number }) {
+export function ProfessionalGlyph({ icon, size = 22, active = false }: { icon: ProfessionalIcon; size?: number; active?: boolean }) {
+  if (icon === 'hedger' || icon === 'designer') {
+    const selectedColor = icon === 'hedger' ? '#58BDC7' : '#E8AD58';
+    return <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none"
+      aria-hidden="true" data-professional-icon={icon} color={active ? selectedColor : '#EEEEEE'}>
+      {icon === 'hedger'
+        ? <path d="M3 6 H11 L21 18 H13 M3 18 H11 L21 6 H13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        : <g stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="5" />
+          <path d="M12 1 V4 M12 20 V23 M1 12 H4 M20 12 H23 M4 4 L6 6 M18 18 L20 20 M4 20 L6 18 M18 6 L20 4" />
+        </g>}
+    </svg>;
+  }
   return <span aria-hidden="true" data-professional-icon={icon} style={{ display: 'inline-flex' }}>
     {icon === 'worldview' ? <WorldcyclerOrb size={size} />
       : icon === 'analyst' || icon === 'trading' || icon === 'quant'
@@ -151,6 +165,7 @@ export default function AgentBuilderRail({
   onShowTradingWorkspace,
   onShowQuantWorkspace,
   onShowAnalystWorkspace,
+  onShowHedgerWorkspace,
   onOpenNavigationDrawer,
 }: AgentBuilderRailProps) {
   return (
@@ -224,10 +239,16 @@ export default function AgentBuilderRail({
         </button>
       ) : null}
       {visibleRailItems.showAnalyst && (
-        <button type="button" title="Analyst Screener" aria-label="Analyst Screener" data-testid="rail-analyst-button"
+        <button type="button" title="Analyst" aria-label="Analyst" data-testid="rail-analyst-button"
           onClick={onShowAnalystWorkspace} className="p-2 rounded"
           style={{ color: workspaceView === 'analyst' ? identities.analyst?.color ?? colors.primary : colors.text }}>
           <ProfessionalGlyph icon={identities.analyst?.icon ?? 'analyst'} />
+        </button>
+      )}
+      {visibleRailItems.showHedger && onShowHedgerWorkspace && (
+        <button type="button" title="Hedger Screener" aria-label="Hedger Screener" aria-pressed={workspaceView === 'hedger'}
+          data-testid="rail-hedger-button" className="p-2 rounded" onClick={onShowHedgerWorkspace}>
+          <ProfessionalGlyph icon="hedger" active={workspaceView === 'hedger'} />
         </button>
       )}
       {visibleRailItems.showTrading ? (

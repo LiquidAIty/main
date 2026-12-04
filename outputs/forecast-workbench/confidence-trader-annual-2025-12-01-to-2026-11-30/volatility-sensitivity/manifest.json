@@ -1,0 +1,628 @@
+{
+  "first": "2025-12-01",
+  "last": "2026-11-30",
+  "calibrationThrough": "2026-05-29",
+  "budget": 48,
+  "screenArms": [
+    {},
+    {
+      "opening": true
+    },
+    {
+      "exit": "protective",
+      "weight": 0.5
+    },
+    {
+      "exit": "protective",
+      "weight": 1.0
+    },
+    {
+      "exit": "trailing",
+      "weight": 0.5
+    },
+    {
+      "exit": "trailing",
+      "weight": 1.0
+    }
+  ],
+  "caseScopes": [
+    [
+      "USO",
+      "trix_signal"
+    ],
+    [
+      "USO",
+      "awesome_zero"
+    ],
+    [
+      "USO",
+      "aroon_trend"
+    ],
+    [
+      "GLD",
+      "percent_b_money_flow"
+    ],
+    [
+      "USO",
+      "channel_20_10"
+    ]
+  ],
+  "selectedPositions": [
+    {
+      "symbol": "USO",
+      "bot": "trix_signal",
+      "native": false,
+      "entry": "2025-12-31",
+      "exit": "2026-04-02",
+      "positionId": "bt_3",
+      "openFillId": 5,
+      "net": 48758.442355,
+      "afterCostROIC": 0.9824111823361823,
+      "accountNet": 50178.701765000005,
+      "open": {
+        "id": 5,
+        "orderId": "bt_3",
+        "timestamp": "2025-12-31T00:00:00-05:00",
+        "session": "2025-12-31",
+        "symbol": "USO",
+        "side": "buy",
+        "status": "fill",
+        "orderType": "market",
+        "price": 70.2,
+        "quantity": 707.0,
+        "tradeCost": 24.8157
+      },
+      "adds": [],
+      "closes": [
+        {
+          "id": 7,
+          "orderId": "bt_4",
+          "timestamp": "2026-04-02T00:00:00-04:00",
+          "session": "2026-04-02",
+          "symbol": "USO",
+          "side": "sell",
+          "status": "fill",
+          "orderType": "market",
+          "price": 139.27,
+          "quantity": 707.0,
+          "tradeCost": 49.231945
+        }
+      ],
+      "settings": {
+        "system": 1,
+        "donchianEntryLength": 20,
+        "donchianExitLength": 10,
+        "frogPyramidMode": "raw",
+        "frogAtrStop": false,
+        "atrLength": 20,
+        "unitRiskPercent": 1,
+        "stopN": 2,
+        "addN": 0.5,
+        "maxUnits": 4,
+        "trendLength": 10,
+        "trendMultiplier": 3,
+        "targetPercent": 50,
+        "driftPercent": 5,
+        "strategy": {
+          "entry": {
+            "match": "all",
+            "rules": [
+              {
+                "indicator": "study_trix_signal",
+                "comparison": "above",
+                "length": 20,
+                "fastLength": 0,
+                "level": 0.0,
+                "output": 0,
+                "inverted": false
+              }
+            ]
+          },
+          "short": {
+            "match": "all",
+            "rules": []
+          },
+          "exit": {
+            "match": "all",
+            "rules": [
+              {
+                "indicator": "study_trix_signal",
+                "comparison": "below",
+                "length": 20,
+                "fastLength": 0,
+                "level": 0.0,
+                "output": 0,
+                "inverted": false
+              }
+            ]
+          },
+          "atrStop": null,
+          "pyramid": null,
+          "forecast": null,
+          "indicators": []
+        }
+      },
+      "rank": "best"
+    },
+    {
+      "symbol": "USO",
+      "bot": "awesome_zero",
+      "native": false,
+      "entry": "2026-01-12",
+      "exit": "2026-06-01",
+      "positionId": "bt_1",
+      "openFillId": 1,
+      "net": 43867.93911499999,
+      "afterCostROIC": 0.9104662485907551,
+      "accountNet": 49225.31932499999,
+      "open": {
+        "id": 1,
+        "orderId": "bt_1",
+        "timestamp": "2026-01-12T00:00:00-05:00",
+        "session": "2026-01-12",
+        "symbol": "USO",
+        "side": "buy",
+        "status": "fill",
+        "orderType": "market",
+        "price": 70.96,
+        "quantity": 679.0,
+        "tradeCost": 24.09092
+      },
+      "adds": [],
+      "closes": [
+        {
+          "id": 3,
+          "orderId": "bt_2",
+          "timestamp": "2026-06-01T00:00:00-04:00",
+          "session": "2026-06-01",
+          "symbol": "USO",
+          "side": "sell",
+          "status": "fill",
+          "orderType": "market",
+          "price": 135.67,
+          "quantity": 679.0,
+          "tradeCost": 46.059965
+        }
+      ],
+      "settings": {
+        "system": 1,
+        "donchianEntryLength": 20,
+        "donchianExitLength": 10,
+        "frogPyramidMode": "raw",
+        "frogAtrStop": false,
+        "atrLength": 20,
+        "unitRiskPercent": 1,
+        "stopN": 2,
+        "addN": 0.5,
+        "maxUnits": 4,
+        "trendLength": 10,
+        "trendMultiplier": 3,
+        "targetPercent": 50,
+        "driftPercent": 5,
+        "strategy": {
+          "entry": {
+            "match": "all",
+            "rules": [
+              {
+                "indicator": "study_awesome_zero",
+                "comparison": "above",
+                "length": 20,
+                "fastLength": 0,
+                "level": 0.0,
+                "output": 0,
+                "inverted": false
+              }
+            ]
+          },
+          "short": {
+            "match": "all",
+            "rules": []
+          },
+          "exit": {
+            "match": "all",
+            "rules": [
+              {
+                "indicator": "study_awesome_zero",
+                "comparison": "below",
+                "length": 20,
+                "fastLength": 0,
+                "level": 0.0,
+                "output": 0,
+                "inverted": false
+              }
+            ]
+          },
+          "atrStop": null,
+          "pyramid": null,
+          "forecast": null,
+          "indicators": []
+        }
+      },
+      "rank": "best"
+    },
+    {
+      "symbol": "USO",
+      "bot": "aroon_trend",
+      "native": false,
+      "entry": "2026-01-14",
+      "exit": "2026-06-01",
+      "positionId": "bt_1",
+      "openFillId": 1,
+      "net": 40461.32309999999,
+      "afterCostROIC": 0.8255458524104494,
+      "accountNet": 36318.26869499998,
+      "open": {
+        "id": 1,
+        "orderId": "bt_1",
+        "timestamp": "2026-01-14T00:00:00-05:00",
+        "session": "2026-01-14",
+        "symbol": "USO",
+        "side": "buy",
+        "status": "fill",
+        "orderType": "market",
+        "price": 74.26,
+        "quantity": 660.0,
+        "tradeCost": 24.5058
+      },
+      "adds": [],
+      "closes": [
+        {
+          "id": 3,
+          "orderId": "bt_2",
+          "timestamp": "2026-06-01T00:00:00-04:00",
+          "session": "2026-06-01",
+          "symbol": "USO",
+          "side": "sell",
+          "status": "fill",
+          "orderType": "market",
+          "price": 135.67,
+          "quantity": 660.0,
+          "tradeCost": 44.7711
+        }
+      ],
+      "settings": {
+        "system": 1,
+        "donchianEntryLength": 20,
+        "donchianExitLength": 10,
+        "frogPyramidMode": "raw",
+        "frogAtrStop": false,
+        "atrLength": 20,
+        "unitRiskPercent": 1,
+        "stopN": 2,
+        "addN": 0.5,
+        "maxUnits": 4,
+        "trendLength": 10,
+        "trendMultiplier": 3,
+        "targetPercent": 50,
+        "driftPercent": 5,
+        "strategy": {
+          "entry": {
+            "match": "all",
+            "rules": [
+              {
+                "indicator": "study_aroon_trend",
+                "comparison": "above",
+                "length": 20,
+                "fastLength": 0,
+                "level": 0.0,
+                "output": 0,
+                "inverted": false
+              }
+            ]
+          },
+          "short": {
+            "match": "all",
+            "rules": []
+          },
+          "exit": {
+            "match": "all",
+            "rules": [
+              {
+                "indicator": "study_aroon_trend",
+                "comparison": "below",
+                "length": 20,
+                "fastLength": 0,
+                "level": 0.0,
+                "output": 0,
+                "inverted": false
+              }
+            ]
+          },
+          "atrStop": null,
+          "pyramid": null,
+          "forecast": null,
+          "indicators": []
+        }
+      },
+      "rank": "best"
+    },
+    {
+      "symbol": "GLD",
+      "bot": "percent_b_money_flow",
+      "native": false,
+      "entry": "2026-08-07",
+      "exit": "2026-11-23",
+      "positionId": "bt_3",
+      "openFillId": 5,
+      "net": -8615.746462500001,
+      "afterCostROIC": -0.15511652423078368,
+      "accountNet": -4722.747622499985,
+      "open": {
+        "id": 5,
+        "orderId": "bt_3",
+        "timestamp": "2026-08-07T00:00:00-04:00",
+        "session": "2026-08-07",
+        "symbol": "GLD",
+        "side": "buy",
+        "status": "fill",
+        "orderType": "market",
+        "price": 399.595,
+        "quantity": 139.0,
+        "tradeCost": 27.7718525
+      },
+      "adds": [],
+      "closes": [
+        {
+          "id": 7,
+          "orderId": "bt_4",
+          "timestamp": "2026-11-23T00:00:00-05:00",
+          "session": "2026-11-23",
+          "symbol": "GLD",
+          "side": "sell",
+          "status": "fill",
+          "orderType": "market",
+          "price": 337.98,
+          "quantity": 139.0,
+          "tradeCost": 23.48961
+        }
+      ],
+      "settings": {
+        "system": 1,
+        "donchianEntryLength": 20,
+        "donchianExitLength": 10,
+        "frogPyramidMode": "raw",
+        "frogAtrStop": false,
+        "atrLength": 20,
+        "unitRiskPercent": 1,
+        "stopN": 2,
+        "addN": 0.5,
+        "maxUnits": 4,
+        "trendLength": 10,
+        "trendMultiplier": 3,
+        "targetPercent": 50,
+        "driftPercent": 5,
+        "strategy": {
+          "entry": {
+            "match": "all",
+            "rules": [
+              {
+                "indicator": "study_percent_b_money_flow",
+                "comparison": "above",
+                "length": 20,
+                "fastLength": 0,
+                "level": 0.0,
+                "output": 0,
+                "inverted": false
+              }
+            ]
+          },
+          "short": {
+            "match": "all",
+            "rules": []
+          },
+          "exit": {
+            "match": "all",
+            "rules": [
+              {
+                "indicator": "study_percent_b_money_flow",
+                "comparison": "below",
+                "length": 20,
+                "fastLength": 0,
+                "level": 0.0,
+                "output": 0,
+                "inverted": false
+              }
+            ]
+          },
+          "atrStop": null,
+          "pyramid": null,
+          "forecast": null,
+          "indicators": []
+        }
+      },
+      "rank": "worst"
+    },
+    {
+      "symbol": "USO",
+      "bot": "aroon_trend",
+      "native": false,
+      "entry": "2026-10-22",
+      "exit": "2026-11-10",
+      "positionId": "bt_7",
+      "openFillId": 13,
+      "net": -7158.816110000002,
+      "afterCostROIC": -0.1516900796080833,
+      "accountNet": 36318.26869499998,
+      "open": {
+        "id": 13,
+        "orderId": "bt_7",
+        "timestamp": "2026-10-22T00:00:00-04:00",
+        "session": "2026-10-22",
+        "symbol": "USO",
+        "side": "buy",
+        "status": "fill",
+        "orderType": "market",
+        "price": 163.3,
+        "quantity": 289.0,
+        "tradeCost": 23.59685
+      },
+      "adds": [],
+      "closes": [
+        {
+          "id": 15,
+          "orderId": "bt_8",
+          "timestamp": "2026-11-10T00:00:00-05:00",
+          "session": "2026-11-10",
+          "symbol": "USO",
+          "side": "sell",
+          "status": "fill",
+          "orderType": "market",
+          "price": 138.68,
+          "quantity": 289.0,
+          "tradeCost": 20.03926
+        }
+      ],
+      "settings": {
+        "system": 1,
+        "donchianEntryLength": 20,
+        "donchianExitLength": 10,
+        "frogPyramidMode": "raw",
+        "frogAtrStop": false,
+        "atrLength": 20,
+        "unitRiskPercent": 1,
+        "stopN": 2,
+        "addN": 0.5,
+        "maxUnits": 4,
+        "trendLength": 10,
+        "trendMultiplier": 3,
+        "targetPercent": 50,
+        "driftPercent": 5,
+        "strategy": {
+          "entry": {
+            "match": "all",
+            "rules": [
+              {
+                "indicator": "study_aroon_trend",
+                "comparison": "above",
+                "length": 20,
+                "fastLength": 0,
+                "level": 0.0,
+                "output": 0,
+                "inverted": false
+              }
+            ]
+          },
+          "short": {
+            "match": "all",
+            "rules": []
+          },
+          "exit": {
+            "match": "all",
+            "rules": [
+              {
+                "indicator": "study_aroon_trend",
+                "comparison": "below",
+                "length": 20,
+                "fastLength": 0,
+                "level": 0.0,
+                "output": 0,
+                "inverted": false
+              }
+            ]
+          },
+          "atrStop": null,
+          "pyramid": null,
+          "forecast": null,
+          "indicators": []
+        }
+      },
+      "rank": "worst"
+    },
+    {
+      "symbol": "USO",
+      "bot": "channel_20_10",
+      "native": true,
+      "entry": "2026-10-19",
+      "exit": "2026-11-02",
+      "positionId": "bt_32",
+      "openFillId": 63,
+      "net": -5959.912320000001,
+      "afterCostROIC": -0.04702087094663874,
+      "accountNet": 21792.014717499987,
+      "open": {
+        "id": 63,
+        "orderId": "bt_32",
+        "timestamp": "2026-10-19T00:00:00-04:00",
+        "session": "2026-10-19",
+        "symbol": "USO",
+        "side": "buy",
+        "status": "fill",
+        "orderType": "market",
+        "price": 159.0,
+        "quantity": 258.0,
+        "tradeCost": 20.511
+      },
+      "adds": [
+        {
+          "id": 66,
+          "orderId": "bt_34",
+          "timestamp": "2026-10-23T00:00:00-04:00",
+          "session": "2026-10-23",
+          "symbol": "USO",
+          "side": "buy",
+          "status": "fill",
+          "orderType": "market",
+          "price": 166.17,
+          "quantity": 260.0,
+          "tradeCost": 21.6021
+        },
+        {
+          "id": 70,
+          "orderId": "bt_36",
+          "timestamp": "2026-10-26T00:00:00-04:00",
+          "session": "2026-10-26",
+          "symbol": "USO",
+          "side": "buy",
+          "status": "fill",
+          "orderType": "market",
+          "price": 166.11,
+          "quantity": 256.0,
+          "tradeCost": 21.26208
+        }
+      ],
+      "closes": [
+        {
+          "id": 74,
+          "orderId": "bt_37",
+          "timestamp": "2026-11-02T00:00:00-05:00",
+          "session": "2026-11-02",
+          "symbol": "USO",
+          "side": "sell",
+          "status": "fill",
+          "orderType": "stop",
+          "price": 156.22,
+          "quantity": 774.0,
+          "tradeCost": 60.45714
+        }
+      ],
+      "settings": {
+        "system": 1,
+        "donchianEntryLength": 20,
+        "donchianExitLength": 10,
+        "frogPyramidMode": "raw",
+        "frogAtrStop": false,
+        "atrLength": 20,
+        "unitRiskPercent": 1,
+        "stopN": 2,
+        "addN": 0.5,
+        "maxUnits": 4,
+        "trendLength": 10,
+        "trendMultiplier": 3,
+        "targetPercent": 50,
+        "driftPercent": 5,
+        "strategy": null
+      },
+      "rank": "worst"
+    }
+  ],
+  "sample": "624 closed original-bot positions in the annual archive. One representative per ticker and entry date.",
+  "selection": "Within each sign rank after-fee position dollars. Choose the two positive original bot scopes with strongest isolated exit uplift on the predeclared fit period.",
+  "restrictions": "Daily long. Retrospective continuous annual replays. No inference, forecast fitting, or acquisition.",
+  "funding": "100000 USD per arm, flat starting holdings, original limits, 5 bps cost, zero configured slippage.",
+  "priceVolatility": "20 completed-candle mean true range divided by close. Median of prior 20 fractions as reference. Clip log2(reference / current) to [-1,1].",
+  "forecastVolatility": "Exact saved normalized weighted variance contraction/expansion Count. Positive means contraction.",
+  "entry": "Candle score v. Requested multiplier 2^v, then original risk, funding and quantity limits.",
+  "exit": "Original entries and protections. Extra stop distance is opening ATR distance times 2^(weight \u00d7 v). For expansion the extra stop tightens. Trailing anchor uses completed closes and ratchets protectively.",
+  "additions": "Raw K3 positive immediate Count. Seven saved leads with their ordinary causal fitness and depreciation for sizing. Anchor is unadjusted planned principal, with actual invested and pending cash deducted.",
+  "ablations": "One fixed eligible setup. Up to five removals against the complete roster, selected from the prereplay accuracy and runtime audit."
+}

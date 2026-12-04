@@ -1,5 +1,5 @@
 # Entity: AgentGraph
-# Relationship: Projects native worker turn boundaries, deliveries and task completions onto saved Cards and Runs and retains the exact result and available usage.
+# Relationship: Projects confirmed Hermes delivery and task completions into existing Run and Card relationships and retains the exact native result and available usage.
 """Passive, Project-scoped projection of Hermes execution metadata."""
 
 from datetime import datetime, timezone
@@ -65,6 +65,74 @@ def _link_native_root(cursor: Any, scope: dict[str, Any]) -> None:
         MERGE (delivery)-[:CHILD_RUN]->(root)
         RETURN root.runId AS id
         """, scope, "id agtype")
+
+
+def observe_turn(payload: dict[str, Any]) -> dict[str, Any]:
+    """Index an actual Hermes turn on the same native reference used for versioned outputs."""
+    profile = _ref(payload.get("profile"), _PROFILE, "profile")
+    session = _ref(payload.get("sessionId"), _REF, "session")
+    turn = _ref(payload.get("turnId"), _REF, "turn")
+    phase = payload.get("phase")
+    files = payload.get("kind") == "files"
+    knowledge = payload.get("kind") == "knowledge"
+    if not files and not knowledge and phase not in ("started", "completed", "stopped"):
+        raise CardDomainError("invalid_hermes_turn_phase")
+    at = datetime.fromisoformat(payload["at"])
+    if at.tzinfo is None:
+        raise CardDomainError("invalid_hermes_turn_time")
+    project = payload["projectId"]
+    with connect_postgres(autocommit=False) as db, db.cursor(row_factory=dict_row) as cur:
+        cur.execute("""SELECT c.card_id FROM ag_catalog.agent_cards c JOIN ag_catalog.agent_card_revisions r
+            ON r.revision_id=c.current_revision_id JOIN ag_catalog.deck_card_memberships m
+            ON m.project_id=c.project_id AND m.deck_id=c.deck_id AND m.card_id=c.card_id
+            WHERE c.project_id=%s AND c.deck_id=%s AND r.runtime_profile=%s AND r.runtime_kind='hermes'""",
+            (project, _DECK, profile))
+        cards = cur.fetchall()
+        if len(cards) != 1:
+            raise CardDomainError("hermes_observation_target_unavailable")
+        card = cards[0]["card_id"]
+        cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (f"worker-index:{project}:{_DECK}",))
+        cur.execute("LOAD 'age'")
+        cur.execute("SET LOCAL search_path=ag_catalog,public")
+        params = {"project":project, "deck":_DECK, "card":card, "session":session, "turn":turn}
+        if knowledge:
+            role = payload.get("role")
+            if (profile, role) not in {("thinkgraph","curated"), ("knowgraph","validated"), ("knowgraph","researched")}:
+                raise CardDomainError("invalid_specialist_observation")
+            call = _ref(payload.get("callId"), _REF, "tool_call")
+            ids = [_ref(record, _REF, "knowledge_record") for record in payload["ids"]]
+            agentgraph_query.execute_fixed_agentgraph_query(cur, """
+                MERGE (t:NativeReference {projectId:$project,deckId:$deck,authority:'hermes',cardId:$card,sessionId:$session,turnId:$turn})
+                WITH t UNWIND $records AS record
+                MERGE (r:NativeReference {projectId:$project,deckId:$deck,authority:$authority,nativeId:record,kind:'knowledge_record'})
+                MERGE (t)-[:PRODUCED_ARTIFACT {toolCallId:$call,role:$role}]->(r) RETURN r.nativeId""",
+                {**params,"records":ids,"authority":profile,"role":role,"call":call}, "id agtype")
+            return {"ok":True,"turnId":turn}
+        if files:
+            from pathlib import Path
+            from .codegraph_reference_reads import _REPO_ROOT, _valid_selected_file
+            call = _ref(payload.get("callId"), _REF, "tool_call")
+            for raw in payload.get("paths", []):
+                if not isinstance(raw, str) or not Path(raw).is_absolute():
+                    continue
+                try:
+                    file = _valid_selected_file(Path(raw).resolve().relative_to(_REPO_ROOT.resolve()).as_posix())
+                except ValueError:
+                    continue
+                agentgraph_query.execute_fixed_agentgraph_query(cur, """
+                    MERGE (t:NativeReference {projectId:$project,deckId:$deck,authority:'hermes',cardId:$card,sessionId:$session,turnId:$turn})
+                    MERGE (f:NativeReference {projectId:$project,deckId:$deck,authority:'codegraph',nativeId:$file})
+                    MERGE (t)-[:PRODUCED_ARTIFACT {toolCallId:$call}]->(f) RETURN f.nativeId""",
+                    {**params, "file":file, "call":call}, "id agtype")
+            return {"ok":True, "turnId":turn}
+        update = ("SET t.startedAt=coalesce(t.startedAt,$at)" if phase == "started" else
+                  "SET t.finishedAt=coalesce(t.finishedAt,$at), t.outcome=coalesce(t.outcome,$phase)")
+        agentgraph_query.execute_fixed_agentgraph_query(cur, """
+            MERGE (t:NativeReference {projectId:$project,deckId:$deck,authority:'hermes',
+                   cardId:$card,sessionId:$session,turnId:$turn})
+            """ + update + " RETURN t.turnId", {**params, "phase":phase,
+                "at":at.astimezone(timezone.utc).isoformat(timespec="microseconds")}, "id agtype")
+    return {"ok":True,"turnId":turn,"state":phase}
 
 
 def observe_bot_delivery(payload: dict[str, Any]) -> dict[str, Any]:
@@ -143,60 +211,6 @@ def _native_time(value: Any) -> datetime:
     except (OverflowError, OSError, ValueError):
         pass
     raise CardDomainError("invalid_hermes_observation_timestamp")
-
-
-def observe_worker_turn(payload: dict[str, Any]) -> dict[str, Any]:
-    """Keep the observed worker state on its Project Card for latest-turn Work readback."""
-    project = _ref(payload.get("projectId"), _REF, "project")
-    profile = _ref(payload.get("profile"), _PROFILE, "profile")
-    session = _ref(payload.get("sessionId"), _REF, "session")
-    turn = _ref(payload.get("turnId"), _REF, "turn")
-    outcome = payload.get("outcome")
-    if outcome not in {"running", "completed", "failed", "interrupted"}:
-        raise ValueError("worker_turn_outcome_invalid")
-    when = datetime.fromisoformat(str(payload.get("observedAt") or "").replace("Z", "+00:00"))
-    if when.utcoffset() is None:
-        raise ValueError("worker_turn_time_invalid")
-    with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
-        cursor.execute("""SELECT c.card_id FROM ag_catalog.agent_cards c
-            JOIN ag_catalog.agent_card_revisions r ON r.revision_id=c.current_revision_id
-            JOIN ag_catalog.deck_card_memberships m ON m.project_id=c.project_id AND m.deck_id=c.deck_id AND m.card_id=c.card_id
-            WHERE c.project_id=%s AND c.deck_id=%s AND r.runtime_kind='hermes' AND r.runtime_profile=%s AND r.enabled
-            FOR UPDATE OF c""", (project, _DECK, profile))
-        cards = cursor.fetchall()
-        if len(cards) != 1:
-            raise ValueError("worker_turn_card_identity_unavailable")
-        card = cards[0]["card_id"]
-        cursor.execute("LOAD 'age'")
-        cursor.execute("SET LOCAL search_path=ag_catalog,public")
-        scope = {"project": project, "deck": _DECK, "card": card}
-        rows = agentgraph_query.execute_fixed_agentgraph_query(cursor, """
-            MATCH (c:Card {projectId:$project,deckId:$deck,cardId:$card})
-            RETURN coalesce(c.activeWorkTurns,[]),c.lastWorkTurnUs,c.lastWorkSessionId,c.lastWorkTurnId,c.lastWorkOutcome""",
-            scope, "active agtype, at agtype, session agtype, turn agtype, outcome agtype")
-        if not rows:
-            return {"ok": True, "cardId": card, "turnId": turn, "changed": False}
-        state = rows[0]
-        active = set(state["active"])
-        token = session + "|" + turn
-        at = int(when.timestamp() * 1000000)
-        latest = (state["at"] or 0, state["session"] or "", state["turn"] or "")
-        if outcome == "running":
-            if (session, turn) != latest[1:]:
-                active.add(token)
-        else:
-            active.discard(token)
-        terminal_changed = outcome != "running" and (at, session, turn) > latest
-        changed = terminal_changed or active != set(state["active"])
-        if changed:
-            if terminal_changed:
-                state.update(at=at, session=session, turn=turn, outcome=outcome)
-            agentgraph_query.execute_fixed_agentgraph_query(cursor, """
-                MATCH (c:Card {projectId:$project,deckId:$deck,cardId:$card})
-                SET c.activeWorkTurns=$active,c.lastWorkTurnUs=$at,c.lastWorkSessionId=$session,
-                    c.lastWorkTurnId=$turn,c.lastWorkOutcome=$outcome RETURN c.cardId""",
-                {**scope, **state, "active": sorted(active)}, "id agtype")
-    return {"ok": True, "cardId": card, "turnId": turn, "changed": changed}
 
 
 def retain_native_report(scope: dict[str, Any], result: str, usage: dict[str, Any]) -> None:

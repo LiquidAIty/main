@@ -57,6 +57,7 @@ const REQUIRED_MIGRATIONS = [
 const OPTIONAL_MIGRATIONS: readonly string[] = [
   '065_optional_agentgraph_records.sql',
   '066_optional_forecast_comparisons.sql',
+  '074_worker_artifact_relationships.sql',
 ];
 const MIGRATION_LOCK = 'liquidaity-backend-migrations';
 const POSTGRES_RECOVERY_RETRY_DELAY_MS = 5_000;

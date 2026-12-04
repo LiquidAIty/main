@@ -22,7 +22,6 @@ from mcp.types import CallToolResult, TextContent, Tool
 from app import mcp_cbm_provider, mcp_graphiti_provider
 from app.python_models.operation_definition import OperationDefinition
 from app.python_models.tool_registry import (
-    GRAPH_READ_PROFILES,
     graphiti_operation_policy,
     operation_definition,
     replace_discovered_external_operations,
@@ -420,11 +419,6 @@ def register_graphiti_catalog(tools: list[Tool]) -> None:
             access=str(policy["access"]),
             namespace="graphiti",
             grant_eligible=True,
-            grant_profiles=(
-                GRAPH_READ_PROFILES if policy["access"] == "read"
-                else frozenset({"knowgraph", "builder"}) if tool.name in {"graphiti.remove_know", "graphiti.delete_entity_edge"}
-                else frozenset({"knowgraph"})
-            ),
             external_source_id="graphiti",
             output_schema=(
                 copy.deepcopy(tool.output_schema)

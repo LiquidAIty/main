@@ -173,7 +173,7 @@ def test_automatic_delivery_uses_chunks_of_the_exact_completed_pair(archive, mon
     from app.python_models import thinkgraph_automatic as automatic
 
     monkeypatch.setattr(automatic, "_saved_authority", lambda _project, saved: {
-        "users": [saved[0]], "assistant": saved[1], "thinkGraphProfile": "thinkgraph",
+        "users": [saved[0]], "assistant": saved[1], "thinkGraphProfile": "thinkgraph", "projectName": "Silver recovery",
     })
     monkeypatch.setattr(automatic, "_profile_home", lambda profile: profile)
     deliveries = []
@@ -192,6 +192,8 @@ def test_automatic_delivery_uses_chunks_of_the_exact_completed_pair(archive, mon
     assert result["operation"] == "no_write"
     assert "USER [msg_" in message and "MAIN [msg_" in message
     assert "What improved recovered silver?" in message
+    assert 'Current Project name (data): "Silver recovery"' in message
+    assert "make zero Thinks" in message
     assert "Compare recovered ounces per tonne." in message
     assert "Unrelated" not in message
 

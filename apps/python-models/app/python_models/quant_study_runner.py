@@ -3,7 +3,7 @@
 
 import sys
 from datetime import datetime
-from math import isclose
+from math import fsum, isclose
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
@@ -14,6 +14,18 @@ from psycopg.types.json import Jsonb
 
 from app.python_models.postgres import connect_postgres
 from app.python_models.quant_count_studies import DATA, FORMAT, cached, digest, evidence_version
+from app.python_models.quant_study_archive import archive_hash, archive_receipt
+from app.python_models.quant_study_policy import compare_profit, original_policy, study_comparisons
+
+
+def load_screen_inputs(evaluator,plan,ticker):
+    bars=plan['screenBars']
+    evaluator.engine.TICKER=ticker
+    evaluator.engine.BARS=bars
+    evaluator.engine.RAW={}
+    evaluator.engine.BASES={c['strategy']['bot']+'/long':{'base':c['strategy']} for c in plan['candidates']}
+    evaluator.engine.annual.replay.data[ticker]=dict(rows=bars)
+    evaluator.engine.annual.baseline.enable_study_signals(bars)
 
 
 def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
@@ -21,32 +33,55 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
     import psutil
     import sqlite3
     d=plan['definition']; opts=d['evolution']; ticker=d['ticker']
-    process=psutil.Process(); process.cpu_affinity(process.cpu_affinity()[:opts['cores']])
-    evaluator.engine.ticker_setup(ticker,write_cache=False)
+    if plan.get('studiedProfile'):
+        d=dict(d,seedPolicy=plan['studiedProfile']['policy'])
+    process=psutil.Process()
+    available=process.cpu_affinity()
+    offset=(evaluator.SCOPE['symbols'].index(ticker) if ticker in evaluator.SCOPE['symbols'] else 0)*opts['cores']
+    process.cpu_affinity([available[(offset+i)%len(available)] for i in range(opts['cores'])])
+    screen='screenBars' in plan
+    if screen:load_screen_inputs(evaluator,plan,ticker)
+    else:evaluator.engine.ticker_setup(ticker,write_cache=False)
     evaluator.engine.RESEARCH_CONTEXT=plan['reference']
-    days=evaluator.SCOPE['scoredSessions']
-    train_end=days[days.index(opts['validationStart'])-1]
+    days=[bar['session'] for bar in evaluator.engine.BARS] if screen else evaluator.SCOPE['scoredSessions']
+    validation_start=opts.get('validationStart')
+    train_end=days[days.index(validation_start)-1] if validation_start else d['last']
     freeze=next(evaluator.iso(b['availableAfter']) for b in evaluator.engine.BARS if b['session']==train_end)
     directory=DATA/'evolution'/'project-studies'/str(study_id)
     directory.mkdir(exist_ok=True,parents=True)
     evo.save(directory/'definition.json',plan['definition'])
-    if d['first']==evaluator.FIRST and opts.get('baseBots'):
+    if not screen and d['first']==evaluator.FIRST and opts.get('baseBots'):
         # An annual baseline is comparable here because both accounts start flat on its first session.
         seeds=[]
         for bot in dict.fromkeys([d['bot'],*opts['baseBots']]):
+            if bot+'/long' not in evaluator.engine.BASES:
+                cfg=evaluator.baseline_config(bot)
+                record=evaluator.extended_result(cfg,evaluator.Policy(),d['first'],train_end,stage='quant-original-seed',
+                    starting_capital=plan['strategy']['startingCapital'],publish=False,bot_only=True)
+                seeds.append(dict(genome=dict(id=bot),status='completed',metrics=receipt(record,evaluator.engine.BARS)['metrics']))
+                continue
             arm=evaluator.engine.BASES[bot+'/long']['base']
             s=evaluator.scoped_score(arm,d['first'],train_end)
             bars={b['session']:b for b in evaluator.engine.BARS}
             fills=[f for f in arm['allFills'] if d['first']<=f['session']<=train_end]
             average,funding,principal=commitment(fills,datetime.fromisoformat(bars[d['first']]['timestamp']),
                                                   datetime.fromisoformat(freeze),include_peak=True)
-            metrics=dict(pnl=s['netPnl'],drawdown=s['drawdown'],peak_commitment=principal,avg_commitment=average,
+            high=plan['strategy']['startingCapital']
+            loss=0.
+            for day in arm['equitySeries']:
+                if d['first']<=day['session']<=train_end:
+                    high=max(high,day['equity'])
+                    loss=max(loss,high-day['equity'])
+            metrics=dict(pnl=s['netPnl'],drawdown=s['drawdown'],dollar_drawdown=loss,peak_commitment=principal,avg_commitment=average,
                          peak_funding=funding,net_return=s['accountReturn'],capital_return=s['returnOnGrossCommitted'],
                          exposure=s['peakExposure'],fees=s['fees'],trades=s['closedTrades'])
             seeds.append(dict(genome=dict(id=bot),status='completed',metrics=metrics))
-        eligible=evo.selectable(seeds,d['objectives'],d['limits'])
+        eligible=evo.selectable([row for row in seeds if row['metrics']['pnl']>0],d['objectives'],d['limits'])
         ordered=[r['genome']['id'] for r in evo.select_parents(eligible,len(seeds),include_zero_fills=True)]
-        d=dict(d,trainingSeedOrder=list(dict.fromkeys([*ordered,d['bot'],*opts['baseBots']])))
+        d=dict(d,trainingSeedOrder=ordered)
+        if not ordered: raise ValueError('No positive original bot satisfies the study objectives and constraints.')
+        if not validation_start:
+            d=dict(d,bot=ordered[0],evolution={**opts,'baseBots':ordered[1:]})
         evo.save(directory/'seed-evidence.json',dict(first=d['first'],through=train_end,baselines=seeds,order=d['trainingSeedOrder']))
     cur.execute('SELECT lifecycle_events,data_provenance FROM ag_catalog.trading_lifecycle_runs WHERE lifecycle_run_id=%s',(study_id,))
     current=cur.fetchone()
@@ -59,41 +94,74 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
             cur.execute("UPDATE ag_catalog.trading_lifecycle_runs SET data_provenance=jsonb_set(data_provenance,'{control}','\"paused\"') WHERE lifecycle_run_id=%s",(study_id,))
             return False
         return True
-    def assess(g,generation,phase):
+    def assess(g,generation,phase,maximum,*,control=False):
         first,last=(d['first'],train_end) if phase=='training' else (opts['validationStart'],d['last'])
         limit=None if phase=='training' else freeze
-        key=digest([plan['reference'],ticker,g['id'],first,last,limit,plan['strategy']['startingCapital']])
-        if any(r['id']==key for r in events): return
+        capital=plan['strategy']['startingCapital']
+        def key_for(genome):
+            return digest([plan['reference'],ticker,genome['id'],first,last,limit,capital])
+        key=key_for(g)
+        existing=next((event for event in events if event['id']==key),None)
+        if existing: return existing
+        def room(): return sum(row['phase']==phase for row in events)<maximum
+        if not room(): return None
+        baseline = None
+        policy = evo.recipe(g['policy'])
+        is_count = not original_policy(g['policy'])
+        if is_count:
+            original=evo.genome(g['strategy'],evaluator.Policy(),[],composed=g['category'].startswith('composed'))
+            original['genes']=g['genes']
+            baseline=assess(original,generation,phase,maximum,control=True)
+            if not room(): return None
         with db.transaction():
             cur.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',(str(scope)+key,))
-            hit=cached(cur,scope,key)
-            event=dict(id=key,genome=g,effective=evo.recipe(g['policy']).effective(),phase=phase,generation=generation)
+            hit=None
+            event=dict(id=key,genome=g,effective=policy.effective(),phase=phase,generation=generation,controlBaseline=control)
+            gate=compare_profit(baseline,None,capital=capital,limits={},baseline_only=True)
+            if is_count and not gate['baselineEligible'] and not (d.get('evaluateLosingOriginals') and gate['status']=='baseline_failed'):
+                event.update(status='excluded',reason=gate['reason'],reused=False)
+            else:
+                hit=cached(cur,scope,key)
             if hit:
                 event={**hit['event'],**event,'reused':True,'sourceStudy':str(hit['lifecycle_run_id'])}
-            else:
+            elif (control and not screen and not validation_start and first==evaluator.FIRST and last==days[-1] and g['strategy']['bot']+'/long' in evaluator.engine.BASES
+                  and capital==evaluator.SCOPE['startingCapital'] and g['strategy']==evaluator.baseline_config(g['strategy']['bot'])):
+                arm=evaluator.engine.BASES[g['strategy']['bot']+'/long']['base']
+                score=evaluator.scoped_score(arm,first,last,capital)
+                score.update(realizedPnl=arm['realizedNet'],openPnl=arm['unrealizedMark'],pyramidRealized=arm.get('pyramidRealizedNet',0.),
+                             pyramidOpen=arm.get('pyramidUnrealizedMark',0.),pyramidFills=arm.get('pyramidFillCount',0),countExits=0)
+                rec=dict(first=first,last=last,startingCapital=capital,result=score,fills=arm['allFills'],orders=arm.get('orderEvents',[]),
+                         decisions=arm['sessionDecisions'],dailyEquity=arm['equitySeries'],completedTrades=arm['completedTrades'],openTrade=arm['openTrade'],thresholdTraining={})
+                event.update(receipt(rec,evaluator.engine.BARS),status='completed',reused=True,sourceReceipt=f"{ticker}/{g['strategy']['bot']}/long/base")
+            elif event.get('status')!='excluded':
                 try:
-                    rec=evaluator.extended_result(g['strategy'],evo.recipe(g['policy']),first,last,
-                        freeze=limit,stage='quant-evolution-'+phase,starting_capital=plan['strategy']['startingCapital'])
+                    rec=evaluator.extended_result(g['strategy'],policy,first,last,
+                        freeze=limit,stage='quant-evolution-'+phase,starting_capital=capital,bot_only=screen,publish=not screen)
                     event.update(receipt(rec,evaluator.engine.BARS),sourceReceipt=rec['id'],reused=bool(rec.get('replayedFromCache')),status='completed')
                 except Exception as exc:
                     event.update(status='failed',reason=f'{type(exc).__name__}: {exc}'[:500])
+            event['eligibility']=study_comparisons(plan,[*events,event])[key]
             cur.execute('UPDATE ag_catalog.trading_lifecycle_runs SET lifecycle_events=lifecycle_events||%s WHERE lifecycle_run_id=%s',
                         (Jsonb([event]),study_id))
         events.append(event)
-    # Hold out one budget slot per possible comparison family, without looking at holdout returns.
+        return event
+    # Candle-only runs evaluate every selected original before breeding.
+    first_population=len(set([d['bot'],*opts['baseBots']])) if screen else opts['population']
+    # A Count finalist uses a matched control on the holdout. A candle-only finalist uses one slot.
     can_compose=any(opts.get(k) for k in ('entrySources','exitSources','entryLengths','exitLengths','allocations','stopMultiples'))
-    reserve=min((2 if can_compose else 1)*2,max(1,d['budget']-opts['population']))
+    holdout_limit=2 if screen else (2 if can_compose else 1)*2
+    reserve=min(holdout_limit,d['budget']-first_population) if validation_start else 0
     training_budget=d['budget']-reserve
     for gen in range(len(history),opts['generations']):
         if history and opts['patience'] and history[-1]['stagnant']>=opts['patience']: break
         prior=[e for e in events if e['phase']=='training' and e['generation']<gen]
-        n=min(opts['population'],training_budget-len(prior))
+        n=min((opts.get('offspring') or opts['population']) if gen else first_population,training_budget-len(prior))
         if n<=0: break
         children=evo.next_population(d,gen,prior,n)
         if not children: break
         for child in children:
             if not checkpoint(dict(currentGeneration=gen+1,phase='training')): return False
-            assess(child,gen,'training')
+            assess(child,gen,'training',training_budget)
         trained=[e for e in events if e['phase']=='training']
         active=evo.selectable(trained,d['objectives'],d['limits'])
         front=next(evo.fronts(active),[])
@@ -101,7 +169,7 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
         previous=history[-1] if history else {}
         fingerprint=digest(vectors)
         stagnant=previous.get('stagnant',0)+1 if previous.get('frontierFingerprint')==fingerprint else 0
-        summary=dict(generation=gen+1,evaluated=len(trained),population=[c['id'] for c in children],
+        summary=dict(generation=gen+1,evaluated=len(trained),population=[c['id'] for c in children if any(e['genome']['id']==c['id'] for e in trained)],
                      parents=[r['genome']['id'] for r in evo.select_parents(active,opts['population'],include_zero_fills=True)],
                      pareto=len(front),frontier=[r['genome']['id'] for r in front],frontierFingerprint=fingerprint,
                      frontierChanged=not history or previous.get('frontierFingerprint')!=fingerprint,
@@ -112,18 +180,30 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
         if not checkpoint(): return False
         if opts['patience'] and stagnant>=opts['patience']: break
     training=evo.selectable([e for e in events if e['phase']=='training'],d['objectives'],d['limits'])
-    frozen=[]
-    for category in evo.CLASSES:
-        family=[r for r in training if r['genome']['category']==category]
-        frozen.extend(evo.select_parents(family,1,include_zero_fills=True))
-    if len(frozen)>reserve: frozen=evo.select_parents(frozen,reserve,include_zero_fills=True)
+    if not validation_start:
+        survivors=evo.select_parents(training,opts['population'],include_zero_fills=True)
+        evo.save(directory/'research-selection.json',dict(through=train_end,qualification='in_sample',objectives=d['objectives'],
+                 genomes=[r['genome'] for r in survivors],evaluated=len(events)))
+        checkpoint(dict(phase='finished',qualification='in_sample',survivors=[r['id'] for r in survivors]))
+        return True
+    if screen:
+        frozen=evo.select_parents(training,reserve,include_zero_fills=True)
+    else:
+        frozen=[]
+        for category in ('original_count','composed_count'):
+            family=[r for r in training if r['genome']['category']==category and r['eligibility']['eligibleForValidation']]
+            frozen.extend(evo.select_parents(family,1,include_zero_fills=True))
+        if len(frozen)>reserve//2: frozen=evo.select_parents(frozen,reserve//2,include_zero_fills=True)
     evo.save(directory/'frozen-selection.json',dict(trainingThrough=train_end,validation=[opts['validationStart'],d['last']],
-                                        objectives=d['objectives'],constraints=d['limits'],genomes=[e['genome'] for e in frozen]))
+                                        objectives=d['objectives'],constraints=d['limits'],genomes=[e['genome'] for e in frozen],
+                                        evidenceReference=plan['reference'],models=plan['models'],execution=plan['strategy'],
+                                        qualification='insufficient_independent_evidence'))
     for row in frozen:
         if not checkpoint(dict(phase='validation')): return False
-        assess(row['genome'],len(history),'validation')
+        assess(row['genome'],len(history),'validation',reserve)
     final=[dict(id=e['id'],genome=e['genome'],metrics=e.get('metrics'),status=e['status'],
-                sourceReceipt=e.get('sourceReceipt'),reason=e.get('reason')) for e in events if e['phase']=='validation']
+                sourceReceipt=e.get('sourceReceipt'),reason=e.get('reason'),eligibility=e.get('eligibility'))
+           for e in events if e['phase']=='validation']
     evo.save(directory/'validation.json',dict(ticker=ticker,trainingThrough=train_end,validation=final,
                          evidence='Internal chronological holdout on previously examined annual history.'))
     with sqlite3.connect(DATA/'annual-research.sqlite',timeout=60) as master:
@@ -132,16 +212,16 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
         master.execute('INSERT OR REPLACE INTO quant_evolution_study VALUES(?,?,?,?,?)',
                        (str(study_id),ticker,json.dumps(d),json.dumps(history),json.dumps(final)))
     checkpoint(dict(phase='finished',frozen=[e['genome']['id'] for e in frozen]))
-    if not training: raise ValueError('No feasible training candidate; inspect the retained evaluations.')
     return True
 
 
-def commitment(fills, start, end, *, include_peak=False):
+def commitment(fills, start, end, *, include_peak=False, count_add_orders=(), reduction_orders=()):
     """Integrate FIFO open principal over elapsed simulator time, including overnight holds."""
     from app.python_models.quant_study_policy import principal_balances
     previous=start
     invested=peak=peak_principal=area=0.
-    for f,next_principal,cash_used in principal_balances(fills):
+    for f,next_principal,cash_used in principal_balances(
+            fills,count_add_orders=count_add_orders,reduction_orders=reduction_orders):
         at=datetime.fromisoformat(f['timestamp'])
         if not previous<=at<=end: raise ValueError('Fill outside the recorded evaluation clock.')
         area+=invested*(at-previous).total_seconds()
@@ -160,20 +240,54 @@ def receipt(record, bars):
     start=datetime.fromisoformat(days[record['first']]['timestamp'])
     end=datetime.fromisoformat(days[record['last']]['availableAfter'])
     fills=record['fills']
-    average,funding,principal=commitment(fills,start,end,include_peak=True)
+    reductions={row['orderId'] for row in record['decisions']
+                if row.get('action') in ('REDUCE','REDUCE_SHORT') and row.get('orderId')}
+    count_adds={row['orderId'] for row in record['decisions'] if row.get('addPath')=='count_target' and row.get('orderId')}
+    average,funding,principal=commitment(fills,start,end,include_peak=True,
+        count_add_orders=count_adds,reduction_orders=reductions)
     capital=record['startingCapital']
-    if not isclose(record['dailyEquity'][-1]['equity']-capital,s['netPnl'],abs_tol=.005):
+    if not isclose(record['dailyEquity'][-1]['equity']-capital,s['netPnl'],rel_tol=0,abs_tol=.005):
         raise ValueError('Final equity and reported net profit disagree.')
+    peak_equity = capital
+    dollar_drawdown = 0.
+    for day in record['dailyEquity']:
+        peak_equity = max(peak_equity,day['equity'])
+        dollar_drawdown = max(dollar_drawdown,peak_equity-day['equity'])
     metrics=dict(pnl=s['netPnl'],net_return=s['netPnl']/capital,drawdown=s['drawdown'],
+                 dollar_drawdown=dollar_drawdown,
                  avg_commitment=average,commitment_return=s['netPnl']/average if average>0 else None,
-                 peak_commitment=principal,peak_funding=funding,capital_return=s['returnOnGrossCommitted'],exposure=s['peakExposure'],
+                 peak_commitment=principal,peak_funding=funding,minimum_cash=capital-funding,
+                 peak_efficiency=s['netPnl']/principal if principal else None,
+                 capital_return=s['returnOnGrossCommitted'],exposure=s['peakExposure'],
                  turnover=s['grossCommitted']/capital,positive_months=s['positiveMonths']/len(s['monthlyPnl']),
+                 mean_trade=fsum(trade['pnl'] for trade in record['completedTrades'])/s['closedTrades'] if s['closedTrades'] else None,
                  median_trade=s['medianTradePnl'],compute_seconds=record.get('seconds'),
                  fees=s['fees'],trades=s['closedTrades'],pyramid_fills=s['pyramidFills'],count_exits=s['countExits'])
-    return dict(metrics=metrics,fills=fills,equity=record['dailyEquity'],months=s['monthlyPnl'],
+    event=dict(metrics=metrics,fills=fills,equity=record['dailyEquity'],months=s['monthlyPnl'],
                 orders=record['orders'],decisions=record['decisions'],training=record['thresholdTraining'],
-                clock=dict(start=start.isoformat(),end=end.isoformat(),principal='FIFO at recorded fill prices; elapsed seconds'),
-                realized=s['realizedPnl'],unrealized=s['openPnl'])
+                positions=record['completedTrades'],openPosition=record['openTrade'],turnoverUsd=s['grossCommitted'],
+                clock=dict(start=start.isoformat(),end=end.isoformat(),principal=(
+                    'FIFO within Count-added lots for reductions; otherwise FIFO at recorded fill prices; elapsed seconds'
+                    if reductions else 'FIFO at recorded fill prices; elapsed seconds')),
+                realized=s['realizedPnl'],unrealized=s['openPnl'],
+                pyramidProfit=s['pyramidRealized']+s['pyramidOpen'],
+                largestClosedTradeProfit=max((row['pnl'] for row in record['completedTrades']), default=None))
+    held=[row for row in event['decisions'] if row.get('exitCountResearch')]
+    if held:
+        index={}
+        for fill in fills:
+            index.setdefault(fill['orderId'],[]).append(fill)
+        for row in held:
+            audit=row['exitCountResearch']
+            actual=index.get(row.get('orderId'),[]) if row.get('exitReason')=='count_requested_early_exit' else []
+            audit.update(orderId=row.get('orderId'),fillIds=[item['id'] for item in actual],fills=actual)
+        observations=[row['exitCountResearch'] for row in held]
+        event['exitCountSummary']=dict(held=len(observations),
+            valid=sum(row['score'] is not None for row in observations),
+            evaluated=sum(row['evaluated'] for row in observations),
+            signals=sum(row['triggered'] and row['evaluated'] for row in observations),
+            fills=sum(bool(row['fillIds']) for row in observations))
+    return event
 
 
 def execute(study_id):
@@ -187,11 +301,22 @@ def execute(study_id):
         state=cur.fetchone()
         if state['status']!='running' or state['data_provenance'].get('control')=='paused': return
         plan=state['data_provenance']; definition=plan['definition']; ticker=definition['ticker']
+        def mark_clock(key):
+            cur.execute("""UPDATE ag_catalog.trading_lifecycle_runs
+                SET data_provenance=jsonb_set(data_provenance,'{timing}',
+                jsonb_build_object(%s::text,clock_timestamp()) || COALESCE(data_provenance->'timing','{}'::jsonb))
+                WHERE lifecycle_run_id=%s""",(key,study_id))
+        mark_clock('workerStartedAt')
         scope=(row['project_id'],row['deck_id'],row['card_id'])
         bot_only=definition.get('periodMode')=='bot_only'
         try:
-            if digest(evidence_version(ticker,bot_only=bot_only))!=plan['reference']:
+            evidence_ticker=plan.get('screenSource',ticker)
+            evidence=evidence_version(evidence_ticker,exit_count=True) if plan.get('exitCountStudy') else evidence_version(evidence_ticker,bot_only=bot_only)
+            version=digest([evidence,ticker,plan['screenBars']]) if 'screenBars' in plan else digest(evidence)
+            if version!=plan['reference']:
                 raise ValueError('Saved input or evaluator versions changed since submission.')
+            if plan.get('archiveHash') and archive_hash()!=plan['archiveHash']:
+                raise ValueError('The completed receipt archive changed since submission.')
             sys.path.insert(0,str(DATA))
             import optimization_runs as evaluator
             if plan.get('methodology')=='evolution':
@@ -202,7 +327,7 @@ def execute(study_id):
             with TemporaryDirectory(prefix='quant-count-') as directory:
                 evaluator.STORE=Path(directory)
                 initialized=False
-                resolved={event['id'] for event in state['lifecycle_events']}
+                resolved={event['id']:event for event in state['lifecycle_events']}
                 failures=sum(event['status']=='failed' for event in state['lifecycle_events'])
                 for c in plan['candidates']:
                     if c['id'] in resolved: continue
@@ -211,28 +336,62 @@ def execute(study_id):
                         cur.execute("UPDATE ag_catalog.trading_lifecycle_runs SET data_provenance=jsonb_set(data_provenance,'{control}','\"paused\"') WHERE lifecycle_run_id=%s",(study_id,))
                         return
                     with db.transaction():
+                        baseline_id=c.get('baselineId',plan.get('baselineId'))
+                        blocked=None
+                        blocked_review=None
+                        if plan.get('exitCountStudy') and not plan['nativeGate']['eligible']:
+                            blocked='The saved native Count-off baseline did not reconcile to positive profit.'
+                        elif baseline_id and c['id']!=baseline_id:
+                            baseline=compare_profit(resolved.get(baseline_id),None,
+                                capital=plan['strategy']['startingCapital'],limits={},baseline_only=True)
+                            if not baseline['baselineEligible'] and not (definition.get('evaluateLosingOriginals') and baseline['status']=='baseline_failed'):
+                                blocked=baseline['reason']
+                                blocked_review=baseline
+                        if blocked:
+                            event=dict(id=c['id'],status='excluded',reason=blocked,reused=False)
+                            event['eligibility']=blocked_review or study_comparisons(plan,[*resolved.values(),event])[c['id']]
+                            cur.execute("UPDATE ag_catalog.trading_lifecycle_runs SET lifecycle_events=lifecycle_events||%s WHERE lifecycle_run_id=%s",
+                                        (Jsonb([event]),study_id))
+                            resolved[c['id']]=event
+                            continue
                         cur.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',(str(scope)+c['id'],))
                         match=cached(cur,scope,c['id'])
                         if match:
                             event=match['event']|dict(reused=True,sourceStudy=str(match['lifecycle_run_id']))
+                        elif c.get('archiveReceipt'):
+                            saved=archive_receipt(c['archiveReceipt'])
+                            if not saved:
+                                raise ValueError('The pinned completed receipt is unavailable.')
+                            event=saved|dict(id=c['id'],reused=True,sourceReceipt=c['archiveReceipt'])
                         else:
                             try:
                                 if not initialized:
-                                    evaluator.engine.ticker_setup(ticker,write_cache=False,bot_only=bot_only)
+                                    if 'screenBars' in plan:
+                                        load_screen_inputs(evaluator,plan,ticker)
+                                    else:
+                                        evaluator.engine.ticker_setup(ticker,write_cache=False,bot_only=bot_only)
                                     initialized=True
+                                    mark_clock('firstReplayReadyAt')
                                 policy=evaluator.Policy(**c['policy'])
-                                cfg=evaluator.baseline_config(definition['bot'])
-                                if cfg['settings']!=plan['strategy']['settings'] or cfg['engine']!=plan['strategy']['engine']:
+                                execution=c.get('strategy',plan['strategy'])
+                                cfg=(dict(bot=execution['bot'],engine=execution['engine'],settings=execution['settings'],
+                                          allocation=execution.get('baseAllocationPercent')) if 'screenBars' in plan else
+                                     evaluator.baseline_config(execution['bot']))
+                                if cfg['settings']!=execution['settings'] or cfg['engine']!=execution['engine']:
                                     raise ValueError('Locked strategy changed.')
                                 record=evaluator.extended_result(cfg,policy,definition['first'],definition['last'],
                                             stage='quant-study',starting_capital=plan['strategy']['startingCapital'],
                                             publish=False,bot_only=bot_only)
                                 event=dict(id=c['id'],status='completed',reused=False,**receipt(record,evaluator.engine.BARS))
                             except Exception as error:
-                                failures+=1
-                                event=dict(id=c['id'],status='failed',reason=f'{type(error).__name__}: {error}'[:500])
+                                unavailable=str(error).startswith('saved_volatility_unavailable:')
+                                failures+=not unavailable
+                                event=dict(id=c['id'],status='unavailable' if unavailable else 'failed',
+                                           reason=f'{type(error).__name__}: {error}'[:500])
+                        event['eligibility']=study_comparisons(plan,[*resolved.values(),event])[c['id']]
                         cur.execute("""UPDATE ag_catalog.trading_lifecycle_runs SET lifecycle_events=lifecycle_events||%s
                             WHERE lifecycle_run_id=%s""",(Jsonb([event]),study_id))
+                        resolved[c['id']]=event
                 if failures: raise ValueError(f'{failures} candidate evaluation(s) failed.')
             cur.execute("""UPDATE ag_catalog.trading_lifecycle_runs SET status='completed',finished_at=now(),snapshot=%s,data_provenance=data_provenance-'control'
                 WHERE lifecycle_run_id=%s""",(Jsonb(dict(format=FORMAT)),study_id))

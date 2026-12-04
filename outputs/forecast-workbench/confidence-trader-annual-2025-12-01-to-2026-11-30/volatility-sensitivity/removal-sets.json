@@ -1,0 +1,40 @@
+[
+  {
+    "label": "Jev removed",
+    "models": [
+      "jev.direction_sequence"
+    ],
+    "why": "Explicitly requested provider comparison."
+  },
+  {
+    "label": "Luna removed",
+    "models": [
+      "llm.direction_sequence"
+    ],
+    "why": "Explicitly requested provider comparison."
+  },
+  {
+    "label": "Jev and Luna removed",
+    "models": [
+      "jev.direction_sequence",
+      "llm.direction_sequence"
+    ],
+    "why": "Explicitly requested combined provider comparison."
+  },
+  {
+    "label": "Lowest benchmark lift removed",
+    "models": [
+      "llm.direction_sequence",
+      "dlinear.return"
+    ],
+    "why": "Two lowest pooled lead-1 binary hit-rate lifts versus max(50%, matched always-up) among models with at least 100 comparable results."
+  },
+  {
+    "label": "Slow weak models removed",
+    "models": [
+      "llm.direction_sequence",
+      "patchtst.return"
+    ],
+    "why": "Two lowest lifts within the weak group with recorded median time at or above the eligible-model 75th percentile (10.246s)."
+  }
+]

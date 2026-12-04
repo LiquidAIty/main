@@ -49,14 +49,7 @@ def prepare_think_writes(store, project, workspace_id, texts, proposals, source_
     from .thinkgraph_completed_pair_preparation import source_pair
 
     origin = {}
-    if source_reference and source_reference.startswith("work:"):
-        from .agentgraph_records import read_think_review_work
-        work = read_think_review_work(project, source_reference)
-        origin = {"work_reference": source_reference, "work_id": work["record_id"],
-                  "producing_card_id": work["card_id"], "work_subject": work["details"]["subjectRef"]}
-        payload = {"eventType": "reviewed_subject_work", "projectId": project, "userMessage": "",
-                   "mainResponse": work["content"], "sourceReferences": work["source_references"]}
-    elif source_reference and source_reference.startswith("worker_"):
+    if source_reference and source_reference.startswith("worker_"):
         from .thinkgraph_automatic import _worker_source
 
         completion = _worker_source(store, workspace_id, source_reference)

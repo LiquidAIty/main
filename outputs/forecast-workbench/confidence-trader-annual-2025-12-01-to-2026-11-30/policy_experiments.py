@@ -4,6 +4,8 @@
 import hashlib
 import json
 import math
+import sqlite3
+from collections import defaultdict
 from dataclasses import asdict, replace
 from datetime import date, timedelta
 from statistics import median
@@ -13,6 +15,12 @@ from annual_ablation import ROOT, SCOPE, load, save
 from research_evidence import MarketEvidence, history_groups, iso, weighted_groups
 from app.python_models import workbench_bots
 from app.python_models.quant_study_policy import CountStudyPolicy
+
+
+DONCHIAN_EXIT_MODES = ('donchian_close', 'count_donchian_close', 'count_chronos_donchian')
+DONCHIAN_EXIT_LENGTH = 20
+KRONOS_EXIT_MODES = ('kronos_future_count', 'kronos_terminal_break', 'kronos_path_agreement')
+REVERSE_PYRAMID_MODES = ('two_negative', 'both_adverse')
 
 
 class Policy(CountStudyPolicy):
@@ -26,6 +34,114 @@ class Policy(CountStudyPolicy):
 
 def stable_id(value):
     return hashlib.sha256(json.dumps(value,sort_keys=True,separators=(',',':')).encode()).hexdigest()[:24]
+
+
+def donchian_exit_context(bars):
+    context={}
+    for i in range(DONCHIAN_EXIT_LENGTH,len(bars)):
+        bar=bars[i]
+        preceding=bars[i-DONCHIAN_EXIT_LENGTH:i]
+        context[iso(bar['availableAfter'])]=dict(close=bar['close'],
+            lower=min(b['low'] for b in preceding),upper=max(b['high'] for b in preceding),
+            referenceThrough=iso(preceding[-1]['availableAfter']))
+    return context
+
+
+def saved_chronos_medians(ticker, bars):
+    targets={iso(bar['availableAfter']):next_bar for bar,next_bar in zip(bars,bars[1:])}
+    medians={}
+    with (ROOT/'forecasts'/f'{ticker}-chronos2.sequence.jsonl').open(encoding='utf-8') as stream:
+        for row in map(json.loads,stream):
+            at=iso(row['cutoff'])
+            target=targets.get(at)
+            if not target or row['status']!='complete' or row.get('horizon')!=1:
+                continue
+            issued=iso(row['issuedAt'])
+            if (at in medians or issued!=at or iso(row['targets'][0])!=iso(target['timestamp'])
+                    or iso(row['targetAvailability'][0])!=iso(target['availableAfter'])
+                    or issued>=iso(target['timestamp'])):
+                raise ValueError(f'Incompatible saved Chronos-2 evidence at {ticker}/{at}')
+            native=row['native']['detail']['nativeOutput']
+            q10,q50,q90=(native['quantiles'][level][0] for level in ('0.1','0.5','0.9'))
+            if not all(math.isfinite(q) for q in (q10,q50,q90)) or not 0<q10<=q50<=q90:
+                raise ValueError(f'Invalid saved Chronos-2 quantiles at {ticker}/{at}')
+            medians[at]=dict(median=q50,issuedAt=issued,target=iso(target['timestamp']),
+                             resolvesAt=iso(target['availableAfter']),revision=row['modelRecipe']['modelRevision'])
+    return medians
+
+
+def donchian_exit_decision(rule, at, side, channel, directional, forecast):
+    immediate=side*directional if directional is not None else None
+    predicted=rule=='count_chronos_donchian'
+    price=forecast.get('median') if predicted else channel.get('close')
+    boundary=channel.get('lower' if side>0 else 'upper')
+    price_signal=side*(price-boundary)<0 if price is not None and boundary is not None else None
+    votes={'price':price_signal}
+    if rule!='donchian_close':
+        votes['count']=immediate<0 if immediate is not None and math.isfinite(immediate) else None
+    missing=[key for key,value in votes.items() if value is None]
+    return dict(rule=rule,phase='evaluation',cutoff=at,position='long' if side>0 else 'short',
+                immediateCount=immediate,lookback=DONCHIAN_EXIT_LENGTH,channel=channel,boundary=boundary,
+                forecast=forecast if predicted else None,votes=votes,missing=missing,
+                score=None if missing else sum(votes.values()),triggered=not missing and all(votes.values()))
+
+
+def saved_kronos_exits(ticker,bars):
+    from app.python_models.frogtrader_agreement import kronos_count_path, kronos_future_directions
+
+    target_by_cutoff={iso(a['availableAfter']):b for a,b in zip(bars,bars[1:])}
+    component='kronos-mini.ohlc'
+    criterion=SCOPE['fitSettings'][component]
+    horizon=criterion['countPathHorizon']
+    decay=criterion['countPathDecay']
+    contributions=defaultdict(dict)
+    database=ROOT/'annual-research.sqlite'
+    with sqlite3.connect(database.as_uri()+'?mode=ro',uri=True) as source:
+        source.row_factory=sqlite3.Row
+        for row in source.execute('SELECT cutoff,lead,vote,fit,value FROM contribution '
+                                  'WHERE ticker=? AND model=? AND lead BETWEEN 2 AND ?',(ticker,component,horizon)):
+            contributions[iso(row['cutoff'])][row['lead']]=dict(row)
+    forecasts={}
+    with (ROOT/'forecasts'/f'{ticker}-{component}.jsonl').open(encoding='utf-8') as stream:
+        for row in map(json.loads,stream):
+            at=iso(row['cutoff'])
+            target=target_by_cutoff.get(at)
+            if not target or row['status']!='complete':
+                continue
+            path=kronos_count_path(row,horizon)
+            if not path:
+                continue
+            issued=iso(row['issuedAt'])
+            if at in forecasts or issued!=at or iso(path[0]['target'])!=iso(target['timestamp']):
+                raise ValueError(f'Incompatible saved Kronos path at {ticker}/{at}')
+            terms=[]
+            for lead,_,step,vote in kronos_future_directions(path):
+                term=contributions[at].get(lead)
+                if term and term['fit'] is not None:
+                    weight=decay**(lead-1)
+                    assert term['vote']==vote and math.isclose(term['value'],weight*vote*term['fit'],abs_tol=1e-9)
+                    terms.append(dict(lead=lead,vote=vote,fitness=term['fit'],distanceWeight=weight,
+                                      contribution=term['value'],target=step['target']))
+            forecasts[at]=dict(issuedAt=issued,terminal=path[-1]['close'],terminalTarget=path[-1]['target'],
+                               futureTerms=terms,futureCount=math.fsum(x['contribution'] for x in terms) if terms else None)
+    return forecasts
+
+
+def kronos_exit_decision(rule,at,side,channel,forecast):
+    future=forecast.get('futureCount')
+    terminal=forecast.get('terminal')
+    boundary=channel.get('lower' if side>0 else 'upper')
+    relative=side*future if future is not None else None
+    votes={}
+    if rule!='kronos_terminal_break':
+        votes['futureCount']=relative<0 if relative is not None else None
+    if rule!='kronos_future_count':
+        votes['terminal']=side*(terminal-boundary)<0 if terminal is not None and boundary is not None else None
+    missing=[key for key,value in votes.items() if value is None]
+    return dict(rule=rule,phase='evaluation',cutoff=at,position='long' if side>0 else 'short',
+                relativeFutureCount=relative,channel=channel,boundary=boundary,forecast=forecast,
+                votes=votes,missing=missing,score=None if missing else sum(votes.values()),
+                triggered=not missing and all(votes.values()))
 
 
 def economic_threshold(rows, action, history, weighting, ranking, target, cutoff, frozen, coverage=None,
@@ -91,12 +207,13 @@ def compact_readings(ticker, *, write_cache=True):
 
 
 def ticker_setup(ticker, *, write_cache=True, bot_only=False):
-    global TICKER, BARS, BASES, VALUES, RAW, CAL, ECOVER, ARCHIVED
+    global TICKER, BARS, BASES, VALUES, RAW, CAL, ECOVER, ARCHIVED, CANDLE_VOLATILITY
     TICKER=ticker
     BARS=annual.replay.data[ticker]['rows']
     BASES=annual.baseline.read(f'{ticker}-baseline.json')['bots']
     RAW={} if bot_only else compact_readings(ticker, write_cache=write_cache)
     VALUES={}; CAL=None; ARCHIVED=None
+    CANDLE_VOLATILITY=None
     ECOVER=set(SCOPE['scoredSessions'])
     annual.baseline.enable_study_signals(BARS)
 
@@ -111,7 +228,8 @@ def compatible_prior(config, policy, training):
     global ARCHIVED
     if (config['bot'] not in SCOPE['originalBotRoster'] or policy.entry!='original' or policy.omit
             or policy.kronos!='K2' or policy.directional_fit!='R30' or policy.directional_weight!='decay'
-            or policy.fit_window!=30 or policy.half_life!=15):
+            or policy.fit_window!=30 or policy.half_life!=15
+            or policy.fitness_decay_unit!='observations' or policy.fitness_latest_share!='normalized'):
         return training
     source=ROOT.parent/'anniversary-count-study'/f'{TICKER}-61-session-results.json'
     if ARCHIVED is None:
@@ -149,15 +267,18 @@ def compatible_prior(config, policy, training):
 def scores(policy, freeze=None):
     global CAL
     key=(policy.kronos,policy.directional_fit,policy.volatility_fit,policy.directional_weight,policy.volatility_weight,
-         policy.signal,tuple(sorted(policy.omit)),freeze,policy.fit_window,policy.half_life)
+         policy.signal,tuple(sorted(policy.omit)),freeze,policy.fit_window,policy.half_life,
+         policy.fitness_decay_unit,policy.fitness_latest_share)
     if key in VALUES: return VALUES[key]
-    variation=policy.fit_window!=30 or policy.half_life!=15
+    variation=(policy.fit_window!=30 or policy.half_life!=15 or policy.fitness_decay_unit!='observations'
+               or policy.fitness_latest_share!='normalized')
     vary_d=variation or freeze is not None or policy.directional_fit!='R30' or policy.directional_weight!='decay'
     vary_v=variation or freeze is not None or policy.volatility_fit!='R30' or policy.volatility_weight!='decay' or policy.signal!='change'
     if vary_d or vary_v:
         if CAL is None: CAL=MarketEvidence(TICKER)
         other=CAL.scores(policy.directional_fit,policy.volatility_fit,policy.directional_weight,policy.volatility_weight,
-                         policy.signal,policy.omit,policy.kronos,freeze,policy.fit_window,policy.half_life)
+                         policy.signal,policy.omit,policy.kronos,freeze,policy.fit_window,policy.half_life,
+                         unit=policy.fitness_decay_unit,latest_share=1/3 if policy.fitness_latest_share=='one_third' else None)
     else: other={}
     result={}
     for at,row in other.items():
@@ -191,23 +312,183 @@ def end_after(day):
     return (date.fromisoformat(day)+timedelta(days=1)).isoformat()
 
 
+def candle_volatility(bars):
+    """Log-ratio of a trailing median to the current completed-candle ATR fraction."""
+    ranges=[max(b['high']-b['low'],abs(b['high']-a['close']),abs(b['low']-a['close']))
+            for a,b in zip(bars,bars[1:])]
+    fractions=[math.fsum(ranges[i-19:i+1])/20/bars[i+1]['close'] for i in range(19,len(ranges))]
+    result={}
+    for i in range(20,len(fractions)):
+        reference=median(fractions[i-20:i])
+        current=fractions[i]
+        if min(reference,current)>0:
+            result[iso(bars[i+20]['availableAfter'])]=max(-1.,min(1.,math.log2(reference/current)))
+    return result
+
+
+def portfolio_inputs(ticker,config,policy,weight,*,freeze=None):
+    """Bind saved, symbol-local raw Count evidence before the shared account starts."""
+    from candidates import signals
+    from app.python_models.quant_study_policy import EXECUTED_OPENING, volatility_agreement
+    from app.python_models.trade_count import COUNT_PROJECTION
+    if (policy.entry!='original' or policy.exit!='original' or policy.authorization!='raw'
+            or policy.target not in ('direction','agreement_double') or policy.volatility_opening
+            or policy.volatility_exit_mode!='original' or policy.disable_native_additions):
+        raise ValueError('Shared replay currently supports raw Count adds with original entries and exits.')
+    ticker_setup(ticker,write_cache=False)
+    bars=BARS
+    directions=scores(policy,freeze)
+    volatility={cutoff:row.get('vol',{}) for cutoff,row in RAW.items()} if policy.target=='agreement_double' else {}
+    original_indicator=annual.baseline.original_indicator
+    readings=signals(bars)
+
+    def read_indicator(frame,rule,catalog):
+        line=readings.get(rule.indicator)
+        if line is None:
+            return original_indicator(frame,rule,catalog)
+        aligned=line.reindex(frame.index)
+        return aligned,rule.level,aligned,rule.indicator,False
+
+    def read_count(cutoff,action):
+        row=directions.get(iso(cutoff),{})
+        return dict(directionalCount=row.get('d'),investmentCount=row.get('s'),participating=row.get('n',0),
+                    countProjection=COUNT_PROJECTION,decisionScope='add' if action.startswith('ADD') else 'position',
+                    volatilityRaw=row.get('raw'),volatilityNormalized=row.get('norm'))
+
+    def read_agreement(cutoff):
+        return policy.agreement_multiplier-1 if volatility_agreement(volatility.get(iso(cutoff),{}),1) else 0.
+
+    allocation=config.get('allocation')
+    if allocation is None and config['bot'] in SCOPE['cashSizingStudyBots']:
+        allocation=SCOPE['cashSizingStudyAllocation']*100
+    opts=dict(count_at=read_count,count_entries=False,count_exits=False,count_adds=True,
+              count_thresholds={**SCOPE['thresholds'],'pyramid':{**SCOPE['thresholds']['pyramid'],'mode':'raw'}},
+              base_allocation_percent=allocation,
+              volatility_research=dict(executed_opening=policy.opening_basis==EXECUTED_OPENING,
+                                       opening_allocation=policy.opening_allocation,
+                                       pyramid_strength=policy.pyramid_strength),
+              indicator_reader=read_indicator)
+    if policy.target=='agreement_double':
+        opts['volatility_pyramid_at']=read_agreement
+    return dict(bot=config['engine'],settings=config['settings'],weight=weight,options=opts),bars
+
+
 def run_account(bot, engine, settings, policy, first, last, training=None, allocation=None, freeze=None,
                 starting_capital=None, *, bot_only=False):
+    global CANDLE_VOLATILITY
     from app.python_models import trade_count
+    from app.python_models.quant_study_policy import (
+        EXECUTED_OPENING, EXIT_COUNT_RULES, EXIT_QUANTILE_MODELS, adverse_closing_quantile,
+        exit_count_decision, position_reversal, volatility_agreement,
+    )
     eligible_dates=(bar['session'] for bar in BARS) if bot_only else SCOPE['scoredSessions']
     dates=[day for day in eligible_dates if first<=day<=last]
     if not dates: raise ValueError('No scored sessions in the requested interval.')
     bars=[bar for bar in BARS if bar['session']<=dates[-1]]
     series={} if bot_only else scores(policy,freeze)
     target_by_cutoff={iso(a['availableAfter']):b['session'] for a,b in zip(bars,bars[1:])}
+    config=annual.replay.BotSettings.model_validate(settings)
     ctx={}
     training=training or {'exit':[],'pyramid':[],'entry':[]}
+    lean_exit=policy.exit=='quantile_expansion'
+    donchian_exit=policy.exit in DONCHIAN_EXIT_MODES
+    kronos_exit=policy.exit in KRONOS_EXIT_MODES
+    exit_count=policy.exit in EXIT_COUNT_RULES or lean_exit or donchian_exit or kronos_exit
+    atr_trail=policy.exit in workbench_bots.ATR_TRAIL_EXITS
+    immediate_exit=policy.exit=='negative_count'
+    agreement_entry=policy.entry=='agreement_double'
+    reverse_pyramid=policy.exit in REVERSE_PYRAMID_MODES
+    if kronos_exit:
+        channels=donchian_exit_context(bars)
+        future=saved_kronos_exits(TICKER,bars)
+
+        def exit_audit(at, side):
+            return kronos_exit_decision(policy.exit,at,side,channels.get(at,{}),future.get(at,{}))
+    elif donchian_exit:
+        channels=donchian_exit_context(bars)
+        medians=saved_chronos_medians(TICKER,bars) if policy.exit=='count_chronos_donchian' else {}
+
+        def exit_audit(at, side):
+            return donchian_exit_decision(policy.exit,at,side,channels.get(at,{}),
+                                          series.get(at,{}).get('d'),medians.get(at,{}))
+    elif lean_exit:
+        path=ROOT/'volatility-sensitivity'/'raw-pyramid-followup'/'bot-relative-exits'/'evidence.json.gz'
+        decisions=load(path)['markets'][TICKER]
+        price_bands={iso(row['availableAfter']):(row['close'],config.stopN*workbench_bots.true_range_average(bars[:i+1],config.atrLength))
+                     for i,row in enumerate(bars) if iso(row['availableAfter']) in decisions and i>=config.atrLength}
+
+        def exit_audit(at, side):
+            close,distance=price_bands.get(at,(None,None))
+            tails=decisions.get(at,{}).get('quantiles',{})
+            q=[adverse_closing_quantile(side,close,*tails.get(model,(None,None)),distance)
+               for model in EXIT_QUANTILE_MODELS]
+            expansion=volatility_agreement(RAW.get(at,{}).get('vol',{}),-1)
+            votes=dict(Q=all(q) if None not in q else None,V=expansion)
+            missing=[key for key,value in votes.items() if value is None]
+            score=None if missing else sum(votes.values())
+            return dict(rule=policy.exit,phase='evaluation',cutoff=at,position='long' if side>0 else 'short',
+                        score=score,missing=missing,votes=votes,triggered=score==2,
+                        quantiles=tails,close=close,riskDistance=distance)
+    elif exit_count:
+        from app.python_models.quant_count_studies import EXIT_COUNT_EVIDENCE
+        frozen=load(EXIT_COUNT_EVIDENCE)
+        decisions=frozen['markets'][TICKER]
+        ready_at=iso(frozen['calibration']['knownAt'])
+        reversal_cutoff=frozen['calibration']['probabilityCutoff']
+        price_bands={iso(row['availableAfter']):(row['close'],config.stopN*workbench_bots.true_range_average(bars[:i+1],config.atrLength))
+                     for i,row in enumerate(bars) if iso(row['availableAfter']) in decisions and i>=config.atrLength}
+
+        def exit_audit(at, side):
+            source=decisions.get(at,{}) if at>=ready_at else {}
+            r=source.get('reversal',{})
+            q=source.get('quantile',{})
+            vol=source.get('volatility',[])
+            risk_votes=[item['vote'] for item in vol]
+            close,distance=price_bands.get(at,(None,None))
+            values=dict(R=position_reversal(side,r.get('trend'),r.get('probability'),reversal_cutoff),
+                       Q=adverse_closing_quantile(side,close,q.get('lower'),q.get('upper'),distance),
+                       V=risk_votes==[-1,-1] if len(risk_votes)==2 and all(v in (-1,0,1) for v in risk_votes) else None)
+            return dict(exit_count_decision(policy.exit,values),cutoff=at,position='long' if side>0 else 'short',
+                        phase='evaluation' if at>=ready_at else 'calibration_prefix',
+                        reversal=r,reversalCutoff=reversal_cutoff,quantile=q,volatility=vol,
+                        close=close,riskDistance=distance)
+    research=None
+    if policy.volatility_opening or policy.volatility_exit_mode!='original' or policy.disable_native_additions:
+        if CANDLE_VOLATILITY is None:
+            CANDLE_VOLATILITY=candle_volatility(BARS)
+        def read_volatility(cutoff,source):
+            at=iso(cutoff)
+            return CANDLE_VOLATILITY.get(at) if source=='candles' else RAW.get(at,{}).get('norm')
+        research=policy.volatility_management()|{'read':read_volatility}
+    if policy.opening_basis==EXECUTED_OPENING:
+        research={**(research or {}),'executed_opening':True}
+    if policy.opening_allocation!=1.:
+        research={**(research or {}),'opening_allocation':policy.opening_allocation}
+    if policy.authorization=='raw' and policy.pyramid_strength!=1.:
+        research={**(research or {}),'pyramid_strength':policy.pyramid_strength}
+    if atr_trail:
+        research={**(research or {}),'exit':policy.exit}
+    if agreement_entry:
+        research={**(research or {}),'opening_agreement':lambda cutoff:volatility_agreement(
+            RAW.get(iso(cutoff),{}).get('vol',{}),1)}
+    if reverse_pyramid:
+        def reversal_counts(cutoff):
+            at=iso(cutoff)
+            return series.get(at,{}).get('d'),RAW.get(at,{}).get('later')
+        research={**(research or {}),'reverse_pyramid':dict(mode=policy.exit,read=reversal_counts)}
     def reading(cutoff,action):
         at=iso(cutoff); r=series.get(at,{})
         ctx.update(at=at,action=action,reading=r)
-        return dict(directionalCount=r.get('d'),investmentCount=r.get('s'),participating=r.get('n',0),
+        result=dict(directionalCount=r.get('d'),investmentCount=r.get('s'),participating=r.get('n',0),
                     countProjection=trade_count.COUNT_PROJECTION,decisionScope='add' if action.startswith('ADD') else 'position',
                     volatilityRaw=r.get('raw'),volatilityNormalized=r.get('norm'))
+        if (atr_trail or immediate_exit) and action=='COVER' and result['directionalCount'] is not None:
+            result['directionalCount']=-result['directionalCount']
+        if exit_count and action in ('EXIT','COVER'):
+            audit=exit_audit(at,1 if action=='EXIT' else -1)
+            # The simulator's existing manual exit path receives the Boolean decision as a sentinel.
+            result.update(directionalCount=-1. if audit['triggered'] else None,exitCountResearch=audit)
+        return result
 
     def threshold(rows, action, evidence, target, at, history, weight, rank='reference', *, window=30, half_life=15):
         converted=[]
@@ -233,9 +514,9 @@ def run_account(bot, engine, settings, policy, first, last, training=None, alloc
         erows=training['exit']; prows=training['pyramid']
         if policy.exit=='conditional': erows=[row for row in erows if in_regime(row,policy.exit_vol)]
         if policy.authorization=='conditional': prows=[row for row in prows if in_regime(row,policy.add_vol)]
-        if policy.exit in ('original','protect'):
+        if policy.exit in ('original','protect') or atr_trail or immediate_exit or reverse_pyramid:
             exit_rule=dict(value=None,status='off',eligible=0,decisionSteps=0)
-        elif policy.exit=='fixed':
+        elif policy.exit=='fixed' or exit_count:
             exit_rule=dict(value=-1.,status='manual',eligible=0,decisionSteps=0)
         else:
             exit_rule=threshold(erows,'exit',exit_evidence if policy.exit=='add' else lambda x:x['count'],target,at,
@@ -272,7 +553,7 @@ def run_account(bot, engine, settings, policy, first, last, training=None, alloc
 
     def investment(base,invested,pending,directional,sizing):
         r=ctx.get('reading',{}); v=r.get(policy.add_vol)
-        if policy.target=='direction': adjusted=sizing
+        if policy.target in ('direction','agreement_double'): adjusted=sizing
         elif policy.target in ('inverse_vol','inverse_var'):
             ratio=r.get('varRatio')
             adjusted=(sizing * ratio**((.5 if policy.target=='inverse_vol' else 1.)*policy.add_sign)
@@ -300,6 +581,8 @@ def run_account(bot, engine, settings, policy, first, last, training=None, alloc
         return result
 
     def management(d,**conditions):
+        if immediate_exit and conditions.get('held') and conditions.get('can_manage'):
+            return 'EXIT' if d is not None and math.isfinite(d) and d<0 else 'HOLD'
         if policy.exit=='add':
             d=(conditions.get('thresholds') or {}).get('exitEvidence') if d is not None and d<0 else None
         if policy.exit=='protect' and ctx.get('priceProtection') and conditions.get('held') and conditions.get('can_manage'):
@@ -328,7 +611,6 @@ def run_account(bot, engine, settings, policy, first, last, training=None, alloc
         cls.observe_count_step=observe_price
         return cls
 
-    config=annual.replay.BotSettings.model_validate(settings)
     policy_settings={**SCOPE['thresholds'],'pyramid':{**SCOPE['thresholds']['pyramid'],
                      'mode':'raw' if policy.authorization in ('original','raw','raw_gate') else 'adaptive'}}
     measure_start=annual.replay.manifest['scoredSessions']
@@ -344,16 +626,31 @@ def run_account(bot, engine, settings, policy, first, last, training=None, alloc
         trade_count.action_thresholds=economic_settings
         if policy.exit=='protect': workbench_bots.strategy_for=protected_strategy
         options=dict(settings=config)
+        if policy.target=='agreement_double':
+            options['volatility_pyramid_at']=lambda cutoff: (
+                policy.agreement_multiplier-1 if volatility_agreement(RAW.get(iso(cutoff),{}).get('vol',{}),1) else 0.)
         if allocation is not None: options['base_allocation_percent']=allocation
         elif bot in SCOPE['cashSizingStudyBots']: options['base_allocation_percent']=SCOPE['cashSizingStudyAllocation']*100
         result=annual.replay.simulate(engine,TICKER,dates[0],end_after(dates[-1]),count_at=None if bot_only else reading,
-                count_thresholds=policy_settings,action_opportunities=training,count_entries=policy.entry!='original',
-                count_adds=policy.authorization!='original',count_exits=policy.exit!='original',
-                continuous_bot_history=bot_only,**options)
+                count_thresholds=policy_settings,action_opportunities=training,
+                count_entries=policy.entry!='original' and not agreement_entry,
+                count_adds=policy.authorization!='original',
+                count_exits=policy.exit!='original' and not (atr_trail or reverse_pyramid),
+                continuous_bot_history=bot_only,volatility_research=research,**options)
         if result['brokerOrdersSubmitted'] or [r['session'] for r in result['decisions']]!=dates:
             raise ValueError('Simulation scope or order boundary mismatch')
+        if exit_count:
+            for row in result['decisions']:
+                if row.get('positionDirection') not in ('long','short'):
+                    continue
+                observed=row.get('countExit',{}).get('exitCountResearch')
+                audit=observed if observed is not None else exit_audit(iso(row['cutoff']),1 if row['positionDirection']=='long' else -1)
+                native=bool(row.get('signal',{}).get('exit') or
+                            row.get('action') in ('EXIT','COVER') and row.get('exitReason')!='count_requested_early_exit')
+                row['exitCountResearch']=dict(audit,evaluated=observed is not None,
+                    nativeExit=native,protectiveStop=row.get('stop'))
         arm=annual.replay.stats(result,bars,result['decisions'])
-        if bot_only: return arm,training
+        if bot_only or exit_count: return arm,training
         ops=annual.native_action_opportunities(result,bars)
         by_order={row.get('orderId'):row for row in result['decisions'] if row.get('orderId')}
         by_day={row['session']:row for row in bars}

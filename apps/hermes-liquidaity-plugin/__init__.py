@@ -5,7 +5,7 @@
 # Entity: ThinkGraph
 # Relationship: Sends the exact completed User/Main exchange to authenticated ThinkGraph intake.
 # Entity: AgentGraph
-# Relationship: Sends native worker turn boundaries and confirmed delivery and task completions to AgentGraph.
+# Relationship: Sends confirmed Hermes delivery and task completions to AgentGraph outside agent execution.
 # Entity: Project Knowledge Graph
 # Relationship: Registers request-only selection of the displayed graph without altering prompt submission or conversation history.
 """Official Hermes binding for Card Python, taskgraphs, and ThinkGraph."""
@@ -212,36 +212,29 @@ def _register_agentgraph(ctx: Any) -> None:
                 **({"workerSessionId": worker_session} if isinstance(worker_session, str) and worker_session else {})}
 
     def publish(payload: dict[str, Any]) -> None:
-        identity = payload.get("deliveryId") or payload.get("taskId") or payload.get("turnId")
+        identity = payload.get("deliveryId") or payload.get("taskId")
         try:
             origin = _loopback_origin(ctx.get_config("python_rails_url", _DEFAULT_PYTHON_RAILS_URL))
             headers = _observer_headers()
-            if payload.get("kind") == "worker_turn":
-                observation = payload
-            elif payload.get("kind") == "kanban":
+            if payload.get("kind") == "kanban":
                 observation = task_lineage(payload["taskId"], payload.get("board"), payload["runId"])
                 if observation is None:
                     return
             else:
                 observation = dict(payload)
-                if taskgraph_available(ctx):
+                if payload.get("kind") not in {"turn", "files", "knowledge"} and taskgraph_available(ctx):
                     from hermes_constants import get_hermes_home
 
                     if task_id := admitted_root(get_hermes_home(), payload["admissionId"]):
                         observation["rootTaskId"] = task_id
             result = _post_json(origin, "/agentgraph/hermes-observation", observation, timeout=3, headers=headers)
-            _LOGGER.info("AgentGraph observed Hermes execution %s as %s", identity, result.get("runId") or result.get("turnId"))
+            _LOGGER.info("AgentGraph observed Hermes execution %s", result.get("runId") or result.get("turnId"))
         except Exception:
             _LOGGER.exception("AgentGraph could not observe Hermes execution %s", identity)
 
-    turn_observations = asyncio.Lock()
-
     def schedule(payload: dict[str, Any]) -> None:
-        identity = payload.get("deliveryId") or payload.get("taskId") or payload.get("turnId")
-        async def publish_turn():
-            async with turn_observations:
-                await asyncio.to_thread(publish, payload)
-        work = publish_turn() if payload.get("kind") == "worker_turn" else asyncio.to_thread(publish, payload)
+        identity = payload.get("deliveryId") or payload.get("taskId")
+        work = asyncio.to_thread(publish, payload)
         try:
             ctx.spawn_task(work, name=f"agentgraph:{identity}")
         except RuntimeError:
@@ -257,22 +250,55 @@ def _register_agentgraph(ctx: Any) -> None:
             schedule({**payload, "kind": "kanban"})
 
     ctx.register_hook("gateway_platform_event", settled)
-    if ctx.profile_name not in {"main", "builder", "thinkgraph", "knowgraph", "card_magentic"}:
-        started = set()
-        def observe_turn(session_id, turn_id, outcome):
-            schedule({"kind": "worker_turn", "projectId": _project_id(ctx), "profile": ctx.profile_name,
-                      "sessionId": session_id, "turnId": turn_id, "outcome": outcome,
-                      "observedAt": datetime.now(timezone.utc).isoformat(timespec="microseconds")})
-        def start_turn(*, session_id="", turn_id="", **_):
-            if session_id and turn_id and (session_id, turn_id) not in started:
-                started.add((session_id, turn_id))
-                observe_turn(session_id, turn_id, "running")
-        def finished_turn(*, session_id="", turn_id="", completed=False, failed=False, interrupted=False, **_):
-            if session_id and turn_id and (completed or failed or interrupted):
-                started.discard((session_id, turn_id))
-                observe_turn(session_id, turn_id, "interrupted" if interrupted else "failed" if failed else "completed")
-        ctx.register_hook("pre_llm_call", start_turn)
-        ctx.register_hook("on_session_end", finished_turn)
+
+    inflight: set[tuple[str, str]] = set()
+
+    def execution_start(*, session_id="", turn_id="", **_):
+        key = (session_id, turn_id)
+        if session_id and turn_id and key not in inflight:
+            inflight.add(key)
+            turn_observation(session_id, turn_id, "started")
+
+    def execution_end(*, session_id="", turn_id="", completed=False, failed=False, interrupted=False, **_):
+        if session_id and turn_id:
+            inflight.discard((session_id, turn_id))
+            turn_observation(session_id, turn_id, "completed" if completed and not failed and not interrupted else "stopped")
+
+    def turn_observation(session_id, turn_id, phase):
+        schedule({"kind": "turn", "profile": ctx.profile_name, "sessionId": session_id, "turnId": turn_id,
+                  "phase": phase, "at": datetime.now(timezone.utc).isoformat(timespec="microseconds")})
+
+    if ctx.profile_name != "main":
+        def original_written(*, tool_name="", result=None, status="", session_id="", turn_id="", tool_call_id="", **_):
+            if tool_name not in {"write_file", "patch", "mcp__liquidaity__engraphis_add_thinks", "mcp__liquidaity__graphiti_add_know"} or status != "ok" or not all((session_id, turn_id, tool_call_id)):
+                return
+            try:
+                receipt = json.loads(result) if isinstance(result, str) else result
+            except ValueError:
+                return
+            if not isinstance(receipt, dict) or receipt.get("error"):
+                return
+            base = {"profile":ctx.profile_name, "sessionId":session_id, "turnId":turn_id,
+                    "callId":tool_call_id, "at":datetime.now(timezone.utc).isoformat()}
+            if tool_name in {"write_file","patch"}:
+                paths = receipt.get("files_modified")
+                if isinstance(paths, list) and paths:
+                    schedule({**base,"kind":"files","paths":paths})
+                return
+            data = receipt.get("result", receipt)
+            if not isinstance(data, dict):
+                return
+            if tool_name.endswith("graphiti_add_know") and ctx.profile_name == "knowgraph" and data.get("created") is True and data.get("know_uuid"):
+                schedule({**base, "kind":"knowledge","ids":[data["know_uuid"]],
+                          "role":"validated" if data.get("contributorReceiptId") else "researched"})
+            if tool_name.endswith("engraphis_add_thinks") and ctx.profile_name == "thinkgraph" and data.get("stored") is True and not data.get("duplicate"):
+                ids = [row["id"] for row in data.get("thinks", []) if isinstance(row, dict) and row.get("id")]
+                if ids:
+                    schedule({**base, "kind":"knowledge","ids":ids,"role":"curated"})
+
+        ctx.register_hook("pre_llm_call", execution_start)
+        ctx.register_hook("on_session_end", execution_end)
+        ctx.register_hook("post_tool_call", original_written)
 
 
 def register(ctx: Any) -> None:

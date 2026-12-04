@@ -35,33 +35,7 @@ def test_only_main_can_review_open_research():
         asyncio.run(context.retrieve_project_context(research=True, projectId="project"))
     definition, = context.project_context_operation_definitions()
     assert definition.annotations["readOnlyHint"]
-    assert definition.grant_eligible
     assert "card_magentic" not in definition.grant_profiles
-
-
-def test_ordinary_card_can_reopen_named_subject_but_cannot_read_raw_graphs(monkeypatch):
-    from . import project_subjects
-    monkeypatch.setattr(context.mcp_auth, "internal_mcp_principal", lambda: {"kind": "card-runtime", "profile": "researcher"})
-    monkeypatch.setattr(context.mcp_auth, "authenticated_project_context",
-                        lambda: {"projectId": "p", "deckId": "deck_builder", "callerCardId": "worker"})
-    subject = {"id": "e", "type": "SUBJECT", "authority": "thinkgraph", "relationships": [{"id": "edge"}]}
-    reopen = Mock(return_value=subject)
-    monkeypatch.setattr(project_subjects, "read_project_subject", reopen)
-    result = asyncio.run(context.retrieve_project_context(reference={"type": "SUBJECT", "authority": "thinkgraph", "id": "e"}, projectId="p"))
-    assert result["results"] == [subject]
-    reopen.assert_called_once_with("p", {"authority": "thinkgraph", "entityId": "e"})
-    for kind in ("THINK", "KNOW"):
-        with pytest.raises(PermissionError, match="Direct Think and Know"):
-            asyncio.run(context.retrieve_project_context(reference={"type": kind, "id": "x"}, projectId="p"))
-    with pytest.raises(PermissionError, match="authenticated Project"):
-        asyncio.run(context.retrieve_project_context(reference={"type": "SUBJECT", "authority": "thinkgraph", "id": "e"}, projectId="other"))
-    raw_thinks, raw_knows = Mock(), AsyncMock()
-    monkeypatch.setattr(context, "_find_thinks", raw_thinks)
-    monkeypatch.setattr(context, "_know_payload", raw_knows)
-    monkeypatch.setattr(context, "search_documents", AsyncMock(return_value={"matches": []}))
-    asyncio.run(context.retrieve_project_context(query="wind", projectId="p"))
-    raw_thinks.assert_not_called()
-    raw_knows.assert_not_awaited()
 
 
 @pytest.mark.parametrize("winner, distribution, expected", [
@@ -97,19 +71,16 @@ def test_owned_work_retrieval_preserves_text_and_binds_saved_card_scope(monkeypa
     from . import agentgraph_records
 
     body = "First line.\n\n" + "Evidence " * 60
-    read = Mock(return_value={"content": body, "resultKind": "report", "title": "Evidence",
-        "subjectRef":{"authority":"knowgraph","entityId":"entity"}, "acceptedKnows":["accepted"], "sourceReferences":["source"]})
+    read = Mock(return_value={"content": body, "resultKind": "report", "title": "Evidence"})
     monkeypatch.setattr(agentgraph_records, "read_owned_work", read)
     monkeypatch.setattr(context.mcp_auth, "internal_mcp_principal", lambda: {"kind": "card-runtime"})
     monkeypatch.setattr(context.mcp_auth, "authenticated_project_context",
                         lambda: {"projectId": "p", "deckId": "d", "callerCardId": "worker"})
-    reference = {"type": "WORK", "id": "work:retained", "offset": 2}
+    reference = {"type": "WORK", "id": "retained", "offset": 2}
     result = asyncio.run(context.retrieve_project_context(reference=reference, projectId="p"))
     read.assert_called_once_with("p", "d", "worker", "retained")
     assert result["results"][0]["content"] == body[2:258]
     assert result["results"][0]["nextOffset"] == 258
-    assert result["results"][0]["acceptedKnows"] == ["accepted"]
-    assert result["results"][0]["sourceReferenceCount"] == 1
     with pytest.raises(PermissionError):
         asyncio.run(context.retrieve_project_context(reference=reference, projectId="other"))
     read.assert_called_once()
@@ -140,6 +111,23 @@ def test_published_work_uses_receivers_grant_and_retains_producer(monkeypatch):
     lookup.side_effect = context.ApplicationToolError("agentgraph_saved_card_grant_required")
     with pytest.raises(context.ApplicationToolError, match="grant_required"):
         asyncio.run(context.retrieve_project_context(reference=reference, projectId="p"))
+
+
+def test_subject_reader_preserves_pinned_original_and_authorized_cursor(monkeypatch):
+    from app.python_models import worker_records
+    monkeypatch.setattr(context.mcp_auth, "internal_mcp_principal", lambda: {"kind":"card-runtime"})
+    monkeypatch.setattr(context.mcp_auth, "authenticated_project_context",
+                        lambda: {"projectId":"p","deckId":"deck","callerCardId":"consumer"})
+    entry = {"recordId":"record","ownerCardId":"author","version":2,"title":"Balance study","recordedAt":"2025-01-01"}
+    lookup = Mock(return_value={"records":[entry],"nextOffset":3})
+    monkeypatch.setattr(worker_records, "worker_work_page", lookup)
+    reference = {"type":"ENTITY_WORKS","id":"entity","authority":"knowgraph","offset":2}
+    result = asyncio.run(context.retrieve_project_context(reference=reference, limit=1, projectId="p"))
+    lookup.assert_called_once_with("p","deck",subject={"id":"entity","authority":"knowgraph"},reader="consumer",offset=2,limit=1)
+    assert result["results"][0]["records"] == [entry]
+    assert result["results"][0]["nextReference"] == {**reference,"offset":3}
+    with pytest.raises(PermissionError):
+        asyncio.run(context.retrieve_project_context(reference=reference,projectId="another"))
 
 
 def test_exact_know_can_include_existing_directed_neighborhood(monkeypatch):

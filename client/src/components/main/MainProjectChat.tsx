@@ -400,10 +400,26 @@ function inlineChatMarkdown(
       const labelEnd = text.indexOf('](', cursor + 1);
       const urlEnd = labelEnd >= 0 ? text.indexOf(')', labelEnd + 2) : -1;
       if (labelEnd > cursor + 1 && urlEnd > labelEnd + 2) {
-        const url = safeMarkdownUrl(text.slice(labelEnd + 2, urlEnd));
+        const destination = text.slice(labelEnd + 2, urlEnd);
+        let analystHref: string | null = null;
+        const analystLink = /^(analyst|analyst-entity):(.+)$/.exec(destination);
+        if (role === 'assistant' && analystLink && window.location.pathname === '/agentbuilder') {
+          try {
+            const topic = decodeURIComponent(analystLink[2]).trim();
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('projectId') && topic.length >= 3 && topic.length <= 150 && !/[\u0000-\u001f]/.test(topic)) {
+              params.set('workspace', 'analyst');
+              params.delete('analystTopic');
+              params.delete('analystSubject');
+              params.set(analystLink[1]==='analyst-entity'?'analystSubject':'analystTopic', topic);
+              analystHref = window.location.pathname + '?' + params;
+            }
+          } catch { /* Invalid view references remain plain text. */ }
+        }
+        const url = analystHref || safeMarkdownUrl(destination);
         if (url) {
           output.push(<a key={`${keyPrefix}:link:${token++}`} href={url}
-            target="_blank" rel="noreferrer">
+            target={analystHref ? undefined : '_blank'} rel="noreferrer">
             {inlineChatMarkdown(
               text.slice(cursor + 1, labelEnd), role, entityMatcher,
               onEntityFocus, `${keyPrefix}:link-label`,
@@ -582,6 +598,7 @@ function MainProjectChatMessageBubble({
 
 export default function MainProjectChat({
   messages,
+  captureEnabled, onCaptureChange, savingCapture,
   directChatTargets = [],
   onSend,
   knowledgeProjectId,
@@ -605,6 +622,9 @@ export default function MainProjectChat({
   onEvidenceFocus,
 }: {
   messages: MainProjectChatMessage[];
+  captureEnabled?: boolean | null;
+  onCaptureChange?: (enabled: boolean) => void;
+  savingCapture?: boolean;
   directChatTargets?: DirectChatTarget[];
   onSend: (t: string, runInput?: MainChatRunInput) => void | boolean | Promise<boolean | void>;
   knowledgeProjectId: string;
@@ -644,7 +664,7 @@ export default function MainProjectChat({
   const imageReadRef = useRef(false);
   const imageReadEpochRef = useRef(0);
   const submissionRef = useRef(false);
-  const interactionDisabled = historyLoading || submissionPending;
+  const interactionDisabled = Boolean(historyLoading || submissionPending || savingCapture);
   useEffect(() => {
     imageReadEpochRef.current += 1;
     imageReadRef.current = false;
@@ -963,6 +983,11 @@ export default function MainProjectChat({
             knowledgeProjectId={knowledgeProjectId}
             disabled={!knowledgeProjectId}
           />
+          {onCaptureChange && <button type="button" aria-label="Automatic Think capture" aria-pressed={captureEnabled ?? 'mixed'}
+            disabled={interactionDisabled || busy} title="Change automatic Think capture for this Main conversation"
+            onClick={() => onCaptureChange(captureEnabled === false)}>
+            {savingCapture ? 'Saving…' : captureEnabled === false ? 'Thinks off' : captureEnabled ? 'Thinks on' : 'Pause Thinks'}
+          </button>}
           <input ref={imageInputRef} type="file" multiple accept={COMPOSER_IMAGE_TYPES.join(",")}
             aria-label="Image files" style={{ display: "none" }}
             onChange={(event) => {

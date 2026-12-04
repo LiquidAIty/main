@@ -6,8 +6,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
 import { graphEvidenceWasAvailable } from './knowledgeRange';
+import { WorkerRecordInspector, type RecordSubject } from './WorkerRecordInspector';
 
-type WorkRun = { id: string; author: string; cardId?: string; publication?: boolean };
+type WorkRun = { id: string; author: string; cardId?: string; finding?: boolean };
 type WorkSubject = { id: string; title: string };
 type QuoteReview = { reference: string; symbol: string; expiry: string; underlyingAsOf?: string; basis?: string;
   assumptions?: { asOf?: string };
@@ -18,6 +19,7 @@ type Work = {
   cardId?: string; rootTaskId?: string; sources?: string[]; quoteReview?: QuoteReview; acquiredAt?: string;
 };
 type CardWork = {
+  nextPage?: number | null;
   retainedRuns?: WorkRun[];
   works: Array<{ record_id: string; record_kind: string; content: string; source_references: string[]; created_at?: string;
     details?: { title?: string }; team_report?: { root_id: string }; quote_review?: QuoteReview; original_unavailable?: boolean }>;
@@ -57,7 +59,7 @@ function uniqueWorks(works: Work[]): Work[] {
 }
 
 export default function AgentGraphWorkInspector({ projectId, cardId, author, runs = [], subjectsByRun,
-  renderText, onSubject, onTeamReport, contributorAction, through = null }: {
+  renderText, onSubject, onTeamReport, contributorAction, through = null, subject, resolveSubject, cardName, files, readFile }: {
   projectId: string;
   cardId?: string;
   author?: string;
@@ -68,14 +70,56 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
   onTeamReport?: (rootId: string) => void;
   contributorAction?: (cardId: string) => (() => void) | undefined;
   through?: number | null;
+  subject?: RecordSubject;
+  resolveSubject?: (member: RecordSubject) => { title: string; open: () => void } | undefined;
+  cardName?: (id: string) => string | undefined;
+  files?: { path: string; authors: string[] }[];
+  readFile?: (path: string) => Promise<{ content: string; truncated: boolean } | null>;
 }) {
   const [published, setPublished] = useState<Work[]>([]);
   const [originals, setOriginals] = useState<Work[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [source, setSource] = useState<{ path: string; content: string } | null>(null);
+  const [domainPage, setDomainPage] = useState<number | null>(null);
+  const [domainNext, setDomainNext] = useState<number | null>(null);
+  type Domain = { id: string; cardId: string; title: string; kind: string; acquiredAt: string };
+  const [domain, setDomain] = useState<Domain[]>([]);
+  const [detail, setDetail] = useState<Domain | null>(null);
+  const [domainText, setDomainText] = useState('');
+  const [domainError, setDomainError] = useState('');
+  const domainAuthority = subject?.authority, domainEntity = subject?.id;
+  useEffect(() => {
+    if (domainPage === null) return;
+    const abort = new AbortController();
+    const params = new URLSearchParams({ projectId, view: 'domain' });
+    if (detail) { params.set('cardId', detail.cardId); params.set('recordId', detail.id); }
+    else if (cardId) params.set('cardId', cardId);
+    else if (domainAuthority && domainEntity) { params.set('authority', domainAuthority); params.set('entityId', domainEntity); }
+    else return;
+    if (!detail) params.set('offset', String(domainPage));
+    setDomainError(''); setDomainText('');
+    void applicationFetch(`/api/thinkgraph/card-work?${params}`, { signal: abort.signal }).then(async response => {
+      if (!response.ok) throw Error();
+      const data = await response.json();
+      if (abort.signal.aborted) return;
+      if (data.projectId !== projectId) throw Error();
+      if (detail) {
+        if (data.recordId !== detail.id || data.cardId !== detail.cardId || data.kind !== detail.kind || !data.original) throw Error();
+        setDomainText(JSON.stringify(data.original, null, 2));
+      } else {
+        if (!Array.isArray(data.records)) throw Error();
+        setDomain(current => [...new Map([...(domainPage ? current : []), ...data.records].map(row => [row.id, row])).values()]);
+        setDomainNext(data.nextOffset ?? null);
+      }
+    }).catch(() => { if (!abort.signal.aborted) setDomainError('Domain records unavailable.'); });
+    return () => abort.abort();
+  }, [projectId, cardId, domainAuthority, domainEntity, domainPage, detail]);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(0);
   const [portfolioFailed, setPortfolioFailed] = useState(false);
+  const [page, setPage] = useState(0);
+  const [nextPage, setNextPage] = useState<number | null>(null);
   const runKey = JSON.stringify(runs);
   useEffect(() => {
     const controller = new AbortController();
@@ -84,18 +128,20 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
       if (!response.ok) throw new Error('Work unavailable.');
       return response.json();
     };
-    setPublished([]); setOriginals([]); setActiveId(null); setQuery(''); setLoading(true); setUnavailable(0); setPortfolioFailed(false);
+    if (!page) { setPublished([]); setOriginals([]); setActiveId(null); setQuery(''); setUnavailable(0); }
+    setLoading(true); setPortfolioFailed(false);
     void (async () => {
-      const references = new Map((JSON.parse(runKey) as WorkRun[]).map(run => [run.id, run]));
+      const references = new Map((page ? [] : JSON.parse(runKey) as WorkRun[]).map(run => [run.id, run]));
       if (cardId) {
         try {
-          const result: CardWork & { projectId: string; cardId: string } = await request(new URLSearchParams({ projectId, cardId }));
+          const result: CardWork & { projectId: string; cardId: string } = await request(new URLSearchParams({ projectId, cardId, ...(page ? { page: String(page) } : {}) }));
           if (result.projectId !== projectId || result.cardId !== cardId
             || !Array.isArray(result.works) || !Array.isArray(result.reports)) throw new Error('Invalid Work scope.');
           if (controller.signal.aborted) return;
           for (const run of result.retainedRuns ?? []) if (!references.has(run.id)) references.set(run.id, { ...run, cardId });
           for (const { run_id: id } of result.reports) if (!references.has(id)) references.set(id, { id, cardId, author: author || '' });
-          setPublished([
+          setNextPage(result.nextPage ?? null);
+          setPublished(current => [...current,
             ...result.works.flatMap(work => typeof work.content === 'string' && work.content.trim()
               && !work.original_unavailable && (work.record_kind !== 'option_quote_review' || work.quote_review) ? [{
               id: work.record_id,
@@ -106,7 +152,7 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
               content: work.content, rootTaskId: work.team_report?.root_id, sources: work.source_references, quoteReview: work.quote_review,
             }] : []),
           ]);
-          setUnavailable(result.works.filter(work => work.original_unavailable
+          setUnavailable(current => current + result.works.filter(work => work.original_unavailable
             || (work.record_kind === 'option_quote_review' && !work.quote_review)).length);
         } catch {
           if (controller.signal.aborted) return;
@@ -116,13 +162,12 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
       const pending = [...references.values()];
       for (let index = 0; index < pending.length && !controller.signal.aborted; index += 4) {
         const batch = await Promise.allSettled(pending.slice(index, index + 4).map(async (run): Promise<Work> => {
-          if (run.publication) {
-            const work = await request(new URLSearchParams({ projectId, workId: run.id }));
-            if (work.projectId !== projectId || work.workId !== run.id || work.cardId !== run.cardId || typeof work.content !== 'string') {
-              throw new Error('Published Work unavailable.');
-            }
-            return { id: run.id, title: workTitle(work.content), author: run.author, cardId: work.cardId,
-              content: work.content, acquiredAt: work.publishedAt, sources: work.sourceReferences };
+          if (run.finding && run.cardId) {
+            const { finding, projectId: owner } = await request(new URLSearchParams({ projectId, view: 'finding', cardId: run.cardId, recordId: run.id }));
+            if (owner !== projectId || finding?.card_id !== run.cardId || finding.record_id !== run.id ||
+                typeof finding.content !== 'string' || !finding.content.trim()) throw Error('Original finding unavailable.');
+            return { id: run.id, cardId: run.cardId, author: run.author, title: workTitle(finding.content, finding.details?.title),
+              acquiredAt: finding.created_at, content: finding.content, sources: finding.source_references };
           }
           const work = await request(new URLSearchParams({ projectId, runId: run.id }));
           if (work.projectId !== projectId || work.runId !== run.id || (run.cardId && work.cardId !== run.cardId)
@@ -140,7 +185,7 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
       if (!controller.signal.aborted) setLoading(false);
     })();
     return () => controller.abort();
-  }, [author, cardId, projectId, runKey]);
+  }, [author, cardId, projectId, runKey, page]);
 
   const works = uniqueWorks([...originals, ...published].filter(work => graphEvidenceWasAvailable(work, through)));
   const active = works.find(work => work.id === activeId);
@@ -178,6 +223,26 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
       {active.rootTaskId && onTeamReport ? <button type="button" onClick={() => onTeamReport(active.rootTaskId!)}>Open team report</button> : null}
     </> : <>
       <h4>Works</h4>
+      {files?.length && readFile ? <ul aria-label="Implementation references">{files.map(file => <li key={file.path}>
+        <button type="button" onClick={() => {
+          setSource({ path:file.path, content:'Opening source…' });
+          void readFile(file.path).then(result => setSource(current => current?.path === file.path
+            ? { path:file.path, content: result ? result.content + (result.truncated ? '\n[Source excerpt]' : '') : 'Source unavailable.' } : current))
+            .catch(() => setSource(current => current?.path === file.path ? { path:file.path, content:'Source unavailable.' } : current));
+        }}>{file.path}</button> {file.authors.map(id => cardName?.(id) || id).join(', ')}
+      </li>)}</ul> : null}
+      {source && <details open><summary>Current source · {source.path}</summary><pre>{source.content}</pre></details>}
+      {(cardId || subject) && <details onToggle={event => { if (event.currentTarget.open && domainPage === null) setDomainPage(0); }}>
+        <summary>Domain results</summary>
+        {detail ? <><button type="button" onClick={() => setDetail(null)}>Back to domain results</button>
+          <h5>{detail.title}</h5>{domainText && <pre style={{ whiteSpace: 'pre-wrap' }}>{domainText}</pre>}</> :
+          <><ul>{domain.filter(row => graphEvidenceWasAvailable(row, through)).map(row => <li key={row.id}>
+            <button type="button" onClick={() => setDetail(row)}>{row.title}</button> · {new Date(row.acquiredAt).toLocaleDateString()}
+          </li>)}</ul>{domainNext !== null && <button type="button" onClick={() => setDomainPage(domainNext)}>Older domain results</button>}</>}
+        {domainError && <p role="status">{domainError}</p>}
+      </details>}
+      {(subject || cardId) && <WorkerRecordInspector key={JSON.stringify([projectId, cardId, subject, through])}
+        {...{ projectId, cardId, subject, through, resolveSubject, cardName, openCard: contributorAction }} />}
       {works.length > 1 ? <label className="graph-work-search">Search retained Works
         <input type="search" value={query} onChange={event => setQuery(event.target.value)} />
       </label> : null}
@@ -187,6 +252,7 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
       </li>)}</ul> : null}
       {!loading && works.length > 0 && !filtered.length ? <p role="status">No retained Works match your search.</p> : null}
       {loading ? <p role="status">Checking retained results...</p> : null}
+      {nextPage !== null && <button type="button" disabled={loading} onClick={() => setPage(nextPage)}>Older reports and publications</button>}
       {portfolioFailed ? <p role="status">Published Works are unavailable.</p> : null}
       {!loading && unavailable > 0 ? <p role="status">{unavailable} historical {unavailable === 1 ? 'reference has' : 'references have'} no verified original available.</p> : null}
       {!loading && !works.length && !unavailable && !portfolioFailed ? <p>No published Works.</p> : null}

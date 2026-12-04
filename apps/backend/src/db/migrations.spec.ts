@@ -101,8 +101,10 @@ describe('canonical backend migrations', () => {
       expect.objectContaining({ filename: '069_broker_paper_closures.sql', applied: true }),
       expect.objectContaining({ filename: '070_trading_workflow_links.sql', applied: true }),
       expect.objectContaining({ filename: '071_worker_work_ownership.sql', applied: true }),
+      expect.objectContaining({ filename: '073_trading_bot_run_contracts.sql', applied: true }),
       expect.objectContaining({ filename: '065_optional_agentgraph_records.sql', applied: true }),
       expect.objectContaining({ filename: '066_optional_forecast_comparisons.sql', applied: true }),
+      expect.objectContaining({ filename: '074_worker_artifact_relationships.sql', applied: true }),
     ]);
     const statements = client.query.mock.calls.map(([sql]) => String(sql).trim());
     expect(statements).toEqual(expect.arrayContaining([
@@ -426,8 +428,10 @@ describe('canonical backend migrations', () => {
       '069_broker_paper_closures.sql',
       '070_trading_workflow_links.sql',
       '071_worker_work_ownership.sql',
+      '073_trading_bot_run_contracts.sql',
       '065_optional_agentgraph_records.sql',
       '066_optional_forecast_comparisons.sql',
+      '074_worker_artifact_relationships.sql',
     ]);
     expect(upgraded.filter((entry) => !entry.applied).map((entry) => entry.filename))
       .toEqual(Object.keys(existingThrough053));
@@ -590,7 +594,8 @@ describe('canonical backend migrations', () => {
       expect(listen).toHaveBeenCalledOnce();
       expect(result.find(entry => entry.filename === '065_optional_agentgraph_records.sql'))
         .toMatchObject({ applied: false, unavailable: true });
-      expect(result.at(-1)).toMatchObject({ filename: '066_optional_forecast_comparisons.sql', applied: true });
+      expect(result.find(entry => entry.filename === '066_optional_forecast_comparisons.sql')).toMatchObject({ applied: true });
+      expect(result.at(-1)).toMatchObject({ filename: '074_worker_artifact_relationships.sql', applied: true });
       expect(warning).toHaveBeenCalledWith(expect.stringContaining('ordinary application startup continues'));
     } finally { warning.mockRestore(); }
   });

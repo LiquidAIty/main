@@ -15,6 +15,7 @@ export type CountGroup = {
   supporting: number; opposing: number; neutral: number; sizingPopulation?: number; populationVersion?: string;
   hasVotingEvidence?: boolean; management?: string;
   investmentCount?:number|null; kronosFutureContribution?:number|null;
+  recordedKronosPolicy?:'K1'|'K2'|'K3'|null;
   countManagement?:{entry:boolean;exit:boolean;pyramid:boolean};
   countThresholds?:Record<'exit'|'pyramid',{value:number|null;status:string;eligible:number;decisionSteps:number}>;
   openingSize?:{baseInvestmentUsd?:number|null;multiplier?:number|null;requestedInvestmentUsd?:number|null;
@@ -57,10 +58,11 @@ export function CountEvidence({ group, selected, onSelect, review, compareObserv
           {index + 1} · {new Date(item.target).toLocaleString()} · {amount(item.count)}
         </option>)}
       </select></label>
-      <p>Count {amount(current.count)} · {current.votes.length} votes
-        {group?.sizingPopulation != null && ' · Sizing denominator ' + group.sizingPopulation}</p>
+      <p>Directional Count {amount(current.count)} · {current.votes.length} recorded contributions
+        {group?.recordedKronosPolicy==='K2'&&' · Includes later Kronos leads'}</p>
       {group?.investmentCount!=null&&<p>Sizing Count {amount(group.investmentCount)}
-        {' · '}Later Kronos contribution {amount(group.kronosFutureContribution??null)}</p>}
+        {group.kronosFutureContribution!=null&&' · Later Kronos '+amount(group.kronosFutureContribution)+
+          (group.recordedKronosPolicy==='K2'?' included above':group.recordedKronosPolicy==='K3'?' for sizing':' recorded')}</p>}
       {group?.countThresholds&&<p>{(['exit','pyramid'] as const).map(action=>{
         const setting=group.countThresholds![action];
         const status=group.countManagement?.[action]===false?'Off':setting.value==null?'Not calibrated':thresholdStatus[setting.status]??setting.status;
@@ -72,10 +74,14 @@ export function CountEvidence({ group, selected, onSelect, review, compareObserv
         {group.openingSize.quantity!=null&&` · ${group.openingSize.quantity} shares before broker limits`}</p>}
       {group?.pyramidSizing&&<p>Target investment {dollars(group.pyramidSizing.targetInvestmentUsd)}
         {' · '}Additional investment {dollars(group.pyramidSizing.additionalInvestmentUsd)}</p>}
-      {group?.populationVersion && <p title={group.populationVersion}>Population {group.populationVersion.slice(0, 8)}</p>}
+      {(group?.populationVersion||group?.sizingPopulation!=null)&&<details><summary>Count provenance</summary>
+        {group?.cutoff&&<p>Decision cutoff {new Date(group.cutoff).toLocaleString()}</p>}
+        {group?.sizingPopulation!=null&&<p>Sizing population {group.sizingPopulation}</p>}
+        {group?.populationVersion&&<p>Population version {group.populationVersion}</p>}
+      </details>}
       {current.votes.length > 0 && <details open>
         <summary>Model contributions</summary>
-        <table><thead><tr><th>Model</th>{compareObservations && <><th>Forecast</th><th>Actual</th><th>Result</th></>}
+        <div className="options-table-wrap"><table><thead><tr><th>Model</th>{compareObservations && <><th>Forecast</th><th>Actual</th><th>Result</th></>}
           <th>Vote</th><th>Fit Factor</th><th>Contribution</th></tr></thead>
           <tbody>{current.votes.map(vote => <tr key={vote.configurationId}>
             <th scope="row">{vote.component}</th>
@@ -87,7 +93,7 @@ export function CountEvidence({ group, selected, onSelect, review, compareObserv
             <td>{amount(vote.vote)}</td>
             <td>{vote.fitFactor==null?'Unavailable':pct(vote.fitFactor)}</td><td>{amount(vote.contribution)}</td>
           </tr>)}</tbody>
-        </table>
+        </table></div>
       </details>}
       {!!(group?.unavailableModels?.length || group?.intervalModels?.length) && <details>
         <summary>Forecast coverage</summary>

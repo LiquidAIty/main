@@ -179,13 +179,13 @@ async def pick_stocks(benchmark, *, projectId, deckId, _callerCardId, candidates
     from app.python_models.stock_discovery import discover_stocks
     from app.python_models.trading_forecast import _timestamp
     from app.python_models.trading_forecast_store import (
-        ANALYST_SCREEN, STOCK_PICKER_GRANT, require_forecast_card, save_forecast,
+        HEDGER_SCREEN, STOCK_PICKER_GRANT, require_forecast_card, save_forecast,
     )
 
     card = await asyncio.to_thread(require_forecast_card, projectId, deckId, _callerCardId,
                                    grant=STOCK_PICKER_GRANT)
-    if card['runtime_profile'] != 'signal-analyst':
-        raise ApplicationToolError('The saved Analyst owns the Opportunity Book.')
+    if card['runtime_profile'] != 'bear':
+        raise ApplicationToolError('The saved Hedger owns new fundamental screens.')
     peer = benchmark.strip().upper()
     names = [value.strip().upper() for value in candidates or []]
     if not all(re.fullmatch(r'[A-Z][A-Z0-9.-]{0,11}', value) for value in [peer, *names]):
@@ -195,13 +195,13 @@ async def pick_stocks(benchmark, *, projectId, deckId, _callerCardId, candidates
             raise ApplicationToolError('Stock discovery uses current market observations.')
         return await asyncio.to_thread(discover_stocks, peer)
     if not 2 <= len(names) <= 8 or len(set(names)) != len(names) or peer in names:
-        raise ApplicationToolError('The saved Analyst requires two to eight distinct stocks and a separate benchmark.')
+        raise ApplicationToolError('Supply two to eight distinct operating companies and a separate benchmark.')
     refs = evidenceRefs or {}
     if set(refs) - set(names) or any(len(values) > 12 or any(
             not ref.strip() or len(ref) > 350 for ref in values) for values in refs.values()):
         raise ApplicationToolError('Candidate evidence references must be bounded and keyed by candidate symbol.')
     if refs and not card.get('can_read_knows'):
-        raise ApplicationToolError('Project evidence requires the saved Analyst Know read grant.')
+        raise ApplicationToolError('Project evidence requires the saved Know read grant.')
     now = datetime.now(timezone.utc)
     cutoff = _timestamp(end or now.isoformat())
     if cutoff > now:
@@ -209,7 +209,7 @@ async def pick_stocks(benchmark, *, projectId, deckId, _callerCardId, candidates
     result = await asyncio.to_thread(fundamental_scan, names, peer, cutoff,
                                      project_id=projectId, evidence_refs=refs)
     identity = str(uuid4())
-    result.update(kind=ANALYST_SCREEN, component='jev.fundamental', forecastId=identity, candidateBookId=identity,
+    result.update(kind=HEDGER_SCREEN, component='jev.fundamental', forecastId=identity, candidateBookId=identity,
                   requestedCutoff=cutoff.isoformat() if end else None)
     await asyncio.to_thread(save_forecast, projectId, deckId, _callerCardId, result, str(card['current_revision_id']))
     return result
@@ -231,13 +231,13 @@ def candidate_book_provenance(screen):
     }
 
 
-async def discover_for_analyst(benchmark, project, deck, card):
+async def discover_for_hedger(benchmark, project, deck, card):
     from app.python_models.stock_discovery import discover_stocks
     from app.python_models.trading_forecast_store import require_forecast_card
 
     authority = await asyncio.to_thread(require_forecast_card, project, deck, card, grant='trading.discover_stocks')
-    if authority['runtime_profile'] != 'signal-analyst':
-        raise ApplicationToolError('Stock discovery requires the saved Analyst.')
+    if authority['runtime_profile'] != 'bear':
+        raise ApplicationToolError('Fundamental stock discovery requires the saved Hedger.')
     benchmark = benchmark.strip().upper()
     if not re.fullmatch(r'[A-Z][A-Z0-9.-]{0,11}', benchmark):
         raise ApplicationToolError('Provide a valid US equity benchmark.')

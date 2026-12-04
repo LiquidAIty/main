@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Compares observed holdings and current-run or explicitly archived proposals on shared historical market shocks.
+# Relationship: Compares observed holdings and exact saved proposals on shared historical market shocks.
 
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
@@ -95,7 +95,7 @@ def _summaries(series):
     return edges.tolist()
 
 
-def _proposal_terms(cursor, project, deck, row, reference_id, proposed_entry_price, *, current):
+def _proposal_terms(cursor, project, deck, row, reference_id, proposed_entry_price):
     proposal = analysis_proposal(row["proposal"], reference_id, proposed_entry_price)
     if proposal.market.upper() != "US":
         raise TradingBoundaryError("A US instrument is required.")
@@ -206,9 +206,6 @@ def portfolio_risk(project, deck, card, portfolio_card, proposal_ids, *,
             except TradingBoundaryError as error:
                 if symbol in held_symbols:
                     raise
-                if current:
-                    raise QuantCalculationError(str(error), {"symbol": symbol, "cutoff": now.isoformat()},
-                                                "Restore completed historical bars through the shared cutoff and retry.") from error
                 missing[symbol] = str(error)
             else:
                 sources.append(source)
@@ -237,15 +234,12 @@ def portfolio_risk(project, deck, card, portfolio_card, proposal_ids, *,
                     exit_date = min(exit_date, datetime.fromisoformat(option["expiry"]).date())
                 valuation_sessions = sum(end.tz_convert(NY).date() <= exit_date for end in future[:horizon])
                 if not valuation_sessions:
-                    raise ValueError("No modeled exchange close falls within the proposed holding horizon.")
+                    raise ValueError(f"The saved proposal ends on {exit_date.isoformat()} before the next modeled exchange close. Select a proposal with a future holding horizon.")
                 valuation_at = future[valuation_sessions - 1].tz_convert(NY)
                 proposal_shocks = (shocks[symbol] if valuation_sessions == horizon else
                                    _joint_shocks(frames[symbol], horizon, valuation_sessions))
                 increment, exposure = _proposal_pnl(loaded, proposal_shocks, frames[symbol][-1], valuation_at, gross=gross)
             except ValueError as error:
-                if current:
-                    raise QuantCalculationError(str(error), {"contributionId": item["id"], "horizonSessions": horizon},
-                                                "Supply pricing assumptions valid for the requested horizon.") from error
                 series.append(item | {"reason": str(error)})
             else:
                 increments.append((increment, exposure))

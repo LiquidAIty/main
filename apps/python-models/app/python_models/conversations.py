@@ -87,6 +87,35 @@ def _append(service, project: str, kind: str, record: dict) -> None:
                          workspace=project, refs=[record["conversationId"], record["messageId"]])
 
 
+def automatic_think_capture(project: str, session: str, *, enabled: bool | None = None,
+                            completed_at: str | None = None) -> bool:
+    """Resolve the session setting at completion, including a delayed hook or retry."""
+    if not isinstance(session, str) or not session.strip() or len(session) > 256:
+        raise ValueError("capture_session_required")
+    if enabled is not None and type(enabled) is not bool:
+        raise ValueError("capture_boolean_required")
+    cutoff = datetime.fromisoformat(completed_at.replace("Z", "+00:00")) if completed_at else None
+    if cutoff and cutoff.tzinfo is None:
+        raise ValueError("capture_completion_timezone_required")
+    with SERVICE_LOCK:
+        service = get_service(project)
+        store = service.store
+        with store.write_transaction():
+            rows = store.conn.execute("""SELECT e.content FROM events e JOIN workspaces w ON w.id=e.workspace_id
+                WHERE w.name=? AND e.kind='automatic_think_capture'
+                AND json_extract(e.content,'$.sessionId')=?
+                AND (? IS NULL OR json_extract(e.content,'$.effectiveAt')<=?)
+                ORDER BY e.rowid DESC LIMIT 1""", (project, session,
+                cutoff.timestamp() if cutoff else None, cutoff.timestamp() if cutoff else None)).fetchone()
+            current = json.loads(rows["content"])["enabled"] if rows else True
+            if enabled is None or enabled == current:
+                return current
+            store.get_or_create_workspace(project)
+            service.record_event("automatic_think_capture", json.dumps({"sessionId":session, "enabled":enabled,
+                "effectiveAt":datetime.fromisoformat(_now()).timestamp()}), workspace=project, refs=[session])
+            return enabled
+
+
 def conversation_operation(project: str, action: str, arguments: dict):
     """Private storage transport, not an agent tool or processing trigger."""
     project = project_id(project)

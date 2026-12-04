@@ -3,6 +3,7 @@
  * Relationship: Submits bounded Quant studies and reopens their Project-owned definitions in the solution explorer.
  */
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { applicationFetch } from '../../lib/applicationApi';
 import { hermesGateway } from '../hermes/hermesHost';
 import { openBotChat } from '../hermes/useHermesMainChat';
@@ -10,20 +11,25 @@ import { openBotChat } from '../hermes/useHermesMainChat';
 type Alternatives=Record<string,(string|number)[]>;
 type Limits=Record<string,[number|null,number|null]>;
 type Evolution={population:number;generations:number;crossover:number;mutation:number;tournament:number;cores:number;seed:number;
-  patience:number;validationStart:string;baseBots?:string[];entrySources:string[];exitSources:string[];entryLengths:number[];exitLengths:number[];allocations?:number[];stopMultiples?:number[]};
+  patience:number;validationStart:string|null;offspring?:number;rosterOmissions?:string[];baseBots?:string[];entrySources:string[];exitSources:string[];entryLengths:number[];exitLengths:number[];allocations?:number[];stopMultiples?:number[]};
 type Definition={name:string;ticker:string;bot:string;first:string;last:string;budget:number;
   evolution?:Evolution|null;alternatives:Alternatives;objectives:Record<string,string>;limits:Limits;
-  periodMode?:'saved_count'|'bot_only';parentStudyId?:string|null};
-type Catalog={studies:{id:string;name:string;status:string;definition:Definition;referenceExample?:boolean}[];
+  countProfile?:'profit16'|'legacy';timeframe?:string;screenBots?:string[];periodMode?:'saved_count'|'bot_only';parentStudyId?:string|null};
+type Catalog={annualName?:string;studies:{id:string;name:string;status:string;definition:Definition;referenceExample?:boolean;archivedDemo?:boolean}[];
+  studiedDomains?:Alternatives;studiedProfile?:{policy:Record<string,string|number>;title:string;capitalPerAccount:number;directional:string[]};
   domains:Alternatives;defaults?:Record<string,string|number>;templates?:string[];markets:string[];
   bots:string[];sessions:string[];botSessions?:Record<string,string[]>;metrics:Record<string,string>;
   objectives:Record<string,string>;parameterStatus?:{fixed:string[];researchOnly:string[];requiresImplementation:string[]}};
-type Preview={requested:number;distinct:number;reused:number;new:number;method?:string;existingStudyId?:string;existingName?:string;
+type Preview={requested:number;distinct:number;reused:number;new:number;method?:string;existingStudyId?:string;existingName?:string;initialBots?:number;
+  baselineAdded?:boolean;
   coverage?:{marketAvailable:string[];forecastEvaluation:string[]|null;evaluationSessions:number;marketBarsBeforeStart:number;newForecasts:number};
   timing?:{samples:number;medianSeconds:number;p90Seconds:number;calendarDays:number[]}|null};
 type Scope={projectId:string;deckId:string;cardId:string};
-const labels:Record<string,string>={authorization:'Count pyramid authorization',target:'Pyramid target',exit:'Count exit',
-  kronos:'Kronos contribution',fit_window:'Fitness window (resolved predictions)',half_life:'Fitness half-life (resolved predictions)',
+const labels:Record<string,string>={opening_allocation:'Opening allocation × original',agreement_multiplier:'Both-GARCH target multiplier',
+  pyramid_strength:'Count pyramid strength',
+  authorization:'Count pyramid authorization',target:'Pyramid target',exit:'Position management',
+  kronos:'Kronos contribution',fit_window:'Fitness window (resolved predictions)',half_life:'Fitness half-life',
+  fitness_decay_unit:'Fitness decay unit',fitness_latest_share:'Most recent resolved prediction',
   entry:'Count opening size',add_vol:'Volatility contribution',add_sign:'Volatility orientation',
   entry_vol:'Opening volatility units',entry_sign:'Opening volatility orientation',exit_vol:'Exit volatility units',exit_sign:'Exit volatility orientation',
   directional_fit:'Directional fitness history',volatility_fit:'Volatility fitness history',exit_history:'Exit training history',add_history:'Pyramid training history',
@@ -31,11 +37,18 @@ const labels:Record<string,string>={authorization:'Count pyramid authorization',
   exit_weight:'Exit training weighting',add_weight:'Pyramid training weighting',
   exit_window:'Exit window (resolved opportunities)',add_window:'Pyramid window (resolved opportunities)',
   exit_half_life:'Exit half-life (resolved opportunities)',add_half_life:'Pyramid half-life (resolved opportunities)'};
-const choices:Record<string,string>={K1:'Next candle',K2:'All discounted leads',K3:'Later leads for sizing',multiply:'Volatility multiplier',
+const choices:Record<string,string>={agreement_double:'Both GARCH votes double the opening',two_negative:'Reduce added lots after two adverse readings',
+  both_adverse:'Reduce added lots when both Counts oppose',K1:'Immediate sizing only',K2:'All discounted leads',K3:'Later leads for sizing',multiply:'Volatility multiplier',
   direction:'Directional Count',original:'Original bot rules',joint:'Joint economic authorization',norm:'Normalized',raw:'Raw',
   add:'Additive volatility',vol:'Volatility only',adaptive:'Adaptive',decay:'Exponential decay',equal:'Equal weight',
   R30:'Rolling outcomes',T1:'Previous month',T2:'Same month last year',T3:'Previous 12 complete months',
+  observations:'Resolved observations',minutes:'Elapsed minutes',normalized:'Ordinary normalized weight',one_third:'One third to the latest',
   T4:'Recent + seasonal',T5:'Recent + seasonal + remaining annual',T6:'Previous month + anniversary session'};
+
+function evolutionDefaults(botOnly:boolean):Evolution{
+  return {population:6,generations:3,crossover:.8,mutation:.35,tournament:2,cores:1,seed:443,patience:2,
+    validationStart:null,entrySources:[],exitSources:[],entryLengths:[],exitLengths:[],allocations:botOnly?[10,25]:[]};
+}
 
 async function request<T>(scope:Scope,body:object,signal?:AbortSignal):Promise<T>{
   const response=await applicationFetch('/api/trading/forecast/optimization',{method:'POST',credentials:'include',signal,
@@ -45,8 +58,8 @@ async function request<T>(scope:Scope,body:object,signal?:AbortSignal):Promise<T
   return result;
 }
 
-export function QuantStudyControls({scope,selected,reference,onOpen}:{scope:Scope;selected:string;reference:{ticker:string;bot:string};
-  onOpen:(id:string,d?:Definition)=>void}){
+export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,annualProfile}:{scope:Scope;selected:string;studySlot?:HTMLElement|null;annualProfile:'comparison'|'profit16';reference:{ticker:string;bot:string;settings?:Record<string,string|number>};
+  onOpen:(id:string,d?:Definition,across?:boolean,profile?:'comparison'|'profit16')=>void}){
   const {projectId,deckId,cardId}=scope;
   const [catalog,setCatalog]=useState<Catalog>();
   const [definition,setDefinition]=useState<Definition>();
@@ -58,13 +71,17 @@ export function QuantStudyControls({scope,selected,reference,onOpen}:{scope:Scop
   const [reload,setReload]=useState(0);
   const [token,setToken]=useState(()=>crypto.randomUUID());
   const editor=useRef<HTMLDetailsElement>(null);
+  const [ticker,setTicker]=useState('');
+  const [frame,setFrame]=useState('1Day');
+  const [evidence,setEvidence]=useState<{ticker:string;timeframe:string;sessions:number;cachedForecasts:number;requiredForecasts:number;
+    missingForecasts:number|null;message:string;bots:string[];replayBudget:number;forecastSeconds:number|null;screenAvailable:boolean;countAvailable:boolean}>();
   useEffect(()=>{
     const controller=new AbortController();
     request<Catalog>({projectId,deckId,cardId},{action:'catalog'},controller.signal).then(c=>{
       if(controller.signal.aborted)return;
       setCatalog(c);
       setDefinition(prev=>prev??{name:'',ticker:c.markets[0],bot:c.bots[0],first:c.sessions.at(-10)??c.sessions[0],
-        last:c.sessions.at(-1)!,budget:2,alternatives:{authorization:['raw'],kronos:['K1','K2']},
+        last:c.sessions.at(-1)!,budget:3,countProfile:c.studiedProfile?'profit16':'legacy',alternatives:c.studiedProfile?{}:{authorization:['raw'],kronos:['K1','K2']},
         objectives:c.objectives,limits:{}});
     }).catch(e=>{if(!controller.signal.aborted)setError(String(e.message));});
     return ()=>controller.abort();
@@ -81,17 +98,19 @@ export function QuantStudyControls({scope,selected,reference,onOpen}:{scope:Scop
   }
   const active=catalog?.studies.find(s=>s.id===selected);
   const botOnly=definition?.periodMode==='bot_only';
-  const sessions=botOnly&&definition?catalog?.botSessions?.[definition.ticker]:catalog?.sessions;
+  const sessions=botOnly&&definition?catalog?.botSessions?.[definition.ticker]??catalog?.sessions:catalog?.sessions;
   function clone(){
     if(!definition||!catalog)return;
     const source=active?.definition;
     const annualBot=reference.bot.split('/')[0];
     const parent=active?.id??'annual-study';
-    edit(source?{...source,name:(source.name.slice(0,95)+' copy'),parentStudyId:parent}:{
-      name:'Annual reference comparison',ticker:reference.ticker||catalog.markets[0],
+    edit(source?{...source,bot:active?.archivedDemo&&reference.bot?annualBot:source.bot,
+      alternatives:reference.settings?Object.fromEntries(Object.entries(reference.settings).map(([key,value])=>[key,[value]])):source.alternatives,
+      name:(source.name.slice(0,95)+' copy'),parentStudyId:parent}:{
+      name:catalog.annualName??'Annual comparison',ticker:reference.ticker||catalog.markets[0],
       bot:catalog.bots.includes(annualBot)?annualBot:definition.bot,
       first:catalog.sessions[0],last:catalog.sessions.at(-1)!,periodMode:'saved_count',
-      evolution:null,budget:2,alternatives:{authorization:['original','raw']},
+      evolution:null,budget:2,countProfile:catalog.studiedProfile?'profit16':'legacy',alternatives:catalog.studiedProfile?{}:{authorization:['original','raw']},
       objectives:catalog.objectives,limits:{},parentStudyId:parent,
     });
     if(editor.current)editor.current.open=true;
@@ -117,6 +136,8 @@ export function QuantStudyControls({scope,selected,reference,onOpen}:{scope:Scop
     finally{setBusy(false);}
   }
   const evo=definition?.evolution;
+  const studied=definition?.countProfile==='profit16';
+  const defaults=studied?{...catalog?.studiedProfile?.policy,opening_allocation:1,agreement_multiplier:2,pyramid_strength:1}:catalog?.defaults;
   const setEvo=(delta:Partial<Evolution>)=>{if(evo)edit({evolution:{...evo,...delta}});};
   async function run(submit:boolean){
     setBusy(true);setError('');
@@ -136,15 +157,32 @@ export function QuantStudyControls({scope,selected,reference,onOpen}:{scope:Scop
     </details>
     {error&&<p role="alert">{error}</p>}
     {catalog&&definition&&<>
-      <label>Open study <select value={selected} onChange={e=>{
+      {studySlot&&createPortal(<label>Study <select aria-label="Study" value={selected||(annualProfile==='comparison'?'comparison':'')} onChange={e=>{
         const study=catalog.studies.find(s=>s.id===e.target.value);
-        if(study){edit(study.definition);onOpen(study.id,study.definition);}else onOpen('');
-      }}><option value="">Annual reference</option>{catalog.studies.map(s=><option key={s.id} value={s.id}>{s.name}{s.referenceExample?' · Reference example':''}</option>)}</select></label>
-      <button disabled={busy} onClick={clone}>{active?'Clone study':'Derive from annual reference'}</button>
+        if(study){edit(study.definition);onOpen(study.id,study.definition,study.archivedDemo);}else onOpen('',undefined,false,e.target.value==='comparison'?'comparison':'profit16');
+      }}><optgroup label="Research baseline"><option value="">Annual baseline · Original bots and Profit 16</option></optgroup>
+        <optgroup label="Earlier research"><option value="comparison">Exploratory comparison · 30 configurations</option>{catalog.studies.filter(s=>s.archivedDemo).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>
+        <optgroup label="Project studies">{catalog.studies.filter(s=>!s.archivedDemo).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</optgroup></select></label>,studySlot)}
+      <button disabled={busy} onClick={clone}>{reference.settings?'Clone selected configuration':active?'Clone study':'Derive from annual reference'}</button>
       {active&&['running','stopping','paused'].includes(active.status)&&<button disabled={busy||active.status==='stopping'}
         onClick={()=>void control(active.status==='paused'?'resume':'stop')}>{active.status==='paused'?'Resume':active.status==='stopping'?'Checkpointing…':'Stop after current evaluation'}</button>}
       <button disabled={busy} onClick={()=>setReload(v=>v+1)}>Refresh study list</button>
-      <details ref={editor}><summary>Define a bounded study</summary>
+      <details><summary>Add Ticker</summary>
+        <div className="forecast-topbar quant-backtests-toolbar"><label>Ticker <input value={ticker} onChange={e=>{setTicker(e.target.value.toUpperCase());setEvidence(undefined);}}/></label>
+          <label>Timeframe <select value={frame} onChange={e=>{setFrame(e.target.value);setEvidence(undefined);}}>{['15Min','1Hour','4Hour','1Day','1Week'].map(v=><option key={v}>{v}</option>)}</select></label>
+          <button disabled={!ticker.trim()||busy} onClick={async()=>{setBusy(true);setError('');try{
+            const next=await request<NonNullable<typeof evidence>>(scope,{action:'evidence',definition:{...definition,ticker:ticker.trim(),timeframe:frame,first:catalog.sessions[0],last:catalog.sessions.at(-1),countProfile:'profit16'}});
+            setEvidence(next);
+          }catch(e){setError(e instanceof Error?e.message:'Evidence lookup failed.');}finally{setBusy(false);}}}>Check evidence</button></div>
+        {evidence&&<div role="status"><p>{evidence.message}</p><p>{evidence.sessions} sessions · {evidence.cachedForecasts} saved forecasts · {evidence.missingForecasts??'Unknown'} without a completed forecast · {evidence.replayBudget} original bots{!evidence.countAvailable&&evidence.forecastSeconds!=null&&' · estimated serial inference '+Math.ceil(evidence.forecastSeconds/60)+' min'}</p>
+          {evidence.screenAvailable&&<button onClick={()=>{edit({ticker:evidence.ticker,timeframe:frame,name:evidence.ticker+' original strategy screen',
+            periodMode:'bot_only',first:catalog.sessions[0],last:catalog.sessions.at(-1)!,alternatives:{},budget:evidence.replayBudget,
+            evolution:evolutionDefaults(true),countProfile:'profit16',screenBots:[],parentStudyId:null});if(editor.current)editor.current.open=true;}}>Set up candle-only optimization</button>}
+          {evidence.countAvailable&&<button onClick={()=>{edit({ticker:evidence.ticker,timeframe:frame,countProfile:'profit16',
+            name:evidence.ticker+' Count comparison',periodMode:'saved_count',alternatives:{},budget:2,evolution:null,parentStudyId:null});
+            if(editor.current)editor.current.open=true;}}>Set up Count study</button>}</div>}
+      </details>
+      <details ref={editor}><summary>Custom optimization</summary>
         <fieldset disabled={busy}><legend>Historical replay</legend>
           <div className="forecast-topbar quant-backtests-toolbar">
             <label>Study name <input value={definition.name} maxLength={100} onChange={e=>edit({name:e.target.value})}/></label>
@@ -153,24 +191,33 @@ export function QuantStudyControls({scope,selected,reference,onOpen}:{scope:Scop
               const ticker=e.target.value;
               const days=botOnly?catalog.botSessions?.[ticker]??catalog.sessions:catalog.sessions;
               edit({ticker,first:days.includes(definition.first)?definition.first:days[0],last:days.includes(definition.last)?definition.last:days.at(-1)!});
-            }}>{catalog.markets.map(t=><option key={t}>{t}</option>)}</select></label>
-            {catalog.botSessions&&<label>Research period <select value={botOnly?'bot_only':'saved_count'} onChange={e=>edit(e.target.value==='bot_only'?{
-              periodMode:'bot_only',first:catalog.botSessions![definition.ticker][0],last:catalog.botSessions![definition.ticker].at(-1)!,
+            }}>{Array.from(new Set([...catalog.markets,definition.ticker])).map(t=><option key={t}>{t}</option>)}</select></label>
+            {catalog.studiedProfile&&!botOnly&&<label>Policy <select value={definition.countProfile??'profit16'} onChange={e=>edit({
+              countProfile:e.target.value as Definition['countProfile'],alternatives:{},budget:2,evolution:null})}>
+              <option value="profit16">{catalog.studiedProfile.title}</option><option value="legacy">Previous research policies</option></select></label>}
+            {catalog.botSessions&&<label>Research period <select value={botOnly?'bot_only':'saved_count'} onChange={e=>{
+              const candleDays=catalog.botSessions?.[definition.ticker]??catalog.sessions;
+              edit(e.target.value==='bot_only'?{
+              periodMode:'bot_only',first:candleDays[0],last:candleDays.at(-1)!,
               alternatives:{},budget:1,evolution:null,
             }:{periodMode:'saved_count',first:catalog.sessions.at(-10)??catalog.sessions[0],last:catalog.sessions.at(-1)!,
-              alternatives:{authorization:['original','raw']},budget:2})}>
+              alternatives:studied?{}:{authorization:['original','raw']},budget:2});}}>
               <option value="saved_count">Saved forecasts and Count</option><option value="bot_only">Original bot on saved candles</option>
             </select></label>}
             {(['first','last'] as const).map(k=><label key={k}>{k==='first'?'First session':'Last session'} <select value={definition[k]} onChange={e=>edit({[k]:e.target.value})}>
               {sessions?.map(d=><option key={d}>{d}</option>)}</select></label>)}
-            {!botOnly&&<><label>Search method <select value={evo?'evolution':'grid'} onChange={e=>edit(e.target.value==='grid'?{evolution:null,budget:2}:{
-              budget:16,alternatives:{authorization:['original','raw'],target:['direction','multiply']},
-              evolution:{population:6,generations:3,crossover:.8,mutation:.35,tournament:2,cores:1,seed:443,patience:2,
-              validationStart:catalog.sessions.at(-3)!,entrySources:[],exitSources:[],entryLengths:[],exitLengths:[]}})}>
+            <><label>Search method <select value={evo?'evolution':'grid'} onChange={e=>edit(e.target.value==='grid'?{evolution:null,budget:botOnly?1:2,alternatives:botOnly?{}:definition.alternatives}:{
+              budget:16,screenBots:[],alternatives:botOnly?{}:studied?{pyramid_strength:[1,.5,1.5,2],agreement_multiplier:[2,1,1.5]}:{authorization:['original','raw'],target:['direction','multiply']},
+              evolution:evolutionDefaults(botOnly)})}>
               <option value="grid">Targeted comparison</option><option value="evolution">Evolutionary search</option></select></label>
-            <label>Evaluation budget <input type="number" min={1} max={evo?undefined:8} value={definition.budget} onChange={e=>edit({budget:Number(e.target.value)})}/></label></>}
+            <label>Evaluation budget <input type="number" min={1} max={evo||botOnly?undefined:8} value={definition.budget} onChange={e=>edit({budget:Number(e.target.value)})}/></label></>
           </div>
-          <p>{evo?'Unselected components retain the original strategy settings.':'Locked to the original strategy signals, risk settings and opening investment.'} Each replay starts flat with $100,000.</p>
+          {catalog.studiedProfile&&<p>Starting capital {new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(catalog.studiedProfile.capitalPerAccount)}</p>}
+          {botOnly&&!evo&&<details><summary>Additional bots to screen</summary><button type="button" onClick={()=>edit({
+            screenBots:catalog.bots.filter(b=>b!==definition.bot),budget:catalog.bots.length})}>Select all {catalog.bots.length} bots</button>
+            <div className="lab-parameters">{catalog.bots.filter(b=>b!==definition.bot).map(b=><label key={b}>
+            <input type="checkbox" checked={definition.screenBots?.includes(b)??false} onChange={e=>{
+              const bots=e.target.checked?[...(definition.screenBots??[]),b]:(definition.screenBots??[]).filter(v=>v!==b);edit({screenBots:bots,budget:1+bots.length});}}/>{b.replaceAll('_',' ')}</label>)}</div></details>}
           {definition.parentStudyId&&<p>Source study {definition.parentStudyId==='annual-study'?'Annual reference':definition.parentStudyId}</p>}
           {evo&&<><div className="lab-parameters">{([['population','Population'],['generations','Maximum generations'],['crossover','Crossover probability'],
             ['mutation','Mutation probability per variable'],['tournament','Tournament size'],['cores','CPU cores'],['seed','Random seed'],['patience','Unchanged generations before stopping (0 disables)']] as const).map(([k,label])=>
@@ -179,9 +226,18 @@ export function QuantStudyControls({scope,selected,reference,onOpen}:{scope:Scop
               onBlur={e=>setEvo({allocations:e.target.value.trim().split(/[ ,]+/).filter(Boolean).map(Number)})}/></label>
             {(catalog.templates?.includes(definition.bot)||definition.bot==='channel_20_10')&&<label>ATR stop alternatives (N multiples, space separated)
               <input key={definition.name+'-stop'} defaultValue={evo.stopMultiples?.join(' ')??''} onBlur={e=>setEvo({stopMultiples:e.target.value.trim().split(/[ ,]+/).filter(Boolean).map(Number)})}/></label>}
-            <label>First validation session <select value={evo.validationStart} onChange={e=>setEvo({validationStart:e.target.value})}>
+            <label>Offspring per later generation <input type="number" min="1" value={evo.offspring??evo.population} onChange={e=>setEvo({offspring:Number(e.target.value)})}/></label>
+            <label>Evaluation period <select value={evo.validationStart??''} onChange={e=>setEvo({validationStart:e.target.value||null})}>
+              <option value="">Full period · historical research</option>
               {catalog.sessions.filter(day=>day>definition.first&&day<=definition.last).map(day=><option key={day}>{day}</option>)}</select></label></div>
-            <details><summary>Additional complete bots</summary><div className="lab-parameters">{catalog.bots.filter(b=>b!==definition.bot).map(b=><label key={b}>
+            {!botOnly&&studied&&catalog.studiedProfile&&<details><summary>Alternative forecast roster</summary><div className="lab-parameters">{catalog.studiedProfile.directional.filter(m=>m!=='kronos-mini.ohlc').map(m=><label key={m}>
+              <input type="checkbox" checked={evo.rosterOmissions?.includes(m)??false} onChange={e=>setEvo({rosterOmissions:e.target.checked?[...(evo.rosterOmissions??[]),m]:(evo.rosterOmissions??[]).filter(v=>v!==m)})}/>Omit {m}</label>)}</div></details>}
+            <details><summary>Additional complete bots</summary>
+              {botOnly&&<button type="button" onClick={()=>edit({
+                evolution:{...evo,baseBots:catalog.bots.filter(b=>b!==definition.bot)},
+                budget:Math.max(definition.budget,catalog.bots.length+(evo.generations-1)*(evo.offspring??evo.population)+(evo.validationStart?2:0)),
+              })}>Use all {catalog.bots.length} daily bots</button>}
+              <div className="lab-parameters">{catalog.bots.filter(b=>b!==definition.bot).map(b=><label key={b}>
               <input type="checkbox" checked={evo.baseBots?.includes(b)??false} onChange={e=>setEvo({baseBots:e.target.checked?[...(evo.baseBots??[]),b]:(evo.baseBots??[]).filter(x=>x!==b)})}/>{b.replaceAll('_',' ')}</label>)}</div></details>
             {catalog.templates?.includes(definition.bot)&&<div className="lab-parameters">{(['entry','exit'] as const).map(role=><fieldset key={role}><legend>{role} alternatives</legend>
               {catalog.templates?.filter(b=>b!==definition.bot).map(b=><label key={b}><input type="checkbox" checked={evo[`${role}Sources`].includes(b)}
@@ -189,7 +245,8 @@ export function QuantStudyControls({scope,selected,reference,onOpen}:{scope:Scop
               <label>Alternative lengths (space separated) <input key={definition.name+role+'-length'} defaultValue={evo[`${role}Lengths`].join(' ')}
                 onBlur={e=>setEvo({[`${role}Lengths`]:e.target.value.trim().split(/[ ,]+/).filter(Boolean).map(Number)})}/></label></fieldset>)}</div>}
           </>}
-          {!botOnly&&<><div className="lab-parameters">{Object.entries(catalog.domains).filter(([key])=>{
+          {!botOnly&&<><div className="lab-parameters">{Object.entries(studied?catalog.studiedDomains??{}:catalog.domains).filter(([key])=>{
+            if(studied)return ['opening_allocation','agreement_multiplier','pyramid_strength','kronos','entry','exit','fit_window','half_life'].includes(key);
             const options=(field:string)=>definition.alternatives[field]??[catalog.defaults?.[field]];
             const any=(field:string,values:string[])=>options(field).some(v=>values.includes(String(v)));
             const add=any('authorization',['raw','adaptive']);
@@ -203,7 +260,8 @@ export function QuantStudyControls({scope,selected,reference,onOpen}:{scope:Scop
             if(key==='kronos'||key==='directional_fit'||key==='directional_weight')return directional;
             if(key==='volatility_fit'||key==='volatility_weight')return volatility;
             if(key==='fit_window')return (directional&&any('directional_fit',['R30']))||(volatility&&any('volatility_fit',['R30']));
-            if(key==='half_life')return (directional&&any('directional_weight',['decay']))||(volatility&&any('volatility_weight',['decay']));
+            if(key==='half_life'||key==='fitness_decay_unit')return (directional&&any('directional_weight',['decay']))||(volatility&&any('volatility_weight',['decay']));
+            if(key==='fitness_latest_share')return directional||volatility;
             if(key==='add_history'||key==='add_weight')return any('authorization',['adaptive']);
             if(key==='exit_history'||key==='exit_weight')return exit;
             if(key==='exit_window')return exit&&any('exit_history',['R30']);
@@ -213,7 +271,7 @@ export function QuantStudyControls({scope,selected,reference,onOpen}:{scope:Scop
             return true;
           }).map(([key,options])=><fieldset key={key}><legend>{labels[key]??key}</legend>
             {options.map(v=>{
-              const current=definition.alternatives[key]??[catalog.defaults?.[key]??options[0]];
+              const current=definition.alternatives[key]??[(defaults as Record<string,string|number>|undefined)?.[key]??options[0]];
               return <label key={v}><input type="checkbox" checked={current.includes(v)}
                 onChange={()=>{
                   const next={...definition.alternatives};
@@ -221,7 +279,7 @@ export function QuantStudyControls({scope,selected,reference,onOpen}:{scope:Scop
                   if(values.length)next[key]=values;else delete next[key];
                   edit({alternatives:next});
                 }}/>
-                {choices[v]??v}</label>;
+                {key==='pyramid_strength'?(v===0?'Off':`${v}×`):choices[v]??v}</label>;
             })}</fieldset>)}</div>
             {catalog.parameterStatus&&<details><summary>Fixed and unavailable parameters</summary>
               {Object.entries(catalog.parameterStatus).map(([k,items])=><div key={k}>
@@ -242,6 +300,8 @@ export function QuantStudyControls({scope,selected,reference,onOpen}:{scope:Scop
           {preview?.existingStudyId&&<button onClick={()=>onOpen(preview.existingStudyId!,definition)}>Reopen completed study · {preview.existingName}</button>}
           {preview&&!preview.existingStudyId&&<><p>{preview.method==='evolution'?`Up to ${preview.requested} training and validation evaluations. Reuse is checked as candidates are generated.`:
             `${preview.requested} submitted combinations · ${preview.distinct} distinct · ${preview.reused} reusable · ${preview.new} new evaluations`}</p>
+            {preview.initialBots!=null&&<p>First generation includes all {preview.initialBots} selected daily bots.</p>}
+            {preview.baselineAdded&&<p>The matched original uses one budget slot. Count evaluations start after it earns positive net profit.</p>}
             {preview.coverage&&<p>{preview.coverage.evaluationSessions} evaluation sessions · {preview.coverage.marketBarsBeforeStart} earlier saved candles available
               {' · '}{preview.coverage.forecastEvaluation?`Saved forecast dates ${preview.coverage.forecastEvaluation.join(' – ')}`:'Bot-only replay'}
               {' · '}{preview.coverage.newForecasts} new forecasts</p>}

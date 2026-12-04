@@ -1,0 +1,41 @@
+{
+  "status": "complete",
+  "provider": "alpaca",
+  "feed": "sip",
+  "lastSaved": "2026-11-30",
+  "newSessions": [
+    {
+      "session": "2026-12-01",
+      "timestamp": "2026-12-01T05:00:00+00:00",
+      "availableAfter": "2026-12-01T21:00:00+00:00",
+      "open": 333.17,
+      "high": 334.72,
+      "low": 329.4,
+      "close": 330.64,
+      "volume": 8012999.0,
+      "observedHalfHourBars": 13
+    },
+    {
+      "session": "2026-12-02",
+      "timestamp": "2026-12-02T05:00:00+00:00",
+      "availableAfter": "2026-12-02T21:00:00+00:00",
+      "open": 333.945,
+      "high": 336.17,
+      "low": 333.13,
+      "close": 335.41,
+      "volume": 6163665.0,
+      "observedHalfHourBars": 13
+    },
+    {
+      "session": "2026-12-03",
+      "timestamp": "2026-12-03T05:00:00+00:00",
+      "availableAfter": "2026-12-03T21:00:00+00:00",
+      "open": 343.57,
+      "high": 345.5,
+      "low": 342.3,
+      "close": 342.72,
+      "volume": 11947628.0,
+      "observedHalfHourBars": 13
+    }
+  ]
+}

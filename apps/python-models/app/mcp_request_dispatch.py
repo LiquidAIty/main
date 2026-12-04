@@ -18,7 +18,7 @@ from uuid import uuid4
 from app import mcp_auth, mcp_catalog_runtime, mcp_observability, mcp_provider_operations
 from app.application_tool_error import ApplicationToolError
 from app.python_models.operation_definition import OperationDefinition, allowed_operation_keys
-from app.python_models.tool_registry import graph_operation_allowed, operation_definition, tool_access
+from app.python_models.tool_registry import operation_definition, tool_access
 from mcp.types import CallToolResult, TextContent
 
 MCP_CALL_TIMEOUT_SECONDS = 30.0
@@ -59,8 +59,6 @@ def request_tool_is_allowed(
         else tool_access(name)
     )
     principal = mcp_auth.internal_mcp_principal()
-    if not graph_operation_allowed(resolved_definition, principal, mcp_auth.authenticated_project_context()):
-        return False
     if (
         mcp_provider_operations.is_provider_operation_name(name)
         and name not in mcp_catalog_runtime.published_mcp_tool_names()

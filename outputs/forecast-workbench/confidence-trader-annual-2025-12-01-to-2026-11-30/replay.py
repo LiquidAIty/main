@@ -106,19 +106,24 @@ def pyramid_lot_pnl(fills, decisions_by_order, closing_price):
         sign = 1 if fill["side"] in ("buy", "buy_to_cover") else -1
         size, price = fill["quantity"],fill["price"]
         fee = (fill["tradeCost"] or 0)/size
+        decision=decisions_by_order.get(fill["orderId"],{})
         if not open_lots or open_lots[0]["side"] == sign:
             open_lots.append(dict(quantity=size,price=price,fee=fee,side=sign,
-                                  add=fill["orderId"] if decisions_by_order.get(fill["orderId"],{}).get("action") in ("ADD","ADD_SHORT") else None))
+                                  countAdd=decision.get("addPath")=="count_target",
+                                  add=fill["orderId"] if decision.get("action") in ("ADD","ADD_SHORT") else None))
             continue
         while size>1e-8:
-            lot=open_lots[0]
+            index=next((i for i,lot in enumerate(open_lots) if lot["countAdd"]),None) if decision.get("action") in (
+                "REDUCE","REDUCE_SHORT") else 0
+            if index is None: raise ValueError("Count reduction exceeds the recorded added inventory.")
+            lot=open_lots[index]
             quantity=min(lot["quantity"],size)
             if lot["add"]:
                 realized[lot["add"]].append(quantity*((price-lot["price"])*lot["side"]-lot["fee"]-fee))
             size-=quantity
             lot["quantity"]-=quantity
             if lot["quantity"]<=1e-8:
-                open_lots.popleft()
+                del open_lots[index]
     for lot in open_lots:
         if lot["add"]:
             unrealized[lot["add"]].append(lot["quantity"]*((closing_price-lot["price"])*lot["side"]-lot["fee"]))

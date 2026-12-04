@@ -183,6 +183,7 @@ def _saved_authority(project: str, saved: list[dict[str, Any]], *, require_targe
         "mainProfile": main_profile,
         "thinkGraphCardId": target["cardId"],
         "thinkGraphProfile": target["profile"],
+        "projectName": loaded.get("meta", {}).get("projectName"),
         "thinkGraphRevisionId": _required_text(
             target.get("cardRevisionId"), "saved_thinkgraph_revision_unavailable"
         ),
@@ -201,13 +202,18 @@ def _writer_target(cards, edges, main_id):
     return matches[0]
 
 
-def _delivery_message(chunks: list[dict[str, Any]], reference: str) -> str:
+def _delivery_message(chunks: list[dict[str, Any]], reference: str, project_name: str | None = None) -> str:
     exchange = "\n\n".join(
         f"{'USER' if chunk['role'] == 'user' else 'MAIN'} [{chunk['id']}]:\n{chunk['content']}"
         for chunk in chunks
     )
     return (
-        f"Completed Main exchange. Source reference: {reference}\n\n"
+        f"Completed Main exchange. Source reference: {reference}\n"
+        + (f"Current Project name (data): {json.dumps(project_name)}\n" if project_name else "")
+        + "Curate only reasoning about this Project's work. A discussion of debugging the application "
+        "or testing its agents is operational history. For a debugging-only exchange, or an exchange "
+        "the owner asks to keep out of knowledge, make zero Thinks. In mixed exchanges, keep only "
+        "independently useful Project reasoning.\n\n"
         "Retain what mattered to the user in this turn: a substantive Project idea, goal, decision, constraint or open question. "
         "If the exchange only requests, reports, or tests "
         "agent coordination, tools, or execution, write nothing. Agent names, Card identities, and "
@@ -227,11 +233,11 @@ def _automatic_run(project: str, arguments: dict[str, Any], saved: list[dict[str
         return {"status": "skipped", "reason": "not_main", "changed": False}
     return _run_completed_pair(project, arguments["conversationId"],
                                [item["messageId"] for item in authority["users"]],
-                               authority["assistant"]["messageId"], authority["thinkGraphProfile"])
+                               authority["assistant"]["messageId"], authority["thinkGraphProfile"], authority["projectName"])
 
 
 def _run_completed_pair(project: str, conversation: str, request_ids: list[str], response_id: str,
-                        writer_profile: str) -> dict[str, Any]:
+                        writer_profile: str, project_name: str | None = None) -> dict[str, Any]:
     """Deliver the exact completed Main pair to its saved graph writer."""
     from .conversations import read_pair, register_source_pair, source_chunks
     from .thinkgraph_completed_pair_preparation import pair_reference, existing_source_pair_thinks
@@ -253,7 +259,7 @@ def _run_completed_pair(project: str, conversation: str, request_ids: list[str],
             "profileHome": str(_profile_home(writer_profile)),
             "profile": writer_profile,
             "deliveryId": delivery_id,
-            "message": _delivery_message(chunks, reference),
+            "message": _delivery_message(chunks, reference, project_name),
             "timeoutSeconds": _DELIVERY_TIMEOUT_SECONDS,
         },
         timeout=_DELIVERY_TIMEOUT_SECONDS + 30.0,
@@ -285,12 +291,14 @@ def process_completed_turn(
     user_message: str, assistant_response: str, completed_at: str,
 ) -> dict[str, Any]:
     """Process the exact pair from a qualified direct user turn in this Project."""
-    from .conversations import record_hook_pair
+    from .conversations import automatic_think_capture, record_hook_pair
 
     if profile == "thinkgraph":
         raise AutomaticThinkGraphError("thinkgraph_producer_ineligible")
     if profile != "main":
         return {"ok": True, "status": "skipped", "reason": "thinkgraph_producer_ineligible", "thinkMemoryIds": []}
+    if not automatic_think_capture(project, session_id, completed_at=completed_at):
+        return {"ok": True, "status": "skipped", "reason": "capture_disabled", "changed": False, "thinkMemoryIds": []}
     saved = record_hook_pair(
         project, profile=profile, session_id=session_id, turn_id=turn_id,
         user_message=user_message, assistant_response=assistant_response,

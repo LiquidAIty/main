@@ -79,14 +79,14 @@ async def trading_list_bots() -> dict:
 
 
 def _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share, completed_window=False,
-            *, continuous_bot_history=False):
-    if bot not in _BOTS or not isinstance(symbols, list) or any(not isinstance(value, str) for value in symbols):
+            *, continuous_bot_history=False, portfolio=False):
+    if (not portfolio and bot not in _BOTS) or not isinstance(symbols, list) or any(not isinstance(value, str) for value in symbols):
         raise ApplicationToolError('backtest_bot_or_symbols_invalid')
     names = [value.strip().upper() for value in symbols]
     if len(set(names)) != len(names) or not all(names) or not (1 <= len(names) <= 5):
         raise ApplicationToolError('backtest_requires_one_to_five_distinct_symbols')
     required=2 if bot in TWO_SYMBOL_BOTS else 1
-    if (bot != 'momentum_rotation' and len(names) != required) or (bot == 'momentum_rotation' and len(names) < 2):
+    if not portfolio and ((bot != 'momentum_rotation' and len(names) != required) or (bot == 'momentum_rotation' and len(names) < 2)):
         raise ApplicationToolError('backtest_symbol_count_does_not_match_bot')
     try:
         first, last = date.fromisoformat(start), date.fromisoformat(end)
@@ -109,7 +109,7 @@ def _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share, comp
     return names, first, last
 
 
-def _limit_stock_buy_fills(broker, adjustments, *, protect_position_adds=False):
+def _limit_stock_buy_fills(broker, adjustments, *, protect_position_adds=False, portfolio=False):
     """Apply the replay's cash limit at LumiBot's actual priced fill boundary."""
     from lumibot.entities import Asset, Order
 
@@ -118,11 +118,25 @@ def _limit_stock_buy_fills(broker, adjustments, *, protect_position_adds=False):
     def execute_with_cash_limit(order, price, filled_quantity, strategy):
         intent = getattr(strategy,'intents',{}).get(str(order.identifier)) if protect_position_adds else None
         buy = order.side in (Order.OrderSide.BUY, Order.OrderSide.BUY_TO_OPEN)
-        if order.asset.asset_type == Asset.AssetType.STOCK and (buy or intent=='ADD_SHORT'):
+        managed_close = (portfolio or getattr(strategy,'reverse_pyramid_enabled',False)) and intent in (
+            'REDUCE','REDUCE_SHORT','STOP','EXIT','COVER')
+        if order.asset.asset_type == Asset.AssetType.STOCK and (buy or intent=='ADD_SHORT' or managed_close):
             # Stock principal settles through the executor queue. Drain older fills before checking cash.
             strategy._executor.process_queue(skip_first_iteration_events=False)
             position = broker.get_tracked_position(order.strategy,order.asset)
             held = position.quantity if position is not None else 0
+            if managed_close:
+                sell=str(getattr(order.side,'value',order.side)).startswith('sell')
+                allowed=abs(Decimal(str(held))) if (held>0 and sell) or (held<0 and not sell) else Decimal(0)
+                if intent in ('REDUCE','REDUCE_SHORT'):
+                    allowed=min(allowed,strategy.count_reduction_room(held))
+                if not allowed:
+                    broker.cancel_order(order)
+                    return
+                if allowed<Decimal(str(filled_quantity)):
+                    order.quantity=sum((Decimal(str(t.quantity)) for t in order.transactions),Decimal(0))+allowed
+                    filled_quantity=allowed
+                return execute(order,price,filled_quantity,strategy)
             if (intent=='ADD' and held<=0) or (intent=='ADD_SHORT' and held>=0):
                 broker.cancel_order(order)
                 return
@@ -130,6 +144,8 @@ def _limit_stock_buy_fills(broker, adjustments, *, protect_position_adds=False):
                 return execute(order,price,filled_quantity,strategy)
             requested = Decimal(str(filled_quantity))
             cash = Decimal(str(strategy.cash))
+            if portfolio:
+                cash=min(cash,strategy.constituent_fill_cash(order,price,held))
             # The replay passes proportional fees, so one-share cost gives an exact whole-share cap.
             unit_cost = Decimal(str(price))+broker.calculate_trade_cost(order,strategy,price,quantity=1)
             affordable = max(Decimal(0),cash)//unit_cost
@@ -139,7 +155,8 @@ def _limit_stock_buy_fills(broker, adjustments, *, protect_position_adds=False):
                 if affordable==0:
                     broker.cancel_order(order)
                     return
-                order.quantity = affordable
+                order.quantity = (sum((Decimal(str(t.quantity)) for t in order.transactions),Decimal(0))+affordable
+                                  if portfolio else affordable)
                 filled_quantity = affordable
         return execute(order,price,filled_quantity,strategy)
 
@@ -150,7 +167,8 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
          settings=None, paper_limit=None, count_at=None, quote_reader=None, count_actions=False,
          enable_pyramiding=None, count_entries=False, count_exits=None, count_adds=None, unit_quantity=None,
          count_thresholds=None, action_opportunities=None, market_feed='iex', base_allocation_percent=None,
-         volatility_entry_at=None, volatility_pyramid_at=None, continuous_bot_history=False) -> dict:
+         volatility_entry_at=None, volatility_pyramid_at=None, continuous_bot_history=False,
+         volatility_research=None, constituents=None) -> dict:
     from app.python_models.workbench_bots import BotSettings, strategy_for
     settings = settings or BotSettings()
     if bot in TEMPLATES and settings.strategy is None:
@@ -160,7 +178,11 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
             count_exits, count_adds, volatility_entry_at, volatility_pyramid_at))):
         raise ApplicationToolError('continuous_history_requires_saved_bot_only_replay')
     names, first, last = _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share,
-                                 market_rows is not None, continuous_bot_history=continuous_bot_history)
+                                 market_rows is not None, continuous_bot_history=continuous_bot_history,
+                                 portfolio=constituents is not None)
+    if constituents is not None:
+        if market_rows is None or set(constituents)!=set(names) or paper_limit or capital!=100000:
+            raise ApplicationToolError('portfolio_replay_requires_matched_saved_market_data_and_shared_100k_capital')
     if unit_quantity is not None and (type(unit_quantity) is not int or unit_quantity<1):
         raise ApplicationToolError('backtest_unit_quantity_requires_positive_whole_shares')
     if paper_limit and bot not in (*CHANNEL_BOTS, 'rsi_mean_reversion'):
@@ -192,9 +214,9 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
         zone = 'America/New_York'
         indicator_bot = bot in INDICATOR_BOTS
         managed_hold=bot=='buy_and_hold' and (count_at is not None or enable_pyramiding is not None or unit_quantity is not None
-                                            or base_allocation_percent is not None or volatility_entry_at is not None
+                                            or base_allocation_percent is not None or volatility_entry_at is not None or volatility_research
                                             or bool(settings.strategy and settings.strategy.pyramid))
-        data_start = first - timedelta(days=150 if indicator_bot or managed_hold else 14)
+        data_start = first - timedelta(days=150 if indicator_bot or managed_hold or constituents is not None else 14)
         begin = pd.Timestamp(first, tz=zone).to_pydatetime()
         finish = pd.Timestamp(last, tz=zone).to_pydatetime()
         calendar = calendars.get_calendar('NYSE')
@@ -248,7 +270,12 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                 order_type='market',portfolio_weights=[dict(base_asset=Asset(symbol=name,asset_type='stock'),weight=value)
                                                        for name,value in zip(names,weights,strict=True)])
             public_parameters=dict(weights=dict(zip(names,map(float,weights),strict=True)),driftThreshold=float(threshold))
-        if indicator_bot or managed_hold or context_at:
+        if constituents is not None:
+            from lumibot.strategies import Strategy
+            from app.python_models.workbench_portfolio import portfolio_strategy
+            strategy_class=portfolio_strategy(Strategy,constituents,market_rows,capital,fee_bps,trace)
+            parameters=public_parameters={}
+        elif indicator_bot or managed_hold or context_at:
             from lumibot.strategies import Strategy
             if market_rows:
                 signal_bars=market_rows[names[0]]
@@ -284,7 +311,8 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                 count_actions=count_actions,paper_side=paper_side,enable_pyramiding=enable_pyramiding,
                 count_entries=count_entries,count_exits=count_exits,count_adds=count_adds,unit_quantity=unit_quantity,
                 count_thresholds=count_thresholds,action_opportunities=action_opportunities,fee_bps=fee_bps,
-                volatility_entry_at=volatility_entry_at,volatility_pyramid_at=volatility_pyramid_at)
+                volatility_entry_at=volatility_entry_at,volatility_pyramid_at=volatility_pyramid_at,
+                volatility_research=volatility_research)
             if indicator_bot: parameters=public_parameters={}
         funding_adjustments = []
 
@@ -293,8 +321,9 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
         class CashLimitedTrader(Trader):
             def add_strategy(self, strategy):
                 raw_adds = count_adds and (count_thresholds or {}).get('pyramid',{}).get('mode')=='raw'
-                if bot=='frogtrader' or raw_adds:
-                    _limit_stock_buy_fills(strategy.broker,funding_adjustments,protect_position_adds=True)
+                if bot=='frogtrader' or raw_adds or constituents is not None:
+                    _limit_stock_buy_fills(strategy.broker,funding_adjustments,protect_position_adds=True,
+                                           portfolio=constituents is not None)
                 else:
                     _limit_stock_buy_fills(strategy.broker,funding_adjustments)
                 return super().add_strategy(strategy)
@@ -338,6 +367,8 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                                       tradeCost=float(cost) if pd.notna(cost) else None))
             return {'engine': 'LumiBot', 'version': version('lumibot'), 'bot': bot, 'mode': 'historical_simulation_only',
                 'orders':orders,'fills':fills,'decisions':trace,'botSettings':settings.model_dump() if indicator_bot else {},
+                **({'constituentWeights':{symbol:constituents[symbol]['weight'] for symbol in names},
+                    'reservationRejectedOrderIds':strategy.funding_rejections} if constituents is not None else {}),
                 'fundingAdjustments':funding_adjustments,
                 'symbols': names, 'start': start, 'endExclusive': end, 'initialCapital': capital,
                 'parameters': public_parameters, 'startedAt': started_at,

@@ -13,32 +13,6 @@ from typing import Iterable
 from app.python_models.operation_definition import OperationDefinition
 
 
-GRAPH_CARD_PROFILES = {
-    "card_main_chat": "main", "builder": "builder", "card_thinkgraph": "thinkgraph", "card_knowgraph": "knowgraph",
-}
-GRAPH_READ_PROFILES = frozenset(GRAPH_CARD_PROFILES.values())
-
-
-def graph_card_profile(principal, context):
-    """Resolve graph access from the authenticated, saved Card identity."""
-    principal, context = principal or {}, context or {}
-    card = context.get("callerCardId") or principal.get("callerCardId")
-    saved = GRAPH_CARD_PROFILES.get(card)
-    profile = principal.get("profile")
-    if principal.get("kind") == "card-runtime" and profile:
-        return profile if profile in GRAPH_READ_PROFILES and (not card or saved == profile) else None
-    return saved
-
-
-def graph_operation_allowed(definition, principal, context):
-    if definition is None or definition.namespace not in {"engraphis", "graphiti", "knowgraph"}:
-        return True
-    if (principal or {}).get("kind") == "catalog-reader" or not principal and not context:
-        return True
-    profile = graph_card_profile(principal, context)
-    return bool(profile and (not definition.grant_profiles or profile in definition.grant_profiles))
-
-
 _GRAPHITI_READ_OPERATIONS = frozenset({
     "graphiti.get_know",
     "graphiti.get_entity_knows",

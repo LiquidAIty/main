@@ -1,0 +1,363 @@
+{
+  "pilot": {
+    "bots": [
+      "awesome_zero",
+      "aroon_trend"
+    ],
+    "ticker": "USO",
+    "budget": 12,
+    "reused": [
+      "b4c3429fda14956d51dbb547",
+      "207aabf4e0fad686ce23d191",
+      "59fe8bfe81d133aa560d82c5",
+      "a399b976302cd0d318bd8607",
+      "203c2781562d94ada93bc3eb",
+      "26ece31aecaa2af3b3b0c1c7"
+    ],
+    "newEvaluations": 6,
+    "attempts": [
+      {
+        "ticker": "USO",
+        "bot": "awesome_zero",
+        "arm": "half_open",
+        "file": "USO-awesome_zero-half_open.json.gz",
+        "status": "completed",
+        "receipt": "1af137529482eebf977c8131",
+        "seconds": 12.956980300019495
+      },
+      {
+        "ticker": "USO",
+        "bot": "awesome_zero",
+        "arm": "three_quarter_open",
+        "file": "USO-awesome_zero-three_quarter_open.json.gz",
+        "status": "completed",
+        "receipt": "c9c446b485c9e16ccd883fe6",
+        "seconds": 5.3080577999935485
+      },
+      {
+        "ticker": "USO",
+        "bot": "awesome_zero",
+        "arm": "moderate_agreement",
+        "file": "USO-awesome_zero-moderate_agreement.json.gz",
+        "status": "completed",
+        "receipt": "926f2c57480ab57e94e984bc",
+        "seconds": 6.772931699990295
+      },
+      {
+        "ticker": "USO",
+        "bot": "aroon_trend",
+        "arm": "half_open",
+        "file": "USO-aroon_trend-half_open.json.gz",
+        "status": "completed",
+        "receipt": "a62c3e387d7461c52bf57148",
+        "seconds": 8.125267299998086
+      },
+      {
+        "ticker": "USO",
+        "bot": "aroon_trend",
+        "arm": "three_quarter_open",
+        "file": "USO-aroon_trend-three_quarter_open.json.gz",
+        "status": "completed",
+        "receipt": "786e07eb0eb6b656e92b0bd2",
+        "seconds": 6.76359439996304
+      },
+      {
+        "ticker": "USO",
+        "bot": "aroon_trend",
+        "arm": "moderate_agreement",
+        "file": "USO-aroon_trend-moderate_agreement.json.gz",
+        "status": "completed",
+        "receipt": "63da547e8558901da86d8c89",
+        "seconds": 7.2607101000030525
+      }
+    ],
+    "setupSeconds": {
+      "USO": 47.242689799983054
+    }
+  },
+  "evaluated": [
+    {
+      "bot": "awesome_zero",
+      "label": "Studied default",
+      "receipt": "b4c3429fda14956d51dbb547",
+      "parameters": {
+        "opening_allocation": 1.0,
+        "agreement_multiplier": 2.0,
+        "kronos": "K3",
+        "entry": "original",
+        "exit": "original"
+      },
+      "pnl": 107843.05277499999,
+      "drawdown": 0.20366088505367286,
+      "principal": 186424.40999999997,
+      "peakEfficiency": 0.5784813950866199,
+      "pyramidFills": 3,
+      "principalPurchased": {
+        "ENTER": 94348.05,
+        "ADD": 192017.42
+      }
+    },
+    {
+      "bot": "awesome_zero",
+      "label": "Raw target",
+      "receipt": "59fe8bfe81d133aa560d82c5",
+      "parameters": {
+        "opening_allocation": 1.0,
+        "agreement_multiplier": 1.0,
+        "kronos": "K3",
+        "entry": "original",
+        "exit": "original"
+      },
+      "pnl": 107843.05277499999,
+      "drawdown": 0.20366088505367286,
+      "principal": 186424.40999999997,
+      "peakEfficiency": 0.5784813950866199,
+      "pyramidFills": 3,
+      "principalPurchased": {
+        "ENTER": 94348.05,
+        "ADD": 192017.42
+      }
+    },
+    {
+      "bot": "awesome_zero",
+      "label": "Immediate sizing only",
+      "receipt": "203c2781562d94ada93bc3eb",
+      "parameters": {
+        "opening_allocation": 1.0,
+        "agreement_multiplier": 2.0,
+        "kronos": "K1",
+        "entry": "original",
+        "exit": "original"
+      },
+      "pnl": 107689.46852000002,
+      "drawdown": 0.2042594677007703,
+      "principal": 186435.48999999996,
+      "peakEfficiency": 0.5776232224883795,
+      "pyramidFills": 3,
+      "principalPurchased": {
+        "ENTER": 94348.05,
+        "ADD": 192028.5
+      }
+    },
+    {
+      "bot": "awesome_zero",
+      "label": "half_open",
+      "receipt": "1af137529482eebf977c8131",
+      "parameters": {
+        "opening_allocation": 0.5,
+        "agreement_multiplier": 2.0,
+        "kronos": "K3",
+        "entry": "original",
+        "exit": "original"
+      },
+      "pnl": 99792.24297999998,
+      "drawdown": 0.21310829012346844,
+      "principal": 182350.01,
+      "peakEfficiency": 0.5472565807920711,
+      "pyramidFills": 8,
+      "principalPurchased": {
+        "ENTER": 46581.58,
+        "ADD": 235653.17
+      }
+    },
+    {
+      "bot": "awesome_zero",
+      "label": "three_quarter_open",
+      "receipt": "c9c446b485c9e16ccd883fe6",
+      "parameters": {
+        "opening_allocation": 0.75,
+        "agreement_multiplier": 2.0,
+        "kronos": "K3",
+        "entry": "original",
+        "exit": "original"
+      },
+      "pnl": 103386.73161999998,
+      "drawdown": 0.21289535665314174,
+      "principal": 184601.64,
+      "peakEfficiency": 0.5600531588993466,
+      "pyramidFills": 6,
+      "principalPurchased": {
+        "ENTER": 70279.16,
+        "ADD": 214227.67
+      }
+    },
+    {
+      "bot": "awesome_zero",
+      "label": "moderate_agreement",
+      "receipt": "926f2c57480ab57e94e984bc",
+      "parameters": {
+        "opening_allocation": 1.0,
+        "agreement_multiplier": 1.5,
+        "kronos": "K3",
+        "entry": "original",
+        "exit": "original"
+      },
+      "pnl": 107843.05277499999,
+      "drawdown": 0.20366088505367286,
+      "principal": 186424.40999999997,
+      "peakEfficiency": 0.5784813950866199,
+      "pyramidFills": 3,
+      "principalPurchased": {
+        "ENTER": 94348.05,
+        "ADD": 192017.42
+      }
+    },
+    {
+      "bot": "aroon_trend",
+      "label": "Studied default",
+      "receipt": "207aabf4e0fad686ce23d191",
+      "parameters": {
+        "opening_allocation": 1.0,
+        "agreement_multiplier": 2.0,
+        "kronos": "K3",
+        "entry": "original",
+        "exit": "original"
+      },
+      "pnl": 61415.13049749998,
+      "drawdown": 0.2599447943223048,
+      "principal": 192311.19000000003,
+      "peakEfficiency": 0.3193528701969967,
+      "pyramidFills": 9,
+      "principalPurchased": {
+        "ENTER": 217936.17,
+        "ADD": 429861.34
+      }
+    },
+    {
+      "bot": "aroon_trend",
+      "label": "Raw target",
+      "receipt": "a399b976302cd0d318bd8607",
+      "parameters": {
+        "opening_allocation": 1.0,
+        "agreement_multiplier": 1.0,
+        "kronos": "K3",
+        "entry": "original",
+        "exit": "original"
+      },
+      "pnl": 60202.340084999916,
+      "drawdown": 0.2599244433752471,
+      "principal": 190821.40000000002,
+      "peakEfficiency": 0.31549050622728847,
+      "pyramidFills": 8,
+      "principalPurchased": {
+        "ENTER": 216782.44,
+        "ADD": 426929.23
+      }
+    },
+    {
+      "bot": "aroon_trend",
+      "label": "Immediate sizing only",
+      "receipt": "26ece31aecaa2af3b3b0c1c7",
+      "parameters": {
+        "opening_allocation": 1.0,
+        "agreement_multiplier": 2.0,
+        "kronos": "K1",
+        "entry": "original",
+        "exit": "original"
+      },
+      "pnl": 61735.06761249996,
+      "drawdown": 0.2613639135080392,
+      "principal": 192640.66000000003,
+      "peakEfficiency": 0.32046748392836666,
+      "pyramidFills": 7,
+      "principalPurchased": {
+        "ENTER": 218513.7,
+        "ADD": 430376.1
+      }
+    },
+    {
+      "bot": "aroon_trend",
+      "label": "half_open",
+      "receipt": "a62c3e387d7461c52bf57148",
+      "parameters": {
+        "opening_allocation": 0.5,
+        "agreement_multiplier": 2.0,
+        "kronos": "K3",
+        "entry": "original",
+        "exit": "original"
+      },
+      "pnl": 60023.98522250002,
+      "drawdown": 0.22409030001155328,
+      "principal": 190900.99000000005,
+      "peakEfficiency": 0.31442469325329325,
+      "pyramidFills": 16,
+      "principalPurchased": {
+        "ENTER": 109337.83,
+        "ADD": 541069.57
+      }
+    },
+    {
+      "bot": "aroon_trend",
+      "label": "three_quarter_open",
+      "receipt": "786e07eb0eb6b656e92b0bd2",
+      "parameters": {
+        "opening_allocation": 0.75,
+        "agreement_multiplier": 2.0,
+        "kronos": "K3",
+        "entry": "original",
+        "exit": "original"
+      },
+      "pnl": 62168.608692499954,
+      "drawdown": 0.23930368864288332,
+      "principal": 193262.97499999998,
+      "peakEfficiency": 0.32167883523732343,
+      "pyramidFills": 14,
+      "principalPurchased": {
+        "ENTER": 164224.26,
+        "ADD": 487306.27
+      }
+    },
+    {
+      "bot": "aroon_trend",
+      "label": "moderate_agreement",
+      "receipt": "63da547e8558901da86d8c89",
+      "parameters": {
+        "opening_allocation": 1.0,
+        "agreement_multiplier": 1.5,
+        "kronos": "K3",
+        "entry": "original",
+        "exit": "original"
+      },
+      "pnl": 60667.635294999985,
+      "drawdown": 0.2600624219592367,
+      "principal": 191483.21000000002,
+      "peakEfficiency": 0.3168300515486448,
+      "pyramidFills": 10,
+      "principalPurchased": {
+        "ENTER": 217497.16,
+        "ADD": 427985.65
+      }
+    }
+  ],
+  "frontiers": {
+    "all": {
+      "frontier": [
+        "b4c3429fda14956d51dbb547",
+        "59fe8bfe81d133aa560d82c5",
+        "926f2c57480ab57e94e984bc"
+      ],
+      "eligible": 12
+    },
+    "awesome_zero/long": {
+      "frontier": [
+        "b4c3429fda14956d51dbb547",
+        "59fe8bfe81d133aa560d82c5",
+        "926f2c57480ab57e94e984bc"
+      ],
+      "eligible": 6
+    },
+    "aroon_trend/long": {
+      "frontier": [
+        "a62c3e387d7461c52bf57148",
+        "786e07eb0eb6b656e92b0bd2"
+      ],
+      "eligible": 6
+    }
+  },
+  "archivedStudyIds": {
+    "USO": "7f68711b-399c-5189-9720-d93ba377f7c8",
+    "SPY": "e795d315-79f6-5e13-bf0f-6fdbd2aa9a8b",
+    "GLD": "c278be5f-498b-56cf-bec8-717f694e9f6b"
+  },
+  "unexplored": 24
+}

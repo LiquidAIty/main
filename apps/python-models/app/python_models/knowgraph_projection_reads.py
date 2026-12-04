@@ -190,6 +190,11 @@ def _attach_entity_knows(
             authors.append(card_id)
         references = properties.setdefault("contributionRefs", [])
         reference = {"knowId": know_id, "cardId": card_id}
+        execution = item.get("execution") or {}
+        if execution.get("sessionId") and execution.get("turnId"):
+            reference.update(sessionId=execution["sessionId"], turnId=execution["turnId"])
+        if item.get("proposalId"):
+            reference["findingId"] = item["proposalId"]
         if isinstance(item.get("validatedAt"), str):
             reference["validatedAt"] = item["validatedAt"]
         if reference not in references:

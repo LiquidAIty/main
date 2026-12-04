@@ -1,0 +1,183 @@
+{
+  "target": "One-session closing return, separate next-session low excursion comparison",
+  "benchmark": "Trailing 20 resolved closing returns",
+  "auditedRows": {
+    "quantile.quantiles": {
+      "validatedOrigins": 753,
+      "trainingCutoffPresent": 753,
+      "crossedBands": 0
+    },
+    "tcn.quantiles": {
+      "validatedOrigins": 753,
+      "recordedTrain100StepsAndWeightsChanged": 753,
+      "crossedBands": 0
+    },
+    "bolt.sequence": {
+      "validatedOrigins": 753,
+      "crossedBands": 0
+    },
+    "chronos2.sequence": {
+      "validatedOrigins": 753,
+      "crossedBands": 0
+    },
+    "timesfm.sequence": {
+      "validatedOrigins": 753,
+      "crossedBands": 0
+    },
+    "logistic.reversal": {
+      "validatedOrigins": 753,
+      "trainingCutoffPresent": 753
+    },
+    "catboost.reversal": {
+      "validatedOrigins": 753,
+      "trainingCutoffPresent": 753
+    },
+    "randomforest.reversal": {
+      "validatedOrigins": 753,
+      "trainingCutoffPresent": 753
+    },
+    "extratrees.reversal": {
+      "validatedOrigins": 753,
+      "trainingCutoffPresent": 753
+    },
+    "kronos-mini.ohlc": {
+      "validatedOrigins": 753,
+      "withSevenLeads": 753
+    }
+  },
+  "assessment": [
+    {
+      "model": "quantile.quantiles",
+      "period": "annual",
+      "n": 753,
+      "closeBelowQ10": 91,
+      "lowBelowQ10": 145,
+      "lowerPinball": 0.004288764341376306,
+      "trailing20Pinball": 0.00402149975549631
+    },
+    {
+      "model": "quantile.quantiles",
+      "period": "after May 29",
+      "n": 381,
+      "closeBelowQ10": 48,
+      "lowBelowQ10": 72,
+      "lowerPinball": 0.004188175561858666,
+      "trailing20Pinball": 0.003888800900822602
+    },
+    {
+      "model": "tcn.quantiles",
+      "period": "annual",
+      "n": 753,
+      "closeBelowQ10": 108,
+      "lowBelowQ10": 151,
+      "lowerPinball": 0.011064851312706934,
+      "trailing20Pinball": 0.00402149975549631
+    },
+    {
+      "model": "tcn.quantiles",
+      "period": "after May 29",
+      "n": 381,
+      "closeBelowQ10": 75,
+      "lowBelowQ10": 99,
+      "lowerPinball": 0.011212568736291876,
+      "trailing20Pinball": 0.003888800900822602
+    },
+    {
+      "model": "bolt.sequence",
+      "period": "annual",
+      "n": 753,
+      "closeBelowQ10": 57,
+      "lowBelowQ10": 113,
+      "lowerPinball": 0.004075876448590981,
+      "trailing20Pinball": 0.00402149975549631
+    },
+    {
+      "model": "bolt.sequence",
+      "period": "after May 29",
+      "n": 381,
+      "closeBelowQ10": 32,
+      "lowBelowQ10": 56,
+      "lowerPinball": 0.004059742966168211,
+      "trailing20Pinball": 0.003888800900822602
+    },
+    {
+      "model": "chronos2.sequence",
+      "period": "annual",
+      "n": 753,
+      "closeBelowQ10": 75,
+      "lowBelowQ10": 133,
+      "lowerPinball": 0.004061107570132249,
+      "trailing20Pinball": 0.00402149975549631
+    },
+    {
+      "model": "chronos2.sequence",
+      "period": "after May 29",
+      "n": 381,
+      "closeBelowQ10": 42,
+      "lowBelowQ10": 68,
+      "lowerPinball": 0.00400660668523946,
+      "trailing20Pinball": 0.003888800900822602
+    },
+    {
+      "model": "timesfm.sequence",
+      "period": "annual",
+      "n": 753,
+      "closeBelowQ10": 56,
+      "lowBelowQ10": 100,
+      "lowerPinball": 0.00400931266964855,
+      "trailing20Pinball": 0.00402149975549631
+    },
+    {
+      "model": "timesfm.sequence",
+      "period": "after May 29",
+      "n": 381,
+      "closeBelowQ10": 28,
+      "lowBelowQ10": 45,
+      "lowerPinball": 0.004022298130125128,
+      "trailing20Pinball": 0.003888800900822602
+    }
+  ],
+  "heldStateCoverage": {
+    "windows": [
+      {
+        "ticker": "SPY",
+        "bot": "rate_of_change",
+        "closedTrades": 15,
+        "throughMay29": 73,
+        "afterMay29": 54
+      },
+      {
+        "ticker": "GLD",
+        "bot": "adx_trend",
+        "closedTrades": 2,
+        "throughMay29": 57,
+        "afterMay29": 8
+      },
+      {
+        "ticker": "USO",
+        "bot": "trix_signal",
+        "closedTrades": 7,
+        "throughMay29": 72,
+        "afterMay29": 58
+      },
+      {
+        "ticker": "USO",
+        "bot": "awesome_zero",
+        "closedTrades": 2,
+        "throughMay29": 96,
+        "afterMay29": 79
+      },
+      {
+        "ticker": "USO",
+        "bot": "aroon_trend",
+        "closedTrades": 4,
+        "throughMay29": 94,
+        "afterMay29": 62
+      }
+    ],
+    "distinctMarketSessions": {
+      "early": 239,
+      "late": 145
+    }
+  }
+}

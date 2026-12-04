@@ -1,0 +1,54 @@
+{
+  "target": "One-session terminal close log return. Intrabar excursions shown as a separate target diagnostic.",
+  "quantiles": [
+    0.1,
+    0.5,
+    0.9
+  ],
+  "rows": [
+    {
+      "model": "quantile.quantiles",
+      "period": "annual",
+      "n": 753,
+      "closeBelowQ10": 91,
+      "excursionBelowQ10": 145,
+      "closeAboveQ90": 91,
+      "excursionAboveQ90": 145,
+      "lowerPinball": 0.004288764341376306,
+      "trailing20Pinball": 0.00402149975549631
+    },
+    {
+      "model": "quantile.quantiles",
+      "period": "after May 29",
+      "n": 381,
+      "closeBelowQ10": 48,
+      "excursionBelowQ10": 72,
+      "closeAboveQ90": 37,
+      "excursionAboveQ90": 60,
+      "lowerPinball": 0.004188175561858666,
+      "trailing20Pinball": 0.003888800900822602
+    },
+    {
+      "model": "tcn.quantiles",
+      "period": "annual",
+      "n": 753,
+      "closeBelowQ10": 108,
+      "excursionBelowQ10": 151,
+      "closeAboveQ90": 69,
+      "excursionAboveQ90": 90,
+      "lowerPinball": 0.011064851312706934,
+      "trailing20Pinball": 0.00402149975549631
+    },
+    {
+      "model": "tcn.quantiles",
+      "period": "after May 29",
+      "n": 381,
+      "closeBelowQ10": 75,
+      "excursionBelowQ10": 99,
+      "closeAboveQ90": 21,
+      "excursionAboveQ90": 28,
+      "lowerPinball": 0.011212568736291876,
+      "trailing20Pinball": 0.003888800900822602
+    }
+  ]
+}
