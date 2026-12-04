@@ -1,6 +1,6 @@
 /**
  * Entity: Project Knowledge Graph
- * Relationship: Renders individual knowledge relationships and the chronological spiral funnel in WebGL while owning 3D camera interaction and picking.
+ * Relationship: Renders knowledge relationships, curved Entity captions, and the chronological spiral funnel while owning 3D camera interaction and picking.
  */
 
 import {
@@ -29,6 +29,40 @@ export type GalaxyPerspective = 'top' | 'side';
 type Callbacks = { camera?: (perspective: GalaxyPerspective | null) => void; node: (id: string) => void;
   edge: (id: string, memberIds?: string[]) => void; clear: () => void };
 const KNOWLEDGE_MATERIAL_EXTENT = 1.12;
+const CAPTION_RISE = 2.5;
+
+function paintKnowledgeCaption(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
+  sphereRadius: number, font: number, glyphWidths: Map<string, number>) {
+  const width = ctx.measureText(text).width;
+  const radius = Math.max(sphereRadius + font, width * 0.95, width * width / (8 * CAPTION_RISE));
+  const halfAngle = width / (2 * radius);
+  const rise = radius * (1 - Math.cos(halfAngle));
+  const glyphs = Array.from(text.normalize('NFC')).map(glyph => {
+    let advance = glyphWidths.get(glyph);
+    if (advance === undefined) {
+      advance = ctx.measureText(glyph).width;
+      glyphWidths.set(glyph, advance);
+    }
+    return { glyph, advance };
+  });
+  const rawWidth = glyphs.reduce((sum, item) => sum + item.advance, 0);
+  if (!rawWidth || !width) return;
+  const spacing = width / rawWidth;
+  let offset = -width / 2;
+  for (const { glyph, advance } of glyphs) {
+    const step = advance * spacing;
+    const angle = (offset + step / 2) / radius;
+    offset += step;
+    if (!glyph.trim()) continue;
+    ctx.save();
+    ctx.translate(x + width / 2 + Math.sin(angle) * radius,
+      y + rise / 2 - radius * (1 - Math.cos(angle)));
+    ctx.textAlign = 'center';
+    ctx.strokeText(glyph, 0, 0);
+    ctx.fillText(glyph, 0, 0);
+    ctx.restore();
+  }
+}
 
 export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas: HTMLCanvasElement, callbacks: Callbacks) {
   const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -348,11 +382,17 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     schedule();
   }
 
+  const captionGlyphWidths = new Map<string, number>();
+  let captionFont = 0;
   function drawLabels() {
     if (!labelCtx || !width || !height) return;
     labelCtx.clearRect(0, 0, width, height);
     if (!focus.labels) return;
     const font = Math.max(12, focus.font || 13);
+    if (captionFont !== font) {
+      captionGlyphWidths.clear();
+      captionFont = font;
+    }
     labelCtx.font = `500 ${font}px system-ui`;
     labelCtx.textBaseline = 'middle';
     const reserved: { left: number; right: number; top: number; bottom: number }[] = [];
@@ -389,8 +429,17 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       const offset = node.radius * pixelsPerUnit(mesh.position);
       const p = scratch.copy(mesh.position).project(camera);
       if (p.z < -1 || p.z > 1) return [];
-      return [{ id: node.id, x: (p.x + 1) * width / 2 + offset + 1.6, y: (1 - p.y) * height / 2,
-        r: offset, text: node.label || node.id, rank, isHilite: node.id === focus.node, opacity: mesh.material.opacity }];
+      const x = (p.x + 1) * width / 2, y = (1 - p.y) * height / 2;
+      const text = node.label || node.id;
+      const isHilite = node.id === focus.node;
+      const curved = offset >= Math.max(5, font * 0.42)
+        && node.authority !== 'codegraph' && node.authority !== 'agentgraph';
+      const captionWidth = Math.min(width / 3, isHilite ? 220 : 160, labelCtx.measureText(text).width);
+      return [{ id: node.id,
+        x: curved ? Math.max(0, Math.min(width - captionWidth, x - captionWidth / 2)) : x + offset + 1.6,
+        y: curved ? y + offset + font / 2 + CAPTION_RISE + 2 : y,
+        r: curved ? undefined : offset, sphereRadius: offset, curved, text, rank, isHilite,
+        opacity: mesh.material.opacity }];
     });
     const labelLimit = Math.max(1, focus.labelDensity || 40);
     const priority = candidates.filter(candidate => candidate.isHilite || neighbours.has(candidate.id));
@@ -398,11 +447,13 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     const bounded = [...priority, ...candidates.filter(candidate => !priorityIds.has(candidate.id))]
       .slice(0, Math.max(labelLimit * 4, priority.length));
     const labels = window.EngraphisGraph.fitEntityLabels(bounded, (x, y) => ({ x, y }),
-      text => labelCtx.measureText(text).width, width, height, font + 3, 1, reserved);
-    for (const { x, y, text, opacity } of labels.slice(0, labelLimit)) {
+      text => labelCtx.measureText(text).width, width, height, font + 2 * CAPTION_RISE, 1, reserved);
+    for (const { x, y, text, opacity, curved, sphereRadius } of labels.slice(0, labelLimit)) {
       labelCtx.globalAlpha = opacity;
-      labelCtx.strokeStyle = '#0b161c'; labelCtx.lineWidth = 3; labelCtx.strokeText(text, x, y);
-      labelCtx.fillStyle = '#e0eded'; labelCtx.fillText(text, x, y);
+      labelCtx.strokeStyle = '#0b161c'; labelCtx.lineWidth = 3;
+      labelCtx.fillStyle = '#e0eded';
+      if (curved) paintKnowledgeCaption(labelCtx, text, x, y, sphereRadius, font, captionGlyphWidths);
+      else { labelCtx.strokeText(text, x, y); labelCtx.fillText(text, x, y); }
     }
     labelCtx.globalAlpha = 1;
   }

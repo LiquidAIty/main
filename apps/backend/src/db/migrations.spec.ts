@@ -429,6 +429,7 @@ describe('canonical backend migrations', () => {
       '070_trading_workflow_links.sql',
       '071_worker_work_ownership.sql',
       '073_trading_bot_run_contracts.sql',
+      '075_trading_pinned_bot_configurations.sql',
       '065_optional_agentgraph_records.sql',
       '066_optional_forecast_comparisons.sql',
       '074_worker_artifact_relationships.sql',

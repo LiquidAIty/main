@@ -34,6 +34,22 @@ These independent long/cash signal adaptations use the existing typed rule evalu
 
 The registration in [daily strategy rules](../../../apps/python-models/app/python_models/daily_strategy_rules.py) retains a source link for each definition. Prefix-equivalence tests run every signal on both truncated and complete histories. The numerical test also checks entry and exit behavior for a percentage reversal by hand. Profitability is a separate empirical question for each ticker.
 
+## Expanded daily roster
+
+Quant has 103 registered daily strategies, including the pinned 40, the 19 above, and 44 new rules. The default roster contains the 100 strategies with positive original-bot P&L on at least one tested market. November-to-May Exposure, Radge Pullback at the Open, and Volatility Contraction Breakout remain registered for explicit research. Each new rule uses completed OHLCV candles and the shared next-open execution path. Completed studies retain their exact roster and settings. [Annual results](daily-bot-annual-results.md)
+
+| Family | Additions |
+|---|---|
+| Daily pullbacks and mean reversion | Three-Day High/Low, Multiple Days Down, R3, Radge at the open, Alvarez RSI pullback at the open, Fisherized deviation oscillator, Kestrel Williams recovery, CCI trend correction |
+| Cycle, trend and momentum | Reflex, TrendFlex, Cyber Cycle, Center of Gravity, Relative Vigor, Decycler, Laguerre, Instantaneous Trendline, Voss, AutoLength CCI, Kaufman Gap Momentum, Quotient onset, Reverse EMA, Elder Impulse, Correlation Trend, Super Passband, Fourier Cycle, Leavitt acceleration, SwingLine, SMA percent band, MAMA/FAMA, MACD-V, Moving Momentum |
+| Price and volume structure | Darvas closing box, Kaufman key and island reversals, Kaufman wide-range outside day and compression, Pendergast channel, Calhoun VWMA/SMA, Rich trend channel, Weinstein weekly breakout, closing VCP, Finite Volume Elements, closing Dual Thrust, Alvarez low-volatility trend |
+
+The GitHub sources were reviewed by rule and license. [ta4j](https://github.com/ta4j/ta4j/blob/bc7157ed2100ff5567022c81eae5bc37c4d1640d/LICENSE), [Strategems](https://github.com/JTAmos/Strategems.jl/blob/d7126264c7639a611162f98fcf33f69e464dcb8c/LICENSE.md), [pinkfish](https://github.com/fja05680/pinkfish), [casoon](https://github.com/casoon/pine-scripts), [Trading Masters](https://github.com/mrhustlex/Trading-Masters-Strategies), and [EasySwing](https://github.com/sofus-nl/swing-trading-strategies) provide MIT-licensed sources or documentation. The new Python expresses the rules independently. The Traders’ Tips links document the mathematics and the example decisions. Their platform listings carry their own rights.
+
+TrendFlex, SwingLine and MAMA/FAMA have documented opposite-entry signals. They are candidates for separate reversal studies. The registered presets are long/cash. The existing shared-account evaluator rejects negative constituent inventory. Long entries followed by ordinary exits, including the published Radge and Alvarez single-symbol variants, do not establish an equivalent short-entry policy.
+
+The closing Darvas and VCP variants use confirmed prior ranges and close-based exits. VCP omits the published screener’s cross-sectional relative-strength rank. The Weinstein variant derives completed exchange weeks from daily candles, and omits sector ranking. These variations use the same single-ticker inputs as the daily swarm.
+
 ## What enters the review queue
 
 | Logical group | Examples | Required evidence or decision |
@@ -43,6 +59,15 @@ The registration in [daily strategy rules](../../../apps/python-models/app/pytho
 | Multi-asset and portfolio | Relative momentum, distance pairs, sector rotation, regime allocation | Point-in-time universe, synchronized prices, both legs and one capital account. |
 | Options | Single long calls/puts, debit and credit verticals, straddles/strangles, condors, collars and protective puts | Chain as of decision time, individual multipliers and leg quotes, entry and exit fills; avoid optimistic multi-leg execution. |
 | Experimental or alternative data | Alpha101, GTJA, earnings drift, FreqAI, news and RL | Preserve feature publication times, model training cutoffs, target definitions and out-of-sample tests. |
+
+Additional candidates by execution requirement
+
+- [Opening range](https://www.quantconnect.com/research/18444/opening-range-breakout-for-stocks-in-play/) needs a timestamped opening range and intraday bars after it. Carrying an unresolved trade past the closing bell is a separate holding policy with overnight gap exposure and a maximum holding period.
+- [Turtle Soup](https://tradingmarkets.com/recent/How_To_Use_TMs_Indicators_The_Turtle_Soup_Plus_One_Lists-665446) and [Holy Grail](https://lindaraschke.net/wp-content/uploads/2026/01/august1997.pdf#page=2) can set up on daily candles. Their original entry and stop sequences require intraday evidence when both levels can trade in the same session.
+- [London Breakout](https://github.com/je-suis-tm/quant-trading/blob/611b73f2c3f577ac5b28aaa19ac8c43d3236c7a5/London%20Breakout%20backtest.py) requires FX session data, spreads and execution support. The 20-pip reinvestment idea is a portfolio sizing policy applied to a separately specified entry and exit.
+- [Riser–Tread–Breakout](https://github.com/2jias/Systematic-Trading-System) documents a close fill, a stop at the entry-day low and an ATR entry constraint. The published repository has no visible license. Preserving those specific orders would require work beyond the current next-open signal evaluator.
+- [Market Meanness Index](https://financial-hacker.com/the-market-meanness-index/) measures regime behavior from a trailing window. The original author paired it with a separate trading signal in a [15-minute and hourly experiment](https://financial-hacker.com/boosting-systems-by-trade-filtering/).
+- [Distance pairs](https://github.com/gbeced/pyalgotrade/blob/273371c89d361cac58bf28f318cc41086c16b100/samples/statarb_erniechan.py), [GEM rotation](https://github.com/fja05680/pinkfish/blob/46e9c69258623d500c1cc5d2898dc5fcf4c83563/examples/portfolios/momentum-gem-portfolio/strategy.py), and [index-option condors](https://github.com/QuantConnect/Lean/blob/bbcf0cbc645931a276c63f0833f48812c1e2e738/Algorithm.Python/IndexOptionIronCondorAlgorithm.py) require, respectively, synchronized legs and short fills, a synchronized rebalance universe, and option-chain, individual-leg and expiration handling.
 
 Dynamic Breakout II is a candidate distinct from fixed Donchian because its lookback adapts with volatility and the published method uses breakout order levels. Qualification requires verifying how the source places orders and how ambiguous daily stop fills are handled. The Shooting Star example uses a later confirmation and a full-history average, so its reported earlier-close entry leaks future information.
 

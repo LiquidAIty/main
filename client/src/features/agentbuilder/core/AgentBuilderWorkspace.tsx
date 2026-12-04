@@ -152,6 +152,7 @@ export default function AgentBuilderWorkspace({
                   left: -companionOverlayWidth,
                   width: companionViewportWidth,
                   minWidth: companionContentMinWidth,
+                  paddingInlineStart: workspaceView === 'quant' ? companionOverlayWidth : undefined,
                 }}
               >
                 {workspaceView === 'canvas' ? canvas : companion}

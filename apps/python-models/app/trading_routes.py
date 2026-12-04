@@ -250,7 +250,7 @@ def forecast_models(projectId: str, deckId: str, cardId: str, audit: bool = Fals
 
         return read_forecast_model_audit(projectId, deckId, cardId)
     from app.python_models.trading_backtest import _BOTS, INDICATOR_BOTS, TWO_SYMBOL_BOTS
-    from app.python_models.indicator_bot_rules import discover_indicators
+    from app.python_models.indicator_bot_rules import archived_daily_strategy, discover_indicators
     from importlib.metadata import files
     shipped=sorted(item.stem for item in files('lumibot') or [] if item.parent.as_posix()=='lumibot/example_strategies'
                    and item.suffix=='.py' and not item.name.startswith('_'))
@@ -264,7 +264,7 @@ def forecast_models(projectId: str, deckId: str, cardId: str, audit: bool = Fals
     return {'market':'US equities Â· IEX','models':catalog(),'studyEnsemble':ensemble,
             'bots':[dict(id=k,composable=k in INDICATOR_BOTS and k!='frogtrader',
                          secondTicker=k in TWO_SYMBOL_BOTS or k=='momentum_rotation',**v)
-                    for k,v in _BOTS.items()],
+                    for k,v in _BOTS.items() if not archived_daily_strategy(k)],
             'indicators':list(discover_indicators().values()),'shippedBotExamples':shipped}
 
 
@@ -291,7 +291,7 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
     from app.python_models.alpaca_market_data import read_last_equity_quote
     from app.python_models.trading_backtest import _run, CHANNEL_BOTS, INDICATOR_BOTS, TWO_SYMBOL_BOTS
     from app.python_models.forecast_workbench import run_component, series
-    from app.python_models.forecast_components import COMPONENTS
+    from app.python_models.forecast_components import COMPONENTS, active_forecast_model
     from app.python_models.workbench_bots import ForecastContext
     from app.python_models.trading_forecast import _timestamp
     from app.python_models.trading_forecast_store import require_forecast_card
@@ -357,7 +357,8 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
             raise ValueError('Select an explicit decision-cutoff forecast condition in the strategy editor.')
         if condition:
             component=COMPONENTS.get(condition.component)
-            if condition.component not in payload.forecastComponents or component is None or component.task not in ('direction','return','sequence','ohlc'):
+            if (condition.component not in payload.forecastComponents or not active_forecast_model(condition.component)
+                    or component.task not in ('direction','return','sequence','ohlc')):
                 raise ValueError('Direction agreement requires a selected forecast with a supported direction output.')
         def context_at(cutoff):
             record=run_component(symbols[0],'1Day',payload.horizon,condition.component,'current',end.isoformat(),

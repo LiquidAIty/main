@@ -157,12 +157,13 @@ def publish_record(path,record):
 
 
 def extended_result(config, policy, first, last, *, freeze=None, stage='research',starting_capital=None, publish=True,
-                    bot_only=False):
+                    bot_only=False,replay_from=None):
     ticker=engine.TICKER
     context=getattr(engine,'RESEARCH_CONTEXT',None)
     parts=[configuration_id(config),policy.active(),first,last,freeze,ticker]
     if starting_capital is not None: parts.append(starting_capital)
     if bot_only: parts.append('continuous-bot-only')
+    if replay_from: parts.append(['continuing',replay_from])
     key=stable_id(parts+[context] if context else parts)
     path=STORE/'receipts'/ticker/(key+'.json.gz')
     if publish and path.exists(): return {**load(path),'replayedFromCache':True}
@@ -189,7 +190,8 @@ def extended_result(config, policy, first, last, *, freeze=None, stage='research
         training=dict(training,exit=exits)
     if any(window!='R30' for window in (policy.add_history,policy.exit_history,policy.vol_history)):
         training=engine.compatible_prior(config,policy,training)
-    arm,_=engine.run_account(*args,policy,first,last,training,allocation,freeze,starting_capital,bot_only=bot_only)
+    arm,_=engine.run_account(*args,policy,replay_from or first,last,training,allocation,freeze,starting_capital,
+                             bot_only=bot_only,count_start=first if replay_from else None)
     stats=scoped_score(arm,first,last,starting_capital if starting_capital is not None else SCOPE['startingCapital'])
     stats.update(realizedPnl=arm['realizedNet'],openPnl=arm['unrealizedMark'],pyramidRealized=arm['pyramidRealizedNet'],
                  pyramidOpen=arm['pyramidUnrealizedMark'],profitableAdds=arm['profitableAdds'],losingAdds=arm['unprofitableAdds'],
@@ -199,31 +201,82 @@ def extended_result(config, policy, first, last, *, freeze=None, stage='research
         seconds=perf_counter()-started,result=stats,brokerOrdersSubmitted=False,thresholdTraining=training,researchContext=context,
         decisions=arm['sessionDecisions'],fills=arm['allFills'],orders=arm['orderEvents'],dailyEquity=arm['equitySeries'],
         completedTrades=arm['completedTrades'],openTrade=arm['openTrade'],blocked=arm['orderStatuses'])
-    if publish: publish_record(path,record)
+    if replay_from:
+        continuing_scope(record,engine.BARS)
+    elif publish:
+        publish_record(path,record)
     return record
 
 
-def run_portfolio(members,first,last,*,freeze=None):
+def continuing_scope(record,bars):
+    """Keep the genuine opening state and score only the requested management period."""
+    first=record['first']
+    prior=next((row for row in reversed(record['dailyEquity']) if row['session']<first),None)
+    if prior is None:
+        raise ValueError('The replay did not record a session preceding the comparison.')
+    history=[fill for fill in record['fills'] if fill['session']<first]
+    signed=[fill['quantity'] if fill['side'] in ('buy','buy_to_cover') else -fill['quantity'] for fill in history]
+    previous_cash=record['startingCapital']-math.fsum(quantity*fill['price']+fill['tradeCost']
+                                                    for quantity,fill in zip(signed,history))
+    mark=next(row['close'] for row in bars if row['session']==prior['session'])
+    quantity=math.fsum(signed)
+    if not math.isclose(previous_cash+quantity*mark,prior['equity'],rel_tol=0,abs_tol=.005):
+        raise ValueError('The inherited fills, cash and closing mark do not reconcile.')
+    orders=[order for order in record['orders'] if order['session']<first]
+    record['startingState']=dict(session=prior['session'],equity=prior['equity'],cash=previous_cash,shares=quantity,
+                                 mark=mark,fillIdentity=stable_id([[f[key] for key in ('session','side','price','quantity','tradeCost')]
+                                                                 for f in history]),
+                                 orderIdentity=stable_id([[o[key] for key in ('timestamp','side','status','orderType')]
+                                                          for o in orders]))
+    record['openingFills']=history
+    record['fills']=[fill for fill in record['fills'] if fill['session']>=first]
+    record['orders']=[order for order in record['orders'] if order['session']>=first]
+    record['dailyEquity']=[row for row in record['dailyEquity'] if row['session']>=first]
+    decisions={row['orderId']:row for row in record['decisions'] if row.get('orderId')}
+    record['decisions']=[row for row in record['decisions'] if row['session']>=first]
+    trades=record['completedTrades']
+    already_realized=math.fsum(trade['pnl'] for trade in trades if trade['closes'][-1]['session']<first)
+    record['completedTrades']=[trade for trade in trades if trade['closes'][-1]['session']>=first]
+    stats=record['result']
+    stats['realizedPnl']-=already_realized
+    stats['openPnl']=stats['netPnl']-stats['realizedPnl']
+    previous_pyramids=annual.replay.pyramid_lot_pnl(history,decisions,mark)
+    stats['pyramidRealized']-=previous_pyramids['pyramidRealizedNet']
+    stats['pyramidOpen']-=previous_pyramids['pyramidUnrealizedMark']
+    stats['pyramidFills']=len({fill['orderId'] for fill in record['fills']
+                             if decisions.get(fill['orderId'],{}).get('action') in ('ADD','ADD_SHORT')})
+
+
+def run_portfolio(members,first,last,*,freeze=None,markets=None):
     """Evaluate a candidate in the same LumiBot account and fee path as single-bot research."""
-    from datetime import date,timedelta
     import pandas as pd
     from app.python_models.trading_backtest import _run
+    from app.python_models.trading_forecast import _timestamp
     from app.python_models.quant_study_policy import principal_balances
 
-    if freeze and freeze[:10]>=first:
+    if freeze and _timestamp(freeze).tz_convert('America/New_York').date().isoformat()>=first:
         raise ValueError('The portfolio holdout must begin after the selection freeze.')
-    names=[member['ticker'] for member in members]
-    if len(names)!=len(set(names)) or not 1<=len(names)<=5:
-        raise ValueError('Use one pinned configuration per ticker.')
-    if first not in SCOPE['scoredSessions'] or last not in SCOPE['scoredSessions'] or first>last:
-        raise ValueError('Choose a shared evaluation period covered by all archived forecasts.')
+    names=sorted({member['ticker'] for member in members})
+    if len(names)<2 or not 2<=len(members)<=5 or len({member['receiptId'] for member in members})!=len(members):
+        raise ValueError('Use two to five distinct pinned configurations from multiple tickers.')
     constituents,market={},{}
     for member in members:
         ticker=member['ticker']
+        retained=(markets or {}).get(member.get('sourceStudy'))
+        sessions=retained['sessions'] if retained else SCOPE['scoredSessions']
+        if first>last or not {first,last}<=set(sessions):
+            raise ValueError('Choose a shared evaluation period covered by each pinned forecast study.')
         config=member['config']
         policy=Policy(**member['policy'])
-        constituents[ticker],market[ticker]=engine.portfolio_inputs(ticker,config,policy,member['weight'],freeze=freeze)
-    result=_run('portfolio',sorted(names),(date.fromisoformat(first)-timedelta(days=1)).isoformat(),engine.end_after(last),100000,
+        constituent,bars=engine.portfolio_inputs(ticker,config,policy,member['weight'],freeze=freeze,market=retained)
+        constituents[member['receiptId']]=dict(constituent,symbol=ticker)
+        if ticker in market:
+            old={bar['session']:bar for bar in market[ticker]}
+            if any(old.get(bar['session'])!=bar for bar in bars if first<=bar['session']<=last):
+                raise ValueError(f'{ticker} constituents need matching shared-account candles.')
+        else:
+            market[ticker]=bars
+    result=_run('portfolio',names,first,engine.end_after(last),100000,
                 SCOPE['feeBps'],SCOPE['slippagePerShare'],constituents=constituents,market_rows=market,market_feed=SCOPE['feed'])
     equity=[float(row['portfolio_value']) for row in result['equity']]
     first_day=float(result['initialCapital'])

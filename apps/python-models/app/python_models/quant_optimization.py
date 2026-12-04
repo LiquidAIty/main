@@ -20,8 +20,9 @@ from app.python_models.trading_contract import TradingBoundaryError
 from app.python_models.trading_forecast_store import _require_forecast_card
 
 
-METRICS = {'peak_commitment':'Peak committed principal ($)', 'peak_efficiency':'Net profit / peak committed principal', 'pnl': 'Net P&L ($)', 'capital_return': 'Return on deployed capital',
-           'drawdown': 'Maximum drawdown', 'exposure': 'Peak closing exposure ($)', 'fees': 'Fees ($)',
+METRICS = {'peak_commitment':'Maximum capital committed ($)', 'peak_efficiency':'Capital efficiency', 'pnl': 'Net P&L ($)', 'capital_return': 'Return on deployed capital',
+           'realized_pnl':'Realized P&L ($)','unrealized_pnl':'Unrealized P&L ($)',
+           'drawdown': 'Maximum drawdown (%)', 'exposure': 'Peak closing exposure ($)', 'fees': 'Fees ($)',
            'trades': 'Completed trades', 'mean_trade': 'Average net P&L per closed trade ($)', 'pyramid_fills': 'Pyramid fills', 'count_exits': 'Count exits',
            'net_return':'Account return', 'dollar_drawdown':'Maximum equity drawdown ($)',
            'profit_factor':'Profit factor','win_rate':'Win rate (%)','sharpe':'Sharpe ratio','sortino':'Sortino ratio',
@@ -39,6 +40,47 @@ class BotLookup(BaseModel):
     ticker: str = ''
     mode: str = ''
     resultId: str = Field(default='', max_length=200)
+
+
+def annual_candle_controls(cursor, project, deck, ticker, root, scope, result_id):
+    """Read published original-strategy receipts with the same annual market inputs."""
+    from hashlib import file_digest
+    from app.python_models.quant_study_policy import baseline_profit
+
+    first,last=scope['scoredSessions'][0],scope['scoredSessions'][-1]
+    evidence_path=f'market/{ticker}-daily.json'
+    evidence_key=(root/evidence_path).relative_to(root.parents[2]).as_posix()
+    with (root/evidence_path).open('rb') as stream:
+        candle_hash=file_digest(stream,'sha256').hexdigest()
+    cursor.execute("""SELECT r.data_provenance->'strategy' AS execution,
+        jsonb_build_object('id',e->'id','status',e->'status','metrics',e->'metrics',
+        'bot',e->'genome'->'genes'->'baseBot','clock',e->'clock','equity',e->'equity','fills',e->'fills',
+        'months',e->'months','realized',e->'realized','unrealized',e->'unrealized') AS receipt
+        FROM ag_catalog.trading_lifecycle_runs r
+        JOIN ag_catalog.agent_card_revisions rev ON rev.revision_id=r.card_revision_id
+        CROSS JOIN LATERAL jsonb_array_elements(r.lifecycle_events) e
+        WHERE r.project_id=%s AND r.deck_id=%s AND rev.runtime_profile='quant-analyst' AND r.mode='workbench'
+        AND r.data_provenance->>'format'='quant.count-study.v1' AND r.status='completed'
+        AND r.data_provenance->'definition'->>'ticker'=%s AND r.data_provenance->>'marketFeed'=%s
+        AND r.data_provenance->'definition'->>'periodMode'='bot_only'
+        AND r.data_provenance->'definition'->>'timeframe'='1Day'
+        AND r.data_provenance->'definition'->>'first'=%s AND r.data_provenance->'definition'->>'last'=%s
+        AND r.data_provenance->'definition'->'evolution'->>'validationStart' IS NULL
+        AND r.data_provenance->'evidence'->'files'->>(%s::text)=%s
+        AND e->>'phase'='training' AND e->>'generation'='0' AND e->'genome'->>'category'='original'
+        AND e->>'status'='completed' AND e->'equity'->(-1)->>'session'=%s
+        AND (%s='' OR e->>'id'=%s) ORDER BY r.created_at DESC""",
+        (project,deck,ticker,scope['feed'],first,last,evidence_key,candle_hash,last,result_id,result_id))
+    controls={}
+    for row in cursor.fetchall():
+        if any(row['execution'].get(key)!=scope[key] for key in ('startingCapital','feeBps','slippagePerShare')):
+            continue
+        event=row['receipt']
+        pnl=baseline_profit(event,scope['startingCapital'])
+        if pnl is None or not event['bot']:
+            continue
+        controls.setdefault(event['bot']+'/long',event)
+    return controls
 
 
 def ticker_results(project, deck, card, ticker='', mode='', result_id=''):
@@ -71,16 +113,27 @@ def ticker_results(project, deck, card, ticker='', mode='', result_id=''):
         bundle=completed_archive()
         if bundle:
             studies.extend(example for example in examples(bundle) if example['definition']['ticker']==ticker)
+        scope=_read_report(root,'scope.json') if ticker in manifest['symbols'] else None
+        new_controls=annual_candle_controls(cur,project,deck,ticker,root,scope,result_id) if scope and mode in ('','base') else {}
     report=dict(ticker=ticker,markets=manifest['symbols'],modes=modes,period=manifest['dateRange'],
                 pnlBasis='Ending marked account equity minus starting equity, after recorded simulated transaction fees.',
                 startingCapital=None,simulations=0,ranking=[],studies=studies,replay=None)
     if ticker not in manifest['symbols']: return report
-    scope=_read_report(root,'scope.json')
     dbpath=(root/'annual-research.sqlite').resolve()
     if dbpath.parent!=root: raise TradingBoundaryError('Invalid simulation index.')
     with closing(sqlite3.connect(dbpath.as_uri()+'?mode=ro',uri=True)) as db:
         db.row_factory=sqlite3.Row
         if result_id:
+            if new_controls:
+                bot,event=next(iter(new_controls.items()))
+                months={}
+                for row in event['equity']:
+                    months[row['session'][:7]]=row['equity']
+                return dict(simulation=dict(id=event['id'],bot=bot,mode='base',realized=event['realized'],
+                                            unrealized=event['unrealized'],**event['metrics']),
+                            months=[dict(month=month,pnl=event['months'][month],equity=equity) for month,equity in months.items()],
+                            fills=[dict(session=f['session'],side=f['side'],price=f['price'],quantity=f['quantity'],fee=f['tradeCost'])
+                                   for f in event['fills']])
             row=db.execute('SELECT * FROM simulation WHERE ticker=? AND id=?',(ticker,result_id)).fetchone()
             if not row or row['mode'] not in modes: raise TradingBoundaryError('Simulation unavailable for the selected market.')
             return dict(simulation=dict(row),months=[dict(r) for r in db.execute(
@@ -89,6 +142,11 @@ def ticker_results(project, deck, card, ticker='', mode='', result_id=''):
         records=[dict(r) for r in db.execute("""SELECT id,bot,mode,pnl,realized,unrealized,fees,drawdown,deployed,
                  exposure,capital_return,trades,pyramid_fills,start,end
                  FROM simulation WHERE ticker=? ORDER BY pnl DESC,id""",(ticker,)) if r['mode'] in modes]
+    existing_bots={r['bot'] for r in records if r['mode']=='base'}
+    records.extend(dict(event['metrics'],id=event['id'],bot=bot,mode='base',realized=event['realized'],
+                        unrealized=event['unrealized'],start=scope['scoredSessions'][0],end=scope['scoredSessions'][-1])
+                   for bot,event in new_controls.items() if bot not in existing_bots)
+    records.sort(key=lambda row:(-row['pnl'],row['id']))
     bases={r['bot']:r for r in records if r['mode']=='base'}
     best={}
     for r in records:
@@ -175,6 +233,8 @@ def equity_curve(start,days,values):
 
 def receipt_metrics(event,capital):
     metrics=dict(event['metrics'])
+    if event.get('realized') is not None: metrics['realized_pnl']=event['realized']
+    if event.get('unrealized') is not None: metrics['unrealized_pnl']=event['unrealized']
     closed=event.get('positions')
     if closed is not None and len(closed)==metrics.get('trades'):
         metrics.update(trade_metrics([position['pnl'] for position in closed]))
@@ -306,7 +366,9 @@ def explore(root: Path, query: DesignQuery):
             if closed!=item['trades'] or not isclose(net,item['pnl'],abs_tol=.005) or not isclose(dd,item['drawdown'],abs_tol=1e-8):
                 raise TradingBoundaryError('Saved fills and closing equity disagree for '+item['id'])
             item.update(pnl=net,drawdown=dd,peak_commitment=principal,dollar_drawdown=dollar_dd,net_return=net/capital,
-                        peak_efficiency=net/principal if principal>0 else None,turnover=turnover,**stats)
+                        peak_efficiency=net/principal if principal>0 else None,turnover=turnover,
+                        realized_pnl=item['realized'],unrealized_pnl=item['unrealized'],
+                        strategyFamily='Original bot' if item['mode']=='base' else 'Count-enhanced bot',**stats)
             original=references.get(item['bot'].removesuffix('/long'))
             if (query.population=='profitable' and net<=0) or (query.population=='failed' and net>0):
                 continue
@@ -320,7 +382,7 @@ def explore(root: Path, query: DesignQuery):
             bot_id=item['bot'].removesuffix('/long')
             item['botLabel']=titles.get(bot_id,bot_id.replace('_',' ').title())
             item['policyLabel']=scope.get('modeLabels',{}).get(bot_id,{}).get(item['mode'],item['mode'].replace('_',' '))
-            rows.append({key: item[key] for key in ('id','ticker','bot','mode','botLabel','policyLabel', *METRICS)})
+            rows.append({key: item[key] for key in ('id','ticker','bot','mode','botLabel','policyLabel','strategyFamily', *METRICS)})
             if query.solution == item['id']:
                 base = (_read_report(root, f'{ticker}-baseline.json') or {}).get('bots', {}).get(item['bot'], {}).get('base', {})
                 baseline = db.execute("SELECT id,pnl,drawdown,exposure FROM simulation WHERE ticker=? AND bot=? AND mode='base'",
@@ -359,7 +421,7 @@ def explore(root: Path, query: DesignQuery):
             if (query.bot and bot!=query.bot) or any(vals and config.get(k,'unspecified') not in vals for k,vals in query.parameters.items()): continue
             event=saved['receipt']
             row=dict(receipt_metrics(event,capital),id=event['id'],ticker=ticker,bot=bot,botLabel=titles.get(bot_id,bot_id.replace('_',' ').title()),
-                     mode='profit16',policyLabel='Profit 16')
+                     mode='profit16',policyLabel='Profit 16',strategyFamily='Count-enhanced bot')
             if (query.population=='profitable' and row['pnl']<=0) or (query.population=='failed' and row['pnl']>0): continue
             if query.profitRetention is not None and row['pnl']<query.profitRetention*references[bot_id]: continue
             if any(row.get(k) is None or (lo is not None and row[k]<lo) or (hi is not None and row[k]>hi) for k,(lo,hi) in query.limits.items()): continue
@@ -379,19 +441,75 @@ def explore(root: Path, query: DesignQuery):
 
 
 def quant_optimization(query: DesignQuery):
+    from app.python_models.quant_count_studies import StudyRequest, annual_campaign_members, saved_view, study_action
+
+    def read(study_id):
+        return study_action(StudyRequest(action='read',projectId=query.projectId,deckId=query.deckId,
+            cardId=query.cardId,ownerUserId=query.ownerUserId,studyId=study_id))
+
     if query.studyId:
-        from app.python_models.quant_count_studies import StudyRequest, saved_view, study_action
-        study=study_action(StudyRequest(action='read',projectId=query.projectId,deckId=query.deckId,
-            cardId=query.cardId,ownerUserId=query.ownerUserId,studyId=query.studyId))
-        return saved_view(study,query)
-    with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
-        authority = _require_forecast_card(cursor, query.projectId, query.deckId, query.cardId)
-        if authority['runtime_profile'] != 'quant-analyst':
-            raise TradingBoundaryError('Optimization requires the saved Quant Card.')
+        study=read(query.studyId)
+        view=saved_view(study,query)
+        d=study['design']['definition']
+        combined=not study['design'].get('portfolio') and not d.get('replayFrom') and len(view['marketStudies'])>1
+        view['combinedMarkets']=combined
+        if combined and query.ticker=='*':
+            siblings=[saved_view(read(identity),query.model_copy(update={'ticker':ticker}))
+                      for ticker,identity in view['marketStudies'].items() if identity!=query.studyId]
+            compatible=[other for other in siblings if other['period']==view['period']]
+            view=merge_result_views(view,compatible,query)
+            view['generations']=[]
+        return view
     attached, _ = _attached_study(query.projectId)
     if attached is None:
         raise TradingBoundaryError('No optimization study is attached to this Project.')
     root = (attached.parent / ANNUAL_STUDY).resolve()
     if root.parent != attached.parent:
         raise TradingBoundaryError('Invalid attached study.')
-    return explore(root, query)
+    annual={}
+    with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+        authority = _require_forecast_card(cursor, query.projectId, query.deckId, query.cardId)
+        if authority['runtime_profile'] != 'quant-analyst':
+            raise TradingBoundaryError('Optimization requires the saved Quant Card.')
+        if query.annualProfile=='profit16':
+            scope=(query.projectId,query.deckId,query.cardId)
+            _,annual=annual_campaign_members(cursor,scope,_read_report(root,'scope.json'))
+    view=explore(root,query)
+    view.update(accountBasis='Separate cash accounts',combinedMarkets=True)
+    ticker=query.ticker or view['markets'][0]
+    markets=annual if ticker=='*' else {ticker:annual[ticker]} if ticker in annual else {}
+    if not query.forecastModel and query.countMode in ('','base') and markets:
+        supplement=[]
+        new_originals={}
+        for market,identity in markets.items():
+            study=read(identity)
+            added=saved_view(study,query.model_copy(update={'ticker':market,'countMode':'','cohort':'training'}))
+            if added['period']==view['period']:
+                supplement.append(added)
+                for event in study['receipts']:
+                    genome=event.get('genome') or {}
+                    if event.get('status')=='completed' and event.get('phase')=='training' and genome.get('category')=='original':
+                        new_originals[market,genome['genes']['baseBot']]=event['metrics']['pnl']
+        view=merge_result_views(view,supplement,query)
+        if 'coverage' in view:
+            view['coverage']['originals']+=len(new_originals)
+            view['coverage']['profitableOriginals']+=sum(pnl>0 for pnl in new_originals.values())
+    return view
+
+
+def merge_result_views(primary, supplements, query):
+    all_views=[primary,*supplements]
+    result=dict(primary)
+    for key in ('metrics','configurations','botLabels','eligibility'):
+        result[key]={name:value for view in all_views for name,value in view.get(key,{}).items()}
+    for key in ('bots','parameters'):
+        result[key]=list(dict.fromkeys(item for view in all_views for item in view.get(key,())))
+    rows={row['id']:row for view in all_views for row in view['rows']}
+    result['rows']=list(rows.values())
+    result['detail']=next((view['detail'] for view in all_views if view.get('detail')),None)
+    feasible={key for view in all_views for key in view.get('feasibleIds',[row['id'] for row in view['rows']])}
+    result['feasibleIds']=[key for key in rows if key in feasible]
+    result['frontier']=frontier([rows[key] for key in result['feasibleIds']],query.objectives)
+    if query.ticker=='*':
+        result.pop('references',None)
+    return result

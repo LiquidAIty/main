@@ -117,12 +117,25 @@ def forecast_expiry_scenarios(draft, forecast, valuation):
 
     entry=valuation['combined' if draft.hedge else 'idea']['entryCost']
     payoffs=[fsum(option_intrinsic(leg.right,leg.strike,close)*_units(leg) for leg in legs)-entry for close in closes]
+    candles=forecast['native']['candles']
+    view=candles.get('chart',{})
+    chart=None
+    if view.get('status')=='available':
+        sessions={target[:10] for target in targets[:lead]}
+
+        def through_expiry(rows):
+            return [row for row in rows if row['timestamp'][:10] in sessions]
+
+        chart={key:value for key,value in candles.items() if key not in ('samplePaths','chart','points')}
+        chart.update(forecastId=forecast['forecastId'],horizon=lead,points=through_expiry(candles['points']),chart={**view,
+            **{key:through_expiry(view[key]) for key in ('candles','steps')},
+            'trajectories':[{**path,'points':through_expiry(path['points'])} for path in view['trajectories']]})
     return dict(forecastId=forecast.get('forecastId'),model=component.family,cutoff=forecast.get('cutoff'),expiry=draft.expiry,lead=lead,
                 samples=len(paths),completeRangeSamples=len(ranges),validTerminalSamples=len(closes),
                 sampledLows=[low for low,_ in ranges],sampledHighs=[high for _,high in ranges],terminalCloses=closes,
                 touches=[dict(right=right,strike=strike,observed=touches[right,strike][0],unknown=touches[right,strike][1])
                          for right,strike in strikes],
-                expiryPayoffs=payoffs,positivePayoffs=sum(value>0 for value in payoffs),
+                expiryPayoffs=payoffs,positivePayoffs=sum(value>0 for value in payoffs),chart=chart,targets=targets[:lead],
                 basis='Sample frequencies and expiry scenarios using the draft premium and fees')
 
 

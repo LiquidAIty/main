@@ -201,7 +201,7 @@ def read_forecast_model_audit(project, deck, card):
 
     archive = _archive()
     rows = []
-    for model in catalog():
+    for model in catalog(include_archived=True):
         spec = COMPONENTS[model['id']]
         saved = receipts.get(spec.id, [])
         evidence = archive['models'].get(spec.id, {})

@@ -1,7 +1,7 @@
 # Entity: Trading
 # Relationship: Runs Quant's causal historical forecast and settles Trader's issued forecast against its matching target.
 
-from app.python_models.forecast_components import COMPONENTS, KRONOS_COUNT_HORIZON, forecast_recipe, supports_position_count
+from app.python_models.forecast_components import ACTIVE_DIRECTIONAL_MODELS, COMPONENTS, KRONOS_COUNT_HORIZON, forecast_recipe, supports_position_count
 from app.python_models.frogtrader_agreement import (FIT_HALF_LIFE, FIT_RESULTS, POSITION_HORIZON, SCORING_VERSION, fit_criterion_valid,
     fit_parameters_valid, kronos_count_path, kronos_future_directions, measured_fit, resolved_answer, sign)
 from app.python_models.trading_contract import TradingBoundaryError
@@ -44,7 +44,8 @@ def qualification_plan(opportunity, side, frame, *, payoff=None, symbol=None,
             or not 0<=decay<1):
         raise TradingBoundaryError('trade_kronos_count_settings_invalid')
     choices = {}
-    for key, spec in COMPONENTS.items():
+    for key in ACTIVE_DIRECTIONAL_MODELS:
+        spec=COMPONENTS[key]
         if not supports_position_count(spec):
             continue
         criterion = dict(scoringVersion=SCORING_VERSION, symbol=symbol, component=key,

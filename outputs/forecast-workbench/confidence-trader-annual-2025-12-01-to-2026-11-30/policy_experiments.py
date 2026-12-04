@@ -218,6 +218,16 @@ def ticker_setup(ticker, *, write_cache=True, bot_only=False):
     annual.baseline.enable_study_signals(BARS)
 
 
+def bind_study_market(ticker,bars,sessions,evidence,volatility_models):
+    global TICKER, BARS, BASES, VALUES, RAW, CAL, ECOVER, ARCHIVED, CANDLE_VOLATILITY
+    TICKER=ticker; BARS=bars; BASES={}; RAW={}; VALUES={}; ARCHIVED=None; CANDLE_VOLATILITY=None
+    ECOVER=set(sessions)
+    CAL=MarketEvidence(ticker,source=evidence,first_session=evidence.get('fitFirstSession',sessions[0]),
+                       volatility_models=volatility_models)
+    annual.replay.data[ticker]=dict(rows=bars)
+    annual.baseline.enable_study_signals(BARS)
+
+
 def price_coverage(lo,hi,extra=()):
     days=[b['session'] for b in BARS if lo.isoformat()<=b['session']<hi.isoformat()]
     return bool(days) and all(day in ECOVER or day in extra for day in days)
@@ -274,12 +284,15 @@ def scores(policy, freeze=None):
                or policy.fitness_latest_share!='normalized')
     vary_d=variation or freeze is not None or policy.directional_fit!='R30' or policy.directional_weight!='decay'
     vary_v=variation or freeze is not None or policy.volatility_fit!='R30' or policy.volatility_weight!='decay' or policy.signal!='change'
-    if vary_d or vary_v:
+    if vary_d or vary_v or (CAL is not None and CAL.generated):
         if CAL is None: CAL=MarketEvidence(TICKER)
         other=CAL.scores(policy.directional_fit,policy.volatility_fit,policy.directional_weight,policy.volatility_weight,
                          policy.signal,policy.omit,policy.kronos,freeze,policy.fit_window,policy.half_life,
                          unit=policy.fitness_decay_unit,latest_share=1/3 if policy.fitness_latest_share=='one_third' else None)
     else: other={}
+    if CAL is not None and CAL.generated:
+        VALUES[key]=other
+        return other
     result={}
     for at,row in other.items():
         if at not in RAW and at[:10] < SCOPE['scoredSessions'][0]:
@@ -326,7 +339,7 @@ def candle_volatility(bars):
     return result
 
 
-def portfolio_inputs(ticker,config,policy,weight,*,freeze=None):
+def portfolio_inputs(ticker,config,policy,weight,*,freeze=None,market=None):
     """Bind saved, symbol-local raw Count evidence before the shared account starts."""
     from candidates import signals
     from app.python_models.quant_study_policy import EXECUTED_OPENING, volatility_agreement
@@ -335,10 +348,13 @@ def portfolio_inputs(ticker,config,policy,weight,*,freeze=None):
             or policy.target not in ('direction','agreement_double') or policy.volatility_opening
             or policy.volatility_exit_mode!='original' or policy.disable_native_additions):
         raise ValueError('Shared replay currently supports raw Count adds with original entries and exits.')
-    ticker_setup(ticker,write_cache=False)
+    if market:
+        bind_study_market(ticker,**market)
+    else:
+        ticker_setup(ticker,write_cache=False)
     bars=BARS
     directions=scores(policy,freeze)
-    volatility={cutoff:row.get('vol',{}) for cutoff,row in RAW.items()} if policy.target=='agreement_double' else {}
+    volatility={cutoff:row.get('vol',{}) for cutoff,row in (directions if market else RAW).items()} if policy.target=='agreement_double' else {}
     original_indicator=annual.baseline.original_indicator
     readings=signals(bars)
 
@@ -374,18 +390,18 @@ def portfolio_inputs(ticker,config,policy,weight,*,freeze=None):
 
 
 def run_account(bot, engine, settings, policy, first, last, training=None, allocation=None, freeze=None,
-                starting_capital=None, *, bot_only=False):
+                starting_capital=None, *, bot_only=False, count_start=None):
     global CANDLE_VOLATILITY
     from app.python_models import trade_count
     from app.python_models.quant_study_policy import (
         EXECUTED_OPENING, EXIT_COUNT_RULES, EXIT_QUANTILE_MODELS, adverse_closing_quantile,
         exit_count_decision, position_reversal, volatility_agreement,
     )
-    eligible_dates=(bar['session'] for bar in BARS) if bot_only else SCOPE['scoredSessions']
+    eligible_dates=(bar['session'] for bar in BARS) if bot_only else sorted(ECOVER)
     dates=[day for day in eligible_dates if first<=day<=last]
     if not dates: raise ValueError('No scored sessions in the requested interval.')
     bars=[bar for bar in BARS if bar['session']<=dates[-1]]
-    series={} if bot_only else scores(policy,freeze)
+    series={} if bot_only or (count_start and policy.authorization=='original') else scores(policy,freeze)
     target_by_cutoff={iso(a['availableAfter']):b['session'] for a,b in zip(bars,bars[1:])}
     config=annual.replay.BotSettings.model_validate(settings)
     ctx={}
@@ -466,6 +482,8 @@ def run_account(bot, engine, settings, policy, first, last, training=None, alloc
         research={**(research or {}),'opening_allocation':policy.opening_allocation}
     if policy.authorization=='raw' and policy.pyramid_strength!=1.:
         research={**(research or {}),'pyramid_strength':policy.pyramid_strength}
+    if count_start:
+        research={**(research or {}),'count_start':count_start}
     if atr_trail:
         research={**(research or {}),'exit':policy.exit}
     if agreement_entry:
@@ -628,7 +646,7 @@ def run_account(bot, engine, settings, policy, first, last, training=None, alloc
         options=dict(settings=config)
         if policy.target=='agreement_double':
             options['volatility_pyramid_at']=lambda cutoff: (
-                policy.agreement_multiplier-1 if volatility_agreement(RAW.get(iso(cutoff),{}).get('vol',{}),1) else 0.)
+                policy.agreement_multiplier-1 if volatility_agreement((series if CAL and CAL.generated else RAW).get(iso(cutoff),{}).get('vol',{}),1) else 0.)
         if allocation is not None: options['base_allocation_percent']=allocation
         elif bot in SCOPE['cashSizingStudyBots']: options['base_allocation_percent']=SCOPE['cashSizingStudyAllocation']*100
         result=annual.replay.simulate(engine,TICKER,dates[0],end_after(dates[-1]),count_at=None if bot_only else reading,
@@ -650,7 +668,7 @@ def run_account(bot, engine, settings, policy, first, last, training=None, alloc
                 row['exitCountResearch']=dict(audit,evaluated=observed is not None,
                     nativeExit=native,protectiveStop=row.get('stop'))
         arm=annual.replay.stats(result,bars,result['decisions'])
-        if bot_only or exit_count: return arm,training
+        if bot_only or exit_count or count_start: return arm,training
         ops=annual.native_action_opportunities(result,bars)
         by_order={row.get('orderId'):row for row in result['decisions'] if row.get('orderId')}
         by_day={row['session']:row for row in bars}

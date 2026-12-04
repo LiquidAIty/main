@@ -198,10 +198,13 @@ def test_calculator_keeps_one_internal_card_profile_definition():
 
 
 def test_trading_tools_publish_separate_forecast_and_research_actions():
-    from app.python_models.forecast_components import COMPONENTS, current_forecast_grants, forecast_tool_id
+    from app.python_models.forecast_components import (
+        ACTIVE_DAILY_MODELS, COMPONENTS, OPTIONS_MODELS, current_forecast_grants, forecast_tool_id,
+    )
 
     assert operation_definition('forecast_market_bars') is None
-    ids = (*current_forecast_grants(), 'backtest_market_bars', 'trading.forecast_relative_basket',
+    assert operation_definition('trading.forecast_relative_basket') is None
+    ids = (*current_forecast_grants(), 'backtest_market_bars',
            'trading.refresh_forecast', 'trading.review_position', 'trading.technical_setup',
            'trading.discover_stocks', 'trading.pick_stocks')
     definitions = {identity: operation_definition(identity) for identity in ids}
@@ -210,7 +213,10 @@ def test_trading_tools_publish_separate_forecast_and_research_actions():
         assert item.external_source_id == 'python_runtime' and item.namespace == 'trading'
         assert item.publishers == frozenset({'internal-plugin'})
         assert item.grant_eligible
-        assert len(item.grant_profiles) == 1
+        if item.canonical_id == 'trading.discover_stocks':
+            assert item.grant_profiles == frozenset({'signal-analyst', 'bear'})
+        else:
+            assert len(item.grant_profiles) == 1
         assert item.dispatcher_context_arguments == frozenset({'projectId', 'deckId', '_callerCardId'})
         assert item.parameters_schema['additionalProperties'] is False
         assert {'operation', 'component', 'mode'}.isdisjoint(item.parameters_schema['properties'])
@@ -226,8 +232,9 @@ def test_trading_tools_publish_separate_forecast_and_research_actions():
         assert 'offset' not in schema['properties']
         assert definitions[tool].grant_profiles == frozenset({'quant-analyst'})
         assert 'backtest_market_bars' in definitions[tool].description
-    assert set(definitions['backtest_market_bars'].parameters_schema['properties']['model']['enum']) == {
-        model for model in COMPONENTS if forecast_tool_id(model)}
+    assert set(definitions['backtest_market_bars'].parameters_schema['properties']['model']['enum']) == (
+        ACTIVE_DAILY_MODELS | OPTIONS_MODELS
+    )
     refresh_schema = definitions['trading.refresh_forecast'].parameters_schema
     assert refresh_schema['required'] == ['configurationId']
     assert {'executionId','qualificationRunId','configurationId'} == set(refresh_schema['properties'])

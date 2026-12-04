@@ -8,6 +8,7 @@ from dataclasses import replace
 from datetime import datetime, timezone
 from itertools import product
 from unittest import TestCase
+from unittest.mock import patch
 
 from app.python_models.quant_count_studies import DATA, effective_policies
 from app.python_models.quant_study_policy import (
@@ -19,6 +20,73 @@ from app.python_models.quant_study_runner import commitment
 
 
 class QuantStudyTests(TestCase):
+    def test_default_roster_retains_three_disabled_strategies_for_explicit_research(self):
+        import json
+        from app.python_models.quant_count_studies import daily_bot_roster
+
+        scope=json.loads((DATA/'scope.json').read_bytes())
+        default=set(daily_bot_roster(scope))
+        complete=set(daily_bot_roster(scope,include_disabled=True))
+        self.assertEqual(len(default),100)
+        self.assertEqual(complete-default,{'november_may_seasonal','radge_pullback_open','vcp_closing_breakout'})
+
+    def test_commitment_includes_inherited_principal_before_the_first_new_fill(self):
+        start=datetime.fromisoformat('2026-11-02T00:00:00-05:00')
+        end=datetime.fromisoformat('2026-11-04T00:00:00-05:00')
+        opening=dict(timestamp='2026-10-30T09:30:00-04:00',quantity=4,price=25.,side='buy',tradeCost=0.)
+        closing=dict(timestamp='2026-11-03T00:00:00-05:00',quantity=4,price=32.,side='sell',tradeCost=0.)
+        actual=commitment([closing],start,end,include_peak=True,opening_fills=[opening])
+        self.assertEqual(actual,(50.,100.,100.))
+
+    def test_continuing_control_compares_pnl_from_the_actual_opening_equity(self):
+        study=dict(candidates=[],definition={'limits':{}},strategy={'startingCapital':100000})
+        original={'entry':'original','authorization':'original','exit':'original'}
+        base=dict(id='base',status='completed',phase='training',genome={'strategy':{},'policy':original},fills=[],
+                  clock={'start':'2026-11-02'},startingState={'equity':108000.,'shares':40.,'fillIdentity':'matched'},
+                  metrics=dict(pnl=1000.,fees=0.,peak_commitment=4000.,drawdown=0.),
+                  equity=[dict(session='2026-11-30',equity=109000.)])
+        candidate=deepcopy(base)
+        candidate.update(id='candidate',genome={'strategy':{},'policy':{**original,'authorization':'raw'}})
+        candidate['equity'][0]['equity']=110000.
+        candidate['metrics']['pnl']=2000.
+        self.assertTrue(study_comparisons(study,[base,candidate])['candidate']['eligibleForValidation'])
+        candidate['startingState']['shares']=41.
+        self.assertEqual(study_comparisons(study,[base,candidate])['candidate']['status'],'incomparable')
+
+    def test_portfolio_validation_without_fills_reports_insufficient_activity(self):
+        study=dict(portfolio=True,candidates=[],definition={'limits':{}},strategy={'startingCapital':100000})
+        event=dict(id='flat',status='completed',phase='validation',fills=[],
+                   clock={'end':'2026-11-30'},metrics=dict(pnl=0.,fees=0.,peak_commitment=0.,drawdown=0.),
+                   equity=[dict(session='2026-11-30',equity=100000.)])
+        outcome=study_comparisons(study,[event])['flat']
+        self.assertEqual(outcome['status'],'validation_no_fills')
+        self.assertFalse(outcome['eligibleForValidation'])
+        self.assertFalse(outcome['qualified'])
+
+    def test_count_inherits_exact_profitable_training_strategy_from_swarm(self):
+        from dataclasses import asdict
+        from app.python_models.quant_count_studies import StudyDefinition, retained_screen_survivors
+
+        settings={'strategy':{'entry':{'rules':[{'indicator':'ema','length':17}]}}}
+        config=dict(bot='evolved',engine='custom_indicator',settings=settings,allocation=25.)
+        genome=dict(id='chosen',strategy=config,policy=asdict(CountStudyPolicy()),category='composed',genes={'baseBot':'turtle'})
+        entry=dict(id='receipt',status='completed',phase='training',genome=genome,clock={'end':'2026-09-30'},
+                   metrics=dict(pnl=100.,drawdown=.01,peak_commitment=25000.,fees=5.),
+                   equity=[dict(session='2026-09-30',equity=100100.)],fills=[{'tradeCost':5.}])
+        parent=dict(plan=dict(methodology='evolution',candidates=[],strategy={'startingCapital':100000},
+            definition=dict(periodMode='bot_only',ticker='SPY',timeframe='1Day',limits={}),
+            search=dict(generations=[dict(train_end='2026-09-30',parents=['chosen'])])),receipts=[entry])
+        definition=StudyDefinition(name='FrogTrader',ticker='SPY',bot='turtle',first='2026-08-01',last='2026-10-31',
+                                   budget=8,alternatives={},evolution={'validationStart':'2026-10-01'})
+        pinned=retained_screen_survivors(parent,definition)
+        self.assertEqual(pinned,{'receipt':{'strategy':config,'baseBot':'turtle','composed':True}})
+        with patch.object(sys,'path',[str(DATA),*sys.path]):
+            from evolve_frogtrader import next_population
+        genome,=next_population(definition.model_dump()|dict(screenSurvivors=pinned,seedPolicy={'authorization':'raw'}),0,[],1)
+        self.assertEqual(genome['strategy'],config)
+        self.assertEqual(genome['genes']['sourceReceipt'],'receipt')
+        self.assertEqual(genome['policy']['authorization'],'raw')
+
     def test_archived_pilot_switches_markets_and_ranks_the_selected_population(self):
         from app.python_models.quant_optimization import DesignQuery
         from app.python_models.quant_count_studies import saved_view
@@ -100,6 +168,35 @@ class QuantStudyTests(TestCase):
         self.assertFalse(fresh['countAvailable'])
         self.assertTrue(fresh['screenAvailable'])
         self.assertEqual(fresh['replayBudget'],len(fresh['bots']))
+
+    def test_candle_swarm_plans_without_reading_forecast_ledgers(self):
+        import json
+        from app.python_models.quant_count_studies import StudyDefinition, plan
+
+        scope=json.loads((DATA/'scope.json').read_bytes())
+        sessions=scope['scoredSessions']
+        study=StudyDefinition(name='Bot swarm',ticker='SPY',bot=scope['botRoster'][0],first=sessions[0],
+            last=sessions[-1],periodMode='bot_only',budget=3,alternatives={},evolution={'validationStart':sessions[-20]})
+        with patch('app.python_models.quant_count_studies.ticker_evidence',side_effect=AssertionError('forecast ledger read')):
+            result=plan(study,scope)
+        self.assertEqual(result['coverage']['newForecasts'],0)
+        self.assertEqual(result['definition']['budget'],len(result['candidates'])+14)
+
+    def test_new_ticker_forecast_budget_separates_fit_and_kronos_leads(self):
+        import json
+        from app.python_models.quant_count_studies import StudyDefinition, plan
+
+        scope=json.loads((DATA/'scope.json').read_bytes())
+        bars=json.loads((DATA/'market'/'SPY-daily.json').read_bytes())['rows']
+        parent={'screenBars':bars,'screenSource':'SPY','marketFeed':scope['feed']}
+        study=StudyDefinition(name='Month',ticker='AAPL',bot=scope['botRoster'][0],periodMode='saved_count',
+            first=bars[-20]['session'],last=bars[-1]['session'],budget=24,alternatives={'kronos':['K3','K1']},evolution={})
+        coverage=plan(study,scope,parent=parent)['coverage']
+        self.assertEqual((coverage['scoredForecasts'],coverage['initializationForecasts'],coverage['kronosInitializationForecasts']),
+                         (360,540,6))
+        self.assertEqual(coverage['newForecasts'],906)
+        immediate=plan(study.model_copy(update={'alternatives':{'kronos':['K1']}}),scope,parent=parent)['coverage']
+        self.assertEqual(immediate['newForecasts'],900)
 
     def test_exit_count_requires_two_independent_groups(self):
         for r,q,v in product((False,True),repeat=3):

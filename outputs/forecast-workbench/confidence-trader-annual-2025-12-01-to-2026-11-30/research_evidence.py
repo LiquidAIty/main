@@ -181,15 +181,18 @@ def prepare_evidence(ticker):
 
 
 class MarketEvidence:
-    def __init__(self, ticker):
+    def __init__(self, ticker, *, source=None, first_session=None, volatility_models=None):
         self.ticker=ticker
-        self.source=prepare_evidence(ticker)
+        self.source=prepare_evidence(ticker) if source is None else source
+        self.generated=source is not None
+        self.volatility_models=SCOPE['volatilityModels'] if volatility_models is None else volatility_models
         self.coverage={k:set(days) for k,days in self.source['coverage'].items()}
         self.days=self.source['days']
         self.fit_cache={}
         self.calendar_cache={}
         self.date_lookup=self.source['targets']
-        self.first_annual_origin=next(at for at,day in self.date_lookup.items() if day==SCOPE['scoredSessions'][0])
+        first=first_session or SCOPE['scoredSessions'][0]
+        self.first_annual_origin=next(at for at,day in self.date_lookup.items() if day==first)
 
     def covered(self, model, lo, hi):
         key=(model,lo,hi)
@@ -231,19 +234,22 @@ class MarketEvidence:
                     (votes if lead==1 else future).append(value)
             near=math.fsum(votes) if votes else None
             score=math.fsum([*votes,*future]) if votes or future else None
-            measured=[]; ratios=[]
-            for model in SCOPE['volatilityModels']:
+            measured=[]; ratios=[]; volatility={}
+            for model in self.volatility_models:
                 if model in removed: continue
                 item=event['risk'].get(model)
                 if not item or item[kind] is None: break
                 fit=self.fit(model,kind,at,vfit,vw,freeze,window,half_life,unit=unit,latest_share=latest_share)
                 if fit is None: break
                 measured.append((item[kind],fit))
+                volatility[model]=dict(status='complete',forecastVote=item[kind],fit={'fitFactor':fit})
                 if item['forecast']>0 and item['reference']>0: ratios.append((item['reference']/item['forecast'],fit))
-            required=len(set(SCOPE['volatilityModels'])-removed)
+            required=len(set(self.volatility_models)-removed)
             weight=math.fsum(f for _,f in measured) if len(measured)==required else 0.
             raw=math.fsum(v*f for v,f in measured) if weight else None
             ratio=math.fsum(v*f for v,f in ratios)/weight if weight and len(ratios)==required else None
             result[at]=dict(d=near if kronos=='K3' else score,s=score,n=len(votes),raw=raw,
                             norm=raw/weight if weight else None,varRatio=ratio)
+            if self.generated:
+                result[at]['vol']=volatility
         return result

@@ -3,6 +3,7 @@
  * Relationship: Displays the calculated dollar payoff and interactive price-by-date scenarios for the active Options draft.
  */
 import { useState } from 'react';
+import type { Forecast } from './KronosForecastPanel';
 
 type Bounds = { netPremium: number; entryCost: number; maxLoss: number | null; maxProfit: number | null; breakevens: number[] };
 type Point = { price: number; idea: number; combined: number | null };
@@ -25,6 +26,7 @@ export type Scenarios = {
   heatmapReason?: string;
   sizingImpact?: OptionSizingImpact;
   forecastExpiry?: { model:string;lead:number;samples:number;completeRangeSamples:number;validTerminalSamples:number;
+    chart:Forecast|null;targets:string[];
     sampledLows:number[];sampledHighs:number[];
     positivePayoffs:number;touches:{right:'call'|'put';strike:number;observed:number;unknown:number}[] };
 };

@@ -12,6 +12,7 @@ from typing import Any
 
 _OBSERVATION_HOOKS = {"gateway_platform_event"}
 _THINKGRAPH_HOOKS = {"pre_llm_call", "post_llm_call", "on_session_end"}
+_WORKER_OBSERVATION_HOOKS = {"pre_llm_call", "post_tool_call", "on_session_end"}
 
 
 def _load_plugin() -> Any:
@@ -31,7 +32,7 @@ def _load_plugin() -> Any:
     return module
 
 
-def test_graph_map_injection_is_absent_for_all_four_profiles():
+def test_graph_map_registration_keeps_role_specific_hooks_and_tools():
     import yaml
     plugin = _load_plugin()
 
@@ -54,18 +55,18 @@ def test_graph_map_injection_is_absent_for_all_four_profiles():
     for profile in ("main", "builder", "thinkgraph", "knowgraph", "worker", "card_magentic"):
         context = Context(profile)
         plugin.register(context)
-        expected = _THINKGRAPH_HOOKS if profile == "main" else set()
+        expected = _THINKGRAPH_HOOKS if profile == "main" else _WORKER_OBSERVATION_HOOKS
         assert set(context.hooks) == _OBSERVATION_HOOKS | expected
         assert set(context.tools) == {"card_python", "taskgraph_start"}
     manifest = yaml.safe_load(Path(plugin.__file__).with_name("plugin.yaml").read_text(encoding="utf-8"))
-    assert set(manifest["provides_hooks"]) == _OBSERVATION_HOOKS | _THINKGRAPH_HOOKS
+    assert set(manifest["provides_hooks"]) == _OBSERVATION_HOOKS | _THINKGRAPH_HOOKS | _WORKER_OBSERVATION_HOOKS
 
 
 def test_post_llm_hook_schedules_only_its_supplied_pair_without_database_reads(monkeypatch):
     import asyncio
     from types import SimpleNamespace
     plugin = _load_plugin()
-    monkeypatch.setitem(sys.modules, "agent.message_content",
+    monkeypatch.setitem(sys.modules, "session_rules.turns",
                         SimpleNamespace(flatten_message_text=lambda value: value))
     hooks = {}
     scheduled = []

@@ -353,7 +353,7 @@ def register(ctx: Any) -> None:
             return
         # Hermes supplies the clean original prompt and finalized response.
         # Never select a pair from conversation_history or a database.
-        from agent.message_content import flatten_message_text
+        from session_rules.turns import flatten_message_text
         user_text = flatten_message_text(user_message)
         if (not session_id or not turn_id or not user_text.strip()
                 or not isinstance(assistant_response, str) or not assistant_response.strip()):

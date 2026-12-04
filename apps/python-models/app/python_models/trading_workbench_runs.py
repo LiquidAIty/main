@@ -20,7 +20,8 @@ def forecast_slot(component, operation, offset):
 
 def begin_run(project_id, deck_id, card_id, owner, *, symbol, timeframe, horizon, end,
               current, historical, bot, bot_inputs, setup, trade_qualification=None, market_dataset=None):
-    from app.python_models.forecast_components import COMPONENTS
+    from app.python_models.forecast_components import active_forecast_model
+    from app.python_models.indicator_bot_rules import archived_daily_strategy
     from app.python_models.forecast_workbench import FRAMES
     from app.python_models.trading_backtest import _BOTS
     from app.python_models.trading_forecast import _timestamp
@@ -31,9 +32,9 @@ def begin_run(project_id, deck_id, card_id, owner, *, symbol, timeframe, horizon
         setup = dict(setup,tradeQualification=trade_qualification)
     symbol = symbol.strip().upper()
     if (not symbol or len(symbol)>32 or timeframe not in FRAMES or not 1<=horizon<=64
-            or any(key not in COMPONENTS for key in (*current,*historical))
+            or any(not active_forecast_model(key,options=True) for key in (*current,*historical))
             or (bot is not None)!=(bot_inputs is not None)
-            or (bot is not None and (bot not in _BOTS or timeframe!='1Day'))):
+            or (bot is not None and (bot not in _BOTS or archived_daily_strategy(bot) or timeframe!='1Day'))):
         raise TradingBoundaryError('workbench_plan_invalid')
     cutoff = _timestamp(end)
     if cutoff > datetime.now(timezone.utc):
@@ -352,7 +353,7 @@ def ensure_qualification_unused_elsewhere(cursor, project, deck, run_id, entry_k
 
 def attach_trade_forecast_fit(project, deck, quant, execution_id, run_id, decision):
     from app.python_models.trading_trade_qualification import RULE
-    from app.python_models.trading_bot_contracts import _trader
+    from app.python_models.trading_bot_contracts import _latest, _trader, pinned_count_fit
     from app.python_models.trading_paper_orders import _executed_trade
     from app.python_models.trading_evidence import require_evidence_card
 
@@ -371,6 +372,9 @@ def attach_trade_forecast_fit(project, deck, quant, execution_id, run_id, decisi
         terms=qualified_forecast_handoff(cursor,project,deck,quant,run_id,previous['instrument'],
             'long' if previous['side']=='buy' else 'short',
             opportunity=previous.get('opportunity') or f'execution:{execution_id}')
+        if member:=previous.get('pinnedStrategy'):
+            contract=_latest(cursor,project,deck,previous['botContractId'])
+            terms=pinned_count_fit(contract['pinned_configuration'],member,terms)
         if previous.get('qualificationRule')==RULE and previous.get('qualificationRunId')!=terms['qualificationRunId']:
             raise TradingBoundaryError('trade_forecast_fit_already_initialized')
         ensure_qualification_unused_elsewhere(cursor,project,deck,terms['qualificationRunId'],booked['idempotency_key'])
@@ -431,7 +435,7 @@ def tested_forecast_configurations(cursor, project, deck, card, symbol, forecast
 def refresh_execution_forecast(project, deck, card, execution_id, configuration_id, *, qualification_run_id=None,
                                quant_preview=False, observed_position=None, refresh_batch=False):
     from datetime import timedelta
-    from app.python_models.forecast_components import COMPONENTS, RELATIVE_BASKET, forecast_recipe
+    from app.python_models.forecast_components import COMPONENTS, RELATIVE_BASKET, active_forecast_model, forecast_recipe
     from app.python_models.forecast_workbench import run_component
     from app.python_models.trading_forecast import _bar_windows, _timestamp
     from app.python_models.trading_paper_orders import read_portfolio_order
@@ -520,6 +524,8 @@ def refresh_execution_forecast(project, deck, card, execution_id, configuration_
             result=prior['payload']
             persistence='already_saved'
         else:
+            if not active_forecast_model(component):
+                raise TradingBoundaryError('paper_forecast_archived_model')
             criterion = (configuration.get('initialFit') or {}).get('criterion') or {}
             path_length = criterion.get('countPathHorizon')
             count_settings = {'count_path_horizon':path_length} if path_length is not None else {}
@@ -576,6 +582,7 @@ def refresh_active_trade_models(project,deck,card,execution_id,position,observat
     from datetime import timedelta
     from app.python_models.forecast_workbench import series
     from app.python_models.adaptive_trade_forecasts import retain_refresh_failure
+    from app.python_models.forecast_components import active_forecast_model
     from app.python_models.trading_forecast import _bar_windows, _timestamp
 
     adaptive=position['adaptiveForecasts']
@@ -588,6 +595,8 @@ def refresh_active_trade_models(project,deck,card,execution_id,position,observat
     pending=[]
     errors=[]
     for item in adaptive['eligible']:
+        if not active_forecast_model(item['component']):
+            continue
         identity=item['configurationId']
         market=(item['symbol'],item['timeframe'])
         cutoff=None

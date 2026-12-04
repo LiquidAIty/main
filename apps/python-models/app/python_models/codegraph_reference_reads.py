@@ -483,13 +483,12 @@ def _read_codegraph_files(context: dict[str, Any], requested_paths: list[str]) -
     pending = []
     for direction, pattern in (
         ("outgoing", "(a)-[r:CALLS|IMPORTS]->(b)"),
-        ("incoming", "(b)-[r:CALLS|IMPORTS]->(a)"),
+        ("incoming", "(a)<-[r:CALLS|IMPORTS]-(b)"),
     ):
         pending.append((direction, {
             "project": _CODEGRAPH_PROJECT,
             "query": (
-                f"MATCH (a) WHERE a.file_path IN {literals} "
-                f"OPTIONAL MATCH {pattern} "
+                f"MATCH {pattern} WHERE a.file_path IN {literals} "
                 "RETURN DISTINCT a.file_path AS selected, b.file_path AS neighbor, type(r) AS predicate"
             ),
             "format": "json", "max_rows": _CBM_PAGE_SIZE, "max_output_tokens": 24_000,
@@ -551,6 +550,35 @@ def _read_codegraph_files(context: dict[str, Any], requested_paths: list[str]) -
             elif result.get("has_more") or result.get("truncated"):
                 truncated = True
         pending = following
+    # A directed match returns only relationships. Confirm file identity separately
+    # for any selection with no matching edges before labelling it unindexed.
+    edge_free = sorted(selected - observed_files)
+    if edge_free and not errors and not truncated:
+        try:
+            (presence,) = call_graph_read_tools(
+                project_id=context["projectId"], deck_id=context["deckId"], card_id=context["cardId"],
+                calls=[("cbm.query_graph", {
+                    "project": _CODEGRAPH_PROJECT,
+                    "query": (f"MATCH (a:File) WHERE a.file_path IN {json.dumps(edge_free)} "
+                              "RETURN DISTINCT a.file_path AS selected"),
+                    "format": "json", "max_rows": len(edge_free), "max_output_tokens": 24_000,
+                })], deadline_seconds=30,
+            )
+            if presence.get("error") or presence.get("has_more") or presence.get("truncated"):
+                raise ValueError("codegraph_file_presence_incomplete")
+            rows = presence.get("rows")
+            if presence.get("columns") != ["selected"] or not isinstance(rows, list):
+                raise ValueError("codegraph_file_presence_invalid")
+            for row in rows:
+                if not isinstance(row, list) or len(row) != 1 or not isinstance(row[0], str):
+                    raise ValueError("codegraph_file_presence_invalid")
+                path = _repository_path(row[0])
+                if path not in edge_free:
+                    raise ValueError("codegraph_file_presence_invalid")
+                observed_files.add(path)
+        except Exception:
+            errors.append({"purpose": "connections", "operation": "cbm.query_graph",
+                           "code": "codegraph_file_presence_unavailable"})
     missing_code = "codegraph_file_lookup_unverified" if errors or truncated else "codegraph_file_not_indexed"
     for missing in sorted(selected - observed_files):
         errors.append({"purpose": "connections", "operation": "cbm.query_graph",

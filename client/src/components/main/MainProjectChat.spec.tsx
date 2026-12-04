@@ -8,6 +8,8 @@
  * Relationship: Verifies unchanged text and accepted images reach the supplied callback, invalid image selections are rejected, and rejected submissions preserve the draft without claiming Hermes execution.
  * Entity: Project Knowledge Graph
  * Relationship: This file verifies current assistant Entity names open exact graph focus targets without exposing markup or linking user text.
+ * Entity: Trading Workbench
+ * Relationship: Verifies named analytical links stay within the current Project and open only supported views.
  */
 
 import React from 'react';
@@ -266,6 +268,31 @@ describe('MainProjectChat', () => {
       { authority: 'knowgraph', entityId },
     ] }));
     expect(message.text).toContain(knowId);
+  });
+
+  it('opens assistant analytical links in the current Project without carrying another view selection', async () => {
+    const currentUrl = window.location.href;
+    window.history.replaceState(null, '', '/agentbuilder?projectId=project-1&workspace=analyst&analystSubject=GLD');
+    try {
+      render(<VirtuosoMockContext.Provider value={{ viewportHeight: 300, itemHeight: 96 }}>
+        <MainProjectChat messages={[{ role: 'assistant', speaker: 'Analyst', text: [
+          '[First Solar research](analyst-entity:First%20Solar)',
+          '[Evaluated bots](trading-view:quant-optimization)',
+          '[Options](trading-view:designer)',
+          '[Unsupported action](trading-view:trading-execute)',
+        ].join('\n') }]} onSend={vi.fn()} knowledgeProjectId="project-1" colors={colors} />
+      </VirtuosoMockContext.Provider>);
+      scrollVirtualViewportToBottom(1, 96, 300);
+      const subject = await screen.findByRole('link', { name: 'First Solar research' });
+      expect(subject.getAttribute('href')).toBe('/agentbuilder?projectId=project-1&workspace=analyst&analystSubject=First+Solar');
+      expect(screen.getByRole('link', { name: 'Evaluated bots' }).getAttribute('href'))
+        .toBe('/agentbuilder?projectId=project-1&workspace=quant&quantView=optimization');
+      expect(screen.getByRole('link', { name: 'Options' }).getAttribute('href'))
+        .toBe('/agentbuilder?projectId=project-1&workspace=designer');
+      expect(screen.queryByRole('link', { name: 'Unsupported action' })).toBeNull();
+    } finally {
+      window.history.replaceState(null, '', currentUrl);
+    }
   });
 
   it('keeps intraword underscores literal while retaining intentional underscore emphasis', async () => {

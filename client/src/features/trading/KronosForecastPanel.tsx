@@ -133,7 +133,7 @@ export function visibleHistoryStart(history: ForecastBar[], timeframe: string, c
 }
 export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, actual = NO_ACTUALS, context = null, profileMessage = '', loadingHistory = false, priceLevels = 'custom',
   symbol, timeframe, observedPrice, overlays, targets, origin, originLabel, runKey, colors, shownModels, display, onInspectTime, countCandles, onSelectForecastTime, simulation, botDisplay,
-  visibleHistory = DEFAULT_VISIBLE_HISTORY[timeframe] || 60 }: {
+  referenceLevels, visibleHistory = DEFAULT_VISIBLE_HISTORY[timeframe] || 60 }: {
   forecast?: Forecast | null; history?: ForecastBar[]; actual?: ForecastBar[]; symbol: string; timeframe: string;
   observedPrice?: string; context?: ChartContext | null;
   profileMessage?: string; loadingHistory?: boolean; visibleHistory?: number; overlays?: ComponentResult[]; targets?: string[];
@@ -142,6 +142,7 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
   onInspectTime?: (timestamp: number|null) => void;
   countCandles?: CountCandle[]; onSelectForecastTime?: (timestamp: number) => void;
   simulation?: Simulation; botDisplay?: BotDisplay;
+  referenceLevels?: {price:number;title:string;color:string}[];
 }) {
   const layers = { ...CHART_LAYERS, zones: priceLevels!=='evidence', priceEvidence: priceLevels!=='custom' };
   const showKronos = forecast?.chart?.status === 'available';
@@ -412,6 +413,12 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
     state.indicators.setTrendSignals([...observedTrend.markers, ...projectedTrend.markers.map(marker => ({ ...marker, projected: true }))]);
     state.indicators.setData(context); state.indicators.setOptions(layers);
   }, [context, history, identity, showKronos, priceLevels]);
+  useEffect(()=>{
+    const series=chart.current?.observed;
+    if(!series||!referenceLevels?.length)return;
+    const lines=referenceLevels.map(level=>series.createPriceLine({...level,lineWidth:1,lineStyle:2,axisLabelVisible:true}));
+    return ()=>{if(chart.current?.observed===series)for(const line of lines)series.removePriceLine(line);};
+  },[identity,referenceLevels]);
   return <div className="forecast-price-view">
     <div className="forecast-chart-frame">
       <button type="button" className="forecast-reset" aria-label="Reset view" title="Reset view" onClick={fit}>

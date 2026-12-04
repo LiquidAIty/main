@@ -29,6 +29,10 @@ it('changes chart dimensions locally and requests the chosen simulation from the
   expect(screen.getByRole('button',{name:'Y',exact:true}).closest('.lab-legends')).toBeTruthy();
   expect(document.querySelector('figure polyline,figure g[role=button] text')).toBeNull();
   const before=api.mock.calls.length;
+  fireEvent.click(screen.getByRole('button',{name:'Change X axis metric'}));
+  fireEvent.click(screen.getByRole('group',{name:'X metrics'}).querySelector('button[data-metric="dollar_drawdown"]')!);
+  expect(screen.getByRole('button',{name:'X',exact:true}).getAttribute('data-metric')).toBe('dollar_drawdown');
+  expect(api.mock.calls).toHaveLength(before);
   fireEvent.click(screen.getByRole('button',{name:'Area',exact:true}));
   fireEvent.click(screen.getByRole('group',{name:'Area metrics'}).querySelector('button[data-metric="exposure"]')!);
   expect(api.mock.calls).toHaveLength(before);
@@ -67,6 +71,10 @@ it('keeps the spreadsheet beneath all charts and pins clicked records or distrib
   await screen.findByRole('button',{name:'Results (3)'});
   const first=()=>document.querySelector('.lab-results tbody tr')?.getAttribute('data-receipt');
   const table=screen.getByRole('table',{name:'Configurations'});
+  fireEvent.click(screen.getByRole('button',{name:'Net P&L ($)',exact:true}));
+  expect(first()).toBe('gamma');
+  fireEvent.click(screen.getByRole('button',{name:'Net P&L ($)',exact:true}));
+  expect(first()).toBe('alpha');
   fireEvent.click(document.querySelector('circle[data-configuration=gamma]')!);
   expect(first()).toBe('gamma');
   fireEvent.click(screen.getByRole('button',{name:'Parallel coordinates'}));

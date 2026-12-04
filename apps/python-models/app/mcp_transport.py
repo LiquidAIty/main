@@ -22,6 +22,9 @@ from mcp.server.lowlevel.server import Server
 from mcp.server.stdio import stdio_server
 
 HTTP_MCP_HOST = '127.0.0.1'
+# Startup only opens the optional provider and reads its catalog. Individual
+# CBM tool calls have their own deadline in mcp_provider_operations.
+CBM_STARTUP_RPC_TIMEOUT_SECONDS = 5.0
 
 
 def validated_http_mcp_port(value: str) -> int:
@@ -44,9 +47,7 @@ async def run_stdio(server: Server, implementation_version: str) -> None:
                 args,
                 cwd,
                 implementation_version=implementation_version,
-                request_timeout_seconds=(
-                    mcp_provider_operations.CBM_REQUEST_TIMEOUT_SECONDS
-                ),
+                request_timeout_seconds=CBM_STARTUP_RPC_TIMEOUT_SECONDS,
             )
         except Exception:
             # The provider family is reported unavailable by catalog materialization;
@@ -212,9 +213,7 @@ async def run_streamable_http(
                 args,
                 cwd,
                 implementation_version=implementation_version,
-                request_timeout_seconds=(
-                    mcp_provider_operations.CBM_REQUEST_TIMEOUT_SECONDS
-                ),
+                request_timeout_seconds=CBM_STARTUP_RPC_TIMEOUT_SECONDS,
             )
         except Exception:
             # Catalog diagnostics retain the exact dependency failure while the

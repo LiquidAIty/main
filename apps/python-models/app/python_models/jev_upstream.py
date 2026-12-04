@@ -231,13 +231,13 @@ def candidate_book_provenance(screen):
     }
 
 
-async def discover_for_hedger(benchmark, project, deck, card):
+async def discover_market_stocks(benchmark, project, deck, card):
     from app.python_models.stock_discovery import discover_stocks
     from app.python_models.trading_forecast_store import require_forecast_card
 
     authority = await asyncio.to_thread(require_forecast_card, project, deck, card, grant='trading.discover_stocks')
-    if authority['runtime_profile'] != 'bear':
-        raise ApplicationToolError('Fundamental stock discovery requires the saved Hedger.')
+    if authority['runtime_profile'] not in ('signal-analyst', 'bear'):
+        raise ApplicationToolError('Stock discovery requires the saved Analyst or Hedger.')
     benchmark = benchmark.strip().upper()
     if not re.fullmatch(r'[A-Z][A-Z0-9.-]{0,11}', benchmark):
         raise ApplicationToolError('Provide a valid US equity benchmark.')

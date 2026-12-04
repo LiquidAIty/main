@@ -254,17 +254,18 @@ def test_codegraph_file_set_uses_two_cbm_queries_not_per_file_symbol_traces(monk
     def reader(**kwargs):
         observed.append(kwargs)
         assert len(kwargs["calls"]) == 2
+        assert kwargs["calls"][1][1]["query"].startswith("MATCH (a)<-[r:CALLS|IMPORTS]-(b)")
         for operation, arguments in kwargs["calls"]:
             assert operation == "cbm.query_graph"
             assert '"client/a.ts", "client/b.ts"' in arguments["query"]
             assert "RETURN DISTINCT" in arguments["query"]
             assert "CALLS|IMPORTS" in arguments["query"]
+            assert "OPTIONAL MATCH" not in arguments["query"]
         return [
             _query_rows([["client/a.ts", "client/target.ts", "CALLS"],
                          ["client/a.ts", "client/target.ts", "IMPORTS"],
                          ["client/a.ts", "client/a.ts", "CALLS"],
-                         ["client/a.ts", "<python-builtins>", "CALLS"],
-                         ["client/b.ts", "", ""]]),
+                         ["client/a.ts", "<python-builtins>", "CALLS"]]),
             _query_rows([["client/b.ts", "client/caller.ts", "CALLS"]]),
         ]
     monkeypatch.setattr(codegraph_reference_reads, "call_graph_read_tools", reader)
@@ -281,6 +282,27 @@ def test_codegraph_file_set_uses_two_cbm_queries_not_per_file_symbol_traces(monk
     }
     assert all(node["properties"]["recordKind"] == "file" for node in result["projection"]["nodes"])
     assert result["projection"]["metadata"]["selectedFilePaths"] == ["client/a.ts", "client/b.ts"]
+
+
+def test_file_without_links_is_distinguished_from_unindexed_file(monkeypatch):
+    def reader(**kwargs):
+        calls = kwargs["calls"]
+        if len(calls) == 2:
+            return [_query_rows([]), _query_rows([])]
+        assert calls[0][0] == "cbm.query_graph"
+        assert calls[0][1]["query"] == (
+            'MATCH (a:File) WHERE a.file_path IN ["client/a.ts", "client/missing.ts"] '
+            'RETURN DISTINCT a.file_path AS selected'
+        )
+        return [{"columns": ["selected"], "rows": [["client/a.ts"]]}]
+
+    monkeypatch.setattr(codegraph_reference_reads, "call_graph_read_tools", reader)
+    result = codegraph_reference_reads._read_codegraph_files(
+        {"projectId": "project-1", "deckId": "deck_builder", "cardId": "builder",
+         "tools": {"cbm.query_graph"}}, ["client/a.ts", "client/missing.ts"])
+    assert result["projection"]["edges"] == []
+    assert [error["filePath"] for error in result["errors"]] == ["client/missing.ts"]
+    assert result["errors"][0]["code"] == "codegraph_file_not_indexed"
 
 
 def test_file_query_pages_are_complete_without_a_total_neighbor_limit(monkeypatch):
@@ -324,7 +346,7 @@ def test_missing_indexed_file_and_failed_query_do_not_become_empty_success(monke
         {"projectId": "project-1", "deckId": "deck_builder", "cardId": "builder",
          "tools": {"cbm.query_graph"}}, ["client/missing.ts"])
     assert result["status"] == "partial"
-    assert {error["code"] for error in result["errors"]} == {"read_timeout", "codegraph_file_not_indexed"}
+    assert {error["code"] for error in result["errors"]} == {"read_timeout", "codegraph_file_lookup_unverified"}
     assert result["projection"]["nodes"][0]["properties"]["structuralComplete"] is False
 
 

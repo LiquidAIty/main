@@ -7,6 +7,7 @@ import { applicationFetch } from '../../lib/applicationApi';
 import type { Idea } from './OptionsIdeas';
 import OptionPayoff, { OptionHeatmap, OptionRiskComparison, optionMoney as money, payoffAt,
   type ModeledCell, type Scenarios } from './OptionPayoff';
+import { ForecastCandles } from './KronosForecastPanel';
 
 type Right = 'call' | 'put';
 type Style = 'american' | 'european';
@@ -150,6 +151,7 @@ export default function OptionsWorkbench({
   });
   const result = scenario?.key === key ? scenario : undefined;
   const valuation = result?.value;
+  const expiryProjection=valuation?.forecastExpiry;
   const curve = valuation?.curve;
   const selectedPrice = curve ? Math.min(curve.at(-1)!.price, Math.max(curve[0].price,
     probePrice ?? chain?.underlyingPrice ?? priced.find(leg => leg)?.strike ?? curve[0].price)) : undefined;
@@ -217,6 +219,11 @@ export default function OptionsWorkbench({
       </div>
       <button type="button" disabled={!symbol || !current} onClick={() => refresh(version => version + 1)}>Refresh chain</button>
     </header>
+    {expiryProjection?.chart&&<ForecastCandles symbol={symbol} timeframe="1Day" forecast={expiryProjection.chart}
+      targets={expiryProjection.targets} referenceLevels={[
+        ...expiryProjection.touches.map(({right,strike})=>({price:strike,title:`${right==='call'?'Call':'Put'} strike`,color:'#d9a351'})),
+        ...((valuation?.combined??valuation?.idea)?.breakevens??[]).map(price=>({price,title:'Break-even',color:'#73c8cb'})),
+      ]}/>}
     <form className="options-controls" onSubmit={event => { event.preventDefault(); onLoadSymbol(); }}>
       <label>Ticker<input aria-label="Options ticker" value={symbolDraft} maxLength={32} required
         onChange={event => onSymbolDraft(event.target.value.toUpperCase())} /></label><button type="submit">Load</button>

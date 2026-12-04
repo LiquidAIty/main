@@ -1,6 +1,8 @@
 /**
  * Entity: Main Chat
  * Relationship: This file renders the Project conversation, Hermes approval/clarify requests, and bounded composer, preserving drafts on rejected submissions and showing transport failures outside assistant speech.
+ * Entity: Trading Workbench
+ * Relationship: Renders assistant-authored analytical view links against the current Project's existing workspace routes.
  * Entity: Agent Messaging
  * Relationship: This file offers @Card completion only from Main's server-supplied authorized roster without rewriting submitted text or replies.
  * Entity: Main Attachments
@@ -401,25 +403,33 @@ function inlineChatMarkdown(
       const urlEnd = labelEnd >= 0 ? text.indexOf(')', labelEnd + 2) : -1;
       if (labelEnd > cursor + 1 && urlEnd > labelEnd + 2) {
         const destination = text.slice(labelEnd + 2, urlEnd);
-        let analystHref: string | null = null;
+        let workspaceHref: string | null = null;
         const analystLink = /^(analyst|analyst-entity):(.+)$/.exec(destination);
-        if (role === 'assistant' && analystLink && window.location.pathname === '/agentbuilder') {
-          try {
-            const topic = decodeURIComponent(analystLink[2]).trim();
-            const params = new URLSearchParams(window.location.search);
-            if (params.get('projectId') && topic.length >= 3 && topic.length <= 150 && !/[\u0000-\u001f]/.test(topic)) {
-              params.set('workspace', 'analyst');
-              params.delete('analystTopic');
-              params.delete('analystSubject');
-              params.set(analystLink[1]==='analyst-entity'?'analystSubject':'analystTopic', topic);
-              analystHref = window.location.pathname + '?' + params;
+        const tradingView = /^trading-view:(analyst|hedger|designer|quant|trading|quant-optimization|quant-backtests|quant-bots)$/.exec(destination)?.[1];
+        if (role === 'assistant' && (analystLink || tradingView) && window.location.pathname === '/agentbuilder') {
+          const projectId = new URLSearchParams(window.location.search).get('projectId');
+          if (projectId) {
+            const params = new URLSearchParams({ projectId });
+            if (analystLink) {
+              try {
+                const topic = decodeURIComponent(analystLink[2]).trim();
+                if (topic.length >= 3 && topic.length <= 150 && !/[\u0000-\u001f]/.test(topic)) {
+                  params.set('workspace', 'analyst');
+                  params.set(analystLink[1] === 'analyst-entity' ? 'analystSubject' : 'analystTopic', topic);
+                }
+              } catch { /* Invalid view references remain plain text. */ }
+            } else if (tradingView) {
+              const [workspace, tab] = tradingView.split('-');
+              params.set('workspace', workspace);
+              if (tab) params.set('quantView', tab);
             }
-          } catch { /* Invalid view references remain plain text. */ }
+            if (params.has('workspace')) workspaceHref = `/agentbuilder?${params}`;
+          }
         }
-        const url = analystHref || safeMarkdownUrl(destination);
+        const url = workspaceHref || safeMarkdownUrl(destination);
         if (url) {
           output.push(<a key={`${keyPrefix}:link:${token++}`} href={url}
-            target={analystHref ? undefined : '_blank'} rel="noreferrer">
+            target={workspaceHref ? undefined : '_blank'} rel="noreferrer">
             {inlineChatMarkdown(
               text.slice(cursor + 1, labelEnd), role, entityMatcher,
               onEntityFocus, `${keyPrefix}:link-label`,
@@ -598,7 +608,6 @@ function MainProjectChatMessageBubble({
 
 export default function MainProjectChat({
   messages,
-  captureEnabled, onCaptureChange, savingCapture,
   directChatTargets = [],
   onSend,
   knowledgeProjectId,
@@ -622,9 +631,6 @@ export default function MainProjectChat({
   onEvidenceFocus,
 }: {
   messages: MainProjectChatMessage[];
-  captureEnabled?: boolean | null;
-  onCaptureChange?: (enabled: boolean) => void;
-  savingCapture?: boolean;
   directChatTargets?: DirectChatTarget[];
   onSend: (t: string, runInput?: MainChatRunInput) => void | boolean | Promise<boolean | void>;
   knowledgeProjectId: string;
@@ -664,7 +670,7 @@ export default function MainProjectChat({
   const imageReadRef = useRef(false);
   const imageReadEpochRef = useRef(0);
   const submissionRef = useRef(false);
-  const interactionDisabled = Boolean(historyLoading || submissionPending || savingCapture);
+  const interactionDisabled = Boolean(historyLoading || submissionPending);
   useEffect(() => {
     imageReadEpochRef.current += 1;
     imageReadRef.current = false;
@@ -983,11 +989,6 @@ export default function MainProjectChat({
             knowledgeProjectId={knowledgeProjectId}
             disabled={!knowledgeProjectId}
           />
-          {onCaptureChange && <button type="button" aria-label="Automatic Think capture" aria-pressed={captureEnabled ?? 'mixed'}
-            disabled={interactionDisabled || busy} title="Change automatic Think capture for this Main conversation"
-            onClick={() => onCaptureChange(captureEnabled === false)}>
-            {savingCapture ? 'Saving…' : captureEnabled === false ? 'Thinks off' : captureEnabled ? 'Thinks on' : 'Pause Thinks'}
-          </button>}
           <input ref={imageInputRef} type="file" multiple accept={COMPOSER_IMAGE_TYPES.join(",")}
             aria-label="Image files" style={{ display: "none" }}
             onChange={(event) => {

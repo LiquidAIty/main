@@ -26,7 +26,7 @@ from app.python_models.alpaca_market_data import AlpacaInstrumentRef, get_histor
 from app.python_models.postgres import connect_postgres
 from app.python_models.trading_jobs import _execution_reference
 from app.python_models.trading_contract import TradingBoundaryError, quant_diagnostic
-from app.python_models.indicator_bot_rules import StrategyRules, TEMPLATES
+from app.python_models.indicator_bot_rules import StrategyRules, TEMPLATES, archived_daily_strategy
 
 _RUN_LOCK = Lock()
 _BOTS = {
@@ -70,7 +70,8 @@ CARD_BACKTEST_BOTS = ('buy_and_hold','momentum_rotation','supertrend_long','chan
 
 async def trading_list_bots() -> dict:
     return {'engine': 'LumiBot', 'version': version('lumibot'), 'mode': 'historical_simulation_only',
-            'bots': [{'id': key, 'cardBacktest': key in CARD_BACKTEST_BOTS, **value} for key, value in _BOTS.items()],
+            'bots': [{'id': key, 'cardBacktest': key in CARD_BACKTEST_BOTS, **value} for key, value in _BOTS.items()
+                     if not archived_daily_strategy(key)],
             'orderSubmission': 'disabled', 'timeframes': ['1Day'],
             'parameters': ['symbols', 'start', 'end', 'capital', 'fee_bps', 'slippage_per_share'],
             'limitations': ['Entries with cardBacktest=false run in the manual Trading Workbench.',
@@ -80,6 +81,8 @@ async def trading_list_bots() -> dict:
 
 def _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share, completed_window=False,
             *, continuous_bot_history=False, portfolio=False):
+    if archived_daily_strategy(bot):
+        raise ApplicationToolError('backtest_strategy_archived')
     if (not portfolio and bot not in _BOTS) or not isinstance(symbols, list) or any(not isinstance(value, str) for value in symbols):
         raise ApplicationToolError('backtest_bot_or_symbols_invalid')
     names = [value.strip().upper() for value in symbols]
@@ -118,13 +121,16 @@ def _limit_stock_buy_fills(broker, adjustments, *, protect_position_adds=False, 
     def execute_with_cash_limit(order, price, filled_quantity, strategy):
         intent = getattr(strategy,'intents',{}).get(str(order.identifier)) if protect_position_adds else None
         buy = order.side in (Order.OrderSide.BUY, Order.OrderSide.BUY_TO_OPEN)
-        managed_close = (portfolio or getattr(strategy,'reverse_pyramid_enabled',False)) and intent in (
-            'REDUCE','REDUCE_SHORT','STOP','EXIT','COVER')
+        managed_close = (portfolio and not buy) or (getattr(strategy,'reverse_pyramid_enabled',False) and intent in (
+            'REDUCE','REDUCE_SHORT','STOP','EXIT','COVER'))
         if order.asset.asset_type == Asset.AssetType.STOCK and (buy or intent=='ADD_SHORT' or managed_close):
             # Stock principal settles through the executor queue. Drain older fills before checking cash.
             strategy._executor.process_queue(skip_first_iteration_events=False)
-            position = broker.get_tracked_position(order.strategy,order.asset)
-            held = position.quantity if position is not None else 0
+            if portfolio:
+                held=strategy.constituent_quantity(order)
+            else:
+                position=broker.get_tracked_position(order.strategy,order.asset)
+                held=position.quantity if position is not None else 0
             if managed_close:
                 sell=str(getattr(order.side,'value',order.side)).startswith('sell')
                 allowed=abs(Decimal(str(held))) if (held>0 and sell) or (held<0 and not sell) else Decimal(0)
@@ -173,6 +179,8 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
     settings = settings or BotSettings()
     if bot in TEMPLATES and settings.strategy is None:
         settings = settings.model_copy(update={'strategy':StrategyRules.model_validate(TEMPLATES[bot]['template'])})
+    if settings.strategy and archived_daily_strategy(bot,settings.strategy.model_dump(mode='json')):
+        raise ApplicationToolError('backtest_strategy_archived')
     trace = []
     if continuous_bot_history and (market_rows is None or any((paper_limit, count_at, count_actions, count_entries,
             count_exits, count_adds, volatility_entry_at, volatility_pyramid_at))):
@@ -181,7 +189,8 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                                  market_rows is not None, continuous_bot_history=continuous_bot_history,
                                  portfolio=constituents is not None)
     if constituents is not None:
-        if market_rows is None or set(constituents)!=set(names) or paper_limit or capital!=100000:
+        if (market_rows is None or {row.get('symbol',key) for key,row in constituents.items()}!=set(names)
+                or paper_limit or capital!=100000):
             raise ApplicationToolError('portfolio_replay_requires_matched_saved_market_data_and_shared_100k_capital')
     if unit_quantity is not None and (type(unit_quantity) is not int or unit_quantity<1):
         raise ApplicationToolError('backtest_unit_quantity_requires_positive_whole_shares')
@@ -360,6 +369,8 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                 receipt=dict(id=int(ordinal),orderId=str(event['identifier']),timestamp=stamp.isoformat(),
                     session=stamp.date().isoformat(),symbol=event['symbol'],side=event['side'],status=event['status'],
                     orderType=str(event.get('type') or ''))
+                if constituents is not None:
+                    receipt['constituentId']=strategy.order_owners[receipt['orderId']]
                 orders.append(receipt)
                 if event['status'] in ('fill','partial_fill') and float(event['price'])>0 and float(event['filled_quantity'])>0:
                     cost=event.get('trade_cost')
@@ -367,7 +378,7 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                                       tradeCost=float(cost) if pd.notna(cost) else None))
             return {'engine': 'LumiBot', 'version': version('lumibot'), 'bot': bot, 'mode': 'historical_simulation_only',
                 'orders':orders,'fills':fills,'decisions':trace,'botSettings':settings.model_dump() if indicator_bot else {},
-                **({'constituentWeights':{symbol:constituents[symbol]['weight'] for symbol in names},
+                **({'constituentWeights':{key:config['weight'] for key,config in constituents.items()},
                     'reservationRejectedOrderIds':strategy.funding_rejections} if constituents is not None else {}),
                 'fundingAdjustments':funding_adjustments,
                 'symbols': names, 'start': start, 'endExclusive': end, 'initialCapital': capital,
@@ -494,12 +505,21 @@ def read_backtest(project_id: str, deck_id: str, backtest_id: str) -> dict:
 
 async def trading_get_backtest(*, backtestId: str | None = None, studyId: str | None = None,
                               symbol: str | None = None, projectId: str, deckId: str,
-                              _callerCardId: str | None = None, limit: int = 5, mode: str = '') -> dict:
+                              _callerCardId: str | None = None, limit: int = 5, mode: str = '',
+                              solution: str | None = None) -> dict:
     if studyId:
         if backtestId or symbol or mode or not _callerCardId:
             raise TradingBoundaryError('Choose one exact Quant study ID.')
         from app.python_models.quant_count_studies import read_study_summary
-        return await asyncio.to_thread(read_study_summary, projectId, deckId, _callerCardId, studyId)
+        result = await asyncio.to_thread(read_study_summary, projectId, deckId, _callerCardId, studyId)
+        if solution:
+            match = next((row for row in result['solutions'] if row['id'] == solution), None)
+            if match is None:
+                raise TradingBoundaryError('This study has no configuration with that receipt ID.')
+            result['solutions'] = [match]
+        return result
+    if solution:
+        raise TradingBoundaryError('Supply a study ID to read an exact configuration receipt.')
     if symbol:
         if backtestId or not _callerCardId: raise TradingBoundaryError('Choose one ticker lookup or one saved backtest ID.')
         from app.python_models.quant_optimization import ticker_results

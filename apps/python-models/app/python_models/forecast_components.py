@@ -83,6 +83,20 @@ COMPONENTS = {
 RELATIVE_BASKET = ForecastComponent('jev.relative','Jev','Market observation','jev',
                                     'relative','ohlcv','single',USES['relative'],None)
 
+# Exact directional and volatility rosters from the completed Profit 16 evidence.
+ACTIVE_DIRECTIONAL_MODELS = (
+    'chronos2.sequence','bolt.sequence','kronos-mini.ohlc','jev.direction_sequence','hmm.direction',
+    'mlp.direction','ets.return','localtrend.return','gaussiannb.direction','nbeats.return',
+    'locallevel.return','nlinear.return','arima.return','nhits.return','quantile.quantiles','tcn.quantiles',
+)
+ACTIVE_VOLATILITY_MODELS = ('garch.variance','gjr.variance')
+ACTIVE_DAILY_MODELS = frozenset((*ACTIVE_DIRECTIONAL_MODELS,*ACTIVE_VOLATILITY_MODELS))
+OPTIONS_MODELS = frozenset({'kronos-base.ohlc'})
+
+
+def active_forecast_model(component: str, *, options: bool = False) -> bool:
+    return component in ACTIVE_DAILY_MODELS or (options and component in OPTIONS_MODELS)
+
 
 def directional_family(spec: ForecastComponent) -> str:
     if spec.method.startswith('kronos-'):
@@ -127,7 +141,7 @@ FORECAST_TOOL_PURPOSES = {
 
 def forecast_tool_id(component: str) -> str | None:
     spec = COMPONENTS.get(component)
-    if spec is None or spec.reason:
+    if spec is None or spec.reason or not active_forecast_model(component,options=True):
         return None
     key = component if spec.method == 'jev' else spec.task
     return 'trading.' + FORECAST_TOOL_PURPOSES[key][0]
@@ -176,15 +190,20 @@ def forecast_recipe(spec: ForecastComponent, timeframe: str, *, benchmark='SPY',
     return recipe
 
 
-def catalog():
+def catalog(*, include_archived=False):
     result = []
     for item in COMPONENTS.values():
+        active=active_forecast_model(item.id,options=True)
+        if not active and not include_archived:
+            continue
         reason = item.reason
         if not reason and item.dependency and find_spec(item.dependency) is None:
             reason = f'Missing Python package: {item.dependency}.'
         count_role = 'candle' if supports_position_count(item) else 'other'
         result.append({**asdict(item), 'qualificationUses': qualification_uses(item),
+                       'group':'Options' if item.id in OPTIONS_MODELS else item.group,
                        'directionalFamily': directional_family(item),'countRole': count_role,
-                       'unavailableReason': reason, 'archiveOnly':item.method=='chronos',
+                       'unavailableReason': reason, 'archiveOnly':not active,
+                       'optionsOnly':item.id in OPTIONS_MODELS,
                        'countQuarantined':False})
     return result

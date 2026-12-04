@@ -277,6 +277,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
     count_exits=count_actions if count_exits is None else count_exits
     count_adds=count_actions if count_adds is None else count_adds
     research=volatility_research or {}
+    count_start=research.get('count_start')
     pyramid_strength=research.get('pyramid_strength',1.)
     count_level_adds=count_adds and enable_pyramiding is not False and pyramid_strength>0
     research_exit=research.get('exit','original')
@@ -668,6 +669,8 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
 
         def on_trading_iteration(self):
             day=self.get_datetime().date()
+            count_active=count_start is None or day.isoformat()>=count_start
+            count_adds_today=count_level_adds and count_active
             index=bisect_left(sessions,day)
             if not index:return
             prefix=bars[:index]
@@ -675,7 +678,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             row=dict(session=day.isoformat(),cutoff=cutoff,barTimestamp=bars[index]['timestamp'] if index<len(bars) else None,
                      indicatorTimestamp=prefix[-1]['timestamp'],consumed=[],missing=[],entryPermitted=True,forecasts={})
             trace.append(row)
-            if policy:
+            if policy and count_active:
                 if self.count_step and self.count_step['cutoff']!=cutoff:
                     settled=resolve_count_step(self.count_step,prefix[-1],limit_fill=self.broker.limit_order,
                                               stop_fill=self.broker.stop_order)
@@ -761,8 +764,9 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                  and not any(order.is_active() for order in self.pending_count_adds)
                  and self.last_entry_cutoff!=cutoff
                  and (prefix[-1]['close']-self.last_fill)*(1 if held>0 else -1)>=settings.addN*(self.unit_n or signal['n']))
-            self.observe_count_step(row,sessions[index-1],held,float(prefix[-1]['close']),
-                                    mandatory,not add)
+            if count_active:
+                self.observe_count_step(row,sessions[index-1],held,float(prefix[-1]['close']),
+                                        mandatory,not add)
             if count_exits and count_at is not None and held and not (exit or signal['exit'] or self.exit_requested):
                 scored=count_at(cutoff,'EXIT' if held>0 else 'COVER')
                 row['countExit']=scored
@@ -807,7 +811,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             if reverse and held and self.manage_count_reduction(
                     row,sessions[index-1],cutoff,prefix[-2]['availableAfter'] if index>1 else None,held):
                 return
-            if held and count_level_adds and not add:
+            if held and count_adds_today and not add:
                 self.manage_count_add(row,sessions[index-1],cutoff,held,float(prefix[-1]['close']))
                 return
             long_entry=(not frog_short and bool(signal['entry'] and entry is not False)) if named or managed_hold else bool(entry)
@@ -875,7 +879,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                     return
                 if add:
                     row['addPath']='native'
-                    if count_level_adds:
+                    if count_adds_today:
                         scored=count_at(cutoff,action) if count_at else {}
                         current=scored if scored.get('countProjection')==COUNT_PROJECTION else {}
                         sizing=confidence_quantity(cap,maximum,current.get('investmentCount'),

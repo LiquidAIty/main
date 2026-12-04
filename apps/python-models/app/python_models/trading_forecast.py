@@ -761,7 +761,10 @@ async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = No
                                paperPlan: dict | None = None, paperExecutionId: str | None = None) -> dict[str, Any]:
     from app.python_models.trading_forecast_store import require_forecast_card, save_forecast
     from app.python_models.forecast_workbench import COMPONENTS, FRAMES, run_component
-    from app.python_models.forecast_components import forecast_tool_id
+    from app.python_models.forecast_components import active_forecast_model, forecast_tool_id
+
+    if component not in {'jev.trade_setup','jev.position_review'} and not active_forecast_model(component,options=True):
+        raise TradingForecastError('Forecast model is archived or unsupported for new forecasts.')
 
     if component in {'jev.trade_setup', 'jev.position_review'}:
         grant = 'trading.review_position' if paperExecutionId or paperPlan else None

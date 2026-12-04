@@ -1,0 +1,644 @@
+ AGENTFEEDBACK.md                                   |  22 [32m+[m
+ ARCHITECTURE.md                                    |   4 [32m+[m[31m-[m
+ .../075_trading_pinned_bot_configurations.sql      |   6 [32m+[m
+ apps/backend/src/db/migrations.spec.ts             |   1 [32m+[m
+ apps/backend/src/db/migrations.ts                  |   1 [32m+[m
+ apps/backend/src/decks/prompts/main.md             |   1 [32m+[m
+ apps/hermes-liquidaity-plugin/__init__.py          |   2 [32m+[m[31m-[m
+ apps/python-models/app/mcp_observability.py        |   5 [32m+[m
+ apps/python-models/app/mcp_transport.py            |  11 [32m+[m[31m-[m
+ .../app/python_models/alpaca_market_data.py        |   4 [32m+[m[31m-[m
+ .../app/python_models/codegraph_reference_reads.py |  34 [32m+[m[31m-[m
+ .../app/python_models/daily_strategy_rules.py      | 690 [32m++++++++++++++++++++[m[31m-[m
+ .../app/python_models/forecast_components.py       |  25 [32m+[m[31m-[m
+ .../app/python_models/forecast_model_audit.py      |   2 [32m+[m[31m-[m
+ .../app/python_models/indicator_bot_rules.py       |  15 [32m+[m[31m-[m
+ .../app/python_models/jev_upstream.py              |   6 [32m+[m[31m-[m
+ .../app/python_models/quant_count_studies.py       | 480 [32m+++++++++++[m[31m---[m
+ .../app/python_models/quant_optimization.py        | 148 [32m++++[m[31m-[m
+ .../app/python_models/quant_study_forecasts.py     | 183 [32m++++++[m
+ .../app/python_models/quant_study_policy.py        |  28 [32m+[m[31m-[m
+ .../app/python_models/quant_study_runner.py        | 201 [32m+++++[m[31m-[m
+ .../test_codegraph_reference_reads.py              |  28 [32m+[m[31m-[m
+ .../app/python_models/test_daily_strategy_rules.py |  46 [32m+[m[31m-[m
+ .../test_hermes_plugin_entity_context.py           |   9 [32m+[m[31m-[m
+ .../app/python_models/test_quant_count_studies.py  |  97 [32m+++[m
+ .../app/python_models/test_tool_registry.py        |  17 [32m+[m[31m-[m
+ .../app/python_models/test_workbench_portfolio.py  |  61 [32m+[m[31m-[m
+ .../app/python_models/trading_backtest.py          |  40 [32m+[m[31m-[m
+ .../app/python_models/trading_bot_contracts.py     | 157 [32m++++[m[31m-[m
+ .../app/python_models/trading_forecast.py          |   5 [32m+[m[31m-[m
+ .../app/python_models/trading_market_evidence.py   |   3 [32m+[m[31m-[m
+ .../app/python_models/trading_option_scenarios.py  |  15 [32m+[m[31m-[m
+ .../app/python_models/trading_paper_orders.py      | 181 [32m+++++[m[31m-[m
+ .../app/python_models/trading_tool_operations.py   |  82 [32m+[m[31m--[m
+ .../python_models/trading_trade_qualification.py   |   5 [32m+[m[31m-[m
+ .../app/python_models/trading_workbench_runs.py    |  19 [32m+[m[31m-[m
+ .../app/python_models/workbench_bots.py            |  14 [32m+[m[31m-[m
+ .../app/python_models/workbench_portfolio.py       |  67 [32m+[m[31m-[m
+ apps/python-models/app/trading_routes.py           |   9 [32m+[m[31m-[m
+ .../components/knowledge/MagneticGraphActivity.tsx |  20 [32m+[m[31m-[m
+ .../knowledge/knowledgeAuthorityGraphSurface.css   |  16 [32m+[m[31m-[m
+ .../components/knowledge/knowledgeGraphWebGL.ts    |  65 [32m+[m[31m-[m
+ .../src/components/main/MainProjectChat.spec.tsx   |  27 [32m+[m
+ client/src/components/main/MainProjectChat.tsx     |  49 [32m+[m[31m-[m
+ .../agentbuilder/core/AgentBuilderWorkspace.tsx    |   1 [32m+[m
+ .../src/features/trading/KronosForecastPanel.tsx   |   9 [32m+[m[31m-[m
+ client/src/features/trading/OptionPayoff.tsx       |   2 [32m+[m
+ client/src/features/trading/OptionsWorkbench.tsx   |   7 [32m+[m
+ .../features/trading/QuantOptimization.spec.tsx    |   8 [32m+[m
+ client/src/features/trading/QuantOptimization.tsx  | 110 [32m+++[m[31m-[m
+ client/src/features/trading/QuantStudyControls.tsx | 119 [32m+++[m[31m-[m
+ client/src/features/trading/SavedBotResults.tsx    |   4 [32m+[m[31m-[m
+ client/src/features/trading/quantOptimization.css  |  10 [32m+[m[31m-[m
+ client/src/pages/agentbuilder.tsx                  |  37 [32m+[m[31m-[m
+ .../cmtxuk0t90009htvc92e94gkj/engraphis.sqlite     | Bin [31m8556544[m -> [32m8564736[m bytes
+ .../cmtxuk0t90009htvc92e94gkj/engraphis.sqlite-shm | Bin [31m32768[m -> [32m32768[m bytes
+ .../cmtxuk0t90009htvc92e94gkj/engraphis.sqlite-wal | Bin [31m28872[m -> [32m28872[m bytes
+ .../annual-research.sqlite                         | Bin [31m270675968[m -> [32m271998976[m bytes
+ .../annual-research.sqlite-shm                     | Bin [31m32768[m -> [32m32768[m bytes
+ .../annual-research.sqlite-wal                     | Bin [31m24752[m -> [32m0[m bytes
+ .../definition.json                                |   1 [32m+[m
+ .../frozen-selection.json                          |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../generation-002.json                            |   1 [32m+[m
+ .../generation-003.json                            |   1 [32m+[m
+ .../validation.json                                |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../generation-002.json                            |   1 [32m+[m
+ .../research-selection.json                        |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../research-selection.json                        |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../research-selection.json                        |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../generation-002.json                            |   1 [32m+[m
+ .../research-selection.json                        |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../frozen-selection.json                          |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../generation-002.json                            |   1 [32m+[m
+ .../validation.json                                |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../frozen-selection.json                          |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../validation.json                                |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../research-selection.json                        |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../frozen-selection.json                          |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../generation-002.json                            |   1 [32m+[m
+ .../generation-003.json                            |   1 [32m+[m
+ .../validation.json                                |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../generation-002.json                            |   1 [32m+[m
+ .../research-selection.json                        |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../frozen-selection.json                          |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../generation-002.json                            |   1 [32m+[m
+ .../generation-003.json                            |   1 [32m+[m
+ .../validation.json                                |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../generation-002.json                            |   1 [32m+[m
+ .../research-selection.json                        |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../frozen-selection.json                          |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../generation-002.json                            |   1 [32m+[m
+ .../generation-003.json                            |   1 [32m+[m
+ .../validation.json                                |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../generation-002.json                            |   1 [32m+[m
+ .../research-selection.json                        |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../research-selection.json                        |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../research-selection.json                        |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../generation-002.json                            |   1 [32m+[m
+ .../research-selection.json                        |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../frozen-selection.json                          |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../generation-002.json                            |   1 [32m+[m
+ .../generation-003.json                            |   1 [32m+[m
+ .../validation.json                                |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../frozen-selection.json                          |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../generation-002.json                            |   1 [32m+[m
+ .../generation-003.json                            |   1 [32m+[m
+ .../validation.json                                |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../generation-002.json                            |   1 [32m+[m
+ .../research-selection.json                        |   1 [32m+[m
+ .../definition.json                                |   1 [32m+[m
+ .../generation-001.json                            |   1 [32m+[m
+ .../research-selection.json                        |   1 [32m+[m
+ .../evolve_frogtrader.py                           |  42 [32m+[m[31m-[m
+ .../receipts/GLD/00c96b7b893b851dfebb1a73.json.gz  | Bin [31m0[m -> [32m25015[m bytes
+ .../receipts/GLD/0bc393a1ffba2f5504156336.json.gz  | Bin [31m0[m -> [32m3890[m bytes
+ .../receipts/GLD/112d46e41492e4cd3cdfcbde.json.gz  | Bin [31m0[m -> [32m25008[m bytes
+ .../receipts/GLD/121d9b1a466c425ac2acf463.json.gz  | Bin [31m0[m -> [32m3376[m bytes
+ .../receipts/GLD/13f42eed1a43830d945724c4.json.gz  | Bin [31m0[m -> [32m3402[m bytes
+ .../receipts/GLD/1647c99c20c5ae0e527c48d6.json.gz  | Bin [31m0[m -> [32m4345[m bytes
+ .../receipts/GLD/16e58fe696807779d23365b9.json.gz  | Bin [31m0[m -> [32m4539[m bytes
+ .../receipts/GLD/18e8ec325271f172a0447dba.json.gz  | Bin [31m0[m -> [32m3791[m bytes
+ .../receipts/GLD/1939c178f46da76a814a48a0.json.gz  | Bin [31m0[m -> [32m3412[m bytes
+ .../receipts/GLD/19f0090526414b7c6f95c982.json.gz  | Bin [31m0[m -> [32m3096[m bytes
+ .../receipts/GLD/1d72612892830c9ca009425d.json.gz  | Bin [31m0[m -> [32m3632[m bytes
+ .../receipts/GLD/204e27fec5e1e0053ecb8ff1.json.gz  | Bin [31m0[m -> [32m42891[m bytes
+ .../receipts/GLD/23077948595d8261cc58ffb0.json.gz  | Bin [31m0[m -> [32m3383[m bytes
+ .../receipts/GLD/23bf326e585f158f70fc6aee.json.gz  | Bin [31m0[m -> [32m4247[m bytes
+ .../receipts/GLD/25ca68875899172369ce4492.json.gz  | Bin [31m0[m -> [32m3243[m bytes
+ .../receipts/GLD/2876948329d59146fb9c58c5.json.gz  | Bin [31m0[m -> [32m3538[m bytes
+ .../receipts/GLD/2aec3b8a4409b267854c44e8.json.gz  | Bin [31m0[m -> [32m3108[m bytes
+ .../receipts/GLD/2bc5c3f2223bc8390077a114.json.gz  | Bin [31m0[m -> [32m5221[m bytes
+ .../receipts/GLD/2c65982c85516302b1db30a2.json.gz  | Bin [31m0[m -> [32m3391[m bytes
+ .../receipts/GLD/3107aac05cfae1c8be42922a.json.gz  | Bin [31m0[m -> [32m3736[m bytes
+ .../receipts/GLD/369a1545f4b47c9245f46273.json.gz  | Bin [31m0[m -> [32m3394[m bytes
+ .../receipts/GLD/3a1f091e294332ac75dc74fe.json.gz  | Bin [31m0[m -> [32m3675[m bytes
+ .../receipts/GLD/3d6e7d5307a8e6efaa0820bc.json.gz  | Bin [31m0[m -> [32m3104[m bytes
+ .../receipts/GLD/4046cc76c201f55b0390a9cb.json.gz  | Bin [31m0[m -> [32m36440[m bytes
+ .../receipts/GLD/47c33003ee1b6e980c03fbf9.json.gz  | Bin [31m0[m -> [32m3413[m bytes
+ .../receipts/GLD/4b14133ddf5e731a29d1d411.json.gz  | Bin [31m0[m -> [32m3355[m bytes
+ .../receipts/GLD/563029b271e511d72436568c.json.gz  | Bin [31m0[m -> [32m5151[m bytes
+ .../receipts/GLD/564f6da309c1af39d46ce1bf.json.gz  | Bin [31m0[m -> [32m3389[m bytes
+ .../receipts/GLD/582ffd1e20ada0e3da9ee121.json.gz  | Bin [31m0[m -> [32m3048[m bytes
+ .../receipts/GLD/59631d414941e2a1993148cf.json.gz  | Bin [31m0[m -> [32m3952[m bytes
+ .../receipts/GLD/59647218d7a7943329a8c752.json.gz  | Bin [31m0[m -> [32m3072[m bytes
+ .../receipts/GLD/596912836fba32930b769b01.json.gz  | Bin [31m0[m -> [32m3069[m bytes
+ .../receipts/GLD/597c6147b8d6b9a288a0479d.json.gz  | Bin [31m0[m -> [32m4230[m bytes
+ .../receipts/GLD/5aa80b70289b56a1684559ac.json.gz  | Bin [31m0[m -> [32m26381[m bytes
+ .../receipts/GLD/5c8aa61001da422ac85670a2.json.gz  | Bin [31m0[m -> [32m3989[m bytes
+ .../receipts/GLD/5f36979a35882e173f673b71.json.gz  | Bin [31m0[m -> [32m32027[m bytes
+ .../receipts/GLD/5fec94b36282fba370284963.json.gz  | Bin [31m0[m -> [32m3053[m bytes
+ .../receipts/GLD/60ee9dc9ff5e5d6ec5d3455c.json.gz  | Bin [31m0[m -> [32m3371[m bytes
+ .../receipts/GLD/6245fd38669abaa4223eb02f.json.gz  | Bin [31m0[m -> [32m5661[m bytes
+ .../receipts/GLD/625ad38dfd55fd8374ada8c2.json.gz  | Bin [31m0[m -> [32m35865[m bytes
+ .../receipts/GLD/6415c3aeecdd92cd11c21878.json.gz  | Bin [31m0[m -> [32m24865[m bytes
+ .../receipts/GLD/6480d8680d88d09409f21855.json.gz  | Bin [31m0[m -> [32m3873[m bytes
+ .../receipts/GLD/65e1d0556baed709081f901c.json.gz  | Bin [31m0[m -> [32m4271[m bytes
+ .../receipts/GLD/6a065419281dea06118fb283.json.gz  | Bin [31m0[m -> [32m3095[m bytes
+ .../receipts/GLD/6d35ee156d71714405411315.json.gz  | Bin [31m0[m -> [32m3614[m bytes
+ .../receipts/GLD/706f6af763caf74eb88f7a63.json.gz  | Bin [31m0[m -> [32m3896[m bytes
+ .../receipts/GLD/742f088ee5be16aea3b41a4a.json.gz  | Bin [31m0[m -> [32m33426[m bytes
+ .../receipts/GLD/77bda8836a953c8ec91b82b3.json.gz  | Bin [31m0[m -> [32m3136[m bytes
+ .../receipts/GLD/7a6203f4b4d877acbcda4f61.json.gz  | Bin [31m0[m -> [32m25223[m bytes
+ .../receipts/GLD/7bdad578d8f5d6a79f57acf4.json.gz  | Bin [31m0[m -> [32m33855[m bytes
+ .../receipts/GLD/7c07dff78f82b065b9eb9795.json.gz  | Bin [31m0[m -> [32m3793[m bytes
+ .../receipts/GLD/7fc8b9c46e3f3103bc040663.json.gz  | Bin [31m0[m -> [32m3106[m bytes
+ .../receipts/GLD/803e1c1604089220bcfd63b8.json.gz  | Bin [31m0[m -> [32m4578[m bytes
+ .../receipts/GLD/85dfc62c91514f56dac09256.json.gz  | Bin [31m0[m -> [32m3405[m bytes
+ .../receipts/GLD/8b32b6aa4cca2738c0734275.json.gz  | Bin [31m0[m -> [32m3550[m bytes
+ .../receipts/GLD/8b8f98b3fc180d755f52c5be.json.gz  | Bin [31m0[m -> [32m3124[m bytes
+ .../receipts/GLD/8e0b80099ae1f5ddaf60d24c.json.gz  | Bin [31m0[m -> [32m3935[m bytes
+ .../receipts/GLD/90d69cf384da28374f056937.json.gz  | Bin [31m0[m -> [32m3077[m bytes
+ .../receipts/GLD/90ee4cd24ea58806765a7463.json.gz  | Bin [31m0[m -> [32m3478[m bytes
+ .../receipts/GLD/91dc57599634c434dbe42c0d.json.gz  | Bin [31m0[m -> [32m3405[m bytes
+ .../receipts/GLD/92a59ce2d2ffd07315c5794e.json.gz  | Bin [31m0[m -> [32m33937[m bytes
+ .../receipts/GLD/9a30ba84ea9ca08544c59321.json.gz  | Bin [31m0[m -> [32m4865[m bytes
+ .../receipts/GLD/9e3010202ca6f3071b8fa8be.json.gz  | Bin [31m0[m -> [32m3350[m bytes
+ .../receipts/GLD/9e75c17053271de80cd54cae.json.gz  | Bin [31m0[m -> [32m3483[m bytes
+ .../receipts/GLD/9fc5f454138251f156cda403.json.gz  | Bin [31m0[m -> [32m3395[m bytes
+ .../receipts/GLD/a01121e71d1175b7fc00fb89.json.gz  | Bin [31m0[m -> [32m3111[m bytes
+ .../receipts/GLD/a08008318eb87f5291639e40.json.gz  | Bin [31m0[m -> [32m3366[m bytes
+ .../receipts/GLD/a3557371c2a766cab93baaf6.json.gz  | Bin [31m0[m -> [32m3351[m bytes
+ .../receipts/GLD/a50cf78865de1aad4c9a961c.json.gz  | Bin [31m0[m -> [32m3066[m bytes
+ .../receipts/GLD/a627cac8a1bf25544c7a3cd4.json.gz  | Bin [31m0[m -> [32m36376[m bytes
+ .../receipts/GLD/a70c79c1cf572a542fbb7033.json.gz  | Bin [31m0[m -> [32m26016[m bytes
+ .../receipts/GLD/a7a5325ef3562beb32ab13b0.json.gz  | Bin [31m0[m -> [32m3937[m bytes
+ .../receipts/GLD/a9b9d9c2bb5070bcf2762c05.json.gz  | Bin [31m0[m -> [32m33215[m bytes
+ .../receipts/GLD/aefb04c8ec4ef83e3c352e25.json.gz  | Bin [31m0[m -> [32m3081[m bytes
+ .../receipts/GLD/afa0fa56e0cf5d59f066722b.json.gz  | Bin [31m0[m -> [32m4343[m bytes
+ .../receipts/GLD/b33651d6d05016170d639371.json.gz  | Bin [31m0[m -> [32m4977[m bytes
+ .../receipts/GLD/b36401f220b6516244e30d7e.json.gz  | Bin [31m0[m -> [32m3369[m bytes
+ .../receipts/GLD/bd56dcefb7b0f7854a53cdfc.json.gz  | Bin [31m0[m -> [32m3837[m bytes
+ .../receipts/GLD/be11a3d239914525b79ab702.json.gz  | Bin [31m0[m -> [32m4058[m bytes
+ .../receipts/GLD/beb5c3c3d6ecb5de93d089ae.json.gz  | Bin [31m0[m -> [32m3633[m bytes
+ .../receipts/GLD/bef783226d6d827c757a98ab.json.gz  | Bin [31m0[m -> [32m4573[m bytes
+ .../receipts/GLD/c01d072938b00e360eda9e87.json.gz  | Bin [31m0[m -> [32m33471[m bytes
+ .../receipts/GLD/c3aca96f9495bae158e91d47.json.gz  | Bin [31m0[m -> [32m3091[m bytes
+ .../receipts/GLD/c3e10a96784878c31eb1fdbf.json.gz  | Bin [31m0[m -> [32m31200[m bytes
+ .../receipts/GLD/c522ccaedf0ae98472537891.json.gz  | Bin [31m0[m -> [32m3057[m bytes
+ .../receipts/GLD/c62e3d22c36aa85438df2d7f.json.gz  | Bin [31m0[m -> [32m3131[m bytes
+ .../receipts/GLD/c646f18a1fcc79cd8e903e8c.json.gz  | Bin [31m0[m -> [32m3676[m bytes
+ .../receipts/GLD/c671496f78c2df05606e3b84.json.gz  | Bin [31m0[m -> [32m3418[m bytes
+ .../receipts/GLD/c683807e3a7b23aacbaf72c2.json.gz  | Bin [31m0[m -> [32m3369[m bytes
+ .../receipts/GLD/cb7d5c499be54ea1efefaef1.json.gz  | Bin [31m0[m -> [32m3110[m bytes
+ .../receipts/GLD/d0d7d7e7fdea44e12d722019.json.gz  | Bin [31m0[m -> [32m4117[m bytes
+ .../receipts/GLD/d295923e645639204c644a4e.json.gz  | Bin [31m0[m -> [32m32789[m bytes
+ .../receipts/GLD/d4acc1e2187cf0a04289fb61.json.gz  | Bin [31m0[m -> [32m5051[m bytes
+ .../receipts/GLD/d5a2ca6cba6a76f0851bb8bc.json.gz  | Bin [31m0[m -> [32m3508[m bytes
+ .../receipts/GLD/d9ab1f2c767673e76a74c821.json.gz  | Bin [31m0[m -> [32m33787[m bytes
+ .../receipts/GLD/dd01cddf129467791e68e8d3.json.gz  | Bin [31m0[m -> [32m25032[m bytes
+ .../receipts/GLD/de7efe601cb64e7a27ed11ff.json.gz  | Bin [31m0[m -> [32m3394[m bytes
+ .../receipts/GLD/e1e949a842423cd13c77e448.json.gz  | Bin [31m0[m -> [32m5152[m bytes
+ .../receipts/GLD/e409a200b32c849de5f2c181.json.gz  | Bin [31m0[m -> [32m3438[m bytes
+ .../receipts/GLD/e52e9a3c3ec2354f9f75dd39.json.gz  | Bin [31m0[m -> [32m4341[m bytes
+ .../receipts/GLD/eb105e5947f3c0538ed1e186.json.gz  | Bin [31m0[m -> [32m25136[m bytes
+ .../receipts/GLD/ebf9334665d5f3b3d179109d.json.gz  | Bin [31m0[m -> [32m4260[m bytes
+ .../receipts/GLD/ec48dcf02ab296597cf19c06.json.gz  | Bin [31m0[m -> [32m3436[m bytes
+ .../receipts/GLD/ecb1a36d6878ae7610b1b573.json.gz  | Bin [31m0[m -> [32m3366[m bytes
+ .../receipts/GLD/ef8530d0d25405434ce540d4.json.gz  | Bin [31m0[m -> [32m42968[m bytes
+ .../receipts/GLD/f02716e25d0a0f78635be7c4.json.gz  | Bin [31m0[m -> [32m3112[m bytes
+ .../receipts/GLD/f4a07b308e1bf50bb724bd1b.json.gz  | Bin [31m0[m -> [32m3214[m bytes
+ .../receipts/GLD/f9190515cfd454a9ce3df0d7.json.gz  | Bin [31m0[m -> [32m3630[m bytes
+ .../receipts/GLD/fb59a6e35ba88fb6eef9d6a1.json.gz  | Bin [31m0[m -> [32m5773[m bytes
+ .../receipts/GLD/ff91fa9780588991cf91be7c.json.gz  | Bin [31m0[m -> [32m3073[m bytes
+ .../receipts/SPY/00d7f00946f899a00bbaa35b.json.gz  | Bin [31m0[m -> [32m3086[m bytes
+ .../receipts/SPY/013a0f03883d4e1562550872.json.gz  | Bin [31m0[m -> [32m3395[m bytes
+ .../receipts/SPY/03627873275f413d24d2ef30.json.gz  | Bin [31m0[m -> [32m3662[m bytes
+ .../receipts/SPY/058e7086a8432bbec7308314.json.gz  | Bin [31m0[m -> [32m3408[m bytes
+ .../receipts/SPY/06569e834cd7a168ac4f42dc.json.gz  | Bin [31m0[m -> [32m4862[m bytes
+ .../receipts/SPY/0738f4c5403d33b297c6834e.json.gz  | Bin [31m0[m -> [32m3112[m bytes
+ .../receipts/SPY/086b51f98691cfb86e8d75e0.json.gz  | Bin [31m0[m -> [32m5260[m bytes
+ .../receipts/SPY/08afe428e70a8c0d92e98d1c.json.gz  | Bin [31m0[m -> [32m4837[m bytes
+ .../receipts/SPY/0962e6f5287b08b665e7382d.json.gz  | Bin [31m0[m -> [32m3367[m bytes
+ .../receipts/SPY/09bdd2311d8fa7399c82fbdd.json.gz  | Bin [31m0[m -> [32m3060[m bytes
+ .../receipts/SPY/0f09d753bd353df4e2c82e3e.json.gz  | Bin [31m0[m -> [32m5567[m bytes
+ .../receipts/SPY/0f0ab9ce6512ea9ec707ff64.json.gz  | Bin [31m0[m -> [32m3402[m bytes
+ .../receipts/SPY/0f2e188c827f4b0b7f6d3263.json.gz  | Bin [31m0[m -> [32m5625[m bytes
+ .../receipts/SPY/1119c3e4fab1f2c38e97dd1f.json.gz  | Bin [31m0[m -> [32m3358[m bytes
+ .../receipts/SPY/114d7344aa0721db188fa794.json.gz  | Bin [31m0[m -> [32m3045[m bytes
+ .../receipts/SPY/1572011add820ada34b398bc.json.gz  | Bin [31m0[m -> [32m3692[m bytes
+ .../receipts/SPY/16de2c552252ccd6c739cd91.json.gz  | Bin [31m0[m -> [32m4622[m bytes
+ .../receipts/SPY/17231fbca98fe044f41de4e1.json.gz  | Bin [31m0[m -> [32m3364[m bytes
+ .../receipts/SPY/18425e007ef78b9d5ad382d5.json.gz  | Bin [31m0[m -> [32m3114[m bytes
+ .../receipts/SPY/188c2fef74acb7db21cbee08.json.gz  | Bin [31m0[m -> [32m3392[m bytes
+ .../receipts/SPY/1ade58d978553fc9f85cf887.json.gz  | Bin [31m0[m -> [32m3217[m bytes
+ .../receipts/SPY/1c2a09dd97296674e7cbece2.json.gz  | Bin [31m0[m -> [32m3405[m bytes
+ .../receipts/SPY/213b66196d5d5f5c01dd3a55.json.gz  | Bin [31m0[m -> [32m25058[m bytes
+ .../receipts/SPY/2481128dba1169d84e1e63f2.json.gz  | Bin [31m0[m -> [32m27728[m bytes
+ .../receipts/SPY/269dd5c2d639f810264cd41c.json.gz  | Bin [31m0[m -> [32m3495[m bytes
+ .../receipts/SPY/26ddc0b145866701398a5b52.json.gz  | Bin [31m0[m -> [32m5787[m bytes
+ .../receipts/SPY/282e8ad98b04a6aaa4aff34e.json.gz  | Bin [31m0[m -> [32m3654[m bytes
+ .../receipts/SPY/2bb2cab8d79e85e7f66a0665.json.gz  | Bin [31m0[m -> [32m4990[m bytes
+ .../receipts/SPY/2bbe2880e0d7426e4a1ff749.json.gz  | Bin [31m0[m -> [32m3347[m bytes
+ .../receipts/SPY/2e2d663f6981ed6e001947a4.json.gz  | Bin [31m0[m -> [32m28440[m bytes
+ .../receipts/SPY/30e4f0aa53c747d998058ffa.json.gz  | Bin [31m0[m -> [32m3366[m bytes
+ .../receipts/SPY/30eb017282e04e33e17f1eb5.json.gz  | Bin [31m0[m -> [32m3492[m bytes
+ .../receipts/SPY/325e219d50e14d0629cd1b54.json.gz  | Bin [31m0[m -> [32m5665[m bytes
+ .../receipts/SPY/355b3b8954bb9fb1bc809bf1.json.gz  | Bin [31m0[m -> [32m3713[m bytes
+ .../receipts/SPY/3752564e2e74f4b763c76629.json.gz  | Bin [31m0[m -> [32m4434[m bytes
+ .../receipts/SPY/382c505fabbeaedc8c4052db.json.gz  | Bin [31m0[m -> [32m35504[m bytes
+ .../receipts/SPY/3a1d73e1ba68b34abf92cf6f.json.gz  | Bin [31m0[m -> [32m4377[m bytes
+ .../receipts/SPY/3b896cee2612d16c50be29d2.json.gz  | Bin [31m0[m -> [32m4598[m bytes
+ .../receipts/SPY/3c3e862b71fec96f24e4c3f1.json.gz  | Bin [31m0[m -> [32m5804[m bytes
+ .../receipts/SPY/3db0b8cb3fc124baa940c219.json.gz  | Bin [31m0[m -> [32m33358[m bytes
+ .../receipts/SPY/3eeeee439308c538789cae8f.json.gz  | Bin [31m0[m -> [32m3404[m bytes
+ .../receipts/SPY/3f9d49e0dd9a43b41e6d9552.json.gz  | Bin [31m0[m -> [32m4305[m bytes
+ .../receipts/SPY/4355709cc7232743026dabfe.json.gz  | Bin [31m0[m -> [32m5654[m bytes
+ .../receipts/SPY/44ac5f70cb6603b1f1972c8e.json.gz  | Bin [31m0[m -> [32m3066[m bytes
+ .../receipts/SPY/461b829b991af7514cf6b8ab.json.gz  | Bin [31m0[m -> [32m3873[m bytes
+ .../receipts/SPY/46a74b99e4894be1ddd4d9f8.json.gz  | Bin [31m0[m -> [32m5632[m bytes
+ .../receipts/SPY/47307c35a961799d4ff48068.json.gz  | Bin [31m0[m -> [32m3096[m bytes
+ .../receipts/SPY/4b5680e7490d62a314e68971.json.gz  | Bin [31m0[m -> [32m3044[m bytes
+ .../receipts/SPY/4ee504dbf157f0be14114cfb.json.gz  | Bin [31m0[m -> [32m3381[m bytes
+ .../receipts/SPY/5069cb3f05113baac18e6ade.json.gz  | Bin [31m0[m -> [32m3072[m bytes
+ .../receipts/SPY/51c5910d9b871304195a1a78.json.gz  | Bin [31m0[m -> [32m4599[m bytes
+ .../receipts/SPY/538142fa620ad55d22b82430.json.gz  | Bin [31m0[m -> [32m25557[m bytes
+ .../receipts/SPY/556a0aa89ef69b8d79a9ae79.json.gz  | Bin [31m0[m -> [32m3742[m bytes
+ .../receipts/SPY/5bd25d23aba008c3321993e9.json.gz  | Bin [31m0[m -> [32m3059[m bytes
+ .../receipts/SPY/5c79091fb39b6020973feada.json.gz  | Bin [31m0[m -> [32m3045[m bytes
+ .../receipts/SPY/5f859a8e363ec433d747871d.json.gz  | Bin [31m0[m -> [32m32906[m bytes
+ .../receipts/SPY/6012e4b7bf07565fdcf4d179.json.gz  | Bin [31m0[m -> [32m5564[m bytes
+ .../receipts/SPY/6159daf80436b2403a487946.json.gz  | Bin [31m0[m -> [32m3554[m bytes
+ .../receipts/SPY/619a8f8f3e101fb8a2886620.json.gz  | Bin [31m0[m -> [32m5892[m bytes
+ .../receipts/SPY/645100accce1660f1f08af22.json.gz  | Bin [31m0[m -> [32m37830[m bytes
+ .../receipts/SPY/64f92fd43f94a75ad91525c0.json.gz  | Bin [31m0[m -> [32m4564[m bytes
+ .../receipts/SPY/659ace938fbec1133a829724.json.gz  | Bin [31m0[m -> [32m3373[m bytes
+ .../receipts/SPY/66e2e7fbf2f8527e014c6a14.json.gz  | Bin [31m0[m -> [32m4116[m bytes
+ .../receipts/SPY/675027f8047623156b4977ab.json.gz  | Bin [31m0[m -> [32m3515[m bytes
+ .../receipts/SPY/6a70625a27860cab12e1be24.json.gz  | Bin [31m0[m -> [32m5498[m bytes
+ .../receipts/SPY/6b81ae9758b56b7b549532fb.json.gz  | Bin [31m0[m -> [32m3380[m bytes
+ .../receipts/SPY/6bb8a10554e8ba28aa24d61f.json.gz  | Bin [31m0[m -> [32m30410[m bytes
+ .../receipts/SPY/6c1eefbddafaf39269517f52.json.gz  | Bin [31m0[m -> [32m3383[m bytes
+ .../receipts/SPY/6c3ae460fe67bc10f4de8a51.json.gz  | Bin [31m0[m -> [32m32977[m bytes
+ .../receipts/SPY/6d14af8dc181f2bd00d43709.json.gz  | Bin [31m0[m -> [32m3388[m bytes
+ .../receipts/SPY/6e418beade1cb3c55b0b00af.json.gz  | Bin [31m0[m -> [32m3082[m bytes
+ .../receipts/SPY/6f1f62eebdfe3a6e0d7eeb16.json.gz  | Bin [31m0[m -> [32m38796[m bytes
+ .../receipts/SPY/7340368141e7738211c005b2.json.gz  | Bin [31m0[m -> [32m4582[m bytes
+ .../receipts/SPY/74cef1c5af71d599fe37d634.json.gz  | Bin [31m0[m -> [32m3347[m bytes
+ .../receipts/SPY/75a7638617723af6b38b6db5.json.gz  | Bin [31m0[m -> [32m37646[m bytes
+ .../receipts/SPY/761e0a66dacada2ef6dd3de3.json.gz  | Bin [31m0[m -> [32m4371[m bytes
+ .../receipts/SPY/795c83eca3894da50593f6f4.json.gz  | Bin [31m0[m -> [32m3408[m bytes
+ .../receipts/SPY/8244c4926e9f8efd57858f5e.json.gz  | Bin [31m0[m -> [32m4091[m bytes
+ .../receipts/SPY/8416ed46368382e5ac4c33f1.json.gz  | Bin [31m0[m -> [32m5660[m bytes
+ .../receipts/SPY/8800d39dca1eb5f6574e4cc8.json.gz  | Bin [31m0[m -> [32m4433[m bytes
+ .../receipts/SPY/8a9b21852f64ff0d2b3ea292.json.gz  | Bin [31m0[m -> [32m3094[m bytes
+ .../receipts/SPY/8ba268bf11d1e337184bd913.json.gz  | Bin [31m0[m -> [32m4578[m bytes
+ .../receipts/SPY/8c3e5edbfc4bded59a9afc91.json.gz  | Bin [31m0[m -> [32m3090[m bytes
+ .../receipts/SPY/8dd16e9990963f9941dfb1a5.json.gz  | Bin [31m0[m -> [32m3617[m bytes
+ .../receipts/SPY/8e1f2042504f51637cfee1f0.json.gz  | Bin [31m0[m -> [32m3347[m bytes
+ .../receipts/SPY/91627a74f24b80e1e03b0c09.json.gz  | Bin [31m0[m -> [32m32133[m bytes
+ .../receipts/SPY/93a048e376be2473338bbda7.json.gz  | Bin [31m0[m -> [32m4313[m bytes
+ .../receipts/SPY/958015f0f807abe2b9399e6d.json.gz  | Bin [31m0[m -> [32m3366[m bytes
+ .../receipts/SPY/95ebb3d4334a22986014a214.json.gz  | Bin [31m0[m -> [32m3080[m bytes
+ .../receipts/SPY/9e4ea9ff4176494611d68f84.json.gz  | Bin [31m0[m -> [32m5671[m bytes
+ .../receipts/SPY/9e6f54b5be7e1bb8f1c8ba39.json.gz  | Bin [31m0[m -> [32m4431[m bytes
+ .../receipts/SPY/9fb80fe547611d87f118569f.json.gz  | Bin [31m0[m -> [32m3365[m bytes
+ .../receipts/SPY/a35d7d825ec48793eb118be2.json.gz  | Bin [31m0[m -> [32m4459[m bytes
+ .../receipts/SPY/a389c6176072057a2b9db497.json.gz  | Bin [31m0[m -> [32m4423[m bytes
+ .../receipts/SPY/a3b98960bfa905c379a7a29a.json.gz  | Bin [31m0[m -> [32m4448[m bytes
+ .../receipts/SPY/a669df6a56b62044db9787e3.json.gz  | Bin [31m0[m -> [32m3359[m bytes
+ .../receipts/SPY/a67b89f0677957a50c99ccef.json.gz  | Bin [31m0[m -> [32m4567[m bytes
+ .../receipts/SPY/a6f832fc55364720082dce8c.json.gz  | Bin [31m0[m -> [32m4035[m bytes
+ .../receipts/SPY/a8374d8f5e38d0191311ae53.json.gz  | Bin [31m0[m -> [32m4057[m bytes
+ .../receipts/SPY/a8735bba0a97a5eee9bc398d.json.gz  | Bin [31m0[m -> [32m4572[m bytes
+ .../receipts/SPY/aba12c467497824bc01e855d.json.gz  | Bin [31m0[m -> [32m3231[m bytes
+ .../receipts/SPY/abf9fac7ff2f8a58d5ad484c.json.gz  | Bin [31m0[m -> [32m3072[m bytes
+ .../receipts/SPY/ac23999e9d92981b8c7ccd99.json.gz  | Bin [31m0[m -> [32m4448[m bytes
+ .../receipts/SPY/b2c1dc5521acfe87533e0f3a.json.gz  | Bin [31m0[m -> [32m3109[m bytes
+ .../receipts/SPY/b3e3ef997296fb6f9c97ea32.json.gz  | Bin [31m0[m -> [32m3398[m bytes
+ .../receipts/SPY/b4590f3fcdd561533ff9abb9.json.gz  | Bin [31m0[m -> [32m6130[m bytes
+ .../receipts/SPY/b69d2f30bf17e3c07692adeb.json.gz  | Bin [31m0[m -> [32m4557[m bytes
+ .../receipts/SPY/bd8ee1b851b4e3265b79f356.json.gz  | Bin [31m0[m -> [32m28062[m bytes
+ .../receipts/SPY/be173c5bb23e5c3df90c447c.json.gz  | Bin [31m0[m -> [32m3345[m bytes
+ .../receipts/SPY/be9faf344a4346ea7691597d.json.gz  | Bin [31m0[m -> [32m3379[m bytes
+ .../receipts/SPY/c3419c7e92ed256b93b3789b.json.gz  | Bin [31m0[m -> [32m33426[m bytes
+ .../receipts/SPY/c4f63d7f480d75daea397ffe.json.gz  | Bin [31m0[m -> [32m3092[m bytes
+ .../receipts/SPY/c5286fbf3cb646b89604d847.json.gz  | Bin [31m0[m -> [32m25093[m bytes
+ .../receipts/SPY/c71e41002ff452403fb5083f.json.gz  | Bin [31m0[m -> [32m4576[m bytes
+ .../receipts/SPY/c794bd3de175a6d799142045.json.gz  | Bin [31m0[m -> [32m25317[m bytes
+ .../receipts/SPY/cd39409ba0597d461d982877.json.gz  | Bin [31m0[m -> [32m3383[m bytes
+ .../receipts/SPY/cd58a0ea5bbcd8330183dd12.json.gz  | Bin [31m0[m -> [32m3412[m bytes
+ .../receipts/SPY/cef0874880a2d30bfc85c595.json.gz  | Bin [31m0[m -> [32m3095[m bytes
+ .../receipts/SPY/d1971d9fe28239b4dac295af.json.gz  | Bin [31m0[m -> [32m3333[m bytes
+ .../receipts/SPY/d22d59df8a4c63a104cc59de.json.gz  | Bin [31m0[m -> [32m4312[m bytes
+ .../receipts/SPY/d29f3f6eeee0cd28161a6e4e.json.gz  | Bin [31m0[m -> [32m3429[m bytes
+ .../receipts/SPY/d3b9d689fe97a3e93bf5484e.json.gz  | Bin [31m0[m -> [32m4594[m bytes
+ .../receipts/SPY/d5a459d0a53bca1e7c26190c.json.gz  | Bin [31m0[m -> [32m3624[m bytes
+ .../receipts/SPY/d6a9362330e1e2f1aac7d732.json.gz  | Bin [31m0[m -> [32m32527[m bytes
+ .../receipts/SPY/d7a62f75165c9017aecd4b0d.json.gz  | Bin [31m0[m -> [32m3130[m bytes
+ .../receipts/SPY/d7de72f605b437f2916ab3d2.json.gz  | Bin [31m0[m -> [32m28171[m bytes
+ .../receipts/SPY/dae2a5c219b923fc15a0fd2f.json.gz  | Bin [31m0[m -> [32m4022[m bytes
+ .../receipts/SPY/dccd1c1d909dfbb7521ce8db.json.gz  | Bin [31m0[m -> [32m3393[m bytes
+ .../receipts/SPY/e236ebdbb1b95115901b680b.json.gz  | Bin [31m0[m -> [32m3345[m bytes
+ .../receipts/SPY/e36a07935cfdd1598d7790ff.json.gz  | Bin [31m0[m -> [32m33500[m bytes
+ .../receipts/SPY/e6946136ee487e6f2aa5c4f4.json.gz  | Bin [31m0[m -> [32m3045[m bytes
+ .../receipts/SPY/e6cdfd394ce59bd0673d974d.json.gz  | Bin [31m0[m -> [32m4581[m bytes
+ .../receipts/SPY/e94775e757eac8f4d9180a01.json.gz  | Bin [31m0[m -> [32m3206[m bytes
+ .../receipts/SPY/e97221d57f291939a6574f17.json.gz  | Bin [31m0[m -> [32m3337[m bytes
+ .../receipts/SPY/ea8ce5904cd523a244b98763.json.gz  | Bin [31m0[m -> [32m3043[m bytes
+ .../receipts/SPY/eb5b1d90896f24d19a3673de.json.gz  | Bin [31m0[m -> [32m3065[m bytes
+ .../receipts/SPY/ec252ceaca79ccc650ffe23e.json.gz  | Bin [31m0[m -> [32m3101[m bytes
+ .../receipts/SPY/ed4f77aeafd48a9f1eb3ad76.json.gz  | Bin [31m0[m -> [32m5863[m bytes
+ .../receipts/SPY/ef77c867ad69ef2b123f2ed8.json.gz  | Bin [31m0[m -> [32m4053[m bytes
+ .../receipts/SPY/f120369f1f60705c74e794f6.json.gz  | Bin [31m0[m -> [32m3977[m bytes
+ .../receipts/SPY/f181cfb1c7b036678c4d3c41.json.gz  | Bin [31m0[m -> [32m33109[m bytes
+ .../receipts/SPY/f2700eda79458006397a758a.json.gz  | Bin [31m0[m -> [32m5563[m bytes
+ .../receipts/SPY/f33c148e54879d4478956a7c.json.gz  | Bin [31m0[m -> [32m3055[m bytes
+ .../receipts/SPY/f7e47a8f39df144661c893a4.json.gz  | Bin [31m0[m -> [32m3060[m bytes
+ .../receipts/SPY/f881f85af9e4c6b845e947db.json.gz  | Bin [31m0[m -> [32m5675[m bytes
+ .../receipts/SPY/f9073aa504ede7bb8540df79.json.gz  | Bin [31m0[m -> [32m3091[m bytes
+ .../receipts/SPY/f9cf04299a625ba1e577d17f.json.gz  | Bin [31m0[m -> [32m3385[m bytes
+ .../receipts/SPY/fa67e5096271a794ae92715e.json.gz  | Bin [31m0[m -> [32m37505[m bytes
+ .../receipts/SPY/fae6bcf7e09a35aae327e830.json.gz  | Bin [31m0[m -> [32m3657[m bytes
+ .../receipts/SPY/fb084cc0420c503925cbcede.json.gz  | Bin [31m0[m -> [32m3090[m bytes
+ .../receipts/SPY/fc0b8bc6583dd9f5e15992dc.json.gz  | Bin [31m0[m -> [32m3118[m bytes
+ .../receipts/SPY/fc108be5ffa6fce751d0b944.json.gz  | Bin [31m0[m -> [32m5785[m bytes
+ .../receipts/SPY/fc128cb49839dd6fd2b1ab0f.json.gz  | Bin [31m0[m -> [32m3060[m bytes
+ .../receipts/SPY/fe8e87435f59ad637f2a4f86.json.gz  | Bin [31m0[m -> [32m4580[m bytes
+ .../receipts/SPY/febeade3ce6ea602fd298215.json.gz  | Bin [31m0[m -> [32m5665[m bytes
+ .../receipts/SPY/ff6c7bbcda7dde50dd7767ca.json.gz  | Bin [31m0[m -> [32m3344[m bytes
+ .../receipts/USO/00051930a80eb80c893974e7.json.gz  | Bin [31m0[m -> [32m4732[m bytes
+ .../receipts/USO/018b983bee01ae60dc169ead.json.gz  | Bin [31m0[m -> [32m5209[m bytes
+ .../receipts/USO/0701749105df953c8b2ef326.json.gz  | Bin [31m0[m -> [32m5301[m bytes
+ .../receipts/USO/0727bedf7bf652764003bd65.json.gz  | Bin [31m0[m -> [32m3374[m bytes
+ .../receipts/USO/0740945d726bc4ff0c4e3871.json.gz  | Bin [31m0[m -> [32m3358[m bytes
+ .../receipts/USO/0777a719fe4bbd945f85321e.json.gz  | Bin [31m0[m -> [32m5333[m bytes
+ .../receipts/USO/0835a2c81323a4a4f391ca0f.json.gz  | Bin [31m0[m -> [32m36018[m bytes
+ .../receipts/USO/08f62d020efcac4db0a9a0b4.json.gz  | Bin [31m0[m -> [32m3167[m bytes
+ .../receipts/USO/0945ef63faab466db70c0e62.json.gz  | Bin [31m0[m -> [32m3045[m bytes
+ .../receipts/USO/0a7d54636481bc717d2fd638.json.gz  | Bin [31m0[m -> [32m3382[m bytes
+ .../receipts/USO/0c2bff3dca990aad40ca2adb.json.gz  | Bin [31m0[m -> [32m4506[m bytes
+ .../receipts/USO/0e0406345457b743e54451e6.json.gz  | Bin [31m0[m -> [32m3050[m bytes
+ .../receipts/USO/0e218cc8a24f0a3af75258fa.json.gz  | Bin [31m0[m -> [32m3406[m bytes
+ .../receipts/USO/0e33748a617478f0342f2993.json.gz  | Bin [31m0[m -> [32m5114[m bytes
+ .../receipts/USO/0e6f64813a786672bf4110de.json.gz  | Bin [31m0[m -> [32m4128[m bytes
+ .../receipts/USO/0e8a592f6af6888c36310d20.json.gz  | Bin [31m0[m -> [32m4007[m bytes
+ .../receipts/USO/0e9160c326e5c417da5a3ba0.json.gz  | Bin [31m0[m -> [32m3074[m bytes
+ .../receipts/USO/0fee4ff861c0e4d78d4ad90f.json.gz  | Bin [31m0[m -> [32m3083[m bytes
+ .../receipts/USO/1024acbd0e620612e951529e.json.gz  | Bin [31m0[m -> [32m3072[m bytes
+ .../receipts/USO/1092a30c5d9b396800c5ec1b.json.gz  | Bin [31m0[m -> [32m3358[m bytes
+ .../receipts/USO/123be0df97ac97382d491597.json.gz  | Bin [31m0[m -> [32m3052[m bytes
+ .../receipts/USO/135d01e5a8b1db86246c1bb0.json.gz  | Bin [31m0[m -> [32m3450[m bytes
+ .../receipts/USO/14e45f600bf43b3408a4aaa2.json.gz  | Bin [31m0[m -> [32m28798[m bytes
+ .../receipts/USO/168886bbe1501e32a11fe8fd.json.gz  | Bin [31m0[m -> [32m28406[m bytes
+ .../receipts/USO/18451ee5f27015fe3a0337dc.json.gz  | Bin [31m0[m -> [32m3066[m bytes
+ .../receipts/USO/18e74f4ba9489b931c2b2844.json.gz  | Bin [31m0[m -> [32m4497[m bytes
+ .../receipts/USO/1965f56702e3c4cdabb624f8.json.gz  | Bin [31m0[m -> [32m4547[m bytes
+ .../receipts/USO/1a04fffdf10b21cf1dac5973.json.gz  | Bin [31m0[m -> [32m3377[m bytes
+ .../receipts/USO/1b8138ecd67d2b14501c7627.json.gz  | Bin [31m0[m -> [32m5535[m bytes
+ .../receipts/USO/1bd19f16816efdc71ff90a82.json.gz  | Bin [31m0[m -> [32m3317[m bytes
+ .../receipts/USO/1eb9d69110257645d9479ede.json.gz  | Bin [31m0[m -> [32m3325[m bytes
+ .../receipts/USO/1f2705fad48243aa4a135d47.json.gz  | Bin [31m0[m -> [32m3110[m bytes
+ .../receipts/USO/1f344abed34ef312672b52a4.json.gz  | Bin [31m0[m -> [32m4458[m bytes
+ .../receipts/USO/210a98c133adff18f5451e89.json.gz  | Bin [31m0[m -> [32m3053[m bytes
+ .../receipts/USO/23b64a50e4e8bab798e64088.json.gz  | Bin [31m0[m -> [32m4499[m bytes
+ .../receipts/USO/27904ecbb5c9deba00c9530e.json.gz  | Bin [31m0[m -> [32m3050[m bytes
+ .../receipts/USO/2a0d72f6a7427ec316f7691c.json.gz  | Bin [31m0[m -> [32m3323[m bytes
+ .../receipts/USO/2ae62bc331d5d4e395c7b714.json.gz  | Bin [31m0[m -> [32m3038[m bytes
+ .../receipts/USO/2aec0c17c73964fa2c775b6c.json.gz  | Bin [31m0[m -> [32m27822[m bytes
+ .../receipts/USO/2b677d5b8d159026c0991966.json.gz  | Bin [31m0[m -> [32m3368[m bytes
+ .../receipts/USO/2cfeb98aef59538c257393da.json.gz  | Bin [31m0[m -> [32m3632[m bytes
+ .../receipts/USO/2d4552ea17ec6360d22b89fb.json.gz  | Bin [31m0[m -> [32m3372[m bytes
+ .../receipts/USO/2d8f0aa465c4046ffbb7b9ae.json.gz  | Bin [31m0[m -> [32m4403[m bytes
+ .../receipts/USO/30ce6112f99a374129c2c2df.json.gz  | Bin [31m0[m -> [32m3071[m bytes
+ .../receipts/USO/311119f7221d7c9229ba8048.json.gz  | Bin [31m0[m -> [32m38102[m bytes
+ .../receipts/USO/312ad7e159aa86cf7b7ecc21.json.gz  | Bin [31m0[m -> [32m3416[m bytes
+ .../receipts/USO/3218b2c18436fb21fba8c84d.json.gz  | Bin [31m0[m -> [32m3424[m bytes
+ .../receipts/USO/3251d627afa00b60668f9d8c.json.gz  | Bin [31m0[m -> [32m3102[m bytes
+ .../receipts/USO/32de5dc5c09aecadee6ab09f.json.gz  | Bin [31m0[m -> [32m5635[m bytes
+ .../receipts/USO/34a6193d2b24f58247f0d472.json.gz  | Bin [31m0[m -> [32m5437[m bytes
+ .../receipts/USO/374e60f1ef6ab91bddd447a0.json.gz  | Bin [31m0[m -> [32m6055[m bytes
+ .../receipts/USO/3b3fa4581c0b2065dd69974c.json.gz  | Bin [31m0[m -> [32m4196[m bytes
+ .../receipts/USO/3b93e09f0711e9f09e595c8f.json.gz  | Bin [31m0[m -> [32m3036[m bytes
+ .../receipts/USO/3c18fe6a1e2c0426fd5c4478.json.gz  | Bin [31m0[m -> [32m3826[m bytes
+ .../receipts/USO/3e8aefaeb430abaca8bd4caa.json.gz  | Bin [31m0[m -> [32m4199[m bytes
+ .../receipts/USO/42b06e06e7c4d4520256bfa1.json.gz  | Bin [31m0[m -> [32m4524[m bytes
+ .../receipts/USO/43358e31efe752e21835b1be.json.gz  | Bin [31m0[m -> [32m37447[m bytes
+ .../receipts/USO/451710c45e72a89109818be0.json.gz  | Bin [31m0[m -> [32m6261[m bytes
+ .../receipts/USO/4668da9ad621d5f0de95aa7c.json.gz  | Bin [31m0[m -> [32m28156[m bytes
+ .../receipts/USO/46eb599be3f6c762e70adf07.json.gz  | Bin [31m0[m -> [32m36223[m bytes
+ .../receipts/USO/47ce00d1ca9278f436b6c1cf.json.gz  | Bin [31m0[m -> [32m5168[m bytes
+ .../receipts/USO/48b03c27d38a63a6c2720f2b.json.gz  | Bin [31m0[m -> [32m3046[m bytes
+ .../receipts/USO/4a983faaf1038f9951fa2f62.json.gz  | Bin [31m0[m -> [32m3618[m bytes
+ .../receipts/USO/4b5e81428a896dca74daf126.json.gz  | Bin [31m0[m -> [32m3367[m bytes
+ .../receipts/USO/4c9291b7954c3d365e0ed7b2.json.gz  | Bin [31m0[m -> [32m5929[m bytes
+ .../receipts/USO/4cb1cce825f8d22ae675815b.json.gz  | Bin [31m0[m -> [32m4008[m bytes
+ .../receipts/USO/4d7df6d5fe44d6493145a20f.json.gz  | Bin [31m0[m -> [32m6821[m bytes
+ .../receipts/USO/50b8199a453780ef4fe16a92.json.gz  | Bin [31m0[m -> [32m3093[m bytes
+ .../receipts/USO/54831649cbd4ae5f6b80e8be.json.gz  | Bin [31m0[m -> [32m3353[m bytes
+ .../receipts/USO/54a489714b8b3128f5201597.json.gz  | Bin [31m0[m -> [32m3058[m bytes
+ .../receipts/USO/55276fe4226dfc45797718c9.json.gz  | Bin [31m0[m -> [32m3079[m bytes
+ .../receipts/USO/555f9d7add4f602f6eb1be4e.json.gz  | Bin [31m0[m -> [32m3041[m bytes
+ .../receipts/USO/5637753795854a4545033ca0.json.gz  | Bin [31m0[m -> [32m4793[m bytes
+ .../receipts/USO/56a7896ae22440fa60cc0be6.json.gz  | Bin [31m0[m -> [32m3023[m bytes
+ .../receipts/USO/573d366a93cea2d143be56c2.json.gz  | Bin [31m0[m -> [32m3388[m bytes
+ .../receipts/USO/580a9be7dadb1c548cec5cf4.json.gz  | Bin [31m0[m -> [32m37612[m bytes
+ .../receipts/USO/583789e5333658af5f614a98.json.gz  | Bin [31m0[m -> [32m3377[m bytes
+ .../receipts/USO/59c4e8cb38a26a5b86d6f56a.json.gz  | Bin [31m0[m -> [32m3058[m bytes
+ .../receipts/USO/5f334bf710de1e9e76f1a890.json.gz  | Bin [31m0[m -> [32m28969[m bytes
+ .../receipts/USO/5ff5804b4af30f55317b88b2.json.gz  | Bin [31m0[m -> [32m3088[m bytes
+ .../receipts/USO/60b0df4ba88efd183aec24fd.json.gz  | Bin [31m0[m -> [32m4113[m bytes
+ .../receipts/USO/6196153f39579563dd6505de.json.gz  | Bin [31m0[m -> [32m3341[m bytes
+ .../receipts/USO/64388d0f989006f5bd179360.json.gz  | Bin [31m0[m -> [32m3349[m bytes
+ .../receipts/USO/64dc48d8df7011248d88ab61.json.gz  | Bin [31m0[m -> [32m3345[m bytes
+ .../receipts/USO/65458dce733d8ae34a38ad72.json.gz  | Bin [31m0[m -> [32m3366[m bytes
+ .../receipts/USO/673e3fb4e5d000449035d3e9.json.gz  | Bin [31m0[m -> [32m3098[m bytes
+ .../receipts/USO/680eae6f35e63a9fde4446e1.json.gz  | Bin [31m0[m -> [32m6026[m bytes
+ .../receipts/USO/6b16ece59577ff1f736fda5a.json.gz  | Bin [31m0[m -> [32m36463[m bytes
+ .../receipts/USO/6cec1cc983d62036fb54e7b4.json.gz  | Bin [31m0[m -> [32m3340[m bytes
+ .../receipts/USO/6e7375a370cc30653b657fcf.json.gz  | Bin [31m0[m -> [32m3346[m bytes
+ .../receipts/USO/71c577570f6e8bc00f9cb78f.json.gz  | Bin [31m0[m -> [32m4125[m bytes
+ .../receipts/USO/738aae7550581e7d2e317ef3.json.gz  | Bin [31m0[m -> [32m3175[m bytes
+ .../receipts/USO/7533cf00405a41f6fe9778c8.json.gz  | Bin [31m0[m -> [32m4546[m bytes
+ .../receipts/USO/76daf14477252024e16efa53.json.gz  | Bin [31m0[m -> [32m3087[m bytes
+ .../receipts/USO/7abbab075e0fe80c86a16e77.json.gz  | Bin [31m0[m -> [32m3026[m bytes
+ .../receipts/USO/7bad60da8a0903b0cab0e81b.json.gz  | Bin [31m0[m -> [32m3016[m bytes
+ .../receipts/USO/7edf60794ec7207c3193ea33.json.gz  | Bin [31m0[m -> [32m3926[m bytes
+ .../receipts/USO/7f2f20af4ccfacf07a719c75.json.gz  | Bin [31m0[m -> [32m4979[m bytes
+ .../receipts/USO/8045c7cd1e7c0e6a7fe243b2.json.gz  | Bin [31m0[m -> [32m3089[m bytes
+ .../receipts/USO/81745a44da169232a05a9993.json.gz  | Bin [31m0[m -> [32m3323[m bytes
+ .../receipts/USO/83087a32f5791a806d0b9089.json.gz  | Bin [31m0[m -> [32m3056[m bytes
+ .../receipts/USO/833f3e3799a305e182e2d7b8.json.gz  | Bin [31m0[m -> [32m3335[m bytes
+ .../receipts/USO/83e2edaa6618a3598abad51d.json.gz  | Bin [31m0[m -> [32m38008[m bytes
+ .../receipts/USO/83f39dbd473c9974279d3f87.json.gz  | Bin [31m0[m -> [32m5945[m bytes
+ .../receipts/USO/87573240301de691d71276b5.json.gz  | Bin [31m0[m -> [32m3929[m bytes
+ .../receipts/USO/8a4fa16d8035f308a35522a7.json.gz  | Bin [31m0[m -> [32m4188[m bytes
+ .../receipts/USO/8ac2dd40c566ad3f33f269e8.json.gz  | Bin [31m0[m -> [32m3391[m bytes
+ .../receipts/USO/8ed10d00cb83f1b31747e173.json.gz  | Bin [31m0[m -> [32m4372[m bytes
+ .../receipts/USO/8ffca4e4369bee57a88f01eb.json.gz  | Bin [31m0[m -> [32m3375[m bytes
+ .../receipts/USO/91144829b6e17156f6c84da4.json.gz  | Bin [31m0[m -> [32m3353[m bytes
+ .../receipts/USO/91368a0ed1daa15b656289e5.json.gz  | Bin [31m0[m -> [32m4170[m bytes
+ .../receipts/USO/928ef5c5ac9f73a627ab2579.json.gz  | Bin [31m0[m -> [32m3355[m bytes
+ .../receipts/USO/930423943b7e4a3e98537b2a.json.gz  | Bin [31m0[m -> [32m3085[m bytes
+ .../receipts/USO/939f3b4dcae19e09db55e114.json.gz  | Bin [31m0[m -> [32m3055[m bytes
+ .../receipts/USO/95f5862aadc91da18d6acce0.json.gz  | Bin [31m0[m -> [32m3092[m bytes
+ .../receipts/USO/96c460a64e10e80e64e96441.json.gz  | Bin [31m0[m -> [32m5385[m bytes
+ .../receipts/USO/977bae98e36c77130d2862c0.json.gz  | Bin [31m0[m -> [32m3373[m bytes
+ .../receipts/USO/9909569c1c2ab24d84ae8fc4.json.gz  | Bin [31m0[m -> [32m3364[m bytes
+ .../receipts/USO/9c0ded2fbb581ce718e7a4de.json.gz  | Bin [31m0[m -> [32m4118[m bytes
+ .../receipts/USO/9cbedd08fbf834c83e193e9b.json.gz  | Bin [31m0[m -> [32m3364[m bytes
+ .../receipts/USO/9d9937e96c4a661476b2afdd.json.gz  | Bin [31m0[m -> [32m3022[m bytes
+ .../receipts/USO/9fb000c96eb9094e368aadf3.json.gz  | Bin [31m0[m -> [32m3052[m bytes
+ .../receipts/USO/9fcecfe7b24bccd0bb2ad5a9.json.gz  | Bin [31m0[m -> [32m38565[m bytes
+ .../receipts/USO/9fdd50d15006f1ebd7224769.json.gz  | Bin [31m0[m -> [32m38333[m bytes
+ .../receipts/USO/a17ab151cba6261ef6e2a511.json.gz  | Bin [31m0[m -> [32m28578[m bytes
+ .../receipts/USO/a27291d563c1d6b6cc6d9065.json.gz  | Bin [31m0[m -> [32m3625[m bytes
+ .../receipts/USO/a272f1c087eced1ac0149217.json.gz  | Bin [31m0[m -> [32m3054[m bytes
+ .../receipts/USO/a3327fd23c5803cb79bae13f.json.gz  | Bin [31m0[m -> [32m4329[m bytes
+ .../receipts/USO/a38fa049c4166e656fd52a61.json.gz  | Bin [31m0[m -> [32m4646[m bytes
+ .../receipts/USO/a4d193c8cb34779222afde9e.json.gz  | Bin [31m0[m -> [32m6280[m bytes
+ .../receipts/USO/a5ac700aa286dbbfb67495e7.json.gz  | Bin [31m0[m -> [32m3077[m bytes
+ .../receipts/USO/a752d3ddb420231cb39eaf61.json.gz  | Bin [31m0[m -> [32m4590[m bytes
+ .../receipts/USO/a90d2f4356f639a0f4ef3b4c.json.gz  | Bin [31m0[m -> [32m4531[m bytes
+ .../receipts/USO/a92f63f69051ac00e159278d.json.gz  | Bin [31m0[m -> [32m33711[m bytes
+ .../receipts/USO/a9d68a9be7ce577fe73294eb.json.gz  | Bin [31m0[m -> [32m4096[m bytes
+ .../receipts/USO/aafccd01a3f746156dd17911.json.gz  | Bin [31m0[m -> [32m3605[m bytes
+ .../receipts/USO/ab7a2a84df0f79640b3e1fc7.json.gz  | Bin [31m0[m -> [32m3700[m bytes
+ .../receipts/USO/adbabc6dae0bb4d3e81175a1.json.gz  | Bin [31m0[m -> [32m5403[m bytes
+ .../receipts/USO/af9e05dcb41cae1c7bb80964.json.gz  | Bin [31m0[m -> [32m4677[m bytes
+ .../receipts/USO/b029809476b008579a7d3c38.json.gz  | Bin [31m0[m -> [32m3356[m bytes
+ .../receipts/USO/b2142b37c82eb3f68ee6883d.json.gz  | Bin [31m0[m -> [32m3073[m bytes
+ .../receipts/USO/b2b991c662aa5bcd178ccfe4.json.gz  | Bin [31m0[m -> [32m3110[m bytes
+ .../receipts/USO/b31689a65757161bbbcd8351.json.gz  | Bin [31m0[m -> [32m3347[m bytes
+ .../receipts/USO/b42539e745fe623c38fe5976.json.gz  | Bin [31m0[m -> [32m3495[m bytes
+ .../receipts/USO/b5d6358e027fe5ce1aef954d.json.gz  | Bin [31m0[m -> [32m3065[m bytes
+ .../receipts/USO/b6dc4b2889fae9878213bf45.json.gz  | Bin [31m0[m -> [32m3050[m bytes
+ .../receipts/USO/b6e164eb46a874978762cb6f.json.gz  | Bin [31m0[m -> [32m3079[m bytes
+ .../receipts/USO/b936ec9f4c7f63faeb58aeac.json.gz  | Bin [31m0[m -> [32m36754[m bytes
+ .../receipts/USO/bad60855f68b1c277eca238a.json.gz  | Bin [31m0[m -> [32m34087[m bytes
+ .../receipts/USO/bc0243b5a4940e7b791e50d3.json.gz  | Bin [31m0[m -> [32m3104[m bytes
+ .../receipts/USO/bc7a4dbd2553bfcf77195f7b.json.gz  | Bin [31m0[m -> [32m3407[m bytes
+ .../receipts/USO/bd8d4810ef51083c6b4c7040.json.gz  | Bin [31m0[m -> [32m3394[m bytes
+ .../receipts/USO/bececc2e2551ee0dd9c9610f.json.gz  | Bin [31m0[m -> [32m4520[m bytes
+ .../receipts/USO/c05f2994c5e68b71dd405a76.json.gz  | Bin [31m0[m -> [32m3879[m bytes
+ .../receipts/USO/c0ee2d1f11f1a3eae03e736b.json.gz  | Bin [31m0[m -> [32m5992[m bytes
+ .../receipts/USO/c24832ac05834190d9fe1b5f.json.gz  | Bin [31m0[m -> [32m4798[m bytes
+ .../receipts/USO/c499d5947978a9abff9df692.json.gz  | Bin [31m0[m -> [32m5448[m bytes
+ .../receipts/USO/c51c601e1c1228e5781544a9.json.gz  | Bin [31m0[m -> [32m3020[m bytes
+ .../receipts/USO/c55d19a1fda21e503af60d87.json.gz  | Bin [31m0[m -> [32m3392[m bytes
+ .../receipts/USO/c5697e60cff492c272cd9b9e.json.gz  | Bin [31m0[m -> [32m3079[m bytes
+ .../receipts/USO/c63d53c33b73a866cda1c40b.json.gz  | Bin [31m0[m -> [32m3753[m bytes
+ .../receipts/USO/c8e6fe19ada9b2773de0c0d6.json.gz  | Bin [31m0[m -> [32m3371[m bytes
+ .../receipts/USO/c93b001416fbc3e6dc49c448.json.gz  | Bin [31m0[m -> [32m4723[m bytes
+ .../receipts/USO/c9ca5bdae32794bd8f6b7226.json.gz  | Bin [31m0[m -> [32m3401[m bytes
+ .../receipts/USO/cb4104f614aa0ee2872eaf05.json.gz  | Bin [31m0[m -> [32m4766[m bytes
+ .../receipts/USO/cb8bcb55e8c965b75846f2b5.json.gz  | Bin [31m0[m -> [32m3053[m bytes
+ .../receipts/USO/cbc14929aa5fb39e7c15c957.json.gz  | Bin [31m0[m -> [32m3481[m bytes
+ .../receipts/USO/ccbe2eb75c1b12cad92d2a71.json.gz  | Bin [31m0[m -> [32m28112[m bytes
+ .../receipts/USO/ccc1b7866be695b3a72ebf37.json.gz  | Bin [31m0[m -> [32m36219[m bytes
+ .../receipts/USO/cceceeea8a325516dce529fd.json.gz  | Bin [31m0[m -> [32m3046[m bytes
+ .../receipts/USO/cd6254c2572ed2e48e46fbc4.json.gz  | Bin [31m0[m -> [32m27746[m bytes
+ .../receipts/USO/cdd0dd81018a1e5a40a9004d.json.gz  | Bin [31m0[m -> [32m3050[m bytes
+ .../receipts/USO/cf3fa7cb991c2bf3e782052a.json.gz  | Bin [31m0[m -> [32m3347[m bytes
+ .../receipts/USO/cf65eebe9c1f34f04908bca5.json.gz  | Bin [31m0[m -> [32m3388[m bytes
+ .../receipts/USO/d1bb0106a0726f8ba0d0549c.json.gz  | Bin [31m0[m -> [32m3066[m bytes
+ .../receipts/USO/d2ab61d77d78b9db727acba9.json.gz  | Bin [31m0[m -> [32m3374[m bytes
+ .../receipts/USO/d32568bbb3fb02c301d3eef6.json.gz  | Bin [31m0[m -> [32m3048[m bytes
+ .../receipts/USO/d68879042c255c1f4d2e5f5a.json.gz  | Bin [31m0[m -> [32m6010[m bytes
+ .../receipts/USO/d6a47ace282588ae61485876.json.gz  | Bin [31m0[m -> [32m3470[m bytes
+ .../receipts/USO/d789ee2ceb7be745b19a9b7e.json.gz  | Bin [31m0[m -> [32m3104[m bytes
+ .../receipts/USO/d7baf751a40d219fc150243f.json.gz  | Bin [31m0[m -> [32m4122[m bytes
+ .../receipts/USO/da6cb6b69df9e8c47ea1476a.json.gz  | Bin [31m0[m -> [32m5374[m bytes
+ .../receipts/USO/daf2cc06f88aff9f1518b662.json.gz  | Bin [31m0[m -> [32m3347[m bytes
+ .../receipts/USO/db235b55b7f64f2ec243fd33.json.gz  | Bin [31m0[m -> [32m3389[m bytes
+ .../receipts/USO/dc4bd65c8287244fbedaf95c.json.gz  | Bin [31m0[m -> [32m3072[m bytes
+ .../receipts/USO/de9a577c580789e18bfb4d78.json.gz  | Bin [31m0[m -> [32m3583[m bytes
+ .../receipts/USO/df580a63482b16ca02bbbb64.json.gz  | Bin [31m0[m -> [32m3368[m bytes
+ .../receipts/USO/dfc9fe561528ac852ad59388.json.gz  | Bin [31m0[m -> [32m3400[m bytes
+ .../receipts/USO/dffc45538d2717a5f5aabaf6.json.gz  | Bin [31m0[m -> [32m6795[m bytes
+ .../receipts/USO/e1b8d69985c04ae573f88447.json.gz  | Bin [31m0[m -> [32m5921[m bytes
+ .../receipts/USO/e3429ba413e7ce11e3118d3d.json.gz  | Bin [31m0[m -> [32m3512[m bytes
+ .../receipts/USO/e3d39b49d671c9437524a3dd.json.gz  | Bin [31m0[m -> [32m3357[m bytes
+ .../receipts/USO/e3d6a9d45b6ac6e9b819e32a.json.gz  | Bin [31m0[m -> [32m4561[m bytes
+ .../receipts/USO/e3ff30c20168cfe498c72b3e.json.gz  | Bin [31m0[m -> [32m3355[m bytes
+ .../receipts/USO/e7552016eabaaef868c1c245.json.gz  | Bin [31m0[m -> [32m28558[m bytes
+ .../receipts/USO/e755af03235cf546005e13dd.json.gz  | Bin [31m0[m -> [32m3326[m bytes
+ .../receipts/USO/e789a01d829e3ea60db3da92.json.gz  | Bin [31m0[m -> [32m5445[m bytes
+ .../receipts/USO/e8921f984213f5404cc269eb.json.gz  | Bin [31m0[m -> [32m4182[m bytes
+ .../receipts/USO/ea79b74e9433f965238e2d18.json.gz  | Bin [31m0[m -> [32m4164[m bytes
+ .../receipts/USO/ec0cc95f626b5ac41e857c43.json.gz  | Bin [31m0[m -> [32m4096[m bytes
+ .../receipts/USO/ec757b42ea04571f1cb8d50d.json.gz  | Bin [31m0[m -> [32m3370[m bytes
+ .../receipts/USO/ef0f92445e6f89c986a82851.json.gz  | Bin [31m0[m -> [32m4172[m bytes
+ .../receipts/USO/f0d7465003eac9e438785c0f.json.gz  | Bin [31m0[m -> [32m3039[m bytes
+ .../receipts/USO/f128788ea30dadbf6e35cbd3.json.gz  | Bin [31m0[m -> [32m4411[m bytes
+ .../receipts/USO/f19e075325ccc93cc98dc742.json.gz  | Bin [31m0[m -> [32m3064[m bytes
+ .../receipts/USO/f26b98b44a21efc5805fc848.json.gz  | Bin [31m0[m -> [32m3151[m bytes
+ .../receipts/USO/f5a904ded19ea55eba4f84f2.json.gz  | Bin [31m0[m -> [32m3047[m bytes
+ .../receipts/USO/f70da097577c25048678c55f.json.gz  | Bin [31m0[m -> [32m3893[m bytes
+ .../receipts/USO/f84dfbbec9fb709a98f84c55.json.gz  | Bin [31m0[m -> [32m3360[m bytes
+ .../receipts/USO/f98e1a65447eece8d2584ab9.json.gz  | Bin [31m0[m -> [32m3391[m bytes
+ .../receipts/USO/fbe0ead1c89a44ca306ad92c.json.gz  | Bin [31m0[m -> [32m3076[m bytes
+ .../receipts/USO/fc93958c49382db6b0329a78.json.gz  | Bin [31m0[m -> [32m4494[m bytes
+ .../receipts/USO/fdf60f7f9edde1f7d8174379.json.gz  | Bin [31m0[m -> [32m3850[m bytes
+ .../receipts/USO/fe12ab4d000b9f97ecc9455e.json.gz  | Bin [31m0[m -> [32m3326[m bytes
+ .../receipts/USO/fe5be7ccd24ea3eb599eb1d3.json.gz  | Bin [31m0[m -> [32m3376[m bytes
+ .../receipts/USO/fe5c834c0b4eb68222c2e723.json.gz  | Bin [31m0[m -> [32m3308[m bytes
+ .../receipts/USO/ff65a1dd95988ca6f4f18973.json.gz  | Bin [31m0[m -> [32m5251[m bytes
+ .../optimization_runs.py                           |  79 [32m++[m[31m-[m
+ .../policy_experiments.py                          |  36 [32m+[m[31m-[m
+ .../research_evidence.py                           |  18 [32m+[m[31m-[m
+ .../public-strategy-catalog/README.md              |  25 [32m+[m
+ .../daily-bot-annual-results.md                    | 190 [32m++++++[m
+ 643 files changed, 3223 insertions(+), 469 deletions(-)

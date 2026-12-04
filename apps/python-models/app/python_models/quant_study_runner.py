@@ -3,6 +3,7 @@
 
 import sys
 from datetime import datetime
+from dataclasses import replace
 from math import fsum, isclose
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -28,22 +29,88 @@ def load_screen_inputs(evaluator,plan,ticker):
     evaluator.engine.annual.baseline.enable_study_signals(bars)
 
 
+def load_forecast_market(cur,study_id,plan,scope,revision):
+    from app.python_models.quant_study_forecasts import forecast_dataset, retain_receipts, saved_study_market
+
+    def progress(values):
+        cur.execute("UPDATE ag_catalog.trading_lifecycle_runs SET data_provenance=jsonb_set(data_provenance,'{forecastProgress}',%s) WHERE lifecycle_run_id=%s RETURNING data_provenance->>'control' AS control",
+                    (Jsonb(values),study_id))
+        if cur.fetchone()['control']!='stopping':
+            return True
+        cur.execute("UPDATE ag_catalog.trading_lifecycle_runs SET data_provenance=jsonb_set(data_provenance,'{control}','\"paused\"') WHERE lifecycle_run_id=%s",(study_id,))
+        return False
+
+    if not plan.get('forecastReceiptIds'):
+        definition=plan['definition']
+        if not progress(dict(phase='loading_market',completed=0,total=plan['coverage']['newForecasts'])):
+            return None
+        if not plan.get('forecastMarket'):
+            profile=plan['studiedProfile']
+            plan['forecastMarket']=forecast_dataset(definition['ticker'],plan['forecastBars'],plan.get('forecastFirst',definition['first']),definition['last'],
+                                                    plan['marketFeed'],[*profile['directional'],*profile['volatility']])
+            cur.execute("UPDATE ag_catalog.trading_lifecycle_runs SET data_provenance=jsonb_set(data_provenance,'{forecastMarket}',%s) WHERE lifecycle_run_id=%s",
+                        (Jsonb(plan['forecastMarket']),study_id))
+        receipts=retain_receipts(cur,scope,study_id,revision,plan,plan['forecastMarket'],progress)
+        if receipts is None:
+            return None
+        plan['forecastReceiptIds']={at:{model:row['forecastId'] for model,row in forecasts.items()} for at,forecasts in receipts.items()}
+        plan['forecastInputReference']=digest([plan['reference'],plan['forecastMarket'],plan['forecastReceiptIds']])
+        cur.execute("UPDATE ag_catalog.trading_lifecycle_runs SET data_provenance=data_provenance||%s WHERE lifecycle_run_id=%s",
+                    (Jsonb(dict(forecastReceiptIds=plan['forecastReceiptIds'],forecastInputReference=plan['forecastInputReference'])),study_id))
+    return saved_study_market(cur,scope,plan)
+
+
+def portfolio_markets(cur,scope,portfolio):
+    from app.python_models.quant_study_forecasts import saved_study_market
+
+    markets={}
+    for source,reference in portfolio.get('forecastReferences',{}).items():
+        cur.execute("""SELECT data_provenance FROM ag_catalog.trading_lifecycle_runs
+            WHERE lifecycle_run_id=%s AND project_id=%s AND deck_id=%s AND card_id=%s AND status='completed'""", (source,*scope))
+        row=cur.fetchone()
+        if not row or row['data_provenance'].get('forecastInputReference')!=reference:
+            raise ValueError('A pinned portfolio forecast study is unavailable or has changed.')
+        markets[source]=saved_study_market(cur,scope,row['data_provenance'])
+    return markets
+
+
 def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
     import evolve_frogtrader as evo
     import psutil
     import sqlite3
-    d=plan['definition']; opts=d['evolution']; ticker=d['ticker']
+    d=plan['definition']; opts=d['evolution']; portfolio=plan.get('portfolio')
+    ticker=plan['coverage']['markets'][0] if portfolio else d['ticker']
     if plan.get('studiedProfile'):
         d=dict(d,seedPolicy=plan['studiedProfile']['policy'])
+    if plan.get('screenSurvivors'):
+        d=dict(d,screenSurvivors=plan['screenSurvivors'])
     process=psutil.Process()
     available=process.cpu_affinity()
     offset=(evaluator.SCOPE['symbols'].index(ticker) if ticker in evaluator.SCOPE['symbols'] else 0)*opts['cores']
+    if d.get('replayFrom'):
+        offset+=len(evaluator.SCOPE['symbols'])*opts['cores']
     process.cpu_affinity([available[(offset+i)%len(available)] for i in range(opts['cores'])])
     screen='screenBars' in plan
-    if screen:load_screen_inputs(evaluator,plan,ticker)
+    generated=plan.get('forecastBars') is not None
+    inputs=portfolio_markets(cur,scope,portfolio) if portfolio else {}
+    if generated:
+        cur.execute('SELECT card_revision_id FROM ag_catalog.trading_lifecycle_runs WHERE lifecycle_run_id=%s',(study_id,))
+        market=load_forecast_market(cur,study_id,plan,scope,cur.fetchone()['card_revision_id'])
+        if market is None:
+            return False
+        evaluator.engine.bind_study_market(ticker,**market)
+    elif portfolio and inputs:
+        representative=next(row for row in portfolio['pinned'] if row['ticker']==ticker)
+        if representative['sourceStudy'] in inputs:
+            evaluator.engine.bind_study_market(ticker,**inputs[representative['sourceStudy']])
+        else:
+            evaluator.engine.ticker_setup(ticker,write_cache=False)
+    elif screen:load_screen_inputs(evaluator,plan,ticker)
     else:evaluator.engine.ticker_setup(ticker,write_cache=False)
-    evaluator.engine.RESEARCH_CONTEXT=plan['reference']
-    days=[bar['session'] for bar in evaluator.engine.BARS] if screen else evaluator.SCOPE['scoredSessions']
+    reference=plan.get('forecastInputReference',plan['reference'])
+    evaluator.engine.RESEARCH_CONTEXT=reference
+    days=(market['sessions'] if generated else [bar['session'] for bar in evaluator.engine.BARS]
+          if screen or portfolio else evaluator.SCOPE['scoredSessions'])
     validation_start=opts.get('validationStart')
     train_end=days[days.index(validation_start)-1] if validation_start else d['last']
     freeze=next(evaluator.iso(b['availableAfter']) for b in evaluator.engine.BARS if b['session']==train_end)
@@ -99,24 +166,34 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
         limit=None if phase=='training' else freeze
         capital=plan['strategy']['startingCapital']
         def key_for(genome):
-            return digest([plan['reference'],ticker,genome['id'],first,last,limit,capital])
+            parts=[reference,ticker,genome['id'],first,last,limit,capital]
+            if d.get('replayFrom'):
+                parts.append(d['replayFrom'])
+            return digest(parts)
         key=key_for(g)
         existing=next((event for event in events if event['id']==key),None)
         if existing: return existing
         def room(): return sum(row['phase']==phase for row in events)<maximum
         if not room(): return None
         baseline = None
-        policy = evo.recipe(g['policy'])
-        is_count = not original_policy(g['policy'])
+        policy = None if portfolio else evo.recipe(g['policy'])
+        is_count = policy is not None and not original_policy(g['policy'])
         if is_count:
-            original=evo.genome(g['strategy'],evaluator.Policy(),[],composed=g['category'].startswith('composed'))
+            base=evaluator.Policy()
+            if plan.get('screenSurvivors'):
+                base=replace(base,opening_allocation=policy.opening_allocation)
+            original=evo.genome(g['strategy'],base,[],composed=g['category'].startswith('composed'))
             original['genes']=g['genes']
             baseline=assess(original,generation,phase,maximum,control=True)
             if not room(): return None
         with db.transaction():
             cur.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',(str(scope)+key,))
             hit=None
-            event=dict(id=key,genome=g,effective=policy.effective(),phase=phase,generation=generation,controlBaseline=control)
+            event=dict(id=key,genome=g,effective=policy.effective() if policy else {},phase=phase,generation=generation,controlBaseline=control)
+            if phase=='validation':
+                event['validationMode']='fresh_account'
+            if plan.get('screenSurvivors'):
+                event['comparisonOpeningAllocation']=policy.opening_allocation
             gate=compare_profit(baseline,None,capital=capital,limits={},baseline_only=True)
             if is_count and not gate['baselineEligible'] and not (d.get('evaluateLosingOriginals') and gate['status']=='baseline_failed'):
                 event.update(status='excluded',reason=gate['reason'],reused=False)
@@ -124,7 +201,7 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
                 hit=cached(cur,scope,key)
             if hit:
                 event={**hit['event'],**event,'reused':True,'sourceStudy':str(hit['lifecycle_run_id'])}
-            elif (control and not screen and not validation_start and first==evaluator.FIRST and last==days[-1] and g['strategy']['bot']+'/long' in evaluator.engine.BASES
+            elif (control and not screen and not validation_start and not d.get('replayFrom') and first==evaluator.FIRST and last==days[-1] and g['strategy']['bot']+'/long' in evaluator.engine.BASES
                   and capital==evaluator.SCOPE['startingCapital'] and g['strategy']==evaluator.baseline_config(g['strategy']['bot'])):
                 arm=evaluator.engine.BASES[g['strategy']['bot']+'/long']['base']
                 score=evaluator.scoped_score(arm,first,last,capital)
@@ -135,9 +212,14 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
                 event.update(receipt(rec,evaluator.engine.BARS),status='completed',reused=True,sourceReceipt=f"{ticker}/{g['strategy']['bot']}/long/base")
             elif event.get('status')!='excluded':
                 try:
-                    rec=evaluator.extended_result(g['strategy'],policy,first,last,
-                        freeze=limit,stage='quant-evolution-'+phase,starting_capital=capital,bot_only=screen,publish=not screen)
-                    event.update(receipt(rec,evaluator.engine.BARS),sourceReceipt=rec['id'],reused=bool(rec.get('replayedFromCache')),status='completed')
+                    if portfolio:
+                        replay=evaluator.run_portfolio(g['members'],first,last,freeze=limit,markets=inputs)
+                        event.update(portfolio_receipt(replay,first,last),status='completed',reused=False)
+                    else:
+                        rec=evaluator.extended_result(g['strategy'],policy,first,last,
+                            freeze=limit,stage='quant-evolution-'+phase,starting_capital=capital,bot_only=screen,publish=not screen,
+                            replay_from=d.get('replayFrom'))
+                        event.update(receipt(rec,evaluator.engine.BARS),sourceReceipt=rec['id'],reused=bool(rec.get('replayedFromCache')),status='completed')
                 except Exception as exc:
                     event.update(status='failed',reason=f'{type(exc).__name__}: {exc}'[:500])
             event['eligibility']=study_comparisons(plan,[*events,event])[key]
@@ -146,18 +228,23 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
         events.append(event)
         return event
     # Candle-only runs evaluate every selected original before breeding.
-    first_population=len(set([d['bot'],*opts['baseBots']])) if screen else opts['population']
+    first_population=(len(set([d['bot'],*opts['baseBots']])) if screen else
+                      len(d.get('screenSurvivors',{})) or opts['population'])
     # A Count finalist uses a matched control on the holdout. A candle-only finalist uses one slot.
     can_compose=any(opts.get(k) for k in ('entrySources','exitSources','entryLengths','exitLengths','allocations','stopMultiples'))
     holdout_limit=2 if screen else (2 if can_compose else 1)*2
     reserve=min(holdout_limit,d['budget']-first_population) if validation_start else 0
+    if portfolio:
+        reserve=portfolio['selection']['validationBudget']
     training_budget=d['budget']-reserve
     for gen in range(len(history),opts['generations']):
-        if history and opts['patience'] and history[-1]['stagnant']>=opts['patience']: break
+        if (history and opts['patience'] and gen>plan.get('continueThrough',-1)
+                and history[-1]['stagnant']>=opts['patience']): break
         prior=[e for e in events if e['phase']=='training' and e['generation']<gen]
         n=min((opts.get('offspring') or opts['population']) if gen else first_population,training_budget-len(prior))
         if n<=0: break
-        children=evo.next_population(d,gen,prior,n)
+        children=(evo.next_portfolio_population(dict(d,weightPercents=portfolio['selection']['weightPercents']),
+                   portfolio['pinned'],gen,prior,n) if portfolio else evo.next_population(d,gen,prior,n))
         if not children: break
         for child in children:
             if not checkpoint(dict(currentGeneration=gen+1,phase='training')): return False
@@ -186,7 +273,17 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
                  genomes=[r['genome'] for r in survivors],evaluated=len(events)))
         checkpoint(dict(phase='finished',qualification='in_sample',survivors=[r['id'] for r in survivors]))
         return True
-    if screen:
+    if portfolio:
+        ranked=evo.select_parents(training,len(training),include_zero_fills=True)
+        # Give distinct constituent sets a chance to validate before another weighting of the same set.
+        by_members={}
+        for row in ranked:
+            members=tuple(sorted(p['receiptId'] for p in row['genome']['members']))
+            by_members.setdefault(members,row)
+        distinct=list(by_members.values())[:reserve]
+        chosen={row['id'] for row in distinct}
+        frozen=(distinct+[row for row in ranked if row['id'] not in chosen])[:reserve]
+    elif screen:
         frozen=evo.select_parents(training,reserve,include_zero_fills=True)
     else:
         frozen=[]
@@ -196,7 +293,7 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
         if len(frozen)>reserve//2: frozen=evo.select_parents(frozen,reserve//2,include_zero_fills=True)
     evo.save(directory/'frozen-selection.json',dict(trainingThrough=train_end,validation=[opts['validationStart'],d['last']],
                                         objectives=d['objectives'],constraints=d['limits'],genomes=[e['genome'] for e in frozen],
-                                        evidenceReference=plan['reference'],models=plan['models'],execution=plan['strategy'],
+                                        evidenceReference=reference,models=plan['models'],execution=plan['strategy'],validationMode='fresh_account',
                                         qualification='insufficient_independent_evidence'))
     for row in frozen:
         if not checkpoint(dict(phase='validation')): return False
@@ -215,14 +312,19 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
     return True
 
 
-def commitment(fills, start, end, *, include_peak=False, count_add_orders=(), reduction_orders=()):
+def commitment(fills, start, end, *, include_peak=False, count_add_orders=(), reduction_orders=(), opening_fills=()):
     """Integrate FIFO open principal over elapsed simulator time, including overnight holds."""
     from app.python_models.quant_study_policy import principal_balances
     previous=start
     invested=peak=peak_principal=area=0.
     for f,next_principal,cash_used in principal_balances(
-            fills,count_add_orders=count_add_orders,reduction_orders=reduction_orders):
+            [*opening_fills,*fills] if opening_fills else fills,
+            count_add_orders=count_add_orders,reduction_orders=reduction_orders):
         at=datetime.fromisoformat(f['timestamp'])
+        if opening_fills and at<start:
+            invested=peak_principal=next_principal
+            peak=cash_used
+            continue
         if not previous<=at<=end: raise ValueError('Fill outside the recorded evaluation clock.')
         area+=invested*(at-previous).total_seconds()
         previous=at
@@ -244,16 +346,17 @@ def receipt(record, bars):
                 if row.get('action') in ('REDUCE','REDUCE_SHORT') and row.get('orderId')}
     count_adds={row['orderId'] for row in record['decisions'] if row.get('addPath')=='count_target' and row.get('orderId')}
     average,funding,principal=commitment(fills,start,end,include_peak=True,
-        count_add_orders=count_adds,reduction_orders=reductions)
+        count_add_orders=count_adds,reduction_orders=reductions,opening_fills=record.get('openingFills',()))
     capital=record['startingCapital']
-    if not isclose(record['dailyEquity'][-1]['equity']-capital,s['netPnl'],rel_tol=0,abs_tol=.005):
+    opening_equity=(record.get('startingState') or {}).get('equity',capital)
+    if not isclose(record['dailyEquity'][-1]['equity']-opening_equity,s['netPnl'],rel_tol=0,abs_tol=.005):
         raise ValueError('Final equity and reported net profit disagree.')
-    peak_equity = capital
+    peak_equity = opening_equity
     dollar_drawdown = 0.
     for day in record['dailyEquity']:
         peak_equity = max(peak_equity,day['equity'])
         dollar_drawdown = max(dollar_drawdown,peak_equity-day['equity'])
-    metrics=dict(pnl=s['netPnl'],net_return=s['netPnl']/capital,drawdown=s['drawdown'],
+    metrics=dict(pnl=s['netPnl'],net_return=s['netPnl']/opening_equity,drawdown=s['drawdown'],
                  dollar_drawdown=dollar_drawdown,
                  avg_commitment=average,commitment_return=s['netPnl']/average if average>0 else None,
                  peak_commitment=principal,peak_funding=funding,minimum_cash=capital-funding,
@@ -272,6 +375,8 @@ def receipt(record, bars):
                 realized=s['realizedPnl'],unrealized=s['openPnl'],
                 pyramidProfit=s['pyramidRealized']+s['pyramidOpen'],
                 largestClosedTradeProfit=max((row['pnl'] for row in record['completedTrades']), default=None))
+    if 'startingState' in record:
+        event['startingState']=record['startingState']
     held=[row for row in event['decisions'] if row.get('exitCountResearch')]
     if held:
         index={}
@@ -288,6 +393,37 @@ def receipt(record, bars):
             signals=sum(row['triggered'] and row['evaluated'] for row in observations),
             fills=sum(bool(row['fillIds']) for row in observations))
     return event
+
+
+def portfolio_receipt(replay,first,last):
+    from datetime import timedelta
+    from zoneinfo import ZoneInfo
+
+    zone=ZoneInfo('America/New_York')
+    values={}
+    for row in replay['equity']:
+        stamp=row['datetime']
+        at=(datetime.fromtimestamp(stamp/1000,tz=zone) if isinstance(stamp,(float,int)) else datetime.fromisoformat(stamp))
+        if at.tzinfo: at=at.astimezone(zone)
+        day=at.date().isoformat()
+        if first<=day<=last: values[day]=float(row['portfolio_value'])
+    capital=replay['initialCapital']; metrics=dict(replay['portfolioMetrics'])
+    if not values or sorted(values)[-1]!=last or not isclose(values[last]-capital,metrics['pnl'],rel_tol=0,abs_tol=.005):
+        raise ValueError('The shared account close does not reconcile to its ending equity.')
+    start=datetime.fromisoformat(first).replace(tzinfo=zone)
+    end=datetime.fromisoformat(last).replace(tzinfo=zone)+timedelta(hours=23,minutes=59)
+    fills=replay['fills']
+    average,funding,peak=commitment(fills,start,end,include_peak=True)
+    metrics.update(avg_commitment=average,peak_funding=funding,peak_commitment=peak,
+                   compute_seconds=replay.get('computeSeconds'),minimum_cash=min(float(row['cash']) for row in replay['equity']))
+    monthly={}
+    for day,value in sorted(values.items()): monthly[day[:7]]=value
+    prior=capital
+    for month,value in monthly.items(): monthly[month],prior=value-prior,value
+    return dict(metrics=metrics,equity=[dict(session=day,equity=value) for day,value in sorted(values.items())],
+                orders=replay['orders'],fills=fills,decisions=replay['decisions'],months=monthly,
+                clock=dict(start=start.isoformat(),end=end.isoformat(),principal='FIFO per constituent; elapsed seconds'),
+                constituentWeights=replay['constituentWeights'],underlyingReturnCorrelation=replay['underlyingReturnCorrelation'])
 
 
 def execute(study_id):
@@ -311,8 +447,16 @@ def execute(study_id):
         bot_only=definition.get('periodMode')=='bot_only'
         try:
             evidence_ticker=plan.get('screenSource',ticker)
-            evidence=evidence_version(evidence_ticker,exit_count=True) if plan.get('exitCountStudy') else evidence_version(evidence_ticker,bot_only=bot_only)
-            version=digest([evidence,ticker,plan['screenBars']]) if 'screenBars' in plan else digest(evidence)
+            evidence=({symbol:evidence_version(symbol) for symbol in plan['evidence']} if plan.get('portfolio') else
+                      evidence_version(evidence_ticker,exit_count=bool(plan.get('exitCountStudy')),bot_only=bot_only or 'forecastBars' in plan))
+            if plan.get('portfolio'):
+                version=(digest([evidence,plan['portfolio']['forecastReferences']])
+                         if 'forecastReferences' in plan['portfolio'] else digest(evidence))
+            elif 'forecastBars' in plan:
+                initialization=[plan['forecastFirst'],plan['fitnessFirst']] if 'fitnessFirst' in plan else []
+                version=digest([evidence,ticker,plan['forecastBars'],plan['studiedProfile']['recipes'],*initialization])
+            else:
+                version=digest([evidence,ticker,plan['screenBars']]) if 'screenBars' in plan else digest(evidence)
             if version!=plan['reference']:
                 raise ValueError('Saved input or evaluator versions changed since submission.')
             if plan.get('archiveHash') and archive_hash()!=plan['archiveHash']:
@@ -323,6 +467,9 @@ def execute(study_id):
                 if not evolutionary_run(db,cur,study_id,plan,scope,evaluator): return
                 cur.execute("""UPDATE ag_catalog.trading_lifecycle_runs SET status='completed',finished_at=now(),snapshot=%s,
                     data_provenance=data_provenance-'control' WHERE lifecycle_run_id=%s""",(Jsonb(dict(format=FORMAT)),study_id))
+                if definition.get('countWindow'):
+                    from app.python_models.quant_count_studies import continue_ticker_into_count
+                    continue_ticker_into_count(cur,study_id,scope,plan)
                 return
             with TemporaryDirectory(prefix='quant-count-') as directory:
                 evaluator.STORE=Path(directory)
@@ -397,7 +544,7 @@ def execute(study_id):
                 WHERE lifecycle_run_id=%s""",(Jsonb(dict(format=FORMAT)),study_id))
         except Exception as error:
             cur.execute("""UPDATE ag_catalog.trading_lifecycle_runs SET status='failed',finished_at=now(),error_code=%s
-                WHERE lifecycle_run_id=%s""",(f'{type(error).__name__}: {error}'[:500],study_id))
+                WHERE lifecycle_run_id=%s AND status='running'""",(f'{type(error).__name__}: {error}'[:500],study_id))
 
 
 if __name__=='__main__':

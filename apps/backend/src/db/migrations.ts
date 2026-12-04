@@ -53,6 +53,7 @@ const REQUIRED_MIGRATIONS = [
   '070_trading_workflow_links.sql',
   '071_worker_work_ownership.sql',
   '073_trading_bot_run_contracts.sql',
+  '075_trading_pinned_bot_configurations.sql',
 ] as const;
 const OPTIONAL_MIGRATIONS: readonly string[] = [
   '065_optional_agentgraph_records.sql',

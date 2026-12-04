@@ -1,6 +1,7 @@
 # Entity: Trading
-# Relationship: Verifies shared-capital reservations and symbol-local principal against deterministic overlapping fills.
+# Relationship: Verifies shared-capital reservations and constituent-local positions against deterministic overlapping fills.
 
+from datetime import datetime
 from decimal import Decimal
 import sys
 from types import SimpleNamespace
@@ -8,7 +9,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 from app.python_models.quant_study_policy import principal_balances
-from app.python_models.workbench_portfolio import PortfolioBuyingPower
+from app.python_models.workbench_portfolio import PortfolioBuyingPower, portfolio_strategy
 
 
 class PortfolioAccountingTests(TestCase):
@@ -30,6 +31,38 @@ class PortfolioAccountingTests(TestCase):
         fills=[fill('SPY','buy',750.),fill('USO','buy',150.),fill('USO','sell',170.)]
         balances=[(principal,cash_used) for _,principal,cash_used in principal_balances(fills)]
         self.assertEqual(balances,[(750.,751.),(900.,902.),(750.,733.)])
+
+    def test_two_constituents_in_same_symbol_keep_separate_positions_and_lots(self):
+        class Account:
+            broker=None
+            cash=100000
+
+            def get_cash(self): return self.cash
+            def get_datetime(self): return datetime(2026,11,2)
+
+        def same_symbol_strategy(host,*_args,**_options):
+            class Bot(host):
+                def initialize(self): pass
+                def on_filled_order(self,position,*_args): self.last_quantity=position.quantity
+                on_partially_filled_order=on_filled_order
+            return Bot
+
+        members={key:dict(bot='buy_and_hold',symbol='SPY',weight=.5,settings={}) for key in ('a','b')}
+        history={'SPY':[dict(session='2026-10-30',close=100)]}
+        with patch('app.python_models.workbench_portfolio.strategy_for',side_effect=same_symbol_strategy):
+            book=portfolio_strategy(Account,members,history,100000,0,[])()
+            book.initialize()
+        fills=[]
+        for identifier,constituent,side,price,quantity in [('open-a','a','buy',100,3),('open-b','b','buy',105,2),('exit-b','b','sell',110,2)]:
+            order=SimpleNamespace(identifier=identifier,side=side)
+            book.order_owners[identifier]=constituent
+            book.on_filled_order(None,order,price,quantity,1)
+            fills.append(dict(symbol='SPY',constituentId=constituent,side=side,price=price,quantity=quantity,tradeCost=0))
+        self.assertEqual(book.components['a'].get_position('SPY').quantity,3)
+        self.assertEqual(book.components['b'].get_position('SPY').quantity,0)
+        self.assertEqual(book.constituent_quantity(order),0)
+        self.assertEqual(book.components['a'].last_quantity,3)
+        self.assertEqual(list(principal_balances(fills))[-1][1],300)
 
     def test_portfolio_breeds_training_receipts_under_one_hundred_percent(self):
         from app.python_models.quant_count_studies import DATA
@@ -64,3 +97,27 @@ class PortfolioAccountingTests(TestCase):
         receipts[1]['trainedThrough']='2026-11-02'
         with self.assertRaisesRegex(TradingBoundaryError,'optimized using part of the proposed portfolio holdout'):
             portfolio_study_plan(selection,scope,receipts)
+
+    def test_paper_contract_pins_frozen_portfolio_without_losing_constituent_identity(self):
+        from app.python_models.trading_bot_contracts import contract_constituent, pinned_validation
+        from app.python_models.trading_contract import TradingBoundaryError
+
+        members=[dict(receiptId=key,ticker='SPY',weight=weight,config={'settings':{'length':length}},
+                      policy={'authorization':'raw','pyramid_strength':strength})
+                 for key,weight,length,strength in [('a',.2,8,.5),('b',.3,13,1.5)]]
+        study=dict(candidates=[],definition=dict(timeframe='1Day',countProfile='profit16',limits={},last='2026-11-25',
+                                  evolution=dict(validationStart='2026-11-23')),
+                   strategy={'startingCapital':100000},portfolio={'selection':{}},models={'directional':[],'volatility':[]},
+                   reference='original-inputs',search={'frozen':['winner'],'generations':[{'train_end':'2026-11-20'}]})
+        result=dict(id='holdout',phase='validation',status='completed',genome={'id':'winner','members':members},
+                    metrics={'pnl':10.,'fees':2.,'drawdown':.01,'peak_commitment':1000.},
+                    equity=[{'equity':100010.}],fills=[{'tradeCost':2.}],
+                    clock={'start':'2026-11-23T05:00:00Z','end':'2026-11-26T01:00:00Z'})
+        stored=pinned_validation(study,[result],'holdout')
+        contract={'pinned_configuration':stored}
+        self.assertEqual(contract_constituent(contract,'SPY','b')['strategy'],members[1]['config'])
+        self.assertEqual(contract_constituent(contract,'SPY','a')['policy']['pyramid_strength'],.5)
+        with self.assertRaisesRegex(TradingBoundaryError,'exact_constituent_required'):
+            contract_constituent(contract,'SPY')
+        with self.assertRaisesRegex(TradingBoundaryError,'frozen_validation_receipt'):
+            pinned_validation(study,[dict(result,phase='training')],'holdout')

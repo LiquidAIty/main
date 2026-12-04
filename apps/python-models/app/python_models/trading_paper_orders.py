@@ -406,6 +406,7 @@ def _current_terms(project, deck, card, selection):
             "paperBotRunId": selection.get("workbenchRunId") if selection.get("strategy")!="frogtrader" else None,
             "thesis": selection.get("thesis"),
             "botContractId": selection.get("botContractId"),
+            "constituentId": selection.get("constituentId"),
             "sourceRefs": selection.get("sourceReferences", [])}, review
 
 
@@ -419,6 +420,27 @@ def _closeable(entries, closes):
     if any(_enum(row.status) not in _TERMINAL for row in [*entries, *closes]):
         raise TradingBoundaryError("paper_order_already_pending")
     return _filled_quantity(entries) - _filled_quantity(closes)
+
+
+def _pinned_position_quantities(cursor, api, project, deck, trader, contract_id, symbol):
+    cursor.execute("""SELECT r.idempotency_key, event->'entryTerms'->>'constituentId' AS constituent
+        FROM ag_catalog.trading_lifecycle_runs r CROSS JOIN LATERAL jsonb_array_elements(r.lifecycle_events) AS event
+        WHERE r.project_id=%s AND r.deck_id=%s AND r.card_id=%s AND r.mode='broker_paper' AND r.status='running'
+          AND r.symbols @> %s::jsonb AND event->>'kind'='broker_order_acknowledged' AND event->>'action'='open'
+          AND event->'entryTerms'->>'botContractId'=%s AND event->'entryTerms' ? 'constituentId'""",
+        (project,deck,trader,json.dumps([symbol]),str(contract_id)))
+    quantities={}
+    for row in cursor.fetchall():
+        entries,closes=_booked_orders(api,row['idempotency_key'])
+        if not entries:
+            raise TradingBoundaryError('paper_contract_member_order_unavailable')
+        if not _filled_quantity(entries):
+            continue
+        held=_closeable(entries,closes)
+        if held:
+            member=row['constituent']
+            quantities[member]=quantities.get(member,Decimal(0))+held
+    return quantities
 
 
 def _pyramid_basis(cursor, project, deck, card, key, entries, closes):
@@ -443,7 +465,7 @@ def _pyramid_basis(cursor, project, deck, card, key, entries, closes):
 def submit_opening_order(project, deck, card, execution, symbol, quantity, limit_price,
                          allocation_usd=None, *, side="buy", time_in_force="day", backtest_receipt_ids=(),
                          bot_contract_id=None, qualification_run_id=None, opportunity=None, strategy=None,
-                         strategy_replay_run_id=None, base_quantity=None, count_entry_sizing=False):
+                         strategy_replay_run_id=None, base_quantity=None, count_entry_sizing=False, constituent_id=None):
     """Open a regular-hours equity limit order on the existing Alpaca paper account."""
     symbol = symbol.strip().upper()
     if not _EQUITY.fullmatch(symbol) or type(quantity) is not int or quantity < 1:
@@ -473,9 +495,32 @@ def submit_opening_order(project, deck, card, execution, symbol, quantity, limit
             raise TradingBoundaryError("paper_order_trader_unavailable")
         trader = traders[0]["card_id"]
         require_evidence_card(cursor, project, deck, trader, "trading.get_state")
+        contract=None; member=None
+        use_contract=bool(bot_contract_id and (strategy!='frogtrader' or constituent_id is not None))
+        if use_contract:
+            from app.python_models.trading_bot_contracts import active_bot_contract, contract_constituent, require_bot_capacity
+
+            cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"paper-order/{project}",))
+            if side!='buy':
+                raise TradingBoundaryError('paper_rsi_contract_requires_long_equity')
+            target=() if constituent_id is None else (constituent_id,)
+            contract=active_bot_contract(cursor,project,deck,trader,bot_contract_id,symbol,*target)
+            member=contract_constituent(contract,symbol,constituent_id)
+            if member:
+                policy=member['policy']
+                if (policy['entry']!='original' or policy['exit']!='original' or policy['authorization']!='raw'
+                        or policy['target'] not in ('direction','agreement_double') or policy.get('volatility_opening')
+                        or policy.get('volatility_exit_mode','original')!='original' or strategy_replay_run_id or count_entry_sizing):
+                    raise TradingBoundaryError('paper_contract_requires_supported_pinned_management')
+                strategy='frogtrader'
+            elif strategy=='frogtrader':
+                raise TradingBoundaryError('paper_frogtrader_requires_matching_pinned_contract')
+        elif constituent_id is not None:
+            raise TradingBoundaryError('paper_constituent_requires_bot_contract')
         # A repeated call in the same Hermes turn reopens the same broker ticket.
         key = "liq-entry-" + uuid5(NAMESPACE_URL, json.dumps(
-            [project, deck, card, source["sessionId"], source["turnId"], symbol])).hex
+            [project, deck, card, source["sessionId"], source["turnId"], symbol,
+             *([str(contract['contract_id']),member['constituentId']] if member else [])])).hex
         forecast_handoff = {}
         if backtest_receipt_ids:
             from app.python_models.trading_workbench_runs import tested_forecast_configurations
@@ -494,7 +539,8 @@ def submit_opening_order(project, deck, card, execution, symbol, quantity, limit
                     "status": "unavailable",
                     "reason": "The supplied receipts did not identify completed Quant backtests for this symbol.",
                 }
-        cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"paper-order/{project}",))
+        if not use_contract:
+            cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"paper-order/{project}",))
         if qualification_run_id:
             from app.python_models.trade_count import qualified_trade_evidence
             from app.python_models.trading_workbench_runs import (
@@ -505,10 +551,15 @@ def submit_opening_order(project, deck, card, execution, symbol, quantity, limit
                 with connection.transaction():
                     handoff = qualified_forecast_handoff(cursor,project,deck,card,qualification_run_id,symbol,
                                                          "long" if side=="buy" else "short",opportunity=opportunity)
+                    if member:
+                        from app.python_models.trading_bot_contracts import pinned_count_fit
+                        handoff=pinned_count_fit(contract['pinned_configuration'],member,handoff)
                     ensure_qualification_unused_elsewhere(cursor,project,deck,handoff["qualificationRunId"],key)
                 handoff["entryForecastEvidence"] = []
                 forecast_handoff.update(handoff)
             except (TradingBoundaryError, ValueError, TypeError, KeyError, ArithmeticError, psycopg.Error) as error:
+                if member:
+                    raise
                 forecast_handoff.update(forecastConfigurations=[],
                                         forecastHandoff={"status":"unavailable","reason":str(error)})
             else:
@@ -529,7 +580,7 @@ def submit_opening_order(project, deck, card, execution, symbol, quantity, limit
         if strategy=="frogtrader":
             count_entry_sizing=False
             base_investment=limit*quantity
-            forecast_handoff['countManagement']=dict(entry=False,exit=True,pyramid=True)
+            forecast_handoff['countManagement']=dict(entry=False,exit=member is None,pyramid=not member or member['policy'].get('pyramid_strength',1.)>0)
         if base_investment is None and base_quantity is not None:
             base_investment=limit*base_quantity
         if base_investment is not None:
@@ -556,16 +607,16 @@ def submit_opening_order(project, deck, card, execution, symbol, quantity, limit
         ticket = Ticket(symbol, quantity, side, limit, time_in_force)
         notional = limit * quantity
         contract_terms = {}
-        contract = None
-        if bot_contract_id and strategy!="frogtrader":
-            from app.python_models.trading_bot_contracts import active_bot_contract, require_bot_capacity
-
-            if side != "buy":
-                raise TradingBoundaryError("paper_rsi_contract_requires_long_equity")
-            contract = active_bot_contract(cursor, project, deck, trader, bot_contract_id, symbol)
+        if contract is not None:
             contract_terms = {"botContractId": str(contract["contract_id"]),
                               "botContractRevision": contract["revision"],
                               "workbenchRunId": str(contract["workbench_run_id"])}
+            if member:
+                contract_terms.update(constituentId=member['constituentId'],pinnedStrategy=member,
+                                      pinnedConfigurationId=contract['pinned_configuration']['configurationId'],
+                                      pinnedVolatilityRecipes={key:contract['pinned_configuration']['recipes'][key]
+                                          for key in contract['pinned_configuration']['models']['volatility']},
+                                      pinnedQuantCardId=card)
         observer = _observer()
         api = observer.broker.api
         opening_equity = None
@@ -581,11 +632,18 @@ def submit_opening_order(project, deck, card, execution, symbol, quantity, limit
             holdings, working = api.get_all_positions(), _recent(api, "open", symbols=[symbol])
             if any(symbol in _symbols(order) for order in working):
                 raise TradingBoundaryError("paper_order_already_pending")
-            _equity(api, ticket, "open" if side == "buy" else "short",
-                    {row.symbol: Decimal(row.qty) for row in holdings}, account)
+            positions={row.symbol:Decimal(row.qty) for row in holdings}
+            purpose='open' if side=='buy' else 'short'
+            if member:
+                quantities=_pinned_position_quantities(cursor,api,project,deck,trader,contract['contract_id'],symbol)
+                if member['constituentId'] in quantities or positions.get(symbol,0)!=sum(quantities.values()):
+                    raise TradingBoundaryError('paper_contract_constituent_position_mismatch')
+                if quantities:
+                    purpose='add'
+            _equity(api,ticket,purpose,positions,account)
             _funding(account, notional)
             if contract is not None:
-                require_bot_capacity(contract, account, notional)
+                require_bot_capacity(contract,account,notional,weight=member['weight'] if member else 1)
             receipt = _send(observer, ticket, key)
         if receipt["status"] == "rejected":
             return receipt
@@ -690,16 +748,26 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
             raise TradingBoundaryError("paper_order_already_pending")
         if review:
             _option_preflight(api, account, review, ticket, action, positions)
-        if action in {"pyramid", "add"} and positions.get(ticket.symbol) != (held if side == "buy" else -held):
+        pinned_add=action=='add' and draft.get('constituentId')
+        if pinned_add:
+            quantities=_pinned_position_quantities(cursor,api,project,deck,card,draft['botContractId'],ticket.symbol)
+            if quantities.get(pinned_add)!=held or positions.get(ticket.symbol)!=sum(quantities.values()):
+                raise TradingBoundaryError('paper_contract_constituent_position_mismatch')
+        elif action in {"pyramid", "add"} and positions.get(ticket.symbol) != (held if side == "buy" else -held):
             raise TradingBoundaryError("paper_pyramid_broker_position_mismatch")
         if not review:
             _equity(api, ticket, action, positions, account)
-            if action in {"pyramid", "add"} and draft.get("botContractId") and draft.get("strategy") != "frogtrader":
-                from app.python_models.trading_bot_contracts import active_bot_contract, require_bot_capacity
+            if action in {"pyramid", "add"} and draft.get("botContractId") and (draft.get('strategy')!='frogtrader' or pinned_add):
+                from app.python_models.trading_bot_contracts import active_bot_contract, contract_constituent, require_bot_capacity
 
-                contract = active_bot_contract(cursor, project, deck, card, draft["botContractId"], ticket.symbol)
+                target=(draft['constituentId'],) if pinned_add else ()
+                contract = active_bot_contract(cursor,project,deck,card,draft['botContractId'],ticket.symbol,*target)
+                member=contract_constituent(contract,ticket.symbol,draft.get('constituentId'))
                 position = next(row for row in position_rows if row.symbol == ticket.symbol)
-                require_bot_capacity(contract, account, limit * quantity, getattr(position, "market_value", None))
+                marked=getattr(position,'market_value',None)
+                if member and marked is not None:
+                    marked=Decimal(str(marked))*held/positions[ticket.symbol]
+                require_bot_capacity(contract,account,limit*quantity,marked,weight=member['weight'] if member else 1)
             if side == "buy" or action == "add":
                 _funding(account, limit * quantity)
         retained_evidence = None
@@ -717,6 +785,7 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
                         observations=read_adaptive_issued_forecasts(cursor,project,deck,card,execution_id,
                                                                    current_selection.get("qualificationRunId"))
                         retained_evidence=forecast_view(current_selection,booked.get("lifecycle_events",[]),observations)["forecastEvidence"]
+                        _record_pinned_agreement(cursor,project,deck,current_selection,retained_evidence)
                 except (TradingBoundaryError,ValueError,TypeError,KeyError,ArithmeticError,psycopg.Error):
                     retained_evidence=[]
         if action in ('add','pyramid') and count_management.get('exit',True) and retained_evidence:
@@ -736,7 +805,8 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
                     if native['action']=='PYRAMID':
                         raise TradingBoundaryError('paper_native_pyramid_has_priority')
             count_capacity=max((_forecast_add_quantity(row,entries,closes,limit,
-                base_investment=current_selection.get('baseInvestmentUsd')) for row in (retained_evidence or ())
+                base_investment=current_selection.get('baseInvestmentUsd'),
+                pinned_policy=(current_selection.get('pinnedStrategy') or {}).get('policy')) for row in (retained_evidence or ())
                 if not _add_already_requested(entries,row.get('cutoff'))),default=0)
             if quantity>count_capacity:
                 raise TradingBoundaryError("paper_add_exceeds_current_investment_count_target")
@@ -873,10 +943,42 @@ def _record_confirmed_fills(cursor, project, deck, card, key, orders):
             (json.dumps([event], default=str), project, deck, card, key, str(order.id), Decimal(order.filled_qty)))
 
 
-def _forecast_add_sizing(evidence, entries, closes, execution_price=None, *, base_investment=None):
+def _record_pinned_agreement(cursor, project, deck, selection, groups):
+    from math import log
+    from app.python_models.volatility_count import volatility_vote
+
+    model_recipes=selection.get('pinnedVolatilityRecipes')
+    if not model_recipes or selection['pinnedStrategy']['policy']['target']!='agreement_double':
+        return
+    for group in groups:
+        cutoff=group.get('cutoff')
+        if not cutoff: continue
+        cursor.execute("""SELECT DISTINCT ON (payload->>'component') payload FROM ag_catalog.trading_forecasts
+            WHERE project_id=%s AND deck_id=%s AND card_id=%s AND payload->>'kind'='workbench'
+              AND payload->>'symbol'=%s AND payload->>'timeframe'='1Day' AND payload->>'horizon'='1'
+              AND payload->>'status'='complete' AND payload->>'evidenceMode'='issued'
+              AND payload->>'component'=ANY(%s) AND payload->>'cutoff'=%s
+            ORDER BY payload->>'component', created_at DESC""",
+            (project,deck,selection['pinnedQuantCardId'],selection['instrument'],list(model_recipes),cutoff))
+        votes={}; histories={}
+        for item in cursor.fetchall():
+            result=item['payload']; model=result['component']
+            if result['modelRecipe']!=model_recipes[model]: continue
+            history=result['history'][-41:]
+            mean=result['native']['detail'].get('meanPercentReturn',0)/100
+            recent=[(log(new['close']/old['close'])-mean)**2 for old,new in zip(history,history[1:])]
+            predicted=result['native']['detail']['stepVariance'][0]
+            if len(recent)==40:
+                votes[model]=volatility_vote(recent,predicted)['vote']
+                histories[model]=history
+        group['pinnedVolatilityAgreement']=(all(v==1 for v in votes.values()) if len(votes)==2
+                                             and list(histories.values())[0]==list(histories.values())[1] else None)
+
+
+def _forecast_add_sizing(evidence, entries, closes, execution_price=None, *, base_investment=None,pinned_policy=None):
     from app.python_models.trade_count import COUNT_PROJECTION, investment_addition
 
-    if evidence.get('countProjection') != COUNT_PROJECTION or not base_investment or base_investment<=0:
+    if evidence.get('countProjection') != COUNT_PROJECTION:
         return {'quantity':0}
     sizing=evidence.get('investmentCount')
     pyramid_rule=evidence.get('countThresholds',{}).get('pyramid',{})
@@ -884,6 +986,12 @@ def _forecast_add_sizing(evidence, entries, closes, execution_price=None, *, bas
     if sizing is None or threshold is None or pyramid_rule.get('status') not in ('calibrated','manual','raw'):
         return {'quantity':0}
     if not entries or _enum(entries[0].status) not in _TERMINAL:
+        return {'quantity':0}
+    if pinned_policy:
+        if not entries[0].filled_qty or not entries[0].filled_avg_price or pyramid_rule['status']!='raw':
+            return {'quantity':0}
+        base_investment=Decimal(entries[0].filled_qty)*Decimal(entries[0].filled_avg_price)
+    if not base_investment or base_investment<=0:
         return {'quantity':0}
     filled = _filled_quantity(entries)
     held = filled-_filled_quantity(closes)
@@ -906,14 +1014,24 @@ def _forecast_add_sizing(evidence, entries, closes, execution_price=None, *, bas
             if remaining and row.limit_price is None:
                 return {'quantity':0}
             pending += remaining*Decimal(row.limit_price or 0)
-    target,additional = investment_addition(base_investment,invested,pending,evidence.get('directionalCount'),sizing)
+    directional=evidence.get('directionalCount')
+    if pinned_policy:
+        if pinned_policy.get('kronos')=='K1': sizing=directional
+        if sizing is None: return {'quantity':0}
+        strength=pinned_policy.get('pyramid_strength',1.)
+        if pinned_policy['target']=='agreement_double' and evidence.get('pinnedVolatilityAgreement') is True:
+            strength*=pinned_policy.get('agreement_multiplier',2.)
+    else:
+        strength=1
+    target,additional = investment_addition(base_investment,invested,pending,directional,sizing*strength)
     if sizing<threshold:
         additional=Decimal(0)
     return dict(quantity=floor(additional/price),targetInvestmentUsd=float(target),additionalInvestmentUsd=float(additional))
 
 
-def _forecast_add_quantity(evidence, entries, closes, execution_price=None, *, base_investment=None):
-    return _forecast_add_sizing(evidence,entries,closes,execution_price,base_investment=base_investment)['quantity']
+def _forecast_add_quantity(evidence, entries, closes, execution_price=None, *, base_investment=None,pinned_policy=None):
+    return _forecast_add_sizing(evidence,entries,closes,execution_price,base_investment=base_investment,
+                                pinned_policy=pinned_policy)['quantity']
 
 
 def _native_pyramid_sizing(quantity, evidence, cutoff, limit=None):
@@ -1010,6 +1128,14 @@ def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, ob
             positions.get(leg.symbol, 0) == remaining * Decimal(leg.qty) / Decimal(entry.qty) * (
                 1 if _enum(leg.side) == "buy" else -1)
             for leg in entry_legs)
+        if selection and selection.get('constituentId'):
+            try:
+                with connect_postgres() as connection,connection.cursor(row_factory=dict_row) as cursor:
+                    quantities=_pinned_position_quantities(cursor,api,project,deck,card,selection['botContractId'],selection['instrument'])
+                inventory_matches=(quantities.get(selection['constituentId'])==remaining and
+                                   positions.get(selection['instrument'])==sum(quantities.values()))
+            except TradingBoundaryError:
+                inventory_matches=False
         if not inventory_matches:
             management_status = "broker_position_mismatch"
         elif _enum(entry.order_class) == "bracket" and any(_enum(order.status) not in _TERMINAL for order in closes):
@@ -1053,10 +1179,13 @@ def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, ob
         from app.python_models.trade_count import confidence_management, count_diagnostics
         count_management=selection.get('countManagement') or {}
         count_pyramiding=count_management.get('pyramid',True)
+        if selection.get('pinnedStrategy'):
+            with connect_postgres() as connection,connection.cursor(row_factory=dict_row) as cursor:
+                _record_pinned_agreement(cursor,project,deck,selection,forecast_evidence)
         for horizon in forecast_evidence:
             if can_close and count_pyramiding and not native_pyramid and not _add_already_requested(entries,horizon.get('cutoff')):
                 horizon['pyramidSizing']=_forecast_add_sizing(horizon,entries,closes,
-                    base_investment=selection.get('baseInvestmentUsd'))
+                    base_investment=selection.get('baseInvestmentUsd'),pinned_policy=(selection.get('pinnedStrategy') or {}).get('policy'))
             horizon['pyramidQuantity']=horizon.get('pyramidSizing',{}).get('quantity',0)
             horizon["management"]=confidence_management(horizon.get("directionalCount"),held=remaining>0,can_manage=can_close,
                 strategy_allows_add=horizon["pyramidQuantity"]>0,decision_scope=horizon.get("decisionScope","position"),

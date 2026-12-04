@@ -7,7 +7,7 @@ from math import isfinite
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
-from app.python_models.daily_strategy_rules import DAILY_RULES, FIXED_LOOKBACK_RULES, daily_signal
+from app.python_models.daily_strategy_rules import DAILY_LENGTH_BOUNDS, DAILY_RULES, DISABLED_DEFAULT_DAILY_BOTS, FIXED_LOOKBACK_RULES, daily_signal
 
 
 class IndicatorRule(BaseModel):
@@ -49,6 +49,15 @@ INDICATORS = {
     'macd': 'MACD', 'bands': 'Bollinger Bands', 'atr': 'ATR', 'obv': 'On-Balance Volume', 'adx': 'ADX trend strength',
 }
 
+
+def archived_daily_strategy(bot, strategy=None):
+    if bot in DISABLED_DEFAULT_DAILY_BOTS:
+        return True
+    strategy = strategy or {}
+    groups = [strategy.get(role, {}).get('rules', ()) for role in ('entry', 'short', 'exit')]
+    return any(rule['indicator'] in DISABLED_DEFAULT_DAILY_BOTS
+               for rules in [*groups, strategy.get('indicators', ())] for rule in rules)
+
 _COLUMNS = {'open_':'open','open':'open','high':'high','low':'low','close':'close','volume':'volume','real':'close'}
 
 
@@ -87,10 +96,14 @@ def discover_indicators():
             catalog[name]=dict(id=name,label=label,category='workbench',description=label,fields=['high','low','close'],
                                parameters=['length'],configurableLength=True,enabled=True,reason=None,warmup=None)
     for key,(name,family,length,level,description,source) in DAILY_RULES.items():
+        if key in DISABLED_DEFAULT_DAILY_BOTS:
+            continue
         variable_length=key not in FIXED_LOOKBACK_RULES
         catalog[key]=dict(id=key,label=name,category=family,description=description,fields=['open','high','low','close','volume'],
                           parameters=[p for p,used in [('length',variable_length),('level',level!=0)] if used],
                           configurableLength=variable_length,enabled=True,reason=None,warmup=255 if key=='negative_volume_regime' else None,source=source)
+        if key in DAILY_LENGTH_BOUNDS:
+            catalog[key]['lengthRange']=DAILY_LENGTH_BOUNDS[key]
     return catalog
 
 

@@ -60,7 +60,7 @@ export function SavedBotResults({scope,symbol,onMarket,onStudy}:{scope:Scope;sym
       .catch(e=>{if(!ctrl.signal.aborted)setDetailError(e.message);});
     return ()=>ctrl.abort();
   },[projectId,deckId,cardId,chosen,market]);
-  const top=data?.ranking.slice(0,10)??[];
+  const top=data?.ranking.filter(row=>row.pnl>0&&(row.original?.pnl??row.pnl)>0).slice(0,10)??[];
   const extent=Math.max(1,...top.flatMap(r=>[Math.abs(r.pnl),Math.abs(r.original?.pnl??0)]));
   const selected=data?.ranking.find(r=>r.id===chosen);
   return <section aria-label="Saved bot performance" className="quant-backtests quant-optimization">
@@ -84,7 +84,7 @@ export function SavedBotResults({scope,symbol,onMarket,onStudy}:{scope:Scope;sym
           {row.original&&<rect x={400+Math.min(0,row.original.pnl/extent*190)} y={i*32+17} width={Math.max(1,Math.abs(row.original.pnl)/extent*190)} height="4" fill="#879da2"/>}
           <text x="702" textAnchor="end" y={i*32+18}>{usd.format(row.pnl)}</text>
         </g>)}</svg><figcaption>Net P&amp;L after costs. Teal shows the selected configuration and gray shows the original bot.</figcaption></figure>}
-      {!top.length&&<p>No annual simulation for {data.ticker} in this Project.</p>}
+      {!top.length&&<p>{data.ranking.length?'No profitable originals in this view.':`No annual simulation for ${data.ticker} in this Project.`}</p>}
       {selected&&<p>{botName(selected.bot)} · {selected.mode.replaceAll('_',' ')} · {percent.format(selected.drawdown)} drawdown · {selected.pyramid_fills} pyramid fills</p>}
       {selected&&detailError&&<p role="alert">{detailError}</p>}
       {selected&&detail?.simulation.id===selected.id&&<section aria-label="Saved bot receipt">

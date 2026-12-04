@@ -90,7 +90,9 @@ def baseline_profit(event, capital):
             or not valid_number(equity[-1].get('equity'))
             or any(not valid_number(fill.get('tradeCost')) for fill in fills)):
         return None
-    if (not isclose(equity[-1]['equity']-capital, metrics['pnl'], rel_tol=0, abs_tol=.005)
+    opening_equity=(event.get('startingState') or {}).get('equity',capital)
+    if (not valid_number(opening_equity) or opening_equity<=0
+            or not isclose(equity[-1]['equity']-opening_equity, metrics['pnl'], rel_tol=0, abs_tol=.005)
             or not isclose(fsum(fill['tradeCost'] for fill in fills), metrics['fees'], rel_tol=0, abs_tol=.005)):
         return None
     return metrics['pnl']
@@ -145,13 +147,29 @@ def study_comparisons(design, events):
     variants = {c['id']: c for c in design['candidates']}
     capital = design['strategy']['startingCapital']
     limits = design['definition']['limits']
+    if design.get('portfolio'):
+        result={}
+        for event in events:
+            pnl=baseline_profit(event,capital)
+            failures=constraint_failures(event.get('metrics',{}),limits)
+            filled=bool(event.get('fills'))
+            eligible=pnl is not None and pnl>0 and filled and not failures
+            inactive=event.get('phase')=='validation' and pnl is not None and not filled
+            result[event['id']]=dict(rule='shared-account-profit.v1',baselineId=None,baselineEligible=False,
+                originalNetProfit=None,countNetProfit=pnl,incrementalNetProfit=None,profitImproves=False,
+                feasible=not failures,eligibleForValidation=eligible,qualified=False,constraintFailures=failures,
+                status='eligible_for_validation' if eligible else 'validation_no_fills' if inactive else 'portfolio_ineligible',
+                reason=('The shared portfolio earned positive profit after costs.' if eligible else
+                        'The portfolio started flat and recorded no fills in this validation window.' if inactive else
+                        event.get('reason') or 'The shared account needs fills, positive profit and satisfied constraints.'))
+        return result
     originals = {}
     grouped = []
     for event in events:
         genome = event.get('genome') or {}
         variant = variants.get(event['id'],{})
         policy = genome.get('policy') or variant.get('policy')
-        key = (event.get('phase'), variant.get('comparisonKey'),
+        key = (event.get('phase'), variant.get('comparisonKey'),event.get('comparisonOpeningAllocation'),
                dumps(genome.get('strategy', variant.get('strategy',design['strategy'])),sort_keys=True))
         baseline = (event['id']==design.get('baselineId') if design.get('exitCountStudy') else original_policy(policy))
         grouped.append((event, key, baseline))
@@ -163,11 +181,15 @@ def study_comparisons(design, events):
         original_clock=(original or {}).get('clock') or {}
         clock=event.get('clock') or {}
         compatible = bool(original and original_clock and clock and
+            original.get('startingState')==event.get('startingState') and
             {k:v for k,v in original_clock.items() if k!='principal'}=={k:v for k,v in clock.items() if k!='principal'} and
             [row.get('session') for row in original.get('equity', [])] ==
             [row.get('session') for row in event.get('equity', [])])
         result[event['id']] = compare_profit(original, None if baseline else event, capital=capital,
                                               limits=limits, compatible=compatible, baseline_only=baseline)
+        if event.get('phase')=='validation' and not event.get('fills') and baseline_profit(event,capital) is not None:
+            result[event['id']].update(status='validation_no_fills',eligibleForValidation=False,
+                                       reason='The account started flat and recorded no fills in this validation window.')
         if not baseline and compatible and design['definition'].get('evaluateLosingOriginals') and result[event['id']]['status']=='baseline_failed':
             base=baseline_profit(original,capital)
             net=baseline_profit(event,capital)
@@ -357,7 +379,7 @@ def principal_balances(fills, *, count_add_orders=(), reduction_orders=()):
     lots_by_symbol={}
     invested=cash_used=0.
     for f in fills:
-        lots=lots_by_symbol.setdefault(f.get('symbol'),deque())
+        lots=lots_by_symbol.setdefault((f.get('symbol'),f.get('constituentId')),deque())
         qty=float(f['quantity'])
         amount=qty*f['price']
         if qty<=0 or f['price']<=0: raise ValueError('Invalid simulated fill.')
