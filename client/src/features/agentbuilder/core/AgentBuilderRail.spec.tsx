@@ -66,6 +66,16 @@ function render(node: React.ReactElement) {
 }
 
 describe('AgentBuilderRail Add Agent control', () => {
+  it('places the Project Home glyph ahead of WorldView without a navigation control', () => {
+    const rail = render(<AgentBuilderRail {...baseProps} visibleRailItems={{ ...baseVisibility, showWorldview: true }}
+      projectSiteLogo="/project-home-inactive.svg" />);
+    const glyph = rail.querySelector('img[alt="Project Home"]')!;
+    const worldView = rail.querySelector('[data-testid="rail-worldview-button"]')!;
+    expect(worldView.previousElementSibling).toBe(glyph.parentElement);
+    expect(glyph.getAttribute('src')).toBe('/project-home-inactive.svg');
+    expect(glyph.closest('button, a')).toBeNull();
+  });
+
   it('keeps Agent Canvas but hides disconnected optional icons even in an open workspace', () => {
     const host = render(<AgentBuilderRail {...baseProps} workspaceView="knowledge"
       visibleRailItems={{ showKnowledge: false, showWorldview: false, showTrading: false }} />);

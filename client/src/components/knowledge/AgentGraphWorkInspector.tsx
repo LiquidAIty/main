@@ -10,6 +10,7 @@ import { WorkerRecordInspector, type RecordSubject } from './WorkerRecordInspect
 
 type WorkRun = { id: string; author: string; cardId?: string; finding?: boolean };
 type WorkSubject = { id: string; title: string };
+type WorkPart = { anchor: string; title: string };
 type QuoteReview = { reference: string; symbol: string; expiry: string; underlyingAsOf?: string; basis?: string;
   assumptions?: { asOf?: string };
   legs: Array<{ contract: string; side: string; quantity: number; bid?: number; ask?: number;
@@ -17,6 +18,7 @@ type QuoteReview = { reference: string; symbol: string; expiry: string; underlyi
 type Work = {
   id: string; title: string; author: string; content: string; assignment?: string;
   cardId?: string; rootTaskId?: string; sources?: string[]; quoteReview?: QuoteReview; acquiredAt?: string;
+  parts?: WorkPart[]; verification?: string; referenceOnly?: boolean; ownerSubject?: RecordSubject;
 };
 type CardWork = {
   nextPage?: number | null;
@@ -44,11 +46,30 @@ function reviewTime(review: QuoteReview): string {
   });
 }
 
+function wikiWorkLink(projectId: string, workId: string, anchor: string): string | undefined {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuid.test(projectId) || !uuid.test(workId) || !/^[A-Za-z][A-Za-z0-9_-]{0,127}$/.test(anchor)) return;
+  const configured = import.meta.env.VITE_PROJECT_WIKI_ORIGIN;
+  const local = window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost';
+  if (!configured && !local) return;
+  try {
+    const base = new URL(configured || 'http://127.0.0.1:8081');
+    if (base.protocol !== 'https:' && !(local && base.protocol === 'http:' && base.hostname === '127.0.0.1')) return;
+    if (base.username || base.password) return;
+    const href = new URL('/wiki/index.php', base);
+    href.searchParams.set('title', `Project/${projectId}/Works/${workId}`);
+    href.hash = anchor;
+    return href.href;
+  } catch {
+    return;
+  }
+}
+
 function uniqueWorks(works: Work[]): Work[] {
   const unique = new Map<string, Work>();
   for (const work of works) {
     const body = work.content.trim();
-    if (!body) continue;
+    if (!body && !work.referenceOnly) continue;
     const key = JSON.stringify([work.cardId || work.author, work.id]);
     const previous = unique.get(key);
     if (!previous) unique.set(key, work);
@@ -77,8 +98,13 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
   readFile?: (path: string) => Promise<{ content: string; truncated: boolean } | null>;
 }) {
   const [published, setPublished] = useState<Work[]>([]);
+  const [subjectWorks, setSubjectWorks] = useState<Work[]>([]);
+  const [subjectOffset, setSubjectOffset] = useState(0);
+  const [subjectNext, setSubjectNext] = useState<number | null>(null);
+  const [subjectStatus, setSubjectStatus] = useState<'loading' | 'ready' | 'error'>('ready');
   const [originals, setOriginals] = useState<Work[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [wikiPart, setWikiPart] = useState<{ workId: string; anchor: string } | null>(null);
   const [query, setQuery] = useState('');
   const [source, setSource] = useState<{ path: string; content: string } | null>(null);
   const [domainPage, setDomainPage] = useState<number | null>(null);
@@ -89,6 +115,34 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
   const [domainText, setDomainText] = useState('');
   const [domainError, setDomainError] = useState('');
   const domainAuthority = subject?.authority, domainEntity = subject?.id;
+  useEffect(() => {
+    if (!domainAuthority || !domainEntity || cardId) return;
+    const abort = new AbortController();
+    const params = new URLSearchParams({ projectId, view: 'subject-publications', authority: domainAuthority,
+      entityId: domainEntity, offset: String(subjectOffset) });
+    setSubjectStatus('loading');
+    void applicationFetch(`/api/thinkgraph/card-work?${params}`, { signal: abort.signal }).then(async response => {
+      if (!response.ok) throw Error();
+      const data = await response.json();
+      if (data.projectId !== projectId || data.subject?.authority !== domainAuthority || data.subject?.id !== domainEntity
+        || !Array.isArray(data.works)) throw Error();
+      if (abort.signal.aborted) return;
+      const page: Work[] = data.works.flatMap((work: {
+        project_id: string; record_id: string; card_id: string; author: string; title?: string;
+        content?: string; created_at: string; source_references?: string[]; parts?: WorkPart[]; verification?: string;
+        referenceOnly?: boolean; ownerSubject?: RecordSubject;
+      }) => work?.project_id === projectId && typeof work.record_id === 'string'
+        && (typeof work.content === 'string' || (work.referenceOnly === true && typeof work.title === 'string'))
+        ? [{ id: work.record_id, cardId: work.card_id, author: work.author, title: workTitle(work.content || '', work.title),
+          content: work.referenceOnly ? '' : work.content || '', acquiredAt: work.created_at,
+          sources: work.referenceOnly ? undefined : work.source_references, parts: work.parts,
+          verification: work.verification, referenceOnly: work.referenceOnly, ownerSubject: work.ownerSubject }] : []);
+      setSubjectWorks(previous => subjectOffset ? [...previous, ...page] : page);
+      setSubjectNext(typeof data.nextOffset === 'number' && data.nextOffset > subjectOffset ? data.nextOffset : null);
+      setSubjectStatus('ready');
+    }).catch(() => { if (!abort.signal.aborted) setSubjectStatus('error'); });
+    return () => abort.abort();
+  }, [projectId, cardId, domainAuthority, domainEntity, subjectOffset]);
   useEffect(() => {
     if (domainPage === null) return;
     const abort = new AbortController();
@@ -187,8 +241,11 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
     return () => controller.abort();
   }, [author, cardId, projectId, runKey, page]);
 
-  const works = uniqueWorks([...originals, ...published].filter(work => graphEvidenceWasAvailable(work, through)));
+  const works = uniqueWorks([...subjectWorks, ...originals, ...published].filter(work => graphEvidenceWasAvailable(work, through)));
   const active = works.find(work => work.id === activeId);
+  const owningEntity = active?.referenceOnly && active.ownerSubject ? resolveSubject?.(active.ownerSubject) : undefined;
+  const wikiParts = active?.parts && (active.parts.length ? active.parts : [{ anchor: 'work', title: 'Original contribution' }]);
+  const wikiSection = active && wikiPart?.workId === active.id ? wikiWorkLink(projectId, active.id, wikiPart.anchor) : undefined;
   const openContributor = active?.cardId ? contributorAction?.(active.cardId) : undefined;
   const terms = query.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean);
   const filtered = terms.length ? works.filter(work => {
@@ -200,10 +257,22 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
       <button type="button" onClick={() => setActiveId(null)}>Back to Works</button>
       <h4>{active.title}</h4>
       {active.author ? <p>Produced by {active.author}</p> : null}
+      {owningEntity ? <button type="button" onClick={owningEntity.open}>Open Work at {owningEntity.title}</button> : null}
+      {active.verification === 'attributed_publication_not_independent_verification' ? <small>Attributed publication</small> : null}
       {openContributor ? <button type="button" onClick={openContributor}>Open contributor in 3D</button> : null}
       {subjectsByRun?.get(active.id)?.length ? <ul aria-label="Subject Entities">{subjectsByRun.get(active.id)!.map(subject =>
         <li key={subject.id}><button type="button" onClick={() => onSubject?.(subject.id)}>{subject.title}</button></li>)}</ul> : null}
-      <div className="magnetic-task-instructions">{renderText(active.content)}</div>
+      {wikiParts?.length ? <ul aria-label="Wiki sections">{wikiParts.map(part => {
+        const link = wikiWorkLink(projectId, active.id, part.anchor);
+        return link ? <li key={part.anchor}><button type="button" onClick={() => setWikiPart({ workId: active.id, anchor: part.anchor })}>
+          {part.title}</button></li> : null;
+      })}</ul> : null}
+      {wikiSection ? <>
+        <iframe title="Work in MediaWiki" src={wikiSection} loading="lazy"
+          style={{ width: '100%', minHeight: 320, border: 0 }} />
+        <a href={wikiSection} target="_blank" rel="noreferrer">Open in MediaWiki</a>
+        <button type="button" onClick={() => setWikiPart(null)}>{active.referenceOnly ? 'Close section' : 'Show original Work'}</button>
+      </> : active.referenceOnly ? null : <div className="magnetic-task-instructions">{renderText(active.content)}</div>}
       {active.quoteReview ? <section aria-label="Retained quote review">
         <h5>Retained quotes</h5>
         <p>{renderText(active.quoteReview.symbol)} · Expiry {active.quoteReview.expiry}
@@ -248,14 +317,17 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
       </label> : null}
       {filtered.length ? <ul className="graph-work-list">{filtered.map(work => <li key={work.id}>
         <button type="button" onClick={() => setActiveId(work.id)}>{work.title}</button>
+        {work.referenceOnly ? <small>Section reference</small> : null}
         {!cardId && work.author ? <small>{work.author}</small> : null}
       </li>)}</ul> : null}
       {!loading && works.length > 0 && !filtered.length ? <p role="status">No retained Works match your search.</p> : null}
       {loading ? <p role="status">Checking retained results...</p> : null}
+      {subjectStatus === 'error' ? <p role="status">Entity publications unavailable.</p> : null}
+      {subjectNext !== null && <button type="button" disabled={subjectStatus === 'loading'} onClick={() => setSubjectOffset(subjectNext)}>Older Entity Works</button>}
       {nextPage !== null && <button type="button" disabled={loading} onClick={() => setPage(nextPage)}>Older reports and publications</button>}
       {portfolioFailed ? <p role="status">Published Works are unavailable.</p> : null}
       {!loading && unavailable > 0 ? <p role="status">{unavailable} historical {unavailable === 1 ? 'reference has' : 'references have'} no verified original available.</p> : null}
-      {!loading && !works.length && !unavailable && !portfolioFailed ? <p>No published Works.</p> : null}
+      {!loading && subjectStatus === 'ready' && !works.length && !unavailable && !portfolioFailed ? <p>No published Works.</p> : null}
     </>}
   </section>;
 }

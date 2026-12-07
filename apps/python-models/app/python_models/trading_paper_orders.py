@@ -475,7 +475,7 @@ def submit_opening_order(project, deck, card, execution, symbol, quantity, limit
     if count_entry_sizing and not qualification_run_id and strategy!="frogtrader":
         raise TradingBoundaryError("count_entry_requires_qualification")
     limit = _price(str(limit_price))
-    if limit <= 0 or side not in {"buy", "sell"} or time_in_force not in {"day", "gtc"}:
+    if limit <= 0 or side not in {"buy", "sell"} or time_in_force not in {"day", "gtc", "opg"}:
         raise TradingBoundaryError("paper_order_invalid_equity_terms")
     _scope(project, deck, card)
 
@@ -664,10 +664,12 @@ def submit_opening_order(project, deck, card, execution, symbol, quantity, limit
 
 
 def submit_portfolio_order(project, deck, card, plan_id, revision, action, quantity, limit_price, request_id,
-                           *, side=None, observer=None, exit_strategy=None, execution_id=None):
+                           *, side=None, observer=None, exit_strategy=None, execution_id=None, time_in_force="day"):
     current_selection = None
     if action not in {"close", "pyramid", "add"} or type(quantity) is not int or quantity <= 0:
         raise TradingBoundaryError("paper_order_invalid_action_or_quantity")
+    if time_in_force != "day" and (action != "close" or time_in_force != "opg"):
+        raise TradingBoundaryError("paper_order_invalid_time_in_force")
     scope = _scope(project, deck, card)
     order_suffix = uuid5(NAMESPACE_URL, str(UUID(request_id))).hex[:16]
     observer = observer or _observer()
@@ -690,6 +692,8 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
         client_id = f"{key}{'-' if action == 'close' else 'p'}{order_suffix}"
         limit = _price(limit_price, options=bool(draft["options"]))
         if draft["options"]:
+            if time_in_force == "opg":
+                raise TradingBoundaryError("paper_order_opening_auction_requires_equity")
             if review is None or side is not None or action != "close":
                 raise TradingBoundaryError("paper_order_exact_option_snapshot_required")
             ticket = _option_ticket(review, action, quantity, limit)
@@ -702,7 +706,7 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
                 side = entry_side if action == "add" else ("sell" if entry_side == "buy" else "buy")
             if not _EQUITY.fullmatch(draft["symbol"]) or limit < 0 or side not in {"buy", "sell"}:
                 raise TradingBoundaryError("paper_order_invalid_equity_terms")
-            ticket = Ticket(draft["symbol"], quantity, side, limit)
+            ticket = Ticket(draft["symbol"], quantity, side, limit, time_in_force)
         existing = _lookup(api, client_id)
         if existing:
             _assert_ticket(existing, ticket)
@@ -1174,7 +1178,7 @@ def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, ob
         available=set(adaptive["availableForecastIds"])
         current=[row for row in observations if row["configurationId"] in eligible_ids and row["forecastId"] in available]
         forecasts=[operating_forecast_summary(row) for row in current]
-        forecast_chart=qualified_forward_chart(adaptive["eligible"],current)
+        forecast_chart=qualified_forward_chart(adaptive["eligible"],current,forecast_evidence,adaptive["members"])
     if count_enabled:
         from app.python_models.trade_count import confidence_management, count_diagnostics
         count_management=selection.get('countManagement') or {}
@@ -1214,6 +1218,7 @@ def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, ob
     else:
         lifecycle = "PENDING"
     result = {"mode": "paper", "status": status, "lifecycleStatus": lifecycle, "entry": _receipt(entry),
+            "assetClass": "option" if terms.get("options") else "equity",
             "additions": [_receipt(row) for row in entries[1:]],
             "closes": [_receipt(row) for row in closes], "openQuantity": float(remaining),
             "managementStatus": management_status,
@@ -1274,9 +1279,9 @@ def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, ob
     return result
 
 
-def manage_execution(project, deck, card, execution_id, quantity, limit_price, request_id):
+def manage_execution(project, deck, card, execution_id, quantity, limit_price, request_id, *, time_in_force="day"):
     return submit_portfolio_order(project, deck, card, None, None, "close", quantity, str(limit_price), request_id,
-                                  execution_id=execution_id)
+                                  execution_id=execution_id, time_in_force=time_in_force)
 
 
 def add_bot_execution(project, deck, card, execution_id, quantity, limit_price, request_id):

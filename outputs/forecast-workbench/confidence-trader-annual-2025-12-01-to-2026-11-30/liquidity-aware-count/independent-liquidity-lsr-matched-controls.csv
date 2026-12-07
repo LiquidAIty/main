@@ -1,0 +1,43 @@
+period,arm,observations,resolved,rejected,continuations,failed,consolidations,openedOrAlreadyBeyond,unqualified,outsideOrUnresolved
+earlier calibration,A on B ATR and volume cohort,235,13,5,5,3,0,10,0,212
+earlier calibration,A on C recurring volume cohort,234,12,5,4,3,0,10,0,212
+earlier calibration,A on D volume and delta cohort,12,2,0,0,2,0,1,0,9
+earlier calibration,A on E volume delta intensity cohort,1,1,0,0,1,0,0,0,0
+earlier calibration,A on F coverage 50% cohort,82,6,3,3,0,0,4,0,72
+earlier calibration,A on F coverage 61.8% cohort,82,6,3,3,0,0,5,0,71
+earlier calibration,A on F coverage 70% cohort,90,7,3,4,0,0,5,0,78
+earlier calibration,B ATR and volume,235,24,9,6,4,5,28,0,183
+earlier calibration,C recurring volume,234,28,12,4,4,8,41,0,165
+earlier calibration,D volume and delta,12,0,0,0,0,0,5,0,7
+earlier calibration,E volume delta intensity,1,0,0,0,0,0,1,0,0
+earlier calibration,F coverage 50%,82,22,11,3,3,5,18,0,42
+earlier calibration,F coverage 61.8%,82,20,9,2,4,5,20,0,42
+earlier calibration,F coverage 70%,90,26,13,4,4,5,21,0,43
+held-out,A on B ATR and volume cohort,229,11,1,5,3,2,11,0,207
+held-out,A on C recurring volume cohort,206,10,1,5,2,2,10,0,186
+held-out,A on D volume and delta cohort,42,0,0,0,0,0,0,0,42
+held-out,A on E volume delta intensity cohort,1,0,0,0,0,0,0,0,1
+held-out,A on F coverage 50% cohort,97,4,1,2,0,1,4,0,89
+held-out,A on F coverage 61.8% cohort,95,4,1,2,0,1,5,0,86
+held-out,A on F coverage 70% cohort,97,4,1,2,0,1,5,0,88
+held-out,B ATR and volume,229,10,1,2,5,2,21,0,198
+held-out,C recurring volume,206,14,0,9,1,4,24,0,168
+held-out,D volume and delta,42,0,0,0,0,0,1,0,41
+held-out,E volume delta intensity,1,0,0,0,0,0,0,0,1
+held-out,F coverage 50%,97,11,8,0,0,3,14,0,72
+held-out,F coverage 61.8%,95,10,8,0,0,2,15,0,70
+held-out,F coverage 70%,97,10,8,0,0,2,16,0,71
+previously inspected,A on B ATR and volume cohort,216,31,6,21,4,0,10,0,175
+previously inspected,A on C recurring volume cohort,198,31,6,21,4,0,8,0,159
+previously inspected,A on D volume and delta cohort,23,4,1,2,1,0,3,0,16
+previously inspected,A on E volume delta intensity cohort,2,0,0,0,0,0,1,0,1
+previously inspected,A on F coverage 50% cohort,90,20,3,13,4,0,3,0,67
+previously inspected,A on F coverage 61.8% cohort,96,20,3,13,4,0,3,0,73
+previously inspected,A on F coverage 70% cohort,96,20,3,13,4,0,3,0,73
+previously inspected,B ATR and volume,216,21,9,6,4,2,41,0,154
+previously inspected,C recurring volume,198,19,9,7,3,0,47,0,132
+previously inspected,D volume and delta,23,2,2,0,0,0,6,0,15
+previously inspected,E volume delta intensity,2,2,2,0,0,0,0,0,0
+previously inspected,F coverage 50%,90,12,7,4,0,1,24,0,54
+previously inspected,F coverage 61.8%,96,12,7,4,0,1,23,0,61
+previously inspected,F coverage 70%,96,12,6,4,0,2,23,0,61

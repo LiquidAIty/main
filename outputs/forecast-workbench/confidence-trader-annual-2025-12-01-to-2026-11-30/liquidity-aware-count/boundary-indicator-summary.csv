@@ -1,0 +1,17 @@
+ticker,method,episodes,contacts,precontactRejection,contactRejection,failedBreakout,continuation,consolidation,unconfirmedBreakout,noContact,adverse,paired,zoneRejections,ordinaryRejections,zoneAdverse,ordinaryAdverse
+ALL,B25,182,161,21,64,2,66,22,7,0,68,156,76,85,60,57
+ALL,Breakout,186,162,24,66,4,64,19,9,0,71,147,75,68,58,46
+ALL,LocalPOC,195,179,16,65,10,69,22,13,0,77,145,70,73,61,52
+ALL,Potential,193,177,16,67,5,74,21,10,0,75,146,69,74,60,51
+GLD,B25,64,53,11,20,0,21,9,3,0,24,53,26,31,21,21
+GLD,Breakout,65,54,11,21,1,20,8,4,0,26,53,27,26,22,20
+GLD,LocalPOC,66,62,4,21,4,20,12,5,0,24,49,23,23,19,16
+GLD,Potential,67,63,4,24,0,22,12,5,0,23,50,22,26,18,18
+SPY,B25,59,54,5,20,2,21,8,3,0,21,46,22,25,16,15
+SPY,Breakout,61,53,8,20,3,19,6,5,0,22,42,23,18,17,10
+SPY,LocalPOC,64,58,6,23,4,21,6,4,0,23,43,24,22,18,14
+SPY,Potential,63,58,5,22,4,22,6,4,0,23,43,23,21,18,13
+USO,B25,59,54,5,24,0,24,5,1,0,23,57,28,29,23,21
+USO,Breakout,60,55,5,25,0,25,5,0,0,23,52,25,24,19,16
+USO,LocalPOC,65,59,6,21,2,28,4,4,0,30,53,23,28,24,22
+USO,Potential,63,56,7,21,1,30,3,1,0,29,53,24,27,24,20

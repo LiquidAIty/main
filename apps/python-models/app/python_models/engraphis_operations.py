@@ -162,8 +162,8 @@ def operation_definitions() -> list[Any]:
         definitions.append(OperationDefinition(
             canonical_id="engraphis_read_entity", namespace="engraphis", available=True,
             title="Read a ThinkGraph Entity neighborhood",
-            description="Read one exact Project Entity, its current directed relationships, and the IDs of their recorded support. "
-                        "Includes a bounded set of the Entity's Thinks. Reopen additional supporting IDs with engraphis_get_memory.",
+            description="Read one exact Project Entity, its current directed relationships, retained authored wording, and support IDs. "
+                        "Coverage reports the read limits. Reopen original Think text by ID with engraphis_get_memory.",
             parameters_schema={"type": "object", "additionalProperties": False,
                 "required": ["entity_id"], "properties": {"entity_id": {"type": "string", "minLength": 1, "maxLength": 200}}},
             handler=read_entity_operation, access="read", grant_eligible=True,
@@ -277,13 +277,17 @@ def read_entity_neighborhood(project: str, entity_id: str) -> dict:
     support: dict[str, set[str]] = {}
     for row in support_rows[:96]:
         support.setdefault(str(row["edge_id"]), set()).add(str(row["memory_id"]))
+    support_limit_hit = len(support_rows) > 96
     return {"entity": center,
             "relationships": [{**{key: edge[key] for key in (
                 "id", "source_id", "source_name", "target_id", "target_name", "relation",
-            )}, "supportingMemoryIds": sorted(support.get(edge["id"], ()))} for edge in relations],
+            )}, "authoredRelationship": edge.get("authored_relationship"),
+                "supportingMemoryIds": sorted(support.get(edge["id"], ()))} for edge in relations],
             "thinks": [{"id": think["memory_id"], "title": think["title"], "excerpt": think["content"][:400]}
                        for think in snapshot["thinks"]],
-            "incomplete": snapshot["incomplete"] or len(support_rows) == 97}
+            "incomplete": snapshot["incomplete"] or support_limit_hit,
+            "coverage": {**snapshot["limits"], "support_limit": 96,
+                         "support_limit_hit": support_limit_hit, "think_excerpt_characters": 400}}
 
 
 async def research_request_operation(*, projectId: str, action: str, think_id: str,

@@ -1,0 +1,16 @@
+ticker,model,vote,calls,correct,benchmarkCorrect
+ALL,garch.variance,-1,134,50,64
+ALL,garch.variance,1,45,38,35
+ALL,gjr.variance,-1,151,63,74
+ALL,gjr.variance,1,88,79,69
+GLD,garch.variance,-1,15,7,8
+GLD,garch.variance,1,38,33,31
+GLD,gjr.variance,-1,42,20,22
+GLD,gjr.variance,1,41,36,31
+SPY,garch.variance,-1,67,25,34
+SPY,gjr.variance,-1,103,42,47
+SPY,gjr.variance,1,40,38,34
+USO,garch.variance,-1,52,18,22
+USO,garch.variance,1,7,5,4
+USO,gjr.variance,-1,6,1,5
+USO,gjr.variance,1,7,5,4

@@ -1,0 +1,9 @@
+side,outcome,percentile,calibration,thresholdAtr,heldOut,heldOutBeyond
+support,rejected sweep,0.75,2,0.6246285869901257,1,0
+support,rejected sweep,0.9,2,0.6246285869901257,1,0
+support,confirmed continuation,0.75,11,0.8567698917646448,1,1
+support,confirmed continuation,0.9,11,0.9154893129028151,1,1
+resistance,rejected sweep,0.75,1,0.017993500560312684,1,1
+resistance,rejected sweep,0.9,1,0.017993500560312684,1,1
+resistance,confirmed continuation,0.75,1,0.6154238083650233,15,4
+resistance,confirmed continuation,0.9,1,0.6154238083650233,15,4

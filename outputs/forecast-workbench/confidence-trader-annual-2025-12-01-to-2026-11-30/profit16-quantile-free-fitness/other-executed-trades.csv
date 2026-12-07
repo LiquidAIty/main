@@ -1,0 +1,3 @@
+﻿ticker,bot,arm,entry,side,pnl,exit,closed,peakPrincipal,profitPerPeakDollar,grossInvestedPrincipal,profitPerGrossDollar,dollarDrawdown,openingShares,allAdds,countAdds,allAddSizes,countShares,countPrincipal,countAddSizes
+USO,channel_20_10,7,2026-03-06,buy,-2039.6897499999989,2026-03-09,True,38990.6,-0.052312345796166226,38990.6,-0.052312345796166226,3329.9944499999983,370.0,0,0,[],0.0,0.0,[]
+USO,channel_20_10,7,2026-03-31,buy,-10688.044050000002,2026-04-08,True,97981.73000000001,-0.10908200998288152,97981.73000000001,-0.10908200998288152,14617.263184999989,162.0,2,2,"[[""2026-04-01"", 183.0, 124.86, true], [""2026-04-02"", 389.0, 139.27, true]]",572.0,77025.41,"[[""2026-04-01"", 183.0, 124.86], [""2026-04-02"", 389.0, 139.27]]"

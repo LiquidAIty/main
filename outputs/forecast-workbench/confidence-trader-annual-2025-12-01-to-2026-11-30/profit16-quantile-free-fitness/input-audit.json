@@ -1,0 +1,33 @@
+{
+  "scoredTickerSessions": 753,
+  "unitSignedVotesVerified": true,
+  "volatilityInputsIdenticalAcrossArms": true,
+  "modelReceipts": {
+    "SPY": "5a3fa1b2861a2e53faaeabe12c5c8fa7b7a1bf1c26a1896301e9e0a9f823351e",
+    "GLD": "4fad5c50403fbd93f95c39edab26ee9e3be8fce174f8654cd0df568944949400",
+    "USO": "6751a99eee7f7bcaa5fd645bf0176bd16f8c18b0aead598f87d9a0b2ee6e5ffa"
+  },
+  "originalCohortSha256": "690c9afcccc83542f5082602a93dbd36c9574fb57af56354befd3c9716a504e3",
+  "directionalModels": [
+    "hmm.direction",
+    "chronos2.sequence",
+    "jev.direction_sequence",
+    "ets.return",
+    "localtrend.return",
+    "locallevel.return",
+    "arima.return",
+    "gaussiannb.direction",
+    "analogue.direction",
+    "nbeats.return",
+    "nlinear.return",
+    "dlinear.return",
+    "nhits.return",
+    "bolt.sequence",
+    "timesfm.sequence",
+    "kronos-mini.ohlc"
+  ],
+  "volatilityModels": [
+    "garch.variance",
+    "gjr.variance"
+  ]
+}

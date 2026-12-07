@@ -1,6 +1,6 @@
 """CBM file-edge queries and exact symbol reads for CodeGraph."""
 # Entity: CodeGraph
-# Relationship: This file reads source annotations and file text; CBM set queries own structural traversal and return directed file relationships for the selected file set.
+# Relationship: This file reads source annotations and file text while CBM owns structural traversal and reports the indexed generation and coverage used by the Project view.
 # Entity: Builder Card
 # Relationship: This file fixes in-app CodeGraph reads to the persisted Builder Card identity, revision, deck, and exact saved CBM grants.
 # Entity: Tool Catalog
@@ -34,6 +34,11 @@ _CODEGRAPH_DECK_ID = "deck_builder"
 _CODEGRAPH_CARD_ID = "builder"
 _CBM_PAGE_SIZE = 200
 _MAX_FILE_SOURCE_CHARS = 256_000
+_CODEGRAPH_FRESHNESS_PATHS = (
+    "apps/python-models/app/python_models/codegraph_reference_reads.py",
+    "client/src/components/knowledge/KnowledgeAuthorityGraphSurface.tsx",
+    "client/src/features/agentbuilder/state/useAgentBuilderKnowledgeGraphs.ts",
+)
 _EXCLUDED_SOURCE_PARTS = frozenset({
     ".git", ".nx", ".pytest_cache", ".venv", "__pycache__", "dist",
     "node_modules", "vendor", "venv",
@@ -380,6 +385,79 @@ def _category_source_paths(context: dict[str, Any]) -> list[str]:
         offset = following
 
 
+def _codegraph_freshness(
+    context: dict[str, Any],
+) -> tuple[dict[str, Any], dict[str, str] | None]:
+    """Read one bounded provider generation signal without claiming completeness."""
+    if "cbm.check_index_coverage" not in context["tools"]:
+        return {"status": "unverified", "coverage": None}, {
+            "purpose": "freshness",
+            "operation": "cbm.check_index_coverage",
+            "code": "codegraph_saved_tool_not_granted",
+        }
+    try:
+        results = call_graph_read_tools(
+            project_id=context["projectId"], deck_id=context["deckId"], card_id=context["cardId"],
+            calls=[("cbm.check_index_coverage", {
+                "project": _CODEGRAPH_PROJECT,
+                "paths": list(_CODEGRAPH_FRESHNESS_PATHS),
+                "path_limit": len(_CODEGRAPH_FRESHNESS_PATHS),
+                "path_offset": 0,
+                "diagnostics": "none",
+                "format": "json",
+            })],
+        )
+    except Exception:
+        results = []
+    result = results[0] if len(results) == 1 and isinstance(results[0], dict) else {}
+    if result.get("error"):
+        result = {}
+    metadata = result.get("metadata") if isinstance(result.get("metadata"), dict) else {}
+    rows = result.get("paths") if isinstance(result.get("paths"), list) else []
+    rows = [row for row in rows if isinstance(row, dict)]
+    indexed_at = str(result.get("indexed_at") or "").strip()
+    generation = str(metadata.get("generation") or "").strip()
+    requested = {str(row.get("requested_path") or "").replace("\\", "/") for row in rows}
+    complete = (
+        result.get("project") == _CODEGRAPH_PROJECT
+        and indexed_at
+        and generation
+        and requested == set(_CODEGRAPH_FRESHNESS_PATHS)
+        and result.get("path_has_more") is False
+    )
+    coverage = {
+        "signal": result.get("signal"),
+        "indexedAt": indexed_at or None,
+        "generation": generation or None,
+        "indexMode": metadata.get("index_mode"),
+        "recordedAt": metadata.get("recorded_at"),
+        "generationMatches": metadata.get("generation_matches"),
+        "paths": [{
+            "path": row.get("path"),
+            "status": row.get("status"),
+            "freshness": row.get("freshness"),
+            "recommendedAction": row.get("recommended_action"),
+        } for row in rows],
+        "caveat": result.get("caveat"),
+    }
+    if not complete:
+        return {"status": "unverified", "coverage": coverage}, {
+            "purpose": "freshness",
+            "operation": "cbm.check_index_coverage",
+            "code": "codegraph_freshness_unavailable",
+        }
+    stale = metadata.get("generation_matches") is not True or any(
+        row.get("freshness") == "metadata_changed"
+        or "reindex" in str(row.get("recommended_action") or "").lower()
+        for row in rows
+    )
+    if stale:
+        return {"status": "stale", "coverage": coverage}, None
+    if any(row.get("status") != "no_recorded_issue" for row in rows):
+        return {"status": "partial", "coverage": coverage}, None
+    return {"status": "current", "coverage": coverage}, None
+
+
 def _read_codegraph_projection(context: dict[str, Any]) -> dict[str, Any]:
     denied = _missing_grants(context, {"cbm.search_code"}, mode="projection")
     if denied:
@@ -423,7 +501,14 @@ def _read_codegraph_projection(context: dict[str, Any]) -> dict[str, Any]:
         for item in contributions
     )
     revision = hashlib.sha256(revision_material.encode("utf-8")).hexdigest()
+    freshness, freshness_error = (
+        _codegraph_freshness(context)
+        if feature_members
+        else ({"status": "unverified", "coverage": None}, None)
+    )
     errors: list[dict[str, str]] = list(header_errors)
+    if freshness_error:
+        errors.append(freshness_error)
     projection = {
         "schemaVersion": "codegraph.projection.v1",
         "authority": "codegraph",
@@ -444,12 +529,14 @@ def _read_codegraph_projection(context: dict[str, Any]) -> dict[str, Any]:
     }
     return {
         "schemaVersion": "codegraph.read.v1",
-        "status": "unavailable" if errors and not feature_members else "partial" if errors else "ready",
+        "status": "unavailable" if errors and not feature_members else (
+            "partial" if errors or freshness["status"] != "current" else "ready"
+        ),
         "mode": "projection",
         "scope": _scope(context),
         "projection": projection,
         "fileSource": None,
-        "freshness": {"status": "current", "coverage": None},
+        "freshness": freshness,
         "truncated": False,
         "errors": errors,
     }

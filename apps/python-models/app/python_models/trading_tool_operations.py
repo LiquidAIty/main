@@ -300,11 +300,12 @@ async def trading_read_execution_tool(executionId, *, projectId, deckId, _caller
         execution_id=executionId))
 
 
-async def trading_close_execution_tool(executionId, quantity, limitPrice, requestId, *, projectId, deckId, _callerCardId,
+async def trading_close_execution_tool(executionId, quantity, limitPrice, requestId, timeInForce="day", *, projectId, deckId, _callerCardId,
                                        _sourceExecution):
     from app.python_models.trading_paper_orders import manage_execution
     return await _evidence_call(manage_execution, dict(project=projectId, deck=deckId, card=_callerCardId,
-        execution_id=executionId, quantity=quantity, limit_price=limitPrice, request_id=requestId))
+        execution_id=executionId, quantity=quantity, limit_price=limitPrice, request_id=requestId,
+        time_in_force=timeInForce))
 
 
 async def trading_compare_proposals_tool(underlyingPrices, originalId=None, opposingId=None, portfolioCardId=None,
@@ -356,8 +357,10 @@ def _evidence_definitions():
          "Read one submitted paper execution and its broker state. When Quant attached tested configurations, returns them and Trader's latest refresh results.",
          {"executionId": uuid}, ["executionId"]),
         ("close_execution", trading_close_execution_tool, False,
-         "Reduce or exit an existing paper execution using its recorded position and the exact current close request ID.",
-         {"executionId": uuid, "quantity": {"type": "integer", "minimum": 1}, "limitPrice": limit_price, "requestId": uuid},
+         "Reduce or exit an existing paper execution using its recorded position and exact close request ID. "
+         "For an equity limit eligible only at the opening auction, set timeInForce=opg. The auction may leave it unfilled.",
+         {"executionId": uuid, "quantity": {"type": "integer", "minimum": 1}, "limitPrice": limit_price, "requestId": uuid,
+          "timeInForce": {"type": "string", "enum": ["day", "opg"], "default": "day"}},
          ["executionId", "quantity", "limitPrice", "requestId"]),
         ("read_portfolio_policy", trading_read_portfolio_policy, True,
          "Read the current Project and deck's exact saved Trader allocation settings and separate options guideline. "
@@ -712,7 +715,8 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             canonical_id="trading.open_paper_order",
             title="Open an Alpaca paper equity order",
             description="Quant submits a regular-hours equity limit through the Project's Alpaca paper account. "
-                        "Choose the symbol, whole shares, limit price, side and DAY or GTC. A sell opens a short from flat. "
+                        "Choose the symbol, whole shares, limit price, side and DAY, GTC or OPG. OPG is eligible only at the opening auction. "
+                        "A sell opens a short from flat. "
                         "Pass qualificationRunId and its opportunity to pin the current forecast configurations. "
                         "Supply baseQuantity to retain the bot's original unmultiplied basis for Count management. "
                         "When countEntrySizing is enabled, quantity is the opening ceiling and current positive Count sizes the order. "
@@ -728,7 +732,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                 "strategyReplayRunId": execution_id,
                 "limitPrice": {"type": "number", "exclusiveMinimum": 0, "maximum": 1e8},
                 "side": {"type": "string", "enum": ["buy", "sell"], "default": "buy"},
-                "timeInForce": {"type": "string", "enum": ["day", "gtc"], "default": "day"},
+                "timeInForce": {"type": "string", "enum": ["day", "gtc", "opg"], "default": "day"},
                 "allocationUsd": {"type": "number", "exclusiveMinimum": 0, "maximum": 1e8},
                 "backtestReceiptIds": {"type": "array", "items": {"type": "string", "format": "uuid"},
                                        "maxItems": 24},

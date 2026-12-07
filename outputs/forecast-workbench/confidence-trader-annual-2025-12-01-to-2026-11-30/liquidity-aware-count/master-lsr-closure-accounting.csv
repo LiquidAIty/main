@@ -1,0 +1,7 @@
+ticker,bot,rule,receipt,profitableHarvests,principalReturnedAtProfit,realizedCountProfit,riskResets,principalReleasedInRiskReset,riskResetNetPnl
+GLD,ehlers_autolength_cci,empirical-lsr-renew-or-full-harvest,255cf44e9bc74c039e593ee1,6,223300.995,5800.6505225,9,436809.5,-10497.91643
+GLD,ehlers_autolength_cci,empirical-lsr-renew-or-unbuffered-forecast-harvest,3a8c2093d699fe694d4abf9f,6,223300.995,5800.6505225,9,436809.5,-10497.91643
+SPY,kaufman_gap_momentum,empirical-lsr-renew-or-full-harvest,e9ff507a4e6f49eee59cf1ec,5,167767.47,2832.09185,4,114653.55,-604.52849
+SPY,kaufman_gap_momentum,empirical-lsr-renew-or-unbuffered-forecast-harvest,af2ddb1aaff48e4e651b01b7,5,167767.47,2832.09185,4,114653.55,-604.52849
+USO,trix_signal,empirical-lsr-renew-or-full-harvest,a0f3e7c20895bd7d27ee3729,7,462019.42,36915.66239,7,391219.2,-11017.653325
+USO,trix_signal,empirical-lsr-renew-or-unbuffered-forecast-harvest,f5fe1e8db34fd0edc5e30711,8,580844.28,39850.58989,8,519007.51,-17656.814319999998

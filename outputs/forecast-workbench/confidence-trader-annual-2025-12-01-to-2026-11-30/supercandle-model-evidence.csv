@@ -1,0 +1,22 @@
+id,name,nativeInput,nativeOutput,supercandleUsage,activeRegistry,frozenQuantileFreeStudy
+hmm.direction,Hidden Markov Model,returns,Categorical direction and applicable class evidence,No price input,True,True
+chronos2.sequence,Chronos-2,ohlcv,Continuous price path,Use matching lead-one close,True,True
+jev.direction_sequence,Jev,ohlcv,Per-lead categorical directional sequence,No price input,True,True
+ets.return,ETS,levels,Continuous next-bar return,Convert resolved return units to close using the observed origin,True,True
+localtrend.return,Local Trend,levels,Continuous next-bar return,Convert resolved return units to close using the observed origin,True,True
+locallevel.return,Local Level,levels,Continuous next-bar return,Convert resolved return units to close using the observed origin,True,True
+arima.return,ARIMA,levels,Continuous next-bar return,Convert resolved return units to close using the observed origin,True,True
+gaussiannb.direction,Gaussian naive Bayes,shape,Categorical direction and applicable class evidence,No price input,True,True
+analogue.direction,Historical Analogue,shape,Categorical direction and applicable class evidence,No price input,False,True
+nbeats.return,N-BEATS,levels,Continuous next-bar return,Convert resolved return units to close using the observed origin,True,True
+nlinear.return,NLinear,levels,Continuous next-bar return,Convert resolved return units to close using the observed origin,True,True
+dlinear.return,DLinear,levels,Continuous next-bar return,Convert resolved return units to close using the observed origin,False,True
+nhits.return,N-HiTS,levels,Continuous next-bar return,Convert resolved return units to close using the observed origin,True,True
+bolt.sequence,Chronos-Bolt,levels,Continuous price path,Use matching lead-one close,True,True
+timesfm.sequence,TimesFM,levels,Continuous price path,Use matching lead-one close,False,True
+kronos-mini.ohlc,Kronos Mini,ohlcv,Forecast OHLC paths and mean close,Use valid lead-one mean close,True,True
+mlp.direction,MLP,returns,Categorical direction and applicable class evidence,No price input,True,False
+quantile.quantiles,Quantile Regression,returns,Forecast distribution or return quantiles,Excluded from this point-price consensus,True,False
+tcn.quantiles,TCN,levels,Forecast distribution or return quantiles,Excluded from this point-price consensus,True,False
+garch.variance,GARCH,returns,Conditional log-return variance by forecast step,Separate volatility layer in standard deviation units,True,True
+gjr.variance,GJR-GARCH,returns,Conditional log-return variance by forecast step,Separate volatility layer in standard deviation units,True,True

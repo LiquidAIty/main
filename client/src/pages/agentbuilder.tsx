@@ -510,6 +510,25 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       requestId: entityFocusRequestIdentityRef.current,
     });
   }, [activeProject]);
+  const consumedEntityLink = useRef('');
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const authority = params.get('entityAuthority');
+    const entityId = params.get('entityId');
+    const directory = knowledgeGraphs.projections.thinkgraph.canonicalEntityDirectory;
+    if (!activeProject || params.get('projectId') !== activeProject || !entityId
+      || (authority !== 'thinkgraph' && authority !== 'knowgraph')
+      || !isCanonicalEntityDirectory(directory) || directory.projectId !== activeProject) return;
+    const key = JSON.stringify([activeProject, authority, entityId]);
+    if (key === consumedEntityLink.current) return;
+    const entry = directory.entities.find(entity => readCanonicalEntityProviderPointers(entity)
+      ?.some(member => member.authority === authority && member.entityId === entityId));
+    const members = entry && readCanonicalEntityProviderPointers(entry);
+    if (!entry || !members?.length) return;
+    consumedEntityLink.current = key;
+    handleCanonicalEntityFocus({ projectId: activeProject, directorySha256: directory.sha256,
+      canonicalName: entry.canonicalName, view: authority, members });
+  }, [activeProject, handleCanonicalEntityFocus, knowledgeGraphs.projections.thinkgraph.canonicalEntityDirectory]);
   const handleKnowEvidenceFocus = useCallback((episodeId: string) => {
     const exactEpisodeId = episodeId.trim();
     const knowProjection = knowledgeGraphs.projections.knowgraph;
@@ -1283,13 +1302,17 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     compact = false,
     surfaceRole: 'large' | 'companion' = compact ? 'companion' : 'large',
   ) => {
+    const canChangeCapture = Boolean(mainCardId &&
+      (workspaceView === 'chat' || workspaceView === 'canvas' && selectedCardId === mainCardId));
     const chat = (
       <div style={{ height: '100%', minHeight: 0 }}>
         <MainProjectChat
           messages={mainChat.messages}
           directChatTargets={mainChatTargets}
           onSend={mainChat.send}
-          captureEnabled={mainChat.captureEnabled} onCaptureChange={mainChat.changeCapture} savingCapture={mainChat.savingCapture}
+          captureEnabled={mainChat.captureEnabled}
+          onCaptureChange={canChangeCapture ? mainChat.changeCapture : undefined}
+          savingCapture={mainChat.savingCapture}
           busy={mainChat.busy}
           historyLoading={mainChat.historyLoading}
           error={mainChat.error}
@@ -1587,6 +1610,8 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       onShowCanvasWorkspace={showCanvasWorkspace}
       onOpenAddAgent={handleOpenSavedCardChooser}
       onShowKnowledgeWorkspace={showKnowledgeWorkspace}
+      projectSiteLogo={canvasProjectId && canvasProjectId === import.meta.env.VITE_PROJECT_SITE_PROJECT_ID
+        ? '/project-home-inactive.svg?v=2' : undefined}
       onShowTradingWorkspace={showTradingWorkspace}
       onShowQuantWorkspace={showQuantWorkspace}
       onShowAnalystWorkspace={showAnalystWorkspace}
@@ -1776,7 +1801,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
           companionVisibleWidth={companionVisibleWidth}
           canvas={canvasSurface}
           companion={workspaceCompanionSurfaceHost}
-          drawer={<>{workspaceDrawer}</>}
+          drawer={workspaceDrawer}
         />
 
       {savedCardChooserOpen ? (

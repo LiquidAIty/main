@@ -1,0 +1,9 @@
+ticker,bot,arm,entry,addDate,missedShares,contemporaneousPermissionBlock,baselineNet
+SPY,aroon_trend,harvest-all-count,2026-04-14,2026-04-15,1.0,False,44.79198499999999
+GLD,anchored_volume_reclaim,harvest-all-count,2026-02-04,2026-02-05,1.0,False,6.0024849999999885
+GLD,anchored_volume_reclaim,harvest-all-count,2026-02-19,2026-02-20,1.0,False,5.593720000000002
+GLD,anchored_volume_reclaim,harvest-all-count,2026-04-27,2026-04-28,139.0,True,-484.996715000007
+GLD,anchored_volume_reclaim,harvest-all-count,2026-06-12,2026-06-15,1.0,False,-26.766359999999995
+GLD,anchored_volume_reclaim,harvest-all-count,2026-10-16,2026-10-19,2.0,False,-7.789334999999972
+GLD,anchored_volume_reclaim,harvest-all-count,2026-10-28,2026-10-29,1.0,False,-7.725120000000014
+GLD,anchored_volume_reclaim,harvest-all-count,2026-11-05,2026-11-09,114.0,True,-2386.9223099999995

@@ -330,9 +330,9 @@
   .trading-layout-chart { flex-direction: column; }
   .trading-controls { width: 100%; max-height: 30%; }
 }
-.forecast-topbar:has(.wb-horizon) { flex-wrap: wrap; gap: 6px; justify-content: flex-start; }
-.forecast-topbar .wb-run-controls, .forecast-topbar .forecast-market-controls { flex-wrap: wrap; }
-.forecast-topbar .wb-run-controls { flex-shrink: 1; max-width: 100%; }
+.forecast-topbar:has(.wb-horizon), .forecast-topbar[aria-label="Saved candle replay"] {
+  flex-wrap: nowrap; gap: 6px; overflow-x: auto; justify-content: flex-start; white-space: nowrap;
+}
 .quant-backtests { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; overflow-y: auto; padding: 10px 14px; }
 .quant-backtests-toolbar { flex-wrap: wrap; justify-content: flex-start; padding: 0; }
 .quant-backtests-toolbar label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
@@ -343,14 +343,14 @@
 .quant-backtest-metrics { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; }
 .quant-backtest-metrics dd { margin: 0; font-variant-numeric: tabular-nums; }
 .wb-horizon { display: inline-flex; align-items: center; gap: 5px; color: #adbec1; font-size: 12px; }
-.wb-horizon input { width: 64px; }
+.wb-horizon input { width: 44px; }
 .wb-run-controls { display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px 8px; }
 .wb-run-controls label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .wb-run-controls input { margin: 0; accent-color: #79cbd1; }
 .wb-run-status { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-left: auto; font-size: 11px; color: #aebfc3; }
 .wb-run-status strong { color: #dce7e9; font-weight: 600; }
 .wb-split { --wb-min-results: 156px; display: grid; flex: 1; min-height: calc(149px + var(--wb-min-results)); min-width: 0;
-  grid-template-rows: minmax(140px, var(--wb-chart-weight)) 9px minmax(var(--wb-min-results), var(--wb-result-weight)); }
+  grid-template-rows: minmax(140px, var(--wb-chart-height, var(--wb-chart-weight))) 9px minmax(var(--wb-min-results), var(--wb-result-weight)); }
 @container (max-width: 440px) {
   .wb-split { --wb-min-results: 180px; }
 }
@@ -359,6 +359,11 @@
 .wb-divider { display: grid; place-items: center; margin: 0 12px; cursor: row-resize; touch-action: none; }
 .wb-divider span { width: 27px; height: 3px; border-radius: 2px; background: #365660; }
 .wb-divider:is(:hover,:focus-visible) span { background: #79cbd1; }
+.wb-quant-full .wb-split { display: flex; flex-direction: column; flex: 0 0 auto; min-height: 0; }
+.wb-quant-full .wb-split > .forecast-price-view { height: var(--wb-chart-height, max(140px, calc(100cqh - 12px))); min-height: 140px; }
+.wb-quant-full .wb-divider { flex: 0 0 12px; }
+.wb-quant-full .wb-panel-content:not([hidden]) { flex: 0 0 auto; overflow: visible; }
+.wb-quant-full .options-table-wrap { max-height: none; }
 .wb-panel-handle { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 0 4px; }
 .wb-panel-tabs { display: flex; align-items: center; gap: 3px; }
 .kronos-panel .wb-panel-tabs button { border-color: transparent; background: transparent; white-space: nowrap; }

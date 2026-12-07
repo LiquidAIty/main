@@ -1,0 +1,79 @@
+/* The resting paper uses the app's GraphCanvasChrome spacing and graph palette. */
+.platform-paper {
+    background-color: #0b0e12;
+    background-image:
+        linear-gradient(to right, rgba(167,176,186,0.14) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(167,176,186,0.14) 1px, transparent 1px),
+        linear-gradient(to right, rgba(167,176,186,0.22) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(167,176,186,0.22) 1px, transparent 1px),
+        radial-gradient(circle at 18% 14%, rgba(55,173,170,0.09), transparent 34%),
+        radial-gradient(circle at 78% 18%, rgba(242,166,74,0.045), transparent 36%),
+        linear-gradient(180deg, rgba(17,22,29,0.96), rgba(11,14,18,0.99));
+    background-size: 24px 24px, 24px 24px, 96px 96px, 96px 96px, auto, auto, auto;
+}
+
+.company-front-door {
+    --paper: #0b0e12;
+    --ink: #dce8e8;
+    --muted: #a7b0ba;
+    --line: rgba(167, 176, 186, 0.28);
+    --focus: #4fa2ad;
+    min-height: 100vh;
+    color-scheme: dark;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI", sans-serif;
+    font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+}
+
+.company-front-door .hero { background: transparent; }
+.company-front-door .company-hero {
+    grid-template-columns: 1.1fr 0.9fr;
+    gap: clamp(1.5rem, 4.5vw, 4.5rem);
+    max-width: calc(var(--max) + var(--gutter) * 2);
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+    text-align: left;
+}
+.company-front-door .hero-inner { width: 100%; }
+.company-front-door .hero h1 {
+    max-width: 16ch;
+    font-size: clamp(2.35rem, 5vw, 4.1rem);
+    line-height: 1.04;
+    letter-spacing: -0.045em;
+}
+.company-front-door .hero p { color: var(--muted); }
+.company-front-door .company-hero .hero-inner > p:last-of-type { margin-inline: 0; }
+.company-front-door .company-hero .actions { justify-content: flex-start; }
+.company-front-door .site-nav a { color: var(--ink); }
+.company-front-door .site-nav li.current > a { color: #c7a96b; }
+.company-front-door .hero .button { color: var(--ink) !important; border-color: #a58a43; }
+.company-front-door .brand .company-brand-image {
+    width: 67px;
+    height: 57px;
+    object-fit: cover;
+    object-position: center top;
+}
+
+.company-mark {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: clamp(1rem, 3.2vw, 2.75rem);
+    border: 1px solid var(--line);
+    border-radius: 0.4rem;
+}
+
+.company-mark img {
+    display: block;
+    width: min(100%, 20rem);
+    aspect-ratio: 400 / 340;
+    object-fit: cover;
+    object-position: center top;
+    border-radius: 0.24rem;
+}
+
+@media (max-width: 690px) {
+    .company-front-door .company-hero { grid-template-columns: minmax(0, 1fr); }
+    .company-mark { max-width: 26rem; justify-self: start; }
+}

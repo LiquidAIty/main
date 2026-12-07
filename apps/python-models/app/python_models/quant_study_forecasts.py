@@ -23,16 +23,22 @@ def daily_bars(ticker, first, last, feed):
 
     start = Timestamp(first, tz='America/New_York').tz_convert('UTC')
     end = Timestamp(last, tz='America/New_York').tz_convert('UTC')
+    now = Timestamp.now(tz='UTC')
+    finished = {label: available for label, available in _bar_windows(start, end, '1Day')
+                if start <= label < end and available <= now}
+    if not finished:
+        raise TradingBoundaryError(f'Complete daily candle coverage is unavailable for {ticker}.')
+    # Alpaca's inclusive end compares bar labels. Query the last completed label
+    # so an overnight boundary cannot extend the SIP request into real-time data.
+    provider_end = max(finished)
     source = get_historical_bars(AlpacaInstrumentRef(symbol=ticker), timeframe='1Day', feed=feed,
-                                 start=start.isoformat(), end=end.isoformat(), limit=1000)
+                                 start=start.isoformat(), end=provider_end.isoformat(), limit=1000)
     if source.status != 'available' or source.truncated or not source.bars:
         raise TradingBoundaryError(f'Complete daily candle coverage is unavailable for {ticker}.')
-    finished = dict(_bar_windows(start, end, '1Day'))
-    now=Timestamp.now(tz='UTC')
     return [dict(timestamp=bar.timestamp, session=_timestamp(bar.timestamp).tz_convert('America/New_York').date().isoformat(),
                  availableAfter=finished[_timestamp(bar.timestamp)].isoformat(),
                  open=bar.open, high=bar.high, low=bar.low, close=bar.close, volume=bar.volume)
-            for bar in source.bars if _timestamp(bar.timestamp) in finished and finished[_timestamp(bar.timestamp)]<=now]
+            for bar in source.bars if _timestamp(bar.timestamp) in finished]
 
 
 def forecast_dataset(ticker, target, first, last, feed, models):

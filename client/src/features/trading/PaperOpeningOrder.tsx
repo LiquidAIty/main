@@ -10,10 +10,11 @@ import { optionMoney } from './OptionPayoff';
 
 type Scope = {projectId:string;cardId:string;deckId:string};
 type Receipt = {mode:'paper';orderId?:string;clientOrderId:string;status:string;symbol?:string;quantity?:number;
-  limitPrice?:string;stopPrice?:string|null;filledQuantity?:number;filledAt?:string|null;averageFillPrice?:string|null;legs?:Receipt[]};
+  limitPrice?:string;timeInForce?:string;stopPrice?:string|null;filledQuantity?:number;filledAt?:string|null;averageFillPrice?:string|null;legs?:Receipt[]};
 
 type ExecutionRead = {
   mode?: 'paper';
+  assetClass?: 'equity' | 'option';
   nextCloseRequestId?: string|null;
   managementStatus?: string;
   observedProtection?:{observedAt:string;linkedStops:Receipt[];workingQuantity:number;withoutObservedWorkingStop:number};
@@ -78,6 +79,7 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
   const [selectedCountCandle, setSelectedCountCandle] = useState<number|null>(null);
   const [closeQty,setCloseQty]=useState('');
   const [closePrice,setClosePrice]=useState('');
+  const [closeTiming,setCloseTiming]=useState<'day'|'opg'>('day');
   const [sending,setSending]=useState(false);
   const submitting=useRef(false);
   const [ack,setAck]=useState<{id:string;message:string}>();
@@ -88,7 +90,7 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
   const query = new URLSearchParams(scope).toString();
   const path = '/api/trading/paper-orders/executions';
   const scopeKey=query+'/'+executionId;
-  useEffect(()=>{setCloseQty('');setClosePrice('');setAck(undefined);setCloseError('');},[scopeKey]);
+  useEffect(()=>{setCloseQty('');setClosePrice('');setCloseTiming('day');setAck(undefined);setCloseError('');},[scopeKey]);
   useEffect(() => {
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout>|undefined;
@@ -129,7 +131,8 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
     submitting.current=true;setSending(true);setCloseError('');
     try{
       const response=await applicationFetch(path+'/close',{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({...scope,executionId,requestId:closeId,quantity:qty,limitPrice:closePrice})});
+        body:JSON.stringify({...scope,executionId,requestId:closeId,quantity:qty,limitPrice:closePrice,
+          ...(execution?.assetClass==='equity'&&closeTiming==='opg'?{timeInForce:'opg'}:{})})});
       const order=await response.json();
       if(!response.ok)throw new Error(order.error||'The paper close could not be submitted.');
       setAck({id:closeId,message:'Paper close · '+String(order.status??'receipt returned').replaceAll('_',' ')});
@@ -149,6 +152,7 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
       'This execution has no retained forecast chart. Saved Count evidence appears below when available.'}</p>}
     {receipts.map(order => <p key={order.orderId ?? order.clientOrderId}>{order.status.replaceAll('_', ' ')} · {order.filledQuantity ?? 0} filled
       {order.limitPrice && <> · {optionMoney(Number(order.limitPrice))} limit</>}
+      {order.timeInForce==='opg' && <> · Opening auction</>}
       {order.stopPrice && <> · {optionMoney(Number(order.stopPrice))} stop</>}</p>)}
     {legacyLevels && Object.keys(legacyLevels).length > 0 && <p>
       Legacy exit intent unconfirmed
@@ -193,6 +197,11 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
           disabled={sending} onChange={e=>setCloseQty(e.target.value)}/></label>
         <label>Limit price <input type="number" min="0" step="any" required value={closePrice} disabled={sending}
           onChange={e=>setClosePrice(e.target.value)}/></label>
+        {execution?.assetClass==='equity'&&<label>Order timing <select value={closeTiming} disabled={sending}
+          onChange={e=>setCloseTiming(e.target.value==='opg'?'opg':'day')}>
+          <option value="day">Regular session</option>
+          <option value="opg">Opening auction</option>
+        </select></label>}
         <button type="submit" disabled={!validClose||sending||ack?.id===closeId}>Submit paper close</button>
       </form>}
       {ack&&<p role="status">{ack.message}</p>}

@@ -135,7 +135,7 @@ def test_codegraph_projection_preserves_one_file_with_multiple_feature_membershi
     monkeypatch.setattr(
         codegraph_reference_reads.saved_cards,
         "load_deck",
-        lambda *_args: _saved_builder(tools=["cbm.search_graph", "cbm.search_code"]),
+        lambda *_args: _saved_builder(tools=["cbm.search_graph", "cbm.search_code", "cbm.check_index_coverage"]),
     )
     monkeypatch.setattr(codegraph_reference_reads, "_REPO_ROOT", tmp_path)
     source_file = tmp_path / "client/src/example.ts"
@@ -147,9 +147,30 @@ def test_codegraph_projection_preserves_one_file_with_multiple_feature_membershi
     )
 
     def categories(**kwargs):
-        assert kwargs["calls"][0][0] == "cbm.search_code"
-        assert kwargs["calls"][0][1]["pattern"] == "Entity:"
-        return [{"files": ["client/src/example.ts"], "has_more": False}]
+        operation, arguments = kwargs["calls"][0]
+        if operation == "cbm.search_code":
+            assert arguments["pattern"] == "Entity:"
+            return [{"files": ["client/src/example.ts"], "has_more": False}]
+        assert operation == "cbm.check_index_coverage"
+        return [{
+            "project": "C-Projects-LiquidAIty-main",
+            "signal": "best_effort",
+            "indexed_at": "2026-12-05T12:00:00Z",
+            "metadata": {
+                "generation": "2026-12-05T12:00:00Z",
+                "index_mode": "moderate",
+                "recorded_at": "2026-12-05T12:01:00Z",
+                "generation_matches": True,
+            },
+            "paths": [{
+                "requested_path": path,
+                "path": path,
+                "status": "no_recorded_issue",
+                "freshness": "current",
+            } for path in codegraph_reference_reads._CODEGRAPH_FRESHNESS_PATHS],
+            "path_has_more": False,
+            "caveat": "Best-effort signal only.",
+        }]
     monkeypatch.setattr(codegraph_reference_reads, "call_graph_read_tools", categories)
     result = read_codegraph_view({
         "projectId": "project-1",
@@ -166,6 +187,43 @@ def test_codegraph_projection_preserves_one_file_with_multiple_feature_membershi
     assert len(features) == 2
     assert projection["edges"] == []
     assert all(node["properties"]["memberFilePaths"] == ["client/src/example.ts"] for node in features)
+    assert result["freshness"]["status"] == "current"
+    assert result["freshness"]["coverage"]["generation"] == "2026-12-05T12:00:00Z"
+
+
+def test_codegraph_projection_reports_provider_generation_as_stale(monkeypatch, tmp_path):
+    monkeypatch.setattr(codegraph_reference_reads, "_REPO_ROOT", tmp_path)
+    source = tmp_path / "client/example.ts"
+    source.parent.mkdir()
+    source.write_text("// Entity: Example\n// Relationship: Explains this file.\n", encoding="utf-8")
+    monkeypatch.setattr(codegraph_reference_reads.saved_cards, "load_deck",
+                        lambda *_: _saved_builder(tools=["cbm.search_code", "cbm.check_index_coverage"]))
+
+    def reader(**kwargs):
+        operation = kwargs["calls"][0][0]
+        if operation == "cbm.search_code":
+            return [{"files": ["client/example.ts"], "has_more": False}]
+        return [{
+            "project": "C-Projects-LiquidAIty-main",
+            "signal": "best_effort",
+            "indexed_at": "2026-11-09T10:04:09Z",
+            "metadata": {"generation": "2026-11-09T10:04:09Z", "index_mode": "full",
+                         "recorded_at": "2026-11-09T10:05:36Z", "generation_matches": True},
+            "paths": [{"requested_path": path, "path": path, "status": "no_recorded_issue",
+                       "freshness": "metadata_changed", "recommended_action": "read_source_and_reindex"}
+                      for path in codegraph_reference_reads._CODEGRAPH_FRESHNESS_PATHS],
+            "path_has_more": False,
+            "caveat": "Best-effort signal only.",
+        }]
+    monkeypatch.setattr(codegraph_reference_reads, "call_graph_read_tools", reader)
+
+    result = read_codegraph_view({"projectId": "project-1", "deckId": "deck_builder",
+                                 "cardId": "builder", "mode": "projection"})
+
+    assert result["status"] == "partial"
+    assert result["freshness"]["status"] == "stale"
+    assert result["freshness"]["coverage"]["indexedAt"] == "2026-11-09T10:04:09Z"
+    assert result["errors"] == []
 
 
 def test_projection_does_not_report_ready_when_source_headers_are_unreadable(monkeypatch, tmp_path):

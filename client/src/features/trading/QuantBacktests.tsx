@@ -18,6 +18,7 @@ type Evidence = {equity:Equity;fills:Fill[];countHistory:CountStep[];realized?:n
 type Run = {id:string;title:string;status:string;createdAt?:string;start?:string;end?:string;endExclusive?:string;
   sessions?:string[];rangeStart?:string;rangeEnd?:string};
 type Row = {id:string;instrument:string;bot:string;mode:string;modeKey?:string;status:string;reason?:string;
+  replayDate?:string|null;
   pnl?:number|null;returnRate?:number|null;drawdown?:number|null;costs?:number|null;exposure?:number|null;details?:Evidence;
   zeroTrades?:boolean;trades?:number|null;fillCount?:number;averageHolding?:number|null;capitalEfficiency?:number|null};
 type BacktestsResponse = {runs:Run[];selected:(Run & {rows:Row[]})|null};
@@ -31,9 +32,11 @@ const botName = (name:string) => name==='channel_20_10'?'Turtle':name.replaceAll
 const statusName:Record<string,string>={completed:'Completed',running:'Running',pending:'Pending',failed:'Failed',partial:'Partial',
   incomplete:'Incomplete',unavailable:'Unavailable'};
 
-export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCandles}: {
-  projectId:string;deckId:string;cardId:string;renderEquity:(points:Equity)=>ReactNode;
+export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCandles,tableMode,selectedReplayId}: {
+  projectId:string;deckId:string;cardId:string;renderEquity?:(points:Equity)=>ReactNode;
   onReviewCandles?:(selection:SavedReplaySelection)=>void;
+  tableMode?:'backtests'|'bots';
+  selectedReplayId?:string;
 }) {
   const [runId,setRunId]=useState('');
   const [instrument,setInstrument]=useState('');
@@ -101,6 +104,32 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
   const comparisons=run?.id==='active-study'||sessions ? rows.filter(row=>!row.id.endsWith('/base')) : null;
   const completedComparisons=comparisons?.filter(row=>row.status==='completed').length ?? 0;
   const completedBaselines=completed-completedComparisons;
+
+  if(tableMode){
+    const results=tableMode==='bots'?rows.filter(row=>row.modeKey==='base'):rows;
+    return <div className="options-table-wrap">
+      {error&&<p role="alert">{error}</p>}
+      {loading&&!run&&<p role="status">Loading saved results…</p>}
+      {!loading&&!error&&results.length===0&&<p>No saved results for this Project.</p>}
+      {!!results.length&&<table className="options-table">
+        <thead><tr><th scope="col">Symbol</th><th scope="col">Bot</th>
+          {tableMode==='backtests'&&<th scope="col">Configuration</th>}
+          <th scope="col">Net P&amp;L</th><th scope="col">Drawdown</th><th scope="col">Candles</th></tr></thead>
+        <tbody>{results.map(row=>{
+          const date=row.replayDate??sessions?.at(-1);
+          return <tr key={row.id}><td>{row.instrument}</td><th scope="row">{botName(row.bot)}</th>
+            {tableMode==='backtests'&&<td>{row.mode}</td>}
+            <td>{show(row.pnl,usd)}</td><td>{show(row.drawdown,pct)}</td>
+            <td>{sessions&&date&&onReviewCandles&&row.status==='completed'
+              ? <input type="radio" name={`chart-replay:${projectId}:${deckId}:${cardId}`}
+                aria-label={`Load ${row.instrument} · ${botName(row.bot)} · ${row.mode}`}
+                checked={selectedReplayId===row.id}
+                onChange={()=>onReviewCandles({resultId:row.id,symbol:row.instrument,sessions,date})}/>
+              : '—'}</td></tr>;
+        })}</tbody>
+      </table>}
+    </div>;
+  }
 
   return <section className="quant-backtests" aria-label="Quant Backtests">
     <div className="forecast-topbar quant-backtests-toolbar">
@@ -172,18 +201,18 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
     </>}
     {selected&&sessions&&onReviewCandles&&<div className="forecast-topbar quant-backtests-toolbar">
       <button type="button" onClick={()=>onReviewCandles({resultId:selected.id,symbol:selected.instrument,sessions,
-        date:run?.rangeEnd??sessions.at(-1)??''})}>Review saved candles · {selected.instrument} · {botName(selected.bot)} · {selected.mode}</button>
+        date:selected.replayDate??run?.rangeEnd??sessions.at(-1)??''})}>Review saved candles · {selected.instrument} · {botName(selected.bot)} · {selected.mode}</button>
     </div>}
     {!!charted.length&&<section className="quant-backtest-evidence" aria-label="Compared equity curves">
       <h3>Simulated equity curves</h3>
       {charted.map(row=><section key={row.id} aria-label={`${row.instrument} ${botName(row.bot)} ${row.mode}`}>
         <h4>{row.instrument} · {botName(row.bot)} · {row.mode} · {show(row.pnl,usd)}</h4>
-        {renderEquity(row.details!.equity)}
+        {renderEquity?.(row.details!.equity)}
       </section>)}
     </section>}
     {selected&&details&&<section className="quant-backtest-evidence" aria-label="Selected result evidence">
       <h3>{selected.instrument} · {botName(selected.bot)} · {selected.mode}</h3>
-      {!!details.equity.length&&!chartRows.includes(selected.id)&&renderEquity(details.equity)}
+      {!!details.equity.length&&!chartRows.includes(selected.id)&&renderEquity?.(details.equity)}
       <dl className="quant-backtest-metrics">
         {([
           ['Total P&L',selected.pnl],['Original bot P&L',matching(selected,'base')?.pnl],

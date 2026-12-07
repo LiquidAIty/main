@@ -1,0 +1,9 @@
+study,ticker,bot,arm,originalEntry,side,openingPrincipal,receipt,peakCountMultiple,peakTotalMultiple,countAddCandles,consecutiveCountAddCandles,closedCountCycles
+Integrated structural zones,SPY,aroon_trend,7-A,2025-12-08,buy,87884.8,8f174dc7feac83ad1d0dde81,0.13214708345470433,1.1321470834547043,1,1,1
+Integrated structural zones,SPY,aroon_trend,7-A,2026-04-14,buy,69456.69,8f174dc7feac83ad1d0dde81,0.42041911297529433,1.4204191129752943,1,1,1
+Integrated structural zones,SPY,aroon_trend,7-A,2026-07-24,buy,92317.5,8f174dc7feac83ad1d0dde81,0.1441364854984158,1.144136485498416,1,1,1
+Integrated structural zones,SPY,aroon_trend,7-A,2026-10-06,buy,108942.4,8f174dc7feac83ad1d0dde81,0.0,1.0,0,0,0
+Integrated structural zones,SPY,aroon_trend,dynamic-outer-zones-stacked-full-harvest,2025-12-08,buy,87884.8,74ec687880b9afc4c0c1619b,0.1342787376201573,1.1342787376201573,8,2,7
+Integrated structural zones,SPY,aroon_trend,dynamic-outer-zones-stacked-full-harvest,2026-04-14,buy,70144.38,74ec687880b9afc4c0c1619b,0.41330524270084074,1.4133052427008408,7,1,7
+Integrated structural zones,SPY,aroon_trend,dynamic-outer-zones-stacked-full-harvest,2026-07-24,buy,90840.42,74ec687880b9afc4c0c1619b,0.14648016818944695,1.1464801681894468,5,1,5
+Integrated structural zones,SPY,aroon_trend,dynamic-outer-zones-stacked-full-harvest,2026-10-06,buy,106607.92,74ec687880b9afc4c0c1619b,0.0,1.0,0,0,0

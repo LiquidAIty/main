@@ -182,6 +182,22 @@ class QuantStudyTests(TestCase):
         self.assertEqual(result['coverage']['newForecasts'],0)
         self.assertEqual(result['definition']['budget'],len(result['candidates'])+14)
 
+    def test_daily_history_ends_at_last_completed_label_and_excludes_next_session(self):
+        from datetime import date
+        from types import SimpleNamespace
+        from app.python_models.quant_study_forecasts import daily_bars
+
+        def bar(timestamp):
+            return SimpleNamespace(timestamp=timestamp, open=10., high=11., low=9., close=10., volume=100.)
+
+        response = SimpleNamespace(status='available', truncated=False,
+                                   bars=[bar('2025-12-04T05:00:00Z'), bar('2025-12-05T05:00:00Z')])
+        with patch('app.python_models.quant_study_forecasts.get_historical_bars', return_value=response) as history:
+            rows = daily_bars('FSLR', date(2025, 12, 4), date(2025, 12, 5), 'sip')
+        self.assertEqual(history.call_args.kwargs['end'], '2025-12-04T05:00:00+00:00')
+        self.assertEqual(history.call_args.kwargs['feed'], 'sip')
+        self.assertEqual([row['session'] for row in rows], ['2025-12-04'])
+
     def test_new_ticker_forecast_budget_separates_fit_and_kronos_leads(self):
         import json
         from app.python_models.quant_count_studies import StudyDefinition, plan

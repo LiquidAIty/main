@@ -1,0 +1,529 @@
+ticker,cohort,model,uniqueOriginSides,correct,wrong,neutral,unavailable,unresolved,wrongRate,opposedPosition,wrongFavorable,wrongAdverse,agreedEligible,agreedWrong,disagreedEligible,disagreedWrong
+GLD,7-A closing losses,hmm.direction,249,95,138,15,1,0,0.592274678111588,1,137,1,202,123,31,15
+GLD,7-A closing losses,chronos2.sequence,249,132,117,0,0,0,0.46987951807228917,114,61,56,136,65,113,52
+GLD,7-A closing losses,jev.direction_sequence,249,125,122,2,0,0,0.4939271255060729,20,110,12,207,102,40,20
+GLD,7-A closing losses,ets.return,249,140,109,0,0,0,0.43775100401606426,106,61,48,154,70,95,39
+GLD,7-A closing losses,localtrend.return,249,131,118,0,0,0,0.4738955823293173,15,111,7,216,104,33,14
+GLD,7-A closing losses,locallevel.return,249,135,112,0,2,0,0.4534412955465587,128,51,61,127,59,120,53
+GLD,7-A closing losses,arima.return,249,116,115,0,18,0,0.49783549783549785,5,111,4,204,102,27,13
+GLD,7-A closing losses,gaussiannb.direction,249,133,116,0,0,0,0.46586345381526106,65,85,31,180,86,69,30
+GLD,7-A closing losses,analogue.direction,249,83,141,6,19,0,0.6294642857142857,35,118,23,164,103,60,38
+GLD,7-A closing losses,nbeats.return,249,126,123,0,0,0,0.4939759036144578,80,81,42,168,82,81,41
+GLD,7-A closing losses,nlinear.return,249,133,116,0,0,0,0.46586345381526106,151,42,74,113,52,136,64
+GLD,7-A closing losses,dlinear.return,249,119,130,0,0,0,0.5220883534136547,111,69,61,119,61,130,69
+GLD,7-A closing losses,nhits.return,249,118,131,0,0,0,0.5261044176706827,56,97,34,184,95,65,36
+GLD,7-A closing losses,bolt.sequence,249,114,135,0,0,0,0.5421686746987951,124,65,70,135,71,114,64
+GLD,7-A closing losses,timesfm.sequence,249,115,134,0,0,0,0.5381526104417671,155,49,85,103,56,146,78
+GLD,7-A closing losses,kronos-mini.ohlc,249,111,136,0,2,0,0.5506072874493927,128,63,73,122,65,125,71
+GLD,7-A filled additions in closing losses,hmm.direction,136,46,80,9,1,0,0.6349206349206349,0,80,0,126,80,0,0
+GLD,7-A filled additions in closing losses,chronos2.sequence,136,72,64,0,0,0,0.47058823529411764,66,35,29,70,35,66,29
+GLD,7-A filled additions in closing losses,jev.direction_sequence,136,63,73,0,0,0,0.5367647058823529,5,70,3,131,70,5,3
+GLD,7-A filled additions in closing losses,ets.return,136,76,60,0,0,0,0.4411764705882353,46,43,17,90,43,46,17
+GLD,7-A filled additions in closing losses,localtrend.return,136,65,71,0,0,0,0.5220588235294118,1,71,0,135,71,1,0
+GLD,7-A filled additions in closing losses,locallevel.return,136,75,61,0,0,0,0.4485294117647059,61,36,25,75,36,61,25
+GLD,7-A filled additions in closing losses,arima.return,136,60,70,0,6,0,0.5384615384615384,0,70,0,130,70,0,0
+GLD,7-A filled additions in closing losses,gaussiannb.direction,136,65,71,0,0,0,0.5220588235294118,27,58,13,109,58,27,13
+GLD,7-A filled additions in closing losses,analogue.direction,136,39,87,3,7,0,0.6904761904761905,17,75,12,109,75,17,12
+GLD,7-A filled additions in closing losses,nbeats.return,136,72,64,0,0,0,0.47058823529411764,32,52,12,103,51,33,13
+GLD,7-A filled additions in closing losses,nlinear.return,136,73,63,0,0,0,0.4632352941176471,73,31,32,63,31,73,32
+GLD,7-A filled additions in closing losses,dlinear.return,136,64,72,0,0,0,0.5294117647058824,56,44,28,80,44,56,28
+GLD,7-A filled additions in closing losses,nhits.return,136,62,74,0,0,0,0.5441176470588235,18,64,10,118,64,18,10
+GLD,7-A filled additions in closing losses,bolt.sequence,136,62,74,0,0,0,0.5441176470588235,56,45,29,80,45,56,29
+GLD,7-A filled additions in closing losses,timesfm.sequence,136,68,68,0,0,0,0.5,80,30,38,56,30,80,38
+GLD,7-A filled additions in closing losses,kronos-mini.ohlc,136,57,78,0,1,0,0.5777777777777777,66,42,36,69,42,66,36
+GLD,7-A losing Count cycles,hmm.direction,249,95,138,15,1,0,0.592274678111588,1,137,1,202,123,31,15
+GLD,7-A losing Count cycles,chronos2.sequence,249,132,117,0,0,0,0.46987951807228917,114,61,56,136,65,113,52
+GLD,7-A losing Count cycles,jev.direction_sequence,249,125,122,2,0,0,0.4939271255060729,20,110,12,207,102,40,20
+GLD,7-A losing Count cycles,ets.return,249,140,109,0,0,0,0.43775100401606426,106,61,48,154,70,95,39
+GLD,7-A losing Count cycles,localtrend.return,249,131,118,0,0,0,0.4738955823293173,15,111,7,216,104,33,14
+GLD,7-A losing Count cycles,locallevel.return,249,135,112,0,2,0,0.4534412955465587,128,51,61,127,59,120,53
+GLD,7-A losing Count cycles,arima.return,249,116,115,0,18,0,0.49783549783549785,5,111,4,204,102,27,13
+GLD,7-A losing Count cycles,gaussiannb.direction,249,133,116,0,0,0,0.46586345381526106,65,85,31,180,86,69,30
+GLD,7-A losing Count cycles,analogue.direction,249,83,141,6,19,0,0.6294642857142857,35,118,23,164,103,60,38
+GLD,7-A losing Count cycles,nbeats.return,249,126,123,0,0,0,0.4939759036144578,80,81,42,168,82,81,41
+GLD,7-A losing Count cycles,nlinear.return,249,133,116,0,0,0,0.46586345381526106,151,42,74,113,52,136,64
+GLD,7-A losing Count cycles,dlinear.return,249,119,130,0,0,0,0.5220883534136547,111,69,61,119,61,130,69
+GLD,7-A losing Count cycles,nhits.return,249,118,131,0,0,0,0.5261044176706827,56,97,34,184,95,65,36
+GLD,7-A losing Count cycles,bolt.sequence,249,114,135,0,0,0,0.5421686746987951,124,65,70,135,71,114,64
+GLD,7-A losing Count cycles,timesfm.sequence,249,115,134,0,0,0,0.5381526104417671,155,49,85,103,56,146,78
+GLD,7-A losing Count cycles,kronos-mini.ohlc,249,111,136,0,2,0,0.5506072874493927,128,63,73,122,65,125,71
+GLD,7-A profitable Count cycles,hmm.direction,220,88,116,15,1,0,0.5686274509803921,0,116,0,180,106,24,10
+GLD,7-A profitable Count cycles,chronos2.sequence,220,120,100,0,0,0,0.45454545454545453,108,46,54,115,52,105,48
+GLD,7-A profitable Count cycles,jev.direction_sequence,220,116,102,2,0,0,0.46788990825688076,13,94,8,186,88,32,14
+GLD,7-A profitable Count cycles,ets.return,220,122,98,0,0,0,0.44545454545454544,96,51,47,133,59,87,39
+GLD,7-A profitable Count cycles,localtrend.return,220,117,103,0,0,0,0.4681818181818182,5,99,4,194,92,26,11
+GLD,7-A profitable Count cycles,locallevel.return,220,118,100,0,2,0,0.45871559633027525,119,40,60,105,47,113,53
+GLD,7-A profitable Count cycles,arima.return,220,106,99,0,15,0,0.48292682926829267,4,95,4,182,88,23,11
+GLD,7-A profitable Count cycles,gaussiannb.direction,220,118,102,0,0,0,0.4636363636363636,54,74,28,161,75,59,27
+GLD,7-A profitable Count cycles,analogue.direction,220,78,120,4,18,0,0.6060606060606061,34,98,22,145,87,53,33
+GLD,7-A profitable Count cycles,nbeats.return,220,114,106,0,0,0,0.4818181818181818,66,70,36,153,72,67,34
+GLD,7-A profitable Count cycles,nlinear.return,220,114,106,0,0,0,0.4818181818181818,128,39,67,103,48,117,58
+GLD,7-A profitable Count cycles,dlinear.return,220,107,113,0,0,0,0.5136363636363637,109,52,61,97,48,123,65
+GLD,7-A profitable Count cycles,nhits.return,220,109,111,0,0,0,0.5045454545454545,49,81,30,165,82,55,29
+GLD,7-A profitable Count cycles,bolt.sequence,220,103,117,0,0,0,0.5318181818181819,111,53,64,120,61,100,56
+GLD,7-A profitable Count cycles,timesfm.sequence,220,100,120,0,0,0,0.5454545454545454,140,40,80,88,47,132,73
+GLD,7-A profitable Count cycles,kronos-mini.ohlc,220,96,122,0,2,0,0.5596330275229358,109,56,66,113,59,105,63
+GLD,Original losing trades,hmm.direction,249,95,138,15,1,0,0.592274678111588,1,137,1,202,123,31,15
+GLD,Original losing trades,chronos2.sequence,249,132,117,0,0,0,0.46987951807228917,114,61,56,136,65,113,52
+GLD,Original losing trades,jev.direction_sequence,249,125,122,2,0,0,0.4939271255060729,20,110,12,207,102,40,20
+GLD,Original losing trades,ets.return,249,140,109,0,0,0,0.43775100401606426,106,61,48,154,70,95,39
+GLD,Original losing trades,localtrend.return,249,131,118,0,0,0,0.4738955823293173,15,111,7,216,104,33,14
+GLD,Original losing trades,locallevel.return,249,135,112,0,2,0,0.4534412955465587,128,51,61,127,59,120,53
+GLD,Original losing trades,arima.return,249,116,115,0,18,0,0.49783549783549785,5,111,4,204,102,27,13
+GLD,Original losing trades,gaussiannb.direction,249,133,116,0,0,0,0.46586345381526106,65,85,31,180,86,69,30
+GLD,Original losing trades,analogue.direction,249,83,141,6,19,0,0.6294642857142857,35,118,23,164,103,60,38
+GLD,Original losing trades,nbeats.return,249,126,123,0,0,0,0.4939759036144578,80,81,42,168,82,81,41
+GLD,Original losing trades,nlinear.return,249,133,116,0,0,0,0.46586345381526106,151,42,74,113,52,136,64
+GLD,Original losing trades,dlinear.return,249,119,130,0,0,0,0.5220883534136547,111,69,61,119,61,130,69
+GLD,Original losing trades,nhits.return,249,118,131,0,0,0,0.5261044176706827,56,97,34,184,95,65,36
+GLD,Original losing trades,bolt.sequence,249,114,135,0,0,0,0.5421686746987951,124,65,70,135,71,114,64
+GLD,Original losing trades,timesfm.sequence,249,115,134,0,0,0,0.5381526104417671,155,49,85,103,56,146,78
+GLD,Original losing trades,kronos-mini.ohlc,249,111,136,0,2,0,0.5506072874493927,128,63,73,122,65,125,71
+GLD,Original winning trades,hmm.direction,217,89,112,15,1,0,0.5572139303482587,0,112,0,176,102,25,10
+GLD,Original winning trades,chronos2.sequence,217,120,97,0,0,0,0.4470046082949309,109,42,55,113,49,104,48
+GLD,Original winning trades,jev.direction_sequence,217,114,101,2,0,0,0.4697674418604651,16,90,11,182,85,33,16
+GLD,Original winning trades,ets.return,217,120,97,0,0,0,0.4470046082949309,93,50,47,132,58,85,39
+GLD,Original winning trades,localtrend.return,217,116,101,0,0,0,0.46543778801843316,7,95,6,191,89,26,12
+GLD,Original winning trades,locallevel.return,217,116,99,0,2,0,0.4604651162790698,116,39,60,104,46,111,53
+GLD,Original winning trades,arima.return,217,106,95,0,16,0,0.472636815920398,4,91,4,177,84,24,11
+GLD,Original winning trades,gaussiannb.direction,217,118,99,0,0,0,0.45622119815668205,53,71,28,158,72,59,27
+GLD,Original winning trades,analogue.direction,217,79,116,5,17,0,0.5948717948717949,34,94,22,140,83,55,33
+GLD,Original winning trades,nbeats.return,217,110,107,0,0,0,0.4930875576036866,69,67,40,149,70,68,37
+GLD,Original winning trades,nlinear.return,217,111,106,0,0,0,0.48847926267281105,126,38,68,102,47,115,59
+GLD,Original winning trades,dlinear.return,217,108,109,0,0,0,0.5023041474654378,109,48,61,94,45,123,64
+GLD,Original winning trades,nhits.return,217,106,111,0,0,0,0.511520737327189,49,79,32,165,82,52,29
+GLD,Original winning trades,bolt.sequence,217,98,119,0,0,0,0.5483870967741935,111,52,67,117,60,100,59
+GLD,Original winning trades,timesfm.sequence,217,99,118,0,0,0,0.543778801843318,134,40,78,90,47,127,71
+GLD,Original winning trades,kronos-mini.ohlc,217,96,119,0,2,0,0.5534883720930233,106,54,65,113,58,102,61
+GLD,dynamic-outer-zones-stacked-full-harvest closing losses,hmm.direction,249,95,138,15,1,0,0.592274678111588,1,137,1,202,123,31,15
+GLD,dynamic-outer-zones-stacked-full-harvest closing losses,chronos2.sequence,249,132,117,0,0,0,0.46987951807228917,114,61,56,136,65,113,52
+GLD,dynamic-outer-zones-stacked-full-harvest closing losses,jev.direction_sequence,249,125,122,2,0,0,0.4939271255060729,20,110,12,207,102,40,20
+GLD,dynamic-outer-zones-stacked-full-harvest closing losses,ets.return,249,140,109,0,0,0,0.43775100401606426,106,61,48,154,70,95,39
+GLD,dynamic-outer-zones-stacked-full-harvest closing losses,localtrend.return,249,131,118,0,0,0,0.4738955823293173,15,111,7,216,104,33,14
+GLD,dynamic-outer-zones-stacked-full-harvest closing losses,locallevel.return,249,135,112,0,2,0,0.4534412955465587,128,51,61,127,59,120,53
+GLD,dynamic-outer-zones-stacked-full-harvest closing losses,arima.return,249,116,115,0,18,0,0.49783549783549785,5,111,4,204,102,27,13
+GLD,dynamic-outer-zones-stacked-full-harvest closing losses,gaussiannb.direction,249,133,116,0,0,0,0.46586345381526106,65,85,31,180,86,69,30
+GLD,dynamic-outer-zones-stacked-full-harvest closing losses,analogue.direction,249,83,141,6,19,0,0.6294642857142857,35,118,23,164,103,60,38
+GLD,dynamic-outer-zones-stacked-full-harvest closing losses,nbeats.return,249,126,123,0,0,0,0.4939759036144578,80,81,42,168,82,81,41
+GLD,dynamic-outer-zones-stacked-full-harvest closing losses,nlinear.return,249,133,116,0,0,0,0.46586345381526106,151,42,74,113,52,136,64
+GLD,dynamic-outer-zones-stacked-full-harvest closing losses,dlinear.return,249,119,130,0,0,0,0.5220883534136547,111,69,61,119,61,130,69
+GLD,dynamic-outer-zones-stacked-full-harvest closing losses,nhits.return,249,118,131,0,0,0,0.5261044176706827,56,97,34,184,95,65,36
+GLD,dynamic-outer-zones-stacked-full-harvest closing losses,bolt.sequence,249,114,135,0,0,0,0.5421686746987951,124,65,70,135,71,114,64
+GLD,dynamic-outer-zones-stacked-full-harvest closing losses,timesfm.sequence,249,115,134,0,0,0,0.5381526104417671,155,49,85,103,56,146,78
+GLD,dynamic-outer-zones-stacked-full-harvest closing losses,kronos-mini.ohlc,249,111,136,0,2,0,0.5506072874493927,128,63,73,122,65,125,71
+GLD,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,hmm.direction,115,48,62,4,1,0,0.5636363636363636,0,62,0,110,62,0,0
+GLD,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,chronos2.sequence,115,59,56,0,0,0,0.48695652173913045,50,32,24,65,32,50,24
+GLD,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,jev.direction_sequence,115,58,57,0,0,0,0.4956521739130435,5,55,2,110,55,5,2
+GLD,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,ets.return,115,67,48,0,0,0,0.41739130434782606,34,36,12,81,36,34,12
+GLD,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,localtrend.return,115,58,57,0,0,0,0.4956521739130435,1,57,0,114,57,1,0
+GLD,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,locallevel.return,115,65,49,0,1,0,0.4298245614035088,47,30,19,67,30,47,19
+GLD,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,arima.return,115,53,55,0,7,0,0.5092592592592593,1,54,1,107,54,1,1
+GLD,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,gaussiannb.direction,115,56,59,0,0,0,0.5130434782608696,27,45,14,88,45,27,14
+GLD,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,analogue.direction,115,41,64,3,7,0,0.6095238095238096,17,54,10,88,54,17,10
+GLD,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,nbeats.return,115,57,58,0,0,0,0.5043478260869565,26,45,13,88,44,27,14
+GLD,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,nlinear.return,115,54,61,0,0,0,0.5304347826086957,65,27,34,50,27,65,34
+GLD,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,dlinear.return,115,59,56,0,0,0,0.48695652173913045,48,33,23,67,33,48,23
+GLD,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,nhits.return,115,52,63,0,0,0,0.5478260869565217,17,52,11,98,52,17,11
+GLD,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,bolt.sequence,115,49,66,0,0,0,0.5739130434782609,42,41,25,73,41,42,25
+GLD,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,timesfm.sequence,115,50,65,0,0,0,0.5652173913043478,61,31,34,54,31,61,34
+GLD,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,kronos-mini.ohlc,115,49,65,0,1,0,0.5701754385964912,58,32,33,56,32,58,33
+GLD,dynamic-outer-zones-stacked-full-harvest losing Count cycles,hmm.direction,140,41,92,6,1,0,0.6917293233082706,1,91,1,126,86,7,6
+GLD,dynamic-outer-zones-stacked-full-harvest losing Count cycles,chronos2.sequence,140,70,70,0,0,0,0.5,62,46,24,78,44,62,26
+GLD,dynamic-outer-zones-stacked-full-harvest losing Count cycles,jev.direction_sequence,140,58,82,0,0,0,0.5857142857142857,14,76,6,123,72,17,10
+GLD,dynamic-outer-zones-stacked-full-harvest losing Count cycles,ets.return,140,79,61,0,0,0,0.4357142857142857,49,48,13,92,47,48,14
+GLD,dynamic-outer-zones-stacked-full-harvest losing Count cycles,localtrend.return,140,62,78,0,0,0,0.5571428571428572,8,77,1,128,73,12,5
+GLD,dynamic-outer-zones-stacked-full-harvest losing Count cycles,locallevel.return,140,82,57,0,1,0,0.41007194244604317,61,40,17,77,38,62,19
+GLD,dynamic-outer-zones-stacked-full-harvest losing Count cycles,arima.return,140,50,77,0,13,0,0.6062992125984252,2,76,1,122,73,5,4
+GLD,dynamic-outer-zones-stacked-full-harvest losing Count cycles,gaussiannb.direction,140,68,72,0,0,0,0.5142857142857142,38,59,13,100,56,40,16
+GLD,dynamic-outer-zones-stacked-full-harvest losing Count cycles,analogue.direction,140,36,93,1,10,0,0.7209302325581395,25,77,16,99,71,30,22
+GLD,dynamic-outer-zones-stacked-full-harvest losing Count cycles,nbeats.return,140,65,75,0,0,0,0.5357142857142857,37,61,14,101,57,39,18
+GLD,dynamic-outer-zones-stacked-full-harvest losing Count cycles,nlinear.return,140,86,54,0,0,0,0.38571428571428573,80,29,25,63,29,77,25
+GLD,dynamic-outer-zones-stacked-full-harvest losing Count cycles,dlinear.return,140,63,77,0,0,0,0.55,61,50,27,71,42,69,35
+GLD,dynamic-outer-zones-stacked-full-harvest losing Count cycles,nhits.return,140,58,82,0,0,0,0.5857142857142857,20,73,9,116,69,24,13
+GLD,dynamic-outer-zones-stacked-full-harvest losing Count cycles,bolt.sequence,140,65,75,0,0,0,0.5357142857142857,59,50,25,83,49,57,26
+GLD,dynamic-outer-zones-stacked-full-harvest losing Count cycles,timesfm.sequence,140,67,73,0,0,0,0.5214285714285715,81,38,35,59,36,81,37
+GLD,dynamic-outer-zones-stacked-full-harvest losing Count cycles,kronos-mini.ohlc,140,65,73,0,2,0,0.5289855072463768,70,43,30,69,41,69,32
+GLD,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,hmm.direction,121,61,56,3,1,0,0.47863247863247865,1,55,1,106,51,11,5
+GLD,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,chronos2.sequence,121,67,54,0,0,0,0.4462809917355372,54,23,31,67,26,54,28
+GLD,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,jev.direction_sequence,121,71,50,0,0,0,0.4132231404958678,8,44,6,109,45,12,5
+GLD,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,ets.return,121,67,54,0,0,0,0.4462809917355372,48,26,28,82,33,39,21
+GLD,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,localtrend.return,121,75,46,0,0,0,0.38016528925619836,8,42,4,113,45,8,1
+GLD,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,locallevel.return,121,67,54,0,0,0,0.4462809917355372,62,19,35,68,26,53,28
+GLD,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,arima.return,121,66,47,0,8,0,0.415929203539823,4,44,3,106,45,7,2
+GLD,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,gaussiannb.direction,121,68,53,0,0,0,0.4380165289256198,27,36,17,94,39,27,14
+GLD,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,analogue.direction,121,51,57,3,10,0,0.5277777777777778,16,46,11,84,43,24,14
+GLD,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,nbeats.return,121,65,56,0,0,0,0.4628099173553719,28,37,19,93,39,28,17
+GLD,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,nlinear.return,121,60,61,0,0,0,0.5041322314049587,63,22,39,64,28,57,33
+GLD,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,dlinear.return,121,63,58,0,0,0,0.4793388429752066,54,25,33,60,24,61,34
+GLD,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,nhits.return,121,69,52,0,0,0,0.4297520661157025,18,40,12,99,41,22,11
+GLD,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,bolt.sequence,121,58,63,0,0,0,0.5206611570247934,47,31,32,77,35,44,28
+GLD,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,timesfm.sequence,121,49,72,0,0,0,0.5950413223140496,68,25,47,60,31,61,41
+GLD,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,kronos-mini.ohlc,121,55,66,0,0,0,0.5454545454545454,62,25,41,62,29,59,37
+GLD,original closing losses,hmm.direction,249,95,138,15,1,0,0.592274678111588,1,137,1,202,123,31,15
+GLD,original closing losses,chronos2.sequence,249,132,117,0,0,0,0.46987951807228917,114,61,56,136,65,113,52
+GLD,original closing losses,jev.direction_sequence,249,125,122,2,0,0,0.4939271255060729,20,110,12,207,102,40,20
+GLD,original closing losses,ets.return,249,140,109,0,0,0,0.43775100401606426,106,61,48,154,70,95,39
+GLD,original closing losses,localtrend.return,249,131,118,0,0,0,0.4738955823293173,15,111,7,216,104,33,14
+GLD,original closing losses,locallevel.return,249,135,112,0,2,0,0.4534412955465587,128,51,61,127,59,120,53
+GLD,original closing losses,arima.return,249,116,115,0,18,0,0.49783549783549785,5,111,4,204,102,27,13
+GLD,original closing losses,gaussiannb.direction,249,133,116,0,0,0,0.46586345381526106,65,85,31,180,86,69,30
+GLD,original closing losses,analogue.direction,249,83,141,6,19,0,0.6294642857142857,35,118,23,164,103,60,38
+GLD,original closing losses,nbeats.return,249,126,123,0,0,0,0.4939759036144578,80,81,42,168,82,81,41
+GLD,original closing losses,nlinear.return,249,133,116,0,0,0,0.46586345381526106,151,42,74,113,52,136,64
+GLD,original closing losses,dlinear.return,249,119,130,0,0,0,0.5220883534136547,111,69,61,119,61,130,69
+GLD,original closing losses,nhits.return,249,118,131,0,0,0,0.5261044176706827,56,97,34,184,95,65,36
+GLD,original closing losses,bolt.sequence,249,114,135,0,0,0,0.5421686746987951,124,65,70,135,71,114,64
+GLD,original closing losses,timesfm.sequence,249,115,134,0,0,0,0.5381526104417671,155,49,85,103,56,146,78
+GLD,original closing losses,kronos-mini.ohlc,249,111,136,0,2,0,0.5506072874493927,128,63,73,122,65,125,71
+SPY,7-A closing losses,hmm.direction,231,95,136,0,0,0,0.5887445887445888,8,132,4,176,99,55,37
+SPY,7-A closing losses,chronos2.sequence,231,132,99,0,0,0,0.42857142857142855,103,57,42,128,54,103,45
+SPY,7-A closing losses,jev.direction_sequence,231,130,94,7,0,0,0.41964285714285715,39,83,11,172,76,52,18
+SPY,7-A closing losses,ets.return,231,113,118,0,0,0,0.5108225108225108,114,61,57,130,64,101,54
+SPY,7-A closing losses,localtrend.return,231,113,118,0,0,0,0.5108225108225108,14,111,7,180,87,51,31
+SPY,7-A closing losses,locallevel.return,231,107,113,0,11,0,0.5136363636363637,105,60,53,126,62,94,51
+SPY,7-A closing losses,arima.return,231,105,115,0,11,0,0.5227272727272727,15,107,8,171,84,49,31
+SPY,7-A closing losses,gaussiannb.direction,231,120,108,3,0,0,0.47368421052631576,52,86,22,154,71,74,37
+SPY,7-A closing losses,analogue.direction,231,73,108,20,30,0,0.5966850828729282,34,86,22,128,73,53,35
+SPY,7-A closing losses,nbeats.return,231,115,116,0,0,0,0.5021645021645021,64,85,31,144,67,87,49
+SPY,7-A closing losses,nlinear.return,231,122,109,0,0,0,0.47186147186147187,153,37,72,87,39,144,70
+SPY,7-A closing losses,dlinear.return,231,125,106,0,0,0,0.4588744588744589,160,32,74,85,37,146,69
+SPY,7-A closing losses,nhits.return,231,103,128,0,0,0,0.5541125541125541,54,96,32,156,80,75,48
+SPY,7-A closing losses,bolt.sequence,231,117,114,0,0,0,0.4935064935064935,122,55,59,128,62,103,52
+SPY,7-A closing losses,timesfm.sequence,231,128,103,0,0,0,0.4458874458874459,61,80,23,168,75,63,28
+SPY,7-A closing losses,kronos-mini.ohlc,231,122,109,0,0,0,0.47186147186147187,103,62,47,128,61,103,48
+SPY,7-A filled additions in closing losses,hmm.direction,80,28,52,0,0,0,0.65,2,51,1,78,51,2,1
+SPY,7-A filled additions in closing losses,chronos2.sequence,80,41,39,0,0,0,0.4875,30,28,11,50,28,30,11
+SPY,7-A filled additions in closing losses,jev.direction_sequence,80,41,39,0,0,0,0.4875,14,36,3,66,36,14,3
+SPY,7-A filled additions in closing losses,ets.return,80,36,44,0,0,0,0.55,23,34,10,57,34,23,10
+SPY,7-A filled additions in closing losses,localtrend.return,80,34,46,0,0,0,0.575,1,46,0,79,46,1,0
+SPY,7-A filled additions in closing losses,locallevel.return,80,36,43,0,1,0,0.5443037974683544,23,33,10,56,33,23,10
+SPY,7-A filled additions in closing losses,arima.return,80,33,43,0,4,0,0.5657894736842105,1,43,0,75,43,1,0
+SPY,7-A filled additions in closing losses,gaussiannb.direction,80,32,47,1,0,0,0.5949367088607594,18,38,9,61,38,18,9
+SPY,7-A filled additions in closing losses,analogue.direction,80,19,44,8,9,0,0.6984126984126984,8,38,6,55,38,8,6
+SPY,7-A filled additions in closing losses,nbeats.return,80,44,36,0,0,0,0.45,23,30,6,57,30,23,6
+SPY,7-A filled additions in closing losses,nlinear.return,80,42,38,0,0,0,0.475,55,15,23,25,15,55,23
+SPY,7-A filled additions in closing losses,dlinear.return,80,36,44,0,0,0,0.55,55,18,26,25,18,55,26
+SPY,7-A filled additions in closing losses,nhits.return,80,36,44,0,0,0,0.55,9,41,3,70,40,10,4
+SPY,7-A filled additions in closing losses,bolt.sequence,80,36,44,0,0,0,0.55,33,29,15,47,29,33,15
+SPY,7-A filled additions in closing losses,timesfm.sequence,80,33,47,0,0,0,0.5875,10,42,5,69,41,11,6
+SPY,7-A filled additions in closing losses,kronos-mini.ohlc,80,43,37,0,0,0,0.4625,32,26,11,48,26,32,11
+SPY,7-A losing Count cycles,hmm.direction,225,91,134,0,0,0,0.5955555555555555,8,130,4,171,98,54,36
+SPY,7-A losing Count cycles,chronos2.sequence,225,129,96,0,0,0,0.4266666666666667,99,57,39,126,54,99,42
+SPY,7-A losing Count cycles,jev.direction_sequence,225,125,93,7,0,0,0.42660550458715596,39,82,11,167,76,51,17
+SPY,7-A losing Count cycles,ets.return,225,109,116,0,0,0,0.5155555555555555,109,62,54,129,65,96,51
+SPY,7-A losing Count cycles,localtrend.return,225,107,118,0,0,0,0.5244444444444445,13,111,7,175,87,50,31
+SPY,7-A losing Count cycles,locallevel.return,225,103,111,0,11,0,0.5186915887850467,100,61,50,125,63,89,48
+SPY,7-A losing Count cycles,arima.return,225,99,115,0,11,0,0.5373831775700935,14,107,8,166,84,48,31
+SPY,7-A losing Count cycles,gaussiannb.direction,225,116,107,2,0,0,0.4798206278026906,51,86,21,150,71,73,36
+SPY,7-A losing Count cycles,analogue.direction,225,70,108,19,28,0,0.6067415730337079,33,86,22,125,73,53,35
+SPY,7-A losing Count cycles,nbeats.return,225,113,112,0,0,0,0.49777777777777776,65,82,30,138,65,87,47
+SPY,7-A losing Count cycles,nlinear.return,225,119,106,0,0,0,0.4711111111111111,155,34,72,80,37,145,69
+SPY,7-A losing Count cycles,dlinear.return,225,123,102,0,0,0,0.4533333333333333,155,32,70,84,37,141,65
+SPY,7-A losing Count cycles,nhits.return,225,100,125,0,0,0,0.5555555555555556,56,93,32,149,78,76,47
+SPY,7-A losing Count cycles,bolt.sequence,225,112,113,0,0,0,0.5022222222222222,120,55,58,123,62,102,51
+SPY,7-A losing Count cycles,timesfm.sequence,225,123,102,0,0,0,0.4533333333333333,61,79,23,163,75,62,27
+SPY,7-A losing Count cycles,kronos-mini.ohlc,225,119,106,0,0,0,0.4711111111111111,105,59,47,121,59,104,47
+SPY,7-A profitable Count cycles,hmm.direction,247,104,143,0,0,0,0.5789473684210527,8,139,4,189,105,58,38
+SPY,7-A profitable Count cycles,chronos2.sequence,247,138,109,0,0,0,0.44129554655870445,117,58,51,131,56,116,53
+SPY,7-A profitable Count cycles,jev.direction_sequence,247,137,102,8,0,0,0.42677824267782427,42,88,14,182,82,57,20
+SPY,7-A profitable Count cycles,ets.return,247,121,126,0,0,0,0.5101214574898786,126,62,64,135,66,112,60
+SPY,7-A profitable Count cycles,localtrend.return,247,124,123,0,0,0,0.4979757085020243,13,117,6,194,93,53,30
+SPY,7-A profitable Count cycles,locallevel.return,247,114,121,0,12,0,0.5148936170212766,117,61,60,130,64,105,57
+SPY,7-A profitable Count cycles,arima.return,247,116,120,0,11,0,0.5084745762711864,14,113,7,185,90,51,30
+SPY,7-A profitable Count cycles,gaussiannb.direction,247,127,117,3,0,0,0.47950819672131145,57,91,26,163,77,81,40
+SPY,7-A profitable Count cycles,analogue.direction,247,74,115,23,35,0,0.6084656084656085,42,87,28,128,74,61,41
+SPY,7-A profitable Count cycles,nbeats.return,247,124,123,0,0,0,0.4979757085020243,71,88,35,153,71,94,52
+SPY,7-A profitable Count cycles,nlinear.return,247,128,119,0,0,0,0.4817813765182186,165,39,80,93,43,154,76
+SPY,7-A profitable Count cycles,dlinear.return,247,130,117,0,0,0,0.47368421052631576,179,31,86,84,38,163,79
+SPY,7-A profitable Count cycles,nhits.return,247,111,136,0,0,0,0.5506072874493927,62,99,37,164,84,83,52
+SPY,7-A profitable Count cycles,bolt.sequence,247,129,118,0,0,0,0.4777327935222672,122,60,58,141,67,106,51
+SPY,7-A profitable Count cycles,timesfm.sequence,247,134,113,0,0,0,0.4574898785425101,69,84,29,176,80,71,33
+SPY,7-A profitable Count cycles,kronos-mini.ohlc,247,132,115,0,0,0,0.46558704453441296,111,64,51,135,63,112,52
+SPY,Original losing trades,hmm.direction,230,94,136,0,0,0,0.591304347826087,8,132,4,175,99,55,37
+SPY,Original losing trades,chronos2.sequence,230,132,98,0,0,0,0.4260869565217391,102,57,41,128,54,102,44
+SPY,Original losing trades,jev.direction_sequence,230,129,94,7,0,0,0.42152466367713004,39,83,11,171,76,52,18
+SPY,Original losing trades,ets.return,230,113,117,0,0,0,0.508695652173913,113,61,56,130,64,100,53
+SPY,Original losing trades,localtrend.return,230,112,118,0,0,0,0.5130434782608696,14,111,7,179,87,51,31
+SPY,Original losing trades,locallevel.return,230,107,112,0,11,0,0.5114155251141552,104,60,52,126,62,93,50
+SPY,Original losing trades,arima.return,230,104,115,0,11,0,0.5251141552511416,15,107,8,170,84,49,31
+SPY,Original losing trades,gaussiannb.direction,230,119,108,3,0,0,0.47577092511013214,52,86,22,153,71,74,37
+SPY,Original losing trades,analogue.direction,230,72,108,20,30,0,0.6,34,86,22,127,73,53,35
+SPY,Original losing trades,nbeats.return,230,114,116,0,0,0,0.5043478260869565,64,85,31,143,67,87,49
+SPY,Original losing trades,nlinear.return,230,122,108,0,0,0,0.46956521739130436,152,37,71,87,39,143,69
+SPY,Original losing trades,dlinear.return,230,125,105,0,0,0,0.45652173913043476,159,32,73,85,37,145,68
+SPY,Original losing trades,nhits.return,230,103,127,0,0,0,0.5521739130434783,53,96,31,156,80,74,47
+SPY,Original losing trades,bolt.sequence,230,117,113,0,0,0,0.49130434782608695,121,55,58,128,62,102,51
+SPY,Original losing trades,timesfm.sequence,230,127,103,0,0,0,0.44782608695652176,61,80,23,167,75,63,28
+SPY,Original losing trades,kronos-mini.ohlc,230,121,109,0,0,0,0.47391304347826085,103,62,47,127,61,103,48
+SPY,Original winning trades,hmm.direction,248,105,143,0,0,0,0.5766129032258065,8,139,4,190,105,58,38
+SPY,Original winning trades,chronos2.sequence,248,139,109,0,0,0,0.43951612903225806,117,58,51,132,56,116,53
+SPY,Original winning trades,jev.direction_sequence,248,138,102,8,0,0,0.425,42,88,14,183,82,57,20
+SPY,Original winning trades,ets.return,248,122,126,0,0,0,0.5080645161290323,126,62,64,136,66,112,60
+SPY,Original winning trades,localtrend.return,248,125,123,0,0,0,0.4959677419354839,13,117,6,195,93,53,30
+SPY,Original winning trades,locallevel.return,248,115,121,0,12,0,0.5127118644067796,117,61,60,131,64,105,57
+SPY,Original winning trades,arima.return,248,117,120,0,11,0,0.5063291139240507,14,113,7,186,90,51,30
+SPY,Original winning trades,gaussiannb.direction,248,128,117,3,0,0,0.4775510204081633,57,91,26,164,77,81,40
+SPY,Original winning trades,analogue.direction,248,75,115,23,35,0,0.6052631578947368,42,87,28,129,74,61,41
+SPY,Original winning trades,nbeats.return,248,125,123,0,0,0,0.4959677419354839,71,88,35,154,71,94,52
+SPY,Original winning trades,nlinear.return,248,128,120,0,0,0,0.4838709677419355,166,39,81,93,43,155,77
+SPY,Original winning trades,dlinear.return,248,131,117,0,0,0,0.4717741935483871,179,31,86,85,38,163,79
+SPY,Original winning trades,nhits.return,248,112,136,0,0,0,0.5483870967741935,62,99,37,165,84,83,52
+SPY,Original winning trades,bolt.sequence,248,129,119,0,0,0,0.4798387096774194,123,60,59,141,67,107,52
+SPY,Original winning trades,timesfm.sequence,248,135,113,0,0,0,0.45564516129032256,69,84,29,177,80,71,33
+SPY,Original winning trades,kronos-mini.ohlc,248,132,116,0,0,0,0.46774193548387094,112,64,52,135,63,113,53
+SPY,dynamic-outer-zones-stacked-full-harvest closing losses,hmm.direction,248,104,144,0,0,0,0.5806451612903226,8,140,4,190,106,58,38
+SPY,dynamic-outer-zones-stacked-full-harvest closing losses,chronos2.sequence,248,140,108,0,0,0,0.43548387096774194,117,58,50,132,56,116,52
+SPY,dynamic-outer-zones-stacked-full-harvest closing losses,jev.direction_sequence,248,137,103,8,0,0,0.42916666666666664,42,89,14,183,83,57,20
+SPY,dynamic-outer-zones-stacked-full-harvest closing losses,ets.return,248,122,126,0,0,0,0.5080645161290323,125,63,63,137,67,111,59
+SPY,dynamic-outer-zones-stacked-full-harvest closing losses,localtrend.return,248,124,124,0,0,0,0.5,13,118,6,195,94,53,30
+SPY,dynamic-outer-zones-stacked-full-harvest closing losses,locallevel.return,248,115,121,0,12,0,0.5127118644067796,116,62,59,132,65,104,56
+SPY,dynamic-outer-zones-stacked-full-harvest closing losses,arima.return,248,116,121,0,11,0,0.510548523206751,14,114,7,186,91,51,30
+SPY,dynamic-outer-zones-stacked-full-harvest closing losses,gaussiannb.direction,248,127,118,3,0,0,0.4816326530612245,57,92,26,164,78,81,40
+SPY,dynamic-outer-zones-stacked-full-harvest closing losses,analogue.direction,248,74,116,23,35,0,0.6105263157894737,42,88,28,129,75,61,41
+SPY,dynamic-outer-zones-stacked-full-harvest closing losses,nbeats.return,248,124,124,0,0,0,0.5,71,89,35,154,72,94,52
+SPY,dynamic-outer-zones-stacked-full-harvest closing losses,nlinear.return,248,129,119,0,0,0,0.4798387096774194,166,39,80,93,43,155,76
+SPY,dynamic-outer-zones-stacked-full-harvest closing losses,dlinear.return,248,131,117,0,0,0,0.4717741935483871,178,32,85,86,39,162,78
+SPY,dynamic-outer-zones-stacked-full-harvest closing losses,nhits.return,248,112,136,0,0,0,0.5483870967741935,61,100,36,166,85,82,51
+SPY,dynamic-outer-zones-stacked-full-harvest closing losses,bolt.sequence,248,129,119,0,0,0,0.4798387096774194,122,61,58,142,68,106,51
+SPY,dynamic-outer-zones-stacked-full-harvest closing losses,timesfm.sequence,248,134,114,0,0,0,0.4596774193548387,69,85,29,177,81,71,33
+SPY,dynamic-outer-zones-stacked-full-harvest closing losses,kronos-mini.ohlc,248,132,116,0,0,0,0.46774193548387094,113,64,52,134,63,114,53
+SPY,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,hmm.direction,85,31,54,0,0,0,0.6352941176470588,3,52,2,82,52,3,2
+SPY,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,chronos2.sequence,85,46,39,0,0,0,0.4588235294117647,25,30,9,60,30,25,9
+SPY,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,jev.direction_sequence,85,45,40,0,0,0,0.47058823529411764,8,39,1,77,39,8,1
+SPY,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,ets.return,85,41,44,0,0,0,0.5176470588235295,26,32,12,59,32,26,12
+SPY,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,localtrend.return,85,40,45,0,0,0,0.5294117647058824,1,45,0,84,45,1,0
+SPY,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,locallevel.return,85,40,43,0,2,0,0.5180722891566265,25,31,12,58,31,25,12
+SPY,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,arima.return,85,39,42,0,4,0,0.5185185185185185,1,42,0,80,42,1,0
+SPY,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,gaussiannb.direction,85,42,42,1,0,0,0.5,18,35,7,66,35,18,7
+SPY,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,analogue.direction,85,25,46,6,8,0,0.647887323943662,7,41,5,64,41,7,5
+SPY,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,nbeats.return,85,48,37,0,0,0,0.43529411764705883,21,31,6,64,31,21,6
+SPY,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,nlinear.return,85,43,42,0,0,0,0.49411764705882355,54,17,25,31,17,54,25
+SPY,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,dlinear.return,85,35,50,0,0,0,0.5882352941176471,46,25,25,39,25,46,25
+SPY,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,nhits.return,85,42,43,0,0,0,0.5058823529411764,19,35,8,66,35,19,8
+SPY,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,bolt.sequence,85,38,47,0,0,0,0.5529411764705883,35,29,18,50,29,35,18
+SPY,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,timesfm.sequence,85,38,47,0,0,0,0.5529411764705883,9,42,5,76,42,9,5
+SPY,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,kronos-mini.ohlc,85,41,44,0,0,0,0.5176470588235295,32,29,15,53,29,32,15
+SPY,dynamic-outer-zones-stacked-full-harvest losing Count cycles,hmm.direction,102,40,62,0,0,0,0.6078431372549019,5,59,3,90,54,12,8
+SPY,dynamic-outer-zones-stacked-full-harvest losing Count cycles,chronos2.sequence,102,55,47,0,0,0,0.46078431372549017,26,38,9,69,35,33,12
+SPY,dynamic-outer-zones-stacked-full-harvest losing Count cycles,jev.direction_sequence,102,53,48,1,0,0,0.4752475247524752,12,45,3,82,43,19,5
+SPY,dynamic-outer-zones-stacked-full-harvest losing Count cycles,ets.return,102,53,49,0,0,0,0.4803921568627451,38,33,16,67,36,35,13
+SPY,dynamic-outer-zones-stacked-full-harvest losing Count cycles,localtrend.return,102,46,56,0,0,0,0.5490196078431373,5,53,3,93,52,9,4
+SPY,dynamic-outer-zones-stacked-full-harvest losing Count cycles,locallevel.return,102,50,47,0,5,0,0.4845360824742268,34,33,14,65,35,32,12
+SPY,dynamic-outer-zones-stacked-full-harvest losing Count cycles,arima.return,102,42,55,0,5,0,0.5670103092783505,5,51,4,88,50,9,5
+SPY,dynamic-outer-zones-stacked-full-harvest losing Count cycles,gaussiannb.direction,102,47,54,1,0,0,0.5346534653465347,21,44,10,73,42,28,12
+SPY,dynamic-outer-zones-stacked-full-harvest losing Count cycles,analogue.direction,102,32,48,7,15,0,0.6,14,40,8,63,39,17,9
+SPY,dynamic-outer-zones-stacked-full-harvest losing Count cycles,nbeats.return,102,44,58,0,0,0,0.5686274509803921,33,40,18,68,40,34,18
+SPY,dynamic-outer-zones-stacked-full-harvest losing Count cycles,nlinear.return,102,52,50,0,0,0,0.49019607843137253,65,20,30,39,22,63,28
+SPY,dynamic-outer-zones-stacked-full-harvest losing Count cycles,dlinear.return,102,49,53,0,0,0,0.5196078431372549,56,26,27,45,26,57,27
+SPY,dynamic-outer-zones-stacked-full-harvest losing Count cycles,nhits.return,102,44,58,0,0,0,0.5686274509803921,29,42,16,72,43,30,15
+SPY,dynamic-outer-zones-stacked-full-harvest losing Count cycles,bolt.sequence,102,51,51,0,0,0,0.5,48,29,22,59,33,43,18
+SPY,dynamic-outer-zones-stacked-full-harvest losing Count cycles,timesfm.sequence,102,46,56,0,0,0,0.5490196078431373,17,47,9,81,46,21,10
+SPY,dynamic-outer-zones-stacked-full-harvest losing Count cycles,kronos-mini.ohlc,102,53,49,0,0,0,0.4803921568627451,40,32,17,59,32,43,17
+SPY,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,hmm.direction,108,59,49,0,0,0,0.4537037037037037,5,47,2,90,41,18,8
+SPY,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,chronos2.sequence,108,66,42,0,0,0,0.3888888888888889,40,20,22,65,20,43,22
+SPY,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,jev.direction_sequence,108,74,32,2,0,0,0.3018867924528302,10,29,3,89,28,17,4
+SPY,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,ets.return,108,49,59,0,0,0,0.5462962962962963,59,19,40,58,25,50,34
+SPY,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,localtrend.return,108,68,40,0,0,0,0.37037037037037035,10,34,6,92,32,16,8
+SPY,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,locallevel.return,108,46,57,0,5,0,0.5533980582524272,56,18,39,54,23,49,34
+SPY,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,arima.return,108,64,40,0,4,0,0.38461538461538464,11,33,7,87,31,17,9
+SPY,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,gaussiannb.direction,108,69,39,0,0,0,0.3611111111111111,23,27,12,77,25,31,14
+SPY,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,analogue.direction,108,44,43,9,12,0,0.4942528735632184,13,34,9,70,33,17,10
+SPY,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,nbeats.return,108,63,45,0,0,0,0.4166666666666667,31,26,19,74,26,34,19
+SPY,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,nlinear.return,108,53,55,0,0,0,0.5092592592592593,63,15,40,45,16,63,39
+SPY,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,dlinear.return,108,49,59,0,0,0,0.5462962962962963,67,15,44,45,18,63,41
+SPY,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,nhits.return,108,57,51,0,0,0,0.4722222222222222,29,30,21,74,28,34,23
+SPY,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,bolt.sequence,108,58,50,0,0,0,0.46296296296296297,52,18,32,60,21,48,29
+SPY,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,timesfm.sequence,108,65,43,0,0,0,0.39814814814814814,23,29,14,85,30,23,13
+SPY,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,kronos-mini.ohlc,108,59,49,0,0,0,0.4537037037037037,39,24,25,67,26,41,23
+SPY,original closing losses,hmm.direction,230,94,136,0,0,0,0.591304347826087,8,132,4,175,99,55,37
+SPY,original closing losses,chronos2.sequence,230,132,98,0,0,0,0.4260869565217391,102,57,41,128,54,102,44
+SPY,original closing losses,jev.direction_sequence,230,129,94,7,0,0,0.42152466367713004,39,83,11,171,76,52,18
+SPY,original closing losses,ets.return,230,113,117,0,0,0,0.508695652173913,113,61,56,130,64,100,53
+SPY,original closing losses,localtrend.return,230,112,118,0,0,0,0.5130434782608696,14,111,7,179,87,51,31
+SPY,original closing losses,locallevel.return,230,107,112,0,11,0,0.5114155251141552,104,60,52,126,62,93,50
+SPY,original closing losses,arima.return,230,104,115,0,11,0,0.5251141552511416,15,107,8,170,84,49,31
+SPY,original closing losses,gaussiannb.direction,230,119,108,3,0,0,0.47577092511013214,52,86,22,153,71,74,37
+SPY,original closing losses,analogue.direction,230,72,108,20,30,0,0.6,34,86,22,127,73,53,35
+SPY,original closing losses,nbeats.return,230,114,116,0,0,0,0.5043478260869565,64,85,31,143,67,87,49
+SPY,original closing losses,nlinear.return,230,122,108,0,0,0,0.46956521739130436,152,37,71,87,39,143,69
+SPY,original closing losses,dlinear.return,230,125,105,0,0,0,0.45652173913043476,159,32,73,85,37,145,68
+SPY,original closing losses,nhits.return,230,103,127,0,0,0,0.5521739130434783,53,96,31,156,80,74,47
+SPY,original closing losses,bolt.sequence,230,117,113,0,0,0,0.49130434782608695,121,55,58,128,62,102,51
+SPY,original closing losses,timesfm.sequence,230,127,103,0,0,0,0.44782608695652176,61,80,23,167,75,63,28
+SPY,original closing losses,kronos-mini.ohlc,230,121,109,0,0,0,0.47391304347826085,103,62,47,127,61,103,48
+USO,7-A closing losses,hmm.direction,216,90,125,1,0,0,0.5813953488372093,3,123,2,161,93,54,32
+USO,7-A closing losses,chronos2.sequence,216,108,108,0,0,0,0.5,111,49,59,112,53,104,55
+USO,7-A closing losses,jev.direction_sequence,216,116,99,1,0,0,0.4604651162790698,21,89,10,143,66,72,33
+USO,7-A closing losses,ets.return,216,106,110,0,0,0,0.5092592592592593,97,57,53,122,62,94,48
+USO,7-A closing losses,localtrend.return,216,112,104,0,0,0,0.48148148148148145,35,85,19,158,74,58,30
+USO,7-A closing losses,locallevel.return,216,111,98,0,7,0,0.4688995215311005,113,41,57,92,43,117,55
+USO,7-A closing losses,arima.return,216,102,105,0,9,0,0.5072463768115942,33,85,20,149,72,58,33
+USO,7-A closing losses,gaussiannb.direction,216,108,104,4,0,0,0.49056603773584906,112,45,59,97,47,115,57
+USO,7-A closing losses,analogue.direction,216,83,109,1,23,0,0.5677083333333334,113,41,68,84,46,108,63
+USO,7-A closing losses,nbeats.return,216,110,106,0,0,0,0.49074074074074076,55,76,30,134,65,82,41
+USO,7-A closing losses,nlinear.return,216,106,110,0,0,0,0.5092592592592593,121,45,65,88,44,128,66
+USO,7-A closing losses,dlinear.return,216,102,114,0,0,0,0.5277777777777778,149,33,81,69,36,147,78
+USO,7-A closing losses,nhits.return,216,113,103,0,0,0,0.47685185185185186,48,78,25,139,67,77,36
+USO,7-A closing losses,bolt.sequence,216,117,99,0,0,0,0.4583333333333333,102,49,50,123,57,93,42
+USO,7-A closing losses,timesfm.sequence,216,100,116,0,0,0,0.5370370370370371,167,25,91,76,40,140,76
+USO,7-A closing losses,kronos-mini.ohlc,216,108,108,0,0,0,0.5,107,51,57,113,55,103,53
+USO,7-A filled additions in closing losses,hmm.direction,94,32,62,0,0,0,0.6595744680851063,0,62,0,94,62,0,0
+USO,7-A filled additions in closing losses,chronos2.sequence,94,53,41,0,0,0,0.43617021276595747,36,29,12,58,29,36,12
+USO,7-A filled additions in closing losses,jev.direction_sequence,94,45,48,1,0,0,0.5161290322580645,6,47,1,87,47,6,1
+USO,7-A filled additions in closing losses,ets.return,94,40,54,0,0,0,0.574468085106383,29,39,15,65,39,29,15
+USO,7-A filled additions in closing losses,localtrend.return,94,45,49,0,0,0,0.5212765957446809,8,47,2,86,47,8,2
+USO,7-A filled additions in closing losses,locallevel.return,94,45,46,0,3,0,0.5054945054945055,47,25,21,44,25,47,21
+USO,7-A filled additions in closing losses,arima.return,94,43,47,0,4,0,0.5222222222222223,8,45,2,81,44,9,3
+USO,7-A filled additions in closing losses,gaussiannb.direction,94,46,45,3,0,0,0.4945054945054945,48,24,21,43,24,48,21
+USO,7-A filled additions in closing losses,analogue.direction,94,42,40,0,12,0,0.4878048780487805,48,19,21,34,19,48,21
+USO,7-A filled additions in closing losses,nbeats.return,94,42,52,0,0,0,0.5531914893617021,15,45,7,79,45,15,7
+USO,7-A filled additions in closing losses,nlinear.return,94,49,45,0,0,0,0.4787234042553192,56,21,24,37,20,57,25
+USO,7-A filled additions in closing losses,dlinear.return,94,48,46,0,0,0,0.48936170212765956,69,15,31,25,15,69,31
+USO,7-A filled additions in closing losses,nhits.return,94,44,50,0,0,0,0.5319148936170213,11,46,4,83,46,11,4
+USO,7-A filled additions in closing losses,bolt.sequence,94,50,44,0,0,0,0.46808510638297873,41,28,16,53,28,41,16
+USO,7-A filled additions in closing losses,timesfm.sequence,94,47,47,0,0,0,0.5,66,17,30,28,17,66,30
+USO,7-A filled additions in closing losses,kronos-mini.ohlc,94,41,53,0,0,0,0.5638297872340425,36,35,18,58,35,36,18
+USO,7-A losing Count cycles,hmm.direction,206,87,118,1,0,0,0.5756097560975609,0,118,0,160,91,45,27
+USO,7-A losing Count cycles,chronos2.sequence,206,104,102,0,0,0,0.49514563106796117,102,48,54,112,52,94,50
+USO,7-A losing Count cycles,jev.direction_sequence,206,111,94,1,0,0,0.4585365853658537,19,85,9,145,66,60,28
+USO,7-A losing Count cycles,ets.return,206,99,107,0,0,0,0.5194174757281553,91,56,51,117,59,89,48
+USO,7-A losing Count cycles,localtrend.return,206,110,96,0,0,0,0.46601941747572817,24,84,12,151,69,55,27
+USO,7-A losing Count cycles,locallevel.return,206,106,94,0,6,0,0.47,106,40,54,84,39,116,55
+USO,7-A losing Count cycles,arima.return,206,99,98,0,9,0,0.49746192893401014,23,84,14,143,68,54,30
+USO,7-A losing Count cycles,gaussiannb.direction,206,104,98,4,0,0,0.48514851485148514,104,44,54,89,42,113,56
+USO,7-A losing Count cycles,analogue.direction,206,80,104,1,21,0,0.5652173913043478,108,40,64,78,41,106,63
+USO,7-A losing Count cycles,nbeats.return,206,109,97,0,0,0,0.470873786407767,53,70,27,135,62,71,35
+USO,7-A losing Count cycles,nlinear.return,206,103,103,0,0,0,0.5,119,40,63,89,43,117,60
+USO,7-A losing Count cycles,dlinear.return,206,97,109,0,0,0,0.529126213592233,139,33,76,61,32,145,77
+USO,7-A losing Count cycles,nhits.return,206,110,96,0,0,0,0.46601941747572817,46,73,23,140,65,66,31
+USO,7-A losing Count cycles,bolt.sequence,206,109,97,0,0,0,0.470873786407767,97,48,49,118,55,88,42
+USO,7-A losing Count cycles,timesfm.sequence,206,96,110,0,0,0,0.5339805825242718,158,24,86,67,35,139,75
+USO,7-A losing Count cycles,kronos-mini.ohlc,206,101,105,0,0,0,0.5097087378640777,97,52,53,111,55,95,50
+USO,7-A profitable Count cycles,hmm.direction,250,112,137,1,0,0,0.5502008032128514,3,135,2,188,103,61,34
+USO,7-A profitable Count cycles,chronos2.sequence,250,132,118,0,0,0,0.472,121,53,65,136,60,114,58
+USO,7-A profitable Count cycles,jev.direction_sequence,250,136,113,1,0,0,0.4538152610441767,27,97,16,170,76,79,37
+USO,7-A profitable Count cycles,ets.return,250,129,121,0,0,0,0.484,106,62,59,150,71,100,50
+USO,7-A profitable Count cycles,localtrend.return,250,134,116,0,0,0,0.464,43,91,25,187,84,63,32
+USO,7-A profitable Count cycles,locallevel.return,250,122,119,0,9,0,0.49377593360995853,139,42,77,101,48,140,71
+USO,7-A profitable Count cycles,arima.return,250,123,117,0,10,0,0.4875,41,91,26,176,81,64,36
+USO,7-A profitable Count cycles,gaussiannb.direction,250,121,125,4,0,0,0.508130081300813,133,49,76,115,56,131,69
+USO,7-A profitable Count cycles,analogue.direction,250,93,132,1,24,0,0.5866666666666667,138,44,88,96,53,129,79
+USO,7-A profitable Count cycles,nbeats.return,250,132,118,0,0,0,0.472,61,83,35,160,73,90,45
+USO,7-A profitable Count cycles,nlinear.return,250,121,129,0,0,0,0.516,138,50,79,106,52,144,77
+USO,7-A profitable Count cycles,dlinear.return,250,109,141,0,0,0,0.564,180,35,106,79,44,171,97
+USO,7-A profitable Count cycles,nhits.return,250,139,111,0,0,0,0.444,56,82,29,162,72,88,39
+USO,7-A profitable Count cycles,bolt.sequence,250,127,123,0,0,0,0.492,126,53,70,140,67,110,56
+USO,7-A profitable Count cycles,timesfm.sequence,250,110,140,0,0,0,0.56,197,26,114,87,47,163,93
+USO,7-A profitable Count cycles,kronos-mini.ohlc,250,127,123,0,0,0,0.492,124,54,69,131,61,119,62
+USO,Original losing trades,hmm.direction,220,91,128,1,0,0,0.5844748858447488,3,126,2,166,97,53,31
+USO,Original losing trades,chronos2.sequence,220,113,107,0,0,0,0.4863636363636364,109,50,57,118,54,102,53
+USO,Original losing trades,jev.direction_sequence,220,116,103,1,0,0,0.4703196347031963,24,90,13,145,68,74,35
+USO,Original losing trades,ets.return,220,109,111,0,0,0,0.5045454545454545,95,59,52,128,64,92,47
+USO,Original losing trades,localtrend.return,220,116,104,0,0,0,0.4727272727272727,36,85,19,162,75,58,29
+USO,Original losing trades,locallevel.return,220,111,101,0,8,0,0.47641509433962265,115,42,59,93,44,119,57
+USO,Original losing trades,arima.return,220,106,105,0,9,0,0.4976303317535545,34,85,20,152,72,59,33
+USO,Original losing trades,gaussiannb.direction,220,109,107,4,0,0,0.49537037037037035,114,46,61,99,48,117,59
+USO,Original losing trades,analogue.direction,220,86,111,1,22,0,0.5634517766497462,116,41,70,86,46,111,65
+USO,Original losing trades,nbeats.return,220,112,108,0,0,0,0.4909090909090909,56,77,31,138,67,82,41
+USO,Original losing trades,nlinear.return,220,106,114,0,0,0,0.5181818181818182,126,45,69,88,45,132,69
+USO,Original losing trades,dlinear.return,220,103,117,0,0,0,0.5318181818181819,153,33,84,69,36,151,81
+USO,Original losing trades,nhits.return,220,116,104,0,0,0,0.4727272727272727,48,79,25,143,68,77,36
+USO,Original losing trades,bolt.sequence,220,116,104,0,0,0,0.4727272727272727,108,49,55,121,57,99,47
+USO,Original losing trades,timesfm.sequence,220,102,118,0,0,0,0.5363636363636364,170,25,93,78,41,142,77
+USO,Original losing trades,kronos-mini.ohlc,220,109,111,0,0,0,0.5045454545454545,111,51,60,113,55,107,56
+USO,Original winning trades,hmm.direction,250,112,137,1,0,0,0.5502008032128514,3,135,2,188,103,61,34
+USO,Original winning trades,chronos2.sequence,250,132,118,0,0,0,0.472,121,53,65,136,60,114,58
+USO,Original winning trades,jev.direction_sequence,250,136,113,1,0,0,0.4538152610441767,27,97,16,170,76,79,37
+USO,Original winning trades,ets.return,250,129,121,0,0,0,0.484,106,62,59,150,71,100,50
+USO,Original winning trades,localtrend.return,250,134,116,0,0,0,0.464,43,91,25,187,84,63,32
+USO,Original winning trades,locallevel.return,250,122,119,0,9,0,0.49377593360995853,139,42,77,101,48,140,71
+USO,Original winning trades,arima.return,250,123,117,0,10,0,0.4875,41,91,26,176,81,64,36
+USO,Original winning trades,gaussiannb.direction,250,121,125,4,0,0,0.508130081300813,133,49,76,115,56,131,69
+USO,Original winning trades,analogue.direction,250,93,132,1,24,0,0.5866666666666667,138,44,88,96,53,129,79
+USO,Original winning trades,nbeats.return,250,132,118,0,0,0,0.472,61,83,35,160,73,90,45
+USO,Original winning trades,nlinear.return,250,121,129,0,0,0,0.516,138,50,79,106,52,144,77
+USO,Original winning trades,dlinear.return,250,109,141,0,0,0,0.564,180,35,106,79,44,171,97
+USO,Original winning trades,nhits.return,250,139,111,0,0,0,0.444,56,82,29,162,72,88,39
+USO,Original winning trades,bolt.sequence,250,127,123,0,0,0,0.492,126,53,70,140,67,110,56
+USO,Original winning trades,timesfm.sequence,250,110,140,0,0,0,0.56,197,26,114,87,47,163,93
+USO,Original winning trades,kronos-mini.ohlc,250,127,123,0,0,0,0.492,124,54,69,131,61,119,62
+USO,dynamic-outer-zones-stacked-full-harvest closing losses,hmm.direction,223,93,129,1,0,0,0.581081081081081,3,127,2,168,97,54,32
+USO,dynamic-outer-zones-stacked-full-harvest closing losses,chronos2.sequence,223,114,109,0,0,0,0.48878923766816146,112,50,59,118,54,105,55
+USO,dynamic-outer-zones-stacked-full-harvest closing losses,jev.direction_sequence,223,118,104,1,0,0,0.46846846846846846,24,91,13,147,68,75,36
+USO,dynamic-outer-zones-stacked-full-harvest closing losses,ets.return,223,111,112,0,0,0,0.5022421524663677,97,59,53,129,64,94,48
+USO,dynamic-outer-zones-stacked-full-harvest closing losses,localtrend.return,223,118,105,0,0,0,0.47085201793721976,36,86,19,164,75,59,30
+USO,dynamic-outer-zones-stacked-full-harvest closing losses,locallevel.return,223,112,103,0,8,0,0.4790697674418605,118,42,61,93,44,122,59
+USO,dynamic-outer-zones-stacked-full-harvest closing losses,arima.return,223,108,106,0,9,0,0.4953271028037383,34,86,20,155,73,59,33
+USO,dynamic-outer-zones-stacked-full-harvest closing losses,gaussiannb.direction,223,112,107,4,0,0,0.4885844748858447,115,46,61,101,48,118,59
+USO,dynamic-outer-zones-stacked-full-harvest closing losses,analogue.direction,223,87,112,1,23,0,0.5628140703517588,118,41,71,86,46,113,66
+USO,dynamic-outer-zones-stacked-full-harvest closing losses,nbeats.return,223,113,110,0,0,0,0.49327354260089684,57,78,32,139,67,84,43
+USO,dynamic-outer-zones-stacked-full-harvest closing losses,nlinear.return,223,108,115,0,0,0,0.515695067264574,126,46,69,90,45,133,70
+USO,dynamic-outer-zones-stacked-full-harvest closing losses,dlinear.return,223,104,119,0,0,0,0.5336322869955157,156,33,86,69,36,154,83
+USO,dynamic-outer-zones-stacked-full-harvest closing losses,nhits.return,223,118,105,0,0,0,0.47085201793721976,50,79,26,144,68,79,37
+USO,dynamic-outer-zones-stacked-full-harvest closing losses,bolt.sequence,223,118,105,0,0,0,0.47085201793721976,108,50,55,124,58,99,47
+USO,dynamic-outer-zones-stacked-full-harvest closing losses,timesfm.sequence,223,102,121,0,0,0,0.5426008968609866,172,26,95,78,41,145,80
+USO,dynamic-outer-zones-stacked-full-harvest closing losses,kronos-mini.ohlc,223,110,113,0,0,0,0.5067264573991032,112,52,61,115,56,108,57
+USO,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,hmm.direction,74,31,43,0,0,0,0.581081081081081,0,43,0,74,43,0,0
+USO,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,chronos2.sequence,74,41,33,0,0,0,0.44594594594594594,30,19,14,44,19,30,14
+USO,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,jev.direction_sequence,74,37,36,1,0,0,0.4931506849315068,6,32,4,67,32,6,4
+USO,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,ets.return,74,34,40,0,0,0,0.5405405405405406,31,22,18,43,22,31,18
+USO,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,localtrend.return,74,41,33,0,0,0,0.44594594594594594,4,32,1,70,32,4,1
+USO,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,locallevel.return,74,33,39,0,2,0,0.5416666666666666,35,19,20,37,19,35,20
+USO,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,arima.return,74,39,33,0,2,0,0.4583333333333333,8,30,3,64,30,8,3
+USO,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,gaussiannb.direction,74,37,34,3,0,0,0.4788732394366197,29,19,15,42,19,29,15
+USO,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,analogue.direction,74,30,38,0,6,0,0.5588235294117647,38,16,22,30,16,38,22
+USO,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,nbeats.return,74,36,38,0,0,0,0.5135135135135135,15,29,9,59,29,15,9
+USO,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,nlinear.return,74,38,36,0,0,0,0.4864864864864865,43,14,22,31,14,43,22
+USO,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,dlinear.return,74,32,42,0,0,0,0.5675675675675675,49,14,28,25,14,49,28
+USO,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,nhits.return,74,39,35,0,0,0,0.47297297297297297,12,29,6,62,29,12,6
+USO,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,bolt.sequence,74,38,36,0,0,0,0.4864864864864865,25,23,13,49,23,25,13
+USO,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,timesfm.sequence,74,37,37,0,0,0,0.5,50,11,26,24,11,50,26
+USO,dynamic-outer-zones-stacked-full-harvest filled additions in closing losses,kronos-mini.ohlc,74,34,40,0,0,0,0.5405405405405406,31,22,18,43,22,31,18
+USO,dynamic-outer-zones-stacked-full-harvest losing Count cycles,hmm.direction,96,35,61,0,0,0,0.6354166666666666,0,61,0,86,52,10,9
+USO,dynamic-outer-zones-stacked-full-harvest losing Count cycles,chronos2.sequence,96,52,44,0,0,0,0.4583333333333333,40,29,15,58,28,38,16
+USO,dynamic-outer-zones-stacked-full-harvest losing Count cycles,jev.direction_sequence,96,44,51,1,0,0,0.5368421052631579,12,46,5,77,41,18,10
+USO,dynamic-outer-zones-stacked-full-harvest losing Count cycles,ets.return,96,44,52,0,0,0,0.5416666666666666,46,30,22,49,28,47,24
+USO,dynamic-outer-zones-stacked-full-harvest losing Count cycles,localtrend.return,96,45,51,0,0,0,0.53125,7,49,2,80,41,16,10
+USO,dynamic-outer-zones-stacked-full-harvest losing Count cycles,locallevel.return,96,50,41,0,5,0,0.45054945054945056,44,24,17,41,20,50,21
+USO,dynamic-outer-zones-stacked-full-harvest losing Count cycles,arima.return,96,44,51,0,1,0,0.5368421052631579,10,47,4,80,42,15,9
+USO,dynamic-outer-zones-stacked-full-harvest losing Count cycles,gaussiannb.direction,96,46,47,3,0,0,0.5053763440860215,39,30,17,51,26,42,21
+USO,dynamic-outer-zones-stacked-full-harvest losing Count cycles,analogue.direction,96,39,46,0,11,0,0.5411764705882353,50,22,24,36,21,49,25
+USO,dynamic-outer-zones-stacked-full-harvest losing Count cycles,nbeats.return,96,47,49,0,0,0,0.5104166666666666,31,36,13,65,34,31,15
+USO,dynamic-outer-zones-stacked-full-harvest losing Count cycles,nlinear.return,96,49,47,0,0,0,0.4895833333333333,57,22,25,37,19,59,28
+USO,dynamic-outer-zones-stacked-full-harvest losing Count cycles,dlinear.return,96,48,48,0,0,0,0.5,60,21,27,34,18,62,30
+USO,dynamic-outer-zones-stacked-full-harvest losing Count cycles,nhits.return,96,45,51,0,0,0,0.53125,19,43,8,70,37,26,14
+USO,dynamic-outer-zones-stacked-full-harvest losing Count cycles,bolt.sequence,96,48,48,0,0,0,0.5,36,33,15,57,30,39,18
+USO,dynamic-outer-zones-stacked-full-harvest losing Count cycles,timesfm.sequence,96,48,48,0,0,0,0.5,64,19,29,33,18,63,30
+USO,dynamic-outer-zones-stacked-full-harvest losing Count cycles,kronos-mini.ohlc,96,47,49,0,0,0,0.5104166666666666,41,31,18,52,28,44,21
+USO,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,hmm.direction,103,57,46,0,0,0,0.44660194174757284,0,46,0,98,44,5,2
+USO,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,chronos2.sequence,103,57,46,0,0,0,0.44660194174757284,40,20,26,65,21,38,25
+USO,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,jev.direction_sequence,103,66,36,1,0,0,0.35294117647058826,7,31,5,90,29,12,7
+USO,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,ets.return,103,58,45,0,0,0,0.4368932038834951,35,22,23,72,24,31,21
+USO,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,localtrend.return,103,67,36,0,0,0,0.34951456310679613,6,32,4,94,31,9,5
+USO,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,locallevel.return,103,46,52,0,5,0,0.5306122448979592,60,12,40,40,14,58,38
+USO,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,arima.return,103,64,37,0,2,0,0.36633663366336633,7,32,5,92,31,9,6
+USO,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,gaussiannb.direction,103,50,51,2,0,0,0.504950495049505,43,21,30,54,19,47,32
+USO,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,analogue.direction,103,44,54,1,4,0,0.5510204081632653,55,15,39,44,16,54,38
+USO,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,nbeats.return,103,66,37,0,0,0,0.3592233009708738,19,26,11,82,26,21,11
+USO,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,nlinear.return,103,51,52,0,0,0,0.5048543689320388,54,16,36,49,17,54,35
+USO,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,dlinear.return,103,35,68,0,0,0,0.6601941747572816,80,11,57,24,12,79,56
+USO,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,nhits.return,103,69,34,0,0,0,0.3300970873786408,20,24,10,79,23,24,11
+USO,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,bolt.sequence,103,56,47,0,0,0,0.4563106796116505,35,23,24,69,24,34,23
+USO,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,timesfm.sequence,103,38,65,0,0,0,0.6310679611650486,81,9,56,25,11,78,54
+USO,dynamic-outer-zones-stacked-full-harvest profitable Count cycles,kronos-mini.ohlc,103,58,45,0,0,0,0.4368932038834951,45,17,28,57,18,46,27
+USO,original closing losses,hmm.direction,220,91,128,1,0,0,0.5844748858447488,3,126,2,166,97,53,31
+USO,original closing losses,chronos2.sequence,220,113,107,0,0,0,0.4863636363636364,109,50,57,118,54,102,53
+USO,original closing losses,jev.direction_sequence,220,116,103,1,0,0,0.4703196347031963,24,90,13,145,68,74,35
+USO,original closing losses,ets.return,220,109,111,0,0,0,0.5045454545454545,95,59,52,128,64,92,47
+USO,original closing losses,localtrend.return,220,116,104,0,0,0,0.4727272727272727,36,85,19,162,75,58,29
+USO,original closing losses,locallevel.return,220,111,101,0,8,0,0.47641509433962265,115,42,59,93,44,119,57
+USO,original closing losses,arima.return,220,106,105,0,9,0,0.4976303317535545,34,85,20,152,72,59,33
+USO,original closing losses,gaussiannb.direction,220,109,107,4,0,0,0.49537037037037035,114,46,61,99,48,117,59
+USO,original closing losses,analogue.direction,220,86,111,1,22,0,0.5634517766497462,116,41,70,86,46,111,65
+USO,original closing losses,nbeats.return,220,112,108,0,0,0,0.4909090909090909,56,77,31,138,67,82,41
+USO,original closing losses,nlinear.return,220,106,114,0,0,0,0.5181818181818182,126,45,69,88,45,132,69
+USO,original closing losses,dlinear.return,220,103,117,0,0,0,0.5318181818181819,153,33,84,69,36,151,81
+USO,original closing losses,nhits.return,220,116,104,0,0,0,0.4727272727272727,48,79,25,143,68,77,36
+USO,original closing losses,bolt.sequence,220,116,104,0,0,0,0.4727272727272727,108,49,55,121,57,99,47
+USO,original closing losses,timesfm.sequence,220,102,118,0,0,0,0.5363636363636364,170,25,93,78,41,142,77
+USO,original closing losses,kronos-mini.ohlc,220,109,111,0,0,0,0.5045454545454545,111,51,60,113,55,107,56

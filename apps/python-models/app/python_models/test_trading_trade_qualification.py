@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Verifies hand-derived investment outcomes, market-time settlement, and linear sizing.
+# Relationship: Verifies hand-derived investment outcomes, market-time settlement, linear sizing, and retained evidence projected into the H Supercandle.
 
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
@@ -11,6 +11,7 @@ from app.python_models.forecast_components import COMPONENTS, supports_position_
 from app.python_models.frogtrader_agreement import SCORING_VERSION, answer, measured_fit, resolved_answer
 from app.python_models.trade_count import confidence_management, confidence_quantity, investment_addition, qualified_trade_evidence
 from app.python_models.trading_trade_qualification import bootstrap_receipts, qualification_plan, validate_issued_forecast
+from app.python_models.trading_workbench_runs import _supercandle_payload
 
 ORIGIN = datetime(2025, 2, 3, 20, tzinfo=timezone.utc)
 
@@ -522,3 +523,36 @@ def test_count_step_grades_economic_direction_and_add_from_executable_next_bar()
     stopped=resolve_count_step(dict(step,mandatoryExit=True),then,
                                limit_fill=replay.limit_order,stop_fill=replay.stop_order)
     assert 'earlyExitCash' not in stopped and 'pricedAdd' not in stopped
+
+
+def test_supercandle_uses_fitted_prices_real_votes_count_and_independent_volatility():
+    target='2026-11-30T05:00:00+00:00'; cutoff='2026-11-29T21:00:00+00:00'
+    common=dict(symbol='SPY',timeframe='1Day',horizon=1,cutoff=cutoff,targets=[target],
+                origin=dict(close=100.),evidenceMode='issued',status='complete')
+    def row(component,task,native=None,direction=None):
+        return dict(common,configurationId=component,component=component,task=task,native=native or {},
+                    normalized=None if direction is None else {'direction':direction})
+    prices=[row('ets.return','return',{'lines':[[{'timestamp':target,'value':101.}]]}),
+            row('kronos-mini.ohlc','ohlc',{'candles':{'chart':{'steps':[{'timestamp':target,'mean':103.}]}}})]
+    risks=[row('garch.variance','variance',{'bands':[[{'timestamp':target,'low':97.,'high':105.}]]}),
+           row('gjr.variance','variance',{'bands':[[{'timestamp':target,'low':96.,'high':106.}]]})]
+    tips=[row('hmm.direction','direction',direction='BUY'),row('jev.direction_sequence','direction_sequence'),
+          row('gaussiannb.direction','direction',direction='NO_TRADE'),row('mlp.direction','direction',direction='BUY')]
+    tips[1]['normalized']={'direction_sequence':[-1]}
+    fitted={'ets.return':.5,'kronos-mini.ohlc':1.,'garch.variance':.4,'gjr.variance':.8,
+            'hmm.direction':.6,'jev.direction_sequence':.7,'gaussiannb.direction':.3,'mlp.direction':.9}
+    votes=[dict(component=component,fitFactor=fit,vote=1) for component,fit in fitted.items()]
+    evidence=[dict(cutoff=cutoff,timeframe='1Day',horizon=1,votes=votes,
+                   candles=[dict(target=target,count=1.75,votes=[dict(contribution=1.0),dict(contribution=1.25)])])]
+    payload=_supercandle_payload([],prices+risks+tips,prices+risks,evidence,[])
+    assert payload['source']=='retained-forecast-evidence' and payload['target']==target
+    assert payload['weightedMean']==pytest.approx((101*.5+103)/1.5)
+    assert [(tip['component'],tip['direction'],tip['fitFactor']) for tip in payload['tips']]==[
+        ('hmm.direction','up',.6),('jev.direction_sequence','down',.7),
+        ('gaussiannb.direction','neutral',.3),('mlp.direction','up',.9)]
+    assert payload['count']==2.25
+    assert payload['garch']==dict(low=97.,high=105.,fitFactor=.4)
+    assert payload['gjrGarch']==dict(low=96.,high=106.,fitFactor=.8)
+    assert payload['railLow']==pytest.approx(99.5)
+    assert payload['railHigh']==pytest.approx(103.5)
+    assert payload['unavailable']==[]

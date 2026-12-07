@@ -1,0 +1,13 @@
+ticker,bot,arm,entry,addDate,missedShares,contemporaneousPermissionBlock,baselineNet
+SPY,aroon_trend,dynamic-zones-stacked-full-harvest,2025-12-08,2025-12-09,17.0,True,-40.499269999998845
+SPY,aroon_trend,dynamic-zones-stacked-full-harvest,2026-04-14,2026-04-15,8.0,True,358.3358799999999
+GLD,anchored_volume_reclaim,dynamic-zones-stacked-full-harvest,2025-12-18,2025-12-19,70.0,True,1712.8747999999996
+GLD,anchored_volume_reclaim,dynamic-zones-stacked-full-harvest,2026-02-19,2026-02-20,152.0,False,850.2454400000004
+GLD,anchored_volume_reclaim,dynamic-zones-stacked-full-harvest,2026-07-22,2026-07-24,133.0,False,-444.19007499999606
+GLD,anchored_volume_reclaim,dynamic-zones-stacked-full-harvest,2026-08-05,2026-08-07,37.0,True,769.777507499999
+GLD,anchored_volume_reclaim,dynamic-zones-stacked-full-harvest,2026-10-16,2026-10-19,114.0,True,-443.9920949999984
+USO,adx_trend,dynamic-zones-stacked-full-harvest,2026-02-23,2026-02-25,444.0,True,17600.17332
+USO,adx_trend,dynamic-zones-stacked-full-harvest,2026-04-22,2026-04-27,706.0,True,-1908.0885500000154
+USO,adx_trend,dynamic-zones-stacked-full-harvest,2026-07-27,2026-07-28,34.0,True,-230.87139000000008
+USO,adx_trend,dynamic-zones-stacked-full-harvest,2026-09-16,2026-09-17,576.0,True,1836.995039999999
+USO,adx_trend,dynamic-zones-stacked-full-harvest,2026-09-16,2026-09-18,8.0,False,3.502819999999991

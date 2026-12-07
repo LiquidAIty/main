@@ -355,6 +355,12 @@ def agentgraph_card_work(projectId: str, cardId: str | None = None, runId: str |
     from app.python_models.worker_records import inspect_worker_version, worker_work_page
 
     try:
+        if view == 'subject-publications' and authority in {'thinkgraph', 'knowgraph'} and entityId and not any((cardId, runId, recordId, page)) and version is None:
+            from app.python_models.agentgraph_records import read_subject_work
+
+            subject = {'authority': authority, 'id': entityId}
+            return {'projectId': projectId, 'subject': subject,
+                    **read_subject_work(projectId, 'deck_builder', subject, offset=offset)}
         if view == 'domain' and not runId and not page and version is None and bool(cardId) != bool(entityId):
             from app.python_models.agentgraph_records import domain_works
             from app.python_models.worker_artifacts import subject_members

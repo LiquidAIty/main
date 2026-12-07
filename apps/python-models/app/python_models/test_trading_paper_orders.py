@@ -51,6 +51,7 @@ def test_paper_add_capacity_uses_original_base_and_pending_remainder():
 
 @pytest.mark.parametrize(("side", "duration", "purpose", "handoff"), [
     ("buy", "day", "open", None),
+    ("buy", "opg", "open", None),
     ("sell", "gtc", "short", None),
     ("buy", "day", "open", "tested"),
     ("buy", "day", "open", "unavailable"),
@@ -129,6 +130,7 @@ def test_opening_order_keeps_forecast_handoff_and_allocation_optional(monkeypatc
     settings.assert_not_called()
     assert retain.call_args.args[3] == "trader"
     retained = retain.call_args.args[-1]["executedPlan"]
+    assert retained["timeInForce"] == duration
     assert retained["allocationUsd"] == 2510.56
     assert retained["allocationEstimateUsd"] == 2500
     if ordinary_receipt:
@@ -157,11 +159,12 @@ def test_opening_order_keeps_forecast_handoff_and_allocation_optional(monkeypatc
         assert retained["countManagement"]==dict(entry=False,exit=True,pyramid=True)
 
 
-@pytest.mark.parametrize(("action", "strategy", "entry_side"), [
-    ("pyramid", None, "buy"), ("add", None, "buy"),
-    ("add", "frogtrader", "buy"), ("add", "frogtrader", "sell"), ("close", "frogtrader", "buy"),
+@pytest.mark.parametrize(("action", "strategy", "entry_side", "duration"), [
+    ("pyramid", None, "buy", "day"), ("add", None, "buy", "day"),
+    ("add", "frogtrader", "buy", "day"), ("add", "frogtrader", "sell", "day"),
+    ("close", "frogtrader", "buy", "day"), ("close", "frogtrader", "buy", "opg"),
 ])
-def test_paper_orders_keep_rsi_and_frog_management_independent(monkeypatch, action, strategy, entry_side):
+def test_paper_orders_keep_rsi_and_frog_management_independent(monkeypatch, action, strategy, entry_side, duration):
     from app.python_models import workbench_bots
     from app.python_models import trading_bot_contracts
 
@@ -214,7 +217,8 @@ def test_paper_orders_keep_rsi_and_frog_management_independent(monkeypatch, acti
             return
         result = paper.add_bot_execution("project", "deck", "trader", "execution", 2, "112", paper._bot_add_request("entry", 1, 0))
     else:
-        result = paper.manage_execution("project", "deck", "trader", "execution", 2, "112", paper._close_request("entry", 0))
+        result = paper.manage_execution("project", "deck", "trader", "execution", 2, "112",
+                                        paper._close_request("entry", 0), time_in_force=duration)
 
     assert result == {"status": "accepted"}
     if action == "pyramid":
@@ -226,7 +230,28 @@ def test_paper_orders_keep_rsi_and_frog_management_independent(monkeypatch, acti
     else:
         decision.assert_not_called()
         active_contract.assert_not_called()
-    assert submit.call_args.args[1] == paper.Ticket("FSLR", 2, "sell" if action == "close" else entry_side, Decimal("112.00"))
+    assert submit.call_args.args[1] == paper.Ticket("FSLR", 2, "sell" if action == "close" else entry_side,
+                                                  Decimal("112.00"), duration)
+
+
+def test_opening_auction_preserves_equity_limit_in_installed_broker_adapter():
+    broker = object.__new__(Alpaca)
+    broker.api = Mock()
+    broker.api.submit_order.return_value = Record(id="order-at-open", status="accepted")
+    broker._unprocessed_orders = []
+    broker.submit_orders = lambda orders: [broker._submit_order(order) for order in orders]
+
+    def create_order(symbol, quantity, side, **terms):
+        return Order("Trader", Asset(symbol), quantity, side, **terms)
+
+    paper._transmit(Record(broker=broker, create_order=create_order),
+                    paper.Ticket("FSLR", 2, "sell", Decimal("112.50"), "opg"), "stable-client-id")
+    request = broker.api.submit_order.call_args.kwargs["order_data"].to_request_fields()
+    assert request["type"] == "limit"
+    assert request["time_in_force"] == "opg"
+    assert request["limit_price"] == "112.5"
+    assert request["extended_hours"] is False
+    assert request["client_order_id"] == "stable-client-id"
 
 
 def test_equity_reconciliation_asks_alpaca_only_for_matching_symbol_and_order_window(monkeypatch):

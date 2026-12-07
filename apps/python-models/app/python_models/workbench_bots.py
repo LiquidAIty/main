@@ -277,6 +277,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
     count_exits=count_actions if count_exits is None else count_exits
     count_adds=count_actions if count_adds is None else count_adds
     research=volatility_research or {}
+    independent_count=research.get('independent_count',False)
     count_start=research.get('count_start')
     pyramid_strength=research.get('pyramid_strength',1.)
     count_level_adds=count_adds and enable_pyramiding is not False and pyramid_strength>0
@@ -310,6 +311,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             self.units=0
             self.last_fill=None
             self.last_entry_cutoff=None
+            self.last_count_add_cutoff=None
             self.stop_order=None
             self.unit_n=None
             self.position_stop=None
@@ -382,7 +384,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
 
         def count_add_order(self, row, session, held, price, scored):
             action='ADD' if held>0 else 'ADD_SHORT'
-            if (pyramid or frog and trend_protection) and self.units>=settings.maxUnits:
+            if not independent_count and (pyramid or frog and trend_protection) and self.units>=settings.maxUnits:
                 row.update(eligibleAction=action,orderStatus='strategy_unit_limit_reached')
                 return None
             directional=scored.get('directionalCount')
@@ -440,7 +442,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             return quantity, side, options
 
         def manage_count_add(self, row, session, cutoff, held, price):
-            if self.last_entry_cutoff==cutoff:
+            if (self.last_count_add_cutoff if independent_count else self.last_entry_cutoff)==cutoff:
                 return
             action='ADD' if held>0 else 'ADD_SHORT'
             scored=count_at(cutoff,action) if count_at else {}
@@ -456,7 +458,10 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 self.pending_count_adds.append(order)
                 if reverse:
                     self.count_add_ids.add(str(order.identifier))
-                self.last_entry_cutoff=cutoff
+                if independent_count:
+                    self.last_count_add_cutoff=cutoff
+                else:
+                    self.last_entry_cutoff=cutoff
                 row.update(action=action,addPath='count_target',orderId=str(order.identifier),quantity=quantity,sizedQuantity=quantity)
 
         def count_reduction_room(self, held):
@@ -606,6 +611,9 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                     self.count_lots.append([Decimal(str(quantity)),Decimal(str(price))])
                 if intent in ('ENTER','SHORT'):
                     self.opening_fill=abs(held)
+                if independent_count and identifier in self.count_add_ids:
+                    self.protect_position(held)
+                    return
                 if identifier not in self.filled_units:
                     self.filled_units.add(identifier)
                     self.units+=1
@@ -761,7 +769,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             add=(not mandatory and pyramid and not research.get('disable_native_additions',False) and held
                  and self.units<settings.maxUnits and self.last_fill is not None
                  and not (self.entry_order and self.entry_order.is_active())
-                 and not any(order.is_active() for order in self.pending_count_adds)
+                 and (independent_count or not any(order.is_active() for order in self.pending_count_adds))
                  and self.last_entry_cutoff!=cutoff
                  and (prefix[-1]['close']-self.last_fill)*(1 if held>0 else -1)>=settings.addN*(self.unit_n or signal['n']))
             if count_active:
@@ -806,9 +814,14 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 self.exit_requested=self.stop_draining=False
                 return
             self.protect_position(held)
+            if independent_count and reverse and held:
+                harvesting=self.manage_count_reduction(
+                    row,sessions[index-1],cutoff,prefix[-2]['availableAfter'] if index>1 else None,held)
+                if harvesting:
+                    return
             if self.entry_order and self.entry_order.is_active():
                 return
-            if reverse and held and self.manage_count_reduction(
+            if not independent_count and reverse and held and self.manage_count_reduction(
                     row,sessions[index-1],cutoff,prefix[-2]['availableAfter'] if index>1 else None,held):
                 return
             if held and count_adds_today and not add:
@@ -879,7 +892,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                     return
                 if add:
                     row['addPath']='native'
-                    if count_adds_today:
+                    if count_adds_today and not independent_count:
                         scored=count_at(cutoff,action) if count_at else {}
                         current=scored if scored.get('countProjection')==COUNT_PROJECTION else {}
                         sizing=confidence_quantity(cap,maximum,current.get('investmentCount'),

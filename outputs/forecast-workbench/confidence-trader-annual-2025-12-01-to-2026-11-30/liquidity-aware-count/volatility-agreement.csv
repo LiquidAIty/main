@@ -1,0 +1,4 @@
+ticker,evaluatedOrigins,bothContraction,bothExpansion,atLeastOneExpansion,missing,resolvedBothContraction,bothContractionCorrect
+SPY,251,39,121,145,0,39,37
+GLD,251,43,74,96,0,43,38
+USO,251,45,68,92,0,45,36

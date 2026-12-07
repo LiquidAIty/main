@@ -140,7 +140,7 @@ def test_card_entity_reader_is_bounded_and_preserves_the_recorded_support(monkey
 
         @staticmethod
         def edge_supports_in_scope(ids, *, flt, limit):
-            assert (ids, flt.workspace_id, limit) == (["edge"], "allowed-workspace", 97)
+            assert (ids, flt.workspace_id, limit) == (["edge", "older-edge"], "allowed-workspace", 97)
             return [{"edge_id": "edge", "memory_id": "think-one"}]
 
     def graph_snapshot(_store, *, workspace_id, entity_ids, think_limit):
@@ -148,9 +148,14 @@ def test_card_entity_reader_is_bounded_and_preserves_the_recorded_support(monkey
         return {
             "nodes": [{"id": "center", "name": "Center", "focus": True}],
             "incident_edges": [{"id": "edge", "source_id": "other", "source_name": "Other",
-                                "target_id": "center", "target_name": "Center", "relation": "QUALIFIES"}],
+                                "target_id": "center", "target_name": "Center", "relation": "QUALIFIES",
+                                "authored_relationship": "Qualifies the assumed funding requirement."},
+                               {"id": "older-edge", "source_id": "center", "source_name": "Center",
+                                "target_id": "other", "target_name": "Other", "relation": "SUPPORTS"}],
             "thinks": [{"memory_id": "think-one", "title": "Evidence", "content": "Original Think."}],
-            "incomplete": False,
+            "incomplete": True,
+            "limits": {"edge_limit": 24, "think_limit": 8,
+                       "edge_source_limit_hit": True, "think_source_limit_hit": False},
         }
 
     monkeypatch.setattr(operations, "get_service", lambda _project: SimpleNamespace(store=Store()))
@@ -162,6 +167,11 @@ def test_card_entity_reader_is_bounded_and_preserves_the_recorded_support(monkey
     assert actual["relationships"][0]["source_id"] == "other"
     assert actual["relationships"][0]["target_id"] == "center"
     assert actual["relationships"][0]["supportingMemoryIds"] == ["think-one"]
+    assert actual["relationships"][0]["authoredRelationship"] == "Qualifies the assumed funding requirement."
+    assert actual["relationships"][1]["authoredRelationship"] is None
+    assert actual["incomplete"] is True
+    assert actual["coverage"]["edge_source_limit_hit"] is True
+    assert actual["coverage"]["think_limit"] == 8
     assert actual["thinks"][0]["excerpt"] == "Original Think."
     with pytest.raises(ValueError, match="entity_not_found"):
         asyncio.run(definition.handler(projectId="project-two", entity_id="center"))

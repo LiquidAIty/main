@@ -1,0 +1,13 @@
+period,condition,observations,favourableNextClose,adverseNextClose,meanNextMoveAtr,rejections,continuations,frozenNearAtr,frozenFarAtr
+Dec,Clear room with directional authorization,84,46,38,0.15015435433513485,9,1,1.3602345664265885,4.874358351404906
+Dec,Closest calibrated room band with directional authorization,48,24,24,-0.021154819872273783,7,2,1.3602345664265885,4.874358351404906
+Dec,Observed contact,175,91,84,0.08669178118850673,27,9,1.3602345664265885,4.874358351404906
+Dec,Next-close forecast crossing before observed contact,44,24,20,0.6125551993893638,1,1,1.3602345664265885,4.874358351404906
+Dec,Error-adjusted next-close crossing before observed contact,0,0,0,,0,0,1.3602345664265885,4.874358351404906
+Dec,Aligned Kronos path crossing before observed contact,35,20,15,0.47399289665957156,1,1,1.3602345664265885,4.874358351404906
+Aug,Clear room with directional authorization,67,41,26,0.3582286950375299,6,4,1.3602345664265885,4.874358351404906
+Aug,Closest calibrated room band with directional authorization,29,14,15,-0.26048927987542164,6,2,1.3602345664265885,4.874358351404906
+Aug,Observed contact,72,33,39,0.05258749778609168,3,4,1.3602345664265885,4.874358351404906
+Aug,Next-close forecast crossing before observed contact,17,7,10,-0.4177569158733014,0,0,1.3602345664265885,4.874358351404906
+Aug,Error-adjusted next-close crossing before observed contact,0,0,0,,0,0,1.3602345664265885,4.874358351404906
+Aug,Aligned Kronos path crossing before observed contact,20,7,13,-0.9771316445415662,0,3,1.3602345664265885,4.874358351404906

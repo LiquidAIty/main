@@ -1,6 +1,7 @@
 # Entity: Trading
-# Relationship: Projects saved Quant simulations and the attached study into the existing Backtests view.
+# Relationship: Projects saved Quant simulations, retained forecast evidence, and the attached study into Backtests and its candle replay.
 
+import gzip
 import json
 from math import fsum, isclose, isfinite
 from os import environ
@@ -18,6 +19,12 @@ from app.python_models.trading_workbench_runs import read_run
 
 MODES = {'base':'Original bot','entry':'Entry adjustment','exits':'Exit adjustment',
          'adds':'Pyramiding adjustment','complete':'Full Confidence Count'}
+FROG_HARVEST_MODES = {
+    'frog-renewal':'empirical-lsr-renew-or-full-harvest',
+    'frog-forecast-harvest':'empirical-lsr-renew-or-unbuffered-forecast-harvest',
+}
+FROG_HARVEST_LABELS = {'frog-renewal':'FrogTrader · saved renewal replay',
+                       'frog-forecast-harvest':'FrogTrader · saved forecast-harvest replay'}
 ANNUAL_STUDY = 'confidence-trader-annual-2025-12-01-to-2026-11-30'
 
 
@@ -42,12 +49,40 @@ def _read_report(root, name):
         return None
 
 
-def frog_study_counts(project, symbol, anchor, horizon, offset):
+def _harvest_replays(root, symbol, *, bot=None, mode=None):
+    folder=(root/'liquidity-aware-count'/'receipts').resolve()
+    if not folder.is_relative_to(root) or not folder.is_dir():
+        return
+    for key,arm in FROG_HARVEST_MODES.items():
+        if mode is not None and key!=mode:
+            continue
+        for path in sorted(folder.glob(f'{symbol}--*--{arm}.json.gz')):
+            name=path.name.split('--',2)[1]
+            if not path.resolve().is_relative_to(folder) or (bot is not None and name!=bot):
+                continue
+            with gzip.open(path,'rt',encoding='utf-8') as stream:
+                saved=json.load(stream)
+            if (saved.get('ticker'),saved.get('bot'),saved.get('arm'))==(symbol,name,arm) and saved.get('equity'):
+                yield key,name,saved
+
+
+def _harvest_fills(saved):
+    positions=[*saved['positions'],*([saved['openPosition']] if saved.get('openPosition') else [])]
+    return sorted({fill['id']:fill for position in positions for fill in
+                   (position['open'],*position['adds'],*position['closes'])}.values(),key=lambda row:row['id'])
+
+
+def frog_study_counts(project, symbol, anchor, horizon, offset, *, allow_earlier_anchor=False):
     """Read preserved one-bar Counts only at matching historical decision bars."""
     from app.python_models.trade_count import COUNT_PROJECTION, timestamp
     from app.python_models.frogtrader_agreement import SCORING_VERSION
 
     root, scope = _attached_study(project)
+    if allow_earlier_anchor and root and root.name!=ANNUAL_STUDY:
+        annual=(root.parent/ANNUAL_STUDY).resolve()
+        archived_scope=_read_report(annual,'scope.json') if annual.parent==root.parent else None
+        if archived_scope:
+            root,scope=annual,archived_scope
     if (not root or not scope or symbol not in scope['symbols'] or scope['timeframe']!='1Day'
             or scope.get('scoringVersion')!=SCORING_VERSION):
         return None, {}, None
@@ -56,8 +91,13 @@ def frog_study_counts(project, symbol, anchor, horizon, offset):
     if not report or not market or report.get('symbol')!=symbol:
         return None, {}, None
     zone = ZoneInfo('America/New_York')
-    if not market['rows'] or anchor.astimezone(zone).date()>timestamp(market['rows'][-1]['availableAfter']).astimezone(zone).date():
+    if not market['rows']:
         return None, {}, None
+    archive_end=timestamp(market['rows'][-1]['availableAfter'])
+    if anchor.astimezone(zone).date()>archive_end.astimezone(zone).date() and not allow_earlier_anchor:
+        return None, {}, None
+    if allow_earlier_anchor:
+        anchor=min(anchor,archive_end)
     rows = [row for row in market['rows'] if timestamp(row['availableAfter'])<=anchor]
     first = len(rows)-1-horizon*offset
     if first<65:
@@ -195,6 +235,25 @@ def _annual_study_view(root, scope, *, start=None, end=None, result_ids=()):
     rows = []
     summaries = _read_report(root, 'annual-rankings.json') if full else None
     for symbol in scope['symbols']:
+        for key,bot,saved in _harvest_replays(root,symbol):
+            points={row['session']:row for row in saved['equity']}
+            first,last=days.index(start),days.index(end)
+            needed=days[max(0,first-1):last+1]
+            if not all(day in points for day in needed):
+                continue
+            capital=points[days[max(0,first-1)]]['equity']
+            period=[points[day] for day in days[first:last+1]]
+            fills=[fill for fill in _harvest_fills(saved) if start<=fill['session']<=end]
+            reduction_ids={fill['orderId'] for fill in saved.get('reductions',())}
+            replay_day=max((fill['session'] for fill in fills if fill['orderId'] in reduction_ids),default=None)
+            equity=_equity(period,capital)
+            pnl=period[-1]['equity']-capital
+            rows.append(dict(id=f'{symbol}/{bot}/{key}',instrument=symbol,bot=bot,mode=FROG_HARVEST_LABELS[key],
+               modeKey=key,status='completed',pnl=pnl,returnRate=pnl/capital if capital else None,
+               exposure=max((row.get('exposure',0) for row in period),default=0),
+               drawdown=max((-row['drawdownPercent']/100 for row in equity if row['drawdownPercent'] is not None),default=0),
+               costs=fsum(row.get('tradeCost') or 0 for row in fills),fillCount=len(fills),replayDate=replay_day,
+               details=dict(equity=equity,fills=fills,countHistory=[])))
         if summaries and summaries.get('window')==days and not any(i.startswith(symbol+'/') for i in result_ids):
             published={(r['bot'],r['mode']):r for r in summaries['markets'].get(symbol,[])}
             planned=[(bot,key,label) for bot in scope['botRoster'] for key,label in scope['modeLabels'][bot].items()]
@@ -264,16 +323,75 @@ def _annual_study_view(root, scope, *, start=None, end=None, result_ids=()):
                 start=days[0], end=days[-1], sessions=days, rangeStart=start, rangeEnd=end, rows=rows)
 
 
+def _saved_liquidity(root, symbol, feed, daily, cutoff):
+    import pandas as pd
+    import pandas_market_calendars as calendars
+    from app.python_models.trade_count import timestamp
+    from app.python_models.trading_chart_context import LIQUIDITY_WINDOWS, read_liquidity_candles
+
+    unavailable = dict(status='unavailable', candles=[], reason='Saved intraday observations do not cover this liquidity window.')
+    if len(daily) < LIQUIDITY_WINDOWS['current']:
+        return unavailable
+    hourly = _read_report(root, f'liquidity-aware-count/{symbol}-hourly.json') or {}
+    if (hourly.get('symbol'), hourly.get('feed'), hourly.get('profileTimeframe')) != (symbol, feed, '1Hour'):
+        return unavailable
+    by_day = {row['session']: row for row in daily}
+    last_day = pd.Timestamp(daily[-1]['session'])
+    first_day = last_day - pd.Timedelta(weeks=12)
+    last_sunday = last_day + pd.Timedelta(days=6-last_day.weekday())
+    schedule = calendars.get_calendar('NYSE').schedule(first_day.date(), last_sunday.date())
+    weeks = []
+    for _, week in schedule.groupby(schedule.index.to_period('W-SUN')):
+        finish = week.market_close.iloc[-1]
+        days = [day.date().isoformat() for day in week.index]
+        if finish > cutoff or any(day not in by_day for day in days):
+            continue
+        rows = [by_day[day] for day in days]
+        weeks.append(dict(timestamp=rows[0]['timestamp'], availableAfter=finish.isoformat(),
+                          open=rows[0]['open'], close=rows[-1]['close'],
+                          low=min(row['low'] for row in rows), high=max(row['high'] for row in rows),
+                          volume=sum(row['volume'] for row in rows)))
+    lower = [bar for day, bars in sorted(hourly['sessions'].items()) if day <= daily[-1]['session']
+             for bar in bars if timestamp(bar['availableAfter']) <= cutoff]
+
+    def archived_source(symbol, feed, start, end):
+        start = timestamp(start)
+        sessions = [day for day, row in by_day.items() if start <= timestamp(row['timestamp'])]
+        retained = {}
+        for suffix in ('', '-holdout', '-annual-prefix'):
+            archive = _read_report(root, f'liquidity-aware-count/{symbol}-five-minute-liquidity-observations{suffix}.json') or {}
+            if (archive.get('symbol'), archive.get('feed'), archive.get('sourceTimeframe'), archive.get('adjustment')) != (
+                    symbol, feed, '5Min', 'raw'):
+                continue
+            retained.update({day: archive['sessions'][day] for day in sessions
+                             if day not in retained and day in archive.get('sessions', {})})
+            if len(retained) == len(sessions):
+                break
+        if not sessions or len(retained) != len(sessions):
+            return unavailable
+        rows = [bar for day in sessions for bar in retained[day] if timestamp(bar['availableAfter']) <= cutoff]
+        if not rows or timestamp(rows[-1]['availableAfter']) != cutoff:
+            return unavailable
+        return dict(status='available', rows=rows, source=dict(timeframe='5Min', feed=feed,
+                    archive='quant-annual-study', barCount=len(rows), start=start.isoformat(), end=end))
+
+    return read_liquidity_candles(daily, weeks, symbol, '1Day', feed, lambda *_: {'history': lower},
+                                  cutoff.isoformat(), read_source=archived_source, include_profile=True, include_chart_zones=True)
+
+
 def _annual_candle(root, scope, result_id, day):
     from app.python_models.trade_count import timestamp
     from app.python_models.trading_chart_context import read_chart_context, supertrend
+    from app.python_models.trading_workbench_runs import _supercandle_payload
 
     parts = result_id.split('/')
     if len(parts) != 3:
         raise TradingBoundaryError('Select a saved annual simulation.')
     symbol, bot, mode = parts
     days = scope['scoredSessions']
-    if symbol not in scope['symbols'] or mode not in scope['modeLabels'].get(bot, {}) or day not in days:
+    saved_harvest=next((saved for _,_,saved in _harvest_replays(root,symbol,bot=bot,mode=mode)),None) \
+        if symbol in scope['symbols'] and mode in FROG_HARVEST_MODES else None
+    if symbol not in scope['symbols'] or (mode not in scope['modeLabels'].get(bot,{}) and saved_harvest is None) or day not in days:
         raise TradingBoundaryError('Select a saved simulation and session in the annual study.')
     market = _read_report(root, f'market/{symbol}-daily.json')
     if not market:
@@ -303,7 +421,7 @@ def _annual_candle(root, scope, result_id, day):
         coverage.append(dict(component=model,status=found['status'],reason=found.get('reason')))
         if found['status'] == 'complete':
             overlays.append({key:found[key] for key in ('component','family','use','task','phase','status','cutoff',
-                             'origin','targets','native','normalized','seconds') if key in found})
+                             'timeframe','horizon','origin','targets','native','normalized','seconds','forecastId','metrics') if key in found})
             overlays[-1].update(history=[],actual=[outcome])
 
     report = _read_report(root, f'{symbol}-{len(days)}-session-results.json') or {}
@@ -325,16 +443,43 @@ def _annual_candle(root, scope, result_id, day):
                                 correct=measurement['prediction'] == measurement['actual'])
     volatility = (_read_report(root, f'{symbol}-volatility-count-active-ledger.json') or {}).get('rows', {})
     risk = next((value for key,value in volatility.items() if timestamp(key) == cutoff), None)
+    target = timestamp(outcome['timestamp'])
+    aligned = [row for row in overlays if row.get('targets') and timestamp(row['targets'][0]) == target]
+    supercandle = None
+    if count and count.get('horizon') == 1 and count.get('timeframe') == scope['timeframe']:
+        decision = [row for row in aligned if row.get('horizon') == 1 and row.get('timeframe') == scope['timeframe']]
+        if decision:
+            risk_members = []
+            for row in aligned:
+                member = (risk or {}).get('models', {}).get(row['component'], {})
+                if member.get('status') != 'complete' or not row.get('forecastId') or member.get('forecastId') != row['forecastId']:
+                    continue
+                forecast = member.get('forecast')
+                reference = (member.get('forecastRisk') or {}).get('referenceVariance')
+                ratio = forecast / reference if isinstance(forecast, (int, float)) and isinstance(reference, (int, float)) and reference > 0 else None
+                risk_members.append(dict(component=row['component'], fitFactor=(member.get('fit') or {}).get('fitFactor'),
+                                         varianceRatio=ratio))
+            supercandle = _supercandle_payload((), decision, aligned, [count], risk_members)
     history = bars[max(0, index - days.index(day) - 30):index]
     context = read_chart_context(bars[:index], symbol, scope['timeframe'], scope['feed'],
                                  lambda *_: {}, current_window=5, profile_window=48, read_profile=False)
+    if scope['timeframe'] == '1Day':
+        liquidity = _saved_liquidity(root, symbol, scope['feed'], bars[:index], cutoff)
+        context['profile'] = liquidity.pop('profile', context['profile'])
+        context['liquidity'] = liquidity
     context['supertrend'] = supertrend(history)
     simulation = None if arm is None else dict(endingValue=arm['endingEquity'], computeSeconds=0,
                                                fills=arm.get('allFills', []), decisions=arm.get('sessionDecisions', []))
-    return dict(symbol=symbol, timeframe=scope['timeframe'], date=day, cutoff=cutoff.isoformat(), origin=origin,
+    starting_capital=arm['startingEquity'] if arm is not None else None
+    if saved_harvest:
+        simulation=dict(endingValue=saved_harvest['equity'][-1]['equity'],
+            computeSeconds=saved_harvest.get('processSeconds',0),fills=_harvest_fills(saved_harvest),
+            decisions=saved_harvest.get('permissionDecisions',[]),harvests=saved_harvest.get('reductions',[]))
+        starting_capital=saved_harvest['equity'][0]['equity']
+    return dict(symbol=symbol, timeframe=scope['timeframe'], feed=scope['feed'], date=day, cutoff=cutoff.isoformat(), origin=origin,
                 actual=[outcome], history=history, context=context, overlays=overlays, coverage=coverage,
-                resultId=result_id, title=scope['modeLabels'][bot][mode], simulation=simulation,
-                capital=arm['startingEquity'] if arm is not None else None, countEvidence=count,
+                resultId=result_id, title=FROG_HARVEST_LABELS[mode] if saved_harvest else scope['modeLabels'][bot][mode],
+                simulation=simulation,capital=starting_capital,countEvidence=count,supercandle=supercandle,
                 volatilityCount=risk.get('volatilityCount') if risk else None,
                 volatilityModels=risk.get('models', {}) if risk else {})
 

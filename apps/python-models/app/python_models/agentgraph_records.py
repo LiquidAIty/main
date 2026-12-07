@@ -129,6 +129,59 @@ def read_owned_work(project, deck, card, identifier):
                 'resultKind': 'publication', 'sourceReferences': record['source_references']}
 
 
+def read_subject_work(project, deck, subject, *, offset=0):
+    """Read opt-in publications by the Inspector's exact provider identity and owned Project."""
+    if type(offset) is not int or not 0 <= offset <= 100_000:
+        raise ApplicationToolError('agentgraph_work_page_invalid')
+    authority, identifier = subject.get('authority'), subject.get('id')
+    if authority not in ('thinkgraph', 'knowgraph') or not isinstance(identifier, str) or not 0 < len(identifier) <= 1024:
+        raise ApplicationToolError('agentgraph_work_subject_invalid')
+    member = {'authority': authority, 'entityId': identifier}
+    one_subject = json.dumps({'subjectRef': member})
+    part_subject = json.dumps({'parts': [{'subjects': [member]}]})
+    with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute('SET TRANSACTION READ ONLY')
+        cursor.execute('''SELECT work.record_id, work.project_id, work.card_id, work.card_revision_id,
+                revision.title AS author, work.content, work.details, work.source_references, work.created_at
+            FROM ag_catalog.agent_records work
+            JOIN ag_catalog.agent_card_revisions revision ON revision.revision_id=work.card_revision_id
+            WHERE work.project_id=%s AND work.deck_id=%s AND work.record_kind='subject_work'
+              AND (work.details @> %s::jsonb OR work.details @> %s::jsonb)
+            ORDER BY work.created_at DESC, work.record_id LIMIT 9 OFFSET %s''',
+            (project, deck, one_subject, part_subject, offset))
+        rows = cursor.fetchall()
+    works = []
+    for row in rows[:8]:
+        work = _public(row)
+        details = work.pop('details')
+        owner = details.get('subjectRef')
+        if not isinstance(owner, dict) or owner.get('authority') not in ('thinkgraph', 'knowgraph') \
+                or not isinstance(owner.get('entityId'), str) or not owner['entityId']:
+            continue
+        work['ownerSubject'] = {'authority': owner['authority'], 'id': owner['entityId']}
+        work['referenceOnly'] = not all(owner.get(k) == v for k, v in member.items())
+        work['title'] = details.get('title') if isinstance(details.get('title'), str) else None
+        work['parts'] = []
+        for part in details.get('parts', []) if isinstance(details.get('parts'), list) else []:
+            if not isinstance(part, dict) or not isinstance(part.get('subjects'), list):
+                continue
+            anchor, title = part.get('anchor'), part.get('title')
+            if (isinstance(anchor, str) and re.fullmatch(r'[A-Za-z][A-Za-z0-9_-]{0,127}', anchor)
+                    and isinstance(title, str) and title.strip() and len(title) <= 180
+                    and any(isinstance(ref, dict) and all(ref.get(k) == v for k, v in member.items())
+                            for ref in part['subjects'])):
+                work['parts'].append({'anchor': anchor, 'title': title})
+        if work['referenceOnly']:
+            if not work['parts']:
+                continue
+            if not work['title']:
+                work['title'] = work['content'].strip().splitlines()[0][:120]
+            del work['content']
+            del work['source_references']
+        works.append(work)
+    return {'works': works, 'nextOffset': offset + 8 if len(rows) > 8 else None}
+
+
 def read_card_work(project, deck, card, *, page=0):
     """Read recent publications and confirmed native reports for the Project owner's Inspector."""
     if type(page) is not int or page < 0:

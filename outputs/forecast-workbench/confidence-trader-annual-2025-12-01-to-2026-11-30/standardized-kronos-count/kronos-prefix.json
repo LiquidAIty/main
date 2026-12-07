@@ -1,0 +1,83 @@
+{
+  "pairedOrigins": [
+    {
+      "ticker": "SPY",
+      "cutoff": "2025-11-28T18:00:00+00:00",
+      "target": "2025-12-01T05:00:00+00:00",
+      "modelRevision": "f4e68697d9d5aed55cef5c96aabc3376bcad9f81",
+      "tokenizerRevision": "26966d0035065a0cae0ebad7af8ece35bc1fb51c",
+      "savedFirstVote": -1,
+      "savedFirstClose": 681.2673187255859,
+      "compatible": true,
+      "runs": [
+        {
+          "pathLength": 1,
+          "firstValidSamples": 9,
+          "firstClose": 682.3230794270834,
+          "vote": -1,
+          "seconds": 24.541099600028247
+        },
+        {
+          "pathLength": 7,
+          "firstValidSamples": 9,
+          "firstClose": 682.3230726453993,
+          "vote": -1,
+          "seconds": 1.9124632000457495
+        }
+      ]
+    },
+    {
+      "ticker": "GLD",
+      "cutoff": "2025-11-28T18:00:00+00:00",
+      "target": "2025-12-01T05:00:00+00:00",
+      "modelRevision": "f4e68697d9d5aed55cef5c96aabc3376bcad9f81",
+      "tokenizerRevision": "26966d0035065a0cae0ebad7af8ece35bc1fb51c",
+      "savedFirstVote": -1,
+      "savedFirstClose": 387.7571029663086,
+      "compatible": true,
+      "runs": [
+        {
+          "pathLength": 1,
+          "firstValidSamples": 4,
+          "firstClose": 387.7571105957031,
+          "vote": -1,
+          "seconds": 0.7976842001080513
+        },
+        {
+          "pathLength": 7,
+          "firstValidSamples": 4,
+          "firstClose": 387.7571029663086,
+          "vote": -1,
+          "seconds": 2.3374159999657422
+        }
+      ]
+    },
+    {
+      "ticker": "USO",
+      "cutoff": "2025-11-28T18:00:00+00:00",
+      "target": "2025-12-01T05:00:00+00:00",
+      "modelRevision": "f4e68697d9d5aed55cef5c96aabc3376bcad9f81",
+      "tokenizerRevision": "26966d0035065a0cae0ebad7af8ece35bc1fb51c",
+      "savedFirstVote": 1,
+      "savedFirstClose": 71.25217723846436,
+      "compatible": true,
+      "runs": [
+        {
+          "pathLength": 1,
+          "firstValidSamples": 9,
+          "firstClose": 71.15820566813152,
+          "vote": 1,
+          "seconds": 0.7663196000503376
+        },
+        {
+          "pathLength": 7,
+          "firstValidSamples": 9,
+          "firstClose": 71.15820566813152,
+          "vote": 1,
+          "seconds": 1.6503860000520945
+        }
+      ]
+    }
+  ],
+  "localDiagnosticCalls": 6
+}

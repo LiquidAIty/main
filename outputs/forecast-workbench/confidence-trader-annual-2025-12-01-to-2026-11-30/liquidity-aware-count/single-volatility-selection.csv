@@ -1,0 +1,10 @@
+ticker,model,vote,selected,correct,sameOriginBenchmarkCorrect
+GLD,gjr.variance,-1,42,20,22
+GLD,gjr.variance,1,41,36,31
+GLD,none,0,168,0,0
+SPY,gjr.variance,-1,103,42,47
+SPY,gjr.variance,1,40,38,34
+SPY,none,0,108,0,0
+USO,garch.variance,-1,47,17,19
+USO,garch.variance,1,3,3,3
+USO,none,0,201,0,0

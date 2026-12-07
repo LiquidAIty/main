@@ -4,6 +4,7 @@
  */
 import React, { useState } from 'react';
 import type { ForecastBar } from './KronosForecastPanel';
+import type { CountGroup } from './CountEvidence';
 
 export type Bot = { id: string; name: string; rules: string; symbols: string; composable?: boolean; secondTicker?: boolean;
   template?: Partial<BotStrategy> };
@@ -24,23 +25,26 @@ type BotOrder = { id: number; orderId: string; timestamp: string; session: strin
 export type BotFill = BotOrder & {price: number; quantity: number; tradeCost?: number | null };
 type EntryForecast = { direction?: string; reason?: string };
 export type BotDecision = { session: string; barTimestamp: string | null; action: string; orderId?: string;
+  countHarvestEligible?:number; zoneCountRoom?:number;
   positionDirection?: 'long'|'short'|'flat'; stop?: number | null; indicatorTimestamp?: string;
   indicators?: Record<string,{value:number;onPrice:boolean}>;
   eligibleAction?: string; entryPermitted?: boolean; consumed?: string[]; missing?: string[];
   forecasts?: Record<string,EntryForecast> };
 export type BotReplay = { endingValue: number; fills: BotFill[]; decisions: BotDecision[]; computeSeconds: number;
+  harvests?: {orderId:string;quantity:number;incrementalNet:number;remainingPosition:number;protectedOpening:number}[];
   orders?: BotOrder[]; metrics?: Record<string,unknown>; equity?: {datetime:string;portfolio_value:number}[] };
 export type Simulation = { cutoff: string; origin: ForecastBar; actual: ForecastBar[]; history: ForecastBar[]; capital: number;
   baseline: BotReplay; conditioned?: BotReplay; condition?: BotStrategy['forecast'];
-  executionPolicy?: {confidenceCount?: {matchedDecisionBars:number;requestedDecisionBars:number;reason?:string}};
+  countEvidence?:CountGroup;
+  executionPolicy?: {confidenceCount?: {matchedDecisionBars:number;requestedDecisionBars:number;reason?:string;scope?:string;referenceCutoff?:string}};
   blockedDecisions?: {cutoff:string;session?:string;action:string;matchedBaseline?:boolean;forecasts:Record<string,EntryForecast>}[] };
 export type SimulationState = { status: 'queued'|'running'|'complete'|'unavailable'|'error'; data?: Simulation; message?: string };
 export const botLayers = {
-  entries: 'Entries', exits: 'Exits', adds: 'Adds', stops: 'Stops', position: 'Position', signals: 'Signals',
+  entries: 'Entries', exits: 'Exits', adds: 'Adds', harvests:'Harvests', stops: 'Stops', position: 'Position', signals: 'Signals',
 } as const;
 export type BotLayer = keyof typeof botLayers;
 export type BotDisplay = Record<BotLayer, boolean> & { indicators?: Record<string,boolean> };
-export const defaultBotDisplay: BotDisplay = { entries: true, exits: true, adds: true, stops: true, position: false, signals: false };
+export const defaultBotDisplay: BotDisplay = { entries: true, exits: true, adds: true, harvests:true, stops: true, position: false, signals: false };
 
 const commonFields = [
   { key: 'capital', label: 'Capital', value: 10000, min: 1, max: 1000000, step: 1 },
@@ -150,6 +154,7 @@ export function TradingBotPanel({ bots, bot, second, settings, disabled, timefra
   const frog = bot === 'frogtrader';
   const channel = bot === 'channel_20_10';
   const paperLimits = (frog || channel) && settings.paperLimits === 'true';
+  const canFrog=!!selected?.composable&&!selected.secondTicker&&!frog&&!paperLimits&&timeframe==='1Day';
   const combined = frog && paperLimits && settings.trendPyramids === 'true';
   const editableRules = selected?.composable && !paperLimits;
   const forecastComponent = strategy.forecast?.kind==='direction_agrees' ? strategy.forecast.component : '';
@@ -174,6 +179,10 @@ export function TradingBotPanel({ bots, bot, second, settings, disabled, timefra
         onChange={e => onSecond(e.target.value.toUpperCase())} /></label>}
       {bot && <label><input type="checkbox" checked={modelReplays} disabled={disabled}
         onChange={e => onModelReplays(e.target.checked)} /> Include model replays</label>}
+      {canFrog&&<label title="Compare the native bot with Count additions using compatible saved daily evidence">
+        <input type="checkbox" checked={settings.frogOverlay==='true'} disabled={disabled}
+          onChange={e=>onSetting('frogOverlay',String(e.target.checked))} /> Frog it
+      </label>}
     </div>
     {selected && <>
       <p>{timeframe === '1Day' ? selected.rules : 'Select 1D to run this LumiBot strategy.'}</p>
@@ -263,8 +272,10 @@ export function TradingBotPanel({ bots, bot, second, settings, disabled, timefra
         {result && replay ? <>
           {paired&&<div className="wb-bot-overlays" role="group" aria-label="Matched bot replays">
             <button type="button" aria-pressed={!compare} onClick={()=>onCompare(false)}>Bot only</button>
-            <button type="button" aria-pressed={compare} onClick={()=>onCompare(true)}>With forecast</button>
-            <span>{result.blockedDecisions?.length||0} matched decisions blocked</span>
+            <button type="button" aria-pressed={compare} onClick={()=>onCompare(true)}>
+              {countEvidence?.scope==='additions'?'With Count':'With forecast'}
+            </button>
+            {countEvidence?.scope!=='additions'&&<span>{result.blockedDecisions?.length||0} matched decisions blocked</span>}
           </div>}
           <strong>{((replay.endingValue / result.capital - 1) * 100).toFixed(2)}%</strong>
           {' · '}${(replay.endingValue-result.capital).toFixed(2)} P&amp;L · {fills.length} fills · {replay.computeSeconds}s

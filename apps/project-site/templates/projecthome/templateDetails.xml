@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<extension type="template" client="site" method="upgrade">
+  <name>projecthome</name>
+  <version>1.0.0</version>
+  <creationDate>2026-12-06</creationDate>
+  <description>Project home presentation adapted from the CannaRefined Joomla layout.</description>
+  <files><filename>index.php</filename><filename>templateDetails.xml</filename><folder>css</folder><folder>images</folder></files>
+  <positions><position>menu</position><position>top</position><position>bottom</position><position>footer</position></positions>
+  <config>
+    <fields name="params">
+      <fieldset name="appearance" label="Appearance">
+        <field name="appearance" type="list" label="Appearance" default="dark" filter="word">
+          <option value="dark">Dark</option><option value="light">Light</option><option value="system">System</option>
+        </field>
+      </fieldset>
+    </fields>
+  </config>
+</extension>

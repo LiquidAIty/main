@@ -1,0 +1,49 @@
+ticker,period,arm,origins,qualified,contacts,comparable,rejections,continuations,breakoutsWithoutContinuation,consolidations,incomplete,openedBeyond,alreadyBeyond,untouched,incompleteHorizon,rejectionRate
+ALL,2026-10,A Donchian,132,132,7,7,2,4,1,0,0,4,0,121,0,0.2857142857142857
+ALL,2026-10,B inward volume median,132,123,9,8,3,2,2,1,1,6,16,92,0,0.375
+ALL,2026-10,C recurring density,132,111,3,3,1,1,1,0,0,8,20,80,0,0.3333333333333333
+ALL,2026-10,D plus delta,132,18,1,1,1,0,0,0,0,1,2,14,0,1.0
+ALL,2026-10,E plus intensity,132,0,0,0,0,0,0,0,0,0,0,0,0,
+ALL,2026-10,F plus historical rejection,132,0,0,0,0,0,0,0,0,0,0,0,0,
+ALL,2026-10,G intensity without delta,132,22,0,0,0,0,0,0,0,2,5,15,0,
+ALL,2026-10,H historical rejection alone,132,18,0,0,0,0,0,0,0,4,4,10,0,
+ALL,2026-11,A Donchian,114,114,11,11,5,5,1,0,0,6,0,97,0,0.45454545454545453
+ALL,2026-11,B inward volume median,114,93,3,3,1,2,0,0,0,5,7,78,0,0.3333333333333333
+ALL,2026-11,C recurring density,114,87,7,7,4,3,0,0,0,4,9,67,0,0.5714285714285714
+ALL,2026-11,D plus delta,114,5,1,1,1,0,0,0,0,0,2,2,0,1.0
+ALL,2026-11,E plus intensity,114,0,0,0,0,0,0,0,0,0,0,0,0,
+ALL,2026-11,F plus historical rejection,114,0,0,0,0,0,0,0,0,0,0,0,0,
+ALL,2026-11,G intensity without delta,114,22,1,1,0,1,0,0,0,0,1,20,0,0.0
+ALL,2026-11,H historical rejection alone,114,29,3,3,0,3,0,0,0,2,5,19,0,0.0
+ALL,all,A Donchian,246,246,18,18,7,9,2,0,0,10,0,218,0,0.3888888888888889
+ALL,all,B inward volume median,246,216,12,11,4,4,2,1,1,11,23,170,0,0.36363636363636365
+ALL,all,C recurring density,246,198,10,10,5,4,1,0,0,12,29,147,0,0.5
+ALL,all,D plus delta,246,23,2,2,2,0,0,0,0,1,4,16,0,1.0
+ALL,all,E plus intensity,246,0,0,0,0,0,0,0,0,0,0,0,0,
+ALL,all,F plus historical rejection,246,0,0,0,0,0,0,0,0,0,0,0,0,
+ALL,all,G intensity without delta,246,44,1,1,0,1,0,0,0,2,6,35,0,0.0
+ALL,all,H historical rejection alone,246,47,3,3,0,3,0,0,0,6,9,29,0,0.0
+GLD,all,A Donchian,82,82,5,5,0,3,2,0,0,6,0,71,0,0.0
+GLD,all,B inward volume median,82,71,4,4,2,1,1,0,0,6,7,54,0,0.5
+GLD,all,C recurring density,82,67,3,3,1,2,0,0,0,6,10,48,0,0.3333333333333333
+GLD,all,D plus delta,82,13,1,1,1,0,0,0,0,0,3,9,0,1.0
+GLD,all,E plus intensity,82,0,0,0,0,0,0,0,0,0,0,0,0,
+GLD,all,F plus historical rejection,82,0,0,0,0,0,0,0,0,0,0,0,0,
+GLD,all,G intensity without delta,82,13,1,1,0,1,0,0,0,2,2,8,0,0.0
+GLD,all,H historical rejection alone,82,19,1,1,0,1,0,0,0,3,4,11,0,0.0
+SPY,all,A Donchian,82,82,6,6,3,3,0,0,0,2,0,74,0,0.5
+SPY,all,B inward volume median,82,75,3,3,1,2,0,0,0,2,9,61,0,0.3333333333333333
+SPY,all,C recurring density,82,62,3,3,2,1,0,0,0,3,9,47,0,0.6666666666666666
+SPY,all,D plus delta,82,4,0,0,0,0,0,0,0,0,0,4,0,
+SPY,all,E plus intensity,82,0,0,0,0,0,0,0,0,0,0,0,0,
+SPY,all,F plus historical rejection,82,0,0,0,0,0,0,0,0,0,0,0,0,
+SPY,all,G intensity without delta,82,2,0,0,0,0,0,0,0,0,0,2,0,
+SPY,all,H historical rejection alone,82,21,1,1,0,1,0,0,0,2,4,14,0,0.0
+USO,all,A Donchian,82,82,7,7,4,3,0,0,0,2,0,73,0,0.5714285714285714
+USO,all,B inward volume median,82,70,5,4,1,1,1,1,1,3,7,55,0,0.25
+USO,all,C recurring density,82,69,4,4,2,1,1,0,0,3,10,52,0,0.5
+USO,all,D plus delta,82,6,1,1,1,0,0,0,0,1,1,3,0,1.0
+USO,all,E plus intensity,82,0,0,0,0,0,0,0,0,0,0,0,0,
+USO,all,F plus historical rejection,82,0,0,0,0,0,0,0,0,0,0,0,0,
+USO,all,G intensity without delta,82,29,0,0,0,0,0,0,0,0,4,25,0,
+USO,all,H historical rejection alone,82,7,1,1,0,1,0,0,0,1,1,4,0,0.0

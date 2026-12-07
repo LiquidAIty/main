@@ -52,8 +52,66 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  wiki:
+    profiles: ["wiki"]
+    image: local/project-wiki:${IMAGE_TAG:-dev}
+    build:
+      context: ./apps/wiki
+    environment:
+      MEDIAWIKI_DB_HOST: postgres
+      MEDIAWIKI_DB_PORT: "5432"
+      MEDIAWIKI_DB_NAME: ${POSTGRES_DB:-liquidaity}
+      MEDIAWIKI_DB_SCHEMA: mediawiki
+      MEDIAWIKI_DB_USER: ${MEDIAWIKI_DB_USER:-}
+      MEDIAWIKI_DB_PASSWORD: ${MEDIAWIKI_DB_PASSWORD:-}
+      MEDIAWIKI_ADMIN_USER: ${MEDIAWIKI_ADMIN_USER:-WikiAdmin}
+      MEDIAWIKI_ADMIN_PASSWORD: ${MEDIAWIKI_ADMIN_PASSWORD:-}
+      MEDIAWIKI_SERVER: ${MEDIAWIKI_SERVER:-http://127.0.0.1:8081}
+      MEDIAWIKI_SITE_NAME: ${MEDIAWIKI_SITE_NAME:-Projects}
+    ports:
+      - "127.0.0.1:${MEDIAWIKI_PORT:-8081}:80"
+    volumes:
+      - mediawiki_state:/var/www/wiki-state
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit(str_contains((string) @file_get_contents('http://127.0.0.1/wiki/index.php?title=Special:UserLogin'), 'name=\"wpName\"') ? 0 : 1);"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+    restart: unless-stopped
+
+  project-site:
+    profiles: ["project-site"]
+    image: joomla:6.2.0-php8.4-apache
+    environment:
+      JOOMLA_DB_TYPE: pgsql
+      JOOMLA_DB_HOST: postgres:5432
+      JOOMLA_DB_NAME: project_site
+      JOOMLA_DB_USER: project_site
+      JOOMLA_DB_PASSWORD: ${PROJECT_SITE_DB_PASSWORD:-}
+      JOOMLA_SITE_NAME: Trading Project
+      JOOMLA_ADMIN_USER: Project Administrator
+      JOOMLA_ADMIN_USERNAME: ProjectAdmin
+      JOOMLA_ADMIN_PASSWORD: ${PROJECT_SITE_ADMIN_PASSWORD:-}
+      JOOMLA_ADMIN_EMAIL: ${PROJECT_SITE_ADMIN_EMAIL:-project-admin@example.invalid}
+    ports:
+      - "127.0.0.1:8087:80"
+    volumes:
+      - project_site_data:/var/www/html
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   postgres_data:
     name: sim-pg-data
   neo4j_data:
   neo4j_logs:
+  mediawiki_state:
+    name: ${MEDIAWIKI_DATA_VOLUME:-project-wiki-data}
+  project_site_data:
+    name: project-site-data

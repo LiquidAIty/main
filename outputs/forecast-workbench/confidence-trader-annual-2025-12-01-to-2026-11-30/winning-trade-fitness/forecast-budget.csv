@@ -1,0 +1,5 @@
+﻿arm,directionalResolvedPerLead,scoredDays,scoredForecasts,directionalInitialization,constantVolatilityInitialization,slotsWithCachedVolFitness,slotsColdAllModels,serialMinutesWithCachedVolFitness,serialMinutesColdAllModels,slotsSavedVs30,estimatedMinutesSavedVs30
+fixed,0,21,336,0,60,336,396,31.271975,33.266725,426,43.58259999999998
+7,7,21,336,104,60,440,500,42.133625,44.128375,322,32.72094999999998
+15,15,21,336,216,60,552,612,53.514825,55.509575000000005,210,21.339749999999974
+30,30,21,336,426,60,762,822,74.85457499999998,76.84932499999998,0,0.0

@@ -43,7 +43,7 @@ def begin_run(project_id, deck_id, card_id, owner, *, symbol, timeframe, horizon
         *(forecast_slot(key,'current',1) for key in current),
         *(forecast_slot(key,'backtest',i) for key in historical
           for i in range(1, 2 if trade_qualification else 4)),
-        *([f'bot@{i}' for i in (1,2,3)] if bot else []),
+        *([f'bot@{i}' for i in ((1,) if bot_inputs.get('frogOverlay') else (1,2,3))] if bot else []),
     ])
     if not slots or not owner:
         raise TradingBoundaryError('workbench_plan_empty')
@@ -657,7 +657,105 @@ def operating_forecast_summary(row):
             'component','cutoff','issuedAt','status','normalized') if key in row}
 
 
-def qualified_forward_chart(configurations, observations):
+SUPERCANDLE_TIP_MODELS = ('hmm.direction','jev.direction_sequence','gaussiannb.direction','mlp.direction')
+
+
+def _supercandle_payload(configurations, aligned, compatible, forecast_evidence=None, members=None):
+    from math import fsum, isfinite
+    from app.python_models.trading_forecast import _timestamp
+    if not aligned or not aligned[0].get('targets'):
+        return None
+    target=aligned[0]['targets'][0]
+    member_fit={row['component']:row.get('fitFactor') for row in members or () if row.get('component')}
+    variance_ratios={row['component']:row.get('varianceRatio') for row in members or () if row.get('component')}
+    evidence=next((group for group in forecast_evidence or ()
+                   if group.get('cutoff') and _timestamp(group['cutoff'])==_timestamp(aligned[0]['cutoff'])
+                   and group.get('timeframe')==aligned[0]['timeframe'] and group.get('horizon')==aligned[0]['horizon']),None)
+    votes={row['component']:row for row in (evidence or {}).get('votes',())}
+    fit={component:vote.get('fitFactor') for component,vote in votes.items()}
+    fit.update({component:value for component,value in member_fit.items() if component not in fit})
+
+    marks=[]
+    for row in compatible:
+        if row.get('task') not in ('ohlc','sequence','return'):
+            continue
+        native=row.get('native') or {}
+        steps=(native.get('candles') or {}).get('chart',{}).get('steps',[])
+        points=([{'timestamp':point['timestamp'],'value':point['mean']} for point in steps]
+                if steps else next(iter(native.get('lines',[])),[]))
+        point=next((item for item in points if _timestamp(item['timestamp'])==_timestamp(target)),None)
+        if not point or type(point.get('value')) not in (int,float) or not isfinite(point['value']) or point['value']<=0:
+            continue
+        weight=fit.get(row['component'])
+        weight=weight if type(weight) in (int,float) and isfinite(weight) and weight>=0 else None
+        vote=votes.get(row['component']) or {}
+        metric=row.get('metrics') or {}
+        marks.append(dict(component=row['component'],name=row.get('family') or row['component'],
+                          price=float(point['value']),fitFactor=weight,vote=vote.get('vote'),
+                          weightedVote=vote.get('contribution'),error=metric.get('value'),errorLabel=metric.get('label')))
+    weighted=[mark for mark in marks if mark['fitFactor'] is not None and mark['fitFactor']>0]
+    denominator=sum(mark['fitFactor'] for mark in weighted)
+    if not denominator:
+        return None
+    mean=sum(mark['price']*mark['fitFactor'] for mark in weighted)/denominator
+
+    by_component={row.get('component'):row for row in aligned}
+    tips=[]
+    unavailable=[]
+    for component in SUPERCANDLE_TIP_MODELS:
+        row=by_component.get(component)
+        normalized=(row or {}).get('normalized') or {}
+        direction=normalized.get('direction')
+        sequence=normalized.get('direction_sequence')
+        if direction is None and isinstance(sequence,list) and sequence:
+            direction={-1:'SELL',0:'NO_TRADE',1:'BUY'}.get(sequence[0])
+        translated={'BUY':'up','SELL':'down','NO_TRADE':'neutral'}.get(direction,'neutral')
+        weight=fit.get(component)
+        weight=weight if type(weight) in (int,float) and isfinite(weight) and weight>=0 else None
+        available=bool(row and direction in ('BUY','SELL','NO_TRADE') and weight is not None)
+        tips.append(dict(component=component,direction=translated,fitFactor=weight,available=available))
+        if not available:
+            unavailable.append(component)
+
+    def mist(component):
+        row=next((item for item in compatible if item.get('component')==component),None)
+        point=next((point for band in (row or {}).get('native',{}).get('bands',()) for point in band
+                    if _timestamp(point['timestamp'])==_timestamp(target)),None)
+        if not point or not all(type(point.get(key)) in (int,float) and isfinite(point[key]) for key in ('low','high')) \
+                or point['low']>point['high']:
+            unavailable.append(component)
+            return None
+        weight=fit.get(component)
+        weight=weight if type(weight) in (int,float) and isfinite(weight) and weight>=0 else None
+        ratio=variance_ratios.get(component)
+        result=dict(low=float(point['low']),high=float(point['high']),fitFactor=weight)
+        if type(ratio) in (int,float) and isfinite(ratio) and ratio>=0:
+            result['varianceRatio']=ratio
+        return result
+
+    count_candle=next((row for row in (evidence or {}).get('candles',())
+                       if row.get('target') and _timestamp(row['target'])==_timestamp(target)),None)
+    immediate_votes=(count_candle or {}).get('votes', ())
+    contributions=[vote.get('contribution') for vote in immediate_votes]
+    count=fsum(contributions) if contributions and all(type(v) in (int,float) and isfinite(v) for v in contributions) else (
+        (count_candle or {}).get('directionalCount'))
+    count=float(count) if type(count) in (int,float) and isfinite(count) else None
+    direction_only={row['component'] for row in aligned if row.get('task')=='direction'}
+    directional_votes=[vote.get('contribution') for vote in immediate_votes if vote.get('component') in direction_only]
+    direction_only_count=fsum(directional_votes) if directional_votes and all(
+        type(value) in (int,float) and isfinite(value) for value in directional_votes) else None
+    if count is None:
+        unavailable.append('count')
+    garch,gjr=mist('garch.variance'),mist('gjr.variance')
+    bounds=[aligned[0]['origin']['close'],*[mark['price'] for mark in marks]]
+    low,high=min(bounds),max(bounds)
+    pad=max((high-low)*.12,aligned[0]['origin']['close']*.005)
+    return dict(source='retained-forecast-evidence',target=target,railLow=low-pad,railHigh=high+pad,
+                weightedMean=mean,marks=marks,tips=tips,count=count,directionOnlyCount=direction_only_count,garch=garch,gjrGarch=gjr,
+                unavailable=sorted(set(unavailable)))
+
+
+def qualified_forward_chart(configurations, observations, forecast_evidence=None, members=None):
     from math import exp, sqrt, isfinite
     from app.python_models.trading_forecast import _timestamp
 
@@ -697,6 +795,8 @@ def qualified_forward_chart(configurations, observations):
     latest=max(compatible,key=lambda row:_timestamp(row['cutoff']))
     same_window=[row for row in compatible if all(row[key]==latest[key]
                  for key in ('symbol','timeframe','horizon','cutoff','targets'))]
+    aligned=[row for row in observations if row.get('evidenceMode')=='issued' and row.get('status')=='complete'
+             and all(row.get(key)==latest.get(key) for key in ('symbol','timeframe','horizon','cutoff','targets'))]
     overlays=[{key:row[key] for key in ('component','family','use','task','phase','status','cutoff','origin',
                                       'targets','actual','history','seconds','native','normalized','forecastId')}
               for row in same_window]
@@ -718,7 +818,8 @@ def qualified_forward_chart(configurations, observations):
                              task='sequence',native=dict(label='Mean of qualified model paths',value=None,
                                                          detail={},lines=[points],bands=[],levels=[])))
     return {**{key:latest[key] for key in ('symbol','timeframe','history','targets','origin','cutoff')},
-            'overlays':overlays,'meanPathCount':len(paths)}
+            'overlays':overlays,'meanPathCount':len(paths),
+            'supercandle':_supercandle_payload(configurations,aligned,same_window,forecast_evidence,members)}
 
 
 def _simulation_summary(simulation):

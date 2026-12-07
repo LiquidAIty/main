@@ -1,0 +1,32 @@
+{
+  "study": "liquidity-aware-count",
+  "forecastRequests": 0,
+  "records": {
+    "liquidity-aware-count/SPY-hourly.json": "cd7b9783ba3b2d24c0eeee03039a438294e663da54cdf35f0388c25ef9dcb593",
+    "liquidity-aware-count/GLD-hourly.json": "8cb4b61c34b0926c074285e0a9a34a8df9f29f28f8b9cc3cd186b1a0ee470578",
+    "liquidity-aware-count/USO-hourly.json": "5200d30df3f2331f46a81c7a34aa529e9d92642c3ff6cd47c6e5833c893d09dd",
+    "liquidity-aware-count/zone-event-origins.csv": "70b5a1e9a83e17cde097323e73b1cca41795ecd629a718af3faadfe710efab4c",
+    "liquidity-aware-count/market.py": "785ecd377a494e9d9057499d2536f4298218d97a3c6546dddd0e17264793aed1",
+    "liquidity-aware-count/zones.py": "8206b1e02a37e268d52c7ea63e86271b678528031df6b1bbb9909b13927c99d1",
+    "liquidity-aware-count/research_strategy.py": "7862704977b79f40ab8eaa1ceedf795578f24d66d202cff0e2374f0074d86d67",
+    "standardized-kronos-count/validated-inputs.json.gz": "52fa23a346b24265d72f971b559cf46d262b7c45da9002d60d3afe1dacee1522",
+    "standardized-kronos-count/agreement-origins.csv": "b6341edbffb606f9123fa2b63419ea575c1faf5284b084bf0bf44472ae7f66db"
+  },
+  "unavailable": {
+    "SPY": {
+      "2026-11-30": {
+        "unreconciled": [
+          "volume"
+        ]
+      }
+    },
+    "GLD": {
+      "2026-11-30": {
+        "unreconciled": [
+          "volume"
+        ]
+      }
+    },
+    "USO": {}
+  }
+}

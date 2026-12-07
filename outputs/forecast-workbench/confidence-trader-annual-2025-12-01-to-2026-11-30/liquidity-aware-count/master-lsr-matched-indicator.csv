@@ -1,0 +1,81 @@
+period,method,cohort,variant,origins,resolved,rejections,continuations,failedBreakouts,alreadyBeyond,missedContinuation
+Aug–Nov,B lower Donchian,all eligible,B lower Donchian,451,86,47,27,12,0,13
+Aug–Nov,B lower Donchian,all eligible,A raw Donchian,451,43,16,25,2,0,15
+Aug–Nov,B lower Donchian,within one ATR,B lower Donchian,102,22,11,10,1,0,4
+Aug–Nov,B lower Donchian,within one ATR,A raw Donchian,102,28,13,13,2,0,1
+Dec–Jul,B lower Donchian,all eligible,B lower Donchian,885,227,128,65,34,0,9
+Dec–Jul,B lower Donchian,all eligible,A raw Donchian,885,67,30,25,12,0,49
+Dec–Jul,B lower Donchian,within one ATR,B lower Donchian,196,51,25,17,9,0,4
+Dec–Jul,B lower Donchian,within one ATR,A raw Donchian,196,43,16,19,8,0,2
+Aug–Nov,C inward hourly ATR,all eligible,C inward hourly ATR,451,95,43,28,24,68,21
+Aug–Nov,C inward hourly ATR,all eligible,A raw Donchian,451,43,16,25,2,0,24
+Aug–Nov,C inward hourly ATR,within one ATR,C inward hourly ATR,29,9,4,3,2,0,0
+Aug–Nov,C inward hourly ATR,within one ATR,A raw Donchian,29,6,3,3,0,0,0
+Dec–Jul,C inward hourly ATR,all eligible,C inward hourly ATR,885,199,97,60,41,154,21
+Dec–Jul,C inward hourly ATR,all eligible,A raw Donchian,885,67,30,25,12,0,56
+Dec–Jul,C inward hourly ATR,within one ATR,C inward hourly ATR,43,12,9,3,0,0,1
+Dec–Jul,C inward hourly ATR,within one ATR,A raw Donchian,43,8,6,1,1,0,3
+Aug–Nov,D structural volume,all eligible,D structural volume,451,85,50,23,12,35,20
+Aug–Nov,D structural volume,all eligible,A raw Donchian,451,43,16,25,2,0,18
+Aug–Nov,D structural volume,within one ATR,D structural volume,79,16,9,5,2,0,4
+Aug–Nov,D structural volume,within one ATR,A raw Donchian,79,19,11,7,1,0,2
+Dec–Jul,D structural volume,all eligible,D structural volume,885,188,84,52,50,83,23
+Dec–Jul,D structural volume,all eligible,A raw Donchian,885,67,30,25,12,0,50
+Dec–Jul,D structural volume,within one ATR,D structural volume,143,38,21,8,7,0,10
+Dec–Jul,D structural volume,within one ATR,A raw Donchian,143,27,12,11,4,0,7
+Aug–Nov,E recurring,all eligible,E recurring,415,88,45,26,16,47,21
+Aug–Nov,E recurring,all eligible,A raw Donchian,415,40,14,24,2,0,23
+Aug–Nov,E recurring,within one ATR,E recurring,37,10,2,4,4,0,4
+Aug–Nov,E recurring,within one ATR,A raw Donchian,37,10,4,6,0,0,2
+Dec–Jul,E recurring,all eligible,E recurring,824,177,92,46,39,113,19
+Dec–Jul,E recurring,all eligible,A raw Donchian,824,55,25,20,10,0,45
+Dec–Jul,E recurring,within one ATR,E recurring,77,24,13,5,6,0,7
+Dec–Jul,E recurring,within one ATR,A raw Donchian,77,16,8,7,1,0,5
+Aug–Nov,F volume/delta,all eligible,F volume/delta,48,13,6,4,3,7,3
+Aug–Nov,F volume/delta,all eligible,A raw Donchian,48,7,3,4,0,0,3
+Aug–Nov,F volume/delta,within one ATR,F volume/delta,20,5,3,1,1,0,1
+Aug–Nov,F volume/delta,within one ATR,A raw Donchian,20,4,2,2,0,0,0
+Dec–Jul,F volume/delta,all eligible,F volume/delta,67,10,6,2,2,9,1
+Dec–Jul,F volume/delta,all eligible,A raw Donchian,67,7,5,1,1,0,2
+Dec–Jul,F volume/delta,within one ATR,F volume/delta,21,4,2,2,0,0,0
+Dec–Jul,F volume/delta,within one ATR,A raw Donchian,21,4,3,0,1,0,2
+Aug–Nov,G volume/delta/TPO,all eligible,G volume/delta/TPO,27,9,4,4,1,6,2
+Aug–Nov,G volume/delta/TPO,all eligible,A raw Donchian,27,4,1,3,0,0,3
+Aug–Nov,G volume/delta/TPO,within one ATR,G volume/delta/TPO,4,2,1,1,0,0,0
+Aug–Nov,G volume/delta/TPO,within one ATR,A raw Donchian,4,1,0,1,0,0,0
+Dec–Jul,G volume/delta/TPO,all eligible,G volume/delta/TPO,35,4,3,0,1,7,1
+Dec–Jul,G volume/delta/TPO,all eligible,A raw Donchian,35,4,2,1,1,0,0
+Dec–Jul,G volume/delta/TPO,within one ATR,G volume/delta/TPO,2,1,1,0,0,0,0
+Dec–Jul,G volume/delta/TPO,within one ATR,A raw Donchian,2,1,0,0,1,0,0
+Aug–Nov,H intensity qualification,all eligible,H intensity qualification,32,10,3,4,3,3,3
+Aug–Nov,H intensity qualification,all eligible,A raw Donchian,32,6,2,4,0,0,3
+Aug–Nov,H intensity qualification,within one ATR,H intensity qualification,20,5,3,1,1,0,1
+Aug–Nov,H intensity qualification,within one ATR,A raw Donchian,20,4,2,2,0,0,0
+Dec–Jul,H intensity qualification,all eligible,H intensity qualification,39,6,3,2,1,6,1
+Dec–Jul,H intensity qualification,all eligible,A raw Donchian,39,5,3,1,1,0,2
+Dec–Jul,H intensity qualification,within one ATR,H intensity qualification,16,3,1,2,0,0,0
+Dec–Jul,H intensity qualification,within one ATR,A raw Donchian,16,3,2,0,1,0,2
+Aug–Nov,I 50%,all eligible,I 50%,268,61,26,21,14,39,14
+Aug–Nov,I 50%,all eligible,A raw Donchian,268,31,13,16,2,0,19
+Aug–Nov,I 50%,within one ATR,I 50%,7,3,2,1,0,0,0
+Aug–Nov,I 50%,within one ATR,A raw Donchian,7,3,2,1,0,0,0
+Dec–Jul,I 50%,all eligible,I 50%,545,117,51,46,19,82,8
+Dec–Jul,I 50%,all eligible,A raw Donchian,545,32,14,11,7,0,43
+Dec–Jul,I 50%,within one ATR,I 50%,22,3,3,0,0,0,0
+Dec–Jul,I 50%,within one ATR,A raw Donchian,22,1,1,0,0,0,0
+Aug–Nov,I 61.8%,all eligible,I 61.8%,268,59,24,21,14,40,15
+Aug–Nov,I 61.8%,all eligible,A raw Donchian,268,32,13,17,2,0,19
+Aug–Nov,I 61.8%,within one ATR,I 61.8%,7,3,2,1,0,0,0
+Aug–Nov,I 61.8%,within one ATR,A raw Donchian,7,3,2,1,0,0,0
+Dec–Jul,I 61.8%,all eligible,I 61.8%,533,116,57,39,19,80,10
+Dec–Jul,I 61.8%,all eligible,A raw Donchian,533,34,14,12,8,0,37
+Dec–Jul,I 61.8%,within one ATR,I 61.8%,22,5,4,1,0,0,0
+Dec–Jul,I 61.8%,within one ATR,A raw Donchian,22,2,2,0,0,0,1
+Aug–Nov,I 70%,all eligible,I 70%,269,59,23,24,12,40,16
+Aug–Nov,I 70%,all eligible,A raw Donchian,269,33,13,18,2,0,22
+Aug–Nov,I 70%,within one ATR,I 70%,7,3,2,1,0,0,0
+Aug–Nov,I 70%,within one ATR,A raw Donchian,7,3,2,1,0,0,0
+Dec–Jul,I 70%,all eligible,I 70%,524,116,54,38,23,79,9
+Dec–Jul,I 70%,all eligible,A raw Donchian,524,33,14,11,8,0,36
+Dec–Jul,I 70%,within one ATR,I 70%,17,4,3,1,0,0,0
+Dec–Jul,I 70%,within one ATR,A raw Donchian,17,1,1,0,0,0,1

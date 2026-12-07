@@ -1,0 +1,331 @@
+{
+  "symbol": "SPY",
+  "archivedDate": "2026-11-30",
+  "forecastOverlays": [
+    {
+      "model": "kronos-mini.ohlc",
+      "targets": 1,
+      "candlePrices": 7,
+      "firstCloseEstimate": 724.1826782226562,
+      "volatilityBands": 0,
+      "volatilitySteps": 0
+    },
+    {
+      "model": "chronos2.sequence",
+      "targets": 1,
+      "candlePrices": 0,
+      "volatilityBands": 2,
+      "volatilitySteps": 1
+    },
+    {
+      "model": "garch.variance",
+      "targets": 1,
+      "candlePrices": 0,
+      "volatilityBands": 1,
+      "volatilitySteps": 7
+    },
+    {
+      "model": "gjr.variance",
+      "targets": 1,
+      "candlePrices": 0,
+      "volatilityBands": 1,
+      "volatilitySteps": 7
+    },
+    {
+      "model": "fit-weighted-next-close",
+      "targets": 1,
+      "candlePrices": 0,
+      "weightedEstimate": 728.3905590804633,
+      "contributingModels": 13,
+      "volatilityBands": 0,
+      "volatilitySteps": 0
+    }
+  ],
+  "bars": 51,
+  "paired": 41,
+  "refined": 35,
+  "profile": "available",
+  "volumeResolution": "5Min",
+  "intensityExample": {
+    "low": 686.75,
+    "high": 693.6997487735786,
+    "volume": 35350640.17054344,
+    "upVolume": 23837589.931992676,
+    "downVolume": 11513050.238550762,
+    "side": "support",
+    "structuralInterval": 3,
+    "volumeDensity": 5086606.9151936695,
+    "normalizedDelta": 0.34863695916068754,
+    "occupiedIntervals": 13,
+    "distinctSessions": 1,
+    "volumeIntensity": 2719280.013118726,
+    "sessionRelativeIntensity": null,
+    "relativeIntensity": 4.378090814167937,
+    "representativePrice": 690.7096510651629,
+    "comparableBinVisits": 22.512491613098227
+  },
+  "bins": 64,
+  "current": {
+    "timeframe": "1Day",
+    "low": 686.75,
+    "high": 775.64,
+    "bars": 30
+  },
+  "higher": {
+    "timeframe": "1Week",
+    "low": 686.75,
+    "high": 781.62,
+    "bars": 8
+  },
+  "outerMaximum": 1117075946.5178578,
+  "atr": 6.949748773578569,
+  "atrCoefficient": 1,
+  "endCaps": {
+    "support": 693.6997487735786,
+    "resistance": 722.2002512264214
+  },
+  "volumeReferenceBars": 30,
+  "lower": {
+    "timeframe": "1Hour",
+    "low": 686.75,
+    "high": 729.15,
+    "bars": 30
+  },
+  "structuralIntervals": [
+    {
+      "low": 686.75,
+      "high": 693.6997487735786,
+      "volume": 35350640.17054344,
+      "upVolume": 23837589.931992676,
+      "downVolume": 11513050.238550762,
+      "relativeIntensity": 4.378090814167937,
+      "representativePrice": 690.7096510651629
+    },
+    {
+      "low": 722.2002512264214,
+      "high": 729.15,
+      "volume": 93900448.85821392,
+      "upVolume": 49202053.20070394,
+      "downVolume": 44698395.65751001,
+      "relativeIntensity": 1.159382857745037,
+      "representativePrice": 724.9138508901373
+    },
+    {
+      "low": 729.15,
+      "high": 775.64,
+      "volume": 1117075946.5178578,
+      "upVolume": 567363508.0575217,
+      "downVolume": 549712438.4603361,
+      "relativeIntensity": 0.9925226379533431,
+      "representativePrice": 759.674632814561
+    },
+    {
+      "low": 775.64,
+      "high": 781.62,
+      "volume": 111548672.69580688,
+      "upVolume": 61130937.261729926,
+      "downVolume": 50417735.43407696,
+      "relativeIntensity": 0.7783305815096178,
+      "representativePrice": 777.9455871168666
+    }
+  ],
+  "intersections": {},
+  "immediateCount": 2.3591115742538187,
+  "meanEvidence": {
+    "modelCount": 13,
+    "low": 720.0753784179688,
+    "high": 744.9769287109375,
+    "centralLow": 727.8718872070312,
+    "centralHigh": 729.9071655273436,
+    "predictions": {
+      "nlinear.return": 720.0753784179688,
+      "kronos-mini.ohlc": 724.1826782226562,
+      "bolt.sequence": 725.780517578125,
+      "patchtst.return": 727.8718872070312,
+      "ets.return": 727.884156609879,
+      "locallevel.return": 727.8932420156275,
+      "arima.return": 728.153664559563,
+      "localtrend.return": 728.2326152613874,
+      "chronos2.sequence": 729.5596313476561,
+      "nbeats.return": 729.9071655273436,
+      "nhits.return": 730.1551513671875,
+      "timesfm.sequence": 730.3576049804688,
+      "dlinear.return": 744.9769287109375
+    },
+    "weights": {
+      "nlinear.return": 0.6172537257686656,
+      "kronos-mini.ohlc": 0.4822760838578178,
+      "bolt.sequence": 0.44923426584956194,
+      "patchtst.return": 0.5481834485001832,
+      "ets.return": 0.46127447697507196,
+      "locallevel.return": 0.46127447697507196,
+      "arima.return": 0.578007054490234,
+      "localtrend.return": 0.5444174987388473,
+      "chronos2.sequence": 0.49454521618239233,
+      "nbeats.return": 0.4082326933880459,
+      "nhits.return": 0.5854655785289218,
+      "timesfm.sequence": 0.44244266462963,
+      "dlinear.return": 0.37404132912104066
+    }
+  },
+  "decisionTarget": "2026-11-30T05:00:00+00:00",
+  "sigmaEvidence": [
+    {
+      "model": "garch.variance",
+      "point": {
+        "timestamp": "2026-11-30T05:00:00+00:00",
+        "center": 724.1826782226562,
+        "low": 711.3221515813434,
+        "high": 737.2757199699927,
+        "volatilityPercentPerBar": 1.7918254902358415,
+        "varianceRatio": 0.8121284325245826
+      }
+    },
+    {
+      "model": "gjr.variance",
+      "point": {
+        "timestamp": "2026-11-30T05:00:00+00:00",
+        "center": 724.1826782226562,
+        "low": 712.4231112480752,
+        "high": 736.1363537448774,
+        "volatilityPercentPerBar": 1.6371686264103247,
+        "varianceRatio": 0.6834350655138348
+      }
+    }
+  ],
+  "tips": [
+    {
+      "component": "mlp.direction",
+      "vote": 1,
+      "fitFactor": 0.42846414210981204,
+      "recentResolved": 7
+    },
+    {
+      "component": "hmm.direction",
+      "vote": 1,
+      "fitFactor": 0.44248474759733836,
+      "recentResolved": 7
+    },
+    {
+      "component": "gaussiannb.direction",
+      "vote": 1,
+      "fitFactor": 0.5090205826808273,
+      "recentResolved": 7
+    },
+    {
+      "component": "jev.direction_sequence",
+      "vote": 1,
+      "fitFactor": 0.37039278929489133,
+      "recentResolved": 7
+    }
+  ],
+  "allocationDifference": 0,
+  "regions": {
+    "support": {
+      "low": 686.75,
+      "high": 693.6997487735786,
+      "referenceInner": 686.75,
+      "refinedInner": 690.6045763182368,
+      "atrLimit": 693.6997487735786,
+      "insideVolume": 35350640.17054343,
+      "insideVolumeMedian": 690.6045763182368,
+      "insidePoc": 693.5549623407957,
+      "recurringConcentration": null,
+      "coverageCandidates": [],
+      "liquidityConcentration": null,
+      "poc": 693.6128769139088,
+      "distanceAtr": 6.039067219172127
+    },
+    "resistance": {
+      "low": 722.2002512264214,
+      "high": 781.62,
+      "referenceInner": 729.15,
+      "refinedInner": 724.8186468795868,
+      "atrLimit": 722.2002512264214,
+      "insideVolume": 93900448.85821393,
+      "insideVolumeMedian": 724.8186468795868,
+      "insidePoc": 723.7929019870331,
+      "recurringConcentration": {
+        "price": 723.5008710086312,
+        "low": 722.2002512264214,
+        "high": 724.8064070165134,
+        "volume": 46810858.556240804,
+        "volumeDensity": 17961650.156988036,
+        "normalizedDelta": 0.0020297517563528946,
+        "minDistinctSessions": 3,
+        "zoneRelativeIntensity": 0.9745252677676465,
+        "relativeIntensity": null
+      },
+      "coverageCandidates": [
+        {
+          "low": 722.2002512264214,
+          "high": 725.0959798820792,
+          "volume": 50108001.25511692,
+          "upVolume": 25533189.038245372,
+          "downVolume": 24574812.216871534,
+          "volumeDensity": 17304107.951280028,
+          "normalizedDelta": 0.019126223305024996,
+          "occupiedIntervals": 99,
+          "distinctSessions": 3,
+          "volumeIntensity": 506141.4268193628,
+          "sessionRelativeIntensity": null,
+          "relativeIntensity": 0.9770035969929074,
+          "nearEdge": 722.2002512264214,
+          "farEdge": 725.0959798820792,
+          "price": 723.5858083452628,
+          "coverageTarget": 0.5,
+          "coverageActual": 0.5336289854245326,
+          "historicalInteractions": [],
+          "qualified": false
+        },
+        {
+          "low": 722.2002512264214,
+          "high": 725.9646984787764,
+          "volume": 58671064.8319959,
+          "upVolume": 30447420.992633335,
+          "downVolume": 28223643.839362554,
+          "volumeDensity": 15585572.302890334,
+          "normalizedDelta": 0.03790245088679656,
+          "occupiedIntervals": 114,
+          "distinctSessions": 3,
+          "volumeIntensity": 514658.4634385605,
+          "sessionRelativeIntensity": null,
+          "relativeIntensity": 0.9784734879974395,
+          "nearEdge": 722.2002512264214,
+          "farEdge": 725.9646984787764,
+          "price": 723.7990371355963,
+          "coverageTarget": 0.618,
+          "coverageActual": 0.6248219848297737,
+          "historicalInteractions": [],
+          "qualified": false
+        },
+        {
+          "low": 722.2002512264214,
+          "high": 726.8334170754738,
+          "volume": 68921177.95159014,
+          "upVolume": 35918959.16426172,
+          "downVolume": 33002218.787328415,
+          "volumeDensity": 14875612.097004177,
+          "normalizedDelta": 0.04231994379118142,
+          "occupiedIntervals": 126,
+          "distinctSessions": 4,
+          "volumeIntensity": 546993.475806271,
+          "sessionRelativeIntensity": 1.0831288577527562,
+          "relativeIntensity": 0.9994148532042165,
+          "nearEdge": 722.2002512264214,
+          "farEdge": 726.8334170754738,
+          "price": 724.0576511069445,
+          "coverageTarget": 0.7,
+          "coverageActual": 0.7339813471569072,
+          "historicalInteractions": [],
+          "qualified": false
+        }
+      ],
+      "liquidityConcentration": null,
+      "poc": 768.9933033856146,
+      "distanceAtr": 0.06187274015353135
+    }
+  },
+  "lowerProfileBins": 1,
+  "upperProfileBins": 3
+}

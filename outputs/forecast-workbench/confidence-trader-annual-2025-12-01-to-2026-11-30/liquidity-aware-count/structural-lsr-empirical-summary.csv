@@ -1,0 +1,43 @@
+period,arm,observations,resolved,rejections,continuations,failedBreakouts,consolidations,unqualified,beyond
+Aug–Nov,A Donchian,504,56,22,29,5,0,0,37
+Aug–Nov,A matched to B previous ATR volume median,451,43,16,25,2,0,0,21
+Aug–Nov,A matched to C inward POC,451,43,16,25,2,0,0,21
+Aug–Nov,A matched to C inward weighted median,451,43,16,25,2,0,0,21
+Aug–Nov,A matched to C recurring concentration,415,40,14,24,2,0,0,15
+Aug–Nov,A matched to C structural candle,451,43,16,25,2,0,0,21
+Aug–Nov,A matched to D plus delta,48,7,3,4,0,0,0,3
+Aug–Nov,A matched to E plus intensity,32,6,2,4,0,0,0,0
+Aug–Nov,A matched to F 50%,268,31,13,16,2,0,0,11
+Aug–Nov,A matched to F 61.8%,268,32,13,17,2,0,0,11
+Aug–Nov,A matched to F 70%,269,33,13,18,2,0,0,11
+Aug–Nov,B previous ATR volume median,504,41,21,11,9,0,53,62
+Aug–Nov,C inward POC,504,96,53,27,15,1,53,120
+Aug–Nov,C inward weighted median,504,89,50,28,10,1,53,123
+Aug–Nov,C recurring concentration,504,88,45,26,16,1,89,118
+Aug–Nov,C structural candle,504,85,50,23,12,0,53,124
+Aug–Nov,D plus delta,504,13,6,4,3,0,456,13
+Aug–Nov,E plus intensity,504,10,3,4,3,0,472,5
+Aug–Nov,F 50%,504,61,26,21,14,0,236,94
+Aug–Nov,F 61.8%,504,59,24,21,14,0,236,93
+Aug–Nov,F 70%,504,59,23,24,12,0,235,94
+Dec–Jul,A Donchian,1002,95,45,32,18,0,0,93
+Dec–Jul,A matched to B previous ATR volume median,885,67,30,25,12,0,0,52
+Dec–Jul,A matched to C inward POC,885,67,30,25,12,0,0,52
+Dec–Jul,A matched to C inward weighted median,885,67,30,25,12,0,0,52
+Dec–Jul,A matched to C recurring concentration,824,55,25,20,10,0,0,45
+Dec–Jul,A matched to C structural candle,885,67,30,25,12,0,0,52
+Dec–Jul,A matched to D plus delta,67,7,5,1,1,0,0,12
+Dec–Jul,A matched to E plus intensity,39,5,3,1,1,0,0,8
+Dec–Jul,A matched to F 50%,545,32,14,11,7,0,0,25
+Dec–Jul,A matched to F 61.8%,533,34,14,12,8,0,0,25
+Dec–Jul,A matched to F 70%,524,33,14,11,8,0,0,23
+Dec–Jul,B previous ATR volume median,1002,82,47,17,15,3,117,135
+Dec–Jul,C inward POC,1002,195,95,50,50,0,117,221
+Dec–Jul,C inward weighted median,1002,190,90,56,43,1,117,223
+Dec–Jul,C recurring concentration,1002,177,92,46,39,0,178,233
+Dec–Jul,C structural candle,1002,188,84,52,50,2,117,224
+Dec–Jul,D plus delta,1002,10,6,2,2,0,935,29
+Dec–Jul,E plus intensity,1002,6,3,2,1,0,963,18
+Dec–Jul,F 50%,1002,117,51,46,19,1,457,157
+Dec–Jul,F 61.8%,1002,116,57,39,19,1,469,155
+Dec–Jul,F 70%,1002,116,54,38,23,1,478,150

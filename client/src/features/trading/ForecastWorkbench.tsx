@@ -10,10 +10,10 @@ import { ForecastModelRow } from './ForecastModelRow';
 import { TradingBotPanel, botRunParameters, botTemplate, defaultBotDisplay, type Bot, type BotDisplay, type BotStrategy,
   type IndicatorDefinition, type SimulationState } from './TradingBotPanel';
 import { inspectForecastCandle } from './ForecastMiniVisual';
-import type { ChartContext, MarketEvidence } from './ChartIndicators';
+import type { ChartContext, MarketEvidence, SupercandleEvidence } from './ChartIndicators';
 import type { ForecastBandPoint } from './ForecastBands';
-import { CountEvidence, type CountGroup, type CountReview } from './CountEvidence';
-import type { SavedReplaySelection } from './QuantBacktests';
+import type { CountGroup, CountReview } from './CountEvidence';
+import { QuantBacktests, type SavedReplaySelection } from './QuantBacktests';
 import type { BotReplay, Simulation } from './TradingBotPanel';
 
 type Model = {id:string; family:string; group:string; use:string; task:string; inputs?:string; policy?:string;
@@ -28,22 +28,21 @@ export type ComponentResult = {component:string; family:string; use:string; task
 export type QualifiedForwardChart = { symbol: string; timeframe: string; history: ForecastBar[]; origin: ForecastBar;
   targets: string[]; cutoff: string; overlays: ComponentResult[]; meanPathCount: number;
   count?: number | null; supporting?: number; opposing?: number; neutral?: number;
-  countEvidence?: CountGroup; countReview?: CountReview };
-type SavedCandle = { symbol:string; timeframe:string; date:string; cutoff:string; title:string; resultId:string;
+  countEvidence?: CountGroup; countReview?: CountReview; supercandle?: SupercandleEvidence | null };
+type SavedCandle = { symbol:string; timeframe:string; feed?:string; date:string; cutoff:string; title:string; resultId:string;
   origin:ForecastBar; history:ForecastBar[]; actual:ForecastBar[]; overlays:ComponentResult[]; context:ChartContext;
   coverage:{component:string;status:string;reason?:string}[]; countEvidence:CountGroup|null;
-  volatilityCount:number|null; volatilityModels:Record<string,{forecastVote?:number;realizedVote?:number;fit?:{fitFactor?:number|null}}>;
-  simulation:BotReplay|null; capital:number|null };
+  simulation:BotReplay|null; capital:number|null; supercandle?: SupercandleEvidence | null };
 type JevInputs = {benchmark:string; lower:string; upper:string};
 type Setup = {symbol:string; timeframe:string; horizon:number; models:string[]; visible:string[]; bot?:string; second?:string;
   colors?:Record<string,string>; chartShare?:number; display?:ForecastDisplay; botSettings?:Record<string,string>;
   botDisplay?:BotDisplay; modelReplays?:boolean; botStrategy?:BotStrategy;
   jevInputs?:JevInputs;
   priceLevels?:'custom'|'evidence'|'both'; showTape?:boolean};
-type Props = {projectId:string;deckId:string;cardId:string;setupCardId?:string;backtestEnabled?:boolean;symbol:string;timeframe:string;marketControls?:React.ReactNode;marketPending?:boolean;
+type Props = {projectId:string;deckId:string;cardId:string;setupCardId?:string;backtestEnabled?:boolean;quantChartFirst?:boolean;symbol:string;timeframe:string;marketControls?:React.ReactNode;marketPending?:boolean;
   restoreMarket?:(symbol:string,frame:string)=>void; qualifiedForward?: QualifiedForwardChart; clearQualifiedForward?:()=>void;
   onUseOptionsForecast?:(forecastId:string,targets:string[])=>void;
-  savedReplay?:SavedReplaySelection; closeSavedReplay?:()=>void};
+  savedReplay?:SavedReplaySelection; onShowForecasts?:()=>void; onReviewCandles?:(selection:SavedReplaySelection)=>void};
 type State = {status:'queued'|'running'|'complete'|'unavailable'|'error'; result?:ComponentResult; message?:string};
 type SavedRun = {workbenchRunId:string;status:string;unresolvedSlots?:string[]};
 const initial = ['kronos-mini.ohlc','chronos2.sequence','garch.variance'];
@@ -52,7 +51,7 @@ const empty:ForecastBar[]=[];
 const slot = (id:string,offset:number)=>id+'@'+offset;
 const backtestOffsets=[1,2,3];
 const defaultJevInputs={benchmark:'SPY',lower:'',upper:''};
-const defaultChartShare=0.4;
+const defaultChartShare=0.62;
 const change = (list:string[],id:string) => list.includes(id)?list.filter(v=>v!==id):[...list,id];
 const clampShare = (value:number) => Math.min(0.9, Math.max(0.3, value));
 const setupColors = (colors?: Record<string,string>) => Object.fromEntries(
@@ -103,8 +102,8 @@ function readSetups(key:string):Record<string,Setup> {
   } catch {return {};}
 }
 
-export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=cardId,backtestEnabled=true,symbol,timeframe,marketControls,marketPending,restoreMarket,onUseOptionsForecast,
-  qualifiedForward,clearQualifiedForward,savedReplay,closeSavedReplay}:Props) {
+export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=cardId,backtestEnabled=true,quantChartFirst=false,symbol,timeframe,marketControls,marketPending,restoreMarket,onUseOptionsForecast,
+  qualifiedForward,clearQualifiedForward,savedReplay,onShowForecasts,onReviewCandles}:Props) {
   const scope=new URLSearchParams({projectId,deckId,cardId}).toString();
   const key='trading.forecast.setups.'+new URLSearchParams({projectId,deckId,cardId:setupCardId});
   const [models,setModels]=useState<Model[]>([]);
@@ -120,8 +119,9 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const [marketEvidence,setMarketEvidence]=useState<MarketEvidence|null>(null);
   const [chartExpanded,setChartExpanded]=useState(false);
   const [inspectionTime,setInspectionTime]=useState<number|null>(null);
-  const [selectedCountCandle,setSelectedCountCandle]=useState<{cutoff:string|null;time:number}>();
   const [chartShare,setChartShare]=useState(defaultChartShare);
+  const [draggedChartHeight,setDraggedChartHeight]=useState<number>();
+  const chartDrag=useRef<{pointerY:number;dividerTop:number;moved:boolean}|null>(null);
   const split=useRef<HTMLDivElement>(null), searchBox=useRef<HTMLInputElement>(null), modelList=useRef<HTMLDivElement>(null);
   const [setupsOpen,setSetupsOpen]=useState(false),[search,setSearch]=useState('');
   const [panel,setPanel]=useState<'models'|'bots'>('models');
@@ -132,13 +132,13 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const [botStrategy,setBotStrategy]=useState<BotStrategy>(()=>botTemplate());
   const [compareBot,setCompareBot]=useState(false);
   const [modelReplays,setModelReplays]=useState(false);
-  const [replaySession,setReplaySession]=useState<{selection:SavedReplaySelection;date:string}>();
   const [replayRead,setReplayRead]=useState<{key:string;data?:SavedCandle;error?:string}>();
   const [simulations,setSimulations]=useState<Record<number,SimulationState>>({});
   const [saved,setSaved]=useState(()=>readSetups(key)),[name,setName]=useState('');
   const [horizon,setHorizon]=useState(String(defaults[timeframe]||5));
   const [view,setView]=useState(0),[results,setResults]=useState<Record<string,State>>({});
-  const [includeForecast,setIncludeForecast]=useState(true),[includeBacktest,setIncludeBacktest]=useState(true);
+  const [includeForecast,setIncludeForecast]=useState(true),[includeBacktest,setIncludeBacktest]=useState(!quantChartFirst);
+  const [chartTable,setChartTable]=useState<'models'|'backtests'|'bots'>('models');
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const [runReceipt,setRunReceipt]=useState<SavedRun|null>(null);
   const [runRetention,setRunRetention]=useState('');
@@ -147,7 +147,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const epoch=useRef(0),pending=useRef<AbortController|null>(null),restoring=useRef(false),priorFrame=useRef(timeframe);
   const list=useMemo(()=>models.filter(m=>selected.includes(m.id)),[models,selected]);
   const reviewing=!!savedReplay&&savedReplay.symbol===symbol&&timeframe==='1Day';
-  const replayDay=(replaySession?.selection===savedReplay?replaySession?.date:savedReplay?.date)??'';
+  const replayDay=savedReplay?.date??'';
   const replayQuery=reviewing?new URLSearchParams({runId:'annual-study',results:savedReplay.resultId,replayDate:replayDay}).toString():'';
   const replay=replayRead?.key===replayQuery?replayRead?.data:undefined;
   const replayProblem=replayRead?.key===replayQuery?replayRead?.error:undefined;
@@ -286,9 +286,11 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     const jobs=ids.flatMap(id=>[...(current?[0]:[]),...(historical?backtestOffsets:[])]
       .map(offset=>({id,offset})));
     const modelKeys=jobs.map(job=>slot(job.id,job.offset));
-    const simulationOffsets=simulateBot?backtestOffsets:[];
+    const frogOverlay=simulateBot&&!!activeBot?.composable&&!activeBot.secondTicker&&bot!=='frogtrader'
+      &&botSettings.paperLimits!=='true'&&botSettings.frogOverlay==='true';
+    const simulationOffsets=simulateBot?(frogOverlay?backtestOffsets.slice(0,1):backtestOffsets):[];
     const botInputs=simulateBot?{...botRunParameters(activeBot,botSettings,botStrategy),
-      secondSymbol:second||null,forecastComponents:list.map(model=>model.id)}:null;
+      secondSymbol:second||null,forecastComponents:list.map(model=>model.id),...(frogOverlay?{frogOverlay:true}:{})}:null;
     setResults(previous=>({
       ...(quick?{}:Object.fromEntries(Object.entries(previous).filter(([key])=>key.endsWith('@0')?!current:!runBacktest))),
       ...Object.fromEntries(modelKeys.map(key=>[key,{status:'queued'} as State])),
@@ -318,6 +320,10 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
             body:JSON.stringify({projectId,deckId,cardId,symbol,timeframe,end:cutoff,horizon:leads,offset,bot,
               ...botInputs,workbenchRunId:runId})});
           if(isCurrent()&&data.runRetention==='unconfirmed')setRunRetention('Some run results could not be retained.');
+          if(isCurrent()&&frogOverlay&&data.conditioned){
+            setCompareBot(true);
+            setView(offset);
+          }
           update({status:'complete',data});
         }catch(e){update({status:'error',message:String(e)});}
       }
@@ -373,6 +379,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     clearRun();restoring.current=setup.timeframe!==timeframe;
     setSelected(setup.models);setVisible(setup.visible);setHorizon(String(setup.horizon));restoreMarket?.(setup.symbol,setup.timeframe);
     setColors(setupColors(setup.colors));setChartShare(Number.isFinite(setup.chartShare)?clampShare(setup.chartShare!):defaultChartShare);
+    setDraggedChartHeight(undefined);
     setDisplay(setup.display||{});
     setJevInputs(setup.jevInputs||defaultJevInputs);
     setPriceLevels(setup.priceLevels||'custom');
@@ -408,96 +415,151 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   }
   const resize=(clientY:number)=>{
     const bounds=split.current?.getBoundingClientRect();
-    if(bounds?.height)setChartShare(clampShare((clientY-bounds.top)/bounds.height));
+    if(!bounds?.height)return;
+    if(quantChartFirst){
+      const viewport=split.current?.parentElement?.clientHeight;
+      if(viewport) {
+        const limit=Math.max(140,viewport-12);
+        const height=Math.max(140,Math.min(limit,clientY-bounds.top));
+        setDraggedChartHeight(height);
+        setChartShare(height/limit);
+      }
+      return;
+    }
+    const room=Math.max(140,window.innerHeight-bounds.top-32);
+    const height=Math.min(room,Math.max(140,clientY-bounds.top));
+    setDraggedChartHeight(height);
+    setChartShare(clampShare(height/bounds.height));
+  };
+  const toggleChartTable=()=>{
+    const limit=Math.max(140,(split.current?.parentElement?.clientHeight??152)-12);
+    if(draggedChartHeight!=null&&draggedChartHeight<limit*.9){
+      setDraggedChartHeight(undefined);setChartShare(1);
+      return;
+    }
+    const height=Math.max(140,Math.round(limit*.62));
+    setDraggedChartHeight(height);setChartShare(height/limit);
   };
   const evidenceSummary=runRetention ? <p role="status">{runRetention}</p>
     : runReceipt && runReceipt.status!=='completed' ? <p role="status">Saved run is {runReceipt.status}.</p> : null;
   const tradeChart=!reviewing&&qualifiedForward?.symbol===symbol && qualifiedForward.timeframe===timeframe ? qualifiedForward : undefined;
-  const countGroup=replay?.countEvidence??tradeChart?.countEvidence;
-  const days=savedReplay?.sessions??[];
-  const replayIndex=days.indexOf(replayDay);
-  const moveReplay=(date:string)=>{if(savedReplay&&date)setReplaySession({selection:savedReplay,date});};
-  const chooseCountCandle=(time:number)=>setSelectedCountCandle({cutoff:countGroup?.cutoff??null,time});
-  return <div className={'kronos-panel'+(chartExpanded?' wb-chart-expanded':'')}>
-    <div className="forecast-topbar" role="group" aria-label="Forecast workbench controls">
+  const countGroup=replay?.countEvidence??tradeChart?.countEvidence??(compareBot?simulation?.countEvidence:undefined);
+  const chartControls = <>
+    {!reviewing&&<div className="forecast-topbar" role="group" aria-label="Forecast workbench controls">
       {marketControls||<span>{symbol} · {timeframe}</span>}
-      {!reviewing&&<details><summary>Forecast next candle</summary>
+      {!quantChartFirst&&<details><summary>Forecast next candle</summary>
         {(['kronos-mini.ohlc','bolt.sequence','chronos2.sequence'] as const).map(id=><button key={id} disabled={busy||marketPending||!symbol||!defaults[timeframe]||!models.some(m=>m.id===id&&!m.unavailableReason)}
           onClick={()=>void run([id])}>{models.find(m=>m.id===id)?.family??id}</button>)}
         {ensemble.length>0&&<button disabled={busy||marketPending||!symbol||!defaults[timeframe]} onClick={()=>void run(ensemble)}>Profit 16 and volatility ({ensemble.length})</button>}
       </details>}
-      <label className="wb-horizon">{reviewing?'Next run horizon':'Horizon'} <input aria-label="Forecast horizon" disabled={reviewing} type="number" min="1" max="64" value={horizon}
+      <label className="wb-horizon">{!quantChartFirst&&'Horizon'} <input aria-label="Forecast horizon" type="number" min="1" max="64" value={horizon}
         onChange={e=>{clearRun();setHorizon(e.target.value);}} /></label>
       <div className="wb-run-controls" role="group" aria-label="Run operations">
-        {backtestEnabled&&<>
-        <label><input type="checkbox" checked={includeForecast} disabled={busy||reviewing}
+        {backtestEnabled&&!quantChartFirst&&<>
+        <label><input type="checkbox" checked={includeForecast} disabled={busy}
           onChange={event=>setIncludeForecast(event.target.checked)}/>Forecast</label>
-        <label><input type="checkbox" checked={includeBacktest} disabled={busy||reviewing}
+        <label><input type="checkbox" checked={includeBacktest} disabled={busy}
           onChange={event=>setIncludeBacktest(event.target.checked)}/>Backtest</label></>}
-        <button className="forecast-run" disabled={reviewing||busy||marketPending||!validH||(!runForecast&&!runBacktest)||!defaults[timeframe]}
-          title={reviewing?'Close saved replay to configure a new run.':botIssue||undefined}
+        <button className="forecast-run" disabled={busy||marketPending||!validH||(!runForecast&&!runBacktest)||!defaults[timeframe]}
+          title={botIssue||undefined}
           onClick={()=>void run()}>{busy?'Running…':'Run'}</button>
       </div>
-    </div>
+    </div>}
     {!reviewing&&error&&<div className="forecast-error" role="alert">{error}</div>}
     {catalogStatus!=='ready'&&catalogStatus!=='loading'&&<div className="forecast-error" role="alert">{catalogStatus}
       <button onClick={()=>setCatalogRefresh(n=>n+1)}>Retry model catalog</button></div>}
-    {reviewing&&<div className="forecast-topbar quant-backtests-toolbar" aria-label="Saved candle replay">
-      <button type="button" disabled={replayIndex<=0} onClick={()=>moveReplay(days[replayIndex-1])}>Previous session</button>
-      <label>Outcome session <select value={replayDay} onChange={event=>moveReplay(event.target.value)}>
-        {days.map(day=><option key={day}>{day}</option>)}
-      </select></label>
-      <button type="button" disabled={replayIndex>=days.length-1} onClick={()=>moveReplay(days[replayIndex+1])}>Next session</button>
-      <button type="button" onClick={closeSavedReplay}>Close saved replay</button>
-      {replay&&<span>{replay.resultId.split('/')[1].replaceAll('_',' ')} · {replay.title} · Forecast cutoff {replay.cutoff.slice(0,10)}</span>}
-      {!replay&&!replayProblem&&<span role="status">Reading saved forecasts…</span>}
-      {replayProblem&&<span role="alert" className="forecast-error">{replayProblem}</span>}
-    </div>}
     {tradeChart&&<div className="forecast-topbar">
-      <strong>Confidence Count {tradeChart.count == null ? 'unavailable' : (tradeChart.count>0?'+':'')+tradeChart.count}</strong>
-      <span>{tradeChart.supporting??0} support · {tradeChart.opposing??0} oppose · {tradeChart.neutral??0} neutral</span>
       <button type="button" onClick={clearQualifiedForward}>Show Workbench forecasts</button>
     </div>}
-    <div className="wb-split" ref={split} style={{ '--wb-chart-weight': `${chartShare}fr`, '--wb-result-weight': `${1-chartShare}fr` } as React.CSSProperties}>
-    <ForecastCandles symbol={symbol} timeframe={timeframe} history={tradeChart?.history??history} actual={tradeChart?empty:actual}
+  </>;
+  const replayForecast = replay?.overlays.find(row => row.component === 'kronos-mini.ohlc')?.native?.candles?.chart;
+  const replayTimes = useMemo(() => {
+    const outcome=replay?.actual[0]?.timestamp;
+    if (outcome && replayForecast?.steps.length && Date.parse(replayForecast.steps[0].timestamp)===Date.parse(outcome)) {
+      return replayForecast.steps.map(step=>step.timestamp);
+    }
+    return replay?.actual.map(bar=>bar.timestamp);
+  },[replay,replayForecast]);
+  const graph = <ForecastCandles symbol={symbol} timeframe={timeframe} history={tradeChart?.history??history} actual={tradeChart?empty:actual}
       overlays={tradeChart?.overlays??scene}
       colors={tradeChart?{...Object.fromEntries(tradeChart.overlays.filter(row=>row.task==='variance')
         .map(row=>[row.component,'#9a76df'])),'qualified-forecast-mean':'#efae61'}:colors}
       shownModels={tradeChart?new Set(tradeChart.overlays.map(row=>row.component)):shownModels} display={display} onInspectTime={setInspectionTime}
-      countCandles={countGroup?.candles} onSelectForecastTime={chooseCountCandle}
+      countCandles={quantChartFirst?undefined:countGroup?.candles} plainPriceChart={quantChartFirst}
       runKey={reviewing?replayQuery:tradeChart?.cutoff??[view,viewCutoff||countGroup?.cutoff||'observed'].join('/')}
-      targets={reviewing?(replay?.actual.map(bar=>bar.timestamp)??[]):tradeChart?.targets??countGroup?.candles?.map(candle=>candle.target)??targets}
+      targets={reviewing?replayTimes:tradeChart?.targets??countGroup?.candles?.map(candle=>candle.target)??targets}
       origin={reviewing?replay?.origin:tradeChart?.origin??(current?.origin||simulation?.origin||(view===0?observed.at(-1):undefined))}
       context={reviewing?replay?.context:displayedContext}
+      supercandle={quantChartFirst?(reviewing?replay?.supercandle:tradeChart?.supercandle):undefined}
       originLabel={reviewing?'Saved forecast cutoff':tradeChart?'Forward forecast':view===0?'Now':'Replay cutoff'}
       simulation={reviewing?replaySimulation:tradeChart?undefined:botChart} botDisplay={botDisplay}
       observedPrice={observedPriceReadout([],history,actual,'iex')?.description}
-      profileMessage={reviewing?(replay?.context.profile.reason??''):profileMessage}
-      loadingHistory={reviewing?!replay&&!replayProblem:loadingHistory} priceLevels={priceLevels}/>
+      profileMessage={quantChartFirst?'':reviewing?(replay?.context.profile.reason??''):profileMessage}
+      loadingHistory={reviewing?!replay&&!replayProblem:loadingHistory} priceLevels={priceLevels}/>;
+  return <div className={'kronos-panel'+(quantChartFirst?' wb-quant-full':'')+(chartExpanded?' wb-chart-expanded':'')}>
+    {!quantChartFirst&&chartControls}
+    <div className="wb-split" ref={split} style={{ '--wb-chart-weight': `${chartShare}fr`, '--wb-result-weight': `${1-chartShare}fr`,
+      ...(draggedChartHeight==null?{}:{'--wb-chart-height':`${draggedChartHeight}px`}) } as React.CSSProperties}>
+    {graph}
     {!chartExpanded&&<div className="wb-divider" role="separator" aria-orientation="horizontal" aria-label="Resize chart and model palette"
-      aria-valuemin={30} aria-valuemax={90} aria-valuenow={Math.round(chartShare*100)} tabIndex={0}
+      aria-valuemin={quantChartFirst?0:30} aria-valuemax={quantChartFirst?100:90}
+      aria-valuenow={quantChartFirst&&draggedChartHeight==null?100:Math.round(chartShare*100)} tabIndex={0}
       onPointerDown={event=>{
         if(event.button!==0)return;
         event.currentTarget.setPointerCapture(event.pointerId);
+        if(quantChartFirst){
+          chartDrag.current={pointerY:event.clientY,dividerTop:event.currentTarget.getBoundingClientRect().top,moved:false};
+          return;
+        }
         resize(event.clientY);
       }}
-      onPointerMove={event=>{if(event.currentTarget.hasPointerCapture(event.pointerId))resize(event.clientY);}}
+      onPointerMove={event=>{
+        if(!event.currentTarget.hasPointerCapture(event.pointerId))return;
+        const drag=chartDrag.current;
+        if(!quantChartFirst){resize(event.clientY);return;}
+        if(!drag||(!drag.moved&&Math.abs(event.clientY-drag.pointerY)<3))return;
+        drag.moved=true;
+        resize(drag.dividerTop+event.clientY-drag.pointerY);
+      }}
+      onPointerUp={()=>{
+        const drag=chartDrag.current;
+        chartDrag.current=null;
+        if(quantChartFirst&&drag&&!drag.moved)toggleChartTable();
+      }}
+      onPointerCancel={()=>{chartDrag.current=null;}}
       onKeyDown={event=>{
+        if(quantChartFirst&&(event.key==='Enter'||event.key===' ')){
+          event.preventDefault();toggleChartTable();return;
+        }
         const delta=event.key==='ArrowDown'?0.04:event.key==='ArrowUp'?-0.04:0;
-        if(delta){event.preventDefault();setChartShare(previous=>clampShare(previous+delta));}
+        if(!delta)return;
+        event.preventDefault();
+        if(quantChartFirst){
+          const bounds=split.current?.getBoundingClientRect();
+          const divider=event.currentTarget.getBoundingClientRect();
+          if(bounds)resize(divider.top+delta*(split.current?.parentElement?.clientHeight??0));
+        }else{
+          setDraggedChartHeight(undefined);setChartShare(previous=>clampShare(previous+delta));
+        }
       }}><span /></div>}
     <div className="wb-results">
-      {!reviewing&&evidenceSummary}
-      {replay&&<div className="wb-count-evidence" aria-label="Saved forecast coverage">
-        <p>{replay.overlays.length} of {replay.coverage.length} model forecasts available · Volatility Count {replay.volatilityCount?.toFixed(3)??'unavailable'}</p>
-        {!replay.countEvidence&&<p>Directional Count and historical Fit Factors are unavailable for this session.</p>}
-        {!replay.simulation&&<p>Simulated fills are unavailable for this configuration.</p>}
-        {Object.entries(replay.volatilityModels).map(([model,evidence])=><p key={model}>{model} · Vote {evidence.forecastVote??'—'}
-          {' · '}Realized vote {evidence.realizedVote??'—'} · Fit {evidence.fit?.fitFactor?.toFixed(3)??'—'}</p>)}
+      {quantChartFirst&&<div className="wb-panel-handle">
+        <div className="wb-panel-tabs" role="tablist" aria-label="Load into chart">
+          <button id="wb-model-tab" type="button" role="tab" aria-selected={chartTable==='models'}
+            aria-controls="forecast-model-results" onClick={()=>{setChartTable('models');onShowForecasts?.();}}>Forecast Models</button>
+          <button id="wb-bots-tab" type="button" role="tab" aria-selected={chartTable==='bots'}
+            aria-controls="saved-chart-results" onClick={()=>setChartTable('bots')}>Bots</button>
+          <button id="wb-backtests-tab" type="button" role="tab" aria-selected={chartTable==='backtests'}
+            aria-controls="saved-chart-results" onClick={()=>setChartTable('backtests')}>Backtests</button>
+        </div>
       </div>}
-      <CountEvidence group={countGroup} review={tradeChart?.countReview} onSelect={chooseCountCandle} compareObservations={reviewing}
-        selected={selectedCountCandle && selectedCountCandle.cutoff===countGroup?.cutoff ? selectedCountCandle.time : inspectionTime}/>
-      <div className="wb-panel-handle">
+      {quantChartFirst&&chartTable!=='models'&&<div id="saved-chart-results" className="wb-panel-content"
+        role="tabpanel" aria-labelledby={chartTable==='bots'?'wb-bots-tab':'wb-backtests-tab'}>
+        <QuantBacktests projectId={projectId} deckId={deckId} cardId={cardId}
+          tableMode={chartTable} selectedReplayId={savedReplay?.resultId} onReviewCandles={onReviewCandles}/>
+      </div>}
+      {!quantChartFirst&&!reviewing&&evidenceSummary}
+      {!quantChartFirst&&<div className="wb-panel-handle">
         <div className="wb-panel-tabs" role="tablist" aria-label="Workbench panels">
           <button id="wb-model-tab" type="button" role="tab" aria-selected={panel==='models'} aria-controls="forecast-model-results"
             onClick={()=>openPanel('models')}>Forecast Models <small>{catalogStatus==='loading'?'Loading…':catalogStatus==='ready'?list.length+'/'+models.length:'Unavailable'}</small></button>
@@ -514,8 +576,8 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
           {backtestEnabled&&<span role="status" aria-label="Backtest run status"><strong>Backtest</strong> · {backtestStatus}
             {botIssue&&' · '+botIssue}</span>}
         </div>}
-      </div>
-      <div className="wb-view-row" hidden={chartExpanded}>
+      </div>}
+      {!quantChartFirst&&<div className="wb-view-row" hidden={chartExpanded}>
         <span>{layers.length} on chart · {list.length} models selected</span>
         {backtestEnabled&&!reviewing&&<label className="wb-chart-view">Chart view <select aria-label="Forecast view" value={view} onChange={e=>{
           setInspectionTime(null);setView(Number(e.target.value));
@@ -523,15 +585,15 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
           {backtestOffsets.map(n=>{const r=list.map(m=>results[slot(m.id,n)]?.result).find(v=>v?.status==='complete');
             const stamp=simulations[n]?.data?.cutoff||r?.cutoff;
             return <option key={n} value={n} disabled={!stamp&&view!==n}>Backtest · {stamp?.slice(0,16).replace('T',' ')||n+' window'+(n===1?'':'s')+' back'}</option>;})}</select></label>}
-      </div>
+      </div>}
       <div id="forecast-model-results" className="wb-panel-content" role="tabpanel" aria-labelledby="wb-model-tab"
-        ref={modelList} tabIndex={0} hidden={chartExpanded||panel!=='models'}>
-      <header><input aria-label="Find a model" ref={searchBox} placeholder="Find a model"
+        ref={modelList} tabIndex={0} hidden={quantChartFirst?chartTable!=='models':chartExpanded||panel!=='models'}>
+      {!quantChartFirst&&<header><input aria-label="Find a model" ref={searchBox} placeholder="Find a model"
         value={search} onChange={event=>setSearch(event.target.value)}/>
         <button type="button" title="Show all selected models on the chart"
           disabled={!list.length} onClick={()=>{setFocused(null);setVisible(previous=>[...new Set([...previous,...selected])]);}}>Show selected</button>
-      </header>
-      {list.some(model=>model.id==='jev.relative'||model.id==='jev.barrier')&&<details>
+      </header>}
+      {!quantChartFirst&&list.some(model=>model.id==='jev.relative'||model.id==='jev.barrier')&&<details>
         <summary>Jev question inputs</summary>
         {list.some(model=>model.id==='jev.relative')&&<label>Benchmark <input value={jevInputs.benchmark} maxLength={12}
           disabled={busy} onChange={event=>setJevInputs({...jevInputs,benchmark:event.target.value.toUpperCase()})}/></label>}
@@ -543,7 +605,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         </>}
       </details>}
       {!reviewing&&viewResults.length>scene.length&&<p>Some results use a different cutoff from this chart.</p>}
-      {inspector.length>0&&<div className="wb-candle-inspector" aria-label="Forecast candle inspector">
+      {!quantChartFirst&&inspector.length>0&&<div className="wb-candle-inspector" aria-label="Forecast candle inspector">
         <time dateTime={new Date(inspectionTime!).toISOString()}>{new Date(inspectionTime!).toISOString().slice(0,10)}</time>
         {inspector.map(item=><span key={item.id}>
           <strong style={{color:layerColor(item.id,colors)}}>{item.name}</strong> {item.value}
@@ -611,7 +673,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       })}
       {!paletteModels.length&&models.length>0&&<p>No matching models.</p>}
       </div>
-      {backtestEnabled&&<div id="trading-bot-results" className="wb-panel-content" role="tabpanel" aria-labelledby="wb-bot-tab"
+      {!quantChartFirst&&backtestEnabled&&<div id="trading-bot-results" className="wb-panel-content" role="tabpanel" aria-labelledby="wb-bot-tab"
         hidden={chartExpanded||panel!=='bots'}>
         <TradingBotPanel bots={bots} bot={bot} second={second} settings={botSettings} disabled={busy} timeframe={timeframe}
           modelReplays={modelReplays} display={botDisplay} run={simulations[view]} compare={compareBot} onCompare={setCompareBot}

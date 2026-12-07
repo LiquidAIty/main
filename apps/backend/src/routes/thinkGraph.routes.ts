@@ -166,7 +166,8 @@ thinkGraphRoutes.get('/record', async (req, res) => {
 for (const resource of ['card-work', 'card-missions'] as const) {
   thinkGraphRoutes.get(`/${resource}`, async (req, res) => {
     const projectId = String(req.query.projectId || '').trim();
-    if (resource === 'card-work' && (req.query.view === 'originals' || req.query.view === 'record' || req.query.view === 'finding' || req.query.view === 'domain')) {
+    if (resource === 'card-work' && typeof req.query.view === 'string'
+      && ['originals', 'record', 'finding', 'domain', 'subject-publications'].includes(req.query.view)) {
       const scope = await requireOwnedProject(req, res, projectId);
       if (!scope) return undefined;
       const query = new URLSearchParams({ projectId: scope.projectId, view: req.query.view });

@@ -14,6 +14,7 @@ type MainBuilderSplitPanelProps = {
   terminal: ReactNode;
   storageKey?: string;
   workSurfaceLabel?: string;
+  revealRequest?: number;
 };
 
 /** Main's Project conversation over the active Card work surface. */
@@ -22,6 +23,7 @@ export default function MainBuilderSplitPanel({
   terminal,
   storageKey = 'builder.surface.split.v1',
   workSurfaceLabel = 'Builder',
+  revealRequest,
 }: MainBuilderSplitPanelProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef(false);
@@ -60,6 +62,10 @@ export default function MainBuilderSplitPanel({
     const maximum = Math.max(0, total - HANDLE_HEIGHT);
     return next <= HANDLE_HEIGHT ? 0 : Math.min(maximum, Math.max(0, next));
   }, []);
+
+  useEffect(() => {
+    if (revealRequest && heightRef.current === 0) setHeight(clampHeight(lastOpenHeightRef.current));
+  }, [revealRequest, setHeight, clampHeight]);
 
   const rememberSplitHeight = useCallback((next: number) => {
     lastOpenHeightRef.current = next;

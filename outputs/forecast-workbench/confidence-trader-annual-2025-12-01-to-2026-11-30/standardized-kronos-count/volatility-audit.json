@@ -1,0 +1,26 @@
+{
+  "SPY": {
+    "decisions": {
+      "None -> False": 2,
+      "True -> True": 39,
+      "False -> False": 210
+    },
+    "changedDoublerDates": []
+  },
+  "GLD": {
+    "decisions": {
+      "None -> False": 2,
+      "True -> True": 43,
+      "False -> False": 206
+    },
+    "changedDoublerDates": []
+  },
+  "USO": {
+    "decisions": {
+      "None -> False": 2,
+      "False -> False": 204,
+      "True -> True": 45
+    },
+    "changedDoublerDates": []
+  }
+}

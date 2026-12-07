@@ -1,0 +1,156 @@
+{
+  "volatility": {
+    "both expansion": {
+      "regime": "both expansion",
+      "ticker": "SPY",
+      "bot": "aroon_trend",
+      "origin": "2026-06-05T20:00:00+00:00",
+      "fillDate": "2026-06-08",
+      "garchVote": "-1",
+      "garchFit": "0.6106484939455787",
+      "garchQualified": "True",
+      "garchForecastVariance": "0.00012403000778485158",
+      "garchRealizedVariance": "2.9486531132140803e-06",
+      "garchActualVote": "1",
+      "garchSignedWeightedVote": "-0.6106484939455787",
+      "gjrVote": "-1",
+      "gjrFit": "0.7403400007577565",
+      "gjrQualified": "True",
+      "gjrForecastVariance": "0.00017517193061780301",
+      "gjrRealizedVariance": "6.552120538333951e-06",
+      "gjrActualVote": "1",
+      "gjrSignedWeightedVote": "-0.7403400007577565",
+      "multiplier": 0.5,
+      "targetBefore": 714811.7326961156,
+      "targetAfter": 357405.8663480578,
+      "requestedAdditional": "287261.4863480578",
+      "authorizedAdditional": "28759.379999999997",
+      "executedAdditional": 28991.04,
+      "tradeNet": "5064.8448399999925"
+    },
+    "both contraction": {
+      "regime": "both contraction",
+      "ticker": "GLD",
+      "bot": "adx_trend",
+      "origin": "2026-01-21T21:00:00+00:00",
+      "fillDate": "2026-01-22",
+      "garchVote": "1",
+      "garchFit": "0.721332072655587",
+      "garchQualified": "True",
+      "garchForecastVariance": "0.00023284144712981005",
+      "garchRealizedVariance": "0.00029029991415373713",
+      "garchActualVote": "1",
+      "garchSignedWeightedVote": "0.721332072655587",
+      "gjrVote": "1",
+      "gjrFit": "0.4552483419516562",
+      "gjrQualified": "True",
+      "gjrForecastVariance": "0.00030511409828938455",
+      "gjrRealizedVariance": "0.00033530884024059974",
+      "gjrActualVote": "1",
+      "gjrSignedWeightedVote": "0.4552483419516562",
+      "multiplier": 2.0,
+      "targetBefore": 98187.41811322658,
+      "targetAfter": 196374.83622645316,
+      "requestedAdditional": "125147.15622645317",
+      "authorizedAdditional": "30172.960000000003",
+      "executedAdditional": 30181.12,
+      "tradeNet": "13630.344559999998"
+    }
+  },
+  "missingSavedVolatility": {
+    "SPY": 0,
+    "GLD": 0,
+    "USO": 0
+  },
+  "priorBoundary": [
+    {
+      "ticker": "GLD",
+      "metric": "anchor updates",
+      "count": 81
+    },
+    {
+      "ticker": "GLD",
+      "metric": "previous zone touched at an anchor update",
+      "count": 24
+    },
+    {
+      "ticker": "GLD",
+      "metric": "replacement is away from the mark after a prior-zone touch",
+      "count": 12
+    },
+    {
+      "ticker": "SPY",
+      "metric": "anchor updates",
+      "count": 79
+    },
+    {
+      "ticker": "SPY",
+      "metric": "previous zone touched at an anchor update",
+      "count": 25
+    },
+    {
+      "ticker": "SPY",
+      "metric": "replacement is away from the mark after a prior-zone touch",
+      "count": 12
+    },
+    {
+      "ticker": "USO",
+      "metric": "anchor updates",
+      "count": 77
+    },
+    {
+      "ticker": "USO",
+      "metric": "previous zone touched at an anchor update",
+      "count": 17
+    },
+    {
+      "ticker": "USO",
+      "metric": "replacement is away from the mark after a prior-zone touch",
+      "count": 12
+    }
+  ],
+  "boundaryErrors": [
+    {
+      "ticker": "GLD",
+      "relation": "farther than 0.50 ATR",
+      "independentForecastOrigins": 113,
+      "medianAbsoluteErrorAtr": 0.6069176341373992,
+      "meanAbsoluteErrorAtr": 0.7275421037496209
+    },
+    {
+      "ticker": "GLD",
+      "relation": "within 0.50 ATR of a boundary",
+      "independentForecastOrigins": 138,
+      "medianAbsoluteErrorAtr": 0.4859833178738181,
+      "meanAbsoluteErrorAtr": 0.6628996742728759
+    },
+    {
+      "ticker": "SPY",
+      "relation": "farther than 0.50 ATR",
+      "independentForecastOrigins": 99,
+      "medianAbsoluteErrorAtr": 0.5080768575396432,
+      "meanAbsoluteErrorAtr": 0.6003386843055442
+    },
+    {
+      "ticker": "SPY",
+      "relation": "within 0.50 ATR of a boundary",
+      "independentForecastOrigins": 152,
+      "medianAbsoluteErrorAtr": 0.4936252207315298,
+      "meanAbsoluteErrorAtr": 0.6127423300584072
+    },
+    {
+      "ticker": "USO",
+      "relation": "farther than 0.50 ATR",
+      "independentForecastOrigins": 123,
+      "medianAbsoluteErrorAtr": 0.571629362033265,
+      "meanAbsoluteErrorAtr": 0.7050265763296054
+    },
+    {
+      "ticker": "USO",
+      "relation": "within 0.50 ATR of a boundary",
+      "independentForecastOrigins": 128,
+      "medianAbsoluteErrorAtr": 0.5187554563613715,
+      "meanAbsoluteErrorAtr": 0.6654314222619471
+    }
+  ]
+}

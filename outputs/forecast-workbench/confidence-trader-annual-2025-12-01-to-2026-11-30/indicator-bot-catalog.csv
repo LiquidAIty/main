@@ -1,0 +1,315 @@
+indicator,name,category,registryAvailable,priceChartEvidence,matchingBots,requiredFields,chartSelectable
+aberration,ABERRATION,volatility,True,Not checked,,"close, high, low",False
+accbands,ACCBANDS,volatility,True,Not checked,,"close, high, low",False
+ad,AD,volume,True,Not checked,,"close, high, low, open, volume",False
+adosc,ADOSC,volume,True,Not checked,,"close, high, low, open, volume",False
+adx,ADX trend strength,trend,True,Not checked,,"close, high, low",False
+adxr,ADXR,trend,True,Not checked,,"close, high, low",False
+alma,ALMA,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+alvarez_low_hv_trend,Alvarez low-volatility trend,Volatility,True,Not checked,alvarez_low_hv_trend,"open, high, low, close, volume",False
+alvarez_pullback_open,Alvarez RSI pullback at the open,Mean reversion,True,Not checked,alvarez_pullback_open,"open, high, low, close, volume",False
+amat,AMAT,trend,True,Not checked,,close,False
+anchored_volume_reclaim,Anchored volume-weighted price reclaim,Volume,True,Not checked,anchored_volume_reclaim,"open, high, low, close, volume",False
+ao,AO,momentum,True,Not checked,,"high, low",False
+aobv,AOBV,volume,True,Not checked,,"close, volume",False
+apo,APO,momentum,True,Not checked,,close,False
+aroon,AROON,trend,True,Not checked,,"high, low",False
+atr,ATR,volatility,True,Not checked,,"close, high, low",False
+avgprice,AVGPRICE,overlap,True,Aligned numeric series on saved SPY candles,,"close, high, low, open",True
+avolume,AVOLUME,volatility,True,Not checked,,close,False
+bands,Bollinger Bands,workbench,True,Native price overlay,bollinger_reversion,"high, low, close",True
+bbands,BBANDS,volatility,True,Not checked,,close,False
+beta,BETA,statistics,True,Not checked,,close,False
+bias,BIAS,momentum,True,Not checked,,close,False
+black_swingline,Ron Black SwingLine,Price action,True,Not checked,black_swingline,"open, high, low, close, volume",False
+bop,BOP,momentum,True,Not checked,,"close, high, low, open",False
+brar,BRAR,momentum,True,Not checked,,"close, high, low, open",False
+calhoun_vwma_cross,Volume-weighted versus simple moving average,Volume,True,Not checked,calhoun_vwma_cross,"open, high, low, close, volume",False
+cci,CCI,momentum,True,Not checked,,"close, high, low",False
+cdl_2crows,2Crows,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_3blackcrows,3Blackcrows,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_3inside,3Inside,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_3linestrike,3Linestrike,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_3outside,3Outside,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_3starsinsouth,3Starsinsouth,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_3whitesoldiers,3Whitesoldiers,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_abandonedbaby,Abandonedbaby,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_advanceblock,Advanceblock,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_belthold,Belthold,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_breakaway,Breakaway,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_closingmarubozu,Closingmarubozu,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_concealbabyswall,Concealbabyswall,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_counterattack,Counterattack,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_darkcloudcover,Darkcloudcover,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_doji,Doji,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_dojistar,Dojistar,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_dragonflydoji,Dragonflydoji,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_engulfing,Engulfing,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_eveningdojistar,Eveningdojistar,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_eveningstar,Eveningstar,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_gapsidesidewhite,Gapsidesidewhite,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_gravestonedoji,Gravestonedoji,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_hammer,Hammer,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_hangingman,Hangingman,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_harami,Harami,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_haramicross,Haramicross,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_highwave,Highwave,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_hikkake,Hikkake,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_hikkakemod,Hikkakemod,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_homingpigeon,Homingpigeon,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_identical3crows,Identical3Crows,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_inneck,Inneck,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_inside,Inside,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_invertedhammer,Invertedhammer,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_kicking,Kicking,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_kickingbylength,Kickingbylength,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_ladderbottom,Ladderbottom,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_longleggeddoji,Longleggeddoji,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_longline,Longline,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_marubozu,Marubozu,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_matchinglow,Matchinglow,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_mathold,Mathold,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_morningdojistar,Morningdojistar,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_morningstar,Morningstar,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_onneck,Onneck,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_pattern,CDL_PATTERN,candles,True,Not checked,,"close, high, low, open",False
+cdl_piercing,Piercing,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_rickshawman,Rickshawman,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_risefall3methods,Risefall3Methods,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_separatinglines,Separatinglines,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_shootingstar,Shootingstar,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_shortline,Shortline,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_spinningtop,Spinningtop,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_stalledpattern,Stalledpattern,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_sticksandwich,Sticksandwich,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_takuri,Takuri,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_tasukigap,Tasukigap,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_thrusting,Thrusting,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_tristar,Tristar,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_unique3river,Unique3River,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_upsidegap2crows,Upsidegap2Crows,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_xsidegap3methods,Xsidegap3Methods,candlestick pattern,True,Not checked,,"open, high, low, close",False
+cdl_z,CDL_Z,candles,True,Not checked,,"close, high, low, open",False
+ce,CE,volatility,True,Not checked,,"close, high, low",False
+cfo,CFO,momentum,True,Not checked,,close,False
+cg,CG,momentum,True,Not checked,,close,False
+chandelier_close_flip,Chandelier close flip,Volatility,True,Not checked,chandelier_close_flip,"open, high, low, close, volume",False
+chop,CHOP,trend,True,Not checked,,"close, high, low",False
+cksp,CKSP,trend,True,Not checked,,"close, high, low",False
+cmf,CMF,volume,True,Not checked,,"close, high, low, open, volume",False
+cmo,CMO,momentum,True,Not checked,,close,False
+compressed_channel_break,Compressed channel breakout,Breakout,True,Not checked,compressed_channel_break,"open, high, low, close, volume",False
+confirmed_hikkake,Confirmed Hikkake,Price action,True,Not checked,confirmed_hikkake,"open, high, low, close, volume",False
+connors_multiple_days_down,Multiple Days Down,Mean reversion,True,Not checked,connors_multiple_days_down,"open, high, low, close, volume",False
+connors_r3,R3 pullback,Mean reversion,True,Not checked,connors_r3,"open, high, low, close, volume",False
+connors_three_day_high_low,Three-Day High/Low,Mean reversion,True,Not checked,connors_three_day_high_low,"open, high, low, close, volume",False
+coppock,COPPOCK,momentum,True,Not checked,,close,False
+correl,CORREL,statistics,True,Not checked,,close,False
+cpr,CPR,trend,True,Not checked,,"close, high, low, open, volume",False
+cti,CTI,momentum,True,Not checked,,close,False
+cvi,CVI,volatility,True,Not checked,,"high, low",False
+daily_weekly_rsi_agreement,Daily and weekly RSI agreement,Momentum,True,Not checked,daily_weekly_rsi_agreement,"open, high, low, close, volume",False
+darvas_closing_box,Darvas closing box,Breakout,True,Not checked,darvas_closing_box,"open, high, low, close, volume",False
+decay,DECAY,trend,True,Not checked,,close,False
+decreasing,DECREASING,trend,True,Not checked,,close,False
+dema,DEMA,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+displaced_ma_ribbon,Displaced moving-average ribbon,Trend,True,Not checked,displaced_ma_ribbon,"open, high, low, close, volume",False
+dm,DM,momentum,True,Not checked,,"high, low",False
+donchian,Donchian high/low,volatility,True,Native price overlay,channel_20_10; donchian_breakout,"high, low",True
+double_seven_pullback,Double Seven pullback,Mean reversion,True,Not checked,double_seven_pullback,"open, high, low, close, volume",False
+dpo,DPO,trend,True,Not checked,,close,False
+drawdown,DRAWDOWN,performance,True,Not checked,,close,False
+dsp,DSP,cycles,True,Not checked,,close,False
+dual_thrust_close,Dual Thrust closing breakout,Breakout,True,Not checked,dual_thrust_close,"open, high, low, close, volume",False
+dx,DX,trend,True,Not checked,,"close, high, low",False
+ease_of_movement_zero,Ease of Movement zero crossing,Volume,True,Not checked,ease_of_movement_zero,"open, high, low, close, volume",False
+ebsw,EBSW,cycles,True,Not checked,,close,False
+edecay,EDECAY,trend,True,Not checked,,close,False
+efi,EFI,volume,True,Not checked,,"close, volume",False
+ehlers_autolength_cci,AutoLength CCI,Cycle,True,Not checked,ehlers_autolength_cci,"open, high, low, close, volume",False
+ehlers_center_gravity,Center of Gravity turn,Cycle,True,Not checked,ehlers_center_gravity,"open, high, low, close, volume",False
+ehlers_correlation_trend,Correlation trend,Trend,True,Not checked,ehlers_correlation_trend,"open, high, low, close, volume",False
+ehlers_cyber_cycle,Cyber Cycle turn,Cycle,True,Not checked,ehlers_cyber_cycle,"open, high, low, close, volume",False
+ehlers_decycler_cross,Decycler oscillator zero crossing,Trend,True,Not checked,ehlers_decycler_cross,"open, high, low, close, volume",False
+ehlers_fisher_deviation,Fisherized deviation oscillator,Mean reversion,True,Not checked,ehlers_fisher_deviation,"open, high, low, close, volume",False
+ehlers_fourier_cycle,Fourier Series Cycle,Cycle,True,Not checked,ehlers_fourier_cycle,"open, high, low, close, volume",False
+ehlers_instantaneous_trendline,Instantaneous Trendline crossover,Trend,True,Not checked,ehlers_instantaneous_trendline,"open, high, low, close, volume",False
+ehlers_laguerre_filter_cross,Laguerre filter crossover,Trend,True,Not checked,ehlers_laguerre_filter_cross,"open, high, low, close, volume",False
+ehlers_mama_fama,MESA adaptive moving-average crossover,Trend,True,Not checked,ehlers_mama_fama,"open, high, low, close, volume",False
+ehlers_quotient_onset,Quotient trend onset,Trend,True,Not checked,ehlers_quotient_onset,"open, high, low, close, volume",False
+ehlers_reflex_turn,Reflex zero crossing,Cycle,True,Not checked,ehlers_reflex_turn,"open, high, low, close, volume",False
+ehlers_relative_vigor,Relative Vigor crossover,Momentum,True,Not checked,ehlers_relative_vigor,"open, high, low, close, volume",False
+ehlers_reverse_ema,Reverse EMA trend and cycle,Trend,True,Not checked,ehlers_reverse_ema,"open, high, low, close, volume",False
+ehlers_super_passband,Super Passband recovery,Cycle,True,Not checked,ehlers_super_passband,"open, high, low, close, volume",False
+ehlers_trendflex_cross,TrendFlex crossover,Trend,True,Not checked,ehlers_trendflex_cross,"open, high, low, close, volume",False
+ehlers_voss_cross,Voss predictive filter crossover,Cycle,True,Not checked,ehlers_voss_cross,"open, high, low, close, volume",False
+elder_impulse,Elder Impulse,Momentum,True,Not checked,elder_impulse,"open, high, low, close, volume",False
+ema,EMA,overlap,True,Native price overlay,ema_crossover,close,True
+emv,EMV,volume,True,Not checked,,"high, low, volume",False
+entropy,ENTROPY,statistics,True,Not checked,,close,False
+eom,EOM,volume,True,Not checked,,"close, high, low, volume",False
+er,ER,momentum,True,Not checked,,close,False
+eri,ERI,momentum,True,Not checked,,"close, high, low",False
+fisher,FISHER,momentum,True,Not checked,,"high, low",False
+fosc,FOSC,momentum,True,Not checked,,close,False
+full_gap_persistence,Full-gap persistence,Price action,True,Not checked,full_gap_persistence,"open, high, low, close, volume",False
+fwma,FWMA,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+ha,HA,candles,True,Not checked,,"close, high, low, open",False
+hilo,HILO,overlap,True,Aligned numeric series on saved SPY candles,,"close, high, low",True
+hl2,HL2,overlap,True,Aligned numeric series on saved SPY candles,,"high, low",True
+hlc3,HLC3,overlap,True,Aligned numeric series on saved SPY candles,,"close, high, low",True
+hma,HMA,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+ht_dcperiod,HT_DCPERIOD,cycles,True,Not checked,,close,False
+ht_dcphase,HT_DCPHASE,cycles,True,Not checked,,close,False
+ht_phasor,HT_PHASOR,cycles,True,Not checked,,close,False
+ht_sine,HT_SINE,cycles,True,Not checked,,close,False
+ht_trendline,HT_TRENDLINE,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+ht_trendmode,HT_TRENDMODE,cycles,True,Not checked,,close,False
+hvol,HVOL,volatility,True,Not checked,,close,False
+hwc,HWC,volatility,True,Not checked,,close,False
+hwma,HWMA,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+ichimoku,ICHIMOKU,overlap,True,Aligned numeric series on saved SPY candles,,"close, high, low",False
+increasing,INCREASING,trend,True,Not checked,,close,False
+inertia,INERTIA,momentum,True,Not checked,,"close, high, low",False
+jma,JMA,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+kama,KAMA,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+katsanos_fve_divergence,Finite Volume Elements divergence,Volume,True,Not checked,katsanos_fve_divergence,"open, high, low, close, volume",False
+kaufman_gap_momentum,Kaufman gap momentum,Momentum,True,Not checked,kaufman_gap_momentum,"open, high, low, close, volume",False
+kaufman_island_reversal,Kaufman island reversal,Reversal,True,Not checked,kaufman_island_reversal,"open, high, low, close, volume",False
+kaufman_key_reversal,Kaufman key reversal,Reversal,True,Not checked,kaufman_key_reversal,"open, high, low, close, volume",False
+kaufman_range_compression,Kaufman range compression breakout,Breakout,True,Not checked,kaufman_range_compression,"open, high, low, close, volume",False
+kaufman_wide_range,Kaufman wide range outside day,Price action,True,Not checked,kaufman_wide_range,"open, high, low, close, volume",False
+kc,KC,volatility,True,Not checked,,"close, high, low",False
+kdj,KDJ,momentum,True,Not checked,,"close, high, low",False
+kestrel_williams_recovery,Kestrel Williams recovery,Mean reversion,True,Not checked,kestrel_williams_recovery,"open, high, low, close, volume",False
+kst,KST,momentum,True,Not checked,,close,False
+kurtosis,KURTOSIS,statistics,True,Not checked,,close,False
+kvo,KVO,volume,True,Not checked,,"close, high, low, volume",False
+leavitt_convolution_acceleration,Leavitt convolution acceleration,Momentum,True,Not checked,leavitt_convolution_acceleration,"open, high, low, close, volume",False
+linreg,LINREG,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+linregangle,LINREGANGLE,overlap,True,Aligned numeric series on saved SPY candles,,close,False
+linregintercept,LINREGINTERCEPT,overlap,True,Aligned numeric series on saved SPY candles,,close,False
+linregslope,LINREGSLOPE,overlap,True,Aligned numeric series on saved SPY candles,,close,False
+log_return,LOG_RETURN,performance,True,Not checked,,close,False
+long_run,LONG_RUN,trend,False,Not checked,,,False
+lrsi,LRSI,momentum,True,Not checked,,close,False
+ma,MA,overlap,False,Not checked,,,False
+macd,MACD,momentum,True,Not checked,macd_trend,close,False
+macdext,MACDEXT,momentum,True,Not checked,,close,False
+macdfix,MACDFIX,momentum,True,Not checked,,close,False
+mad,MAD,statistics,True,Not checked,,close,False
+mama,MAMA,overlap,True,Aligned numeric series on saved SPY candles,,close,False
+marketfi,MARKETFI,volume,True,Not checked,,"high, low, volume",False
+mass_index_reversal,Mass Index reversal,Volatility,True,Not checked,mass_index_reversal,"open, high, low, close, volume",False
+massi,MASSI,volatility,True,Not checked,,"high, low",False
+mavp,MAVP,overlap,True,Aligned numeric series on saved SPY candles,,close,False
+mcgd,MCGD,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+md,MD,statistics,True,Not checked,,close,False
+median,MEDIAN,statistics,True,Not checked,,close,False
+medprice,MEDPRICE,overlap,True,Aligned numeric series on saved SPY candles,,"high, low",True
+mfi,MFI,volume,True,Not checked,,"close, high, low, volume",False
+midpoint,MIDPOINT,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+midprice,MIDPRICE,overlap,True,Aligned numeric series on saved SPY candles,,"high, low",True
+minus_dm,MINUS_DM,trend,True,Not checked,,"high, low",False
+mmar,MMAR,overlap,True,Aligned numeric series on saved SPY candles,,close,False
+mom,MOM,momentum,True,Not checked,,close,False
+monthly_sma_timing,Month-end moving-average timing,Trend,True,Not checked,monthly_sma_timing,"open, high, low, close, volume",False
+msw,MSW,cycles,True,Not checked,,close,False
+natr,NATR,volatility,True,Not checked,,"close, high, low",False
+negative_volume_regime,Negative Volume Index regime,Volume,True,Not checked,negative_volume_regime,"open, high, low, close, volume",False
+nvi,NVI,volume,True,Not checked,,"close, volume",False
+obv,On-Balance Volume,volume,True,Not checked,volume_trend,"close, volume",False
+ohlc4,OHLC4,overlap,True,Aligned numeric series on saved SPY candles,,"close, high, low, open",True
+pdist,PDIST,volatility,True,Not checked,,"close, high, low, open",False
+pendergast_high_low_channel,Pendergast moving-average channel,Breakout,True,Not checked,pendergast_high_low_channel,"open, high, low, close, volume",False
+percent_return,PERCENT_RETURN,performance,True,Not checked,,close,False
+percentage_reversal_filter,Percentage reversal filter,Price action,True,Not checked,percentage_reversal_filter,"open, high, low, close, volume",False
+pgo,PGO,momentum,True,Not checked,,"close, high, low",False
+plus_dm,PLUS_DM,trend,True,Not checked,,"high, low",False
+pmax,PMAX,trend,True,Not checked,,"close, high, low",False
+po,PO,momentum,True,Not checked,,close,False
+ppo,PPO,momentum,True,Not checked,,close,False
+preholiday_exposure,Preholiday session exposure,Seasonal,True,Not checked,preholiday_exposure,"open, high, low, close, volume",False
+psar,PSAR,trend,True,Not checked,,"close, high, low",False
+psl,PSL,momentum,True,Not checked,,"close, open",False
+pvi,PVI,volume,True,Not checked,,"close, volume",False
+pvo,PVO,momentum,True,Not checked,,volume,False
+pvol,PVOL,volume,True,Not checked,,"close, volume",False
+pvr,PVR,volume,True,Not checked,,"close, volume",False
+pvt,PVT,volume,True,Not checked,,"close, volume",False
+pwma,PWMA,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+qqe,QQE,momentum,True,Not checked,,close,False
+qstick,QSTICK,trend,True,Not checked,,"close, open",False
+quantile,QUANTILE,statistics,True,Not checked,,close,False
+rainbow,RAINBOW,overlap,True,Aligned numeric series on saved SPY candles,,close,False
+rich_simple_trend_channel,Rich simple trend channel,Breakout,True,Not checked,rich_simple_trend_channel,"open, high, low, close, volume",False
+rma,RMA,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+roc,ROC,momentum,True,Not checked,,close,False
+rocp,ROCP,momentum,True,Not checked,,close,False
+rocr,ROCR,momentum,True,Not checked,,close,False
+rocr100,ROCR100,momentum,True,Not checked,,close,False
+rsi,RSI,momentum,True,Not checked,rsi_mean_reversion,close,False
+rsi_pivot_divergence,Confirmed RSI pivot divergence,Reversal,True,Not checked,rsi_pivot_divergence,"open, high, low, close, volume",False
+rsx,RSX,momentum,True,Not checked,,close,False
+rvgi,RVGI,momentum,True,Not checked,,"close, high, low, open",False
+rvi,RVI,volatility,True,Not checked,,"close, high, low",False
+sarext,SAREXT,trend,True,Not checked,,"high, low",False
+short_run,SHORT_RUN,trend,False,Not checked,,,False
+sinwma,SINWMA,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+skew,SKEW,statistics,True,Not checked,,close,False
+slope,SLOPE,momentum,True,Not checked,,close,False
+sma,SMA,overlap,True,Native price overlay,bollinger_reversion; sma_crossover,close,True
+sma_percent_band,SMA percent band,Trend,True,Not checked,sma_percent_band,"open, high, low, close, volume",False
+smc_sweep,SMC_SWEEP,momentum,True,Not checked,,"close, high, low, open",False
+smi,SMI,momentum,True,Not checked,,close,False
+squeeze,SQUEEZE,momentum,True,Not checked,,"close, high, low",False
+squeeze_pro,SQUEEZE_PRO,momentum,True,Not checked,,"close, high, low",False
+ssf,SSF,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+stc,STC,momentum,True,Not checked,,close,False
+stderr,STDERR,statistics,True,Not checked,,close,False
+stdev,STDEV,statistics,True,Not checked,,close,False
+stoch,STOCH,momentum,True,Not checked,,"close, high, low",False
+stochf,STOCHF,momentum,True,Not checked,,"close, high, low",False
+stochrsi,STOCHRSI,momentum,True,Not checked,,close,False
+supertrend,Supertrend,overlap,True,Native price overlay,supertrend_long,"close, high, low",True
+swma,SWMA,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+synthetic_volatility_recovery,Synthetic volatility recovery,Volatility,True,Not checked,synthetic_volatility_recovery,"open, high, low, close, volume",False
+t3,T3,overlap,True,No aligned output on saved SPY candles,,close,False
+ta4j_cci_correction,CCI trend correction,Mean reversion,True,Not checked,ta4j_cci_correction,"open, high, low, close, volume",False
+ta4j_macdv_momentum,MACD-V momentum state,Momentum,True,Not checked,ta4j_macdv_momentum,"open, high, low, close, volume",False
+ta4j_moving_momentum,Moving Momentum,Momentum,True,Not checked,ta4j_moving_momentum,"open, high, low, close, volume",False
+td_seq,TD_SEQ,momentum,True,Not checked,,close,False
+tema,TEMA,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+thermo,THERMO,volatility,True,Not checked,,"high, low",False
+tos_stdevall,TOS_STDEVALL,statistics,True,Not checked,,close,False
+trima,TRIMA,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+trix,TRIX,momentum,True,Not checked,,close,False
+trixh,TRIXH,momentum,True,Not checked,,close,False
+true_range,TRUE_RANGE,volatility,True,Not checked,,"close, high, low",False
+tsf,TSF,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+tsi,TSI,momentum,True,Not checked,,close,False
+tsignals,TSIGNALS,trend,False,Not checked,,,False
+ttm_trend,TTM_TREND,trend,True,Not checked,,"close, high, low",False
+two_day_false_break,Two-day false-break reversal,Price action,True,Not checked,two_day_false_break,"open, high, low, close, volume",False
+typprice,TYPPRICE,overlap,True,Aligned numeric series on saved SPY candles,,"close, high, low",True
+ui,UI,volatility,True,Not checked,,close,False
+uo,UO,momentum,True,Not checked,,"close, high, low",False
+variance,VARIANCE,statistics,True,Not checked,,close,False
+vfi,VFI,volume,True,Not checked,,"close, volume",False
+vhf,VHF,trend,True,Not checked,,close,False
+vidya,VIDYA,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+vortex,VORTEX,trend,True,Not checked,,"close, high, low",False
+vosc,VOSC,volume,True,Not checked,,volume,False
+vp,VP,volume,True,Not checked,,"close, volume",False
+vwap,VWAP,overlap,True,Aligned numeric series on saved SPY candles,,"close, high, low, volume",True
+vwma,VWMA,overlap,True,Aligned numeric series on saved SPY candles,,"close, volume",True
+vwmacd,VWMACD,momentum,True,Not checked,,"close, volume",False
+wad,WAD,volume,True,Not checked,,"close, high, low",False
+wave_trend_turn,WaveTrend oscillator turn,Mean reversion,True,Not checked,wave_trend_turn,"open, high, low, close, volume",False
+wcp,WCP,overlap,True,Aligned numeric series on saved SPY candles,,"close, high, low",True
+weinstein_weekly_breakout,Weinstein weekly breakout,Breakout,True,Not checked,weinstein_weekly_breakout,"open, high, low, close, volume",False
+willr,WILLR,momentum,True,Not checked,,"close, high, low",False
+wma,WMA,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+xsignals,XSIGNALS,trend,False,Not checked,,,False
+zlma,ZLMA,overlap,True,Aligned numeric series on saved SPY candles,,close,True
+zscore,ZSCORE,statistics,True,Not checked,,close,False

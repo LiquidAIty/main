@@ -437,6 +437,7 @@ def _bounded_snapshot_incident_edges(
             "target_id": target_id,
             "target_name": names.get(target_id, edge.dst),
             "relation": edge.relation,
+            "authored_relationship": jev.get("natural_relationship"),
             "relationship_strength": jev.get("relationship_strength", edge.weight),
             "label_confidence": jev.get("label_confidence"),
             "distribution": deepcopy(jev.get("distribution") or {}),

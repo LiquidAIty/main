@@ -1,0 +1,91 @@
+ticker,period,arm,origins,qualified,contacts,comparable,rejections,continuations,breakoutsWithoutContinuation,consolidations,incomplete,openedBeyond,alreadyBeyond,untouched,incompleteHorizon,rejectionRate
+ALL,2026-10,A Donchian on C recurring density cohort,111,111,6,6,2,3,1,0,0,3,0,102,0,0.3333333333333333
+ALL,2026-10,A Donchian on D plus delta cohort,18,18,1,1,0,1,0,0,0,1,0,16,0,0.0
+ALL,2026-10,A Donchian on G intensity without delta cohort,22,22,1,1,0,0,1,0,0,1,0,20,0,0.0
+ALL,2026-10,A Donchian on H historical rejection alone cohort,18,18,3,3,0,2,1,0,0,1,0,14,0,0.0
+ALL,2026-10,B inward volume median on C recurring density cohort,111,111,9,8,3,2,2,1,1,6,14,82,0,0.375
+ALL,2026-10,B inward volume median on D plus delta cohort,18,18,1,1,0,0,0,1,0,1,1,15,0,0.0
+ALL,2026-10,B inward volume median on G intensity without delta cohort,22,22,0,0,0,0,0,0,0,2,5,15,0,
+ALL,2026-10,B inward volume median on H historical rejection alone cohort,18,18,4,4,2,1,1,0,0,3,1,10,0,0.5
+ALL,2026-10,C recurring density on C recurring density cohort,111,111,3,3,1,1,1,0,0,8,20,80,0,0.3333333333333333
+ALL,2026-10,C recurring density on D plus delta cohort,18,18,1,1,1,0,0,0,0,1,2,14,0,1.0
+ALL,2026-10,C recurring density on G intensity without delta cohort,22,22,0,0,0,0,0,0,0,2,5,15,0,
+ALL,2026-10,C recurring density on H historical rejection alone cohort,18,18,0,0,0,0,0,0,0,4,4,10,0,
+ALL,2026-10,C recurring density outside D plus delta cohort,93,93,2,2,0,1,1,0,0,7,18,66,0,0.0
+ALL,2026-10,C recurring density outside G intensity without delta cohort,89,89,3,3,1,1,1,0,0,6,15,65,0,0.3333333333333333
+ALL,2026-10,C recurring density outside H historical rejection alone cohort,93,93,3,3,1,1,1,0,0,4,16,70,0,0.3333333333333333
+ALL,2026-11,A Donchian on C recurring density cohort,87,87,7,7,1,5,1,0,0,1,0,79,0,0.14285714285714285
+ALL,2026-11,A Donchian on D plus delta cohort,5,5,1,1,0,0,1,0,0,1,0,3,0,0.0
+ALL,2026-11,A Donchian on G intensity without delta cohort,22,22,0,0,0,0,0,0,0,0,0,22,0,
+ALL,2026-11,A Donchian on H historical rejection alone cohort,29,29,4,4,0,4,0,0,0,0,0,25,0,0.0
+ALL,2026-11,B inward volume median on C recurring density cohort,87,87,3,3,1,2,0,0,0,5,5,74,0,0.3333333333333333
+ALL,2026-11,B inward volume median on D plus delta cohort,5,5,0,0,0,0,0,0,0,1,1,3,0,
+ALL,2026-11,B inward volume median on G intensity without delta cohort,22,22,0,0,0,0,0,0,0,0,1,21,0,
+ALL,2026-11,B inward volume median on H historical rejection alone cohort,29,29,2,2,1,1,0,0,0,3,2,22,0,0.5
+ALL,2026-11,C recurring density on C recurring density cohort,87,87,7,7,4,3,0,0,0,4,9,67,0,0.5714285714285714
+ALL,2026-11,C recurring density on D plus delta cohort,5,5,1,1,1,0,0,0,0,0,2,2,0,1.0
+ALL,2026-11,C recurring density on G intensity without delta cohort,22,22,1,1,0,1,0,0,0,0,1,20,0,0.0
+ALL,2026-11,C recurring density on H historical rejection alone cohort,29,29,3,3,0,3,0,0,0,2,5,19,0,0.0
+ALL,2026-11,C recurring density outside D plus delta cohort,82,82,6,6,3,3,0,0,0,4,7,65,0,0.5
+ALL,2026-11,C recurring density outside G intensity without delta cohort,65,65,6,6,4,2,0,0,0,4,8,47,0,0.6666666666666666
+ALL,2026-11,C recurring density outside H historical rejection alone cohort,58,58,4,4,4,0,0,0,0,2,4,48,0,1.0
+ALL,all,A Donchian on C recurring density cohort,198,198,13,13,3,8,2,0,0,4,0,181,0,0.23076923076923078
+ALL,all,A Donchian on D plus delta cohort,23,23,2,2,0,1,1,0,0,2,0,19,0,0.0
+ALL,all,A Donchian on G intensity without delta cohort,44,44,1,1,0,0,1,0,0,1,0,42,0,0.0
+ALL,all,A Donchian on H historical rejection alone cohort,47,47,7,7,0,6,1,0,0,1,0,39,0,0.0
+ALL,all,B inward volume median on C recurring density cohort,198,198,12,11,4,4,2,1,1,11,19,156,0,0.36363636363636365
+ALL,all,B inward volume median on D plus delta cohort,23,23,1,1,0,0,0,1,0,2,2,18,0,0.0
+ALL,all,B inward volume median on G intensity without delta cohort,44,44,0,0,0,0,0,0,0,2,6,36,0,
+ALL,all,B inward volume median on H historical rejection alone cohort,47,47,6,6,3,2,1,0,0,6,3,32,0,0.5
+ALL,all,C recurring density on C recurring density cohort,198,198,10,10,5,4,1,0,0,12,29,147,0,0.5
+ALL,all,C recurring density on D plus delta cohort,23,23,2,2,2,0,0,0,0,1,4,16,0,1.0
+ALL,all,C recurring density on G intensity without delta cohort,44,44,1,1,0,1,0,0,0,2,6,35,0,0.0
+ALL,all,C recurring density on H historical rejection alone cohort,47,47,3,3,0,3,0,0,0,6,9,29,0,0.0
+ALL,all,C recurring density outside D plus delta cohort,175,175,8,8,3,4,1,0,0,11,25,131,0,0.375
+ALL,all,C recurring density outside G intensity without delta cohort,154,154,9,9,5,3,1,0,0,10,23,112,0,0.5555555555555556
+ALL,all,C recurring density outside H historical rejection alone cohort,151,151,7,7,5,1,1,0,0,6,20,118,0,0.7142857142857143
+GLD,all,A Donchian on C recurring density cohort,67,67,4,4,0,2,2,0,0,3,0,60,0,0.0
+GLD,all,A Donchian on D plus delta cohort,13,13,1,1,0,0,1,0,0,2,0,10,0,0.0
+GLD,all,A Donchian on G intensity without delta cohort,13,13,1,1,0,0,1,0,0,1,0,11,0,0.0
+GLD,all,A Donchian on H historical rejection alone cohort,19,19,2,2,0,1,1,0,0,1,0,16,0,0.0
+GLD,all,B inward volume median on C recurring density cohort,67,67,4,4,2,1,1,0,0,6,5,52,0,0.5
+GLD,all,B inward volume median on D plus delta cohort,13,13,0,0,0,0,0,0,0,2,1,10,0,
+GLD,all,B inward volume median on G intensity without delta cohort,13,13,0,0,0,0,0,0,0,2,2,9,0,
+GLD,all,B inward volume median on H historical rejection alone cohort,19,19,2,2,1,0,1,0,0,3,0,14,0,0.5
+GLD,all,C recurring density on C recurring density cohort,67,67,3,3,1,2,0,0,0,6,10,48,0,0.3333333333333333
+GLD,all,C recurring density on D plus delta cohort,13,13,1,1,1,0,0,0,0,0,3,9,0,1.0
+GLD,all,C recurring density on G intensity without delta cohort,13,13,1,1,0,1,0,0,0,2,2,8,0,0.0
+GLD,all,C recurring density on H historical rejection alone cohort,19,19,1,1,0,1,0,0,0,3,4,11,0,0.0
+GLD,all,C recurring density outside D plus delta cohort,54,54,2,2,0,2,0,0,0,6,7,39,0,0.0
+GLD,all,C recurring density outside G intensity without delta cohort,54,54,2,2,1,1,0,0,0,4,8,40,0,0.5
+GLD,all,C recurring density outside H historical rejection alone cohort,48,48,2,2,1,1,0,0,0,3,6,37,0,0.5
+SPY,all,A Donchian on C recurring density cohort,62,62,4,4,1,3,0,0,0,1,0,57,0,0.25
+SPY,all,A Donchian on D plus delta cohort,4,4,0,0,0,0,0,0,0,0,0,4,0,
+SPY,all,A Donchian on G intensity without delta cohort,2,2,0,0,0,0,0,0,0,0,0,2,0,
+SPY,all,A Donchian on H historical rejection alone cohort,21,21,3,3,0,3,0,0,0,0,0,18,0,0.0
+SPY,all,B inward volume median on C recurring density cohort,62,62,3,3,1,2,0,0,0,2,8,49,0,0.3333333333333333
+SPY,all,B inward volume median on D plus delta cohort,4,4,0,0,0,0,0,0,0,0,0,4,0,
+SPY,all,B inward volume median on G intensity without delta cohort,2,2,0,0,0,0,0,0,0,0,0,2,0,
+SPY,all,B inward volume median on H historical rejection alone cohort,21,21,3,3,1,2,0,0,0,1,3,14,0,0.3333333333333333
+SPY,all,C recurring density on C recurring density cohort,62,62,3,3,2,1,0,0,0,3,9,47,0,0.6666666666666666
+SPY,all,C recurring density on D plus delta cohort,4,4,0,0,0,0,0,0,0,0,0,4,0,
+SPY,all,C recurring density on G intensity without delta cohort,2,2,0,0,0,0,0,0,0,0,0,2,0,
+SPY,all,C recurring density on H historical rejection alone cohort,21,21,1,1,0,1,0,0,0,2,4,14,0,0.0
+SPY,all,C recurring density outside D plus delta cohort,58,58,3,3,2,1,0,0,0,3,9,43,0,0.6666666666666666
+SPY,all,C recurring density outside G intensity without delta cohort,60,60,3,3,2,1,0,0,0,3,9,45,0,0.6666666666666666
+SPY,all,C recurring density outside H historical rejection alone cohort,41,41,2,2,2,0,0,0,0,1,5,33,0,1.0
+USO,all,A Donchian on C recurring density cohort,69,69,5,5,2,3,0,0,0,0,0,64,0,0.4
+USO,all,A Donchian on D plus delta cohort,6,6,1,1,0,1,0,0,0,0,0,5,0,0.0
+USO,all,A Donchian on G intensity without delta cohort,29,29,0,0,0,0,0,0,0,0,0,29,0,
+USO,all,A Donchian on H historical rejection alone cohort,7,7,2,2,0,2,0,0,0,0,0,5,0,0.0
+USO,all,B inward volume median on C recurring density cohort,69,69,5,4,1,1,1,1,1,3,6,55,0,0.25
+USO,all,B inward volume median on D plus delta cohort,6,6,1,1,0,0,0,1,0,0,1,4,0,0.0
+USO,all,B inward volume median on G intensity without delta cohort,29,29,0,0,0,0,0,0,0,0,4,25,0,
+USO,all,B inward volume median on H historical rejection alone cohort,7,7,1,1,1,0,0,0,0,2,0,4,0,1.0
+USO,all,C recurring density on C recurring density cohort,69,69,4,4,2,1,1,0,0,3,10,52,0,0.5
+USO,all,C recurring density on D plus delta cohort,6,6,1,1,1,0,0,0,0,1,1,3,0,1.0
+USO,all,C recurring density on G intensity without delta cohort,29,29,0,0,0,0,0,0,0,0,4,25,0,
+USO,all,C recurring density on H historical rejection alone cohort,7,7,1,1,0,1,0,0,0,1,1,4,0,0.0
+USO,all,C recurring density outside D plus delta cohort,63,63,3,3,1,1,1,0,0,2,9,49,0,0.3333333333333333
+USO,all,C recurring density outside G intensity without delta cohort,40,40,4,4,2,1,1,0,0,3,6,27,0,0.5
+USO,all,C recurring density outside H historical rejection alone cohort,62,62,3,3,2,0,1,0,0,2,9,48,0,0.6666666666666666

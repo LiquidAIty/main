@@ -1,0 +1,132 @@
+{
+  "recordedAtUtc": "2026-12-05T15:39:58.468979+00:00",
+  "study": "liquidity-aware-count",
+  "runLabel": "integrated-outer-zones",
+  "arm": "dynamic-outer-zones-stacked-full-harvest",
+  "period": [
+    "2025-12-01",
+    "2026-11-30"
+  ],
+  "workers": 7,
+  "controls": {
+    "original": "validated-inputs.json.gz / exact configurations and fill history",
+    "addOnly": "standardized-kronos-count / 7-A"
+  },
+  "policy": {
+    "variant": "outer structural boundaries / two-close re-anchor / renewed target and full harvest",
+    "fitnessOutcomes": 7,
+    "capital": "individual accounts; original executed opening principal times target; existing cash and exposure caps",
+    "zone": "current window 5; higher window 1; completed weekly high and low for daily bars; Wilder ATR14; 20-bar local lower-volume lookback; 0.7 volume power; Gaussian width 0.125 ATR scaled by observed lower-volatility ratio; two closes beyond prior boundary plus 0.25 ATR",
+    "immediate": "C16 position-relative weighted next-bar direction",
+    "kronos": "1 + position-relative sum of aligned later votes times Kronos fitness / 7; first lead in C16",
+    "volatility": "clip(2^(sum of qualified signed GARCH and GJR votes times own causal Fit7), 0.5, 2)",
+    "boundary": "actual distance above safety buffer has priority; consensus uses a past-only median normalized absolute error across up to 30 settled forecasts and minimum 7; aligned later path can brake; completed current-origin band snapshot used for close decision",
+    "harvest": "negative or zero immediate, unavailable immediate, observed proximity, qualified-by-rule close consensus near the zone, or zero renewed target; full Count-lot inventory retained through actual pending execution",
+    "lowerBarClass": "OHLCV estimate; no trade aggressor or resting orders",
+    "qualification": "historical research; stop policy stays in force; no broker execution; no new forecast generation"
+  },
+  "sourceIdentity": {
+    "apps/python-models/app/python_models/trading_chart_context.py": {
+      "sha256": "436a69898f9b737ed69524e065ade603251c75f35670f00956ed38590d5d8491",
+      "lastModifiedUtc": "2026-12-05T15:16:33.599966+00:00"
+    },
+    "apps/python-models/app/python_models/workbench_bots.py": {
+      "sha256": "37b7778a5fe57f55e340966e1cf95c9a67fc512dc4d336ada588103c522105ed",
+      "lastModifiedUtc": "2026-12-05T15:10:19.613197+00:00"
+    },
+    "apps/python-models/app/python_models/trade_count.py": {
+      "sha256": "f9553fcb5a113a69a2d169898281f70ed586ca325d86a45257c33007377a03d1",
+      "lastModifiedUtc": "2026-12-01T10:51:31.482374+00:00"
+    },
+    "apps/python-models/app/python_models/volatility_count.py": {
+      "sha256": "59b9645f4b6c337916e8b7fadb0b6e93c8ee793a5df2ea89bf0b718a20f2b101",
+      "lastModifiedUtc": "2026-11-30T09:43:56.450536+00:00"
+    },
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/liquidity-aware-count/zones.py": {
+      "sha256": "e7e084e8e4b60b343dfaef0032f33af884878877196c7b430a240da9918d44de",
+      "lastModifiedUtc": "2026-12-05T15:10:20.299011+00:00"
+    },
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/liquidity-aware-count/dynamic_policy.py": {
+      "sha256": "45aa77987c56cdeed64f0da9e188238ddc43388afa8794c472f749446d4d4e77",
+      "lastModifiedUtc": "2026-12-05T15:16:34.054530+00:00"
+    },
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/liquidity-aware-count/research_strategy.py": {
+      "sha256": "0403988af6c93af307da6eb452b29ef0fb8d3fc0d555d0a2331f485eff90cc3d",
+      "lastModifiedUtc": "2026-12-05T15:11:30.893881+00:00"
+    },
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/liquidity-aware-count/run.py": {
+      "sha256": "1efd0cb385e634f9b8abab19b4d99974840f311271720429164d05be4ace06c0",
+      "lastModifiedUtc": "2026-12-05T15:11:31.393482+00:00"
+    },
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/optimization_runs.py": {
+      "sha256": "efd13329704995080f2617abff74d8817ae2e049cb3e2a60fc7f9aea1b45e1b4",
+      "lastModifiedUtc": "2026-12-04T13:13:20.146686+00:00"
+    },
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/policy_experiments.py": {
+      "sha256": "108f2d4b1d041ce4d8805d26e14c4498ffc0efdc328e1c045e0a95a3a2a0e2bc",
+      "lastModifiedUtc": "2026-12-04T13:13:18.864976+00:00"
+    },
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/winning-trade-fitness/replay.py": {
+      "sha256": "320ce327300dc5b76c1641f9326fc047c3c04c0406f8c347785ea0290714fd77",
+      "lastModifiedUtc": "2026-12-05T08:56:23.662022+00:00"
+    }
+  },
+  "inputIdentity": {
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/standardized-kronos-count/validated-inputs.json.gz": {
+      "sha256": "52fa23a346b24265d72f971b559cf46d262b7c45da9002d60d3afe1dacee1522",
+      "lastModifiedUtc": "2026-12-05T09:00:04.968683+00:00"
+    },
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/liquidity-aware-count/consolidated-price-origins.csv": {
+      "sha256": "c0f84f655b97e28c65386f29e162ec0001b7a9122b253dca475f4d4f8b3ae535",
+      "lastModifiedUtc": "2026-12-05T12:26:15.331163+00:00"
+    },
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/liquidity-aware-count/kronos-equal-fraction-origins.csv": {
+      "sha256": "4fbb268fc28168304f83c8e86a94b2e2d464609498dfd1cff96a98d7f9e70556",
+      "lastModifiedUtc": "2026-12-05T11:37:05.132559+00:00"
+    },
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/liquidity-aware-count/single-volatility-candidates.csv": {
+      "sha256": "d1a8306edf11da46757ef07351852bf89e75ea9186fe0b4181f0486036aea83f",
+      "lastModifiedUtc": "2026-12-05T11:16:44.300676+00:00"
+    },
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/liquidity-aware-count/candidate-volatility-multipliers.csv": {
+      "sha256": "fff9101a1d9c0a77a52c7cd7d4a3657351edc77576113474ecef1726a66425aa",
+      "lastModifiedUtc": "2026-12-05T11:08:23.941606+00:00"
+    },
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/market/SPY-daily.json": {
+      "sha256": "2eeeecabd2a673cdd82b583fb648f495d83b9ac81a6648fbdb7532e1c2d9be9a",
+      "lastModifiedUtc": "2026-12-01T04:36:18.469205+00:00"
+    },
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/liquidity-aware-count/SPY-hourly.json": {
+      "sha256": "cd7b9783ba3b2d24c0eeee03039a438294e663da54cdf35f0388c25ef9dcb593",
+      "lastModifiedUtc": "2026-12-05T10:07:20.217812+00:00"
+    },
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/forecasts/SPY-kronos-mini.ohlc.jsonl": {
+      "sha256": "95df3cf536d81a17228740d680ac7c138d1fae7f131b1876d1203588a2aaf0a7",
+      "lastModifiedUtc": "2026-12-01T10:57:05.956827+00:00"
+    },
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/market/GLD-daily.json": {
+      "sha256": "2c1f51427c7bf61d3ece0dbbe746daa112f1d80a874aad3a6ee9fcfa39493c3b",
+      "lastModifiedUtc": "2026-12-01T04:36:18.122555+00:00"
+    },
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/liquidity-aware-count/GLD-hourly.json": {
+      "sha256": "8cb4b61c34b0926c074285e0a9a34a8df9f29f28f8b9cc3cd186b1a0ee470578",
+      "lastModifiedUtc": "2026-12-05T10:07:33.891289+00:00"
+    },
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/forecasts/GLD-kronos-mini.ohlc.jsonl": {
+      "sha256": "dce89316fa97bfedd62c30a23009de4c02cccb2c28edba4d934929034d717d7b",
+      "lastModifiedUtc": "2026-12-01T10:57:06.911617+00:00"
+    },
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/market/USO-daily.json": {
+      "sha256": "a5e2e9891973c5197c645372803105aa79683151a467e14c35aadcd5e88647ed",
+      "lastModifiedUtc": "2026-12-01T04:36:18.505793+00:00"
+    },
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/liquidity-aware-count/USO-hourly.json": {
+      "sha256": "5200d30df3f2331f46a81c7a34aa529e9d92642c3ff6cd47c6e5833c893d09dd",
+      "lastModifiedUtc": "2026-12-05T10:07:47.877182+00:00"
+    },
+    "outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30/forecasts/USO-kronos-mini.ohlc.jsonl": {
+      "sha256": "75d1fb30176ee71e9696f03db7cbe32d5d356299aac012e2dfc6f99045170de0",
+      "lastModifiedUtc": "2026-12-01T10:57:07.730160+00:00"
+    }
+  }
+}

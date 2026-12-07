@@ -30,6 +30,7 @@ export function attachBotLayers(api: IChartApi, observed: ISeriesApi<'Candlestic
   const sessions = new Map(simulation.actual.map(bar => [bar.timestamp.slice(0, 10), time(bar.timestamp)]));
   const decisions = simulation.baseline.decisions || [];
   const actions = new Map(decisions.filter(row => row.orderId).map(row => [row.orderId, row.action]));
+  const countReductions=new Map((simulation.baseline.harvests??[]).map(row=>[row.orderId,row]));
   const markers: { layer: BotLayer; value: SeriesMarker<UTCTimestamp> }[] = [];
   let held = 0;
   const fills = [...(simulation.baseline.fills || [])].sort((a,b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || a.id - b.id);
@@ -40,6 +41,15 @@ export function attachBotLayers(api: IChartApi, observed: ISeriesApi<'Candlestic
     if (!['buy','sell','sell_short','buy_to_cover','sell_to_close','buy_to_close','buy_to_open','sell_to_open'].includes(side)) continue;
     const buy = side.startsWith('buy');
     const action = actions.get(fill.orderId);
+    const reduction=countReductions.get(fill.orderId);
+    if(reduction){
+      const full=Math.abs(reduction.remainingPosition-reduction.protectedOpening)<1e-8;
+      const label=full?(reduction.incrementalNet>0?'Full harvest':'Count risk reset'):'Count reduction';
+      markers.push({layer:'harvests',value:{time:at,position:buy?'belowBar':'aboveBar',
+        color:reduction.incrementalNet>0?'#e3ae81':'#d88d99',shape:'square',size:.65,text:`${label} ${fill.price.toFixed(2)}`}});
+      held+=buy?fill.quantity:-fill.quantity;
+      continue;
+    }
     const add = action === 'ADD' || action === 'ADD_SHORT';
     const entering = action === 'ENTER' || action === 'SHORT' || side === 'sell_short' || side === 'buy';
     const layer = add?'adds':entering?'entries':'exits';

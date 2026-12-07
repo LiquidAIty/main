@@ -1,0 +1,16 @@
+ticker,bot,arm,entry,addDate,missedShares,contemporaneousPermissionBlock,baselineNet
+SPY,rate_of_change,consolidated-volatility-one,2026-02-09,2026-02-10,12.0,True,9.411719999998855
+SPY,rate_of_change,consolidated-volatility-both,2026-02-09,2026-02-10,12.0,True,9.411719999998855
+USO,aroon_trend,consolidated-volatility-one,2026-09-01,2026-09-02,242.0,True,3514.6252900000036
+USO,aroon_trend,consolidated-volatility-one,2026-09-01,2026-09-04,120.0,True,1655.1455999999994
+USO,aroon_trend,consolidated-volatility-one,2026-09-01,2026-09-08,4.0,True,37.362620000000035
+USO,aroon_trend,consolidated-volatility-both,2026-09-01,2026-09-02,242.0,True,3514.6252900000036
+USO,aroon_trend,consolidated-volatility-both,2026-09-01,2026-09-04,120.0,True,1655.1455999999994
+USO,aroon_trend,consolidated-volatility-both,2026-09-01,2026-09-08,4.0,True,37.362620000000035
+USO,trix_signal,consolidated-volatility-one,2025-12-31,2026-02-13,1.0,False,63.042305000000006
+USO,trix_signal,consolidated-volatility-one,2026-07-15,2026-07-16,492.0,True,2610.5889000000034
+USO,trix_signal,consolidated-volatility-one,2026-08-18,2026-08-19,11.0,False,226.30819750000003
+USO,trix_signal,consolidated-volatility-one,2026-08-18,2026-08-20,14.0,True,238.44383499999978
+USO,trix_signal,consolidated-volatility-both,2026-07-15,2026-07-16,489.0,True,2594.6706750000035
+USO,trix_signal,consolidated-volatility-both,2026-08-18,2026-08-19,8.0,False,164.58778000000004
+USO,trix_signal,consolidated-volatility-both,2026-08-18,2026-08-20,11.0,True,187.3487274999998

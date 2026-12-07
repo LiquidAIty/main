@@ -1,0 +1,9 @@
+side,outcome,percentile,priorN,depthAtr,laterN,laterBeyond
+support,rejected sweep,0.75,9,0.0710546461462183,8,5
+support,rejected sweep,0.9,9,0.622608305386029,8,0
+support,confirmed continuation,0.75,20,0.7524580450361161,15,4
+support,confirmed continuation,0.9,20,0.9228969385364597,15,3
+resistance,rejected sweep,0.75,15,0.12387424326450376,2,0
+resistance,rejected sweep,0.9,15,0.18186068398422842,2,0
+resistance,confirmed continuation,0.75,45,1.0491001961230486,19,2
+resistance,confirmed continuation,0.9,45,2.1808691546935792,19,0

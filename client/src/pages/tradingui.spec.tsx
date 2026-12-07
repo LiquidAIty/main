@@ -430,7 +430,7 @@ describe('Trading agent UI', () => {
     expect(vi.getTimerCount()).toBe(1);
   });
 
-  it('keeps model membership pinned and submits an explicit paper close using its broker-authorized request ID', async () => {
+  it.each(['day', 'opg'])('keeps model membership pinned and submits a %s limit close using its broker-authorized request ID', async timing => {
     const orders: Record<string,unknown>[] = [];
     const scope={projectId:'project',deckId:'deck',cardId:'trader'};
     vi.stubGlobal('fetch',vi.fn(async(url:string|URL|Request,init?:RequestInit)=>{
@@ -439,7 +439,7 @@ describe('Trading agent UI', () => {
         orders.push(JSON.parse(String(init.body)));
         return new Response(JSON.stringify({mode:'paper',status:'accepted'}));
       }
-      return new Response(JSON.stringify({mode:'paper',lifecycleStatus:'FILLED',managementStatus:orders.length?'pending':'open',
+      return new Response(JSON.stringify({mode:'paper',assetClass:'equity',lifecycleStatus:'FILLED',managementStatus:orders.length?'pending':'open',
         entry:{mode:'paper',clientOrderId:'entry',status:'filled',symbol:'SPY',filledQuantity:3},
         openQuantity:3,nextCloseRequestId:orders.length?null:'receipt-close-id',closes:[],
         executedPlan:{qualificationRunId:'pinned-run'},adaptiveForecasts:{members:[
@@ -457,9 +457,11 @@ describe('Trading agent UI', () => {
     expect(submit.disabled).toBe(true);
     expect(orders).toHaveLength(0);
     fireEvent.change(screen.getByLabelText('Quantity to close'),{target:{value:'2'}});
+    fireEvent.change(screen.getByLabelText('Order timing'),{target:{value:timing}});
     fireEvent.click(submit);
     await screen.findByText('Paper close · accepted');
-    expect(orders).toEqual([{...scope,executionId:'paper-execution',requestId:'receipt-close-id',quantity:2,limitPrice:'112.50'}]);
+    expect(orders).toEqual([{...scope,executionId:'paper-execution',requestId:'receipt-close-id',quantity:2,limitPrice:'112.50',
+      ...(timing==='opg'?{timeInForce:'opg'}:{})}]);
     await waitFor(()=>expect(screen.queryByRole('button',{name:'Submit paper close'})).toBeNull());
   });
 });

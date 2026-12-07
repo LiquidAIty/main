@@ -1,6 +1,6 @@
 """Deterministic profile/reference-period contracts; not provider parity claims."""
 # Entity: Trading
-# Relationship: Tests profile allocation and reference periods, plus observed and projected Supertrend against the published recurrence on identical OHLC inputs.
+# Relationship: Tests structural Liquidity Candle allocation, profile/reference periods, and observed/projected Supertrend against the published recurrence on identical OHLC inputs.
 
 from dataclasses import replace
 import pytest
@@ -40,6 +40,72 @@ def test_directional_volume_conservation_and_no_origin_price_dependency():
 def test_invalid_data_is_unavailable_not_repaired():
     assert context.volume_profile([bar(high=8.)])["status"] == "unavailable"
     assert context.volume_profile([bar(volume=0.)])["status"] == "unavailable"
+
+
+def test_liquidity_intervals_conserve_volume_and_assign_shared_flat_endpoint_once():
+    intervals = [
+        dict(id='upper-outer',side='upper',low=115.,high=120.), dict(id='upper-middle',side='upper',low=109.,high=115.),
+        dict(id='upper-inward-atr',side='upper',low=106.,high=109.), dict(id='lower-outer',side='lower',low=80.,high=85.),
+        dict(id='lower-middle',side='lower',low=85.,high=91.), dict(id='lower-inward-atr',side='lower',low=91.,high=94.),
+    ]
+    rows = [bar(low=80.,high=120.,open=90.,close=110.,volume=400.),
+            bar(low=85.,high=85.,open=85.,close=85.,volume=60.),
+            bar(low=109.,high=115.,open=115.,close=109.,volume=60.)]
+    result = context.measure_liquidity_intervals(rows, intervals)
+    assert result['status'] == 'available'
+    assert result['sourceVolume'] == pytest.approx(520.)
+    assert result['allocatedEdgeVolume'] == pytest.approx(400.)
+    assert result['excludedVolume'] == pytest.approx(120.)
+    assert result['allocationDifference'] == pytest.approx(0.)
+    candles = {row['id']:row for row in result['candles']}
+    assert candles['lower-outer']['volume'] == pytest.approx(50.)
+    assert candles['lower-middle']['volume'] == pytest.approx(120.)
+    assert candles['lower-middle']['occupiedIntervals'] == 2
+    assert candles['lower-middle']['price'] == pytest.approx(86.5)
+    assert candles['upper-middle']['upVolume'] == pytest.approx(60.)
+    assert candles['upper-middle']['downVolume'] == pytest.approx(60.)
+    assert candles['upper-middle']['intensity'] == pytest.approx(10.)
+    assert result['upperVolume'] + result['lowerVolume'] + result['middleVolume'] + result['outsideVolume'] == pytest.approx(result['sourceVolume'])
+    assert all(row['volume'] == pytest.approx(row['upVolume'] + row['downVolume']) for row in result['candles'])
+    assert all(row['low'] <= row['price'] <= row['high'] for row in result['candles'])
+
+
+def test_real_liquidity_context_uses_eight_thirty_thirty_structure_and_inward_atr(monkeypatch):
+    import pandas as pd
+    def rows(count,frame,high,low):
+        start=pd.Timestamp('2026-01-01',tz='UTC')
+        return [bar((start+pd.Timedelta(days=i)).isoformat(),availableAfter=(start+pd.Timedelta(days=i,hours=1)).isoformat(),
+                    high=high,low=low,open=(high+low)/2,close=(high+low)/2) for i in range(count)]
+    current,higher,lower=rows(30,'1Day',115.,85.),rows(8,'1Week',120.,80.),rows(30,'1Hour',109.,91.)
+    cutoff=current[-1]['availableAfter']; calls=[]
+    def history(frame,at):
+        calls.append((frame,at)); return {'history':lower if frame=='1Hour' else higher}
+    monkeypatch.setattr(context,'supertrend',lambda *_a,**_k:{'status':'available','points':[{'atr':3.}]})
+    prices=[117.5,112.,107.5,82.5,88.,92.5]
+    monkeypatch.setattr(context,'_read_liquidity_source',lambda *_a,**_k:{'status':'available',
+        'rows':[bar(f'2026-02-01T{i:02d}:00:00Z',low=price,high=price,open=price,close=price,volume=10.) for i,price in enumerate(prices)],
+        'source':{'timeframe':'5Min','barCount':6}})
+    result=context.read_liquidity_candles(current,higher,'SPY','1Day','iex',history,cutoff)
+    assert calls==[('1Hour',cutoff)]
+    assert result['status']=='available' and result['atr']==3.
+    assert (result['upperAtrCap'],result['lowerAtrCap'])==(106.,94.)
+    assert [(row['low'],row['high']) for row in result['candles']]==[
+        (115.,120.),(109.,115.),(106.,109.),(80.,85.),(85.,91.),(91.,94.)]
+    assert result['current']['barsUsed']==30 and result['higher']['barsUsed']==8 and result['lower']['barsUsed']==30
+
+
+def test_liquidity_context_rejects_non_nested_structure_without_source_read(monkeypatch):
+    import pandas as pd
+    def rows(count,high,low):
+        start=pd.Timestamp('2026-01-01',tz='UTC')
+        return [bar((start+pd.Timedelta(hours=i)).isoformat(),availableAfter=(start+pd.Timedelta(hours=i+1)).isoformat(),
+                    high=high,low=low,open=(high+low)/2,close=(high+low)/2) for i in range(count)]
+    current,higher,lower=rows(30,115.,85.),rows(8,120.,80.),rows(30,116.,91.)
+    monkeypatch.setattr(context,'supertrend',lambda *_a,**_k:{'status':'available','points':[{'atr':3.}]})
+    monkeypatch.setattr(context,'_read_liquidity_source',lambda *_a,**_k:pytest.fail('non-nested structure must not fetch five-minute data'))
+    result=context.read_liquidity_candles(current,higher,'SPY','1Day','iex',lambda *_:{'history':lower},current[-1]['availableAfter'])
+    assert result['status']=='unavailable' and result['candles']==[]
+    assert 'non-nested' in result['reason']
 
 
 @pytest.mark.parametrize("chart_frame,source_frame", [
@@ -137,6 +203,21 @@ def test_high_low_uses_observed_fields_and_the_higher_completed_period(monkeypat
     assert (result["current"]["high"], result["current"]["low"]) == (12., 8.)
     assert (result["higher"]["high"], result["higher"]["low"]) == (14., 7.)
     assert context.NEXT_TIMEFRAME["1Month"] == "3Month"
+
+
+def test_backtest_context_disables_liquidity_source_reads(monkeypatch):
+    import pandas as pd
+    start=pd.Timestamp('2026-01-01',tz='UTC')
+    rows=[bar((start+pd.Timedelta(days=i)).isoformat(),availableAfter=(start+pd.Timedelta(days=i,hours=21)).isoformat()) for i in range(30)]
+    higher=[bar((start+pd.Timedelta(weeks=i)).isoformat(),availableAfter=(start+pd.Timedelta(weeks=i,days=5)).isoformat()) for i in range(8)]
+    calls=[]
+    def history(frame,cutoff):
+        calls.append((frame,cutoff)); return {'history':higher}
+    monkeypatch.setattr(context,'_read_liquidity_source',lambda *_a,**_k:pytest.fail('read_profile=False must not fetch five-minute data'))
+    result=context.read_chart_context(rows,'SPY','1Day','iex',history,current_window=30,higher_window=8,
+                                      profile_window=30,read_profile=False)
+    assert calls==[('1Week',rows[-1]['availableAfter'])]
+    assert result['liquidity']['status']=='unavailable' and result['liquidity']['candles']==[]
 
 
 def test_supertrend_uses_wilder_atr_and_actual_prices_only():

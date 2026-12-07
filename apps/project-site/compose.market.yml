@@ -1,0 +1,44 @@
+name: project-market
+
+services:
+  database:
+    image: mariadb:11.4.13@sha256:d1891ede5a559f1086f55053bb8cc1569b0298338c4d72d71725a7f74f6ba620
+    environment:
+      MARIADB_DATABASE: project_market
+      MARIADB_USER: project_market
+      MARIADB_PASSWORD: ${MARKET_DATABASE_PASSWORD:?Set MARKET_DATABASE_PASSWORD}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - market_database:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    restart: unless-stopped
+
+  site:
+    image: joomla:6.2.0-php8.4-apache@sha256:7448143333bd6e343c8a2c7eabfc77e6f9a0073808ae78f83df912632e72aeb3
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      JOOMLA_DB_TYPE: mysqli
+      JOOMLA_DB_HOST: database
+      JOOMLA_DB_NAME: project_market
+      JOOMLA_DB_USER: project_market
+      JOOMLA_DB_PASSWORD: ${MARKET_DATABASE_PASSWORD:?Set MARKET_DATABASE_PASSWORD}
+      JOOMLA_SITE_NAME: LiquidAIty
+      JOOMLA_ADMIN_USER: Market Administrator
+      JOOMLA_ADMIN_USERNAME: MarketAdmin
+      JOOMLA_ADMIN_PASSWORD: ${MARKET_ADMIN_PASSWORD:?Set MARKET_ADMIN_PASSWORD}
+      JOOMLA_ADMIN_EMAIL: market-admin@example.invalid
+    ports:
+      - "127.0.0.1:8088:80"
+    volumes:
+      - market_site:/var/www/html
+    restart: unless-stopped
+
+volumes:
+  market_database:
+  market_site:

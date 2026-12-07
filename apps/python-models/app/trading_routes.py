@@ -106,6 +106,7 @@ class WorkspaceBotInputs(BaseModel):
     settings: BotSettings = Field(default_factory=BotSettings)
     forecastComponents: list[str] = Field(default_factory=list,max_length=100)
     paperLimit: PaperLimitReplay | None = None
+    frogOverlay: bool = False
 
 
 class WorkbenchRunRequest(BaseModel):
@@ -163,6 +164,8 @@ def workbench_run_begin(payload: WorkbenchRunRequest):
     bot_inputs = data.pop('botInputs')
     qualification = data.pop('qualificationPlan')
     if bot_inputs is not None:
+        if not bot_inputs['frogOverlay']:
+            bot_inputs.pop('frogOverlay')
         if payload.botInputs.paperLimit:
             bot_inputs['paperLimit'] = payload.botInputs.paperLimit.model_dump(exclude_none=True)
         else:
@@ -219,6 +222,7 @@ class PaperExecutionCloseRequest(BaseModel):
     quantity: int = Field(ge=1)
     limitPrice: str = Field(min_length=1, max_length=32)
     requestId: str
+    timeInForce: Literal['day', 'opg'] = 'day'
 
 
 @router.get('/trading/paper-orders/executions/{execution_id}', dependencies=[Depends(require_paper_transport)])
@@ -235,7 +239,8 @@ def close_paper_execution(payload: PaperExecutionCloseRequest):
     from app.python_models.trading_paper_orders import manage_execution
     try:
         return manage_execution(payload.projectId, payload.deckId, payload.cardId, str(UUID(payload.executionId)),
-                                payload.quantity, payload.limitPrice, str(UUID(payload.requestId)))
+                                payload.quantity, payload.limitPrice, str(UUID(payload.requestId)),
+                                time_in_force=payload.timeInForce)
     except (ValueError, TradingBoundaryError) as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
@@ -297,6 +302,8 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
     from app.python_models.trading_forecast_store import require_forecast_card
     from app.python_models.trading_workbench_runs import retain_slot
     bot_inputs = payload.model_dump(include=set(WorkspaceBotInputs.model_fields))
+    if not payload.frogOverlay:
+        bot_inputs.pop('frogOverlay')
     paper_limit = payload.paperLimit.model_dump(exclude_none=True) if payload.paperLimit else None
     if paper_limit:
         bot_inputs['paperLimit'] = paper_limit
@@ -314,6 +321,8 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
             raise ValueError('Bot simulations require the saved Card backtest grant.')
         if payload.timeframe!='1Day' or not 1<=payload.horizon<=64 or not 1<=payload.offset<=10:
             raise ValueError('LumiBot strategies in this library require daily bars and a completed window.')
+        if payload.frogOverlay and (payload.bot not in INDICATOR_BOTS or payload.bot=='frogtrader' or paper_limit):
+            raise ValueError('Frog it uses a supported native daily bot through the historical market-fill simulator.')
         strategy=payload.settings.strategy
         if strategy is not None and payload.bot not in INDICATOR_BOTS:
             raise ValueError('Indicator rules are available on the composable strategy templates.')
@@ -338,10 +347,13 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
         from datetime import datetime,timezone
         if end>datetime.now(timezone.utc): raise ValueError('Historical anchor must be completed.')
         frozen,counts,settings=None,{},None
-        if payload.bot=='frogtrader':
+        if payload.bot=='frogtrader' or payload.frogOverlay:
             from app.python_models.quant_backtests import frog_study_counts
 
-            frozen,counts,settings=frog_study_counts(payload.projectId,symbols[0],end,payload.horizon,payload.offset)
+            frozen,counts,settings=frog_study_counts(payload.projectId,symbols[0],end,payload.horizon,payload.offset,
+                                                    allow_earlier_anchor=payload.frogOverlay)
+            if payload.frogOverlay and not frozen:
+                raise ValueError('No compatible saved daily Confidence Count covers this bot-replay window.')
         material=({symbols[0]:frozen['rows']} if frozen else
                   {s:series(s,'1Day',end.isoformat())['rows'] for s in symbols})
         rows=material[symbols[0]]
@@ -405,9 +417,23 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
                                action_opportunities=native_action_opportunities(reference,rows))
             else:
                 count_receipt['reason']='No matching retained daily Confidence Count evidence for this window.'
+        if payload.frogOverlay:
+            options['market_feed']=frozen['feed']
         result=_run(*args,**options)
-        conditioned=(_run(*args,market_rows=material,settings=payload.settings,context_at=context_at,paper_limit=paper_limit)
-                     if condition else None)
+        if payload.frogOverlay:
+            def host_count_at(cutoff, action):
+                record=counts.get(_timestamp(cutoff))
+                return {**record,'decisionScope':'add'} if record else {}
+
+            conditioned=_run(*args,**options,count_at=host_count_at,count_adds=True,count_entries=False,count_exits=False,
+                             count_thresholds={'pyramid':{'mode':'raw'}},volatility_research={'independent_count':True})
+            window=sum(_timestamp(row['availableAfter']) in counts for row in rows[index:index+payload.horizon])
+            count_receipt=dict(status='available',matchedDecisionBars=window,requestedDecisionBars=payload.horizon,
+                               marketSource='retained study',scope='additions',
+                               referenceCutoff=rows[-1]['availableAfter'])
+        else:
+            conditioned=(_run(*args,market_rows=material,settings=payload.settings,context_at=context_at,paper_limit=paper_limit)
+                         if condition else None)
         def summary(run):
             return {k:run[k] for k in ('equity','metrics','costs','orders','fills','decisions','computeSeconds')} | dict(endingValue=run['endingPortfolioValue'])
         comparison={}
@@ -421,7 +447,9 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
                 if matched and row['consumed']:
                     blocked.append(dict(cutoff=row['cutoff'],session=row['session'],action=row['eligibleAction'],
                                         matchedBaseline=matched,forecasts=row['forecasts']))
-            comparison=dict(conditioned=summary(conditioned),condition=condition.model_dump(),blockedDecisions=blocked)
+            comparison=dict(conditioned=summary(conditioned),blockedDecisions=blocked)
+            if condition and not payload.frogOverlay:
+                comparison['condition']=condition.model_dump()
         receipt=dict(bot=payload.bot,engine='LumiBot',source='manual-workspace',start=first,endExclusive=last,
                     cutoff=rows[index]['availableAfter'],origin=rows[index],history=rows[max(0,index-149):index+1],actual=actual,
                     baseline=summary(result),capital=payload.capital,settings=payload.settings.model_dump(),
@@ -443,6 +471,13 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
                 protectiveOrders='Donchian channel exit with any configured ATR or other price protection',
                 forecastUse=f'base entry, {payload.settings.frogPyramidMode} Count additions and adaptive Count exits',
                 confidenceCount=count_receipt)
+        elif payload.frogOverlay:
+            receipt['executionPolicy']=dict(mode='market',forecastUse='Count additions only',
+                                            confidenceCount=count_receipt)
+            snapshot=counts.get(_timestamp(rows[index]['availableAfter']))
+            if snapshot:
+                receipt['countEvidence']={**snapshot,'immediateCount':snapshot['directionalCount'],
+                                          'cutoff':rows[index]['availableAfter'],'timeframe':payload.timeframe}
         status=retain(receipt)
         if status:
             receipt.update(workbenchRunId=payload.workbenchRunId,runRetention=status)

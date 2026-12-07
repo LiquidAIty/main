@@ -1,0 +1,16 @@
+ticker,model,resolved,correct,accuracy,matchedToOtherFourthSlot,matchedCorrect
+SPY,hmm.direction,251,106,0.42231075697211157,,
+SPY,jev.direction_sequence,251,139,0.5537848605577689,,
+SPY,gaussiannb.direction,251,129,0.5139442231075697,,
+SPY,mlp.direction,251,106,0.42231075697211157,216,91
+SPY,analogue.direction,216,81,0.375,216,81
+GLD,hmm.direction,250,100,0.4,,
+GLD,jev.direction_sequence,251,127,0.5059760956175299,,
+GLD,gaussiannb.direction,251,134,0.5338645418326693,,
+GLD,mlp.direction,251,97,0.38645418326693226,232,86
+GLD,analogue.direction,232,86,0.3706896551724138,232,86
+USO,hmm.direction,251,112,0.44621513944223107,,
+USO,jev.direction_sequence,251,137,0.545816733067729,,
+USO,gaussiannb.direction,251,121,0.4820717131474104,,
+USO,mlp.direction,251,112,0.44621513944223107,226,98
+USO,analogue.direction,226,94,0.415929203539823,226,94

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<extension type="template" client="site" method="upgrade">
+  <name>cannarefined</name>
+  <version>1.0.0</version>
+  <creationDate>2026-10-28</creationDate>
+  <author>CannaRefined recovery project</author>
+  <description>CannaRefined presentation template for the LiquidAIty Joomla site.</description>
+  <files><filename>index.php</filename><filename>templateDetails.xml</filename><folder>css</folder><folder>html</folder><folder>js</folder></files>
+  <positions><position>menu</position><position>top</position><position>bottom</position><position>footer</position></positions>
+  <config>
+    <fields name="params">
+      <fieldset name="basic">
+        <field name="company_front_door" type="radio" label="Company graph-paper theme" default="0">
+          <option value="0">JNO</option>
+          <option value="1">JYES</option>
+        </field>
+      </fieldset>
+    </fields>
+  </config>
+</extension>

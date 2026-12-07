@@ -38,6 +38,7 @@ type AgentBuilderRailProps = {
   onShowCanvasWorkspace: () => void;
   onOpenAddAgent: () => void;
   onShowKnowledgeWorkspace: () => void;
+  projectSiteLogo?: string;
   onShowTradingWorkspace: () => void;
   onShowQuantWorkspace?: () => void;
   onShowAnalystWorkspace?: () => void;
@@ -162,6 +163,7 @@ export default function AgentBuilderRail({
   onShowCanvasWorkspace,
   onOpenAddAgent,
   onShowKnowledgeWorkspace,
+  projectSiteLogo,
   onShowTradingWorkspace,
   onShowQuantWorkspace,
   onShowAnalystWorkspace,
@@ -177,6 +179,11 @@ export default function AgentBuilderRail({
         borderRight: `1px solid ${colors.border}`,
       }}
     >
+      {projectSiteLogo ? (
+        <span className="p-2" title="Project Home">
+          <img src={projectSiteLogo} alt="Project Home" width={28} height={28} />
+        </span>
+      ) : null}
       {visibleRailItems.showWorldview ? (
         <button
           type="button"

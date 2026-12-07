@@ -1,0 +1,9 @@
+ticker,arm,scope,settledBy,cycles,wins,losses,averageWin,averageLoss,winToLoss,worstLoss,net,medianPeakOutlay,maxPeakOutlay,medianDays,totalBasisReleased
+SPY,7-A,All histories,Native exit,3,2,1,1102.9140149999985,40.49927000000025,27.232935680075013,40.49927000000025,2165.3287599999967,13306.32,29200.92,58,54120.96
+SPY,7-A,Profitable before June,Native exit,1,1,0,324.56466,,,0.0,324.56466,13306.32,13306.32,44,13306.32
+SPY,dynamic-outer-zones-stacked-full-harvest,All histories,Count capital release at a loss,6,0,6,,96.5032058333342,,258.2145599999967,-579.0192350000052,19346.71,28809.32,2.0,120998.36
+SPY,dynamic-outer-zones-stacked-full-harvest,All histories,Count harvest,10,10,0,77.1531805000006,,,0.0,771.531805000006,12377.785,28666.949999999997,3.0,165369.51
+SPY,dynamic-outer-zones-stacked-full-harvest,All histories,Native exit,3,0,3,,111.12704333333447,,129.95053500000358,-333.3811300000034,12989.36,28991.04,2,53641.07000000001
+SPY,dynamic-outer-zones-stacked-full-harvest,Profitable before June,Count capital release at a loss,2,0,2,,37.07738249999966,,59.79452499999934,-74.15476499999932,13034.41,13067.900000000001,2.0,26068.82
+SPY,dynamic-outer-zones-stacked-full-harvest,Profitable before June,Count harvest,2,2,0,85.33532750000086,,,0.0,170.67065500000172,13130.415,13306.32,2.5,26260.83
+SPY,dynamic-outer-zones-stacked-full-harvest,Profitable before June,Native exit,1,0,1,,115.95785000000069,,115.95785000000069,-115.95785000000069,12989.36,12989.36,1,12989.36
