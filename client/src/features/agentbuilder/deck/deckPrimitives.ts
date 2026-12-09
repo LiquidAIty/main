@@ -34,8 +34,8 @@ export function cleanOptionalText(value: unknown): string | null {
 
 // Cards use the ordinary provider/model selector. This is only the valid seed
 // for a new card; it is not a role-to-model preset or a hidden runtime choice.
-export const DEFAULT_CARD_MODEL_KEY = 'gpt-5.6-luna';
-export const DEFAULT_CARD_PROVIDER: NonNullable<AgentCardRuntimeOptions['provider']> = 'openai';
+export const DEFAULT_CARD_MODEL_KEY = 'deepseek/deepseek-v4.1-flash-1017';
+export const DEFAULT_CARD_PROVIDER: NonNullable<AgentCardRuntimeOptions['provider']> = 'openrouter';
 export function normalizeCardRuntime(value: unknown): CardRuntime | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const candidate = value as Record<string, unknown>;

@@ -1,0 +1,3 @@
+{"pair": "SPY/supertrend_long/long", "phase": "F-probe", "error": "NameError(\"name 'shared' is not defined\")"}
+{"pair": "SPY/channel_20_10/long", "phase": "F", "error": "ApplicationToolError('lumibot_backtest_failed:ValueError')"}
+{"pair": "USO/channel_20_10/long", "phase": "F", "error": "ApplicationToolError('lumibot_backtest_failed:ValueError')"}

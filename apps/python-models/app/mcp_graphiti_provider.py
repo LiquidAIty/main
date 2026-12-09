@@ -72,7 +72,7 @@ def _graphiti_config():
             "provider": "openai",
             "model": os.environ.get(
                 "OPENROUTER_DEFAULT_KG_MODEL_KEY",
-                os.environ.get("OPENROUTER_DEFAULT_MODEL", "z-ai/glm-5.2"),
+                os.environ.get("OPENROUTER_DEFAULT_MODEL", "deepseek/deepseek-v4.1-flash-1017"),
             ),
             "providers": {
                 "openai": {

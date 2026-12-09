@@ -369,8 +369,8 @@ export class ChartIndicators implements ISeriesPrimitive {
         const low = bar.range ? series.priceToCoordinate(bar.range.low) : null;
         const distribution = bar.distribution;
         const direction = distribution ? Math.sign(bar.count ?? 0) : finite(bar.open) ? Math.sign(bar.close - bar.open) : 0;
-        const color = direction > 0 ? (distribution ? '#4eb68c' : QUANT_SEA_BLUE)
-          : direction < 0 ? (distribution ? '#d95f52' : '#e08c50') : '#a1aeb9';
+        const color = direction > 0 ? (distribution ? '#42c6a2' : QUANT_SEA_BLUE)
+          : direction < 0 ? (distribution ? '#e8655e' : '#e08c50') : '#a1aeb9';
         const fitness = distribution?.fitness ?? bar.fitness;
         ctx.globalAlpha = finite(fitness) ? .4 + .6 * Math.max(0, Math.min(1, fitness)) : 1;
         ctx.fillStyle = ctx.strokeStyle = color;

@@ -1,0 +1,295 @@
+ticker,arm,session,cutoff,nativeOpen,countPrincipal,boundary,extreme,newContact,intradayEvidence,pressureOutcome,visits,intensityHistory,evaluatorReached,zoneOnly,otherOR,reasons,submitted
+SPY,C,2026-04-16,2026-04-15T20:00:00+00:00,2026-04-01,21553.06,689.6500418748923,700.28,True,no measured zone,another OR condition already true,,43,True,False,True,immediate-count-not-renewed;structural-harvest,bt_17
+SPY,C,2026-04-29,2026-04-28T20:00:00+00:00,2026-04-01,23490.06,711.742231116614,712.88,False,neutral or favorable flow,Count sleeve not profitable at decision,19,48,True,False,False,,
+SPY,C,2026-04-30,2026-04-29T20:00:00+00:00,2026-04-01,23490.06,711.8124707646239,712.2,False,opposing flow below threshold,Count sleeve not profitable at decision,4,49,True,False,False,,
+SPY,C,2026-05-01,2026-04-30T20:00:00+00:00,2026-04-01,23490.06,711.9762686081225,719.79,False,opposing flow below threshold,another OR condition already true,19,50,True,False,True,immediate-count-not-renewed;structural-harvest,bt_19
+SPY,C,2026-05-08,2026-05-07T20:00:00+00:00,2026-04-01,36752.5,730.737555596323,736.13,False,opposing flow below threshold,Count sleeve not profitable at decision,40,53,True,False,False,,
+SPY,C,2026-05-11,2026-05-08T20:00:00+00:00,2026-04-01,36752.5,732.3269586306135,738.08,False,no measured zone,zone condition true,,54,True,True,False,structural-harvest,bt_21
+SPY,C,2026-05-14,2026-05-13T20:00:00+00:00,2026-04-01,36922.5,737.2297487893826,743.91,False,opposing flow below threshold,zone condition true,22,55,True,True,False,structural-harvest,bt_23
+SPY,C,2026-05-28,2026-05-27T20:00:00+00:00,2026-04-01,36794.1,748.4994756149924,751.38,True,neutral or favorable flow,Count sleeve not profitable at decision,61,57,True,False,False,,
+SPY,C,2026-05-29,2026-05-28T20:00:00+00:00,2026-04-01,36794.1,748.7056407838244,755.15,False,neutral or favorable flow,zone condition true,9,58,True,True,False,structural-harvest,bt_27
+SPY,C,2026-06-03,2026-06-02T20:00:00+00:00,2026-04-01,37093.979999999996,757.119655276981,760.4,False,neutral or favorable flow,zone condition true,17,60,True,True,False,structural-harvest,bt_29
+SPY,D,2026-04-16,2026-04-15T20:00:00+00:00,2026-04-01,21553.06,689.6500418748923,700.28,True,no measured zone,structural fallback reached,,43,True,False,True,immediate-count-not-renewed;structural-harvest,bt_17
+SPY,D,2026-04-29,2026-04-28T20:00:00+00:00,2026-04-01,23490.06,711.742231116614,712.88,False,neutral or favorable flow,Count sleeve not profitable at decision,19,48,True,False,False,,
+SPY,D,2026-04-30,2026-04-29T20:00:00+00:00,2026-04-01,23490.06,711.8124707646239,712.2,False,opposing flow below threshold,Count sleeve not profitable at decision,4,49,True,False,False,,
+SPY,D,2026-05-01,2026-04-30T20:00:00+00:00,2026-04-01,23490.06,711.9762686081225,719.79,False,opposing flow below threshold,structural fallback reached,19,50,True,False,True,immediate-count-not-renewed;structural-harvest,bt_19
+SPY,D,2026-05-08,2026-05-07T20:00:00+00:00,2026-04-01,36752.5,730.737555596323,736.13,False,opposing flow below threshold,structural fallback reached,40,53,True,False,False,,
+SPY,D,2026-05-11,2026-05-08T20:00:00+00:00,2026-04-01,36752.5,732.3269586306135,738.08,False,no measured zone,structural fallback reached,,54,True,True,False,structural-harvest,bt_21
+SPY,D,2026-05-14,2026-05-13T20:00:00+00:00,2026-04-01,36922.5,737.2297487893826,743.91,False,opposing flow below threshold,structural fallback reached,22,55,True,True,False,structural-harvest,bt_23
+SPY,D,2026-05-28,2026-05-27T20:00:00+00:00,2026-04-01,36794.1,748.4994756149924,751.38,True,neutral or favorable flow,structural fallback reached,61,57,True,False,False,,
+SPY,D,2026-05-29,2026-05-28T20:00:00+00:00,2026-04-01,36794.1,748.7056407838244,755.15,False,neutral or favorable flow,structural fallback reached,9,58,True,True,False,structural-harvest,bt_27
+SPY,D,2026-06-03,2026-06-02T20:00:00+00:00,2026-04-01,37093.979999999996,757.119655276981,760.4,False,neutral or favorable flow,structural fallback reached,17,60,True,True,False,structural-harvest,bt_29
+SPY,E,2026-04-16,2026-04-15T20:00:00+00:00,2026-04-01,21553.06,692.1150209374462,700.28,True,no measured zone,another OR condition already true,,34,True,False,True,immediate-count-not-renewed;structural-harvest,bt_17
+SPY,E,2026-05-01,2026-04-30T20:00:00+00:00,2026-04-01,23490.06,713.8031343040612,719.79,True,neutral or favorable flow,another OR condition already true,23,40,True,False,True,immediate-count-not-renewed;structural-harvest,bt_19
+SPY,E,2026-05-08,2026-05-07T20:00:00+00:00,2026-04-01,36752.5,732.6637777981615,736.13,False,opposing flow below threshold,Count sleeve not profitable at decision,13,42,True,False,False,,
+SPY,E,2026-05-11,2026-05-08T20:00:00+00:00,2026-04-01,36752.5,734.2284793153067,738.08,False,neutral or favorable flow,zone condition true,3,43,True,True,False,structural-harvest,bt_21
+SPY,E,2026-05-14,2026-05-13T20:00:00+00:00,2026-04-01,36922.5,739.0098743946913,743.91,False,neutral or favorable flow,zone condition true,13,44,True,True,False,structural-harvest,bt_23
+SPY,E,2026-05-28,2026-05-27T20:00:00+00:00,2026-04-01,36794.1,750.3147378074963,751.38,True,neutral or favorable flow,Count sleeve not profitable at decision,40,47,True,False,False,,
+SPY,E,2026-05-29,2026-05-28T20:00:00+00:00,2026-04-01,36794.1,750.4178203919122,755.15,False,neutral or favorable flow,zone condition true,4,48,True,True,False,structural-harvest,bt_27
+SPY,E,2026-06-03,2026-06-02T20:00:00+00:00,2026-04-01,37093.979999999996,758.6998276384904,760.4,False,neutral or favorable flow,zone condition true,47,50,True,True,False,structural-harvest,bt_29
+SPY,F,2026-04-16,2026-04-15T20:00:00+00:00,2026-04-01,21553.06,692.1150209374462,700.28,True,no measured zone,another OR condition already true,,34,True,False,True,immediate-count-not-renewed,bt_17
+SPY,F,2026-05-01,2026-04-30T20:00:00+00:00,2026-04-01,23490.06,713.8031343040612,719.79,True,neutral or favorable flow,another OR condition already true,23,40,True,False,True,immediate-count-not-renewed,bt_19
+SPY,F,2026-05-08,2026-05-07T20:00:00+00:00,2026-04-01,36752.5,732.6637777981615,736.13,False,opposing flow below threshold,Count sleeve not profitable at decision,13,42,True,False,False,,
+SPY,F,2026-05-11,2026-05-08T20:00:00+00:00,2026-04-01,36752.5,734.2284793153067,738.08,False,neutral or favorable flow,neutral or favorable flow,3,43,True,False,False,,
+SPY,F,2026-05-12,2026-05-11T20:00:00+00:00,2026-04-01,36752.5,736.2094899228512,740.79,False,insufficient visits or zero volume,insufficient visits or zero volume,1,44,True,False,False,,
+SPY,F,2026-05-14,2026-05-13T20:00:00+00:00,2026-04-01,36752.5,739.0098743946913,743.91,True,neutral or favorable flow,neutral or favorable flow,13,44,True,False,False,,
+SPY,F,2026-05-15,2026-05-14T20:00:00+00:00,2026-04-01,36752.5,742.1177054376126,749.53,False,no measured zone,no measured zone,,45,True,False,False,,
+SPY,F,2026-05-28,2026-05-27T20:00:00+00:00,2026-04-01,36794.1,750.3147378074963,751.38,True,neutral or favorable flow,Count sleeve not profitable at decision,40,47,True,False,False,,
+SPY,F,2026-05-29,2026-05-28T20:00:00+00:00,2026-04-01,36794.1,750.4178203919122,755.15,False,neutral or favorable flow,neutral or favorable flow,4,48,True,False,False,,
+SPY,F,2026-06-01,2026-05-29T20:00:00+00:00,2026-04-01,36794.1,753.4593516286093,758.08,False,no measured zone,no measured zone,,49,True,False,False,,
+SPY,F,2026-06-02,2026-06-01T20:00:00+00:00,2026-04-01,36794.1,756.478647421267,760.28,False,neutral or favorable flow,neutral or favorable flow,27,49,True,False,False,,
+SPY,F,2026-06-03,2026-06-02T20:00:00+00:00,2026-04-01,36794.1,758.6998276384904,760.4,False,neutral or favorable flow,neutral or favorable flow,47,50,True,False,False,,
+SPY,G,2026-04-16,2026-04-15T20:00:00+00:00,2026-04-01,21553.06,693.3475104687232,700.28,True,opposing flow below threshold,another OR condition already true,3,23,True,False,True,immediate-count-not-renewed;structural-harvest,bt_17
+SPY,G,2026-05-01,2026-04-30T20:00:00+00:00,2026-04-01,23490.06,714.7165671520306,719.79,True,neutral or favorable flow,another OR condition already true,20,28,True,False,True,immediate-count-not-renewed;structural-harvest,bt_19
+SPY,G,2026-05-08,2026-05-07T20:00:00+00:00,2026-04-01,36752.5,733.6268888990808,736.13,False,qualified opposing pressure,Count sleeve not profitable at decision,20,30,True,False,False,,
+SPY,G,2026-05-11,2026-05-08T20:00:00+00:00,2026-04-01,36752.5,735.1792396576534,738.08,False,neutral or favorable flow,zone condition true,9,31,True,True,False,structural-harvest,bt_21
+SPY,G,2026-05-14,2026-05-13T20:00:00+00:00,2026-04-01,36922.5,739.8999371973456,743.91,False,neutral or favorable flow,zone condition true,9,33,True,True,False,structural-harvest,bt_23
+SPY,G,2026-05-28,2026-05-27T20:00:00+00:00,2026-04-01,36794.1,751.2223689037481,751.38,True,opposing flow below threshold,Count sleeve not profitable at decision,5,35,True,False,False,,
+SPY,G,2026-05-29,2026-05-28T20:00:00+00:00,2026-04-01,36794.1,751.2739101959561,755.15,False,neutral or favorable flow,zone condition true,6,36,True,True,False,structural-harvest,bt_27
+SPY,G,2026-06-03,2026-06-02T20:00:00+00:00,2026-04-01,37093.979999999996,759.4899138192452,760.4,False,opposing flow below threshold,zone condition true,35,39,True,True,False,structural-harvest,bt_29
+SPY,H,2026-04-16,2026-04-15T20:00:00+00:00,2026-04-01,21553.06,693.3475104687232,700.28,True,opposing flow below threshold,another OR condition already true,3,23,True,False,True,immediate-count-not-renewed,bt_17
+SPY,H,2026-05-01,2026-04-30T20:00:00+00:00,2026-04-01,23490.06,714.7165671520306,719.79,True,neutral or favorable flow,another OR condition already true,20,28,True,False,True,immediate-count-not-renewed,bt_19
+SPY,H,2026-05-08,2026-05-07T20:00:00+00:00,2026-04-01,36752.5,733.6268888990808,736.13,False,qualified opposing pressure,Count sleeve not profitable at decision,20,30,True,False,False,,
+SPY,H,2026-05-11,2026-05-08T20:00:00+00:00,2026-04-01,36752.5,735.1792396576534,738.08,False,neutral or favorable flow,neutral or favorable flow,9,31,True,False,False,,
+SPY,H,2026-05-12,2026-05-11T20:00:00+00:00,2026-04-01,36752.5,737.1447449614255,740.79,False,neutral or favorable flow,neutral or favorable flow,4,32,True,False,False,,
+SPY,H,2026-05-14,2026-05-13T20:00:00+00:00,2026-04-01,36752.5,739.8999371973456,743.91,True,neutral or favorable flow,neutral or favorable flow,9,33,True,False,False,,
+SPY,H,2026-05-15,2026-05-14T20:00:00+00:00,2026-04-01,36752.5,743.0138527188063,749.53,False,insufficient visits or zero volume,insufficient visits or zero volume,1,34,True,False,False,,
+SPY,H,2026-05-28,2026-05-27T20:00:00+00:00,2026-04-01,36794.1,751.2223689037481,751.38,True,opposing flow below threshold,Count sleeve not profitable at decision,5,35,True,False,False,,
+SPY,H,2026-05-29,2026-05-28T20:00:00+00:00,2026-04-01,36794.1,751.2739101959561,755.15,False,neutral or favorable flow,neutral or favorable flow,6,36,True,False,False,,
+SPY,H,2026-06-01,2026-05-29T20:00:00+00:00,2026-04-01,36794.1,754.3046758143047,758.08,False,qualified opposing pressure,zone condition true,4,37,True,True,False,opposing-liquidity-pressure,bt_23
+SPY,I,2026-04-16,2026-04-15T20:00:00+00:00,2026-04-01,21553.06,694.58,700.28,True,neutral or favorable flow,another OR condition already true,78,20,True,False,True,immediate-count-not-renewed;structural-harvest,bt_17
+SPY,I,2026-05-01,2026-04-30T20:00:00+00:00,2026-04-01,23490.06,715.63,719.79,True,neutral or favorable flow,another OR condition already true,33,25,True,False,True,immediate-count-not-renewed;structural-harvest,bt_19
+SPY,I,2026-05-08,2026-05-07T20:00:00+00:00,2026-04-01,36752.5,734.59,736.13,False,qualified opposing pressure,Count sleeve not profitable at decision,25,29,True,False,False,,
+SPY,I,2026-05-11,2026-05-08T20:00:00+00:00,2026-04-01,36752.5,736.13,738.08,False,neutral or favorable flow,zone condition true,75,30,True,True,False,structural-harvest,bt_21
+SPY,I,2026-05-14,2026-05-13T20:00:00+00:00,2026-04-01,36922.5,740.79,743.91,False,opposing flow below threshold,zone condition true,45,32,True,True,False,structural-harvest,bt_23
+SPY,I,2026-05-29,2026-05-28T20:00:00+00:00,2026-04-01,36794.1,752.13,755.15,True,neutral or favorable flow,zone condition true,70,35,True,True,False,structural-harvest,bt_27
+SPY,I,2026-06-03,2026-06-02T20:00:00+00:00,2026-04-01,37093.979999999996,760.28,760.4,False,insufficient visits or zero volume,zone condition true,2,38,True,True,False,structural-harvest,bt_29
+SPY,J,2026-04-16,2026-04-15T20:00:00+00:00,2026-04-01,21553.06,694.58,700.28,True,neutral or favorable flow,another OR condition already true,78,20,True,False,True,immediate-count-not-renewed,bt_17
+SPY,J,2026-05-01,2026-04-30T20:00:00+00:00,2026-04-01,23490.06,715.63,719.79,True,neutral or favorable flow,another OR condition already true,33,25,True,False,True,immediate-count-not-renewed,bt_19
+SPY,J,2026-05-08,2026-05-07T20:00:00+00:00,2026-04-01,36752.5,734.59,736.13,False,qualified opposing pressure,Count sleeve not profitable at decision,25,29,True,False,False,,
+SPY,J,2026-05-11,2026-05-08T20:00:00+00:00,2026-04-01,36752.5,736.13,738.08,False,neutral or favorable flow,neutral or favorable flow,75,30,True,False,False,,
+SPY,J,2026-05-12,2026-05-11T20:00:00+00:00,2026-04-01,36752.5,738.08,740.79,False,neutral or favorable flow,neutral or favorable flow,76,31,True,False,False,,
+SPY,J,2026-05-14,2026-05-13T20:00:00+00:00,2026-04-01,36752.5,740.79,743.91,True,opposing flow below threshold,opposing flow below threshold,45,32,True,False,False,,
+SPY,J,2026-05-15,2026-05-14T20:00:00+00:00,2026-04-01,36752.5,743.91,749.53,False,neutral or favorable flow,neutral or favorable flow,78,33,True,False,False,,
+SPY,J,2026-05-29,2026-05-28T20:00:00+00:00,2026-04-01,36794.1,752.13,755.15,True,neutral or favorable flow,neutral or favorable flow,70,35,True,False,False,,
+SPY,J,2026-06-01,2026-05-29T20:00:00+00:00,2026-04-01,36794.1,755.15,758.08,False,opposing flow below threshold,opposing flow below threshold,78,36,True,False,False,,
+SPY,J,2026-06-02,2026-06-01T20:00:00+00:00,2026-04-01,36794.1,758.08,760.28,False,neutral or favorable flow,neutral or favorable flow,31,37,True,False,False,,
+SPY,J,2026-06-03,2026-06-02T20:00:00+00:00,2026-04-01,36794.1,760.28,760.4,False,insufficient visits or zero volume,insufficient visits or zero volume,2,38,True,False,False,,
+GLD,C,2025-12-15,2025-12-12T21:00:00+00:00,2025-12-09,32730.71,391.65094878911725,400.39,True,neutral or favorable flow,Count sleeve not profitable at decision,8,12,True,False,False,,
+GLD,C,2025-12-16,2025-12-15T21:00:00+00:00,2025-12-09,32730.71,397.7502748373561,398.71,False,"opposing flow, insufficient normalization history",another OR condition already true,12,13,True,False,True,renewed-target-at-or-below-native,bt_3
+GLD,C,2025-12-24,2025-12-23T21:00:00+00:00,2025-12-09,32413.7,405.79946447532393,413.76,False,insufficient visits or zero volume,zone condition true,1,18,True,True,False,structural-harvest,bt_5
+GLD,C,2026-01-12,2026-01-09T21:00:00+00:00,2026-01-08,38427.6,415.1596201062392,415.29,True,insufficient visits or zero volume,zone condition true,1,19,True,True,False,structural-harvest,bt_10
+GLD,C,2026-01-15,2026-01-14T21:00:00+00:00,2026-01-08,39194.759999999995,422.7601844615632,426.86,False,neutral or favorable flow,Count sleeve not profitable at decision,37,20,True,False,False,,
+GLD,C,2026-01-16,2026-01-15T21:00:00+00:00,2026-01-08,39194.759999999995,423.5642867092192,425.06,False,opposing flow below threshold,Count sleeve not profitable at decision,67,21,True,False,False,,
+GLD,C,2026-01-20,2026-01-16T21:00:00+00:00,2026-01-08,39194.759999999995,423.7434034054308,424.8,False,qualified opposing pressure,Count sleeve not profitable at decision,10,22,True,False,False,,
+GLD,C,2026-01-21,2026-01-20T21:00:00+00:00,2026-01-08,39194.759999999995,423.6645316565742,438.1399,False,no measured zone,another OR condition already true,,23,True,False,True,renewed-target-at-or-below-native;structural-harvest,bt_12
+GLD,C,2026-01-26,2026-01-23T21:00:00+00:00,2026-01-08,41324.01,448.99071347144945,458.75,False,no measured zone,zone condition true,,24,True,True,False,structural-harvest,bt_14
+GLD,C,2026-01-29,2026-01-28T21:00:00+00:00,2026-01-08,42539.2,472.1426201643673,495.88,False,no measured zone,zone condition true,,25,True,True,False,structural-harvest,bt_16
+GLD,C,2026-08-18,2026-08-17T20:00:00+00:00,2026-08-14,41440.505,403.9487615766969,406.23,True,neutral or favorable flow,zone condition true,57,29,True,True,False,structural-harvest,bt_39
+GLD,C,2026-08-24,2026-08-21T20:00:00+00:00,2026-08-14,59711.0,412.6985614265389,424.89,False,no measured zone,zone condition true,,31,True,True,False,structural-harvest,bt_41
+GLD,D,2025-12-15,2025-12-12T21:00:00+00:00,2025-12-09,32730.71,391.65094878911725,400.39,True,neutral or favorable flow,structural fallback reached,8,12,True,False,False,,
+GLD,D,2025-12-16,2025-12-15T21:00:00+00:00,2025-12-09,32730.71,397.7502748373561,398.71,False,"opposing flow, insufficient normalization history",another OR condition already true,12,13,True,False,True,renewed-target-at-or-below-native,bt_3
+GLD,D,2025-12-24,2025-12-23T21:00:00+00:00,2025-12-09,32413.7,405.79946447532393,413.76,False,insufficient visits or zero volume,structural fallback reached,1,18,True,True,False,structural-harvest,bt_5
+GLD,D,2026-01-12,2026-01-09T21:00:00+00:00,2026-01-08,38427.6,415.1596201062392,415.29,True,insufficient visits or zero volume,insufficient visits or zero volume,1,19,True,False,False,,
+GLD,D,2026-01-13,2026-01-12T21:00:00+00:00,2026-01-08,38427.6,415.3030677416656,425.74,False,no measured zone,structural fallback reached,,19,True,True,False,structural-harvest,bt_10
+GLD,D,2026-01-16,2026-01-15T21:00:00+00:00,2026-01-08,39340.86,423.5642867092192,425.06,False,opposing flow below threshold,Count sleeve not profitable at decision,67,21,True,False,False,,
+GLD,D,2026-01-20,2026-01-16T21:00:00+00:00,2026-01-08,39763.66,423.7434034054308,424.8,False,qualified opposing pressure,Count sleeve not profitable at decision,10,22,True,False,False,,
+GLD,D,2026-01-21,2026-01-20T21:00:00+00:00,2026-01-08,39763.66,423.6645316565742,438.1399,False,no measured zone,structural fallback reached,,23,True,False,True,renewed-target-at-or-below-native;structural-harvest,bt_13
+GLD,D,2026-01-22,2026-01-21T21:00:00+00:00,2026-01-08,2.8990143619012088e-12,434.40522219736766,447.9999,False,no measured zone,structural fallback reached,,23,True,False,False,,
+GLD,D,2026-01-23,2026-01-22T21:00:00+00:00,2026-01-08,2.8990143619012088e-12,444.09726296450947,452.9841,False,neutral or favorable flow,structural fallback reached,12,23,True,False,False,,
+GLD,D,2026-01-26,2026-01-23T21:00:00+00:00,2026-01-08,41778.12,448.99071347144945,458.75,False,no measured zone,structural fallback reached,,24,True,True,False,structural-harvest,bt_15
+GLD,D,2026-01-29,2026-01-28T21:00:00+00:00,2026-01-08,43022.6,472.1426201643673,495.88,False,no measured zone,structural fallback reached,,25,True,True,False,structural-harvest,bt_17
+GLD,D,2026-08-18,2026-08-17T20:00:00+00:00,2026-08-14,41440.505,403.9487615766969,406.23,True,neutral or favorable flow,structural fallback reached,57,29,True,True,False,structural-harvest,bt_40
+GLD,D,2026-08-24,2026-08-21T20:00:00+00:00,2026-08-14,60131.5,412.6985614265389,424.89,False,no measured zone,structural fallback reached,,31,True,True,False,structural-harvest,bt_42
+GLD,E,2025-12-15,2025-12-12T21:00:00+00:00,2025-12-09,32730.71,392.8704743945586,400.39,True,"opposing flow, insufficient normalization history",Count sleeve not profitable at decision,14,10,True,False,False,,
+GLD,E,2025-12-24,2025-12-23T21:00:00+00:00,2025-12-09,32413.7,407.15973223766196,413.76,True,insufficient visits or zero volume,zone condition true,2,13,True,True,False,structural-harvest,bt_5
+GLD,E,2026-01-13,2026-01-12T21:00:00+00:00,2026-01-08,38427.6,416.87653387083276,425.74,True,no measured zone,zone condition true,,14,True,True,False,structural-harvest,bt_10
+GLD,E,2026-01-21,2026-01-20T21:00:00+00:00,2026-01-08,39763.66,425.26226582828707,438.1399,True,no measured zone,another OR condition already true,,16,True,False,True,renewed-target-at-or-below-native;structural-harvest,bt_13
+GLD,E,2026-01-22,2026-01-21T21:00:00+00:00,2026-01-08,2.8990143619012088e-12,436.2725610986838,447.9999,False,insufficient visits or zero volume,Count sleeve not profitable at decision,1,16,True,False,False,,
+GLD,E,2026-01-23,2026-01-22T21:00:00+00:00,2026-01-08,2.8990143619012088e-12,446.04858148225475,452.9841,False,neutral or favorable flow,Count sleeve not profitable at decision,6,16,True,False,False,,
+GLD,E,2026-01-26,2026-01-23T21:00:00+00:00,2026-01-08,41778.12,450.98740673572473,458.75,False,no measured zone,zone condition true,,17,True,True,False,structural-harvest,bt_15
+GLD,E,2026-01-29,2026-01-28T21:00:00+00:00,2026-01-08,43022.6,474.31631008218363,495.88,False,no measured zone,zone condition true,,18,True,True,False,structural-harvest,bt_17
+GLD,E,2026-08-18,2026-08-17T20:00:00+00:00,2026-08-14,41440.505,405.6543807883485,406.23,True,opposing flow below threshold,zone condition true,30,22,True,True,False,structural-harvest,bt_40
+GLD,E,2026-08-24,2026-08-21T20:00:00+00:00,2026-08-14,60131.5,414.57428071326945,424.89,False,no measured zone,zone condition true,,24,True,True,False,structural-harvest,bt_42
+GLD,F,2025-12-15,2025-12-12T21:00:00+00:00,2025-12-09,32730.71,392.8704743945586,400.39,True,"opposing flow, insufficient normalization history",Count sleeve not profitable at decision,14,10,True,False,False,,
+GLD,F,2025-12-24,2025-12-23T21:00:00+00:00,2025-12-09,32413.7,407.15973223766196,413.76,True,insufficient visits or zero volume,insufficient visits or zero volume,2,13,True,False,False,,
+GLD,F,2025-12-26,2025-12-24T18:00:00+00:00,2025-12-09,32413.7,412.3618599498799,412.63,False,"opposing flow, insufficient normalization history","opposing flow, insufficient normalization history",4,13,True,False,False,,
+GLD,F,2025-12-29,2025-12-26T21:00:00+00:00,2025-12-09,32413.7,412.3742932137963,418.45,False,no measured zone,no measured zone,,14,True,False,False,,
+GLD,F,2026-01-13,2026-01-12T21:00:00+00:00,2026-01-08,38427.6,416.87653387083276,425.74,True,no measured zone,no measured zone,,14,True,False,False,,
+GLD,F,2026-01-14,2026-01-13T21:00:00+00:00,2026-01-08,38427.6,424.04504272292957,426.12,False,neutral or favorable flow,neutral or favorable flow,23,14,True,False,False,,
+GLD,F,2026-01-15,2026-01-14T21:00:00+00:00,2026-01-08,38427.6,424.4400922307816,426.86,False,"opposing flow, insufficient normalization history","opposing flow, insufficient normalization history",33,15,True,False,False,,
+GLD,F,2026-01-21,2026-01-20T21:00:00+00:00,2026-01-08,38427.6,425.26226582828707,438.1399,True,no measured zone,another OR condition already true,,16,True,False,True,renewed-target-at-or-below-native,bt_8
+GLD,F,2026-01-26,2026-01-23T21:00:00+00:00,2026-01-08,41324.01,450.98740673572473,458.75,False,no measured zone,no measured zone,,17,True,False,False,,
+GLD,F,2026-01-27,2026-01-26T21:00:00+00:00,2026-01-08,41324.01,456.7745298951867,469.28,False,no measured zone,no measured zone,,17,True,False,False,,
+GLD,F,2026-01-28,2026-01-27T21:00:00+00:00,2026-01-08,41324.01,467.213801521781,476.49,False,"opposing flow, insufficient normalization history","opposing flow, insufficient normalization history",51,17,True,False,False,,
+GLD,F,2026-01-29,2026-01-28T21:00:00+00:00,2026-01-08,41324.01,474.31631008218363,495.88,False,no measured zone,no measured zone,,18,True,False,False,,
+GLD,F,2026-01-30,2026-01-29T21:00:00+00:00,2026-01-08,41324.01,493.43415637731874,509.7,False,"opposing flow, insufficient normalization history","opposing flow, insufficient normalization history",7,18,True,False,False,,
+GLD,F,2026-08-18,2026-08-17T20:00:00+00:00,2026-08-14,39428.829999999994,405.6543807883485,406.23,True,opposing flow below threshold,opposing flow below threshold,30,22,True,False,False,,
+GLD,F,2026-08-20,2026-08-19T20:00:00+00:00,2026-08-14,56598.84999999999,405.6812744353076,414.0,True,no measured zone,another OR condition already true,,23,True,False,True,immediate-count-not-renewed,bt_31
+GLD,F,2026-08-26,2026-08-25T20:00:00+00:00,2026-08-14,57076.649999999994,427.55044692802477,428.1399,False,neutral or favorable flow,neutral or favorable flow,9,24,True,False,False,,
+GLD,G,2025-12-15,2025-12-12T21:00:00+00:00,2025-12-09,32730.71,393.4802371972793,400.39,True,"opposing flow, insufficient normalization history",Count sleeve not profitable at decision,18,8,True,False,False,,
+GLD,G,2025-12-24,2025-12-23T21:00:00+00:00,2025-12-09,32413.7,407.83986611883097,413.76,True,"opposing flow, insufficient normalization history",zone condition true,7,9,True,True,False,structural-harvest,bt_5
+GLD,G,2026-01-13,2026-01-12T21:00:00+00:00,2026-01-08,38427.6,417.6632669354164,425.74,True,no measured zone,zone condition true,,10,True,True,False,structural-harvest,bt_10
+GLD,G,2026-01-21,2026-01-20T21:00:00+00:00,2026-01-08,39763.66,426.06113291414357,438.1399,True,no measured zone,another OR condition already true,,12,True,False,True,renewed-target-at-or-below-native;structural-harvest,bt_13
+GLD,G,2026-01-22,2026-01-21T21:00:00+00:00,2026-01-08,2.8990143619012088e-12,437.2062305493419,447.9999,False,"opposing flow, insufficient normalization history",Count sleeve not profitable at decision,4,12,True,False,False,,
+GLD,G,2026-01-23,2026-01-22T21:00:00+00:00,2026-01-08,2.8990143619012088e-12,447.0242407411274,452.9841,False,neutral or favorable flow,Count sleeve not profitable at decision,13,13,True,False,False,,
+GLD,G,2026-01-26,2026-01-23T21:00:00+00:00,2026-01-08,41778.12,451.98575336786234,458.75,False,no measured zone,zone condition true,,14,True,True,False,structural-harvest,bt_15
+GLD,G,2026-01-29,2026-01-28T21:00:00+00:00,2026-01-08,43022.6,475.40315504109185,495.88,False,no measured zone,zone condition true,,15,True,True,False,structural-harvest,bt_17
+GLD,G,2026-08-20,2026-08-19T20:00:00+00:00,2026-08-14,59836.955,406.5206372176538,414.0,True,no measured zone,another OR condition already true,,20,True,False,True,immediate-count-not-renewed;structural-harvest,bt_41
+GLD,G,2026-08-21,2026-08-20T20:00:00+00:00,2026-08-14,3.637978807091713e-12,413.05572429323513,416.45,False,neutral or favorable flow,Count sleeve not profitable at decision,24,20,True,False,False,,
+GLD,G,2026-08-24,2026-08-21T20:00:00+00:00,2026-08-14,3.637978807091713e-12,415.51214035663475,424.89,False,no measured zone,Count sleeve not profitable at decision,,21,True,False,False,,
+GLD,G,2026-08-25,2026-08-24T20:00:00+00:00,2026-08-14,3.637978807091713e-12,423.92721155656926,429.42,False,qualified opposing pressure,Count sleeve not profitable at decision,10,21,True,False,False,,
+GLD,H,2025-12-15,2025-12-12T21:00:00+00:00,2025-12-09,32730.71,393.4802371972793,400.39,True,"opposing flow, insufficient normalization history",Count sleeve not profitable at decision,18,8,True,False,False,,
+GLD,H,2025-12-24,2025-12-23T21:00:00+00:00,2025-12-09,32413.7,407.83986611883097,413.76,True,"opposing flow, insufficient normalization history","opposing flow, insufficient normalization history",7,9,True,False,False,,
+GLD,H,2025-12-29,2025-12-26T21:00:00+00:00,2025-12-09,32413.7,413.0671466068982,418.45,True,no measured zone,no measured zone,,10,True,False,False,,
+GLD,H,2026-01-13,2026-01-12T21:00:00+00:00,2026-01-08,38427.6,417.6632669354164,425.74,True,no measured zone,no measured zone,,10,True,False,False,,
+GLD,H,2026-01-14,2026-01-13T21:00:00+00:00,2026-01-08,38427.6,424.8925213614648,426.12,False,neutral or favorable flow,neutral or favorable flow,8,10,True,False,False,,
+GLD,H,2026-01-15,2026-01-14T21:00:00+00:00,2026-01-08,38427.6,425.2800461153908,426.86,False,neutral or favorable flow,neutral or favorable flow,30,11,True,False,False,,
+GLD,H,2026-01-21,2026-01-20T21:00:00+00:00,2026-01-08,38427.6,426.06113291414357,438.1399,True,no measured zone,another OR condition already true,,12,True,False,True,renewed-target-at-or-below-native,bt_8
+GLD,H,2026-01-26,2026-01-23T21:00:00+00:00,2026-01-08,41324.01,451.98575336786234,458.75,False,no measured zone,no measured zone,,14,True,False,False,,
+GLD,H,2026-01-27,2026-01-26T21:00:00+00:00,2026-01-08,41324.01,457.76226494759334,469.28,False,no measured zone,no measured zone,,14,True,False,False,,
+GLD,H,2026-01-28,2026-01-27T21:00:00+00:00,2026-01-08,41324.01,468.24690076089047,476.49,False,neutral or favorable flow,neutral or favorable flow,13,14,True,False,False,,
+GLD,H,2026-01-29,2026-01-28T21:00:00+00:00,2026-01-08,41324.01,475.40315504109185,495.88,False,no measured zone,no measured zone,,15,True,False,False,,
+GLD,H,2026-01-30,2026-01-29T21:00:00+00:00,2026-01-08,41324.01,494.65707818865934,509.7,False,neutral or favorable flow,neutral or favorable flow,4,15,True,False,False,,
+GLD,H,2026-08-20,2026-08-19T20:00:00+00:00,2026-08-14,56598.84999999999,406.5206372176538,414.0,True,no measured zone,another OR condition already true,,20,True,False,True,immediate-count-not-renewed,bt_31
+GLD,I,2025-12-15,2025-12-12T21:00:00+00:00,2025-12-09,32730.71,394.09,400.39,True,"opposing flow, insufficient normalization history",Count sleeve not profitable at decision,69,16,True,False,False,,
+GLD,I,2025-12-24,2025-12-23T21:00:00+00:00,2025-12-09,32413.7,408.52,413.76,True,neutral or favorable flow,zone condition true,77,19,True,True,False,structural-harvest,bt_5
+GLD,I,2026-01-13,2026-01-12T21:00:00+00:00,2026-01-08,38427.6,418.45,425.74,True,neutral or favorable flow,zone condition true,78,21,True,True,False,structural-harvest,bt_10
+GLD,I,2026-01-21,2026-01-20T21:00:00+00:00,2026-01-08,39763.66,426.86,438.1399,True,neutral or favorable flow,another OR condition already true,78,24,True,False,True,renewed-target-at-or-below-native;structural-harvest,bt_13
+GLD,I,2026-01-22,2026-01-21T21:00:00+00:00,2026-01-08,2.8990143619012088e-12,438.1399,447.9999,False,opposing flow below threshold,Count sleeve not profitable at decision,78,25,True,False,False,,
+GLD,I,2026-01-23,2026-01-22T21:00:00+00:00,2026-01-08,2.8990143619012088e-12,447.9999,452.9841,False,neutral or favorable flow,Count sleeve not profitable at decision,59,26,True,False,False,,
+GLD,I,2026-01-26,2026-01-23T21:00:00+00:00,2026-01-08,41778.12,452.9841,458.75,False,opposing flow below threshold,zone condition true,78,27,True,True,False,structural-harvest,bt_15
+GLD,I,2026-01-29,2026-01-28T21:00:00+00:00,2026-01-08,43022.6,476.49,495.88,False,neutral or favorable flow,zone condition true,78,30,True,True,False,structural-harvest,bt_17
+GLD,I,2026-08-20,2026-08-19T20:00:00+00:00,2026-08-14,59836.955,407.36,414.0,True,neutral or favorable flow,another OR condition already true,78,38,True,False,True,immediate-count-not-renewed;structural-harvest,bt_41
+GLD,I,2026-08-21,2026-08-20T20:00:00+00:00,2026-08-14,3.637978807091713e-12,414.0,416.45,False,opposing flow below threshold,Count sleeve not profitable at decision,47,39,True,False,False,,
+GLD,I,2026-08-24,2026-08-21T20:00:00+00:00,2026-08-14,3.637978807091713e-12,416.45,424.89,False,neutral or favorable flow,Count sleeve not profitable at decision,78,40,True,False,False,,
+GLD,I,2026-08-25,2026-08-24T20:00:00+00:00,2026-08-14,3.637978807091713e-12,424.89,429.42,False,qualified opposing pressure,Count sleeve not profitable at decision,78,41,True,False,False,,
+GLD,J,2025-12-15,2025-12-12T21:00:00+00:00,2025-12-09,32730.71,394.09,400.39,True,"opposing flow, insufficient normalization history",Count sleeve not profitable at decision,69,16,True,False,False,,
+GLD,J,2025-12-24,2025-12-23T21:00:00+00:00,2025-12-09,32413.7,408.52,413.76,True,neutral or favorable flow,neutral or favorable flow,77,19,True,False,False,,
+GLD,J,2025-12-29,2025-12-26T21:00:00+00:00,2025-12-09,32413.7,413.76,418.45,True,neutral or favorable flow,neutral or favorable flow,78,20,True,False,False,,
+GLD,J,2026-01-13,2026-01-12T21:00:00+00:00,2026-01-08,38427.6,418.45,425.74,True,neutral or favorable flow,neutral or favorable flow,78,21,True,False,False,,
+GLD,J,2026-01-14,2026-01-13T21:00:00+00:00,2026-01-08,38427.6,425.74,426.12,False,neutral or favorable flow,neutral or favorable flow,3,22,True,False,False,,
+GLD,J,2026-01-15,2026-01-14T21:00:00+00:00,2026-01-08,38427.6,426.12,426.86,False,neutral or favorable flow,neutral or favorable flow,21,23,True,False,False,,
+GLD,J,2026-01-21,2026-01-20T21:00:00+00:00,2026-01-08,38427.6,426.86,438.1399,True,neutral or favorable flow,another OR condition already true,78,24,True,False,True,renewed-target-at-or-below-native,bt_8
+GLD,J,2026-01-26,2026-01-23T21:00:00+00:00,2026-01-08,41324.01,452.9841,458.75,False,opposing flow below threshold,opposing flow below threshold,78,27,True,False,False,,
+GLD,J,2026-01-27,2026-01-26T21:00:00+00:00,2026-01-08,41324.01,458.75,469.28,False,neutral or favorable flow,neutral or favorable flow,78,28,True,False,False,,
+GLD,J,2026-01-28,2026-01-27T21:00:00+00:00,2026-01-08,41324.01,469.28,476.49,False,neutral or favorable flow,neutral or favorable flow,12,29,True,False,False,,
+GLD,J,2026-01-29,2026-01-28T21:00:00+00:00,2026-01-08,41324.01,476.49,495.88,False,neutral or favorable flow,neutral or favorable flow,78,30,True,False,False,,
+GLD,J,2026-01-30,2026-01-29T21:00:00+00:00,2026-01-08,41324.01,495.88,509.7,False,qualified opposing pressure,zone condition true,11,31,True,True,False,opposing-liquidity-pressure,bt_10
+GLD,J,2026-08-20,2026-08-19T20:00:00+00:00,2026-08-14,57409.995,407.36,414.0,True,neutral or favorable flow,another OR condition already true,78,38,True,False,True,immediate-count-not-renewed,bt_33
+USO,C,2026-01-15,2026-01-14T21:00:00+00:00,2025-12-31,23614.68,73.14968166207645,75.1598,True,insufficient visits or zero volume,another OR condition already true,2,4,True,False,True,immediate-count-not-renewed,bt_7
+USO,C,2026-02-19,2026-02-18T21:00:00+00:00,2025-12-31,47270.61,79.36543756624778,79.63,True,"opposing flow, insufficient normalization history",another OR condition already true,8,7,True,False,True,immediate-count-not-renewed;structural-harvest,bt_10
+USO,C,2026-03-04,2026-03-03T21:00:00+00:00,2025-12-31,28888.699999999997,87.38680962551875,94.37,False,neutral or favorable flow,Count sleeve not profitable at decision,3,13,True,False,False,,
+USO,C,2026-03-06,2026-03-05T21:00:00+00:00,2025-12-31,49900.64,92.90258448024674,98.83,True,no measured zone,zone condition true,,14,True,True,False,structural-harvest,bt_13
+USO,C,2026-03-16,2026-03-13T20:00:00+00:00,2025-12-31,55886.4,120.25243854013544,121.15,True,"opposing flow, insufficient normalization history",zone condition true,6,14,True,True,False,structural-harvest,bt_16
+USO,C,2026-03-19,2026-03-18T20:00:00+00:00,2025-12-31,27352.78,120.58488090916808,122.87,False,neutral or favorable flow,zone condition true,57,15,True,True,False,structural-harvest,bt_18
+USO,C,2026-03-30,2026-03-27T20:00:00+00:00,2025-12-31,51214.96,121.58023646475809,125.3,True,neutral or favorable flow,zone condition true,51,18,True,True,False,structural-harvest,bt_22
+USO,C,2026-07-24,2026-07-23T20:00:00+00:00,2026-07-15,127009.43999999997,134.44648207050423,142.33,True,no measured zone,zone condition true,,26,True,True,False,structural-harvest,bt_34
+USO,C,2026-09-02,2026-09-01T20:00:00+00:00,2026-08-18,126612.20000000001,140.2900441849047,141.04,True,neutral or favorable flow,zone condition true,19,26,True,True,False,structural-harvest,bt_43
+USO,C,2026-09-08,2026-09-04T20:00:00+00:00,2026-08-18,56200.15,141.37709568217397,143.03,False,neutral or favorable flow,zone condition true,41,29,True,True,False,structural-harvest,bt_45
+USO,C,2026-09-11,2026-09-10T20:00:00+00:00,2026-08-18,109274.68000000001,148.00312081392877,158.88,False,no measured zone,zone condition true,,30,True,True,False,structural-harvest,bt_47
+USO,C,2026-10-26,2026-10-23T20:00:00+00:00,2026-10-22,121304.09999999999,161.36972177798137,169.96,True,no measured zone,zone condition true,,37,True,True,False,structural-harvest,bt_54
+USO,C,2026-10-29,2026-10-28T20:00:00+00:00,2026-10-22,74614.40000000001,167.46866274732568,169.4,False,neutral or favorable flow,Count sleeve not profitable at decision,57,38,True,False,False,,
+USO,C,2026-10-30,2026-10-29T20:00:00+00:00,2026-10-22,74614.40000000001,167.44323580908613,168.4,False,neutral or favorable flow,zone condition true,9,39,True,True,False,structural-harvest,bt_56
+USO,D,2026-01-15,2026-01-14T21:00:00+00:00,2025-12-31,23614.68,73.14968166207645,75.1598,True,insufficient visits or zero volume,structural fallback reached,2,4,True,False,True,immediate-count-not-renewed,bt_7
+USO,D,2026-02-19,2026-02-18T21:00:00+00:00,2025-12-31,47270.61,79.36543756624778,79.63,True,"opposing flow, insufficient normalization history",another OR condition already true,8,7,True,False,True,immediate-count-not-renewed,bt_10
+USO,D,2026-03-04,2026-03-03T21:00:00+00:00,2025-12-31,28888.699999999997,87.38680962551875,94.37,False,neutral or favorable flow,structural fallback reached,3,13,True,False,False,,
+USO,D,2026-03-06,2026-03-05T21:00:00+00:00,2025-12-31,49900.64,92.90258448024674,98.83,True,no measured zone,structural fallback reached,,14,True,True,False,structural-harvest,bt_13
+USO,D,2026-03-16,2026-03-13T20:00:00+00:00,2025-12-31,55886.4,120.25243854013544,121.15,True,"opposing flow, insufficient normalization history","opposing flow, insufficient normalization history",6,14,True,False,False,,
+USO,D,2026-03-30,2026-03-27T20:00:00+00:00,2025-12-31,51214.96,121.58023646475809,125.3,True,neutral or favorable flow,structural fallback reached,51,18,True,True,False,structural-harvest,bt_20
+USO,D,2026-07-24,2026-07-23T20:00:00+00:00,2026-07-15,127264.78,134.44648207050423,142.33,True,no measured zone,structural fallback reached,,26,True,True,False,structural-harvest,bt_32
+USO,D,2026-09-02,2026-09-01T20:00:00+00:00,2026-08-18,126996.65,140.2900441849047,141.04,True,neutral or favorable flow,neutral or favorable flow,19,26,True,False,False,,
+USO,D,2026-09-03,2026-09-02T20:00:00+00:00,2026-08-18,126996.65,140.11124272305167,142.18,False,neutral or favorable flow,structural fallback reached,39,27,True,True,False,structural-harvest,bt_41
+USO,D,2026-09-10,2026-09-09T20:00:00+00:00,2026-08-18,9969.599999999986,144.1353056655306,150.04,False,no measured zone,structural fallback reached,,30,True,True,False,structural-harvest,bt_43
+USO,D,2026-10-26,2026-10-23T20:00:00+00:00,2026-10-22,123796.65,161.36972177798137,169.96,True,no measured zone,structural fallback reached,,37,True,True,False,structural-harvest,bt_50
+USO,D,2026-10-29,2026-10-28T20:00:00+00:00,2026-10-22,76113.35,167.46866274732568,169.4,False,neutral or favorable flow,structural fallback reached,57,38,True,False,False,,
+USO,D,2026-10-30,2026-10-29T20:00:00+00:00,2026-10-22,76113.35,167.44323580908613,168.4,False,neutral or favorable flow,neutral or favorable flow,9,39,True,False,False,,
+USO,D,2026-11-02,2026-10-30T20:00:00+00:00,2026-10-22,76113.35,167.42579768413782,171.82,False,neutral or favorable flow,structural fallback reached,4,40,True,True,False,structural-harvest,bt_52
+USO,E,2026-01-15,2026-01-14T21:00:00+00:00,2025-12-31,23614.68,73.54484083103821,75.1598,True,"opposing flow, insufficient normalization history",another OR condition already true,3,2,True,False,True,immediate-count-not-renewed,bt_7
+USO,E,2026-03-04,2026-03-03T21:00:00+00:00,2025-12-31,28888.699999999997,88.01340481275938,94.37,True,"opposing flow, insufficient normalization history",Count sleeve not profitable at decision,4,7,True,False,False,,
+USO,E,2026-03-06,2026-03-05T21:00:00+00:00,2025-12-31,49900.64,93.63629224012337,98.83,True,no measured zone,zone condition true,,8,True,True,False,structural-harvest,bt_13
+USO,E,2026-03-30,2026-03-27T20:00:00+00:00,2025-12-31,51214.96,123.38511823237904,125.3,True,neutral or favorable flow,zone condition true,19,10,True,True,False,structural-harvest,bt_20
+USO,E,2026-07-24,2026-07-23T20:00:00+00:00,2026-07-15,127264.78,135.52824103525214,142.33,True,no measured zone,zone condition true,,16,True,True,False,structural-harvest,bt_32
+USO,E,2026-09-03,2026-09-02T20:00:00+00:00,2026-08-18,126996.65,141.22062136152584,142.18,True,"opposing flow, insufficient normalization history",zone condition true,44,16,True,True,False,structural-harvest,bt_41
+USO,E,2026-09-10,2026-09-09T20:00:00+00:00,2026-08-18,9969.599999999986,145.1824028327653,150.04,False,no measured zone,zone condition true,,19,True,True,False,structural-harvest,bt_43
+USO,E,2026-10-26,2026-10-23T20:00:00+00:00,2026-10-22,123796.65,162.5698608889907,169.96,True,no measured zone,zone condition true,,24,True,True,False,structural-harvest,bt_50
+USO,E,2026-10-29,2026-10-28T20:00:00+00:00,2026-10-22,76113.35,168.71433137366284,169.4,False,opposing flow below threshold,Count sleeve not profitable at decision,17,24,True,False,False,,
+USO,E,2026-11-02,2026-10-30T20:00:00+00:00,2026-10-22,76113.35,168.69289884206893,171.82,True,neutral or favorable flow,zone condition true,8,25,True,True,False,structural-harvest,bt_52
+USO,F,2026-01-15,2026-01-14T21:00:00+00:00,2025-12-31,23614.68,73.54484083103821,75.1598,True,"opposing flow, insufficient normalization history",another OR condition already true,3,2,True,False,True,immediate-count-not-renewed,bt_7
+USO,F,2026-03-04,2026-03-03T21:00:00+00:00,2025-12-31,28888.699999999997,88.01340481275938,94.37,True,"opposing flow, insufficient normalization history",Count sleeve not profitable at decision,4,7,True,False,False,,
+USO,F,2026-03-06,2026-03-05T21:00:00+00:00,2025-12-31,49900.64,93.63629224012337,98.83,True,no measured zone,no measured zone,,8,True,False,False,,
+USO,F,2026-03-09,2026-03-06T21:00:00+00:00,2025-12-31,49900.64,97.98507736059753,109.98,False,no measured zone,no measured zone,,8,True,False,False,,
+USO,F,2026-03-10,2026-03-09T20:00:00+00:00,2025-12-31,49900.64,108.87992308464901,124.07,False,insufficient visits or zero volume,insufficient visits or zero volume,2,8,True,False,False,,
+USO,F,2026-03-30,2026-03-27T20:00:00+00:00,2025-12-31,51214.96,123.38511823237904,125.3,True,neutral or favorable flow,neutral or favorable flow,19,10,True,False,False,,
+USO,F,2026-03-31,2026-03-30T20:00:00+00:00,2025-12-31,51214.96,123.47648326475438,130.0799,False,no measured zone,no measured zone,,11,True,False,False,,
+USO,F,2026-04-01,2026-03-31T20:00:00+00:00,2025-12-31,60011.44,128.28892163145073,130.93,False,"opposing flow, insufficient normalization history","opposing flow, insufficient normalization history",13,11,True,False,False,,
+USO,F,2026-04-06,2026-04-02T20:00:00+00:00,2025-12-31,1.8189894035458565e-12,129.20905105231012,140.0,True,no measured zone,Harvest evaluator not reached,,12,False,False,False,,
+USO,F,2026-04-07,2026-04-06T20:00:00+00:00,2025-12-31,1.8189894035458565e-12,138.05043345996435,140.89,False,neutral or favorable flow,Harvest evaluator not reached,41,12,False,False,False,,
+USO,F,2026-04-08,2026-04-07T20:00:00+00:00,2025-12-31,1.8189894035458565e-12,139.0153859389301,143.98,False,"opposing flow, insufficient normalization history",Harvest evaluator not reached,10,13,False,False,False,,
+USO,F,2026-07-24,2026-07-23T20:00:00+00:00,2026-07-15,129461.42,135.52824103525214,142.33,True,no measured zone,no measured zone,,16,True,False,False,,
+USO,F,2026-09-03,2026-09-02T20:00:00+00:00,2026-08-18,119051.35,141.22062136152584,142.18,True,"opposing flow, insufficient normalization history","opposing flow, insufficient normalization history",44,16,True,False,False,,
+USO,F,2026-09-04,2026-09-03T20:00:00+00:00,2026-08-18,119051.35,141.2435158895729,143.46,False,"opposing flow, insufficient normalization history","opposing flow, insufficient normalization history",30,17,True,False,False,,
+USO,F,2026-09-08,2026-09-04T20:00:00+00:00,2026-08-18,119051.35,142.418547841087,143.03,False,neutral or favorable flow,neutral or favorable flow,6,18,True,False,False,,
+USO,F,2026-09-09,2026-09-08T20:00:00+00:00,2026-08-18,119051.35,142.41563550601975,146.2295,False,no measured zone,no measured zone,,19,True,False,False,,
+USO,F,2026-09-10,2026-09-09T20:00:00+00:00,2026-08-18,119051.35,145.1824028327653,150.04,False,no measured zone,no measured zone,,19,True,False,False,,
+USO,F,2026-09-11,2026-09-10T20:00:00+00:00,2026-08-18,119051.35,149.02156040696437,158.88,False,no measured zone,no measured zone,,19,True,False,False,,
+USO,F,2026-10-26,2026-10-23T20:00:00+00:00,2026-10-22,125956.85999999999,162.5698608889907,169.96,True,no measured zone,no measured zone,,24,True,False,False,,
+USO,F,2026-10-29,2026-10-28T20:00:00+00:00,2026-10-22,125956.85999999999,168.71433137366284,169.4,True,opposing flow below threshold,opposing flow below threshold,17,24,True,False,False,,
+USO,F,2026-11-02,2026-10-30T20:00:00+00:00,2026-10-22,125956.85999999999,168.69289884206893,171.82,True,neutral or favorable flow,neutral or favorable flow,8,25,True,False,False,,
+USO,G,2026-01-15,2026-01-14T21:00:00+00:00,2025-12-31,23614.68,73.7424204155191,75.1598,True,"opposing flow, insufficient normalization history",another OR condition already true,3,2,True,False,True,immediate-count-not-renewed,bt_7
+USO,G,2026-03-04,2026-03-03T21:00:00+00:00,2025-12-31,28888.699999999997,88.32670240637968,94.37,True,"opposing flow, insufficient normalization history",Count sleeve not profitable at decision,4,8,True,False,False,,
+USO,G,2026-03-06,2026-03-05T21:00:00+00:00,2025-12-31,49900.64,94.00314612006169,98.83,True,"opposing flow, insufficient normalization history",zone condition true,6,9,True,True,False,structural-harvest,bt_13
+USO,G,2026-03-30,2026-03-27T20:00:00+00:00,2025-12-31,51214.96,124.28755911618953,125.3,True,neutral or favorable flow,zone condition true,10,10,True,True,False,structural-harvest,bt_20
+USO,G,2026-07-24,2026-07-23T20:00:00+00:00,2026-07-15,127264.78,136.06912051762606,142.33,True,no measured zone,zone condition true,,16,True,True,False,structural-harvest,bt_32
+USO,G,2026-09-03,2026-09-02T20:00:00+00:00,2026-08-18,126996.65,141.7753106807629,142.18,True,neutral or favorable flow,zone condition true,9,16,True,True,False,structural-harvest,bt_41
+USO,G,2026-09-10,2026-09-09T20:00:00+00:00,2026-08-18,9969.599999999986,145.70595141638265,150.04,False,no measured zone,zone condition true,,19,True,True,False,structural-harvest,bt_43
+USO,G,2026-10-26,2026-10-23T20:00:00+00:00,2026-10-22,123796.65,163.16993044449535,169.96,True,no measured zone,zone condition true,,22,True,True,False,structural-harvest,bt_50
+USO,G,2026-10-29,2026-10-28T20:00:00+00:00,2026-10-22,76113.35,169.33716568683144,169.4,False,opposing flow below threshold,Count sleeve not profitable at decision,4,22,True,False,False,,
+USO,G,2026-11-02,2026-10-30T20:00:00+00:00,2026-10-22,76113.35,169.32644942103445,171.82,True,opposing flow below threshold,zone condition true,15,23,True,True,False,structural-harvest,bt_52
+USO,H,2026-01-15,2026-01-14T21:00:00+00:00,2025-12-31,23614.68,73.7424204155191,75.1598,True,"opposing flow, insufficient normalization history",another OR condition already true,3,2,True,False,True,immediate-count-not-renewed,bt_7
+USO,H,2026-03-04,2026-03-03T21:00:00+00:00,2025-12-31,28888.699999999997,88.32670240637968,94.37,True,"opposing flow, insufficient normalization history",Count sleeve not profitable at decision,4,8,True,False,False,,
+USO,H,2026-03-06,2026-03-05T21:00:00+00:00,2025-12-31,49900.64,94.00314612006169,98.83,True,"opposing flow, insufficient normalization history","opposing flow, insufficient normalization history",6,9,True,False,False,,
+USO,H,2026-03-09,2026-03-06T21:00:00+00:00,2025-12-31,49900.64,98.40753868029876,109.98,False,no measured zone,no measured zone,,10,True,False,False,,
+USO,H,2026-03-10,2026-03-09T20:00:00+00:00,2025-12-31,49900.64,109.4299615423245,124.07,False,insufficient visits or zero volume,insufficient visits or zero volume,2,10,True,False,False,,
+USO,H,2026-03-30,2026-03-27T20:00:00+00:00,2025-12-31,51214.96,124.28755911618953,125.3,True,neutral or favorable flow,neutral or favorable flow,10,10,True,False,False,,
+USO,H,2026-03-31,2026-03-30T20:00:00+00:00,2025-12-31,51214.96,124.38824163237719,130.0799,False,no measured zone,no measured zone,,11,True,False,False,,
+USO,H,2026-04-01,2026-03-31T20:00:00+00:00,2025-12-31,60011.44,129.18441081572536,130.93,False,"opposing flow, insufficient normalization history","opposing flow, insufficient normalization history",21,11,True,False,False,,
+USO,H,2026-04-06,2026-04-02T20:00:00+00:00,2025-12-31,1.8189894035458565e-12,130.06952552615505,140.0,True,no measured zone,Harvest evaluator not reached,,12,False,False,False,,
+USO,H,2026-04-07,2026-04-06T20:00:00+00:00,2025-12-31,1.8189894035458565e-12,139.0252167299822,140.89,False,neutral or favorable flow,Harvest evaluator not reached,37,12,False,False,False,,
+USO,H,2026-04-08,2026-04-07T20:00:00+00:00,2025-12-31,1.8189894035458565e-12,139.95269296946506,143.98,False,"opposing flow, insufficient normalization history",Harvest evaluator not reached,29,13,False,False,False,,
+USO,H,2026-07-24,2026-07-23T20:00:00+00:00,2026-07-15,129461.42,136.06912051762606,142.33,True,no measured zone,no measured zone,,16,True,False,False,,
+USO,H,2026-09-03,2026-09-02T20:00:00+00:00,2026-08-18,119051.35,141.7753106807629,142.18,True,neutral or favorable flow,neutral or favorable flow,9,16,True,False,False,,
+USO,H,2026-09-04,2026-09-03T20:00:00+00:00,2026-08-18,119051.35,141.78675794478647,143.46,False,neutral or favorable flow,neutral or favorable flow,44,17,True,False,False,,
+USO,H,2026-09-08,2026-09-04T20:00:00+00:00,2026-08-18,119051.35,142.93927392054349,143.03,False,insufficient visits or zero volume,insufficient visits or zero volume,1,18,True,False,False,,
+USO,H,2026-09-09,2026-09-08T20:00:00+00:00,2026-08-18,119051.35,142.93781775300988,146.2295,False,"opposing flow, insufficient normalization history","opposing flow, insufficient normalization history",18,18,True,False,False,,
+USO,H,2026-09-10,2026-09-09T20:00:00+00:00,2026-08-18,119051.35,145.70595141638265,150.04,False,no measured zone,no measured zone,,19,True,False,False,,
+USO,H,2026-09-11,2026-09-10T20:00:00+00:00,2026-08-18,119051.35,149.53078020348218,158.88,False,no measured zone,no measured zone,,19,True,False,False,,
+USO,H,2026-10-26,2026-10-23T20:00:00+00:00,2026-10-22,125956.85999999999,163.16993044449535,169.96,True,no measured zone,no measured zone,,22,True,False,False,,
+USO,H,2026-10-29,2026-10-28T20:00:00+00:00,2026-10-22,125956.85999999999,169.33716568683144,169.4,True,opposing flow below threshold,opposing flow below threshold,4,22,True,False,False,,
+USO,H,2026-11-02,2026-10-30T20:00:00+00:00,2026-10-22,125956.85999999999,169.32644942103445,171.82,True,opposing flow below threshold,opposing flow below threshold,15,23,True,False,False,,
+USO,I,2026-01-15,2026-01-14T21:00:00+00:00,2025-12-31,23614.68,73.94,75.1598,True,"opposing flow, insufficient normalization history",another OR condition already true,67,2,True,False,True,immediate-count-not-renewed,bt_7
+USO,I,2026-03-04,2026-03-03T21:00:00+00:00,2025-12-31,28888.699999999997,88.64,94.37,True,"opposing flow, insufficient normalization history",Count sleeve not profitable at decision,78,10,True,False,False,,
+USO,I,2026-03-06,2026-03-05T21:00:00+00:00,2025-12-31,49900.64,94.37,98.83,True,"opposing flow, insufficient normalization history",zone condition true,78,11,True,True,False,structural-harvest,bt_13
+USO,I,2026-03-30,2026-03-27T20:00:00+00:00,2025-12-31,51214.96,125.19,125.3,True,insufficient visits or zero volume,zone condition true,2,14,True,True,False,structural-harvest,bt_20
+USO,I,2026-07-24,2026-07-23T20:00:00+00:00,2026-07-15,127264.78,136.61,142.33,True,neutral or favorable flow,zone condition true,78,21,True,True,False,structural-harvest,bt_32
+USO,I,2026-09-04,2026-09-03T20:00:00+00:00,2026-08-18,126996.65,142.33,143.46,True,qualified opposing pressure,zone condition true,31,22,True,True,False,structural-harvest,bt_41
+USO,I,2026-09-10,2026-09-09T20:00:00+00:00,2026-08-18,9969.599999999986,146.2295,150.04,False,neutral or favorable flow,zone condition true,78,24,True,True,False,structural-harvest,bt_43
+USO,I,2026-10-26,2026-10-23T20:00:00+00:00,2026-10-22,122633.45999999999,163.77,169.96,True,neutral or favorable flow,zone condition true,78,29,True,True,False,structural-harvest,bt_50
+USO,I,2026-11-02,2026-10-30T20:00:00+00:00,2026-10-22,75447.15000000001,169.96,171.82,True,opposing flow below threshold,zone condition true,67,30,True,True,False,structural-harvest,bt_52
+USO,J,2026-01-15,2026-01-14T21:00:00+00:00,2025-12-31,23614.68,73.94,75.1598,True,"opposing flow, insufficient normalization history",another OR condition already true,67,2,True,False,True,immediate-count-not-renewed,bt_7
+USO,J,2026-03-04,2026-03-03T21:00:00+00:00,2025-12-31,28888.699999999997,88.64,94.37,True,"opposing flow, insufficient normalization history",Count sleeve not profitable at decision,78,10,True,False,False,,
+USO,J,2026-03-06,2026-03-05T21:00:00+00:00,2025-12-31,49900.64,94.37,98.83,True,"opposing flow, insufficient normalization history","opposing flow, insufficient normalization history",78,11,True,False,False,,
+USO,J,2026-03-09,2026-03-06T21:00:00+00:00,2025-12-31,49900.64,98.83,109.98,False,neutral or favorable flow,neutral or favorable flow,78,12,True,False,False,,
+USO,J,2026-03-10,2026-03-09T20:00:00+00:00,2025-12-31,49900.64,109.98,124.07,False,"opposing flow, insufficient normalization history","opposing flow, insufficient normalization history",71,13,True,False,False,,
+USO,J,2026-03-30,2026-03-27T20:00:00+00:00,2025-12-31,51214.96,125.19,125.3,True,insufficient visits or zero volume,insufficient visits or zero volume,2,14,True,False,False,,
+USO,J,2026-03-31,2026-03-30T20:00:00+00:00,2025-12-31,51214.96,125.3,130.0799,False,neutral or favorable flow,neutral or favorable flow,78,14,True,False,False,,
+USO,J,2026-04-01,2026-03-31T20:00:00+00:00,2025-12-31,60011.44,130.0799,130.93,False,neutral or favorable flow,neutral or favorable flow,20,15,True,False,False,,
+USO,J,2026-04-06,2026-04-02T20:00:00+00:00,2025-12-31,1.8189894035458565e-12,130.93,140.0,True,"opposing flow, insufficient normalization history",Harvest evaluator not reached,78,16,False,False,False,,
+USO,J,2026-04-07,2026-04-06T20:00:00+00:00,2025-12-31,1.8189894035458565e-12,140.0,140.89,False,neutral or favorable flow,Harvest evaluator not reached,11,17,False,False,False,,
+USO,J,2026-04-08,2026-04-07T20:00:00+00:00,2025-12-31,1.8189894035458565e-12,140.89,143.98,False,neutral or favorable flow,Harvest evaluator not reached,66,18,False,False,False,,
+USO,J,2026-07-24,2026-07-23T20:00:00+00:00,2026-07-15,129461.42,136.61,142.33,True,neutral or favorable flow,neutral or favorable flow,78,21,True,False,False,,
+USO,J,2026-09-04,2026-09-03T20:00:00+00:00,2026-08-18,119051.35,142.33,143.46,True,qualified opposing pressure,zone condition true,31,22,True,True,False,opposing-liquidity-pressure,bt_34
+USO,J,2026-09-10,2026-09-09T20:00:00+00:00,2026-08-18,9374.400000000001,146.2295,150.04,False,neutral or favorable flow,neutral or favorable flow,78,24,True,False,False,,
+USO,J,2026-09-11,2026-09-10T20:00:00+00:00,2026-08-18,102087.62,150.04,158.88,False,neutral or favorable flow,neutral or favorable flow,78,25,True,False,False,,
+USO,J,2026-10-26,2026-10-23T20:00:00+00:00,2026-10-22,116817.51,163.77,169.96,True,neutral or favorable flow,neutral or favorable flow,78,29,True,False,False,,
+USO,J,2026-11-02,2026-10-30T20:00:00+00:00,2026-10-22,116817.51,169.96,171.82,True,opposing flow below threshold,opposing flow below threshold,67,30,True,False,False,,

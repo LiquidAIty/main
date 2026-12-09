@@ -31,7 +31,9 @@ export type BotDecision = { session: string; barTimestamp: string | null; action
   eligibleAction?: string; entryPermitted?: boolean; consumed?: string[]; missing?: string[];
   forecasts?: Record<string,EntryForecast> };
 export type BotReplay = { endingValue: number; fills: BotFill[]; decisions: BotDecision[]; computeSeconds: number;
-  harvests?: {orderId:string;quantity:number;incrementalNet:number;remainingPosition:number;protectedOpening:number}[];
+  harvests?: {orderId:string;quantity:number;incrementalNet:number;remainingPosition:number;protectedOpening:number;
+    harvestKind?:'profit'|'protective-reset';
+    liquidityEvidence?: {reasons:string[];boundary?:number|null;normalizedPressure?:number|null;targetQuantity:number}}[];
   orders?: BotOrder[]; metrics?: Record<string,unknown>; equity?: {datetime:string;portfolio_value:number}[] };
 export type Simulation = { cutoff: string; origin: ForecastBar; actual: ForecastBar[]; history: ForecastBar[]; capital: number;
   baseline: BotReplay; conditioned?: BotReplay; condition?: BotStrategy['forecast'];

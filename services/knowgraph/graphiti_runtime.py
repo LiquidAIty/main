@@ -20,7 +20,7 @@ from runtime_config import load_runtime_environment
 load_runtime_environment()
 
 DEFAULT_NEO4J_DATABASE = "neo4j"
-DEFAULT_OPENROUTER_KG_MODEL = "z-ai/glm-5.2"
+DEFAULT_OPENROUTER_KG_MODEL = "deepseek/deepseek-v4.1-flash-1017"
 
 
 def graphiti_runtime_versions() -> dict[str, str | None]:

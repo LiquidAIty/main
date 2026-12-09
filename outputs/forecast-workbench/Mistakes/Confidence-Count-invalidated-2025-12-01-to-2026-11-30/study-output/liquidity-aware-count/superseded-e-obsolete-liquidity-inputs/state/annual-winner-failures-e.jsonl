@@ -1,0 +1,7 @@
+{"pair": "USO/channel_20_10/long", "phase": "C-D-repair", "error": "ApplicationToolError('lumibot_backtest_failed:ValueError')"}
+{"pair": "SPY/channel_20_10/long", "phase": "C-D-repair", "error": "ApplicationToolError('lumibot_backtest_failed:ValueError')"}
+{"pair": "SPY/supertrend_long/long", "phase": "E", "error": "ValueError('SPY/supertrend_long: unmatched E reduction fill')"}
+{"pair": "USO/channel_20_10/long", "phase": "C-D-repair", "error": "ApplicationToolError('lumibot_backtest_failed:ValueError')"}
+{"pair": "SPY/channel_20_10/long", "phase": "C-D-repair", "error": "ApplicationToolError('lumibot_backtest_failed:ValueError')"}
+{"pair": "SPY/channel_20_10/long", "phase": "E", "error": "ApplicationToolError('lumibot_backtest_failed:ValueError')"}
+{"pair": "USO/channel_20_10/long", "phase": "E", "error": "ApplicationToolError('lumibot_backtest_failed:ValueError')"}

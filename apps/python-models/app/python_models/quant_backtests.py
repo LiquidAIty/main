@@ -20,11 +20,40 @@ from app.python_models.trading_workbench_runs import read_run
 MODES = {'base':'Original bot','entry':'Entry adjustment','exits':'Exit adjustment',
          'adds':'Pyramiding adjustment','complete':'Full Confidence Count'}
 FROG_HARVEST_MODES = {
+    'liquidity-winner-count-b': 'annual-winner-count-b',
+    'liquidity-winner-count-c': 'annual-winner-count-c',
+    'liquidity-winner-count-d': 'annual-winner-count-d',
+    'liquidity-winner-count-e': 'annual-winner-count-e',
+    'liquidity-winner-count-f': 'annual-winner-count-f',
+    'liquidity-count-complete': 'confidence-count-complete',
     'frog-renewal':'empirical-lsr-renew-or-full-harvest',
     'frog-forecast-harvest':'empirical-lsr-renew-or-unbuffered-forecast-harvest',
+    'liquidity-structural-harvest':'current-zone-structural-harvest',
+    'liquidity-pressure-harvest':'current-zone-pressure-harvest',
 }
-FROG_HARVEST_LABELS = {'frog-renewal':'FrogTrader · saved renewal replay',
-                       'frog-forecast-harvest':'FrogTrader · saved forecast-harvest replay'}
+FROG_HARVEST_LABELS = {'liquidity-winner-count-b':'Annual winner · saved Count policy',
+                       'liquidity-winner-count-c':'Annual winner · fixed 25% ATR Harvest',
+                       'liquidity-winner-count-d':'Annual winner · Count pressure protection',
+                       'liquidity-winner-count-e':'Annual winner · full stacked Count + Harvest protection',
+                       'liquidity-winner-count-f':'Annual winner · current-zone full stacked Count + Harvest',
+                       'liquidity-count-complete':'Quant · Fitness 7 complete Count replay',
+                       'frog-renewal':'FrogTrader · saved renewal replay',
+                       'frog-forecast-harvest':'FrogTrader · saved forecast-harvest replay',
+                       'liquidity-structural-harvest':'Quant · structural Harvest replay',
+                       'liquidity-pressure-harvest':'Quant · structural + opposing-pressure Harvest replay'}
+for _letter, _label in {
+    'b': 'No discretionary Harvest',
+    'c': 'Early Harvest',
+    'd': 'Early pressure with Harvest fallback',
+    'e': 'Harvest boundary',
+    'f': 'Harvest boundary + pressure',
+    'g': 'Liquidity boundary',
+    'h': 'Liquidity boundary + pressure',
+    'i': 'Donchian breakout',
+    'j': 'Donchian breakout + pressure',
+}.items():
+    FROG_HARVEST_MODES[f'liquidity-study-{_letter}'] = f'current-zone-harvest-{_letter}'
+    FROG_HARVEST_LABELS[f'liquidity-study-{_letter}'] = f'Quant · {_letter.upper()} · {_label}'
 ANNUAL_STUDY = 'confidence-trader-annual-2025-12-01-to-2026-11-30'
 
 
@@ -67,6 +96,8 @@ def _harvest_replays(root, symbol, *, bot=None, mode=None):
 
 
 def _harvest_fills(saved):
+    if not saved.get('positions') and saved.get('rawResult',{}).get('allFills'):
+        return sorted(saved['rawResult']['allFills'],key=lambda row:(row.get('session',''),row.get('id',0)))
     positions=[*saved['positions'],*([saved['openPosition']] if saved.get('openPosition') else [])]
     return sorted({fill['id']:fill for position in positions for fill in
                    (position['open'],*position['adds'],*position['closes'])}.values(),key=lambda row:row['id'])
@@ -246,6 +277,9 @@ def _annual_study_view(root, scope, *, start=None, end=None, result_ids=()):
             fills=[fill for fill in _harvest_fills(saved) if start<=fill['session']<=end]
             reduction_ids={fill['orderId'] for fill in saved.get('reductions',())}
             replay_day=max((fill['session'] for fill in fills if fill['orderId'] in reduction_ids),default=None)
+            if replay_day is not None and key.startswith('liquidity-') and replay_day != days[-1]:
+                # The chart ends its observed series at the forecast origin.
+                replay_day = days[days.index(replay_day)+1]
             equity=_equity(period,capital)
             pnl=period[-1]['equity']-capital
             rows.append(dict(id=f'{symbol}/{bot}/{key}',instrument=symbol,bot=bot,mode=FROG_HARVEST_LABELS[key],
@@ -323,7 +357,7 @@ def _annual_study_view(root, scope, *, start=None, end=None, result_ids=()):
                 start=days[0], end=days[-1], sessions=days, rangeStart=start, rangeEnd=end, rows=rows)
 
 
-def _saved_liquidity(root, symbol, feed, daily, cutoff):
+def _saved_liquidity(root, symbol, feed, daily, cutoff, *, read_report=_read_report, include_profile=True):
     import pandas as pd
     import pandas_market_calendars as calendars
     from app.python_models.trade_count import timestamp
@@ -332,7 +366,7 @@ def _saved_liquidity(root, symbol, feed, daily, cutoff):
     unavailable = dict(status='unavailable', candles=[], reason='Saved intraday observations do not cover this liquidity window.')
     if len(daily) < LIQUIDITY_WINDOWS['current']:
         return unavailable
-    hourly = _read_report(root, f'liquidity-aware-count/{symbol}-hourly.json') or {}
+    hourly = read_report(root, f'liquidity-aware-count/{symbol}-hourly.json') or {}
     if (hourly.get('symbol'), hourly.get('feed'), hourly.get('profileTimeframe')) != (symbol, feed, '1Hour'):
         return unavailable
     by_day = {row['session']: row for row in daily}
@@ -359,7 +393,7 @@ def _saved_liquidity(root, symbol, feed, daily, cutoff):
         sessions = [day for day, row in by_day.items() if start <= timestamp(row['timestamp'])]
         retained = {}
         for suffix in ('', '-holdout', '-annual-prefix'):
-            archive = _read_report(root, f'liquidity-aware-count/{symbol}-five-minute-liquidity-observations{suffix}.json') or {}
+            archive = read_report(root, f'liquidity-aware-count/{symbol}-five-minute-liquidity-observations{suffix}.json') or {}
             if (archive.get('symbol'), archive.get('feed'), archive.get('sourceTimeframe'), archive.get('adjustment')) != (
                     symbol, feed, '5Min', 'raw'):
                 continue
@@ -376,7 +410,7 @@ def _saved_liquidity(root, symbol, feed, daily, cutoff):
                     archive='quant-annual-study', barCount=len(rows), start=start.isoformat(), end=end))
 
     return read_liquidity_candles(daily, weeks, symbol, '1Day', feed, lambda *_: {'history': lower},
-                                  cutoff.isoformat(), read_source=archived_source, include_profile=True, include_chart_zones=True)
+                                  cutoff.isoformat(), read_source=archived_source, include_profile=include_profile, include_chart_zones=True)
 
 
 def _annual_candle(root, scope, result_id, day):

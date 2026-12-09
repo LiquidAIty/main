@@ -399,13 +399,28 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             self.pending_count_adds=[order for order in self.pending_count_adds if order.is_active()]
             pending=[(order,max(Decimal(0),Decimal(str(order.quantity))-sum(
                 Decimal(str(fill.quantity)) for fill in order.transactions))) for order in self.pending_count_adds]
-            reserved=sum((quantity*Decimal(str(order.limit_price or price)) for order,quantity in pending),Decimal(0))
+            count_fee_rate=Decimal(str(fee_bps))/Decimal(10000)
+            reserved=sum((quantity*Decimal(str(order.limit_price or price))*(Decimal(1)+count_fee_rate)
+                for order,quantity in pending),Decimal(0))
+            native_open_actions={'ENTER','SHORT','ADD','ADD_SHORT','COUNT_NATIVE_ADD'}
+            count_order_ids=getattr(self,'count_add_ids',set())
+            for order in self.get_tracked_orders():
+                identity=str(order.identifier)
+                if (identity in count_order_ids or not order.is_active()
+                        or self.intents.get(identity) not in native_open_actions):
+                    continue
+                filled=sum((Decimal(str(fill.quantity)) for fill in order.transactions),Decimal(0))
+                remaining=max(Decimal(0),Decimal(str(order.quantity))-filled)
+                reserved+=remaining*Decimal(str(order.limit_price or price))*(Decimal(1)+count_fee_rate)
             invested=[sum((Decimal(str(fill.price))*Decimal(str(fill.quantity)) for fill in order.transactions),Decimal(0))
                       for identifier,order in self.invested_orders.items() if not reverse or identifier not in self.count_add_ids]
             if reverse:
                 invested.extend(quantity*fill_price for quantity,fill_price in self.count_lots)
             executed_basis=research.get('executed_opening')
-            if not invested or invested[0]<=0 or (not executed_basis and self.base_investment is None) or price<=0:
+            basis=invested[0] if invested else Decimal(0)
+            invested_total=sum(invested)
+            if (not invested or invested[0]<=0 or
+                    (not executed_basis and self.base_investment is None)) or price<=0:
                 row['orderStatus']='count_investment_basis_unavailable'
                 return None
             if volatility_pyramid_at is not None:
@@ -416,8 +431,9 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 row['pyramidStrength']=pyramid_strength
                 count*=pyramid_strength
             basis=invested[0] if executed_basis else self.base_investment
-            target,additional=investment_addition(basis,sum(invested),reserved,directional,count)
-            row.update(baseInvestment=float(basis),targetInvestment=float(target),currentInvestment=float(sum(invested)),
+            invested_total=sum(invested)
+            target,additional=investment_addition(basis,invested_total,reserved,directional,count)
+            row.update(baseInvestment=float(basis),targetInvestment=float(target),currentInvestment=float(invested_total),
                        pendingInvestment=float(reserved),additionalInvestment=float(additional),
                        pendingAddQuantity=float(sum(quantity for _,quantity in pending)))
             if executed_basis:
@@ -435,7 +451,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             equity=cash+held*price
             exposure_limit=equity*(capital_limit_percent if capital_limit_percent is not None else 100)/100
             budget=Decimal(str(min(cash,exposure_limit-abs(held)*price)))-reserved
-            quantity=floor(max(Decimal(0),min(additional,budget))/order_price)
+            quantity=floor(max(Decimal(0),min(additional,budget))/(order_price*(Decimal(1)+count_fee_rate)))
             if not quantity:
                 row['orderStatus']='allocation_below_one_share'
                 return None

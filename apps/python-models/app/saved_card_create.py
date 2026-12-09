@@ -48,10 +48,10 @@ _CARD_CREATE_MODEL_KEYS = {
     "provider", "modelKey", "accessMode", "providerModelId",
 }
 _DEFAULT_SUBAGENT_MODEL = {
-    "provider": "openai",
-    "accessMode": "chatgpt-account",
-    "modelKey": "gpt-5.6-luna",
-    "providerModelId": "gpt-5.6-luna",
+    "provider": "openrouter",
+    "accessMode": "openrouter-api",
+    "modelKey": "deepseek/deepseek-v4.1-flash-1017",
+    "providerModelId": "deepseek/deepseek-v4.1-flash-1017",
 }
 async def card_create(
     args: dict[str, Any],

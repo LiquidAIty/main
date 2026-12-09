@@ -1,0 +1,292 @@
+{"bot": "SPY/buy_and_hold/long", "phase": "baseline", "result": "SPY/buy_and_hold B saved"}
+{"bot": "SPY/channel_20_10/long", "phase": "baseline", "result": "SPY/channel_20_10 B saved"}
+{"bot": "SPY/sma_crossover/long", "phase": "baseline", "result": "SPY/sma_crossover B saved"}
+{"bot": "SPY/supertrend_long/long", "phase": "baseline", "result": "SPY/supertrend_long B saved"}
+{"bot": "SPY/ema_crossover/long", "phase": "baseline", "result": "SPY/ema_crossover B saved"}
+{"bot": "SPY/rsi_mean_reversion/long", "phase": "baseline", "result": "SPY/rsi_mean_reversion B saved"}
+{"bot": "SPY/macd_trend/long", "phase": "baseline", "result": "SPY/macd_trend B saved"}
+{"bot": "SPY/donchian_breakout/long", "phase": "baseline", "result": "SPY/donchian_breakout B saved"}
+{"bot": "SPY/connors_rsi2/long", "phase": "baseline", "result": "SPY/connors_rsi2 B saved"}
+{"bot": "SPY/keltner_breakout/long", "phase": "baseline", "result": "SPY/keltner_breakout B saved"}
+{"bot": "SPY/adx_trend/long", "phase": "baseline", "result": "SPY/adx_trend B saved"}
+{"bot": "SPY/aroon_trend/long", "phase": "baseline", "result": "SPY/aroon_trend B saved"}
+{"bot": "SPY/ichimoku_cloud/long", "phase": "baseline", "result": "SPY/ichimoku_cloud B saved"}
+{"bot": "SPY/rate_of_change/long", "phase": "baseline", "result": "SPY/rate_of_change B saved"}
+{"bot": "SPY/williams_r/long", "phase": "baseline", "result": "SPY/williams_r B saved"}
+{"bot": "SPY/stochastic_reversion/long", "phase": "baseline", "result": "SPY/stochastic_reversion B saved"}
+{"bot": "SPY/money_flow_index/long", "phase": "baseline", "result": "SPY/money_flow_index B saved"}
+{"bot": "SPY/cci_reversion/long", "phase": "baseline", "result": "SPY/cci_reversion B saved"}
+{"bot": "SPY/turn_of_month/long", "phase": "baseline", "result": "SPY/turn_of_month B saved"}
+{"bot": "SPY/time_series_momentum/long", "phase": "baseline", "result": "SPY/time_series_momentum B saved"}
+{"bot": "SPY/awesome_saucer/long", "phase": "baseline", "result": "SPY/awesome_saucer B saved"}
+{"bot": "SPY/awesome_zero/long", "phase": "baseline", "result": "SPY/awesome_zero B saved"}
+{"bot": "SPY/tsi_centerline/long", "phase": "baseline", "result": "SPY/tsi_centerline B saved"}
+{"bot": "SPY/trix_signal/long", "phase": "baseline", "result": "SPY/trix_signal B saved"}
+{"bot": "SPY/sma200_trend/long", "phase": "baseline", "result": "SPY/sma200_trend B saved"}
+{"bot": "SPY/ppo_signal/long", "phase": "baseline", "result": "SPY/ppo_signal B saved"}
+{"bot": "SPY/percent_b_money_flow/long", "phase": "baseline", "result": "SPY/percent_b_money_flow B saved"}
+{"bot": "GLD/donchian_breakout/long", "phase": "baseline", "result": "GLD/donchian_breakout B saved"}
+{"bot": "GLD/volume_trend/long", "phase": "baseline", "result": "GLD/volume_trend B saved"}
+{"bot": "GLD/adx_trend/long", "phase": "baseline", "result": "GLD/adx_trend B saved"}
+{"bot": "GLD/rate_of_change/long", "phase": "baseline", "result": "GLD/rate_of_change B saved"}
+{"bot": "GLD/turn_of_month/long", "phase": "baseline", "result": "GLD/turn_of_month B saved"}
+{"bot": "GLD/chande_reversion/long", "phase": "baseline", "result": "GLD/chande_reversion B saved"}
+{"bot": "GLD/tsi_centerline/long", "phase": "baseline", "result": "GLD/tsi_centerline B saved"}
+{"bot": "GLD/trix_signal/long", "phase": "baseline", "result": "GLD/trix_signal B saved"}
+{"bot": "GLD/bollinger_breakout/long", "phase": "baseline", "result": "GLD/bollinger_breakout B saved"}
+{"bot": "USO/buy_and_hold/long", "phase": "baseline", "result": "USO/buy_and_hold B saved"}
+{"bot": "USO/channel_20_10/long", "phase": "baseline", "result": "USO/channel_20_10 B saved"}
+{"bot": "SPY/buy_and_hold/long", "phase": "baseline", "result": "SPY/buy_and_hold B saved"}
+{"bot": "USO/ema_crossover/long", "phase": "baseline", "result": "USO/ema_crossover B saved"}
+{"bot": "SPY/channel_20_10/long", "phase": "baseline", "result": "SPY/channel_20_10 B saved"}
+{"bot": "SPY/sma_crossover/long", "phase": "baseline", "result": "SPY/sma_crossover B saved"}
+{"bot": "SPY/ema_crossover/long", "phase": "baseline", "result": "SPY/ema_crossover B saved"}
+{"bot": "SPY/supertrend_long/long", "phase": "baseline", "result": "SPY/supertrend_long B saved"}
+{"bot": "SPY/rsi_mean_reversion/long", "phase": "baseline", "result": "SPY/rsi_mean_reversion B saved"}
+{"bot": "USO/supertrend_long/long", "phase": "baseline", "result": "USO/supertrend_long B saved"}
+{"bot": "USO/sma_crossover/long", "phase": "baseline", "result": "USO/sma_crossover B saved"}
+{"bot": "USO/rsi_mean_reversion/long", "phase": "baseline", "result": "USO/rsi_mean_reversion B saved"}
+{"bot": "SPY/macd_trend/long", "phase": "baseline", "result": "SPY/macd_trend B saved"}
+{"bot": "SPY/donchian_breakout/long", "phase": "baseline", "result": "SPY/donchian_breakout B saved"}
+{"bot": "USO/macd_trend/long", "phase": "baseline", "result": "USO/macd_trend B saved"}
+{"bot": "USO/bollinger_reversion/long", "phase": "baseline", "result": "USO/bollinger_reversion B saved"}
+{"bot": "SPY/connors_rsi2/long", "phase": "baseline", "result": "SPY/connors_rsi2 B saved"}
+{"bot": "SPY/keltner_breakout/long", "phase": "baseline", "result": "SPY/keltner_breakout B saved"}
+{"bot": "USO/donchian_breakout/long", "phase": "baseline", "result": "USO/donchian_breakout B saved"}
+{"bot": "SPY/aroon_trend/long", "phase": "baseline", "result": "SPY/aroon_trend B saved"}
+{"bot": "SPY/adx_trend/long", "phase": "baseline", "result": "SPY/adx_trend B saved"}
+{"bot": "USO/volume_trend/long", "phase": "baseline", "result": "USO/volume_trend B saved"}
+{"bot": "USO/internal_bar_strength/long", "phase": "baseline", "result": "USO/internal_bar_strength B saved"}
+{"bot": "USO/connors_rsi2/long", "phase": "baseline", "result": "USO/connors_rsi2 B saved"}
+{"bot": "SPY/ichimoku_cloud/long", "phase": "baseline", "result": "SPY/ichimoku_cloud B saved"}
+{"bot": "SPY/rate_of_change/long", "phase": "baseline", "result": "SPY/rate_of_change B saved"}
+{"bot": "USO/connors_rsi/long", "phase": "baseline", "result": "USO/connors_rsi B saved"}
+{"bot": "SPY/williams_r/long", "phase": "baseline", "result": "SPY/williams_r B saved"}
+{"bot": "USO/keltner_breakout/long", "phase": "baseline", "result": "USO/keltner_breakout B saved"}
+{"bot": "SPY/stochastic_reversion/long", "phase": "baseline", "result": "SPY/stochastic_reversion B saved"}
+{"bot": "SPY/money_flow_index/long", "phase": "baseline", "result": "SPY/money_flow_index B saved"}
+{"bot": "SPY/cci_reversion/long", "phase": "baseline", "result": "SPY/cci_reversion B saved"}
+{"bot": "USO/adx_trend/long", "phase": "baseline", "result": "USO/adx_trend B saved"}
+{"bot": "USO/aroon_trend/long", "phase": "baseline", "result": "USO/aroon_trend B saved"}
+{"bot": "USO/ichimoku_cloud/long", "phase": "baseline", "result": "USO/ichimoku_cloud B saved"}
+{"bot": "USO/parabolic_sar/long", "phase": "baseline", "result": "USO/parabolic_sar B saved"}
+{"bot": "SPY/time_series_momentum/long", "phase": "baseline", "result": "SPY/time_series_momentum B saved"}
+{"bot": "SPY/turn_of_month/long", "phase": "baseline", "result": "SPY/turn_of_month B saved"}
+{"bot": "USO/williams_r/long", "phase": "baseline", "result": "USO/williams_r B saved"}
+{"bot": "USO/rate_of_change/long", "phase": "baseline", "result": "USO/rate_of_change B saved"}
+{"bot": "SPY/awesome_saucer/long", "phase": "baseline", "result": "SPY/awesome_saucer B saved"}
+{"bot": "SPY/trix_signal/long", "phase": "baseline", "result": "SPY/trix_signal B saved"}
+{"bot": "SPY/tsi_centerline/long", "phase": "baseline", "result": "SPY/tsi_centerline B saved"}
+{"bot": "SPY/awesome_zero/long", "phase": "baseline", "result": "SPY/awesome_zero B saved"}
+{"bot": "USO/cci_reversion/long", "phase": "baseline", "result": "USO/cci_reversion B saved"}
+{"bot": "SPY/ppo_signal/long", "phase": "baseline", "result": "SPY/ppo_signal B saved"}
+{"bot": "SPY/sma200_trend/long", "phase": "baseline", "result": "SPY/sma200_trend B saved"}
+{"bot": "USO/zscore_reentry/long", "phase": "baseline", "result": "USO/zscore_reentry B saved"}
+{"bot": "USO/money_flow_index/long", "phase": "baseline", "result": "USO/money_flow_index B saved"}
+{"bot": "USO/chaikin_money_flow/long", "phase": "baseline", "result": "USO/chaikin_money_flow B saved"}
+{"bot": "SPY/percent_b_money_flow/long", "phase": "baseline", "result": "SPY/percent_b_money_flow B saved"}
+{"bot": "USO/time_series_momentum/long", "phase": "baseline", "result": "USO/time_series_momentum B saved"}
+{"bot": "USO/heikin_ashi_reversal/long", "phase": "baseline", "result": "USO/heikin_ashi_reversal B saved"}
+{"bot": "GLD/donchian_breakout/long", "phase": "baseline", "result": "GLD/donchian_breakout B saved"}
+{"bot": "USO/awesome_saucer/long", "phase": "baseline", "result": "USO/awesome_saucer B saved"}
+{"bot": "GLD/volume_trend/long", "phase": "baseline", "result": "GLD/volume_trend B saved"}
+{"bot": "GLD/adx_trend/long", "phase": "baseline", "result": "GLD/adx_trend B saved"}
+{"bot": "USO/awesome_zero/long", "phase": "baseline", "result": "USO/awesome_zero B saved"}
+{"bot": "GLD/rate_of_change/long", "phase": "baseline", "result": "GLD/rate_of_change B saved"}
+{"bot": "USO/tsi_centerline/long", "phase": "baseline", "result": "USO/tsi_centerline B saved"}
+{"bot": "USO/trix_signal/long", "phase": "baseline", "result": "USO/trix_signal B saved"}
+{"bot": "USO/vortex_trend/long", "phase": "baseline", "result": "USO/vortex_trend B saved"}
+{"bot": "GLD/turn_of_month/long", "phase": "baseline", "result": "GLD/turn_of_month B saved"}
+{"bot": "USO/sma200_trend/long", "phase": "baseline", "result": "USO/sma200_trend B saved"}
+{"bot": "GLD/chande_reversion/long", "phase": "baseline", "result": "GLD/chande_reversion B saved"}
+{"bot": "USO/bollinger_breakout/long", "phase": "baseline", "result": "USO/bollinger_breakout B saved"}
+{"bot": "GLD/tsi_centerline/long", "phase": "baseline", "result": "GLD/tsi_centerline B saved"}
+{"bot": "GLD/trix_signal/long", "phase": "baseline", "result": "GLD/trix_signal B saved"}
+{"bot": "GLD/bollinger_breakout/long", "phase": "baseline", "result": "GLD/bollinger_breakout B saved"}
+{"bot": "USO/chande_reversion/long", "phase": "baseline", "result": "USO/chande_reversion B saved"}
+{"bot": "USO/percent_b_money_flow/long", "phase": "baseline", "result": "USO/percent_b_money_flow B saved"}
+{"bot": "USO/chaikin_oscillator/long", "phase": "baseline", "result": "USO/chaikin_oscillator B saved"}
+{"bot": "USO/stochastic_reversion/long", "phase": "baseline", "result": "USO/stochastic_reversion B saved"}
+{"bot": "USO/ppo_signal/long", "phase": "baseline", "result": "USO/ppo_signal B saved"}
+{"bot": "USO/channel_20_10/long", "phase": "baseline", "result": "USO/channel_20_10 B saved"}
+{"bot": "USO/buy_and_hold/long", "phase": "baseline", "result": "USO/buy_and_hold B saved"}
+{"bot": "USO/supertrend_long/long", "phase": "baseline", "result": "USO/supertrend_long B saved"}
+{"bot": "USO/ema_crossover/long", "phase": "baseline", "result": "USO/ema_crossover B saved"}
+{"bot": "USO/sma_crossover/long", "phase": "baseline", "result": "USO/sma_crossover B saved"}
+{"bot": "USO/rsi_mean_reversion/long", "phase": "baseline", "result": "USO/rsi_mean_reversion B saved"}
+{"bot": "USO/macd_trend/long", "phase": "baseline", "result": "USO/macd_trend B saved"}
+{"bot": "USO/bollinger_reversion/long", "phase": "baseline", "result": "USO/bollinger_reversion B saved"}
+{"bot": "SPY/buy_and_hold/long", "phase": "treatment", "result": "SPY/buy_and_hold C and D saved"}
+{"bot": "USO/donchian_breakout/long", "phase": "baseline", "result": "USO/donchian_breakout B saved"}
+{"bot": "SPY/supertrend_long/long", "phase": "treatment", "result": "SPY/supertrend_long C and D saved"}
+{"bot": "SPY/sma_crossover/long", "phase": "treatment", "result": "SPY/sma_crossover C and D saved"}
+{"bot": "SPY/ema_crossover/long", "phase": "treatment", "result": "SPY/ema_crossover C and D saved"}
+{"bot": "USO/volume_trend/long", "phase": "baseline", "result": "USO/volume_trend B saved"}
+{"bot": "SPY/rsi_mean_reversion/long", "phase": "treatment", "result": "SPY/rsi_mean_reversion C and D saved"}
+{"bot": "SPY/donchian_breakout/long", "phase": "treatment", "result": "SPY/donchian_breakout C and D saved"}
+{"bot": "USO/internal_bar_strength/long", "phase": "baseline", "result": "USO/internal_bar_strength B saved"}
+{"bot": "USO/connors_rsi2/long", "phase": "baseline", "result": "USO/connors_rsi2 B saved"}
+{"bot": "SPY/connors_rsi2/long", "phase": "treatment", "result": "SPY/connors_rsi2 C and D saved"}
+{"bot": "SPY/aroon_trend/long", "phase": "treatment", "result": "SPY/aroon_trend C and D saved"}
+{"bot": "SPY/keltner_breakout/long", "phase": "treatment", "result": "SPY/keltner_breakout C and D saved"}
+{"bot": "USO/connors_rsi/long", "phase": "baseline", "result": "USO/connors_rsi B saved"}
+{"bot": "SPY/adx_trend/long", "phase": "treatment", "result": "SPY/adx_trend C and D saved"}
+{"bot": "USO/adx_trend/long", "phase": "baseline", "result": "USO/adx_trend B saved"}
+{"bot": "USO/keltner_breakout/long", "phase": "baseline", "result": "USO/keltner_breakout B saved"}
+{"bot": "SPY/macd_trend/long", "phase": "treatment", "result": "SPY/macd_trend C and D saved"}
+{"bot": "SPY/ichimoku_cloud/long", "phase": "treatment", "result": "SPY/ichimoku_cloud C and D saved"}
+{"bot": "SPY/rate_of_change/long", "phase": "treatment", "result": "SPY/rate_of_change C and D saved"}
+{"bot": "USO/aroon_trend/long", "phase": "baseline", "result": "USO/aroon_trend B saved"}
+{"bot": "USO/ichimoku_cloud/long", "phase": "baseline", "result": "USO/ichimoku_cloud B saved"}
+{"bot": "SPY/money_flow_index/long", "phase": "treatment", "result": "SPY/money_flow_index C and D saved"}
+{"bot": "USO/parabolic_sar/long", "phase": "baseline", "result": "USO/parabolic_sar B saved"}
+{"bot": "SPY/williams_r/long", "phase": "treatment", "result": "SPY/williams_r C and D saved"}
+{"bot": "SPY/stochastic_reversion/long", "phase": "treatment", "result": "SPY/stochastic_reversion C and D saved"}
+{"bot": "SPY/cci_reversion/long", "phase": "treatment", "result": "SPY/cci_reversion C and D saved"}
+{"bot": "SPY/time_series_momentum/long", "phase": "treatment", "result": "SPY/time_series_momentum C and D saved"}
+{"bot": "USO/rate_of_change/long", "phase": "baseline", "result": "USO/rate_of_change B saved"}
+{"bot": "USO/williams_r/long", "phase": "baseline", "result": "USO/williams_r B saved"}
+{"bot": "SPY/turn_of_month/long", "phase": "treatment", "result": "SPY/turn_of_month C and D saved"}
+{"bot": "SPY/awesome_zero/long", "phase": "treatment", "result": "SPY/awesome_zero C and D saved"}
+{"bot": "USO/cci_reversion/long", "phase": "baseline", "result": "USO/cci_reversion B saved"}
+{"bot": "SPY/tsi_centerline/long", "phase": "treatment", "result": "SPY/tsi_centerline C and D saved"}
+{"bot": "SPY/trix_signal/long", "phase": "treatment", "result": "SPY/trix_signal C and D saved"}
+{"bot": "SPY/ppo_signal/long", "phase": "treatment", "result": "SPY/ppo_signal C and D saved"}
+{"bot": "SPY/sma200_trend/long", "phase": "treatment", "result": "SPY/sma200_trend C and D saved"}
+{"bot": "SPY/awesome_saucer/long", "phase": "treatment", "result": "SPY/awesome_saucer C and D saved"}
+{"bot": "USO/zscore_reentry/long", "phase": "baseline", "result": "USO/zscore_reentry B saved"}
+{"bot": "USO/chaikin_money_flow/long", "phase": "baseline", "result": "USO/chaikin_money_flow B saved"}
+{"bot": "USO/money_flow_index/long", "phase": "baseline", "result": "USO/money_flow_index B saved"}
+{"bot": "SPY/percent_b_money_flow/long", "phase": "treatment", "result": "SPY/percent_b_money_flow C and D saved"}
+{"bot": "USO/time_series_momentum/long", "phase": "baseline", "result": "USO/time_series_momentum B saved"}
+{"bot": "USO/heikin_ashi_reversal/long", "phase": "baseline", "result": "USO/heikin_ashi_reversal B saved"}
+{"bot": "USO/awesome_saucer/long", "phase": "baseline", "result": "USO/awesome_saucer B saved"}
+{"bot": "USO/awesome_zero/long", "phase": "baseline", "result": "USO/awesome_zero B saved"}
+{"bot": "USO/tsi_centerline/long", "phase": "baseline", "result": "USO/tsi_centerline B saved"}
+{"bot": "USO/vortex_trend/long", "phase": "baseline", "result": "USO/vortex_trend B saved"}
+{"bot": "GLD/adx_trend/long", "phase": "treatment", "result": "GLD/adx_trend C and D saved"}
+{"bot": "GLD/turn_of_month/long", "phase": "treatment", "result": "GLD/turn_of_month C and D saved"}
+{"bot": "GLD/donchian_breakout/long", "phase": "treatment", "result": "GLD/donchian_breakout C and D saved"}
+{"bot": "GLD/volume_trend/long", "phase": "treatment", "result": "GLD/volume_trend C and D saved"}
+{"bot": "USO/sma200_trend/long", "phase": "baseline", "result": "USO/sma200_trend B saved"}
+{"bot": "GLD/chande_reversion/long", "phase": "treatment", "result": "GLD/chande_reversion C and D saved"}
+{"bot": "USO/trix_signal/long", "phase": "baseline", "result": "USO/trix_signal B saved"}
+{"bot": "GLD/rate_of_change/long", "phase": "treatment", "result": "GLD/rate_of_change C and D saved"}
+{"bot": "USO/bollinger_breakout/long", "phase": "baseline", "result": "USO/bollinger_breakout B saved"}
+{"bot": "USO/chande_reversion/long", "phase": "baseline", "result": "USO/chande_reversion B saved"}
+{"bot": "GLD/tsi_centerline/long", "phase": "treatment", "result": "GLD/tsi_centerline C and D saved"}
+{"bot": "GLD/bollinger_breakout/long", "phase": "treatment", "result": "GLD/bollinger_breakout C and D saved"}
+{"bot": "USO/chaikin_oscillator/long", "phase": "baseline", "result": "USO/chaikin_oscillator B saved"}
+{"bot": "GLD/trix_signal/long", "phase": "treatment", "result": "GLD/trix_signal C and D saved"}
+{"bot": "USO/percent_b_money_flow/long", "phase": "baseline", "result": "USO/percent_b_money_flow B saved"}
+{"bot": "USO/stochastic_reversion/long", "phase": "baseline", "result": "USO/stochastic_reversion B saved"}
+{"bot": "USO/ppo_signal/long", "phase": "baseline", "result": "USO/ppo_signal B saved"}
+{"bot": "USO/buy_and_hold/long", "phase": "treatment", "result": "USO/buy_and_hold C and D saved"}
+{"bot": "USO/supertrend_long/long", "phase": "treatment", "result": "USO/supertrend_long C and D saved"}
+{"bot": "USO/ema_crossover/long", "phase": "treatment", "result": "USO/ema_crossover C and D saved"}
+{"bot": "USO/rsi_mean_reversion/long", "phase": "treatment", "result": "USO/rsi_mean_reversion C and D saved"}
+{"bot": "USO/sma_crossover/long", "phase": "treatment", "result": "USO/sma_crossover C and D saved"}
+{"bot": "USO/macd_trend/long", "phase": "treatment", "result": "USO/macd_trend C and D saved"}
+{"bot": "USO/bollinger_reversion/long", "phase": "treatment", "result": "USO/bollinger_reversion C and D saved"}
+{"bot": "SPY/buy_and_hold/long", "phase": "treatment", "result": "SPY/buy_and_hold C and D saved"}
+{"bot": "USO/donchian_breakout/long", "phase": "treatment", "result": "USO/donchian_breakout C and D saved"}
+{"bot": "USO/connors_rsi/long", "phase": "treatment", "result": "USO/connors_rsi C and D saved"}
+{"bot": "USO/keltner_breakout/long", "phase": "treatment", "result": "USO/keltner_breakout C and D saved"}
+{"bot": "USO/volume_trend/long", "phase": "treatment", "result": "USO/volume_trend C and D saved"}
+{"bot": "SPY/sma_crossover/long", "phase": "treatment", "result": "SPY/sma_crossover C and D saved"}
+{"bot": "USO/connors_rsi2/long", "phase": "treatment", "result": "USO/connors_rsi2 C and D saved"}
+{"bot": "SPY/ema_crossover/long", "phase": "treatment", "result": "SPY/ema_crossover C and D saved"}
+{"bot": "SPY/rsi_mean_reversion/long", "phase": "treatment", "result": "SPY/rsi_mean_reversion C and D saved"}
+{"bot": "USO/internal_bar_strength/long", "phase": "treatment", "result": "USO/internal_bar_strength C and D saved"}
+{"bot": "SPY/donchian_breakout/long", "phase": "treatment", "result": "SPY/donchian_breakout C and D saved"}
+{"bot": "SPY/macd_trend/long", "phase": "treatment", "result": "SPY/macd_trend C and D saved"}
+{"bot": "SPY/supertrend_long/long", "phase": "treatment", "result": "SPY/supertrend_long C and D saved"}
+{"bot": "SPY/connors_rsi2/long", "phase": "treatment", "result": "SPY/connors_rsi2 C and D saved"}
+{"bot": "USO/adx_trend/long", "phase": "treatment", "result": "USO/adx_trend C and D saved"}
+{"bot": "USO/parabolic_sar/long", "phase": "treatment", "result": "USO/parabolic_sar C and D saved"}
+{"bot": "USO/aroon_trend/long", "phase": "treatment", "result": "USO/aroon_trend C and D saved"}
+{"bot": "SPY/adx_trend/long", "phase": "treatment", "result": "SPY/adx_trend C and D saved"}
+{"bot": "USO/ichimoku_cloud/long", "phase": "treatment", "result": "USO/ichimoku_cloud C and D saved"}
+{"bot": "USO/williams_r/long", "phase": "treatment", "result": "USO/williams_r C and D saved"}
+{"bot": "SPY/keltner_breakout/long", "phase": "treatment", "result": "SPY/keltner_breakout C and D saved"}
+{"bot": "USO/rate_of_change/long", "phase": "treatment", "result": "USO/rate_of_change C and D saved"}
+{"bot": "SPY/ichimoku_cloud/long", "phase": "treatment", "result": "SPY/ichimoku_cloud C and D saved"}
+{"bot": "SPY/aroon_trend/long", "phase": "treatment", "result": "SPY/aroon_trend C and D saved"}
+{"bot": "SPY/rate_of_change/long", "phase": "treatment", "result": "SPY/rate_of_change C and D saved"}
+{"bot": "SPY/williams_r/long", "phase": "treatment", "result": "SPY/williams_r C and D saved"}
+{"bot": "USO/chaikin_money_flow/long", "phase": "treatment", "result": "USO/chaikin_money_flow C and D saved"}
+{"bot": "USO/money_flow_index/long", "phase": "treatment", "result": "USO/money_flow_index C and D saved"}
+{"bot": "USO/zscore_reentry/long", "phase": "treatment", "result": "USO/zscore_reentry C and D saved"}
+{"bot": "USO/cci_reversion/long", "phase": "treatment", "result": "USO/cci_reversion C and D saved"}
+{"bot": "SPY/stochastic_reversion/long", "phase": "treatment", "result": "SPY/stochastic_reversion C and D saved"}
+{"bot": "SPY/cci_reversion/long", "phase": "treatment", "result": "SPY/cci_reversion C and D saved"}
+{"bot": "SPY/money_flow_index/long", "phase": "treatment", "result": "SPY/money_flow_index C and D saved"}
+{"bot": "USO/heikin_ashi_reversal/long", "phase": "treatment", "result": "USO/heikin_ashi_reversal C and D saved"}
+{"bot": "SPY/time_series_momentum/long", "phase": "treatment", "result": "SPY/time_series_momentum C and D saved"}
+{"bot": "SPY/awesome_saucer/long", "phase": "treatment", "result": "SPY/awesome_saucer C and D saved"}
+{"bot": "USO/time_series_momentum/long", "phase": "treatment", "result": "USO/time_series_momentum C and D saved"}
+{"bot": "SPY/turn_of_month/long", "phase": "treatment", "result": "SPY/turn_of_month C and D saved"}
+{"bot": "USO/vortex_trend/long", "phase": "treatment", "result": "USO/vortex_trend C and D saved"}
+{"bot": "SPY/awesome_zero/long", "phase": "treatment", "result": "SPY/awesome_zero C and D saved"}
+{"bot": "USO/awesome_saucer/long", "phase": "treatment", "result": "USO/awesome_saucer C and D saved"}
+{"bot": "USO/awesome_zero/long", "phase": "treatment", "result": "USO/awesome_zero C and D saved"}
+{"bot": "USO/tsi_centerline/long", "phase": "treatment", "result": "USO/tsi_centerline C and D saved"}
+{"bot": "SPY/trix_signal/long", "phase": "treatment", "result": "SPY/trix_signal C and D saved"}
+{"bot": "SPY/tsi_centerline/long", "phase": "treatment", "result": "SPY/tsi_centerline C and D saved"}
+{"bot": "SPY/ppo_signal/long", "phase": "treatment", "result": "SPY/ppo_signal C and D saved"}
+{"bot": "USO/trix_signal/long", "phase": "treatment", "result": "USO/trix_signal C and D saved"}
+{"bot": "USO/sma200_trend/long", "phase": "treatment", "result": "USO/sma200_trend C and D saved"}
+{"bot": "SPY/sma200_trend/long", "phase": "treatment", "result": "SPY/sma200_trend C and D saved"}
+{"bot": "USO/chande_reversion/long", "phase": "treatment", "result": "USO/chande_reversion C and D saved"}
+{"bot": "USO/chaikin_oscillator/long", "phase": "treatment", "result": "USO/chaikin_oscillator C and D saved"}
+{"bot": "SPY/percent_b_money_flow/long", "phase": "treatment", "result": "SPY/percent_b_money_flow C and D saved"}
+{"bot": "USO/bollinger_breakout/long", "phase": "treatment", "result": "USO/bollinger_breakout C and D saved"}
+{"bot": "USO/percent_b_money_flow/long", "phase": "treatment", "result": "USO/percent_b_money_flow C and D saved"}
+{"bot": "USO/stochastic_reversion/long", "phase": "treatment", "result": "USO/stochastic_reversion C and D saved"}
+{"bot": "USO/ppo_signal/long", "phase": "treatment", "result": "USO/ppo_signal C and D saved"}
+{"bot": "GLD/donchian_breakout/long", "phase": "treatment", "result": "GLD/donchian_breakout C and D saved"}
+{"bot": "GLD/adx_trend/long", "phase": "treatment", "result": "GLD/adx_trend C and D saved"}
+{"bot": "GLD/rate_of_change/long", "phase": "treatment", "result": "GLD/rate_of_change C and D saved"}
+{"bot": "GLD/volume_trend/long", "phase": "treatment", "result": "GLD/volume_trend C and D saved"}
+{"bot": "GLD/turn_of_month/long", "phase": "treatment", "result": "GLD/turn_of_month C and D saved"}
+{"bot": "GLD/tsi_centerline/long", "phase": "treatment", "result": "GLD/tsi_centerline C and D saved"}
+{"bot": "GLD/chande_reversion/long", "phase": "treatment", "result": "GLD/chande_reversion C and D saved"}
+{"bot": "GLD/trix_signal/long", "phase": "treatment", "result": "GLD/trix_signal C and D saved"}
+{"bot": "GLD/bollinger_breakout/long", "phase": "treatment", "result": "GLD/bollinger_breakout C and D saved"}
+{"bot": "USO/buy_and_hold/long", "phase": "treatment", "result": "USO/buy_and_hold C and D saved"}
+{"bot": "USO/ema_crossover/long", "phase": "treatment", "result": "USO/ema_crossover C and D saved"}
+{"bot": "USO/supertrend_long/long", "phase": "treatment", "result": "USO/supertrend_long C and D saved"}
+{"bot": "USO/macd_trend/long", "phase": "treatment", "result": "USO/macd_trend C and D saved"}
+{"bot": "USO/sma_crossover/long", "phase": "treatment", "result": "USO/sma_crossover C and D saved"}
+{"bot": "USO/bollinger_reversion/long", "phase": "treatment", "result": "USO/bollinger_reversion C and D saved"}
+{"bot": "USO/rsi_mean_reversion/long", "phase": "treatment", "result": "USO/rsi_mean_reversion C and D saved"}
+{"bot": "USO/donchian_breakout/long", "phase": "treatment", "result": "USO/donchian_breakout C and D saved"}
+{"bot": "USO/connors_rsi2/long", "phase": "treatment", "result": "USO/connors_rsi2 C and D saved"}
+{"bot": "USO/internal_bar_strength/long", "phase": "treatment", "result": "USO/internal_bar_strength C and D saved"}
+{"bot": "USO/volume_trend/long", "phase": "treatment", "result": "USO/volume_trend C and D saved"}
+{"bot": "USO/connors_rsi/long", "phase": "treatment", "result": "USO/connors_rsi C and D saved"}
+{"bot": "USO/keltner_breakout/long", "phase": "treatment", "result": "USO/keltner_breakout C and D saved"}
+{"bot": "USO/adx_trend/long", "phase": "treatment", "result": "USO/adx_trend C and D saved"}
+{"bot": "USO/ichimoku_cloud/long", "phase": "treatment", "result": "USO/ichimoku_cloud C and D saved"}
+{"bot": "USO/aroon_trend/long", "phase": "treatment", "result": "USO/aroon_trend C and D saved"}
+{"bot": "USO/parabolic_sar/long", "phase": "treatment", "result": "USO/parabolic_sar C and D saved"}
+{"bot": "USO/rate_of_change/long", "phase": "treatment", "result": "USO/rate_of_change C and D saved"}
+{"bot": "USO/williams_r/long", "phase": "treatment", "result": "USO/williams_r C and D saved"}
+{"bot": "USO/cci_reversion/long", "phase": "treatment", "result": "USO/cci_reversion C and D saved"}
+{"bot": "USO/zscore_reentry/long", "phase": "treatment", "result": "USO/zscore_reentry C and D saved"}
+{"bot": "USO/chaikin_money_flow/long", "phase": "treatment", "result": "USO/chaikin_money_flow C and D saved"}
+{"bot": "USO/money_flow_index/long", "phase": "treatment", "result": "USO/money_flow_index C and D saved"}
+{"bot": "USO/time_series_momentum/long", "phase": "treatment", "result": "USO/time_series_momentum C and D saved"}
+{"bot": "USO/heikin_ashi_reversal/long", "phase": "treatment", "result": "USO/heikin_ashi_reversal C and D saved"}
+{"bot": "USO/awesome_saucer/long", "phase": "treatment", "result": "USO/awesome_saucer C and D saved"}
+{"bot": "USO/awesome_zero/long", "phase": "treatment", "result": "USO/awesome_zero C and D saved"}
+{"bot": "USO/tsi_centerline/long", "phase": "treatment", "result": "USO/tsi_centerline C and D saved"}
+{"bot": "USO/trix_signal/long", "phase": "treatment", "result": "USO/trix_signal C and D saved"}
+{"bot": "USO/vortex_trend/long", "phase": "treatment", "result": "USO/vortex_trend C and D saved"}
+{"bot": "USO/sma200_trend/long", "phase": "treatment", "result": "USO/sma200_trend C and D saved"}
+{"bot": "USO/chande_reversion/long", "phase": "treatment", "result": "USO/chande_reversion C and D saved"}
+{"bot": "USO/bollinger_breakout/long", "phase": "treatment", "result": "USO/bollinger_breakout C and D saved"}
+{"bot": "USO/stochastic_reversion/long", "phase": "treatment", "result": "USO/stochastic_reversion C and D saved"}
+{"bot": "USO/ppo_signal/long", "phase": "treatment", "result": "USO/ppo_signal C and D saved"}
+{"bot": "USO/percent_b_money_flow/long", "phase": "treatment", "result": "USO/percent_b_money_flow C and D saved"}
+{"bot": "USO/chaikin_oscillator/long", "phase": "treatment", "result": "USO/chaikin_oscillator C and D saved"}

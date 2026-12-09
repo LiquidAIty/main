@@ -1,0 +1,78 @@
+{"bot": "SPY/buy_and_hold/long", "phase": "baseline", "mode": "volatility_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/ema_crossover/long", "phase": "baseline", "mode": "normalized_volatility_entry_only", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/channel_20_10/long", "phase": "baseline", "mode": "additive_volatility_entry_only", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/supertrend_long/long", "phase": "baseline", "mode": "k1_volatility_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/rsi_mean_reversion/long", "phase": "baseline", "mode": "additive_raw", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/sma_crossover/long", "phase": "baseline", "mode": "normalized_volatility_entry_only", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/donchian_breakout/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/connors_rsi2/long", "phase": "baseline", "mode": "volatility_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/keltner_breakout/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/aroon_trend/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/adx_trend/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/macd_trend/long", "phase": "baseline", "mode": "additive_volatility_entry_only", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/ichimoku_cloud/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/stochastic_reversion/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/williams_r/long", "phase": "baseline", "mode": "adaptive_volatility_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/money_flow_index/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/rate_of_change/long", "phase": "baseline", "mode": "additive_volatility_entry_only", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/time_series_momentum/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/cci_reversion/long", "phase": "baseline", "mode": "normalized_volatility_entry_only", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/turn_of_month/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/awesome_saucer/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/awesome_zero/long", "phase": "baseline", "mode": "adaptive_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/trix_signal/long", "phase": "baseline", "mode": "additive_volatility_entry_only", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/ppo_signal/long", "phase": "baseline", "mode": "additive_volatility_entry_only", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/sma200_trend/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/tsi_centerline/long", "phase": "baseline", "mode": "normalized_volatility_entry_only", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "SPY/percent_b_money_flow/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "GLD/donchian_breakout/long", "phase": "baseline", "mode": "volatility_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "GLD/volume_trend/long", "phase": "baseline", "mode": "additive_raw_directional_exits", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "GLD/chande_reversion/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "GLD/rate_of_change/long", "phase": "baseline", "mode": "additive_raw", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "GLD/turn_of_month/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "GLD/adx_trend/long", "phase": "baseline", "mode": "additive_volatility_entry_only", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "GLD/trix_signal/long", "phase": "baseline", "mode": "additive_volatility_entry_only", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "GLD/tsi_centerline/long", "phase": "baseline", "mode": "normalized_volatility_entry_only", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "USO/supertrend_long/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "USO/buy_and_hold/long", "phase": "baseline", "mode": "volatility_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "USO/channel_20_10/long", "phase": "baseline", "mode": "adaptive_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "GLD/bollinger_breakout/long", "phase": "baseline", "mode": "normalized_volatility_entry_only", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "USO/ema_crossover/long", "phase": "baseline", "mode": "k1_volatility_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "USO/rsi_mean_reversion/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "USO/macd_trend/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "USO/sma_crossover/long", "phase": "baseline", "mode": "k1_volatility_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "USO/donchian_breakout/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "USO/bollinger_reversion/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "USO/internal_bar_strength/long", "phase": "baseline", "mode": "k1_volatility_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "USO/connors_rsi2/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "USO/volume_trend/long", "phase": "baseline", "mode": "additive_volatility_entry_only", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "USO/connors_rsi/long", "phase": "baseline", "mode": "raw_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"bot": "USO/keltner_breakout/long", "phase": "baseline", "mode": "k1_volatility_adds", "error": "TradingBoundaryError('Select at least one eligible Confidence Count model.')"}
+{"event": "new-run-started", "at": "2026-12-07T20:57:16.483192"}
+{"bot": "SPY/buy_and_hold/long", "phase": "baseline", "mode": "volatility_adds", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/supertrend_long/long", "phase": "baseline", "mode": "k1_volatility_adds", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/channel_20_10/long", "phase": "baseline", "mode": "additive_volatility_entry_only", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/ema_crossover/long", "phase": "baseline", "mode": "normalized_volatility_entry_only", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/sma_crossover/long", "phase": "baseline", "mode": "normalized_volatility_entry_only", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/donchian_breakout/long", "phase": "baseline", "mode": "raw_adds", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/rsi_mean_reversion/long", "phase": "baseline", "mode": "additive_raw", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/macd_trend/long", "phase": "baseline", "mode": "additive_volatility_entry_only", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/connors_rsi2/long", "phase": "baseline", "mode": "volatility_adds", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/keltner_breakout/long", "phase": "baseline", "mode": "raw_adds", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/ichimoku_cloud/long", "phase": "baseline", "mode": "raw_adds", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/adx_trend/long", "phase": "baseline", "mode": "raw_adds", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/aroon_trend/long", "phase": "baseline", "mode": "raw_adds", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/williams_r/long", "phase": "baseline", "mode": "adaptive_volatility_adds", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/stochastic_reversion/long", "phase": "baseline", "mode": "raw_adds", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/rate_of_change/long", "phase": "baseline", "mode": "additive_volatility_entry_only", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/money_flow_index/long", "phase": "baseline", "mode": "raw_adds", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/cci_reversion/long", "phase": "baseline", "mode": "normalized_volatility_entry_only", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/turn_of_month/long", "phase": "baseline", "mode": "raw_adds", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/time_series_momentum/long", "phase": "baseline", "mode": "raw_adds", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/awesome_saucer/long", "phase": "baseline", "mode": "raw_adds", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/awesome_zero/long", "phase": "baseline", "mode": "adaptive_adds", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/tsi_centerline/long", "phase": "baseline", "mode": "normalized_volatility_entry_only", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/ppo_signal/long", "phase": "baseline", "mode": "additive_volatility_entry_only", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/sma200_trend/long", "phase": "baseline", "mode": "raw_adds", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/percent_b_money_flow/long", "phase": "baseline", "mode": "raw_adds", "error": "TypeError('fromisoformat: argument must be str')"}
+{"bot": "SPY/trix_signal/long", "phase": "baseline", "mode": "additive_volatility_entry_only", "error": "TypeError('fromisoformat: argument must be str')"}

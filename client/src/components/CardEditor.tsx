@@ -40,10 +40,10 @@ type SavedSubagentModel = NonNullable<AgentCardRuntimeOptions['subagentModel']>;
 type SavedSubagentType = NonNullable<AgentCardRuntimeOptions['subagentType']>;
 type SavedCardScript = NonNullable<AgentCardRuntimeOptions['script']>;
 const DEFAULT_SUBAGENT_MODEL: SavedSubagentModel = {
-  provider: 'openai',
-  accessMode: 'chatgpt-account',
-  modelKey: 'gpt-5.6-luna',
-  providerModelId: 'gpt-5.6-luna',
+  provider: 'openrouter',
+  accessMode: 'openrouter-api',
+  modelKey: 'deepseek/deepseek-v4.1-flash-1017',
+  providerModelId: 'deepseek/deepseek-v4.1-flash-1017',
 };
 
 function blankCardScript(): SavedCardScript {

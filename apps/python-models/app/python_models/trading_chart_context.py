@@ -1,6 +1,6 @@
 """Observed chart context; never model input, a forecast, or an order."""
 # Entity: Trading
-# Relationship: Builds Donchian liquidity highlights, structural liquidity measurements, volume profiles, observed extrema and Supertrend for charts.
+# Relationship: Builds shared Market Memory structural regions, causal volume measurements, volume profiles, observed extrema and Supertrend for charts and replay.
 
 from __future__ import annotations
 
@@ -195,6 +195,151 @@ def _structural_level(rows: list[dict[str, Any]], timeframe: str, count: int) ->
              "low": min(row["low"] for row in selected)}, selected)
 
 
+def _latest_confirmed_pivot(rows: list[dict[str, Any]], edge: str) -> dict[str, Any] | None:
+    if edge not in {"high", "low"}:
+        raise ValueError("pivot_edge_invalid")
+    extreme = max if edge == "high" else min
+    for index in range(len(rows) - 3, 1, -1):
+        window = [row[edge] for row in rows[index - 2:index + 3]]
+        price = rows[index][edge]
+        if price == extreme(window) and window.count(price) == 1:
+            return {"price": price, "availableAfter": rows[index + 2]["availableAfter"],
+                    "pivotTimestamp": rows[index]["timestamp"], "confirmationBars": 2}
+    return None
+
+
+def market_memory_structure(daily_rows: list[dict[str, Any]], weekly_rows: list[dict[str, Any]],
+                            hourly_rows: list[dict[str, Any]], cutoff: str) -> dict[str, Any]:
+    """Return daily Count Market Memory boundaries and disjoint measured-region geometry."""
+    from app.python_models.trading_forecast import _timestamp
+    end = _timestamp(cutoff)
+    daily = [row for row in daily_rows if _timestamp(row["availableAfter"]) <= end]
+    weekly = [row for row in weekly_rows if _timestamp(row["availableAfter"]) <= end]
+    hourly = [row for row in hourly_rows if _timestamp(row["availableAfter"]) <= end]
+    current, current_selected = _structural_level(daily, "1Day", LIQUIDITY_WINDOWS["current"])
+    higher, higher_selected = _structural_level(weekly, "1Week", LIQUIDITY_WINDOWS["higher"])
+    lower, lower_selected = _structural_level(hourly, "1Hour", LIQUIDITY_WINDOWS["lower"])
+    if current["status"] != "available" or higher["status"] != "available" or lower["status"] != "available":
+        missing = {"current": current, "higher": higher, "lower": lower}
+        return {"status": "unavailable", "cutoff": end.isoformat(), "missing": missing,
+                "regions": [], "measurementGroups": []}
+
+    atr_result = supertrend(daily, length=LIQUIDITY_ATR_LENGTH)
+    atr = atr_result["points"][-1]["atr"] if atr_result.get("status") == "available" else None
+    yesterday = current_selected[-1]
+    previous_week = higher_selected[-1]
+    swing_high = _latest_confirmed_pivot(daily, "high")
+    swing_low = _latest_confirmed_pivot(daily, "low")
+    current_high, current_low = float(current["high"]), float(current["low"])
+    higher_high, higher_low = float(higher["high"]), float(higher["low"])
+    lower_high, lower_low = float(lower["high"]), float(lower["low"])
+    upper_candidates = [
+        {"source": "LowerHigh", "price": lower_high, "availableAfter": lower["availableAfter"]},
+        {"source": "YesterdayHigh", "price": float(yesterday["high"]), "availableAfter": yesterday["availableAfter"]},
+        ({"source": "ConfirmedSwingHigh", **swing_high} if swing_high else None),
+        {"source": "PreviousWeekHigh", "price": float(previous_week["high"]),
+         "availableAfter": previous_week["availableAfter"]},
+    ]
+    lower_candidates = [
+        {"source": "LowerLow", "price": lower_low, "availableAfter": lower["availableAfter"]},
+        {"source": "YesterdayLow", "price": float(yesterday["low"]), "availableAfter": yesterday["availableAfter"]},
+        ({"source": "ConfirmedSwingLow", **swing_low} if swing_low else None),
+        {"source": "PreviousWeekLow", "price": float(previous_week["low"]),
+         "availableAfter": previous_week["availableAfter"]},
+    ]
+    upper_candidates = [candidate for candidate in upper_candidates if candidate is not None
+        and current_low < candidate["price"] < current_high]
+    lower_candidates = [candidate for candidate in lower_candidates if candidate is not None
+        and current_low < candidate["price"] < current_high]
+    inner_high = max((candidate["price"] for candidate in upper_candidates), default=None)
+    inner_low = min((candidate["price"] for candidate in lower_candidates), default=None)
+    valid_atr = type(atr) in (int, float) and math.isfinite(atr) and atr > 0
+    valid_inner = inner_high is not None and inner_low is not None
+    if not valid_atr or not valid_inner:
+        return {"status": "unavailable", "cutoff": end.isoformat(), "current": current,
+            "higher": higher, "lower": lower, "atr": atr, "innerHigh": inner_high, "innerLow": inner_low,
+            "upperCandidates": upper_candidates, "lowerCandidates": lower_candidates,
+            "missing": {"atr": not valid_atr, "innerHigh": inner_high is None, "innerLow": inner_low is None},
+            "regions": [], "measurementGroups": []}
+
+    harvest_depth = .25 * float(atr)
+    trade_low, trade_high = inner_low + harvest_depth, inner_high - harvest_depth
+    regions = []
+    def add_region(identity, region_type, side, low, high, sources=(), *, raw_level=None, harvest_entry=None):
+        if high > low:
+            regions.append({"id": identity, "regionType": region_type, "side": side,
+                "zoneType": region_type, "direction": side,
+                "low": float(low), "high": float(high), "sources": list(sources),
+                "rawLevel": float(raw_level) if raw_level is not None else None,
+                "harvestEntryBoundary": float(harvest_entry) if harvest_entry is not None else None})
+    if higher_high > current_high:
+        add_region("upper-breakout", "breakout", "upper", current_high, higher_high,
+                   ("CurrentHigh", "HigherHigh"), raw_level=current_high)
+    add_region("upper-liquidity", "liquidity", "upper", inner_high, current_high,
+               tuple(candidate["source"] for candidate in upper_candidates if candidate["price"] == inner_high),
+               raw_level=inner_high)
+    add_region("upper-harvest", "harvest", "upper", inner_high-harvest_depth, inner_high,
+               tuple(candidate["source"] for candidate in upper_candidates if candidate["price"] == inner_high),
+               raw_level=inner_high,harvest_entry=inner_high-harvest_depth)
+    if trade_high > trade_low:
+        add_region("trade-zone", "trade-zone", "middle", trade_low, trade_high, ("InnerHigh", "InnerLow"))
+    add_region("lower-harvest", "harvest", "lower", inner_low, inner_low+harvest_depth,
+               tuple(candidate["source"] for candidate in lower_candidates if candidate["price"] == inner_low),
+               raw_level=inner_low,harvest_entry=inner_low+harvest_depth)
+    add_region("lower-liquidity", "liquidity", "lower", current_low, inner_low,
+               tuple(candidate["source"] for candidate in lower_candidates if candidate["price"] == inner_low),
+               raw_level=inner_low)
+    if higher_low < current_low:
+        add_region("lower-breakout", "breakout", "lower", higher_low, current_low,
+                   ("HigherLow", "CurrentLow"),raw_level=current_low)
+    measurement_groups = []
+    for region in sorted(regions, key=lambda item: (item["low"], item["high"], item["id"])):
+        if measurement_groups and region["low"] < measurement_groups[-1]["high"] and not math.isclose(
+                region["low"], measurement_groups[-1]["high"], abs_tol=1e-9):
+            group = measurement_groups[-1]
+            group["high"] = max(group["high"], region["high"])
+            group["members"].append(region["id"])
+            group["regionTypes"] = sorted(set(group["regionTypes"] + [region["regionType"]]))
+            group["directions"] = sorted(set(group["directions"] + [region["side"]]))
+            group["sources"] = sorted(set(group["sources"] + region["sources"]))
+        else:
+            measurement_groups.append({"id": f"memory-union-{len(measurement_groups)}",
+                "low": region["low"], "high": region["high"], "members": [region["id"]],
+                "regionTypes": [region["regionType"]], "directions": [region["side"]],
+                "sources": list(region["sources"])})
+    group_for_member = {member: group["id"] for group in measurement_groups for member in group["members"]}
+    for region in regions:
+        region["measurementGroupId"] = group_for_member[region["id"]]
+    widths = (trade_high > trade_low)
+    start = min((row["timestamp"] for row in (*current_selected, *higher_selected, *lower_selected)),
+                key=_timestamp)
+    return {"status": "available", "cutoff": end.isoformat(), "timeframe": "1Day",
+        "windows": dict(higher=LIQUIDITY_WINDOWS["higher"], current=LIQUIDITY_WINDOWS["current"],
+                         lower=LIQUIDITY_WINDOWS["lower"], atr=LIQUIDITY_ATR_LENGTH),
+        "current": current, "higher": higher, "lower": lower,
+        "currentHigh": current_high, "currentLow": current_low,
+        "higherHigh": higher_high, "higherLow": higher_low,
+        "lowerHigh": lower_high, "lowerLow": lower_low,
+        "yesterdayHigh": float(yesterday["high"]), "yesterdayLow": float(yesterday["low"]),
+        "yesterdaySession": yesterday.get("session"),
+        "confirmedSwingHigh": swing_high, "confirmedSwingLow": swing_low,
+        "previousWeekHigh": float(previous_week["high"]), "previousWeekLow": float(previous_week["low"]),
+        "previousWeekAvailableAfter": previous_week["availableAfter"],
+        "upperCandidates": upper_candidates, "lowerCandidates": lower_candidates,
+        "innerHighSources": sorted(candidate["source"] for candidate in upper_candidates
+                                    if candidate["price"]==inner_high),
+        "innerLowSources": sorted(candidate["source"] for candidate in lower_candidates
+                                   if candidate["price"]==inner_low),
+        "innerHigh": float(inner_high), "innerLow": float(inner_low),
+        "tradeZone": {"status": "available" if widths else "collapsed", "low": float(trade_low),
+                      "high": float(trade_high)} if widths else None,
+        "tradeZoneExists": bool(widths), "atr": float(atr), "atrLength": LIQUIDITY_ATR_LENGTH,
+        "atrSmoothing": "Wilder RMA", "harvestDepth": harvest_depth,
+        "regions": regions, "measurementGroups": measurement_groups, "measurementStart": start,
+        "sourceEvidence": dict(dailyBars=current["barsUsed"], weeklyBars=higher["barsUsed"],
+            hourlyBars=lower["barsUsed"], swingConfirmationBars=2)}
+
+
 def _read_liquidity_source(symbol: str, feed: str, start: Any, end: Any) -> dict[str, Any]:
     import pandas as pd
     from app.python_models.trading_forecast import _timestamp
@@ -349,10 +494,8 @@ def measure_liquidity_intervals(rows: list[dict[str, Any]], intervals: list[dict
             "intensityMethod": "Allocated volume divided by occupied five-minute bars and structural price width."}
 
 
-def _current_chart_zones(rows: list[dict[str, Any]], current: dict[str, Any],
-                         approach_atr: float | None) -> list[dict[str, Any]]:
-    if not rows:
-        return []
+def current_liquidity_intervals(current: dict[str, Any], approach_atr: float | None,
+                                floor: float, ceiling: float) -> list[dict[str, Any]]:
     try:
         percent = float(getenv("QUANT_LIQUIDITY_APPROACH_PERCENT", "25"))
     except ValueError:
@@ -366,8 +509,6 @@ def _current_chart_zones(rows: list[dict[str, Any]], current: dict[str, Any],
     if not 0 < split < 1:
         split = .50
     low, high = current["low"], current["high"]
-    floor = min(row["low"] for row in rows)
-    ceiling = max(row["high"] for row in rows)
     intervals = []
     if floor < low:
         intervals.append(dict(id="lower-breakout", side="lower", low=floor, high=low))
@@ -383,8 +524,78 @@ def _current_chart_zones(rows: list[dict[str, Any]], current: dict[str, Any],
                 dict(id="upper-harvest", side="upper", low=high - depth, high=upper_split),
                 dict(id="upper-liquidity", side="upper", low=upper_split, high=high),
             ])
+    return intervals
+
+
+def _current_chart_zones(rows: list[dict[str, Any]], current: dict[str, Any],
+                         approach_atr: float | None) -> list[dict[str, Any]]:
+    if not rows:
+        return []
+    intervals = current_liquidity_intervals(current, approach_atr, min(row["low"] for row in rows),
+                                            max(row["high"] for row in rows))
     return [zone | {"timeframe": current["timeframe"]}
             for zone in measure_liquidity_intervals(rows, intervals, include_visits=True)["candles"]]
+
+
+def _read_daily_market_memory_candles(current_rows: list[dict[str, Any]], higher_rows: list[dict[str, Any]], symbol: str,
+                                     feed: str, timeframe_history: Any, cutoff: str, *,
+                                     read_source=None, include_profile: bool = False) -> dict[str, Any]:
+    try:
+        lower_result=timeframe_history('1Hour',cutoff)
+        lower_rows=lower_result.get('history',[])
+    except (KeyError,TypeError,ValueError) as error:
+        return {"status":"unavailable","reason":str(error),"candles":[],"zones":[],
+                "marketMemory":{"status":"unavailable","reason":str(error)}}
+    memory=market_memory_structure(current_rows,higher_rows,lower_rows,cutoff)
+    if memory['status']!='available':
+        return {"status":"unavailable","reason":"Required completed Market Memory structure is unavailable.",
+                "candles":[],"zones":[],"marketMemory":memory,
+                "current":memory.get('current'),"higher":memory.get('higher'),"lower":memory.get('lower')}
+    intervals=[dict(id=group['id'],side=('lower' if group['directions']==['lower'] else 'upper'),
+                    low=group['low'],high=group['high']) for group in memory['measurementGroups']]
+    if not intervals:
+        return {"status":"unavailable","reason":"Market Memory contains no positive-width regions.",
+                "candles":[],"zones":[],"marketMemory":memory}
+    source=(read_source or _read_liquidity_source)(symbol,feed,memory['measurementStart'],cutoff)
+    if source['status']!='available':
+        return {"status":"unavailable","reason":source.get('reason'),"candles":[],"zones":[],
+                "source":source.get('source'),"marketMemory":memory}
+    measured=measure_liquidity_intervals(source['rows'],intervals,include_visits=True)
+    measured_by_id={row['id']:row for row in measured.get('candles',())}
+    region_by_id={region['id']:region for region in memory['regions']}
+    group_by_id={group['id']:group for group in memory['measurementGroups']}
+    groups=[]
+    for group in memory['measurementGroups']:
+        observation=measured_by_id.get(group['id'])
+        types=group['regionTypes']
+        suffix=types[0] if len(types)==1 else 'memory'
+        identity=(group['members'][0] if len(group['members'])==1 else f"shared-{suffix}")
+        groups.append({**group,**(observation or {}),'id':identity,'regionGroupId':group['id'],
+            'regionTypes':types,'members':group['members'],
+            'measurementStatus':'available' if observation else 'no-observed-occupancy',
+            'timeframe':'1Day'})
+    regions=[]
+    for identity,region in region_by_id.items():
+        group=group_by_id[region['measurementGroupId']]
+        observation=measured_by_id.get(group['id'])
+        regions.append({**region,**(observation or {}),
+            'side':region['side'],'regionType':region['regionType'],
+            'low':region['low'],'high':region['high'],
+            'priceWidth':region['high']-region['low'],'measurementWidth':group['high']-group['low'],
+            'measurementGroupId':group['id'],
+            'measurementStatus':'available' if observation else 'no-observed-occupancy'})
+    measured['candles']=regions
+    measured['zones']=[group for group in groups if group.get('measurementStatus')=='available']
+    memory['measuredRegions']=regions
+    memory['measuredGroups']=groups
+    measured.update(status='available' if measured.get('status')=='available' else measured.get('status'),
+                    source=source.get('source'),marketMemory=memory,
+                    current=memory['current'],higher=memory['higher'],lower=memory['lower'],
+                    atr=memory['atr'],atrLength=memory['atrLength'],atrSmoothing=memory['atrSmoothing'],
+                    tradeZone=memory['tradeZone'],tradeZoneExists=memory['tradeZoneExists'])
+    if include_profile:
+        measured['profile']=volume_profile(source['rows'])
+    return measured
 
 
 def read_liquidity_candles(current_rows: list[dict[str, Any]], higher_rows: list[dict[str, Any]], symbol: str,
@@ -393,6 +604,9 @@ def read_liquidity_candles(current_rows: list[dict[str, Any]], higher_rows: list
     from app.python_models.trading_forecast import _timestamp
     if not cutoff:
         return {"status": "unavailable", "reason": "A completed chart cutoff is required.", "candles": []}
+    if timeframe=='1Day':
+        return _read_daily_market_memory_candles(current_rows,higher_rows,symbol,feed,timeframe_history,
+            cutoff,read_source=read_source,include_profile=include_profile)
     current, current_selected = _structural_level(current_rows, timeframe, LIQUIDITY_WINDOWS["current"])
     if current["status"] != "available":
         return {"status": "unavailable", "reason": current["reason"], "candles": [], "current": current}

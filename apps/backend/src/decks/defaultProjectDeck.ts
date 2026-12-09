@@ -32,19 +32,19 @@ import type { DeckDocument } from '../types';
 
 export const DEFAULT_PROJECT_DECK_ID = 'deck_builder';
 
-const DEFAULT_CARD_MODEL_KEY = 'gpt-5.6-luna';
-const DEFAULT_CARD_PROVIDER = 'openai' as const;
-const MAIN_CHAT_MODEL_KEY = 'gpt-5.6-sol';
-const AGENT_BUILDER_MODEL_KEY = 'gpt-5.6-sol';
-const KNOWGRAPH_MODEL_KEY = 'gpt-5.6-sol';
-const MAGNETIC_MODEL_KEY = 'gpt-5.6-sol';
-const TEAM_CARD_MODEL_KEY = 'gpt-5.6-terra';
+const DEFAULT_CARD_MODEL_KEY = 'deepseek/deepseek-v4.1-flash-1017';
+const DEFAULT_CARD_PROVIDER = 'openrouter' as const;
+const MAIN_CHAT_MODEL_KEY = DEFAULT_CARD_MODEL_KEY;
+const AGENT_BUILDER_MODEL_KEY = DEFAULT_CARD_MODEL_KEY;
+const KNOWGRAPH_MODEL_KEY = DEFAULT_CARD_MODEL_KEY;
+const MAGNETIC_MODEL_KEY = DEFAULT_CARD_MODEL_KEY;
+const TEAM_CARD_MODEL_KEY = DEFAULT_CARD_MODEL_KEY;
 
 const DEFAULT_SUBAGENT_MODEL = {
-  provider: 'openai',
-  accessMode: 'chatgpt-account' as const,
-  modelKey: 'gpt-5.6-luna',
-  providerModelId: 'gpt-5.6-luna',
+  provider: 'openrouter',
+  accessMode: 'openrouter-api' as const,
+  modelKey: DEFAULT_CARD_MODEL_KEY,
+  providerModelId: DEFAULT_CARD_MODEL_KEY,
 };
 
 const BUILDER_TOOLS = [
@@ -168,7 +168,7 @@ export const DEFAULT_PROJECT_DECK: DeckDocument = {
       runtimeOptions: {
         subagentType: 'none',
         provider: DEFAULT_CARD_PROVIDER,
-        accessMode: 'chatgpt-account',
+        accessMode: 'openrouter-api',
         modelKey: MAIN_CHAT_MODEL_KEY,
         providerModelId: MAIN_CHAT_MODEL_KEY,
         subagentModel: { ...DEFAULT_SUBAGENT_MODEL },
@@ -190,7 +190,7 @@ export const DEFAULT_PROJECT_DECK: DeckDocument = {
       runtimeOptions: {
         subagentType: 'none',
         provider: DEFAULT_CARD_PROVIDER,
-        accessMode: 'chatgpt-account',
+        accessMode: 'openrouter-api',
         modelKey: AGENT_BUILDER_MODEL_KEY,
         providerModelId: AGENT_BUILDER_MODEL_KEY,
         subagentModel: { ...DEFAULT_SUBAGENT_MODEL },
@@ -216,7 +216,7 @@ export const DEFAULT_PROJECT_DECK: DeckDocument = {
         modelKey: DEFAULT_CARD_MODEL_KEY,
         providerModelId: DEFAULT_CARD_MODEL_KEY,
         provider: DEFAULT_CARD_PROVIDER,
-        accessMode: 'chatgpt-account',
+        accessMode: 'openrouter-api',
         reasoningEffort: 'low',
         skills: ['thinkgraph', 'hermes-agent'],
         toolsets: ['skills', 'memory'],
@@ -235,7 +235,7 @@ export const DEFAULT_PROJECT_DECK: DeckDocument = {
       runtimeOptions: {
         subagentType: 'none',
         provider: DEFAULT_CARD_PROVIDER,
-        accessMode: 'chatgpt-account',
+        accessMode: 'openrouter-api',
         modelKey: MAGNETIC_MODEL_KEY,
         skills: ['card_magentic', 'hermes-agent'],
         toolsets: ['card-tools'],
@@ -253,7 +253,7 @@ export const DEFAULT_PROJECT_DECK: DeckDocument = {
       runtime: { kind: 'hermes', mode: 'delegate', profile: 'team' },
       runtimeOptions: {
         provider: DEFAULT_CARD_PROVIDER,
-        accessMode: 'chatgpt-account',
+        accessMode: 'openrouter-api',
         modelKey: TEAM_CARD_MODEL_KEY,
         providerModelId: TEAM_CARD_MODEL_KEY,
         subagentModel: { ...DEFAULT_SUBAGENT_MODEL },
@@ -281,7 +281,7 @@ export const DEFAULT_PROJECT_DECK: DeckDocument = {
         modelKey: KNOWGRAPH_MODEL_KEY,
         providerModelId: KNOWGRAPH_MODEL_KEY,
         provider: DEFAULT_CARD_PROVIDER,
-        accessMode: 'chatgpt-account',
+        accessMode: 'openrouter-api',
       },
       parentGraphId: null,
       title: 'KnowGraph',

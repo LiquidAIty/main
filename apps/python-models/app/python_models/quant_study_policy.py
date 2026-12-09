@@ -4,6 +4,7 @@
 from dataclasses import dataclass, asdict
 from json import dumps
 from math import fsum, isclose, isfinite
+from statistics import median
 
 
 PROFIT_GATE = 'matched-positive-profit.v1'
@@ -24,6 +25,71 @@ EXIT_COUNT_RULES = {
     'count_qv': ('Q', 'V'),
     'count_quantile': ('Q',),
 }
+
+
+@dataclass(frozen=True)
+class LiquidityHarvestStudy:
+    location: str | None = None
+    require_pressure: bool = False
+    fallback: str | None = None
+    minimum_visits: int = 3
+    minimum_history: int = 20
+    pressure_threshold: float = .10
+
+
+LIQUIDITY_HARVEST_ARMS = {
+    'B': LiquidityHarvestStudy(),
+    'C': LiquidityHarvestStudy('early'),
+    'D': LiquidityHarvestStudy('early', True, 'harvest'),
+    'E': LiquidityHarvestStudy('harvest'),
+    'F': LiquidityHarvestStudy('harvest', True),
+    'G': LiquidityHarvestStudy('liquidity'),
+    'H': LiquidityHarvestStudy('liquidity', True),
+    'I': LiquidityHarvestStudy('breakout'),
+    'J': LiquidityHarvestStudy('breakout', True),
+}
+
+
+def liquidity_pressure(zone, side, minimum_visits):
+    if zone is None or side not in (-1, 1):
+        return None
+    low, high, visits, up, down = (zone.get(k) for k in ('low','high','occupiedIntervals','upVolume','downVolume'))
+    if not all(type(value) in (int, float) and isfinite(value) for value in (low, high, visits, up, down)):
+        return None
+    if high <= low or visits < minimum_visits or up < 0 or down < 0 or not (up + down):
+        return None
+    return side * (down - up) / (visits * (high - low))
+
+
+def liquidity_harvest_decision(policy, zones, side, extreme, profitable, *,
+                               count_exit=False, critical=()):
+    reasons = list(critical)
+    if count_exit:
+        reasons.append('immediate-count-exit')
+    level = policy.location
+    zone, boundary, prior = zones.get(level, (None, None, ()))
+    raw = liquidity_pressure(zone, side, policy.minimum_visits)
+    scale = median(prior) if len(prior) >= policy.minimum_history else None
+    normalized = raw / scale if raw is not None and scale and scale > 0 else None
+
+    def reached(price):
+        return (profitable and side in (-1, 1) and valid_number(price)
+                and valid_number(extreme) and side * (extreme - price) >= 0)
+
+    fallback = zones.get(policy.fallback, (None, None, ()))[1]
+    if reached(fallback):
+        reasons.append('structural-harvest')
+        level, boundary = policy.fallback, fallback
+        zone, _, prior = zones[level]
+        raw, normalized, scale = None, None, None
+    elif reached(boundary):
+        if not policy.require_pressure:
+            reasons.append('structural-harvest')
+        elif normalized is not None and normalized >= policy.pressure_threshold:
+            reasons.append('opposing-liquidity-pressure')
+    return dict(triggered=bool(reasons), reasons=list(dict.fromkeys(reasons)), boundary=boundary,
+                location=level, zone=zone, pressure=raw, normalizedPressure=normalized,
+                priorIntensityCount=len(prior), referenceIntensity=scale, profitableAtDecision=profitable)
 
 
 def exit_count_decision(rule, votes):

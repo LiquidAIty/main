@@ -8,7 +8,7 @@ from statistics import median
 
 from dynamic_zones import ANNUAL, HERE, MARKETS
 from zones import weekly_bars
-from app.python_models.trading_chart_context import structural_zones, supertrend
+from app.python_models.trading_chart_context import supertrend
 
 FULL_HARVEST='harvest-all-count'
 INTEGRATED='dynamic-outer-zones-stacked-full-harvest'
@@ -47,6 +47,7 @@ def load(bundle, *, integrated=False):
     later={(r['ticker'],r['origin']):float(r['laterContribution'])
            for r in csv_rows(kronos_path.name)} if kronos_path.is_file() else {}
     if integrated:
+        from app.python_models.trading_chart_context import structural_zones
         prices={(r['ticker'],r['origin']):r for r in csv_rows('consolidated-price-origins.csv')
                 if r['side']=='1' and r['horizon']=='1'}
         agreements={(r['ticker'],r['origin']):r['agrees']=='True' for r in csv_rows(kronos_path.name)}

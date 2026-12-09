@@ -1,0 +1,450 @@
+{
+  "expected": 74,
+  "completed": 2,
+  "status": {
+    "SPY/supertrend_long/long": {
+      "selectedMode": "k1_volatility_adds",
+      "selectedPnl": 796.2463649999991,
+      "originalPnl": 62.262819999989006,
+      "status": "failed"
+    },
+    "SPY/channel_20_10/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "selectedPnl": 4255.528359999997,
+      "originalPnl": 2769.840234999996,
+      "status": "failed"
+    },
+    "SPY/buy_and_hold/long": {
+      "selectedMode": "volatility_adds",
+      "selectedPnl": 1867.774214999983,
+      "originalPnl": 105.96120000000519,
+      "status": "failed"
+    },
+    "SPY/ema_crossover/long": {
+      "selectedMode": "normalized_volatility_entry_only",
+      "selectedPnl": 4823.92091500001,
+      "originalPnl": 3135.2828549999977,
+      "status": "failed"
+    },
+    "SPY/sma_crossover/long": {
+      "selectedMode": "normalized_volatility_entry_only",
+      "selectedPnl": 3268.6101000000053,
+      "originalPnl": 2591.5408650000027,
+      "status": "failed"
+    },
+    "SPY/rsi_mean_reversion/long": {
+      "selectedMode": "additive_raw",
+      "selectedPnl": 4447.3080850000115,
+      "originalPnl": 2354.782710000014,
+      "status": "failed"
+    },
+    "SPY/macd_trend/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "selectedPnl": 9568.97838499998,
+      "originalPnl": 318.1756099999766,
+      "status": "failed"
+    },
+    "SPY/donchian_breakout/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 3115.269949999987,
+      "originalPnl": 1701.9115899999888,
+      "status": "failed"
+    },
+    "SPY/connors_rsi2/long": {
+      "selectedMode": "volatility_adds",
+      "selectedPnl": 4701.932355000012,
+      "originalPnl": 4601.561504999991,
+      "status": "failed"
+    },
+    "SPY/keltner_breakout/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 6366.20031,
+      "originalPnl": 4734.711989999996,
+      "status": "failed"
+    },
+    "SPY/adx_trend/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 6613.824639999992,
+      "originalPnl": 4758.504849999983,
+      "status": "failed"
+    },
+    "SPY/aroon_trend/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 7337.477770000027,
+      "originalPnl": 5311.627509999991,
+      "status": "failed"
+    },
+    "SPY/ichimoku_cloud/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 11571.01268499995,
+      "originalPnl": 8642.52857999997,
+      "status": "failed"
+    },
+    "SPY/rate_of_change/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "selectedPnl": 8678.790154999995,
+      "originalPnl": 3547.5336599999573,
+      "status": "failed"
+    },
+    "SPY/williams_r/long": {
+      "selectedMode": "adaptive_volatility_adds",
+      "selectedPnl": 8273.616760000004,
+      "originalPnl": 5778.276935000002,
+      "status": "failed"
+    },
+    "SPY/stochastic_reversion/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 9685.889475000004,
+      "originalPnl": 5731.246849999996,
+      "status": "failed"
+    },
+    "SPY/cci_reversion/long": {
+      "selectedMode": "normalized_volatility_entry_only",
+      "selectedPnl": 4061.7009000000253,
+      "originalPnl": 1131.520124999981,
+      "status": "failed"
+    },
+    "SPY/money_flow_index/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 3090.591735000009,
+      "originalPnl": 1227.0983399999968,
+      "status": "failed"
+    },
+    "SPY/time_series_momentum/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 7625.596965000004,
+      "originalPnl": 6039.788400000005,
+      "status": "failed"
+    },
+    "SPY/turn_of_month/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 8498.659780000002,
+      "originalPnl": 7617.205460000041,
+      "status": "failed"
+    },
+    "SPY/awesome_saucer/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 4251.319895000022,
+      "originalPnl": 3692.4185600000346,
+      "status": "failed"
+    },
+    "SPY/awesome_zero/long": {
+      "selectedMode": "adaptive_adds",
+      "selectedPnl": 2714.5527650000295,
+      "originalPnl": 694.6162889999978,
+      "status": "failed"
+    },
+    "SPY/tsi_centerline/long": {
+      "selectedMode": "normalized_volatility_entry_only",
+      "selectedPnl": 5188.458035000003,
+      "originalPnl": 2140.505714999992,
+      "status": "failed"
+    },
+    "SPY/trix_signal/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "selectedPnl": 6768.39731,
+      "originalPnl": 3323.2565449999965,
+      "status": "failed"
+    },
+    "SPY/ppo_signal/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "selectedPnl": 9768.373899999977,
+      "originalPnl": 568.7749999999651,
+      "status": "failed"
+    },
+    "SPY/sma200_trend/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 8975.833230000018,
+      "originalPnl": 6067.5573,
+      "status": "complete"
+    },
+    "SPY/percent_b_money_flow/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 5496.342720000001,
+      "originalPnl": 4272.814920000004,
+      "status": "failed"
+    },
+    "GLD/donchian_breakout/long": {
+      "selectedMode": "volatility_adds",
+      "selectedPnl": 3927.869580000028,
+      "originalPnl": 3669.3492600000172,
+      "status": "failed"
+    },
+    "GLD/volume_trend/long": {
+      "selectedMode": "additive_raw_directional_exits",
+      "selectedPnl": 11385.76199449999,
+      "originalPnl": 4384.164848999993,
+      "status": "failed"
+    },
+    "GLD/adx_trend/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "selectedPnl": 11996.345032499987,
+      "originalPnl": 8119.804622499985,
+      "status": "failed"
+    },
+    "GLD/rate_of_change/long": {
+      "selectedMode": "additive_raw",
+      "selectedPnl": 14213.367114999986,
+      "originalPnl": 7013.6653625000035,
+      "status": "failed"
+    },
+    "GLD/turn_of_month/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 12263.451771999971,
+      "originalPnl": 4966.286160000018,
+      "status": "failed"
+    },
+    "GLD/chande_reversion/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 2917.19154,
+      "originalPnl": 963.5229450000043,
+      "status": "failed"
+    },
+    "GLD/tsi_centerline/long": {
+      "selectedMode": "normalized_volatility_entry_only",
+      "selectedPnl": 539.2519999999931,
+      "originalPnl": 282.568048000001,
+      "status": "failed"
+    },
+    "GLD/trix_signal/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "selectedPnl": 8227.67165249998,
+      "originalPnl": 4747.8912950000085,
+      "status": "failed"
+    },
+    "GLD/bollinger_breakout/long": {
+      "selectedMode": "normalized_volatility_entry_only",
+      "selectedPnl": 2343.6548100000073,
+      "originalPnl": 507.74765999999363,
+      "status": "complete"
+    },
+    "USO/supertrend_long/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 4063.7221900000004,
+      "originalPnl": 936.3978400000051,
+      "status": "failed"
+    },
+    "USO/channel_20_10/long": {
+      "selectedMode": "adaptive_adds",
+      "selectedPnl": 48325.29907000001,
+      "originalPnl": 21792.014717499987,
+      "status": "failed"
+    },
+    "USO/buy_and_hold/long": {
+      "selectedMode": "volatility_adds",
+      "selectedPnl": 13766.406294999993,
+      "originalPnl": 1537.1979849999916,
+      "status": "failed"
+    },
+    "USO/ema_crossover/long": {
+      "selectedMode": "k1_volatility_adds",
+      "selectedPnl": 60570.84440499998,
+      "originalPnl": 37364.97074999998,
+      "status": "failed"
+    },
+    "USO/sma_crossover/long": {
+      "selectedMode": "k1_volatility_adds",
+      "selectedPnl": 82831.266385,
+      "originalPnl": 30933.338504999992,
+      "status": "failed"
+    },
+    "USO/rsi_mean_reversion/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 6725.5673099999985,
+      "originalPnl": 2531.151840000006,
+      "status": "failed"
+    },
+    "USO/macd_trend/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 9481.564288000023,
+      "originalPnl": 5947.112245000011,
+      "status": "failed"
+    },
+    "USO/bollinger_reversion/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 4107.520534999989,
+      "originalPnl": 2544.96342,
+      "status": "failed"
+    },
+    "USO/donchian_breakout/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 45052.02747,
+      "originalPnl": 30741.784965000013,
+      "status": "failed"
+    },
+    "USO/volume_trend/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "selectedPnl": 60598.12124999997,
+      "originalPnl": 24343.07766000001,
+      "status": "failed"
+    },
+    "USO/internal_bar_strength/long": {
+      "selectedMode": "k1_volatility_adds",
+      "selectedPnl": 22692.046120000028,
+      "originalPnl": 9973.446472500014,
+      "status": "failed"
+    },
+    "USO/connors_rsi2/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 2829.003410000005,
+      "originalPnl": 301.10923499999626,
+      "status": "failed"
+    },
+    "USO/connors_rsi/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 5243.244815000013,
+      "originalPnl": 615.4481500000111,
+      "status": "failed"
+    },
+    "USO/keltner_breakout/long": {
+      "selectedMode": "k1_volatility_adds",
+      "selectedPnl": 68835.00004999997,
+      "originalPnl": 31807.63136,
+      "status": "failed"
+    },
+    "USO/adx_trend/long": {
+      "selectedMode": "additive_raw",
+      "selectedPnl": 35064.29534499999,
+      "originalPnl": 16792.44631,
+      "status": "failed"
+    },
+    "USO/aroon_trend/long": {
+      "selectedMode": "additive_raw",
+      "selectedPnl": 60132.90881999995,
+      "originalPnl": 36318.26869499998,
+      "status": "failed"
+    },
+    "USO/ichimoku_cloud/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 48673.143575000024,
+      "originalPnl": 24668.588225,
+      "status": "failed"
+    },
+    "USO/parabolic_sar/long": {
+      "selectedMode": "additive_raw",
+      "selectedPnl": 84676.58952500002,
+      "originalPnl": 30219.7034,
+      "status": "failed"
+    },
+    "USO/rate_of_change/long": {
+      "selectedMode": "additive_raw",
+      "selectedPnl": 31515.07063999999,
+      "originalPnl": 17647.380667499994,
+      "status": "failed"
+    },
+    "USO/williams_r/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "selectedPnl": 8885.073385000025,
+      "originalPnl": 4252.546509999986,
+      "status": "failed"
+    },
+    "USO/cci_reversion/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "selectedPnl": 11188.615405000019,
+      "originalPnl": 3574.9353950000077,
+      "status": "failed"
+    },
+    "USO/zscore_reentry/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 2996.0305100000114,
+      "originalPnl": 1513.9210299999977,
+      "status": "failed"
+    },
+    "USO/chaikin_money_flow/long": {
+      "selectedMode": "volatility_adds",
+      "selectedPnl": 82794.37988500003,
+      "originalPnl": 31846.2561,
+      "status": "failed"
+    },
+    "USO/money_flow_index/long": {
+      "selectedMode": "k1_volatility_adds",
+      "selectedPnl": 8320.384739999994,
+      "originalPnl": 3860.318775000007,
+      "status": "failed"
+    },
+    "USO/time_series_momentum/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 81067.38809999998,
+      "originalPnl": 35121.25574999998,
+      "status": "failed"
+    },
+    "USO/heikin_ashi_reversal/long": {
+      "selectedMode": "k1_volatility_adds",
+      "selectedPnl": 19505.632009999958,
+      "originalPnl": 3079.137289999984,
+      "status": "failed"
+    },
+    "USO/awesome_saucer/long": {
+      "selectedMode": "k1_volatility_adds",
+      "selectedPnl": 98629.04611500003,
+      "originalPnl": 38680.551009999996,
+      "status": "failed"
+    },
+    "USO/awesome_zero/long": {
+      "selectedMode": "additive_raw",
+      "selectedPnl": 108301.18862999999,
+      "originalPnl": 49225.31932499999,
+      "status": "failed"
+    },
+    "USO/vortex_trend/long": {
+      "selectedMode": "k1_volatility_adds",
+      "selectedPnl": 85378.61824499996,
+      "originalPnl": 42233.55027000001,
+      "status": "failed"
+    },
+    "USO/tsi_centerline/long": {
+      "selectedMode": "k1_volatility_adds",
+      "selectedPnl": 60570.84440499998,
+      "originalPnl": 37364.97074999998,
+      "status": "failed"
+    },
+    "USO/trix_signal/long": {
+      "selectedMode": "k1_volatility_adds",
+      "selectedPnl": 102646.00681999995,
+      "originalPnl": 50178.701765000005,
+      "status": "failed"
+    },
+    "USO/sma200_trend/long": {
+      "selectedMode": "k1_volatility_adds",
+      "selectedPnl": 84147.54172999997,
+      "originalPnl": 38260.02973999997,
+      "status": "failed"
+    },
+    "USO/bollinger_breakout/long": {
+      "selectedMode": "additive_raw",
+      "selectedPnl": 69867.392785,
+      "originalPnl": 31451.212750000006,
+      "status": "failed"
+    },
+    "USO/chande_reversion/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 7287.4972800000105,
+      "originalPnl": 2528.792842499999,
+      "status": "failed"
+    },
+    "USO/chaikin_oscillator/long": {
+      "selectedMode": "volatility_adds",
+      "selectedPnl": 81678.17846750002,
+      "originalPnl": 35762.25127749998,
+      "status": "failed"
+    },
+    "USO/percent_b_money_flow/long": {
+      "selectedMode": "raw_adds",
+      "selectedPnl": 21828.779689999996,
+      "originalPnl": 9407.825085000019,
+      "status": "failed"
+    },
+    "USO/stochastic_reversion/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "selectedPnl": 6068.539265000014,
+      "originalPnl": 2563.5436849999824,
+      "status": "failed"
+    },
+    "USO/ppo_signal/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "selectedPnl": 4054.1769330000097,
+      "originalPnl": 2501.4457820000243,
+      "status": "failed"
+    }
+  }
+}

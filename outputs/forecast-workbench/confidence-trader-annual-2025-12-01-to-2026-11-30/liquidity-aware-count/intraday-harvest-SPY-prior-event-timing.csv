@@ -1,0 +1,4 @@
+ticker,nativeOpen,dailyFillSession,dailyFillPrice,fiveMinuteContact,firstContactNextOpenLessSlippage,actualIntradayFill,actualIntradayPrice,dailyQty,intradayQty
+SPY,2026-04-01,2026-05-14,743.66,2026-05-13T16:20:00+00:00,740.69,2026-05-13,740.69,49.0,49.0
+SPY,2026-04-01,2026-05-29,755.9,2026-05-28T14:15:00+00:00,753.04,2026-05-28,753.04,48.0,48.0
+SPY,2026-04-01,2026-06-03,758.14,2026-06-02T15:25:00+00:00,760.19,2026-06-02,760.19,48.0,47.0

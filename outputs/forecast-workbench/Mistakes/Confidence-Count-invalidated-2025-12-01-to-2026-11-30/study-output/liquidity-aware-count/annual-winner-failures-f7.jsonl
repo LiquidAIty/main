@@ -1,0 +1,4 @@
+{"bot": "SPY/channel_20_10/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "ApplicationToolError('lumibot_backtest_failed:ValueError')"}
+{"bot": "USO/channel_20_10/long", "phase": "treatment", "mode": "adaptive_adds", "error": "ApplicationToolError('lumibot_backtest_failed:ValueError')"}
+{"bot": "SPY/channel_20_10/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "ApplicationToolError('lumibot_backtest_failed:ValueError')"}
+{"bot": "USO/channel_20_10/long", "phase": "treatment", "mode": "adaptive_adds", "error": "ApplicationToolError('lumibot_backtest_failed:ValueError')"}

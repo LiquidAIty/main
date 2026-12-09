@@ -59,6 +59,7 @@ export const MODEL_REGISTRY: Record<string, ModelEntry> = {
   "or-deepseek-chat": { label: "OpenRouter DeepSeek Chat", provider: "openrouter", id: "deepseek/deepseek-chat" },
   "deepseek/deepseek-v4-pro-0813": { label: "OpenRouter DeepSeek V4 Pro 0813", provider: "openrouter", id: "deepseek/deepseek-v4-pro-0813" },
   "deepseek/deepseek-v4-flash-0731": { label: "OpenRouter DeepSeek V4 Flash 0731", provider: "openrouter", id: "deepseek/deepseek-v4-flash-0731" },
+  "deepseek/deepseek-v4.1-flash-1017": { label: "OpenRouter DeepSeek V4.1 Flash 1017", provider: "openrouter", id: "deepseek/deepseek-v4.1-flash-1017" },
   "z-ai/glm-5.2": { label: "OpenRouter Z.ai GLM 5.2", provider: "openrouter", id: "z-ai/glm-5.2" }
 };
 
@@ -73,6 +74,7 @@ export function listConfiguredModelOptions(openaiDefault: string): ConfiguredMod
       key,
       label: model.label,
       providerModelId: model.id,
-      default: model.provider === 'openai' && key === openaiDefault,
+      default: (model.provider === 'openai' && key === openaiDefault)
+        || key === 'deepseek/deepseek-v4.1-flash-1017',
     }));
 }

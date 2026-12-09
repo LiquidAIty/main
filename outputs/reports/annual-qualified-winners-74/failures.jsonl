@@ -1,0 +1,144 @@
+{"bot": "SPY/buy_and_hold/long", "phase": "treatment", "mode": "volatility_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/supertrend_long/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/ema_crossover/long", "phase": "treatment", "mode": "normalized_volatility_entry_only", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/sma_crossover/long", "phase": "treatment", "mode": "normalized_volatility_entry_only", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/rsi_mean_reversion/long", "phase": "treatment", "mode": "additive_raw", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/channel_20_10/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/macd_trend/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/connors_rsi2/long", "phase": "treatment", "mode": "volatility_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/aroon_trend/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/donchian_breakout/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/keltner_breakout/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/adx_trend/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/williams_r/long", "phase": "treatment", "mode": "adaptive_volatility_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/stochastic_reversion/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/ichimoku_cloud/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/rate_of_change/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/money_flow_index/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/cci_reversion/long", "phase": "treatment", "mode": "normalized_volatility_entry_only", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/awesome_zero/long", "phase": "treatment", "mode": "adaptive_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/turn_of_month/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/time_series_momentum/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/awesome_saucer/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/trix_signal/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/tsi_centerline/long", "phase": "treatment", "mode": "normalized_volatility_entry_only", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/percent_b_money_flow/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "GLD/donchian_breakout/long", "phase": "treatment", "mode": "volatility_adds", "error": "ValueError('GLD: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/ppo_signal/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "GLD/volume_trend/long", "phase": "treatment", "mode": "additive_raw_directional_exits", "error": "ValueError('GLD: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "GLD/adx_trend/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "ValueError('GLD: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "GLD/turn_of_month/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('GLD: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "GLD/tsi_centerline/long", "phase": "treatment", "mode": "normalized_volatility_entry_only", "error": "ValueError('GLD: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "GLD/chande_reversion/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('GLD: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "GLD/rate_of_change/long", "phase": "treatment", "mode": "additive_raw", "error": "ValueError('GLD: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "GLD/trix_signal/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "ValueError('GLD: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "USO/buy_and_hold/long", "phase": "treatment", "mode": "volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/supertrend_long/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/channel_20_10/long", "phase": "treatment", "mode": "adaptive_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/ema_crossover/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/rsi_mean_reversion/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/macd_trend/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/sma_crossover/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/bollinger_reversion/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/donchian_breakout/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/internal_bar_strength/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/connors_rsi2/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/volume_trend/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/connors_rsi/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/keltner_breakout/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/aroon_trend/long", "phase": "treatment", "mode": "additive_raw", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/adx_trend/long", "phase": "treatment", "mode": "additive_raw", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/ichimoku_cloud/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "SPY/supertrend_long/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/buy_and_hold/long", "phase": "treatment", "mode": "volatility_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/sma_crossover/long", "phase": "treatment", "mode": "normalized_volatility_entry_only", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/channel_20_10/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/rsi_mean_reversion/long", "phase": "treatment", "mode": "additive_raw", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "USO/parabolic_sar/long", "phase": "treatment", "mode": "additive_raw", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/rate_of_change/long", "phase": "treatment", "mode": "additive_raw", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/williams_r/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/cci_reversion/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/zscore_reentry/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "SPY/connors_rsi2/long", "phase": "treatment", "mode": "volatility_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/adx_trend/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/donchian_breakout/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/keltner_breakout/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "USO/chaikin_money_flow/long", "phase": "treatment", "mode": "volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/money_flow_index/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "SPY/macd_trend/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "USO/time_series_momentum/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "SPY/aroon_trend/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/williams_r/long", "phase": "treatment", "mode": "adaptive_volatility_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/ichimoku_cloud/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "USO/heikin_ashi_reversal/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "SPY/rate_of_change/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "USO/awesome_saucer/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "SPY/stochastic_reversion/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "USO/vortex_trend/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/tsi_centerline/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/awesome_zero/long", "phase": "treatment", "mode": "additive_raw", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "SPY/ema_crossover/long", "phase": "treatment", "mode": "normalized_volatility_entry_only", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/time_series_momentum/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/money_flow_index/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/cci_reversion/long", "phase": "treatment", "mode": "normalized_volatility_entry_only", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "USO/trix_signal/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "SPY/turn_of_month/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "USO/sma200_trend/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "SPY/awesome_saucer/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "USO/chaikin_oscillator/long", "phase": "treatment", "mode": "volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/chande_reversion/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "SPY/awesome_zero/long", "phase": "treatment", "mode": "adaptive_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/trix_signal/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "SPY/tsi_centerline/long", "phase": "treatment", "mode": "normalized_volatility_entry_only", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "USO/bollinger_breakout/long", "phase": "treatment", "mode": "additive_raw", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "SPY/ppo_signal/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "USO/percent_b_money_flow/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/ppo_signal/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/stochastic_reversion/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "SPY/percent_b_money_flow/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('SPY: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "GLD/donchian_breakout/long", "phase": "treatment", "mode": "volatility_adds", "error": "ValueError('GLD: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "GLD/volume_trend/long", "phase": "treatment", "mode": "additive_raw_directional_exits", "error": "ValueError('GLD: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "GLD/adx_trend/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "ValueError('GLD: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "GLD/rate_of_change/long", "phase": "treatment", "mode": "additive_raw", "error": "ValueError('GLD: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "GLD/turn_of_month/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('GLD: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "GLD/chande_reversion/long", "phase": "treatment", "mode": "raw_adds", "error": "ValueError('GLD: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "GLD/tsi_centerline/long", "phase": "treatment", "mode": "normalized_volatility_entry_only", "error": "ValueError('GLD: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "USO/supertrend_long/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "GLD/trix_signal/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "ValueError('GLD: C/D blocked because B does not reproduce the saved winner.')"}
+{"bot": "USO/channel_20_10/long", "phase": "treatment", "mode": "adaptive_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/sma_crossover/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/buy_and_hold/long", "phase": "treatment", "mode": "volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/ema_crossover/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/rsi_mean_reversion/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/bollinger_reversion/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/macd_trend/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/donchian_breakout/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/volume_trend/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/connors_rsi2/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/connors_rsi/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/internal_bar_strength/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/keltner_breakout/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/ichimoku_cloud/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/aroon_trend/long", "phase": "treatment", "mode": "additive_raw", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/adx_trend/long", "phase": "treatment", "mode": "additive_raw", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/parabolic_sar/long", "phase": "treatment", "mode": "additive_raw", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/cci_reversion/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/rate_of_change/long", "phase": "treatment", "mode": "additive_raw", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/williams_r/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/zscore_reentry/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/chaikin_money_flow/long", "phase": "treatment", "mode": "volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/time_series_momentum/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/money_flow_index/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/heikin_ashi_reversal/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/awesome_saucer/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/awesome_zero/long", "phase": "treatment", "mode": "additive_raw", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/vortex_trend/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/tsi_centerline/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/trix_signal/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/sma200_trend/long", "phase": "treatment", "mode": "k1_volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/chande_reversion/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/bollinger_breakout/long", "phase": "treatment", "mode": "additive_raw", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/chaikin_oscillator/long", "phase": "treatment", "mode": "volatility_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/percent_b_money_flow/long", "phase": "treatment", "mode": "raw_adds", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/stochastic_reversion/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}
+{"bot": "USO/ppo_signal/long", "phase": "treatment", "mode": "additive_volatility_entry_only", "error": "BadGzipFile(\"Not a gzipped file (b'\\\\xbf_')\")"}

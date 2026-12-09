@@ -64,11 +64,15 @@ ORIGINAL_CONFIDENCE_MANAGEMENT = trade_count.confidence_management
 ORIGINAL_VOLATILITY_MULTIPLIER = volatility_math.volatility_multiplier
 
 
-def grade(ticker,scope,market):
+def grade(ticker,scope,market,*,fitness_window=30,model_roster=None):
     offsets={timestamp(row['availableAfter']):i for i,row in enumerate(market)}
     as_of=[timestamp(market[i-1]['availableAfter']) for i,row in enumerate(market) if row['session'] in scope['scoredSessions']]
     accepted_at=set(as_of)
-    plan=qualification_plan('Annual daily replay','long','1Day',symbol=ticker,model_ids=scope['models'])
+    plan=qualification_plan('Annual daily replay','long','1Day',symbol=ticker,
+                            model_ids=model_roster or scope['models'])
+    for config in plan['models'].values():
+        for criterion in config['criteria'].values():
+            criterion['fitWindow']=fitness_window
     observed=defaultdict(list)
     resolved=defaultdict(list)
     configuration=[]
@@ -114,7 +118,7 @@ def grade(ticker,scope,market):
                 at=timestamp(measurement['through'])
                 resolved[at].append((model,measurement.get('lead',1),dict(parent,outcomes=[outcome])))
         audits[model]=audit
-    recent=defaultdict(lambda:deque(maxlen=30))
+    recent=defaultdict(lambda:deque(maxlen=fitness_window))
     counts={}
     for cutoff in as_of:
         for model,lead,receipt in resolved.get(cutoff,()):
@@ -122,7 +126,17 @@ def grade(ticker,scope,market):
         receipts=[receipt for history in recent.values() for receipt in history]
         evidence=qualified_trade_evidence(configuration,observed[cutoff],'long',validations=receipts)
         if evidence:
-            counts[cutoff]=evidence[0]
+            row=evidence[0]
+            kronos_now=row.get('kronosImmediateContribution') or 0.
+            other_models=(row.get('directionalCount') or 0.)-kronos_now
+            aligned=(kronos_now!=0 and other_models!=0 and
+                     (kronos_now>0)==(other_models>0))
+            if not aligned:
+                row={**row,'investmentCount':row.get('directionalCount'),
+                     'kronosAgreement':False,'kronosFutureContributionSuppressed':row.get('kronosFutureContribution')}
+            else:
+                row={**row,'kronosAgreement':True}
+            counts[cutoff]=row
     final=timestamp(market[-1]['availableAfter'])
     for model,lead,receipt in resolved.get(final,()):
         recent[model,lead].append(receipt)
@@ -181,7 +195,9 @@ def compare_bot(bot, old, known_modes, saved_training, modes):
             return {}
         reading = {key:row[key] for key in ('directionalCount','investmentCount','countProjection','participating')} | {
             'decisionScope':'add' if action.startswith('ADD') else 'position'}
-        if kronos != 'K2':
+        if kronos == 'IMMEDIATE_ONLY':
+            reading['investmentCount'] = reading['directionalCount']
+        elif kronos != 'K2':
             near = fsum(vote['contribution'] for vote in row['votes']) if row['votes'] else None
             reading['directionalCount'] = near
             if kronos == 'K1':
@@ -205,7 +221,8 @@ def compare_bot(bot, old, known_modes, saved_training, modes):
     for mode, (pyramid, exits, vol, reference_mode) in modes.items():
         if mode in known_modes:
             continue
-        kronos = mode[:2].upper() if mode in KRONOS_MODES else 'K2'
+        kronos = 'IMMEDIATE_ONLY' if mode=='confidence_count_complete' else (
+            mode[:2].upper() if mode in KRONOS_MODES else 'K2')
         entry = ENTRY_MODES.get(mode)
         thresholds = {**scope['thresholds'], 'pyramid': {**scope['thresholds']['pyramid'], 'mode': pyramid or 'raw'}}
         opportunities = dict(exit=training[reference_mode]['exit'],pyramid=training['base']['pyramid'])

@@ -88,6 +88,7 @@ def run_arm(job, *, persist=True):
 
     def capture(*args,**kwargs):
         run = extended(*args,**kwargs)
+        run['decisions'].extend([d['intradayOrder'] for d in run['decisions'] if d.get('intradayOrder')])
         runs.append(run)
         return run
 
@@ -108,6 +109,9 @@ def run_arm(job, *, persist=True):
             permissionDecisions=[d for d in run['decisions'] if 'zonePermissions' in d],
             tradedNotional=fsum(f['quantity']*f['price'] for f in run['fills']),
         )
+        intraday = {d['session']:d['intradayHarvest'] for d in run['decisions'] if 'intradayHarvest' in d}
+        if intraday:
+            result['intradayHarvest'] = intraday
         if persist:
             replay.write(series(case,arm),result)
         return result

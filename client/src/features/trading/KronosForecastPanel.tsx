@@ -166,8 +166,24 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
     : history, [history, cutoffTime]);
   const identity = [symbol, timeframe, runKey || forecast?.forecastId || forecast?.generatedAt || 'current'].join(':');
   const targetWindow = useMemo(() => plainPriceChart ? targets?.slice(0, 7) : targets, [plainPriceChart, targets]);
-  const live = useRef({ layers, history, points, forecast, context, loadingHistory, visibleHistory, showKronos, showVolatility, targets: targetWindow, actual, originTime, onInspectTime, countCandles, onSelectForecastTime });
-  live.current = { layers, history, points, forecast, context, loadingHistory, visibleHistory, showKronos, showVolatility, targets: targetWindow, actual, originTime, onInspectTime, countCandles, onSelectForecastTime };
+  const harvestReadouts = useMemo(() => {
+    const readouts = new Map<string,string[]>();
+    const receipts = new Map(simulation?.baseline.harvests?.map(fill => [fill.orderId,fill]));
+    for (const fill of simulation?.baseline.fills ?? []) {
+      const receipt = receipts.get(fill.orderId), evidence = receipt?.liquidityEvidence;
+      if (!receipt || !evidence) continue;
+      const text = (receipt.harvestKind === 'profit' ? 'Count harvest' : 'Protective Count reset')
+        + ' · ' + fill.quantity + ' of ' + evidence.targetQuantity + ' shares at $' + fill.price.toFixed(2)
+        + ' · net $' + receipt.incrementalNet.toFixed(2)
+        + (evidence.boundary != null ? ' · boundary $' + evidence.boundary.toFixed(2) : '')
+        + (evidence.normalizedPressure != null ? ' · relative pressure ' + evidence.normalizedPressure.toFixed(2) : '')
+        + (evidence.reasons.length ? ' · ' + evidence.reasons.map(reason => reason.replace(/-/g,' ')).join(', ') : '');
+      readouts.set(fill.session,[...(readouts.get(fill.session) ?? []),text]);
+    }
+    return readouts;
+  }, [simulation]);
+  const live = useRef({ layers, history, points, forecast, context, loadingHistory, visibleHistory, showKronos, showVolatility, targets: targetWindow, actual, originTime, onInspectTime, countCandles, onSelectForecastTime, harvestReadouts });
+  live.current = { layers, history, points, forecast, context, loadingHistory, visibleHistory, showKronos, showVolatility, targets: targetWindow, actual, originTime, onInspectTime, countCandles, onSelectForecastTime, harvestReadouts };
   const container = useRef<HTMLDivElement>(null);
   type Group = { mean: ISeriesApi<'Line'>; haze: ForecastBands; origin: ForecastOrigin };
   const chart = useRef<{ api: IChartApi; observed: ISeriesApi<'Candlestick'>; forwardCandles: ISeriesApi<'Candlestick'>; group: Group; paths: ISeriesApi<'Line'>[];
@@ -259,7 +275,8 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
         const outcome = current.actual.find(bar => chartTime(bar.timestamp) === event.time);
         const detail = indicators.inspect(event.time, event.point.x, event.point.y);
         const realized = outcome?.close != null ? 'Realized close ' + observed.priceFormatter().format(outcome.close) : '';
-        setHover([detail, realized].filter(Boolean).join(' · '));
+        const fills = current.harvestReadouts.get(new Date(event.time * 1000).toISOString().slice(0,10)) ?? [];
+        setHover([detail, realized, ...fills].filter(Boolean).join(' · '));
         const timestamp = event.time * 1000;
         current.onInspectTime?.(current.targets?.some(target => Date.parse(target) === timestamp) ? timestamp : null);
         return;

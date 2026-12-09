@@ -108,6 +108,37 @@ def test_liquidity_context_rejects_non_nested_structure_without_source_read(monk
     assert 'non-nested' in result['reason']
 
 
+def test_replay_harvest_pressure_is_position_relative_and_requires_visits():
+    from app.python_models.quant_study_policy import liquidity_pressure
+
+    zone = dict(low=98., high=99., upVolume=100., downVolume=200., occupiedIntervals=5)
+    assert liquidity_pressure(zone, 1, 5) == 20.
+    assert liquidity_pressure(zone, -1, 5) == -20.
+    assert liquidity_pressure({**zone, 'occupiedIntervals': 1}, 1, 5) is None
+    assert liquidity_pressure({**zone, 'high': 98.}, 1, 5) is None
+    assert liquidity_pressure(None, 1, 5) is None
+
+
+def test_replay_harvest_uses_frozen_contact_pressure_and_independent_exits():
+    from app.python_models.quant_study_policy import LiquidityHarvestStudy, liquidity_harvest_decision
+
+    zone = dict(low=98., high=99., upVolume=100., downVolume=200., occupiedIntervals=5)
+    gated = LiquidityHarvestStudy('harvest', True, minimum_history=3)
+    fallback = LiquidityHarvestStudy('early', True, 'harvest', minimum_history=3)
+    zones = {'early': (None, 97., ()), 'harvest': (zone, 98., (80., 100., 120.))}
+    decide = lambda settings, extreme, profitable=True, **signals: liquidity_harvest_decision(
+        settings, zones, 1, extreme, profitable, **signals)
+    qualified = decide(gated, 98.)
+    assert qualified['reasons'] == ['opposing-liquidity-pressure']
+    assert qualified['normalizedPressure'] == .2
+    assert not decide(gated, 97.99)['triggered']
+    assert not decide(fallback, 97.5)['triggered']
+    assert decide(fallback, 98.)['reasons'] == ['structural-harvest']
+    assert not decide(gated, 98., False)['triggered']
+    assert decide(gated, 95., False, count_exit=True)['reasons'] == ['immediate-count-exit']
+    assert decide(gated, 95., False, critical=['risk'])['reasons'] == ['risk']
+
+
 @pytest.mark.parametrize("chart_frame,source_frame", [
     ("5Min", "1Min"), ("15Min", "5Min"), ("1Hour", "15Min"),
     ("1Day", "1Hour"), ("1Week", "1Day"), ("1Month", "1Week"),

@@ -1,0 +1,306 @@
+{
+  "processId": 25516,
+  "arm": "F",
+  "inputVersion": "current-donchian30-wilder10-fitness7-price-mean.v1",
+  "expected": 74,
+  "completed": 72,
+  "stage": "running",
+  "status": {
+    "SPY/supertrend_long/long": {
+      "selectedMode": "k1_volatility_adds",
+      "status": "complete"
+    },
+    "SPY/channel_20_10/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "status": "failed"
+    },
+    "SPY/buy_and_hold/long": {
+      "selectedMode": "volatility_adds",
+      "status": "complete"
+    },
+    "SPY/ema_crossover/long": {
+      "selectedMode": "normalized_volatility_entry_only",
+      "status": "complete"
+    },
+    "SPY/sma_crossover/long": {
+      "selectedMode": "normalized_volatility_entry_only",
+      "status": "complete"
+    },
+    "SPY/rsi_mean_reversion/long": {
+      "selectedMode": "additive_raw",
+      "status": "complete"
+    },
+    "SPY/macd_trend/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "status": "complete"
+    },
+    "SPY/donchian_breakout/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "SPY/connors_rsi2/long": {
+      "selectedMode": "volatility_adds",
+      "status": "complete"
+    },
+    "SPY/keltner_breakout/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "SPY/adx_trend/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "SPY/aroon_trend/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "SPY/ichimoku_cloud/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "SPY/rate_of_change/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "status": "complete"
+    },
+    "SPY/williams_r/long": {
+      "selectedMode": "adaptive_volatility_adds",
+      "status": "complete"
+    },
+    "SPY/stochastic_reversion/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "SPY/cci_reversion/long": {
+      "selectedMode": "normalized_volatility_entry_only",
+      "status": "complete"
+    },
+    "SPY/money_flow_index/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "SPY/time_series_momentum/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "SPY/turn_of_month/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "SPY/awesome_saucer/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "SPY/awesome_zero/long": {
+      "selectedMode": "adaptive_adds",
+      "status": "complete"
+    },
+    "SPY/tsi_centerline/long": {
+      "selectedMode": "normalized_volatility_entry_only",
+      "status": "complete"
+    },
+    "SPY/trix_signal/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "status": "complete"
+    },
+    "SPY/ppo_signal/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "status": "complete"
+    },
+    "SPY/sma200_trend/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "SPY/percent_b_money_flow/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "GLD/donchian_breakout/long": {
+      "selectedMode": "volatility_adds",
+      "status": "complete"
+    },
+    "GLD/volume_trend/long": {
+      "selectedMode": "additive_raw_directional_exits",
+      "status": "complete"
+    },
+    "GLD/adx_trend/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "status": "complete"
+    },
+    "GLD/rate_of_change/long": {
+      "selectedMode": "additive_raw",
+      "status": "complete"
+    },
+    "GLD/turn_of_month/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "GLD/chande_reversion/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "GLD/tsi_centerline/long": {
+      "selectedMode": "normalized_volatility_entry_only",
+      "status": "complete"
+    },
+    "GLD/trix_signal/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "status": "complete"
+    },
+    "GLD/bollinger_breakout/long": {
+      "selectedMode": "normalized_volatility_entry_only",
+      "status": "complete"
+    },
+    "USO/supertrend_long/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "USO/channel_20_10/long": {
+      "selectedMode": "adaptive_adds",
+      "status": "failed"
+    },
+    "USO/buy_and_hold/long": {
+      "selectedMode": "volatility_adds",
+      "status": "complete"
+    },
+    "USO/ema_crossover/long": {
+      "selectedMode": "k1_volatility_adds",
+      "status": "complete"
+    },
+    "USO/sma_crossover/long": {
+      "selectedMode": "k1_volatility_adds",
+      "status": "complete"
+    },
+    "USO/rsi_mean_reversion/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "USO/macd_trend/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "USO/bollinger_reversion/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "USO/donchian_breakout/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "USO/volume_trend/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "status": "complete"
+    },
+    "USO/internal_bar_strength/long": {
+      "selectedMode": "k1_volatility_adds",
+      "status": "complete"
+    },
+    "USO/connors_rsi2/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "USO/connors_rsi/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "USO/keltner_breakout/long": {
+      "selectedMode": "k1_volatility_adds",
+      "status": "complete"
+    },
+    "USO/adx_trend/long": {
+      "selectedMode": "additive_raw",
+      "status": "complete"
+    },
+    "USO/aroon_trend/long": {
+      "selectedMode": "additive_raw",
+      "status": "complete"
+    },
+    "USO/ichimoku_cloud/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "USO/parabolic_sar/long": {
+      "selectedMode": "additive_raw",
+      "status": "complete"
+    },
+    "USO/rate_of_change/long": {
+      "selectedMode": "additive_raw",
+      "status": "complete"
+    },
+    "USO/williams_r/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "status": "complete"
+    },
+    "USO/cci_reversion/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "status": "complete"
+    },
+    "USO/zscore_reentry/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "USO/chaikin_money_flow/long": {
+      "selectedMode": "volatility_adds",
+      "status": "complete"
+    },
+    "USO/money_flow_index/long": {
+      "selectedMode": "k1_volatility_adds",
+      "status": "complete"
+    },
+    "USO/time_series_momentum/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "USO/heikin_ashi_reversal/long": {
+      "selectedMode": "k1_volatility_adds",
+      "status": "complete"
+    },
+    "USO/awesome_saucer/long": {
+      "selectedMode": "k1_volatility_adds",
+      "status": "complete"
+    },
+    "USO/awesome_zero/long": {
+      "selectedMode": "additive_raw",
+      "status": "complete"
+    },
+    "USO/vortex_trend/long": {
+      "selectedMode": "k1_volatility_adds",
+      "status": "complete"
+    },
+    "USO/tsi_centerline/long": {
+      "selectedMode": "k1_volatility_adds",
+      "status": "complete"
+    },
+    "USO/trix_signal/long": {
+      "selectedMode": "k1_volatility_adds",
+      "status": "complete"
+    },
+    "USO/sma200_trend/long": {
+      "selectedMode": "k1_volatility_adds",
+      "status": "complete"
+    },
+    "USO/bollinger_breakout/long": {
+      "selectedMode": "additive_raw",
+      "status": "complete"
+    },
+    "USO/chande_reversion/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "USO/chaikin_oscillator/long": {
+      "selectedMode": "volatility_adds",
+      "status": "complete"
+    },
+    "USO/percent_b_money_flow/long": {
+      "selectedMode": "raw_adds",
+      "status": "complete"
+    },
+    "USO/stochastic_reversion/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "status": "complete"
+    },
+    "USO/ppo_signal/long": {
+      "selectedMode": "additive_volatility_entry_only",
+      "status": "complete"
+    }
+  }
+}
