@@ -98,88 +98,6 @@ def simulate(bot,symbol,from_session,until_session,**kwargs):
         assert min(row["session"] for row in result["decisions"])==from_session
         return result
 
-def pyramid_lot_pnl(fills, decisions_by_order, closing_price):
-    # FIFO allocates opening and close costs to the shares that were actually added.
-    open_lots = deque()
-    realized, unrealized = defaultdict(list), defaultdict(list)
-    native_realized=[]
-    native_unrealized=[]
-    native_adjustment_realized=[]
-    native_adjustment_unrealized=[]
-    add_owners={}
-    for fill in fills:
-        sign = 1 if fill["side"] in ("buy", "buy_to_cover") else -1
-        size, price = fill["quantity"],fill["price"]
-        fee = (fill["tradeCost"] or 0)/size
-        decision=decisions_by_order.get(fill["orderId"],{})
-        if not open_lots or open_lots[0]["side"] == sign:
-            add_path=decision.get('addPath')
-            count_add=add_path=='count_target'
-            owner=decision.get('countOwner','independent-day-trading') if count_add else 'native'
-            is_native_count_adjustment=add_path=='native_count_adjustment'
-            open_lots.append(dict(quantity=size,price=price,fee=fee,side=sign,
-                                  countAdd=count_add,owner=owner,
-                                  nativeOrderId=decision.get('parentNativeOrderId',fill['orderId']) if not count_add else None,
-                                  nativeCountAdjustment=is_native_count_adjustment,
-                                  add=fill["orderId"] if count_add else None))
-            if count_add:add_owners[fill['orderId']]=owner
-            continue
-        while size>1e-8:
-            if decision.get('action')=='COUNT_NATIVE_REDUCE':
-                parent=decision.get('parentNativeOrderId')
-                index=next((i for i,lot in enumerate(open_lots)
-                    if not lot['countAdd'] and lot.get('nativeOrderId')==parent),None)
-            elif decision.get('action') in ('REDUCE','REDUCE_SHORT','TACTICAL_REDUCE'):
-                owner=decision.get('countOwner')
-                index=next((i for i,lot in enumerate(open_lots) if lot['countAdd']
-                    and (owner is None or lot.get('owner')==owner)),None)
-            else:
-                index=0
-            if index is None: raise ValueError("Count reduction exceeds the recorded added inventory.")
-            lot=open_lots[index]
-            quantity=min(lot["quantity"],size)
-            gross=quantity*(price-lot['price'])*lot['side']
-            net=gross-quantity*(lot['fee']+fee)
-            if lot["add"]:
-                realized[lot["add"]].append(net)
-            else:
-                native_realized.append((gross,net))
-                if decision.get('action')=='COUNT_NATIVE_REDUCE':
-                    native_adjustment_realized.append(dict(orderId=fill['orderId'],
-                        parentNativeOrderId=lot.get('nativeOrderId'),quantity=quantity,
-                        gross=gross,net=net,kind='NATIVE_COUNT_REVERSE'))
-                elif lot.get('nativeCountAdjustment'):
-                    native_adjustment_realized.append(dict(orderId=lot.get('nativeOrderId'),
-                        quantity=quantity,gross=gross,net=net,kind='NATIVE_COUNT_AMPLIFICATION'))
-            size-=quantity
-            lot["quantity"]-=quantity
-            if lot["quantity"]<=1e-8:
-                del open_lots[index]
-    for lot in open_lots:
-        if lot["add"]:
-            unrealized[lot["add"]].append(lot["quantity"]*((closing_price-lot["price"])*lot["side"]-lot["fee"]))
-        else:
-            gross=lot['quantity']*(closing_price-lot['price'])*lot['side']
-            net=gross-lot['quantity']*lot['fee']
-            native_unrealized.append((gross,net))
-            if lot.get('nativeCountAdjustment'):
-                native_adjustment_unrealized.append(dict(orderId=lot.get('nativeOrderId'),
-                    quantity=lot['quantity'],gross=gross,net=net,kind='NATIVE_COUNT_AMPLIFICATION'))
-    per_add={key:fsum(realized[key]+unrealized[key]) for key in sorted(realized.keys()|unrealized.keys())}
-    owner_net={'INDEPENDENT_DAY_TRADING':fsum(per_add.values())}
-    total=list(per_add.values())
-    native_net=fsum(net for _,net in native_realized)+fsum(net for _,net in native_unrealized)
-    return dict(pyramidRealizedNet=fsum(v for amounts in realized.values() for v in amounts),
-        pyramidUnrealizedMark=fsum(v for amounts in unrealized.values() for v in amounts),
-        profitableAdds=sum(x>0 for x in total),unprofitableAdds=sum(x<0 for x in total),
-        pyramidOwnerNet=owner_net,pyramidPerAdd=per_add,
-        nativeRealizedGrossProfit=fsum(max(0.,gross) for gross,_ in native_realized),
-        nativeRealizedGrossLoss=fsum(min(0.,gross) for gross,_ in native_realized),
-        nativeRealizedNet=fsum(net for _,net in native_realized),
-        nativeUnrealizedMark=fsum(net for _,net in native_unrealized),nativeNetWithMark=native_net,
-        nativeCountAdjustmentRealizations=native_adjustment_realized,
-        nativeCountAdjustmentMarks=native_adjustment_unrealized)
-
 def stats(replay,rows,decisions):
     cost=fsum(z["tradeCost"] or 0 for z in replay["fills"])
     sign=lambda z:1 if z["side"] in ("buy","buy_to_cover") else -1
@@ -212,7 +130,6 @@ def stats(replay,rows,decisions):
                              sizing=order_ids[f["orderId"]].get("entrySizing")) for f in entry_fill]
     metric["declinedCountEntries"]=sum(r.get("entrySizing",{}).get("status") in
                ("below_executable_quantity",) for r in decisions)
-    metric.update(pyramid_lot_pnl(replay["fills"],order_ids,marking))
     metric["losingTrades"]=sum(trade["pnl"]<0 for trade in metric["completedTrades"])
     metric["profitableTrades"]=sum(trade["pnl"]>0 for trade in metric["completedTrades"])
     metric["pyramidFillCount"]=len(opened)

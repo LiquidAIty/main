@@ -43,7 +43,7 @@ _FITNESS7_STATE = {}
 FITNESS7_ROSTER = [model for model in ACTIVE_DIRECTIONAL_MODELS if supports_position_count(COMPONENTS[model])]
 _LIQUIDITY = {}
 _PRICE_TASKS = {'return','sequence','ohlc'}
-_F_INPUT_VERSION = 'current-donchian30-wilder10-fitness7-price-mean.v1'
+_F_INPUT_VERSION = 'current-donchian30-wilder10-fitness7-price-median.v1'
 
 
 def fitness7(ticker, scope, market):
@@ -121,7 +121,7 @@ def saved_fills(identity):
 
 def save(path,obj):
     with gzip.open(path,'wt',encoding='utf-8') as stream:
-        json.dump(obj,stream,ensure_ascii=False,allow_nan=False)
+        json.dump(obj,stream,ensure_ascii=False,allow_nan=False,default=float)
 
 
 def evaluate(job):
@@ -229,10 +229,12 @@ def build_f_shared_inputs(ticker,scope,counts,state,market,*,destination=None,ve
     )
     from os import getenv
 
-    configurations={row['component']:row['modelRecipe'] for row in state['configurations']}
+    configurations=({row['component']:row['modelRecipe'] for row in state['configurations']}
+                    if state is not None else None)
     market_by_cutoff={timestamp(row['availableAfter']):i for i,row in enumerate(market)}
     targets={timestamp(row['availableAfter']):market[i+1] for i,row in enumerate(market[:-1])}
     forecasts={}
+    saved_kronos_paths={}
     for model in FITNESS7_ROSTER:
         if COMPONENTS[model].task not in _PRICE_TASKS:
             continue
@@ -244,9 +246,25 @@ def build_f_shared_inputs(ticker,scope,counts,state,market,*,destination=None,ve
                 if record.get('status')!='complete':
                     continue
                 at=as_timestamp(record.get('studyIssue'))
+                if configurations is not None and record.get('modelRecipe')!=configurations.get(model):
+                    continue
+                if model=='kronos-mini.ohlc' and record.get('timeframe')=='1Day' and record.get('horizon')==1:
+                    history_row=record.get('history') or []
+                    path_points=[]
+                    for lead,point in enumerate((record.get('native') or {}).get('countPath',()),start=1):
+                        close=point.get('close')
+                        available_after=point.get('availableAfter')
+                        path_points.append(dict(lead=lead,
+                            close=float(close) if type(close) in (int,float) and isfinite(close) and close>0 else None,
+                            availableAfter=available_after,target=point.get('target')))
+                    origin_close=(record.get('origin') or {}).get('close')
+                    if origin_close is None and history_row:
+                        origin_close=history_row[-1].get('close')
+                    if type(origin_close) in (int,float) and isfinite(origin_close) and origin_close>0:
+                        saved_kronos_paths[at]=dict(originClose=float(origin_close),points=path_points)
                 if at not in counts:
                     continue
-                if record.get('modelRecipe')!=configurations.get(model):
+                if record.get('timeframe')!='1Day' or record.get('horizon')!=1:
                     continue
                 target=record.get('targetAvailability') or []
                 history=record.get('history') or []
@@ -266,7 +284,52 @@ def build_f_shared_inputs(ticker,scope,counts,state,market,*,destination=None,ve
                 path_closes=[float(value) for value in closes if type(value) in (int,float) and isfinite(value) and value>0]
                 predicted_close=(path_closes[0] if model=='kronos-mini.ohlc' and path_closes
                                  else mark*(1+predicted_return))
-                forecasts.setdefault(at,{})[model]=dict(close=predicted_close,path=path_closes)
+                path_points=[point for point in (record.get('native') or {}).get('countPath',())
+                    if type(point.get('close')) in (int,float) and isfinite(point['close']) and point['close']>0]
+                forecasts.setdefault(at,{})[model]=dict(close=predicted_close,path=path_closes,
+                    horizonPoints=path_points if model=='kronos-mini.ohlc' else [])
+
+    from research_evidence import weighted_groups
+    kronos_fitness_policy=json.load(gzip.open(
+        ROOT/'standardized-kronos-count'/'validated-inputs.json.gz','rt',encoding='utf-8'))['policy']
+    half_life=float(kronos_fitness_policy['half_life'])
+    weight_unit=kronos_fitness_policy.get('fitness_decay_unit','observations')
+    latest_share=(1/3 if kronos_fitness_policy.get('fitness_latest_share')=='one_third' else None)
+    kronos_outcomes={lead:[] for lead in range(1,8)}
+    for issue,forecast in saved_kronos_paths.items():
+        for point in forecast['points']:
+            lead=point['lead']
+            if lead>7 or point.get('close') is None or not point.get('availableAfter'):
+                continue
+            target_time=timestamp(point['availableAfter'])
+            target_index=market_by_cutoff.get(target_time)
+            if target_index is None or target_time<=issue:
+                continue
+            actual=float(market[target_index]['close'])
+            predicted_direction=(forecast['originClose']<point['close'])-(forecast['originClose']>point['close'])
+            actual_direction=(forecast['originClose']<actual)-(forecast['originClose']>actual)
+            kronos_outcomes[lead].append(dict(issue=issue,target=target_time,
+                correct=int(predicted_direction==actual_direction)))
+    for outcomes in kronos_outcomes.values():
+        outcomes.sort(key=lambda row:(row['target'],row['issue']))
+
+    def horizon_fitness(cutoff,lead,saved_value):
+        evidences=(saved_value or {}).get('evidenceIds') or []
+        saved_fit=(saved_value or {}).get('fitFactor')
+        resolved=(saved_value or {}).get('resolved',0)
+        causal_evidence=bool(evidences) and all(
+            evidence.get('target') and as_timestamp(evidence['target'])<=cutoff for evidence in evidences)
+        if (type(saved_fit) in (int,float) and isfinite(saved_fit) and 0<=saved_fit<=1
+                and resolved>=7 and len(evidences)>=7 and causal_evidence):
+            return float(saved_fit),'saved-horizon-fitness7',7
+        history=[row for row in kronos_outcomes[lead]
+                 if row['target']<=cutoff and row['issue']<cutoff][-7:]
+        if len(history)<7:
+            return None,'insufficient-seven-resolved-horizon-outcomes',len(history)
+        rows=[(row['target'].isoformat(),row['correct'],row['issue'].isoformat()) for row in history]
+        weighted=weighted_groups([rows],half_life,unit=weight_unit,latest_share=latest_share)
+        value=fsum(float(item[1])*weight for item,weight in weighted)
+        return min(1.,max(0.,value)),'calculated-saved-horizon-fitness7',7
 
     five_minute={}
     for suffix in ('','-holdout','-annual-prefix'):
@@ -312,17 +375,16 @@ def build_f_shared_inputs(ticker,scope,counts,state,market,*,destination=None,ve
             and vote['fitFactor']>0 and vote.get('prediction') in (-1,0,1)
             and type(vote.get('contribution')) in (int,float) and isfinite(vote['contribution']))
         price_values=forecasts.get(as_timestamp(cutoff),{})
-        weighted=[]
+        saved_prices=[]
         for model in FITNESS7_ROSTER:
-            vote=votes.get(model,{})
-            fit=vote.get('fitFactor')
+            if COMPONENTS[model].task not in _PRICE_TASKS:
+                continue
             price=price_values.get(model,{}).get('close')
-            if (type(fit) in (int,float) and isfinite(fit) and fit>0
-                    and type(price) in (int,float) and isfinite(price) and price>0):
-                weighted.append((model,float(fit),float(price)))
-        weight_total=fsum(weight for _,weight,_ in weighted)
-        mean_price=(fsum(weight*price for _,weight,price in weighted)/weight_total if weight_total else None)
-        mean_models=[model for model,_,_ in weighted]
+            if type(price) in (int,float) and isfinite(price) and price>0:
+                saved_prices.append((model,float(price)))
+        predicted_close=median(price for _,price in saved_prices) if saved_prices else None
+        median_models=[model for model,_ in saved_prices]
+        median_prices={model:price for model,price in saved_prices}
         other=[row for model,row in votes.items() if model!='kronos-mini.ohlc'
                and type(row.get('fitFactor')) in (int,float) and isfinite(row['fitFactor'])
                and row['fitFactor']>0 and type(row.get('prediction')) in (int,float)
@@ -332,11 +394,23 @@ def build_f_shared_inputs(ticker,scope,counts,state,market,*,destination=None,ve
         consensus_side=1 if other_normalized is not None and other_normalized>0 else (
             -1 if other_normalized is not None and other_normalized<0 else 0)
         kronos=votes.get('kronos-mini.ohlc',{})
-        kronos_fit=kronos.get('fitFactor')
-        kronos_fit_valid=type(kronos_fit) in (int,float) and isfinite(kronos_fit) and kronos_fit>=0
-        kronos_fit=float(kronos_fit) if kronos_fit_valid else 0.
         later={str(row['lead']):row.get('vote') for row in kronos.get('futureVotes',())
                if row.get('lead') in range(2,8) and row.get('vote') in (-1,0,1)}
+        saved_future={str(row['lead']):row for row in kronos.get('futureVotes',())
+                      if row.get('lead') in range(2,8)}
+        kronos_horizon_fitness={}
+        kronos_horizon_fitness_sources={}
+        kronos_horizon_fitness_observations={}
+        decision_cutoff=as_timestamp(cutoff)
+        for lead in range(1,8):
+            saved_value=kronos if lead==1 else saved_future.get(str(lead))
+            fit_value,fit_source,fit_observations=horizon_fitness(decision_cutoff,lead,saved_value)
+            kronos_horizon_fitness[str(lead)]=fit_value
+            kronos_horizon_fitness_sources[str(lead)]=fit_source
+            kronos_horizon_fitness_observations[str(lead)]=fit_observations
+        kronos_fit=kronos_horizon_fitness['1']
+        kronos_fit_valid=type(kronos_fit) in (int,float) and isfinite(kronos_fit) and 0<=kronos_fit<=1
+        kronos_fit=float(kronos_fit) if kronos_fit_valid else 0.
         kronos_lead1=kronos.get('vote')
         path_closes=price_values.get('kronos-mini.ohlc',{}).get('path',[])
         mark=float(market_row['close'])
@@ -399,11 +473,12 @@ def build_f_shared_inputs(ticker,scope,counts,state,market,*,destination=None,ve
             volatility_audit[model]=dict(qualified=qualified,missing=False,vote=int(vote),
                 fitness=float(fit),weightedVote=contribution)
         volatility=max(.5,min(2.,2.**exponent))
-        if mean_price is not None and atr is not None and atr>0 and index+1<len(market):
-            forecast_to_resolve=dict(session=market[index+1]['session'],price=mean_price,atr=atr)
+        if predicted_close is not None and atr is not None and atr>0 and index+1<len(market):
+            forecast_to_resolve=dict(session=market[index+1]['session'],price=predicted_close,atr=atr)
         output[as_timestamp(cutoff).isoformat()]=dict(
             status='available' if band['resistance'] and band['support'] else 'partial',
-            d=count.get('directionalCount'),mark=mark,atr=atr,band=band,consensus=mean_price,
+            d=count.get('directionalCount'),mark=mark,atr=atr,band=band,
+            predictedClose=predicted_close,
             availableFitnessWeight=available_fitness_weight,
             immediateCountValid=(type(count.get('directionalCount')) in (int,float)
                 and isfinite(count['directionalCount'])
@@ -414,10 +489,14 @@ def build_f_shared_inputs(ticker,scope,counts,state,market,*,destination=None,ve
             kronosFitnessValid=kronos_fit_valid,kronosLead1Vote=kronos_lead1,
             kronosLaterVotes=later,kronosLead1Close=(path_closes[0] if path_closes else None),
             kronosForecastPath=path_closes[1:7],
+            kronosHorizonFitness=kronos_horizon_fitness,
+            kronosHorizonFitnessSources=kronos_horizon_fitness_sources,
+            kronosHorizonFitnessObservations=kronos_horizon_fitness_observations,
             qualifiedVolatility=volatility,alignedPath=aligned_path,
-            forecastMeanModels=mean_models,forecastMeanModelWeights={m:w for m,w,_ in weighted},
-            forecastMeanMissingPriceModels=[m for m in FITNESS7_ROSTER if m not in price_values],
-            forecastMeanNoFitness=[m for m in price_values if m not in {x[0] for x in weighted}],
+            forecastMedianModels=median_models,forecastMedianPrices=median_prices,
+            forecastMedianMissingPriceModels=[m for m in FITNESS7_ROSTER
+                if COMPONENTS[m].task in _PRICE_TASKS and m not in median_prices],
+            forecastPriceMethod='ordinary median of eligible saved 1Day horizon-1 closing prices',
             zoneAudit=zone_audit,
             volatilityAudit={**volatility_audit,'weightedTotal':exponent,'combinedMultiplier':volatility},
         )
@@ -895,18 +974,35 @@ def final_kronos_sizing(row,side,adjustment_direction=None):
     valid_fitness=bool(row.get('kronosFitnessValid')) and type(fitness) in (int,float) and isfinite(fitness)
     gate=valid_consensus and valid_fitness and lead1==consensus_side and consensus_side==direction
     votes=row.get('kronosLaterVotes') or {}
-    aligned=[int(vote) for lead,vote in votes.items()
-             if gate and str(lead) in {'2','3','4','5','6','7'} and vote==direction]
-    multiplier=1.+float(fitness)*len(aligned)/7. if gate else 1.
     prices=row.get('kronosForecastPath') or []
-    qualified_prices=[price for lead,price in enumerate(prices,start=2)
-                      if gate and str(lead) in votes and votes[str(lead)]==direction
-                      and type(price) in (int,float) and isfinite(price)
-                      and (price>row['mark'] if direction>0 else price<row['mark'])]
+    horizon_fitness=row.get('kronosHorizonFitness') or {}
+    contributions={}
+    qualified_prices=[]
+    future_bonus=0.
+    for lead in range(2,8):
+        identity=str(lead)
+        horizon_fit=horizon_fitness.get(identity)
+        vote=votes.get(identity)
+        price=prices[lead-2] if len(prices)>=lead-1 else None
+        valid_horizon_fit=(type(horizon_fit) in (int,float) and isfinite(horizon_fit)
+                           and 0<=horizon_fit<=1)
+        valid_price=(type(price) in (int,float) and isfinite(price) and price>0)
+        favorable=bool(valid_price and (price>row['mark'] if direction>0 else price<row['mark']))
+        agreement=int(bool(gate and valid_horizon_fit and vote==direction and favorable))
+        contribution=float(horizon_fit)*agreement if valid_horizon_fit else 0.
+        future_bonus+=contribution
+        contributions[identity]=dict(fitness=horizon_fit if valid_horizon_fit else None,
+            vote=vote,agreement=agreement,contribution=contribution,
+            predictedClose=price if valid_price else None)
+        if agreement:
+            qualified_prices.append(price)
+    future_bonus/=7.
+    multiplier=1.+future_bonus
     return dict(consensusSide=consensus_side,firstVote=lead1,fitnessValid=valid_fitness,
-                agreementGate=gate,alignedLaterVoteCount=len(aligned),
+                agreementGate=gate,alignedLaterVoteCount=sum(row['agreement'] for row in contributions.values()),
                 kronosMultiplier=multiplier,qualifiedLaterPrices=qualified_prices,
-                signedLaterContribution=(direction*float(fitness)*len(aligned)/7. if gate else 0.),
+                futureBonus=future_bonus,futureContributions=contributions,
+                signedLaterContribution=direction*future_bonus,
                 adjustmentDirection=direction)
 
 
@@ -997,24 +1093,61 @@ def final_count_permission(row,side,price=None):
 
 
 def predicted_net_opportunity(row,side,entry_price,fee_rate):
-    forecast=float(row['consensus']) if type(row.get('consensus')) in (int,float) and isfinite(row['consensus']) else None
-    models=row.get('forecastMeanModels') or ()
+    forecast=float(row['predictedClose']) if type(row.get('predictedClose')) in (int,float) and isfinite(row['predictedClose']) else None
+    models=row.get('forecastMedianModels') or ()
     valid=bool(models and forecast is not None and forecast>0 and type(entry_price) in (int,float)
         and isfinite(entry_price) and entry_price>0 and type(fee_rate) in (int,float)
         and isfinite(fee_rate) and fee_rate>=0)
     if not valid:
         return dict(valid=False,predictedClose=forecast,netOpportunityPerShare=None,
-            missingPriceModels=row.get('forecastMeanMissingPriceModels',()))
+            missingPriceModels=row.get('forecastMedianMissingPriceModels',()),
+            forecastModels=list(models),forecastPriceMethod=row.get('forecastPriceMethod'))
     net=side*(forecast-float(entry_price))-float(fee_rate)*(float(entry_price)+forecast)
     return dict(valid=True,predictedClose=forecast,netOpportunityPerShare=net,
-        missingPriceModels=row.get('forecastMeanMissingPriceModels',()))
+        missingPriceModels=row.get('forecastMedianMissingPriceModels',()),
+        forecastModels=list(models),forecastPriceMethod=row.get('forecastPriceMethod'))
+
+
+def forecast_accuracy_metrics(market,origins):
+    by_cutoff={as_timestamp(row['availableAfter']).isoformat():i for i,row in enumerate(market)}
+    samples={name:dict(correct=0,observations=0) for name in (
+        'countCloseToClose','medianCloseToClose','medianOpenToClose','countMedianAgreementCloseToClose')}
+    def sign(value):
+        return 1 if value>0 else -1 if value<0 else 0
+    for cutoff,row in origins.items():
+        index=by_cutoff.get(as_timestamp(cutoff).isoformat())
+        if index is None or index+1>=len(market):
+            continue
+        target=market[index+1]
+        close=float(target['close']); open_price=float(target['open'])
+        mark=row.get('mark'); predicted=row.get('predictedClose'); count=row.get('d')
+        actual_close=sign(close-float(mark)) if type(mark) in (int,float) and isfinite(mark) else 0
+        count_direction=sign(float(count)) if type(count) in (int,float) and isfinite(count) else 0
+        median_close=(sign(float(predicted)-float(mark))
+            if type(predicted) in (int,float) and isfinite(predicted)
+            and type(mark) in (int,float) and isfinite(mark) else 0)
+        median_open=(sign(float(predicted)-open_price)
+            if type(predicted) in (int,float) and isfinite(predicted) else 0)
+        actual_open=sign(close-open_price)
+        for name,prediction,actual in (
+                ('countCloseToClose',count_direction,actual_close),
+                ('medianCloseToClose',median_close,actual_close),
+                ('medianOpenToClose',median_open,actual_open)):
+            if prediction and actual:
+                samples[name]['observations']+=1
+                samples[name]['correct']+=int(prediction==actual)
+        if count_direction and median_close and count_direction==median_close and actual_close:
+            samples['countMedianAgreementCloseToClose']['observations']+=1
+            samples['countMedianAgreementCloseToClose']['correct']+=int(count_direction==actual_close)
+    return {name:{**value,'accuracy':value['correct']/value['observations']
+            if value['observations'] else None} for name,value in samples.items()}
 
 
 def native_count_investment_factor(adjusted_count):
     if type(adjusted_count) not in (int,float) or not isfinite(adjusted_count):
         return None
     strength=abs(float(adjusted_count))
-    return 1.+strength if adjusted_count>0 else 1./(1.+strength) if adjusted_count<0 else 1.
+    return min(2.,1.+strength) if adjusted_count>0 else 1./(1.+strength) if adjusted_count<0 else 1.
 
 
 def native_count_adjustment_plan(row,side,native_decision_principal,executable_price):
@@ -1047,13 +1180,6 @@ def native_count_adjustment_plan(row,side,native_decision_principal,executable_p
         requestedAdjustmentQuantity=int(adjustment_shares) if adjustment_shares is not None else None)
 
 
-def opportunity_factor(net_predicted_return,typical_intraday_move):
-    if (type(net_predicted_return) not in (int,float) or not isfinite(net_predicted_return)
-            or type(typical_intraday_move) not in (int,float) or not isfinite(typical_intraday_move)
-            or typical_intraday_move<=0):
-        return None
-    return max(0.,float(net_predicted_return)/float(typical_intraday_move))
-
 def final_harvest_decision(row,side,permission):
     valid=bool(row.get('immediateCountValid'))
     immediate=permission.get('immediateCount')
@@ -1067,74 +1193,6 @@ def final_harvest_decision(row,side,permission):
         kind='negative-immediate-count-protection' if protective else 'morning-forecast-renewal-failure' if renewal else None,
         reasons=reasons,
         liquidationNotAuthorizedBySizing=True)
-
-
-def final_count_trade_results(result):
-    from collections import defaultdict, deque
-    decisions={row['orderId']:row for row in result.get('sessionDecisions',()) if row.get('orderId')}
-    for row in result.get('sessionDecisions',()):
-        for order in ([row['intradayOrder']] if row.get('intradayOrder') else []):
-            decisions[order['orderId']]=order
-        for order in row.get('intradayOrders',()):
-            decisions[order['orderId']]=order
-        for order in row.get('nativeCountAdjustmentOrders',()):
-            decisions[order['orderId']]=order
-    open_lots=deque()
-    realized=defaultdict(list)
-    for fill in result.get('allFills',()):
-        decision=decisions.get(fill['orderId'],{})
-        side=1 if fill['side'] in ('buy','buy_to_cover') else -1
-        size=float(fill['quantity']); price=float(fill['price'])
-        fee_per_share=float(fill.get('tradeCost') or 0.)/size if size else 0.
-        add_path=decision.get('addPath')
-        count_add=add_path=='count_target'
-        owner=decision.get('countOwner','independent-day-trading')
-        if not open_lots or open_lots[0]['side']==side:
-            open_lots.append(dict(quantity=size,price=price,fee=fee_per_share,side=side,
-                countAdd=count_add,owner=owner,
-                nativeOrderId=decision.get('parentNativeOrderId',fill['orderId']) if not count_add else None,
-                nativeCountAdjustment=add_path=='native_count_adjustment',
-                add=fill['orderId'] if count_add and decision.get('action') in ('ADD','ADD_SHORT') else None))
-            continue
-        while size>1e-8:
-            if decision.get('action')=='COUNT_NATIVE_REDUCE':
-                parent=decision.get('parentNativeOrderId')
-                index=next((i for i,lot in enumerate(open_lots)
-                    if not lot['countAdd'] and lot.get('nativeOrderId')==parent),None)
-            elif decision.get('action') in ('REDUCE','REDUCE_SHORT','TACTICAL_REDUCE'):
-                selected_owner=decision.get('countOwner','independent-day-trading')
-                index=next((i for i,lot in enumerate(open_lots) if lot['countAdd']
-                    and lot.get('owner')==selected_owner),None)
-            else:
-                index=0
-            if index is None:
-                raise ValueError('Count exposure release has no matching Count inventory in the executed-fill ledger.')
-            lot=open_lots[index]
-            quantity=min(lot['quantity'],size)
-            if lot['countAdd'] and lot['add']:
-                gross=quantity*(price-lot['price'])*lot['side']
-                net=gross-quantity*(lot['fee']+fee_per_share)
-                realized[lot['add']].append((gross,net))
-            lot['quantity']-=quantity
-            size-=quantity
-            if lot['quantity']<=1e-8:
-                del open_lots[index]
-    owner_by_add={identity:decision.get('countOwner','independent-day-trading')
-        for identity,decision in decisions.items() if decision.get('addPath')=='count_target'}
-    per_add=[dict(orderId=key,owner=owner_by_add.get(key,'independent-day-trading'),
-        grossProfit=fsum(max(0.,g) for g,_ in values),
-        grossLoss=fsum(min(0.,g) for g,_ in values),net=fsum(n for _,n in values))
-        for key,values in sorted(realized.items())]
-    realized_net=fsum(row['net'] for row in per_add)
-    if not isclose(realized_net,result.get('pyramidRealizedNet',0.),rel_tol=0,abs_tol=.02):
-        raise ValueError(f'Count sleeve fill-ledger reconciliation failed: ledger={realized_net}, replay={result.get("pyramidRealizedNet")}')
-    return dict(allocation='INDEPENDENT_DAY_TRADING',
-        realizedGrossProfit=fsum(row['grossProfit'] for row in per_add),
-        realizedGrossLoss=fsum(row['grossLoss'] for row in per_add),realizedNet=realized_net,
-        markedNet=result.get('pyramidUnrealizedMark'),profitableAdds=sum(row['net']>0 for row in per_add),
-        losingAdds=sum(row['net']<0 for row in per_add),
-        dayTradingRealizedNet=realized_net,
-        worstIndividualCountInvestmentNet=min((row['net'] for row in per_add),default=None),perAdd=per_add)
 
 
 def validate_final_math():
@@ -1189,27 +1247,28 @@ def validate_final_math():
     assert short_wall['wall']==98. and short_wall['sources']==['PreviousSessionLow']
     long_kronos=final_kronos_sizing(dict(other15Normalized=1.,kronosFitness=.7,kronosFitnessValid=True,
         kronosLead1Vote=1,kronosLaterVotes={'2':1,'3':1,'4':1,'5':1,'6':-1,'7':-1},
+        kronosHorizonFitness={str(h):.7 for h in range(2,8)},
         kronosForecastPath=[101.1,101.2,101.3,101.4,101.5,101.6],mark=100.),1)
     assert long_kronos['kronosMultiplier']==1.4 and len(long_kronos['qualifiedLaterPrices'])==4
     short_kronos=final_kronos_sizing(dict(other15Normalized=-1.,kronosFitness=.7,kronosFitnessValid=True,
         kronosLead1Vote=-1,kronosLaterVotes={'2':-1,'3':-1,'4':-1,'5':-1,'6':1,'7':1},
+        kronosHorizonFitness={str(h):.7 for h in range(2,8)},
         kronosForecastPath=[98.9,98.8,98.7,98.6,98.5,98.4],mark=100.),1,adjustment_direction=-1)
     assert short_kronos['agreementGate'] and short_kronos['kronosMultiplier']==1.4
-    assert native_count_investment_factor(2.)==3.
+    assert native_count_investment_factor(2.)==2.
+    assert native_count_investment_factor(3.)==2.
     assert native_count_investment_factor(-2.)==1./3.
     assert native_count_investment_factor(0.)==1.
     assert fee_rate_from_bps('5')==Decimal('0.0005')
-    assert opportunity_factor(.05,.02)==2.5
-    assert opportunity_factor(.05,None) is None
     native_count_fixture=dict(d=2.,immediateCountValid=True,mark=100.,qualifiedVolatility=1.,
         other15Normalized=1.,kronosFitness=.7,kronosFitnessValid=True,kronosLead1Vote=1,
         kronosLaterVotes={},kronosForecastPath=[],
         structures=dict(status='available',atr=4.,tradeZoneExists=True,
             tradeZone=dict(low=90.,high=110.),regions=[]))
     native_increase=native_count_adjustment_plan(native_count_fixture,1,1000.,100.)
-    assert native_increase['targetPrincipalForThisDecision']==3000.
-    assert native_increase['incrementalAdjustmentPrincipal']==2000.
-    assert native_increase['requestedAdjustmentQuantity']==20
+    assert native_increase['targetPrincipalForThisDecision']==2000.
+    assert native_increase['incrementalAdjustmentPrincipal']==1000.
+    assert native_increase['requestedAdjustmentQuantity']==10
     native_short_adverse=dict(native_count_fixture,d=2.,other15Normalized=1.,kronosLead1Vote=1)
     native_short_reduction=native_count_adjustment_plan(native_short_adverse,-1,1000.,100.)
     assert native_short_reduction['adjustedCount']<0
@@ -1219,7 +1278,7 @@ def validate_final_math():
     assert native_count_adjustment_plan(native_neutral,1,1000.,100.)['action'] is None
     native_unavailable=dict(native_count_fixture,immediateCountValid=False)
     assert not native_count_adjustment_plan(native_unavailable,1,1000.,100.)['valid']
-    exhausted=predicted_net_opportunity(dict(consensus=104.,forecastMeanModels=['model']),1,104.2,.0005)
+    exhausted=predicted_net_opportunity(dict(predictedClose=104.,forecastMedianModels=['model']),1,104.2,.0005)
     assert exhausted['valid'] and exhausted['netOpportunityPerShare']<0
     disagreement=final_kronos_sizing(dict(other15Normalized=1.,kronosFitness=.7,kronosFitnessValid=True,
         kronosLead1Vote=-1,kronosLaterVotes={'2':1,'3':1,'4':1,'5':1,'6':1,'7':1},
@@ -1227,7 +1286,8 @@ def validate_final_math():
     assert disagreement['kronosMultiplier']==1. and not disagreement['qualifiedLaterPrices']
     too_close=final_count_permission(dict(d=1.,immediateCountValid=True,mark=100.,atr=4.,
         band={'resistance':dict(low=100.5,high=100.5),'support':None},consensus=100.5,
-        consensusError=.0,qualifiedVolatility=1.,other15Normalized=1.,kronosFitness=.7,
+        consensusError=.0,predictedClose=100.5,forecastMedianModels=['model'],
+        qualifiedVolatility=1.,other15Normalized=1.,kronosFitness=.7,
         kronosFitnessValid=True,kronosLead1Vote=1,kronosLaterVotes={},kronosForecastPath=[],
         structures=dict(status='available',atr=4.,donchianHigh=112.,donchianLow=88.,
             selectedLong=dict(wall=100.5,sources=['PreviousSessionHigh']))),1)
@@ -1851,6 +1911,27 @@ def run_final_confidence_count_case(ticker,bot,output,*,validation_sessions=None
         shared=build_final_structure_inputs(ticker,market,shared,scope['feed'])
         save(shared_file,shared)
 
+    if shared.get('forecastPriceMethod')!='ordinary median of eligible saved 1Day horizon-1 closing prices':
+        saved_origins=shared.get('origins',{})
+        saved_memory=shared.get('marketMemoryHistoryByCutoff')
+        saved_zone_geometry=shared.get('zoneGeometry')
+        median_shared_path=build_f_shared_inputs(ticker,measurement_scope,counts,None,market,
+            destination=input_path,version='confidence-count-final-market-memory-v3',measure_current_zone=False)
+        median_shared=json.load(gzip.open(median_shared_path,'rt',encoding='utf-8'))
+        for cutoff_key,row in median_shared.get('origins',{}).items():
+            previous=saved_origins.get(cutoff_key,{})
+            if previous.get('structures') is not None:
+                row['structures']=previous['structures']
+            if previous.get('fDonchianBand') is not None:
+                row['fDonchianBand']=previous['fDonchianBand']
+        median_shared['structuresPerCutoff']=True
+        median_shared['marketMemoryHistoryByCutoff']=saved_memory
+        median_shared['zoneGeometry']=saved_zone_geometry
+        median_shared['forecastPriceMethod']='ordinary median of eligible saved 1Day horizon-1 closing prices'
+        shared=median_shared
+        shared_file=input_path
+        save(shared_file,shared)
+
     if (shared.get('version')!='confidence-count-final-market-memory-v3'
             or not shared.get('marketMemoryHistoryByCutoff')):
         shared=build_final_structure_inputs(ticker,market,shared,scope['feed'])
@@ -1873,6 +1954,7 @@ def run_final_confidence_count_case(ticker,bot,output,*,validation_sessions=None
         raise ValueError('The preserved A fills do not match the saved original bot research.')
 
     origins=shared['origins']
+    forecast_accuracy=forecast_accuracy_metrics(market,origins)
 
     primary=ROOT/f'{ticker}-{len(full_scope["scoredSessions"])}-session-results.json'
     saved_training=archive_fields(primary,('thresholdTraining',))['thresholdTraining'][name]
@@ -1907,16 +1989,11 @@ def run_final_confidence_count_case(ticker,bot,output,*,validation_sessions=None
 
     def opportunity_sizing(origin,side,entry_price,index):
         estimate=predicted_net_opportunity(origin,side,entry_price,float(fee_rate_from_bps(scope['feeBps'])))
-        previous=market[max(0,index-19):index+1] if index is not None else []
-        moves=[abs((float(row['close'])-float(row['open']))/float(row['open']))
-            for row in previous if float(row.get('open') or 0)>0 and float(row.get('close') or 0)>0]
-        typical=median(moves) if len(moves)>=20 else None
         net_return=(estimate['netOpportunityPerShare']/entry_price
             if estimate.get('valid') and entry_price>0 else None)
-        factor=opportunity_factor(net_return,typical)
-        return {**estimate,'netPredictedReturn':net_return,'typicalIntradayMove':typical,
-            'opportunityFactor':factor,'historicalSessions':len(moves),
-            'valid':bool(estimate.get('valid') and factor is not None and factor>0)}
+        return {**estimate,'netPredictedReturn':net_return,
+            'valid':bool(estimate.get('valid') and type(net_return) in (int,float)
+                and isfinite(net_return))}
 
     def entry_guard(cutoff,held,signal_price,current_permission,decision_row):
         key=as_timestamp(cutoff).isoformat()
@@ -1947,8 +2024,6 @@ def run_final_confidence_count_case(ticker,bot,output,*,validation_sessions=None
                 reasons.append('predicted-closing-price-unavailable')
             elif opportunity['netOpportunityPerShare']<=0:
                 reasons.append('predicted-net-opportunity-exhausted')
-            if opportunity.get('opportunityFactor') is None:
-                reasons.append('insufficient-prior-20-open-to-close-reference')
             if decision_row.get('unfilledAuthorizedDailyTarget',0)<=0:
                 reasons.append('no-unfilled-authorized-daily-target')
             allowed=bool(not reasons and current_permission.get('immediateCountValid')
@@ -1957,15 +2032,19 @@ def run_final_confidence_count_case(ticker,bot,output,*,validation_sessions=None
                 decisionPrice=signal_price,executablePrice=executable,momentumDecision=momentum,
                 predictedClose=opportunity.get('predictedClose'),
                 predictedNetOpportunityPerShare=opportunity.get('netOpportunityPerShare'),
+                predictedNetReturn=opportunity.get('netPredictedReturn'),
+                medianForecastModels=opportunity.get('forecastModels'),
                 remainingRoom=at_execution.get('remainingRoomBeforeHarvest'),
                 unfilledAuthorizedDailyTarget=decision_row.get('unfilledAuthorizedDailyTarget'),
                 blocked=not allowed,reasons=reasons))
             return {**at_execution,'allowPyramid':allowed,'dailyAuthorized':allowed,
-                'opportunityFactor':opportunity.get('opportunityFactor'),
-                'targetMultiplier':(at_execution.get('volatilityMultiplier') or 1.)*(opportunity.get('opportunityFactor') or 0.),
+                'predictedNetReturn':opportunity.get('netPredictedReturn'),
+                'adjustedCount':at_execution.get('combinedMultiplier'),
+                'targetMultiplier':at_execution.get('volatilityMultiplier') or 1.,
                 'entryProtectionValid':True,'executableReferencePrice':executable,
                 'predictedClose':opportunity.get('predictedClose'),
                 'predictedNetOpportunityPerShare':opportunity.get('netOpportunityPerShare'),
+                'medianForecastModels':opportunity.get('forecastModels'),
                 'momentumAuthorized':allowed,'protectionReasons':reasons}
         index=market_index.get(as_timestamp(cutoff))
         side=1 if held>0 else -1
@@ -1989,8 +2068,6 @@ def run_final_confidence_count_case(ticker,bot,output,*,validation_sessions=None
             reasons.append('predicted-closing-price-unavailable')
         elif opportunity['netOpportunityPerShare']<=0:
             reasons.append('predicted-net-opportunity-exhausted')
-        if opportunity.get('opportunityFactor') is None:
-            reasons.append('insufficient-prior-20-open-to-close-reference')
         allowed=bool(current_permission.get('immediateCountValid')
             and current_permission.get('immediateCount',0)>0 and at_execution.get('allowPyramid')
             and opportunity['valid'] and opportunity['netOpportunityPerShare']>0)
@@ -2000,14 +2077,17 @@ def run_final_confidence_count_case(ticker,bot,output,*,validation_sessions=None
             executableZoneProtection=at_execution.get('zoneProtection',()),
             predictedClose=opportunity.get('predictedClose'),
             predictedNetOpportunityPerShare=opportunity.get('netOpportunityPerShare'),
+            predictedNetReturn=opportunity.get('netPredictedReturn'),
             blocked=not allowed,reasons=reasons)
         entry_protection_checks.append(check)
         return {**at_execution, 'allowPyramid':allowed,'entryProtectionValid':True,
             'dailyAuthorized':allowed,'openingPrice':reference_open,
             'predictedClose':opportunity.get('predictedClose'),
             'predictedNetOpportunityPerShare':opportunity.get('netOpportunityPerShare'),
-            'opportunityFactor':opportunity.get('opportunityFactor'),
-            'targetMultiplier':(at_execution.get('volatilityMultiplier') or 1.)*(opportunity.get('opportunityFactor') or 0.),
+            'predictedNetReturn':opportunity.get('netPredictedReturn'),
+            'adjustedCount':at_execution.get('combinedMultiplier'),
+            'targetMultiplier':at_execution.get('volatilityMultiplier') or 1.,
+            'medianForecastModels':opportunity.get('forecastModels'),
             'signalReferencePrice':signal_price,'decisionReferencePrice':decision_price,
             'executionSession':execution_bar['session'],'executionOpen':reference_open,
             'modeledSlippagePerShare':0.,
@@ -2022,8 +2102,9 @@ def run_final_confidence_count_case(ticker,bot,output,*,validation_sessions=None
         opening=market[index+1] if index is not None and index+1<len(market) else None
         opening_price=float(opening['open']) if opening else None
         opportunity=(predicted_net_opportunity(row,side,opening_price,float(fee_rate_from_bps(scope['feeBps'])))
-            if opening_price is not None else dict(valid=False,predictedClose=row.get('consensus'),
-                netOpportunityPerShare=None,missingPriceModels=row.get('forecastMeanMissingPriceModels',())))
+            if opening_price is not None else dict(valid=False,predictedClose=row.get('predictedClose'),
+                netOpportunityPerShare=None,missingPriceModels=row.get('forecastMedianMissingPriceModels',()),
+                forecastModels=row.get('forecastMedianModels',())))
         renewal_failure=(permission_value.get('countSleeveQuantity',0)>0
             and (not opportunity.get('valid') or opportunity.get('netOpportunityPerShare') is None
                  or opportunity['netOpportunityPerShare']<=0))
@@ -2045,9 +2126,12 @@ def run_final_confidence_count_case(ticker,bot,output,*,validation_sessions=None
     def native_count_adjustment(strategy,native_order,native_order_id,fill_index,side,native_quantity,price):
         cutoff=getattr(strategy,'current_count_cutoff',None)
         row=origins.get(as_timestamp(cutoff).isoformat()) if cutoff else None
+        native_fill_time=strategy.broker.data_source.get_datetime()
         event=dict(owner='native-count-adjusted',parentNativeOrderId=native_order_id,nativeFillIndex=fill_index,
+            fillTime=native_fill_time.isoformat(),
             cutoff=as_timestamp(cutoff).isoformat() if cutoff else None,side='LONG' if side>0 else 'SHORT',
-            nativeFillQuantity=float(native_quantity),nativeFillPrice=float(price))
+            nativeFillTime=native_fill_time.isoformat(),nativeFillQuantity=float(native_quantity),
+            nativeFillPrice=float(price))
         if row is None:
             event.update(status='unavailable',reason='missing-saved-count-origin')
         else:
@@ -2155,10 +2239,9 @@ def run_final_confidence_count_case(ticker,bot,output,*,validation_sessions=None
     from functools import partial
     from unittest.mock import patch
     existing=workbench_bots.strategy_for
-    reductions=[]
     slippage_events=[]
     def strategy(*args,**kwargs):
-        return research_strategy(existing,{},(),True,reductions,policy=permission,harvest=True,
+        return research_strategy(existing,{},(),True,None,policy=permission,harvest=True,
             full_harvest=True,independent_count=True,harvest_rule=harvest_rule,entry_guard=entry_guard,
             native_count_adjustment=native_count_adjustment,
             intraday_monitor=partial(monitor,ticker,evidence,None,False,count_protection=False,
@@ -2194,61 +2277,85 @@ def run_final_confidence_count_case(ticker,bot,output,*,validation_sessions=None
         for event in session.get('nativeCountAdjustments',())]
     native_count_adjustment_orders=[event for session in result.get('sessionDecisions',())
         for event in session.get('nativeCountAdjustmentOrders',())]
-    fills={fill['orderId']:fill for fill in result['allFills']}
-    for event in native_count_adjustment_orders:
-        if event.get('status')=='filled':
-            fill=fills.get(event.get('orderId'))
-            if fill is None or fill.get('status')!='fill':
-                raise ValueError(f"Native Count adjustment {event.get('orderId')} has no executed fill receipt.")
-            if not isclose(float(fill['quantity']),float(event.get('filledQuantity',0)),rel_tol=0,abs_tol=1e-8):
-                raise ValueError(f"Native Count adjustment {event.get('orderId')} fill quantity does not reconcile.")
-            if not isclose(float(fill['price']),float(event.get('fillPrice',0)),rel_tol=0,abs_tol=.005):
-                raise ValueError(f"Native Count adjustment {event.get('orderId')} fill price does not reconcile.")
-    count_add_fills={}
-    for fill_event in result.get('pyramidFillOrders',()):
-        fill=fill_event['fill']
-        if fill['orderId'] not in fills or fills[fill['orderId']]['status']!='fill':
-            raise ValueError(f"Count add {fill['orderId']} has no matched executed fill.")
-        if fill['orderId'] in count_add_fills:
-            if count_add_fills[fill['orderId']]!=fill:
-                raise ValueError(f"Count add {fill['orderId']} has conflicting duplicate execution records.")
-            continue
-        count_add_fills[fill['orderId']]=fill
-        audit=fill_event.get('decision',{}).get('zonePermissions',{})
-        executable=audit.get('executableReferencePrice')
-        if executable is None or not isclose(float(fill['price']),float(executable),rel_tol=0,abs_tol=.005):
-            raise ValueError(f"Count add {fill['orderId']} did not fill at its revalidated executable price.")
-    for reduction in reductions:
-        if reduction['orderId'] not in fills:
-            raise ValueError(f"Count exposure release {reduction['orderId']} has no matched fill.")
-        if reduction['remainingPosition']<reduction['protectedOpening']:
-            raise ValueError('A Count release reduced native bot exposure.')
 
     fills_by_order={row['orderId']:row for row in result['allFills'] if row.get('status')=='fill'}
     investment_decisions=[]
     seen_investment_decisions=set()
+    count_add_order_ids=sorted({event['fill']['orderId'] for event in result.get('pyramidFillOrders',())
+        if (event.get('decision') or {}).get('addPath')=='count_target'})
+    market_by_session={row['session']:row for row in market}
     for event in result.get('pyramidFillOrders',()):
         decision=event['decision']; fill=event['fill']
+        if decision.get('addPath')!='count_target':
+            continue
         if fill['orderId'] in seen_investment_decisions:
             continue
         seen_investment_decisions.add(fill['orderId'])
         audit=decision.get('zonePermissions',{})
+        side=1 if fill.get('side') in ('buy','buy_to_cover') else -1
+        day_bar=market_by_session.get(fill.get('session'))
+        actual_close_mark=(side*(float(day_bar['close'])-float(fill['price']))
+            -float(fee_rate_from_bps(scope['feeBps']))*(float(day_bar['close'])+float(fill['price']))
+            if day_bar else None)
         investment_decisions.append(dict(cutoff=decision.get('cutoff'),session=fill.get('session'),
             orderId=fill['orderId'],immediateCount=audit.get('immediateCount'),
+            countIntradayExecution=bool(decision.get('countIntradayExecution')),
             volatilityMultiplier=audit.get('volatilityMultiplier'),kronosMultiplier=audit.get('kronosMultiplier'),
             combinedMultiplier=audit.get('combinedMultiplier'),
+            medianPredictedClose=audit.get('predictedClose'),
+            medianForecastModels=audit.get('medianForecastModels'),
+            predictedNetReturn=audit.get('predictedNetReturn'),
+            predictedNetRewardPerShare=audit.get('predictedNetOpportunityPerShare'),
             decisionPrice=audit.get('decisionReferencePrice'),executablePrice=audit.get('executableReferencePrice'),
             decisionZoneProtection=audit.get('decisionZoneProtection'),
             executableZoneProtection=audit.get('zoneProtection'),
             targetPrincipal=decision.get('targetInvestment'),requestedAdditional=decision.get('additionalInvestment'),
             committedPrincipal=decision.get('currentInvestment'),pendingPrincipal=decision.get('pendingInvestment'),
             permittedInvestment=decision.get('additionalInvestment'),executedInvestment=fill['quantity']*fill['price'],
+            actualEntrySessionMarkedNetRewardPerShare=actual_close_mark,
+            actualEntrySessionMarkedNetReward=(actual_close_mark*float(fill['quantity'])
+                if actual_close_mark is not None else None),
             fill=fill))
-    count_trade_results=final_count_trade_results(result)
     combined_pnl=result['endingEquity']-start
-    unique_count_add_order_ids=sorted(count_add_fills)
-    if len(unique_count_add_order_ids)!=len(set(unique_count_add_order_ids)):
-        raise ValueError('Count-add order identities are not unique.')
+    count_exit_order_ids=set()
+    for session_row in result.get('sessionDecisions',()):
+        for order in ([session_row['intradayOrder']] if session_row.get('intradayOrder') else [])+list(
+                session_row.get('intradayOrders',())):
+            if order.get('action') in ('REDUCE','REDUCE_SHORT') and order.get('orderId'):
+                count_exit_order_ids.add(order['orderId'])
+        if session_row.get('action') in ('REDUCE','REDUCE_SHORT') and session_row.get('orderId'):
+            count_exit_order_ids.add(session_row['orderId'])
+    daycount_order_ids=set(count_add_order_ids)|count_exit_order_ids
+    daycount_fills=[fill for fill in result.get('allFills',())
+        if fill.get('status')=='fill' and fill.get('orderId') in daycount_order_ids]
+    daycount_fees=fsum(float(fill.get('tradeCost') or 0.) for fill in daycount_fills)
+    daycount_release_rows=[row for row in intraday_rows
+        if type(row['intradayDecision'].get('realizedCountGross')) in (int,float)
+        and type(row['intradayDecision'].get('realizedCountNet')) in (int,float)]
+    daycount_release_events=[row['intradayDecision'] for row in daycount_release_rows]
+    daycount_gross_profit=fsum(max(0.,float(event['realizedCountGross'])) for event in daycount_release_events)
+    daycount_gross_loss=fsum(min(0.,float(event['realizedCountGross'])) for event in daycount_release_events)
+    daycount_marked_net=fsum(float(event['realizedCountNet']) for event in daycount_release_events)
+    account_trades=result.get('completedTrades',())
+    account_gross_profit=fsum(max(0.,float(trade.get('pnl') or 0.)) for trade in account_trades)
+    account_gross_loss=fsum(min(0.,float(trade.get('pnl') or 0.)) for trade in account_trades)
+    daycount_actions=Counter(event.get('action','UNKNOWN') for event in (row['intradayDecision'] for row in intraday_rows))
+    daycount_entry_sessions={row.get('session') for row in investment_decisions}
+    daycount_same_session_exits=sum(row.get('session') in daycount_entry_sessions
+        for row in daycount_release_rows if row['intradayDecision'].get('executionStatus')=='count-release-filled')
+    next_session_by_session={bar['session']:market[i+1]['session'] for i,bar in enumerate(market[:-1])}
+    retained_sessions={row['session'] for row in intraday_rows
+        if row['intradayDecision'].get('action')=='RETAIN_OVERNIGHT_FRACTION'}
+    investment_sessions={row.get('session') for row in investment_decisions
+        if not row.get('countIntradayExecution')}
+    next_morning_renewals=sum(next_session_by_session.get(day) in investment_sessions
+        for day in retained_sessions)
+    filled_release_events=[event for event in daycount_release_events
+        if event.get('executionStatus')=='count-release-filled']
+    daycount_capital_constrained=sum(row.get('orderStatus') in (
+        'allocation_below_one_share','count_no_positive_predicted_net_return')
+        for row in result.get('sessionDecisions',()))
+    daycount_lumibot_net=daycount_gross_profit+daycount_gross_loss-daycount_fees
     deferred_harvests=[row['intradayDecision'] for row in intraday_rows
         if row['intradayDecision'].get('deferredHarvest')]
     for deferred in deferred_harvests:
@@ -2305,14 +2412,6 @@ def run_final_confidence_count_case(ticker,bot,output,*,validation_sessions=None
                 regionSide=event.get('currentRegionSide'),
                 status=event.get('pressureStatus'),pressure=(event.get('currentRegionPressure') or {}).get('marketDirectionalPressure'),
                 countOwnedQuantity=event.get('countOwnedQuantity')))
-    zone_harvests=defaultdict(lambda:dict(count=0,realizedGross=0.,realizedNet=0.))
-    for reduction in reductions:
-        evidence=reduction.get('liquidityEvidence') or {}
-        if reduction.get('harvestKind')=='profitable-structural-harvest':
-            zone_id=evidence.get('regionId','unknown')
-            zone_harvests[zone_id]['count']+=1
-            zone_harvests[zone_id]['realizedGross']+=float(reduction.get('incrementalGross',0.))
-            zone_harvests[zone_id]['realizedNet']+=float(reduction.get('incrementalNet',0.))
     deferred_harvests=[row['intradayDecision'] for row in intraday_rows
         if row['intradayDecision'].get('deferredHarvest')]
     legacy_raw_count=None
@@ -2353,6 +2452,32 @@ def run_final_confidence_count_case(ticker,bot,output,*,validation_sessions=None
         originalReceipt=str(a_path.relative_to(ROOT)),
         originalBaseline=dict(netProfit=original_pnl,metrics=original['metrics'],
             fills=original['fills'],equity=original['equity']),
+        forecastAccuracy=forecast_accuracy,
+        forecastPriceMethod='ordinary median of eligible saved 1Day horizon-1 closes, without fitness weights',
+        lumiBotAccountPerformance=dict(grossProfits=account_gross_profit,grossLosses=account_gross_loss,
+            fees=result.get('costsPaid'),netProfit=combined_pnl,drawdown=result.get('maxDrawdown'),
+            peakExposure=result.get('peakExposure'),averageExposure=result.get('averageClosingExposure')),
+        dayCountTraderPerformance=dict(openingInvestments=sum(not row.get('countIntradayExecution')
+                for row in investment_decisions),
+            sameDayExitFills=daycount_same_session_exits,
+            momentumInvalidations=sum(bool(row['intradayDecision'].get('initialMomentumInvalidation')
+                or row['intradayDecision'].get('failedMomentumBreakout')) for row in intraday_rows),
+            momentumPyramids=daycount_actions['MOMENTUM_ADD'],
+            structuralHarvestFills=sum(event.get('action') in (
+                'EARLY_HARVEST','END_OF_SESSION_HARVEST') for event in filled_release_events),
+            endOfDayReleaseFills=sum(event.get('decisionType')=='end-of-session'
+                for event in filled_release_events),
+            fractionalOvernightContinuations=daycount_actions['RETAIN_OVERNIGHT_FRACTION'],
+            nextMorningRenewals=next_morning_renewals,grossProfits=daycount_gross_profit,
+            grossLosses=daycount_gross_loss,fees=daycount_fees,
+            netProfitAfterLumiBotFees=daycount_lumibot_net,
+            realizedCountNetAtTradingDecision=daycount_marked_net,
+            CountOwnedOrderFills=len(daycount_fills),
+            capitalConstrainedInvestments=daycount_capital_constrained,
+            predictedRewardVsActualEntrySessionMark=[
+                {key:row.get(key) for key in ('orderId','session','predictedNetReturn',
+                    'predictedNetRewardPerShare','actualEntrySessionMarkedNetRewardPerShare',
+                    'actualEntrySessionMarkedNetReward')} for row in investment_decisions]),
         legacyRawCountBenchmark=legacy_raw_count,
         supersededPreviousCompleteCountBenchmark=superseded_count,
         comparison=dict(periodAligned=not validation_only,combinedNativePlusCountProfit=combined_pnl,
@@ -2367,8 +2492,7 @@ def run_final_confidence_count_case(ticker,bot,output,*,validation_sessions=None
             peakCapitalExposure=result.get('peakExposure'),
             averageClosingExposure=result.get('averageClosingExposure'),
             executedTurnover=account_executed_turnover,
-            countAddsFilled=len(unique_count_add_order_ids),
-            uniqueCountAddOrderIds=unique_count_add_order_ids,
+            countAddsFilled=len(count_add_order_ids),
             intradayDecisionCount=len(intraday_rows),
             nativeCountAdjustments=dict(total=len(native_count_adjustment_ledger),
                 increases=sum(e.get('action')=='COUNT_NATIVE_ADD' and e.get('status')=='filled' for e in native_count_adjustment_ledger),
@@ -2387,15 +2511,12 @@ def run_final_confidence_count_case(ticker,bot,output,*,validation_sessions=None
             volumePressureByPositionAtActualDecision=pressure_decision_samples,
             qualifiedCurrentDecisionPressure=dict(actual_decision_pressure),
             blockedCountInvestments=len(protected_decisions),blockedInvestmentReasons=dict(blocked_by_reason),
-            profitableStructuralHarvests=sum(r.get('harvestKind')=='profitable-structural-harvest' for r in reductions),
-            structuralHarvestsByRegion={key:value for key,value in sorted(zone_harvests.items())},
             actualFavorablePressureHarvestDeferrals=len(deferred_harvests),
             deferralsFollowedByActualHarvest=sum(bool(row.get('subsequentActualHarvest')) for row in deferred_harvests),
             estimatedIncrementalProceedsAfterDeferral=fsum(
                 float(row['subsequentActualHarvest']['estimatedIncrementalProceeds'])
                 for row in deferred_harvests if row.get('subsequentActualHarvest')),
-            pressureProtectiveResets=0,
-            negativeImmediateCountResets=sum(r.get('harvestKind')=='negative-immediate-count-protection' for r in reductions)),
+            pressureProtectiveResets=0),
         settings=dict(nativeSettings=old['settings'],nativeEntryAndExitUnchanged=True,
             executionAssumptions=dict(startingCapital=scope['startingCapital'],feeBps=scope['feeBps'],
                 slippagePerShare=scope['slippagePerShare'],executionStart=scope['executionStart'],
@@ -2413,7 +2534,8 @@ def run_final_confidence_count_case(ticker,bot,output,*,validation_sessions=None
             volatilityModels=list(ACTIVE_VOLATILITY_MODELS),
             volatilityFormula='CLAMP(2 ** sum(qualified vote * fitness), 0.5, 2.0)',
             kronosFormula='1 + KronosFitness * aligned leads 2-7 / 7; lead 1 agreement gate required',
-            sizingFormula='native decision: native basis * (1 + abs(AdjustedCount)) when positive or native basis / (1 + abs(AdjustedCount)) when negative; day trading: original opening principal * positive ImmediateCount * VolatilityFactor * KronosFactor * uncapped OpportunityFactor, less native and day-trading committed/pending capital',
+            sizingFormula='native: NativeOrderInvestment * MIN(2,1+AdjustedCount) when positive or / (1+ABS(AdjustedCount)) when negative; DayCountTrader: MIN(AvailableCapital,AvailableCapital*MAX(0,PredictedNetReturn)*MAX(0,ImmediateCount*VolatilityFactor*KronosFactor)); no historical-movement denominator',
+            forecastPriceMethod='ordinary median of eligible saved daily close forecasts; direction-only models excluded; no fitness weighting',
             structuralReferences=['previous completed daily session','causally confirmed swing','previous completed NYSE week','Donchian 30'],
             preinvestmentZoneProtection='Daily opening Count remains qualified by existing Market Memory Trade Zone and actual executable price; structural zones do not provide sizing multipliers.',
             breakoutZones='Existing measured zone geometry only; no breakout qualification or retest logic.',
@@ -2440,7 +2562,7 @@ def run_final_confidence_count_case(ticker,bot,output,*,validation_sessions=None
         nativeCountAdjustmentOrderLedger=native_count_adjustment_orders,
         actualFavorablePressureHarvestDeferrals=deferred_harvests,
         entryProtectionChecks=entry_protection_checks,
-        reductions=reductions,sharedInputPath=str(input_path.resolve().relative_to(Path(__file__).resolve().parents[4])),
+        sharedInputPath=str(input_path.resolve().relative_to(Path(__file__).resolve().parents[4])),
         sharedInputSha256=__import__('hashlib').sha256(input_path.read_bytes()).hexdigest(),
         createdAt=__import__('datetime').datetime.now().isoformat())
     output.mkdir(parents=True,exist_ok=True)
@@ -2450,7 +2572,7 @@ def run_final_confidence_count_case(ticker,bot,output,*,validation_sessions=None
     print(json.dumps(dict(status='completed',receipt=str(receipt_path),originalRerun=False,
         CountPnl=combined_pnl,originalPnl=original_pnl,incremental=combined_pnl-original_pnl,
         adds=result.get('pyramidFillCount',0),blockedInvestments=len(protected_decisions),
-        reductions=len(reductions),decisions=len(sizing_checks)),indent=2),flush=True)
+        decisions=len(sizing_checks)),indent=2),flush=True)
 
 
 def run_final_confidence_count_spy(output):

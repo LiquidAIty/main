@@ -412,6 +412,59 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 filled=sum((Decimal(str(fill.quantity)) for fill in order.transactions),Decimal(0))
                 remaining=max(Decimal(0),Decimal(str(order.quantity))-filled)
                 reserved+=remaining*Decimal(str(order.limit_price or price))*(Decimal(1)+count_fee_rate)
+            if independent_count:
+                if price<=0:
+                    row['orderStatus']='invalid_executable_price'
+                    return None
+                if volatility_pyramid_at is not None:
+                    factor=volatility_multiplier(volatility_pyramid_at(self.count_step['cutoff']))
+                    row['volatilityMultiplier']=factor
+                    count*=factor
+                side='buy' if held>0 else 'sell_short'
+                options=self.limit_options(row,session,side)
+                if options is None:
+                    return None
+                order_price=Decimal(str(options.get('limit_price',price)))
+                cash=Decimal(str(self.get_cash()))
+                decimal_price=Decimal(str(price))
+                held_value=abs(Decimal(str(held)))*decimal_price
+                equity=cash+Decimal(str(held))*decimal_price
+                exposure_limit=equity*Decimal(str(capital_limit_percent if capital_limit_percent is not None else 100))/Decimal(100)
+                budget=max(Decimal(0),min(cash,exposure_limit-held_value)-reserved)
+                authorization=getattr(self,'daily_count_authorization',{}) or {}
+                auth_ids=set(authorization.get('countOrderIds',()))
+                current_authorized=sum((Decimal(str(fill.price))*Decimal(str(fill.quantity))
+                    for identity,order in self.invested_orders.items() if identity in auth_ids
+                    for fill in order.transactions),Decimal(0))
+                predicted_return=scored.get('predictedNetReturn')
+                if row.get('countIntradayExecution') is True:
+                    target=Decimal(str(authorization.get('dailyTargetPrincipal') or 0))
+                    base_investment=Decimal(str(authorization.get('baseInvestment') or 0))
+                    additional=min(Decimal(str(row.get('unfilledAuthorizedDailyTarget') or 0)),budget)
+                else:
+                    if (type(predicted_return) not in (int,float) or not isfinite(predicted_return)
+                            or predicted_return<=0):
+                        row.update(orderStatus='count_no_positive_predicted_net_return',
+                                   predictedNetReturn=predicted_return)
+                        return None
+                    available=budget
+                    base_investment=available*Decimal(str(predicted_return))
+                    target=min(available,base_investment*Decimal(str(max(0.,count))))
+                    additional=target
+                row.update(baseInvestment=float(base_investment),targetInvestment=float(target),
+                    currentInvestment=float(current_authorized),pendingInvestment=float(reserved),
+                    additionalInvestment=float(additional),predictedNetReturn=predicted_return,
+                    adjustedCount=float(max(0.,count)),
+                    pendingAddQuantity=float(sum(quantity for _,quantity in pending)))
+                if additional<=0:
+                    row['orderStatus']='count_target_met'
+                    return None
+                quantity=floor(max(Decimal(0),min(additional,budget))/
+                    (order_price*(Decimal(1)+count_fee_rate)))
+                if not quantity:
+                    row['orderStatus']='allocation_below_one_share'
+                    return None
+                return quantity,side,options
             invested=[sum((Decimal(str(fill.price))*Decimal(str(fill.quantity)) for fill in order.transactions),Decimal(0))
                       for identifier,order in self.invested_orders.items() if not reverse or identifier not in self.count_add_ids]
             if reverse:
@@ -474,6 +527,8 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 self.pending_count_adds.append(order)
                 if reverse:
                     self.count_add_ids.add(str(order.identifier))
+                if independent_count and (getattr(self,'daily_count_authorization',{}) or {}).get('session')==session:
+                    self.daily_count_authorization.setdefault('countOrderIds',[]).append(str(order.identifier))
                 if independent_count:
                     self.last_count_add_cutoff=cutoff
                 else:

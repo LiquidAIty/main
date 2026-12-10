@@ -103,7 +103,7 @@ def research_strategy(factory, records, modes, agreement_required, reductions, *
                     if row.get('countIntradayExecution') is None:
                         self.daily_count_authorization=dict(cutoff=cutoff,session=row['session'],held=held,
                             scored=scored,dailyAuthorized=bool(permission.get('dailyAuthorized')),
-                            openingPrice=permission.get('openingPrice'))
+                            openingPrice=permission.get('openingPrice'),countOrderIds=[])
                     if permission.get('executableReferencePrice') is not None:
                         price=permission['executableReferencePrice']
                 row['zonePermissions'] = permission
@@ -116,7 +116,8 @@ def research_strategy(factory, records, modes, agreement_required, reductions, *
                 if independent_count:
                     immediate=permission['baseSizingCount']
                     adjusted={**scored,'directionalCount':immediate,'investmentCount':
-                                  immediate*permission['kronosMultiplier']*target_factor/factor}
+                                  immediate*permission['kronosMultiplier']*target_factor/factor,
+                              'predictedNetReturn':permission.get('predictedNetReturn')}
                 else:
                     adjusted = ({**scored,'investmentCount':(sizing+sizing_delta)*target_factor/factor}
                                 if sizing is not None and (target_factor!=factor or sizing_delta) else scored)
@@ -143,6 +144,9 @@ def research_strategy(factory, records, modes, agreement_required, reductions, *
                     authorization=getattr(self,'daily_count_authorization',{}) or {}
                     if authorization.get('session')==row['session']:
                         authorization.update(dailyTargetPrincipal=row.get('targetInvestment'),
+                            baseInvestment=row.get('baseInvestment'),
+                            predictedNetReturn=row.get('predictedNetReturn'),
+                            adjustedCount=row.get('adjustedCount'),
                             committedPrincipal=row.get('currentInvestment'),
                             pendingPrincipal=row.get('pendingInvestment'),
                             openingCountMultiplier=permission.get('combinedMultiplier'),
@@ -181,6 +185,9 @@ def research_strategy(factory, records, modes, agreement_required, reductions, *
                 if not hasattr(self,'count_add_ids'):
                     self.count_add_ids=set()
                 self.count_add_ids.add(str(order.identifier))
+                authorization=getattr(self,'daily_count_authorization',{}) or {}
+                if authorization.get('session')==session:
+                    authorization.setdefault('countOrderIds',[]).append(str(order.identifier))
                 self.momentum_add_session=session
                 row.update(action=action,addPath='count_target',orderId=str(order.identifier),
                     countOwner='independent-day-trading',quantity=quantity,sizedQuantity=quantity)
@@ -249,11 +256,6 @@ def research_strategy(factory, records, modes, agreement_required, reductions, *
                     options.update(order_type='limit',time_in_force='day',limit_price=float(limit))
                 action='REDUCE' if held>0 else 'REDUCE_SHORT'
                 self.reduction_order=self.submit_intent(float(quantity),close_side,action,**options)
-                if harvest_rule is not None and row.get('liquidityHarvest'):
-                    if not hasattr(self,'liquidity_harvest_orders'):
-                        self.liquidity_harvest_orders={}
-                    self.liquidity_harvest_orders[str(self.reduction_order.identifier)]={
-                        **row['liquidityHarvest'],'cutoff':cutoff,'targetQuantity':float(quantity)}
                 self.reduction_reading=(cutoff,0)
                 row.update(action=action,countOwner='independent-day-trading',orderId=str(self.reduction_order.identifier),quantity=float(quantity),
                     limitPrice=options.get('limit_price'),zoneCountRoom=float(room),
@@ -271,29 +273,6 @@ def research_strategy(factory, records, modes, agreement_required, reductions, *
                     return
                 is_native=(intent in ('ENTER','SHORT','ADD','ADD_SHORT') and identity not in self.count_add_ids)
                 native_side=(1 if intent in ('ENTER','ADD') else -1) if is_native else 0
-                if trims and intent in ('REDUCE','REDUCE_SHORT'):
-                    assert quantity<=sum(units for units,_ in self.count_lots)
-                    size,actual=Decimal(str(quantity)),Decimal(str(price))
-                    basis=sum(units*cost for units,cost in old_lots(self.count_lots,size))
-                    side=1 if intent=='REDUCE' else -1
-                    gross=side*(size*actual-basis)
-                    net=gross-rate*(size*actual+basis)
-                    assert full_harvest or net>0, 'Filled reduction failed the after-cost profit limit.'
-                    evidence=getattr(self,'liquidity_harvest_orders',{}).get(identity)
-                    reasons=set(evidence.get('reasons',())) if evidence else set()
-                    kind=evidence.get('kind') if evidence else None
-                    if not kind and evidence:
-                        kind=('profitable-structural-harvest' if 'structural-harvest' in reasons or
-                              any(reason.startswith(('profitable-','early-profitable-','end-of-session-profitable-'))
-                                  for reason in reasons) else
-                              'negative-immediate-count-protection' if 'negative-immediate-count-protection' in reasons else
-                              'morning-forecast-renewal-failure' if 'morning-forecast-renewal-failure' in reasons else
-                              'count-exposure-release')
-                    reductions.append(dict(orderId=identity,quantity=float(size),price=float(actual),basis=float(basis),
-                        cashValue=float(size*actual),incrementalGross=float(gross),incrementalNet=float(net),
-                        remainingPosition=abs(float(position.quantity)),protectedOpening=float(self.opening_fill),
-                        **({'liquidityEvidence':evidence,'harvestKind':kind,
-                            'economicResult':'profit' if net>0 else 'loss'} if evidence is not None else {})))
                 result=super().observe_fill(position,order,price,quantity)
                 if is_native and native_count_adjustment is not None and not order.is_active():
                     fill_index='completed-order'
@@ -302,8 +281,8 @@ def research_strategy(factory, records, modes, agreement_required, reductions, *
                         self.native_adjusted_native_fills.add(token)
                         fill_quantity=sum(float(tx.quantity) for tx in order.transactions)
                         native_principal=sum(float(tx.quantity)*float(tx.price) for tx in order.transactions)
-                        native_count_adjustment(self,self.current_count_step_row,order,identity,fill_index,
-                            native_side,fill_quantity,native_principal,float(price))
+                        native_count_adjustment(self,order,identity,fill_index,
+                            native_side,fill_quantity,float(price))
                 return result
 
         return ZoneResearchStrategy

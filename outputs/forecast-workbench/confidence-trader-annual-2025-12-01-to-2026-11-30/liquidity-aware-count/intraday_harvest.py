@@ -322,65 +322,36 @@ def _monitor_momentum(ticker,retained,session_inputs,forecast_origins,market_row
         return trade or (active[0] if active else None)
 
     def count_committed_and_pending(reference_price):
-        count_order_ids=getattr(strategy,'count_add_ids',set())
-        native=Decimal(0)
-        native_pending=Decimal(0)
-        opening_actions={'ENTER','SHORT','ADD','ADD_SHORT','COUNT_NATIVE_ADD'}
-        for identity,order in strategy.invested_orders.items():
-            if identity not in count_order_ids:
-                native+=sum((Decimal(str(fill.price))*Decimal(str(fill.quantity))
-                             for fill in order.transactions),Decimal(0))
-        for order in strategy.get_tracked_orders():
-            identity=str(order.identifier)
-            if (not order.is_active() or identity in count_order_ids
-                    or strategy.intents.get(identity) not in opening_actions):
-                continue
+        authorization=getattr(strategy,'daily_count_authorization',{}) or {}
+        order_ids=set(authorization.get('countOrderIds',()))
+        committed=Decimal(0)
+        pending=Decimal(0)
+        orders={identity:order for identity,order in strategy.invested_orders.items()
+                if identity in order_ids}
+        orders.update({str(order.identifier):order for order in strategy.get_tracked_orders()
+                       if str(order.identifier) in order_ids})
+        for order in orders.values():
             filled=sum((Decimal(str(fill.quantity)) for fill in order.transactions),Decimal(0))
-            remaining=max(Decimal(0),Decimal(str(order.quantity))-filled)
-            native_pending+=remaining*Decimal(str(order.limit_price or reference_price))*(Decimal(1)+Decimal(str(rate)))
-        day_committed=sum((units*basis for units,basis in strategy.count_lots),Decimal(0))
-        day_pending=Decimal(0)
-        for order in strategy.pending_count_adds:
+            committed+=sum((Decimal(str(fill.quantity))*Decimal(str(fill.price))
+                            for fill in order.transactions),Decimal(0))
             if order.is_active():
-                executed=sum((Decimal(str(fill.quantity)) for fill in order.transactions),Decimal(0))
-                remaining=max(Decimal(0),Decimal(str(order.quantity))-executed)
-                day_pending+=remaining*Decimal(str(order.limit_price or reference_price))
-        committed=native+day_committed
-        pending=native_pending+day_pending
+                remaining=max(Decimal(0),Decimal(str(order.quantity))-filled)
+                pending+=remaining*Decimal(str(order.limit_price or reference_price))*(Decimal(1)+Decimal(str(rate)))
         return committed,pending
 
     def daily_target_remaining(session,reference_price):
         authorization=getattr(strategy,'daily_count_authorization',{}) or {}
         if authorization.get('session')!=session or not authorization.get('dailyAuthorized'):
             return authorization,0.
-        count_order_ids=getattr(strategy,'count_add_ids',set())
-        native=sum((Decimal(str(fill.price))*Decimal(str(fill.quantity))
-            for identity,order in strategy.invested_orders.items() if identity not in count_order_ids
-            for fill in order.transactions),Decimal(0))
-        native_pending=Decimal(0)
-        native_open_actions={'ENTER','SHORT','ADD','ADD_SHORT','COUNT_NATIVE_ADD'}
-        for order in strategy.get_tracked_orders():
-            identity=str(order.identifier)
-            if (identity in count_order_ids or not order.is_active()
-                    or strategy.intents.get(identity) not in native_open_actions):
-                continue
-            executed=sum((Decimal(str(fill.quantity)) for fill in order.transactions),Decimal(0))
-            remaining=max(Decimal(0),Decimal(str(order.quantity))-executed)
-            native_pending+=remaining*Decimal(str(order.limit_price or reference_price))*(Decimal(1)+Decimal(str(rate)))
-        count=sum((units*basis for units,basis in strategy.count_lots),Decimal(0))
-        pending=Decimal(0)
-        for order in strategy.pending_count_adds:
-            if order.is_active():
-                done=sum((Decimal(str(fill.quantity)) for fill in order.transactions),Decimal(0))
-                pending+=max(Decimal(0),Decimal(str(order.quantity))-done)*Decimal(str(order.limit_price or reference_price))*(Decimal(1)+Decimal(str(rate)))
+        committed,pending=count_committed_and_pending(reference_price)
         target=authorization.get('dailyTargetPrincipal')
         if type(target) not in (int,float) or not isfinite(target) or target<=0:
             authorization['targetStatus']='unavailable'
             authorization['targetUnavailableReason']='missing-or-invalid-opening-authorized-target'
             return authorization,None
-        remaining=max(0.,float(target)-float(native+native_pending+count+pending))
-        authorization['nativeCommittedPrincipal']=float(native)
-        authorization['nativePendingPrincipal']=float(native_pending)
+        remaining=max(0.,float(target)-float(committed+pending))
+        authorization['committedDayCountInvestment']=float(committed)
+        authorization['pendingDayCountInvestment']=float(pending)
         authorization['targetStatus']='available'
         return authorization,remaining
 
@@ -403,7 +374,7 @@ def _monitor_momentum(ticker,retained,session_inputs,forecast_origins,market_row
         executor.process_queue(skip_first_iteration_events=False)
         position=strategy.get_position(ticker)
         room=strategy.count_reduction_room(position.quantity) if position and position.quantity*side>0 else Decimal(0)
-        if room!=quantity:
+        if quantity<=0 or quantity>room:
             event.update(executionStatus='release-preempted',executionReason='count-sleeve-changed-before-fill')
             return False
         price=float(bar['open'])
@@ -512,6 +483,7 @@ def _monitor_momentum(ticker,retained,session_inputs,forecast_origins,market_row
         before_held=float(before_position.quantity) if before_position else 0.
         before_count=strategy.count_reduction_room(before_held) if before_held else Decimal(0)
         daily_iteration()
+        executor.process_queue(skip_first_iteration_events=False)
         day=broker.datetime.date().isoformat()
         if not trace or trace[-1]['session']!=day or day not in session_inputs:return
         row=trace[-1]
@@ -749,6 +721,7 @@ def _monitor_momentum(ticker,retained,session_inputs,forecast_origins,market_row
                 lead2=(origin.get('kronosForecastPath') or [None])[0]
                 kronos=kronos_sizing({**origin,'mark':float(eod['executablePrice'])},side) if origin else {'agreementGate':False}
                 lead2_vote=(origin.get('kronosLaterVotes') or {}).get('2')
+                lead2_weight_value=origin.get('kronosFitness')
                 next_direction=(side*(float(lead2)-float(lead1)) if type(lead1) in (int,float)
                     and type(lead2) in (int,float) and isfinite(lead1) and isfinite(lead2) else None)
                 remaining_opportunity=(side*(float(lead2)-float(eod['executablePrice']))
@@ -756,9 +729,16 @@ def _monitor_momentum(ticker,retained,session_inputs,forecast_origins,market_row
                     if type(lead2) in (int,float) and isfinite(lead2) else None)
                 next_index=market_by_session.get(day)
                 next_session=market_rows[next_index+1]['session'] if next_index is not None and next_index+1<len(market_rows) else None
+                lead2_weight=(float(lead2_weight_value)/7. if type(lead2_weight_value) in (int,float)
+                    and isfinite(lead2_weight_value) and lead2_weight_value>0 else None)
+                kronos_factor=kronos.get('kronosMultiplier')
+                qualified_lead2=bool(kronos.get('agreementGate') and lead2_vote==side
+                    and lead2_weight is not None and type(kronos_factor) in (int,float)
+                    and isfinite(kronos_factor) and kronos_factor>0)
                 overnight_gate=dict(countOwnedExposureExists=bool(room),countSleeveProfitableAfterCosts=net>0,
-                    qualifiedKronosContinuation=bool(kronos.get('agreementGate') and lead2_vote==side),
+                    qualifiedKronosContinuation=qualified_lead2,
                     kronosLead1Close=lead1,kronosLead2Close=lead2,lead2Vote=lead2_vote,
+                    lead2Weight=lead2_weight,kronosFactor=kronos_factor,
                     nextDayPredictedDirection=next_direction,remainingNextDayOpportunity=remaining_opportunity,
                     noConfirmedMomentumInvalidation=not momentum_invalidated,
                     noApplicableEndOfSessionHarvest=not applicable_harvest,
@@ -767,25 +747,40 @@ def _monitor_momentum(ticker,retained,session_inputs,forecast_origins,market_row
                 authorized=bool(room and net>0 and overnight_gate['qualifiedKronosContinuation']
                     and next_direction is not None and next_direction>0
                     and remaining_opportunity is not None and remaining_opportunity>0
+                    and next_session is not None
                     and not momentum_invalidated and not applicable_harvest
                     and overnight_gate['validMarketMemory'] and overnight_gate['existingRiskPermits'])
-                eod['overnightContinuation']=dict(authorized=authorized,gate=overnight_gate,
-                    countOwnedQuantity=float(room),countSleeveBasis=float(basis),countNetAfterCosts=float(net))
-                if authorized:
-                    eod.update(action='RETAIN_OVERNIGHT',reason='overnight-AND-conditions-passed')
-                    overnight_pending.append(dict(side=side,quantity=float(room),
-                        previousClose=float(day_data['openingRange']['previousOfficialClose']),
-                        targetSession=next_session,event=eod))
-                elif room:
-                    eod.update(action='END_OF_SESSION_RELEASE',reason='overnight-continuation-not-authorized')
-                    evidence=dict(kind='end-of-session-continuation-expiration',ticker=ticker,
+                retention_fraction=(lead2_weight/kronos_factor if authorized and lead2_weight is not None
+                    and kronos_factor else 0.)
+                retained_quantity=room*Decimal(str(retention_fraction))
+                release_quantity=max(Decimal(0),room-retained_quantity)
+                release_filled=False
+                if release_quantity:
+                    evidence=dict(kind='end-of-session-count-release',ticker=ticker,
                         cutoff=eod['completedThrough'],referencePrice=eod['executablePrice'],
-                        reasons=['end-of-session-continuation-not-authorized'],phase='end-of-session',
+                        reasons=['end-of-session-count-release'],phase='end-of-session',
                         decisionSequence=1,orderSubmissionSequence=2,overnightContinuation=overnight_gate,
-                        countNetAtDecision=float(net),countBasisAtDecision=float(basis),countLotsAtDecision=list(strategy.count_lots))
+                        retainedQuantity=float(retained_quantity),releaseQuantity=float(release_quantity))
                     sample=next((sample for sample in retained[day][3]
                         if sample[1]==datetime.fromisoformat(eod['executableTime'])),None)
-                    if sample:fill_count_release(row,eod,sample,side,room,evidence)
+                    if sample:
+                        release_filled=fill_count_release(row,eod,sample,side,release_quantity,evidence)
+                eod['overnightContinuation']=dict(authorized=authorized,gate=overnight_gate,
+                    countOwnedQuantity=float(room),retainedQuantity=float(retained_quantity if authorized else 0),
+                    retentionFraction=retention_fraction if authorized else 0.,
+                    releasedQuantity=float(release_quantity),countSleeveBasis=float(basis),
+                    countNetAfterCosts=float(net),releaseFilled=release_filled)
+                if authorized and release_filled:
+                    eod.update(action='RETAIN_OVERNIGHT_FRACTION',reason='qualified-lead2-fractional-continuation')
+                    overnight_pending.append(dict(side=side,quantity=float(retained_quantity),
+                        previousClose=float(day_data['openingRange']['previousOfficialClose']),
+                        targetSession=next_session,event=eod))
+                    released=True
+                elif room and release_filled:
+                    eod.update(action='END_OF_SESSION_RELEASE',reason='fractional-continuation-not-qualified')
+                    released=True
+                elif room:
+                    eod.update(action='END_OF_SESSION_RELEASE_PENDING',reason='end-of-session-release-not-filled')
 
         # Advance an already authorized overnight position using only the actual next-session open.
         actual_open=float(day_data['openingRange']['actualOpen'])
