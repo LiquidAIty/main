@@ -1,5 +1,15 @@
 # LiquidAIty launch
 
+## December 13, 2026 · Final release pass
+
+The owner froze the accepted interface, including the 1.1.31 time rail and planet caption corrections. Preserve the removed inbox. Defer contribution disclosure and knowledge governance. Only real financial research and authorized trading code belong in the Trading example. The owner specifically authorized one financial question and one bounded trading-code task. Never send software development briefs into that conversation or use customer data in the plugin review.
+
+### 1. External MCP — EXTERNALLY BLOCKED
+
+The owner-approved account resolves to Trading. The registry has one Project and one external grant. The authenticated server registered, listed and authorized `main.team`, `main.message` and `main.receipt`. The attached client exposes none of the three and still advertises two older write names outside today's public list. The connection has the expected `liquidaity.main` scope. Both loopback and public OAuth discovery returned 200 with the expected issuer and resource. The serving process reported an earlier source fingerprint. The team operations already exist in both the serving catalog and the current source. No grant changes or duplicate operations were introduced.
+
+27 Main-entry, receipt and MCP transport tests passed. No end-to-end external response was retrieved. Refresh the installed client tool catalog with its administrator, confirm the three names in that client, then send the authorized financial question once and retrieve the terminal response using its original request ID and receipt. Do not count a direct Gateway call as the external proof.
+
 ## December 13, 2026 · Joomla 1.1.30 and release checks
 
 The owner superseded the inbox design with removal. [Main](client/src/components/main/MainProjectChat.tsx) filters worker and delivery rows during rendering. There is no separate collection control, count, acknowledgment or replacement indicator. Direct Bot Mode uses the existing recipient profile, session, admission and submission identities. No histories, pending work, capture rules, tool grants, Kanban execution, or graph materials changed. Older descriptions of an inbox are historical.

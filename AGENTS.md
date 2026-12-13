@@ -164,6 +164,17 @@ Do not document TARGET behavior as CURRENT. Do not preserve an abandoned runtime
 
 ## Working with the owner
 
+### Keep development out of the Trading example
+
+Never use the owner's Trading example or its saved agents for platform engineering, product feedback,
+design research, tool checks, provider tests or release acceptance. Never forward coding-assistant
+prompts to these profiles. This includes background tasks, delegated work, capture and derived memory.
+Use a separate development Project or a disposable environment with independent homes and storage.
+Before sending any development request, verify that its authenticated Project, profiles, and storage
+are separate from Trading. If the available connection resolves to Trading, leave it unused for that work.
+Trading strategy development, building bots, backtesting and financial research remain legitimate
+Trading tasks when requested by the owner.
+
 The owner frequently supplies long, exploratory, rapidly typed messages while reasoning about the
 system. Treat them as high-bandwidth design input, not as permission to guess or as evidence that the
 idea is unserious.
