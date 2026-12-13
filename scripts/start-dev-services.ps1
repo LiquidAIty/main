@@ -80,11 +80,13 @@ if ($internalMcpSecret.Length -lt 32) {
 
 $env:LIQUIDAITY_INTERNAL_MCP_SECRET = $internalMcpSecret
 $env:LIQUIDAITY_INTERNAL_MCP_URL = 'http://127.0.0.1:8765/mcp'
+$env:HERMES_HOME = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\HermesLatest\.hermes')).Path
 # Supervised startup must never pause the backend build for an editor-extension
 # installation prompt. The extension is optional and unrelated to runtime
 # readiness; keep all Nx prompts disabled inside this service process tree.
 $env:NX_SKIP_VSCODE_EXTENSION_INSTALL = 'true'
 $env:NX_INTERACTIVE = 'false'
+$env:NX_ISOLATE_PLUGINS = 'false'
 
 & npm.cmd run dev:services
 exit $LASTEXITCODE

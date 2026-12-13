@@ -1,0 +1,586 @@
+/**
+ * Entity: Trading
+ * Relationship: Lets Quant explore saved parametric simulations, compare objectives and inspect individual solutions.
+ */
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import type { EquityPoint } from './tradingState';
+import { applicationFetch } from '../../lib/applicationApi';
+import { QuantStudyControls } from './QuantStudyControls';
+import type { SavedStudyChoice } from './SavedBotResults';
+import './quantOptimization.css';
+
+type Point = { id:string; bot:string; mode:string } & Record<string,string|number|boolean|null>;
+type Eligibility = {status:string;reason:string;eligibleForValidation:boolean;originalNetProfit:number|null;incrementalNetProfit:number|null};
+type Impact = {P0:number;PL:number|null;PLBasis:string;PTReason:string;originalFeasible:boolean;
+  actualCount:{id:string;PA:number;addedLotProfit:number|null}[];
+  observed:{distinctPositions:number;heldDecisionBars:number;pricedAddBars:number;pricedExitBars:number}};
+type Design = {ticker:string; bot:string; countMode?:string;forecastModel?:string;parameters:Record<string,string[]>; objectives:Record<string,string>;
+  limits:Record<string,[number|null,number|null]>;profitRetention?:number|null;pilotOnly?:boolean};
+type Detail = {simulation:Point; configuration:Record<string,string>; strategy:{engine:string;settings:unknown};equity?:EquityPoint[];policy?:unknown;startingCapital?:number;
+  statistics?:{sr_annual:number|null;dsr_all:number|null;trials:number;valid_trials:number;reason?:string}|null;
+  neighborhood?:{trainingNeighbors:number;medianTrainingPnl:number|null;worstTrainingDrawdown:number|null};
+  baseline:{id:string;pnl:number;drawdown:number;exposure:number;peak_commitment?:number}|null;validation:string;referenceModels:Record<string,string[]>;
+  eligibility?:Eligibility;savedCandidate?:{qualification?:string;status:string};impact?:Impact;
+  exitCountStudy?:{native:{eligible:boolean;pnl:number|null};
+    summary:{held:number;valid:number;evaluated:number;signals:number;fills:number}|null;
+    definition:{calibration:{through:string;probabilityCutoff:number|null};reversal:string;quantile:string;volatility:string};
+    fills:{session:string;cutoff:string;score:number|null;votes:Record<string,boolean|null>;
+      reversal:{probability?:number};quantile:{lower?:number;upper?:number};
+      riskDistance:number|null;orderId:string|null;fillIds:number[]}[]};
+  months:{month:string;pnl:number;equity:number}[];
+  fills:{order_id:string;session:string;side:string;quantity:number;price:number;fee:number}[]};
+type Results = {period:string[]; markets:string[]; bots:string[]; parameters:string[]; metrics:Record<string,string>;
+  botLabels?:Record<string,string>;
+  accountBasis?:string;combinedMarkets?:boolean;
+  coverage?:{originals?:number;profit16?:number};hasValidation?:boolean;
+  archivedDemo?:boolean;marketStudies?:Record<string,string>;references?:Record<string,number>;
+  research?:{rosterComparison:Record<string,number>;reverse:Record<string,number>;exits:Record<string,number>};
+  studiedProfile?:{title:string;directional:string[];volatility:string[];referencePnl:number;policy:Record<string,unknown>;recipes:Record<string,unknown>;
+    capitalPerAccount:number;accounts?:{ticker:string;bot:string;netProfit:number;endingEquity:number}[]};
+  pilot?:{ticker:string;budget:number;newEvaluations:number;cells:Record<string,{opening_allocation:number;agreement_multiplier:number;kronos:string;receipt:string|null}[]>};
+  search?:{phase?:string;currentGeneration?:number;seconds?:number};studyStatus?:string;expected?:number;settled?:number;reused?:number;failures?:string[];failure?:string;
+  configurations:Record<string,Record<string,string|number|boolean|null>>;rows:Point[];frontier:string[];detail:Detail|null;
+  feasibleIds?:string[];eligibleIds?:string[];eligibility?:Record<string,Eligibility>;outcomeCounts?:Record<string,number>;
+  generations:{train_end:string;generation:number;evaluated:number;pareto:number;bestPnl:number|null;frontierChanged?:boolean;population?:string[]}[]};
+const initial:Design = {ticker:'',bot:'',parameters:{},objectives:{peak_commitment:'min',pnl:'max'},limits:{}};
+const names:Record<string,string>={entry:'Entry',pyramid:'Pyramiding',exit:'Exit',volatilityPyramid:'Volatility sizing',kronos:'Kronos',
+  pyramid_strength:'Pyramid strength',opening_allocation:'Opening allocation',agreement_multiplier:'GARCH agreement multiplier',
+  entryLength:'Entry lookback',exitLength:'Exit lookback',allocation:'Allocation',stopMultiple:'ATR stop multiplier'};
+const pct = new Intl.NumberFormat(undefined,{style:'percent',maximumFractionDigits:2});
+const num = new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
+const tickMoney=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:2});
+const monetary=new Set(['pnl','original_pnl','count_improvement','realized_pnl','unrealized_pnl','peak_commitment','avg_commitment','peak_funding','exposure','fees','dollar_drawdown','median_trade','mean_trade']);
+const defaultColumns=['pnl','count_improvement','realized_pnl','unrealized_pnl','peak_commitment','dollar_drawdown','drawdown','peak_efficiency','trades'];
+const percentages = new Set(['drawdown','win_rate','capital_return','net_return','commitment_return','peak_efficiency','positive_months','turnover']);
+const finite = (value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
+function format(key:string,val:unknown) {
+  if(!finite(val)) return '—';
+  return (percentages.has(key)?pct:num).format(val);
+}
+
+function ticks(low:number|null,high:number|null):number[] {
+  if(low===null||high===null)return [];
+  if(low===high)return [low];
+  const rough=(high-low)/5;
+  const power=10**Math.floor(Math.log10(rough));
+  const step=power*([1,2,2.5,5,10].find(n=>n*power>=rough)??10);
+  const values:number[]=[];
+  for(let i=Math.ceil(low/step);i<=Math.floor(high/step);i++)values.push(i===0?0:i*step);
+  return values;
+}
+
+export function bubbleRadius(value:unknown,maximum:number|null) {
+  return finite(value)&&value>0&&maximum!==null&&maximum>0?21*Math.sqrt(value/maximum):null;
+}
+
+function metricColor(value:number,low:number,high:number) {
+  const t=high===low?.5:Math.min(1,Math.max(0,(value-low)/(high-low)));
+  const stops=[[54,111,174],[58,171,184],[154,174,138],[241,174,78]];
+  const step=Math.min(2,Math.floor(3*t)),mix=3*t-step;
+  return 'rgb('+stops[step].map((v,i)=>Math.round(v+(stops[step+1][i]-v)*mix)).join(',')+')';
+}
+
+function ConvergencePlot({generations,selected,onSelect}:{generations:Results['generations'];selected:number|null;onSelect:(generation:number)=>void}) {
+  const points=generations.flatMap(g=>finite(g.bestPnl)?[{...g,bestPnl:g.bestPnl}]:[]);
+  if(!points.length)return <figure className="lab-analysis-graph"><p>No measured generations in this view.</p></figure>;
+  const low=Math.min(...points.map(g=>g.bestPnl)),high=Math.max(...points.map(g=>g.bestPnl));
+  const end=Math.max(...points.map(g=>g.generation));
+  const x=(generation:number)=>75+(end===1?.5:(generation-1)/(end-1))*590;
+  const y=(pnl:number)=>235-(high===low?.5:(pnl-low)/(high-low))*195;
+  return <figure className="lab-analysis-graph"><div className="lab-axis-layout"><svg viewBox="0 0 720 295" aria-label="Best net P&L by generation">
+    <text x="75" y="22">Best net P&amp;L ($)</text><line x1="75" x2="75" y1="25" y2="245"/><line x1="75" x2="678" y1="245" y2="245"/>
+    {ticks(low,high).map(value=><text key={value} x="66" y={y(value)+4} textAnchor="end">{tickMoney.format(value)}</text>)}
+    {points.map(g=><g key={g.generation} role="button" tabIndex={0} aria-pressed={selected===g.generation}
+      aria-label={'Generation '+g.generation+' · '+g.evaluated+' evaluated · '+tickMoney.format(g.bestPnl)} onClick={()=>onSelect(g.generation)}
+      onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelect(g.generation);}}}>
+      <circle cx={x(g.generation)} cy={y(g.bestPnl)} r={selected===g.generation?10:7} fill={metricColor(g.bestPnl,low,high)} />
+      <text x={x(g.generation)} y="264" textAnchor="middle">{g.generation}</text></g>)}
+    <text x="375" y="285" textAnchor="middle">Generation</text></svg></div></figure>;
+}
+
+export function axisFrontier(rows:Point[], x:string, y:string, dx:'min'|'max',dy:'min'|'max'):Set<string> {
+  const order=(a:number,b:number,d:'min'|'max')=>d==='min'?a-b:b-a;
+  const points=rows.flatMap(row=>{
+    const a=row[x],b=row[y];
+    return finite(a)&&finite(b)?[{id:row.id,a,b}]:[];
+  }).sort((l,r)=>order(l.a,r.a,dx)||order(l.b,r.b,dy));
+  const ids=new Set<string>();
+  let best:number|undefined;
+  for(let i=0;i<points.length;){
+    const {a,b}=points[i];
+    const improves=best===undefined||order(b,best,dy)<0;
+    if(improves) best=b;
+    // Every exact tie at the best Y for this X is equivalent.
+    do { if(improves&&points[i].b===b) ids.add(points[i].id); i++; }
+    while(i<points.length&&points[i].a===a);
+  }
+  return ids;
+}
+function readSaved(key:string):Record<string,Design> {
+  try { return JSON.parse(localStorage.getItem(key) || '{}') ?? {}; } catch { return {}; }
+}
+function exportSolution(data:unknown) {
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  const link=document.createElement('a'); link.href=url; link.download='quant-solution.json'; link.click();
+  window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEquity}:{projectId:string;deckId:string;cardId:string;initialStudy?:SavedStudyChoice;renderEquity?:(points:EquityPoint[])=>ReactNode}) {
+  const storage=JSON.stringify(['quant-designs',projectId,deckId,cardId]);
+  const [link]=useState(()=>new URLSearchParams(window.location.search));
+  const [linkStatus,setLinkStatus]=useState('');
+  const [saved,setSaved]=useState(()=>readSaved(storage));
+  const [name,setName]=useState('');
+  const [design,setDesign]=useState<Design>(()=>initialStudy?{ticker:initialStudy.definition.ticker,bot:initialStudy.definition.bot+'/long',
+    parameters:{},objectives:initialStudy.definition.objectives,limits:initialStudy.definition.limits}:{
+    ...initial,ticker:link.get('market')||initial.ticker,bot:link.get('strategy')||'',countMode:link.get('policy')||'',forecastModel:link.get('forecastModel')||''});
+  const [solution,select]=useState(link.get('receipt')||'');
+  const [studyId,setStudyId]=useState(initialStudy?.id??link.get('quantStudy')??'');
+  const [annualProfile,setAnnualProfile]=useState<'profit16'|'comparison'>(link.get('archive')==='comparison'?'comparison':'profit16');
+  const [population,setPopulation]=useState(['all','failed'].includes(link.get('population')??'')?link.get('population')!:'profitable');
+  const [strategyMode,setStrategyMode]=useState('all');
+  const [studySlot,setStudySlot]=useState<HTMLDivElement|null>(null);
+  const filterPanel=useRef<HTMLDetailsElement>(null);
+  const [cohort,setCohort]=useState<"training"|"validation"|null>(null);
+  const [generation,setGeneration]=useState(link.get('generation')||'');
+  const [savedSolution,setSavedSolution]=useState('');
+  const [loaded,setLoaded]=useState<{scope:string;response:Results}>();
+  const [error,setError]=useState('');
+  const [busy,setBusy]=useState(true);
+  const [refresh,setRefresh]=useState(0);
+  const [dimensions,setAxes]=useState([link.get('xMetric')||'peak_commitment',link.get('yMetric')||'pnl',link.get('colorMetric')||'peak_efficiency',link.get('sizeMetric')||'drawdown']);
+  const [colorBy,setColorBy]=useState(link.get('colorMetric')||'peak_efficiency');
+  const [view,setView]=useState('Bubble chart');
+  const [parallelAxes,setParallelAxes]=useState(['peak_commitment','drawdown','peak_efficiency','pnl']);
+  const [plot,setPlot]=useState<SVGSVGElement|null>(null);
+  const [plotWidth,setPlotWidth]=useState(720);
+  const [hovered,setHovered]=useState('');
+  const [mapping,setMapping]=useState<number|null>(null);
+  const [tableSort,setTableSort]=useState({key:'pnl',ascending:false});
+  const [additionalColumns,setAdditionalColumns]=useState<string[]>([]);
+  const [panelOpen,setPanelOpen]=useState(false);
+  const pull=useRef<{y:number;dragged:boolean}>({y:0,dragged:false});
+  useEffect(()=>{
+    if(!plot||typeof ResizeObserver==='undefined')return;
+    const resize=new ResizeObserver(entries=>{
+      const w=Math.round(entries[0].contentRect.width);
+      if(w>0)setPlotWidth(w);
+    });
+    resize.observe(plot);
+    return ()=>resize.disconnect();
+  },[plot]);
+  const plotHeight=Math.min(440,Math.max(290,plotWidth*.53));
+  const left=64,right=plotWidth-36,top=44,bottom=plotHeight-55;
+  const [histogram,setHistogram]=useState('pyramid');
+  const [overlap,setOverlap]=useState<string[]>([]);
+  const sheet=useRef<HTMLDivElement>(null);
+  const [selectedGroup,setSelectedGroup]=useState<string[]>([]);
+  function chooseRow(id:string){
+    select(id);setSelectedGroup([]);
+    if(sheet.current)sheet.current.scrollTop=0;
+  }
+  function chooseGroup(ids:string[]){
+    select(ids.length===1?ids[0]:'');setOverlap([]);setSelectedGroup(ids);
+    if(sheet.current)sheet.current.scrollTop=0;
+  }
+  async function copyChartLink(){
+    const url=new URL(window.location.href);
+    for(const [key,value] of Object.entries({workspace:'quant',quantView:'optimization',quantStudy:studyId,archive:annualProfile,
+      market:design.ticker,strategy:design.bot,policy:design.countMode,forecastModel:design.forecastModel,population,
+      receipt:solution,generation,xMetric:dimensions[0],yMetric:dimensions[1],sizeMetric:dimensions[3],colorMetric:colorBy})){
+      if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);
+    }
+    window.history.replaceState(window.history.state,'',url);
+    try{await navigator.clipboard.writeText(url.href);setLinkStatus('Link copied');}
+    catch{setLinkStatus('View link in address bar');}
+  }
+  const requestScope=JSON.stringify([projectId,deckId,cardId,studyId,annualProfile,population,design,cohort]);
+  useEffect(()=>{setSelectedGroup([]);},[requestScope]);
+  const result=loaded?.scope===requestScope?loaded.response:undefined;
+  const bubble=view==='Bubble chart';
+  const axes=bubble?dimensions.map((key,i)=>i===2?colorBy:key):parallelAxes;
+  const change=(delta:Partial<Design>)=>{select('');setOverlap([]);setSelectedGroup([]);setDesign({...design,...delta});};
+  useEffect(()=>{
+    const controller=new AbortController(); setBusy(true);setError('');
+    (async()=>{
+      try {
+        const response=await applicationFetch('/api/trading/forecast/optimization',{method:'POST',credentials:'include',
+          headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,deckId,cardId,...design,annualProfile,population,cohort,solution,studyId:studyId||null}),signal:controller.signal});
+        const payload=await response.json();
+        if(!response.ok)throw new Error(payload.error||'Could not read the optimization study.');
+        if(!controller.signal.aborted)setLoaded({scope:requestScope,response:payload});
+      }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Study unavailable.');}
+      finally{if(!controller.signal.aborted)setBusy(false);}
+    })();
+    return ()=>controller.abort();
+  },[projectId,deckId,cardId,design,solution,refresh,studyId,cohort,requestScope,annualProfile,population]);
+  useEffect(()=>{
+    if(!studyId||!['running','stopping'].includes(result?.studyStatus??'')||busy||error)return;
+    const timer=window.setTimeout(()=>setRefresh(v=>v+1),4000);
+    return ()=>window.clearTimeout(timer);
+  },[studyId,result,busy,error]);
+  const chartMetrics=useMemo<Record<string,string>>(()=>({...result?.metrics,pnl:'Net P&L ($)',dollar_drawdown:'Max drawdown ($)',
+    original_pnl:'Matched original P&L ($)',count_improvement:'Count P&L change ($)',
+    drawdown:'Max drawdown (%)',mean_trade:'Average trade P&L ($)',trades:'Closed trades',peak_commitment:'Maximum capital committed ($)',
+    peak_efficiency:'Capital efficiency'}),[result?.metrics]);
+  const generationsAvailable=Array.from(new Set(result?.rows.map(row=>row.generation).filter(finite)??[])).sort((a,b)=>a-b);
+  const activeGeneration=generationsAvailable.includes(Number(generation))?Number(generation):null;
+  const contextRows=useMemo<Point[]>(()=>result?.rows.filter(row=>row.comparisonFilterPass!==false&&
+    (activeGeneration==null||row.generation===activeGeneration)&&
+    (strategyMode==='all'||(strategyMode==='count')===(row.strategyFamily==='Count-enhanced bot'))).map(row=>({...row,
+    ...Object.fromEntries(Object.entries(result.configurations[row.id]??result.configurations[row.mode]??{})
+      .filter(([,value])=>finite(value)).map(([key,value])=>['param:'+key,value])),
+    peak_efficiency:finite(row.pnl)&&finite(row.peak_commitment)&&row.peak_commitment>0?row.pnl/row.peak_commitment:null,
+    original_pnl:result.eligibility?.[row.id]?.originalNetProfit??null,
+    count_improvement:result.eligibility?.[row.id]?.incrementalNetProfit??null,
+  }))??[],[result,activeGeneration,strategyMode]);
+  const eligible=useMemo(()=>{
+    if(!result?.feasibleIds) return contextRows;
+    const ids=new Set(result.feasibleIds);
+    return contextRows.filter(row=>ids.has(row.id));
+  },[contextRows,result?.feasibleIds]);
+  const rows=eligible;
+  const measuredParameters=[...new Set(rows.flatMap(row=>Object.keys(row).filter(key=>key.startsWith('param:'))))];
+  const measuredMetrics=[...Object.keys(chartMetrics).filter(k=>rows.some(row=>finite(row[k]))),...measuredParameters];
+  const measuredBots=[...new Set(rows.map(row=>row.bot))].sort();
+  const measuredModes=[...new Set(rows.map(row=>row.mode))].sort();
+  const markerScale=Math.min(1.5,Math.max(.85,plotWidth/720));
+  const missingAxisCount=bubble?eligible.filter(row=>!finite(row[axes[0]])||!finite(row[axes[1]])).length:0;
+  const settingsFor=(r:Point)=>result?.configurations[r.id]??result?.configurations[r.mode]??{};
+  const observedParameters=(result?.parameters??[]).filter(key=>rows.some(row=>settingsFor(row)[key]!=null));
+  const axisLevels=axes.map(axis=>axis.startsWith('param:')&&!measuredParameters.includes(axis)?
+    [...new Set(rows.map(row=>settingsFor(row)[axis.slice(6)]).filter(v=>v!=null).map(String))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})):null);
+  function axisValue(row:Point,i:number){
+    const levels=axisLevels[i];
+    if(!levels)return row[axes[i]];
+    const value=settingsFor(row)[axes[i].slice(6)];
+    return value==null?null:levels.indexOf(String(value));
+  }
+  const domains=axes.map((_,i)=>{
+    const values=eligible.map(row=>axisValue(row,i)).filter(finite);
+    return values.length?[Math.min(...values),Math.max(...values)]:[null,null];
+  });
+  function scale(row:Point,index:number){
+    const v=axisValue(row,index), [lo,hi]=domains[index];
+    if(!finite(v)||lo===null||hi===null)return null;
+    return hi===lo?0.5:(v-lo)/(hi-lo);
+  }
+  const binKey=observedParameters.includes(histogram)?histogram:observedParameters[0];
+  const bins=new Map<string,string[]>();
+  for(const row of rows){
+    const value=settingsFor(row)[binKey];
+    if(value==null)continue;
+    const key=String(value);
+    if(!bins.has(key))bins.set(key,[]);
+    bins.get(key)!.push(row.id);
+  }
+  const largestBin=Math.max(1,...Array.from(bins.values(),v=>v.length));
+  const pinned=new Set(selectedGroup);
+  const priority=(r:Point)=>r.id===solution?2:pinned.has(r.id)?1:0;
+  const tableColumns=measuredMetrics.filter(k=>defaultColumns.includes(k)||additionalColumns.includes(k))
+    .sort((a,b)=>([...defaultColumns,...additionalColumns].indexOf(a)-[...defaultColumns,...additionalColumns].indexOf(b)));
+  const sheetRows=[...rows].sort((a,b)=>{
+    if(priority(a)!==priority(b))return priority(b)-priority(a);
+    const l=a[tableSort.key],r=b[tableSort.key];
+    if(finite(l)&&finite(r))return (l-r)*(tableSort.ascending?1:-1)||a.id.localeCompare(b.id);
+    return Number(finite(r))-Number(finite(l))||a.id.localeCompare(b.id);
+  });
+  const categoriesBy:Record<string,string>={bot:'Base strategy',mode:'Count policy',ticker:'Market'};
+  const categorical=colorBy in categoriesBy;
+  const categories=categorical?[...new Set(contextRows.map(row=>String(row[colorBy])))].sort():[];
+  const categoryColor=(value:string)=>'hsl('+[...value].reduce((hash,char)=>(hash*33+char.codePointAt(0)!)%360,0)+' 48% 61%)';
+  const groups=new Map<string,Point[]>();
+  if(bubble) for(const row of rows) {
+    if(!finite(row[axes[0]])||!finite(row[axes[1]])) continue;
+    const key=JSON.stringify([row[axes[0]],row[axes[1]]]);
+    groups.set(key,[...(groups.get(key)??[]),row]);
+  }
+  const metricName=(key:string)=> {
+    const label=key.startsWith('param:')?(names[key.slice(6)]??key.slice(6).replaceAll('_',' ')):
+      key==='capital_return'?'Net P&L / cumulative purchases':chartMetrics[key]??key;
+    return percentages.has(key)&&!label.includes('%')?label+' (%)':label;
+  };
+
+  const pointName=(point:Point)=>(point.ticker?point.ticker+' · ':'')+(point.botLabel??point.bot.replace('/long','').replaceAll('_',' '))+' · '+(point.policyLabel??point.mode.replaceAll('_',' '));
+  const primaryStats=['pnl','dollar_drawdown','mean_trade','trades'];
+  const hoverPoint=bubble&&rows.find(r=>r.id===hovered);
+  const displayValue=(key:string,value:unknown)=>monetary.has(key)&&finite(value)
+    ?value.toLocaleString('en-US',{style:'currency',currency:'USD'}):format(key,value);
+  function toggleParameter(key:string,value:string) {
+    const selected=design.parameters[key]??[];
+    change({parameters:{...design.parameters,[key]:selected.includes(value)?selected.filter(v=>v!==value):[...selected,value]}});
+  }
+  const fields=['X','Y','Color','Area'];
+  const optionsFor=(i:number)=>[...(i===2&&bubble?Object.keys(categoriesBy).filter(k=>rows.some(r=>r[k]!=null)):[]),
+    ...measuredMetrics.filter(k=>i!==3||!bubble||rows.some(r=>finite(r[k])&&Number(r[k])>0))];
+  const fieldName=(key:string)=>key.startsWith('param:')?(names[key.slice(6)]??key.slice(6).replaceAll('_',' ')):categoriesBy[key]??metricName(key);
+  function openMapping(i:number){setMapping(current=>current===i?null:i);setPanelOpen(false);}
+  function mapField(i:number,key:string){
+    if(bubble&&i===2)setColorBy(key);
+    else if(bubble)setAxes(dimensions.map((value,j)=>j===i?key:value));
+    else setParallelAxes(parallelAxes.map((value,j)=>j===i?key:value));
+    setMapping(null);setOverlap([]);
+  }
+  const axisControl=(i:number)=>bubble?<button type="button" aria-label={fields[i]} data-metric={axes[i]}
+      aria-expanded={mapping===i} onClick={()=>openMapping(i)}>{fieldName(axes[i])}</button>:
+    <select aria-label={'Axis '+(i+1)} value={axes[i]} onChange={e=>mapField(i,e.target.value)}>
+      {[...new Set([...optionsFor(i),...observedParameters.map(key=>'param:'+key)])].map(key=><option key={key} value={key}>{fieldName(key)}</option>)}</select>;
+  return <section className="quant-backtests quant-optimization" aria-label="Quant optimization laboratory">
+    <header className="lab-heading lab-study-header"><div ref={setStudySlot} className="lab-study-select"/>{result&&<label>Market <select value={design.ticker==='*'&&result.combinedMarkets?'*':result.markets.includes(design.ticker)?design.ticker:result.markets[0]} onChange={e=>{
+          const ticker=e.target.value;
+          if(result.marketStudies?.[ticker]) setStudyId(result.marketStudies[ticker]);
+          setOverlap([]);
+          change({ticker,bot:'',parameters:{},countMode:'',forecastModel:'',pilotOnly:false});
+        }}>
+          {(!studyId||result.combinedMarkets)&&<option value="*">All markets</option>}{result.markets.map(s=><option key={s}>{s}</option>)}</select></label>}</header>
+    {error&&<p role="alert">{error}</p>}
+    {busy&&<p role="status">Reading evaluated solutions…</p>}
+    {result&&<>
+      <div className="forecast-topbar quant-backtests-toolbar lab-research-controls">
+        {generationsAvailable.length>1&&<label>Generation <select value={activeGeneration??''} onChange={e=>{
+          setGeneration(e.target.value);select('');setSelectedGroup([]);setOverlap([]);
+        }}><option value="">All generations</option>{generationsAvailable.map(value=><option key={value} value={value}>{value}</option>)}</select></label>}
+        <label>Strategy <select value={design.bot} onChange={e=>change({bot:e.target.value})}><option value="">All strategies</option>
+          {measuredBots.map(s=><option key={s} value={s}>{result.botLabels?.[s]??s.replace('/long','').replaceAll('_',' ')}</option>)}</select></label>
+        <label>Population <select aria-label="Show" value={population} onChange={e=>{select('');setOverlap([]);setPopulation(e.target.value)}}>
+          <option value="profitable">Profitable</option><option value="failed">Zero or losing</option><option value="all">All evaluated</option></select></label>
+        {result.rows.some(row=>row.strategyFamily==='Count-enhanced bot')&&<label>Policy <select value={strategyMode} onChange={e=>{setStrategyMode(e.target.value);chooseGroup([]);}}>
+          <option value="all">All</option><option value="original">Originals</option><option value="count">Count</option></select></label>}
+        <span>{result.period.join(' – ')} · {result.accountBasis??'Daily'}</span>
+        <div className="lab-actions"><button onClick={()=>void copyChartLink()}>Copy chart link</button>{linkStatus&&<small role="status">{linkStatus}</small>}
+        <button onClick={()=>setRefresh(n=>n+1)} disabled={busy}>Refresh results</button></div>
+        <button onClick={()=>{setPanelOpen(true);setMapping(null);requestAnimationFrame(()=>{if(filterPanel.current){filterPanel.current.open=true;filterPanel.current.scrollIntoView({block:'nearest'});}})}}>Filters</button>
+      </div>
+      {result.hasValidation&&<div className="forecast-topbar"><button onClick={()=>{setCohort('training');select('');}}>Training population</button><button onClick={()=>{setCohort('validation');select('');}}>Frozen validation</button></div>}
+      {result.coverage?.originals!=null&&<small className="lab-coverage">{result.coverage.originals} original bot–market runs · {result.coverage.profit16} completed Count comparisons</small>}
+
+
+
+      {missingAxisCount>0&&<p role="status">{missingAxisCount} configurations lack a value for these axes.</p>}
+      {view==='Parameter histogram'?<figure className="lab-analysis-graph"><div className="lab-axis-layout lab-distribution" aria-label="Parameter distribution">
+        {Array.from(bins,([value,ids])=><button type="button" key={value} className="lab-bin" data-bin={value}
+          aria-pressed={ids.length===pinned.size&&ids.every(id=>pinned.has(id))}
+          onClick={()=>chooseGroup(ids.length===pinned.size&&ids.every(id=>pinned.has(id))?[]:ids)}>
+          <span>{value.replaceAll('_',' ')}</span><i style={{width:100*ids.length/largestBin+'%',background:metricColor(ids.length,0,largestBin)}}/><b>{ids.length}</b>
+        </button>)}
+        {!bins.size&&<p>No measured parameter values in this population.</p>}</div>
+        <figcaption className="lab-view-controls"><label>Parameter <select value={binKey??''} onChange={e=>{setHistogram(e.target.value);setSelectedGroup([])}}>
+        {observedParameters.map(p=><option key={p} value={p}>{names[p]||p.replaceAll('_',' ')}</option>)}</select></label></figcaption></figure>
+        :view==='Convergence'?<ConvergencePlot generations={result.generations} selected={activeGeneration} onSelect={value=>{setGeneration(String(value));select('');setSelectedGroup([]);}}/>
+        : <figure className={bubble?'lab-bubble':'lab-analysis-graph'}><div className="lab-axis-layout">
+          <svg ref={setPlot} viewBox={`0 0 ${plotWidth} ${plotHeight}`} aria-label={view+' of feasible simulations'}>
+          {bubble&&<g className="lab-axis-titles">{[1,0].map(i=><text key={i} role="button" tabIndex={0}
+            aria-label={'Change '+fields[i]+' axis metric'} aria-expanded={mapping===i} onClick={()=>openMapping(i)}
+            onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openMapping(i);}}}
+            x={i===1?left:(left+right)/2} y={i===1?22:plotHeight-7} textAnchor={i===1?'start':'middle'}>{metricName(axes[i])}</text>)}</g>}
+          {(view==='Bubble chart'?[0,1]:[0,1,2,3]).map(i=>view==='Bubble chart'?<g key={i}>
+            <line x1={left} x2={i?left:right} y1={bottom} y2={i?top:bottom}/>
+            {ticks(domains[i][0],domains[i][1]).map(v=>{
+              const [lo,hi]=domains[i];if(lo===null||hi===null)return null;
+              const t=hi===lo?.5:(v-lo)/(hi-lo);
+              const x=left+(right-left)*t,y=bottom-(bottom-top)*t;
+              return <g key={t}>
+                <text textAnchor={i?'end':'middle'} x={i?left-9:x} y={i?y+5:bottom+23}>{monetary.has(axes[i])?tickMoney.format(v):format(axes[i],v)}</text></g>;})}
+          </g>:
+            <g key={i}><line x1={left+i*(right-left)/3} x2={left+i*(right-left)/3} y1={top} y2={bottom}/>
+              <text x={left+i*(right-left)/3} y={top-11} textAnchor={i===0?'start':i===3?'end':'middle'}>{axisLevels[i]?.at(-1)??displayValue(axes[i],domains[i][1])}</text>
+              <text x={left+i*(right-left)/3} y={bottom+20} textAnchor={i===0?'start':i===3?'end':'middle'}>{axisLevels[i]?.[0]??displayValue(axes[i],domains[i][0])}</text></g>)}
+          {bubble?[...groups.entries()].sort((a,b)=>Number(a[1].some(r=>r.id===solution))-Number(b[1].some(r=>r.id===solution))).map(([key,group])=>{
+            const row=group.find(r=>r.id===solution)??group[0];
+            const x=scale(row,0)!,y=scale(row,1)!,[minColor,maxColor]=domains[2],maxArea=domains[3][1];
+            const title=pointName(row)+' · '+group.length+' '+(group.length===1?'configuration':'configurations')+' · '+metricName(axes[0])+' '+format(axes[0],row[axes[0]])+
+              ' · '+metricName(axes[1])+' '+format(axes[1],row[axes[1]])+' · Area '+metricName(axes[3])+' '+format(axes[3],row[axes[3]])+
+              (colorBy==='none'?'':' · Color '+(categorical?String(row[colorBy]).replaceAll('_',' '):metricName(colorBy)+' '+format(colorBy,row[colorBy])));
+            const cx=left+(right-left)*x,cy=bottom-(bottom-top)*y;
+            return <g key={key} role="button" tabIndex={0} aria-label={title}
+              onMouseEnter={()=>setHovered(row.id)} onMouseLeave={()=>setHovered('')} onFocus={()=>setHovered(row.id)} onBlur={()=>setHovered('')}
+              onClick={e=>{setOverlap(group.map(r=>r.id));chooseRow((e.target as Element).getAttribute('data-configuration')||row.id);}}
+              onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setOverlap(group.map(r=>r.id));chooseRow(row.id);}}}>
+              <circle cx={cx} cy={cy} r={10} fill="transparent" aria-hidden="true"/>
+              {[...group].sort((a,b)=>(bubbleRadius(b[axes[3]],maxArea)??0)-(bubbleRadius(a[axes[3]],maxArea)??0)).map(point=>{
+                const size=point[axes[3]],color=point[colorBy],radius=bubbleRadius(size,maxArea);
+                const fill=categorical?categoryColor(String(color)):colorBy==='none'?'#78a1a7':
+                  finite(color)&&minColor!==null&&maxColor!==null?metricColor(color,minColor,maxColor):'#6f7f84';
+                const stroke=point.id===solution?'white':fill;
+                const opacity=point.id===solution?1:.82;
+                return radius!==null?<circle key={point.id} cx={cx} cy={cy} r={radius*markerScale} fill={fill} stroke={stroke} opacity={opacity}
+                  data-configuration={point.id} data-area={finite(size)?size:undefined} />:
+                  <circle key={point.id} cx={cx} cy={cy} r={3} fill="none" stroke={stroke} strokeDasharray={size===0?undefined:'2 2'} opacity={opacity}
+                    data-configuration={point.id} />;
+              })}
+            </g>;
+          }):[...rows].sort((a,b)=>priority(a)-priority(b)).map(row=>{
+            const s=axes.map((_,i)=>scale(row,i));if(s.some(v=>v===null))return null;
+            const title=row.bot.replaceAll('_',' ')+' · '+metricName(axes[1])+' '+format(axes[1],row[axes[1]]);
+            return <polyline key={row.id} role="button" tabIndex={0} aria-label={title} data-configuration={row.id}
+              points={s.map((v,i)=>(left+i*(right-left)/3)+','+(bottom-(bottom-top)*v!)).join(' ')} fill="none"
+              stroke={row.id===solution?'white':metricColor(s[1]!,0,1)} strokeWidth={priority(row)?3:2}
+              opacity={priority(row)?1:.55} onClick={()=>chooseRow(row.id)}
+              onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();chooseRow(row.id);}}}/>;
+          })}
+        </svg></div>
+        {bubble&&!groups.size&&<figcaption>No configurations have values on both axes.</figcaption>}
+        {bubble&&<aside className="lab-chart-keys" aria-label="Chart legends">
+        {bubble&&categorical&&<details className="lab-categories" open><summary>{categoriesBy[colorBy]} color legend · {categories.length}</summary>
+          <div className="lab-color-key">{categories.map(value=><span key={value}>
+            <span aria-hidden="true" style={{color:categoryColor(value)}}>● </span>{value.replaceAll('_',' ')}
+          </span>)}</div></details>}
+        {bubble&&!categorical&&colorBy!=='none'&&<div className="lab-numeric-key"><span className="lab-key-heading">{fieldName(colorBy)}</span>
+          <span>{format(colorBy,domains[2][0])}</span>
+          <span className="lab-color-ramp" aria-hidden="true" style={{background:domains[2][0]===domains[2][1]?metricColor(.5,0,1):
+            'linear-gradient(90deg,'+[0,1/3,2/3,1].map(v=>metricColor(v,0,1)).join(',')+')'}}/>
+          <span>{format(colorBy,domains[2][1])}</span>
+          {colorBy==='drawdown'&&<span>Lower to higher drawdown</span>}{rows.some(row=>!finite(row[colorBy]))&&<span>Gray · unavailable</span>}
+        </div>}
+        <div className="lab-size-key"><span className="lab-key-heading">{metricName(axes[3])}</span>
+        {domains[3][1]!==null&&domains[3][1]>0&&<>
+          <div className="lab-sizes">{[.25,.625,1].map(fraction=>{
+            const diameter=2*bubbleRadius(fraction,1)!*markerScale;
+            return <span key={fraction}><i style={{width:diameter,height:diameter}} aria-hidden="true"/>{format(axes[3],domains[3][1]!*fraction)}</span>;
+          })}</div>
+        {rows.some(row=>row[axes[3]]===0)&&<span>Open · zero</span>}{rows.some(row=>!finite(row[axes[3]])||Number(row[axes[3]])<0)&&<span>Dashed · unavailable or negative</span>}</>}</div>
+        </aside>}
+        {bubble&&<div className="lab-legends">
+        <button type="button" className="lab-pull-handle" aria-label="Chart settings" aria-expanded={panelOpen||mapping!==null}
+          onPointerDown={e=>{pull.current={y:e.clientY,dragged:false};e.currentTarget.setPointerCapture(e.pointerId);}}
+          onPointerUp={e=>{const delta=e.clientY-pull.current.y;if(Math.abs(delta)>14){pull.current.dragged=true;setPanelOpen(delta<0);setMapping(null);}}}
+          onClick={()=>{if(!pull.current.dragged){setPanelOpen(!panelOpen);setMapping(null);}pull.current.dragged=false;}}
+          onKeyDown={e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'||e.key==='Escape'){e.preventDefault();setPanelOpen(e.key==='ArrowUp');setMapping(null);}}}><i/></button>
+        <label className="lab-x-control">X axis {axisControl(0)}</label><label className="lab-y-control">Y axis {axisControl(1)}</label>
+        <label>Bubble size {axisControl(3)}</label><label>Color {axisControl(2)}</label>
+        {mapping!==null&&<div className="lab-metric-choices" role="group" aria-label={fields[mapping]+' metrics'}>
+          {optionsFor(mapping).map(key=><button key={key} type="button" data-metric={key} aria-pressed={axes[mapping]===key}
+            onClick={()=>mapField(mapping,key)}>{fieldName(key)}</button>)}</div>}
+                </div>}{hoverPoint&&<figcaption className="lab-hover-readout">{hoverPoint&&<>{pointName(hoverPoint)} · {metricName(axes[0])} {displayValue(axes[0],hoverPoint[axes[0]])} · {metricName(axes[1])} {displayValue(axes[1],hoverPoint[axes[1]])}</>}</figcaption>}</figure>}
+      <div className="lab-analysis-tabs" role="group" aria-label="Analysis views">{['Bubble chart','Parallel coordinates',...(result.parameters.length?['Parameter histogram']:[]),...(result.generations.length?['Convergence']:[])].map(s=>
+        <button type="button" key={s} aria-pressed={view===s} onClick={()=>setView(s)}>{s==='Bubble chart'?'Results ('+eligible.length+')':s==='Parameter histogram'?'Parameter distributions':s}</button>)}</div>
+      <div ref={sheet} className="options-table-wrap lab-results"><table className="options-table" aria-label="Configurations"><thead><tr><th>Ticker</th><th>Strategy</th><th>Configuration</th>
+          {tableColumns.map(key=><th key={key} aria-sort={tableSort.key===key?(tableSort.ascending?'ascending':'descending'):undefined}>
+            <button type="button" onClick={()=>setTableSort(current=>({key,ascending:current.key===key&&!current.ascending}))}>{metricName(key)}</button></th>)}</tr></thead><tbody>
+          {sheetRows.map(r=><tr key={r.id} data-receipt={r.id} aria-selected={priority(r)>0} onClick={()=>chooseRow(r.id)}><td>{r.ticker}</td><td><button type="button">{r.botLabel??r.bot.replace('/long','').replaceAll('_',' ')}</button></td><td>{r.strategyFamily&&r.strategyFamily!==r.policyLabel&&<small>{r.strategyFamily} · </small>}{r.policyLabel??r.mode.replaceAll('_',' ')}</td>
+            {tableColumns.map(k=><td key={k}>{displayValue(k,r[k])}</td>)}</tr>)}</tbody></table></div>
+      {view==='Parallel coordinates'&&<div className="lab-view-controls lab-parallel-controls">{axes.map((_,i)=><label key={i}>Axis {i+1} {axisControl(i)}</label>)}</div>}
+      <div className="lab-advanced" hidden={!panelOpen}><details ref={filterPanel} open><summary>Filters and constraints</summary>
+        <details><summary>Spreadsheet columns</summary><div className="lab-metric-choices">
+          {measuredMetrics.filter(key=>!defaultColumns.includes(key)).map(key=><label key={key}><input type="checkbox"
+            checked={additionalColumns.includes(key)} onChange={e=>setAdditionalColumns(current=>e.target.checked?[...current,key]:current.filter(k=>k!==key))}/>{metricName(key)}</label>)}
+        </div></details>
+        {!studyId&&<label>Count configuration <select value={design.countMode??''} onChange={e=>change({countMode:e.target.value})}><option value="">All configurations</option>{measuredModes.map(k=><option key={k} value={k}>{k==='base'?'Original bot':k.replaceAll('_',' ')}</option>)}</select></label>}
+        {!!result.studiedProfile&&!studyId&&<label>Forecast model <select value={design.forecastModel??''} onChange={e=>change({forecastModel:e.target.value})}>
+          <option value="">Any model</option>{[...result.studiedProfile.directional,...result.studiedProfile.volatility].map(id=><option key={id}>{id}</option>)}</select></label>}
+        <div className="lab-parameters">{result.parameters.map(key=><fieldset key={key}><legend>{names[key]||key}</legend>
+          {[...new Set(Object.values(result.configurations).map(c=>String(c[key]??'unspecified')))].map(v=><label key={v}>
+            <input type="checkbox" checked={design.parameters[key]?.includes(v)??false} onChange={()=>toggleParameter(key,v)}/>{v.replaceAll('_',' ')}</label>)}</fieldset>)}</div>
+        <div className="options-table-wrap"><table className="options-table"><thead><tr><th>Metric</th><th>Objective</th><th>Minimum</th><th>Maximum</th></tr></thead>
+          <tbody>{Object.entries(result.metrics).map(([key,label])=><tr key={key}><th>{label}</th><td><select aria-label={label+' objective'}
+            value={design.objectives[key]??''} onChange={e=>{const objectives={...design.objectives};if(e.target.value)objectives[key]=e.target.value;else delete objectives[key];change({objectives});}}>
+            <option value="" disabled={!!design.objectives[key]&&Object.keys(design.objectives).length===1}>Display only</option>
+            {['max','min'].map(s=><option key={s} value={s}>{s==='max'?'Maximize':'Minimize'}</option>)}</select></td>
+            {[0,1].map(i=><td key={i}><input type="number" step="any" aria-label={label+(i?' maximum':' minimum')}
+              value={design.limits[key]?.[i]??''} onChange={e=>{const bounds:[number|null,number|null]=[...(design.limits[key]??[null,null])];
+                bounds[i]=e.target.value===''?null:Number(e.target.value);change({limits:{...design.limits,[key]:bounds}});}}/></td>)}</tr>)}</tbody></table></div>
+        <small>Enter return and drawdown bounds as fractions (0.10 = 10%).</small>
+        <div className="forecast-topbar quant-backtests-toolbar"><label>Design name <input value={name} onChange={e=>setName(e.target.value)}/></label>
+          <button disabled={!name.trim()||busy} onClick={()=>{const next={...saved,[name.trim()]:design};try{localStorage.setItem(storage,JSON.stringify(next));setSaved(next);}catch{setError('This browser could not save the design.');}}}>Save in this browser</button>
+          {Object.keys(saved).length>0&&<label>Reopen design <select value="" onChange={e=>{if(saved[e.target.value]){setName(e.target.value);setDesign(saved[e.target.value]);select('');}}}>
+            <option value="">Choose saved design</option>{Object.keys(saved).map(k=><option key={k}>{k}</option>)}</select></label>}
+        </div>
+      </details>
+      {result.references&&Object.keys(result.references).length>0&&<label className="lab-retention">Minimum reference profit retained (%) <input aria-label="Minimum reference profit retained (%)" type="number" step="1" min="0" max="100" placeholder="Any"
+        value={design.profitRetention==null?'':Math.round(design.profitRetention*10000)/100}
+        onChange={e=>{if(e.target.validity.valid)change({profitRetention:e.target.value===''?null:Number(e.target.value)/100});}}/>
+        <button type="button" onClick={()=>change({profitRetention:.95})}>95%</button></label>}
+      {result.studyStatus&&<p role="status">{result.studyStatus} · {result.settled}/{result.expected} settled · {result.reused} reused
+        {result.search?.phase&&' · '+result.search.phase}{result.search?.currentGeneration&&' · generation '+result.search.currentGeneration}{result.search?.seconds!=null&&' · '+Math.round(result.search.seconds)+' seconds'}{result.failure&&' · '+result.failure}{result.failures?.map((msg,i)=><span key={i}> · {msg}</span>)}</p>}
+      {result.studiedProfile?.accounts&&<details><summary>Reference accounts ({result.studiedProfile.accounts.length}) · {displayValue('pnl',result.studiedProfile.referencePnl)} combined net P&amp;L</summary>
+        <table className="options-table"><thead><tr><th>Market</th><th>Strategy</th><th>Starting capital</th><th>Net profit</th><th>Final equity</th></tr></thead>
+          <tbody>{result.studiedProfile.accounts.map(a=><tr key={a.ticker+a.bot}><td>{a.ticker}</td><td>{a.bot.replaceAll('_',' ')}</td>
+            <td>${num.format(result.studiedProfile!.capitalPerAccount)}</td><td>${num.format(a.netProfit)}</td><td>${num.format(a.endingEquity)}</td></tr>)}</tbody>
+          <tfoot><tr><th colSpan={2}>Combined</th><td>${num.format(result.studiedProfile.accounts.length*result.studiedProfile.capitalPerAccount)}</td>
+            <td>${num.format(result.studiedProfile.referencePnl)}</td><td>${num.format(result.studiedProfile.accounts.reduce((sum,a)=>sum+a.endingEquity,0))}</td></tr></tfoot></table>
+      </details>}
+      {overlap.length>1&&<label>{overlap.length} configurations at this point <select value={solution} onChange={e=>select(e.target.value)}>
+        {overlap.map(id=>{
+          const row=contextRows.find(r=>r.id===id);
+          return row?<option key={id} value={id}>{row.bot} · {result.configurations[row.mode]?.authorization??row.mode} · {id.slice(0,8)}</option>:null;
+        })}
+      </select></label>}
+      <label>Inspect solution <select value={solution} onChange={e=>select(e.target.value)}><option value="">Select a simulation</option>
+        {result.rows.map(row=><option key={row.id} value={row.id}>{pointName(row)}</option>)}</select></label>
+      {result.eligibility&&<details><summary>Screening and excluded results</summary>
+        {Object.entries(result.eligibility).map(([id,review])=><p key={id}>
+          {result.rows.some(r=>r.id===id)?<button onClick={()=>select(id)}>{id.slice(0,8)}</button>:id.slice(0,8)}
+          {' · '}{review.reason}</p>)}
+      </details>}
+      </div>
+      {result.detail&&result.detail.simulation.id===solution&&!busy&&<section className="lab-inspector"><div className="lab-heading"><h3>{pointName(result.detail.simulation)}</h3>
+        {typeof result.detail.simulation.studyId==='string'&&!result.archivedDemo&&result.detail.eligibility?.eligibleForValidation&&<button onClick={async()=>{
+          try{
+            const r=await applicationFetch('/api/trading/forecast/optimization',{method:'POST',credentials:'include',
+              headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,deckId,cardId,action:'save_solution',studyId:result.detail?.simulation.studyId,solution})});
+            if(!r.ok)throw new Error((await r.json()).error||'Could not save configuration.');
+            setSavedSolution(studyId+solution);
+          }catch(e){setError(e instanceof Error?e.message:'Could not save configuration.');}
+        }}>{savedSolution===studyId+solution||result.detail.savedCandidate?.status==='selected_for_validation'?'Saved for validation':'Save candidate for validation'}</button>}
+        <button onClick={()=>exportSolution({design,period:result.period,...result.detail})}>Export solution</button></div>
+        <dl className="lab-stats">{primaryStats.map(k=><div key={k}><dt>{metricName(k).replace(' ($)','')}</dt>
+          <dd>{displayValue(k,result.detail!.simulation[k])}</dd></div>)}</dl>
+        {renderEquity&&!!result.detail.equity?.length&&<details><summary>Equity and drawdown</summary>{renderEquity(result.detail.equity)}</details>}
+        {result.detail.eligibility&&<p>{result.detail.eligibility.reason}
+          {result.detail.eligibility.incrementalNetProfit!=null&&' · Change in net P&L $'+num.format(result.detail.eligibility.incrementalNetProfit)}</p>}
+        {result.detail.exitCountStudy&&<details><summary>Exit Count evidence</summary>
+          <p>Native Count-off P&amp;L ${format('pnl',result.detail.exitCountStudy.native.pnl)}</p>
+          <p>Reversal calibrated through {result.detail.exitCountStudy.definition.calibration.through} · probability cutoff {
+            format('net_return',result.detail.exitCountStudy.definition.calibration.probabilityCutoff)}</p>
+          {result.detail.exitCountStudy.summary&&<p>{result.detail.exitCountStudy.summary.valid} valid holding decisions of {
+            result.detail.exitCountStudy.summary.held} · {result.detail.exitCountStudy.summary.signals} signals · {
+            result.detail.exitCountStudy.summary.fills} filled exits</p>}
+          <p>{result.detail.exitCountStudy.definition.quantile}</p>
+          <p>{result.detail.exitCountStudy.definition.volatility}</p>
+          {result.detail.exitCountStudy.fills.map(fill=><p key={fill.orderId??fill.session}>
+            {fill.session} · {Object.entries(fill.votes).filter(([,yes])=>yes).map(([vote])=>vote).join(' + ')}
+            {' · '}score {fill.score} · reversal probability {format('net_return',fill.reversal.probability)}
+            {' · '}close quantiles ${format('pnl',fill.quantile.lower)} / ${format('pnl',fill.quantile.upper)}
+            {' · '}risk distance ${format('pnl',fill.riskDistance)} · order {fill.orderId}
+          </p>)}
+        </details>}
+        {result.detail.savedCandidate?.status==='research_candidate'&&<p>Saved research evidence. The receipt does not record a selection reason.</p>}
+        {result.detail.impact&&<details><summary>Count opportunity and account impact</summary>
+          <p>{result.detail.impact.observed.distinctPositions} original positions · {result.detail.impact.observed.heldDecisionBars} resolved holding decisions
+            {' · '}{result.detail.impact.observed.pricedAddBars} priced additions · {result.detail.impact.observed.pricedExitBars} priced exits</p>
+          <p>Original net P&amp;L $ {format('pnl',result.detail.impact.P0)}
+            {' · '}Best feasible saved result $ {format('pnl',result.detail.impact.PL)}</p>
+          {result.detail.impact.actualCount.filter(row=>row.id===solution).map(row=><p key={row.id}>Actual Count net P&amp;L $ {format('pnl',row.PA)}
+            {' · '}Added-lot net P&amp;L $ {format('pnl',row.addedLotProfit)}</p>)}
+          <p>{result.detail.impact.PLBasis}{!result.detail.impact.originalFeasible&&' The original is a reference outside the declared feasible set.'}</p>
+          <p>All-correct-target diagnostic · {result.detail.impact.PTReason}</p>
+        </details>}
+        {result.detail.statistics&&<p>Annualized Sharpe {format('sharpe',result.detail.statistics.sr_annual)} · Deflated Sharpe probability {format('net_return',result.detail.statistics.dsr_all)}
+          {' · '}{result.detail.statistics.valid_trials} estimable of {result.detail.statistics.trials} trials {result.detail.statistics.reason}</p>}
+        {result.detail.neighborhood&&<p>{result.detail.neighborhood.trainingNeighbors} measured single-parameter training neighbors
+          {result.detail.neighborhood.trainingNeighbors>0&&' · Median training P&L $'+format('pnl',result.detail.neighborhood.medianTrainingPnl)+' · Worst drawdown '+format('drawdown',result.detail.neighborhood.worstTrainingDrawdown)}</p>}
+        {result.detail.baseline&&<p>{result.detail.exitCountStudy?'Matched raw-pyramiding control':'Original bot'} P&amp;L ${format('pnl',result.detail.baseline.pnl)} · Difference ${format('pnl',Number(result.detail.simulation.pnl)-result.detail.baseline.pnl)}</p>}
+        <details><summary>Performance details</summary><dl className="lab-stats lab-stats-detail">{Object.keys(result.metrics).filter(k=>!primaryStats.includes(k)).map(k=>
+          <div key={k}><dt>{metricName(k)}</dt><dd>{displayValue(k,result.detail!.simulation[k])}</dd></div>)}</dl></details>
+        <details><summary>Strategy and forecast settings</summary>
+          <dl className="lab-stats lab-stats-detail">{Object.entries(names).filter(([key])=>result.detail!.configuration[key]!=null).map(([key,label])=>
+            <div key={key}><dt>{label}</dt><dd>{String(result.detail!.configuration[key]).replaceAll('_',' ')}</dd></div>)}</dl>
+          <details><summary>Technical details</summary><pre>{JSON.stringify({id:solution,startingCapital:result.detail.startingCapital,configuration:result.detail.configuration,policy:result.detail.policy,strategy:result.detail.strategy,referenceModels:result.detail.referenceModels},null,2)}</pre></details>
+          <p>{result.detail.validation}</p></details>
+        <details><summary>Monthly equity</summary>{result.detail.months.map(m=><p key={m.month}>{m.month} · Equity ${num.format(m.equity)} · Net P&L ${num.format(m.pnl)}</p>)}</details>
+        <details><summary>Simulated fills ({result.detail.fills.length})</summary>{result.detail.fills.map(f=><p key={f.order_id+f.session}>{f.session} · {f.side} {f.quantity} @ ${num.format(f.price)} · Fee ${num.format(f.fee)}</p>)}</details>
+      </section>}
+    </>}
+    <div className="lab-advanced-run" hidden={!panelOpen}><QuantStudyControls chartAxes={dimensions.slice(0,2)} studySlot={studySlot} scope={{projectId,deckId,cardId}} selected={studyId} annualProfile={annualProfile}
+      reference={{ticker:design.ticker==='*'?String(result?.detail?.simulation.ticker||result?.markets[0]||''):design.ticker||result?.markets[0]||'',bot:result?.detail?.simulation.bot||design.bot,
+        settings:result?.archivedDemo&&result.detail&&!result.detail.simulation.original?result.detail.configuration:undefined}} onOpen={(id,d,across,profile)=>{
+      if(profile)setAnnualProfile(profile);
+      setStudyId(id);setCohort(null);setGeneration('');setStrategyMode('all');select('');setSelectedGroup([]);setError('');setLoaded(undefined);setOverlap([]);setView('Bubble chart');
+      const goals=d&&!across?d.objectives:initial.objectives;
+      const metrics=Object.keys(goals);
+      const x=metrics.find(k=>goals[k]==='min')??metrics[0],y=metrics.find(k=>k!==x)??'pnl';
+      setAxes([x,y,'peak_efficiency','drawdown']);
+      setDesign(d?{ticker:d.ticker,bot:across||d.evolution||d.screenBots?.length?'':d.bot+'/long',parameters:{},objectives:goals,limits:d.limits}:{...initial,ticker:design.ticker});
+    }}/></div>
+  </section>;
+}

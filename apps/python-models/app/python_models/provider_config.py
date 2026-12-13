@@ -38,6 +38,8 @@ FILE_BACKED_CONFIG = (
     "POSTGRES_PASSWORD",
     "ALPACA_API_KEY_ID",
     "ALPACA_API_SECRET_KEY",
+    "ALPACA_SCALP_API_KEY_ID",
+    "ALPACA_SCALP_API_SECRET_KEY",
     "SEC_API_KEY",
     "MCP_AUTH0_CLIENT_SECRET",
     "WORLDSIGNALS_HMAC_SECRET",
@@ -171,6 +173,13 @@ def resolve_alpaca_credentials(
         stream_url=normalized_stream_base or DEFAULT_STREAM_URL,
         mode=mode,
     )
+
+
+def resolve_scalp_paper_credentials(env: Mapping[str, str] | None = None) -> Optional[AlpacaCredentials]:
+    source = _source(env)
+    key = source.get("ALPACA_SCALP_API_KEY_ID", "").strip()
+    secret = source.get("ALPACA_SCALP_API_SECRET_KEY", "").strip()
+    return AlpacaCredentials(key, secret) if key and secret else None
 
 
 def sec_api_key(env: Mapping[str, str] | None = None) -> str:

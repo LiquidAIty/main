@@ -2,6 +2,8 @@
 // Relationship: This file renders and edits persisted Card positions and orange or blue connections while enforcing endpoint, direction, duplicate-edge, and saved-authority rules.
 // Entity: Saved Cards
 // Relationship: This file projects the saved deck into Card nodes, applies user mutations back to that deck, and preserves selection, activity, and viewport behavior.
+// Entity: Agent Canvas
+// Relationship: Translates Card and wire gestures on the canvas into saved deck changes and handles selection and camera focus.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import {
@@ -518,6 +520,7 @@ export default function BuilderCanvas({
   onSelectCard,
   onSelectEdge,
   onDeleteSelectedEdge,
+  onDeleteSelectedCard,
   activeCardIds = [],
   activeAgentCounts = {},
   activeEdgeIds = [],
@@ -533,6 +536,7 @@ export default function BuilderCanvas({
   onSelectCard: (cardId: string | null) => void;
   onSelectEdge: (edgeId: string | null) => void;
   onDeleteSelectedEdge?: () => void;
+  onDeleteSelectedCard?: () => void;
   activeCardIds?: string[];
   activeAgentCounts?: Record<string, number>;
   activeEdgeIds?: string[];
@@ -822,6 +826,8 @@ export default function BuilderCanvas({
       tabIndex={0}
       onKeyDown={(event) => {
         if (event.key === 'Backspace' || event.key === 'Delete') {
+          const target = event.target as HTMLElement;
+          if (target.closest('input, textarea, select, [contenteditable="true"]')) return;
           if (selectedEdgeId) {
             event.preventDefault();
             if (onDeleteSelectedEdge) {
@@ -835,6 +841,11 @@ export default function BuilderCanvas({
               }));
               onSelectEdge(null);
             }
+            return;
+          }
+          if (selectedCardId && onDeleteSelectedCard) {
+            event.preventDefault();
+            onDeleteSelectedCard();
             return;
           }
         }

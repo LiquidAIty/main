@@ -18,6 +18,72 @@ def draft(legs, **kwargs):
                          **{'feesPerContract': 0, **kwargs})
 
 
+def test_asymmetric_condor_bigger_wing_and_fees_reconcile_to_payoff():
+    legs = [leg('put', 'buy', 90, .4), leg('put', 'sell', 95, 1.1),
+            leg('call', 'sell', 105, .9), leg('call', 'buy', 108, .3)]
+    valuation = option_scenarios(draft(legs, feesPerContract=.5))
+    terms = valuation['condor']
+    assert terms['maxLoss'] == valuation['idea']['maxLoss'] == pytest.approx(372)
+    assert terms['maxProfit'] == pytest.approx(128)
+    assert [terms['lowerBreakeven'], terms['upperBreakeven']] == pytest.approx([93.72, 106.28])
+    assert terms['brokerCollateral'] is None
+    assert option_scenarios(draft([*legs[:3], leg('call','buy',108,.3,multiplier=10)]))['condor'] is None
+
+
+def test_condor_rejects_missing_settlement_and_expiry_mismatch():
+    from datetime import date
+    from app.python_models.count_condor import strategy_library
+
+    contracts = [dict(right=right, strike=k, contract=str(k), expiry='2026-12-18', rootSymbol='SPY',
+                      latestQuoteAt='2026-12-09T18:00:00Z', bid=p, ask=p+.01, multiplier=100,
+                      style='american', deliverables=[dict(type='equity', symbol='SPY', amount='100',
+                                                             settlement_type='T+1', settlement_method='CCC')])
+                 for right,k,p in [('put',90,.5),('put',95,1.),('call',105,1.),('call',110,.5)]]
+    chain = dict(symbol='SPY', expiry='2026-12-18', underlyingPrice=100, contracts=contracts)
+
+    def candidates():
+        return {row['id']:row for row in strategy_library(chain,date(2026,12,9))}
+
+    assert candidates()['credit-condor']['grossPremium'] == pytest.approx(98)
+    assert not candidates()['count-condor']['legs']
+    contracts[0]['expiry'] = '2026-12-19'
+    assert not candidates()['credit-condor']['legs']
+    contracts[0]['expiry'] = '2026-12-18'
+    contracts[0]['deliverables'][0].pop('settlement_method')
+    assert not candidates()['credit-condor']['legs']
+
+
+def test_vintage_cloud_groups_overlaps_and_excludes_late_publications():
+    from app.python_models.option_vintages import build_cloud
+    from app.python_models.count_condor import range_evidence
+
+    def candle(day, price):
+        return dict(timestamp=f'2026-12-{day:02}T05:00:00Z', availableAfter=f'2026-12-{day:02}T20:00:00-05:00',
+                    open=price, high=price+1, low=price-1, close=price)
+
+    def forecast(day, paths):
+        targets = list(range(day+1, 12))
+        samples = [dict(points=[dict(candle(d, price), step=i) for i,d in enumerate(targets,1)]) for price in paths]
+        return dict(cutoff=f'2026-12-{day:02}T20:00:00-05:00', issuedAt=f'2026-12-{day:02}T20:01:00-05:00',
+                    status='complete', component='kronos-mini.ohlc', marketData=dict(symbol='SPY', timeframe='1Day'),
+                    history=[candle(d,100) for d in range(7,day+1)], targets=[candle(d,100)['timestamp'] for d in targets],
+                    native=dict(candles=dict(samplePaths=samples)))
+
+    anchor, previous, late = forecast(9,[100]), forecast(8,[96,110]), forecast(7,[300])
+    late['issuedAt']='2026-12-10T21:00:00-05:00'
+    cloud = build_cloud(anchor,[previous,previous,late])
+    target = cloud['targets'][-1]
+    assert target['effectiveOrigins'] == pytest.approx(2)
+    assert target['outerHigh'] == 111 and target['outerLow'] == 95
+    assert {v['lead'] for v in target['origins']} == {2,3}
+    assert sum(v['weight'] for v in target['origins']) == pytest.approx(1)
+    legs = [leg('put','buy',92),leg('put','sell',97),leg('call','sell',105),leg('call','buy',109)]
+    results = range_evidence(cloud,'2026-12-11',legs)
+    assert results['completePaths'] == 3
+    assert results['containment'] == pytest.approx(.5)
+    assert results['touches'][-1]['fraction'] == pytest.approx(.25)
+
+
 def test_kronos_base_is_selectable_for_candles_without_a_count_vote():
     from app.python_models.forecast_components import COMPONENTS, forecast_tool_id, supports_position_count
 

@@ -379,11 +379,16 @@ def decompose_task(
         return DecomposeOutcome(task_id, False, "LLM returned malformed JSON")
 
     audit_author = author or _profile_author()
-    if not parsed.get("fanout"):
-        if is_team:
-            return DecomposeOutcome(
-                task_id, False, "Team decomposer must return worker tasks",
-            )
+    if is_team and parsed.get("fanout") is False:
+        # A single unit still needs a worker. Keep the original mission intact
+        # and let the normal Team graph builder bind the profile and synthesis.
+        title, body = _title_body(parsed)
+        if not title or not body or parsed.get("tasks"):
+            return DecomposeOutcome(task_id, False, "Invalid single-unit Team decomposition")
+        parsed = {"tasks": [{"title": title, "body": task.body or body}]}
+    elif is_team and parsed.get("fanout") is not True:
+        return DecomposeOutcome(task_id, False, "Team decomposition requires a boolean fanout")
+    elif not parsed.get("fanout"):
         return _apply_single(task, parsed, routing, audit_author)
     return _apply_fanout(
         task_id,

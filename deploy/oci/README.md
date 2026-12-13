@@ -105,7 +105,8 @@ or production `vite preview`. The UI remains the bundle served by Hermes.
 | --- | --- |
 | `/product/*` | Strip `/product`, then Product API; its existing Project/session authorization remains |
 | `/worldview-native/*` | Hermes authentication first, then strip the prefix and reach WorldView |
-| `/mcp` and `/mcp/*` | Existing signed-credential MCP endpoint |
+| `/mcp` and `/mcp/*` | OAuth 2.1-protected public MCP resource plus retained signed internal runtime access |
+| `/.well-known/oauth-protected-resource*` | MCP protected-resource metadata from the same MCP host |
 | Everything else, including `/api/ws`, `/api/pty`, `/api/webapp/*` and login | Hermes Webapp |
 
 WorldView auth uses Hermes's existing `GET /api/auth/me`. Anonymous/expired logins are refused;
@@ -130,12 +131,18 @@ registration and callback must match that URL. Do not inject a static session to
 disable authentication, or choose a new identity provider implicitly. Verify authenticated HTTP,
 socket tickets, WebSocket upgrades, sign-out and refresh through the final HTTPS origin.
 
+LiquidAIty's public MCP OAuth is a separate Auth0 authorization-server contract. Set the verified HTTPS
+resource to `https://<LIQUIDAITY_DOMAIN>/mcp`, use that exact value as the Auth0 audience, require
+`liquidaity.main`, and configure the provided client ID declared by the public plugin package. Never place
+a client secret in source, the plugin ZIP, or browser code. Hermes browser sign-in tokens are not MCP tokens.
+
 ## Runtime inputs and preservation
 
 Copy `env.example` outside the checkout, for example `/etc/liquidaity/liquidaity.env`, mode 0600.
 It is a literal Compose interpolation file, not a shell script. Keep the existing database
-passwords and MCP signing secret; changing them can invalidate retained identity. The old Auth0
-MCP settings are retired. Each service receives an explicit environment allowlist in Compose.
+passwords and MCP signing secret; changing them can invalidate retained identity. Public MCP Auth0
+issuer/client settings are required only by the MCP service and remain distinct from Hermes Webapp
+authentication. Each service receives an explicit environment allowlist in Compose.
 Single-quote credentials containing `$` to prevent Compose interpolation; preflight rejects
 unquoted/double-quoted dollar expansion and checks owner-only file permissions on Linux.
 Hermes itself receives configured OpenRouter, OpenAI, Anthropic, Gemini and Firecrawl credentials;

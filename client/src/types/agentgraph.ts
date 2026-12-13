@@ -68,15 +68,15 @@ export type AgentCardRuntimeOptions = {
     lastValidation?: Record<string, unknown>;
   } | null;
   // 'local_openai_compatible' = a local SLM served over an OpenAI-compatible endpoint.
-  provider?: 'openai' | 'openrouter' | 'local_openai_compatible' | null;
-  accessMode?: 'chatgpt-account' | 'openai-api' | 'openrouter-api' | null;
+  provider?: 'openai' | 'openrouter' | 'nous' | 'local_openai_compatible' | null;
+  accessMode?: 'chatgpt-account' | 'openai-api' | 'openrouter-api' | 'nous-portal' | null;
   modelKey?: string | null;
   providerModelId?: string | null;
   /** Saved desired model for bounded delegated children and
    * background skill review. Profile readback remains effective truth. */
   subagentModel?: {
     provider: string;
-    accessMode: 'chatgpt-account' | 'openai-api' | 'openrouter-api';
+    accessMode: 'chatgpt-account' | 'openai-api' | 'openrouter-api' | 'nous-portal';
     modelKey: string;
     providerModelId: string;
   } | null;

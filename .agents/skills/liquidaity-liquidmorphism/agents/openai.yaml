@@ -1,0 +1,4 @@
+interface:
+  display_name: "LiquidAIty Liquidmorphism"
+  short_description: "Clear materials and fluid spatial controls"
+  default_prompt: "Use $liquidaity-liquidmorphism to design and verify a clear, readable LiquidAIty surface in Joomla Preview."

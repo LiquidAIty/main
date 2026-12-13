@@ -1,0 +1,33 @@
+{
+  "name": "@workspace/nx-joomla",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Inspect Joomla site templates and package Project sites independently in Nx.",
+  "files": [
+    "executors.json",
+    "package.cjs",
+    "schema.json",
+    "modules/build.cjs",
+    "modules.schema.json",
+    "modules/canvas.php",
+    "modules/canvas.jsx",
+    "modules/chart.php",
+    "modules/chart.js",
+    "modules/scene.php",
+    "modules/scene.js",
+    "modules/connection.php",
+    "inspect-template.cjs",
+    "inspect-template.schema.json"
+  ],
+  "executors": "./executors.json",
+  "dependencies": {
+    "@xyflow/react": "12.10.1",
+    "d3-selection": "3.0.0",
+    "esbuild": "0.25.12",
+    "fflate": "0.8.3",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "saxes": "^6.0.0",
+    "three": "0.187.0"
+  }
+}

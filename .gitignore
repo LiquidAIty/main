@@ -23,6 +23,37 @@ handoff/
 /runtime/trading/
 /db/constellation/*.sqlite*
 /db/constellation/.*.mimir-runtime.json
+# Live user graph and trading memory.
+/db/users/*/engraphis.sqlite*
+/db/users/*/.engraphis.sqlite.*
+/.lumibot/memory/
+
+# Local Joomla installations, downloads and working data.
+/outputs/joomla-fresh/
+/outputs/joomla-fresh-private/
+/outputs/joomla-workstation/.local/
+/outputs/joomla-workstation/artifacts/
+/outputs/Joomla_*-Stable-Full_Package.zip
+/outputs/pkg_mcpserver-*.zip
+/outputs/home-publication-before-photo-framing.json
+/outputs/home-visible-unsaved-positions.json
+
+# Raw forecast results, replay data and generated archives.
+/outputs/forecast-workbench/**/*-251-session*results.json
+/outputs/forecast-workbench/anniversary-count-study/*-61-session-results.json
+/outputs/forecast-workbench/**/*.sqlite*
+/outputs/forecast-workbench/**/review-zips/*.zip
+/outputs/forecast-workbench/**/liquidity-aware-count/integrated-outer-zones-trade-decisions.csv
+/outputs/forecast-workbench/**/liquidity-aware-count/integrated-outer-zones-candle-pnl.csv
+/outputs/forecast-workbench/**/liquidity-aware-count/*-five-minute-premarket.json
+/outputs/forecast-workbench/**/*.json.gz
+/outputs/forecast-workbench/**/counttrader/**/*.pt
+/outputs/forecast-workbench/**/counttrader/**/index.json
+/outputs/forecast-workbench/CountTrader-Optimization-*/progress.json
+/outputs/forecast-workbench/CountTrader-ORB-*/source-recovery-*/
+/outputs/forecast-workbench/annual-research-queue/*/market/
+/outputs/forecast-workbench/annual-research-queue/*/queue.lock
+
 # Preserve the generated forecasting study locally without recommitting its raw
 # 100+ MB append-only trial stream; reviewed reports and other outputs stay trackable.
 /outputs/trader-kronos-study-2026-11-15/trials.jsonl
@@ -121,3 +152,4 @@ client/public/worldsignals/
 
 
 .codebase-memory/graph.db.zst
+node_modules

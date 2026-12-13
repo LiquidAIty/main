@@ -1,0 +1,38 @@
+{
+  "provenance": {
+    "provider": "alpaca",
+    "symbol": "GLD",
+    "feed": "sip",
+    "adjustment": "raw",
+    "timeframe": "1Day",
+    "assetClass": "equity",
+    "regularSession": true,
+    "sourceInterval": "5Min"
+  },
+  "rows": [
+    {
+      "session": "2026-12-10",
+      "timestamp": "2026-12-10T00:00:00-05:00",
+      "availableAfter": "2026-12-10T21:00:00+00:00",
+      "open": 346.72,
+      "high": 347.565,
+      "low": 338.03,
+      "close": 338.18,
+      "volume": 9095874.0,
+      "observedFiveMinuteBars": 78,
+      "inputSha256": "c9db892095f8197d1893093376b5b78a8c9564b292c5c42518b21dc0c0e71241"
+    },
+    {
+      "session": "2026-12-11",
+      "timestamp": "2026-12-11T00:00:00-05:00",
+      "availableAfter": "2026-12-11T21:00:00+00:00",
+      "open": 341.4,
+      "high": 341.62,
+      "low": 337.3,
+      "close": 340.7509,
+      "volume": 6172280.0,
+      "observedFiveMinuteBars": 78,
+      "inputSha256": "05bcb08c8bf3a3bf980a8484baf1b33525f68826d5e244d0fe2893fba2860a89"
+    }
+  ]
+}

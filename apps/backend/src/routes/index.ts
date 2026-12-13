@@ -17,6 +17,7 @@ import worldviewRoutes from './worldview.routes';
 import mcpInternalRoutes from './mcpInternal.routes';
 import codeGraphReadRoutes from './codeGraphRead.routes';
 import nrgsimRoutes from './nrgsim.routes';
+import creativeCanvasRoutes from './creativeCanvas.routes';
 
 const router = Router();
 
@@ -33,6 +34,7 @@ router.use('/codegraph', authMiddleware, codeGraphReadRoutes);
 router.use('/knowgraph', authMiddleware, knowGraphReadRoutes, knowGraphWriteRoutes);
 router.use('/thinkgraph', authMiddleware, thinkGraphRoutes);
 router.use('/projects', authMiddleware, projectsRoutes);
+router.use('/projects', authMiddleware, creativeCanvasRoutes);
 router.use('/projects', authMiddleware, decksRoutes);
 router.use('/trading', authMiddleware, tradingRoutes);
 router.use('/worldview', authMiddleware, worldviewRoutes);

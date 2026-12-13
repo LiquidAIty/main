@@ -5,6 +5,8 @@
  * Relationship: This file binds workspace selection, navigation, canonical deck load, and save scope to the active Project.
  * Entity: Main Chat
  * Relationship: Keeps the conversation bound to Main and supplies enabled saved Card addresses and profiles for direct Hermes messages.
+ * Entity: Creative Canvas
+ * Relationship: Retains Home during Book visits and exchanges exact chart selections with the Screener and publication context with Main.
  * Entity: Agent Input
  * Relationship: Maps Hermes approval and clarification requests plus their response callbacks into the Main conversation surface without creating another request owner.
  * Entity: Builder Card
@@ -18,7 +20,7 @@
  * Entity: Magnetic Membership
  * Relationship: Supplies the saved Card identities and exact blue-wire roster to the shared graph's mission Inspector.
  * Entity: Project Knowledge Graph
- * Relationship: This file mounts the shared ThinkGraph, KnowGraph, and CodeGraph workspace and routes exact chat Entity focus into that surface.
+ * Relationship: Mounts the shared graph, routes chat Entity focus and republishes the current display after its Project connection recovers.
  * Entity: CodeGraph
  * Relationship: This file passes category inventory, File connection reads, and explicit File opening into the shared graph workspace.
  * Entity: Building Modeling
@@ -54,9 +56,9 @@ import FrontendCrashBoundary from '../components/diagnostics/FrontendCrashBounda
 import type { GodsEyeBridge } from '../components/worldsignal/GodsEyeSurface';
 import WorldViewSurface from '../features/worldview/WorldViewSurface';
 import AgentCanvasPane from '../features/agentbuilder/canvas/AgentCanvasPane';
-import CardDeleteAction from '../features/agentbuilder/canvas/CardDeleteAction';
 import AgentBuilderRail from '../features/agentbuilder/core/AgentBuilderRail';
 import AgentBuilderWorkspace from '../features/agentbuilder/core/AgentBuilderWorkspace';
+import HomeCanvas from '../features/agentbuilder/home/HomeCanvas';
 import useAgentBuilderWorkspaceLayout from '../features/agentbuilder/core/useAgentBuilderWorkspaceLayout';
 import CompanionSurfaceHost from '../features/agentbuilder/core/CompanionSurfaceHost';
 import KnowledgeGraphFramework from '../components/knowledge/KnowledgeGraphFramework';
@@ -77,7 +79,7 @@ import AgentBuilderProjectDrawer from '../features/agentbuilder/project/AgentBui
 import useAgentBuilderSelection from '../features/agentbuilder/state/useAgentBuilderSelection';
 import useAgentBuilderKnowledgeGraphs from '../features/agentbuilder/state/useAgentBuilderKnowledgeGraphs';
 import TradingUI from './tradingui';
-import { HedgerScreener } from '../features/trading/AnalystPicks';
+import { HedgerScreener, type BookSelection } from '../features/trading/AnalystPicks';
 import { AnalystResearch } from '../features/trading/AnalystResearch';
 import TradingUiInspectorPanel from '../features/trading/TradingUiInspectorPanel';
 import type { KnowledgeGraphAgents } from '../components/knowledge/MagneticGraphActivity';
@@ -249,9 +251,14 @@ const NrgsimWorkspace = lazy(() => import('../../../agent-products/nrgsim/client
 export default function AgentBuilder({ embedded = false }: { embedded?: boolean } = {}): React.ReactElement {
   const BUILDER_DEV = import.meta.env.DEV;
   const largeSurface = 'chat' as const;
+  const [finish,setFinish] = useState<'dark'|'aqua'>(() => {
+    try { return localStorage.getItem('workspace.finish') === 'aqua' ? 'aqua' : 'dark'; }
+    catch { return 'dark'; }
+  });
   const [workspaceView, setWorkspaceView] = useState<
     | 'chat'
     | 'canvas'
+    | 'home'
     | 'knowledge'
     | 'trading'
     | 'quant'
@@ -262,6 +269,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     | 'nrgsim'
   >(() => {
     const params = new URLSearchParams(window.location.search);
+    if (params.get('workspace') === 'home') return 'home';
     if (params.get('workspace') === 'knowledge') return 'knowledge';
     if (params.get('workspace') === 'quant') return 'quant';
     if (params.get('workspace') === 'analyst') return 'analyst';
@@ -297,17 +305,9 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     });
     if (!response.ok) throw new Error('The displayed graph context could not be delivered.');
   }, []);
-  const graphMapKeyRef = useRef('');
-  const onGraphViewContext = useCallback((view: GraphViewContext) => {
-    if (view.map.projectId !== canvasProjectId) return;
-    const key = JSON.stringify({ projectId: view.map.projectId, map: view.map, openNode: view.openNode, selectionId: view.selectionId });
-    if (graphMapKeyRef.current !== key) {
-      graphMapKeyRef.current = key;
-      void publishGraphView(key).catch(() => { graphMapKeyRef.current = ''; });
-    }
-  }, [canvasProjectId, publishGraphView]);
   const {
     chatMinWidth,
+    toggleChat,
     chatPanelWidth,
     companionContentMinWidth,
     companionMinWidth,
@@ -392,6 +392,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       quant: visibleRailItems.showQuant,
       analyst: visibleRailItems.showAnalyst,
       hedger: visibleRailItems.showHedger,
+      designer: visibleRailItems.showDesigner,
     };
     if (!canonicalDeckReady || visibility[workspaceView] !== false) return;
     setWorkspaceView('canvas');
@@ -418,7 +419,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
   });
   const cardLeaveRef = useRef<(() => Promise<boolean>) | null>(null);
   const [worldViewInspectorHost, setWorldViewInspectorHost] = useState<HTMLDivElement | null>(null);
-  const [worldViewInspectorOpen, setWorldViewInspectorOpen] = useState(true);
+  const [worldViewInspectorOpen, setWorldViewInspectorOpen] = useState(false);
   const [modelingInspectorHost, setModelingInspectorHost] = useState<HTMLDivElement | null>(null);
   const [modelingInspectorOpen, setModelingInspectorOpen] = useState(true);
   const [transientCardInputs, setTransientCardInputs] = useState<Record<string, string>>({});
@@ -452,7 +453,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       const card = cardById.get(cardId);
       if (!card || card.enabled === false || card.runtime.kind !== 'hermes') return [];
       const title = safeText(card.title || card.id).trim();
-      return title ? [{ cardId: card.id, title, address: title, profile: card.runtime.profile }] : [];
+      return title ? [{ cardId: card.id, title, address: title, icon: professionalIcon(card), profile: card.runtime.profile }] : [];
     });
   }, [deck.edges, deck.nodes, mainCardId]);
   const mainChatCard = deck.nodes.find((card) => card.id === mainCardId);
@@ -488,6 +489,17 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     worldView: workspaceView === 'worldview' && worldViewCard?.enabled !== false && worldViewCard && worldViewBridge
       ? { cardId: worldViewCard.id, bridge: worldViewBridge } : null,
   });
+  const graphMapKeyRef = useRef('');
+  const onGraphViewContext = useCallback((view: GraphViewContext) => {
+    if (view.map.projectId !== canvasProjectId) return;
+    const body = JSON.stringify({ projectId: view.map.projectId, map: view.map, openNode: view.openNode, selectionId: view.selectionId });
+    const key = knowledgeGraphs.viewRevision + ':' + body;
+    if (graphMapKeyRef.current === key) return;
+    graphMapKeyRef.current = key;
+    void publishGraphView(body).catch(() => {
+      if (graphMapKeyRef.current === key) graphMapKeyRef.current = '';
+    });
+  }, [canvasProjectId, publishGraphView, knowledgeGraphs.viewRevision]);
   const canonicalEntityMatcher = useMemo(
     () => createCanonicalEntityMatcher({
       thinkgraph: knowledgeGraphs.projections.thinkgraph,
@@ -819,6 +831,19 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       setDeletingCardId(null);
     }
   };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (workspaceView !== 'canvas' || event.defaultPrevented || !selectedCardId || selectedEdgeId
+        || (event.key !== 'Backspace' && event.key !== 'Delete')
+        || event.altKey || event.ctrlKey || event.metaKey) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && target.closest('input, textarea, select, [contenteditable="true"]')) return;
+      event.preventDefault();
+      void deleteSelectedCard();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
   const builderTabs = useMemo(() => {
     if (selectedCard) return [
       ...BUILDER_NODE_TABS,
@@ -1139,12 +1164,6 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
         if (BUILDER_NODE_TABS.some((entry) => entry === tab)) {
           return (
             <>
-              {tab === 'Prompt' && (
-                <CardDeleteAction key={selectedCard.id} title={selectedCard.title}
-                  disabled={Boolean(deletingCardId) || deckSaveBusy || activeCardIds.includes(selectedCard.id)}
-                  busy={deletingCardId === selectedCard.id} onConfirm={deleteSelectedCard}
-                  buttonStyle={graphDrawerButtonStyle({ color: '#D9A5A5', fontSize: 12, padding: '5px 9px' })} />
-              )}
               {deleteCardError && <div role="alert" style={{ color: '#D9A5A5', fontSize: 12 }}>{deleteCardError}</div>}
               <CardEditorErrorBoundary
                 key={`card-editor-boundary:${selectedCard.id}`}
@@ -1163,19 +1182,12 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
                     </div>
                   }
                 >
-                  {tab === 'Prompt' && selectedCard.id === designerCard?.id && <button type="button"
-                    style={graphDrawerButtonStyle({})} onClick={async () => {
-                      if (cardLeaveRef.current && !(await cardLeaveRef.current())) return;
-                      setInspectorDrawerOpen(false);
-                      setWorkspaceView('designer');
-                      const params = new URLSearchParams(window.location.search);
-                      params.set('workspace', 'designer');
-                      window.history.replaceState(window.history.state, '', `${window.location.pathname}?${params}${window.location.hash}`);
-                    }}>Open Options</button>}
+                  {tab === 'Prompt' && visibleRailItems.showDesigner && selectedCard.id === designerCard?.id && <button type="button"
+                    style={graphDrawerButtonStyle({})} onClick={showDesignerWorkspace}>Open Options</button>}
                   {tab === 'Prompt' && visibleRailItems.showAnalyst && selectedCard.id === analystCard?.id && <button type="button"
                     style={graphDrawerButtonStyle({})} onClick={() => void showAnalystWorkspace()}>Open Analyst</button>}
                   {tab === 'Prompt' && visibleRailItems.showHedger && selectedCard.id === hedgerCard?.id && <button type="button"
-                    style={graphDrawerButtonStyle({})} onClick={showHedgerWorkspace}>Open Hedger Screener</button>}
+                    style={graphDrawerButtonStyle({})} onClick={()=>void showHedgerWorkspace()}>Open Hedger Screener</button>}
                   <CardEditor
                     key="deck-card-editor"
                     cardId={selectedCard.id}
@@ -1402,6 +1414,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
         onSelectCard={handleSelectCard}
         onSelectEdge={handleSelectEdge}
         onDeleteSelectedEdge={handleDeleteSelectedEdge}
+        onDeleteSelectedCard={() => { void deleteSelectedCard(); }}
         inspectMode={false}
         focusZone={canvasFocusZone}
         presentationViewportKey={`${chatPanelWidth}:${companionVisibleWidth}`}
@@ -1547,9 +1560,27 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
   }, [setDeckStatusMessage, setInspectorDrawerOpen, tradingCard?.id]);
 
-  async function showHedgerWorkspace() {
+  async function showDesignerWorkspace() {
+    if (!canvasProjectId || !designerCard || !visibleRailItems.showDesigner || (cardLeaveRef.current && !(await cardLeaveRef.current()))) return;
+    setInspectorDrawerOpen(false);
+    setWorkspaceView('designer');
+    const params = new URLSearchParams(window.location.search);
+    params.set('workspace', 'designer');
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}?${params}${window.location.hash}`);
+  }
+
+  const [bookVisit,setBookVisit]=useState<(BookSelection & {projectId:string})>();
+  const [chartPlacement,setChartPlacement]=useState<(BookSelection & {projectId:string; latest:boolean})>();
+  function showHomeWorkspace(){
+    setWorkspaceView('home');
+    const params = new URLSearchParams(window.location.search);
+    params.set('workspace', 'home');
+    window.history.replaceState(null, '', `${window.location.pathname}?${params.toString()}`);
+  }
+  async function showHedgerWorkspace(target?:BookSelection) {
     if (!canvasProjectId || !hedgerCard || !visibleRailItems.showHedger || (cardLeaveRef.current && !(await cardLeaveRef.current()))) return;
     setInspectorDrawerOpen(false);
+    setBookVisit(target ? {...target,projectId:canvasProjectId} : undefined);
     setWorkspaceView('hedger');
     const params = new URLSearchParams(window.location.search);
     params.set('workspace', 'hedger');
@@ -1580,7 +1611,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     if (!(await closeInspectorDrawer())) return;
     if (!worldViewCard?.id) return setDeckStatusMessage('WorldView saved Card is unavailable.');
     setWorkspaceView('worldview');
-    setWorldViewInspectorOpen(true);
+    setWorldViewInspectorOpen((workspaceShellRef.current?.clientWidth ?? 0) - chatPanelWidth >= 680);
     const params = new URLSearchParams(window.location.search);
     params.set('workspace', 'worldview');
     window.history.replaceState(
@@ -1588,7 +1619,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       '',
       `${window.location.pathname}?${params.toString()}`,
     );
-  }, [closeInspectorDrawer, setDeckStatusMessage, worldViewCard?.id]);
+  }, [chatPanelWidth, closeInspectorDrawer, setDeckStatusMessage, worldViewCard?.id, workspaceShellRef]);
 
   const handleCompanionTabClick = useCallback(async (nextTab: string) => {
     if (cardLeaveRef.current && !(await cardLeaveRef.current())) return;
@@ -1608,20 +1639,26 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       moonOrb={<WorldcyclerOrb />}
       onShowWorldviewWorkspace={showWorldviewWorkspace}
       onShowCanvasWorkspace={showCanvasWorkspace}
+      onShowHomeWorkspace={canvasProjectId ? showHomeWorkspace : undefined}
+      projectSiteLogo={import.meta.env.BASE_URL + (workspaceView === 'home' ? 'project-home-active.svg' : 'project-home-inactive.svg')}
       onOpenAddAgent={handleOpenSavedCardChooser}
       onShowKnowledgeWorkspace={showKnowledgeWorkspace}
-      projectSiteLogo={canvasProjectId && canvasProjectId === import.meta.env.VITE_PROJECT_SITE_PROJECT_ID
-        ? '/project-home-inactive.svg?v=2' : undefined}
       onShowTradingWorkspace={showTradingWorkspace}
       onShowQuantWorkspace={showQuantWorkspace}
       onShowAnalystWorkspace={showAnalystWorkspace}
-      onShowHedgerWorkspace={canvasProjectId && hedgerCard ? showHedgerWorkspace : undefined}
+      onShowHedgerWorkspace={canvasProjectId && hedgerCard ? ()=>void showHedgerWorkspace() : undefined}
+      onShowDesignerWorkspace={canvasProjectId && designerCard ? showDesignerWorkspace : undefined}
       onOpenNavigationDrawer={() => setOpenDrawer('navigation')}
     />
   );
 
+  const [visitedHome,setVisitedHome]=useState('');
+  useEffect(()=>{
+    if(workspaceView==='home'&&canvasProjectId)setVisitedHome(canvasProjectId);
+    else if(canvasProjectId!==visitedHome)setVisitedHome('');
+  },[canvasProjectId,workspaceView,visitedHome]);
   const workspaceCompanionSurfaceHost = (
-    workspaceView === 'nrgsim' && canvasProjectId ? <Suspense fallback={null}>
+    workspaceView === 'home' ? null : workspaceView === 'nrgsim' && canvasProjectId ? <Suspense fallback={null}>
       <NrgsimWorkspace key={canvasProjectId} projectId={canvasProjectId} inspectorContainer={modelingInspectorHost} />
     </Suspense> : <CompanionSurfaceHost
       workspaceView={workspaceView}
@@ -1647,6 +1684,8 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
         }} /> : null}
       hedgerSurface={canvasProjectId && hedgerCard ? <div className="h-full overflow-auto p-3">
         <HedgerScreener key={canvasProjectId + ':' + hedgerCard.id} projectId={canvasProjectId}
+          visit={bookVisit?.projectId===canvasProjectId ? bookVisit : undefined} onReturn={showHomeWorkspace}
+          onPlace={(target,latest)=>{setChartPlacement({...target,latest,projectId:canvasProjectId});showHomeWorkspace()}}
           deckId={BUILDER_DECK_ID} cardId={hedgerCard.id} />
       </div> : null}
       tradingSurface={
@@ -1780,8 +1819,17 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     <FrontendCrashBoundary scopeLabel="AgentBuilder">
       <div
         className={`${embedded ? 'h-full' : 'h-screen'} w-full flex overflow-hidden`}
+        data-workspace-finish={finish}
         style={{ background: C.bg, color: C.text }}
       >
+        <style>{`
+          [data-workspace-finish="aqua"] {
+            --inspector-material: linear-gradient(135deg,rgba(170,241,239,.13),rgba(67,163,172,.055) 46%,rgba(11,32,38,.22)) padding-box,
+              linear-gradient(155deg,rgba(176,237,239,.22),rgba(33,70,75,.11) 60%,rgba(97,176,182,.13)) border-box;
+            --inspector-filter: blur(3px) saturate(115%);
+            --paper-tools: linear-gradient(155deg,rgba(57,103,110,.55),rgba(18,42,47,.62));
+          }
+        `}</style>
         <AgentBuilderWorkspace
           rail={workspaceRail}
           workspaceShellRef={workspaceShellRef}
@@ -1790,6 +1838,23 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
           chatPanelWidth={chatPanelWidth}
           chatMinWidth={chatMinWidth}
           chat={renderChatSurface(activeProject, false, 'large')}
+          onToggleChat={toggleChat}
+          home={canvasProjectId&&(workspaceView==='home'||visitedHome===canvasProjectId)
+            ? <HomeCanvas key={canvasProjectId} projectId={canvasProjectId} active={workspaceView==='home'}
+                bookReader={hedgerCard && visibleRailItems.showHedger ? {projectId:canvasProjectId,
+                  deckId:BUILDER_DECK_ID,cardId:hedgerCard.id,open:target=>void showHedgerWorkspace(target)} : undefined}
+                placement={chartPlacement?.projectId===canvasProjectId ? chartPlacement : undefined}
+                onPlaced={()=>setChartPlacement(undefined)}
+                onDiscuss={mainCardId ? context => {
+                  if (chatPanelWidth === 0) toggleChat();
+                  setTransientCardInputs(current => {
+                    const draft = current[mainCardId] ?? '';
+                    if (draft.includes(context)) return current;
+                    return { ...current, [mainCardId]: [draft, context].filter(Boolean).join('\n\n') };
+                  });
+                  requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('textarea.main-chat-composer')?.focus());
+                } : undefined}
+              /> : null}
           splitterActive={splitterActive}
           onSplitterPointerEnter={onSplitterPointerEnter}
           onSplitterPointerLeave={onSplitterPointerLeave}
@@ -1882,6 +1947,11 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       ) : null}
 
       <AgentBuilderProjectDrawer
+        finish={finish}
+        onFinishChange={value=>{
+          setFinish(value);
+          try { localStorage.setItem('workspace.finish',value); } catch { /* Session only. */ }
+        }}
         activeProject={activeProject}
         colors={C}
         open={openDrawer === 'navigation'}

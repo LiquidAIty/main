@@ -66,9 +66,9 @@ SQLite ledger.
 | --- | --- |
 | `hermes_cli/config_defaults.py` | Adds empty `kanban.task_mode`; empty preserves ordinary upstream behavior. |
 | `hermes_cli/kanban_db_connect.py` | Adds the nullable `allowed_assignees` migration to the existing task database. |
-| `hermes_cli/kanban_db.py` | Persists Team workflow fields and the nullable ceiling; inherits/narrows the creator tree; enforces assignment/review/specify fences; and builds same-root Team synthesis context. Ordinary null-ceiling tasks retain upstream semantics. |
+| `hermes_cli/kanban_db.py` | Persists Team workflow fields and the nullable ceiling; inherits/narrows the creator tree; enforces assignment/review/specify fences; and distinguishes the same-root synthesis dependency in worker and review contexts. Ordinary null-ceiling tasks retain upstream semantics. |
 | `hermes_cli/kanban_db_graph.py` | Preserves workflow/ceiling fields through decomposition and marks Team worker structure for same-root synthesis. |
-| `hermes_cli/kanban_decompose.py` | Requires Team fanout and routes temporary workers through the saved Team profile without creating recursive teams. |
+| `hermes_cli/kanban_decompose.py` | Routes a single-unit Team decision to one same-profile worker and larger assignments to the same bounded worker graph. A blocked decomposition returns to triage on unblock in `kanban_db.py`. |
 | `hermes_cli/kanban_db_default_assignee.py` | Enforces default-assignee ceilings within the upstream default-assignment transaction. Preserves the upstream concurrent-assignment check and ordinary unrestricted dispatch. |
 | `gateway/session_kanban.py` | Propagates taskgraph markers into an adopted worker's current Hermes context. |
 | `gateway/kanban_watchers_dispatcher.py` | Applies the decomposition-failure breaker only to marked Team roots. |

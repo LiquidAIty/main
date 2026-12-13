@@ -1,0 +1,28 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "nx-joomla",
+  "projectType": "library",
+  "targets": {
+    "modules": {
+      "executor": "./packages/nx-joomla:modules",
+      "cache": false,
+      "outputs": ["{workspaceRoot}/dist/packages/nx-joomla/modules"]
+    },
+    "inspect-template": {
+      "executor": "./packages/nx-joomla:inspect-template",
+      "cache": false
+    },
+    "pack": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "outputs": ["{workspaceRoot}/dist/packages/nx-joomla"],
+      "options": {
+        "parallel": false,
+        "commands": [
+          "node -e \"require('node:fs').mkdirSync('dist/packages/nx-joomla', {recursive:true})\"",
+          "npm pack ./packages/nx-joomla --ignore-scripts --pack-destination dist/packages/nx-joomla"
+        ]
+      }
+    }
+  }
+}

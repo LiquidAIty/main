@@ -1,0 +1,867 @@
+{
+  "status": "proposed research genome; current production settings are unchanged",
+  "dateRange": [
+    "2025-12-01",
+    "2026-11-30"
+  ],
+  "tickers": [
+    "SPY",
+    "GLD",
+    "USO"
+  ],
+  "selectionBasis": "Keep source-faithful native mechanics, pair combinations on historical episodes, and promote only after new chronological order-level evidence.",
+  "genes": {
+    "openingSignal": {
+      "default": "native",
+      "choices": [
+        "native",
+        "completed opening direction",
+        "15-minute break",
+        "15-minute retest",
+        "15-minute range failure",
+        "VWAP reclaim"
+      ],
+      "source": "archived native signals and standardized observed opening components",
+      "requires": "explicit executable strategy when promoting a feature"
+    },
+    "openingMinutes": {
+      "default": 60,
+      "choices": [
+        5,
+        15,
+        30,
+        60
+      ],
+      "disabledUnsupported": [
+        1
+      ],
+      "source": "completed session-anchored market bars",
+      "prohibits": "mixing successive observation lengths in an indicator input"
+    },
+    "countQualification": {
+      "default": "off",
+      "choices": [
+        "off",
+        "position-relative sign agreement"
+      ],
+      "definition": "Native direction \u00d7 saved signed Count > 0",
+      "requires": "available Fitness 7 direction Count",
+      "incompatible": "nested CountTrader gate"
+    },
+    "countSizing": {
+      "default": "native",
+      "choices": [
+        "native",
+        "archived native investment factor",
+        "risk-capped archived factor"
+      ],
+      "definition": "positive a = min(2,1+a); negative a = 1/(1+abs(a)); missing or zero = 1",
+      "source": "annual_winners_replay.native_count_investment_factor"
+    },
+    "forecastRewardDistance": {
+      "default": "off",
+      "choices": [
+        "off",
+        "median favorable",
+        "reliability weighted favorable"
+      ],
+      "parameters": {
+        "minimumSupportedWeightFraction": [
+          0.25,
+          0.5,
+          0.75
+        ]
+      },
+      "definition": "native side times model price minus executed price, weighted only across saved modeled price points"
+    },
+    "volatility": {
+      "default": "off",
+      "choices": [
+        "off",
+        "expansion qualification",
+        "contraction favored",
+        "inverse volatility risk"
+      ],
+      "requires": "qualified causal variance reference and declared target before promotion"
+    },
+    "liquidity": {
+      "default": "off",
+      "choices": [
+        "off",
+        "boundary",
+        "pressure",
+        "pressure and intensity",
+        "pressure intensity and volume",
+        "plus price-bin visits"
+      ],
+      "parameters": {
+        "pressureThreshold": [
+          0.1,
+          0.2,
+          0.3
+        ],
+        "paddingATR": [
+          0.25,
+          0.5
+        ]
+      },
+      "requires": "five-minute OHLCV proxy kept distinct from genuine aggressor prints"
+    },
+    "trend": {
+      "default": "off",
+      "choices": [
+        "off",
+        "signed Kaufman ER"
+      ],
+      "parameters": {
+        "lookbackHours": [
+          4,
+          6,
+          8
+        ],
+        "minimumSignedER": [
+          0,
+          0.1,
+          0.2
+        ]
+      }
+    },
+    "holding": {
+      "default": "exchange close minus 30 minutes",
+      "choices": [
+        "four hours",
+        "five hours",
+        "six hours",
+        "four-hour review",
+        "native research control"
+      ],
+      "source": "exchange calendar and native episode close",
+      "prohibits": "orders past the selected production deadline"
+    },
+    "harvest": {
+      "default": "native",
+      "choices": [
+        "native",
+        "confirmed added exposure reduction"
+      ],
+      "requires": "owned incremental fills and independent stop protection"
+    }
+  },
+  "candidateEvidence": [
+    {
+      "family": "VWAP Trend",
+      "ticker": "USO",
+      "variant": "entry-L2",
+      "model": null,
+      "riskNormalized": false,
+      "firstBlockTrades": 426,
+      "laterBlockTrades": 287,
+      "annualLossesReduced": 48872.684125250176,
+      "annualNetChange": 16309.778986850215,
+      "annualLossAdjustedEfficiency": -0.0896849696898321,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "USO",
+      "variant": "entry-L1",
+      "model": null,
+      "riskNormalized": false,
+      "firstBlockTrades": 488,
+      "laterBlockTrades": 308,
+      "annualLossesReduced": 34566.25653540026,
+      "annualNetChange": 6998.781710750205,
+      "annualLossAdjustedEfficiency": -0.0906272402709644,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "SPY",
+      "variant": "V4",
+      "model": "gjr.variance",
+      "riskNormalized": true,
+      "firstBlockTrades": 330,
+      "laterBlockTrades": 224,
+      "annualLossesReduced": 34204.692186799984,
+      "annualNetChange": 21472.30758084992,
+      "annualLossAdjustedEfficiency": -0.07622845621506255,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "SPY",
+      "variant": "V4",
+      "model": "garch.variance",
+      "riskNormalized": true,
+      "firstBlockTrades": 357,
+      "laterBlockTrades": 225,
+      "annualLossesReduced": 32790.633982649946,
+      "annualNetChange": 21819.811654199875,
+      "annualLossAdjustedEfficiency": -0.07054848937608688,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "USO",
+      "variant": "T1",
+      "model": null,
+      "riskNormalized": false,
+      "firstBlockTrades": 476,
+      "laterBlockTrades": 323,
+      "annualLossesReduced": 32336.468251200073,
+      "annualNetChange": 12450.588819050186,
+      "annualLossAdjustedEfficiency": -0.11718918151588109,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "SPY",
+      "variant": "entry-L2",
+      "model": null,
+      "riskNormalized": false,
+      "firstBlockTrades": 369,
+      "laterBlockTrades": 270,
+      "annualLossesReduced": 30567.596236849982,
+      "annualNetChange": 25046.924265550042,
+      "annualLossAdjustedEfficiency": -0.05823535343354134,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "USO",
+      "variant": "V1",
+      "model": "garch.variance",
+      "riskNormalized": true,
+      "firstBlockTrades": 599,
+      "laterBlockTrades": 394,
+      "annualLossesReduced": 28077.368981350213,
+      "annualNetChange": 10456.608283850102,
+      "annualLossAdjustedEfficiency": -0.08869194149447172,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "USO",
+      "variant": "V1",
+      "model": "gjr.variance",
+      "riskNormalized": true,
+      "firstBlockTrades": 599,
+      "laterBlockTrades": 394,
+      "annualLossesReduced": 25534.737518550042,
+      "annualNetChange": 7809.785738399936,
+      "annualLossAdjustedEfficiency": -0.09030009249736672,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "GLD",
+      "variant": "entry-L2",
+      "model": null,
+      "riskNormalized": false,
+      "firstBlockTrades": 399,
+      "laterBlockTrades": 320,
+      "annualLossesReduced": 25482.20218215011,
+      "annualNetChange": 16641.368773800146,
+      "annualLossAdjustedEfficiency": -0.09383285887760523,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "GLD",
+      "variant": "entry-L1",
+      "model": null,
+      "riskNormalized": false,
+      "firstBlockTrades": 461,
+      "laterBlockTrades": 316,
+      "annualLossesReduced": 23078.50582179989,
+      "annualNetChange": 17188.451021449844,
+      "annualLossAdjustedEfficiency": -0.08279901238473882,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "GLD",
+      "variant": "T1",
+      "model": null,
+      "riskNormalized": false,
+      "firstBlockTrades": 452,
+      "laterBlockTrades": 344,
+      "annualLossesReduced": 20182.97649955009,
+      "annualNetChange": 10034.878908700237,
+      "annualLossAdjustedEfficiency": -0.11419966208751642,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "SPY",
+      "variant": "T1",
+      "model": null,
+      "riskNormalized": false,
+      "firstBlockTrades": 428,
+      "laterBlockTrades": 320,
+      "annualLossesReduced": 20159.14639625,
+      "annualNetChange": 16034.30641044992,
+      "annualLossAdjustedEfficiency": -0.08002660753607392,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "USO",
+      "variant": "T2",
+      "model": null,
+      "riskNormalized": false,
+      "firstBlockTrades": 524,
+      "laterBlockTrades": 363,
+      "annualLossesReduced": 18898.355760650098,
+      "annualNetChange": 3352.1202115500782,
+      "annualLossAdjustedEfficiency": -0.10603595155332148,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "SPY",
+      "variant": "C1+V3+L2",
+      "model": "garch.variance",
+      "riskNormalized": true,
+      "firstBlockTrades": 507,
+      "laterBlockTrades": 333,
+      "annualLossesReduced": 18665.64661180004,
+      "annualNetChange": 12152.413068800059,
+      "annualLossAdjustedEfficiency": -0.08064987551072209,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "SPY",
+      "variant": "entry-L1",
+      "model": null,
+      "riskNormalized": false,
+      "firstBlockTrades": 457,
+      "laterBlockTrades": 320,
+      "annualLossesReduced": 17688.295214399986,
+      "annualNetChange": 11466.812441199989,
+      "annualLossAdjustedEfficiency": -0.0637187053650273,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "GLD",
+      "variant": "V1",
+      "model": "gjr.variance",
+      "riskNormalized": true,
+      "firstBlockTrades": 566,
+      "laterBlockTrades": 411,
+      "annualLossesReduced": 17479.54970864985,
+      "annualNetChange": 11145.425163649721,
+      "annualLossAdjustedEfficiency": -0.09118751651205477,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "GLD",
+      "variant": "C1+V3+L2",
+      "model": "garch.variance",
+      "riskNormalized": true,
+      "firstBlockTrades": 495,
+      "laterBlockTrades": 378,
+      "annualLossesReduced": 17270.739852350016,
+      "annualNetChange": 10533.672963199984,
+      "annualLossAdjustedEfficiency": -0.10641902200636719,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "SPY",
+      "variant": "V2",
+      "model": "gjr.variance",
+      "riskNormalized": true,
+      "firstBlockTrades": 552,
+      "laterBlockTrades": 402,
+      "annualLossesReduced": 15162.396061399937,
+      "annualNetChange": 11776.428545550043,
+      "annualLossAdjustedEfficiency": -0.06452725900298847,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "SPY",
+      "variant": "V2",
+      "model": "garch.variance",
+      "riskNormalized": true,
+      "firstBlockTrades": 552,
+      "laterBlockTrades": 402,
+      "annualLossesReduced": 14980.516440649968,
+      "annualNetChange": 11282.656299800074,
+      "annualLossAdjustedEfficiency": -0.06516967890097497,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "GLD",
+      "variant": "C1+L2",
+      "model": null,
+      "riskNormalized": true,
+      "firstBlockTrades": 495,
+      "laterBlockTrades": 378,
+      "annualLossesReduced": 14485.32337449996,
+      "annualNetChange": 9249.678468799983,
+      "annualLossAdjustedEfficiency": -0.10626033853678035,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "GLD",
+      "variant": "V1",
+      "model": "garch.variance",
+      "riskNormalized": true,
+      "firstBlockTrades": 566,
+      "laterBlockTrades": 411,
+      "annualLossesReduced": 14464.36336629995,
+      "annualNetChange": 8902.08736824998,
+      "annualLossAdjustedEfficiency": -0.0911434302302356,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "GLD",
+      "variant": "V2",
+      "model": "garch.variance",
+      "riskNormalized": true,
+      "firstBlockTrades": 566,
+      "laterBlockTrades": 411,
+      "annualLossesReduced": 14408.283254049777,
+      "annualNetChange": 9673.225604999694,
+      "annualLossAdjustedEfficiency": -0.0868435783291727,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "SPY",
+      "variant": "C1+L2",
+      "model": null,
+      "riskNormalized": true,
+      "firstBlockTrades": 507,
+      "laterBlockTrades": 333,
+      "annualLossesReduced": 13717.16431040001,
+      "annualNetChange": 8447.995119449966,
+      "annualLossAdjustedEfficiency": -0.08152550580607826,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "Pderer ORB",
+      "ticker": "GLD",
+      "variant": "V4",
+      "model": "garch.variance",
+      "riskNormalized": true,
+      "firstBlockTrades": 34,
+      "laterBlockTrades": 27,
+      "annualLossesReduced": 13340.166166092804,
+      "annualNetChange": 4897.571240992789,
+      "annualLossAdjustedEfficiency": -0.0524033712848628,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "USO",
+      "variant": "V2",
+      "model": "gjr.variance",
+      "riskNormalized": true,
+      "firstBlockTrades": 599,
+      "laterBlockTrades": 394,
+      "annualLossesReduced": 13245.435737150023,
+      "annualNetChange": 4640.050658399967,
+      "annualLossAdjustedEfficiency": -0.09006342336111173,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "SPY",
+      "variant": "entry-L3",
+      "model": null,
+      "riskNormalized": false,
+      "firstBlockTrades": 479,
+      "laterBlockTrades": 341,
+      "annualLossesReduced": 13171.497122650006,
+      "annualNetChange": 10389.293921350007,
+      "annualLossAdjustedEfficiency": -0.06290466668608867,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "SPY",
+      "variant": "C1+T3",
+      "model": null,
+      "riskNormalized": true,
+      "firstBlockTrades": 487,
+      "laterBlockTrades": 324,
+      "annualLossesReduced": 13075.374927200057,
+      "annualNetChange": 9477.045021499973,
+      "annualLossAdjustedEfficiency": -0.0682345303709584,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "Saarva ORB",
+      "ticker": "USO",
+      "variant": "C2",
+      "model": null,
+      "riskNormalized": true,
+      "firstBlockTrades": 76,
+      "laterBlockTrades": 56,
+      "annualLossesReduced": 12926.192624800024,
+      "annualNetChange": 4385.06093957512,
+      "annualLossAdjustedEfficiency": -0.13657032632620655,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "USO",
+      "variant": "V2",
+      "model": "garch.variance",
+      "riskNormalized": true,
+      "firstBlockTrades": 599,
+      "laterBlockTrades": 394,
+      "annualLossesReduced": 12882.494446649769,
+      "annualNetChange": 2881.712570149699,
+      "annualLossAdjustedEfficiency": -0.09120452461596396,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "GLD",
+      "variant": "C1+T3",
+      "model": null,
+      "riskNormalized": true,
+      "firstBlockTrades": 482,
+      "laterBlockTrades": 368,
+      "annualLossesReduced": 12709.709795349918,
+      "annualNetChange": 6776.894579649859,
+      "annualLossAdjustedEfficiency": -0.09239194944158417,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "Saarva ORB",
+      "ticker": "USO",
+      "variant": "C2",
+      "model": null,
+      "riskNormalized": false,
+      "firstBlockTrades": 76,
+      "laterBlockTrades": 56,
+      "annualLossesReduced": 12161.820031075,
+      "annualNetChange": 4000.097371325115,
+      "annualLossAdjustedEfficiency": -0.14153150253715052,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "Brusco Opening Bias",
+      "ticker": "GLD",
+      "variant": "entry-L1",
+      "model": null,
+      "riskNormalized": false,
+      "firstBlockTrades": 49,
+      "laterBlockTrades": 36,
+      "annualLossesReduced": 12121.634139400001,
+      "annualNetChange": 8238.635367500008,
+      "annualLossAdjustedEfficiency": -0.06254970737836986,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "USO",
+      "variant": "entry-L5",
+      "model": null,
+      "riskNormalized": false,
+      "firstBlockTrades": 560,
+      "laterBlockTrades": 368,
+      "annualLossesReduced": 11903.116507000086,
+      "annualNetChange": 3827.6229053001734,
+      "annualLossAdjustedEfficiency": -0.09097270633678164,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "GLD",
+      "variant": "entry-L3",
+      "model": null,
+      "riskNormalized": false,
+      "firstBlockTrades": 496,
+      "laterBlockTrades": 356,
+      "annualLossesReduced": 11881.678451650063,
+      "annualNetChange": 7157.741143350067,
+      "annualLossAdjustedEfficiency": -0.09188469244510496,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "GLD",
+      "variant": "T2",
+      "model": null,
+      "riskNormalized": false,
+      "firstBlockTrades": 497,
+      "laterBlockTrades": 373,
+      "annualLossesReduced": 11787.600168949997,
+      "annualNetChange": 3051.300972400015,
+      "annualLossAdjustedEfficiency": -0.10287473328972269,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "GLD",
+      "variant": "C1",
+      "model": null,
+      "riskNormalized": false,
+      "firstBlockTrades": 495,
+      "laterBlockTrades": 378,
+      "annualLossesReduced": 11088.959454049953,
+      "annualNetChange": 7700.181604799938,
+      "annualLossAdjustedEfficiency": -0.08695709146771108,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "GLD",
+      "variant": "C3",
+      "model": null,
+      "riskNormalized": true,
+      "firstBlockTrades": 495,
+      "laterBlockTrades": 378,
+      "annualLossesReduced": 11088.959454049953,
+      "annualNetChange": 7700.181604799938,
+      "annualLossAdjustedEfficiency": -0.08695709146771108,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "SPY",
+      "variant": "T2",
+      "model": null,
+      "riskNormalized": false,
+      "firstBlockTrades": 485,
+      "laterBlockTrades": 361,
+      "annualLossesReduced": 11012.208747600089,
+      "annualNetChange": 7771.017511050028,
+      "annualLossAdjustedEfficiency": -0.07379963587384335,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "GLD",
+      "variant": "V2",
+      "model": "gjr.variance",
+      "riskNormalized": true,
+      "firstBlockTrades": 566,
+      "laterBlockTrades": 411,
+      "annualLossesReduced": 10963.365637500028,
+      "annualNetChange": 7007.0154860500625,
+      "annualLossAdjustedEfficiency": -0.08713370380348423,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "USO",
+      "variant": "T5",
+      "model": null,
+      "riskNormalized": false,
+      "firstBlockTrades": 585,
+      "laterBlockTrades": 389,
+      "annualLossesReduced": 10561.79710544995,
+      "annualNetChange": 6493.842872400084,
+      "annualLossAdjustedEfficiency": -0.09753574166261837,
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    }
+  ],
+  "untested": "Ranges are a bounded proposal for validation and are not tuned production defaults.",
+  "screenedShortlist": [
+    {
+      "family": "VWAP Trend",
+      "ticker": "USO",
+      "variant": "entry-L2",
+      "model": "",
+      "riskNormalized": "False",
+      "firstBlockTrades": "426",
+      "laterBlockTrades": "287",
+      "annualLossesReduced": "48872.684125250176",
+      "annualNetChange": "16309.778986850215",
+      "annualLossAdjustedEfficiency": "-0.0896849696898321",
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "USO",
+      "variant": "entry-L1",
+      "model": "",
+      "riskNormalized": "False",
+      "firstBlockTrades": "488",
+      "laterBlockTrades": "308",
+      "annualLossesReduced": "34566.25653540026",
+      "annualNetChange": "6998.781710750205",
+      "annualLossAdjustedEfficiency": "-0.0906272402709644",
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "SPY",
+      "variant": "V4",
+      "model": "gjr.variance",
+      "riskNormalized": "True",
+      "firstBlockTrades": "330",
+      "laterBlockTrades": "224",
+      "annualLossesReduced": "34204.692186799984",
+      "annualNetChange": "21472.30758084992",
+      "annualLossAdjustedEfficiency": "-0.07622845621506255",
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "SPY",
+      "variant": "V4",
+      "model": "garch.variance",
+      "riskNormalized": "True",
+      "firstBlockTrades": "357",
+      "laterBlockTrades": "225",
+      "annualLossesReduced": "32790.633982649946",
+      "annualNetChange": "21819.811654199875",
+      "annualLossAdjustedEfficiency": "-0.07054848937608688",
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "USO",
+      "variant": "T1",
+      "model": "",
+      "riskNormalized": "False",
+      "firstBlockTrades": "476",
+      "laterBlockTrades": "323",
+      "annualLossesReduced": "32336.468251200073",
+      "annualNetChange": "12450.588819050186",
+      "annualLossAdjustedEfficiency": "-0.11718918151588109",
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "SPY",
+      "variant": "entry-L2",
+      "model": "",
+      "riskNormalized": "False",
+      "firstBlockTrades": "369",
+      "laterBlockTrades": "270",
+      "annualLossesReduced": "30567.596236849982",
+      "annualNetChange": "25046.924265550042",
+      "annualLossAdjustedEfficiency": "-0.05823535343354134",
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "USO",
+      "variant": "V1",
+      "model": "garch.variance",
+      "riskNormalized": "True",
+      "firstBlockTrades": "599",
+      "laterBlockTrades": "394",
+      "annualLossesReduced": "28077.368981350213",
+      "annualNetChange": "10456.608283850102",
+      "annualLossAdjustedEfficiency": "-0.08869194149447172",
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "USO",
+      "variant": "V1",
+      "model": "gjr.variance",
+      "riskNormalized": "True",
+      "firstBlockTrades": "599",
+      "laterBlockTrades": "394",
+      "annualLossesReduced": "25534.737518550042",
+      "annualNetChange": "7809.785738399936",
+      "annualLossAdjustedEfficiency": "-0.09030009249736672",
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "GLD",
+      "variant": "entry-L2",
+      "model": "",
+      "riskNormalized": "False",
+      "firstBlockTrades": "399",
+      "laterBlockTrades": "320",
+      "annualLossesReduced": "25482.20218215011",
+      "annualNetChange": "16641.368773800146",
+      "annualLossAdjustedEfficiency": "-0.09383285887760523",
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "GLD",
+      "variant": "entry-L1",
+      "model": "",
+      "riskNormalized": "False",
+      "firstBlockTrades": "461",
+      "laterBlockTrades": "316",
+      "annualLossesReduced": "23078.50582179989",
+      "annualNetChange": "17188.451021449844",
+      "annualLossAdjustedEfficiency": "-0.08279901238473882",
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "GLD",
+      "variant": "T1",
+      "model": "",
+      "riskNormalized": "False",
+      "firstBlockTrades": "452",
+      "laterBlockTrades": "344",
+      "annualLossesReduced": "20182.97649955009",
+      "annualNetChange": "10034.878908700237",
+      "annualLossAdjustedEfficiency": "-0.11419966208751642",
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    },
+    {
+      "family": "VWAP Trend",
+      "ticker": "SPY",
+      "variant": "T1",
+      "model": "",
+      "riskNormalized": "False",
+      "firstBlockTrades": "428",
+      "laterBlockTrades": "320",
+      "annualLossesReduced": "20159.14639625",
+      "annualNetChange": "16034.30641044992",
+      "annualLossAdjustedEfficiency": "-0.08002660753607392",
+      "evidence": "paired retained-episode counterfactual; candidate exits priced at the next known archived bar open; original entry sequence"
+    }
+  ],
+  "newExecutedCountShortlist": [
+    {
+      "family": "Gap Fade",
+      "ticker": "USO",
+      "period": "annual",
+      "variant": "C1",
+      "evidence": "actual matched LumiBot order and fill replay against the same native position limits",
+      "executedEpisodes": 39,
+      "grossWins": 20225.17638631536,
+      "grossLoss": 15025.030719933766,
+      "netProfit": 5200.145666381595,
+      "lossAdjustedProfit": -9824.88505355217,
+      "investedDollarDays": 199334.95294131944,
+      "capitalEfficiency": 0.026087475325576356,
+      "lossAdjustedEfficiency": -0.049288320530742225,
+      "netChange": 630.8720534857512,
+      "grossLossReduced": 579.096172348749,
+      "finalEquity": 105200.14566638171,
+      "worstDrawdown": 0.05047003616335888,
+      "transactionCosts": 4054.25237011825,
+      "maxOccupiedCapital": 107114.5463,
+      "receipt": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\USO-native-day-opening_gap_fade-20251201-20261130--C1.json.gz",
+      "baselineReceipt": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-native-day-opening_gap_fade-20251201-20261130.json.gz"
+    }
+  ],
+  "validatedForEvolution": [],
+  "selectionGate": "Initial screens are frozen research hypotheses. Add a component to the production or optimizer choice set only after a comparable order-level replay and independent chronological evidence.",
+  "controlOnlyDefaults": {
+    "openingSignal": "native",
+    "countQualification": "off",
+    "countSizing": "native",
+    "volatility": "off",
+    "liquidity": "off",
+    "trend": "off",
+    "holding": "native source control; test exchange close minus 30 minutes separately"
+  }
+}

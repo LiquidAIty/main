@@ -199,7 +199,8 @@ def test_calculator_keeps_one_internal_card_profile_definition():
 
 def test_trading_tools_publish_separate_forecast_and_research_actions():
     from app.python_models.forecast_components import (
-        ACTIVE_DAILY_MODELS, COMPONENTS, OPTIONS_MODELS, current_forecast_grants, forecast_tool_id,
+        ACTIVE_DAILY_MODELS, COMPONENTS, INTRADAY_ONLY_MODELS, OPTIONS_MODELS,
+        active_forecast_model, current_forecast_grants, forecast_tool_id,
     )
 
     assert operation_definition('forecast_market_bars') is None
@@ -219,7 +220,7 @@ def test_trading_tools_publish_separate_forecast_and_research_actions():
         assert {'operation', 'component', 'mode'}.isdisjoint(item.parameters_schema['properties'])
 
     for tool in current_forecast_grants():
-        expected = [key for key in COMPONENTS if forecast_tool_id(key) == tool]
+        expected = [key for key in COMPONENTS if forecast_tool_id(key, intraday=True) == tool]
         schema = definitions[tool].parameters_schema
         assert expected
         if len(expected) > 1:
@@ -230,8 +231,12 @@ def test_trading_tools_publish_separate_forecast_and_research_actions():
         assert definitions[tool].grant_profiles == frozenset({'quant-analyst'})
         assert 'backtest_market_bars' in definitions[tool].description
     assert set(definitions['backtest_market_bars'].parameters_schema['properties']['model']['enum']) == (
-        ACTIVE_DAILY_MODELS | OPTIONS_MODELS
+        ACTIVE_DAILY_MODELS | OPTIONS_MODELS | INTRADAY_ONLY_MODELS
     )
+    for key in INTRADAY_ONLY_MODELS:
+        assert forecast_tool_id(key) is None and not active_forecast_model(key, options=True)
+        assert forecast_tool_id(key, intraday=True) in current_forecast_grants()
+        assert active_forecast_model(key, intraday=True)
     refresh_schema = definitions['trading.refresh_forecast'].parameters_schema
     assert refresh_schema['required'] == ['configurationId']
     assert {'executionId','qualificationRunId','configurationId'} == set(refresh_schema['properties'])

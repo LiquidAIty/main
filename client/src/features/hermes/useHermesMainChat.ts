@@ -1,6 +1,6 @@
 /**
  * Entity: Main Chat
- * Relationship: Projects Main's native history and the current view's addressed Hermes turns without loading another Bot's transcript.
+ * Relationship: Projects Main's native history, settled Bot deliveries and current addressed turns without loading another Bot's transcript.
  * Entity: Project Knowledge Graph
  * Relationship: Requests visual attention for human Main turns and reads and changes their session-scoped automatic Think capture setting.
  */
@@ -40,6 +40,8 @@ export type HermesChatMessage = {
   role: string;
   text: string;
   speaker?: string;
+  deliveryId?: string;
+  deliveryProfile?: string;
   linkedEvidenceIds?: string[];
   humanSubmission?: boolean;
   status?: 'pending' | 'complete' | 'error';
@@ -139,7 +141,45 @@ function transcriptMessage(row: TranscriptMessage, ownerName: string): HermesCha
 }
 
 function historyMessages(rows: TranscriptMessage[], ownerName: string): HermesChatMessage[] {
-  return rows.flatMap((row) => {
+  const deliveries = new Set<string>();
+  const requested = new Set<string>();
+  const acknowledgements = new Map<string,string>();
+  return rows.flatMap((row): HermesChatMessage[] => {
+    // Resume carries raw tool receipts. Compact history carries the corresponding call arguments.
+    if (row.role === 'tool' && row.tool_name === 'message_agent' && typeof row.content === 'string') {
+      try {
+        const ack=objectRecord(JSON.parse(row.content));
+        if(ack.status==='queued' && typeof ack.to==='string' && typeof ack.delivery_id==='string') {
+          acknowledgements.set(ack.delivery_id,ack.to.replace(/^@/,'').toLowerCase());
+        }
+      } catch { /* Tool diagnostics are never chat content. */ }
+    }
+    if (row.role === 'tool' && row.name === 'message_agent' && typeof row.args?.target === 'string') {
+      requested.add(row.args.target.replace(/^@/, '').toLowerCase());
+    }
+    if (row.role === 'user' && row.display_kind === 'process_complete'
+        && typeof objectRecord(row.display_metadata).gateway_input_owner === 'string') {
+      // Hermes can batch settled Bot outputs. Never display the command or generic process output.
+      const lines = text(row.text ?? row.content).split(/\r?\n/);
+      const replies: HermesChatMessage[] = [];
+      for (let i = 0; i + 4 < lines.length; i++) {
+        if (!/^\[IMPORTANT: Background process proc_[a-z0-9]+ completed normally \(exit code 0\)\.$/.test(lines[i])
+            || lines[i+2] !== 'Output:' || lines[i+4] !== ']') continue;
+        const target = /^Command: .*[\\/]bot_mode_dm\.py["']? --run-delivery .* -p ([a-z0-9_-]+)$/.exec(lines[i+1])?.[1];
+        if (!target) continue;
+        let receipt: Record<string, unknown>;
+        try { receipt = objectRecord(JSON.parse(lines[i+3])); } catch { continue; }
+        const id = text(receipt.delivery_id);
+        if (acknowledgements.has(id) ? acknowledgements.get(id)!==target : !requested.has(target)) continue;
+        if (receipt.status !== 'settled' || receipt.outcome !== '@'+target+' answered.'
+          || typeof receipt.reply !== 'string' || !receipt.reply.trim() || isSilentReply(receipt.reply)
+          || !/^[a-f0-9]{64}$/.test(id) || deliveries.has(id)) continue;
+        deliveries.add(id);
+        replies.push({role:'assistant', speaker:target, deliveryId:id, deliveryProfile:target,
+          text:receipt.reply, status:'complete', timestamp:row.timestamp ?? undefined});
+      }
+      return replies;
+    }
     const mapped = transcriptMessage(row, ownerName);
     return mapped ? [mapped] : [];
   });
@@ -193,6 +233,7 @@ export default function useHermesMainChat(
   projectId: string, profile = 'main', ownerName = 'Main', directTargets?: readonly DirectTarget[],
 ) {
   const generationRef = useRef(0);
+  const historyRevision = useRef(0);
   const boundProfileRef = useRef('');
   const sessionRef = useRef('');
   const streamingIndexRef = useRef<number | null>(null);
@@ -214,15 +255,18 @@ export default function useHermesMainChat(
   const [voicePhase, setVoicePhase] = useState<VoicePhase>('idle');
   const [pendingRequests, setPendingRequests] = useState<HermesChatRequest[]>([]);
   const visibleMessages = useMemo(() => {
-    if (!directExchanges.length) return messages;
-    const view = [...messages];
+    const view = messages.map(row => {
+      if (!row.deliveryProfile) return row;
+      const author=directTargets?.find(card=>card.profile===row.deliveryProfile);
+      return author ? {...row,speaker:author.title} : row;
+    });
     for (const exchange of [...directExchanges].reverse()) {
       const nextMain = messages.findIndex((row) => row.timestamp !== undefined && row.timestamp > exchange.submittedAt);
       const index = nextMain === -1 ? Math.min(exchange.mainRowCount, messages.length) : nextMain;
       view.splice(index, 0, exchange.user, ...(exchange.reply ? [exchange.reply] : []));
     }
     return view;
-  }, [messages, directExchanges]);
+  }, [messages, directExchanges, directTargets]);
   const [timelineState, setTimelineState] = useState<{ projectId: string; timeline: GraphMessageTimeline } | null>(null);
   const graphSessionId = sessionRef.current;
   const persistedRows = messages.filter(row => row.rowId !== undefined && row.status !== 'pending');
@@ -342,7 +386,7 @@ export default function useHermesMainChat(
     if (!value || isEmptyReply(value)) return;
     setMessages((current) => {
       const index = streamingIndexRef.current;
-      if (index != null && current[index]?.role === 'assistant') {
+      if (index != null && current[index]?.role === 'assistant' && current[index].status === 'pending' && current[index].rowId == null) {
         const next = [...current];
         next[index] = { ...next[index], text: next[index].text + value, status: 'pending' };
         return next;
@@ -452,6 +496,7 @@ export default function useHermesMainChat(
       const refreshHistory = async (): Promise<void> => {
         const sessionId = sessionRef.current;
         if (!sessionId) return;
+        const revision = ++historyRevision.current;
         const history = await gateway.request<SessionHistoryResult>('session.history', {
           session_id: sessionId,
           profile,
@@ -460,10 +505,13 @@ export default function useHermesMainChat(
           disposed
           || generationRef.current !== generation
           || sessionRef.current !== sessionId
+          || revision !== historyRevision.current
         ) return;
+        streamingIndexRef.current = null;
         setMessages(historyMessages(history.messages, ownerName));
       };
       const resumeAfterReconnect = (sessionId: string): Promise<void> => {
+        const revision = ++historyRevision.current;
         const pending = gateway.request<SessionResumeResult>('session.resume', {
           session_id: sessionId,
           profile,
@@ -473,8 +521,10 @@ export default function useHermesMainChat(
             disposed
             || generationRef.current !== generation
             || sessionRef.current !== sessionId
+            || revision !== historyRevision.current
           ) return;
           sessionRef.current = opened.session_id;
+          streamingIndexRef.current = null;
           setMessages(historyMessages(opened.messages, ownerName));
           setBusy(opened.running === true);
           setError(null);
@@ -499,6 +549,8 @@ export default function useHermesMainChat(
       )));
       unsubscribers.push(gateway.on('message.start', (event) => {
         if (!belongs(event)) return;
+        // A prior completion read must never replace the stream or a later worker contribution.
+        historyRevision.current += 1;
         const displayKind = text(event.payload?.display_kind).trim().toLowerCase();
         visibleTurnRef.current = displayKind !== 'hidden' && displayKind !== 'process_complete';
         if (!visibleTurnRef.current) return;
@@ -556,11 +608,11 @@ export default function useHermesMainChat(
         setMessages((current) => {
           const index = streamingIndexRef.current;
           if (!failed && isSilentReply(finalText)) {
-            return index != null && current[index]?.role === 'assistant'
+            return index != null && current[index]?.role === 'assistant' && current[index].status === 'pending' && current[index].rowId == null
               ? current.filter((_, rowIndex) => rowIndex !== index)
               : current;
           }
-          if (index != null && current[index]?.role === 'assistant') {
+          if (index != null && current[index]?.role === 'assistant' && current[index].status === 'pending' && current[index].rowId == null) {
             if (emptyReply && isEmptyReply(current[index].text)) {
               return current.filter((_, rowIndex) => rowIndex !== index);
             }

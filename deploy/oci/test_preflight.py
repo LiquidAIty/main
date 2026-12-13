@@ -1,6 +1,6 @@
 """Tests for literal runtime configuration and preservation in the Docker overlay."""
 # Entity: Oracle Deployment
-# Relationship: Verifies preflight never executes environment text and the Docker package retains external database and separate process boundaries.
+# Relationship: Verifies preflight never executes environment text, the public MCP OAuth inputs reach the exact resource server, and the Docker package retains external database and separate process boundaries.
 from pathlib import Path
 import tempfile
 import unittest
@@ -54,6 +54,17 @@ class DeploymentInputs(unittest.TestCase):
         self.assertTrue(credential_presence('openrouter', {'OPENROUTER_API_KEY': 'fixture'}).startswith('PRESENT'))
         self.assertTrue(credential_presence('openai-api', {}).startswith('MISSING'))
         self.assertTrue(credential_presence('openai-codex', {'OPENAI_API_KEY': 'fixture'}).startswith('UNPROVEN'))
+
+    def test_public_mcp_oauth_is_required_and_discovery_reaches_the_resource_server(self):
+        overlay = (ROOT / 'deploy/oci/compose.docker.yml').read_text(encoding='utf-8')
+        mcp = overlay.split('\n  mcp:\n', 1)[1].split('\n  knowgraph:\n', 1)[0]
+        self.assertIn('MCP_OAUTH_ENFORCED: "true"', mcp)
+        self.assertIn('MCP_AUTH0_ISSUER_URL:', mcp)
+        self.assertIn('MCP_AUTH0_CLIENT_ID:', mcp)
+        self.assertIn('MCP_AUTH0_AUDIENCE: https://${LIQUIDAITY_DOMAIN}/mcp', mcp)
+        proxy = (ROOT / 'deploy/oci/Caddyfile').read_text(encoding='utf-8')
+        self.assertIn('/.well-known/oauth-protected-resource', proxy)
+        self.assertIn('reverse_proxy {$MCP_HTTP_ORIGIN:127.0.0.1:8765}', proxy)
 
     def test_health_requires_auth_catalog_and_installed_providers_not_only_http_200(self):
         with patch('health.read', return_value=(200, {'ok': True})):

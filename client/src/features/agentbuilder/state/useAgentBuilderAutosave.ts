@@ -447,7 +447,8 @@ export default function useAgentBuilderAutosave(args: UseAgentBuilderAutosaveArg
       nodes: current.nodes.filter(node => node.id !== cardId),
       edges: current.edges.filter(edge => edge.source !== cardId && edge.target !== cardId),
     };
-    if (config.transientCardIds.has(cardId)) {
+    const saved = config.lastPersistedBoardSnapshotRef.current as DeckDocument | null;
+    if (config.transientCardIds.has(cardId) || (saved && !saved.nodes.some(node => node.id === cardId))) {
       config.setDeck(next);
       return Promise.resolve();
     }

@@ -1,6 +1,6 @@
 /**
  * Entity: Magnetic Tasks
- * Relationship: Displays authenticated Team and Magnetic missions, separating coordinator activity from retained assignments and results.
+ * Relationship: Displays authenticated missions, dependencies, blockers and worker results and identifies the exact mission being inspected.
  * Entity: Run Ledger
  * Relationship: This file resolves the selected profile's saved Bot Chat and reads Hermes's Kanban APIs for its exact task creator lineage without mutating work.
  */
@@ -46,6 +46,8 @@ export type MagneticTask = {
   instructions: string;
   result: string;
   resultRetained?: boolean;
+  summary?: string;
+  blockReason?: string;
   error: string;
   attempts: TaskAttempt[];
 };
@@ -199,6 +201,10 @@ export function readKanbanTaskgraphStatus(
       const session = (event.payload as Record<string, unknown> | undefined)?.session_id;
       return event.kind === 'owner_admitted' && assignedRuns.has(String(event.run_id)) && Boolean(text(session));
     });
+    const blockedEvent = status === 'blocked'
+      ? [...(detail.events ?? [])].reverse().find(event => event.kind === 'blocked')
+      : undefined;
+    const reason = text((blockedEvent?.payload as Record<string, unknown> | undefined)?.reason);
     const commentId = metadata?.report_comment_id || metadata?.handoff_comment_id;
     const report = typeof commentId === 'number'
       ? detail.comments?.find(comment => comment.id === commentId)?.body : null;
@@ -223,7 +229,9 @@ export function readKanbanTaskgraphStatus(
         ? detail.links.parents.map(text).filter(Boolean)
         : [],
       instructions: text(task.body),
-      result: text(task.result) || text(report) || text(task.latest_summary) || text(latest?.summary),
+      result: text(task.result) || text(report),
+      summary: text(task.latest_summary) || text(latest?.summary),
+      blockReason: reason === 'initial_status' ? '' : reason,
       resultRetained: Boolean(text(task.result) || text(report)),
       error: text(task.last_failure_error),
       attempts: runs.flatMap((run) => (
@@ -302,6 +310,10 @@ function TaskRows({
         const assignee = task.assignee
           ? text(cardTitlesByProfile[task.assignee]) || task.assignee
           : 'Unassigned';
+        const dependencies = task.dependencyIds
+          .map(id => tasksById.get(id))
+          .filter((dependency): dependency is MagneticTask => Boolean(dependency && dependency.status !== 'done'
+            && dependency.status !== 'archived'));
         const technicalDetails = <dl className="magnetic-task-details">
           {task.creatorId && <><dt>Parent task</dt><dd>{taskTitle(task.creatorId)}</dd></>}
           {children.length > 0 && <><dt>Child tasks</dt><dd>{children.map((child) => child.title).join(', ')}</dd></>}
@@ -321,9 +333,25 @@ function TaskRows({
 
         const taskBody = <>
           <dl className="magnetic-task-details">
+            {dependencies.length > 0 && !['done','archived'].includes(task.status) && <>
+              <dt>Waiting on</dt>
+              {dependencies.map(dependency => {
+                const profile = dependency.assignee || '';
+                const reason = dependency.blockReason || dependency.error;
+                return <dd key={dependency.taskId}>
+                  <strong>{cardTitlesByProfile[profile] || profile || dependency.title}</strong>
+                  {' · '}{taskStatusLabel(dependency.status)} · <code>{dependency.taskId}</code>
+                  {reason && <div>{renderText(reason)}</div>}
+                </dd>;
+              })}
+            </>}
+            {task.blockReason && <><dt>Blocked because</dt><dd>{renderText(task.blockReason)}</dd></>}
+            {task.error && task.error !== task.blockReason && <><dt>Last failure</dt><dd>{task.error}</dd></>}
+            {task.result && <><dt>{task.status === 'done' ? 'Result' : 'Worker report'}</dt><dd>{renderText(task.result)}</dd></>}
+            {task.summary && task.summary !== task.result && task.summary !== task.blockReason && <>
+              <dt>Latest update</dt><dd>{renderText(task.summary)}</dd>
+            </>}
             {task.instructions && <><dt>Assignment</dt><dd className="magnetic-task-instructions" tabIndex={0}>{renderText(task.instructions)}</dd></>}
-            {task.result && <><dt>Result</dt><dd>{renderText(task.result)}</dd></>}
-            {task.error && <><dt>Last failure</dt><dd>{task.error}</dd></>}
           </dl>
           {compact ? <details><summary>Task details</summary>{technicalDetails}</details> : technicalDetails}
         </>;
@@ -671,7 +699,7 @@ function activityUpdate(event: CanonicalReplayEvent, segment: string, profile: s
   return null;
 }
 
-export default function MagneticTaskHistory({ profile, label, cardTitlesByProfile, current, openTaskId, scope, initialRootId = '', renderText, view }: {
+export default function MagneticTaskHistory({ profile, label, cardTitlesByProfile, current, openTaskId, scope, initialRootId = '', renderText, view, onInspectedRun }: {
   profile: string;
   label?: string;
   cardTitlesByProfile: Readonly<Record<string, string>>;
@@ -679,17 +707,24 @@ export default function MagneticTaskHistory({ profile, label, cardTitlesByProfil
   openTaskId?: string | null;
   scope?: TaskgraphCardScope;
   initialRootId?: string;
+  onInspectedRun?: (run: MagneticRunStatus | null | undefined) => void;
   renderText?: (content: string) => React.ReactNode;
   view?: 'activity' | 'mission';
 }) {
   const [rootId, setRootId] = useState(initialRootId);
   const history = useTaskgraphStatus(!current || rootId ? profile : '', rootId, scope);
   const state = current && (!rootId || view === 'activity') ? current : history;
+  useEffect(() => {
+    onInspectedRun?.(rootId && view !== 'activity'
+      ? !history.error && history.run?.rootTaskId === rootId ? history.run : null
+      : undefined);
+    return () => onInspectedRun?.(undefined);
+  }, [rootId, view, history.run, history.error, onInspectedRun]);
   const roots = current?.roots || history.roots;
   return <>
     {roots.length > 1 && !view ? <label>Mission <select value={rootId} onChange={event => setRootId(event.target.value)}>
       <option value="">Current mission</option>
-      {roots.map(root => <option key={root.id} value={root.id}>{root.title}</option>)}
+      {roots.map(root => <option key={root.id} value={root.id}>{root.title}{roots.some(other=>other.id!==root.id&&other.title===root.title)?' · '+root.id:''}</option>)}
     </select></label> : null}
     <TaskgraphInspector status={state} label={label} cardTitlesByProfile={cardTitlesByProfile} openTaskId={openTaskId}
       renderText={renderText} view={view} />
@@ -697,7 +732,7 @@ export default function MagneticTaskHistory({ profile, label, cardTitlesByProfil
       <ul className="magnetic-task-rows">
         <li><button type="button" aria-pressed={!rootId} onClick={() => setRootId('')}>Current mission</button></li>
         {roots.map(root => <li key={root.id}><button type="button" aria-pressed={rootId === root.id}
-          onClick={() => setRootId(root.id)}>{root.title}</button></li>)}
+          onClick={() => setRootId(root.id)}>{root.title}{roots.some(other=>other.id!==root.id&&other.title===root.title)?' · '+root.id:''}</button></li>)}
       </ul>
     </nav> : null}
   </>;

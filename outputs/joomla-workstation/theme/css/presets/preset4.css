@@ -1,0 +1,269 @@
+/**
+ * @package Helix Ultimate Framework
+ * @author JoomShaper https://www.joomshaper.com
+ * @copyright Copyright (c) 2010 - 2018 JoomShaper
+ * @license http://www.gnu.org/licenses/gpl-2.0.html GNU/GPLv2 or Later
+ */
+/*
+ * Page Container
+ */
+body.helix-ultimate-preloader:after {
+  color: #8da29d;
+}
+.layout-boxed .body-wrapper {
+  background-color: #f0f0f0;
+}
+.layout-boxed .tm-page {
+  background: #fff;
+  color: #67696c;
+}
+body, .sp-preloader {
+  background-color: #fff;
+  color: #67696c;
+}
+.sp-preloader > div {
+  background: #8da29d;
+}
+.sp-preloader > div:after {
+  background: #fff;
+}
+.tm-toolbar-default {
+  background: #111;
+  color: #d9d9d9;
+}
+.tm-toolbar-default .uk-icon-link, .tm-toolbar-default a, .tm-toolbar-default .uk-subnav > * > :first-child {
+  color: #d9d9d9;
+}
+.tm-toolbar-default .uk-icon-link:hover, .tm-toolbar-default a:hover, .tm-toolbar-default .uk-subnav > * > :first-child:hover, .tm-toolbar-default .uk-icon-link:focus, .tm-toolbar-default a:focus, .tm-toolbar-default .uk-subnav > * > :first-child:focus, .tm-toolbar-default .uk-icon-link:active, .tm-toolbar-default a:active, .tm-toolbar-default .uk-subnav > * > :first-child:active {
+  color: #fff;
+}
+.tm-header:not(.tm-header-transparent) .uk-logo {
+  color: #fff;
+}
+.tm-header .uk-navbar-container:not(.uk-navbar-transparent) {
+  background: #111;
+}
+.tm-header .uk-navbar-container:not(.uk-light) .uk-logo {
+  color: #fff;
+}
+.tm-header .uk-navbar-container:not(.uk-light) .uk-icon-link, .tm-header .uk-navbar-container:not(.uk-light) .uk-search-toggle {
+  color: #fff;
+}
+.tm-header .uk-navbar-container:not(.uk-light) .uk-icon-link:hover, .tm-header .uk-navbar-container:not(.uk-light) .uk-search-toggle:hover, .tm-header .uk-navbar-container:not(.uk-light) .uk-icon-link:focus, .tm-header .uk-navbar-container:not(.uk-light) .uk-search-toggle:focus, .tm-header .uk-navbar-container:not(.uk-light) .uk-icon-link:active, .tm-header .uk-navbar-container:not(.uk-light) .uk-search-toggle:active {
+  color: #8da29d;
+}
+.tm-header .uk-navbar-container:not(.uk-light) .tm-contact-info {
+  color: #fff;
+}
+.tm-header .uk-navbar-container:not(.uk-light) .uk-navbar-toggle {
+  color: #fff;
+}
+.tm-header .uk-navbar-container:not(.uk-light) .uk-navbar-toggle:hover, .tm-header .uk-navbar-container:not(.uk-light) .uk-navbar-toggle:focus {
+  color: #8da29d;
+}
+.tm-header .uk-light .uk-navbar-nav > li.active > a {
+  color: #fff;
+}
+.tm-header-mobile .uk-navbar-container:not(.uk-navbar-transparent) {
+  background: #111;
+}
+.tm-header-mobile .uk-logo {
+  color: #fff;
+}
+.tm-header-mobile .uk-navbar-toggle {
+  color: #fff;
+}
+.tm-header-mobile .uk-navbar-toggle:hover, .tm-header-mobile .uk-navbar-toggle:focus {
+  color: #f9f9f9;
+}
+.tm-headerbar-top {
+  background: #fff;
+}
+.tm-headerbar-bottom {
+  background: #fff;
+}
+.pager > li a {
+  border: 1px solid #ededed;
+  color: #67696c;
+}
+.sp-reading-progress-bar {
+  background-color: #8da29d;
+}
+.sp-megamenu-parent > li > a {
+  color: #fff;
+}
+.sp-megamenu-parent > li:hover > a {
+  color: #8da29d;
+}
+.sp-megamenu-parent > li.active > a, .sp-megamenu-parent > li.active:hover > a {
+  color: #8da29d;
+}
+.sp-megamenu-parent .sp-dropdown .sp-dropdown-inner {
+  background: #fff;
+}
+.sp-megamenu-parent .sp-dropdown li.sp-menu-item > a {
+  color: #111;
+  -webkit-transition: all 400ms ease-in-out;
+  -o-transition: all 400ms ease-in-out;
+  transition: all 400ms ease-in-out;
+}
+.sp-megamenu-parent .sp-dropdown li.sp-menu-item > a:hover {
+  color: #8da29d;
+}
+.sp-megamenu-parent .sp-dropdown li.sp-menu-item.active > a {
+  color: #8da29d;
+}
+.sp-megamenu-parent .sp-mega-group > li > a {
+  color: #111;
+}
+.btn-primary, .sppb-btn-primary {
+  border-color: #8da29d;
+  background-color: #8da29d;
+}
+.btn-primary:hover, .sppb-btn-primary:hover {
+  border-color: #8da29d;
+  background-color: #8da29d;
+}
+ul.social-icons > li a:hover {
+  color: #8da29d;
+}
+.layout-boxed .body-innerwrapper {
+  background: #fff;
+}
+.com-content .uk-heading-bullet::before {
+  border-left-color: #8da29d;
+}
+#sp-bottom {
+  background-color: #111;
+  color: #888;
+}
+#sp-bottom .uk-card-title {
+  color: #fff;
+}
+#sp-bottom a:not(.uk-icon-button) {
+  color: #888;
+}
+#sp-bottom a:not(.uk-icon-button):hover, #sp-bottom a:not(.uk-icon-button):active, #sp-bottom a:not(.uk-icon-button):focus {
+  color: #fff;
+}
+#sp-footer {
+  border-top: 1px solid #1e1e1e;
+  background-color: #111;
+  color: #888;
+}
+#sp-footer a {
+  color: #888;
+}
+#sp-footer a:hover, #sp-footer a:active, #sp-footer a:focus {
+  color: #fff;
+}
+.sp-comingsoon body {
+  background-color: #8da29d;
+}
+.error-code, .coming-soon-number {
+  color: #8da29d;
+}
+.uk-nav-default > li > a, .uk-nav-default .uk-nav-header, .uk-nav-primary > li > a, .uk-nav-primary .uk-nav-header, .uk-nav-default .uk-nav-sub a, .uk-nav-primary .uk-nav-sub a {
+  color: #67696c;
+}
+.uk-nav-default .uk-nav-sub a:hover, .uk-nav-default > li.uk-active > a, .uk-nav-default .uk-nav-sub a:focus, .uk-nav-primary > li > a:focus, .uk-nav-primary > li > a:hover, .uk-nav-primary > li.uk-active > a {
+  color: #8da29d;
+}
+.back__top:hover, .back__top:focus {
+  background: #8da29d;
+}
+.com-contact .contact .btn {
+  background-color: #8da29d;
+}
+.com-contact .contact .btn:hover, .com-contact .contact .btn:focus, .com-contact .contact .btn:active {
+  background-color: #8da29d;
+  border-color: #8da29d;
+}
+.com-contact .contact-miscinfo ul a, .com-contact .contact-miscinfo ol a {
+  color: #8da29d;
+}
+.com-contact .contact-miscinfo ul a:hover, .com-contact .contact-miscinfo ol a:hover, .com-contact .contact-miscinfo ul a:focus, .com-contact .contact-miscinfo ol a:focus, .com-contact .contact-miscinfo ul a:active, .com-contact .contact-miscinfo ol a:active {
+  color: #8da29d;
+}
+#contact-form textarea:focus, #contact-form textarea:active {
+  border-color: #8da29d;
+}
+a, .uk-link {
+  color: #8da29d;
+}
+a:hover, .uk-link:hover, a:focus, .uk-link:focus, a:active, .uk-link:active {
+  color: #718b85;
+}
+a.uk-link-heading:hover, .uk-link-heading a:hover, .uk-link-toggle:hover .uk-link-heading, .uk-link-toggle:focus .uk-link-heading, .uk-button-link, .uk-alert-primary, .uk-nav-default > li > a:hover, .uk-nav-default > li > a:focus, .uk-nav-default > li.uk-active > a, .uk-nav-default .uk-nav-sub a:hover, .uk-nav-default .uk-nav-sub a:focus, .uk-nav-default .uk-nav-sub li.uk-active > a, .uk-nav-primary > li > a:hover, .uk-nav-primary > li > a:focus, .uk-nav-primary > li.uk-active > a, .uk-nav-primary .uk-nav-sub a:hover, .uk-nav-primary .uk-nav-sub a:focus, .uk-nav-primary .uk-nav-sub li.uk-active > a, .uk-subnav > * > a:hover, .uk-subnav > * > a:focus, .uk-subnav > .uk-active > a {
+  color: #8da29d;
+}
+.uk-list-primary > ::before {
+  color: #8da29d !important;
+}
+.uk-input:focus, .uk-select:focus, .uk-textarea:focus, .uk-radio:focus, .uk-checkbox:focus, .uk-tab > .uk-active > a {
+  border-color: #8da29d !important;
+}
+.form-control:focus {
+  box-shadow: none;
+}
+.tm-acym-form input[type="text"]:focus, .tm-acym-form input[type="email"]:focus {
+  border-color: #8da29d;
+}
+.uk-radio:checked, .uk-checkbox:checked, .uk-checkbox:indeterminate, .uk-radio:checked:focus, .uk-checkbox:checked:focus, .uk-checkbox:indeterminate:focus, .uk-button-primary, .uk-card-primary.uk-card-hover:hover {
+  background-color: #8da29d;
+}
+.uk-button-primary:hover, .uk-button-primary:focus {
+  background-color: #718b85;
+}
+.uk-section-primary, .uk-tile-primary, .uk-card-primary, .uk-badge, .uk-label {
+  background: #8da29d;
+}
+.uk-notification-message-primary, .uk-subnav-pill > .uk-active > a {
+  background-color: #8da29d;
+}
+/* Active */
+.uk-subnav-pill > .uk-active > a {
+  color: #fff;
+}
+.uk-text-primary, .uk-text-background {
+  color: #8da29d !important;
+}
+@supports (-webkit-background-clip: text) {
+  .uk-text-background {
+    background-color: #8da29d;
+  }
+}
+.uk-background-primary {
+  background-color: #8da29d;
+}
+.uk-overlay-primary {
+  background: rgba(141, 162, 157, 0.8);
+}
+.uk-accordion-title:hover, .uk-accordion-title:focus {
+  color: #8da29d;
+}
+.uk-button-default {
+  background-color: rgba(255, 255, 255, 0);
+  color: #8da29d;
+  border-color: #8da29d;
+}
+.uk-button-default:hover, .uk-button-default:focus, .uk-button-default:active {
+  background-color: #8da29d;
+  border-color: #8da29d;
+  color: #fff;
+}
+.uk-dotnav > .uk-active > *, .uk-dotnav > * > :focus, .uk-dotnav > * > :hover {
+  background-color: #8da29d;
+}
+.tm-toolbar-default .uk-navbar-nav > li > a, .uk-card-primary.uk-card-body .uk-navbar-nav > li > a, .uk-card-primary > :not([class*="uk-card-media"]) .uk-navbar-nav > li > a, .uk-card-secondary.uk-card-body .uk-navbar-nav > li > a, .uk-card-secondary > :not([class*="uk-card-media"]) .uk-navbar-nav > li > a, .uk-light .uk-navbar-nav > li > a, .uk-light .uk-navbar-item .uk-search-icon, .uk-overlay-primary .uk-navbar-nav > li > a, .uk-section-primary:not(.uk-preserve-color) .uk-navbar-nav > li > a, .uk-section-secondary:not(.uk-preserve-color) .uk-navbar-nav > li > a, .uk-tile-primary:not(.uk-preserve-color) .uk-navbar-nav > li > a, .uk-tile-secondary:not(.uk-preserve-color) .uk-navbar-nav > li > a {
+  color: rgba(255, 255, 255, 0.5);
+}
+table.calendar tr td.calendarToday {
+  background-color: #8da29d;
+}
+div.k2CalendarBlock .calendar tr td a:hover {
+  color: #8da29d;
+}
+.custom-flaticon-icon {
+  background-color: #8da29d;
+}

@@ -31,6 +31,46 @@ def test_native_add_uses_matching_candle_and_signed_adjustment():
         assert paper._native_pyramid_sizing(8,evidence,'2026-03-02T21:00:00+00:00',100)['quantity']==8
 
 
+def test_stale_quant_grant_cannot_open_a_broker_order(monkeypatch):
+    cursor=Mock()
+    connection=Mock()
+    connection.cursor.return_value=nullcontext(cursor)
+    monkeypatch.setattr(paper,'connect_postgres',lambda **_:nullcontext(connection))
+    monkeypatch.setattr(paper,'require_evidence_card',lambda *_:{'runtime_profile':'quant-analyst'})
+    monkeypatch.setattr(paper,'_scope',lambda *_:None)
+    submit=Mock()
+    monkeypatch.setattr(paper,'_send',submit)
+    with pytest.raises(TradingBoundaryError,match='requires_saved_trader'):
+        paper.submit_opening_order('project','deck','quant',{},'FSLR',1,'100',qualification_run_id=str(uuid4()))
+    submit.assert_not_called()
+
+
+def test_paper_fill_subscription_only_wakes_on_broker_events(monkeypatch):
+    import alpaca.trading.stream as native
+    from app.python_models import trading_broker_observation as broker
+    subscriber=Mock()
+    stream=Mock(return_value=subscriber)
+    thread=Mock()
+    thread.is_alive.return_value=True
+    monkeypatch.setattr(native,'TradingStream',stream)
+    monkeypatch.setattr(broker,'Thread',Mock(return_value=thread))
+    monkeypatch.setattr(broker,'_trade_updates',{})
+    monkeypatch.setattr(broker,'resolve_alpaca_credentials',lambda:Record(key_id='fixture',secret_key='fixture',mode='paper'))
+    api=Mock()
+    api.get_account.return_value=Record(id='fixture-core')
+    observer=Record(broker=Record(is_paper=True,api=api))
+    wake=Mock()
+    broker.subscribe_paper_fills(observer,wake)
+    broker.subscribe_paper_fills(observer,wake)
+    stream.assert_called_once_with('fixture','fixture',paper=True)
+    receive=subscriber.subscribe_trade_updates.call_args.args[0]
+    for event in ('new','partial_fill','fill','canceled'):
+        with pytest.raises(StopIteration):
+            receive(Record(event=event)).send(None)
+    assert wake.call_count==3
+    api.submit_order.assert_not_called()
+
+
 def test_paper_add_capacity_uses_original_base_and_pending_remainder():
     orders=[Record(qty='8',filled_qty='4',status='canceled',filled_avg_price='100',limit_price='100'),
             Record(qty='5',filled_qty='2',status='partially_filled',filled_avg_price='100',limit_price='100')]
@@ -59,14 +99,18 @@ def test_paper_add_capacity_uses_original_base_and_pending_remainder():
     ("buy", "day", "open", "frog_unavailable"),
     ("buy", "day", "open", "frog_invalid_forward"),
 ])
-def test_opening_order_keeps_forecast_handoff_and_allocation_optional(monkeypatch, side, duration, purpose, handoff):
+def test_trader_opens_quant_qualified_order_with_optional_research_and_allocation(monkeypatch, side, duration, purpose, handoff):
     from app.python_models.forecast_components import RELATIVE_BASKET, forecast_recipe
     from app.python_models import trading_workbench_runs
 
     cursor = Mock()
     forecast_id = uuid4()
     recipe = forecast_recipe(RELATIVE_BASKET, '1Hour', benchmark='QQQ')
-    rows = [{"card_id": "trader"}]
+    from app.python_models import trading_ticker_lifecycle
+    monkeypatch.setattr(trading_ticker_lifecycle, "_mandates", lambda *_: [])
+    monkeypatch.setenv('ALPACA_PAPER_ORDER_PROJECT_ID','project')
+    rows = [{"card_id": "quant"}]
+    cursor.fetchone.return_value = None
     backtests = [{"forecast_id": forecast_id, "payload": {
         "kind": "workbench", "phase": "backtest", "status": "complete", "symbol": "FSLR", "timeframe": "1Hour",
         "horizon": 5, "component": "jev.relative", "modelRecipe": recipe, "actual": [1], "metrics": {"value": 0},
@@ -78,14 +122,14 @@ def test_opening_order_keeps_forecast_handoff_and_allocation_optional(monkeypatc
     connection.cursor.return_value = nullcontext(cursor)
     connection.transaction.side_effect = nullcontext
     monkeypatch.setattr(paper, "connect_postgres", lambda **_: nullcontext(connection))
-    monkeypatch.setattr(paper, "require_evidence_card", lambda *_: {"runtime_profile": "quant-analyst"})
+    monkeypatch.setattr(paper, "require_evidence_card", lambda *_: {"runtime_profile": "trading"})
     monkeypatch.setattr(paper, "_execution_reference", lambda *_: {"sessionId": "session", "turnId": "turn"})
     monkeypatch.setattr(paper, "_scope", Mock())
     api = Mock()
     api.get_clock.return_value = Record(is_open=False)
     api.get_all_positions.return_value = []
-    api.get_account.return_value = Record(status="ACTIVE", account_blocked=False, trading_blocked=False,
-                                          buying_power="3000", shorting_enabled=True)
+    api.get_account.return_value = Record(id='fixture-core',status="ACTIVE", account_blocked=False, trading_blocked=False,
+                                          cash="3000",buying_power="3000",shorting_enabled=True)
     api.get_asset.return_value = Record(symbol="FSLR", tradable=True, asset_class="us_equity",
                                         shortable=True, easy_to_borrow=True)
     observer = Record(broker=Record(api=api))
@@ -93,7 +137,7 @@ def test_opening_order_keeps_forecast_handoff_and_allocation_optional(monkeypatc
     monkeypatch.setattr(paper, "_lookup", lambda *_: None)
     recent = Mock(return_value=[])
     monkeypatch.setattr(paper, "_recent", recent)
-    settings = Mock()
+    settings = Mock(return_value={'paperBudgetUsd':10000,'maxPlanLossPercent':100,'strategyParameters':{'equity_fee_bps':0}})
     monkeypatch.setattr(paper, "_portfolio_settings", settings)
     submit = Mock(return_value={"status": "accepted"})
     monkeypatch.setattr(paper, "_send", submit)
@@ -101,13 +145,18 @@ def test_opening_order_keeps_forecast_handoff_and_allocation_optional(monkeypatc
     monkeypatch.setattr(paper, "_retain_paper_run", retain)
     equity = Mock(wraps=paper._equity)
     monkeypatch.setattr(paper, "_equity", equity)
+    qualification_id = str(uuid4())
+    monkeypatch.setattr(trading_workbench_runs, "qualified_forecast_handoff", lambda *_, **__: {
+        "qualificationRunId":qualification_id,"countManagement":{"baseInvestmentUsd":3000}})
+    monkeypatch.setattr(trading_workbench_runs, "ensure_qualification_unused_elsewhere", Mock())
+    monkeypatch.setattr(trading_workbench_runs, "read_operating_forecasts", Mock(return_value=[]))
     if handoff == "frog_unavailable":
         monkeypatch.setattr(trading_workbench_runs,"qualified_forecast_handoff",
                             Mock(side_effect=paper.TradingBoundaryError("missing qualification")))
-    qualification_id = str(uuid4()) if handoff in ("frog_unavailable", "frog_invalid_forward") else None
     if handoff == "frog_invalid_forward":
         monkeypatch.setattr(trading_workbench_runs, "qualified_forecast_handoff", lambda *_, **__: {
             "qualificationRunId": qualification_id, "forecastConfigurations": [{"component": "jev.relative"}],
+            "countManagement":{"baseInvestmentUsd":3000},
         })
         monkeypatch.setattr(trading_workbench_runs, "ensure_qualification_unused_elsewhere", Mock())
         monkeypatch.setattr(trading_workbench_runs, "read_operating_forecasts",
@@ -115,7 +164,19 @@ def test_opening_order_keeps_forecast_handoff_and_allocation_optional(monkeypatc
 
     frog=handoff in ("frog_base","frog_unavailable","frog_invalid_forward")
     ordinary_receipt=handoff in ("tested","unavailable")
-    result = paper.submit_opening_order("project", "deck", "quant", {}, "FSLR", 17, 147.68, 2500,
+    if handoff=="frog_unavailable":
+        with pytest.raises(TradingBoundaryError,match='quant_qualified_instruction_required'):
+            paper.submit_opening_order("project","deck","trader",{},"FSLR",17,147.68,2500,
+                                       qualification_run_id=qualification_id,strategy='frogtrader')
+        submit.assert_not_called()
+        return
+    if side=='sell':
+        with pytest.raises(TradingBoundaryError,match='short_requires_executable_protective_risk_plan'):
+            paper.submit_opening_order("project","deck","trader",{},"FSLR",17,147.68,2500,side=side,
+                                       qualification_run_id=qualification_id,time_in_force=duration)
+        submit.assert_not_called()
+        return
+    result = paper.submit_opening_order("project", "deck", "trader", {}, "FSLR", 17, 147.68, 2500,
                                         side=side, time_in_force=duration,
                                         backtest_receipt_ids=[str(forecast_id)] if ordinary_receipt else (),
                                         strategy="frogtrader" if frog else None,
@@ -125,9 +186,10 @@ def test_opening_order_keeps_forecast_handoff_and_allocation_optional(monkeypatc
     assert result == {"status": "accepted", "executionId": "execution"}
     assert submit.call_args.args[1] == paper.Ticket("FSLR", 17, side, Decimal("147.68"), duration)
     api.get_clock.assert_not_called()
-    recent.assert_called_once_with(api, "open", symbols=["FSLR"])
+    recent.assert_any_call(api, "open", symbols=["FSLR"])
+    recent.assert_any_call(api, "open")
     assert equity.call_args.args[2] == purpose
-    settings.assert_not_called()
+    settings.assert_called_once_with(cursor,"project","deck","trader")
     assert retain.call_args.args[3] == "trader"
     retained = retain.call_args.args[-1]["executedPlan"]
     assert retained["timeInForce"] == duration
@@ -142,9 +204,6 @@ def test_opening_order_keeps_forecast_handoff_and_allocation_optional(monkeypatc
         assert configuration["backtestReceiptIds"] == [str(forecast_id)]
         assert configuration["modelRecipe"] == recipe
         assert configuration["resolvedModel"] == "tested-provider-version"
-    elif handoff=="frog_unavailable":
-        assert retained["forecastConfigurations"]==[]
-        assert retained["forecastHandoff"]["status"]=="unavailable"
     elif handoff=="frog_invalid_forward":
         assert retained["forecastConfigurations"]==[{"component": "jev.relative"}]
         assert retained["entryForecastEvidence"]==[]
@@ -176,9 +235,13 @@ def test_paper_orders_keep_rsi_and_frog_management_independent(monkeypatch, acti
     connection.cursor.return_value = nullcontext(cursor)
     monkeypatch.setattr(paper, "connect_postgres", lambda **_: nullcontext(connection))
     monkeypatch.setattr(paper, "_scope", Mock())
-    monkeypatch.setattr(paper, "require_evidence_card", Mock())
+    from app.python_models import trading_ticker_lifecycle
+    monkeypatch.setattr(trading_ticker_lifecycle,"_mandates",lambda *_: [])
+    monkeypatch.setenv('ALPACA_PAPER_ORDER_PROJECT_ID','project')
+    monkeypatch.setattr(paper,'_portfolio_settings',lambda *_:{'paperBudgetUsd':10000,'maxPlanLossPercent':100,'strategyParameters':{'equity_fee_bps':0}})
+    monkeypatch.setattr(paper, "require_evidence_card", Mock(return_value={"runtime_profile":"trading"}))
     monkeypatch.setattr(paper, "_executed_trade", lambda *_: {"idempotency_key": "entry", "selection": {
-        "instrument": "FSLR", "assetClass": "equity", "allocationUsd": 200, "workbenchRunId": "tested-strategy", "strategy": strategy,
+        "instrument": "FSLR", "assetClass": "equity", "allocationUsd": 200,"riskBudgetUsd":600,"workbenchRunId": "tested-strategy", "strategy": strategy,
         **({"botContractId": "bot-contract"} if action == "add" else {}),
     }})
     entry = Record(order_class="simple", side=entry_side, qty="2", filled_qty="2", status="filled",
@@ -193,8 +256,8 @@ def test_paper_orders_keep_rsi_and_frog_management_independent(monkeypatch, acti
     api = Mock()
     api.get_all_positions.return_value = [Record(symbol="FSLR", qty="2" if entry_side == "buy" else "-2", market_value="200")]
     api.get_asset.return_value = Record(symbol="FSLR", tradable=True, asset_class="us_equity", shortable=True, easy_to_borrow=True)
-    api.get_account.return_value = Record(status="ACTIVE", account_blocked=False, trading_blocked=False,
-                                         buying_power="3000", equity="20000", shorting_enabled=True)
+    api.get_account.return_value = Record(id='fixture-core',status="ACTIVE", account_blocked=False, trading_blocked=False,
+                                         cash="3000",buying_power="3000", equity="20000", shorting_enabled=True)
     active_contract = Mock(return_value={"capital_percent": Decimal(3)})
     monkeypatch.setattr(trading_bot_contracts, "active_bot_contract", active_contract)
     submit = Mock(return_value={"status": "accepted"})

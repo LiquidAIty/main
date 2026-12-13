@@ -80,6 +80,17 @@ function detach() {
 }
 
 describe('RightGlassDrawer calm-tech movement', () => {
+  it('shows the restore tab only when closed and keeps the child mounted', () => {
+    render(<Harness />);
+    const child=screen.getByRole('button',{name:'Child 0'});
+    expect(document.querySelector('[data-wall-grip]')).toBeNull();
+    fireEvent.click(screen.getByRole('button',{name:'Close drawer'}));
+    expect(screen.getByTestId('drawer').dataset.open).toBe('false');
+    fireEvent.click(screen.getByRole('button',{name:'Open WorldView'}));
+    expect(screen.getByRole('button',{name:'Child 0'})).toBe(child);
+    expect(document.querySelector('[data-wall-grip]')).toBeNull();
+  });
+
   it('opens docked flush to the right wall with one close control', () => {
     render(<Harness />);
     const { drawer } = installRects();

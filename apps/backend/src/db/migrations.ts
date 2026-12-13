@@ -54,6 +54,9 @@ const REQUIRED_MIGRATIONS = [
   '071_worker_work_ownership.sql',
   '073_trading_bot_run_contracts.sql',
   '075_trading_pinned_bot_configurations.sql',
+  '076_trading_ticker_mandates.sql',
+  '077_ticker_qualification_provenance.sql',
+  '078_creative_canvas.sql',
 ] as const;
 const OPTIONAL_MIGRATIONS: readonly string[] = [
   '065_optional_agentgraph_records.sql',
@@ -77,6 +80,7 @@ export type BackendMigrationOptions = {
   client?: MigrationClient;
   migrationsDirectory?: string;
   readMigration?: (filename: string) => Promise<string>;
+  only?: readonly string[];
 };
 
 function migrationDirectory(): string {
@@ -99,6 +103,11 @@ function migrationChecksum(source: string): string {
 export async function applyBackendMigrations(
   options: BackendMigrationOptions = {},
 ): Promise<AppliedBackendMigration[]> {
+  const declared: readonly string[] = [...REQUIRED_MIGRATIONS, ...OPTIONAL_MIGRATIONS];
+  if (options.only?.some(filename => !declared.includes(filename))) {
+    throw new Error('backend_migration_not_declared');
+  }
+  const selected = options.only ? declared.filter(filename => options.only!.includes(filename)) : declared;
   const ownedClient = options.client ? null : await pool.connect();
   const client = options.client ?? ownedClient!;
   const directory = options.migrationsDirectory ?? migrationDirectory();
@@ -118,7 +127,7 @@ export async function applyBackendMigrations(
       )
     `);
 
-    for (const filename of [...REQUIRED_MIGRATIONS, ...OPTIONAL_MIGRATIONS]) {
+    for (const filename of selected) {
       let checksum = '';
       try {
         const source = await readMigration(filename);

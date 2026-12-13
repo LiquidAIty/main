@@ -1,18 +1,20 @@
 // Entity: IDD
-// Relationship: This file verifies the Card options route returns only the Python-owned field and catalog projection and fails closed on malformed output.
+// Relationship: This file verifies the Card options route returns the Python-owned projection and catalog status and fails closed on malformed output.
 
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import express from 'express';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   requestPythonRailsJson: vi.fn(),
+  listCardEditorModels: vi.fn(),
 }));
 
 vi.mock('../services/pythonRailsClient', () => ({
   requestPythonRailsJson: mocks.requestPythonRailsJson,
 }));
+vi.mock('../llm/modelCatalog', () => ({ listCardEditorModels: mocks.listCardEditorModels }));
 
 import router from './cardOptions.routes';
 
@@ -35,6 +37,9 @@ async function getOptions(): Promise<Response> {
 afterEach(() => {
   vi.resetAllMocks();
 });
+beforeEach(() => {
+  mocks.listCardEditorModels.mockResolvedValue({ models: [], status: { openrouter: 'live', nous: 'live' } });
+});
 
 describe('Card editor options route', () => {
   it('returns only the Python-owned field and catalog projection', async () => {
@@ -48,8 +53,10 @@ describe('Card editor options route', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       ok: true,
+      allowCodexAccount: false,
       fields: [{ id: 'modelKey', type: 'select' }],
       catalogs: { models: [{ id: 'model-one' }] },
+      catalogStatus: { openrouter: 'live', nous: 'live' },
     });
     expect(mocks.requestPythonRailsJson).toHaveBeenCalledWith(
       '/card-editor/options',

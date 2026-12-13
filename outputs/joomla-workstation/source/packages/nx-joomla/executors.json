@@ -1,0 +1,19 @@
+{
+  "executors": {
+    "modules": {
+      "implementation": "./modules/build.cjs",
+      "schema": "./modules.schema.json",
+      "description": "Build four independently installable Joomla modules and a combined installer."
+    },
+    "inspect-template": {
+      "implementation": "./inspect-template.cjs",
+      "schema": "./inspect-template.schema.json",
+      "description": "Read a Joomla site template ZIP and its bundled system plugins without extracting or running the installer."
+    },
+    "package": {
+      "implementation": "./package.cjs",
+      "schema": "./schema.json",
+      "description": "Build an installable Joomla package from this site's template and Project application component."
+    }
+  }
+}

@@ -3,7 +3,9 @@
 # Entity: MCP Host
 # Relationship: This file exercises the real local Streamable HTTP host with official clients to verify stateless requests, transport security, protocol compatibility, readiness, and provider lifecycle.
 # Entity: Authentication
-# Relationship: Exercises real signed-credential verification, exact saved Project/profile grants, request isolation and key rotation without restoring OAuth or timed expiry.
+# Relationship: Exercises real signed-credential verification, exact saved Project/profile grants, the fixed public-operator ceiling, request isolation and key rotation.
+# Entity: Public Project Operator
+# Relationship: Checks that the verified OAuth subject, installation Project and connected Card roster agree before any research session can open.
 # Entity: Tool Catalog
 # Relationship: This file verifies each authenticated client sees the exact unique subset of the canonical catalog granted to its saved Card context.
 # Entity: CodeGraph
@@ -60,6 +62,30 @@ def test_missing_signing_secret_or_malformed_bearer_never_becomes_anonymous_acce
     assert all(mcp_auth.McpTokenVerifier()._verify_sync(token) is None for token in ("", "not-a-jwt", "a.b.c"))
 
 
+def test_private_publication_restricts_existing_builder_grants_only(monkeypatch):
+    from types import SimpleNamespace
+    from app import mcp_auth
+    principal = {"kind": "card-runtime", "profile": "builder"}
+    context = {"projectId": "existing", "deckId": "saved", "conversationId": "existing",
+               "callerCardId": "builder", "mainEntryAuthorized": False,
+               "grantedTools": ["creative_canvas.read", "creative_canvas.edit", "card.create", "worker.write"]}
+    claims = {"internal": principal, "project": context}
+    monkeypatch.setattr(mcp_auth, "get_access_token", lambda: SimpleNamespace(claims=claims))
+    before = mcp_auth.authenticated_project_context()
+    token = mcp_auth.TOOL_RESTRICTION.set("publication")
+    try:
+        scoped = mcp_auth.authenticated_project_context()
+        assert scoped["grantedTools"] == ["creative_canvas.edit", "creative_canvas.read"]
+        assert scoped["mainEntryAuthorized"] is False
+        principal["profile"] = "main"
+        assert mcp_auth.authenticated_project_context() is None
+        claims.pop("internal")
+        assert mcp_auth.authenticated_project_context() is None
+    finally:
+        mcp_auth.TOOL_RESTRICTION.reset(token)
+    assert mcp_auth.authenticated_project_context() == before
+
+
 def test_profile_context_is_reset_even_when_a_request_fails():
     import asyncio
     async def rejected(_scope, _receive, _send):
@@ -70,6 +96,52 @@ def test_profile_context_is_reset_even_when_a_request_fails():
             {"type": "http", "headers": [(b"x-liquidaity-hermes-profile", b"card-one")]}, None, None))
     assert mcp_auth.requested_card_profile() == ""
     assert mcp_auth.requested_project_id() == ""
+
+
+def test_public_operator_ignores_profile_headers_and_has_a_read_only_non_code_non_trading_ceiling(monkeypatch):
+    captured = []
+
+    class _Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def read(self):
+            return json.dumps({"ok": True, "context": {
+                "projectId": "project-1",
+                "deckId": "deck_builder",
+                "conversationId": "project-1",
+                "callerCardId": "card_main_chat",
+                "grantedTools": ["project.retrieve", "card.create", "cbm.search_code", "trading.open_paper_order"],
+                "mainEntryAuthorized": True,
+            }}).encode()
+
+    def open_request(request, **_):
+        captured.append(json.loads(request.data.decode()))
+        return _Response()
+
+    monkeypatch.setattr(mcp_auth, "open_backend_request", open_request)
+    profile_token = mcp_auth.set_requested_card_profile("builder")
+    try:
+        context = mcp_auth._resolve_external_project_context_sync(
+            "https://issuer.example/", "owner-subject",
+        )
+    finally:
+        mcp_auth.reset_requested_card_profile(profile_token)
+
+    assert context is not None
+    assert captured == [{
+        "issuer": "https://issuer.example/",
+        "subject": "owner-subject",
+        "projectId": "",
+    }]
+    assert mcp_auth.public_operator_tool_is_allowed("project.retrieve", "read")
+    assert not mcp_auth.public_operator_tool_is_allowed("project.retrieve", "write")
+    assert not mcp_auth.public_operator_tool_is_allowed("card.create", "write")
+    assert not mcp_auth.public_operator_tool_is_allowed("cbm.search_code", "read")
+    assert not mcp_auth.public_operator_tool_is_allowed("trading.open_paper_order", "write")
 
 
 @pytest.mark.parametrize("value", ("0", "65536", "-1", "not-a-port", ""))
@@ -182,6 +254,13 @@ def test_authenticated_streamable_http_is_stateless_across_fresh_official_sdk_cl
                     raise RuntimeError("http_mcp_catalog_not_ready")
 
             async with httpx.AsyncClient(timeout=2) as security_client:
+                endpoint = f"http://127.0.0.1:{port}/mcp"
+                assert (await security_client.head(endpoint)).status_code == 403
+                probe = await security_client.head(endpoint, headers={
+                    "Authorization": f"Bearer {signed()}", "X-LiquidAIty-Hermes-Profile": "main"})
+                assert probe.status_code == 200
+                assert probe.headers["content-type"] == "application/json"
+                assert not probe.content
                 for headers in ({}, {"Authorization": "Bearer invalid"},
                     {"Authorization": f"Bearer {signed()}", "X-LiquidAIty-Hermes-Profile": "wrong"}):
                     denied = await security_client.post(f"http://127.0.0.1:{port}/mcp", headers=headers, json={})
@@ -391,6 +470,7 @@ def test_signed_token_verifier_enforces_identity_grants_clock_and_rotation(monke
 def test_public_oauth_verifies_pinned_issuer_resource_client_scope_and_signature(monkeypatch):
     from types import SimpleNamespace
     from cryptography.hazmat.primitives.asymmetric import rsa
+    from app import team_operations
 
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     foreign_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -409,6 +489,31 @@ def test_public_oauth_verifies_pinned_issuer_resource_client_scope_and_signature
     assert accepted is not None and accepted.claims['project'] == context
     assert 'internal' not in accepted.claims
     assert accepted.resource == config.resource_url
+    # Exercise the same verified OAuth object at the operator boundary with
+    # disposable installation and deck fixtures. No real profile is invoked.
+    with monkeypatch.context() as scope:
+        scope.setattr(mcp_auth, "oauth_config", lambda: config)
+        scope.setattr(mcp_auth, "AUTH0_ISSUER_URL", config.issuer_url)
+        scope.setattr(mcp_auth, "INTERNAL_MCP_SECRET", TEST_SECRET)
+        scope.setattr(mcp_auth, "get_access_token", lambda: accepted)
+        scope.setattr(team_operations, "dotenv_values", lambda *a, **kw: {"MCP_LIQUIDAITY_API_KEY": signed()})
+        nodes = [{"id": name, "title": name.title(), "runtime": {"kind": "hermes", "profile": name,
+                  "mode": "main" if name == "main" else "delegate"}} for name in ("main", "worker", "other")]
+        deck = {"nodes": nodes, "edges": [{"source": "main", "target": "worker", "edgeType": "flow"}]}
+        scope.setattr(team_operations, "load_deck", lambda *a: {"deck": deck, "meta": {"projectName": "Fixture"}})
+        scope.setattr(mcp_auth, "_resolve_internal_card_context_sync", lambda p: {**context, "callerCardId": p["profile"]})
+        assert [card["address"] for card in team_operations._scope()["agents"]] == ["@Main", "@Worker"]
+        identity, *_ = team_operations._scope("@Worker")
+        assert identity == [config.issuer_url, "existing-owner", "project-1", "deck_builder", "worker", "worker"]
+        with pytest.raises(team_operations.ApplicationToolError, match="unique_connected_agent_required"):
+            team_operations._scope("@Other")
+        deck["edges"][0]["enabled"] = False
+        with pytest.raises(team_operations.ApplicationToolError, match="unique_connected_agent_required"):
+            team_operations._scope("@Worker")
+        scope.setattr(team_operations, "dotenv_values", lambda *a, **kw: {"MCP_LIQUIDAITY_API_KEY": signed(
+            principal={"kind": "project-runtime", "ownerUserId": "owner", "projectId": "another", "deckId": "deck_builder"})})
+        with pytest.raises(team_operations.ApplicationToolError, match="active_project_binding_required"):
+            team_operations._scope()
     for changes in ({"iss": "https://foreign.example/"}, {"aud": "other-resource"},
         {"azp": "other-client"}, {"scope": "openid"}, {"sub": ""}, {"exp": now - 60},
         {"iat": now + 60}, {"nbf": now + 60}):

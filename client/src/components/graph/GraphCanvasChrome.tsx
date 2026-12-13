@@ -31,7 +31,7 @@ export function GraphPaperBackground({ zIndex = 0, viewport = { x: 0, y: 0, zoom
           `linear-gradient(to bottom, ${GRAPH_THEME.background.gridMinor} ${lineWidth}px, transparent ${lineWidth}px)`,
           `linear-gradient(to right, ${GRAPH_THEME.background.gridMajor} ${lineWidth}px, transparent ${lineWidth}px)`,
           `linear-gradient(to bottom, ${GRAPH_THEME.background.gridMajor} ${lineWidth}px, transparent ${lineWidth}px)`,
-          GRAPH_THEME.background.agentSurface,
+          `var(--workspace-paper, ${GRAPH_THEME.background.agentSurface})`,
         ].join(','),
         backgroundSize: [
           `${minorGap}px ${minorGap}px`,
@@ -51,12 +51,20 @@ export function GraphNavigationControls({
   onZoomOut,
   onFit,
   onPan,
+  onHome,
+  onBack,
+  onPrevious,
+  onNext,
   style,
 }: {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onFit: () => void;
   onPan?: (direction: 'left' | 'up' | 'down' | 'right') => void;
+  onHome?: () => void;
+  onBack?: () => void;
+  onPrevious?: () => void;
+  onNext?: () => void;
   style?: CSSProperties;
 }) {
   const button = graphControlButtonStyle({ borderBottom: `1px solid ${GRAPH_THEME.controls.border}` });
@@ -86,6 +94,10 @@ export function GraphNavigationControls({
           <path d="M2.25 5.25V2.25h3M8.75 2.25h3v3M11.75 8.75v3h-3M5.25 11.75h-3v-3" fill="none" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
+      {onHome ? <button type="button" aria-label="Home camera" title="Home" style={onPan ? compactButton : button} onClick={onHome}>⌂</button> : null}
+      {onBack ? <button type="button" aria-label="Back camera" title="Back" style={onPan ? compactButton : button} onClick={onBack}>↶</button> : null}
+      {onPrevious ? <button type="button" aria-label="Previous presentation step" title="Previous" style={onPan ? compactButton : button} onClick={onPrevious}>←</button> : null}
+      {onNext ? <button type="button" aria-label="Next presentation step" title="Next" style={onPan ? compactButton : button} onClick={onNext}>→</button> : null}
     </div>
   );
 }

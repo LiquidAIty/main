@@ -1,0 +1,274 @@
+symbol,window,firstTarget,lastTarget,sessions,neededModelOrigins,compatibleModelOrigins,missingModelOrigins,eligibility,withResolvableFitness7,completeRosterSessions,fullKronos7,onlyKronosClose7,storedAppDailyOriginsUnqualified,additionalWarmupOriginsMissing,estimatedSerialInferenceHours,additionalWarmupSerialHours,unpricedOrigins,workloadBasis
+SPY,latest20,2026-11-11,2026-12-09,20,360,233,127,PARTIAL,233,12,13,0,4,0,0.2538,0.0,0,observed archived model origins
+AAPL,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,157,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+GLD,latest20,2026-11-11,2026-12-09,20,360,227,133,PARTIAL,227,6,7,6,0,1,0.2691,0.0007,0,observed archived model origins
+XOM,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+JPM,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+RKLB,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+JNJ,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+USO,latest20,2026-11-11,2026-12-09,20,360,232,128,PARTIAL,232,11,13,0,0,1,0.2543,0.0006,0,observed archived model origins
+RDW,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+NEE,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+FSLR,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+ASTS,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+NXT,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+UNG,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,16,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+ENPH,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+PL,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+TAN,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+LUNR,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+ARRY,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+BEP,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+CWEN,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+DBA,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+AAON,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+AIRJ,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+AMZN,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+ANT,latest20,,,,,0,,UNVERIFIED LISTING,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+ASX:DUG,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+ASX:MAQ,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+ASX:NXT,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+BABA,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+BEPC,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+CEG,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+CPH:VWS,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+CRWD,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+CSCO,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+CSIQ,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+DLR,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+EQIX,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+FLY,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+FRA:NDX1,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+GDS,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+GSAT,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+HKEX:0700,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:1211,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:3690,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:3750,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:80700,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:81211,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:83690,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:89988,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:9698,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:9988,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+INV,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+IRDM,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+IRM,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+JBGS,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+JKS,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+JOBY,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+LMT,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+META,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+MOD,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+NVDA,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+NVO,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+OPTT,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+OXY,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+PSN,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+QBTS,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+QQQ,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+RTX,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+SLG,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+SPCX,latest20,,,,,0,,UNVERIFIED LISTING,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+SSE:601012,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+SSE:688223,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+STO:MTRS,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+STO:SYSR,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+SYM,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+SZSE:002594,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+SZSE:300750,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+TSLA,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+TSX:BEP.UN,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+ZS,latest20,2026-11-11,2026-12-09,20,360,0,360,MISSING,0,0,0,0,0,132,0.7231,0.2684,0,conditional US-equity calendar and adequate input history
+AUD/NZD,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+AUD/USD,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+EUR/USD,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+GBP/USD,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+NZD/USD,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+USD/CAD,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+USD/JPY,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+BTC/USD,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+ETH/USD,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+SOL/USD,latest20,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+SPY,latest100,2026-07-21,2026-12-09,100,1800,1665,135,PARTIAL,1665,84,90,2,4,2,0.2645,0.0014,0,observed archived model origins
+AAPL,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,790,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+GLD,latest100,2026-07-21,2026-12-09,100,1800,1643,157,PARTIAL,1643,63,70,19,36,0,0.3171,0.0,0,observed archived model origins
+XOM,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+JPM,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+RKLB,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,177,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+JNJ,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+USO,latest100,2026-07-21,2026-12-09,100,1800,1665,135,PARTIAL,1665,84,92,1,17,2,0.2606,0.0051,0,observed archived model origins
+RDW,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+NEE,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+FSLR,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+ASTS,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+NXT,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+UNG,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,32,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+ENPH,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+PL,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+TAN,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+LUNR,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+ARRY,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+BEP,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+CWEN,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+DBA,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+AAON,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+AIRJ,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+AMZN,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+ANT,latest100,,,,,0,,UNVERIFIED LISTING,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+ASX:DUG,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+ASX:MAQ,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+ASX:NXT,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+BABA,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+BEPC,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+CEG,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+CPH:VWS,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+CRWD,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+CSCO,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+CSIQ,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+DLR,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+EQIX,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+FLY,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+FRA:NDX1,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+GDS,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+GSAT,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+HKEX:0700,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:1211,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:3690,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:3750,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:80700,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:81211,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:83690,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:89988,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:9698,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:9988,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+INV,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+IRDM,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+IRM,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+JBGS,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+JKS,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+JOBY,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+LMT,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+META,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+MOD,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+NVDA,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+NVO,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+OPTT,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+OXY,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+PSN,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+QBTS,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+QQQ,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+RTX,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+SLG,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+SPCX,latest100,,,,,0,,UNVERIFIED LISTING,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+SSE:601012,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+SSE:688223,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+STO:MTRS,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+STO:SYSR,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+SYM,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+SZSE:002594,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+SZSE:300750,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+TSLA,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+TSX:BEP.UN,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+ZS,latest100,2026-07-21,2026-12-09,100,1800,0,1800,MISSING,0,0,0,0,0,132,3.6157,0.2684,0,conditional US-equity calendar and adequate input history
+AUD/NZD,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+AUD/USD,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+EUR/USD,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+GBP/USD,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+NZD/USD,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+USD/CAD,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+USD/JPY,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+BTC/USD,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+ETH/USD,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+SOL/USD,latest100,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+SPY,annual,2025-12-01,2026-11-30,251,4518,4415,103,PARTIAL,4415,154,171,75,2,0,0.2182,0.0,0,observed archived model origins
+AAPL,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,792,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+GLD,annual,2025-12-01,2026-11-30,251,4518,4410,108,PARTIAL,4410,151,164,76,36,2,0.2356,0.0032,0,observed archived model origins
+XOM,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+JPM,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+RKLB,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,177,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+JNJ,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+USO,annual,2025-12-01,2026-11-30,251,4518,4427,91,PARTIAL,4427,165,179,70,17,0,0.1954,0.0,0,observed archived model origins
+RDW,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+NEE,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+FSLR,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+ASTS,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+NXT,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+UNG,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,76,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+ENPH,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+PL,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+TAN,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+LUNR,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+ARRY,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+BEP,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+CWEN,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+DBA,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,2,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+AAON,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+AIRJ,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+AMZN,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+ANT,annual,,,,,0,,UNVERIFIED LISTING,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+ASX:DUG,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+ASX:MAQ,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+ASX:NXT,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+BABA,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+BEPC,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+CEG,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+CPH:VWS,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+CRWD,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+CSCO,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+CSIQ,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+DLR,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+EQIX,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+FLY,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+FRA:NDX1,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+GDS,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+GSAT,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+HKEX:0700,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:1211,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:3690,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:3750,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:80700,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:81211,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:83690,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:89988,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:9698,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+HKEX:9988,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+INV,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+IRDM,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+IRM,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+JBGS,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+JKS,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+JOBY,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+LMT,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+META,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+MOD,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+NVDA,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+NVO,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+OPTT,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+OXY,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+PSN,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+QBTS,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+QQQ,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+RTX,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+SLG,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+SPCX,annual,,,,,0,,UNVERIFIED LISTING,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+SSE:601012,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+SSE:688223,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+STO:MTRS,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+STO:SYSR,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+SYM,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+SZSE:002594,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+SZSE:300750,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+TSLA,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+TSX:BEP.UN,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+ZS,annual,2025-12-01,2026-11-30,251,4518,0,4518,MISSING,0,0,0,0,0,132,9.0755,0.2684,0,conditional US-equity calendar and adequate input history
+AUD/NZD,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+AUD/USD,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+EUR/USD,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+GBP/USD,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+NZD/USD,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+USD/CAD,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+USD/JPY,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+BTC/USD,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+ETH/USD,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced
+SOL/USD,annual,,,,,0,,UNSUPPORTED CALENDAR,0,0,0,0,0,,,,,No compatible local dataset; US-calendar workload unpriced

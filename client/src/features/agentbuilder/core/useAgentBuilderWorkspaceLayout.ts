@@ -2,7 +2,7 @@
  * Entity: Agent Builder
  * Relationship: This file owns continuous Agent Builder pane resizing, pointer capture, surface-specific minimums, and collision geometry.
  * Entity: Main Chat
- * Relationship: This file owns Main's adjustable width and keeps that width separate from companion surface geometry.
+ * Relationship: Owns Main's adjustable width and returns a retracted pane to its last reading width.
  * Entity: Card Topology
  * Relationship: This file protects the Card canvas viewport floor and closes its inspector before resize overlap would obscure the usable canvas.
  * Entity: Project Knowledge Graph
@@ -23,6 +23,7 @@ export const KNOWLEDGE_TAB_STRIP_SAFE_WIDTH = 401;
 export const CANVAS_INSPECTOR_WIDTH = 344;
 
 export const COMPANION_MIN_WIDTHS = Object.freeze({
+  home: 0,
   canvas: 520,
   knowledge: 520,
   trading: 520,
@@ -127,6 +128,7 @@ export default function useAgentBuilderWorkspaceLayout<T extends string>({
 }: UseAgentBuilderWorkspaceLayoutArgs<T>) {
   const [standardChatPanelWidth, setStandardChatPanelWidth] = useState(DEFAULT_CHAT_WIDTH);
   const [worldviewChatPanelWidth, setWorldviewChatPanelWidth] = useState(DEFAULT_CHAT_WIDTH);
+  const lastReadingWidth = useRef({standard: DEFAULT_CHAT_WIDTH, worldview: DEFAULT_CHAT_WIDTH});
   const [workspaceWidth, setWorkspaceWidth] = useState(0);
   const [splitterActive, setSplitterActive] = useState(false);
   const [splitterDragging, setSplitterDragging] = useState(false);
@@ -139,6 +141,7 @@ export default function useAgentBuilderWorkspaceLayout<T extends string>({
   const companionMinWidth = companionMinimumWidth(workspaceView);
 
   const clampChatWidth = useCallback((nextWidth: number) => {
+    if (nextWidth === 0) return 0;
     const shellWidth = workspaceShellRef.current?.clientWidth ?? 0;
     if (shellWidth <= 0) return Math.max(CHAT_MIN_WIDTH, nextWidth);
     const maximum = Math.max(0, shellWidth - SPLITTER_WIDTH);
@@ -153,6 +156,11 @@ export default function useAgentBuilderWorkspaceLayout<T extends string>({
       setStandardChatPanelWidth(width);
     }
   }, []);
+  const toggleChat = useCallback(() => {
+    const kind = workspaceView === 'worldview' ? 'worldview' : 'standard';
+    if (chatPanelWidth) lastReadingWidth.current[kind] = chatPanelWidth;
+    setWidthForKind(kind, chatPanelWidth ? 0 : clampChatWidth(lastReadingWidth.current[kind]));
+  }, [workspaceView, chatPanelWidth, clampChatWidth, setWidthForKind]);
 
   const finishResize = useCallback(
     (mode: 'commit' | 'cancel') => {
@@ -179,7 +187,10 @@ export default function useAgentBuilderWorkspaceLayout<T extends string>({
       const session = resizeSessionRef.current;
       if (!session || event.pointerId !== session.pointerId) return;
       const delta = event.clientX - session.startX;
-      session.pendingWidth = clampChatWidth(session.startWidth + delta);
+      const requested = session.startWidth + delta;
+      const retract = session.startWidth > 0 ? requested < 120 && delta < -24 : delta < 20;
+      if (retract && session.startWidth) lastReadingWidth.current[session.kind] = session.startWidth;
+      session.pendingWidth = retract ? 0 : clampChatWidth(requested);
       if (resizeFrameRef.current !== null) return;
       resizeFrameRef.current = window.requestAnimationFrame(() => {
         resizeFrameRef.current = null;
@@ -287,6 +298,7 @@ export default function useAgentBuilderWorkspaceLayout<T extends string>({
 
   return {
     chatMinWidth: CHAT_MIN_WIDTH,
+    toggleChat,
     chatPanelWidth,
     companionMinWidth,
     ...geometry,

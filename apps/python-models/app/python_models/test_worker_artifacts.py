@@ -1,6 +1,8 @@
 """Original-version, subject and access checks against an isolated PostgreSQL/AGE database."""
 # Entity: Worker Records
 # Relationship: Exercises same-roster discovery, pinned input versions and the original worker table alongside the AGE metadata index.
+# Entity: AgentGraph
+# Relationship: Proves retried tool receipts stay distinct from authorship and are visible only during the exact active turn.
 
 import os
 from pathlib import Path
@@ -87,3 +89,26 @@ def test_author_subject_and_consumer_reopen_same_original(database, directory, m
           RETURN t.cardId,s.version,properties(a)""", {}, "card agtype, version agtype, metadata agtype")
         assert len(linked) == 1 and (linked[0]["card"],linked[0]["version"]) == ("reviewer",1)
         assert "payload" not in linked[0]["metadata"]
+
+    from app.python_models import agentgraph_observations as observations
+    from app.python_models.saved_card_contract import CardDomainError
+    monkeypatch.setattr(observations, "connect_postgres", connect)
+    monkeypatch.setattr(index, "connect_postgres", connect)
+    monkeypatch.setattr(observations, "_DECK", deck)
+    turn = dict(profile="reviewer", sessionId="session", turnId="other", projectId=project,
+                at="2026-12-12T12:00:00+00:00")
+    receipt = dict(**turn, kind="knowledge", role="read", authority="knowgraph", ids=["exact"], callId="call#0")
+    observations.observe_turn(dict(**turn, kind="turn", phase="started"))
+    for invalid in ({"sessionId":"different"}, {"authority":"codegraph"}, {"callId":"call#bad"}):
+        with pytest.raises(CardDomainError):
+            observations.observe_turn({**receipt, **invalid})
+    for _ in range(2):
+        observations.observe_turn(receipt)
+    activity = index.contribution_activity(project, deck)
+    assert activity["activeReads"] == [dict(card="reviewer", session="session", turn="other",
+                                           authority="knowgraph", record="exact")]
+    assert activity["knowledge"] == []
+    observations.observe_turn(dict(**turn, kind="turn", phase="completed"))
+    assert index.contribution_activity(project, deck)["activeReads"] == []
+    with pytest.raises(CardDomainError):
+        observations.observe_turn(receipt)

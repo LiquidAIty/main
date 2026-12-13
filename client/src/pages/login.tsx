@@ -1,13 +1,15 @@
 /**
  * Entity: Authentication
- * Relationship: This file requests the server-owned login session, displays exact refusal text, and navigates authenticated users into the application.
+ * Relationship: Opens the product login or the Joomla workspace's browser session and returns the user to the requested view.
  * Entity: Credentials
- * Relationship: This file collects the user's email and password only for the bounded login request and keeps password input masked in the browser.
+ * Relationship: Sends the masked sign-in form to the appropriate account owner without persisting a password in the application.
  */
 
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { applicationFetch } from '../lib/applicationApi';
+import { GraphPaperBackground } from '../components/graph/GraphCanvasChrome';
+import { graphGlassCardStyle } from '../components/graph/graphVisualTokens';
 
 const C = {
   primary: "#4FA2AD",
@@ -19,7 +21,8 @@ const C = {
   warn: "#D98458",
 };
 
-export default function Login() {
+export default function Login({ workspaceDestination }: { workspaceDestination?: string } = {}) {
+  const workspace = Boolean(workspaceDestination);
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -32,6 +35,18 @@ export default function Login() {
     setError('');
     
     try {
+      if (workspaceDestination) {
+        const response = await fetch('/auth/password-login', {
+          method: 'POST', credentials: 'same-origin', redirect: 'error', cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ provider: 'basic', username: email.trim(), password }),
+        });
+        if (response.status === 429) throw new Error('Too many attempts. Wait a moment before trying again.');
+        if (response.status === 401) throw new Error('Check your username and password.');
+        if (!response.ok || (await response.json()).ok !== true) throw new Error('Sign-in is temporarily unavailable.');
+        window.location.replace(workspaceDestination);
+        return;
+      }
       const response = await applicationFetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -46,17 +61,25 @@ export default function Login() {
 
       navigate('/');
     } catch (err: any) {
-      setError(err.message || 'An error occurred');
+      setError(workspace && (err instanceof TypeError || err instanceof SyntaxError)
+        ? 'Sign-in is temporarily unavailable.' : err.message || 'An error occurred');
     } finally {
+      if (workspace) setPassword('');
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: C.bg }}>
-      <div className="p-8 rounded-lg w-full max-w-md" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
+    <div className="relative min-h-screen flex items-center justify-center" style={{ background: C.bg }}>
+      {workspace && <GraphPaperBackground />}
+      <div className="relative p-8 rounded-lg w-full max-w-md" style={workspace
+        ? graphGlassCardStyle({ width: 'min(23rem, calc(100% - 2rem))', marginBlock: 16 })
+        : { background: C.panel, border: `1px solid ${C.border}` }}>
         <div className="flex items-center gap-3 mb-6">
-          <div
+          {workspace ? <>
+            <img src="/media/com_projectapp/client/project-home-active.svg" alt="" width="32" height="32" />
+            <h1 className="text-xl font-medium">LiquidAIty</h1>
+          </> : <div
             style={{
               width: 40,
               height: 40,
@@ -64,11 +87,11 @@ export default function Login() {
               background: `radial-gradient(circle at 35% 30%, #7ED1DB 0%, ${C.primary} 55%, #2E6C75 100%)`,
               boxShadow: "0 0 0 2px #000 inset",
             }}
-          />
+          />}
         </div>
         
         {error && (
-          <div className="px-4 py-3 rounded mb-4" style={{ background: "rgba(217,132,88,0.08)", border: `1px solid rgba(217,132,88,0.35)`, color: C.warn }}>
+          <div role="alert" className="px-4 py-3 rounded mb-4" style={{ background: "rgba(217,132,88,0.08)", border: `1px solid rgba(217,132,88,0.35)`, color: C.warn }}>
             {error}
           </div>
         )}
@@ -76,17 +99,18 @@ export default function Login() {
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
             <label htmlFor="email" className="block text-sm font-medium mb-2" style={{ color: C.neutral }}>
-              Email
+              {workspace ? 'Username' : 'Email'}
             </label>
             <input
               id="email"
-              type="email"
+              type={workspace ? "text" : "email"}
+              autoComplete="username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="w-full px-4 py-3 rounded focus:outline-none"
+              className="w-full px-4 py-3 rounded focus-visible:outline-2 focus-visible:outline-offset-2"
               style={{ background: C.bg, border: `1px solid ${C.border}`, color: C.text }}
-              placeholder="you@example.com"
+              placeholder={workspace ? undefined : "you@example.com"}
             />
           </div>
 
@@ -100,10 +124,11 @@ export default function Login() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
-              minLength={8}
-              className="w-full px-4 py-3 rounded focus:outline-none"
+              autoComplete="current-password"
+              minLength={workspace ? undefined : 8}
+              className="w-full px-4 py-3 rounded focus-visible:outline-2 focus-visible:outline-offset-2"
               style={{ background: C.bg, border: `1px solid ${C.border}`, color: C.text }}
-              placeholder="••••••••"
+              placeholder={workspace ? undefined : "••••••••"}
             />
           </div>
 
@@ -122,14 +147,14 @@ export default function Login() {
           </button>
         </form>
 
-        <div className="mt-6 text-center">
+        {!workspace && <div className="mt-6 text-center">
           <p className="text-sm" style={{ color: C.neutral }}>
             Don't have an account?{' '}
             <Link to="/signup" style={{ color: C.primary }} className="hover:underline">
               Sign up
             </Link>
           </p>
-        </div>
+        </div>}
       </div>
     </div>
   );

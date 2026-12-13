@@ -22,7 +22,7 @@ from app.python_models.trading_statistics import _fit_garch, _variance_forecast
 from app.python_models.alpaca_market_data import AlpacaInstrumentRef, get_historical_bars
 
 PEERS = ('SPY','AAPL','JPM','XOM','JNJ','RDW')
-FRAMES = ('1Hour','2Hour','4Hour','1Day','1Week')
+FRAMES = ('5Min','15Min','30Min','1Hour','2Hour','4Hour','1Day','1Week')
 _LOAD_LOCKS = tuple(Lock() for _ in range(17))
 
 
@@ -35,7 +35,7 @@ def required_symbols(spec,symbol,benchmark='SPY'):
 @lru_cache(maxsize=40)
 def _series(symbol, frame, end, count=640):
     cutoff = _timestamp(end)
-    days = {'1Week': 4900,'1Day': 1050,'4Hour': 680,'2Hour': 390,'1Hour': 260}[frame]
+    days = {'1Week': 4900,'1Day': 1050,'4Hour': 680,'2Hour': 390,'1Hour': 260,'30Min':130,'15Min':65,'5Min':24}[frame]
     start = cutoff - timedelta(days=math.ceil(days*count/640))
     raw = _read_completed_pool(symbol, frame, start, cutoff, count)
     if raw.status != 'available':

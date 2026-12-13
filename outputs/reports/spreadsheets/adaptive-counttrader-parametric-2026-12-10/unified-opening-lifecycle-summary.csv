@@ -1,0 +1,37 @@
+﻿ticker,method,entries,reversed,recovered,opposingContactBeforeAdverse
+ALL,A Brusco,749,625,265,229
+ALL,C Brusco + Pderer,645,528,212,191
+ALL,Opening continuation 15m occupancy,429,353,143,150
+ALL,Opening continuation 30m occupancy,440,362,146,154
+ALL,Opening reversal 30m occupancy,303,250,94,90
+ALL,Price acceptance only 30m occupancy,529,443,184,169
+ALL Dec-Jun,A Brusco,432,364,168,135
+ALL Dec-Jun,C Brusco + Pderer,373,312,130,110
+ALL Dec-Jun,Opening continuation 15m occupancy,243,201,78,95
+ALL Dec-Jun,Opening continuation 30m occupancy,251,207,80,98
+ALL Dec-Jun,Opening reversal 30m occupancy,168,143,58,49
+ALL Dec-Jun,Price acceptance only 30m occupancy,302,256,107,103
+ALL Jul-Nov,A Brusco,317,261,97,94
+ALL Jul-Nov,C Brusco + Pderer,272,216,82,81
+ALL Jul-Nov,Opening continuation 15m occupancy,186,152,65,55
+ALL Jul-Nov,Opening continuation 30m occupancy,189,155,66,56
+ALL Jul-Nov,Opening reversal 30m occupancy,135,107,36,41
+ALL Jul-Nov,Price acceptance only 30m occupancy,227,187,77,66
+GLD,A Brusco,251,206,84,79
+GLD,C Brusco + Pderer,215,176,69,69
+GLD,Opening continuation 15m occupancy,145,121,50,56
+GLD,Opening continuation 30m occupancy,146,122,50,57
+GLD,Opening reversal 30m occupancy,94,83,35,28
+GLD,Price acceptance only 30m occupancy,170,143,59,57
+SPY,A Brusco,249,207,88,81
+SPY,C Brusco + Pderer,213,168,64,72
+SPY,Opening continuation 15m occupancy,138,113,47,49
+SPY,Opening continuation 30m occupancy,143,117,50,51
+SPY,Opening reversal 30m occupancy,105,85,32,33
+SPY,Price acceptance only 30m occupancy,180,150,66,61
+USO,A Brusco,249,212,93,69
+USO,C Brusco + Pderer,217,184,79,50
+USO,Opening continuation 15m occupancy,146,119,46,45
+USO,Opening continuation 30m occupancy,151,123,46,46
+USO,Opening reversal 30m occupancy,104,82,27,29
+USO,Price acceptance only 30m occupancy,179,150,59,51

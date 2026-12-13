@@ -83,7 +83,9 @@ describe('Hermes Card runtime projection', () => {
       sessionId: 'session-main',
       running: true,
       streamingSessionIds: ['session-main'],
+      executingSessionIds: ['session-main'],
       activeModelCount: 3,
+      activeSubagentCount: 2,
       model: 'gpt-6.1-sol',
       totalTokens: 321,
       averageLatencyMs: 1_250,
@@ -105,6 +107,15 @@ describe('Hermes Card runtime projection', () => {
     expect(host.request.mock.calls.map(([, method]) => method)).toEqual([
       'session.active_list', 'subagent.roster', 'session.stats',
     ]);
+  });
+
+  it('keeps the subagent count unknown when the roster is unavailable', async () => {
+    const request = host.request.getMockImplementation()!;
+    host.request.mockImplementation((profile: string, method: string) => method === 'subagent.roster'
+      ? Promise.reject(new Error('unavailable')) : request(profile, method));
+    await expect(readHermesRuntimeSnapshot('main')).resolves.toMatchObject({
+      running: true, activeSubagentCount: null,
+    });
   });
 
   it('refreshes from Hermes events instead of polling or maintaining another ledger', async () => {

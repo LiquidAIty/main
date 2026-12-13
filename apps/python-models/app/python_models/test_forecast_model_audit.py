@@ -25,6 +25,11 @@ def test_model_review_covers_catalog_and_keeps_exact_scoped_receipts(monkeypatch
     assert rows['lightgbm.barrier']['disposition'] == 'REFERENCE'
     assert rows['jev.direction_sequence']['disposition'] == 'CANDIDATE'
     assert rows['llm.direction_sequence']['disposition'] == 'CANDIDATE'
+    for key in ('jev.direction_sequence', 'llm.direction_sequence'):
+        assert rows[key]['implementation'] == 'forecast_jev.py'
+        assert rows[key]['sourceSha256'] == audit._source_hash('forecast_jev.py')
+    assert rows['analogue.direction']['supportedFrames'] == ['5Min', '15Min', '30Min', '1Hour']
+    assert rows['analogue.direction']['recipe'] == audit.forecast_recipe(COMPONENTS['analogue.direction'], '5Min')
     assert rows['garch.variance']['disposition'] == 'VOLATILITY'
     assert rows['har_rv.variance']['supportedFrames'] == ['1Day']
     assert rows['lambdarank.ranking']['disposition'] == 'SELECTION'

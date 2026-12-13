@@ -8,7 +8,7 @@
 # Entity: Tool Catalog
 # Relationship: This file projects the installed Smart operation schemas, explicit effects, grant eligibility, and ThinkGraph-only update ceiling into canonical definitions.
 # Entity: Data Anchors
-# Relationship: This file inspects exact Engraphis Entity and Memory identities with bounded evidence and relationship records for provider reference hydration.
+# Relationship: Reads bounded evidence by Engraphis identity and resolves only unique exact Entity names in the authorized Project directory.
 from __future__ import annotations
 
 import asyncio
@@ -32,6 +32,7 @@ from .engraphis import (
     get_service,
     project_principal,
     project_id,
+    read_entity_directory,
 )
 
 READ_TOOLS = frozenset({
@@ -114,7 +115,12 @@ def operation_definitions() -> list[Any]:
             if not name or not access:
                 raise RuntimeError(f"engraphis_operation_access_missing:{name}")
             description = str(item.get("description") or name).strip()
-            if name == "engraphis_recall_context":
+            if name == "engraphis_get_memory":
+                description += (
+                    " Use memory_id alone for a Project Think. Project scope is already bound. "
+                    "Only supply repo for an actual repository-scoped memory, never a Project ID."
+                )
+            elif name == "engraphis_recall_context":
                 description += (
                     " Each successful recall appends a retrieval/accounting receipt, so it is "
                     "not read-only or safe to retry blindly after an uncertain transport failure."
@@ -162,7 +168,9 @@ def operation_definitions() -> list[Any]:
         definitions.append(OperationDefinition(
             canonical_id="engraphis_read_entity", namespace="engraphis", available=True,
             title="Read a ThinkGraph Entity neighborhood",
-            description="Read one exact Project Entity, its current directed relationships, retained authored wording, and support IDs. "
+            description="Use the supplied Engraphis Entity ID or an exact canonical name from this Project. "
+                        "Missing or ambiguous names return no Entity. Reads never create Entities. "
+                        "Returns the current directed relationships, retained authored wording, and support IDs. "
                         "Coverage reports the read limits. Reopen original Think text by ID with engraphis_get_memory.",
             parameters_schema={"type": "object", "additionalProperties": False,
                 "required": ["entity_id"], "properties": {"entity_id": {"type": "string", "minLength": 1, "maxLength": 200}}},
@@ -268,6 +276,18 @@ def read_entity_neighborhood(project: str, entity_id: str) -> dict:
         workspace_id = str(row["id"])
         snapshot = bounded_graph_snapshot(store, workspace_id=workspace_id, entity_ids=[entity_id], think_limit=8)
         center = next((node for node in snapshot["nodes"] if node["focus"]), None)
+        if center is None:
+            directory = read_entity_directory(project)
+            matches = [item["engraphisEntityId"] for item in directory["entities"]
+                       if item["canonicalName"] == entity_id]
+            if not directory["complete"] or len(matches) != 1:
+                reason = "directory_incomplete" if not directory["complete"] else (
+                    "ambiguous_name" if matches else "not_found")
+                return {"entity": None, "reason": reason, "relationships": [], "thinks": [],
+                        "incomplete": not directory["complete"],
+                        "guidance": "Use an exact Engraphis ID from the Project directory. A new subject has no existing neighborhood."}
+            snapshot = bounded_graph_snapshot(store, workspace_id=workspace_id, entity_ids=matches, think_limit=8)
+            center = next((node for node in snapshot["nodes"] if node["focus"]), None)
         if center is None:
             raise ValueError("thinkgraph_entity_not_found")
         relations = snapshot["incident_edges"]
@@ -391,6 +411,29 @@ def _invoke_tool_sync(project: str, name: str, arguments: dict) -> dict:
         return asyncio.run(_invoke_tool(project, name, arguments))
 
 
+def _conversation_reference(project: str, memory_id: str) -> str:
+    """Report retained pointers only. The Inspector resolves the exchange on demand."""
+    service = get_service(project)
+    with SERVICE_LOCK:
+        workspace = service.store.conn.execute("SELECT id FROM workspaces WHERE name=?", (project,)).fetchone()
+        memory = service.store.get_memory(memory_id)
+        if not memory or not workspace or memory.workspace_id != workspace["id"]:
+            return "unavailable"
+        metadata = memory.metadata or {}
+    origin = metadata.get("thinkgraph_origin")
+    pair = metadata.get("source_index", origin.get("source_pair") if isinstance(origin, dict) else None)
+    if not isinstance(pair, dict):
+        return "not_recorded"
+    refs = pair.get("sourceReferences")
+    if isinstance(refs, list):
+        if any(isinstance(ref, dict) and ref.get("conversationId") and ref.get("userMessageIds")
+               and ref.get("assistantMessageId") for ref in refs):
+            return "recorded"
+    elif pair.get("conversationId") and pair.get("user_sha256") and pair.get("main_sha256"):
+        return "legacy_hash"
+    return "not_recorded"
+
+
 async def _invoke_tool(project: str, name: str, arguments: dict) -> dict:
     catalog = await _tool_catalog()
     if name not in catalog:
@@ -398,6 +441,12 @@ async def _invoke_tool(project: str, name: str, arguments: dict) -> dict:
     project = project_id(project)
     if "workspace" in arguments:
         raise ValueError("thinkgraph_scope_is_owned_by_project")
+    if name == "engraphis_get_memory" and arguments.get("repo") == project:
+        from app.application_tool_error import ApplicationToolError
+        raise ApplicationToolError(
+            "The Project is already bound. Omit repo for a Project Think and supply only memory_id. "
+            "The repo filter is for repository-scoped memories."
+        )
     server, tool = catalog[name]
     arguments = dict(arguments)
     if name == "engraphis_add_thinks" and "thinks" in arguments:
@@ -453,6 +502,9 @@ async def _invoke_tool(project: str, name: str, arguments: dict) -> dict:
                     record = data.get("memory", data)
                     if isinstance(record, dict) and isinstance(record.get("metadata"), dict):
                         record["metadata"] = public_think_metadata(record["metadata"])
+                    if (isinstance(record, dict) and record.get("content") and record.get("id")
+                            and isinstance(record.get("provenance"), dict)):
+                        record["provenance"]["conversationReference"] = _conversation_reference(project, record["id"])
                 if name == "engraphis_recall_context" and (
                     not data.get("semantic_support") or data.get("degraded_mode")
                 ):

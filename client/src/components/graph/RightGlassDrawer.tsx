@@ -1,10 +1,11 @@
 /**
  * Entity: Application Shell
- * Relationship: This file provides the shared dockable, movable, resizable, keyboard-accessible inspector drawer used across application workspaces without remounting its contents.
+ * Relationship: Keeps the movable Inspector mounted across resizing and docking, with a restore tab only while closed and a compact graph layout.
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
 
 import { GRAPH_THEME, graphDrawerButtonStyle, graphInspectorPanelStyle } from "./graphVisualTokens";
+import { WallGrip, wallTransition } from "./WallGrip";
 
 type RightGlassDrawerProps = {
   isOpen: boolean;
@@ -26,6 +27,7 @@ type RightGlassDrawerProps = {
   collapsedLabel?: string | null;
   openAriaLabel?: string;
   movable?: boolean;
+  compact?: boolean;
 };
 
 type DrawerLayout = "docked" | "floating";
@@ -69,11 +71,13 @@ export default function RightGlassDrawer({
   collapsedLabel,
   openAriaLabel,
   movable = false,
+  compact = false,
 }: RightGlassDrawerProps): React.ReactElement {
   const defaultDockWidth = Math.max(minWidth, Math.min(maxWidth, defaultWidth));
   const dockedMinWidth = movable ? defaultDockWidth : minWidth;
   const [width, setWidth] = useState(defaultDockWidth);
   const [edgeAffordanceActive, setEdgeAffordanceActive] = useState(false);
+  const [pull, setPull] = useState(0);
   const widthRef = useRef(defaultWidth);
   const dragStartRef = useRef<{ x: number; width: number } | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
@@ -378,55 +382,9 @@ export default function RightGlassDrawer({
   return (
     <>
       {!isOpen && onOpen ? (
-        <button
-          type="button"
-          aria-label={openAriaLabel || `Open ${title}`}
-          onClick={onOpen}
-          className="absolute transition-[opacity,background-color,border-color] duration-150 ease-out hover:opacity-100"
-          style={{
-            top: "50%",
-            right: 0,
-            transform: "translateY(-50%)",
-            width: collapsedLabel === null ? 22 : 28,
-            height: collapsedLabel === null ? 44 : 96,
-            border: "1px solid rgba(55, 173, 170, 0.55)",
-            borderRight: "none",
-            borderTopLeftRadius: collapsedLabel === null ? 12 : 10,
-            borderBottomLeftRadius: collapsedLabel === null ? 12 : 10,
-            cursor: "pointer",
-            zIndex,
-            background: "linear-gradient(145deg, rgba(16, 31, 39, 0.68), rgba(7, 13, 19, 0.42))",
-            color: GRAPH_THEME.drawer.inputMuted,
-            opacity: 1,
-            backdropFilter: "blur(18px) saturate(135%)",
-            WebkitBackdropFilter: "blur(18px) saturate(135%)",
-            boxShadow: "0 0 18px rgba(45, 212, 191, 0.16), inset 0 0 0 1px rgba(255,255,255,.035)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            overflow: "hidden",
-          }}
-        >
-          {collapsedLabel === null ? (
-            <span aria-hidden="true" style={{ width: 5, height: 18, borderRadius: 99, background: "rgba(151, 244, 236, .72)", boxShadow: "0 0 10px rgba(55, 173, 170, .52)" }} />
-          ) : (
-            <span
-              style={{
-                writingMode: "vertical-rl",
-                textOrientation: "mixed",
-                transform: "rotate(180deg)",
-                fontSize: 10,
-                fontWeight: 700,
-                letterSpacing: "0.1em",
-                textTransform: "uppercase",
-                color: "rgba(190, 255, 250, 0.92)",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {collapsedLabel ?? title}
-            </span>
-          )}
-        </button>
+        <WallGrip side="right" label={openAriaLabel || `Open ${title}`}
+          caption={collapsedLabel === null ? null : collapsedLabel ?? title}
+          onToggle={onOpen} onPull={setPull} pull={Math.max(-clampedWidth, pull)} zIndex={zIndex} />
       ) : null}
 
       <aside
@@ -443,14 +401,17 @@ export default function RightGlassDrawer({
           bottom: layout === "floating" ? "auto" : bottom,
           left: layout === "floating" ? floatPosition.left : "auto",
           height: layout === "floating" ? floatHeight : (dockedHeight ?? "auto"),
-          width: isOpen ? clampedWidth : 0,
+          maxHeight: compact && layout === 'docked' ? 'min(440px, 76%, calc(100% - 56px))' : undefined,
+          width: clampedWidth,
+          maxWidth: "100%",
           minWidth: 0,
           zIndex,
           position: "absolute",
           pointerEvents: isOpen ? "auto" : "none",
-          visibility: isOpen ? "visible" : "hidden",
-          opacity: isOpen ? 1 : 0,
-          transform: isOpen ? "translateX(0)" : "translateX(12px)",
+          visibility: isOpen || pull < 0 ? "visible" : "hidden",
+          opacity: isOpen || pull < 0 ? 1 : 0,
+          transform: isOpen ? `translateX(${pull}px)` : `translateX(calc(100% + ${pull ? Math.max(-clampedWidth,pull) : right + 4}px))`,
+          transition: wallTransition(isOpen, Boolean(pull || edgeAffordanceActive || layout === 'floating')),
           borderRadius: layout === "docked" && movable ? "18px 0 0 18px" : 18,
           overflow: "hidden",
         })}
@@ -532,7 +493,8 @@ export default function RightGlassDrawer({
               moveFloatingByKeyboard(direction[0], direction[1]);
             }}
             style={{
-              padding: "10px 12px 10px 16px",
+              padding: compact ? '6px 8px 6px 13px' : '10px 12px 10px 16px',
+              flexShrink: 0,
               borderBottom: '1px solid rgba(126,232,226,.12)',
               background: 'linear-gradient(110deg, rgba(255,255,255,.055), rgba(255,255,255,.018), transparent 68%)',
               cursor: movable ? (layout === "docked" ? 'grab' : 'move') : 'default',
@@ -541,7 +503,9 @@ export default function RightGlassDrawer({
             <div
               style={{
                 color: GRAPH_THEME.drawer.inputText,
-                fontSize: 12,
+                fontSize: compact ? 11 : 12,
+                lineHeight: compact ? '15px' : undefined,
+                overflowWrap: 'anywhere',
                 fontWeight: 700,
                 letterSpacing: "0.06em",
                 textTransform: "uppercase",
@@ -555,7 +519,8 @@ export default function RightGlassDrawer({
                 aria-label="Close drawer"
                 title="Close"
                 onClick={closeIntoDock}
-                style={graphDrawerButtonStyle({ padding: "6px 8px", minWidth: 32, color: GRAPH_THEME.drawer.inputText })}
+                style={graphDrawerButtonStyle({ color: GRAPH_THEME.drawer.inputText,
+                  ...(compact ? { padding: 0, minWidth: 26, height: 26, lineHeight: '14px' } : { padding: '6px 8px', minWidth: 32 }) })}
               >
                 ×
               </button>
@@ -565,7 +530,7 @@ export default function RightGlassDrawer({
             ref={bodyScrollRef}
             className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
             style={{
-              padding: "12px",
+              padding: compact ? '8px 8px 12px 12px' : '12px',
               color: GRAPH_THEME.drawer.inputMuted,
               background: "transparent",
               scrollbarWidth: "thin",

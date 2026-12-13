@@ -126,6 +126,7 @@ describe('MagneticTasksTab', () => {
         session_id: 'magnetic-session', workflow_template_id: 'liquidaity-magnetic-v1',
         current_step_key: 'magnetic-orchestration', created_at: 1,
         body: 'Compare the available evidence before synthesis.',
+        latest_summary: 'Waiting on the evidence reader.',
       },
       'task-running': {
         id: 'task-running', title: 'Collect evidence', assignee: 'research', status: 'running',
@@ -173,6 +174,9 @@ describe('MagneticTasksTab', () => {
     });
 
     const panel = screen.getByRole('region', { name: 'Magnetic tasks' });
+    expect(within(panel).getByText('Latest update')).toBeTruthy();
+    expect(within(panel).getByText('Waiting on')).toBeTruthy();
+    expect(within(panel).getByText('Waiting on the evidence reader.')).toBeTruthy();
     const row = (id: string) => panel.querySelector(`[data-task-id="${id}"]`) as HTMLLIElement;
     const details = (id: string) => row(id).querySelector('details') as HTMLDetailsElement;
     const expand = (id: string) => fireEvent.click(details(id).querySelector('summary')!);

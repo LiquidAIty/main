@@ -3,6 +3,8 @@
  * Relationship: This file defines the shared graph palette, graph-paper values, inspector materials, and controls used by the Project knowledge workspace.
  * Entity: Card Topology
  * Relationship: This file defines the Card-canvas materials, flow-edge colors, and navigation tokens used by saved topology presentation.
+ * Entity: Main Chat
+ * Relationship: Defines Main's translucent conversation wall independently from the floating Inspector shell.
  */
 
 import type { CSSProperties } from 'react';
@@ -12,6 +14,15 @@ export const SOLARPUNK_PALETTE = Object.freeze({
   sea: '#4FA2AD',
   sun: '#F2A64A',
 } as const);
+
+// Main and Inspector handles, the range and the compass use the same compact control material.
+export const WALL_GRIP = Object.freeze({
+  glass: 'rgba(34,36,38,.8)', edge: '1px solid rgba(225,232,235,.18)', aqua: '#a9d1cf', filter: 'blur(4px)',
+});
+export const wallControlStyle = {
+  '--grip-glass': WALL_GRIP.glass, '--grip-edge': WALL_GRIP.edge,
+  '--grip-aqua': WALL_GRIP.aqua, '--grip-filter': WALL_GRIP.filter,
+} as CSSProperties;
 
 function withAlpha(hexColor: string, alpha: number): string {
   const hex = String(hexColor || '')
@@ -144,24 +155,24 @@ export const GRAPH_THEME = {
   // shells; intentionally distinct from `card.glass*` (agent cards / world / energy
   // / media keep the lighter card glass).
   inspector: {
-    // Neutral smoked glass. Authority color belongs to content and interaction,
-    // never to the material itself.
+    // A cool reflected edge over a translucent smoke layer.
     fill:
-      'radial-gradient(circle at 78% 4%, rgba(255,255,255,.075), transparent 42%), ' +
-      'linear-gradient(155deg, rgba(24,25,28,.3), rgba(8,9,11,.22))',
+      'radial-gradient(ellipse at 0% 0%, rgba(155,231,238,.12), transparent 52%), ' +
+      'linear-gradient(123deg, rgba(255,255,255,.065), transparent 29%, rgba(143,218,234,.04) 66%, transparent 85%), ' +
+      'linear-gradient(155deg, rgba(28,51,61,.48), rgba(15,29,39,.56))',
     // Directional neutral edge: a white catch light fading into shadow.
     edge:
-      'linear-gradient(215deg, rgba(255,255,255,.34), rgba(255,255,255,.11) 38%, ' +
-      'rgba(167,176,186,.07) 66%, rgba(0,0,0,.2))',
+      'linear-gradient(155deg, rgba(211,252,255,.25), rgba(138,203,212,.07) 28%, ' +
+      'rgba(124,179,201,.035) 70%, rgba(165,232,235,.14))',
     // Layered inner shadows give glass thickness (dialed DOWN for a dark UI so it
     // never blows out to milky white).
     inset:
       'inset 0 1px 0 rgba(255,255,255,.19), ' +
       'inset 14px 0 30px rgba(255,255,255,.018), ' +
-      'inset 0 -18px 26px rgba(0,0,0,.20), ' +
-      'inset 0 0 0 1px rgba(255,255,255,.035)',
-    drop: '0 24px 56px rgba(0,0,0,.46), 0 0 22px rgba(255,255,255,.025)',
-    blur: 'blur(20px) saturate(100%)',
+      'inset 0 -1px 0 rgba(136,216,222,.15), ' +
+      'inset 1px 0 0 rgba(222,251,255,.15)',
+    drop: '0 12px 34px rgba(0,0,0,.28), 0 0 14px rgba(101,206,225,.065)',
+    blur: 'blur(9px) saturate(126%)',
   },
   drawer: {
     panelBackground: 'rgba(11,14,18,0.92)',
@@ -254,6 +265,18 @@ export function graphGlassCardStyle(overrides?: CSSProperties): CSSProperties {
   };
 }
 
+// The working edge is the full-height divider beside Main.
+export const mainWallStyle: CSSProperties = {
+  borderRadius: 0,
+  borderRight: '1px solid rgba(151,220,224,.22)',
+  background: 'linear-gradient(112deg, rgba(137,220,224,.065), transparent 42%), linear-gradient(165deg, rgba(17,33,42,.63), rgba(11,22,29,.69))',
+  backdropFilter: 'blur(6px) saturate(110%)',
+  WebkitBackdropFilter: 'blur(6px) saturate(110%)',
+  boxShadow: 'inset -1px 0 rgba(195,239,244,.08)',
+  fontFamily: '"Public Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',
+  fontSize: 14, lineHeight: '20px',
+};
+
 // Deep-glass material for focused inspector shells (the "object is being inspected"
 // surface). Returns only the visual material props (radius / border / background /
 // shadow / blur) so callers keep their own layout props. The gradient border is
@@ -264,10 +287,13 @@ export function graphInspectorPanelStyle(
   return {
     borderRadius: 14,
     border: '1px solid transparent',
-    background: `${GRAPH_THEME.inspector.fill} padding-box, ${GRAPH_THEME.inspector.edge} border-box`,
+    fontFamily: '"Public Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',
+    fontSize: 14,
+    lineHeight: '20px',
+    background: `var(--inspector-material, ${GRAPH_THEME.inspector.fill} padding-box, ${GRAPH_THEME.inspector.edge} border-box)`,
     boxShadow: `${GRAPH_THEME.inspector.inset}, ${GRAPH_THEME.inspector.drop}`,
-    backdropFilter: GRAPH_THEME.inspector.blur,
-    WebkitBackdropFilter: GRAPH_THEME.inspector.blur,
+    backdropFilter: `var(--inspector-filter, ${GRAPH_THEME.inspector.blur})`,
+    WebkitBackdropFilter: `var(--inspector-filter, ${GRAPH_THEME.inspector.blur})`,
     ...overrides,
   };
 }

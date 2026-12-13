@@ -30,10 +30,10 @@ MEASUREMENTS = {
     'return': ('Estimate of log(terminal close / origin close). Some implementations retain their step forecasts.',
                'Decimal log return', 'Terminal over the requested horizon',
                'Expected movement and directional exposure'),
-    'direction': ('Distribution over down, neutral and up at horizon end. Neutral uses max(0.002, 0.25 Ãƒâ€” trailing sigma Ãƒâ€” sqrt(horizon)).',
+    'direction': ('Distribution over down, neutral and up at horizon end. Neutral uses max(0.002, 0.25 × trailing sigma × sqrt(horizon)).',
                   'Class probabilities', 'Terminal class over the requested horizon',
                   'Directional support for the proposed exposure'),
-    'barrier': ('Lower first, upper first or neither. Levels equal origin Ãƒâ€” exp(Ã‚Â±max(0.004, trailing sigma Ãƒâ€” sqrt(horizon))). On a dual-hit bar the open must establish order.',
+    'barrier': ('Lower first, upper first or neither. Levels equal origin × exp(±max(0.004, trailing sigma × sqrt(horizon))). On a dual-hit bar the open must establish order.',
                 'First-hit probabilities and price levels', 'First event within the horizon',
                 'Stop versus target scenario'),
     'reversal': ('Probability of a terminal move against the prior eight-bar direction beyond the adaptive direction band, or of no such reversal.',
@@ -42,7 +42,7 @@ MEASUREMENTS = {
     'breakout': ('Probability an existing close beyond the prior 20-bar price channel remains beyond that level at horizon end.',
                  'Event probabilities', 'Terminal event conditioned on a qualified observed breakout',
                  'Continuation of an observed breakout'),
-    'tail': ('Probability terminal log return is below Ã¢Ë†â€™max(0.004, trailing sigma Ãƒâ€” sqrt(horizon)); complement is no such tail.',
+    'tail': ('Probability terminal log return is below −max(0.004, trailing sigma × sqrt(horizon)); complement is no such tail.',
              'Event probabilities', 'Lower-tail terminal event',
              'Downside scenario or downside exposure'),
     'variance': ('Forecast of the average squared close-to-close log increment over the horizon.',
@@ -83,7 +83,7 @@ OVERRIDES = {
                      'Categorical choice or event probabilities', 'Terminal excess-return class'),
     'ridge.variance': ('Ridge predicts log(mean future squared close-to-close return); Workbench exponentiates to a per-bar second-moment proxy.',
                        'Squared decimal log return per bar', 'One horizon-average second moment'),
-    'markov.variance': ('Regime-weighted E[rÃ‚Â²] = E[variance + meanÃ‚Â²], retained by bar. Scalar is the mean of those steps.',
+    'markov.variance': ('Regime-weighted E[r²] = E[variance + mean²], retained by bar. Scalar is the mean of those steps.',
                         'Squared decimal log return per bar', 'Per-bar raw second moments and horizon average'),
     'garch.variance': ('Gaussian GARCH(1,1) conditional variance around a fitted constant mean. Percent-squared steps are converted to decimal-squared, then averaged.',
                        'Squared decimal log return per bar', 'Per-bar conditional variance and horizon average'),
@@ -91,7 +91,7 @@ OVERRIDES = {
                         'Squared decimal log return per bar', 'Per-bar conditional residual variance and horizon average'),
     'gjr.variance': ('Zero-mean asymmetric GJR-GARCH(1,1) residual variance with analytical forecasts. Native scalar is the step average.',
                      'Squared decimal log return per bar', 'Per-bar conditional residual variance and horizon average'),
-    'ewma.variance': ('Zero-mean EWMA recursion with ÃŽÂ» = 0.94 on squared close-to-close log returns, repeated across target bars.',
+    'ewma.variance': ('Zero-mean EWMA recursion with λ = 0.94 on squared close-to-close log returns, repeated across target bars.',
                       'Squared decimal log return per bar', 'Constant per-bar second-moment forecast across the horizon'),
     'har_rv.variance': ('HAR regression on daily, 5-day and 22-day realized variance, recursively predicted using complete regular-session IEX five-minute observations.',
                         'Squared decimal intraday log return per session', 'Per-session realized variance forecast and average'),
@@ -220,9 +220,12 @@ def read_forecast_model_audit(project, deck, card):
                   'Current recipe configured; completed run unverified')
         implementation = ('forecast_neural.py' if spec.group in ('Neural', 'Foundation') and spec.task != 'ohlc' else
                           'trading_forecast.py' if spec.task == 'ohlc' else
-                          'forecast_jev.py' if spec.method == 'jev' else
+                          'forecast_jev.py' if spec.task == 'direction_sequence' or spec.method == 'jev' else
                           'trading_statistics.py' if spec.method == 'garch' else 'forecast_estimators.py')
-        recipe = forecast_recipe(spec, '1Day')
+        frames = [] if spec.reason else [frame for frame in FRAMES
+            if frame in model.get('supportedTimeframes', FRAMES)
+            and (spec.method != 'har_rv' or frame == '1Day')]
+        recipe = forecast_recipe(spec, '1Day' if '1Day' in frames or not frames else frames[0])
         if spec.id == 'jev.direction':
             from app.python_models.knowgraph_jev import JEV_MODEL
             recipe = {**recipe, 'requestedProviderModel': JEV_MODEL}
@@ -233,8 +236,7 @@ def read_forecast_model_audit(project, deck, card):
                          'workingSetReason': reason, 'implementation': implementation,
                      'sourceSha256': _source_hash(implementation), 'recipe': recipe,
                      'dependencyVersion': _installed_version(spec.dependency), 'requirements': _requirements(spec),
-                     'supportedFrames': list(FRAMES) if not spec.reason and spec.method != 'har_rv' else
-                                        ['1Day'] if spec.method == 'har_rv' else [],
+                     'supportedFrames': frames,
                      'savedReceipts': saved, 'workbenchRuns': runs, 'study': study})
     return {'models': rows, 'study': archive['study'], 'archivedSources': archive['sources'],
             'proposal': [row['id'] for row in rows if row['disposition'] == 'CANDIDATE'],

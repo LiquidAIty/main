@@ -1,0 +1,65 @@
+﻿entryMethod,rule,period,positions,meanNetBps,grossLossBps,grossWinsBps,meanCapitalMinutes,fourHourDecisions,partialHarvests,qualifiedAddObservations,finalStopSeen
+two separate sweeps and Count,ATR trail,annual,16,-35.43579932386403,800.9320963173146,233.9593071354902,140.0,5,0,0,11
+two separate sweeps and Count,ATR trail,earlier,8,-73.55584961133111,588.4467968906488,0,90.0,1,0,0,7
+two separate sweeps and Count,ATR trail,later,8,2.6842509636030485,212.48529942666585,233.9593071354902,190.0,4,0,0,4
+two separate sweeps and Count,ATR trail + Bollinger,annual,16,-36.574738765188464,809.6019480646727,224.40612782165738,121.25,4,0,0,11
+two separate sweeps and Count,ATR trail + Bollinger,earlier,8,-73.55584961133111,588.4467968906488,0,90.0,1,0,0,7
+two separate sweeps and Count,ATR trail + Bollinger,later,8,0.40637208095418886,221.1551511740239,224.40612782165738,152.5,3,0,0,4
+two separate sweeps and Count,ATR trail + ER,annual,16,-39.46879860073836,767.4243605721339,135.9235829603203,100.0,3,0,0,10
+two separate sweeps and Count,ATR trail + ER,earlier,8,-66.54449946187631,532.3559956950105,0,77.5,1,0,0,6
+two separate sweeps and Count,ATR trail + ER,later,8,-12.393097739600405,235.06836487712354,135.9235829603203,122.5,2,0,0,4
+two separate sweeps and Count,ATR trail + VWAP,annual,16,-40.872606418135796,781.215701160188,127.25399847001529,121.25,4,0,0,10
+two separate sweeps and Count,ATR trail + VWAP,earlier,8,-73.55584961133111,588.4467968906488,0,90.0,1,0,0,7
+two separate sweeps and Count,ATR trail + VWAP,later,8,-8.189363224940479,192.76890426953912,127.25399847001529,152.5,3,0,0,3
+two separate sweeps and Count,ATR trail + four-hour VWAP-Bollinger decision,annual,16,-35.429916905029096,800.9149978209472,234.03632734048173,139.9398719451358,5,3,0,11
+two separate sweeps and Count,ATR trail + four-hour VWAP-Bollinger decision,earlier,8,-73.55371229928518,588.4296983942813,0,89.98183897489426,1,1,0,7
+two separate sweeps and Count,ATR trail + four-hour VWAP-Bollinger decision,later,8,2.6938784892269876,212.48529942666585,234.03632734048173,189.8979049153773,4,2,0,4
+two separate sweeps and Count,ATR trail + four-hour cash out,annual,16,-34.24110210562738,798.9438482363422,251.08621454630435,110.0,5,0,0,11
+two separate sweeps and Count,ATR trail + four-hour cash out,earlier,8,-71.79054834103704,586.4585488096766,12.13416208138028,75.0,1,0,0,7
+two separate sweeps and Count,ATR trail + four-hour cash out,later,8,3.3083441297822755,212.48529942666585,238.95205246492407,145.0,4,0,0,4
+two separate sweeps and Count,ATR trail + opposing boundary pressure,annual,16,-29.361884033767815,703.7494516757752,233.9593071354902,133.75,5,0,0,9
+two separate sweeps and Count,ATR trail + opposing boundary pressure,earlier,8,-66.92537673476966,535.4030138781573,0,89.375,1,0,0,6
+two separate sweeps and Count,ATR trail + opposing boundary pressure,later,8,8.201608667234018,168.34643779761808,233.9593071354902,178.125,4,0,0,3
+two separate sweeps and Count,initial stop,annual,16,-35.43579932386403,800.9320963173146,233.9593071354902,140.0,5,0,0,11
+two separate sweeps and Count,initial stop,earlier,8,-73.55584961133111,588.4467968906488,0,90.0,1,0,0,7
+two separate sweeps and Count,initial stop,later,8,2.6842509636030485,212.48529942666585,233.9593071354902,190.0,4,0,0,4
+two separate sweeps then calm and Count,ATR trail,annual,1,88.48254486133709,0,88.48254486133709,335.0,1,0,0,0
+two separate sweeps then calm and Count,ATR trail,later,1,88.48254486133709,0,88.48254486133709,335.0,1,0,0,0
+two separate sweeps then calm and Count,ATR trail + Bollinger,annual,1,88.48254486133709,0,88.48254486133709,335.0,1,0,0,0
+two separate sweeps then calm and Count,ATR trail + Bollinger,later,1,88.48254486133709,0,88.48254486133709,335.0,1,0,0,0
+two separate sweeps then calm and Count,ATR trail + ER,annual,1,-13.91321370309966,13.91321370309966,0,95.0,0,0,0,0
+two separate sweeps then calm and Count,ATR trail + ER,later,1,-13.91321370309966,13.91321370309966,0,95.0,0,0,0,0
+two separate sweeps then calm and Count,ATR trail + VWAP,annual,1,-13.91321370309966,13.91321370309966,0,95.0,0,0,0,0
+two separate sweeps then calm and Count,ATR trail + VWAP,later,1,-13.91321370309966,13.91321370309966,0,95.0,0,0,0,0
+two separate sweeps then calm and Count,ATR trail + four-hour VWAP-Bollinger decision,annual,1,88.48254486133709,0,88.48254486133709,335.0,1,0,0,0
+two separate sweeps then calm and Count,ATR trail + four-hour VWAP-Bollinger decision,later,1,88.48254486133709,0,88.48254486133709,335.0,1,0,0,0
+two separate sweeps then calm and Count,ATR trail + four-hour cash out,annual,1,88.48254486133709,0,88.48254486133709,335.0,1,0,0,0
+two separate sweeps then calm and Count,ATR trail + four-hour cash out,later,1,88.48254486133709,0,88.48254486133709,335.0,1,0,0,0
+two separate sweeps then calm and Count,ATR trail + opposing boundary pressure,annual,1,88.48254486133709,0,88.48254486133709,335.0,1,0,0,0
+two separate sweeps then calm and Count,ATR trail + opposing boundary pressure,later,1,88.48254486133709,0,88.48254486133709,335.0,1,0,0,0
+two separate sweeps then calm and Count,initial stop,annual,1,88.48254486133709,0,88.48254486133709,335.0,1,0,0,0
+two separate sweeps then calm and Count,initial stop,later,1,88.48254486133709,0,88.48254486133709,335.0,1,0,0,0
+volume and Count,ATR trail,annual,221,-17.419573305296158,8327.805681972312,4478.079981501859,157.35294117647058,83,0,0,145
+volume and Count,ATR trail,earlier,129,-20.297877539637636,5251.462608989721,2633.0364063764673,148.91472868217053,45,0,0,85
+volume and Count,ATR trail,later,92,-13.383690194099954,3076.343072982589,1845.043575125393,169.18478260869566,38,0,0,60
+volume and Count,ATR trail + Bollinger,annual,221,-19.905499117336404,8354.030039768619,3954.9147348372726,147.78280542986425,76,0,0,144
+volume and Count,ATR trail + Bollinger,earlier,129,-23.548873690223008,5269.0171150386695,2231.212408999903,137.1705426356589,40,0,0,84
+volume and Count,ATR trail + Bollinger,later,92,-14.796854335788877,3085.0129247299474,1723.7023258373704,162.66304347826087,36,0,0,60
+volume and Count,ATR trail + ER,annual,221,-15.89676412097839,7055.465223569878,3542.280352833654,110.06787330316742,52,0,0,115
+volume and Count,ATR trail + ER,earlier,129,-20.19306735954673,4515.425097984039,1910.5194086025117,102.75193798449612,28,0,0,67
+volume and Count,ATR trail + ER,later,92,-9.872599797333654,2540.040125585839,1631.760944231142,120.32608695652173,24,0,0,48
+volume and Count,ATR trail + VWAP,annual,221,-17.492058053229982,7346.083393599545,3480.3385638357177,113.2579185520362,50,0,0,113
+volume and Count,ATR trail + VWAP,earlier,129,-19.97678436474352,4592.66849825133,2015.6633151994165,108.06201550387597,28,0,0,67
+volume and Count,ATR trail + VWAP,later,92,-14.008039638172958,2753.4148953482136,1464.675248636301,120.54347826086956,22,0,0,46
+volume and Count,ATR trail + four-hour VWAP-Bollinger decision,annual,221,-17.267597769719238,8210.960202556595,4394.821095448641,152.2522066646571,83,35,0,142
+volume and Count,ATR trail + four-hour VWAP-Bollinger decision,earlier,129,-20.802878813188446,5256.559415190689,2572.988048289381,145.04327139113528,45,22,0,85
+volume and Count,ATR trail + four-hour VWAP-Bollinger decision,later,92,-12.310518915289592,2954.4007873659043,1821.833047159262,162.36038764600838,38,13,0,57
+volume and Count,ATR trail + four-hour cash out,annual,221,-16.68518720981748,8062.54294976021,4375.116576390546,122.28506787330316,83,0,0,142
+volume and Count,ATR trail + four-hour cash out,earlier,129,-20.889431605476553,5213.296068308048,2518.5593912015743,114.49612403100775,45,0,0,85
+volume and Count,ATR trail + four-hour cash out,later,92,-10.790105394165085,2849.24688145216,1856.557185188972,133.20652173913044,38,0,0,57
+volume and Count,ATR trail + opposing boundary pressure,annual,221,-15.059149723783987,8020.063919410388,4691.991830454125,149.20814479638008,76,0,0,140
+volume and Count,ATR trail + opposing boundary pressure,earlier,129,-17.134509194602636,5042.355901538134,2832.0042154343946,145.50387596899225,43,0,0,83
+volume and Count,ATR trail + opposing boundary pressure,later,92,-12.149134813614364,2977.708017872253,1859.9876150197317,154.40217391304347,33,0,0,57
+volume and Count,initial stop,annual,221,-17.49416186406442,8344.289753460098,4478.079981501859,157.66968325791856,83,0,0,144
+volume and Count,initial stop,earlier,129,-20.3445696614068,5257.485892697943,2633.0364063764673,148.95348837209303,45,0,0,85
+volume and Count,initial stop,later,92,-13.497394409095213,3086.803860762153,1845.043575125393,169.8913043478261,38,0,0,59

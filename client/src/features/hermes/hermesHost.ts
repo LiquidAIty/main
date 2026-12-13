@@ -44,10 +44,12 @@ function webappBootstrap(): WebappBootstrap | null {
   if (host.__HERMES_UI_SURFACE__ !== 'webapp') return null;
   const basePath = normalizeBasePath(host.__HERMES_BASE_PATH__);
   let token = '';
-  try {
-    token = window.sessionStorage.getItem(webappSessionKey(basePath)) || '';
-  } catch {
-    token = '';
+  if (!host.__HERMES_AUTH_REQUIRED__) {
+    try {
+      token = window.sessionStorage.getItem(webappSessionKey(basePath)) || '';
+    } catch {
+      token = '';
+    }
   }
   return {
     authRequired: host.__HERMES_AUTH_REQUIRED__ === true,
@@ -66,16 +68,27 @@ async function webappFetch(
   path: string,
   init?: RequestInit,
 ): Promise<Response> {
-  if (!bootstrap.authRequired && !bootstrap.token) {
+  const current = webappBootstrap();
+  if (!current || current.basePath !== bootstrap.basePath) throw new Error('Hermes Webapp session changed.');
+  if (!current.authRequired && !current.token) {
     throw new Error('Run hermes webapp to sign this browser into LiquidAIty.');
   }
-  const headers = new Headers(init?.headers);
-  if (bootstrap.token) headers.set(WEBAPP_SESSION_HEADER, bootstrap.token);
-  return fetch(webappEndpoint(bootstrap.basePath, path), {
-    ...init,
-    credentials: 'same-origin',
-    headers,
-  });
+  const send = (token: string) => {
+    const headers = new Headers(init?.headers);
+    headers.delete(WEBAPP_SESSION_HEADER);
+    if (token && !current.authRequired) headers.set(WEBAPP_SESSION_HEADER, token);
+    return fetch(webappEndpoint(current.basePath, path), { ...init, credentials: 'same-origin', headers });
+  };
+  const response = await send(current.token);
+  // A fresh launch can replace a tab credential during a read. Never replay a write.
+  if (response.status === 401 && !current.authRequired && (init?.method ?? 'GET') === 'GET') {
+    const replacement = webappBootstrap();
+    if (replacement?.basePath === current.basePath && !replacement.authRequired
+        && replacement.token && replacement.token !== current.token) {
+      return send(replacement.token);
+    }
+  }
+  return response;
 }
 
 function webappHost(bootstrap: WebappBootstrap): HermesWebappHost {
@@ -135,6 +148,34 @@ export function hermesWebappHost(): HermesWebappHost {
   const bootstrap = webappBootstrap();
   if (bootstrap) return webappHost(bootstrap);
   throw new Error('LiquidAIty must run through Hermes Webapp.');
+}
+
+// The CMS serves the document. Only the listener knows whether it accepts
+// a private tab grant or an authenticated browser session.
+export async function checkJoomlaSession(origin: string): Promise<
+  'ready' | 'login' | 'launch' | 'blocked' | 'unavailable'
+> {
+  const workstation = origin === 'http://127.0.0.1:4173';
+  if (!workstation && !origin.startsWith('https://')) return 'blocked';
+  const read: RequestInit = { cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(15000) };
+  try {
+    const health = await fetch('/api/health', read);
+    if (!health.ok) return 'unavailable';
+    const status = await health.json();
+    if (status?.ok !== true || typeof status.auth_required !== 'boolean') return 'unavailable';
+    if (!status.auth_required && !workstation) return 'blocked';
+    Object.assign(window, { __HERMES_UI_SURFACE__: 'webapp', __HERMES_AUTH_REQUIRED__: status.auth_required });
+    const session = webappBootstrap();
+    if (!session) return 'unavailable';
+    if (!session.authRequired && !session.token) return 'launch';
+    const response = await webappFetch(session, '/api/profiles', read);
+    if (response.status === 401) return session.authRequired ? 'login' : 'launch';
+    if (response.status === 403) return 'blocked';
+    if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return 'unavailable';
+    return Array.isArray((await response.json())?.profiles) ? 'ready' : 'unavailable';
+  } catch {
+    return 'unavailable';
+  }
 }
 
 function scheduleReconnect(profile: string, client: JsonRpcGatewayClient): void {

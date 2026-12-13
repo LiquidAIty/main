@@ -93,6 +93,7 @@ type ProgressiveRailVisibility = {
   showQuant: boolean;
   showAnalyst: boolean;
   showHedger: boolean;
+  showDesigner: boolean;
 };
 
 function hasConnectedEnabledCard(
@@ -125,5 +126,6 @@ export function deriveVisibleRailItems({
     showQuant: hasConnectedEnabledCard(deck, card => cardRailWorkspace(card) === 'quant'),
     showAnalyst: hasConnectedEnabledCard(deck, card => cardRailWorkspace(card) === 'analyst'),
     showHedger: hasConnectedEnabledCard(deck, isHedgerScreenerCard),
+    showDesigner: hasConnectedEnabledCard(deck, card => cardRailWorkspace(card) === 'designer'),
   };
 }

@@ -1,7 +1,7 @@
 """Builder writes are limited to non-core blue workers."""
 
 # Entity: Builder Card
-# Relationship: Proves Builder may create worker candidates and edit their blue membership but cannot change core system Cards or orange wires.
+# Relationship: Proves Builder may create worker candidates and edit their blue membership but cannot change core system Cards, including Codex, or orange wires.
 
 import pytest
 
@@ -19,6 +19,7 @@ def _deck():
             {"id": "card_main_chat"},
             {"id": "builder"},
             {"id": "card_team"},
+            {"id": "card_codex"},
             {"id": "card_magentic"},
             {"id": "worker-blue"},
             {"id": "unwired"},
@@ -53,7 +54,7 @@ def test_builder_creates_only_new_ordinary_worker_candidates():
         runtime_mode="delegate",
         runtime_profile="new-worker",
     )
-    for mode, profile in (("main", "new-main"), ("delegate", "team")):
+    for mode, profile in (("main", "new-main"), ("delegate", "team"), ("delegate", "codex")):
         with pytest.raises(
             ApplicationToolError,
             match="builder_can_create_only_blue_worker_candidates",
@@ -69,7 +70,7 @@ def test_builder_creates_only_new_ordinary_worker_candidates():
 def test_builder_updates_only_noncore_blue_workers():
     deck = _deck()
     require_builder_worker_update("builder", deck, "worker-blue")
-    for target in ("card_main_chat", "card_team", "card_magentic", "unwired"):
+    for target in ("card_main_chat", "card_team", "card_codex", "card_magentic", "unwired"):
         with pytest.raises(
             ApplicationToolError,
             match="builder_can_update_only_noncore_blue_workers",

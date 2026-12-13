@@ -13,7 +13,7 @@
  * Relationship: Presents and edits exact first-class Knows and safe citation provenance through the Project-scoped Graphiti writer, without rendering citations as nodes.
  *
  * Entity: CodeGraph
- * Relationship: This file presents File identity, source-owned category contributions, directed structural file neighbors, and explicitly loaded source without creating another Inspector.
+ * Relationship: Presents file identity, authored contributions, indexed neighbors and source text with separate traversal and freshness signals.
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -277,11 +277,11 @@ function ThinkSourceExchange({ projectId, memoryId, chunkCount = 0 }: { projectI
   }}>
     <summary>Source excerpts ({result ? result.sources.reduce((count, source) => count + (source.chunks?.length ?? 0), 0) : chunkCount})</summary>
     {error ? <p role="alert">{error}</p> : !result ? <p>Loading source…</p> : !result.sources.length
-      ? <p>The original source reference is unavailable.</p>
+      ? <p>This Think is saved. No original conversation link could be resolved.</p>
       : result.sources.map(source => <article key={`${source.conversationId}:${source.assistantMessageId}`}>
         <small>Conversation: {source.conversationId}</small>
         {source.completedAt ? <p><time dateTime={source.completedAt}>{graphEntryTime(source.completedAt)?.label}</time></p> : null}
-        {source.status !== 'available' ? <p>The source was deleted or is unavailable.</p> : <>
+        {source.status !== 'available' ? <p>The conversation link is saved. The exchange could not be opened.</p> : <>
           {!source.chunks?.length ? <p>This older record has exchange-level provenance, not chunk citations.</p> : source.chunks.map(chunk =>
             <section key={chunk.id} data-source-chunk-id={chunk.id}>
               {chunk.status !== 'available' ? <p>The source excerpt is unavailable.</p> : <>
@@ -297,7 +297,8 @@ function ThinkSourceExchange({ projectId, memoryId, chunkCount = 0 }: { projectI
           </section>) : null}
         </>}
       </article>)}
-    {result && !showExchange ? <button type="button" onClick={() => void load(true)}>Open full exchange</button> : null}
+    {result?.sources.some(source => source.status === 'available') && !showExchange
+      ? <button type="button" onClick={() => void load(true)}>Open full exchange</button> : null}
     {showExchange ? <button type="button" onClick={() => setShowExchange(false)}>Hide full exchange</button> : null}
     <button type="button" onClick={() => { if (details.current) details.current.open = false; }}>Collapse</button>
   </details>;
@@ -514,6 +515,8 @@ export function CodeGraphNodeDetails({
   const recordKind = String(properties.recordKind || 'record');
   const filePath = String(properties.filePath || '');
   const features = stringValues(properties.features);
+  const fileCount = (value: unknown) => properties.structuralLoaded && !properties.structuralComplete && !value
+    ? 'Unknown' : String(value ?? 'Not read');
   const contributions = Array.isArray(properties.contributions)
     ? properties.contributions.filter((item): item is Record<string, unknown> => (
       Boolean(item) && typeof item === 'object' && !Array.isArray(item)
@@ -557,15 +560,24 @@ export function CodeGraphNodeDetails({
       <p>{properties.structuralLoaded
         ? properties.structuralComplete ? 'Selected file read complete.' : 'Selected file read incomplete.'
         : 'Selected file not yet read.'} Counts describe the loaded CBM neighborhood.</p>
+      {Boolean(properties.structuralLoaded) && typeof properties.indexState === 'string' && <small>
+        {properties.indexState === 'current' ? 'This file matches the index.'
+          : properties.indexState === 'not_tracked' ? 'This file is missing from the index.'
+          : properties.indexState === 'content_changed' ? 'The source has changed since indexing.'
+          : properties.indexState === 'coverage_issue' ? `Index coverage · ${String(properties.indexCoverage)}`
+          : properties.indexFreshness === 'metadata_changed' ? 'File metadata differs. The index has not confirmed the current contents.'
+          : 'File freshness is unverified.'}
+      </small>}
       <dl className="graph-record-fields">
-        <div><dt>Known caller files</dt><dd>{String(properties.callerFileCount ?? 'Not read')}</dd></div>
-        <div><dt>Known called files</dt><dd>{String(properties.calledFileCount ?? 'Not read')}</dd></div>
+        <div><dt>Known caller files</dt><dd>{fileCount(properties.callerFileCount)}</dd></div>
+        <div><dt>Known called files</dt><dd>{fileCount(properties.calledFileCount)}</dd></div>
       </dl>
       {onLoadConnections ? <button type="button" disabled={connectionLoading}
         onClick={onLoadConnections}>{connectionLoading ? 'Reading connections…' : 'Read connections'}</button> : null}
       {connectionError ? <p role="alert">{connectionError}</p> : null}
       <ul>{connections.map(connection => <li key={`${connection.kind}:${connection.direction}:${connection.filePath}`}>
-        {connection.direction === 'incoming' ? '← ' : '→ '}{connection.kind}{' '}
+        <span className="codegraph-direction">{connection.direction === 'incoming' ? 'Incoming' : 'Outgoing'}</span>
+        {' · '}{connection.kind}{' '}
         <button type="button" className="codegraph-file-link"
           onClick={() => onOpenFile?.(connection.filePath)}>{connection.filePath}</button>
       </li>)}</ul>
@@ -579,6 +591,9 @@ export function CodeGraphNodeDetails({
     {source ? <details open className="codegraph-source">
       <summary>Repository source · {source.properties.file}
         {source.properties.startLine ? `:${source.properties.startLine}` : ''}</summary>
+      <small>Working tree · Lines {source.properties.startLine}–{source.properties.endLine} · Read {source.asOf}</small>
+      {typeof source.provenance?.sha256 === 'string'
+        ? <small title={source.provenance.sha256}>SHA-256 · {source.provenance.sha256.slice(0, 16)}</small> : null}
       <pre>{source.content}</pre>
       {source.truncated ? <p>Source or connection result truncated.</p> : null}
     </details> : null}

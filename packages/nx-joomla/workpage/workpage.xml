@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<extension type="component" method="upgrade">
+  <name>com_workpage</name><version>1.1.0</version>
+  <description>Render the canvas assigned to this page and import approved content as unpublished Joomla articles.</description>
+  <files folder="site"><filename>workpage.php</filename><filename>receive.php</filename><filename>frames.php</filename><folder>tmpl</folder></files>
+  <install><sql><file driver="mysql" charset="utf8">sql/install.sql</file></sql></install>
+  <update><schemas><schemapath type="mysql">sql/updates/mysql</schemapath></schemas></update>
+  <administration>
+    <menu>Project articles</menu>
+    <files folder="admin"><filename>workpage.php</filename><filename>access.xml</filename><folder>sql</folder></files>
+  </administration>
+</extension>

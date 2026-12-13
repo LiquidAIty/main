@@ -1,0 +1,3106 @@
+{
+  "ticker": "USO",
+  "underlyingAsOf": "2026-12-09T20:00:00-05:00",
+  "reference": 137.2,
+  "feed": "iex",
+  "chainFeed": "indicative",
+  "expiry": "2026-12-11",
+  "totalListed": 74,
+  "method": "Indicative bid for sales, ask for purchases. Before fees. No executable quotes or broker order.",
+  "strategies": [
+    {
+      "id": "count-condor",
+      "family": "Condors",
+      "label": "CountCondor \u00b7 weighted forecast",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Required range or model inputs are unavailable for this expiry."
+    },
+    {
+      "id": "count-asymmetric",
+      "family": "Condors",
+      "label": "CountCondor \u00b7 asymmetric wings",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Required range or model inputs are unavailable for this expiry."
+    },
+    {
+      "id": "raw-forecast-condor",
+      "family": "Condors",
+      "label": "Equal-origin forecast condor",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Required range or model inputs are unavailable for this expiry."
+    },
+    {
+      "id": "credit-condor",
+      "family": "Condors",
+      "label": "Credit iron condor",
+      "legs": [
+        {
+          "right": "put",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 136.0,
+          "contract": "USO261211P00136000"
+        },
+        {
+          "right": "put",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 137.0,
+          "contract": "USO261211P00137000"
+        },
+        {
+          "right": "call",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 138.0,
+          "contract": "USO261211C00138000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 139.0,
+          "contract": "USO261211C00139000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        0.09999999999999998,
+        0.020000000000000018,
+        0.06,
+        0.04999999999999999
+      ],
+      "grossPremium": 54.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T20:59:59.633790511+00:00",
+        "2026-12-10T20:59:59.633775525+00:00",
+        "2026-12-10T20:59:59.650540550+00:00",
+        "2026-12-10T20:59:59.492865558+00:00"
+      ],
+      "beforeFees": {
+        "putWidth": 1.0,
+        "callWidth": 1.0,
+        "multiplier": 100,
+        "maxProfit": 54.0,
+        "maxLoss": 46.0,
+        "shortPut": 137.0,
+        "shortCall": 138.0,
+        "brokerCollateral": null,
+        "lowerBreakeven": 136.46,
+        "upperBreakeven": 138.54
+      },
+      "expiryPayoffBeforeFees": {
+        "netPremium": -54.0,
+        "entryCost": -54.0,
+        "maxLoss": 46.0,
+        "maxProfit": 54.0,
+        "breakevens": [
+          136.46,
+          138.54
+        ]
+      }
+    },
+    {
+      "id": "unequal-condor",
+      "family": "Condors",
+      "label": "Asymmetric iron condor",
+      "legs": [
+        {
+          "right": "put",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 136.0,
+          "contract": "USO261211P00136000"
+        },
+        {
+          "right": "put",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 137.0,
+          "contract": "USO261211P00137000"
+        },
+        {
+          "right": "call",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 138.0,
+          "contract": "USO261211C00138000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 140.0,
+          "contract": "USO261211C00140000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        0.09999999999999998,
+        0.020000000000000018,
+        0.06,
+        0.06999999999999999
+      ],
+      "grossPremium": 66.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T20:59:59.633790511+00:00",
+        "2026-12-10T20:59:59.633775525+00:00",
+        "2026-12-10T20:59:59.650540550+00:00",
+        "2026-12-10T20:59:59.554385380+00:00"
+      ],
+      "beforeFees": {
+        "putWidth": 1.0,
+        "callWidth": 2.0,
+        "multiplier": 100,
+        "maxProfit": 66.0,
+        "maxLoss": 134.0,
+        "shortPut": 137.0,
+        "shortCall": 138.0,
+        "brokerCollateral": null,
+        "lowerBreakeven": 136.34,
+        "upperBreakeven": 138.66
+      },
+      "expiryPayoffBeforeFees": {
+        "netPremium": -66.0,
+        "entryCost": -66.0,
+        "maxLoss": 134.0,
+        "maxProfit": 66.0,
+        "breakevens": [
+          136.34,
+          138.66
+        ]
+      }
+    },
+    {
+      "id": "reverse-condor",
+      "family": "Condors",
+      "label": "Reverse iron condor",
+      "legs": [
+        {
+          "right": "put",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 136.0,
+          "contract": "USO261211P00136000"
+        },
+        {
+          "right": "put",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 137.0,
+          "contract": "USO261211P00137000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 138.0,
+          "contract": "USO261211C00138000"
+        },
+        {
+          "right": "call",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 139.0,
+          "contract": "USO261211C00139000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        0.09999999999999998,
+        0.020000000000000018,
+        0.06,
+        0.04999999999999999
+      ],
+      "grossPremium": -77.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T20:59:59.633790511+00:00",
+        "2026-12-10T20:59:59.633775525+00:00",
+        "2026-12-10T20:59:59.650540550+00:00",
+        "2026-12-10T20:59:59.492865558+00:00"
+      ],
+      "expiryPayoffBeforeFees": {
+        "netPremium": 77.0,
+        "entryCost": 77.0,
+        "maxLoss": 77.0,
+        "maxProfit": 23.0,
+        "breakevens": [
+          136.23,
+          138.77
+        ]
+      }
+    },
+    {
+      "id": "multiple-condor",
+      "family": "Condors",
+      "label": "Multiple-entry iron condor",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Requires dated entry windows and independent spread exits."
+    },
+    {
+      "id": "delta-condor",
+      "family": "Condors",
+      "label": "Delta-selected condor \u00b7 0.15",
+      "legs": [
+        {
+          "right": "put",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 132.0,
+          "contract": "USO261211P00132000"
+        },
+        {
+          "right": "put",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 133.0,
+          "contract": "USO261211P00133000"
+        },
+        {
+          "right": "call",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 140.0,
+          "contract": "USO261211C00140000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 141.0,
+          "contract": "USO261211C00141000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        0.03,
+        0.04000000000000001,
+        0.06999999999999999,
+        0.04000000000000001
+      ],
+      "grossPremium": 1.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T20:59:59.352564920+00:00",
+        "2026-12-10T20:59:59.839395979+00:00",
+        "2026-12-10T20:59:59.554385380+00:00",
+        "2026-12-10T20:59:59.621635530+00:00"
+      ],
+      "beforeFees": {
+        "putWidth": 1.0,
+        "callWidth": 1.0,
+        "multiplier": 100,
+        "maxProfit": 1.0,
+        "maxLoss": 99.0,
+        "shortPut": 133.0,
+        "shortCall": 140.0,
+        "brokerCollateral": null,
+        "lowerBreakeven": 132.99,
+        "upperBreakeven": 140.01
+      },
+      "expiryPayoffBeforeFees": {
+        "netPremium": -1.0,
+        "entryCost": -1.0,
+        "maxLoss": 99.0,
+        "maxProfit": 1.0,
+        "breakevens": [
+          132.99,
+          140.01
+        ]
+      }
+    },
+    {
+      "id": "implied-condor",
+      "family": "Condors",
+      "label": "IV expected-move condor",
+      "legs": [
+        {
+          "right": "put",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 133.0,
+          "contract": "USO261211P00133000"
+        },
+        {
+          "right": "put",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 134.0,
+          "contract": "USO261211P00134000"
+        },
+        {
+          "right": "call",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 140.0,
+          "contract": "USO261211C00140000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 141.0,
+          "contract": "USO261211C00141000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        0.04000000000000001,
+        0.019999999999999962,
+        0.06999999999999999,
+        0.04000000000000001
+      ],
+      "grossPremium": 8.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T20:59:59.839395979+00:00",
+        "2026-12-10T20:59:59.492465200+00:00",
+        "2026-12-10T20:59:59.554385380+00:00",
+        "2026-12-10T20:59:59.621635530+00:00"
+      ],
+      "beforeFees": {
+        "putWidth": 1.0,
+        "callWidth": 1.0,
+        "multiplier": 100,
+        "maxProfit": 8.0,
+        "maxLoss": 92.0,
+        "shortPut": 134.0,
+        "shortCall": 140.0,
+        "brokerCollateral": null,
+        "lowerBreakeven": 133.92,
+        "upperBreakeven": 140.08
+      },
+      "expiryPayoffBeforeFees": {
+        "netPremium": -8.0,
+        "entryCost": -8.0,
+        "maxLoss": 92.0,
+        "maxProfit": 8.0,
+        "breakevens": [
+          133.92,
+          140.08
+        ]
+      }
+    },
+    {
+      "id": "empirical-condor",
+      "family": "Condors",
+      "label": "Historical return condor",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Required range or model inputs are unavailable for this expiry."
+    },
+    {
+      "id": "blended-condor",
+      "family": "Condors",
+      "label": "CountCondor \u00b7 wider of IV and forecast",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Required range or model inputs are unavailable for this expiry."
+    },
+    {
+      "id": "regime-condor",
+      "family": "Condors",
+      "label": "Volatility-regime condor",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Requires a qualified volatility regime and comparable dated IV observations."
+    },
+    {
+      "id": "put-credit",
+      "family": "Verticals",
+      "label": "Bull put credit spread",
+      "legs": [
+        {
+          "right": "put",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 136.0,
+          "contract": "USO261211P00136000"
+        },
+        {
+          "right": "put",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 137.0,
+          "contract": "USO261211P00137000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        0.09999999999999998,
+        0.020000000000000018
+      ],
+      "grossPremium": 45.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T20:59:59.633790511+00:00",
+        "2026-12-10T20:59:59.633775525+00:00"
+      ],
+      "expiryPayoffBeforeFees": {
+        "netPremium": -45.0,
+        "entryCost": -45.0,
+        "maxLoss": 55.0,
+        "maxProfit": 45.0,
+        "breakevens": [
+          136.55
+        ]
+      }
+    },
+    {
+      "id": "call-credit",
+      "family": "Verticals",
+      "label": "Bear call credit spread",
+      "legs": [
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 139.0,
+          "contract": "USO261211C00139000"
+        },
+        {
+          "right": "call",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 138.0,
+          "contract": "USO261211C00138000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        0.04999999999999999,
+        0.06
+      ],
+      "grossPremium": 9.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T20:59:59.492865558+00:00",
+        "2026-12-10T20:59:59.650540550+00:00"
+      ],
+      "expiryPayoffBeforeFees": {
+        "netPremium": -9.0,
+        "entryCost": -9.0,
+        "maxLoss": 91.0,
+        "maxProfit": 9.0,
+        "breakevens": [
+          138.09
+        ]
+      }
+    },
+    {
+      "id": "iron-fly",
+      "family": "Butterflies",
+      "label": "Iron butterfly",
+      "legs": [
+        {
+          "right": "put",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 136.0,
+          "contract": "USO261211P00136000"
+        },
+        {
+          "right": "put",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 137.0,
+          "contract": "USO261211P00137000"
+        },
+        {
+          "right": "call",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 137.0,
+          "contract": "USO261211C00137000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 138.0,
+          "contract": "USO261211C00138000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        0.09999999999999998,
+        0.020000000000000018,
+        0.010000000000000009,
+        0.06
+      ],
+      "grossPremium": 75.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T20:59:59.633790511+00:00",
+        "2026-12-10T20:59:59.633775525+00:00",
+        "2026-12-10T20:59:59.612235471+00:00",
+        "2026-12-10T20:59:59.650540550+00:00"
+      ],
+      "expiryPayoffBeforeFees": {
+        "netPremium": -75.0,
+        "entryCost": -75.0,
+        "maxLoss": 25.0,
+        "maxProfit": 75.0,
+        "breakevens": [
+          136.25,
+          137.75
+        ]
+      }
+    },
+    {
+      "id": "reverse-fly",
+      "family": "Butterflies",
+      "label": "Reverse iron butterfly",
+      "legs": [
+        {
+          "right": "put",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 136.0,
+          "contract": "USO261211P00136000"
+        },
+        {
+          "right": "put",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 137.0,
+          "contract": "USO261211P00137000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 137.0,
+          "contract": "USO261211C00137000"
+        },
+        {
+          "right": "call",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 138.0,
+          "contract": "USO261211C00138000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        0.09999999999999998,
+        0.020000000000000018,
+        0.010000000000000009,
+        0.06
+      ],
+      "grossPremium": -94.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T20:59:59.633790511+00:00",
+        "2026-12-10T20:59:59.633775525+00:00",
+        "2026-12-10T20:59:59.612235471+00:00",
+        "2026-12-10T20:59:59.650540550+00:00"
+      ],
+      "expiryPayoffBeforeFees": {
+        "netPremium": 94.0,
+        "entryCost": 94.0,
+        "maxLoss": 94.0,
+        "maxProfit": 6.0,
+        "breakevens": [
+          136.06,
+          137.94
+        ]
+      }
+    },
+    {
+      "id": "balanced-fly",
+      "family": "Butterflies",
+      "label": "Balanced call butterfly",
+      "legs": [
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 136.0,
+          "contract": "USO261211C00136000"
+        },
+        {
+          "right": "call",
+          "side": "sell",
+          "quantity": 2,
+          "strike": 137.0,
+          "contract": "USO261211C00137000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 138.0,
+          "contract": "USO261211C00138000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        0.08000000000000007,
+        0.010000000000000009,
+        0.06
+      ],
+      "grossPremium": -25.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T20:59:59.493797173+00:00",
+        "2026-12-10T20:59:59.612235471+00:00",
+        "2026-12-10T20:59:59.650540550+00:00"
+      ],
+      "expiryPayoffBeforeFees": {
+        "netPremium": 25.0,
+        "entryCost": 25.0,
+        "maxLoss": 25.0,
+        "maxProfit": 75.0,
+        "breakevens": [
+          136.25,
+          137.75
+        ]
+      }
+    },
+    {
+      "id": "broken-fly",
+      "family": "Butterflies",
+      "label": "Broken-wing call butterfly",
+      "legs": [
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 136.0,
+          "contract": "USO261211C00136000"
+        },
+        {
+          "right": "call",
+          "side": "sell",
+          "quantity": 2,
+          "strike": 137.0,
+          "contract": "USO261211C00137000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 139.0,
+          "contract": "USO261211C00139000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        0.08000000000000007,
+        0.010000000000000009,
+        0.04999999999999999
+      ],
+      "grossPremium": -10.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T20:59:59.493797173+00:00",
+        "2026-12-10T20:59:59.612235471+00:00",
+        "2026-12-10T20:59:59.492865558+00:00"
+      ],
+      "expiryPayoffBeforeFees": {
+        "netPremium": 10.0,
+        "entryCost": 10.0,
+        "maxLoss": 110.0,
+        "maxProfit": 90.0,
+        "breakevens": [
+          136.1,
+          137.9
+        ]
+      }
+    },
+    {
+      "id": "straddle",
+      "family": "Time and volatility",
+      "label": "Long straddle",
+      "legs": [
+        {
+          "right": "put",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 137.0,
+          "contract": "USO261211P00137000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 137.0,
+          "contract": "USO261211C00137000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        0.020000000000000018,
+        0.010000000000000009
+      ],
+      "grossPremium": -213.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T20:59:59.633775525+00:00",
+        "2026-12-10T20:59:59.612235471+00:00"
+      ],
+      "expiryPayoffBeforeFees": {
+        "netPremium": 213.0,
+        "entryCost": 213.0,
+        "maxLoss": 213.0,
+        "maxProfit": null,
+        "breakevens": [
+          134.87,
+          139.13
+        ]
+      }
+    },
+    {
+      "id": "strangle",
+      "family": "Time and volatility",
+      "label": "Long strangle",
+      "legs": [
+        {
+          "right": "put",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 137.0,
+          "contract": "USO261211P00137000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 138.0,
+          "contract": "USO261211C00138000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        0.020000000000000018,
+        0.06
+      ],
+      "grossPremium": -182.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T20:59:59.633775525+00:00",
+        "2026-12-10T20:59:59.650540550+00:00"
+      ],
+      "expiryPayoffBeforeFees": {
+        "netPremium": 182.0,
+        "entryCost": 182.0,
+        "maxLoss": 182.0,
+        "maxProfit": null,
+        "breakevens": [
+          135.18,
+          139.82
+        ]
+      }
+    },
+    {
+      "id": "calendar",
+      "family": "Time and volatility",
+      "label": "Calendar spread",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Requires two expirations and a near-expiry mark for the far leg."
+    },
+    {
+      "id": "diagonal",
+      "family": "Time and volatility",
+      "label": "Diagonal spread",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Requires two expirations and a near-expiry mark for the far leg."
+    },
+    {
+      "id": "covered-call",
+      "family": "Stock and income",
+      "label": "Covered call",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Requires verified unencumbered shares."
+    },
+    {
+      "id": "secured-put",
+      "family": "Stock and income",
+      "label": "Cash-secured put",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Requires reserved strike cash."
+    },
+    {
+      "id": "wheel",
+      "family": "Stock and income",
+      "label": "Wheel",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Requires assignment and covered-stock state."
+    },
+    {
+      "id": "protective-put",
+      "family": "Stock and income",
+      "label": "Protective put",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Requires a stock holding and basis."
+    },
+    {
+      "id": "collar",
+      "family": "Stock and income",
+      "label": "Collar",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Requires matched share coverage and basis."
+    },
+    {
+      "id": "naked-call",
+      "family": "Disabled",
+      "label": "Naked call",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Undefined risk. Disabled."
+    },
+    {
+      "id": "short-strangle",
+      "family": "Disabled",
+      "label": "Short strangle",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Undefined risk. Disabled."
+    },
+    {
+      "id": "short-straddle",
+      "family": "Disabled",
+      "label": "Short straddle",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Undefined risk. Disabled."
+    }
+  ],
+  "quotes": [
+    {
+      "contract": "USO261211C00124000",
+      "strike": 124.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 12.09,
+      "ask": 13.78,
+      "latestQuoteAt": "2026-12-10T20:59:47.153468532+00:00",
+      "bidSize": 11,
+      "askSize": 11,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00124000",
+      "strike": 124.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 0,
+      "ask": 0.05,
+      "latestQuoteAt": "2026-12-10T20:59:55.347156439+00:00",
+      "bidSize": 0,
+      "askSize": 93,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00125000",
+      "strike": 125.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 11.36,
+      "ask": 12.78,
+      "latestQuoteAt": "2026-12-10T20:59:59.602355510+00:00",
+      "bidSize": 9,
+      "askSize": 88,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00125000",
+      "strike": 125.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 0,
+      "ask": 0.05,
+      "latestQuoteAt": "2026-12-10T20:59:59.502845543+00:00",
+      "bidSize": 0,
+      "askSize": 141,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00126000",
+      "strike": 126.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 9.78,
+      "ask": 11.86,
+      "latestQuoteAt": "2026-12-10T20:59:39.998908636+00:00",
+      "bidSize": 21,
+      "askSize": 25,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00126000",
+      "strike": 126.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 0,
+      "ask": 0.01,
+      "latestQuoteAt": "2026-12-10T20:59:55.347156439+00:00",
+      "bidSize": 0,
+      "askSize": 84,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00127000",
+      "strike": 127.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 8.65,
+      "ask": 11.36,
+      "latestQuoteAt": "2026-12-10T20:59:46.642422452+00:00",
+      "bidSize": 84,
+      "askSize": 133,
+      "delta": 0.8319,
+      "gamma": 0.0248,
+      "vega": 0.0179,
+      "theta": -1.2861,
+      "impliedVolatility": 1.4248,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00127000",
+      "strike": 127.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 0,
+      "ask": 0.05,
+      "latestQuoteAt": "2026-12-10T20:59:55.346255566+00:00",
+      "bidSize": 0,
+      "askSize": 99,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00128000",
+      "strike": 128.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 8.07,
+      "ask": 9.67,
+      "latestQuoteAt": "2026-12-10T20:59:55.026474965+00:00",
+      "bidSize": 10,
+      "askSize": 20,
+      "delta": 0.834,
+      "gamma": 0.0281,
+      "vega": 0.0177,
+      "theta": -1.1165,
+      "impliedVolatility": 1.2451,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00128000",
+      "strike": 128.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 0.03,
+      "ask": 0.06,
+      "latestQuoteAt": "2026-12-10T20:59:57.844521760+00:00",
+      "bidSize": 127,
+      "askSize": 121,
+      "delta": -0.0269,
+      "gamma": 0.0143,
+      "vega": 0.0044,
+      "theta": -0.1344,
+      "impliedVolatility": 0.6102,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00129000",
+      "strike": 129.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 7.13,
+      "ask": 8.65,
+      "latestQuoteAt": "2026-12-10T20:59:41.151565251+00:00",
+      "bidSize": 13,
+      "askSize": 19,
+      "delta": 0.8198,
+      "gamma": 0.032,
+      "vega": 0.0187,
+      "theta": -1.089,
+      "impliedVolatility": 1.152,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00129000",
+      "strike": 129.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 0.01,
+      "ask": 0.06,
+      "latestQuoteAt": "2026-12-10T20:59:59.492630979+00:00",
+      "bidSize": 109,
+      "askSize": 51,
+      "delta": -0.0247,
+      "gamma": 0.0156,
+      "vega": 0.0041,
+      "theta": -0.1072,
+      "impliedVolatility": 0.5221,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00130000",
+      "strike": 130.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 6.02,
+      "ask": 6.73,
+      "latestQuoteAt": "2026-12-10T20:59:59.498200246+00:00",
+      "bidSize": 1,
+      "askSize": 32,
+      "delta": 0.8826,
+      "gamma": 0.0371,
+      "vega": 0.014,
+      "theta": -0.5356,
+      "impliedVolatility": 0.7455,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00130000",
+      "strike": 130.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 0.06,
+      "ask": 0.08,
+      "latestQuoteAt": "2026-12-10T20:59:58.307177761+00:00",
+      "bidSize": 5,
+      "askSize": 55,
+      "delta": -0.0455,
+      "gamma": 0.0258,
+      "vega": 0.0068,
+      "theta": -0.1762,
+      "impliedVolatility": 0.5196,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00131000",
+      "strike": 131.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 5.22,
+      "ask": 6.76,
+      "latestQuoteAt": "2026-12-10T20:59:01.276938146+00:00",
+      "bidSize": 18,
+      "askSize": 18,
+      "delta": 0.7768,
+      "gamma": 0.0426,
+      "vega": 0.0213,
+      "theta": -1.0584,
+      "impliedVolatility": 0.9851,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00131000",
+      "strike": 131.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 0.04,
+      "ask": 0.11,
+      "latestQuoteAt": "2026-12-10T20:59:59.600775438+00:00",
+      "bidSize": 91,
+      "askSize": 121,
+      "delta": -0.0542,
+      "gamma": 0.0339,
+      "vega": 0.0078,
+      "theta": -0.1772,
+      "impliedVolatility": 0.4549,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00132000",
+      "strike": 132.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 4.25,
+      "ask": 4.57,
+      "latestQuoteAt": "2026-12-10T20:59:59.089664319+00:00",
+      "bidSize": 42,
+      "askSize": 26,
+      "delta": 0.8435,
+      "gamma": 0.0577,
+      "vega": 0.0171,
+      "theta": -0.5106,
+      "impliedVolatility": 0.5833,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00132000",
+      "strike": 132.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 0.07,
+      "ask": 0.1,
+      "latestQuoteAt": "2026-12-10T20:59:59.352564920+00:00",
+      "bidSize": 148,
+      "askSize": 70,
+      "delta": -0.0685,
+      "gamma": 0.0472,
+      "vega": 0.0094,
+      "theta": -0.1834,
+      "impliedVolatility": 0.3924,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00133000",
+      "strike": 133.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 3.52,
+      "ask": 3.71,
+      "latestQuoteAt": "2026-12-10T20:59:59.518550278+00:00",
+      "bidSize": 19,
+      "askSize": 30,
+      "delta": 0.7755,
+      "gamma": 0.0717,
+      "vega": 0.0213,
+      "theta": -0.6376,
+      "impliedVolatility": 0.587,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00133000",
+      "strike": 133.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 0.13,
+      "ask": 0.17,
+      "latestQuoteAt": "2026-12-10T20:59:59.839395979+00:00",
+      "bidSize": 156,
+      "askSize": 71,
+      "delta": -0.1163,
+      "gamma": 0.0747,
+      "vega": 0.0139,
+      "theta": -0.2543,
+      "impliedVolatility": 0.3676,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00134000",
+      "strike": 134.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 2.65,
+      "ask": 2.71,
+      "latestQuoteAt": "2026-12-10T20:59:59.247459638+00:00",
+      "bidSize": 11,
+      "askSize": 11,
+      "delta": 0.7243,
+      "gamma": 0.0935,
+      "vega": 0.0238,
+      "theta": -0.6074,
+      "impliedVolatility": 0.5015,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00134000",
+      "strike": 134.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 0.27,
+      "ask": 0.29,
+      "latestQuoteAt": "2026-12-10T20:59:59.492465200+00:00",
+      "bidSize": 1,
+      "askSize": 30,
+      "delta": -0.1995,
+      "gamma": 0.1121,
+      "vega": 0.0199,
+      "theta": -0.3455,
+      "impliedVolatility": 0.3503,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00135000",
+      "strike": 135.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 1.87,
+      "ask": 1.96,
+      "latestQuoteAt": "2026-12-10T20:59:59.625175698+00:00",
+      "bidSize": 1,
+      "askSize": 5,
+      "delta": 0.6314,
+      "gamma": 0.114,
+      "vega": 0.0269,
+      "theta": -0.6331,
+      "impliedVolatility": 0.4644,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00135000",
+      "strike": 135.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 0.5,
+      "ask": 0.55,
+      "latestQuoteAt": "2026-12-10T20:59:59.624740536+00:00",
+      "bidSize": 76,
+      "askSize": 1,
+      "delta": -0.3267,
+      "gamma": 0.1484,
+      "vega": 0.0257,
+      "theta": -0.4331,
+      "impliedVolatility": 0.3412,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00136000",
+      "strike": 136.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 1.22,
+      "ask": 1.3,
+      "latestQuoteAt": "2026-12-10T20:59:59.493797173+00:00",
+      "bidSize": 31,
+      "askSize": 36,
+      "delta": 0.513,
+      "gamma": 0.1296,
+      "vega": 0.0284,
+      "theta": -0.6211,
+      "impliedVolatility": 0.432,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00136000",
+      "strike": 136.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 0.8,
+      "ask": 0.9,
+      "latestQuoteAt": "2026-12-10T20:59:59.633790511+00:00",
+      "bidSize": 47,
+      "askSize": 1,
+      "delta": -0.485,
+      "gamma": 0.1802,
+      "vega": 0.0284,
+      "theta": -0.4334,
+      "impliedVolatility": 0.3107,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00137000",
+      "strike": 137.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.75,
+      "ask": 0.76,
+      "latestQuoteAt": "2026-12-10T20:59:59.612235471+00:00",
+      "bidSize": 8,
+      "askSize": 43,
+      "delta": 0.3783,
+      "gamma": 0.1309,
+      "vega": 0.0271,
+      "theta": -0.5581,
+      "impliedVolatility": 0.408,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00137000",
+      "strike": 137.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 1.35,
+      "ask": 1.37,
+      "latestQuoteAt": "2026-12-10T20:59:59.633775525+00:00",
+      "bidSize": 49,
+      "askSize": 1,
+      "delta": -0.675,
+      "gamma": 0.1782,
+      "vega": 0.0256,
+      "theta": -0.3528,
+      "impliedVolatility": 0.2835,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00138000",
+      "strike": 138.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.39,
+      "ask": 0.45,
+      "latestQuoteAt": "2026-12-10T20:59:59.650540550+00:00",
+      "bidSize": 23,
+      "askSize": 57,
+      "delta": 0.2515,
+      "gamma": 0.1129,
+      "vega": 0.0227,
+      "theta": -0.4538,
+      "impliedVolatility": 0.3965,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00138000",
+      "strike": 138.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 2.04,
+      "ask": 2.07,
+      "latestQuoteAt": "2026-12-10T20:59:59.492766099+00:00",
+      "bidSize": 20,
+      "askSize": 8,
+      "delta": -0.8629,
+      "gamma": 0.1256,
+      "vega": 0.0156,
+      "theta": -0.178,
+      "impliedVolatility": 0.2452,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00139000",
+      "strike": 139.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.25,
+      "ask": 0.3,
+      "latestQuoteAt": "2026-12-10T20:59:59.492865558+00:00",
+      "bidSize": 49,
+      "askSize": 66,
+      "delta": 0.1715,
+      "gamma": 0.0841,
+      "vega": 0.0181,
+      "theta": -0.3875,
+      "impliedVolatility": 0.4249,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00139000",
+      "strike": 139.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 2.81,
+      "ask": 2.96,
+      "latestQuoteAt": "2026-12-10T20:59:59.929556771+00:00",
+      "bidSize": 1,
+      "askSize": 10,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00140000",
+      "strike": 140.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.11,
+      "ask": 0.18,
+      "latestQuoteAt": "2026-12-10T20:59:59.554385380+00:00",
+      "bidSize": 51,
+      "askSize": 50,
+      "delta": 0.1018,
+      "gamma": 0.0588,
+      "vega": 0.0127,
+      "theta": -0.2705,
+      "impliedVolatility": 0.4247,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00140000",
+      "strike": 140.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 3.77,
+      "ask": 3.8,
+      "latestQuoteAt": "2026-12-10T20:59:59.589160691+00:00",
+      "bidSize": 14,
+      "askSize": 12,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00140500",
+      "strike": 140.5,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.12,
+      "ask": 0.16,
+      "latestQuoteAt": "2026-12-10T20:59:59.494005219+00:00",
+      "bidSize": 44,
+      "askSize": 111,
+      "delta": 0.0928,
+      "gamma": 0.0509,
+      "vega": 0.0118,
+      "theta": -0.2727,
+      "impliedVolatility": 0.4587,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00140500",
+      "strike": 140.5,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 3.92,
+      "ask": 4.38,
+      "latestQuoteAt": "2026-12-10T20:59:59.303689775+00:00",
+      "bidSize": 63,
+      "askSize": 29,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00141000",
+      "strike": 141.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.09,
+      "ask": 0.13,
+      "latestQuoteAt": "2026-12-10T20:59:59.621635530+00:00",
+      "bidSize": 147,
+      "askSize": 105,
+      "delta": 0.0745,
+      "gamma": 0.0423,
+      "vega": 0.01,
+      "theta": -0.2358,
+      "impliedVolatility": 0.4677,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00141000",
+      "strike": 141.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 3.78,
+      "ask": 5.24,
+      "latestQuoteAt": "2026-12-10T20:59:59.542515320+00:00",
+      "bidSize": 398,
+      "askSize": 28,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00141500",
+      "strike": 141.5,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.04,
+      "ask": 0.07,
+      "latestQuoteAt": "2026-12-10T20:59:58.623903527+00:00",
+      "bidSize": 99,
+      "askSize": 123,
+      "delta": 0.0438,
+      "gamma": 0.0299,
+      "vega": 0.0066,
+      "theta": -0.1442,
+      "impliedVolatility": 0.435,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00141500",
+      "strike": 141.5,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 4.019,
+      "ask": 6.17,
+      "latestQuoteAt": "2026-12-10T20:59:59.807175991+00:00",
+      "bidSize": 236,
+      "askSize": 99,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00142000",
+      "strike": 142.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.02,
+      "ask": 0.1,
+      "latestQuoteAt": "2026-12-10T20:59:59.493371272+00:00",
+      "bidSize": 90,
+      "askSize": 147,
+      "delta": 0.0438,
+      "gamma": 0.0275,
+      "vega": 0.0066,
+      "theta": -0.1573,
+      "impliedVolatility": 0.4741,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00142000",
+      "strike": 142.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 5.28,
+      "ask": 6.22,
+      "latestQuoteAt": "2026-12-10T20:59:59.455310178+00:00",
+      "bidSize": 83,
+      "askSize": 46,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00142500",
+      "strike": 142.5,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.03,
+      "ask": 0.05,
+      "latestQuoteAt": "2026-12-10T20:59:59.743005917+00:00",
+      "bidSize": 1,
+      "askSize": 85,
+      "delta": 0.031,
+      "gamma": 0.0209,
+      "vega": 0.005,
+      "theta": -0.1174,
+      "impliedVolatility": 0.4699,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00142500",
+      "strike": 142.5,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 4.92,
+      "ask": 6.58,
+      "latestQuoteAt": "2026-12-10T20:59:59.809960908+00:00",
+      "bidSize": 223,
+      "askSize": 21,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00143000",
+      "strike": 143.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.04,
+      "ask": 0.07,
+      "latestQuoteAt": "2026-12-10T20:59:58.304062639+00:00",
+      "bidSize": 98,
+      "askSize": 87,
+      "delta": 0.037,
+      "gamma": 0.0215,
+      "vega": 0.0058,
+      "theta": -0.1526,
+      "impliedVolatility": 0.5276,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00143000",
+      "strike": 143.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 6.23,
+      "ask": 6.9,
+      "latestQuoteAt": "2026-12-10T20:59:59.714990699+00:00",
+      "bidSize": 61,
+      "askSize": 35,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00143500",
+      "strike": 143.5,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.01,
+      "ask": 0.03,
+      "latestQuoteAt": "2026-12-10T20:59:55.182110875+00:00",
+      "bidSize": 121,
+      "askSize": 91,
+      "delta": 0.0166,
+      "gamma": 0.0122,
+      "vega": 0.0029,
+      "theta": -0.0701,
+      "impliedVolatility": 0.4746,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00143500",
+      "strike": 143.5,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 7.02,
+      "ask": 7.43,
+      "latestQuoteAt": "2026-12-10T20:59:59.973416865+00:00",
+      "bidSize": 13,
+      "askSize": 40,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00144000",
+      "strike": 144.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.04,
+      "ask": 0.07,
+      "latestQuoteAt": "2026-12-10T20:59:58.289582663+00:00",
+      "bidSize": 1,
+      "askSize": 73,
+      "delta": 0.0338,
+      "gamma": 0.0179,
+      "vega": 0.0053,
+      "theta": -0.1574,
+      "impliedVolatility": 0.5874,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00144000",
+      "strike": 144.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 6.19,
+      "ask": 8.47,
+      "latestQuoteAt": "2026-12-10T20:59:58.339832699+00:00",
+      "bidSize": 68,
+      "askSize": 29,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00144500",
+      "strike": 144.5,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.03,
+      "ask": 0.06,
+      "latestQuoteAt": "2026-12-10T20:59:56.385913669+00:00",
+      "bidSize": 109,
+      "askSize": 106,
+      "delta": 0.0279,
+      "gamma": 0.0151,
+      "vega": 0.0046,
+      "theta": -0.1366,
+      "impliedVolatility": 0.5961,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00144500",
+      "strike": 144.5,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 7.52,
+      "ask": 9.02,
+      "latestQuoteAt": "2026-12-10T20:59:55.041430496+00:00",
+      "bidSize": 8,
+      "askSize": 18,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00145000",
+      "strike": 145.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.04,
+      "ask": 0.06,
+      "latestQuoteAt": "2026-12-10T20:59:59.503320249+00:00",
+      "bidSize": 9,
+      "askSize": 90,
+      "delta": 0.029,
+      "gamma": 0.0146,
+      "vega": 0.0047,
+      "theta": -0.1501,
+      "impliedVolatility": 0.6354,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00145000",
+      "strike": 145.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 8.21,
+      "ask": 9.15,
+      "latestQuoteAt": "2026-12-10T20:59:59.976311332+00:00",
+      "bidSize": 49,
+      "askSize": 34,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00145500",
+      "strike": 145.5,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0,
+      "ask": 0.02,
+      "latestQuoteAt": "2026-12-10T20:59:59.503320249+00:00",
+      "bidSize": 0,
+      "askSize": 126,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00145500",
+      "strike": 145.5,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 7.7,
+      "ask": 9.6,
+      "latestQuoteAt": "2026-12-10T20:59:55.027175875+00:00",
+      "bidSize": 10,
+      "askSize": 6,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00146000",
+      "strike": 146.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0,
+      "ask": 0.05,
+      "latestQuoteAt": "2026-12-10T20:59:55.346161535+00:00",
+      "bidSize": 0,
+      "askSize": 83,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00146000",
+      "strike": 146.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 9.41,
+      "ask": 9.93,
+      "latestQuoteAt": "2026-12-10T20:59:59.980266453+00:00",
+      "bidSize": 18,
+      "askSize": 42,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00146500",
+      "strike": 146.5,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0,
+      "ask": 0.01,
+      "latestQuoteAt": "2026-12-10T20:59:55.346176286+00:00",
+      "bidSize": 0,
+      "askSize": 113,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00146500",
+      "strike": 146.5,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 9.01,
+      "ask": 10.32,
+      "latestQuoteAt": "2026-12-10T20:59:30.709812396+00:00",
+      "bidSize": 63,
+      "askSize": 9,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00147000",
+      "strike": 147.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0,
+      "ask": 0.05,
+      "latestQuoteAt": "2026-12-10T20:59:59.502790285+00:00",
+      "bidSize": 0,
+      "askSize": 91,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00147000",
+      "strike": 147.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 9.31,
+      "ask": 11.13,
+      "latestQuoteAt": "2026-12-10T20:59:59.737496060+00:00",
+      "bidSize": 252,
+      "askSize": 39,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00147500",
+      "strike": 147.5,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0,
+      "ask": 0.01,
+      "latestQuoteAt": "2026-12-10T20:59:54.871095198+00:00",
+      "bidSize": 0,
+      "askSize": 3,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00147500",
+      "strike": 147.5,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 10.23,
+      "ask": 11.57,
+      "latestQuoteAt": "2026-12-10T20:59:55.046195525+00:00",
+      "bidSize": 6,
+      "askSize": 12,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00148000",
+      "strike": 148.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0,
+      "ask": 0.04,
+      "latestQuoteAt": "2026-12-10T20:59:59.492665521+00:00",
+      "bidSize": 0,
+      "askSize": 93,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00148000",
+      "strike": 148.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 10.68,
+      "ask": 11.85,
+      "latestQuoteAt": "2026-12-10T20:59:58.652068442+00:00",
+      "bidSize": 26,
+      "askSize": 6,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00148500",
+      "strike": 148.5,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0,
+      "ask": 0.05,
+      "latestQuoteAt": "2026-12-10T20:59:55.346161535+00:00",
+      "bidSize": 0,
+      "askSize": 112,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00148500",
+      "strike": 148.5,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 10.73,
+      "ask": 12.32,
+      "latestQuoteAt": "2026-12-10T20:59:35.736273214+00:00",
+      "bidSize": 14,
+      "askSize": 6,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00149000",
+      "strike": 149.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0,
+      "ask": 0.01,
+      "latestQuoteAt": "2026-12-10T20:59:55.346161535+00:00",
+      "bidSize": 0,
+      "askSize": 113,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00149000",
+      "strike": 149.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 11.55,
+      "ask": 12.93,
+      "latestQuoteAt": "2026-12-10T20:59:58.154592318+00:00",
+      "bidSize": 25,
+      "askSize": 6,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00149500",
+      "strike": 149.5,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0,
+      "ask": 0.05,
+      "latestQuoteAt": "2026-12-10T20:59:55.346161535+00:00",
+      "bidSize": 0,
+      "askSize": 110,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00149500",
+      "strike": 149.5,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 11.69,
+      "ask": 14.02,
+      "latestQuoteAt": "2026-12-10T20:59:55.010415498+00:00",
+      "bidSize": 23,
+      "askSize": 10,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211C00150000",
+      "strike": 150.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0,
+      "ask": 0.01,
+      "latestQuoteAt": "2026-12-10T18:39:44.920001728+00:00",
+      "bidSize": 0,
+      "askSize": 15,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "USO261211P00150000",
+      "strike": 150.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 12.93,
+      "ask": 15.08,
+      "latestQuoteAt": "2026-12-10T20:59:59.723655763+00:00",
+      "bidSize": 130,
+      "askSize": 96,
+      "delta": -0.9721,
+      "gamma": 0.0094,
+      "vega": 0.0046,
+      "theta": -0.2028,
+      "impliedVolatility": 0.9614,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "USO",
+          "asset_id": "adf623fb-f91a-4e45-aa66-6fb8f3677b23",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    }
+  ]
+}

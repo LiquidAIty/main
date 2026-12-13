@@ -1,0 +1,18 @@
+{
+  "entry": "Frozen opening range, separate rejected boundary sweeps, an inside calm bar, qualifying volume, executable quote beyond the boundary and position-relative Count agreement by 10:00 ET.",
+  "calm": "Completed bar entirely inside range, after separate rejected sweeps; true range no greater than its prior-14 same-slot median.",
+  "activeClocks": "5, 15, 30, 60, 240 minutes, exchange open anchored. 1-minute events unavailable in the five-minute archive.",
+  "risk": "Opposite opening range hard stop and optional since-entry Chandelier trail using the active clock Wilder ATR(14) times 3.",
+  "zoneRisk": "Uses only a published prior observation. Estimated opposing directional pressure at least .10 and relative intensity at least 1 at a boundary touch.",
+  "fourHour": "First completed four-hour bar at 13:30 ET. Hourly close versus session VWAP and hourly Bollinger(20,2) basis defines aligned or opposing. Aligned requires rising bandwidth to qualify for an add. Mixed can skim estimated gain notional. Opposing exits.",
+  "add": "Pyramid eligibility only. A profitable trade needs a stop securing the existing position and an aligned expanding signal. No executed add is inferred.",
+  "exitCutoff": "Thirty minutes before scheduled close. Short sessions can have no four-hour decision.",
+  "evidence": "Retained five-minute reference quotes with explicit stop/touch execution assumptions and 5 bp per side. Fractional position-weight skimming is a screen, not broker accounting.",
+  "entryCounts": {
+    "volume and Count / earlier": 129,
+    "two separate sweeps and Count / earlier": 8,
+    "volume and Count / later": 92,
+    "two separate sweeps and Count / later": 8,
+    "two separate sweeps then calm and Count / later": 1
+  }
+}

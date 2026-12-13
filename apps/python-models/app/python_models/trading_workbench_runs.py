@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Plans and settles Quant's trade qualification in Workbench and refreshes the exact configurations pinned to a trade.
+# Relationship: Plans and settles Quant trade qualification, refreshes pinned configurations, and presents saved forecasts with their chart indicators.
 
 from datetime import datetime, timezone
 import hashlib
@@ -20,7 +20,7 @@ def forecast_slot(component, operation, offset):
 
 def begin_run(project_id, deck_id, card_id, owner, *, symbol, timeframe, horizon, end,
               current, historical, bot, bot_inputs, setup, trade_qualification=None, market_dataset=None):
-    from app.python_models.forecast_components import active_forecast_model
+    from app.python_models.forecast_components import INTRADAY_FRAMES, active_forecast_model
     from app.python_models.indicator_bot_rules import archived_daily_strategy
     from app.python_models.forecast_workbench import FRAMES
     from app.python_models.trading_backtest import _BOTS
@@ -32,7 +32,7 @@ def begin_run(project_id, deck_id, card_id, owner, *, symbol, timeframe, horizon
         setup = dict(setup,tradeQualification=trade_qualification)
     symbol = symbol.strip().upper()
     if (not symbol or len(symbol)>32 or timeframe not in FRAMES or not 1<=horizon<=64
-            or any(not active_forecast_model(key,options=True) for key in (*current,*historical))
+            or any(not active_forecast_model(key,options=True,intraday=timeframe in INTRADAY_FRAMES) for key in (*current,*historical))
             or (bot is not None)!=(bot_inputs is not None)
             or (bot is not None and (bot not in _BOTS or archived_daily_strategy(bot) or timeframe!='1Day'))):
         raise TradingBoundaryError('workbench_plan_invalid')
@@ -435,7 +435,7 @@ def tested_forecast_configurations(cursor, project, deck, card, symbol, forecast
 def refresh_execution_forecast(project, deck, card, execution_id, configuration_id, *, qualification_run_id=None,
                                quant_preview=False, observed_position=None, refresh_batch=False):
     from datetime import timedelta
-    from app.python_models.forecast_components import COMPONENTS, RELATIVE_BASKET, active_forecast_model, forecast_recipe
+    from app.python_models.forecast_components import COMPONENTS, INTRADAY_FRAMES, RELATIVE_BASKET, active_forecast_model, forecast_recipe
     from app.python_models.forecast_workbench import run_component
     from app.python_models.trading_forecast import _bar_windows, _timestamp
     from app.python_models.trading_paper_orders import read_portfolio_order
@@ -524,7 +524,7 @@ def refresh_execution_forecast(project, deck, card, execution_id, configuration_
             result=prior['payload']
             persistence='already_saved'
         else:
-            if not active_forecast_model(component):
+            if not active_forecast_model(component,intraday=frame in INTRADAY_FRAMES):
                 raise TradingBoundaryError('paper_forecast_archived_model')
             criterion = (configuration.get('initialFit') or {}).get('criterion') or {}
             path_length = criterion.get('countPathHorizon')
@@ -582,7 +582,7 @@ def refresh_active_trade_models(project,deck,card,execution_id,position,observat
     from datetime import timedelta
     from app.python_models.forecast_workbench import series
     from app.python_models.adaptive_trade_forecasts import retain_refresh_failure
-    from app.python_models.forecast_components import active_forecast_model
+    from app.python_models.forecast_components import INTRADAY_FRAMES, active_forecast_model
     from app.python_models.trading_forecast import _bar_windows, _timestamp
 
     adaptive=position['adaptiveForecasts']
@@ -595,7 +595,7 @@ def refresh_active_trade_models(project,deck,card,execution_id,position,observat
     pending=[]
     errors=[]
     for item in adaptive['eligible']:
-        if not active_forecast_model(item['component']):
+        if not active_forecast_model(item['component'],intraday=item['timeframe'] in INTRADAY_FRAMES):
             continue
         identity=item['configurationId']
         market=(item['symbol'],item['timeframe'])
@@ -689,10 +689,22 @@ def _supercandle_payload(configurations, aligned, compatible, forecast_evidence=
         weight=fit.get(row['component'])
         weight=weight if type(weight) in (int,float) and isfinite(weight) and weight>=0 else None
         vote=votes.get(row['component']) or {}
+        market_vote, market_contribution = vote.get('marketVote'), vote.get('marketContribution')
+        if vote and market_vote not in (-1, 0, 1):
+            from app.python_models.frogtrader_agreement import answer
+            try:
+                native_answer = answer(row)
+            except (KeyError, TypeError, ValueError, IndexError, ArithmeticError):
+                native_answer = None
+            if native_answer and native_answer[0] in (-1, 0, 1):
+                market_vote = native_answer[0]
+                market_contribution = market_vote*weight if weight is not None else None
         metric=row.get('metrics') or {}
         marks.append(dict(component=row['component'],name=row.get('family') or row['component'],
                           price=float(point['value']),fitFactor=weight,vote=vote.get('vote'),
-                          weightedVote=vote.get('contribution'),error=metric.get('value'),errorLabel=metric.get('label')))
+                          weightedVote=vote.get('contribution'),marketVote=market_vote,
+                          marketContribution=market_contribution,
+                          error=metric.get('value'),errorLabel=metric.get('label')))
     weighted=[mark for mark in marks if mark['fitFactor'] is not None and mark['fitFactor']>0]
     denominator=sum(mark['fitFactor'] for mark in weighted)
     if not denominator:
@@ -872,6 +884,9 @@ def read_run(cursor, project_id, deck_id, run_id, *, producer_card_id=None, nati
             if result is None:
                 item.update(status='unavailable',reason='Forecast receipt unavailable.')
             else:
+                if native and result.get('history') and result.get('component', '').startswith('kronos-'):
+                    from app.python_models.trading_chart_context import add_replay_indicators
+                    add_replay_indicators([result], result.get('history') or [])
                 item['result' if native else 'forecastSummary'] = result
         if simulation := event.get('simulation'):
             if native:

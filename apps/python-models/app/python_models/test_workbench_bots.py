@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Verifies composed strategy callbacks against deterministic partial-fill and cancellation races.
+# Relationship: Verifies Workbench registry eligibility and composed strategy callbacks under partial fills and cancellation races.
 
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
@@ -9,6 +9,27 @@ import pytest
 from app.application_tool_error import ApplicationToolError
 from app.python_models import workbench_bots
 from app.python_models.trading_backtest import _inputs
+
+
+def test_compact_swing_registry_preserves_every_definition_and_symbol_requirement():
+    import asyncio
+    from app.python_models.trading_backtest import trading_list_bots, CARD_BACKTEST_BOTS
+    full = asyncio.run(trading_list_bots(family="swing"))
+    compact = asyncio.run(trading_list_bots(family="swing", compact=True))
+    groups = compact["groups"]
+    ids = [key for group in groups for key in group["ids"]]
+    assert len(ids) == len(set(ids)) == compact["total"] == full["total"]
+    assert set(ids) == {row["id"] for row in full["bots"]}
+    assert {key for group in groups if group["cardBacktest"] for key in group["ids"]} == set(CARD_BACKTEST_BOTS)
+    for group in groups:
+        if group["cardBacktest"]:
+            for key in group["ids"]:
+                if group["requiredSymbols"] == "1":
+                    _inputs(key, ["FSLR"], "2024-01-01", "2024-02-01", 1000, 0, 0)
+                else:
+                    with pytest.raises(ApplicationToolError, match="symbol_count"):
+                        _inputs(key, ["FSLR"], "2024-01-01", "2024-02-01", 1000, 0, 0)
+    assert "definition" in asyncio.run(trading_list_bots(bot=ids[0], compact=True))
 
 
 class Order:
@@ -38,6 +59,9 @@ class CallbackFixture:
 
     def submit_order(self, order):
         self.orders.append(order)
+
+    def get_tracked_orders(self):
+        return list(self.orders)
 
     def cancel_order(self, order):
         order.status='cancelling'

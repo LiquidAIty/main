@@ -1,6 +1,6 @@
 /**
  * Entity: Project Knowledge Graph
- * Relationship: Derives acquisition-window visibility, the 2D working population, and latest-signal chronological depth for the 3D knowledge funnel.
+ * Relationship: Derives acquisition visibility, 2D working knowledge and nonpositive funnel depths from the latest recorded signals across each Entity's providers.
  */
 
 import type { GraphMessageTimeline } from '../../features/hermes/graphMessageMetadata';
@@ -79,13 +79,7 @@ function allEntitySignals(node: GraphProjectionNode): number[] {
 }
 
 function latestGraphActivity(node: GraphProjectionNode): number {
-  const latestEvidence = supportRecords(node.properties, node.authority).reduce((latest, record) =>
-    Math.max(latest, record.acquiredAt ?? -Infinity), -Infinity);
-  return Math.max(latestEvidence,
-    graphInstant(node.lastMentionedAt ?? node.properties?.lastMentionedAt ?? node.properties?.last_mentioned_at) ?? -Infinity,
-    graphInstant(node.updatedAt ?? node.properties?.updatedAt ?? node.properties?.updated_at) ?? -Infinity,
-    graphInstant(node.ingestedAt ?? node.properties?.ingestedAt ?? node.properties?.ingested_at) ?? -Infinity,
-    graphInstant(node.createdAt ?? node.properties?.createdAt ?? node.properties?.created_at) ?? -Infinity);
+  return allEntitySignals(node).reduce((latest, time) => Math.max(latest, time), -Infinity);
 }
 
 function retainedProminence(node: GraphProjectionNode): number {
@@ -98,16 +92,25 @@ type Buoyancy = ReadonlyMap<string, { z: number; priority: number; protected: bo
 
 export function galaxyBuoyancy(nodes: readonly GraphProjectionNode[], _contributionSubjects: ReadonlySet<string>, asOf: number): Buoyancy {
   const day = 86_400_000;
-  const latestById = new Map(nodes.map(node => [node.id, latestGraphActivity(node)]));
-  return new Map(nodes.map(node => {
-    const protectedSurface = Boolean(node.properties?.savedCardId) || node.authority === 'agentgraph';
-    const activity = latestById.get(node.id) ?? -Infinity;
-    const ageDays = Number.isFinite(activity) ? Math.max(0, (asOf - Math.min(activity, asOf)) / day) : Infinity;
-    const depth = Number.isFinite(ageDays)
-      ? Math.min(1, Math.log1p(ageDays) / Math.log1p(MAX_GALAXY_AGE_DAYS))
-      : 1;
+  const latest = nodes.map(node => {
+    const protectedSurface = Boolean(node.properties?.savedCardId) || node.authority === 'agentgraph'
+      || node.authority === 'codegraph';
+    const signal = protectedSurface ? -Infinity : Math.min(asOf, latestGraphActivity(node));
+    return { node, protectedSurface, signal };
+  });
+  // Preserve ties. Distinct acquisition times give dense research sessions space
+  // while elapsed time retains real gaps between sessions.
+  const times = [...new Set(latest.map(entry => entry.signal).filter(Number.isFinite))].sort((a, b) => b - a);
+  const ranks = new Map(times.map((time, index) => [time, index / Math.max(1, times.length - 1)]));
+  const surface = times.length > 1 ? times[0] : asOf;
+  const span = times.length ? Math.log1p((surface - times[times.length - 1]) / day) : 0;
+  const extent = times.length > 1 ? 1 : Math.min(1, span / Math.log1p(MAX_GALAXY_AGE_DAYS));
+  return new Map(latest.map(({ node, protectedSurface, signal }) => {
+    const elapsed = span ? Math.log1p((surface - signal) / day) / span : 0;
+    const rank = times.length > 1 ? ranks.get(signal) ?? 1 : elapsed;
+    const depth = protectedSurface ? 0 : !Number.isFinite(signal) ? 1 : extent * (0.82 * rank + 0.18 * elapsed);
     return [node.id, {
-      z: protectedSurface || depth === 0 ? 0 : -MAX_GALAXY_DEPTH * depth,
+      z: depth > 0 ? -MAX_GALAXY_DEPTH * depth : 0,
       priority: 1 - depth,
       protected: protectedSurface,
     }];

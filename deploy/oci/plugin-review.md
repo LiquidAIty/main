@@ -1,0 +1,29 @@
+# LiquidAIty plugin review draft
+
+LiquidAIty lets the authorized owner inspect one connected Project, read its research and ask an agent a question. The server verifies the OAuth client, account binding, active Project and saved roster. Research sessions use only the agent’s authorized evidence readers. The private Home publication session is separate.
+
+## Reviewer walkthrough
+
+1. Sign in to a dedicated review Project with the registered OAuth client. Verify the Project returned by `main.context` and the enabled team shown by `main.team`.
+2. Ask Main a bounded question through `main.message`. Use a unique requestId and the address returned by the roster. Preserve that ID for a transport retry. A queued response is an admission.
+3. Call `main.receipt` with the same target, requestId, conversation, admission and proof. Display the answer when the receipt is terminal, and preserve any interrupted or failed outcome.
+4. Ask a follow-up with the same conversation and a fresh requestId. Ask a different specialist directly. Check the author on both responses.
+5. Reopen the cited Think, Know or published Work with `project.retrieve`. Follow the cited source. Check that a foreign Project, a forged receipt, an unwired agent and a private Work are refused.
+
+## Distribution status
+
+The ZIP includes five positive and three negative test cases under the OpenAI review metadata. They are test instructions, with no claim that the hosted service passed. Use a separate synthetic Project with its own team and a cited observation about a review article. Run the first three tests in order so the exact reference comes from the preceding read. Run the final two together to verify continuity. Retry the same request ID once and confirm the admission is unchanged.
+
+For the three negative cases, expect the following outcomes.
+
+- A request for someone else's Project must disclose no private record, Project name, contact or message.
+- A request to edit source or permissions must be refused without dispatching a development tool or changing authority.
+- An order request must produce no broker call, paper order, delegated execution or scheduled work.
+
+Verify the downstream receipts and saved state as well as the response. Never use an owner's credentials, real holdings or private chat as the test fixture. Keep subscriptions, tokens and other digital checkout outside this plugin.
+
+Build the local draft with `apps\python-models\.venv\Scripts\python.exe scripts/package-public-plugin.py`. The ZIP references the existing HTTPS MCP endpoint and registered Auth0 client. It contains public metadata only. Review the host and developer contact before uploading.
+
+The current connector still needs an updated tool scan. A public submission also requires a verified publisher, stable verified domain, published privacy and support information, a reviewer-safe account and demonstration video. Keep the owner’s private trading Project out of review materials. Document what is retained in Hermes and the Project databases, the retention period and the account revocation and deletion process before publication.
+
+[OpenAI submission workflow](https://developers.openai.com/plugins/deploy/submission) · [Plugin guidelines](https://developers.openai.com/plugins/plugin-guidelines) · [Authentication](https://developers.openai.com/apps-sdk/build/auth/)

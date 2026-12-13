@@ -11,7 +11,7 @@ from copy import deepcopy
 from datetime import datetime, timezone
 from importlib import metadata
 import math
-from threading import Lock
+from threading import Lock, Thread
 from time import monotonic
 from typing import Any
 
@@ -26,6 +26,7 @@ from app.python_models.provider_config import (
     MODE_PAPER,
     load_alpaca_config,
     resolve_alpaca_credentials,
+    resolve_scalp_paper_credentials,
 )
 from app.python_models.trading_contract import (
     MARKET_TIMEFRAMES,
@@ -42,6 +43,8 @@ _broker_lock = Lock()
 _broker_read_lock = Lock()
 _paper_broker: Any | None = None
 _paper_observer: Any | None = None
+_scalp_observer: Any | None = None
+_trade_updates: dict[str, tuple[Any, Thread]] = {}
 _paper_broker_snapshot: tuple[float, dict[str, Any]] | None = None
 _market_cache_lock = Lock()
 _market_cache: dict[tuple[str, str], tuple[float, dict[str, Any]]] = {}
@@ -141,11 +144,13 @@ def _unavailable_broker_state(status: str, diagnostics: str) -> dict[str, Any]:
 
 
 def _cleanup_paper_broker() -> None:
-    global _paper_broker, _paper_observer
-    broker = _paper_broker
+    global _paper_broker, _paper_observer, _scalp_observer
+    brokers = [_paper_broker, _scalp_observer.broker if _scalp_observer else None]
     _paper_broker = None
     _paper_observer = None
-    if broker is not None:
+    _scalp_observer = None
+    stop_paper_trade_updates()
+    for broker in filter(None, brokers):
         try:
             broker.cleanup_streams()
         except Exception:  # pragma: no cover - process shutdown best effort
@@ -153,6 +158,100 @@ def _cleanup_paper_broker() -> None:
 
 
 atexit.register(_cleanup_paper_broker)
+
+
+def stop_paper_trade_updates():
+    with _broker_lock:
+        subscriptions=list(_trade_updates.values())
+        _trade_updates.clear()
+    for stream,thread in subscriptions:
+        if thread.is_alive():
+            try:
+                stream.stop()
+                thread.join(timeout=2)
+            except (RuntimeError,OSError):
+                pass
+
+
+def subscribe_paper_fills(observer,wake,*,scalp=False):
+    """Deliver paper fill and cancellation notifications to the existing reconciler's wake signal."""
+    from alpaca.trading.stream import TradingStream
+    if not observer.broker.is_paper:
+        raise TradingBoundaryError('ticker_fill_stream_requires_paper_account')
+    account=observer.broker.api.get_account()
+    if not account.id:
+        raise TradingBoundaryError('ticker_fill_stream_account_unavailable')
+    key=str(account.id)
+    with _broker_lock:
+        prior=_trade_updates.get(key)
+        if prior and prior[1].is_alive():
+            return
+        credentials=resolve_scalp_paper_credentials() if scalp else resolve_alpaca_credentials()
+        if not credentials or credentials.mode!=MODE_PAPER:
+            raise TradingBoundaryError('ticker_fill_stream_paper_credentials_unavailable')
+        stream=TradingStream(credentials.key_id,credentials.secret_key,paper=True)
+        async def notify(update):
+            event=getattr(update.event,'value',update.event)
+            if event in {'fill','partial_fill','canceled','rejected','expired','replaced'}:
+                wake()
+        stream.subscribe_trade_updates(notify)
+        worker=Thread(target=stream.run,name='paper-trade-updates',daemon=True)
+        _trade_updates[key]=(stream,worker)
+        worker.start()
+
+
+def _paper_strategy(credentials, name):
+    from lumibot.brokers import Alpaca
+    from lumibot.strategies import Strategy
+
+    broker = Alpaca({"API_KEY": credentials.key_id, "API_SECRET": credentials.secret_key, "PAPER": True},
+                    connect_stream=False)
+    return Strategy(broker=broker, name=name, benchmark_asset=None, should_backup_variables_to_database=False,
+                    should_send_summary_to_discord=False, save_logfile=False)
+
+
+def scalp_paper_observer(core_observer):
+    return _distinct_paper_account(core_observer)[0]
+
+
+def _distinct_paper_account(core_observer,core_account=None):
+    global _scalp_observer
+    credentials = resolve_scalp_paper_credentials()
+    if not credentials or not core_observer.broker.is_paper:
+        raise TradingBoundaryError('ticker_distinct_scalp_paper_account_unavailable')
+    with _broker_lock:
+        if _scalp_observer is None:
+            _scalp_observer = _paper_strategy(credentials,'PaperScalpObserver')
+        if not _scalp_observer.broker.is_paper:
+            raise TradingBoundaryError('ticker_scalp_account_not_paper')
+        core_id = getattr(core_account or core_observer.broker.api.get_account(),'id',None)
+        hedge_account = _scalp_observer.broker.api.get_account()
+        hedge_id = getattr(hedge_account,'id',None)
+        if not core_id or not hedge_id or str(core_id)==str(hedge_id):
+            raise TradingBoundaryError('ticker_distinct_scalp_paper_account_required')
+        return _scalp_observer,hedge_account
+
+
+def paper_accounts(observer=None,core_account=None):
+    def summary(account,reason=None):
+        account_id=getattr(account,'id',None)
+        return dict(mode='paper',status='available' if account_id else 'unavailable',
+                    accountEnding=str(account_id)[-4:] if account_id else None,
+                    buyingPowerUsd=_optional_number(getattr(account,'buying_power',None)),
+                    cashUsd=_optional_number(getattr(account,'cash',None)),reason=reason)
+    core=summary(core_account,None if core_account else 'primary_paper_account_unavailable')
+    scalp=summary(None,'separate_paper_credentials_missing')
+    if resolve_scalp_paper_credentials():
+        if observer is None or core_account is None:
+            scalp=summary(None,'primary_identity_required_for_distinct_account_verification')
+        else:
+            try:
+                _,alternate=_distinct_paper_account(observer,core_account)
+                scalp=summary(alternate)
+            except Exception as error:
+                cause=str(error) if isinstance(error,TradingBoundaryError) else 'separate_paper_account_observation_unavailable'
+                scalp=summary(None,cause)
+    return dict(core=core,scalp=scalp,distinctVerified=scalp['status']=='available')
 
 
 def _resolve_paper_observer() -> tuple[Any | None, dict[str, Any] | None]:
@@ -187,22 +286,8 @@ def _resolve_paper_observer() -> tuple[Any | None, dict[str, Any] | None]:
     with _broker_lock:
         if _paper_observer is None:
             try:
-                from lumibot.brokers import Alpaca  # noqa: PLC0415
-                from lumibot.strategies import Strategy  # noqa: PLC0415
-
-                _paper_broker = Alpaca({
-                    "API_KEY": credentials.key_id,
-                    "API_SECRET": credentials.secret_key,
-                    "PAPER": True,
-                }, connect_stream=False)
-                _paper_observer = Strategy(
-                    broker=_paper_broker,
-                    name="TradingCardPaperObserver",
-                    benchmark_asset=None,
-                    should_backup_variables_to_database=False,
-                    should_send_summary_to_discord=False,
-                    save_logfile=False,
-                )
+                _paper_observer = _paper_strategy(credentials,"TradingCardPaperObserver")
+                _paper_broker = _paper_observer.broker
             except Exception as error:  # noqa: BLE001
                 _paper_broker = None
                 _paper_observer = None
@@ -357,6 +442,7 @@ def read_lumibot_paper_snapshot(*, observer: Any | None = None) -> dict[str, Any
         if not equity_curve:
             unavailable_metrics.extend(["maxDrawdownUsd", "maxDrawdownPercent"])
         result = {
+            "paperAccounts": paper_accounts(observer,account),
             "connection": {
                 "provider": "alpaca",
                 "status": "available",

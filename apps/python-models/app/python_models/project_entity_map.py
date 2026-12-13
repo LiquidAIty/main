@@ -1,6 +1,8 @@
 """Transient navigation context for the Project's existing graph viewport."""
 # Entity: Project Knowledge Graph
 # Relationship: Keeps the displayed Entity identity map and optional open-node detail available without copying visual relationships or writing conversation or graph records.
+# Entity: CodeGraph
+# Relationship: Protects transient category selections against stale writes and identifies Project views eligible for source refresh.
 
 from __future__ import annotations
 
@@ -80,6 +82,12 @@ def _without_code(snapshot: dict[str, Any], detail: Any, visible: bool = False) 
     return snapshot, None if detail and detail.get('authority') == 'codegraph' else detail
 
 
+def code_view_projects() -> tuple[str, ...]:
+    with _VISIBLE_MAP_LOCK:
+        return tuple(project for project, view in _VISIBLE_MAPS.items()
+                     if view.get("codeSelection", {}).get("visible"))
+
+
 def configure_project_code_selection(project: str, change: dict[str, Any]) -> dict[str, Any]:
     """One transient Project selection, shared by the user and Builder."""
     if not project:
@@ -101,7 +109,8 @@ def configure_project_code_selection(project: str, change: dict[str, Any]) -> di
         if type(visible) is not bool:
             raise GraphReadError('invalid_code_visibility')
         reason = None
-        if (enable or disable) and change.get('selectionId') != current['selectionId']:
+        guarded = enable or disable or ('selectionId' in change and ('categories' in change or 'visible' in change))
+        if guarded and change.get('selectionId') != current['selectionId']:
             reason = 'selection_changed'
         elif enable and not visible:
             reason = 'code_layer_off'
@@ -137,7 +146,10 @@ def publish_project_entity_map(project: str, snapshot: dict[str, Any], open_node
     with _VISIBLE_MAP_LOCK:
         view = _VISIBLE_MAPS.setdefault(project, {})
         selection = view.get('codeSelection')
-        if selection and (not selection['visible'] or not selection['selectedIds'] or selection_id != selection['selectionId']):
+        if selection and selection_id is not None and selection_id != selection['selectionId']:
+            # A delayed publication from before recovery must not erase the live Inspector.
+            return {"ok": True, "projectId": project, "changed": False, "reason": "selection_changed"}
+        if selection and (not selection['visible'] or not selection['selectedIds'] or selection_id is None):
             snapshot, detail = _without_code(snapshot, detail, selection['visible'])
         view.update(map=snapshot, openNode=detail)
     return {"ok": True, "projectId": project}

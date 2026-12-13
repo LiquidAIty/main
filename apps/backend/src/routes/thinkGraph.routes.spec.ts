@@ -8,7 +8,9 @@
  * Entity: Authentication
  * Relationship: This file verifies Project ownership is required before any ThinkGraph read or retirement reaches Python rails.
  * Entity: Project Knowledge Graph
- * Relationship: This file verifies the shared workspace receives exact provider projections and neighborhoods without TypeScript graph reconstruction.
+ * Relationship: Verifies scoped graph reads, stream readiness after Python rails restarts and canonical Project forwarding for Code selections.
+ * Entity: CodeGraph
+ * Relationship: Checks that only the owning Project receives a checkout refresh with no filenames or source.
  */
 
 import type { Server } from 'node:http';
@@ -37,7 +39,7 @@ vi.mock('../services/pythonRailsClient', () => ({
   requestPythonRailsJson: mocks.requestPythonRailsJson,
 }));
 
-import thinkGraphRoutes, { notifyThinkGraphChanged, requestWorldViewAction } from './thinkGraph.routes';
+import thinkGraphRoutes, { notifyGraphServiceReady, notifyThinkGraphChanged, requestWorldViewAction } from './thinkGraph.routes';
 
 async function createApiServer(): Promise<{ server: Server; baseUrl: string }> {
   const app = express();
@@ -239,7 +241,22 @@ describe('ThinkGraph Engraphis read transport', () => {
       const reader = response.body!.getReader();
       const decoder = new TextDecoder();
       expect(decoder.decode((await reader.read()).value)).toBe('event: ready\ndata: {"projectId":"project-1"}\n\n');
+      notifyGraphServiceReady();
+      expect(decoder.decode((await reader.read()).value)).toBe('event: ready\ndata: {"projectId":"project-1"}\n\n');
+      mocks.requireOwnedProject.mockResolvedValueOnce({ ownerUserId: 'owner-one', projectId: 'project-1' });
+      mocks.requestPythonRailsJson.mockResolvedValueOnce({ active: true, changed: false });
+      const selection = await fetch(baseUrl + '/code-categories', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId: 'alias', selectionId: 'prior', visible: true }),
+      });
+      expect(selection.status).toBe(200);
+      expect(JSON.parse(mocks.requestPythonRailsJson.mock.lastCall![1].body)).toEqual({
+        projectId: 'project-1', selectionId: 'prior', visible: true,
+      });
       notifyThinkGraphChanged('project-other');
+      notifyThinkGraphChanged('project-other', 'codegraph');
+      notifyThinkGraphChanged('project-1', 'codegraph');
+      expect(decoder.decode((await reader.read()).value)).toBe('event: codegraph-changed\ndata: {"projectId":"project-1"}\n\n');
       notifyThinkGraphChanged('project-1');
       expect(decoder.decode((await reader.read()).value)).toBe('event: changed\ndata: {"projectId":"project-1"}\n\n');
       await reader.cancel();

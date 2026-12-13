@@ -1,0 +1,1417 @@
+{
+  "studyId": "late-start-quarterly-20261211",
+  "originUtc": "2026-12-11T05:17:31+00:00",
+  "timezone": "America/New_York",
+  "projectId": "cc1deb71-d059-46b8-975d-e2473dacf132",
+  "deckId": "deck_builder",
+  "paperOnly": true,
+  "activeTickers": [
+    "SPY",
+    "GLD",
+    "USO"
+  ],
+  "futuresStatus": "deferred",
+  "targetDate": "2026-12-18",
+  "warmupSessions": [
+    {
+      "date": "2026-09-11",
+      "openUtc": "2026-09-11T13:30:00+00:00",
+      "closeUtc": "2026-09-11T20:00:00+00:00"
+    },
+    {
+      "date": "2026-09-14",
+      "openUtc": "2026-09-14T13:30:00+00:00",
+      "closeUtc": "2026-09-14T20:00:00+00:00"
+    },
+    {
+      "date": "2026-09-15",
+      "openUtc": "2026-09-15T13:30:00+00:00",
+      "closeUtc": "2026-09-15T20:00:00+00:00"
+    },
+    {
+      "date": "2026-09-16",
+      "openUtc": "2026-09-16T13:30:00+00:00",
+      "closeUtc": "2026-09-16T20:00:00+00:00"
+    },
+    {
+      "date": "2026-09-17",
+      "openUtc": "2026-09-17T13:30:00+00:00",
+      "closeUtc": "2026-09-17T20:00:00+00:00"
+    },
+    {
+      "date": "2026-09-18",
+      "openUtc": "2026-09-18T13:30:00+00:00",
+      "closeUtc": "2026-09-18T20:00:00+00:00"
+    },
+    {
+      "date": "2026-09-21",
+      "openUtc": "2026-09-21T13:30:00+00:00",
+      "closeUtc": "2026-09-21T20:00:00+00:00"
+    },
+    {
+      "date": "2026-09-22",
+      "openUtc": "2026-09-22T13:30:00+00:00",
+      "closeUtc": "2026-09-22T20:00:00+00:00"
+    },
+    {
+      "date": "2026-09-23",
+      "openUtc": "2026-09-23T13:30:00+00:00",
+      "closeUtc": "2026-09-23T20:00:00+00:00"
+    },
+    {
+      "date": "2026-09-24",
+      "openUtc": "2026-09-24T13:30:00+00:00",
+      "closeUtc": "2026-09-24T20:00:00+00:00"
+    },
+    {
+      "date": "2026-09-25",
+      "openUtc": "2026-09-25T13:30:00+00:00",
+      "closeUtc": "2026-09-25T20:00:00+00:00"
+    },
+    {
+      "date": "2026-09-28",
+      "openUtc": "2026-09-28T13:30:00+00:00",
+      "closeUtc": "2026-09-28T20:00:00+00:00"
+    },
+    {
+      "date": "2026-09-29",
+      "openUtc": "2026-09-29T13:30:00+00:00",
+      "closeUtc": "2026-09-29T20:00:00+00:00"
+    },
+    {
+      "date": "2026-09-30",
+      "openUtc": "2026-09-30T13:30:00+00:00",
+      "closeUtc": "2026-09-30T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-01",
+      "openUtc": "2026-10-01T13:30:00+00:00",
+      "closeUtc": "2026-10-01T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-02",
+      "openUtc": "2026-10-02T13:30:00+00:00",
+      "closeUtc": "2026-10-02T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-05",
+      "openUtc": "2026-10-05T13:30:00+00:00",
+      "closeUtc": "2026-10-05T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-06",
+      "openUtc": "2026-10-06T13:30:00+00:00",
+      "closeUtc": "2026-10-06T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-07",
+      "openUtc": "2026-10-07T13:30:00+00:00",
+      "closeUtc": "2026-10-07T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-08",
+      "openUtc": "2026-10-08T13:30:00+00:00",
+      "closeUtc": "2026-10-08T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-09",
+      "openUtc": "2026-10-09T13:30:00+00:00",
+      "closeUtc": "2026-10-09T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-12",
+      "openUtc": "2026-10-12T13:30:00+00:00",
+      "closeUtc": "2026-10-12T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-13",
+      "openUtc": "2026-10-13T13:30:00+00:00",
+      "closeUtc": "2026-10-13T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-14",
+      "openUtc": "2026-10-14T13:30:00+00:00",
+      "closeUtc": "2026-10-14T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-15",
+      "openUtc": "2026-10-15T13:30:00+00:00",
+      "closeUtc": "2026-10-15T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-16",
+      "openUtc": "2026-10-16T13:30:00+00:00",
+      "closeUtc": "2026-10-16T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-19",
+      "openUtc": "2026-10-19T13:30:00+00:00",
+      "closeUtc": "2026-10-19T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-20",
+      "openUtc": "2026-10-20T13:30:00+00:00",
+      "closeUtc": "2026-10-20T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-21",
+      "openUtc": "2026-10-21T13:30:00+00:00",
+      "closeUtc": "2026-10-21T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-22",
+      "openUtc": "2026-10-22T13:30:00+00:00",
+      "closeUtc": "2026-10-22T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-23",
+      "openUtc": "2026-10-23T13:30:00+00:00",
+      "closeUtc": "2026-10-23T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-26",
+      "openUtc": "2026-10-26T13:30:00+00:00",
+      "closeUtc": "2026-10-26T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-27",
+      "openUtc": "2026-10-27T13:30:00+00:00",
+      "closeUtc": "2026-10-27T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-28",
+      "openUtc": "2026-10-28T13:30:00+00:00",
+      "closeUtc": "2026-10-28T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-29",
+      "openUtc": "2026-10-29T13:30:00+00:00",
+      "closeUtc": "2026-10-29T20:00:00+00:00"
+    },
+    {
+      "date": "2026-10-30",
+      "openUtc": "2026-10-30T13:30:00+00:00",
+      "closeUtc": "2026-10-30T20:00:00+00:00"
+    },
+    {
+      "date": "2026-11-02",
+      "openUtc": "2026-11-02T14:30:00+00:00",
+      "closeUtc": "2026-11-02T21:00:00+00:00"
+    },
+    {
+      "date": "2026-11-03",
+      "openUtc": "2026-11-03T14:30:00+00:00",
+      "closeUtc": "2026-11-03T21:00:00+00:00"
+    },
+    {
+      "date": "2026-11-04",
+      "openUtc": "2026-11-04T14:30:00+00:00",
+      "closeUtc": "2026-11-04T21:00:00+00:00"
+    },
+    {
+      "date": "2026-11-05",
+      "openUtc": "2026-11-05T14:30:00+00:00",
+      "closeUtc": "2026-11-05T21:00:00+00:00"
+    },
+    {
+      "date": "2026-11-06",
+      "openUtc": "2026-11-06T14:30:00+00:00",
+      "closeUtc": "2026-11-06T21:00:00+00:00"
+    },
+    {
+      "date": "2026-11-09",
+      "openUtc": "2026-11-09T14:30:00+00:00",
+      "closeUtc": "2026-11-09T21:00:00+00:00"
+    },
+    {
+      "date": "2026-11-10",
+      "openUtc": "2026-11-10T14:30:00+00:00",
+      "closeUtc": "2026-11-10T21:00:00+00:00"
+    },
+    {
+      "date": "2026-11-11",
+      "openUtc": "2026-11-11T14:30:00+00:00",
+      "closeUtc": "2026-11-11T21:00:00+00:00"
+    },
+    {
+      "date": "2026-11-12",
+      "openUtc": "2026-11-12T14:30:00+00:00",
+      "closeUtc": "2026-11-12T21:00:00+00:00"
+    },
+    {
+      "date": "2026-11-13",
+      "openUtc": "2026-11-13T14:30:00+00:00",
+      "closeUtc": "2026-11-13T21:00:00+00:00"
+    },
+    {
+      "date": "2026-11-16",
+      "openUtc": "2026-11-16T14:30:00+00:00",
+      "closeUtc": "2026-11-16T21:00:00+00:00"
+    },
+    {
+      "date": "2026-11-17",
+      "openUtc": "2026-11-17T14:30:00+00:00",
+      "closeUtc": "2026-11-17T21:00:00+00:00"
+    },
+    {
+      "date": "2026-11-18",
+      "openUtc": "2026-11-18T14:30:00+00:00",
+      "closeUtc": "2026-11-18T21:00:00+00:00"
+    },
+    {
+      "date": "2026-11-19",
+      "openUtc": "2026-11-19T14:30:00+00:00",
+      "closeUtc": "2026-11-19T21:00:00+00:00"
+    },
+    {
+      "date": "2026-11-20",
+      "openUtc": "2026-11-20T14:30:00+00:00",
+      "closeUtc": "2026-11-20T21:00:00+00:00"
+    },
+    {
+      "date": "2026-11-23",
+      "openUtc": "2026-11-23T14:30:00+00:00",
+      "closeUtc": "2026-11-23T21:00:00+00:00"
+    },
+    {
+      "date": "2026-11-24",
+      "openUtc": "2026-11-24T14:30:00+00:00",
+      "closeUtc": "2026-11-24T21:00:00+00:00"
+    },
+    {
+      "date": "2026-11-25",
+      "openUtc": "2026-11-25T14:30:00+00:00",
+      "closeUtc": "2026-11-25T21:00:00+00:00"
+    },
+    {
+      "date": "2026-11-27",
+      "openUtc": "2026-11-27T14:30:00+00:00",
+      "closeUtc": "2026-11-27T18:00:00+00:00"
+    },
+    {
+      "date": "2026-11-30",
+      "openUtc": "2026-11-30T14:30:00+00:00",
+      "closeUtc": "2026-11-30T21:00:00+00:00"
+    },
+    {
+      "date": "2026-12-01",
+      "openUtc": "2026-12-01T14:30:00+00:00",
+      "closeUtc": "2026-12-01T21:00:00+00:00"
+    },
+    {
+      "date": "2026-12-02",
+      "openUtc": "2026-12-02T14:30:00+00:00",
+      "closeUtc": "2026-12-02T21:00:00+00:00"
+    },
+    {
+      "date": "2026-12-03",
+      "openUtc": "2026-12-03T14:30:00+00:00",
+      "closeUtc": "2026-12-03T21:00:00+00:00"
+    },
+    {
+      "date": "2026-12-04",
+      "openUtc": "2026-12-04T14:30:00+00:00",
+      "closeUtc": "2026-12-04T21:00:00+00:00"
+    },
+    {
+      "date": "2026-12-07",
+      "openUtc": "2026-12-07T14:30:00+00:00",
+      "closeUtc": "2026-12-07T21:00:00+00:00"
+    },
+    {
+      "date": "2026-12-08",
+      "openUtc": "2026-12-08T14:30:00+00:00",
+      "closeUtc": "2026-12-08T21:00:00+00:00"
+    },
+    {
+      "date": "2026-12-09",
+      "openUtc": "2026-12-09T14:30:00+00:00",
+      "closeUtc": "2026-12-09T21:00:00+00:00"
+    },
+    {
+      "date": "2026-12-10",
+      "openUtc": "2026-12-10T14:30:00+00:00",
+      "closeUtc": "2026-12-10T21:00:00+00:00"
+    }
+  ],
+  "studySessions": [
+    {
+      "date": "2026-12-11",
+      "openUtc": "2026-12-11T14:30:00+00:00",
+      "closeUtc": "2026-12-11T21:00:00+00:00"
+    },
+    {
+      "date": "2026-12-14",
+      "openUtc": "2026-12-14T14:30:00+00:00",
+      "closeUtc": "2026-12-14T21:00:00+00:00"
+    },
+    {
+      "date": "2026-12-15",
+      "openUtc": "2026-12-15T14:30:00+00:00",
+      "closeUtc": "2026-12-15T21:00:00+00:00"
+    },
+    {
+      "date": "2026-12-16",
+      "openUtc": "2026-12-16T14:30:00+00:00",
+      "closeUtc": "2026-12-16T21:00:00+00:00"
+    },
+    {
+      "date": "2026-12-17",
+      "openUtc": "2026-12-17T14:30:00+00:00",
+      "closeUtc": "2026-12-17T21:00:00+00:00"
+    },
+    {
+      "date": "2026-12-18",
+      "openUtc": "2026-12-18T14:30:00+00:00",
+      "closeUtc": "2026-12-18T21:00:00+00:00"
+    }
+  ],
+  "expirationSources": [
+    {
+      "authority": "Cboe",
+      "url": "https://cdn.cboe.com/resources/options/Cboe2026OPTIONSCalendar.pdf"
+    },
+    {
+      "authority": "CME Group",
+      "url": "https://www.cmegroup.com/trading/equity-index/rolldates.html"
+    }
+  ],
+  "inventorySource": {
+    "path": "outputs/forecast-workbench/annual-research-queue/recent-2026-09-09_to_2026-12-09/universe.json",
+    "sha256": "82e17f6d4bd197053b7dabb2f2b880534485db48142467c65b59302cedaeb6de",
+    "asOf": "2026-12-09",
+    "sessions": [
+      "2026-11-11",
+      "2026-11-12",
+      "2026-11-13",
+      "2026-11-16",
+      "2026-11-17",
+      "2026-11-18",
+      "2026-11-19",
+      "2026-11-20",
+      "2026-11-23",
+      "2026-11-24",
+      "2026-11-25",
+      "2026-11-27",
+      "2026-11-30",
+      "2026-12-01",
+      "2026-12-02",
+      "2026-12-03",
+      "2026-12-04",
+      "2026-12-07",
+      "2026-12-08",
+      "2026-12-09"
+    ],
+    "metric": "Arithmetic mean of raw SIP daily close times daily shares, same 20 NYSE sessions; missing last"
+  },
+  "inventory": [
+    {
+      "symbol": "NVDA",
+      "name": "NVIDIA",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 1,
+      "averageDailyDollarVolumeUsd": 56028498362.286,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "SPY",
+      "name": "SPDR S&P 500 ETF Trust",
+      "status": "eligible",
+      "studyRole": "active",
+      "direction": "long",
+      "dollarVolumeRank": 2,
+      "averageDailyDollarVolumeUsd": 41770821886.82,
+      "sourceClassification": "Current annual scope",
+      "reason": null
+    },
+    {
+      "symbol": "QQQ",
+      "name": "Invesco QQQ Trust",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 3,
+      "averageDailyDollarVolumeUsd": 35426797692.959,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "AAPL",
+      "name": "Apple",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 4,
+      "averageDailyDollarVolumeUsd": 14581761753.126999,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "TSLA",
+      "name": "Tesla",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 5,
+      "averageDailyDollarVolumeUsd": 13553107058.1055,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "SPCX",
+      "name": "SpaceX as named in saved research; listing unverified",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 6,
+      "averageDailyDollarVolumeUsd": 12694645184.753,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "AMZN",
+      "name": "Amazon.com",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 7,
+      "averageDailyDollarVolumeUsd": 11061788675.0495,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "META",
+      "name": "Meta Platforms",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 8,
+      "averageDailyDollarVolumeUsd": 9155716018.467001,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "GLD",
+      "name": "SPDR Gold Shares",
+      "status": "eligible",
+      "studyRole": "active",
+      "direction": "long",
+      "dollarVolumeRank": 9,
+      "averageDailyDollarVolumeUsd": 3853380140.323,
+      "sourceClassification": "Current annual scope",
+      "reason": null
+    },
+    {
+      "symbol": "CRWD",
+      "name": "CrowdStrike",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 10,
+      "averageDailyDollarVolumeUsd": 3084600020.909,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "CSCO",
+      "name": "Cisco Systems",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 11,
+      "averageDailyDollarVolumeUsd": 2496733997.0545,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "JPM",
+      "name": "JPMorgan Chase & Co.",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 12,
+      "averageDailyDollarVolumeUsd": 2226658984.039,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "JNJ",
+      "name": "Johnson & Johnson",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 13,
+      "averageDailyDollarVolumeUsd": 2218735642.6285,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "XOM",
+      "name": "Exxon Mobil",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 14,
+      "averageDailyDollarVolumeUsd": 2212488043.558,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "BABA",
+      "name": "Alibaba Group ADS",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 15,
+      "averageDailyDollarVolumeUsd": 1092725323.2425,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "ZS",
+      "name": "Zscaler",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 16,
+      "averageDailyDollarVolumeUsd": 963944350.6615,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "NEE",
+      "name": "NextEra Energy",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 17,
+      "averageDailyDollarVolumeUsd": 898624697.163,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "CEG",
+      "name": "Constellation Energy",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 18,
+      "averageDailyDollarVolumeUsd": 864205229.2820001,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "MOD",
+      "name": "Modine / recorded as NEXUS",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 19,
+      "averageDailyDollarVolumeUsd": 823380860.582,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "RKLB",
+      "name": "Rocket Lab",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 20,
+      "averageDailyDollarVolumeUsd": 816994828.168,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "RTX",
+      "name": "RTX Corporation",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 21,
+      "averageDailyDollarVolumeUsd": 794186279.3889999,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "EQIX",
+      "name": "Equinix",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 22,
+      "averageDailyDollarVolumeUsd": 729273226.9265,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "LMT",
+      "name": "Lockheed Martin",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 23,
+      "averageDailyDollarVolumeUsd": 665864402.082,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "OXY",
+      "name": "Occidental Petroleum",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 24,
+      "averageDailyDollarVolumeUsd": 538825755.247,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "ASTS",
+      "name": "AST SpaceMobile",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 25,
+      "averageDailyDollarVolumeUsd": 477618969.857,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "NVO",
+      "name": "Novo Nordisk ADR",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 26,
+      "averageDailyDollarVolumeUsd": 473606147.89750004,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "DLR",
+      "name": "Digital Realty Trust",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 27,
+      "averageDailyDollarVolumeUsd": 441439403.0895,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "FSLR",
+      "name": "First Solar",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 28,
+      "averageDailyDollarVolumeUsd": 428504451.53749996,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "USO",
+      "name": "United States Oil Fund",
+      "status": "eligible",
+      "studyRole": "active",
+      "direction": "bearish_only",
+      "dollarVolumeRank": 29,
+      "averageDailyDollarVolumeUsd": 427495693.3405,
+      "sourceClassification": "Current annual scope",
+      "reason": null
+    },
+    {
+      "symbol": "NXT",
+      "name": "Nextracker / Nextpower",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 30,
+      "averageDailyDollarVolumeUsd": 208207145.21025,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "UNG",
+      "name": "United States Natural Gas Fund",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 31,
+      "averageDailyDollarVolumeUsd": 203897160.1345,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "QBTS",
+      "name": "D-Wave Quantum",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 32,
+      "averageDailyDollarVolumeUsd": 189188984.756,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "IRM",
+      "name": "Iron Mountain",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 33,
+      "averageDailyDollarVolumeUsd": 177678343.153,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "ENPH",
+      "name": "Enphase Energy",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 34,
+      "averageDailyDollarVolumeUsd": 108448629.181,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "LUNR",
+      "name": "Intuitive Machines",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 35,
+      "averageDailyDollarVolumeUsd": 107871343.58725,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "AAON",
+      "name": "AAON",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 36,
+      "averageDailyDollarVolumeUsd": 104152808.466,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "JOBY",
+      "name": "Joby Aviation",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 37,
+      "averageDailyDollarVolumeUsd": 92477473.817,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "PL",
+      "name": "Planet Labs PBC",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 38,
+      "averageDailyDollarVolumeUsd": 82909092.93450001,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "SYM",
+      "name": "Symbotic",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 39,
+      "averageDailyDollarVolumeUsd": 81093181.4885,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "RDW",
+      "name": "Redwire Corporation",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 40,
+      "averageDailyDollarVolumeUsd": 75143223.5465,
+      "sourceClassification": "Explicit UI map",
+      "reason": null
+    },
+    {
+      "symbol": "GSAT",
+      "name": "Globalstar",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 41,
+      "averageDailyDollarVolumeUsd": 73031138.56525,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "FLY",
+      "name": "Firefly Aerospace",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 42,
+      "averageDailyDollarVolumeUsd": 72646401.5275,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "GDS",
+      "name": "GDS Holdings ADS",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 43,
+      "averageDailyDollarVolumeUsd": 72296623.095,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "BEPC",
+      "name": "Brookfield Renewable Corporation",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 44,
+      "averageDailyDollarVolumeUsd": 67986715.123,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "PSN",
+      "name": "Parsons Corporation",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 45,
+      "averageDailyDollarVolumeUsd": 52086618.838,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "TAN",
+      "name": "Invesco Solar ETF",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 46,
+      "averageDailyDollarVolumeUsd": 51362999.876499996,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "CWEN",
+      "name": "Clearway Energy",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 47,
+      "averageDailyDollarVolumeUsd": 47048966.6915,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "SLG",
+      "name": "SL Green Realty",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 48,
+      "averageDailyDollarVolumeUsd": 39831268.242,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "BEP",
+      "name": "Brookfield Renewable Partners",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 49,
+      "averageDailyDollarVolumeUsd": 38078800.1445,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "ARRY",
+      "name": "Array Technologies",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 50,
+      "averageDailyDollarVolumeUsd": 34350836.52475,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "IRDM",
+      "name": "Iridium Communications",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 51,
+      "averageDailyDollarVolumeUsd": 32943160.704,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "CSIQ",
+      "name": "Canadian Solar",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 52,
+      "averageDailyDollarVolumeUsd": 26738169.595,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "DBA",
+      "name": "Invesco DB Agriculture Fund",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 53,
+      "averageDailyDollarVolumeUsd": 24901029.436499998,
+      "sourceClassification": "Saved Quant/forecast/market research",
+      "reason": null
+    },
+    {
+      "symbol": "INV",
+      "name": "Innventure",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 54,
+      "averageDailyDollarVolumeUsd": 24693807.672125004,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "JBGS",
+      "name": "JBG SMITH Properties",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 55,
+      "averageDailyDollarVolumeUsd": 10648578.774,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "JKS",
+      "name": "Jinko Holdings / JinkoSolar ADS",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 56,
+      "averageDailyDollarVolumeUsd": 6513633.521,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "AIRJ",
+      "name": "AirJoule Technologies",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": 57,
+      "averageDailyDollarVolumeUsd": 2390466.76975,
+      "sourceClassification": "Research or comparison only",
+      "reason": null
+    },
+    {
+      "symbol": "ANT",
+      "name": "Anthropic as named in saved research; listing unverified",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Missing 6 of 20 ranking sessions: ['2026-11-11', '2026-11-12', '2026-11-13', '2026-11-16', '2026-11-17', '2026-11-18']"
+    },
+    {
+      "symbol": "ASX:DUG",
+      "name": "DUG Technology",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "ASX:MAQ",
+      "name": "Macquarie Technology Group",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "ASX:NXT",
+      "name": "NEXTDC",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "AUD/NZD",
+      "name": "Australian dollar / New Zealand dollar",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Native strategy, pooled forecast market inputs and session model require equities; FX/crypto has different volume units and calendar"
+    },
+    {
+      "symbol": "AUD/USD",
+      "name": "Australian dollar / US dollar",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Native strategy, pooled forecast market inputs and session model require equities; FX/crypto has different volume units and calendar"
+    },
+    {
+      "symbol": "BTC/USD",
+      "name": "Bitcoin / US dollar",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Native strategy, pooled forecast market inputs and session model require equities; FX/crypto has different volume units and calendar"
+    },
+    {
+      "symbol": "CPH:VWS",
+      "name": "Vestas Wind Systems",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "ETH/USD",
+      "name": "Ether / US dollar",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Native strategy, pooled forecast market inputs and session model require equities; FX/crypto has different volume units and calendar"
+    },
+    {
+      "symbol": "EUR/USD",
+      "name": "Euro / US dollar",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Native strategy, pooled forecast market inputs and session model require equities; FX/crypto has different volume units and calendar"
+    },
+    {
+      "symbol": "FRA:NDX1",
+      "name": "Nordex SE",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "GBP/USD",
+      "name": "Pound sterling / US dollar",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Native strategy, pooled forecast market inputs and session model require equities; FX/crypto has different volume units and calendar"
+    },
+    {
+      "symbol": "HKEX:0700",
+      "name": "Tencent Holdings HKD counter",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "HKEX:1211",
+      "name": "BYD H shares HKD counter",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "HKEX:3690",
+      "name": "Meituan HKD counter",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "HKEX:3750",
+      "name": "Contemporary Amperex Technology H shares",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "HKEX:80700",
+      "name": "Tencent Holdings RMB counter",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "HKEX:81211",
+      "name": "BYD H shares RMB counter",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "HKEX:83690",
+      "name": "Meituan RMB counter",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "HKEX:89988",
+      "name": "Alibaba Group RMB counter",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "HKEX:9698",
+      "name": "GDS Holdings",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "HKEX:9988",
+      "name": "Alibaba Group HKD counter",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "NZD/USD",
+      "name": "New Zealand dollar / US dollar",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Native strategy, pooled forecast market inputs and session model require equities; FX/crypto has different volume units and calendar"
+    },
+    {
+      "symbol": "OPTT",
+      "name": "Ocean Power Technologies",
+      "status": "eligible",
+      "studyRole": "research_coverage",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Missing 1 of 20 ranking sessions: ['2026-12-09']"
+    },
+    {
+      "symbol": "SOL/USD",
+      "name": "Solana / US dollar",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Native strategy, pooled forecast market inputs and session model require equities; FX/crypto has different volume units and calendar"
+    },
+    {
+      "symbol": "SSE:601012",
+      "name": "LONGi Green Energy Technology",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "SSE:688223",
+      "name": "Jinko Solar Co., Ltd. (listed subsidiary)",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "STO:MTRS",
+      "name": "Munters Group",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "STO:SYSR",
+      "name": "Systemair",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "SZSE:002594",
+      "name": "BYD A shares",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "SZSE:300750",
+      "name": "Contemporary Amperex Technology A shares",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "TSX:BEP.UN",
+      "name": "Brookfield Renewable Partners Canadian listing",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Qualified local exchange/currency has no configured native NYSE/SIP research adapter"
+    },
+    {
+      "symbol": "USD/CAD",
+      "name": "US dollar / Canadian dollar",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Native strategy, pooled forecast market inputs and session model require equities; FX/crypto has different volume units and calendar"
+    },
+    {
+      "symbol": "USD/JPY",
+      "name": "US dollar / Japanese yen",
+      "status": "unsupported",
+      "studyRole": "unsupported",
+      "direction": null,
+      "dollarVolumeRank": null,
+      "averageDailyDollarVolumeUsd": null,
+      "sourceClassification": "Research or comparison only",
+      "reason": "Native strategy, pooled forecast market inputs and session model require equities; FX/crypto has different volume units and calendar"
+    }
+  ],
+  "accountRoles": [
+    "main",
+    "scalp"
+  ],
+  "accountFunding": "Use each distinct observed paper account once. No per-ticker starting balance.",
+  "benchmarkBasis": "One reference share marked from opening price on the first scheduled session. Raw SIP regular-session OHLC. USO uses the negative underlying move as a bearish reference. Gross before costs; no transaction or pooled allocation.",
+  "attribution": "Existing ticker mandates in this Project/deck; only actual assignments created within the study window with matching broker fills enter attributed results. Account-wide results additionally require dated equity and external-flow observations."
+}

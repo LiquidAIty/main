@@ -1,6 +1,8 @@
 /**
  * Entity: Trading
  * Relationship: Presents market and options views, the selected Card's observed paper portfolio, and the Trader's selected Markdown journal.
+ * Entity: Portfolio
+ * Relationship: Presents the selected Card's positions, working orders and broker exposure together in the Portfolio tab.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './tradingui.css';
@@ -16,6 +18,7 @@ import PortfolioAllocationPanel from '../features/trading/PortfolioAllocationPan
 import PortfolioExposureMap from '../features/trading/PortfolioExposureMap';
 import PortfolioRisk from '../features/trading/PortfolioRisk';
 import OptionsWorkbench from '../features/trading/OptionsWorkbench';
+import TickerPortfolio from '../features/trading/TickerPortfolio';
 import OptionsIdeas, { type Idea } from '../features/trading/OptionsIdeas';
 import { PaperExecutionOrder } from '../features/trading/PaperOpeningOrder';
 import MarkdownJournal from '../features/trading/MarkdownJournal';
@@ -400,6 +403,11 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
             <span>{stateError ? (state ? 'Broker refresh failed. Showing the prior snapshot.' : 'Broker snapshot unavailable.') : 'Reading broker snapshot…'}</span>
             {stateError && <button type="button" style={button} onClick={()=>{setStateError(false);setReadRevision(value=>value+1);}}>Retry broker read</button>}
           </div>}
+          {state && <small className="options-status">
+            {stateError ? 'Previous paper snapshot' : 'Paper snapshot'} · {Number.isFinite(Date.parse(state.observedAt))
+              ? <time dateTime={state.observedAt} title={state.observedAt}>{new Date(state.observedAt).toLocaleString()}</time>
+              : 'Time unrecorded'}
+          </small>}
           {state && <div className="portfolio-overview">
             <PortfolioExposureMap positions={state?.connection.status === 'available' ? state.positions : undefined}
               orders={state?.workingOrders} />
@@ -411,6 +419,9 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
             </dl>}
           </div>}
           <section aria-label="Broker positions and orders">
+            {projectId&&portfolioOwner&&<TickerPortfolio projectId={projectId} deckId={deckId} cardId={portfolioOwner}
+              accounts={state?.paperAccounts} settings={card?.id===portfolioOwner&&card.runtimeOptions?.configuration?settings:undefined}
+              refresh={readRevision}/>}
             <h3>Broker positions</h3>
             {state?.positions.length ? <div className="options-table-wrap"><table className="options-table" aria-label="Broker positions">
               <thead><tr><th>Symbol</th><th>Side</th><th>Quantity</th><th>Market value</th><th>Evidence</th></tr></thead>
@@ -430,7 +441,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
                 <td>{money(order.limitPrice)}</td><td>{order.filledQuantity??'—'}</td><td>{order.status}</td>
                 <td>{order.executionId ? <button type="button" aria-label={`Open ${order.symbol} order`} onClick={()=>setExecutionId(order.executionId)}>Open</button> : '—'}</td>
               </tr>)}</tbody>
-            </table></div> : state&&<p className="options-status">{state.workingOrders?'No working orders.':'Working orders unavailable.'}</p>}
+            </table></div> : state&&<p className="options-status">{state.connection.status==='available'&&state.workingOrders?'No working orders.':'Working orders unavailable.'}</p>}
           </section>
           {projectId && executionId && <PaperExecutionOrder key={executionId}
             scope={{ projectId, deckId, cardId: portfolioOwner }} executionId={executionId}

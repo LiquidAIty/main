@@ -1,0 +1,15 @@
+Bot,Initial protection,Breakeven or trailing,Profit-taking or partial exit,Signal reversal behavior,Timed exit,Component for separate testing
+Stocks in Play,0.10 times prior 14-session ATR from actual fill,None,Entire active position at stop or cutoff,None,Last tradable five-minute open,Prior-session volatility as initial risk ruler
+Pderer ORB,0.10 times prior 14-session ATR from actual fill,None,No fixed target or partial exit,None,Last tradable five-minute open,Same mechanism as Stocks in Play initial protection
+Brusco Opening Bias,Opposite end of first five-minute range,None,Full target at 10R,None,Last tradable five-minute open,Structural initial stop and a far-target comparison
+Bateman ORB,0.75 times thirty-minute opening range,Stop moves just past entry after completed close advances one opening-range width,Full target at 1.5 times range equals 2R,None,15:55 in retained adapter,Independent breakeven rule
+Ascendro Break and Retest,Opposite retest extreme plus five cents,None,Full 2R target,None,Last tradable five-minute open,Retest-based risk and fixed reward
+Saarva ORB,Opposite edge of the first fifteen-minute range after midpoint limit fill,None,Full 1.5R target in retained adapter,None,Last tradable five-minute open; unfilled limit expiration is separate,Pullback-entry risk ruler rather than breakout trigger
+Existing CountTrader,Opening-range low on long fills,Previous-bar high minus configured distance; can only tighten,Full qualified profitable structural Harvest; adds are separate,ORB and VWAP failure on scheduled assessment,Configured exchange-close offset; original baseline five minutes,Compare qualified pressure Harvest with simpler trend or range failure
+Noise Area Momentum,None in retained control,None,Full exposure changes,Reassesses noise envelope and VWAP each half hour; long-only control moves to cash,Last tradable five-minute open,Schedule and time-of-day noise band
+VWAP Trend,None in retained control,None,Full exposure changes,Exits to cash when the completed price no longer supports the long side of session VWAP,Last tradable five-minute open,Simple VWAP loss benchmark
+VWAP Reclaim,One entry ATR invalidation close threshold,None,Full release,Exit on completed close below VWAP or the entry ATR threshold,Earlier of source expiry and final tradable five-minute open,Structural reclaim failure and volatility stop as separate controls
+Gap Continuation,None in retained control,None,Full exit at time,None,Last tradable five-minute open,Time-only comparator
+Gap Fade,0.50% fixed stop,None,Full 1.50% target; no partial exits,None,Last tradable five-minute open,Simple fixed bracket comparator for reversal
+Opening Gap Reversal,None in retained control,None,Full release at time,None,09:45 ET,Short-duration reversal comparator
+Opening Session Momentum,None in retained control,None,Full release at time,None,Enter final half-hour and flatten at last tradable five-minute open,Afternoon comparator separate from opening continuation

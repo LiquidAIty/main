@@ -40,18 +40,23 @@ it('reports WebGL initialization failure', () => {
   expect(screen.getByRole('alert').textContent).toContain('Use 2D to continue');
 });
 
-it('restores Top, Front, zoom, and Fit beside the range on one scene', () => {
+it('balances Top and Side with both zoom actions and Fit on one compass beside the range', () => {
   render(<KnowledgeGraphDepthView {...props} range={<input type="range" aria-label="Knowledge range start" />} />);
   const renderer = vi.mocked(createKnowledgeGraphWebGL).mock.results[0].value;
   const compass = screen.getByRole('group', { name: 'Graph navigation controls' });
   expect(compass.querySelector('svg')).toBeNull();
   expect(screen.getByRole('slider', { name: 'Knowledge range start' })).toBeTruthy();
   fireEvent.click(within(compass).getByRole('button', { name: 'Top' }));
-  fireEvent.click(within(compass).getByRole('button', { name: 'Front' }));
+  expect(within(compass).queryByRole('button', { name: 'Front' })).toBeNull();
+  expect(within(compass).getAllByRole('button').map(button => button.dataset.position))
+    .toEqual(['north', 'west', 'center', 'east', 'south']);
+  fireEvent.click(within(compass).getByRole('button', { name: 'Side' }));
   fireEvent.click(within(compass).getByRole('button', { name: 'Zoom in' }));
   fireEvent.click(within(compass).getByRole('button', { name: 'Fit view' }));
   expect(renderer.orient).toHaveBeenNthCalledWith(1, 'top');
   expect(renderer.orient).toHaveBeenNthCalledWith(2, 'side');
+  fireEvent.click(within(compass).getByRole('button', { name: 'Zoom out' }));
+  expect(renderer.zoom).toHaveBeenLastCalledWith(1.18);
   expect(renderer.zoom).toHaveBeenCalledWith(1 / 1.18);
   expect(renderer.fit).toHaveBeenCalledOnce();
   expect(renderer.setScene).toHaveBeenCalledOnce();

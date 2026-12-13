@@ -1,6 +1,6 @@
 /**
  * Entity: Application Startup
- * Relationship: Builds and serves the client on explicit loopback ports while proxying only the approved local backend and companion-service transports.
+ * Relationship: Builds the client for Hermes or Joomla and keeps development proxies on the approved loopback transports.
  *
  * Entity: WorldView
  * Relationship: Bundles the controlled WorldView mount with CSP-safe Cesium initialization, scopes its styles to the owning pane, and proxies its loopback provider surface.
@@ -191,6 +191,10 @@ export default defineConfig(({ mode, command }) => {
     ?? vendorEnv.CESIUM_ION_TOKEN ?? applicationProviderEnv.CESIUM_ION_TOKEN;
   return {
     root: __dirname,
+    ...(mode === 'joomla' && {
+      base: '/media/com_projectapp/client/',
+      build: { manifest: true },
+    }),
     envDir: path.resolve(__dirname, '..'),
     plugins: [
       react(),
@@ -204,8 +208,9 @@ export default defineConfig(({ mode, command }) => {
       }),
     ],
     define: {
-      'import.meta.env.GOOGLE_MAPS_API_KEY': JSON.stringify(googleMapsApiKey),
-      'import.meta.env.CESIUM_ION_TOKEN': JSON.stringify(cesiumIonToken),
+      // The redistributable package must never inherit local provider credentials.
+      'import.meta.env.GOOGLE_MAPS_API_KEY': JSON.stringify(mode === 'joomla' ? '' : googleMapsApiKey),
+      'import.meta.env.CESIUM_ION_TOKEN': JSON.stringify(mode === 'joomla' ? '' : cesiumIonToken),
     },
     optimizeDeps: {
       include: [

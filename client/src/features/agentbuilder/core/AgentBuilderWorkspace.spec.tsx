@@ -2,9 +2,9 @@
 
 /**
  * Entity: Agent Builder
- * Relationship: This file verifies the Agent Builder shell retains one mounted subtree with pointer resizing, surface floors, collision clipping, and underlay geometry.
+ * Relationship: Verifies the shared shell retains one rail and workspace across Joomla positions, resizing, clipping and underlay changes.
  * Entity: Main Chat
- * Relationship: This file verifies Main remains mounted and continuously sized while an adjacent companion surface reaches its collision floor.
+ * Relationship: Verifies Main keeps its mounted conversation and glass material with a full-height divider and docked-only restore tab.
  * Entity: Card Topology
  * Relationship: This file verifies the Card canvas remains mounted while its true adjacent pane shrinks or overlaps only at the defined floor.
  * Entity: Project Knowledge Graph
@@ -12,6 +12,7 @@
  */
 
 import React, { act } from 'react';
+import RightGlassDrawer from '../../../components/graph/RightGlassDrawer';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import AgentBuilderWorkspace from './AgentBuilderWorkspace';
@@ -69,6 +70,67 @@ function renderWorkspace(overrides: Partial<React.ComponentProps<typeof AgentBui
 }
 
 describe('AgentBuilderWorkspace shared hybrid companion layout', () => {
+  it('keeps Main square with a full-height divider and mirrors the Inspector grip only when docked', () => {
+    const toggle = vi.fn();
+    const panel = (open: boolean) => <RightGlassDrawer isOpen={open} title="Inspector" collapsedLabel={null}
+      onClose={toggle} onOpen={toggle} dataTestId="paired-drawer"><div>Inspector body</div></RightGlassDrawer>;
+    const { host, rerender } = renderWorkspace({ drawer: panel(true), onToggleChat: toggle });
+    const left = host.querySelector<HTMLElement>('[data-testid="workspace-large-region"]')!;
+    const right = host.querySelector<HTMLElement>('[data-testid="paired-drawer"]')!;
+    for (const prop of ['fontFamily', 'lineHeight'] as const)
+      expect(left.style[prop]).toBe(right.style[prop]);
+    expect(left.style.boxShadow).not.toBe(right.style.boxShadow);
+    expect(left.style.backdropFilter).not.toBe(right.style.backdropFilter);
+    expect(parseFloat(left.style.borderRadius)).toBe(0);
+    expect(right.style.borderRadius).not.toBe(left.style.borderRadius);
+    const chat = host.querySelector('[data-testid="main-chat"]');
+    for (const open of [true, false]) {
+      if (!open) rerender({ drawer: panel(false), chatPanelWidth: 0 });
+      const main = host.querySelector<HTMLButtonElement>('[data-wall-grip="left"]')!;
+      const inspector = host.querySelector<HTMLButtonElement>('[data-wall-grip="right"]')!;
+      expect(host.querySelector('[data-testid="main-chat"]')).toBe(chat);
+      if (open) {
+        expect(main).toBeNull();
+        expect(inspector).toBeNull();
+        const edge = host.querySelector<HTMLElement>('[role="separator"][aria-label="Resize chat panel"]')!;
+        expect(edge.style.height).toBe('100%');
+        expect(edge.style.cursor).toBe('col-resize');
+        act(() => {
+          edge.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+          right.querySelector<HTMLButtonElement>('button[aria-label="Close drawer"]')!.click();
+        });
+        continue;
+      }
+      expect(main.style.width).toBe('18px');
+      expect(main.style.height).toBe('48px');
+      expect(main.style.left).toBe('0px');
+      expect(inspector.style.right).toBe('0px');
+      for (const prop of ['width', 'height', 'background', 'opacity', 'top', 'backdropFilter'] as const)
+        expect(main.style[prop]).toBe(inspector.style[prop]);
+      expect(main.firstElementChild?.getAttribute('style')).toBe(inspector.firstElementChild?.getAttribute('style'));
+      act(() => { main.click(); inspector.click(); });
+    }
+    expect(toggle).toHaveBeenCalledTimes(4);
+  });
+
+  it('mounts the same project rail in a Joomla position without duplicating the workspace', () => {
+    const position = document.createElement('div');
+    position.id = 'project-rail';
+    document.body.appendChild(position);
+    try {
+      const { host, rerender } = renderWorkspace();
+      const main = host.querySelector('[data-testid="main-chat"]');
+      expect(main).not.toBeNull();
+      expect(host.querySelector('[data-testid="rail"]')).toBeNull();
+      expect(position.querySelectorAll('[data-testid="rail"]')).toHaveLength(1);
+      document.body.appendChild(position);
+      rerender({ workspaceView:'knowledge' });
+      expect(host.querySelector('[data-testid="main-chat"]')).toBe(main);
+      expect(document.querySelectorAll('[data-testid="rail"]')).toHaveLength(1);
+    } finally {
+      position.remove();
+    }
+  });
   it('keeps WorldView mounted at its minimum while continuously sized Main covers it', () => {
     const { host } = renderWorkspace({
       chatPanelWidth: 990,

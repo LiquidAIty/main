@@ -1,0 +1,261 @@
+{
+  "episodes": [
+    {
+      "symbol": "SPY",
+      "bot": "kaufman_gap_momentum",
+      "tradeCutoff": "2026-03-31T20:00:00+00:00",
+      "length": 46,
+      "originalNativeNetProfit": 9772.690499999995,
+      "exit": "2026-06-05",
+      "requirements": {
+        "entry_H10": {
+          "length": 17,
+          "firstOrigin": "2026-03-09",
+          "lastOrigin": "2026-03-31",
+          "maxLead": 10,
+          "withinApplicationCap64": true
+        },
+        "daily_H10": {
+          "length": 62,
+          "firstOrigin": "2026-03-09",
+          "lastOrigin": "2026-06-04",
+          "maxLead": 10,
+          "withinApplicationCap64": true
+        },
+        "entry_full-cycle": {
+          "length": 53,
+          "firstOrigin": "2026-01-14",
+          "lastOrigin": "2026-03-31",
+          "maxLead": 46,
+          "withinApplicationCap64": true
+        },
+        "daily_full-cycle": {
+          "length": 98,
+          "firstOrigin": "2026-01-14",
+          "lastOrigin": "2026-06-04",
+          "maxLead": 46,
+          "withinApplicationCap64": true
+        }
+      }
+    },
+    {
+      "symbol": "SPY",
+      "bot": "kaufman_wide_range",
+      "tradeCutoff": "2026-03-09T20:00:00+00:00",
+      "length": 155,
+      "originalNativeNetProfit": 9767.728299999997,
+      "exit": "2026-10-19",
+      "requirements": {
+        "entry_H10": {
+          "length": 17,
+          "firstOrigin": "2026-02-12",
+          "lastOrigin": "2026-03-09",
+          "maxLead": 10,
+          "withinApplicationCap64": true
+        },
+        "daily_H10": {
+          "length": 171,
+          "firstOrigin": "2026-02-12",
+          "lastOrigin": "2026-10-16",
+          "maxLead": 10,
+          "withinApplicationCap64": true
+        },
+        "entry_full-cycle": {
+          "length": 162,
+          "firstOrigin": "2025-07-17",
+          "lastOrigin": "2026-03-09",
+          "maxLead": 155,
+          "withinApplicationCap64": false
+        },
+        "daily_full-cycle": {
+          "length": 316,
+          "firstOrigin": "2025-07-17",
+          "lastOrigin": "2026-10-16",
+          "maxLead": 155,
+          "withinApplicationCap64": false
+        }
+      }
+    },
+    {
+      "symbol": "GLD",
+      "bot": "volume_trend",
+      "tradeCutoff": "2025-12-10T21:00:00+00:00",
+      "length": 46,
+      "originalNativeNetProfit": 11818.772799999997,
+      "exit": "2026-02-18",
+      "requirements": {
+        "entry_H10": {
+          "length": 17,
+          "firstOrigin": "2025-11-17",
+          "lastOrigin": "2025-12-10",
+          "maxLead": 10,
+          "withinApplicationCap64": true
+        },
+        "daily_H10": {
+          "length": 62,
+          "firstOrigin": "2025-11-17",
+          "lastOrigin": "2026-02-17",
+          "maxLead": 10,
+          "withinApplicationCap64": true
+        },
+        "entry_full-cycle": {
+          "length": 53,
+          "firstOrigin": "2025-09-26",
+          "lastOrigin": "2025-12-10",
+          "maxLead": 46,
+          "withinApplicationCap64": true
+        },
+        "daily_full-cycle": {
+          "length": 98,
+          "firstOrigin": "2025-09-26",
+          "lastOrigin": "2026-02-17",
+          "maxLead": 46,
+          "withinApplicationCap64": true
+        }
+      }
+    },
+    {
+      "symbol": "GLD",
+      "bot": "ichimoku_cloud",
+      "tradeCutoff": "2025-11-28T18:00:00+00:00",
+      "length": 51,
+      "originalNativeNetProfit": 11747.278545,
+      "exit": "2026-02-12",
+      "requirements": {
+        "entry_H10": {
+          "length": 17,
+          "firstOrigin": "2025-11-05",
+          "lastOrigin": "2025-11-28",
+          "maxLead": 10,
+          "withinApplicationCap64": true
+        },
+        "daily_H10": {
+          "length": 67,
+          "firstOrigin": "2025-11-05",
+          "lastOrigin": "2026-02-11",
+          "maxLead": 10,
+          "withinApplicationCap64": true
+        },
+        "entry_full-cycle": {
+          "length": 58,
+          "firstOrigin": "2025-09-09",
+          "lastOrigin": "2025-11-28",
+          "maxLead": 51,
+          "withinApplicationCap64": true
+        },
+        "daily_full-cycle": {
+          "length": 108,
+          "firstOrigin": "2025-09-09",
+          "lastOrigin": "2026-02-11",
+          "maxLead": 51,
+          "withinApplicationCap64": true
+        }
+      }
+    },
+    {
+      "symbol": "USO",
+      "bot": "trix_signal",
+      "tradeCutoff": "2025-12-30T21:00:00+00:00",
+      "length": 64,
+      "originalNativeNetProfit": 48758.442355,
+      "exit": "2026-04-02",
+      "requirements": {
+        "entry_H10": {
+          "length": 17,
+          "firstOrigin": "2025-12-05",
+          "lastOrigin": "2025-12-30",
+          "maxLead": 10,
+          "withinApplicationCap64": true
+        },
+        "daily_H10": {
+          "length": 80,
+          "firstOrigin": "2025-12-05",
+          "lastOrigin": "2026-04-01",
+          "maxLead": 10,
+          "withinApplicationCap64": true
+        },
+        "entry_full-cycle": {
+          "length": 71,
+          "firstOrigin": "2025-09-19",
+          "lastOrigin": "2025-12-30",
+          "maxLead": 64,
+          "withinApplicationCap64": true
+        },
+        "daily_full-cycle": {
+          "length": 134,
+          "firstOrigin": "2025-09-19",
+          "lastOrigin": "2026-04-01",
+          "maxLead": 64,
+          "withinApplicationCap64": true
+        }
+      }
+    },
+    {
+      "symbol": "USO",
+      "bot": "awesome_zero",
+      "tradeCutoff": "2026-01-09T21:00:00+00:00",
+      "length": 97,
+      "originalNativeNetProfit": 43867.93911499999,
+      "exit": "2026-06-01",
+      "requirements": {
+        "entry_H10": {
+          "length": 17,
+          "firstOrigin": "2025-12-16",
+          "lastOrigin": "2026-01-09",
+          "maxLead": 10,
+          "withinApplicationCap64": true
+        },
+        "daily_H10": {
+          "length": 113,
+          "firstOrigin": "2025-12-16",
+          "lastOrigin": "2026-05-29",
+          "maxLead": 10,
+          "withinApplicationCap64": true
+        },
+        "entry_full-cycle": {
+          "length": 104,
+          "firstOrigin": "2025-08-13",
+          "lastOrigin": "2026-01-09",
+          "maxLead": 97,
+          "withinApplicationCap64": false
+        },
+        "daily_full-cycle": {
+          "length": 200,
+          "firstOrigin": "2025-08-13",
+          "lastOrigin": "2026-05-29",
+          "maxLead": 97,
+          "withinApplicationCap64": false
+        }
+      }
+    }
+  ],
+  "originCounts": {
+    "entry": {
+      "SPY/H10": 33,
+      "SPY/H46": 53,
+      "SPY/H155": 162,
+      "GLD/H10": 25,
+      "GLD/H46": 53,
+      "GLD/H51": 58,
+      "USO/H10": 24,
+      "USO/H64": 71,
+      "USO/H97": 104
+    },
+    "daily": {
+      "SPY/H10": 171,
+      "SPY/H46": 98,
+      "SPY/H155": 316,
+      "GLD/H10": 70,
+      "GLD/H46": 98,
+      "GLD/H51": 108,
+      "USO/H10": 120,
+      "USO/H64": 134,
+      "USO/H97": 200
+    }
+  },
+  "scheduled": true,
+  "freshForecastsLaunched": false,
+  "policy": "Exact H native calls. Same-lead trailing 7 measured outcomes fit at forecast combination cutoff. Bootstrap includes H+6 previous issuing dates. All selected histories have enough observed input dates; later evaluations only use targets that resolve by trade end.",
+  "scopeExplanation": "Entry scope is one decision per trade. Daily scope is all decisions from that same origin through last close before exit; conditional cost projection, not an authorized expansion.",
+  "deduplication": "Unique (ticker, horizon, origin). H10 from H7 truncation not compatible."
+}

@@ -99,9 +99,10 @@ def option_underlying(symbol: str) -> tuple[dict | None, str | None]:
 
 def option_chain(symbol: str, close: float, session: date, expiry: date | None = None) -> dict:
     """Read a bounded near-the-money chain without inferring quotes from contract metadata."""
-    last = session + timedelta(days=45)
+    # Cover a 64-session forecast including exchange holidays. Only the selected expiry is priced.
+    last = session + timedelta(days=100)
     if expiry is not None and not session <= expiry <= last:
-        raise ValueError('Expiration must be within the next 45 calendar days.')
+        raise ValueError('Expiration must be within the next 100 calendar days.')
     source = alpaca.read_option_open_interest(alpaca.AlpacaInstrumentRef(symbol),
         strike_low=round(close * .9, 2), strike_high=round(close * 1.1, 2),
         first_expiration=session.isoformat(), last_expiration=last.isoformat(), deliverables=True,
@@ -160,6 +161,44 @@ def option_chain(symbol: str, close: float, session: date, expiry: date | None =
                 expirations=expirations, expiry=selected, contracts=sorted(rows, key=lambda row: (row['strike'], row['right'])),
                 limited=len(rows) < len(matching), status='available' if rows else 'unavailable',
                 reason=None if rows else source.get('reason') or 'No near-the-money contracts for this expiration.')
+
+
+def option_workbench_candidates(project, deck, card, symbol, *, expiry=None, forecast_id=None):
+    """Return listed research candidates and only the holdings this saved Card can observe."""
+    from zoneinfo import ZoneInfo
+    from psycopg.rows import dict_row
+    from app.python_models.postgres import connect_postgres
+    from app.python_models.trading_evidence import require_evidence_card
+    from app.python_models.trading_contract import TradingBoundaryError
+    from app.python_models.count_condor import strategy_library
+    from app.python_models.trading_ticker_lifecycle import ticker_status
+    from app.python_models.forecast_components import current_forecast_grants
+
+    symbol = symbol.strip().upper()
+    with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+        require_evidence_card(cursor,project,deck,card,(*current_forecast_grants(),'trading.options_candidates',
+                              'trading.options_get_chain','trading.read_execution'))
+    try:
+        ticker=ticker_status(project,deck,card,symbol)
+    except TradingBoundaryError as error:
+        ticker={'holdings':{'status':'unavailable','reason':str(error)},'optionPositions':[]}
+    holdings=ticker['holdings']
+    bar,feed=option_underlying(symbol)
+    session=datetime.now(ZoneInfo('America/New_York')).date()
+    chain = (option_chain(symbol,bar['close'],session,expiry) if bar else
+             dict(symbol=symbol,status='unavailable',reason='No completed underlying candle.',expirations=[],contracts=[]))
+    cloud=None
+    if forecast_id:
+        from app.python_models.option_vintages import attach_saved_cloud
+        from app.python_models.trading_forecast_store import read_forecasts
+        forecast=read_forecasts(project,deck,card,forecast_id)
+        if forecast.get('marketData',{}).get('symbol') != symbol:
+            raise TradingBoundaryError('The selected forecast must belong to the underlying.')
+        cloud=attach_saved_cloud(project,deck,card,forecast)
+    return dict(chain,underlyingAsOf=bar['availableAfter'] if bar else None,underlyingFeed=feed,
+                holdings=holdings,tickerId=ticker.get('tickerId'),optionPositions=ticker['optionPositions'],
+                strategies=strategy_library(chain,session,cloud,holdings=holdings))
+
 
 
 def candle_tape(symbol, feed, start, end):

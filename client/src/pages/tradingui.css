@@ -359,11 +359,16 @@
 .wb-divider { display: grid; place-items: center; margin: 0 12px; cursor: row-resize; touch-action: none; }
 .wb-divider span { width: 27px; height: 3px; border-radius: 2px; background: #365660; }
 .wb-divider:is(:hover,:focus-visible) span { background: #79cbd1; }
-.wb-quant-full .wb-split { display: flex; flex-direction: column; flex: 0 0 auto; min-height: 0; }
-.wb-quant-full .wb-split > .forecast-price-view { height: var(--wb-chart-height, max(140px, calc(100cqh - 12px))); min-height: 140px; }
-.wb-quant-full .wb-divider { flex: 0 0 12px; }
-.wb-quant-full .wb-panel-content:not([hidden]) { flex: 0 0 auto; overflow: visible; }
-.wb-quant-full .options-table-wrap { max-height: none; }
+.kronos-panel.wb-quant-full { overflow: hidden; }
+.wb-quant-full .wb-split {
+  min-height: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, var(--wb-chart-weight)) 12px minmax(0, var(--wb-result-weight));
+}
+.wb-quant-full .wb-divider { user-select: none; touch-action: none; }
+.wb-quant-full .wb-results { overflow: hidden; padding-bottom: 0; }
+.wb-quant-full .wb-panel-content:not([hidden]) { overscroll-behavior: contain; }
+.wb-quant-full .options-table-wrap { height: 100%; max-height: none; overscroll-behavior: contain; }
 .wb-panel-handle { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 0 4px; }
 .wb-panel-tabs { display: flex; align-items: center; gap: 3px; }
 .kronos-panel .wb-panel-tabs button { border-color: transparent; background: transparent; white-space: nowrap; }
@@ -397,6 +402,9 @@
 .wb-model-row { display: grid; align-items: center; gap: 2px; min-height: 28px;
   grid-template-columns: 24px 24px minmax(0,1fr) minmax(35px,64px) 10px repeat(4,24px); }
 .wb-model-row:hover { background: #101f24; }
+.wb-results .options-table thead button, .wb-model-sort button { background: transparent; color: inherit; font: inherit; border: 0; padding: 2px 3px; cursor: pointer; }
+.wb-model-sort { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; padding: 3px 6px; background: #152331; color: #b4c6d4; font-size: 11px; }
+.wb-results .options-table th:is([aria-sort=ascending],[aria-sort=descending]) button, .wb-model-sort button[aria-pressed=true] { color: #8ddce0; }
 .wb-model-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: #dce7e9; font-size: 11px; }
 .wb-model-name small { margin-left: 6px; color: #8ba3a9; font-weight: 400; font-size: 10px; }
 .wb-results .wb-icon { display: grid; place-items: center; height: 24px; width: 24px; padding: 2px; color: #88a1a7;

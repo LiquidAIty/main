@@ -3,6 +3,7 @@
 @skill id=deep-glass-inspector-material
 @type Skill
 @status active
+@related_to liquidaity-liquidmorphism
 
 ## When To Use It
 
@@ -28,29 +29,11 @@ as `graphInspectorPanelStyle()`. `graphGlassCardStyle()` is left INTACT because 
 cards, WorldSignal, Energy, and Media already consume it — deep glass is a separate,
 heavier material for inspector shells only.
 
-## What "Deep Glass" Actually Is
+## Current material
 
-Regular glass = blur + translucent fill + directional border + subtle shadow + enough
-detail behind it. Deep glass adds **thickness**: layered inner shadows, stronger edge
-lighting, a saturation/overlay lift, rounded depth, and very subtle grain.
+The [Liquidmorphism skill](../.agents/skills/liquidaity-liquidmorphism/SKILL.md) owns material density, light, motion and Preview checks. Follow its clear glass treatment for Inspector. Reserve stable reading contrast for the content that needs it. The original heavy fill and large blur obscured the underlying galaxy.
 
-The recipe (`GRAPH_THEME.inspector` + `graphInspectorPanelStyle()`):
-
-* Fill: dark but not dead opaque — `rgba(11,14,18,0.84–0.86)` so text stays readable.
-* Backdrop filter: `blur(18px) saturate(150%)`.
-* Border: directional gradient (bright top-right, dark bottom-left) via
-  `padding-box` fill + `border-box` edge over a transparent 1px border.
-* Shadow stack: outer tinted drop shadow (floating depth) + top white/teal inner
-  highlight + darker bottom inner shadow + a faint teal glass rim.
-
-## Dark-UI Tuning Trap
-
-Glassmorphism tutorials demo on bright photo backgrounds and use **70–100% white**
-inner glows. LiquidAIty is a dark instrument UI: copy those alphas literally and the
-panel blows out to milky white. Dial the white insets DOWN (~0.05–0.14) and tint the
-drop shadow with the background hue instead of pure black. Lowering the shell alpha
-ALONE (without the layered insets/border) just makes text muddy — you need the layered
-shell, not transparent black.
+Keep the floating instrument distinct from Main. Main uses its square full-height wall and a thin draggable divider. Both show a restore tab only while fully docked. Inspect the actual painted background behind each surface and preserve semantic colors.
 
 ## Where It Is Applied
 
@@ -69,8 +52,7 @@ selection behavior, graph authority, or write controls while applying this skill
 * Lower alpha alone = muddy text. Use the layered shell.
 * `backdrop-filter` belongs on small/fixed floating panels, not large scrolling
   content areas (GPU repaint cost). The inspectors are small fixed panels — fine.
-* Inner sections should stay calmer/more opaque than the shell; raw artifact/debug
-  blocks should stay darker than the shell so dense text stays honest and readable.
+* Keep interior sections clear. Give code, numerical tables and other dense content local backing.
 
 ## Proof
 

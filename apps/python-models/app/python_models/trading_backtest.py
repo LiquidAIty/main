@@ -1,11 +1,18 @@
 """Bounded use of installed LumiBot strategies, with historical simulation only."""
 # Entity: Trading
-# Relationship: Runs bounded upstream LumiBot simulations under saved Card authority and reports optional retention separately without broker execution or a scheduler.
+# Relationship: Exposes Workbench strategy definitions and retains historical and saved-path LumiBot simulations under Quant authority.
+# Entity: Turtle
+# Relationship: Registers the channel_20_10 strategy and passes the selected backtest inputs to the daily strategy factory.
+# Entity: FrogTrader
+# Relationship: Registers the Donchian and ATR strategy and passes its trend protection and count controls to the strategy factory.
+# Entity: Confidence Count
+# Relationship: Supplies the backtest strategy factory with the count lookup, thresholds and action switches for the requested simulation.
 from __future__ import annotations
 
 import asyncio
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+from functools import lru_cache
 from importlib.metadata import version
 import json
 import hashlib
@@ -65,22 +72,109 @@ _BOTS = {
 TWO_SYMBOL_BOTS = ('classic_60_40','drift_rebalancer')
 CHANNEL_BOTS = ('channel_20_10','frogtrader')
 INDICATOR_BOTS = (*CHANNEL_BOTS,'supertrend_long',*TEMPLATES)
-CARD_BACKTEST_BOTS = ('buy_and_hold','momentum_rotation','supertrend_long','channel_20_10')
+CARD_BACKTEST_BOTS = tuple(bot for bot in _BOTS if not archived_daily_strategy(bot))
 
 
-async def trading_list_bots() -> dict:
-    return {'engine': 'LumiBot', 'version': version('lumibot'), 'mode': 'historical_simulation_only',
-            'bots': [{'id': key, 'cardBacktest': key in CARD_BACKTEST_BOTS, **value} for key, value in _BOTS.items()
-                     if not archived_daily_strategy(key)],
-            'orderSubmission': 'disabled', 'timeframes': ['1Day'],
-            'parameters': ['symbols', 'start', 'end', 'capital', 'fee_bps', 'slippage_per_share'],
-            'limitations': ['Entries with cardBacktest=false run in the manual Trading Workbench.',
-                            'The installed daily market and stop fills support fees but require zero configured slippage.',
-                            'No arbitrary Python, live broker run, options, or futures in this bounded tool.']}
+def strategy_registry():
+    from app.python_models.count_condor import strategy_library
+    from app.python_models.native_intraday_rules import (
+        NATIVE_INTRADAY_BOTS, REGISTERED_ORB_NAMES, SOURCE_NATIVE_SCALP_BOTS, SESSION_RESEARCH_BOTS,
+    )
+    from app.python_models.daily_strategy_rules import DAILY_RULES
+
+    registry = {}
+    for key, definition in _BOTS.items():
+        executable = key in CARD_BACKTEST_BOTS
+        registry[key] = dict(definition, id=key, family='swing', timeframe='1Day',
+                             cardBacktest=executable, status='available' if executable else 'archived',
+                             holdingDuration='Measured from completed trade episodes', historical=executable,
+                             syntheticForward=executable and key not in (*TWO_SYMBOL_BOTS,'momentum_rotation'))
+    for key,(name,group,length,level,description,source) in DAILY_RULES.items():
+        if key not in registry:
+            registry[key]=dict(id=key,name=name,group=group,rules=description,source=source,family='swing',
+                               timeframe='1Day',holdingDuration='See dated original simulation',
+                               nativeSettings=dict(length=length,level=level),status='archived',cardBacktest=False)
+    reference_names = {'orb_reference':'Stocks in Play ORB', **REGISTERED_ORB_NAMES}
+    for key, name in reference_names.items():
+        registry[key] = dict(id=key,name=name,family='opening',timeframe='5Min',
+                             holdingDuration='Intraday',cardBacktest=False,status='archived_replay',
+                             runId='annual-study')
+    for key, definition in NATIVE_INTRADAY_BOTS.items():
+        registry[key] = dict(definition,id=key,family='intraday',timeframe='5Min',
+                             holdingDuration='Intraday',cardBacktest=False,status='archived_replay',
+                             runId='annual-study')
+    for key, definition in SOURCE_NATIVE_SCALP_BOTS.items():
+        registry[key] = dict(definition,id=key,family='scalping',timeframe=definition['nativeTimeframe'],
+                             cardBacktest=False)
+    for key,definition in SESSION_RESEARCH_BOTS.items():
+        if key not in registry:
+            registry[key]=dict(definition,id=key,family='intraday',timeframe=definition['nativeTimeframe'],
+                               cardBacktest=False)
+    registry['counttrader'] = dict(id='counttrader',name='CountTrader',family='intraday',timeframe='5Min',
+        holdingDuration='Opening and hourly intraday assignments',status='archived_replay',cardBacktest=False,
+        runId='annual-study',rules='Measured opening direction validates Count. Each assignment owns its capital and exit policy.')
+    registry['managed_scalp']=dict(id='managed_scalp',name='Managed pullback scalp',family='scalping',timeframe='5Min',
+        holdingDuration='Regular-market 10:00–10:30 ET, with broker stop management between observations',
+        status='requires_qualification',cardBacktest=False,runId='annual-study',
+        rules='Short a qualified pullback inside proven bullish momentum. Two entry allocations per ticker and session. Trail actual fills in the dedicated paper account.')
+    registry['count_intraday']=dict(id='count_intraday',name='Midday Count momentum',family='intraday',timeframe='30Min',
+        holdingDuration='Six 30-minute blocks from 10:30–13:30 ET plus a qualified 15-minute runner through 14:30 ET',
+        status='requires_qualification',cardBacktest=False,runId='annual-study',
+        rules='Ride confirmed long momentum, review and Harvest at four hours, and manage a qualified runner on completed 15-minute observations.')
+    options = strategy_library(dict(symbol='',contracts=[]),date.today())
+    names = {row['id']:row for row in options}
+    for key, label in [('call','Long call'),('put','Long put'),('bull','Bull-call debit spread'),('bear','Bear-put debit spread')]:
+        names.setdefault(key,dict(id=key,label=label,family='Single options and verticals'))
+    for key,row in names.items():
+        registry['option/'+key] = dict(id='option/'+key,name=row['label'],family='options',
+            group=row['family'],timeframe='listed expiration',holdingDuration='Until plan exit or contract expiration',
+            status='disabled' if row['family']=='Disabled' else 'requires_option_chain',
+            cardBacktest=False,definitionStatus=row.get('reason'),candidateId=key)
+    return registry
+
+
+async def trading_list_bots(bot=None, family=None, symbol=None, *, compact=False, projectId=None, **_scope) -> dict:
+    registry = strategy_registry()
+    if symbol and projectId:
+        from app.python_models.quant_backtests import ANNUAL_STUDY, _attached_study, _read_report
+        root,_=_attached_study(projectId)
+        if root:
+            benchmark=_read_report((root.parent/ANNUAL_STUDY).resolve(),'native-capital-efficiency.json') or {}
+            by_bot=benchmark.get('markets',{}).get(symbol.strip().upper(),{})
+            for key,receipt in by_bot.items():
+                if key in registry:
+                    registry[key]['historicalEvidence']=dict(period=benchmark.get('period'),ticker=symbol.upper(),
+                        netProfit=receipt['annualNet'],holdingHours=receipt.get('holdingHours'),
+                        investedDollarDays=receipt.get('capitalDays'),completedTrades=receipt.get('completedCycles'))
+    if bot is not None:
+        if bot not in registry:
+            return {'status':'unavailable','id':bot,'reason':'Unknown Workbench strategy.'}
+        return {'status':registry[bot]['status'],'definition':registry[bot]}
+    entries = [row for row in registry.values() if family is None or row['family']==family]
+    if compact:
+        # Group identifiers instead of repeating long descriptions or simulation results.
+        groups = {}
+        for row in entries:
+            key = row['id']
+            symbols = None
+            if row['cardBacktest']:
+                symbols = '2-5' if key == 'momentum_rotation' else '2' if key in TWO_SYMBOL_BOTS else '1'
+            group = (row['family'], row['timeframe'], row['status'], row['cardBacktest'], symbols)
+            groups.setdefault(group, []).append(key)
+        return {'total': len(entries), 'orderSubmission': 'disabled', 'groups': [
+            dict(family=f, timeframe=tf, status=status, cardBacktest=enabled,
+                 requiredSymbols=count, ids=ids)
+            for (f, tf, status, enabled, count), ids in groups.items()
+        ]}
+    return {'engine':'LumiBot','version':version('lumibot'),'mode':'research',
+            'bots':entries,'total':len(entries),'timeframes':sorted({row['timeframe'] for row in entries}),
+            'intradayResearchBots':[row for row in entries if row['family'] in ('intraday','opening','scalping')],
+            'orderSubmission':'disabled',
+            'parameters':['symbols','start','end','capital','fee_bps','slippage_per_share','forecastId','pathIndex']}
 
 
 def _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share, completed_window=False,
-            *, continuous_bot_history=False, portfolio=False):
+            *, continuous_bot_history=False, portfolio=False, synthetic_forward=False):
     if archived_daily_strategy(bot):
         raise ApplicationToolError('backtest_strategy_archived')
     if (not portfolio and bot not in _BOTS) or not isinstance(symbols, list) or any(not isinstance(value, str) for value in symbols):
@@ -98,7 +192,7 @@ def _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share, comp
     today = datetime.now(ZoneInfo('America/New_York')).date()
     span = (last - first).days
     if (span < (1 if completed_window else 7) or (span > 366 and not continuous_bot_history)
-            or last > today + timedelta(days=int(completed_window))):
+            or (not synthetic_forward and last > today + timedelta(days=int(completed_window)))):
         raise ApplicationToolError('backtest_requires_7_to_366_historical_days_end_exclusive')
     for value, maximum in [(capital, 1000000), (fee_bps, 1000), (slippage_per_share, 100)]:
         if type(value) not in (int, float) or not math.isfinite(value) or not 0 <= value <= maximum:
@@ -169,12 +263,19 @@ def _limit_stock_buy_fills(broker, adjustments, *, protect_position_adds=False, 
     broker._execute_filled_order = execute_with_cash_limit
 
 
+@lru_cache(maxsize=64)
+def _daily_sessions(start, end_exclusive):
+    import pandas_market_calendars as calendars
+    return frozenset(calendars.get_calendar('NYSE').valid_days(
+        start_date=start,end_date=end_exclusive-timedelta(days=1)).date)
+
+
 def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, market_rows=None, context_at=None,
          settings=None, paper_limit=None, count_at=None, quote_reader=None, count_actions=False,
          enable_pyramiding=None, count_entries=False, count_exits=None, count_adds=None, unit_quantity=None,
          count_thresholds=None, action_opportunities=None, market_feed='iex', base_allocation_percent=None,
          volatility_entry_at=None, volatility_pyramid_at=None, continuous_bot_history=False,
-         volatility_research=None, constituents=None) -> dict:
+         volatility_research=None, constituents=None, synthetic_forward=False, prepare_daily=True) -> dict:
     from app.python_models.workbench_bots import BotSettings, strategy_for
     settings = settings or BotSettings()
     if bot in TEMPLATES and settings.strategy is None:
@@ -182,12 +283,14 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
     if settings.strategy and archived_daily_strategy(bot,settings.strategy.model_dump(mode='json')):
         raise ApplicationToolError('backtest_strategy_archived')
     trace = []
+    if synthetic_forward and (market_rows is None or market_feed!='synthetic-kronos'):
+        raise ApplicationToolError('Synthetic forward simulation requires a validated saved Kronos path.')
     if continuous_bot_history and (market_rows is None or any((paper_limit, count_at, count_actions, count_entries,
             count_exits, count_adds, volatility_entry_at, volatility_pyramid_at))):
         raise ApplicationToolError('continuous_history_requires_saved_bot_only_replay')
     names, first, last = _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share,
                                  market_rows is not None, continuous_bot_history=continuous_bot_history,
-                                 portfolio=constituents is not None)
+                                 portfolio=constituents is not None, synthetic_forward=synthetic_forward)
     if constituents is not None:
         if (market_rows is None or {row.get('symbol',key) for key,row in constituents.items()}!=set(names)
                 or paper_limit or capital!=100000):
@@ -228,9 +331,10 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
         data_start = first - timedelta(days=150 if indicator_bot or managed_hold or constituents is not None else 14)
         begin = pd.Timestamp(first, tz=zone).to_pydatetime()
         finish = pd.Timestamp(last, tz=zone).to_pydatetime()
-        calendar = calendars.get_calendar('NYSE')
-        expected = set(calendar.valid_days(start_date=data_start,
-                       end_date=last - timedelta(days=1)).date)
+        # The daily Pandas executor advances to the first row strictly after its clock.
+        # Begin before the first projected label so the native strategy sees every scored session.
+        engine_begin = begin - timedelta(seconds=1) if synthetic_forward else begin
+        expected = _daily_sessions(data_start,last)
         pandas_data, sources, input_snapshot = {}, [], []
         for symbol in names:
             if market_rows is None:
@@ -238,7 +342,7 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                     start=pd.Timestamp(data_start, tz=zone).isoformat(), end=finish.isoformat(), limit=1000)
             else:
                 from app.python_models.alpaca_market_data import HistoricalBars, MarketBar
-                history = HistoricalBars('alpaca',market_feed,symbol,'1Day','available',started_at,
+                history = HistoricalBars('Kronos' if synthetic_forward else 'alpaca',market_feed,symbol,'1Day','available',started_at,
                     bars=[MarketBar(**{field:r[field] for field in ('timestamp','open','high','low','close','volume')})
                           for r in market_rows[symbol]])
             if history.status != 'available' or history.truncated:
@@ -295,7 +399,7 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
             if paper_limit:
                 from app.python_models.alpaca_market_data import read_last_equity_quote
                 read_quote = quote_reader or read_last_equity_quote
-                schedule = calendar.schedule(start_date=data_start,end_date=last-timedelta(days=1))
+                schedule = calendars.get_calendar('NYSE').schedule(start_date=data_start,end_date=last-timedelta(days=1))
                 sessions = {stamp.date(): (row['market_open'], row['market_close'])
                             for stamp, row in schedule.iterrows()}
 
@@ -321,8 +425,20 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                 count_entries=count_entries,count_exits=count_exits,count_adds=count_adds,unit_quantity=unit_quantity,
                 count_thresholds=count_thresholds,action_opportunities=action_opportunities,fee_bps=fee_bps,
                 volatility_entry_at=volatility_entry_at,volatility_pyramid_at=volatility_pyramid_at,
-                volatility_research=volatility_research)
+                volatility_research=volatility_research,prepare_daily=prepare_daily)
             if indicator_bot: parameters=public_parameters={}
+        if synthetic_forward:
+            class SavedPathStrategy(strategy_class):
+                @classmethod
+                def verify_backtest_inputs(cls, backtesting_start, backtesting_end):
+                    # Native backtests end at wall-clock now. A validated, immutable scenario has its own clock.
+                    start_at=cls._normalize_backtest_datetime(backtesting_start)
+                    end_at=cls._normalize_backtest_datetime(backtesting_end)
+                    if end_at<=start_at or start_at!=engine_begin or end_at!=finish:
+                        raise ValueError('The forecast evaluation must use the validated path dates.')
+                    return start_at,end_at
+
+            strategy_class=SavedPathStrategy
         funding_adjustments = []
 
         from lumibot.traders import Trader
@@ -342,7 +458,7 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
             fees = [TradingFee(percent_fee=fee_bps / 10000)]
             slips = [TradingSlippage(amount=slippage_per_share)]
             metrics, strategy = strategy_class.run_backtest(
-                PandasDataBacktesting, begin, finish, pandas_data=pandas_data, parameters=parameters,
+                PandasDataBacktesting, engine_begin, finish, pandas_data=pandas_data, parameters=parameters,
                 budget=capital, benchmark_asset=None, risk_free_rate=0, auto_adjust=False,
                 buy_trading_fees=fees, sell_trading_fees=fees,
                 buy_trading_slippages=slips, sell_trading_slippages=slips,
@@ -356,6 +472,13 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
             stats = pd.read_csv(root / 'stats.csv') if (root / 'stats.csv').exists() else pd.DataFrame()
             if not isinstance(metrics, dict) or stats.empty:
                 raise ApplicationToolError('lumibot_backtest_did_not_produce_results')
+            if synthetic_forward:
+                scored=_daily_sessions(first,last)
+                observed={pd.Timestamp(value).date() if pd.Timestamp(value).tzinfo is None else
+                          pd.Timestamp(value).tz_convert(zone).date() for value in stats['datetime']}
+                if scored-observed:
+                    missing=', '.join(day.isoformat() for day in sorted(scored-observed))
+                    raise ApplicationToolError(f'Projected sessions missing from native equity marks: {missing}.')
             equity = [] if stats.empty else json.loads(stats[[key for key in
                 ['datetime', 'portfolio_value', 'cash', 'return'] if key in stats]].to_json(orient='records'))
             event_file = root/'events.csv'
@@ -376,7 +499,8 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                     cost=event.get('trade_cost')
                     fills.append(dict(receipt,price=float(event['price']),quantity=float(event['filled_quantity']),
                                       tradeCost=float(cost) if pd.notna(cost) else None))
-            return {'engine': 'LumiBot', 'version': version('lumibot'), 'bot': bot, 'mode': 'historical_simulation_only',
+            return {'engine': 'LumiBot', 'version': version('lumibot'), 'bot': bot,
+                'mode': 'synthetic_forward_simulation' if synthetic_forward else 'historical_simulation_only',
                 'orders':orders,'fills':fills,'decisions':trace,'botSettings':settings.model_dump() if indicator_bot else {},
                 **({'constituentWeights':{key:config['weight'] for key,config in constituents.items()},
                     'reservationRejectedOrderIds':strategy.funding_rejections} if constituents is not None else {}),
@@ -392,11 +516,12 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                 'costs': {'feeBpsPerSide': fee_bps, 'slippagePerSharePerSide': slippage_per_share},
                 'metrics': json.loads(json.dumps(metrics, default=str), parse_constant=lambda _: None), 'equity': equity,
                 'computeSeconds': round(perf_counter() - started, 3), 'brokerOrdersSubmitted': False,
-                'limitations': ['Historical simulation, not a live or paper broker fill.',
+                'limitations': (['Projected results on one saved underlying path. Model prices and modeled fills.']
+                    if synthetic_forward else ['Historical simulation, not a live or paper broker fill.',
                     f"Raw Alpaca {sources[0]['feed'].upper()} bars; corporate actions and dividends are not modeled.",
                     'Upstream daily-bar fill assumptions and two-day momentum example are retained.',
                     'Historical reads are retrieved now, not a point-in-time archived data vintage.',
-                    'No independent predictive-accuracy or profitability claim follows from this run.']}
+                    'No independent predictive-accuracy or profitability claim follows from this run.'])}
     except ApplicationToolError:
         raise
     except Exception as error:
@@ -412,10 +537,25 @@ def _public_backtest(row) -> dict:
 
 
 def _run_and_retain(project_id, deck_id, card_id, execution, bot, symbols, start, end,
-                    capital, fee_bps, slippage_per_share) -> dict:
+                    capital, fee_bps, slippage_per_share, *, forecast_id=None, path_index=None, historical_id=None,
+                    ticker_id=None, optimization_study=None, optimization_solution=None, ticker_forecast=None) -> dict:
     names, first, last = _inputs(bot, symbols, start, end, capital, fee_bps, slippage_per_share)
-    request = dict(bot=bot, symbols=names, start=first.isoformat(), end=last.isoformat(),
+    historical_request = dict(bot=bot, symbols=names, start=first.isoformat(), end=last.isoformat(),
                    capital=capital, fee_bps=fee_bps, slippage_per_share=slippage_per_share)
+    run_inputs=dict(historical_request)
+    if bool(optimization_study)!=bool(optimization_solution):
+        raise ApplicationToolError('Provide both the native optimization study and its frozen validation receipt.')
+    if optimization_study:
+        if len(names)!=1:
+            raise ApplicationToolError('A saved native optimizer configuration belongs to one ticker.')
+        historical_request.update(optimizationStudyId=optimization_study,optimizationSolution=optimization_solution)
+    if (path_index is not None or historical_id is not None) and not forecast_id:
+        raise ApplicationToolError('A saved forecast ID is required for forward simulation.')
+    if forecast_id and (len(names)!=1 or bot in (*TWO_SYMBOL_BOTS,'momentum_rotation')):
+        raise ApplicationToolError('A single-underlying native strategy is required for forward simulation.')
+    request = dict(historical_request)
+    if forecast_id:
+        request.update(forecastId=forecast_id, pathIndex=path_index, historicalBacktestId=historical_id)
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute(
             """SELECT card.current_revision_id, revision.runtime_profile FROM ag_catalog.agent_cards card
@@ -428,15 +568,27 @@ def _run_and_retain(project_id, deck_id, card_id, execution, bot, symbols, start
             (project_id, deck_id, card_id),
         )
         card = cursor.fetchone()
-        if not card:
+        if not card or card['runtime_profile']!='quant-analyst':
             raise ApplicationToolError('backtest_card_grant_required')
-        execution = _execution_reference(execution, card['runtime_profile'])
-        key = hashlib.sha256(json.dumps(execution, sort_keys=True).encode()).hexdigest()
+        if ticker_id is None:
+            execution = _execution_reference(execution, card['runtime_profile'])
+        else:
+            cursor.execute("""SELECT ticker_id FROM ag_catalog.trading_ticker_mandates
+                WHERE project_id=%s AND deck_id=%s AND ticker_id=%s AND symbol=%s
+                AND status='monitoring' AND mandate->>'direction'='long'""",(project_id,deck_id,ticker_id,names[0]))
+            if not forecast_id or not cursor.fetchone():
+                raise TradingBoundaryError('An active long ticker mandate and saved forecast are required.')
+            execution=dict(runtime='ticker_qualification',profile='quant-analyst',tickerId=str(ticker_id),
+                           forecastId=forecast_id,strategy=bot)
+        previous_key = hashlib.sha256(json.dumps(execution, sort_keys=True).encode()).hexdigest()
+        key = hashlib.sha256(json.dumps([execution,request],sort_keys=True).encode()).hexdigest() if ticker_id else previous_key
         try:
             cursor.execute(
                 """SELECT * FROM ag_catalog.trading_lifecycle_runs
-                   WHERE project_id=%s AND deck_id=%s AND card_id=%s AND idempotency_key=%s""",
-                (project_id, deck_id, card_id, key),
+                   WHERE project_id=%s AND deck_id=%s AND card_id=%s
+                     AND (idempotency_key=%s OR (idempotency_key=%s AND snapshot->'request'=%s::jsonb))
+                   ORDER BY created_at LIMIT 1""",
+                (project_id, deck_id, card_id, key, previous_key, json.dumps(request,allow_nan=False)),
             )
             existing = cursor.fetchone()
         except psycopg.Error:
@@ -445,8 +597,63 @@ def _run_and_retain(project_id, deck_id, card_id, execution, bot, symbols, start
             if existing['snapshot']['request'] != request:
                 raise ApplicationToolError('backtest_execution_reference_conflict')
             return _public_backtest(existing)
-    result = _run(**request)
-    inputs = result.pop('_inputSnapshot')
+    forecast = None
+    if forecast_id:
+        from app.python_models.trading_forecast_store import read_forecasts
+        from app.python_models.trading_forward_scenarios import path_inputs
+        # The ticker pass has already read this exact immutable vintage through
+        # the scoped forecast owner. Ordinary Card requests always read it here.
+        if ticker_id and ticker_forecast is not None:
+            forecast,prepared=ticker_forecast
+            if (path_index is not None or forecast.get('marketData',{}).get('symbol')!=names[0]
+                    or str(forecast.get('forecastId'))!=str(forecast_id)):
+                raise ApplicationToolError('Saved forecast identity mismatch.')
+        else:
+            forecast=read_forecasts(project_id,deck_id,card_id,forecast_id)
+            prepared=path_inputs(forecast,names[0],path_index)
+        if last > date.fromisoformat(forecast['cutoff'][:10])+timedelta(days=1):
+            raise ApplicationToolError('Historical control extends beyond the forecast information cutoff.')
+    optimized=None
+    settings=None
+    allocation=None
+    if optimization_study:
+        from app.python_models.trading_forward_scenarios import validated_native_solution
+        from app.python_models.workbench_bots import BotSettings
+        as_of = forecast.get('issuedAt') or forecast.get('generatedAt') if forecast else datetime.now(timezone.utc)
+        with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+            optimized=validated_native_solution(cursor,project_id,deck_id,card_id,names[0],bot,
+                                                 optimization_study,optimization_solution,as_of)
+        settings=BotSettings.model_validate(optimized['effectiveSettings'])
+        allocation=optimized['baseAllocationPercent']
+        run_inputs['bot']=optimized['engine']
+    if historical_id:
+        with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+            cursor.execute("""SELECT snapshot FROM ag_catalog.trading_lifecycle_runs
+                WHERE project_id=%s AND deck_id=%s AND card_id=%s AND lifecycle_run_id=%s
+                AND mode='local_backtest' AND status='completed'""",(project_id,deck_id,card_id,UUID(historical_id)))
+            control=cursor.fetchone()
+        if not control or control['snapshot']['request']!=historical_request:
+            raise ApplicationToolError('The saved native control must match bot, ticker, capital, dates and costs.')
+        result=dict(control['snapshot']['result'])
+        inputs=control['snapshot']['inputSnapshot']
+    else:
+        result = _run(**run_inputs,settings=settings,base_allocation_percent=allocation)
+        inputs = result.pop('_inputSnapshot')
+        if optimized:
+            result.update(bot=bot,optimizationSource=optimized)
+    if (len(names)==1 and inputs and inputs[0].get('bars') and
+            {'fills','start','endExclusive','initialCapital','endingPortfolioValue','costs'}.issubset(result)
+            and all('high' in row and 'low' in row for row in inputs[0]['bars'])):
+        from app.python_models.trading_forward_scenarios import episode_statistics
+        bars=[dict(row,session=row['timestamp'][:10]) for row in inputs[0]['bars']]
+        result['historicalPerformance']=episode_statistics(result,bars)
+    if forecast is not None:
+        from app.python_models.trading_forward_scenarios import evaluate_native_paths
+        result['syntheticForward']=evaluate_native_paths(forecast,run_inputs['bot'],names[0],capital,
+                                                         fee_bps,path_index,settings,allocation,prepared=prepared)
+        result['syntheticForward']['historicalBacktestId']=historical_id
+        if optimized:
+            result['syntheticForward']['optimizationSource']=optimized
     snapshot = {'request': request, 'result': result, 'inputSnapshot': inputs}
     provenance = {'sources': result['sources'], 'inputSnapshotSha256': result['inputSnapshotSha256'],
                   'dataCutoffExclusive': result['dataCutoffExclusive']}
@@ -458,6 +665,83 @@ def _run_and_retain(project_id, deck_id, card_id, execution, bot, symbols, start
         return {**result, 'producerCardId': card_id, 'cardRevisionId': str(card['current_revision_id']),
                 'sourceExecution': execution, 'persistence': {'status': 'unconfirmed', 'reference': record_id,
                     'reason': 'Simulation completed; PostgreSQL retention was not confirmed. No broker execution is implied.'}}
+
+
+def qualify_ticker_strategies(project, deck, quant, symbol, forecast_id, capital, *, end):
+    """Advance one remaining native comparison per visit and reopen precise results on retry."""
+    from app.python_models.trading_evidence import require_evidence_card
+    from app.python_models.trading_forecast_store import read_forecasts
+    from app.python_models.trading_forward_scenarios import path_inputs, native_optimizer_solutions
+
+    symbol=symbol.strip().upper()
+    if not forecast_id:
+        raise TradingBoundaryError('The ticker needs a saved daily underlying forecast.')
+    with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
+        role=require_evidence_card(cursor,project,deck,quant,'trading.backtest')
+        if role['runtime_profile']!='quant-analyst':
+            raise TradingBoundaryError('ticker_qualification_requires_saved_quant')
+        cursor.execute("""SELECT ticker_id FROM ag_catalog.trading_ticker_mandates
+            WHERE project_id=%s AND deck_id=%s AND symbol=%s AND status='monitoring' AND mandate->>'direction'='long'""",
+            (project,deck,symbol))
+        mandate=cursor.fetchone()
+        if not mandate:
+            return dict(status='unavailable',reason='No active long ticker mandate.',candidates=[])
+        ticker_id=str(mandate['ticker_id'])
+        lock_key=f'ticker-qualify/{project}/{deck}/{quant}/{ticker_id}/{forecast_id}'
+        cursor.execute('SELECT pg_try_advisory_xact_lock(hashtextextended(%s,0)) AS acquired',(lock_key,))
+        if not cursor.fetchone()['acquired']:
+            return dict(status='running',tickerId=ticker_id,forecastId=forecast_id,candidates=[])
+        forecast=read_forecasts(project,deck,quant,forecast_id)
+        prepared=path_inputs(forecast,symbol)
+        origin=date.fromisoformat(forecast['cutoff'][:10])
+        selection_end=date.fromisoformat(str(end)[:10])
+        if selection_end<origin:
+            raise TradingBoundaryError('Qualification cannot use a later forecast issue.')
+        last=origin+timedelta(days=1)
+        first=last-timedelta(days=365)
+        selected=native_optimizer_solutions(cursor,project,deck,quant,symbol,forecast.get('issuedAt') or forecast.get('generatedAt'))
+        bots=sorted((key for key in selected if key in CARD_BACKTEST_BOTS and
+                     key not in (*TWO_SYMBOL_BOTS,'momentum_rotation','buy_and_hold','custom_indicator')),
+                    key=lambda key:(-selected[key]['historicalLossAdjustedEfficiency'],key))
+        if not bots:
+            return dict(status='unavailable',reason='awaiting_native_optimization',tickerId=ticker_id,
+                        forecastId=forecast_id,completed=0,total=0,candidates=[])
+        cursor.execute("""SELECT lifecycle_run_id, snapshot->'result' AS result FROM ag_catalog.trading_lifecycle_runs
+            WHERE project_id=%s AND deck_id=%s AND card_id=%s AND mode='local_backtest'
+              AND source_execution->>'runtime'='ticker_qualification' AND source_execution->>'tickerId'=%s
+              AND source_execution->>'forecastId'=%s AND (snapshot->'request'->>'capital')::numeric=%s""",
+            (project,deck,quant,ticker_id,forecast_id,capital))
+        results={}
+        for saved in cursor.fetchall():
+            row=saved['result']
+            key=row['bot']
+            source=(row.get('syntheticForward') or {}).get('optimizationSource') or {}
+            if key in selected and source.get('solutionId')==selected[key]['solutionId']:
+                results[key]=dict(row,backtestId=str(saved['lifecycle_run_id']))
+        remaining=next((key for key in bots if key not in results),None)
+        if remaining:
+            result=_run_and_retain(project,deck,quant,None,remaining,[symbol],first.isoformat(),last.isoformat(),
+                                   capital,5,0,forecast_id=forecast_id,ticker_id=ticker_id,ticker_forecast=(forecast,prepared),
+                                   optimization_study=selected[remaining]['studyId'],
+                                   optimization_solution=selected[remaining]['solutionId'])
+            if not result.get('backtestId'):
+                return dict(status='unavailable',tickerId=ticker_id,reason='Native comparison retention unconfirmed.',candidates=[])
+            results[remaining]=result
+    candidates=[]
+    for key,r in results.items():
+        forward=r.get('syntheticForward') or {}
+        historical=r.get('historicalPerformance') or {}
+        if (r.get('fills') and historical.get('lossAdjustedEfficiency') is not None
+                and forward.get('lossAdjustedEfficiency') is not None and forward.get('completedPaths')):
+            candidates.append(dict(bot=key,backtestId=r['backtestId'],historicalNet=historical['netProfit'],
+                                   historicalEfficiency=historical['lossAdjustedEfficiency'],
+                                   lossAdjustedEfficiency=forward['lossAdjustedEfficiency'],
+                                   netProfit=forward['expectedNetProfit'],expectedCapitalUsd=forward['expectedCapitalUsd'],
+                                   expectedLossUsd=forward['expectedLossUsd'],forecastId=forecast_id,
+                                   completedPaths=forward['completedPaths']))
+    candidates.sort(key=lambda r:(-r['lossAdjustedEfficiency'],-r['historicalEfficiency'],r['bot']))
+    return dict(status='complete' if len(results)==len(bots) else 'partial',
+                tickerId=ticker_id,forecastId=forecast_id,completed=len(results),total=len(bots),candidates=candidates)
 
 
 def _retain_backtest(project_id, deck_id, card_id, card, execution, key, names,
@@ -535,10 +819,15 @@ async def trading_get_backtest(*, backtestId: str | None = None, studyId: str | 
 
 async def trading_backtest(*, bot: str, symbols: list[str], start: str, end: str,
                            capital: float, projectId: str, deckId: str, _callerCardId: str,
-                           _sourceExecution: dict, fee_bps: float = 0, slippage_per_share: float = 0) -> dict:
+                           _sourceExecution: dict, fee_bps: float = 0, slippage_per_share: float = 0,
+                           forecastId: str | None = None, pathIndex: int | None = None,
+                           historicalBacktestId: str | None = None, optimizationStudyId: str | None = None,
+                           optimizationSolution: str | None = None) -> dict:
     try:
         return await asyncio.to_thread(_run_and_retain, projectId, deckId, _callerCardId,
-            _sourceExecution, bot, symbols, start, end, capital, fee_bps, slippage_per_share)
+            _sourceExecution, bot, symbols, start, end, capital, fee_bps, slippage_per_share,
+            forecast_id=forecastId,path_index=pathIndex,historical_id=historicalBacktestId,
+            optimization_study=optimizationStudyId,optimization_solution=optimizationSolution)
     except (TradingBoundaryError, ApplicationToolError, OSError, ValueError, psycopg.Error) as error:
         reference = {"bot": bot, "symbols": symbols, "start": start, "end": end, "capital": capital,
                      "fee_bps": fee_bps, "slippage_per_share": slippage_per_share}

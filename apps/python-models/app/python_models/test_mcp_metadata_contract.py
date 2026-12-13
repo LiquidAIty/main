@@ -67,8 +67,11 @@ def test_source_current_hash_covers_every_code_owned_catalog_owner():
         path.replace("\\", "/") for path in mcp_observability.CATALOG_SOURCE_PATHS
     }
     assert any(path.endswith("/mcp_host.py") for path in normalized)
+    assert any(path.endswith("/mcp_request_dispatch.py") for path in normalized)
+    assert any(path.endswith("/mcp_observability.py") for path in normalized)
     assert any(path.endswith("/mcp_provider_operations.py") for path in normalized)
     assert any(path.endswith("/application_operation_catalog.py") for path in normalized)
+    assert any(path.endswith("/creative_canvas_operations.py") for path in normalized)
     assert any(path.endswith("/agent_canvas_card_operations.py") for path in normalized)
     assert any(path.endswith("/saved_canvas_tools.py") for path in normalized)
     assert any(path.endswith("/saved_card_operation_schema.py") for path in normalized)

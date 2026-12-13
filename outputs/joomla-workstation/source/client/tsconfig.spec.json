@@ -1,0 +1,50 @@
+{
+  // Spec typecheck: same leniency as tsconfig.app.json (specs are not held to
+  // a stricter bar than the app), and NO project reference — the old
+  // `references: [tsconfig.app.json]` made tsc demand built dist/*.d.ts files
+  // (TS6305) that nothing ever builds. Specs typecheck against app SOURCE.
+  // Vitest (esbuild) is the test gate; this command is a supplementary
+  // source-level spec typecheck.
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/vitest",
+    "types": [
+      "vitest/globals",
+      "vitest/importMeta",
+      "vite/client",
+      "node",
+      "vitest"
+    ],
+    "jsx": "react-jsx",
+    "lib": ["es2022", "dom", "dom.iterable"],
+    // base sets composite:true which demands every transitively-imported app
+    // source be listed here (TS6307 ×70). Specs import app sources freely;
+    // this is a check-only config, never a build project — so the base's
+    // declaration/emit options are switched off with it.
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "emitDeclarationOnly": false,
+    "noImplicitAny": false,
+    "noImplicitOverride": false,
+    "noUnusedLocals": false,
+    "noUnusedParameters": false,
+    "module": "esnext",
+    "moduleResolution": "bundler"
+  },
+  "include": [
+    "vite.config.ts",
+    "vite.config.mts",
+    "vitest.config.ts",
+    "vitest.config.mts",
+    "src/**/*.test.ts",
+    "src/**/*.spec.ts",
+    "src/**/*.test.tsx",
+    "src/**/*.spec.tsx",
+    "src/**/*.test.js",
+    "src/**/*.spec.js",
+    "src/**/*.test.jsx",
+    "src/**/*.spec.jsx",
+    "src/**/*.d.ts"
+  ]
+}

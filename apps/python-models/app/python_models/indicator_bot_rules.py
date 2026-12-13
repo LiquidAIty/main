@@ -1,5 +1,19 @@
 # Entity: Trading
 # Relationship: Defines editable indicator strategy templates and evaluates typed comparisons on a completed market prefix.
+# Entity: EMA crossover
+# Relationship: Defines the 12/26 exponential moving average crossover entry and reverse crossover exit preset.
+# Entity: SMA crossover
+# Relationship: Defines the 20/50 simple moving average crossover entry and reverse crossover exit preset.
+# Entity: RSI mean reversion
+# Relationship: Defines the 14-period RSI preset with entry below 30 and exit above 55.
+# Entity: MACD crossover
+# Relationship: Defines the MACD crosses-above entry and crosses-below exit rules.
+# Entity: Bollinger mean reversion
+# Relationship: Pairs the 20-period two-deviation band entry with a 20-period moving average exit.
+# Entity: Donchian breakout
+# Relationship: Defines the 20-period upper channel and 10-period lower channel comparisons for the indicator preset.
+# Entity: Volume trend
+# Relationship: Defines the on-balance volume crossover entry and exit preset with a 20-period window.
 
 from functools import lru_cache
 from inspect import Parameter, signature
@@ -177,6 +191,61 @@ def registered_daily_config(bot):
     return dict(bot=bot,engine=bot,settings=BotSettings(strategy=rules).model_dump(mode='json'),allocation=None)
 
 
+@lru_cache(maxsize=96)
+def _daily_line(symbol, series, length, operation):
+    """One process-local, immutable column per exact sequence of dated daily prices."""
+    import pandas as pd
+    prices=pd.Series([value for _,value in series],dtype='float64')
+    rolling=prices.rolling(length)
+    if operation=='high':
+        line=rolling.max().shift(1)
+    elif operation=='low':
+        line=rolling.min().shift(1)
+    else:
+        from pandas_ta_classic import sma
+        line=sma(prices,length=length,talib=False) if len(prices)>=length else None
+    return tuple(line) if line is not None else ()
+
+
+def prepare_daily_rules(symbol, bars, groups):
+    """Only trailing, prefix-equivalent lines qualify. Other rules use evaluate unchanged."""
+    rules=[r for group in groups for r in group.rules]
+    if not rules or any(r.indicator not in ('donchian','sma') or
+                        (r.fastLength and not 2<=r.fastLength<r.length) for r in rules):
+        return None
+    columns={}
+    def line(key,length):
+        if key not in columns:
+            columns[key]=tuple((row['timestamp'],row[key]) for row in bars)
+        return _daily_line(symbol,columns[key],length,key)
+
+    close=tuple(row['close'] for row in bars)
+    prepared={}
+    for rule in rules:
+        above=rule.comparison in ('above','at_least','crosses_above')
+        length=rule.length
+        if rule.indicator=='donchian':
+            key='high' if above else 'low'
+            left,right=close,line(key,length)
+            label=f"{INDICATORS['donchian']} {length} {key}"
+        else:
+            left=line('close',rule.fastLength) if rule.fastLength else close
+            right=line('close',length)
+            label=f"{INDICATORS['sma']} {length}"
+        prepared[id(rule)]=(left,right,right,label,True)
+
+    def read(end):
+        if not 1<=end<=len(close):
+            raise ValueError('Daily indicator index outside prepared history.')
+        def number(column,step):
+            index=end+step
+            if 0<=index<len(column) and isfinite(column[index]):
+                return float(column[index])
+            return None
+        return _match_groups(groups,lambda rule:prepared[id(rule)],number)
+    return read
+
+
 def evaluate(groups, prefix, trend_multiplier, *, indicator_reader=None):
     """Return matches and inspection values from the same completed candles."""
     import pandas as pd
@@ -188,7 +257,6 @@ def evaluate(groups, prefix, trend_multiplier, *, indicator_reader=None):
         if times.notna().all():
             bars.index=pd.DatetimeIndex(times)
     close = bars['close']
-    readings, cache = {}, {}
 
     def values(rule):
         name, length = rule.indicator, rule.length
@@ -245,6 +313,12 @@ def evaluate(groups, prefix, trend_multiplier, *, indicator_reader=None):
             return None
         result = float(value)
         return result if isfinite(result) else None
+
+    return _match_groups(groups,values,number)
+
+
+def _match_groups(groups,values,number):
+    readings,cache={},{}
 
     def match(rule):
         above = rule.comparison in ('above','at_least','crosses_above')

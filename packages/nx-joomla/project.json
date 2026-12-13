@@ -1,0 +1,40 @@
+{
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "name": "nx-joomla",
+  "projectType": "library",
+  "targets": {
+    "workspace": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "outputs": ["{workspaceRoot}/dist/packages/nx-joomla/workspace"],
+      "options": {
+        "parallel": false,
+        "commands": [
+          "npm --workspace client run build -- --mode joomla --outDir ../dist/packages/nx-joomla/workspace/client --emptyOutDir",
+          "node packages/nx-joomla/workspace/build.cjs"
+        ]
+      }
+    },
+    "modules": {
+      "executor": "./packages/nx-joomla:modules",
+      "cache": false,
+      "outputs": ["{workspaceRoot}/dist/packages/nx-joomla/modules"]
+    },
+    "inspect-template": {
+      "executor": "./packages/nx-joomla:inspect-template",
+      "cache": false
+    },
+    "pack": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "outputs": ["{workspaceRoot}/dist/packages/nx-joomla"],
+      "options": {
+        "parallel": false,
+        "commands": [
+          "node -e \"require('node:fs').mkdirSync('dist/packages/nx-joomla', {recursive:true})\"",
+          "npm pack ./packages/nx-joomla --ignore-scripts --pack-destination dist/packages/nx-joomla"
+        ]
+      }
+    }
+  }
+}

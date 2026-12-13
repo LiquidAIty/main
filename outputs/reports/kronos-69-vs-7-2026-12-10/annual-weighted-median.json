@@ -1,0 +1,1015 @@
+{
+  "window": "Saved annual outcomes through November 30 2026",
+  "weight": "Archived same-lead directional fitness from preceding seven resolved outcomes",
+  "columns": "Origin to target directional change and close return absolute error",
+  "summary": [
+    {
+      "symbol": "GLD",
+      "lead": 1,
+      "method": "latest",
+      "N": 249,
+      "maeBps": 145.73389972156195,
+      "directionScored": 249,
+      "directionHitRate": 0.4497991967871486
+    },
+    {
+      "symbol": "GLD",
+      "lead": 1,
+      "method": "persistence",
+      "N": 249,
+      "maeBps": 135.72519180387303,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "GLD",
+      "lead": 1,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 249,
+      "maeBps": 136.4117970338695,
+      "directionScored": 249,
+      "directionHitRate": 0.5060240963855421
+    },
+    {
+      "symbol": "GLD",
+      "lead": 1,
+      "method": "rebased_median",
+      "N": 249,
+      "maeBps": 135.7992896507913,
+      "directionScored": 249,
+      "directionHitRate": 0.5341365461847389
+    },
+    {
+      "symbol": "GLD",
+      "lead": 2,
+      "method": "latest",
+      "N": 247,
+      "maeBps": 200.60407743586143,
+      "directionScored": 247,
+      "directionHitRate": 0.5303643724696356
+    },
+    {
+      "symbol": "GLD",
+      "lead": 2,
+      "method": "persistence",
+      "N": 247,
+      "maeBps": 190.43016445667692,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "GLD",
+      "lead": 2,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 247,
+      "maeBps": 189.72119359865545,
+      "directionScored": 247,
+      "directionHitRate": 0.5425101214574899
+    },
+    {
+      "symbol": "GLD",
+      "lead": 2,
+      "method": "rebased_median",
+      "N": 247,
+      "maeBps": 189.3457486551513,
+      "directionScored": 247,
+      "directionHitRate": 0.5303643724696356
+    },
+    {
+      "symbol": "GLD",
+      "lead": 3,
+      "method": "latest",
+      "N": 246,
+      "maeBps": 231.8916443073549,
+      "directionScored": 246,
+      "directionHitRate": 0.5487804878048781
+    },
+    {
+      "symbol": "GLD",
+      "lead": 3,
+      "method": "persistence",
+      "N": 246,
+      "maeBps": 231.1837860191184,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "GLD",
+      "lead": 3,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 246,
+      "maeBps": 231.17681367581056,
+      "directionScored": 246,
+      "directionHitRate": 0.524390243902439
+    },
+    {
+      "symbol": "GLD",
+      "lead": 3,
+      "method": "rebased_median",
+      "N": 246,
+      "maeBps": 230.50526570650126,
+      "directionScored": 246,
+      "directionHitRate": 0.524390243902439
+    },
+    {
+      "symbol": "GLD",
+      "lead": 4,
+      "method": "latest",
+      "N": 248,
+      "maeBps": 277.4715016201007,
+      "directionScored": 248,
+      "directionHitRate": 0.5403225806451613
+    },
+    {
+      "symbol": "GLD",
+      "lead": 4,
+      "method": "persistence",
+      "N": 248,
+      "maeBps": 273.55861391949145,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "GLD",
+      "lead": 4,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 248,
+      "maeBps": 272.13851011084677,
+      "directionScored": 248,
+      "directionHitRate": 0.532258064516129
+    },
+    {
+      "symbol": "GLD",
+      "lead": 4,
+      "method": "rebased_median",
+      "N": 248,
+      "maeBps": 270.25823679961275,
+      "directionScored": 248,
+      "directionHitRate": 0.5241935483870968
+    },
+    {
+      "symbol": "GLD",
+      "lead": 5,
+      "method": "latest",
+      "N": 245,
+      "maeBps": 307.65680942252163,
+      "directionScored": 245,
+      "directionHitRate": 0.5551020408163265
+    },
+    {
+      "symbol": "GLD",
+      "lead": 5,
+      "method": "persistence",
+      "N": 245,
+      "maeBps": 305.34903304802003,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "GLD",
+      "lead": 5,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 245,
+      "maeBps": 296.45348651947387,
+      "directionScored": 245,
+      "directionHitRate": 0.5795918367346938
+    },
+    {
+      "symbol": "GLD",
+      "lead": 5,
+      "method": "rebased_median",
+      "N": 245,
+      "maeBps": 295.8666346737175,
+      "directionScored": 245,
+      "directionHitRate": 0.5551020408163265
+    },
+    {
+      "symbol": "GLD",
+      "lead": 6,
+      "method": "latest",
+      "N": 245,
+      "maeBps": 329.9168642148219,
+      "directionScored": 244,
+      "directionHitRate": 0.5409836065573771
+    },
+    {
+      "symbol": "GLD",
+      "lead": 6,
+      "method": "persistence",
+      "N": 245,
+      "maeBps": 332.5303221972532,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "GLD",
+      "lead": 6,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 245,
+      "maeBps": 327.03393154220953,
+      "directionScored": 244,
+      "directionHitRate": 0.5245901639344263
+    },
+    {
+      "symbol": "GLD",
+      "lead": 6,
+      "method": "rebased_median",
+      "N": 245,
+      "maeBps": 323.74068367767717,
+      "directionScored": 244,
+      "directionHitRate": 0.5491803278688525
+    },
+    {
+      "symbol": "GLD",
+      "lead": 7,
+      "method": "latest",
+      "N": 244,
+      "maeBps": 352.3816961336464,
+      "directionScored": 244,
+      "directionHitRate": 0.5
+    },
+    {
+      "symbol": "GLD",
+      "lead": 7,
+      "method": "persistence",
+      "N": 244,
+      "maeBps": 353.79013128199625,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "GLD",
+      "lead": 7,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 244,
+      "maeBps": 352.3816961336464,
+      "directionScored": 244,
+      "directionHitRate": 0.5
+    },
+    {
+      "symbol": "GLD",
+      "lead": 7,
+      "method": "rebased_median",
+      "N": 244,
+      "maeBps": 352.3816961336464,
+      "directionScored": 244,
+      "directionHitRate": 0.5
+    },
+    {
+      "symbol": "SPY",
+      "lead": 1,
+      "method": "latest",
+      "N": 251,
+      "maeBps": 72.58281210908562,
+      "directionScored": 251,
+      "directionHitRate": 0.5338645418326693
+    },
+    {
+      "symbol": "SPY",
+      "lead": 1,
+      "method": "persistence",
+      "N": 251,
+      "maeBps": 66.8159462671451,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "SPY",
+      "lead": 1,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 251,
+      "maeBps": 66.32410182858828,
+      "directionScored": 251,
+      "directionHitRate": 0.5856573705179283
+    },
+    {
+      "symbol": "SPY",
+      "lead": 1,
+      "method": "rebased_median",
+      "N": 251,
+      "maeBps": 66.7933101678193,
+      "directionScored": 251,
+      "directionHitRate": 0.5697211155378487
+    },
+    {
+      "symbol": "SPY",
+      "lead": 2,
+      "method": "latest",
+      "N": 250,
+      "maeBps": 98.2349272922618,
+      "directionScored": 250,
+      "directionHitRate": 0.592
+    },
+    {
+      "symbol": "SPY",
+      "lead": 2,
+      "method": "persistence",
+      "N": 250,
+      "maeBps": 97.47498678109955,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "SPY",
+      "lead": 2,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 250,
+      "maeBps": 95.85456485803051,
+      "directionScored": 250,
+      "directionHitRate": 0.572
+    },
+    {
+      "symbol": "SPY",
+      "lead": 2,
+      "method": "rebased_median",
+      "N": 250,
+      "maeBps": 95.73674337615701,
+      "directionScored": 250,
+      "directionHitRate": 0.568
+    },
+    {
+      "symbol": "SPY",
+      "lead": 3,
+      "method": "latest",
+      "N": 249,
+      "maeBps": 112.1711905467266,
+      "directionScored": 249,
+      "directionHitRate": 0.5742971887550201
+    },
+    {
+      "symbol": "SPY",
+      "lead": 3,
+      "method": "persistence",
+      "N": 249,
+      "maeBps": 112.05342634583376,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "SPY",
+      "lead": 3,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 249,
+      "maeBps": 109.87817917233599,
+      "directionScored": 249,
+      "directionHitRate": 0.5742971887550201
+    },
+    {
+      "symbol": "SPY",
+      "lead": 3,
+      "method": "rebased_median",
+      "N": 249,
+      "maeBps": 109.40302058676808,
+      "directionScored": 249,
+      "directionHitRate": 0.5662650602409639
+    },
+    {
+      "symbol": "SPY",
+      "lead": 4,
+      "method": "latest",
+      "N": 245,
+      "maeBps": 123.25281375291696,
+      "directionScored": 245,
+      "directionHitRate": 0.6040816326530613
+    },
+    {
+      "symbol": "SPY",
+      "lead": 4,
+      "method": "persistence",
+      "N": 245,
+      "maeBps": 126.38519638388317,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "SPY",
+      "lead": 4,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 245,
+      "maeBps": 122.8615376462282,
+      "directionScored": 245,
+      "directionHitRate": 0.5755102040816327
+    },
+    {
+      "symbol": "SPY",
+      "lead": 4,
+      "method": "rebased_median",
+      "N": 245,
+      "maeBps": 122.29379267873855,
+      "directionScored": 245,
+      "directionHitRate": 0.6
+    },
+    {
+      "symbol": "SPY",
+      "lead": 5,
+      "method": "latest",
+      "N": 245,
+      "maeBps": 136.39167521112816,
+      "directionScored": 245,
+      "directionHitRate": 0.6204081632653061
+    },
+    {
+      "symbol": "SPY",
+      "lead": 5,
+      "method": "persistence",
+      "N": 245,
+      "maeBps": 142.62666340124213,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "SPY",
+      "lead": 5,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 245,
+      "maeBps": 138.9514045195793,
+      "directionScored": 245,
+      "directionHitRate": 0.6040816326530613
+    },
+    {
+      "symbol": "SPY",
+      "lead": 5,
+      "method": "rebased_median",
+      "N": 245,
+      "maeBps": 137.50093620732332,
+      "directionScored": 245,
+      "directionHitRate": 0.6204081632653061
+    },
+    {
+      "symbol": "SPY",
+      "lead": 6,
+      "method": "latest",
+      "N": 244,
+      "maeBps": 144.16348652772092,
+      "directionScored": 244,
+      "directionHitRate": 0.6311475409836066
+    },
+    {
+      "symbol": "SPY",
+      "lead": 6,
+      "method": "persistence",
+      "N": 244,
+      "maeBps": 151.6755458224536,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "SPY",
+      "lead": 6,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 244,
+      "maeBps": 145.54005976855976,
+      "directionScored": 244,
+      "directionHitRate": 0.6147540983606558
+    },
+    {
+      "symbol": "SPY",
+      "lead": 6,
+      "method": "rebased_median",
+      "N": 244,
+      "maeBps": 142.82824687711027,
+      "directionScored": 244,
+      "directionHitRate": 0.6024590163934426
+    },
+    {
+      "symbol": "SPY",
+      "lead": 7,
+      "method": "latest",
+      "N": 236,
+      "maeBps": 160.5435631982382,
+      "directionScored": 236,
+      "directionHitRate": 0.6398305084745762
+    },
+    {
+      "symbol": "SPY",
+      "lead": 7,
+      "method": "persistence",
+      "N": 236,
+      "maeBps": 163.1892748677956,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "SPY",
+      "lead": 7,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 236,
+      "maeBps": 160.5435631982382,
+      "directionScored": 236,
+      "directionHitRate": 0.6398305084745762
+    },
+    {
+      "symbol": "SPY",
+      "lead": 7,
+      "method": "rebased_median",
+      "N": 236,
+      "maeBps": 160.5435631982382,
+      "directionScored": 236,
+      "directionHitRate": 0.6398305084745762
+    },
+    {
+      "symbol": "USO",
+      "lead": 1,
+      "method": "latest",
+      "N": 251,
+      "maeBps": 262.97600074556505,
+      "directionScored": 251,
+      "directionHitRate": 0.5099601593625498
+    },
+    {
+      "symbol": "USO",
+      "lead": 1,
+      "method": "persistence",
+      "N": 251,
+      "maeBps": 245.4120024275534,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "USO",
+      "lead": 1,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 251,
+      "maeBps": 246.19272762750938,
+      "directionScored": 251,
+      "directionHitRate": 0.545816733067729
+    },
+    {
+      "symbol": "USO",
+      "lead": 1,
+      "method": "rebased_median",
+      "N": 251,
+      "maeBps": 246.0319716285502,
+      "directionScored": 251,
+      "directionHitRate": 0.5298804780876494
+    },
+    {
+      "symbol": "USO",
+      "lead": 2,
+      "method": "latest",
+      "N": 250,
+      "maeBps": 379.53647869110455,
+      "directionScored": 250,
+      "directionHitRate": 0.512
+    },
+    {
+      "symbol": "USO",
+      "lead": 2,
+      "method": "persistence",
+      "N": 250,
+      "maeBps": 358.2401140723986,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "USO",
+      "lead": 2,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 250,
+      "maeBps": 363.08907740064825,
+      "directionScored": 250,
+      "directionHitRate": 0.504
+    },
+    {
+      "symbol": "USO",
+      "lead": 2,
+      "method": "rebased_median",
+      "N": 250,
+      "maeBps": 359.9899028662739,
+      "directionScored": 250,
+      "directionHitRate": 0.496
+    },
+    {
+      "symbol": "USO",
+      "lead": 3,
+      "method": "latest",
+      "N": 249,
+      "maeBps": 468.64401408683227,
+      "directionScored": 249,
+      "directionHitRate": 0.4939759036144578
+    },
+    {
+      "symbol": "USO",
+      "lead": 3,
+      "method": "persistence",
+      "N": 249,
+      "maeBps": 444.77233636597265,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "USO",
+      "lead": 3,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 249,
+      "maeBps": 453.00562819574,
+      "directionScored": 249,
+      "directionHitRate": 0.5100401606425703
+    },
+    {
+      "symbol": "USO",
+      "lead": 3,
+      "method": "rebased_median",
+      "N": 249,
+      "maeBps": 455.8201597126977,
+      "directionScored": 249,
+      "directionHitRate": 0.4939759036144578
+    },
+    {
+      "symbol": "USO",
+      "lead": 4,
+      "method": "latest",
+      "N": 247,
+      "maeBps": 556.0354543133659,
+      "directionScored": 247,
+      "directionHitRate": 0.4493927125506073
+    },
+    {
+      "symbol": "USO",
+      "lead": 4,
+      "method": "persistence",
+      "N": 247,
+      "maeBps": 517.9904194277703,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "USO",
+      "lead": 4,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 247,
+      "maeBps": 535.600760904869,
+      "directionScored": 247,
+      "directionHitRate": 0.4817813765182186
+    },
+    {
+      "symbol": "USO",
+      "lead": 4,
+      "method": "rebased_median",
+      "N": 247,
+      "maeBps": 534.9815102680404,
+      "directionScored": 247,
+      "directionHitRate": 0.4777327935222672
+    },
+    {
+      "symbol": "USO",
+      "lead": 5,
+      "method": "latest",
+      "N": 246,
+      "maeBps": 618.2453909733116,
+      "directionScored": 246,
+      "directionHitRate": 0.44308943089430897
+    },
+    {
+      "symbol": "USO",
+      "lead": 5,
+      "method": "persistence",
+      "N": 246,
+      "maeBps": 579.2509931529514,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "USO",
+      "lead": 5,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 246,
+      "maeBps": 609.3562802834216,
+      "directionScored": 246,
+      "directionHitRate": 0.47560975609756095
+    },
+    {
+      "symbol": "USO",
+      "lead": 5,
+      "method": "rebased_median",
+      "N": 246,
+      "maeBps": 607.9554528674797,
+      "directionScored": 246,
+      "directionHitRate": 0.4878048780487805
+    },
+    {
+      "symbol": "USO",
+      "lead": 6,
+      "method": "latest",
+      "N": 246,
+      "maeBps": 697.0020852571805,
+      "directionScored": 246,
+      "directionHitRate": 0.4796747967479675
+    },
+    {
+      "symbol": "USO",
+      "lead": 6,
+      "method": "persistence",
+      "N": 246,
+      "maeBps": 654.9504745890644,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "USO",
+      "lead": 6,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 246,
+      "maeBps": 692.7473264989408,
+      "directionScored": 246,
+      "directionHitRate": 0.4878048780487805
+    },
+    {
+      "symbol": "USO",
+      "lead": 6,
+      "method": "rebased_median",
+      "N": 246,
+      "maeBps": 694.2084149298282,
+      "directionScored": 246,
+      "directionHitRate": 0.491869918699187
+    },
+    {
+      "symbol": "USO",
+      "lead": 7,
+      "method": "latest",
+      "N": 244,
+      "maeBps": 762.5068727897087,
+      "directionScored": 244,
+      "directionHitRate": 0.44672131147540983
+    },
+    {
+      "symbol": "USO",
+      "lead": 7,
+      "method": "persistence",
+      "N": 244,
+      "maeBps": 707.8275563102476,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "USO",
+      "lead": 7,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 244,
+      "maeBps": 762.5068727897087,
+      "directionScored": 244,
+      "directionHitRate": 0.44672131147540983
+    },
+    {
+      "symbol": "USO",
+      "lead": 7,
+      "method": "rebased_median",
+      "N": 244,
+      "maeBps": 762.5068727897087,
+      "directionScored": 244,
+      "directionHitRate": 0.44672131147540983
+    },
+    {
+      "symbol": "all",
+      "lead": 1,
+      "method": "latest",
+      "N": 751,
+      "maeBps": 160.47004401755825,
+      "directionScored": 751,
+      "directionHitRate": 0.4980026631158455
+    },
+    {
+      "symbol": "all",
+      "lead": 1,
+      "method": "persistence",
+      "N": 751,
+      "maeBps": 149.35391195943237,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "all",
+      "lead": 1,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 751,
+      "maeBps": 149.67811139136356,
+      "directionScored": 751,
+      "directionHitRate": 0.5459387483355526
+    },
+    {
+      "symbol": "all",
+      "lead": 1,
+      "method": "rebased_median",
+      "N": 751,
+      "maeBps": 149.578120977278,
+      "directionScored": 751,
+      "directionHitRate": 0.5446071904127829
+    },
+    {
+      "symbol": "all",
+      "lead": 2,
+      "method": "latest",
+      "N": 747,
+      "maeBps": 226.22765545180638,
+      "directionScored": 747,
+      "directionHitRate": 0.5448460508701473
+    },
+    {
+      "symbol": "all",
+      "lead": 2,
+      "method": "persistence",
+      "N": 747,
+      "maeBps": 215.48196229474397,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "all",
+      "lead": 2,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 747,
+      "maeBps": 216.3280393353917,
+      "directionScored": 747,
+      "directionHitRate": 0.5394912985274432
+    },
+    {
+      "symbol": "all",
+      "lead": 2,
+      "method": "rebased_median",
+      "N": 747,
+      "maeBps": 215.12725766858114,
+      "directionScored": 747,
+      "directionHitRate": 0.5314591700133868
+    },
+    {
+      "symbol": "all",
+      "lead": 3,
+      "method": "latest",
+      "N": 744,
+      "maeBps": 271.0595839426955,
+      "directionScored": 744,
+      "directionHitRate": 0.5389784946236559
+    },
+    {
+      "symbol": "all",
+      "lead": 3,
+      "method": "persistence",
+      "N": 744,
+      "maeBps": 262.796809510676,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "all",
+      "lead": 3,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 744,
+      "maeBps": 264.82199489099503,
+      "directionScored": 744,
+      "directionHitRate": 0.5362903225806451
+    },
+    {
+      "symbol": "all",
+      "lead": 3,
+      "method": "rebased_median",
+      "N": 744,
+      "maeBps": 265.3828860999547,
+      "directionScored": 744,
+      "directionHitRate": 0.5282258064516129
+    },
+    {
+      "symbol": "all",
+      "lead": 4,
+      "method": "latest",
+      "N": 740,
+      "maeBps": 319.39274187385274,
+      "directionScored": 740,
+      "directionHitRate": 0.5310810810810811
+    },
+    {
+      "symbol": "all",
+      "lead": 4,
+      "method": "persistence",
+      "N": 740,
+      "maeBps": 306.4196526550602,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "all",
+      "lead": 4,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 740,
+      "maeBps": 310.65515564097103,
+      "directionScored": 740,
+      "directionHitRate": 0.5297297297297298
+    },
+    {
+      "symbol": "all",
+      "lead": 4,
+      "method": "rebased_median",
+      "N": 740,
+      "maeBps": 309.63034455243366,
+      "directionScored": 740,
+      "directionHitRate": 0.5337837837837838
+    },
+    {
+      "symbol": "all",
+      "lead": 5,
+      "method": "latest",
+      "N": 736,
+      "maeBps": 354.4568545036397,
+      "directionScored": 736,
+      "directionHitRate": 0.5394021739130435
+    },
+    {
+      "symbol": "all",
+      "lead": 5,
+      "method": "persistence",
+      "N": 736,
+      "maeBps": 342.73069286099906,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "all",
+      "lead": 5,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 736,
+      "maeBps": 348.6084826824589,
+      "directionScored": 736,
+      "directionHitRate": 0.5529891304347826
+    },
+    {
+      "symbol": "all",
+      "lead": 5,
+      "method": "rebased_median",
+      "N": 736,
+      "maeBps": 347.4620873250747,
+      "directionScored": 736,
+      "directionHitRate": 0.5543478260869565
+    },
+    {
+      "symbol": "all",
+      "lead": 6,
+      "method": "latest",
+      "N": 735,
+      "maeBps": 391.11297335872337,
+      "directionScored": 734,
+      "directionHitRate": 0.5504087193460491
+    },
+    {
+      "symbol": "all",
+      "lead": 6,
+      "method": "persistence",
+      "N": 735,
+      "maeBps": 380.4035086638307,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "all",
+      "lead": 6,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 735,
+      "maeBps": 389.18493895252965,
+      "directionScored": 734,
+      "directionHitRate": 0.5422343324250681
+    },
+    {
+      "symbol": "all",
+      "lead": 6,
+      "method": "rebased_median",
+      "N": 735,
+      "maeBps": 387.6759589275967,
+      "directionScored": 734,
+      "directionHitRate": 0.547683923705722
+    },
+    {
+      "symbol": "all",
+      "lead": 7,
+      "method": "latest",
+      "N": 724,
+      "maeBps": 428.0678062597829,
+      "directionScored": 724,
+      "directionHitRate": 0.5276243093922652
+    },
+    {
+      "symbol": "all",
+      "lead": 7,
+      "method": "persistence",
+      "N": 724,
+      "maeBps": 410.97705060954036,
+      "directionScored": 0,
+      "directionHitRate": null
+    },
+    {
+      "symbol": "all",
+      "lead": 7,
+      "method": "rebased_accuracy_weighted_median",
+      "N": 724,
+      "maeBps": 428.0678062597829,
+      "directionScored": 724,
+      "directionHitRate": 0.5276243093922652
+    },
+    {
+      "symbol": "all",
+      "lead": 7,
+      "method": "rebased_median",
+      "N": 724,
+      "maeBps": 428.0678062597829,
+      "directionScored": 724,
+      "directionHitRate": 0.5276243093922652
+    }
+  ]
+}

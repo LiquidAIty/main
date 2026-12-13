@@ -1,9 +1,9 @@
 /**
  * Entity: Project Knowledge Graph
- * Relationship: Settles Jev-weighted relationships in the knowledge annulus while retaining independent chronological and execution coordinates.
+ * Relationship: Positions chronological knowledge around the black hole with Jev-weighted relationships and independent execution coordinates.
  */
 
-import { forceCollide, forceLink, forceManyBody, forceSimulation } from 'd3-force-3d';
+import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY } from 'd3-force-3d';
 import type { GraphProjectionEdge, GraphProjectionNode } from './knowledgeGraphProjection';
 import type { GraphLayoutAnchor } from './MagneticGraphActivity';
 
@@ -13,14 +13,15 @@ export type GraphDepthLink = GraphProjectionEdge & {
   layout_bend?: number; directional_arrow_length?: number; directional_arrow_rel_pos?: number;
 };
 export type GraphDepthScene = { nodes: DepthNode[]; links: GraphDepthLink[];
-  repel?: number; velocityLimit?: number; sharedPlane?: boolean; knowledgeDepth?: ReadonlyMap<string, number> };
+  repel?: number; velocityLimit?: number; sharedPlane?: boolean; spiral?: boolean; knowledgeDepth?: ReadonlyMap<string, number> };
 export type SpatialPosition = { x: number; y: number; z: number };
 export type SpatialNode = DepthNode & SpatialPosition & { radius: number;
   vx?: number; vy?: number; vz?: number; fx?: number; fy?: number; fz?: number };
 export type KnowledgeFunnelTarget = SpatialPosition & { minimumRadius: number; isolated: boolean };
 
 const FULL_TURN = Math.PI * 2;
-export const KNOWLEDGE_INNER_RADIUS = 82;
+// Clear only the black hole itself; knowledge can occupy the surrounding spiral.
+export const KNOWLEDGE_INNER_RADIUS = 24;
 const VELOCITY_DECAY = 0.38;
 
 function isKnowledgeNode(node: DepthNode): boolean {
@@ -164,6 +165,19 @@ export function knowledgeFunnelTargets(scene: GraphDepthScene): ReadonlyMap<stri
     }
     angle += arc;
   }
+  if (scene.spiral) {
+    const ordered = [...targets.entries()].sort((a, b) =>
+      Math.atan2(a[1].y, a[1].x) - Math.atan2(b[1].y, b[1].x) || a[0].localeCompare(b[0]));
+    const largest = Math.max(3, ...knowledge.map(node => node.radius ?? 2.5));
+    const pitch = largest * 2 + 8;
+    let angle = -Math.PI / 2;
+    for (const [index, [id, target]] of ordered.entries()) {
+      const radius = KNOWLEDGE_INNER_RADIUS + largest + 8 + pitch * (angle + Math.PI / 2) / FULL_TURN;
+      targets.set(id, { ...target, x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
+      const nextRadius = nodes.get(ordered[index + 1]?.[0])?.radius ?? largest;
+      angle += Math.min(0.55, Math.max(0.15, ((nodes.get(id)?.radius ?? largest) + nextRadius + 4) / radius));
+    }
+  }
   return targets;
 }
 
@@ -225,7 +239,7 @@ function changedNeighbourhood(before: GraphDepthScene, after: GraphDepthScene): 
 
 export function createSpatialLayout(scene: GraphDepthScene, previous = new Map<string, SpatialPosition>(), previousScene?: GraphDepthScene) {
   const funnelTargets = knowledgeFunnelTargets(scene);
-  const local = previousScene && previous.size ? changedNeighbourhood(previousScene, scene) : undefined;
+  const local = !scene.spiral && previousScene && previous.size ? changedNeighbourhood(previousScene, scene) : undefined;
   let knowledgeIndex = 0;
   const nodes: SpatialNode[] = scene.nodes.map(node => {
     const index = isKnowledgeNode(node) ? knowledgeIndex++ : 0;
@@ -233,9 +247,9 @@ export function createSpatialLayout(scene: GraphDepthScene, previous = new Map<s
     const prior = !scene.sharedPlane ? previous.get(node.id) : undefined;
     return {
       ...node,
-      x: target ? target.isolated ? target.x : prior?.x ?? target.x
+      x: target ? scene.spiral || target.isolated ? target.x : prior?.x ?? target.x
         : prior?.x ?? (Number.isFinite(node.x) ? node.x! : Math.cos(index * 2.39996) * Math.sqrt(index) * 5),
-      y: target ? target.isolated ? target.y : prior?.y ?? target.y
+      y: target ? scene.spiral || target.isolated ? target.y : prior?.y ?? target.y
         : prior?.y ?? (Number.isFinite(node.y) ? node.y! : Math.sin(index * 2.39996) * Math.sqrt(index) * 5),
       z: scene.sharedPlane ? 0 : target ? target.z
         : prior?.z ?? 8 * Math.sin((index + 1) * 2.39996),
@@ -303,13 +317,17 @@ export function createSpatialLayout(scene: GraphDepthScene, previous = new Map<s
       .distanceMin(5).distanceMax(Math.min(120, chargeReach)))
     .force('collision', forceCollide((node: SpatialNode) => node.radius + 1.5).iterations(2));
   if (funnelTargets.size) simulation.force('funnel', knowledgeFunnelForce(funnelTargets, scene.velocityLimit));
+  if (scene.spiral) {
+    simulation.force('spiral-x', forceX((node: SpatialNode) => funnelTargets.get(node.id)?.x ?? node.x).strength(0.25));
+    simulation.force('spiral-y', forceY((node: SpatialNode) => funnelTargets.get(node.id)?.y ?? node.y).strength(0.25));
+  }
   return { nodes, links, simulation };
 }
 
 export function spatialLayoutSignature(scene: GraphDepthScene): string {
   const knowledge = scene.nodes.filter(isKnowledgeNode);
   const ids = new Set(knowledge.map(node => node.id));
-  return JSON.stringify([scene.repel, scene.velocityLimit, scene.sharedPlane, knowledge.map(node =>
+  return JSON.stringify([scene.repel, scene.velocityLimit, scene.sharedPlane, scene.spiral, knowledge.map(node =>
     [node.id, node.radius, ...(scene.sharedPlane || !scene.knowledgeDepth ? [node.x, node.y] : []), scene.knowledgeDepth?.get(node.id)]),
     scene.links.filter(edge => isKnowledgeLink(edge) && ids.has(edge.source) && ids.has(edge.target))
       .map(edge => [edge.id, edge.source, edge.target, edge.rest_length, edge.spring_strength, edge.relationship_strength])]);

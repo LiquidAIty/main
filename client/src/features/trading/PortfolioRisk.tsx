@@ -3,7 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
 
-type Proposal = { proposalId: string; cardId: string; author: string; symbol: string; type: string; side: string };
+type Proposal = {
+  proposalId: string; cardId: string; author: string; symbol: string; type: string; side: string;
+  analystForecastId?: string | null; quoteObservedAt?: string | null; informationCutoff?: string | null;
+  costRecorded?: boolean;
+};
 type Series = {
   id: string; label: string; exposureUsd?: number; reason?: string; bins?: number[]; samples?: number;
   expectedPnlUsd?: number; downside5Usd?: number; tailMeanUsd?: number; historicalLossFraction?: number;
@@ -100,33 +104,54 @@ function Distribution({ slice }: { slice: Slice }) {
     style={{ width: '100%', height: 211, display: 'block' }} />;
 }
 
+function quoteAge(row: Proposal) {
+  const quote = Date.parse(row.quoteObservedAt ?? '');
+  const interval = Date.parse(row.informationCutoff ?? '') - quote;
+  if (!Number.isFinite(quote)) return 'Quote time unavailable';
+  if (!Number.isFinite(interval)) return 'Saved quote · cutoff unavailable';
+  if (!interval) return 'Saved quote at cutoff';
+  const minutes = Math.abs(interval) / 60000;
+  const age = minutes < 1 ? '<1m' : minutes < 60 ? Math.floor(minutes) + 'm'
+    : Math.floor(minutes / 60) + 'h' + (minutes % 60 >= 1 ? ' ' + Math.floor(minutes % 60) + 'm' : '');
+  return 'Saved quote · ' + age + (interval > 0 ? ' before cutoff' : ' after cutoff');
+}
+
 export default function PortfolioRisk({ projectId, deckId, cardId, portfolioCardId }: Scope) {
   const [proposals, setProposals] = useState<Proposal[]>([]);
   const [primary, setPrimary] = useState('');
   const [alternative, setAlternative] = useState('');
   const [result, setResult] = useState<Risk>();
-  const [loadingProposals, setLoadingProposals] = useState(true);
+  const [proposalState, setProposalState] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [readRevision, setReadRevision] = useState(0);
   const [horizon, setHorizon] = useState(5);
   const [busy, setBusy] = useState(false);
+  const locked = busy || proposalState !== 'ready';
   const [error, setError] = useState<RiskDiagnostic>();
   const running = useRef<AbortController | null>(null);
   useEffect(() => {
     const signal = new AbortController();
+    setProposals([]);
+    setPrimary('');
+    setAlternative('');
+    setProposalState('loading');
+    setResult(undefined);
+    setBusy(false);
+    setError(undefined);
     const query = new URLSearchParams({ projectId, deckId, cardId });
     read<{ proposals: Proposal[] }>('risk-proposals?' + query, { signal: signal.signal })
       .then(value => {
+        if (signal.signal.aborted) return;
+        if (!Array.isArray(value.proposals)) throw new Error('No proposal list returned.');
         setProposals(value.proposals);
+        setProposalState('ready');
         setPrimary(value.proposals.find(row => /^designer$/i.test(row.author))?.proposalId || '');
         setAlternative(value.proposals.find(row => /^hedger$/i.test(row.author))?.proposalId || '');
       })
-      .catch(error => { if (!signal.signal.aborted) setError({
-        operation: 'Load portfolio risk proposals', reference: { projectId, deckId, cardId },
-        reason: error.message, correctiveAction: 'Check access to the saved Quant Card and reload this view.',
-      }); })
-      .finally(() => { if (!signal.signal.aborted) setLoadingProposals(false); });
+      .catch(() => { if (!signal.signal.aborted) setProposalState('failed'); });
     return () => { signal.abort(); running.current?.abort(); };
-  }, [projectId, deckId, cardId]);
+  }, [projectId, deckId, cardId, portfolioCardId, readRevision]);
   async function run() {
+    if (locked) return;
     running.current?.abort();
     const request = new AbortController();
     running.current = request;
@@ -150,25 +175,46 @@ export default function PortfolioRisk({ projectId, deckId, cardId, portfolioCard
     }
   }
   const slice = result?.horizons.find(row => row.sessions === horizon);
-  const primaryAuthor = proposals.find(row => row.proposalId === primary)?.cardId;
-  const alternativeAuthor = proposals.find(row => row.proposalId === alternative)?.cardId;
+  const first = proposals.find(row => row.proposalId === primary);
+  const other = proposals.find(row => row.proposalId === alternative);
+  const selected = [first, other].filter((row): row is Proposal => !!row);
+  const primaryAuthor = first?.cardId;
+  const alternativeAuthor = other?.cardId;
+  const differences = first && other ? [
+    first.symbol !== other.symbol && 'Different tickers',
+    first.analystForecastId && other.analystForecastId && first.analystForecastId !== other.analystForecastId && 'Different Books',
+    first.informationCutoff && other.informationCutoff &&
+      Date.parse(first.informationCutoff) !== Date.parse(other.informationCutoff) && 'Different cutoffs',
+  ].filter(Boolean) : [];
   return <section className="portfolio-allocation" aria-label="Portfolio risk" style={{ padding: 14 }}>
     <header><strong>Portfolio risk</strong></header>
     <form className="options-controls" onSubmit={event => { event.preventDefault(); void run(); }}>
-      <label>Primary proposal<select value={primary} disabled={busy || loadingProposals}
+      <label>Primary proposal<select value={primary} disabled={locked}
         onChange={event => { setPrimary(event.target.value); setResult(undefined); }}>
         <option value="">Current holdings only</option>
         {proposals.filter(row => row.cardId !== alternativeAuthor).map(row =>
           <option key={row.proposalId} value={row.proposalId}>{row.symbol} · {row.author} · {row.type} {row.side}</option>)}
       </select></label>
-      <label>Alternative<select value={alternative} disabled={busy || loadingProposals}
+      <label>Alternative<select value={alternative} disabled={locked}
         onChange={event => { setAlternative(event.target.value); setResult(undefined); }}>
         <option value="">No alternative</option>
         {proposals.filter(row => row.cardId !== primaryAuthor).map(row =>
           <option key={row.proposalId} value={row.proposalId}>{row.symbol} · {row.author} · {row.type} {row.side}</option>)}
       </select></label>
-      <button type="submit" disabled={busy || loadingProposals}>{busy ? 'Comparing…' : 'Compare risk'}</button>
+      <button type="submit" disabled={locked}>{busy ? 'Comparing…' : 'Compare risk'}</button>
     </form>
+    {proposalState === 'failed' && <div role="alert">
+      <p>Quant couldn’t load the saved proposals. No comparison ran.</p>
+      <button type="button" onClick={() => setReadRevision(value => value + 1)}>Retry proposals</button>
+    </div>}
+    {differences.length > 0 && <p className="options-status" role="status">{differences.join(' · ')}</p>}
+    {selected.map(row => <details key={row.proposalId} className="options-status">
+      <summary>{row.author} · {row.symbol} · {quoteAge(row)}{!row.costRecorded && ' · Costs unknown'}</summary>
+      <div>Analyst Book · {row.analystForecastId || 'No reference recorded'}</div>
+      <div>Proposal · {row.proposalId}</div>
+      <div>Information cutoff · {row.informationCutoff || 'Unavailable'}</div>
+      <div>Quote observed · {row.quoteObservedAt || 'Unavailable'}</div>
+    </details>)}
     {error && <div role="alert">
       <p><strong>ERROR</strong> · {error.operation}</p>
       <p>{error.reason}</p>

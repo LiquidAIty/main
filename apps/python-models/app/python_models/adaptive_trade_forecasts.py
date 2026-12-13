@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Schedules position forecast observation and reads resolved model and action evidence from the paper execution ledger.
+# Relationship: Schedules scoped paper position observation, ticker research and Trader management, and reads resolved model and action evidence from broker executions.
 
 from datetime import datetime, timedelta, timezone
 import json
@@ -50,11 +50,38 @@ def start_forecast_observation():
     if not project:
         return None
     from apscheduler.schedulers.background import BackgroundScheduler
+    from apscheduler.events import EVENT_SCHEDULER_SHUTDOWN
+    from threading import Event
+    from app.python_models.trading_broker_observation import stop_paper_trade_updates
+    from app.python_models.ticker_forecast_pipeline import research_tickers
+    from app.python_models.trading_ticker_lifecycle import monitor_tickers
+    from app.python_models.quarterly_paper_study import refresh_quarterly_paper_study
 
     scheduler=BackgroundScheduler(timezone=timezone.utc)
+    fill_received=Event()
+    def wake():
+        fill_received.set()
+        if scheduler.running:
+            scheduler.modify_job('ticker-paper-management',next_run_time=datetime.now(timezone.utc))
+    def reconcile():
+        while True:
+            fill_received.clear()
+            monitor_tickers(project,on_fill=wake)
+            if not fill_received.is_set():
+                break
+    scheduler.add_listener(lambda _:stop_paper_trade_updates(),EVENT_SCHEDULER_SHUTDOWN)
+    scheduler.add_job(refresh_quarterly_paper_study,'interval',minutes=15,args=(project,),
+                      id='quarterly-paper-study-mark',next_run_time=datetime.now(timezone.utc),
+                      max_instances=1,coalesce=True)
     scheduler.add_job(observe_open_trade_forecasts,'interval',minutes=5,args=(project,),
                       id='frogtrader-forecast-observation',next_run_time=datetime.now(timezone.utc),
                       max_instances=1,coalesce=True)
+    scheduler.add_job(research_tickers,'interval',minutes=1,args=(project,),id='ticker-quant-research',
+                      next_run_time=datetime.now(timezone.utc),max_instances=1,coalesce=True)
+    scheduler.add_job(research_tickers,'interval',seconds=30,args=(project,),kwargs={'intraday':True},
+                      id='ticker-session-forecasts',next_run_time=datetime.now(timezone.utc),max_instances=1,coalesce=True)
+    scheduler.add_job(reconcile,'interval',seconds=3,id='ticker-paper-management',
+                      next_run_time=datetime.now(timezone.utc),max_instances=1,coalesce=True)
     scheduler.start()
     return scheduler
 

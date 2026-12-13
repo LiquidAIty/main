@@ -296,6 +296,44 @@ def test_bars_map_fixture_and_honor_limit():
     assert "end=2024-05-10T00%3A00%3A00Z" in encoded.urls[0]
 
 
+@pytest.mark.parametrize("bounds", [{"start": "2026-12-07"}, {"end": "2026-12-12"}])
+def test_card_reports_missing_time_zone_before_request(bounds):
+    import asyncio
+    from app.application_tool_error import ApplicationToolError
+    from app.python_models.market_sec_tool_operations import get_historical_bars_tool
+    with pytest.raises(ApplicationToolError, match="UTC offset"):
+        asyncio.run(get_historical_bars_tool("FSLR", "1Day", **bounds))
+
+
+@pytest.mark.parametrize("days,truncated,diagnostic,valid", [
+    ([3, 5, 8], False, None, True),  # July 4 holiday, July 8 exclusive end
+    ([3, 8], False, None, False),
+    ([3, 5, 5], False, None, False),
+    ([3, 4, 5], False, None, False),
+    ([3, 5], True, None, False),
+    ([3, 5], False, "malformed", False),
+])
+def test_daily_session_coverage_is_bounded_and_half_open(monkeypatch, days, truncated, diagnostic, valid):
+    import asyncio
+    from app.python_models import market_sec_tool_operations as market
+    bars = [alpaca_market_data.MarketBar(f"2024-07-{day:02}T04:00:00Z", 10, 11, 9, 10, 20) for day in days]
+    payload = alpaca_market_data.HistoricalBars("alpaca", "iex", "FSLR", "1Day", "available",
+        "2024-08-01T00:00:00Z", bars=bars, truncated=truncated, diagnostics=diagnostic)
+    monkeypatch.setattr(market, "get_historical_bars", lambda *args, **kwargs: payload)
+    bounds = dict(start="2024-07-03T00:00:00-04:00", end="2024-07-08T00:00:00-04:00")
+    summary = asyncio.run(market.get_historical_bars_tool("FSLR", "1Day", coverage_from="2024-07-05", **bounds))
+    assert summary["calendarCompletenessVerified"] is valid
+    assert "bars" not in summary and summary["adjustment"] == "raw"
+    assert summary["expectedSessions"] == 2 and summary["warmupSessions"] == 1
+    assert summary["excludedEndBars"] == days.count(8)
+    assert summary["gaps"]["duplicate"]["count"] == int(days.count(5) > 1)
+    assert summary["gaps"]["missing"]["count"] == int(5 not in days)
+    assert summary["gaps"]["unexpected"]["count"] == int(4 in days)
+    assert asyncio.run(market.get_historical_bars_tool("FSLR", "1Day", **bounds)) == payload.to_dict()
+    with pytest.raises(market.ApplicationToolError):
+        asyncio.run(market.get_historical_bars_tool("FSLR", "1Hour", coverage_from="2024-07-05", **bounds))
+
+
 def test_bars_validate_inputs_and_report_malformed_records():
     with pytest.raises(ValueError, match="alpaca_timeframe_invalid"):
         get_historical_bars(RDW, "1Hour/adjusted", credentials=PAPER_CREDS)

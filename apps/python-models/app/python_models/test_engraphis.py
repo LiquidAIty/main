@@ -131,6 +131,30 @@ def test_operation_definitions_can_initialize_inside_an_active_event_loop():
     )
 
 
+def test_entity_lookup_uses_only_unique_exact_project_names_and_never_writes(monkeypatch):
+    from types import SimpleNamespace
+
+    conn = SimpleNamespace(execute=lambda _sql, args: SimpleNamespace(fetchone=lambda: {"id": "workspace"}))
+    store = SimpleNamespace(conn=conn, edge_supports_in_scope=lambda *args, **kwargs: [])
+    monkeypatch.setattr(operations, "get_service", lambda project: SimpleNamespace(store=store))
+    directory = {"complete": True, "entities": [{"canonicalName": "Subject", "engraphisEntityId": "ent_x"}]}
+    monkeypatch.setattr(operations, "read_entity_directory", lambda project: directory if project == "one" else
+                        {"complete": True, "entities": []})
+    def snapshot(_store, *, workspace_id, entity_ids, think_limit):
+        return {"nodes": [{"id": "ent_x", "focus": True}] if entity_ids == ["ent_x"] else [],
+                "incident_edges": [], "thinks": [], "incomplete": False, "limits": {}}
+    monkeypatch.setattr(operations, "bounded_graph_snapshot", snapshot)
+    read = operations.read_entity_neighborhood
+    assert read("one", "Subject") == read("one", "ent_x")
+    assert read("one", "subject")["reason"] == "not_found"
+    assert read("two", "Subject")["entity"] is None
+    directory["entities"].append({"canonicalName": "Subject", "engraphisEntityId": "ent_y"})
+    assert read("one", "Subject")["reason"] == "ambiguous_name"
+    directory["complete"] = False
+    assert read("one", "Subject")["reason"] == "directory_incomplete"
+    assert read("one", "ent_x")["entity"]["id"] == "ent_x"
+
+
 def test_card_entity_reader_is_bounded_and_preserves_the_recorded_support(monkeypatch):
     from types import SimpleNamespace
 
@@ -175,6 +199,25 @@ def test_card_entity_reader_is_bounded_and_preserves_the_recorded_support(monkey
     assert actual["thinks"][0]["excerpt"] == "Original Think."
     with pytest.raises(ValueError, match="entity_not_found"):
         asyncio.run(definition.handler(projectId="project-two", entity_id="center"))
+
+
+def test_exact_read_explains_confused_project_and_repository_scope(engraphis_adapter):
+    from app.application_tool_error import ApplicationToolError
+    item = call(engraphis_adapter, "engraphis_remember", content="One project observation.")
+    with pytest.raises(ApplicationToolError, match="Omit repo"):
+        call(engraphis_adapter, "engraphis_get_memory", memory_id=item["id"], repo="project-one")
+    with pytest.raises(ValueError):
+        call(engraphis_adapter, "engraphis_get_memory", memory_id=item["id"], repo="other-repository")
+    assert call(engraphis_adapter, "engraphis_get_memory", memory_id=item["id"])["id"] == item["id"]
+
+
+def test_exact_read_distinguishes_missing_conversation_link_from_missing_record(engraphis_adapter):
+    saved = call(engraphis_adapter, "engraphis_remember", content="An observation without a conversation pointer.")
+    result = call(engraphis_adapter, "engraphis_get_memory", memory_id=saved["id"])
+    assert result["id"] == saved["id"]
+    assert result["provenance"]["conversationReference"] == "not_recorded"
+    with pytest.raises(ValueError):
+        call(engraphis_adapter, "engraphis_get_memory", memory_id="mem_00000000000000000000000000")
 
 
 def test_recall_paraphrase_scope_and_truthful_receipt_effect(engraphis_adapter):

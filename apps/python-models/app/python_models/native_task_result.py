@@ -3,6 +3,8 @@
 # Entity: TaskGraphs
 # Relationship: Reads one confirmed native task attempt and a bounded range of its retained result.
 
+from contextlib import closing
+from datetime import datetime, timezone
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -14,6 +16,59 @@ from app.application_tool_error import ApplicationToolError
 
 _BOARD = "default"
 _DB = Path(__file__).resolve().parents[4] / "HermesLatest" / ".hermes" / "kanban.db"
+
+
+def _team_completion(db, project_id, deck_id, task_id):
+    """Join a finished native worker to the same Project's observed execution session."""
+    from psycopg.rows import dict_row
+    from app.python_models.agentgraph_query import execute_fixed_agentgraph_query
+    from app.python_models.postgres import connect_postgres
+
+    # Workflow, attempt and session all come from Hermes, never from request fields.
+    row = db.execute("""
+        SELECT r.id, r.ended_at, t.current_step_key, e.payload,
+               json_extract(c.payload,'$.from_decompose_of') AS parent
+          FROM tasks t JOIN task_runs r ON r.task_id=t.id AND r.profile=t.assignee
+          JOIN task_events e ON e.task_id=t.id AND e.run_id=r.id AND e.kind='owner_admitted'
+          JOIN task_events c ON c.task_id=t.id AND c.kind='created'
+         WHERE t.id=? AND t.workflow_template_id='auto-team-v1' AND t.assignee='team'
+           AND t.status IN ('done','archived') AND r.outcome='completed'
+           AND r.id=(SELECT max(id) FROM task_runs WHERE task_id=t.id)
+    """, (task_id,)).fetchone()
+    if not row or not row["ended_at"]:
+        return None
+    receipt = json.loads(row["payload"])
+    session = receipt.get("session_id")
+    request = "kanban:" + json.dumps([_BOARD, task_id, row["id"]], separators=(",", ":"))
+    if not session or receipt.get("request_id") != request:
+        return None
+    if row["current_step_key"] == "synthesis" and not row["parent"]:
+        root = task_id
+    elif row["current_step_key"] == "worker" and row["parent"]:
+        root = row["parent"]
+        if not db.execute("""
+            SELECT 1 FROM tasks root JOIN tasks worker ON worker.session_id=root.session_id
+            JOIN task_events event ON event.task_id=root.id AND event.kind='decomposed'
+            JOIN json_each(event.payload,'$.child_ids') AS child ON child.value=worker.id
+            WHERE root.id=? AND worker.id=? AND root.workflow_template_id='auto-team-v1'
+              AND root.assignee='team' AND root.current_step_key='synthesis'
+        """, (root, task_id)).fetchone():
+            return None
+    else:
+        return None
+    with connect_postgres(autocommit=False) as conn, conn.cursor(row_factory=dict_row) as cur:
+        cur.execute("SET TRANSACTION READ ONLY")
+        cur.execute("LOAD 'age'")
+        cur.execute("SET LOCAL search_path=ag_catalog,public")
+        refs = execute_fixed_agentgraph_query(cur, """
+            MATCH (t:NativeReference {authority:'hermes',sessionId:$session})
+            WHERE t.outcome='completed' AND t.startedAt IS NOT NULL AND t.finishedAt IS NOT NULL
+            RETURN DISTINCT t.projectId, t.deckId, t.cardId LIMIT 2
+        """, {"session": session}, "project agtype, deck agtype, card agtype")
+    if refs != [{"project": project_id, "deck": deck_id, "card": "card_team"}]:
+        return None
+    return {"hermesRootId": root, "hermesRunId": str(row["id"]),
+            "finishedAt": datetime.fromtimestamp(row["ended_at"], timezone.utc).isoformat()}
 
 
 def read_completed_task(project_id, deck_id, *, task_id, comment_id=None, offset=0, full=False):
@@ -31,11 +86,14 @@ def read_completed_task(project_id, deck_id, *, task_id, comment_id=None, offset
         raise ApplicationToolError("Completed task not found in this Project.") from error
     match = next((run for run in observed["runs"] if run.get("state") == "completed"
                   and run.get("hermesTaskId") == task_id and run.get("runId") == run_id), None)
-    if not match or not match.get("hermesRunId") or not match.get("hermesRootId"):
-        raise ApplicationToolError("Completed task not found in this Project.")
     try:
-        with sqlite3.connect(_DB.resolve().as_uri() + "?mode=ro", uri=True, timeout=4) as db:
+        with closing(sqlite3.connect(_DB.resolve().as_uri() + "?mode=ro", uri=True, timeout=4)) as db:
             db.row_factory = sqlite3.Row
+            db.execute("BEGIN")
+            if not observed["runs"]:
+                match = _team_completion(db, project_id, deck_id, task_id)
+            if not match or not match.get("hermesRunId") or not match.get("hermesRootId"):
+                raise ApplicationToolError("Completed task not found in this Project.")
             found = db.execute("""SELECT task.status, task.assignee, task.title, task.body, task.result, run.summary, run.metadata, run.profile,
                 run.id = (SELECT newer.id FROM task_runs AS newer WHERE newer.task_id=task.id
                     ORDER BY newer.started_at DESC, newer.id DESC LIMIT 1) AS latest

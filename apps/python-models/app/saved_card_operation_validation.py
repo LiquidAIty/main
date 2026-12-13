@@ -20,7 +20,7 @@ from app.python_models.saved_card_contract import (
 
 
 _CAPABILITY_LIST_FIELDS = {"tools", "skills", "toolsets", "mcpConnectionIds"}
-_ACCESS_MODES = {"chatgpt-account", "openai-api", "openrouter-api"}
+_ACCESS_MODES = {"chatgpt-account", "openai-api", "openrouter-api", "nous-portal"}
 _SUBAGENT_TYPES = {"none", "leaf", "recursive"}
 _SUBAGENT_MODEL_FIELDS = {
     "provider", "accessMode", "modelKey", "providerModelId",

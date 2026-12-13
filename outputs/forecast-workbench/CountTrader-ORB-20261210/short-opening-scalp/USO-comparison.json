@@ -1,0 +1,507 @@
+{
+  "symbol": "USO",
+  "sessions": [
+    "2026-09-28",
+    "2026-09-29",
+    "2026-10-01",
+    "2026-10-02"
+  ],
+  "nativeControl": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\USO-reference-all-in-20251201-20261130.json.gz",
+  "methodology": "Preserved broker receipts. Add SIP half-spread observed within 30 seconds before each recorded fill to the recorded fees. Intrabar order and book execution are unresolved.",
+  "stopAndTarget": "Last completed pattern stop, one planned R target and 15-minute cap. Separately qualified hourly handoffs are excluded from the scalp P&L.",
+  "results": {
+    "C: native Stocks in Play": {
+      "summary": {
+        "trades": 1,
+        "net": -509.1840696503542,
+        "grossLoss": 509.1840696503542,
+        "feeOnlyNet": -489.4740696503535,
+        "fees": 95.58051322178572,
+        "spreadCost": 19.710000000000747,
+        "dollarMinutes": null,
+        "netPerDollarMinute": null,
+        "lossAdjustedPerDollarMinute": null,
+        "holdingMinutes": null,
+        "profitGiveback": null,
+        "directionalAccuracy": 0.0
+      },
+      "trades": [
+        {
+          "session": "2026-09-29",
+          "entryTime": "2026-09-29T09:35:00-04:00",
+          "exitTime": "2026-09-29T09:35:00-04:00",
+          "side": 1,
+          "feeOnly": -489.4740696503535,
+          "fees": 95.58051322178572,
+          "spreadCost": 19.710000000000747,
+          "netAfterSpread": -509.1840696503542,
+          "holdingMinutes": null,
+          "dollarMinutes": null,
+          "directionCorrect": false,
+          "profitGiveback": null
+        }
+      ]
+    },
+    "B with measured gate": {
+      "summary": {
+        "trades": 2,
+        "net": 15.340999999999077,
+        "grossLoss": -0.0,
+        "feeOnlyNet": 19.315999999999356,
+        "fees": 12.204,
+        "spreadCost": 3.9750000000002785,
+        "dollarMinutes": 60941.20000000001,
+        "netPerDollarMinute": 0.0002517344587897691,
+        "lossAdjustedPerDollarMinute": 0.0002517344587897691,
+        "holdingMinutes": 5.0,
+        "profitGiveback": 0.8400000000008276,
+        "directionalAccuracy": 1.0
+      },
+      "trades": [
+        {
+          "session": "2026-09-29",
+          "entryTime": "2026-09-29T10:10:00-04:00",
+          "exitTime": "2026-09-29T10:15:00-04:00",
+          "side": 1,
+          "feeOnly": 4.930939999999172,
+          "fees": 8.22906,
+          "spreadCost": 1.6800000000000637,
+          "netAfterSpread": 3.250939999999108,
+          "holdingMinutes": 5.0,
+          "dollarMinutes": 41112.40000000001,
+          "directionCorrect": true,
+          "profitGiveback": 0.8400000000008276
+        },
+        {
+          "session": "2026-10-01",
+          "entryTime": "2026-10-01T10:00:00-04:00",
+          "exitTime": "2026-10-01T10:05:00-04:00",
+          "side": 1,
+          "feeOnly": 14.385060000000184,
+          "fees": 3.97494,
+          "spreadCost": 2.295000000000215,
+          "netAfterSpread": 12.09005999999997,
+          "holdingMinutes": 5.0,
+          "dollarMinutes": 19828.8,
+          "directionCorrect": true,
+          "profitGiveback": 0.0
+        }
+      ]
+    },
+    "A with measured gate": {
+      "summary": {
+        "trades": 2,
+        "net": 15.340999999999077,
+        "grossLoss": -0.0,
+        "feeOnlyNet": 19.315999999999356,
+        "fees": 12.204,
+        "spreadCost": 3.9750000000002785,
+        "dollarMinutes": 60941.20000000001,
+        "netPerDollarMinute": 0.0002517344587897691,
+        "lossAdjustedPerDollarMinute": 0.0002517344587897691,
+        "holdingMinutes": 5.0,
+        "profitGiveback": 0.8400000000008276,
+        "directionalAccuracy": 1.0
+      },
+      "trades": [
+        {
+          "session": "2026-09-29",
+          "entryTime": "2026-09-29T10:10:00-04:00",
+          "exitTime": "2026-09-29T10:15:00-04:00",
+          "side": 1,
+          "feeOnly": 4.930939999999172,
+          "fees": 8.22906,
+          "spreadCost": 1.6800000000000637,
+          "netAfterSpread": 3.250939999999108,
+          "holdingMinutes": 5.0,
+          "dollarMinutes": 41112.40000000001,
+          "directionCorrect": true,
+          "profitGiveback": 0.8400000000008276
+        },
+        {
+          "session": "2026-10-01",
+          "entryTime": "2026-10-01T10:00:00-04:00",
+          "exitTime": "2026-10-01T10:05:00-04:00",
+          "side": 1,
+          "feeOnly": 14.385060000000184,
+          "fees": 3.97494,
+          "spreadCost": 2.295000000000215,
+          "netAfterSpread": 12.09005999999997,
+          "holdingMinutes": 5.0,
+          "dollarMinutes": 19828.8,
+          "directionCorrect": true,
+          "profitGiveback": 0.0
+        }
+      ]
+    },
+    "A with forecast gate": {
+      "summary": {
+        "trades": 0,
+        "net": 0.0,
+        "grossLoss": -0.0,
+        "feeOnlyNet": 0.0,
+        "fees": 0.0,
+        "spreadCost": 0.0,
+        "dollarMinutes": 0.0,
+        "netPerDollarMinute": null,
+        "lossAdjustedPerDollarMinute": null,
+        "holdingMinutes": null,
+        "profitGiveback": null,
+        "directionalAccuracy": null
+      },
+      "trades": []
+    },
+    "B with forecast gate": {
+      "summary": {
+        "trades": 0,
+        "net": 0.0,
+        "grossLoss": -0.0,
+        "feeOnlyNet": 0.0,
+        "fees": 0.0,
+        "spreadCost": 0.0,
+        "dollarMinutes": 0.0,
+        "netPerDollarMinute": null,
+        "lossAdjustedPerDollarMinute": null,
+        "holdingMinutes": null,
+        "profitGiveback": null,
+        "directionalAccuracy": null
+      },
+      "trades": []
+    }
+  },
+  "hourlyTransitions": {
+    "B with measured gate": {
+      "qualified": 0,
+      "filled": 0
+    },
+    "A with measured gate": {
+      "qualified": 0,
+      "filled": 0
+    },
+    "A with forecast gate": {
+      "qualified": 0,
+      "filled": 0
+    },
+    "B with forecast gate": {
+      "qualified": 0,
+      "filled": 0
+    }
+  },
+  "patterns": {
+    "direct continuation": {
+      "observations": 37,
+      "correct": 24,
+      "zoneReady": 27,
+      "validated": 15
+    },
+    "breakout and retest": {
+      "observations": 9,
+      "correct": 4,
+      "zoneReady": 6,
+      "validated": 0
+    },
+    "failed opening move": {
+      "observations": 1,
+      "correct": 1,
+      "zoneReady": 1,
+      "validated": 0
+    },
+    "liquidity sweep and reclaim": {
+      "observations": 3,
+      "correct": 1,
+      "zoneReady": 3,
+      "validated": 0
+    },
+    "double test followed by reversal": {
+      "observations": 1,
+      "correct": 1,
+      "zoneReady": 1,
+      "validated": 0
+    },
+    "renewed momentum": {
+      "observations": 0,
+      "correct": 0,
+      "zoneReady": 0,
+      "validated": 0
+    }
+  },
+  "forecast": {
+    "resolved": 34,
+    "mae": 0.829461394186583,
+    "correct": 21,
+    "errors": [
+      {
+        "session": "2026-09-28",
+        "availableAfter": "2026-09-28T13:40:00+00:00",
+        "forecast": 151.8226318359375,
+        "actual": 151.722,
+        "error": 0.10063183593749159,
+        "correct": true
+      },
+      {
+        "session": "2026-09-28",
+        "availableAfter": "2026-09-28T13:50:00+00:00",
+        "forecast": 151.74160766601562,
+        "actual": 151.615,
+        "error": 0.1266076660156159,
+        "correct": true
+      },
+      {
+        "session": "2026-09-28",
+        "availableAfter": "2026-09-28T14:00:00+00:00",
+        "forecast": 151.568603515625,
+        "actual": 151.16,
+        "error": 0.4086035156250034,
+        "correct": true
+      },
+      {
+        "session": "2026-09-28",
+        "availableAfter": "2026-09-28T14:10:00+00:00",
+        "forecast": 152.01434326171875,
+        "actual": 151.06,
+        "error": 0.9543432617187477,
+        "correct": true
+      },
+      {
+        "session": "2026-09-28",
+        "availableAfter": "2026-09-28T14:20:00+00:00",
+        "forecast": 151.61061096191406,
+        "actual": 151.145,
+        "error": 0.46561096191405227,
+        "correct": false
+      },
+      {
+        "session": "2026-09-28",
+        "availableAfter": "2026-09-28T14:30:00+00:00",
+        "forecast": 151.75457763671875,
+        "actual": 151.48,
+        "error": 0.27457763671876023,
+        "correct": true
+      },
+      {
+        "session": "2026-09-28",
+        "availableAfter": "2026-09-28T14:40:00+00:00",
+        "forecast": 151.7423858642578,
+        "actual": 152.014,
+        "error": -0.2716141357421975,
+        "correct": false
+      },
+      {
+        "session": "2026-09-29",
+        "availableAfter": "2026-09-29T13:40:00+00:00",
+        "forecast": 145.36351013183594,
+        "actual": 145.8001,
+        "error": -0.43658986816404877,
+        "correct": false
+      },
+      {
+        "session": "2026-09-29",
+        "availableAfter": "2026-09-29T13:50:00+00:00",
+        "forecast": 145.42259216308594,
+        "actual": 146.335,
+        "error": -0.9124078369140705,
+        "correct": false
+      },
+      {
+        "session": "2026-09-29",
+        "availableAfter": "2026-09-29T14:00:00+00:00",
+        "forecast": 145.45025634765625,
+        "actual": 146.2238,
+        "error": -0.7735436523437613,
+        "correct": true
+      },
+      {
+        "session": "2026-09-29",
+        "availableAfter": "2026-09-29T14:10:00+00:00",
+        "forecast": 145.4969024658203,
+        "actual": 146.84,
+        "error": -1.343097534179691,
+        "correct": false
+      },
+      {
+        "session": "2026-09-29",
+        "availableAfter": "2026-09-29T14:20:00+00:00",
+        "forecast": 145.32904052734375,
+        "actual": 146.85,
+        "error": -1.5209594726562443,
+        "correct": false
+      },
+      {
+        "session": "2026-09-29",
+        "availableAfter": "2026-09-29T14:30:00+00:00",
+        "forecast": 145.2760772705078,
+        "actual": 146.7546,
+        "error": -1.478522729492198,
+        "correct": true
+      },
+      {
+        "session": "2026-09-29",
+        "availableAfter": "2026-09-29T14:40:00+00:00",
+        "forecast": 145.24020385742188,
+        "actual": 146.9991,
+        "error": -1.7588961425781235,
+        "correct": false
+      },
+      {
+        "session": "2026-09-30",
+        "availableAfter": "2026-09-30T13:40:00+00:00",
+        "forecast": 146.833984375,
+        "actual": 146.885,
+        "error": -0.051015624999990905,
+        "correct": true
+      },
+      {
+        "session": "2026-09-30",
+        "availableAfter": "2026-09-30T14:00:00+00:00",
+        "forecast": 146.7191619873047,
+        "actual": 145.98,
+        "error": 0.7391619873046977,
+        "correct": true
+      },
+      {
+        "session": "2026-09-30",
+        "availableAfter": "2026-09-30T14:10:00+00:00",
+        "forecast": 146.786376953125,
+        "actual": 145.93,
+        "error": 0.8563769531249932,
+        "correct": true
+      },
+      {
+        "session": "2026-09-30",
+        "availableAfter": "2026-09-30T14:20:00+00:00",
+        "forecast": 146.84722900390625,
+        "actual": 146.8,
+        "error": 0.04722900390623863,
+        "correct": true
+      },
+      {
+        "session": "2026-09-30",
+        "availableAfter": "2026-09-30T14:30:00+00:00",
+        "forecast": 147.3031768798828,
+        "actual": 146.94,
+        "error": 0.3631768798828148,
+        "correct": true
+      },
+      {
+        "session": "2026-09-30",
+        "availableAfter": "2026-09-30T14:40:00+00:00",
+        "forecast": 146.97744750976562,
+        "actual": 146.565,
+        "error": 0.4124475097656273,
+        "correct": false
+      },
+      {
+        "session": "2026-10-01",
+        "availableAfter": "2026-10-01T13:40:00+00:00",
+        "forecast": 145.6239471435547,
+        "actual": 146.33,
+        "error": -0.706052856445325,
+        "correct": false
+      },
+      {
+        "session": "2026-10-01",
+        "availableAfter": "2026-10-01T13:50:00+00:00",
+        "forecast": 145.44676208496094,
+        "actual": 146.77,
+        "error": -1.3232379150390727,
+        "correct": false
+      },
+      {
+        "session": "2026-10-01",
+        "availableAfter": "2026-10-01T14:00:00+00:00",
+        "forecast": 145.4388427734375,
+        "actual": 146.88,
+        "error": -1.4411572265624955,
+        "correct": false
+      },
+      {
+        "session": "2026-10-01",
+        "availableAfter": "2026-10-01T14:10:00+00:00",
+        "forecast": 145.7057647705078,
+        "actual": 146.91,
+        "error": -1.204235229492184,
+        "correct": true
+      },
+      {
+        "session": "2026-10-01",
+        "availableAfter": "2026-10-01T14:20:00+00:00",
+        "forecast": 145.67173767089844,
+        "actual": 147.52,
+        "error": -1.8482623291015727,
+        "correct": false
+      },
+      {
+        "session": "2026-10-01",
+        "availableAfter": "2026-10-01T14:30:00+00:00",
+        "forecast": 145.7011260986328,
+        "actual": 147.62,
+        "error": -1.918873901367192,
+        "correct": true
+      },
+      {
+        "session": "2026-10-01",
+        "availableAfter": "2026-10-01T14:40:00+00:00",
+        "forecast": 145.69520568847656,
+        "actual": 147.69,
+        "error": -1.9947943115234352,
+        "correct": true
+      },
+      {
+        "session": "2026-10-02",
+        "availableAfter": "2026-10-02T13:40:00+00:00",
+        "forecast": 143.66908264160156,
+        "actual": 143.71,
+        "error": -0.04091735839844546,
+        "correct": true
+      },
+      {
+        "session": "2026-10-02",
+        "availableAfter": "2026-10-02T13:50:00+00:00",
+        "forecast": 143.96376037597656,
+        "actual": 144.61,
+        "error": -0.6462396240234511,
+        "correct": true
+      },
+      {
+        "session": "2026-10-02",
+        "availableAfter": "2026-10-02T14:00:00+00:00",
+        "forecast": 144.25680541992188,
+        "actual": 143.95,
+        "error": 0.30680541992188637,
+        "correct": true
+      },
+      {
+        "session": "2026-10-02",
+        "availableAfter": "2026-10-02T14:10:00+00:00",
+        "forecast": 143.60157775878906,
+        "actual": 142.695,
+        "error": 0.9065777587890693,
+        "correct": true
+      },
+      {
+        "session": "2026-10-02",
+        "availableAfter": "2026-10-02T14:20:00+00:00",
+        "forecast": 143.5060577392578,
+        "actual": 142.14,
+        "error": 1.3660577392578261,
+        "correct": true
+      },
+      {
+        "session": "2026-10-02",
+        "availableAfter": "2026-10-02T14:30:00+00:00",
+        "forecast": 143.51609802246094,
+        "actual": 142.88,
+        "error": 0.636098022460942,
+        "correct": false
+      },
+      {
+        "session": "2026-10-02",
+        "availableAfter": "2026-10-02T14:40:00+00:00",
+        "forecast": 143.49696350097656,
+        "actual": 142.93,
+        "error": 0.5669635009765557,
+        "correct": true
+      }
+    ]
+  }
+}

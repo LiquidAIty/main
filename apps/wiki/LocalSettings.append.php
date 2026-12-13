@@ -1,4 +1,5 @@
 
+# PROJECT_WIKI_CANVAS_POLICY
 # Project Wiki integration: keep MediaWiki as the page and revision authority.
 $wgScriptPath = '/wiki';
 $wgArticlePath = '/wiki/index.php/$1';
@@ -8,7 +9,8 @@ $wgEnableAPI = true;
 $wgEnableWriteAPI = true;
 $wgEnableBotPasswords = true;
 $wgEnableEmail = false;
-$wgEnableUploads = false;
+$wgEnableUploads = true;
+$wgFileExtensions = array_values( array_unique( array_merge( $wgFileExtensions, [ 'png', 'jpg', 'jpeg', 'gif', 'webp', 'pdf' ] ) ) );
 $wgUploadDirectory = '/var/www/wiki-state/images';
 $wgUploadPath = '/wiki/images';
 $wgDefaultSkin = 'vector-2022';

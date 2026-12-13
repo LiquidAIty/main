@@ -334,6 +334,21 @@ export function createTradingRouter(deps: Dependencies = {
     }
   });
 
+  router.get('/tickers', async (req, res) => {
+    try {
+      const projectId = requiredText(req.query.projectId, 'project_id_required');
+      if (!await requireOwnedProject(req, res, projectId)) return undefined;
+      const params = new URLSearchParams({projectId,deckId:requiredText(req.query.deckId,'deck_id_required'),
+        cardId:requiredText(req.query.cardId,'card_id_required')});
+      const symbol=optionalText(req.query.symbol);
+      if (symbol) params.set('symbol',symbol);
+      return res.json(await deps.requestRails('/trading/tickers?'+params,{method:'GET'}));
+    } catch (error) {
+      return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
+        .json({error:error instanceof Error ? error.message : 'ticker_read_failed'});
+    }
+  });
+
   router.get(['/options/chain', '/options/ideas'], async (req, res) => {
     try {
       const projectId = requiredText(req.query.projectId, 'project_id_required');
@@ -345,6 +360,8 @@ export function createTradingRouter(deps: Dependencies = {
       });
       const expiry = optionalText(req.query.expiry);
       if (req.path === '/options/chain' && expiry) params.set('expiry', expiry);
+      const forecastId = optionalText(req.query.forecastId);
+      if (req.path === '/options/chain' && forecastId) params.set('forecastId', forecastId);
       const path = req.path === '/options/ideas' ? '/trading/options/ideas' : '/trading/options/chain';
       return res.json(await deps.requestRails(path + '?' + params, { method: 'GET' }));
     } catch (error) {

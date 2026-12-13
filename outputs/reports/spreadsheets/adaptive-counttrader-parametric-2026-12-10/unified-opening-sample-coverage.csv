@@ -1,0 +1,208 @@
+﻿ticker,method,reason,sessions
+ALL,Ascendro Break and Retest,all,6
+ALL,Ascendro Break and Retest,market direction unavailable,6
+ALL,Bateman ORB,all,6
+ALL,Bateman ORB,forecast unavailable before open,3
+ALL,Bateman ORB,market direction unavailable,3
+ALL,Brusco Opening Bias,all,6
+ALL,Brusco Opening Bias,forecast unavailable before open,6
+ALL,Existing CountTrader,all,6
+ALL,Existing CountTrader,forecast unavailable before open,6
+ALL,Gap Continuation,all,6
+ALL,Gap Continuation,forecast unavailable before open,1
+ALL,Gap Continuation,market direction unavailable,5
+ALL,Gap Fade,all,6
+ALL,Gap Fade,market direction unavailable,6
+ALL,Noise Area Momentum,all,6
+ALL,Noise Area Momentum,forecast unavailable before open,2
+ALL,Noise Area Momentum,market direction unavailable,4
+ALL,Opening Gap Reversal,all,6
+ALL,Opening Gap Reversal,market direction unavailable,6
+ALL,Opening Session Momentum,all,6
+ALL,Opening Session Momentum,forecast unavailable before open,6
+ALL,Opening Session Momentum early return,all,6
+ALL,Opening Session Momentum early return,forecast unavailable before open,6
+ALL,Opening continuation 15m occupancy,all,6
+ALL,Opening continuation 15m occupancy,forecast unavailable before open,4
+ALL,Opening continuation 15m occupancy,market direction unavailable,2
+ALL,Opening continuation 30m occupancy,all,6
+ALL,Opening continuation 30m occupancy,forecast unavailable before open,4
+ALL,Opening continuation 30m occupancy,market direction unavailable,2
+ALL,Pderer ORB,all,6
+ALL,Pderer ORB,market direction unavailable,6
+ALL,Pderer setup only,all,6
+ALL,Pderer setup only,forecast unavailable before open,6
+ALL,Saarva ORB,all,6
+ALL,Saarva ORB,forecast unavailable before open,5
+ALL,Saarva ORB,market direction unavailable,1
+ALL,Stocks in Play,all,6
+ALL,Stocks in Play,forecast unavailable before open,1
+ALL,Stocks in Play,market direction unavailable,5
+ALL,VWAP Reclaim,all,6
+ALL,VWAP Reclaim,forecast unavailable before open,3
+ALL,VWAP Reclaim,market direction unavailable,3
+ALL,VWAP Trend,all,6
+ALL,VWAP Trend,forecast unavailable before open,6
+ALL Dec-Jun,Ascendro Break and Retest,all,6
+ALL Dec-Jun,Ascendro Break and Retest,market direction unavailable,6
+ALL Dec-Jun,Bateman ORB,all,6
+ALL Dec-Jun,Bateman ORB,forecast unavailable before open,3
+ALL Dec-Jun,Bateman ORB,market direction unavailable,3
+ALL Dec-Jun,Brusco Opening Bias,all,6
+ALL Dec-Jun,Brusco Opening Bias,forecast unavailable before open,6
+ALL Dec-Jun,Existing CountTrader,all,6
+ALL Dec-Jun,Existing CountTrader,forecast unavailable before open,6
+ALL Dec-Jun,Gap Continuation,all,6
+ALL Dec-Jun,Gap Continuation,forecast unavailable before open,1
+ALL Dec-Jun,Gap Continuation,market direction unavailable,5
+ALL Dec-Jun,Gap Fade,all,6
+ALL Dec-Jun,Gap Fade,market direction unavailable,6
+ALL Dec-Jun,Noise Area Momentum,all,6
+ALL Dec-Jun,Noise Area Momentum,forecast unavailable before open,2
+ALL Dec-Jun,Noise Area Momentum,market direction unavailable,4
+ALL Dec-Jun,Opening Gap Reversal,all,6
+ALL Dec-Jun,Opening Gap Reversal,market direction unavailable,6
+ALL Dec-Jun,Opening Session Momentum,all,6
+ALL Dec-Jun,Opening Session Momentum,forecast unavailable before open,6
+ALL Dec-Jun,Opening Session Momentum early return,all,6
+ALL Dec-Jun,Opening Session Momentum early return,forecast unavailable before open,6
+ALL Dec-Jun,Opening continuation 15m occupancy,all,6
+ALL Dec-Jun,Opening continuation 15m occupancy,forecast unavailable before open,4
+ALL Dec-Jun,Opening continuation 15m occupancy,market direction unavailable,2
+ALL Dec-Jun,Opening continuation 30m occupancy,all,6
+ALL Dec-Jun,Opening continuation 30m occupancy,forecast unavailable before open,4
+ALL Dec-Jun,Opening continuation 30m occupancy,market direction unavailable,2
+ALL Dec-Jun,Pderer ORB,all,6
+ALL Dec-Jun,Pderer ORB,market direction unavailable,6
+ALL Dec-Jun,Pderer setup only,all,6
+ALL Dec-Jun,Pderer setup only,forecast unavailable before open,6
+ALL Dec-Jun,Saarva ORB,all,6
+ALL Dec-Jun,Saarva ORB,forecast unavailable before open,5
+ALL Dec-Jun,Saarva ORB,market direction unavailable,1
+ALL Dec-Jun,Stocks in Play,all,6
+ALL Dec-Jun,Stocks in Play,forecast unavailable before open,1
+ALL Dec-Jun,Stocks in Play,market direction unavailable,5
+ALL Dec-Jun,VWAP Reclaim,all,6
+ALL Dec-Jun,VWAP Reclaim,forecast unavailable before open,3
+ALL Dec-Jun,VWAP Reclaim,market direction unavailable,3
+ALL Dec-Jun,VWAP Trend,all,6
+ALL Dec-Jun,VWAP Trend,forecast unavailable before open,6
+GLD,Ascendro Break and Retest,all,2
+GLD,Ascendro Break and Retest,market direction unavailable,2
+GLD,Bateman ORB,all,2
+GLD,Bateman ORB,forecast unavailable before open,1
+GLD,Bateman ORB,market direction unavailable,1
+GLD,Brusco Opening Bias,all,2
+GLD,Brusco Opening Bias,forecast unavailable before open,2
+GLD,Existing CountTrader,all,2
+GLD,Existing CountTrader,forecast unavailable before open,2
+GLD,Gap Continuation,all,2
+GLD,Gap Continuation,forecast unavailable before open,1
+GLD,Gap Continuation,market direction unavailable,1
+GLD,Gap Fade,all,2
+GLD,Gap Fade,market direction unavailable,2
+GLD,Noise Area Momentum,all,2
+GLD,Noise Area Momentum,forecast unavailable before open,1
+GLD,Noise Area Momentum,market direction unavailable,1
+GLD,Opening Gap Reversal,all,2
+GLD,Opening Gap Reversal,market direction unavailable,2
+GLD,Opening Session Momentum,all,2
+GLD,Opening Session Momentum,forecast unavailable before open,2
+GLD,Opening Session Momentum early return,all,2
+GLD,Opening Session Momentum early return,forecast unavailable before open,2
+GLD,Opening continuation 15m occupancy,all,2
+GLD,Opening continuation 15m occupancy,forecast unavailable before open,1
+GLD,Opening continuation 15m occupancy,market direction unavailable,1
+GLD,Opening continuation 30m occupancy,all,2
+GLD,Opening continuation 30m occupancy,forecast unavailable before open,1
+GLD,Opening continuation 30m occupancy,market direction unavailable,1
+GLD,Pderer ORB,all,2
+GLD,Pderer ORB,market direction unavailable,2
+GLD,Pderer setup only,all,2
+GLD,Pderer setup only,forecast unavailable before open,2
+GLD,Saarva ORB,all,2
+GLD,Saarva ORB,forecast unavailable before open,1
+GLD,Saarva ORB,market direction unavailable,1
+GLD,Stocks in Play,all,2
+GLD,Stocks in Play,market direction unavailable,2
+GLD,VWAP Reclaim,all,2
+GLD,VWAP Reclaim,forecast unavailable before open,1
+GLD,VWAP Reclaim,market direction unavailable,1
+GLD,VWAP Trend,all,2
+GLD,VWAP Trend,forecast unavailable before open,2
+SPY,Ascendro Break and Retest,all,2
+SPY,Ascendro Break and Retest,market direction unavailable,2
+SPY,Bateman ORB,all,2
+SPY,Bateman ORB,market direction unavailable,2
+SPY,Brusco Opening Bias,all,2
+SPY,Brusco Opening Bias,forecast unavailable before open,2
+SPY,Existing CountTrader,all,2
+SPY,Existing CountTrader,forecast unavailable before open,2
+SPY,Gap Continuation,all,2
+SPY,Gap Continuation,market direction unavailable,2
+SPY,Gap Fade,all,2
+SPY,Gap Fade,market direction unavailable,2
+SPY,Noise Area Momentum,all,2
+SPY,Noise Area Momentum,market direction unavailable,2
+SPY,Opening Gap Reversal,all,2
+SPY,Opening Gap Reversal,market direction unavailable,2
+SPY,Opening Session Momentum,all,2
+SPY,Opening Session Momentum,forecast unavailable before open,2
+SPY,Opening Session Momentum early return,all,2
+SPY,Opening Session Momentum early return,forecast unavailable before open,2
+SPY,Opening continuation 15m occupancy,all,2
+SPY,Opening continuation 15m occupancy,forecast unavailable before open,1
+SPY,Opening continuation 15m occupancy,market direction unavailable,1
+SPY,Opening continuation 30m occupancy,all,2
+SPY,Opening continuation 30m occupancy,forecast unavailable before open,1
+SPY,Opening continuation 30m occupancy,market direction unavailable,1
+SPY,Pderer ORB,all,2
+SPY,Pderer ORB,market direction unavailable,2
+SPY,Pderer setup only,all,2
+SPY,Pderer setup only,forecast unavailable before open,2
+SPY,Saarva ORB,all,2
+SPY,Saarva ORB,forecast unavailable before open,2
+SPY,Stocks in Play,all,2
+SPY,Stocks in Play,market direction unavailable,2
+SPY,VWAP Reclaim,all,2
+SPY,VWAP Reclaim,market direction unavailable,2
+SPY,VWAP Trend,all,2
+SPY,VWAP Trend,forecast unavailable before open,2
+USO,Ascendro Break and Retest,all,2
+USO,Ascendro Break and Retest,market direction unavailable,2
+USO,Bateman ORB,all,2
+USO,Bateman ORB,forecast unavailable before open,2
+USO,Brusco Opening Bias,all,2
+USO,Brusco Opening Bias,forecast unavailable before open,2
+USO,Existing CountTrader,all,2
+USO,Existing CountTrader,forecast unavailable before open,2
+USO,Gap Continuation,all,2
+USO,Gap Continuation,market direction unavailable,2
+USO,Gap Fade,all,2
+USO,Gap Fade,market direction unavailable,2
+USO,Noise Area Momentum,all,2
+USO,Noise Area Momentum,forecast unavailable before open,1
+USO,Noise Area Momentum,market direction unavailable,1
+USO,Opening Gap Reversal,all,2
+USO,Opening Gap Reversal,market direction unavailable,2
+USO,Opening Session Momentum,all,2
+USO,Opening Session Momentum,forecast unavailable before open,2
+USO,Opening Session Momentum early return,all,2
+USO,Opening Session Momentum early return,forecast unavailable before open,2
+USO,Opening continuation 15m occupancy,all,2
+USO,Opening continuation 15m occupancy,forecast unavailable before open,2
+USO,Opening continuation 30m occupancy,all,2
+USO,Opening continuation 30m occupancy,forecast unavailable before open,2
+USO,Pderer ORB,all,2
+USO,Pderer ORB,market direction unavailable,2
+USO,Pderer setup only,all,2
+USO,Pderer setup only,forecast unavailable before open,2
+USO,Saarva ORB,all,2
+USO,Saarva ORB,forecast unavailable before open,2
+USO,Stocks in Play,all,2
+USO,Stocks in Play,forecast unavailable before open,1
+USO,Stocks in Play,market direction unavailable,1
+USO,VWAP Reclaim,all,2
+USO,VWAP Reclaim,forecast unavailable before open,2
+USO,VWAP Trend,all,2
+USO,VWAP Trend,forecast unavailable before open,2

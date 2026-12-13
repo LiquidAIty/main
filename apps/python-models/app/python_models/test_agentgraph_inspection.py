@@ -177,3 +177,41 @@ def test_agentgraph_inspection_is_bounded_read_only_and_project_scoped(
         "ORDER BY coalesce(" in query and "run.acceptedAt" in query
         for query, _params in age_calls
     )
+
+
+def test_completed_team_attempt_requires_one_matching_project_session(monkeypatch):
+    import sqlite3
+    from contextlib import closing
+    from unittest.mock import MagicMock
+    from app.python_models import postgres, native_task_result
+
+    refs = [{"project": "project", "deck": "deck", "card": "card_team"}]
+    monkeypatch.setattr(postgres, "connect_postgres", MagicMock())
+    def observed(_cursor, query, params, _columns):
+        assert params == {"session": "native-synthesis-session"}
+        assert "outcome='completed'" in query
+        return refs
+    monkeypatch.setattr(agentgraph_query, "execute_fixed_agentgraph_query", observed)
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.row_factory = sqlite3.Row
+        db.executescript("""
+            CREATE TABLE tasks(id, assignee, status, current_step_key, workflow_template_id);
+            CREATE TABLE task_runs(id, task_id, profile, ended_at, outcome);
+            CREATE TABLE task_events(task_id, run_id, kind, payload);
+            INSERT INTO tasks VALUES('t_10000000','team','done','synthesis','auto-team-v1');
+            INSERT INTO task_runs VALUES(6,'t_10000000','team',120,'completed');
+            INSERT INTO task_events VALUES('t_10000000',NULL,'created','{}');
+        """)
+        def resolve(project="project", deck="deck"):
+            return native_task_result._team_completion(db, project, deck, "t_10000000")
+        assert resolve() is None
+        import json
+        receipt = {"request_id": 'kanban:["default","t_10000000",6]', "session_id": "native-synthesis-session"}
+        db.execute("INSERT INTO task_events VALUES('t_10000000',6,'owner_admitted',?)", (json.dumps(receipt),))
+        assert resolve()["hermesRunId"] == "6"
+        assert resolve("other") is None and resolve(deck="other") is None
+        refs.append({"project":"other", "deck":"deck", "card":"card_team"})
+        assert resolve() is None
+        refs.pop()
+        db.execute("INSERT INTO task_runs VALUES(7,'t_10000000','team',NULL,'running')")
+        assert resolve() is None

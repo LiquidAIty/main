@@ -92,10 +92,12 @@ ACTIVE_DIRECTIONAL_MODELS = (
 ACTIVE_VOLATILITY_MODELS = ('garch.variance','gjr.variance')
 ACTIVE_DAILY_MODELS = frozenset((*ACTIVE_DIRECTIONAL_MODELS,*ACTIVE_VOLATILITY_MODELS))
 OPTIONS_MODELS = frozenset({'kronos-base.ohlc'})
+INTRADAY_ONLY_MODELS = frozenset({'analogue.direction'})
+INTRADAY_FRAMES = frozenset({'5Min','15Min','30Min','1Hour'})
 
 
-def active_forecast_model(component: str, *, options: bool = False) -> bool:
-    return component in ACTIVE_DAILY_MODELS or (options and component in OPTIONS_MODELS)
+def active_forecast_model(component: str, *, options: bool = False, intraday: bool = False) -> bool:
+    return component in ACTIVE_DAILY_MODELS or (options and component in OPTIONS_MODELS) or (intraday and component in INTRADAY_ONLY_MODELS)
 
 
 def directional_family(spec: ForecastComponent) -> str:
@@ -139,9 +141,9 @@ FORECAST_TOOL_PURPOSES = {
 }
 
 
-def forecast_tool_id(component: str) -> str | None:
+def forecast_tool_id(component: str, *, intraday: bool = False) -> str | None:
     spec = COMPONENTS.get(component)
-    if spec is None or spec.reason or not active_forecast_model(component,options=True):
+    if spec is None or spec.reason or not active_forecast_model(component,options=True,intraday=intraday):
         return None
     key = component if spec.method == 'jev' else spec.task
     return 'trading.' + FORECAST_TOOL_PURPOSES[key][0]
@@ -193,7 +195,7 @@ def forecast_recipe(spec: ForecastComponent, timeframe: str, *, benchmark='SPY',
 def catalog(*, include_archived=False):
     result = []
     for item in COMPONENTS.values():
-        active=active_forecast_model(item.id,options=True)
+        active=active_forecast_model(item.id,options=True,intraday=True)
         if not active and not include_archived:
             continue
         reason = item.reason
@@ -205,5 +207,6 @@ def catalog(*, include_archived=False):
                        'directionalFamily': directional_family(item),'countRole': count_role,
                        'unavailableReason': reason, 'archiveOnly':not active,
                        'optionsOnly':item.id in OPTIONS_MODELS,
+                       **({'supportedTimeframes':sorted(INTRADAY_FRAMES)} if item.id in INTRADAY_ONLY_MODELS else {}),
                        'countQuarantined':False})
     return result

@@ -1,5 +1,13 @@
 # Trading Project Card feedback
 
+## December 13, 2026 · Liquidmorphism
+
+Main admitted the owner's bounded design review through its existing Bot Chat. Analyst returned a review of Apple’s materials, KnowGraph supplied sourced optics and contrast guidance, and Builder traced Main, Inspector, the canvas and the Joomla React host. The Hermes delivery reader returned settled for all three. Analyst and KnowGraph did not inspect the live interface. Builder reported a source inspection. The owner’s preference for a restore tab only on fully docked walls governs the implementation.
+
+The authenticated public connector returned the Project and its request catalog. It authorized 12 operations including main.message, main.receipt and main.team. This chat's 11 exposed handles still excluded those three. The design review used saved Hermes messaging. Public message delivery remains unverified.
+
+For the established UI development workflow use the project [Liquidmorphism skill](.agents/skills/liquidaity-liquidmorphism/SKILL.md). Its source is discoverable through the project tree. A profile's automatic project-skill discovery depends on its actual trust settings.
+
 **November 24, 2026 ET**
 
 Condensed from 11 attributed replies in the open Trading Project Preview. Main received a plain-language
@@ -145,3 +153,72 @@ The existing Quant campaign `e0eba26f-4f46-47a1-b708-ae564716c11e` retained the 
 At the owner's direction, the existing study control checkpointed AAPL Count at 788 forecast slots, RKLB Count at 178 forecast slots, and the FSLR annual stage at 37 evaluations so its automatic Count continuation cannot start. Windows Kernel-Power logs show three long Modern Standby intervals aligned with the largest Apple forecast and Rocket Lab replay timings. The recorded durations use elapsed time, including standby. The active roster and frozen study archive both contain `quantile.quantiles` and `tcn.quantiles`. The paused studies retain their original receipts and definitions.
 
 Trader's equity close form now offers regular-session and opening-auction limits. Quant's existing paper entry tool also accepts `opg` for equity limits. The installed broker adapter test verified the limit price and time in force using an isolated broker response. The loaded Trader form was checked against an existing paper execution. No broker order was placed.
+
+## Round Two · December 12, 2026
+
+Solved means the named behavior worked through the stated path. Improved means a defect is easier to diagnose or only part of the path worked. Unresolved means the required evidence or execution is still missing.
+
+| Card | Status for this check | Evidence and remaining limits |
+| --- | --- | --- |
+| Main | Solved for retained asynchronous delivery | Main row 982 preceded the two independently settled deliveries in rows 983 and 985. The native history retained each delivery once after reconnect. A browser refresh during a real delayed turn is still unproven. |
+| Team | Solved for the original USO mission | The original blocked root `t_50a5e892` decomposed to a single worker `t_25074746`. Attempt 154 completed after a corrected exact read and operator clarification. Attempt 155 synthesized on the original root. Its automated notification reached Team. Main’s separate Project reader needed a repair. |
+| Builder | Improved | Main received a real CodeGraph lookup for execute_taskgraph, with a connected symbol. The requested new index generation is unproven. |
+| ThinkGraph | Solved for the cited record | Both the restricted session and the separate Bot Mode read reopened `mem_01M9140S0PAZFVNPQ9M6SW9KXE`. Team had supplied the Project UUID as repo. The incorrect argument reproduced the failure. Omitting it returned the original record. Older missing references remain missing. |
+| KnowGraph | Unresolved for the complete source passage | Reopened the First Solar Know and accession. An original versioned MD&A passage was not verified. |
+| Magnetic | Unresolved | Root `t_4f56a561` awaits Quant `t_a89f70e4`. The other three recorded parents finished. No new root or pilot was authorized by this verification. |
+| Quant | Improved | Actual raw IEX reads for all eight candidates returned 501 rows each. Excluding the inclusive end left 249 warmup and 251 scoring sessions per ticker with no date gaps or duplicates. The registry returned 78 swing definitions, 72 available single-symbol, three multi-symbol and three archived. These counts do not establish total returns, costs or completed evaluations. |
+| Trader | Improved | The earlier snapshot time does not establish when an order was canceled or expired. An exact terminal event read remains open. |
+| Analyst | Unresolved for historical cutoff | The older Book lacks the requested cutoff. The saved timestamp cannot replace original provider evidence. |
+| Designer | Improved | The recorded quote was 10h 29m before the proposal cutoff. Cost evidence is still absent. |
+| Hedger | Unresolved for matched alternatives | PL and RKLB use different cutoffs. Neither establishes an FSLR alternative. |
+| Learner | Improved | An identical native operation retry returned the original. Cross-execution edition identity still needs a verified policy and proof. |
+| WorldView | Improved | 19 production providers reported. Location-specific no-match, denied, stale and unavailable results still need individual checks. |
+
+The bounded follow-ups used these original Hermes admissions. Only ThinkGraph and KnowGraph established new exact graph reads in the first group. Other replies include checks proposed from the supplied facts.
+
+- Main `6df8af7c742d4c01a88b2631b799f31d`
+- ThinkGraph `2564b105b2e944b0b5ea4ee2b80826dc`
+- KnowGraph `aa18f578e35249dca275c14cf448a27c`
+- Trader `2a9f19a48cad41d782d3ad9f3c22216b`
+- WorldView `1db50a0c4f7349df921689d1d9ee470a`
+- Analyst `2324132913ce4c6684b70e8f701bf194`
+- Hedger `8c2c6fe8a6e54d0ab8fab807dd45f3ed`
+- Quant `d2b3999f219d451182abfc49f631042e`
+- Designer `585493cffb204225abaee6f447c6dd39`
+- Magnetic `11f06336b9474815a95a9ea4e7bfaa8b`
+- Learner `34a2f2a9194c40b987f53b72de6780b1`
+- Builder delivery `dc3e2bb7c54484f68303376c2a1e04086619d6070e2161a192f5fc879b08e924` from Main admission `37d0d1888519457394b3e04f28ad610b`
+- Team original root and worker attempts 155 and 154 on the native board
+
+### Verified follow-up after loading the changes
+
+- **Solved for the original Team result.** The older completed-task reader expected a legacy AGE Run. Current Team attempts have an exact Hermes board, task, attempt and admitted session plus a completed AgentGraph NativeReference. The reader now verifies both the native identity and the unique owning Project. The external connector reopened `t_50a5e892` attempt 155 and `t_25074746` attempt 154. Main's own admission `c10f9cf160a6415baf7207a572ef1d29` reopened the original Team result, worker and comment 126. Main’s verification was explicitly requested. Automatic cross-chat delivery of a Team completion remains unproven.
+- **Solved for Quant’s two read operations.** Admission `76ef22b2cdbf4c97836f49fdcf35dda0` rejected the new input fields before dispatch. The same profile’s native `reload.mcp` preserved the conversation. Admission `9c5eaa1eda22484ab3650684d7b3b16d` then confirmed the roster and FSLR calendar with actual calls. The operator checked the other seven symbols through the saved Quant grants. Comments 129 and 130 attached the proof to the original child and parent. The pilot is still gated, with no inferred completion.
+- **Solved for the restricted Builder Book and logo placement.** Builder initially stopped at revision 23. The native editor rebind retained 41 history entries and reported no schema change. A fresh tool description and admission `37938e09af5f4462b13ceb40c3480747` produced revisions 24 through 26. Only six restricted Project reads and edits were available. The chart uses the original saved Book. The imported emblem matched the supplied PNG by SHA-256. Preview opened the exact FSLR evidence and returned to the same camera coordinates.
+- **Improved for Python rails.** A real socket reset test demonstrated one bounded recovery for a bodyless GET. An interrupted POST was attempted only once. No diagnosis of the earlier intermittent network error can be inferred from that test.
+
+## Capture and swing research · December 12, 2026
+
+Main's native plugin missed the 10-second import and registration deadline at 20:13:29 Eastern. The host ignored the later context, tool and three hook registrations. The session capture switch was on. Successful model replies and a working MCP tool list did not demonstrate that the observer had loaded.
+
+The registration path constructed the graph compressor synchronously before it reached the hooks. A cold measurement with external connections refused took 1.551 seconds, of which 1.424 seconds went to the graph engine. The compressor import accounted for 1.083 seconds cumulatively and persistence assembly for 0.260 seconds. Warm registration took 0.013 seconds. These measurements establish the expensive dependency path. They cannot apportion the exact scheduling delays during the earlier overloaded startup.
+
+The corrected plugin registers capture hooks first and defers the real compressor, configuration and native persistence imports to Hermes's per-agent `clone_for_agent`. Hermes discards all staged hooks when a plugin times out, so reordering alone was insufficient. In isolated copies with a controlled 10.5-second delay at the compressor import, the previous implementation timed out after 10.015 seconds with no hooks. The correction registered all three hooks in 0.658 seconds. The slow agent clone completed in 15.051 seconds outside registration. The deadline remains 10 seconds. Five concurrent isolated profile loads, including a new worker and separate test Project identities, registered the expected hooks in 3.359–3.365 seconds each with outgoing service connections disabled.
+
+Completed Main intake retries transient connection and readiness failures under the same exact pair. The existing source IDs, delivery identity and Engraphis settlement own deduplication. A rejection of credentials stops immediately. The retry window lives in the existing plugin task. It cannot restore an event never observed or guarantee recovery across host loss before receipt. No history was replayed. KnowGraph still needs actual sourced research and CodeGraph still needs actual source evidence.
+
+The saved 104-bot stock request and the completed ETF archives have distinct scopes. Main's Quant and Analyst deliveries settled on the stock question. The published retrospective scope is not evidence of a completed year of stock tests. The follow-up gave an actual retained RSI comparison for a shorter window. KnowGraph's later delivery settled on the receiver despite a sender handshake timeout. The agent reported no new Know because its evidence reads were paused. Reopen the original delivery rather than repeating an unknown request.
+
+The third exchange finished with no Thinks. For the fourth, Hermes admitted the ThinkGraph request even though its sender saw a timeout and returned HTTP 502. The original delivery settled under admission `b105584bd6e14c128f5306e12ea0f621` with no writes. The bridge now reads that same receipt after a timeout, waits for a pending admission and reports an unconfirmed delivery if the receipt is absent. It never resubmits on an ambiguous timeout. The native plugin host schedules work on its own loop.
+
+On the fifth turn Main summarized four saved RSI runs. ThinkGraph sent display names to the ID reader. Three internal errors triggered the host's tool pause and the Card explicitly declined to write. The corrected reader checks identity first, then resolves only a unique exact canonical name from the complete Project directory. Missing, ambiguous and incomplete results stay distinct. A missing workspace still fails closed. No previous conversation was replayed.
+
+After MCP and Python rails recovered, Main's next research answer produced five Thinks and four direct relationships. A subsequent turn reused the RSI subject. Four newly written stock names include a ticker and coexist with older names lacking the ticker. The visible map is transient and is not a complete canonical directory. Identity reuse for differently worded names remains unresolved. Do not assume aliases from punctuation or silently combine their evidence.
+
+KnowGraph's MCP connection parked after five failed reconnects during the outage. A native idle-profile reconcile preserved its grants. The next handoff used Graphiti search, intake and exact readback. This verifies recovery with intervention. It does not prove unattended recovery of every profile.
+
+## December 12 · Research session identity
+
+Hermes resolves an existing titled session before the request ID. Supplying a common title for every research client could therefore reuse the first conversation on that profile. The research adapter now opens by its existing caller-specific binding ID only, reattaches the fingerprint-checked editor on resume, verifies the exact session and profile, and checks the restricted tool inventory. The private publication title is unchanged. No historical session was merged, erased or reassigned. This is a code-path risk. No cross-user transcript disclosure was observed.
+
+On the next supervised restart, ten profiles parked before MCP became ready. The early refresh attempts were refused. A later live inspection returned connected for every one of the 12 profiles with saved MCP grants, with Magnetic disabled as configured. The MCP server answered one cold Think read after 62 seconds, beyond a standalone diagnostic client's 20-second limit. A warm request took 0.4 seconds. The independent client retrieved both the exact Think and cited Know. Watch readiness separately from the per-profile reconnect window.

@@ -1,0 +1,19 @@
+{
+  "source": "https://github.com/ascendro-ca/break-and-retest/blob/5544ba63501d1935dc12b51f919ae002603a1512/break_and_retest_strategy.py#L248-L337",
+  "commit": "5544ba63501d1935dc12b51f919ae002603a1512",
+  "license": "The upstream README at that revision states 'MIT-style (for personal use)'. No standalone LICENSE was present. This is a local comparison, not a distribution of the upstream implementation.",
+  "entry": "Execute the unmodified upstream scan_dataframe on regular-session 5-minute bars, market_open_minutes=90. First bar high/low; separate breakout, retest and ignition candles. Use pinned source thresholds and signal-derived entry, stop and 2R target. Long only; retain short signal evidence.",
+  "execution": "Signal is known only on ignition close. Place buy-stop at ignition high on next available bar, valid through same regular session. Use worse of opening gap or trigger as entry. Fixed source stop & target levels. Gap through stop fills at the opening price. Same-bar ambiguity stop-first; same-bar target can fill only above the original entry; if entry opens beyond take-profit cancel expired reward. Close at final session bar close. One position at once, no overnight. Retained OHLCV only, no randomly sampled outcomes.",
+  "sizing": "Separate USD 100,000 initial simulated accounts per symbol. Original risk sizing = floor(10% account / signal risk); capped to affordable whole shares including buy fees. Common 5bp per side and zero modeled slippage. Dollar-day efficiency uses actual fill principal times elapsed calendar days. For unknown intrabar fill times use 5m midpoint; if both fills in same bucket use one full bar as shared comparison's stated convention. Unit notional shown separately.",
+  "period": [
+    "2026-09-09",
+    "2026-11-30"
+  ],
+  "symbols": [
+    "SPY",
+    "GLD",
+    "USO"
+  ],
+  "optimization": false,
+  "signal_model": "No Count overlays, no forecast or after-result adjustments."
+}

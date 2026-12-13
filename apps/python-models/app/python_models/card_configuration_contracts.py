@@ -49,7 +49,7 @@ class CardSubagentModel(BaseModel):
         str_strip_whitespace=True,
     )
     provider: str = Field(min_length=1, max_length=256)
-    accessMode: Literal["chatgpt-account", "openai-api", "openrouter-api"]
+    accessMode: Literal["chatgpt-account", "openai-api", "openrouter-api", "nous-portal"]
     modelKey: str = Field(min_length=1, max_length=256)
     providerModelId: str = Field(min_length=1, max_length=256)
 
@@ -67,7 +67,7 @@ class CardConfiguration(BaseModel):
     runtimeProfile: str = ""
     subagentType: CardSubagentType = "none"
     provider: str = ""
-    accessMode: Literal["chatgpt-account", "openai-api", "openrouter-api"]
+    accessMode: Literal["chatgpt-account", "openai-api", "openrouter-api", "nous-portal"]
     modelKey: str = ""
     orchestrator: bool = False
     tools: list[str] = Field(default_factory=list)

@@ -364,6 +364,21 @@ def test_authenticated_operations_do_not_expose_an_unpublished_main_entry(monkey
     assert mcp_request_dispatch.request_tool_is_allowed("canvas.inspect") is False
 
 
+def test_oauth_dispatch_enforces_the_same_ceiling_as_discovery(monkeypatch):
+    context = {
+        "grantedTools": ["canvas.inspect", "creative_canvas.edit", "worker.write"],
+        "mainEntryAuthorized": True,
+    }
+    monkeypatch.setattr(mcp_auth, "internal_mcp_principal", lambda: None)
+    monkeypatch.setattr(mcp_auth, "access_token_available", lambda: True)
+    monkeypatch.setattr(mcp_auth, "authenticated_project_context", lambda: context)
+    names = frozenset(context["grantedTools"])
+    monkeypatch.setattr(mcp_catalog_runtime, "published_mcp_tool_names", lambda: names)
+    tools = [Tool(name=name, inputSchema={"type": "object"}) for name in names]
+    assert {t.name for t in mcp_catalog_projection.catalog_for_request(tools)} == {"canvas.inspect"}
+    assert {n for n in names if mcp_request_dispatch.request_tool_is_allowed(n)} == {"canvas.inspect"}
+
+
 def test_authenticated_catalog_keeps_external_main_entries_outside_saved_grants(monkeypatch):
     context = {
         "projectId": "project-one",

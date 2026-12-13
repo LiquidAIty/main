@@ -1,0 +1,9 @@
+body.workspacepaper { display:flex; overflow:hidden; margin:0; background:#17191b }
+.workspacepaper > #root { flex:1; min-width:0; overflow:hidden }
+.workspacepaper > #project-rail { flex:none; height:100% }
+#project-rail[data-spacing="compact"] > aside { gap:4px }
+#project-rail[data-spacing="relaxed"] > aside { gap:18px }
+#project-rail > aside { scrollbar-width:thin }
+@media (max-height:520px) {
+  #project-rail > aside { gap:3px }
+}

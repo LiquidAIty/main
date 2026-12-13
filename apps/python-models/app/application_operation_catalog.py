@@ -15,6 +15,8 @@ from app.agent_canvas_card_operations import (
     canvas_card_operation_definitions,
 )
 from app.main_worldview_operations import main_worldview_operation_definitions
+from app.team_operations import team_operations
+from app.creative_canvas_operations import creative_canvas_operation_definitions
 from app.python_models.operation_definition import OperationDefinition
 
 _modeling_path = Path(__file__).resolve().parents[3] / 'agent-products/nrgsim/services/modeling_tools.py'
@@ -30,7 +32,9 @@ def application_operation_definitions() -> list[OperationDefinition]:
     return [
         entity_maintenance_definition(),
         *main_worldview_operation_definitions(external, internal),
+        *team_operations(),
         *agentgraph_operation_definitions(external),
         *canvas_card_operation_definitions(external),
+        *creative_canvas_operation_definitions(external),
         *_modeling_tools.operation_definitions(external),
     ]

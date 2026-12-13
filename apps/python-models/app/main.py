@@ -3,6 +3,10 @@
 # Relationship: This file composes the Python-rails FastAPI application, loads validated configuration, mounts the established domain routers, and exposes process health.
 # Entity: ThinkGraph
 # Relationship: This file closes the account-scoped Engraphis services at shutdown; database selection waits for an authorized Project request.
+# Entity: Project Knowledge Graph
+# Relationship: Signals Python rails startup once to the existing backend so connected Project views can reestablish their transient graph context.
+# Entity: CodeGraph
+# Relationship: Starts and stops coalesced checkout change notifications with Python rails.
 
 from contextlib import asynccontextmanager
 
@@ -25,11 +29,22 @@ _modeling_routes = importlib.util.module_from_spec(_modeling_spec)
 _modeling_spec.loader.exec_module(_modeling_routes)
 
 
+def _announce_graph_ready():
+    import logging
+    from app.backend_operation_transport import request_backend_json
+    try:
+        request_backend_json("POST", "/api/mcp/graph-ready", {}, require_internal_secret=True, timeout_seconds=3)
+    except Exception as error:
+        # If Node is also restarting, EventSource will receive ready on reconnect.
+        logging.getLogger(__name__).warning("Graph readiness signal unavailable: %s", type(error).__name__)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     import asyncio
     import logging
     from app.python_models.adaptive_trade_forecasts import start_forecast_observation
+    from app.python_models.codegraph_changes import watch_code_sources
     from app.python_models.engraphis import close_engine
     from app.python_models.workbench_bots import start_paper_rsi, stop_paper_rsi
     forecasts = None
@@ -42,7 +57,15 @@ async def lifespan(app: FastAPI):
             await asyncio.to_thread(start_paper_rsi)
         except Exception as error:
             logging.getLogger(__name__).warning('Paper RSI unavailable at startup: %s', type(error).__name__)
-        yield
+        # The server must be able to accept graph reads while the notification runs.
+        notice = asyncio.create_task(asyncio.to_thread(_announce_graph_ready))
+        changes = asyncio.create_task(watch_code_sources())
+        try:
+            yield
+        finally:
+            notice.cancel()
+            changes.cancel()
+            await asyncio.gather(notice, changes, return_exceptions=True)
     finally:
         if forecasts is not None:
             await asyncio.to_thread(forecasts.shutdown)

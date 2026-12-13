@@ -1,0 +1,38 @@
+{
+  "provenance": {
+    "provider": "alpaca",
+    "symbol": "SPY",
+    "feed": "sip",
+    "adjustment": "raw",
+    "timeframe": "1Day",
+    "assetClass": "equity",
+    "regularSession": true,
+    "sourceInterval": "5Min"
+  },
+  "rows": [
+    {
+      "session": "2026-12-10",
+      "timestamp": "2026-12-10T00:00:00-05:00",
+      "availableAfter": "2026-12-10T21:00:00+00:00",
+      "open": 717.96,
+      "high": 725.58,
+      "low": 702.75,
+      "close": 703.42,
+      "volume": 58764286.0,
+      "observedFiveMinuteBars": 78,
+      "inputSha256": "981b087047d9d695a75f89d6af4c61175ab2e365a8d4653c57e77cb22350ae68"
+    },
+    {
+      "session": "2026-12-11",
+      "timestamp": "2026-12-11T00:00:00-05:00",
+      "availableAfter": "2026-12-11T21:00:00+00:00",
+      "open": 702.88,
+      "high": 711.43,
+      "low": 701.79,
+      "close": 705.37,
+      "volume": 53569406.0,
+      "observedFiveMinuteBars": 78,
+      "inputSha256": "64f660344648cb49a3052744f115793df8b920518139051e6aca65f59c0719cc"
+    }
+  ]
+}

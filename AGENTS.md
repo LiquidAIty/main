@@ -24,6 +24,9 @@ Before doing anything else:
 6. Read only relevant reusable `skills/*.md` procedures; domain skills defer generic process control to
    `promptspec-receiver`. For product behavior or architecture work, also read the owner-requested
    [understand-project-design](.agents/skills/understand-project-design/SKILL.md) skill before proposing or changing the design.
+   For authorized LiquidAIty interfaces, Builder applications and Joomla presentations, pair CalmTech
+   guidance with [liquidaity-liquidmorphism](.agents/skills/liquidaity-liquidmorphism/SKILL.md)
+   for transparent materials, spatial interaction, accessibility and live visual acceptance.
 7. The Primary uses the Codebase Memory CLI for a bounded directional map, then direct-reads current
    source. Support scouts receive exact anchors and use direct source; they do not operate CBM.
 8. Establish the permitted working-tree state without violating a current no-Git instruction.

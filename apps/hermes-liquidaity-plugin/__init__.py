@@ -1,11 +1,11 @@
 # Entity: Hermes Plugin
-# Relationship: Registers LiquidAIty's declared tools and lifecycle hooks through the public Hermes plugin context.
+# Relationship: Registers capture hooks and tools before deferring graph compressor construction to Hermes's per-agent clone.
 # Entity: TaskGraphs
 # Relationship: Registers the one categorized Team/Magnetic admission tool while Hermes retains the task ledger, dispatch, workers, and completion.
 # Entity: ThinkGraph
-# Relationship: Sends the exact completed User/Main exchange to authenticated ThinkGraph intake.
+# Relationship: Submits the exact completed User/Main pair to authenticated intake with bounded retries under the same turn identity.
 # Entity: AgentGraph
-# Relationship: Sends turn and artifact metadata to AgentGraph through supported Hermes plugin hooks.
+# Relationship: Sends turn, accepted taskgraph, exact knowledge read and artifact receipts to AgentGraph through Hermes hooks.
 # Entity: Project Knowledge Graph
 # Relationship: Registers request-only selection of the displayed graph without altering prompt submission or conversation history.
 """Official Hermes binding for Card Python, taskgraphs, and ThinkGraph."""
@@ -17,8 +17,12 @@ import json
 import logging
 import os
 from datetime import datetime, timezone
+from functools import cached_property
+from http.client import RemoteDisconnected
 from pathlib import Path
+from time import sleep
 from typing import Any
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener, urlopen
 
@@ -105,10 +109,25 @@ def _run_completed_turn(ctx: Any, payload: dict[str, Any]) -> None:
         origin = _loopback_origin(
             ctx.get_config("python_rails_url", _DEFAULT_PYTHON_RAILS_URL)
         )
-        settled = _post_json(
-            origin, "/thinkgraph/completed-pair/process", payload, timeout=1_830,
-            headers=_observer_headers(),
-        )
+        # The existing receiver keys both messages and the Hermes delivery by
+        # this exact pair. Retry only transient transport or readiness failures.
+        for delay in (0, 1, 3, 8, 20, 40):
+            if delay:
+                sleep(delay)
+            try:
+                settled = _post_json(
+                    origin, "/thinkgraph/completed-pair/process", payload, timeout=1_830,
+                    headers=_observer_headers(),
+                )
+                break
+            except HTTPError as error:
+                if error.code not in (503, 504):
+                    raise
+            except (URLError, ConnectionError, RemoteDisconnected):
+                pass
+            _LOGGER.warning("ThinkGraph intake temporarily unavailable for turn %s", payload["turnId"])
+        else:
+            raise RuntimeError("thinkgraph_intake_retries_exhausted")
         if settled.get("ok") is not True:
             raise RuntimeError("liquidaity_thinkgraph_settle_failed")
         _LOGGER.info("ThinkGraph completed user turn %s: %s",
@@ -118,17 +137,44 @@ def _run_completed_turn(ctx: Any, payload: dict[str, Any]) -> None:
 
 
 def _register_graph_context(ctx: Any) -> None:
-    try:
-        from .graph_context import register_graph_context
-    except ImportError:
-        from graph_context import register_graph_context
+    project = str(ctx.get_config("project_id", "") or "").strip()
+    if not project:
+        return
+    profile = ctx.profile_name
+    from agent.context_engine import ContextEngine
 
     def read(project: str, profile: str) -> dict[str, Any]:
         origin = _loopback_origin(ctx.get_config("python_rails_url", _DEFAULT_PYTHON_RAILS_URL))
         return _post_json(origin, "/project/entity-map/read",
                           {"projectId": project, "profile": profile}, timeout=1)
 
-    register_graph_context(ctx, read)
+    class GraphContextRegistration(ContextEngine):
+        # Hermes stages all plugin registrations until register() returns.
+        # Only the lightweight interface belongs inside that deadline.
+        name = "graph-context"
+
+        def clone_for_agent(self):
+            if __package__:
+                from .graph_context import GraphContextEngine, ThinkGraphContextEngine
+            else:
+                from graph_context import GraphContextEngine, ThinkGraphContextEngine
+            engine = ThinkGraphContextEngine if profile == "thinkgraph" else GraphContextEngine
+            return engine(project, profile, read)
+
+        @cached_property
+        def _direct(self):
+            return self.clone_for_agent()
+
+        def update_from_response(self, usage):
+            return self._direct.update_from_response(usage)
+
+        def should_compress(self, prompt_tokens=None):
+            return self._direct.should_compress(prompt_tokens)
+
+        def compress(self, *args, **kwargs):
+            return self._direct.compress(*args, **kwargs)
+
+    ctx.register_context_engine(GraphContextRegistration())
 
 
 def _observer_secret() -> str:
@@ -153,8 +199,9 @@ def _observer_secret() -> str:
 
 
 def _observer_headers() -> dict[str, str]:
+    from agent.secret_scope import get_secret_str
     secret = _observer_secret()
-    stack_token = os.environ.get("MCP_LIQUIDAITY_API_KEY", "").strip()
+    stack_token = get_secret_str("MCP_LIQUIDAITY_API_KEY").strip()
     if len(secret) < 32 or not stack_token:
         raise RuntimeError("hermes_observer_credential_unavailable")
     return {"X-LiquidAIty-Internal-MCP-Secret": secret, "Authorization": f"Bearer {stack_token}"}
@@ -173,6 +220,13 @@ def _register_agentgraph(ctx: Any) -> None:
 
     def schedule(payload: dict[str, Any]) -> None:
         identity = payload["turnId"]
+        # Bot and task workers invoke hooks from synchronous threads. Keep the
+        # same bounded observation there; spawn_task only works inside a loop.
+        try:
+            asyncio.get_running_loop()
+        except RuntimeError:
+            publish(payload)
+            return
         work = asyncio.to_thread(publish, payload)
         try:
             ctx.spawn_task(work, name=f"agentgraph:{identity}")
@@ -198,24 +252,54 @@ def _register_agentgraph(ctx: Any) -> None:
                   "phase": phase, "at": datetime.now(timezone.utc).isoformat(timespec="microseconds")})
 
     if ctx.profile_name != "main":
-        def original_written(*, tool_name="", result=None, status="", session_id="", turn_id="", tool_call_id="", **_):
-            if tool_name not in {"write_file", "patch", "mcp__liquidaity__engraphis_add_thinks", "mcp__liquidaity__graphiti_add_know"} or status != "ok" or not all((session_id, turn_id, tool_call_id)):
+        reads = {
+            "mcp__liquidaity__engraphis_get_memory": ("thinkgraph", "memory_id", "memory", "id", "content"),
+            "mcp__liquidaity__graphiti_get_know": ("knowgraph", "uuid", "know", "uuid", "observation"),
+        }
+
+        def tool_observed(*, tool_name="", args=None, result=None, status="", session_id="", turn_id="", tool_call_id="", **_):
+            if status != "ok" or not all((session_id, turn_id, tool_call_id)):
+                return
+            if tool_name not in reads and tool_name not in {TASKGRAPH_TOOL_NAME, "write_file", "patch", "mcp__liquidaity__engraphis_add_thinks", "mcp__liquidaity__graphiti_add_know"}:
                 return
             try:
                 receipt = json.loads(result) if isinstance(result, str) else result
             except ValueError:
                 return
-            if not isinstance(receipt, dict) or receipt.get("error"):
+            if not isinstance(receipt, dict) or receipt.get("error") or receipt.get("isError") or receipt.get("ok") is False:
                 return
             base = {"profile":ctx.profile_name, "sessionId":session_id, "turnId":turn_id,
                     "callId":tool_call_id, "at":datetime.now(timezone.utc).isoformat()}
+            if tool_name == TASKGRAPH_TOOL_NAME:
+                if (receipt.get("ok") is True and receipt.get("status") == "accepted"
+                        and taskgraph_available(ctx) and receipt.get("mode") == ctx.get_config("task_mode", "")
+                        and receipt.get("rootTaskId")):
+                    schedule({**base, "kind":"turn", "phase":"admitted", "rootTaskId":receipt["rootTaskId"]})
+                return
             if tool_name in {"write_file","patch"}:
                 paths = receipt.get("files_modified")
                 if isinstance(paths, list) and paths:
                     schedule({**base,"kind":"files","paths":paths})
                 return
             data = receipt.get("result", receipt)
-            if not isinstance(data, dict):
+            # Hermes wraps the MCP text block in result even for JSON responses.
+            if isinstance(data, str):
+                try:
+                    data = json.loads(data)
+                except ValueError:
+                    return
+            if not isinstance(data, dict) or data.get("error") or data.get("isError") or data.get("ok") is False:
+                return
+            if tool_name in reads:
+                if ctx.profile_name == "card_magentic" or not isinstance(args, dict):
+                    return
+                authority, key, field, identifier, body = reads[tool_name]
+                record = data.get(field, data if field == "memory" else None)
+                requested = args.get(key)
+                if (isinstance(requested, str) and requested and isinstance(record, dict)
+                        and record.get(identifier) == requested and isinstance(record.get(body), str)
+                        and record[body].strip() and not record.get("error") and record.get("ok") is not False):
+                    schedule({**base, "kind":"knowledge", "role":"read", "authority":authority, "ids":[requested]})
                 return
             if tool_name.endswith("graphiti_add_know") and ctx.profile_name == "knowgraph" and data.get("created") is True and data.get("know_uuid"):
                 schedule({**base, "kind":"knowledge","ids":[data["know_uuid"]],
@@ -227,12 +311,14 @@ def _register_agentgraph(ctx: Any) -> None:
 
         ctx.register_hook("pre_llm_call", execution_start)
         ctx.register_hook("on_session_end", execution_end)
-        ctx.register_hook("post_tool_call", original_written)
+        ctx.register_hook("post_tool_call", tool_observed)
 
 
 def register(ctx: Any) -> None:
-    _register_graph_context(ctx)
-    _register_agentgraph(ctx)
+    if ctx.profile_name == "main":
+        _register_main_capture(ctx)
+    else:
+        _register_agentgraph(ctx)
     card_script = normalize_card_script(ctx.get_config("card_script", {}))
     ctx.register_tool(
         name=CARD_SCRIPT_TOOL_NAME,
@@ -257,9 +343,12 @@ def register(ctx: Any) -> None:
         ),
         emoji="🕸️",
     )
-    if ctx.profile_name != "main":
-        return
+    _register_graph_context(ctx)
+    _LOGGER.info("Registered %s capture hooks for %s", "ThinkGraph" if ctx.profile_name == "main" else "AgentGraph",
+                 ctx.profile_name)
 
+
+def _register_main_capture(ctx: Any) -> None:
     pending: dict[tuple[str, str], dict[str, Any] | None] = {}
 
     def on_user_request(*, session_id: str = "", turn_id: str = "", conversation_history=(), **_: Any) -> None:

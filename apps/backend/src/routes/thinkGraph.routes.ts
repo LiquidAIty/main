@@ -8,11 +8,13 @@
  * Entity: Authentication
  * Relationship: This file requires ownership of the exact Project before forwarding any ThinkGraph read or retirement operation.
  * Entity: Project Knowledge Graph
- * Relationship: Supplies Project-scoped projections, visual Jev attention, notifications, and active-view Code selection.
+ * Relationship: Supplies scoped projections, visual Jev attention, active Code selection and readiness for each authenticated Project stream.
  * Entity: WorldView
  * Relationship: Correlates one bounded globe command and its exact mounted-view result over the existing authenticated Project stream, without retaining or replaying commands.
  * Entity: AgentGraph
  * Relationship: Authorizes the Project owner's Inspector reads of exact Card work and observed Hermes mission roots.
+ * Entity: CodeGraph
+ * Relationship: Delivers a scoped checkout change signal over the authenticated Project stream without exposing file names.
  */
 
 import { Router, type Response } from 'express';
@@ -67,7 +69,7 @@ export async function configureCodeCategories(projectId: string, input: {
   if (!streams.length) return { ok: true, active: false, changed: false, reason: 'no_active_view', categories: [], selectedIds: [] };
   const result = await requestPythonRailsJson('/project/entity-map/code-selection', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ projectId, ...input }),
+    body: JSON.stringify({ ...input, projectId }),
   }) as Record<string, unknown>;
   if (result.changed) for (const [response] of streams)
     response.write(`event: code-categories\ndata: ${JSON.stringify({ projectId, ...result })}\n\n`);
@@ -222,11 +224,23 @@ thinkGraphRoutes.get('/source-search', async (req, res) => {
   }
 });
 
-export function notifyThinkGraphChanged(projectId: string, authority: 'thinkgraph' | 'knowgraph' | 'agentgraph' = 'thinkgraph'): void {
-  const event = { thinkgraph: 'changed', knowgraph: 'knowgraph-changed', agentgraph: 'agent-activity' }[authority];
+export function notifyThinkGraphChanged(projectId: string, authority: 'thinkgraph' | 'knowgraph' | 'agentgraph' | 'codegraph' = 'thinkgraph'): void {
+  const event = { thinkgraph: 'changed', knowgraph: 'knowgraph-changed', agentgraph: 'agent-activity', codegraph: 'codegraph-changed' }[authority];
   for (const [response, scope] of graphStreams) {
     if (scope.projectId !== projectId || response.destroyed || response.writableEnded) continue;
     if (!response.write(`event: ${event}\ndata: ${JSON.stringify({ projectId })}\n\n`)) response.end();
+  }
+}
+
+function writeGraphReady(response: Response, scope: ProjectStream) {
+  const { projectId, connectionId, worldViewCardId } = scope;
+  response.write(`event: ready\ndata: ${JSON.stringify({ projectId,
+    ...(worldViewCardId ? { connectionId, worldViewCardId } : {}) })}\n\n`);
+}
+
+export function notifyGraphServiceReady(): void {
+  for (const [response, scope] of graphStreams) {
+    if (!response.destroyed && !response.writableEnded) writeGraphReady(response, scope);
   }
 }
 
@@ -253,8 +267,7 @@ thinkGraphRoutes.get('/events', async (req, res) => {
       graphStreams.delete(res);
     });
     // Re-read on every connection, including reconnects, so missed changes need no replay queue.
-    res.write(`event: ready\ndata: ${JSON.stringify({ projectId: scope.projectId,
-      ...(worldViewCardId ? { connectionId: connection.connectionId, worldViewCardId } : {}) })}\n\n`);
+    writeGraphReady(res, connection);
   } catch (error: any) {
     if (!res.headersSent) res.status(502).json({ error: String(error?.message || 'thinkgraph_stream_unavailable') });
     else res.end();

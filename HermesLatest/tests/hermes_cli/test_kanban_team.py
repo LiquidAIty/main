@@ -342,6 +342,44 @@ def test_team_stop_archives_exact_session_root_then_real_decomposed_workers(
             )
 
 
+def test_team_single_unit_becomes_one_worker_on_the_original_root(team_board, monkeypatch):
+    from hermes_cli import kanban_decompose as decompose
+    from hermes_cli.kanban_team import TEAM_SYNTHESIS_STEP, TEAM_WORKER_STEP
+
+    with kbc.connect_closing() as conn:
+        root = _new_team_root(conn)
+    monkeypatch.setattr(decompose, "_call_aux", lambda *args, **kwargs: (
+        json.dumps({"fanout": False, "title": "Read the record", "body": "Shortened",
+                    "assignee": "ordinary"}), ""))
+    outcome = decompose.decompose_task(root.id)
+    assert outcome.ok and outcome.fanout and len(outcome.child_ids) == 1
+    with kbc.connect_closing() as conn:
+        child = kb.get_task(conn, outcome.child_ids[0])
+        assert child.assignee == TEAM_PROFILE and child.allowed_assignees == [TEAM_PROFILE]
+        assert child.body == root.body and child.session_id == root.session_id
+        assert child.current_step_key == TEAM_WORKER_STEP and child.status == "ready"
+        context = kb.build_worker_context(conn, child.id)
+        assert "synthesis root waits on your report" in context
+        assert "separate final review/synthesis pass" not in context
+        updated = kb.get_task(conn, root.id)
+        assert updated.status == "todo" and updated.current_step_key == TEAM_SYNTHESIS_STEP
+    assert not decompose.decompose_task(root.id).ok
+
+
+def test_team_unblock_retries_decomposition_without_starting_the_root(team_board):
+    from hermes_cli.kanban_team import record_decomposition_failure
+
+    with kbc.connect_closing() as conn:
+        root = _new_team_root(conn)
+        assert record_decomposition_failure(conn, root.id, "malformed", failure_limit=1)["blocked"]
+        assert kb.unblock_task(conn, root.id)
+        resumed = kb.get_task(conn, root.id)
+        assert resumed.status == "triage" and resumed.consecutive_failures == 0
+        assert resumed.session_id == root.session_id and resumed.current_step_key == root.current_step_key
+        assert kb.claim_task(conn, root.id) is None
+        assert sum(e.kind == "gave_up" for e in kb.list_events(conn, root.id)) == 1
+
+
 def test_team_decomposition_uses_same_profile_and_same_root_synthesis(team_board, monkeypatch):
     from hermes_cli.kanban_team import TEAM_SYNTHESIS_STEP, TEAM_WORKER_STEP, TEAM_WORKFLOW_ID
 

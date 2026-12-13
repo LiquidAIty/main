@@ -1,0 +1,16 @@
+{
+  "name": "workstation-site",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": { "start": "node server.cjs", "package": "node package.cjs" },
+  "dependencies": {
+    "@xyflow/react": "12.10.1",
+    "d3-selection": "3.0.0",
+    "esbuild": "0.25.12",
+    "fflate": "0.8.3",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "saxes": "^6.0.0",
+    "three": "0.187.0"
+  }
+}

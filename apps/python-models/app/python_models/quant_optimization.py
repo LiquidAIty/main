@@ -188,6 +188,18 @@ class DesignQuery(BaseModel):
 
 def frontier(rows, objectives):
     """Keep ties. A feasible point dominates another only if strictly better on at least one objective."""
+    if len(objectives)==2:
+        # Sort once for the common two-objective chart. Preserve input order and exact ties.
+        (x,dx),(y,dy)=objectives.items()
+        points=[(r[x] if dx=='max' else -r[x],r[y] if dy=='max' else -r[y],i)
+                for i,r in enumerate(rows) if all(r.get(k) is not None and isfinite(r[k]) for k in (x,y))]
+        keep=set()
+        high=None
+        for (_,value), group in groupby(sorted(points,reverse=True),key=lambda p:p[:2]):
+            if high is None or value>high:
+                high=value
+                keep.update(i for _,_,i in group)
+        return [r['id'] for i,r in enumerate(rows) if i in keep]
     best = []
     for row in rows:
         values = [row.get(key) for key in objectives]
@@ -246,31 +258,37 @@ def receipt_metrics(event,capital):
 @lru_cache(maxsize=6)
 def _annual_fill_metrics(database, ticker, modes, closes, capital, version):
     measured={}
+    # Different policies can execute the same ledger. Only the ordered economic
+    # fills share marks within this exact market, capital and database revision.
+    ledgers={}
     initial=Decimal(str(capital))
     closing_marks=[(day,Decimal(str(price))) for day,price in closes]
     slots=','.join('?' for _ in modes)
     with closing(sqlite3.connect(database.as_uri()+'?mode=ro',uri=True)) as db:
-        db.row_factory=sqlite3.Row
         fills=db.execute(f'''SELECT f.simulation,f.side,f.quantity,f.price,f.fee AS tradeCost,f.session FROM fill f
             JOIN simulation s ON s.id=f.simulation WHERE s.ticker=? AND s.mode IN ({slots}) ORDER BY f.simulation,f.session,
             CAST(substr(f.id,length(f.simulation)+2) AS INTEGER)''',(ticker,*modes))
-        for key,group in groupby(fills,key=lambda f:f['simulation']):
+        for key,group in groupby(fills,key=lambda f:f[0]):
+            ledger=tuple(f[1:] for f in group)
+            if ledger in ledgers:
+                measured[key]=ledgers[ledger]
+                continue
             principal_peak=holdings=dollar_dd=pct_dd=principal=purchases=Decimal(0)
             cash=peak=equity=initial
             last_flat_cash=initial
             profits=[]
             lots=deque()
             settled={}
-            for fill in group:
-                quantity,price,fee=(Decimal(str(fill[k])) for k in ('quantity','price','tradeCost'))
+            for side,qty,px,cost,session in ledger:
+                quantity,price,fee=Decimal(str(qty)),Decimal(str(px)),Decimal(str(cost))
                 value=quantity*price
-                if fill['side']=='buy':
+                if side=='buy':
                     lots.append([quantity,price])
                     holdings+=quantity
                     purchases+=value
                     principal+=value
                     cash-=value+fee
-                elif fill['side']=='sell' and holdings>=quantity:
+                elif side=='sell' and holdings>=quantity:
                     holdings-=quantity
                     cash+=value-fee
                     while quantity:
@@ -284,7 +302,7 @@ def _annual_fill_metrics(database, ticker, modes, closes, capital, version):
                         last_flat_cash=cash
                 else:
                     raise TradingBoundaryError('Unsupported fill in saved long account '+key)
-                settled[fill['session']]=(holdings,cash)
+                settled[session]=(holdings,cash)
                 principal_peak=max(principal_peak,principal)
             state=(Decimal(0),initial)
             equity_values=[]
@@ -295,8 +313,8 @@ def _annual_fill_metrics(database, ticker, modes, closes, capital, version):
                 peak=max(peak,equity)
                 dollar_dd=max(dollar_dd,peak-equity)
                 pct_dd=max(pct_dd,1-equity/peak)
-            measured[key]=(*map(float,(principal_peak,dollar_dd,pct_dd,equity-initial,purchases/initial)),len(profits),
-                           trade_metrics(profits)|daily_ratios(capital,equity_values),equity_values)
+            ledgers[ledger]=measured[key]=(*map(float,(principal_peak,dollar_dd,pct_dd,equity-initial,purchases/initial)),
+                len(profits),trade_metrics(profits)|daily_ratios(capital,equity_values),tuple(equity_values))
     return measured
 
 

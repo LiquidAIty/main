@@ -70,6 +70,7 @@ export default function useAgentBuilderCardEditor({
       provider:
         resolvedProvider === 'openai' ||
         resolvedProvider === 'openrouter' ||
+        resolvedProvider === 'nous' ||
         resolvedProvider === 'local_openai_compatible'
           ? resolvedProvider
           : '',
@@ -77,6 +78,7 @@ export default function useAgentBuilderCardEditor({
         runtimeOptions.accessMode === 'chatgpt-account'
         || runtimeOptions.accessMode === 'openai-api'
         || runtimeOptions.accessMode === 'openrouter-api'
+        || runtimeOptions.accessMode === 'nous-portal'
           ? runtimeOptions.accessMode
           : '',
       model_key: runtimeOptions.modelKey ?? null,
@@ -104,6 +106,7 @@ export default function useAgentBuilderCardEditor({
         const nextProvider =
           nextConfig.provider === 'openai' ||
           nextConfig.provider === 'openrouter' ||
+          nextConfig.provider === 'nous' ||
           nextConfig.provider === 'local_openai_compatible'
             ? nextConfig.provider
             : null;
@@ -112,6 +115,7 @@ export default function useAgentBuilderCardEditor({
           nextConfig.access_mode === 'chatgpt-account'
           || nextConfig.access_mode === 'openai-api'
           || nextConfig.access_mode === 'openrouter-api'
+          || nextConfig.access_mode === 'nous-portal'
             ? nextConfig.access_mode
             : null;
         const nextReasoningEffort =

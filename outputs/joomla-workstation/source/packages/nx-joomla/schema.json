@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "Package Joomla Project site",
+  "type": "object",
+  "properties": {
+    "template": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+    "assets": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true,
+      "minItems": 1,
+      "description": "Exact public template files under the manifest's folder entries."
+    }
+  },
+  "required": ["template", "assets"],
+  "additionalProperties": false
+}

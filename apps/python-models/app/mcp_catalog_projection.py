@@ -197,6 +197,10 @@ def catalog_for_request(tools: list[Tool]) -> list[Tool]:
         granted = set((context or {}).get(mcp_auth.PROJECT_CONTEXT_TOOLS_FIELD) or [])
         visible = [tool for tool in visible if (
             tool.name in granted
+            and mcp_auth.public_operator_tool_is_allowed(
+                tool.name,
+                tool_access(tool.name),
+            )
             or bool(
                 (definition := operation_definition(tool.name))
                 and definition.external_entry

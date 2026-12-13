@@ -46,6 +46,15 @@ def _main_bot(card_id: str, **overrides):
     return _agent(card_id, **overrides)
 
 
+def test_nous_model_and_subagent_keep_their_explicit_provider():
+    selection = {"provider": "nous", "accessMode": "nous-portal",
+                 "modelKey": "org/model", "providerModelId": "org/model"}
+    assert saved_card_contract.validate_saved_provider_selection("nous", "nous-portal") == ("nous", "nous-portal")
+    assert saved_card_contract.subagent_model_selection(selection) == selection
+    with pytest.raises(saved_card_contract.CardDomainError, match="card_provider_access_mode_mismatch"):
+        saved_card_contract.validate_saved_provider_selection("nous", "openrouter-api")
+
+
 @pytest.mark.parametrize("target,revision,error", [
     (None, "before", "card_deletion_requires_explicit_operation"),
     ("other", "before", "card_deletion_requires_explicit_operation"),

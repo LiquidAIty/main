@@ -1,5 +1,5 @@
 // Entity: IDD
-// Relationship: This file exposes the Project-authorized Card editor projection materialized from the literal IDD and current configured model catalog.
+// Relationship: This file exposes the Project-authorized Card editor projection materialized from the literal IDD and current model catalogs.
 // Entity: Tool Catalog
 // Relationship: This file loads, indexes, searches, and filters the live tool catalog against the exact saved Card profile and selections.
 // Entity: Card Scripts
@@ -8,7 +8,7 @@
 import { createHash } from 'crypto';
 import { Router } from 'express';
 import { getDeckDocument } from '../decks/deckDomainClient';
-import { listConfiguredModelOptions } from '../llm/models.config';
+import { listCardEditorModels } from '../llm/modelCatalog';
 import { listToolCatalog } from '../services/mcp/toolCatalogMcpClient';
 import { requestPythonRailsJson } from '../services/pythonRailsClient';
 import { indexLiveToolCatalog, resolveScriptToolDefinitions, searchToolCatalogDefinitions,
@@ -68,12 +68,12 @@ export async function materializeCardEditor(
   deckId: string,
   cardId: string,
 ): Promise<Record<string, unknown>> {
-  const openaiDefault = process.env.OPENAI_DEFAULT_MODEL || 'gpt-5.6-luna';
+  const modelCatalog = await listCardEditorModels();
   const materialized = await requestPythonRailsJson('/idd/card-editor/materialize', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      models: listConfiguredModelOptions(openaiDefault),
+      models: modelCatalog.models,
       ...await cardCatalogOptions(projectId, deckId, cardId),
     }),
   }) as Record<string, unknown>;

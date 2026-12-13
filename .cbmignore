@@ -1,6 +1,17 @@
 /agent-products/shadowbroker/
 /agent-products/gods-eye-view/
 /agent-products/kronos/
+# Imported runtimes are reviewed at their adapters. Keep first-party plugins in apps/.
+/HermesLatest/
+/EngraphisLatest/
+/GraphitiLatest/
+# Skip generated study payloads, retaining research programs and Joomla manifests.
+/outputs/**/*.json
+/outputs/**/*.jsonl
+/outputs/**/*.ndjson
+/outputs/**/*.csv
+/outputs/**/*.xlsx
+!/outputs/joomla-workstation/**/*.json
 client/src/vendor/codebase-memory-ui/
 /vendor/
 /neo4j-text2cypher/

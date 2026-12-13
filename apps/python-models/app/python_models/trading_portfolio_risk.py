@@ -48,7 +48,11 @@ def list_risk_proposals(project, deck, card):
         _quant_reader(cursor, project, deck, card)
         return [{"proposalId": str(row["proposal_id"]), "cardId": row["card_id"], "author": row["author"],
                  "symbol": row["proposal"]["underlying"], "type": row["proposal"]["asset_class"],
-                 "side": row["proposal"]["side"], "createdAt": row["created_at"].isoformat()}
+                 "side": row["proposal"]["side"], "createdAt": row["created_at"].isoformat(),
+                 "analystForecastId": row["proposal"].get("analystForecastId"),
+                 "informationCutoff": row["proposal"].get("information_cutoff"),
+                 "quoteObservedAt": (row["proposal"].get("quote") or {}).get("observed_at"),
+                 "costRecorded": row["proposal"].get("round_trip_cost") is not None}
                 for row in _proposals(cursor, project, deck)]
 
 

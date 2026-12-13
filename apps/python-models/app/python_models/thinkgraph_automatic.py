@@ -5,7 +5,7 @@
 # Use codebase-memory-mcp cli to search tags, trace structure both ways, check coverage, then read source.
 # Change the smallest existing path; remove what it replaces, never duplicate, and update tags when meaning changes.
 # Entity: ThinkGraph
-# Relationship: Delivers completed Main exchanges to the saved ThinkGraph Card for substantive user and Project knowledge.
+# Relationship: Delivers completed Main pairs to the saved ThinkGraph Card and reconciles ambiguous timeouts through the original Hermes receipt.
 # Entity: Magnetic Tasks
 # Relationship: Reads original completed Hermes task reports for the existing Work Inspector.
 
@@ -440,11 +440,19 @@ def _bridge_deliver(payload: dict[str, Any]) -> dict[str, Any]:
     delivery_id = _required_text(payload.get("deliveryId"), "thinkgraph_delivery_id_missing")
     message = _required_text(payload.get("message"), "thinkgraph_delivery_message_missing")
     timeout = float(payload.get("timeoutSeconds") or _DELIVERY_TIMEOUT_SECONDS)
-    receipt = authority_delivery(home, {
-        "id": delivery_id,
-        "profile": profile,
-        "message": message,
-    })
+    try:
+        receipt = authority_delivery(home, {
+            "id": delivery_id,
+            "profile": profile,
+            "message": message,
+        })
+    except TimeoutError:
+        # The authority may have committed the admission before its RPC timed out.
+        # Observe that exact receipt only. Never resubmit an ambiguous delivery.
+        from tools.bot_live_delivery import read_delivery_result
+        receipt = read_delivery_result(home, delivery_id)
+        if not receipt:
+            raise AutomaticThinkGraphError("thinkgraph_delivery_unconfirmed") from None
     if receipt.get("status") in {"queued", "claimed", "canonical"}:
         receipt = await_delivery(home, delivery_id, timeout)
     if not isinstance(receipt, dict) or receipt.get("status") != "settled":

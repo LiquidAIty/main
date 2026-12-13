@@ -109,7 +109,7 @@ def _lookup(api, client_id):
 
 
 def _receipt(order):
-    return {
+    result = {
         "mode": "paper", "orderId": str(order.id), "clientOrderId": order.client_order_id,
         "symbol": order.symbol, "side": _enum(order.side), "positionIntent": _enum(getattr(order, "position_intent", None)),
         "quantity": int(Decimal(order.qty)), "limitPrice": order.limit_price, "status": _enum(order.status),
@@ -119,6 +119,9 @@ def _receipt(order):
         "submittedAt": order.submitted_at, "filledAt": order.filled_at,
         "legs": [_receipt(leg) for leg in (order.legs or [])],
     }
+    if getattr(order,'commission',None) is not None:
+        result['commissionUsd']=str(order.commission)
+    return result
 
 
 def _observed_stops(entry, closes, remaining):
@@ -481,22 +484,25 @@ def submit_opening_order(project, deck, card, execution, symbol, quantity, limit
 
     with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
         author = require_evidence_card(cursor, project, deck, card, "trading.open_paper_order")
-        if author["runtime_profile"] != "quant-analyst":
-            raise TradingBoundaryError("paper_order_initial_entry_requires_quant")
+        if author["runtime_profile"] != "trading":
+            raise TradingBoundaryError("paper_order_initial_entry_requires_saved_trader")
         source = _execution_reference(execution, author["runtime_profile"])
         cursor.execute("""SELECT c.card_id FROM ag_catalog.agent_cards c
             JOIN ag_catalog.agent_card_revisions r ON r.revision_id=c.current_revision_id
             JOIN ag_catalog.deck_card_memberships m
               ON m.project_id=c.project_id AND m.deck_id=c.deck_id AND m.card_id=c.card_id
             WHERE c.project_id=%s AND c.deck_id=%s AND r.enabled
-              AND r.runtime_kind='hermes' AND r.runtime_profile='trading'""", (project, deck))
-        traders = cursor.fetchall()
-        if len(traders) != 1:
-            raise TradingBoundaryError("paper_order_trader_unavailable")
-        trader = traders[0]["card_id"]
+              AND r.runtime_kind='hermes' AND r.runtime_profile='quant-analyst'""", (project, deck))
+        quants = cursor.fetchall()
+        if len(quants) != 1:
+            raise TradingBoundaryError("paper_order_saved_quant_qualification_unavailable")
+        quant = quants[0]["card_id"]
+        trader = card
         require_evidence_card(cursor, project, deck, trader, "trading.get_state")
         contract=None; member=None
         use_contract=bool(bot_contract_id and (strategy!='frogtrader' or constituent_id is not None))
+        if not qualification_run_id and not use_contract:
+            raise TradingBoundaryError('paper_order_quant_qualified_instruction_required')
         if use_contract:
             from app.python_models.trading_bot_contracts import active_bot_contract, contract_constituent, require_bot_capacity
 
@@ -528,7 +534,7 @@ def submit_opening_order(project, deck, card, execution, symbol, quantity, limit
             try:
                 with connection.transaction():
                     research = tested_forecast_configurations(
-                        cursor, project, deck, card, symbol, backtest_receipt_ids)
+                        cursor, project, deck, quant, symbol, backtest_receipt_ids)
                 if strategy=="frogtrader":
                     forecast_handoff["forecastResearchReceiptIds"] = [
                         value for item in research for value in item["backtestReceiptIds"]]
@@ -549,7 +555,7 @@ def submit_opening_order(project, deck, card, execution, symbol, quantity, limit
 
             try:
                 with connection.transaction():
-                    handoff = qualified_forecast_handoff(cursor,project,deck,card,qualification_run_id,symbol,
+                    handoff = qualified_forecast_handoff(cursor,project,deck,quant,qualification_run_id,symbol,
                                                          "long" if side=="buy" else "short",opportunity=opportunity)
                     if member:
                         from app.python_models.trading_bot_contracts import pinned_count_fit
@@ -558,15 +564,12 @@ def submit_opening_order(project, deck, card, execution, symbol, quantity, limit
                 handoff["entryForecastEvidence"] = []
                 forecast_handoff.update(handoff)
             except (TradingBoundaryError, ValueError, TypeError, KeyError, ArithmeticError, psycopg.Error) as error:
-                if member:
-                    raise
-                forecast_handoff.update(forecastConfigurations=[],
-                                        forecastHandoff={"status":"unavailable","reason":str(error)})
+                raise TradingBoundaryError('paper_order_quant_qualified_instruction_required') from error
             else:
                 try:
                     with connection.transaction():
                         observations = read_operating_forecasts(
-                            cursor,project,deck,card,handoff["qualificationRunId"],native=True,pre_open=True)
+                            cursor,project,deck,quant,handoff["qualificationRunId"],native=True,pre_open=True)
                         observations += read_operating_forecasts(
                             cursor,project,deck,trader,handoff["qualificationRunId"],native=True,pre_open=True)
                         observations.sort(key=lambda item:item["cutoff"])
@@ -575,6 +578,7 @@ def submit_opening_order(project, deck, card, execution, symbol, quantity, limit
                 except (TradingBoundaryError, ValueError, TypeError, KeyError, ArithmeticError, psycopg.Error) as error:
                     forecast_handoff["entryForecastUnavailable"] = str(error)
         count_management=forecast_handoff.get('countManagement') or {}
+        quant_risk_budget=count_management.get('baseInvestmentUsd')
         count_entry_sizing=count_management.get('entry',count_entry_sizing)
         base_investment=count_management.get('baseInvestmentUsd')
         if strategy=="frogtrader":
@@ -616,15 +620,18 @@ def submit_opening_order(project, deck, card, execution, symbol, quantity, limit
                                       pinnedConfigurationId=contract['pinned_configuration']['configurationId'],
                                       pinnedVolatilityRecipes={key:contract['pinned_configuration']['recipes'][key]
                                           for key in contract['pinned_configuration']['models']['volatility']},
-                                      pinnedQuantCardId=card)
+                                      pinnedQuantCardId=quant)
         observer = _observer()
         api = observer.broker.api
         opening_equity = None
+        risk_admission = None
         existing = _lookup(api, key)
         if existing:
             _assert_ticket(existing, ticket)
             receipt = _receipt(existing)
         else:
+            from app.python_models.trading_ticker_lifecycle import require_legacy_entry_scope
+            require_legacy_entry_scope(cursor,project,deck,symbol)
             account = _account(api)
             equity=getattr(account,"equity",None)
             if equity is not None:
@@ -642,8 +649,13 @@ def submit_opening_order(project, deck, card, execution, symbol, quantity, limit
                     purpose='add'
             _equity(api,ticket,purpose,positions,account)
             _funding(account, notional)
+            from app.python_models.trading_ticker_lifecycle import require_unreserved_order
+            risk_budget=quant_risk_budget
             if contract is not None:
                 require_bot_capacity(contract,account,notional,weight=member['weight'] if member else 1)
+                risk_budget=Decimal(str(account.equity))*contract['capital_percent']*Decimal(str(member['weight'] if member else 1))/100
+            settings=_portfolio_settings(cursor,project,deck,trader)
+            risk_admission=require_unreserved_order(cursor,project,api,ticket,account,settings=settings,budget=risk_budget)
             receipt = _send(observer, ticket, key)
         if receipt["status"] == "rejected":
             return receipt
@@ -652,6 +664,7 @@ def submit_opening_order(project, deck, card, execution, symbol, quantity, limit
             "executedPlan": {"instrument": symbol, "underlying": symbol, "assetClass": "equity", "side": side,
                              "quantity": quantity, "limitPrice": float(limit), "timeInForce": time_in_force,
                              "allocationUsd": float(notional), **forecast_handoff, **contract_terms,
+                             **({"riskAdmission":risk_admission,"riskBudgetUsd":float(risk_budget)} if risk_admission else {}),
                              **({"strategyReplayRunId": strategy_replay_run_id}
                                 if strategy=="frogtrader" and strategy_replay_run_id else {}),
                              **({"openingEquityUsd": opening_equity} if opening_equity is not None else {}),
@@ -676,6 +689,9 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
     api = observer.broker.api
     with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (f"paper-order/{project}",))
+        actor = require_evidence_card(cursor,project,deck,card,'trading.get_state')
+        if actor['runtime_profile']!='trading':
+            raise TradingBoundaryError('paper_management_requires_saved_trader')
         if execution_id:
             booked = _executed_trade(cursor, project, deck, card, execution_id)
             current_selection = booked["selection"]
@@ -761,6 +777,10 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
             raise TradingBoundaryError("paper_pyramid_broker_position_mismatch")
         if not review:
             _equity(api, ticket, action, positions, account)
+            from app.python_models.trading_ticker_lifecycle import require_unreserved_order
+            if action=='close':
+                require_unreserved_order(cursor,project,api,ticket,account,closing=True)
+            risk_budget=(current_selection or {}).get('riskBudgetUsd') or ((current_selection or {}).get('countManagement') or {}).get('baseInvestmentUsd')
             if action in {"pyramid", "add"} and draft.get("botContractId") and (draft.get('strategy')!='frogtrader' or pinned_add):
                 from app.python_models.trading_bot_contracts import active_bot_contract, contract_constituent, require_bot_capacity
 
@@ -772,6 +792,7 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
                 if member and marked is not None:
                     marked=Decimal(str(marked))*held/positions[ticket.symbol]
                 require_bot_capacity(contract,account,limit*quantity,marked,weight=member['weight'] if member else 1)
+                risk_budget=Decimal(str(account.equity))*contract['capital_percent']*Decimal(str(member['weight'] if member else 1))/100
             if side == "buy" or action == "add":
                 _funding(account, limit * quantity)
         retained_evidence = None
@@ -820,6 +841,12 @@ def submit_portfolio_order(project, deck, card, plan_id, revision, action, quant
             adjusted=_native_pyramid_sizing(entries[0].qty,retained_evidence or () if count_pyramiding else (),signal['cutoff'],limit)
             if quantity!=adjusted['quantity']:
                 raise TradingBoundaryError('paper_pyramid_quantity_changed_refresh_broker_orders')
+        if not review and action in ('add','pyramid'):
+            basis=max((Decimal(str(o.filled_avg_price)) for o in entries if o.filled_avg_price is not None),default=limit)
+            closed_fills=[o for o in closes if Decimal(str(o.filled_qty or 0))>0]
+            require_unreserved_order(cursor,project,api,ticket,account,settings=_portfolio_settings(cursor,project,deck,card),
+                                     budget=risk_budget,held=held,reference_price=basis,closed_fills=closed_fills,
+                                     realized_before_fees=_realized_before_fees(entries,closed_fills,None) if closed_fills else 0)
         receipt = _send(observer, ticket, client_id, review)
         if receipt["status"] != "rejected":
             events = [{"kind": "broker_order_acknowledged", "action": action, "order": receipt}]

@@ -1,0 +1,29 @@
+[
+  {
+    "symbol": "GLD",
+    "mode": "reference-all-in-15min-20251201-20261130",
+    "state": "complete",
+    "file": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\GLD-reference-all-in-15min-20251201-20261130.json.gz",
+    "net": -3858.767666519314,
+    "fees": 4135.988419376428,
+    "capitalDays": 259823.97034166666
+  },
+  {
+    "symbol": "GLD",
+    "mode": "reference-all-in-30min-20251201-20261130",
+    "state": "complete",
+    "file": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\GLD-reference-all-in-30min-20251201-20261130.json.gz",
+    "net": -5093.2769157104485,
+    "fees": 4083.969479281786,
+    "capitalDays": 251612.98148680557
+  },
+  {
+    "symbol": "GLD",
+    "mode": "reference-all-in-60min-20251201-20261130",
+    "state": "complete",
+    "file": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\GLD-reference-all-in-60min-20251201-20261130.json.gz",
+    "net": -4169.247188588939,
+    "fees": 3334.758737874643,
+    "capitalDays": 193951.23522569446
+  }
+]

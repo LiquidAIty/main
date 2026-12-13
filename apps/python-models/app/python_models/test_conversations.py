@@ -145,6 +145,41 @@ def test_hook_pair_keeps_exact_turn_identity_and_excludes_the_next_question(arch
     assert len(call("read", conversation="chat")) == 4
 
 
+@pytest.mark.parametrize("status", ["queued", "settled", None])
+def test_thinkgraph_rpc_timeout_reconciles_only_the_original_receipt(tmp_path, monkeypatch, status):
+    import sys
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from app.python_models import thinkgraph_automatic as automatic
+
+    delivery_id = "e" * 64
+    result = {"admission_id": "original", "session_id": "session", "status": "settled"}
+    deliver = Mock(side_effect=TimeoutError)
+    read = Mock(return_value={**result, "status": status} if status else None)
+    wait = Mock(return_value=result)
+    relay = SimpleNamespace(authority_delivery=deliver, read_delivery_result=read, await_delivery=wait)
+    monkeypatch.setitem(sys.modules, "tools.bot_live_delivery", relay)
+    monkeypatch.setitem(sys.modules, "persistence_assembly", SimpleNamespace(
+        open_persistence_reader=lambda home: nullcontext(None)))
+    monkeypatch.setitem(sys.modules, "gateway.session_results", SimpleNamespace(
+        admission_result=lambda store, key: {"result": {"completed": True, "final_response": "Done",
+                                                       "model": "fixture", "provider": "fixture"}}))
+    payload = {"profileHome": str(tmp_path), "deliveryId": delivery_id, "profile": "thinkgraph",
+               "message": "one completed pair", "timeoutSeconds": 15}
+    if status:
+        assert automatic._bridge_deliver(payload)["admissionId"] == "original"
+    else:
+        with pytest.raises(automatic.AutomaticThinkGraphError, match="thinkgraph_delivery_unconfirmed"):
+            automatic._bridge_deliver(payload)
+    deliver.assert_called_once()
+    read.assert_called_once_with(tmp_path.resolve(), delivery_id)
+    if status == "queued":
+        wait.assert_called_once_with(tmp_path.resolve(), delivery_id, 15)
+    else:
+        wait.assert_not_called()
+
+
 def test_automatic_delivery_uses_chunks_of_the_exact_completed_pair(archive, monkeypatch):
     from app.python_models import thinkgraph_automatic as automatic
 

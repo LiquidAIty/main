@@ -47,6 +47,12 @@ router.put('/:projectId/decks/:deckId', async (req, res) => {
   try {
     const access = await requireOwnedProject(req, res, req.params.projectId);
     if (!access) return;
+    if (res.locals.allowCodexAccount !== true && Array.isArray(document.nodes)
+      && document.nodes.some((node: DeckDocument['nodes'][number]) =>
+        [node?.runtimeOptions, node?.runtimeOptions?.subagentModel].some(
+          model => String(model?.accessMode || '').trim().toLowerCase() === 'chatgpt-account'))) {
+      return res.status(403).json({ ok: false, error: 'local_owner_account_required' });
+    }
     const result = await saveDeckDocument(
       access.projectId,
       req.params.deckId,

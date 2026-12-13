@@ -1,6 +1,8 @@
 """The displayed map is bounded navigation context, never a second graph."""
 # Entity: Project Knowledge Graph
 # Relationship: Tests visible-source filtering, exact provider pointers, empty relationship context, and exclusion of hidden record bodies.
+# Entity: CodeGraph
+# Relationship: Verifies a late category restore cannot undo a newer visibility or selection change.
 
 from __future__ import annotations
 
@@ -18,6 +20,18 @@ def clear_view():
     maps._VISIBLE_MAPS.clear()
     yield
     maps._VISIBLE_MAPS.clear()
+
+
+def test_reconnect_loses_to_a_newer_clear_even_when_no_categories_are_selected():
+    configure = maps.configure_project_code_selection
+    fresh = configure("project-one", {})
+    assert fresh["revision"] == 0
+    current = configure("project-one", {"visible": False, "selectionId": fresh["selectionId"]})
+    old = configure("project-one", {"selectionId": fresh["selectionId"], "visible": True, "enable": [],
+                                    "categories": [{"id": "a", "label": "Old"}]})
+    assert old["selectionId"] == current["selectionId"]
+    assert old["reason"] == "selection_changed"
+    assert not old["visible"] and old["categories"] == []
 
 
 def view():
@@ -124,6 +138,31 @@ def test_closing_node_removes_detail_and_empty_map_remains_valid():
     assert result["openNode"] is None
     maps.publish_project_entity_map("project-one", maps.empty_project_entity_map("project-one"))
     assert maps.build_project_entity_map("project-one")["entities"] == []
+
+
+def test_delayed_previous_selection_cannot_clear_the_new_inspector():
+    initial = maps.configure_project_code_selection("project-one", {})
+    current = maps.configure_project_code_selection("project-one", {
+        "selectionId": initial["selectionId"], "visible": False,
+    })
+    selected = {"id": "think-rocket", "name": "Rocket Lab", "authority": "thinkgraph", "thinks": []}
+    maps.publish_project_entity_map("project-one", view(), selected, current["selectionId"])
+    stale = maps.publish_project_entity_map("project-one", view(), None, initial["selectionId"])
+    assert stale["reason"] == "selection_changed"
+    assert maps.build_project_entity_map("project-one", include_open_node=True)["openNode"] == selected
+
+
+def test_startup_notification_is_scoped_and_backend_absence_is_nonfatal(monkeypatch):
+    from app import backend_operation_transport, main
+    calls = []
+
+    def offline(method, path, payload, **options):
+        calls.append((method, path, payload, options))
+        raise ConnectionError("offline")
+
+    monkeypatch.setattr(backend_operation_transport, "request_backend_json", offline)
+    main._announce_graph_ready()
+    assert calls == [("POST", "/api/mcp/graph-ready", {}, {"require_internal_secret": True, "timeout_seconds": 3})]
 
 
 def test_selected_node_must_belong_to_displayed_map():

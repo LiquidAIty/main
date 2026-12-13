@@ -1,0 +1,356 @@
+// @vitest-environment jsdom
+
+/**
+ * Entity: Agent Builder
+ * Relationship: This file verifies rail destinations, callbacks, saved-Card entry, shared lunar styling, and absence of retired task-board or terminal launchers.
+ */
+
+import React, { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SOLARPUNK_PALETTE } from '../../../components/graph/graphVisualTokens';
+import AgentBuilderRail from './AgentBuilderRail';
+import { WorldcyclerOrb, worldcyclerLight } from './BuilderRailWorldView';
+import { watDate, worldcyclerEclipses, worldcyclerFrameAt, worldcyclerReference, worldViewMoonPhase } from './WorldcyclerTiming';
+
+it('keeps Sol and the two intercalary dates outside lunar phase calculations', () => {
+  expect(watDate(2026, 4, 27)).toBe('Day Out of Time, 2026');
+  expect(watDate(2028, 2, 29)).toBe('Leap Day, 2028');
+  expect(watDate(2026, 6, 19)).toBe('1 Sol 2026');
+  expect(watDate(2100, 12, 31)).toBe('28 December 2100');
+});
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const baseVisibility = {
+  showKnowledge: true,
+  showWorldview: false,
+  showTrading: false,
+};
+
+const baseProps = {
+  colors: { panel: '#000', border: '#111', primary: '#0af', text: '#ccc' },
+  workspaceView: 'canvas',
+  moonOrb: null,
+  onShowWorldviewWorkspace: () => undefined,
+  onShowCanvasWorkspace: () => undefined,
+  onOpenAddAgent: () => undefined,
+  onShowKnowledgeWorkspace: () => undefined,
+  onShowTradingWorkspace: () => undefined,
+  onOpenNavigationDrawer: () => undefined,
+};
+
+let container: HTMLDivElement | null = null;
+let mountedRoot: Root | null = null;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  if (mountedRoot) {
+    act(() => mountedRoot?.unmount());
+    mountedRoot = null;
+  }
+  if (container) {
+    container.remove();
+    container = null;
+  }
+});
+
+function render(node: React.ReactElement) {
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  mountedRoot = createRoot(container);
+  act(() => {
+    mountedRoot?.render(node);
+  });
+  return container;
+}
+
+describe('AgentBuilderRail Add Agent control', () => {
+  it('keeps Agent Canvas but hides disconnected optional icons even in an open workspace', () => {
+    const host = render(<AgentBuilderRail {...baseProps} workspaceView="knowledge"
+      visibleRailItems={{ showKnowledge: false, showWorldview: false, showTrading: false }} />);
+    expect(host.querySelector('[aria-label="Agents"]')).not.toBeNull();
+    for (const label of ['WorldView', 'Graphs', 'Trading', 'World']) {
+      expect(host.querySelector(`[aria-label="${label}"]`)).toBeNull();
+    }
+  });
+
+  it('shows the hex-plus Agents control', () => {
+    const host = render(<AgentBuilderRail {...baseProps} visibleRailItems={baseVisibility} />);
+    const button = host.querySelector('[data-testid="rail-plus-button"]') as HTMLButtonElement;
+    expect(button).not.toBeNull();
+    expect(button.getAttribute('aria-label')).toBe('Agents');
+  });
+
+  it('opens the one Add Agent chooser when clicked on the canvas', () => {
+    const onOpenAddAgent = vi.fn();
+    const host = render(
+      <AgentBuilderRail
+        {...baseProps}
+        workspaceView="canvas"
+        visibleRailItems={baseVisibility}
+        onOpenAddAgent={onOpenAddAgent}
+      />,
+    );
+    const button = host.querySelector('[data-testid="rail-plus-button"]') as HTMLButtonElement;
+    act(() => {
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(onOpenAddAgent).toHaveBeenCalledTimes(2);
+  });
+
+  it('switches to the canvas first when clicked from another workspace', () => {
+    const onOpenAddAgent = vi.fn();
+    const onShowCanvas = vi.fn();
+    const host = render(
+      <AgentBuilderRail
+        {...baseProps}
+        workspaceView="knowledge"
+        visibleRailItems={baseVisibility}
+        onOpenAddAgent={onOpenAddAgent}
+        onShowCanvasWorkspace={onShowCanvas}
+      />,
+    );
+    const button = host.querySelector('[data-testid="rail-plus-button"]') as HTMLButtonElement;
+    act(() => {
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(onOpenAddAgent).not.toHaveBeenCalled();
+    expect(onShowCanvas).toHaveBeenCalledOnce();
+  });
+});
+
+describe('AgentBuilderRail product destinations', () => {
+  it('keeps the WorldView moon orb and omits the retired WorldSignals launcher', () => {
+    const host = render(
+      <AgentBuilderRail
+        {...baseProps}
+        moonOrb={<WorldcyclerOrb />}
+        visibleRailItems={{ ...baseVisibility, showWorldview: true }}
+      />,
+    );
+    const world = host.querySelector('[data-testid="rail-world-button"]') as HTMLButtonElement;
+    const worldview = host.querySelector('[data-testid="rail-worldview-button"]') as HTMLButtonElement;
+    expect(world).toBeNull();
+    const orb = worldview.querySelector('canvas')!;
+    expect(orb.style.width).toBe('28px');
+    expect(orb.style.height).toBe('28px');
+    expect(worldview.querySelector('svg')).toBeNull();
+    expect(worldview.getAttribute('aria-label')).toBe('WorldView');
+    expect(worldview.title).toBe('Open WorldView');
+  });
+
+  it('shows the WorldView orb in grayscale until its workspace is selected', () => {
+    const railAt = (workspaceView: string) => (
+      <AgentBuilderRail
+        {...baseProps}
+        workspaceView={workspaceView}
+        moonOrb={<WorldcyclerOrb />}
+        visibleRailItems={{ ...baseVisibility, showWorldview: true }}
+      />
+    );
+    const host = render(railAt('canvas'));
+    const worldview = host.querySelector(
+      '[data-testid="rail-worldview-button"]',
+    ) as HTMLButtonElement;
+    const wrapper = worldview.firstElementChild as HTMLDivElement;
+    const orb = wrapper.querySelector('canvas');
+    expect(wrapper.style.filter).toBe('grayscale(1) brightness(1.20) contrast(1.16)');
+    expect(wrapper.style.animation).toBe('');
+
+    act(() => mountedRoot?.render(railAt('worldview')));
+    expect(wrapper.style.filter).toBe('');
+    expect(wrapper.querySelector('canvas')).toBe(orb);
+
+    expect(wrapper.style.boxShadow).toContain(`${SOLARPUNK_PALETTE.sea}24`);
+    expect(wrapper.style.boxShadow).toContain(`${SOLARPUNK_PALETTE.sun}14`);
+    expect(wrapper.style.boxShadow).not.toMatch(
+      /rgba\(125,\s*105,\s*180|#7d69b4/i,
+    );
+  });
+
+  it('uses the astronomical phase estimate for the held Moon face', () => {
+    const observedAt = new Date('2026-11-22T08:00:00Z');
+    const phase = worldViewMoonPhase(observedAt);
+    const illumination = (1 - Math.cos(2 * Math.PI * phase)) * 50;
+    // NASA SVS 5587 lists 92.62% at this hour.
+    expect(Math.abs(illumination - 92.62)).toBeLessThan(.25);
+    expect(worldViewMoonPhase(new Date('2026-11-24T14:53:00Z'))).toBeCloseTo(.5, 3);
+  });
+
+  it('keeps Earth readable by day and mirrors waxing and waning across the phase cycle', () => {
+    for (let sample = 0; sample < 28; sample++) {
+      const phase01 = sample / 28;
+      const mirror = ((28 - sample) % 28) / 28;
+      for (const [x, y] of [[-.99, 0], [-.45, .27], [.09, -.4], [.99, 0]]) {
+        const night = worldcyclerLight(x, y, { phase01, day: false });
+        expect(night).toBeCloseTo(worldcyclerLight(-x, y, { phase01: mirror, day: false }));
+        expect(worldcyclerLight(x, y, { phase01, day: true }))
+          .toBeCloseTo(worldcyclerLight(-x, y, { phase01: mirror, day: true }));
+      }
+      expect(worldcyclerLight(0, 0, { phase01, day: true })).toBe(1);
+    }
+    for (const phase01 of [0, .5]) {
+      expect(worldcyclerLight(-.99, 0, { phase01, day: true })).toBe(1);
+      expect(worldcyclerLight(.99, 0, { phase01, day: true })).toBe(1);
+    }
+    expect(worldcyclerLight(0, 0, { phase01: 0, day: false })).toBe(0);
+    expect(worldcyclerLight(0, 0, { phase01: .5, day: false })).toBe(1);
+    expect(worldcyclerLight(.82, 0, { phase01: .25, day: true })).toBe(0);
+    expect(worldcyclerLight(-.82, 0, { phase01: .25, day: true })).toBe(1);
+  });
+
+  it.each(['America/New_York', 'America/Detroit'])('shows Earth after sunrise near Full Moon in %s', (timeZone) => {
+    const at = Date.parse('2026-11-25T12:52:00Z');
+    const frame = worldcyclerFrameAt(at, worldcyclerEclipses(at, worldcyclerReference(timeZone)!), false);
+    expect(frame.day).toBe(true);
+    expect(frame.eclipse).toBeUndefined();
+    expect(Math.cos(frame.phase01 * 2 * Math.PI)).toBeLessThan(-.95);
+    expect(worldcyclerLight(0, 0, frame)).toBe(1);
+    expect(worldcyclerLight(.8, 0, frame)).toBe(1);
+    expect(worldcyclerLight(-.8, 0, frame)).toBe(1);
+  });
+
+  it('uses browser time-zone references, including aliases and fractional offsets', () => {
+    const browserOptions = new Intl.DateTimeFormat().resolvedOptions();
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions')
+      .mockReturnValue({ ...browserOptions, timeZone: 'Asia/Kathmandu' });
+    expect(worldcyclerReference()).toMatchObject({ timeZone: 'Asia/Kathmandu' });
+    const canonical = worldcyclerReference('America/New_York')!;
+    expect(worldcyclerReference('US/Eastern')).toMatchObject({
+      latitude: canonical.latitude, longitude: canonical.longitude,
+    });
+    expect(worldcyclerReference('UTC')).toBeUndefined();
+    expect(worldcyclerReference('Etc/GMT+5')).toBeUndefined();
+  });
+
+  it.each([
+    ['America/Detroit', '2026-03-08'], ['America/Detroit', '2026-11-01'],
+    ['Asia/Kathmandu', '2026-11-24'], ['Australia/Lord_Howe', '2026-10-04'],
+    ['Pacific/Chatham', '2026-11-24'], ['Pacific/Kiritimati', '2026-11-24'],
+  ])(
+    'centers each 30-minute eclipse and holds the transition phase in %s on %s', (zone, date) => {
+      const epoch = Date.parse(`${date}T06:00:00Z`);
+      const eclipses = worldcyclerEclipses(epoch, worldcyclerReference(zone)!);
+      const sunrise = eclipses.find(event => event.sunrise && event.at > epoch)!;
+      const sunset = eclipses.find(event => !event.sunrise && event.at > sunrise.at)!;
+      const nextSunrise = eclipses.find(event => event.sunrise && event.at > sunset.at)!;
+      for (const event of [sunrise, sunset]) {
+        expect(event.at - event.start).toBe(15 * 60_000);
+        expect(event.end - event.at).toBe(15 * 60_000);
+      }
+      expect(worldcyclerFrameAt(sunset.start - 1, eclipses, false)).toMatchObject({
+        phase01: sunrise.phase01, day: true, nextAt: sunset.start,
+      });
+      const mid = worldcyclerFrameAt((sunset.start + sunset.end) / 2, eclipses, false);
+      expect(mid).toMatchObject({ phase01: sunset.phase01, day: false, eclipse: { progress: .5, sunrise: false } });
+      expect(worldcyclerLight(-.8, 0, mid)).toBe(0);
+      expect(worldcyclerLight(.8, 0, mid)).toBe(0);
+      const late = worldcyclerFrameAt(sunset.end + 60_000, eclipses, false);
+      expect(late).toEqual({ day: false, phase01: sunset.phase01, nextAt: nextSunrise.start });
+      expect(worldcyclerFrameAt(sunset.end + 5 * 3_600_000, eclipses, false)).toEqual(late);
+      expect(worldcyclerFrameAt(nextSunrise.end + 60_000, eclipses, false)).toMatchObject({
+        day: true, phase01: nextSunrise.phase01,
+      });
+      expect(worldcyclerFrameAt(sunset.at - 1, eclipses, true).eclipse).toBeUndefined();
+      expect(worldcyclerFrameAt(sunset.at + 1, eclipses, true).day).toBe(false);
+    },
+  );
+
+  it.each([
+    ['Arctic/Longyearbyen', '2026-06-21', true],
+    ['Arctic/Longyearbyen', '2026-12-21', false],
+    ['Antarctica/McMurdo', '2026-12-21', true],
+    ['Antarctica/McMurdo', '2026-06-21', false],
+  ] as const)('holds the face through a polar interval in %s on %s', (zone, date, daylight) => {
+    const epoch = Date.parse(`${date}T12:00:00Z`);
+    const reference = worldcyclerReference(zone)!;
+    const later = epoch + 3 * 86_400_000;
+    const frame = worldcyclerFrameAt(epoch, worldcyclerEclipses(epoch, reference), false);
+    expect(frame.day).toBe(daylight);
+    expect(frame.eclipse).toBeUndefined();
+    expect(frame.nextAt).toBeGreaterThan(later);
+    expect(worldcyclerFrameAt(later, worldcyclerEclipses(later, reference), false).phase01).toBe(frame.phase01);
+  });
+
+  it('shows the Knowledge Triad in the existing combined graph launcher', () => {
+    const onOpen = vi.fn();
+    const host = render(
+      <AgentBuilderRail {...baseProps} workspaceView="knowledge" visibleRailItems={baseVisibility}
+        onShowKnowledgeWorkspace={onOpen} />,
+    );
+    const button = host.querySelector('[data-testid="rail-graphs-button"]') as HTMLButtonElement;
+    expect(button).not.toBeNull();
+    expect(button.getAttribute('aria-label')).toBe('Graphs');
+    expect(button.getAttribute('title')).toBe('Graphs');
+    const triad = button.querySelector('svg');
+    expect(triad?.getAttribute('width')).toBe('22');
+    expect(triad?.getAttribute('height')).toBe('22');
+    expect(triad?.querySelector('path')?.getAttribute('stroke')).toBe('currentColor');
+    expect(Array.from(triad?.querySelectorAll('stop[offset=".42"]') ?? [], (stop) =>
+      stop.getAttribute('stop-color'))).toEqual(['#57C2CD', '#F1B44D', '#99D6B3']);
+    act(() => button.click());
+    expect(onOpen).toHaveBeenCalledOnce();
+
+    act(() => mountedRoot?.render(<AgentBuilderRail {...baseProps} workspaceView="canvas"
+      visibleRailItems={baseVisibility} />));
+    const inactiveTriad = host.querySelector('[data-testid="rail-graphs-button"] svg');
+    expect(inactiveTriad?.querySelector('path')?.getAttribute('stroke')).toBe('#FFF');
+    expect(Array.from(inactiveTriad?.querySelectorAll('circle') ?? [], (circle) =>
+      circle.getAttribute('fill'))).toEqual(['#FFF', '#FFF', '#FFF']);
+  });
+
+  it('shows the connected Trading Agent app icon', () => {
+    const host = render(
+      <AgentBuilderRail
+        {...baseProps}
+        visibleRailItems={{ ...baseVisibility, showTrading: true }}
+      />,
+    );
+    expect(host.querySelector('[data-testid="rail-trading-button"]')).not.toBeNull();
+  });
+
+  it('opens the Trading Agent app from its rail icon', () => {
+    const onOpen = vi.fn();
+    const host = render(
+      <AgentBuilderRail
+        {...baseProps}
+        visibleRailItems={{ ...baseVisibility, showTrading: true }}
+        onShowTradingWorkspace={onOpen}
+      />,
+    );
+    const button = host.querySelector(
+      '[data-testid="rail-trading-button"]',
+    ) as HTMLButtonElement;
+    act(() => {
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it('opens the connected WorldView app from its rail icon', () => {
+    const onOpen = vi.fn();
+    const host = render(
+      <AgentBuilderRail
+        {...baseProps}
+        visibleRailItems={{ ...baseVisibility, showWorldview: true }}
+        onShowWorldviewWorkspace={onOpen}
+      />,
+    );
+    const button = host.querySelector('[data-testid="rail-worldview-button"]') as HTMLButtonElement;
+    act(() => button.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
+  it('exposes no task-board product or runtime terminal launcher in the rail', () => {
+    const host = render(
+      <AgentBuilderRail
+        {...baseProps}
+        visibleRailItems={baseVisibility}
+      />,
+    );
+    expect(host.querySelector('[data-testid="rail-task-board-button"]')).toBeNull();
+    expect(host.querySelector('[data-testid="rail-runtime-terminal-button"]')).toBeNull();
+  });
+});

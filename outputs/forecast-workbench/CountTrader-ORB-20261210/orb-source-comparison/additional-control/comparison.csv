@@ -1,0 +1,5 @@
+﻿symbol,sessions,nativeLongBreakouts,nativeLongRetests,nativeLongIgnitions,trades,wins,losses,grossTradingPnl,fees,net,grossProfitAfterFees,grossLossAfterFees,totalHoldingMinutes,meanHoldingMinutes,capitalDays,dollarsPer1000CapitalDay,ambiguityCount
+SPY,58,3,0,0,0,0,0,0,0,0,0,0,0,,0,,0
+GLD,58,1,0,0,0,0,0,0,0,0,0,0,0,,0,,0
+USO,58,7,0,0,0,0,0,0,0,0,0,0,0,,0,,0
+Pooled independent accounts,174,11,0,0,0,0,0,0,0,0,0,0,0,,0,,0

@@ -1,6 +1,8 @@
 /**
  * Entity: Trading
  * Relationship: Displays Hedger's Jev screening workspace and preserves original Candidate Book evidence and authorship.
+ * Entity: Creative Canvas
+ * Relationship: Shares the saved Book reader and price chart and opens an exact candidate from its publication.
  */
 import { useEffect, useRef, useState } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
@@ -17,13 +19,13 @@ export type CandidatePick = {
   native?:{verdict?:{probabilities?:Record<string,number>};attractiveness?:{score:number};
     sufficiency?:{choice:string};horizonDriver?:{choice:string}};
 };
-type Basket = {benchmark:string; timeframe:string;horizon:number;cutoff:string|null;candidates:CandidatePick[];
+export type Basket = {benchmark:string; timeframe:string;horizon:number;cutoff:string|null;candidates:CandidatePick[];
   objective?:string; candidateBookId?:string; shortlist?:string[]; asOf?:string; ranking?:string; status?:string;
   fundamentalCandidates?:string[];
   producer?:string; requestedCutoff?:string | null;
   coverage?: { seeds:number; measured:number; universe:string; errors:string[]; barsFeed:string }};
 type SavedScreen = {forecastId:string;savedAt?:string;candidateCount:number;producer?:string};
-type ScreenPage = {forecasts:SavedScreen[];nextOffset:number|null};
+export type ScreenPage = {forecasts:SavedScreen[];nextOffset:number|null};
 
 function savedScreenLabel(screen:SavedScreen) {
   const date = screen.savedAt && new Date(screen.savedAt).toLocaleString(undefined,
@@ -31,14 +33,14 @@ function savedScreenLabel(screen:SavedScreen) {
   return `${screen.producer || 'Hedger'} · ${date || 'Just saved'} · ${screen.candidateCount} stocks`;
 }
 
-async function readScreen<T>(query:string, signal?:AbortSignal):Promise<T> {
+export async function readScreen<T>(query:string, signal?:AbortSignal):Promise<T> {
   const response=await applicationFetch('/api/trading/forecasts?'+query,{credentials:'include',signal});
   const data=await response.json();
   if (!response.ok) throw new Error(data.error||data.detail||'Saved screens unavailable.');
   return data;
 }
 
-function PriceSparkline({ bars }: { bars: {timestamp:string;close:number}[] }) {
+export function PriceSparkline({ bars, expanded = false }: { expanded?: boolean; bars: {timestamp:string;close:number}[] }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const surface = canvas.current;
@@ -47,7 +49,7 @@ function PriceSparkline({ bars }: { bars: {timestamp:string;close:number}[] }) {
     const low = Math.min(...bars.map(bar=>bar.close)), high = Math.max(...bars.map(bar=>bar.close));
     context.clearRect(0,0,surface.width,surface.height);
     context.strokeStyle = bars.at(-1)!.close >= bars[0].close ? '#79d0bd' : '#e3919a';
-    context.lineWidth = 2;
+    context.lineWidth = expanded ? 5 : 2;
     context.beginPath();
     bars.forEach((bar,index) => {
       const x = 2 + index * (surface.width - 4) / (bars.length - 1);
@@ -56,12 +58,17 @@ function PriceSparkline({ bars }: { bars: {timestamp:string;close:number}[] }) {
       else context.moveTo(x,y);
     });
     context.stroke();
-  },[bars]);
-  return bars.length>=2?<canvas ref={canvas} width="200" height="44" role="img" aria-label={bars.length+' observed closes'} />:
+  },[bars, expanded]);
+  return bars.length>=2?<canvas ref={canvas} width={expanded ? 1000 : 200} height={expanded ? 220 : 44} style={expanded ? {width:'100%',height:'100%'} : undefined} role="img" aria-label={bars.length+' observed closes'} />:
     <span>Price history unavailable</span>;
 }
 
-export function HedgerScreener({projectId,deckId,cardId}: {projectId:string; deckId:string; cardId:string}) {
+export type BookSelection = {bookId:string; symbol:string};
+
+export function HedgerScreener({projectId,deckId,cardId,visit,onReturn,onPlace}: {
+  projectId:string; deckId:string; cardId:string; visit?:BookSelection;
+  onReturn?:()=>void; onPlace?:(target:BookSelection, latest:boolean)=>void;
+}) {
   const [symbols,setSymbols]=useState('');
   const [benchmark,setBenchmark]=useState('SPY');
   const [basket,setBasket]=useState<Basket>();
@@ -80,16 +87,20 @@ export function HedgerScreener({projectId,deckId,cardId}: {projectId:string; dec
         const page=await readScreen<ScreenPage>(scope+'&limit=8',controller.signal);
         if(controller.signal.aborted)return;
         setScreens(page);
-        if(page.forecasts[0]) {
-          const saved=await readScreen<Basket>(scope+'&forecastId='+encodeURIComponent(page.forecasts[0].forecastId),controller.signal);
+        const requested = visit?.bookId ?? page.forecasts[0]?.forecastId;
+        if(requested) {
+          const saved=await readScreen<Basket>(scope+'&forecastId='+encodeURIComponent(requested),controller.signal);
           if(controller.signal.aborted)return;
+          if(visit && (saved.candidateBookId !== requested || !saved.candidates.some(c=>c.symbol===visit.symbol)))
+            throw new Error('The original Book selection is unavailable.');
           setBasket(saved);
+          setSelected(visit?.symbol);
         }
       }catch(failure){if(!controller.signal.aborted)setError(failure instanceof Error?failure.message:'Saved screens unavailable.');}
       finally{if(!controller.signal.aborted)setLoading(false);}
     })();
     return ()=>controller.abort();
-  },[scope]);
+  },[scope,visit]);
   const openSaved=async(forecastId:string)=>{
     setBusy(true);setError('');
     try {
@@ -133,6 +144,7 @@ export function HedgerScreener({projectId,deckId,cardId}: {projectId:string; dec
   const pct=(value:number)=>(value*100).toFixed(1)+'%';
   return <section className="analyst-screener portfolio-plans" aria-label="Hedger Screener">
     <header><h2>Hedger Screener</h2>{cardId&&<div>
+      {visit && onReturn && <button type="button" onClick={onReturn}>← Return to publication</button>}
       {screens.forecasts.length>0&&<button type="button" aria-expanded={showBooks}
         onClick={()=>{setShowBooks(!showBooks);setShowInputs(false);}}>Saved books</button>}
       <button type="button" aria-expanded={showInputs} onClick={()=>{setShowInputs(!showInputs);setShowBooks(false);}}>{showInputs?'Close screen setup':'New screen'}</button>
@@ -183,6 +195,11 @@ export function HedgerScreener({projectId,deckId,cardId}: {projectId:string; dec
           <button type="button" aria-label={pick.symbol+' evidence'} aria-expanded={selected===pick.symbol}
             onClick={()=>setSelected(selected===pick.symbol?undefined:pick.symbol)}>Evidence</button>
           {selected===pick.symbol&&<section className="portfolio-plan-wide" aria-label={pick.symbol+' forecast evidence'}>
+            {onPlace && basket.candidateBookId && (pick.history?.length ?? 0) >= 2 &&
+              <div>
+                <button type="button" onClick={()=>onPlace({bookId:basket.candidateBookId!,symbol:pick.symbol},false)}>Pin chart to Home</button>
+                <button type="button" onClick={()=>onPlace({bookId:basket.candidateBookId!,symbol:pick.symbol},true)}>Follow latest Book on Home</button>
+              </div>}
             {pick.reason&&<p>{pick.reason}</p>}
             {pick.cik&&<p>CIK {pick.cik} · {pick.peerCount} peers</p>}
             {pick.native?.attractiveness&&<p>Attractiveness {pick.native.attractiveness.score.toFixed(2)}

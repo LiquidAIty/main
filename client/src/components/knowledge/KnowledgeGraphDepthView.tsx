@@ -9,9 +9,12 @@ import type { GraphDepthScene } from './knowledgeGraphSpatialLayout';
 import type { KnowledgePresentation } from './knowledgeRange';
 import type { GraphActivityHome, GraphActivityPositions } from './MagneticGraphActivity';
 
-export default function KnowledgeGraphDepthView({ scene, activityHomes, active, selectedId, selectedEdgeId, labels,
+export type DepthCamera = Pick<ReturnType<typeof createKnowledgeGraphWebGL>, 'captureCamera' | 'restoreCamera'>;
+
+export default function KnowledgeGraphDepthView({ scene, cameraRef, activityHomes, active, selectedId, selectedEdgeId, labels,
   font, labelDensity, presentation, activityPositions, range, onNode, onEdge, onClear }: {
   scene: GraphDepthScene;
+  cameraRef?: RefObject<DepthCamera | null>;
   activityHomes?: readonly GraphActivityHome[];
   active: boolean;
   selectedId: string | null;
@@ -48,10 +51,16 @@ export default function KnowledgeGraphDepthView({ scene, activityHomes, active, 
       return undefined;
     }
     view.current = renderer;
+    if (cameraRef) cameraRef.current = renderer;
     const lost = () => { renderer.setActive(false); setError('The 3D graphics context was lost. Use 2D to continue.'); };
     surface.addEventListener('webglcontextlost', lost);
-    return () => { surface.removeEventListener('webglcontextlost', lost); renderer.destroy(); view.current = null; };
-  }, []);
+    return () => {
+      if (cameraRef) cameraRef.current = null;
+      surface.removeEventListener('webglcontextlost', lost);
+      renderer.destroy();
+      view.current = null;
+    };
+  }, [cameraRef]);
 
   useEffect(() => { view.current?.setScene(scene); }, [scene]);
   useEffect(() => { view.current?.setActivityHomes(activityHomes ?? []); }, [activityHomes]);
@@ -68,6 +77,7 @@ export default function KnowledgeGraphDepthView({ scene, activityHomes, active, 
 
   return <div className="knowledge-depth-view" style={{ visibility: active ? 'visible' : 'hidden' }} aria-hidden={!active || undefined}>
     <canvas ref={canvas} aria-label="3D project graph" tabIndex={active ? 0 : -1}
+      aria-description="Drag to pan. Shift-drag or right-drag to rotate. Scroll to zoom."
       aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Plus Minus Home" />
     <canvas ref={labelCanvas} className="knowledge-depth-labels" aria-hidden="true" />
     <div className="knowledge-viewport-tools">
@@ -79,8 +89,8 @@ export default function KnowledgeGraphDepthView({ scene, activityHomes, active, 
         <button type="button" data-position="center" aria-label="Fit view" onClick={() => view.current?.fit()}>
           <span className="knowledge-compass-fit" aria-hidden="true" />
         </button>
-        <button type="button" data-position="east" aria-label="Front"
-          aria-pressed={perspective === 'side'} onClick={() => view.current?.orient('side')}>F</button>
+        <button type="button" data-position="east" aria-label="Side" title="Side"
+          aria-pressed={perspective === 'side'} onClick={() => view.current?.orient('side')}>S</button>
         <button type="button" data-position="south" aria-label="Zoom out" onClick={() => view.current?.zoom(1.18)}>−</button>
       </div> : null}
     </div>

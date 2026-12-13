@@ -116,7 +116,9 @@ def forecast_expiry_scenarios(draft, forecast, valuation):
             touches[right,strike][1]+=int(incomplete and not hit)
 
     entry=valuation['combined' if draft.hedge else 'idea']['entryCost']
-    payoffs=[fsum(option_intrinsic(leg.right,leg.strike,close)*_units(leg) for leg in legs)-entry for close in closes]
+    stock=valuation.get('stockLeg')
+    payoffs=[fsum(option_intrinsic(leg.right,leg.strike,close)*_units(leg) for leg in legs)-entry
+             + (stock['quantity']*(close-stock['entryPrice']) if stock else 0) for close in closes]
     candles=forecast['native']['candles']
     view=candles.get('chart',{})
     chart=None
@@ -130,6 +132,11 @@ def forecast_expiry_scenarios(draft, forecast, valuation):
         chart.update(forecastId=forecast['forecastId'],horizon=lead,points=through_expiry(candles['points']),chart={**view,
             **{key:through_expiry(view[key]) for key in ('candles','steps')},
             'trajectories':[{**path,'points':through_expiry(path['points'])} for path in view['trajectories']]})
+        if view.get('cloud'):
+            chart['chart']['cloud'] = {**view['cloud'], 'targets':through_expiry(view['cloud']['targets'])}
+            if valuation.get('condor'):
+                from app.python_models.count_condor import range_evidence
+                valuation['rangeEvidence'] = range_evidence(view['cloud'], draft.expiry, draft.legs)
     return dict(forecastId=forecast.get('forecastId'),model=component.family,cutoff=forecast.get('cutoff'),expiry=draft.expiry,lead=lead,
                 samples=len(paths),completeRangeSamples=len(ranges),validTerminalSamples=len(closes),
                 sampledLows=[low for low,_ in ranges],sampledHighs=[high for _,high in ranges],terminalCloses=closes,
@@ -139,7 +146,7 @@ def forecast_expiry_scenarios(draft, forecast, valuation):
                 basis='Sample frequencies and expiry scenarios using the draft premium and fees')
 
 
-def option_scenarios(draft: ScenarioDraft) -> dict:
+def option_scenarios(draft: ScenarioDraft, *, stock=None) -> dict:
     try:
         expiry = date.fromisoformat(draft.expiry)
         as_of = date.fromisoformat(draft.asOf) if draft.asOf else None
@@ -158,12 +165,13 @@ def option_scenarios(draft: ScenarioDraft) -> dict:
         return debit(legs) + draft.feesPerContract * sum(leg.quantity for leg in legs)
 
     def pnl(legs, price):
-        return sum(option_intrinsic(leg.right, leg.strike, price) * _units(leg) for leg in legs) - costs(legs)
+        stock_profit=stock['quantity']*(price-stock['entryPrice']) if stock else 0
+        return stock_profit + sum(option_intrinsic(leg.right, leg.strike, price) * _units(leg) for leg in legs) - costs(legs)
 
     def bounds(legs):
         breakpoints = [0, *sorted({leg.strike for leg in legs})]
         values = [pnl(legs, price) for price in breakpoints]
-        tail = sum(_units(leg) for leg in legs if leg.right == 'call')
+        tail = sum(_units(leg) for leg in legs if leg.right == 'call') + (stock['quantity'] if stock else 0)
         roots = []
         for x, y, a, b in zip(breakpoints, breakpoints[1:], values, values[1:]):
             if a * b < 0:
@@ -176,6 +184,11 @@ def option_scenarios(draft: ScenarioDraft) -> dict:
                     maxProfit=None if tail > 0 else max(0, max(values)), breakevens=sorted(set(roots)))
 
     result = dict(idea=bounds(idea), combined=bounds(total) if draft.hedge else None)
+    if stock:
+        result['stockLeg'] = stock
+    if len(idea) == 4 and not draft.hedge:
+        from app.python_models.count_condor import condor_risk
+        result['condor'] = condor_risk(idea, -result['idea']['entryCost'])
     extremes = [low, high, *result['idea']['breakevens']]
     if result['combined']:
         extremes.extend(result['combined']['breakevens'])
@@ -197,6 +210,7 @@ def option_scenarios(draft: ScenarioDraft) -> dict:
     try:
         entry = costs(total)
         result['heatmap'] = dict(dates=[day.isoformat() for day in dates], rows=[dict(price=price, values=[
+            (stock['quantity']*(price-stock['entryPrice']) if stock else 0) +
             sum(_modeled_option(leg, price, (expiry - day).days, draft.rate, draft.dividendYield) * _units(leg)
                 for leg in total) - entry for day in dates]) for price in grid_prices])
     except ValueError as error:

@@ -3,9 +3,9 @@
 # Entity: MCP Host
 # Relationship: This file dispatches one MCP request under a bounded timeout and returns protocol-declared outcomes without interpreting result prose.
 # Entity: Tool Catalog
-# Relationship: This file resolves only published operation definitions, enforces each request's exact grants, rejects caller-supplied server identity, and invokes the selected canonical operation.
+# Relationship: Dispatches canonical operations under their exact grants and reports only the authenticated caller's visible tool names in Main diagnostics.
 # Entity: Authentication
-# Relationship: This file injects only the Project, Card, and caller scope established by the authenticated request principal.
+# Relationship: Enforces the public OAuth tool ceiling during dispatch and injects only the authenticated Project, Card and caller scope.
 
 from __future__ import annotations
 
@@ -82,6 +82,7 @@ def request_tool_is_allowed(
         return (
             name in mcp_catalog_runtime.published_mcp_tool_names()
             and name in granted
+            and mcp_auth.public_operator_tool_is_allowed(name, access)
         )
     kind = str(principal.get("kind") or "")
     if kind == "catalog-reader":
@@ -215,9 +216,16 @@ async def dispatch_tool(
                     field: str(context[field]) for field in mcp_auth.PROJECT_CONTEXT_FIELDS
                 }
             if "_catalogDiagnostics" in dispatcher_context:
-                args["_catalogDiagnostics"] = (
-                    mcp_catalog_runtime.catalog_diagnostics()
-                )
+                diagnostics = dict(mcp_catalog_runtime.catalog_diagnostics())
+                if principal is None and mcp_auth.access_token_available():
+                    # Use the same projection as tools/list on this OAuth request.
+                    # Never disclose other profiles' grants or the unfiltered catalog.
+                    visible = await mcp_catalog_runtime.list_tools()
+                    diagnostics["requestCatalog"] = {
+                        "listed": sorted(tool.name for tool in visible),
+                        "allowed": sorted(tool.name for tool in visible if request_tool_is_allowed(tool.name)),
+                    }
+                args["_catalogDiagnostics"] = diagnostics
             if "senderAgentId" in allowed:
                 args["senderAgentId"] = str(context["callerCardId"])
             if "correlationId" in allowed:

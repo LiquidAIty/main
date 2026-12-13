@@ -11,7 +11,7 @@
  * Entity: KnowGraph
  * Relationship: This file preserves exact Graphiti Entity and relationship identities as KnowGraph members of the shared presentation.
  * Entity: CodeGraph
- * Relationship: This file attaches declared Code categories to matching overview Entities and reveals their separate CBM File identities only in an expanded code view.
+ * Relationship: Joins declared categories to unambiguous Entities and preserves the originating Entity beside a selected File's direct CBM connections.
  */
 
 import { entitySignalTimes } from './knowledgeRange';
@@ -35,7 +35,13 @@ export const DEFAULT_GRAPH_LAYER_VISIBILITY: GraphLayerVisibility = Object.freez
   codegraph: false,
 });
 
-export const CODE_GRAPH_LAYER_COLOR = '#63C99A';
+// Engraphis cyber film stops. Both renderers use its unmodified iridescent face.
+export const CODE_GRAPH_PALETTE = { violet: '#8d61ff', blue: '#367cff', aqua: '#21dff3' } as const;
+export const CODE_GRAPH_LAYER_COLOR = CODE_GRAPH_PALETTE.violet;
+export const CODE_GRAPH_MATERIAL = {
+  material_kind: 'joined-cyber', material_role: 'CODE_MATERIAL',
+  material_surface: GRAPH_THEME.surface.base, color: CODE_GRAPH_LAYER_COLOR,
+} as const;
 
 export type GraphSurfaceAuthority = GraphAuthority | 'joined' | 'codegraph';
 
@@ -45,7 +51,8 @@ const GRAPH_NODE_MATERIALS = {
   paired: 'PAIRED_CYBER_MATERIAL',
 } as const;
 
-export type GraphNodeMaterialRole = typeof GRAPH_NODE_MATERIALS[keyof typeof GRAPH_NODE_MATERIALS];
+export type GraphNodeMaterialRole = typeof GRAPH_NODE_MATERIALS[keyof typeof GRAPH_NODE_MATERIALS]
+  | typeof CODE_GRAPH_MATERIAL.material_role;
 
 export type SolarpunkColors = {
   think: string;
@@ -515,6 +522,7 @@ export function composeVisibleGraphLayers(
   layerVisibility: GraphLayerVisibility,
   expandedCodeFeatureId?: string | null,
   expandedFileId?: string | null,
+  originEntityId?: string | null,
 ): JoinedGraphPresentation {
   const full = composeThinkKnowPresentation(thinkProjection, knowProjection);
   const joined = layerVisibility.thinkgraph && layerVisibility.knowgraph ? full : composeThinkKnowPresentation(
@@ -548,9 +556,18 @@ export function composeVisibleGraphLayers(
   const associatedKnowledgeIds = new Set<string>();
   const expandedFeature = codeProjection.nodes.find(node => node.id === expandedCodeFeatureId
     && node.properties?.recordKind === 'feature');
+  const originMatches = expandedFeature && layerVisibility.codegraph && originEntityId
+    ? entitiesByName.get(String(expandedFeature.properties?.featureName)) : undefined;
+  const origin = originMatches?.length === 1 && originMatches[0].id === originEntityId
+    ? originMatches[0] : undefined;
+  if (origin && expandedFeature) {
+    associatedKnowledgeIds.add(origin.id);
+    codeNodeVariants.set(origin.id, expandedFeature);
+    visualNodeIdByCodeProviderMember.set(expandedFeature.id, origin.id);
+  }
   const expandedIds = new Set(codeProjection.nodes.filter(node => node.properties?.recordKind === 'file'
-    && (node.id === expandedFileId || (Array.isArray(node.properties.features)
-      && node.properties.features.includes(expandedFeature?.properties?.featureName)))).map(node => node.id));
+    && (expandedFileId ? node.id === expandedFileId : Array.isArray(node.properties.features)
+      && node.properties.features.includes(expandedFeature?.properties?.featureName))).map(node => node.id));
   const seeds = new Set(expandedIds);
   if (expandedFeature) for (const edge of codeProjection.edges) {
     if (edge.properties?.structuralAuthority !== 'cbm' || !['CALLS', 'IMPORTS'].includes(edge.predicate)) continue;
@@ -593,7 +610,8 @@ export function composeVisibleGraphLayers(
       }];
     })
     : [];
-  const nodes = [...codeNodes, ...(expandedFeature ? [] : joined.projection.nodes).map(node => ({
+  const knowledgeNodes = expandedFeature ? (origin ? [origin] : []) : joined.projection.nodes;
+  const nodes = [...codeNodes, ...knowledgeNodes.map(node => ({
     ...node, material_code_present: associatedKnowledgeIds.has(node.id),
   }))];
   const edges = [...(expandedFeature ? [] : joined.projection.edges), ...codeEdges];

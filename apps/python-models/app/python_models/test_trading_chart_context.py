@@ -13,6 +13,27 @@ def bar(timestamp="2026-11-13T14:30:00Z", **changes):
     return dict(timestamp=timestamp, open=10., high=11., low=9., close=10.5, volume=100., **{}) | changes
 
 
+def test_chart_liquidity_combines_regions_and_uses_completed_reference_bars(monkeypatch):
+    monkeypatch.setenv("QUANT_LIQUIDITY_APPROACH_PERCENT", "25")
+    monkeypatch.setenv("QUANT_LIQUIDITY_APPROACH_SPLIT", ".50")
+    current = dict(low=90., high=110., timeframe="1Day",
+                   timestamp="2026-11-13T14:30:00Z", availableAfter="2026-11-13T14:40:00Z")
+    rows = [
+        bar("2026-11-12T14:30:00Z", availableAfter="2026-11-12T14:35:00Z",
+            low=111., high=112., open=111., close=112., volume=10000.),
+        bar("2026-11-13T14:30:00Z", availableAfter="2026-11-13T14:35:00Z",
+            low=111., high=112., open=112., close=111., volume=100.),
+        bar("2026-11-13T14:35:00Z", availableAfter="2026-11-13T14:40:00Z",
+            low=89., high=90., open=89., close=90., volume=200.),
+    ]
+    zones = context._current_chart_zones(rows, current, 4.)
+    assert [(zone["id"], zone["low"], zone["high"]) for zone in zones] == [
+        ("lower-liquidity", 89., 91.), ("upper-liquidity", 109., 112.)]
+    assert (zones[0]["upVolume"], zones[0]["downVolume"], zones[0]["occupiedIntervals"]) == (200., 0., 1)
+    assert (zones[1]["upVolume"], zones[1]["downVolume"], zones[1]["occupiedIntervals"]) == (10000., 100., 2)
+    assert all(zone["intensity"] > 0 for zone in zones)
+
+
 def test_tick_rows_match_documented_rounding_example():
     result = context.volume_profile([bar(low=10., high=11., open=10., close=11.)], row_count=30)
     assert result["ticksPerRow"] == 3
@@ -68,6 +89,49 @@ def test_liquidity_intervals_conserve_volume_and_assign_shared_flat_endpoint_onc
     assert result['upperVolume'] + result['lowerVolume'] + result['middleVolume'] + result['outsideVolume'] == pytest.approx(result['sourceVolume'])
     assert all(row['volume'] == pytest.approx(row['upVolume'] + row['downVolume']) for row in result['candles'])
     assert all(row['low'] <= row['price'] <= row['high'] for row in result['candles'])
+
+
+def test_opening_ranges_wait_for_completed_five_minute_bars():
+    from app.python_models.opening_range_context import opening_range_context
+
+    rows = [bar(f'2026-12-10T14:{minute:02d}:00Z', availableAfter=f'2026-12-10T14:{minute+5:02d}:00Z')
+            for minute in (30, 35, 40, 45, 50)]
+    result = opening_range_context(rows, '2026-12-10T14:45:00Z')
+    assert [r['minutes'] for r in result['ranges']] == [5, 15]
+    assert result['premarketHigh'] is None
+    assert 'drive' not in result
+
+
+def test_opening_drive_uses_the_completed_native_pair_and_same_slot_volume():
+    from app.python_models.opening_range_context import opening_range_context
+
+    prior = [bar(f'2026-12-{date:02d}T14:{minute}:00Z', availableAfter=f'2026-12-{date:02d}T14:{minute+1}:00Z',
+                 volume=100. + date * 10) for date in (2, 3, 4, 7, 8) for minute in (30, 31)]
+    current = [bar('2026-12-09T14:30:00Z', availableAfter='2026-12-09T14:31:00Z',
+                   open=110., low=109., high=111., close=111., volume=500.),
+               bar('2026-12-09T14:31:00Z', availableAfter='2026-12-09T14:32:00Z',
+                   open=111., low=111., high=114., close=114., volume=500.)]
+    premarket = [bar('2026-12-09T14:25:00Z', availableAfter='2026-12-09T14:30:00Z',
+                     open=110., low=110., high=112., close=111.)]
+    finished = opening_range_context(premarket, '2026-12-09T14:32:00Z', minute_rows=prior + current,
+                                     previous_day={'high': 109., 'close': 108.})
+    assert finished['drive']['close'] == 114.
+    assert finished['drive']['invalidationLow'] == 109.
+    assert finished['drive']['relativeVolumeZ'] > 3.
+    missing = opening_range_context(premarket, '2026-12-09T14:32:00Z', minute_rows=prior + current[:1],
+                                    previous_day={'high': 109., 'close': 108.})
+    assert missing['drive'] is None
+
+
+def test_observed_momentum_uses_two_price_averages_and_bollinger_warmup():
+    from app.python_models.observed_trend import observed_trend_series
+
+    rows = [bar(f'row-{i}', availableAfter=f'end-{i}', close=100. + i) for i in range(21)]
+    result = observed_trend_series(rows, '1Day')
+    assert len(result['bollinger']) == 2
+    assert result['bollinger'][-1]['center'] == 110.5
+    assert result['bollinger'][-1]['upper'] > 110.5 > result['bollinger'][-1]['lower']
+    assert result['momentum'] == [{'timestamp': 'row-20', 'fast': 116., 'slow': 110.}]
 
 
 def test_real_liquidity_context_uses_eight_thirty_thirty_structure_and_inward_atr(monkeypatch):

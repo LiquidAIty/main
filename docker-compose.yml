@@ -83,29 +83,6 @@ services:
       start_period: 60s
     restart: unless-stopped
 
-  project-site:
-    profiles: ["project-site"]
-    image: joomla:6.2.0-php8.4-apache
-    environment:
-      JOOMLA_DB_TYPE: pgsql
-      JOOMLA_DB_HOST: postgres:5432
-      JOOMLA_DB_NAME: project_site
-      JOOMLA_DB_USER: project_site
-      JOOMLA_DB_PASSWORD: ${PROJECT_SITE_DB_PASSWORD:-}
-      JOOMLA_SITE_NAME: Trading Project
-      JOOMLA_ADMIN_USER: Project Administrator
-      JOOMLA_ADMIN_USERNAME: ProjectAdmin
-      JOOMLA_ADMIN_PASSWORD: ${PROJECT_SITE_ADMIN_PASSWORD:-}
-      JOOMLA_ADMIN_EMAIL: ${PROJECT_SITE_ADMIN_EMAIL:-project-admin@example.invalid}
-    ports:
-      - "127.0.0.1:8087:80"
-    volumes:
-      - project_site_data:/var/www/html
-    depends_on:
-      postgres:
-        condition: service_healthy
-    restart: unless-stopped
-
 volumes:
   postgres_data:
     name: sim-pg-data
@@ -113,5 +90,3 @@ volumes:
   neo4j_logs:
   mediawiki_state:
     name: ${MEDIAWIKI_DATA_VOLUME:-project-wiki-data}
-  project_site_data:
-    name: project-site-data

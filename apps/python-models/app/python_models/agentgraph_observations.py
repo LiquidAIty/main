@@ -1,5 +1,5 @@
 # Entity: AgentGraph
-# Relationship: Projects supported Hermes turn and artifact observations into AgentGraph.
+# Relationship: Projects Hermes execution and artifact receipts into AgentGraph, keeping verified knowledge reads separate from authorship.
 """Passive, Project-scoped projection of Hermes execution metadata."""
 
 from datetime import datetime, timezone
@@ -15,6 +15,8 @@ from app.python_models.saved_card_contract import CardDomainError
 
 _PROFILE = re.compile(r"[a-z0-9][a-z0-9_-]{0,63}")
 _REF = re.compile(r"[A-Za-z0-9_.:-]{1,180}")
+# A Hermes connector batch appends the position of the individual tool call.
+_CALL = re.compile(r"[A-Za-z0-9_.:-]{1,180}(?:#[0-9]{1,4})?")
 _DECK = "deck_builder"
 def _ref(value: Any, pattern: re.Pattern[str], name: str) -> str:
     if not isinstance(value, str) or not pattern.fullmatch(value):
@@ -30,7 +32,8 @@ def observe_turn(payload: dict[str, Any]) -> dict[str, Any]:
     phase = payload.get("phase")
     files = payload.get("kind") == "files"
     knowledge = payload.get("kind") == "knowledge"
-    if not files and not knowledge and phase not in ("started", "completed", "stopped"):
+    admitted = payload.get("kind") == "turn" and phase == "admitted"
+    if not files and not knowledge and not admitted and phase not in ("started", "completed", "stopped"):
         raise CardDomainError("invalid_hermes_turn_phase")
     at = datetime.fromisoformat(payload["at"])
     if at.tzinfo is None:
@@ -50,11 +53,42 @@ def observe_turn(payload: dict[str, Any]) -> dict[str, Any]:
         cur.execute("LOAD 'age'")
         cur.execute("SET LOCAL search_path=ag_catalog,public")
         params = {"project":project, "deck":_DECK, "card":card, "session":session, "turn":turn}
+        if admitted:
+            if (card, profile) not in {("card_magentic", "card_magentic"), ("card_team", "team")}:
+                raise CardDomainError("hermes_observation_taskgraph_card_required")
+            root = _ref(payload.get("rootTaskId"), re.compile(r"t_[a-z0-9]{8,64}"), "root")
+            call = _ref(payload.get("callId"), _REF, "tool_call")
+            agentgraph_query.execute_fixed_agentgraph_query(cur, """
+                MERGE (t:NativeReference {projectId:$project,deckId:$deck,authority:'hermes',
+                       cardId:$card,sessionId:$session,turnId:$turn})
+                SET t.hermesRootId=coalesce(t.hermesRootId,$root), t.admissionCallId=coalesce(t.admissionCallId,$call),
+                    t.acceptedAt=coalesce(t.acceptedAt,$at)
+                RETURN t.hermesRootId""", {**params, "root":root, "call":call,
+                    "at":at.astimezone(timezone.utc).isoformat(timespec="microseconds")}, "id agtype")
+            return {"ok":True, "turnId":turn, "state":phase}
         if knowledge:
             role = payload.get("role")
+            call = _ref(payload.get("callId"), _CALL, "tool_call")
+            if role == "read":
+                authority = payload.get("authority")
+                records = payload.get("ids")
+                if (card == "card_magentic" or authority not in ("thinkgraph", "knowgraph")
+                        or not isinstance(records, list) or len(records) != 1):
+                    raise CardDomainError("invalid_knowledge_read")
+                record = _ref(records[0], _REF, "knowledge_record")
+                rows = agentgraph_query.execute_fixed_agentgraph_query(cur, """
+                    MATCH (t:NativeReference {projectId:$project,deckId:$deck,authority:'hermes',
+                           cardId:$card,sessionId:$session,turnId:$turn})
+                    WHERE t.startedAt IS NOT NULL AND t.finishedAt IS NULL
+                    MERGE (r:NativeReference {projectId:$project,deckId:$deck,authority:$authority,
+                           nativeId:$record,kind:'knowledge_record'})
+                    MERGE (t)-[:USED {toolCallId:$call}]->(r) RETURN r.nativeId""",
+                    {**params, "authority":authority, "record":record, "call":call}, "id agtype")
+                if not rows:
+                    raise CardDomainError("knowledge_read_turn_inactive")
+                return {"ok":True, "turnId":turn}
             if (profile, role) not in {("thinkgraph","curated"), ("knowgraph","validated"), ("knowgraph","researched")}:
                 raise CardDomainError("invalid_specialist_observation")
-            call = _ref(payload.get("callId"), _REF, "tool_call")
             ids = [_ref(record, _REF, "knowledge_record") for record in payload["ids"]]
             agentgraph_query.execute_fixed_agentgraph_query(cur, """
                 MERGE (t:NativeReference {projectId:$project,deckId:$deck,authority:'hermes',cardId:$card,sessionId:$session,turnId:$turn})

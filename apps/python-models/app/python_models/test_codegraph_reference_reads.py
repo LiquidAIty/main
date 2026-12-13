@@ -50,7 +50,9 @@ def test_codegraph_exact_read_uses_official_mcp_calls_and_qualified_symbol(
                 "qualified_name": "project.module.resolve_graph_pointer",
                 "name": "resolve_graph_pointer",
                 "label": "Function",
-                "file_path": "C:/Projects/LiquidAIty/main/apps/python-models/app/python_models/idf.py",
+                "file_path": (
+                    codegraph_reference_reads._REPO_ROOT / "apps/python-models/app/python_models/idf.py"
+                ).as_posix(),
                 "start_line": 37,
                 "end_line": 78,
                 "source": "def resolve_graph_pointer():\n    pass",
@@ -167,7 +169,7 @@ def test_codegraph_projection_preserves_one_file_with_multiple_feature_membershi
                 "path": path,
                 "status": "no_recorded_issue",
                 "freshness": "current",
-            } for path in codegraph_reference_reads._CODEGRAPH_FRESHNESS_PATHS],
+            } for path in arguments["paths"]],
             "path_has_more": False,
             "caveat": "Best-effort signal only.",
         }]
@@ -200,7 +202,7 @@ def test_codegraph_projection_reports_provider_generation_as_stale(monkeypatch, 
                         lambda *_: _saved_builder(tools=["cbm.search_code", "cbm.check_index_coverage"]))
 
     def reader(**kwargs):
-        operation = kwargs["calls"][0][0]
+        operation, arguments = kwargs["calls"][0]
         if operation == "cbm.search_code":
             return [{"files": ["client/example.ts"], "has_more": False}]
         return [{
@@ -211,7 +213,7 @@ def test_codegraph_projection_reports_provider_generation_as_stale(monkeypatch, 
                          "recorded_at": "2026-11-09T10:05:36Z", "generation_matches": True},
             "paths": [{"requested_path": path, "path": path, "status": "no_recorded_issue",
                        "freshness": "metadata_changed", "recommended_action": "read_source_and_reindex"}
-                      for path in codegraph_reference_reads._CODEGRAPH_FRESHNESS_PATHS],
+                      for path in arguments["paths"]],
             "path_has_more": False,
             "caveat": "Best-effort signal only.",
         }]
@@ -224,6 +226,170 @@ def test_codegraph_projection_reports_provider_generation_as_stale(monkeypatch, 
     assert result["freshness"]["status"] == "stale"
     assert result["freshness"]["coverage"]["indexedAt"] == "2026-11-09T10:04:09Z"
     assert result["errors"] == []
+
+
+def _coverage_page(paths, stamp="2026-12-13T00:00:00Z"):
+    return {
+        "project": "C-Projects-LiquidAIty-main", "signal": "best_effort", "indexed_at": stamp,
+        "metadata": {"generation": stamp, "generation_matches": True, "index_mode": "full",
+                     "hash_records_complete": True, "recording_status": "complete"},
+        "paths": [{"path": path, "requested_path": path, "status": "no_recorded_issue",
+                   "freshness": "current"} for path in paths],
+        "path_total": len(paths), "path_has_more": False,
+    }
+
+
+@pytest.mark.parametrize(("signal", "status", "expected"), [
+    ("metadata_match", "no_recorded_issue", "current"),
+    ("content_match", "no_recorded_issue", "current"),
+    ("metadata_changed", "coverage_unavailable", "unverified"),
+    ("content_changed", "coverage_unavailable", "stale"),
+    ("content_match", "partial", "partial"),
+    ("not_tracked", "coverage_unavailable", "partial"),
+])
+def test_truncated_ignore_ledger_keeps_exact_path_evidence(monkeypatch, signal, status, expected):
+    context = dict(projectId="project", cardId="builder", deckId="deck_builder", tools={"cbm.check_index_coverage"})
+    result = _coverage_page(["client/entry.ts"])
+    result["metadata"]["recording_status"] = "truncated"
+    result["paths"][0].update(freshness=signal, status=status)
+    monkeypatch.setattr(codegraph_reference_reads, "call_graph_read_tools", lambda **_: [result])
+    health, error = codegraph_reference_reads._codegraph_freshness(context, ["client/entry.ts"])
+    assert not error and health["status"] == expected
+    assert health["coverage"]["paths"][0]["freshness"] == signal
+
+
+def test_coverage_batches_exact_paths_and_separates_unrelated_changes(monkeypatch):
+    context = dict(projectId="project", cardId="builder", deckId="deck_builder", tools={"cbm.check_index_coverage"})
+    paths = [f"client/source{i}.ts" for i in range(109)]
+    observed = []
+
+    def read(**kwargs):
+        pages = []
+        for name, args in kwargs["calls"]:
+            assert name == "cbm.check_index_coverage" and 0 < len(args["paths"]) <= 48
+            observed.extend(args["paths"])
+            page = _coverage_page(args["paths"])
+            for entry in page["paths"]:
+                if entry["path"] == paths[-1]:
+                    entry["freshness"] = "not_tracked"
+                if entry["path"] == paths[-2]:
+                    entry["freshness"] = "metadata_changed"
+            pages.append(page)
+        return pages
+
+    monkeypatch.setattr(codegraph_reference_reads, "call_graph_read_tools", read)
+    health, error = codegraph_reference_reads._codegraph_freshness(context, paths)
+    assert not error and observed == paths and health["status"] == "partial"
+    assert health["coverage"]["counts"] == {"current": 107, "not_tracked": 1, "metadata_changed": 1}
+    assert codegraph_reference_reads._codegraph_freshness(context, paths[:1])[0]["status"] == "current"
+
+
+@pytest.mark.parametrize("problem", ["scope", "stamp", "unknown", "incomplete", "duplicate", "mixed", "truncated", "republished"])
+def test_coverage_cannot_promote_unverified_or_mixed_pages(monkeypatch, problem):
+    context = dict(projectId="project", cardId="builder", deckId="deck_builder", tools={"cbm.check_index_coverage"})
+    paths = [f"client/{i}.ts" for i in range(55)]
+
+    def read(**kwargs):
+        pages = [_coverage_page(args["paths"]) for _, args in kwargs["calls"]]
+        if problem == "scope":
+            pages[0]["project"] = "elsewhere"
+        elif problem == "stamp":
+            pages[0]["metadata"]["generation"] = "older"
+        elif problem == "unknown":
+            pages[0]["paths"][0]["freshness"] = "unknown"
+        elif problem == "incomplete":
+            pages[0]["metadata"]["hash_records_complete"] = False
+        elif problem == "duplicate":
+            pages[0]["paths"][1] = pages[0]["paths"][0]
+        elif problem == "mixed":
+            pages[1] = _coverage_page(kwargs["calls"][1][1]["paths"], "later")
+        elif problem == "republished":
+            pages[1]["metadata"]["recorded_at"] = "later"
+        else:
+            pages[1]["path_has_more"] = True
+        return pages
+
+    monkeypatch.setattr(codegraph_reference_reads, "call_graph_read_tools", read)
+    health, error = codegraph_reference_reads._codegraph_freshness(context, paths)
+    assert error and health["status"] == "unverified"
+
+
+def test_exact_file_membership_and_annotation_coverage_are_separate(monkeypatch, tmp_path):
+    monkeypatch.setattr(codegraph_reference_reads, "_REPO_ROOT", tmp_path)
+    paths = ["client/a.ts", "client/b.ts"]
+    (tmp_path / "client").mkdir()
+    for path in paths:
+        (tmp_path / path).write_text("// Entity: Portfolio\n// Relationship: Renders a view.", encoding="utf8")
+    monkeypatch.setattr(codegraph_reference_reads, "_checkout_source_paths", lambda: set(paths))
+    tools = {"cbm.check_index_coverage", "cbm.search_code", "cbm.query_graph"}
+    context = dict(projectId="p", deckId="deck_builder", cardId="builder", tools=tools)
+
+    def read(**kwargs):
+        operation, args = kwargs["calls"][0]
+        if operation == "cbm.check_index_coverage":
+            page = _coverage_page(args["paths"])
+            page["paths"][0].update(status="coverage_unavailable", freshness="metadata_changed")
+            return [page]
+        assert operation == "cbm.query_graph" and "MATCH (a:File)" in args["query"]
+        return [dict(columns=["selected"], rows=[[paths[0]]])]
+
+    monkeypatch.setattr(codegraph_reference_reads, "call_graph_read_tools", read)
+    result = codegraph_reference_reads._read_codegraph_projection(context)
+    assert result["projection"]["metadata"]["classifiedFileCount"] == 2
+    assert result["freshness"]["coverage"]["indexedFileCount"] == 1
+    assert result["freshness"]["status"] == "partial"
+    assert [p["indexed"] for p in result["freshness"]["coverage"]["paths"]] == [True, False]
+    assert result["freshness"]["coverage"]["paths"][0]["state"] == "unverified"
+
+
+def test_projection_accounts_for_current_authored_files_without_claiming_cbm_edges(monkeypatch, tmp_path):
+    import subprocess
+
+    monkeypatch.setattr(codegraph_reference_reads, "_REPO_ROOT", tmp_path)
+    (tmp_path / ".git").mkdir()
+    for name in ("graph.ts", "page.ts", "no-pair.ts"):
+        source = tmp_path / "client" / name
+        source.parent.mkdir(exist_ok=True)
+        source.write_text("// Entity: Portfolio\n// Relationship: Supplies a view.\n"
+                          if name != "no-pair.ts" else "export {};", encoding="utf-8")
+    def listing(args, **options):
+        assert "ls-files" in args and "-z" in args and options["cwd"] == tmp_path
+        return subprocess.CompletedProcess(args, 0,
+            b"client/graph.ts\0client/page.ts\0client/no-pair.ts\0client/vendor/bad.ts\0../bad.py\0.env\0")
+    monkeypatch.setattr(subprocess, "run", listing)
+    monkeypatch.setattr(codegraph_reference_reads, "call_graph_read_tools",
+                        lambda **_: [{"files": ["client/graph.ts"], "has_more": False}])
+    payload = codegraph_reference_reads._read_codegraph_projection({
+        "projectId": "project-1", "deckId": "deck_builder", "cardId": "builder", "tools": {"cbm.search_code"},
+    })
+    projection = payload["projection"]
+    assert projection["nodes"][0]["properties"]["memberFilePaths"] == ["client/graph.ts", "client/page.ts"]
+    assert projection["edges"] == []
+    assert projection["metadata"]["eligibleFileCount"] == 3
+    assert projection["metadata"]["classifiedFileCount"] == 2
+    assert projection["metadata"]["cbmHeaderFileCount"] == 1
+    assert projection["metadata"]["unclassifiedFiles"] == ["client/no-pair.ts"]
+    assert payload["status"] == "partial"
+
+
+def test_stale_checkout_exposes_real_categories_without_waiting_on_repository_search(monkeypatch, tmp_path):
+    monkeypatch.setattr(codegraph_reference_reads, "_REPO_ROOT", tmp_path)
+    path = "client/instrument.ts"
+    (tmp_path / "client").mkdir()
+    (tmp_path / path).write_text("// Entity: Measurement\n// Relationship: Reads observations.", encoding="utf8")
+    monkeypatch.setattr(codegraph_reference_reads, "_checkout_source_paths", lambda: {path})
+    monkeypatch.setattr(codegraph_reference_reads, "_codegraph_freshness",
+                        lambda _, paths: ({"status": "stale", "coverage": {"generation": "previous"}}, None))
+    monkeypatch.setattr(codegraph_reference_reads, "call_graph_read_tools",
+                        lambda **_: pytest.fail("stale source search cannot gate the authorized checkout"))
+    context = {"projectId": "project-1", "deckId": "deck_builder", "cardId": "builder",
+               "tools": {"cbm.search_code", "cbm.check_index_coverage"}}
+    view = codegraph_reference_reads._read_codegraph_projection(context)
+    assert view["status"] == "partial" and view["freshness"]["status"] == "stale"
+    assert view["projection"]["metadata"]["cbmHeaderFileCount"] is None
+    assert view["projection"]["nodes"][0]["properties"]["memberFilePaths"] == [path]
+    assert view["projection"]["edges"] == []
+    assert codegraph_reference_reads._read_codegraph_projection({**context, "tools": set()})["projection"] is None
 
 
 def test_projection_does_not_report_ready_when_source_headers_are_unreadable(monkeypatch, tmp_path):
@@ -301,8 +467,65 @@ def test_category_discovery_uses_complete_cbm_pages_not_a_directory_scan(monkeyp
     assert offsets == [0, 1]
 
 
+def test_category_discovery_includes_raw_header_matches_and_paginates_both_streams(monkeypatch):
+    calls = []
+    def reader(**kwargs):
+        operation, params = kwargs["calls"][0]
+        assert operation == "cbm.search_code" and params["raw_limit"] > 0
+        calls.append((params["result_offset"], params["raw_offset"]))
+        if len(calls) == 1:
+            return [{"files": ["client/one.ts", "client/raw.ts"], "has_more": True,
+                     "next_offset": 1, "raw_has_more": True, "raw_returned": 1, "raw_next_offset": 1}]
+        if len(calls) == 2:
+            return [{"files": ["client/two.ts", "client/raw.ts"], "has_more": False,
+                     "raw_has_more": True, "raw_returned": 1, "raw_next_offset": 2}]
+        return [{"files": ["client/two.ts", "client/third.ts", "../outside.py"],
+                 "has_more": False, "raw_has_more": False}]
+    monkeypatch.setattr(codegraph_reference_reads, "call_graph_read_tools", reader)
+    paths = codegraph_reference_reads._category_source_paths(
+        {"projectId": "project-1", "deckId": "deck_builder", "cardId": "builder"})
+    assert calls == [(0, 0), (1, 1), (1, 2)]
+    assert paths == ["client/one.ts", "client/raw.ts", "client/third.ts", "client/two.ts"]
+
+
+def test_category_discovery_refuses_a_stalled_raw_page(monkeypatch):
+    monkeypatch.setattr(codegraph_reference_reads, "call_graph_read_tools",
+                        lambda **_: [{"files": [], "raw_has_more": True, "raw_returned": 0}])
+    with pytest.raises(codegraph_reference_reads.GraphReadError, match='cursor_not_advancing'):
+        codegraph_reference_reads._category_source_paths(
+            {"projectId": "project-1", "deckId": "deck_builder", "cardId": "builder"})
+
+
 def _query_rows(rows, **pagination):
     return {"columns": ["selected", "neighbor", "predicate"], "rows": rows, **pagination}
+
+
+def test_codegraph_file_edges_join_windows_paths_to_repository_source_ids(monkeypatch):
+    root = codegraph_reference_reads._REPO_ROOT.as_posix().replace("/", "\\")
+    absolute = root + r"\client\target.ts"
+    monkeypatch.setattr(
+        codegraph_reference_reads, "call_graph_read_tools",
+        lambda **_: [_query_rows([
+            [r"client\a.ts", absolute, "CALLS"],
+            [r"client\\a.ts", absolute.replace("\\", "\\\\"), "IMPORTS"],
+            ["client/a.ts", r"client\..\outside.ts", "CALLS"],
+            ["client/a.ts", root + r"\client\..\outside.ts", "CALLS"],
+            ["client/a.ts", r"Z:\foreign\client\outside.ts", "CALLS"],
+            ["client/a.ts", root + r"-other\client\outside.ts", "CALLS"],
+        ]), _query_rows([])],
+    )
+    result = codegraph_reference_reads._read_codegraph_files(
+        {"projectId": "project-1", "deckId": "deck_builder", "cardId": "builder",
+         "tools": {"cbm.query_graph"}}, ["client/a.ts"])
+    assert result["status"] == "ready"
+    assert result["errors"] == []
+    assert {node["id"] for node in result["projection"]["nodes"]} == {
+        "source-file:client/a.ts", "source-file:client/target.ts",
+    }
+    assert {(edge["source"], edge["predicate"], edge["target"]) for edge in result["projection"]["edges"]} == {
+        ("source-file:client/a.ts", "CALLS", "source-file:client/target.ts"),
+        ("source-file:client/a.ts", "IMPORTS", "source-file:client/target.ts"),
+    }
 
 
 def test_codegraph_file_set_uses_two_cbm_queries_not_per_file_symbol_traces(monkeypatch):
@@ -361,6 +584,9 @@ def test_file_without_links_is_distinguished_from_unindexed_file(monkeypatch):
     assert result["projection"]["edges"] == []
     assert [error["filePath"] for error in result["errors"]] == ["client/missing.ts"]
     assert result["errors"][0]["code"] == "codegraph_file_not_indexed"
+    files = {item["label"]: item["properties"] for item in result["projection"]["nodes"]}
+    assert files["a.ts"]["structuralComplete"] is True
+    assert files["missing.ts"]["structuralComplete"] is False
 
 
 def test_file_query_pages_are_complete_without_a_total_neighbor_limit(monkeypatch):
@@ -433,6 +659,7 @@ def test_file_expansion_requires_saved_query_grant_before_provider_call(monkeypa
 
 
 def test_file_source_reads_repository_text_without_symbol_tools(monkeypatch, tmp_path):
+    import hashlib
     monkeypatch.setattr(codegraph_reference_reads, "_REPO_ROOT", tmp_path)
     source = tmp_path / "client/src/example.ts"
     source.parent.mkdir(parents=True)
@@ -445,11 +672,23 @@ def test_file_source_reads_repository_text_without_symbol_tools(monkeypatch, tmp
                                  "mode": "source", "filePath": "client/src/example.ts"})
     assert result["status"] == "ready"
     assert result["fileSource"]["content"] == "export const value = 1;"
+    assert result["fileSource"]["provenance"]["sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
     assert result["fileSource"]["graphSystem"] == "repository"
     assert result["fileSource"]["recordKind"] == "file"
     assert result["fileSource"]["sourceReference"] == "source-file:client/src/example.ts"
     assert "cbmQualifiedName" not in result["fileSource"]
     assert result["projection"] is None
+
+
+def test_joomla_build_entry_does_not_expose_arbitrary_package_files(monkeypatch, tmp_path):
+    monkeypatch.setattr(codegraph_reference_reads, "_REPO_ROOT", tmp_path)
+    source = tmp_path / "packages/nx-joomla/workspace/build.cjs"
+    source.parent.mkdir(parents=True)
+    source.write_text("// Entity: Workspace\n// Relationship: Builds the application.", encoding="utf-8")
+    payload = {"projectId": "project-1", "deckId": "deck_builder", "cardId": "builder", "mode": "source"}
+    assert read_codegraph_view({**payload, "filePath": "packages/nx-joomla/workspace/build.cjs"})["status"] == "ready"
+    source.with_name("private.cjs").write_text("private", encoding="utf-8")
+    assert read_codegraph_view({**payload, "filePath": "packages/nx-joomla/workspace/private.cjs"})["status"] == "unavailable"
 
 
 def test_browser_source_refuses_symbol_selection_before_any_provider_call(monkeypatch):
@@ -471,6 +710,7 @@ def test_repository_source_reports_its_display_limit_and_refuses_outside_paths(m
     clipped = read_codegraph_view(payload)
     assert clipped["status"] == "partial"
     assert clipped["fileSource"]["content"] == "0123456789"
+    assert "sha256" not in clipped["fileSource"]["provenance"]
     assert clipped["fileSource"]["truncated"] is True
     refused = read_codegraph_view({**payload, "filePath": "../outside.py"})
     assert refused["status"] == "unavailable" and refused["fileSource"] is None

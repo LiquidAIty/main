@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<extension type="module" client="site" method="upgrade">
+  <name>Project navigation rail</name><version>1.1.17</version>
+  <description>Position the existing application glyphs in workspace-left or workspace-right. Publish one instance without a title.</description>
+  <files><filename module="mod_projectrail">mod_projectrail.php</filename></files>
+  <config>
+    <fields name="params">
+      <fieldset name="basic" label="Navigation">
+        <field name="mark" type="media" label="Public Project logo" directory="images" types="images"
+          description="Select a PNG, JPEG or WebP in Joomla Images up to 256 KiB. Leave blank to use the existing Project glyph." />
+        <field name="spacing" type="list" label="Glyph spacing" default="standard" validate="options">
+          <option value="standard">Standard</option>
+          <option value="compact">Compact</option>
+          <option value="relaxed">Relaxed</option>
+        </field>
+      </fieldset>
+    </fields>
+  </config>
+</extension>

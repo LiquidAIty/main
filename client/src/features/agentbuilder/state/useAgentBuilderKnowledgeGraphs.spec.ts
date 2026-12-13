@@ -8,11 +8,11 @@
  * Entity: KnowGraph
  * Relationship: This file verifies accepted Know deletion refreshes the provider projection exactly once while refusal preserves the current graph and avoids false refresh.
  * Entity: Project Knowledge Graph
- * Relationship: This file verifies the shared workspace keeps provider projections independent and performs no eager CodeGraph read.
+ * Relationship: Checks provider independence, opt-in loading and restoration of a mounted view after service recovery.
  * Entity: ThinkGraph
  * Relationship: This file verifies the Engraphis projection loads alongside KnowGraph without being replaced by another authority.
  * Entity: CodeGraph
- * Relationship: This file verifies CodeGraph opens only on demand, replaces the active File structure, and loads current Symbol source only after explicit selection.
+ * Relationship: Verifies scoped checkout invalidation, stale read rejection, selection recovery and on-demand CodeGraph reads.
  */
 
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
@@ -51,6 +51,68 @@ beforeEach(() => {
 });
 
 describe('KnowGraph route contracts', () => {
+  it.each(['reset', 'cleared', 'newer event', 'unmount'] as const)(
+    'reconciles a loaded Code selection on readiness without a second CBM read (%s)', async scenario => {
+      const projectId = 'project-one';
+      const calls: Record<string, unknown>[] = [];
+      const previous = { active: true, projectId, revision: 8, selectionId: 'earlier', visible: true, selectedIds: ['f'] };
+      const cleared = { ...previous, revision: 2, selectionId: 'cleared', visible: false, selectedIds: [] };
+      const fresh = { ...previous, revision: 0, selectionId: 'fresh', categories: [], selectedIds: [] };
+      const newer = { ...cleared, revision: 9, selectionId: 'newer' };
+      let finish!: (response: Response) => void;
+      const pending = new Promise<Response>(resolve => { finish = resolve; });
+      let projections = 0;
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.startsWith('/api/thinkgraph/projection?')) return Response.json(projection());
+        if (url.startsWith('/api/knowgraph/graph?')) return Response.json({ nodes: [], relationships: [] });
+        const body = JSON.parse(String(init?.body));
+        if (url === '/api/thinkgraph/code-categories') {
+          calls.push(body);
+          if (calls.length === 1) return Response.json(previous);
+          if (calls.length === 2) return pending;
+          return Response.json({ ...previous, selectionId: 'restored', revision: 1 });
+        }
+        projections++;
+        return Response.json({
+          schemaVersion: 'codegraph.read.v1', status: 'ready', mode: 'projection',
+          scope: { projectId, deckId: 'deck_builder', cardId: 'builder', cbmProject: 'C-Projects-LiquidAIty-main' },
+          projection: { schemaVersion: 'codegraph.projection.v1', authority: 'codegraph', projectId,
+            nodes: [{ id: 'f', label: 'Feature', authority: 'codegraph',
+              properties: { recordKind: 'feature', featureName: 'Feature', memberFilePaths: ['one.py'] } }], edges: [] },
+          fileSource: null, freshness: { status: 'stale', coverage: null }, truncated: false, errors: [],
+        });
+      }));
+      const { result, unmount } = renderHook(() => useAgentBuilderKnowledgeGraphs({
+        projectId, deckId: 'deck_builder', conversationId: projectId,
+      }));
+      await act(async () => { await result.current.loadCodeGraph(); });
+      expect(result.current.codeGraph.selectionId).toBe('earlier');
+      const stream = GraphStream.connections[0];
+      await act(async () => { stream.dispatchEvent(new Event('ready')); });
+      expect(result.current.viewRevision).toBe(1);
+      expect(calls[1]).toEqual({ projectId });
+      expect(result.current.codeGraph.selectionId).toBe('earlier');
+      if (scenario === 'newer event') await act(async () => {
+        stream.dispatchEvent(new MessageEvent('code-categories', { data: JSON.stringify(newer) }));
+      });
+      if (scenario === 'unmount') unmount();
+      await act(async () => { finish(Response.json(scenario === 'cleared' ? cleared : fresh)); });
+      expect(projections).toBe(1);
+      expect(GraphStream.connections).toHaveLength(1);
+      if (scenario === 'reset') {
+        expect(calls).toHaveLength(3);
+        expect(calls[2]).toEqual({ projectId, selectionId: 'fresh', visible: true,
+          enable: ['f'], categories: [{ id: 'f', label: 'Feature', memberFilePaths: ['one.py'] }] });
+        expect(result.current.codeGraph).toMatchObject({ selectionId: 'restored', selectedCategoryIds: ['f'] });
+      } else {
+        expect(calls).toHaveLength(2);
+        if (scenario !== 'unmount') expect(result.current.codeGraph).toMatchObject({
+          visible: false, selectedCategoryIds: [], selectionId: scenario === 'cleared' ? 'cleared' : 'newer',
+        });
+      }
+    });
+
   it('recovers the ThinkGraph projection after a transient Python rails restart', async () => {
     let reads = 0;
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
@@ -185,8 +247,10 @@ describe('KnowGraph route contracts', () => {
 
     const stream = GraphStream.connections[0];
     await act(async () => { stream.dispatchEvent(new Event('error')); });
-    expect(result.current.errors.thinkgraph).toContain('disconnected');
+    expect(result.current.errors.stream).toContain('disconnected');
+    expect(result.current.errors.thinkgraph).toBeUndefined();
     await act(async () => { stream.dispatchEvent(new Event('ready')); });
+    await waitFor(() => expect(result.current.errors.stream).toBeUndefined());
     await waitFor(() => expect(result.current.errors.thinkgraph).toBeUndefined());
 
     const refresh = calls.filter(url => url.startsWith('/api/thinkgraph/projection?')).at(-1)!;
@@ -268,6 +332,59 @@ describe('KnowGraph route contracts', () => {
     expect(calls.filter(url => url.startsWith('/api/knowgraph/graph?'))).toHaveLength(1);
   });
 
+  it('refreshes only an opted-in Project, removes retired paths and ignores late structural replies', async () => {
+    const projectId = 'project-one';
+    const scope = { projectId };
+    let revision = 0;
+    let finish!: (value: Response) => void;
+    const delayed = new Promise<Response>(resolve => { finish = resolve; });
+    const feature = (path: string) => ({ id: 'f', label: 'Instrument', authority: 'codegraph',
+      properties: { recordKind: 'feature', featureName: 'Instrument', memberFilePaths: [path] } });
+    const envelope = (mode: string, nodes: any[]) => Response.json({
+      schemaVersion: 'codegraph.read.v1', mode, status: 'ready', scope, truncated: false, errors: [],
+      freshness: { status: 'current', coverage: { generationMatches: true, generation: String(revision), paths: [] } },
+      projection: { schemaVersion: 'codegraph.projection.v1', authority: 'codegraph', projectId, nodes, edges: [] },
+    });
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.startsWith('/api/thinkgraph/projection?')) return Response.json(projection());
+      if (url.startsWith('/api/knowgraph/graph?')) return Response.json({ nodes: [], relationships: [] });
+      const body = JSON.parse(String(init?.body));
+      if (url === '/api/thinkgraph/code-categories') return Response.json({
+        active: true, projectId, visible: true, selectedIds: ['f'], selectionId: 'same', revision,
+      });
+      if (body.mode === 'file') return delayed;
+      revision += 1;
+      return envelope('projection', [feature(revision === 1 ? 'client/old.ts' : 'client/new.ts')]);
+    }));
+    const { result, unmount } = renderHook(() => useAgentBuilderKnowledgeGraphs({
+      projectId, deckId: 'deck-one', conversationId: 'one',
+    }));
+    const notify = (id: string) => GraphStream.connections[0].dispatchEvent(new MessageEvent('codegraph-changed',
+      { data: JSON.stringify({ projectId: id }) }));
+    await waitFor(() => expect(result.current.statuses.knowgraph).toBe('ready'));
+    act(() => { notify(projectId); });
+    expect(revision).toBe(0);
+    await act(async () => { await result.current.loadCodeGraph(); });
+    act(() => { notify('elsewhere'); });
+    expect(revision).toBe(1);
+    const pending = result.current.readCodeGraphFiles(['client/old.ts']);
+    act(() => { notify(projectId); });
+    await waitFor(() => expect(result.current.codeGraph.checkoutRevision).toBe(2));
+    await act(async () => {
+      finish(envelope('file', [{ id: 'old', label: 'old.ts', authority: 'codegraph',
+        properties: { recordKind: 'file', filePath: 'client/old.ts', qualifiedName: 'old' } }]));
+      expect(await pending).toBeNull();
+    });
+    expect(result.current.codeGraph.projection.nodes).toEqual([feature('client/new.ts')]);
+    expect(result.current.codeGraph.selectedCategoryIds).toEqual(['f']);
+    act(() => { notify(projectId); });
+    await waitFor(() => expect(result.current.codeGraph.checkoutRevision).toBe(3));
+    expect(result.current.codeGraph.projection.nodes).toHaveLength(1);
+    unmount();
+    notify(projectId);
+    expect(revision).toBe(3);
+  });
+
   it('loads CodeGraph on demand, accumulates file connections, and reads source explicitly', async () => {
     const codeBodies: Record<string, unknown>[] = [];
     const categoryBodies: Record<string, unknown>[] = [];
@@ -313,6 +430,13 @@ describe('KnowGraph route contracts', () => {
           expect(Array.isArray(body.filePaths)).toBe(true);
           const filePath = String((body.filePaths as string[])[0]);
           const second = filePath === 'client/two.ts';
+          if (filePath === 'client/missing.ts') return new Response(JSON.stringify({
+            schemaVersion: 'codegraph.read.v1', status: 'partial', mode, scope,
+            projection: { schemaVersion: 'codegraph.projection.v1', authority: 'codegraph',
+              projectId: 'project-one', nodes: [], edges: [] },
+            fileSource: null, freshness: { status: 'unverified', coverage: null }, truncated: false,
+            errors: [{ purpose: 'connections', operation: 'cbm.query_graph', code: 'codegraph_file_not_indexed', filePath }],
+          }));
           return new Response(JSON.stringify({
             schemaVersion: 'codegraph.read.v1', status: 'ready', mode, scope,
             projection: {
@@ -370,8 +494,11 @@ describe('KnowGraph route contracts', () => {
     expect(result.current.codeGraph.projection.nodes.map(node => node.id))
       .toEqual(['file:one', 'file:run']);
     expect(result.current.codeGraph.projection.edges[0].predicate).toBe('CALLS');
+    await act(async () => { await result.current.readCodeGraphFiles(['client/missing.ts']); });
+    expect(result.current.codeGraph.warning).toContain('missing.ts. Callers and dependencies are unknown');
 
     await act(async () => { await result.current.readCodeGraphFiles(['client/two.ts']); });
+    expect(result.current.codeGraph.warning).toBeNull();
     expect(result.current.codeGraph.projection.nodes.map(node => node.id))
       .toEqual(['file:one', 'file:run', 'file:two', 'file:stop']);
     expect(result.current.codeGraph.projection.edges.map(edge => edge.id))
@@ -384,6 +511,7 @@ describe('KnowGraph route contracts', () => {
     expect(source).toMatchObject({
       sourceReference: 'source-file:client/one.ts', content: 'export function run() {}',
     });
+    expect(result.current.codeGraph.freshness).toBe('unverified');
     expect(codeBodies.at(-1)).toEqual({
       projectId: 'project-one', mode: 'source', filePath: 'client/one.ts',
     });

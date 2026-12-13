@@ -5,9 +5,30 @@
 
 import { expect, it } from 'vitest';
 import {
-  createSpatialLayout, galaxyRelationshipDirected, knowledgeFunnelTargets,
+  createSpatialLayout, galaxyRelationshipDirected, knowledgeFunnelTargets, KNOWLEDGE_INNER_RADIUS,
   type GraphDepthScene,
 } from './knowledgeGraphSpatialLayout';
+
+it('guides the existing knowledge into a spiral around the black hole and preserves real edges and depths', () => {
+  const nodes = Array.from({ length: 30 }, (_, index) => ({ id: `n${index}`, label: `Node ${index}`, radius: 3 }));
+  const knowledgeDepth = new Map(nodes.map((node, index) => [node.id, -index]));
+  const links = nodes.slice(1).map((node, index) => ({ id: `edge${index}`, source: nodes[index].id,
+    target: node.id, predicate: 'RELATES', relationship_strength: .6, spring_strength: .2, rest_length: 15 }));
+  const scene: GraphDepthScene = { nodes, links, knowledgeDepth, spiral: true };
+  const targets = knowledgeFunnelTargets(scene);
+  expect(targets.size).toBe(nodes.length);
+  const radii = [...targets.values()].map(target => Math.hypot(target.x, target.y));
+  expect(Math.min(...radii)).toBeGreaterThan(KNOWLEDGE_INNER_RADIUS);
+  expect(Math.max(...radii) - Math.min(...radii)).toBeGreaterThan(10);
+  const layout = createSpatialLayout(scene);
+  layout.simulation.tick(100);
+  expect(layout.nodes).toHaveLength(nodes.length);
+  expect(layout.links).toHaveLength(links.length);
+  for (const node of layout.nodes) {
+    expect(node.z).toBe(knowledgeDepth.get(node.id));
+    expect(Math.hypot(node.x, node.y)).toBeGreaterThanOrEqual(KNOWLEDGE_INNER_RADIUS + node.radius);
+  }
+});
 
 it('settles real XYZ links with captured distances, springs and radii', () => {
   const scene: GraphDepthScene = { repel: 0,

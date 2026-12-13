@@ -1,0 +1,792 @@
+{
+  "settings": {
+    "opening_minutes": 5,
+    "relative_volume": 1.0,
+    "risk_fraction": 0.02,
+    "trail_distance_factor": 1.0,
+    "assessment_minutes": 30,
+    "exceptional_pyramid": true,
+    "require_squeeze": true,
+    "pressure_mode": "full",
+    "volatility_mode": "contraction",
+    "exit_minutes_before_close": 5,
+    "fee_rate": 0.0005
+  },
+  "period": [
+    "2026-09-09",
+    "2026-11-30"
+  ],
+  "metrics": {
+    "SPY": {
+      "startingCapital": 100000.0,
+      "endingEquity": 99871.87459,
+      "netProfit": -128.12540999999328,
+      "returnFraction": -0.0012812540999999327,
+      "maxDrawdown": 0.0018489472709466437,
+      "maxDrawdownDollars": 184.99988499999745,
+      "drawdownSampling": "regular five-minute execution openings and end-of-session flat valuation",
+      "grossProfits": 0.0,
+      "grossLosses": -128.12540999999803,
+      "grossDefinition": "winning and losing completed trades after fees",
+      "profitFactor": 0.0,
+      "trades": 1,
+      "wins": 0,
+      "losses": 1,
+      "winRate": 0.0,
+      "averageWinner": null,
+      "averageLoser": -128.12540999999803,
+      "averageRealizedR": -0.5636821841771076,
+      "worstDailyLoss": -128.12540999999803,
+      "worstTradeLoss": -128.12540999999803,
+      "fees": 85.70541,
+      "riskBreaches": 0,
+      "peakInvestedCapital": 85784.15999999999,
+      "averageInvestedCapital": 174.485624725033,
+      "netPerAverageInvestedDollar": -0.7343035290265459,
+      "entryStageNet": {
+        "originating": {
+          "fills": 1,
+          "net": -51.97683749999745
+        },
+        "count-amplification": {
+          "fills": 1,
+          "net": -76.14857250000057
+        }
+      },
+      "exits": {
+        "trailing-stop": 1
+      },
+      "capitalDollarDays": 2752.3970833333333,
+      "profitPerCapitalDollarDay": -0.04655048167861921
+    },
+    "GLD": {
+      "startingCapital": 100000.0,
+      "endingEquity": 100000.0,
+      "netProfit": 0.0,
+      "returnFraction": 0.0,
+      "maxDrawdown": 0.0,
+      "maxDrawdownDollars": 0.0,
+      "drawdownSampling": "regular five-minute execution openings and end-of-session flat valuation",
+      "grossProfits": 0.0,
+      "grossLosses": 0.0,
+      "grossDefinition": "winning and losing completed trades after fees",
+      "profitFactor": null,
+      "trades": 0,
+      "wins": 0,
+      "losses": 0,
+      "winRate": null,
+      "averageWinner": null,
+      "averageLoser": null,
+      "averageRealizedR": null,
+      "worstDailyLoss": 0.0,
+      "worstTradeLoss": 0.0,
+      "fees": 0.0,
+      "riskBreaches": 0,
+      "peakInvestedCapital": 0.0,
+      "averageInvestedCapital": 0.0,
+      "netPerAverageInvestedDollar": null,
+      "entryStageNet": {},
+      "exits": {},
+      "capitalDollarDays": 0.0,
+      "profitPerCapitalDollarDay": null
+    },
+    "USO": {
+      "startingCapital": 100000.0,
+      "endingEquity": 99955.46739,
+      "netProfit": -44.53260999999475,
+      "returnFraction": -0.00044532609999994746,
+      "maxDrawdown": 0.003250684225841294,
+      "maxDrawdownDollars": 325.9833299999882,
+      "drawdownSampling": "regular five-minute execution openings and end-of-session flat valuation",
+      "grossProfits": 145.4329400000088,
+      "grossLosses": -189.9655499999959,
+      "grossDefinition": "winning and losing completed trades after fees",
+      "profitFactor": 0.7655753372125207,
+      "trades": 2,
+      "wins": 1,
+      "losses": 1,
+      "winRate": 0.5,
+      "averageWinner": 145.4329400000088,
+      "averageLoser": -189.9655499999959,
+      "averageRealizedR": -0.046532519984908594,
+      "worstDailyLoss": -189.9655499999959,
+      "worstTradeLoss": -189.9655499999959,
+      "fees": 159.19261,
+      "riskBreaches": 0,
+      "peakInvestedCapital": 87200.76,
+      "averageInvestedCapital": 86.09047624285085,
+      "netPerAverageInvestedDollar": -0.5172768457497392,
+      "entryStageNet": {
+        "originating": {
+          "fills": 2,
+          "net": -44.5326099999871
+        }
+      },
+      "exits": {
+        "trailing-stop": 2
+      },
+      "capitalDollarDays": 1355.954861111111,
+      "profitPerCapitalDollarDay": -0.03284225107869989
+    }
+  },
+  "rejections": {
+    "ALL": {
+      "positiveOpening": {
+        "any": {
+          "n": 149,
+          "favorable": 61,
+          "meanNetReturnToExpiry": -0.0008190423464442093
+        },
+        "only": {
+          "n": 10,
+          "favorable": 3,
+          "meanNetReturnToExpiry": 0.0013014315381465811
+        },
+        "primary": {
+          "n": 149,
+          "favorable": 61,
+          "meanNetReturnToExpiry": -0.0008190423464442093
+        }
+      },
+      "relativeVolume": {
+        "any": {
+          "n": 176,
+          "favorable": 71,
+          "meanNetReturnToExpiry": -0.001535527640641932
+        },
+        "only": {
+          "n": 12,
+          "favorable": 5,
+          "meanNetReturnToExpiry": -0.0043346011421359
+        },
+        "primary": {
+          "n": 92,
+          "favorable": 38,
+          "meanNetReturnToExpiry": -0.0019230351596105444
+        }
+      },
+      "countPositive": {
+        "any": {
+          "n": 20,
+          "favorable": 1,
+          "meanNetReturnToExpiry": -0.005226296377121303
+        },
+        "only": {
+          "n": 6,
+          "favorable": 1,
+          "meanNetReturnToExpiry": -0.004656683489035452
+        },
+        "primary": {
+          "n": 7,
+          "favorable": 1,
+          "meanNetReturnToExpiry": -0.004497088367344121
+        }
+      },
+      "positiveReward": {
+        "any": {
+          "n": 197,
+          "favorable": 72,
+          "meanNetReturnToExpiry": -0.0015720171763994849
+        },
+        "only": {
+          "n": 21,
+          "favorable": 6,
+          "meanNetReturnToExpiry": -0.0019079664502369242
+        },
+        "primary": {
+          "n": 52,
+          "favorable": 12,
+          "meanNetReturnToExpiry": -0.002313258378825576
+        }
+      },
+      "tradeZone": {
+        "any": {
+          "n": 128,
+          "favorable": 49,
+          "meanNetReturnToExpiry": -0.0005744607421412026
+        },
+        "only": {
+          "n": 7,
+          "favorable": 3,
+          "meanNetReturnToExpiry": -0.001182325839978274
+        },
+        "primary": {
+          "n": 12,
+          "favorable": 3,
+          "meanNetReturnToExpiry": -0.0016808832492547277
+        }
+      },
+      "aboveVWAP": {
+        "any": {
+          "n": 60,
+          "favorable": 15,
+          "meanNetReturnToExpiry": -0.0020018776167494094
+        },
+        "only": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        },
+        "primary": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        }
+      },
+      "validStop": {
+        "any": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        },
+        "only": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        },
+        "primary": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        }
+      },
+      "total": {
+        "n": 315,
+        "favorable": 117,
+        "meanNetReturnToExpiry": -0.0015118985785313292
+      }
+    },
+    "SPY": {
+      "positiveOpening": {
+        "any": {
+          "n": 55,
+          "favorable": 16,
+          "meanNetReturnToExpiry": -0.0022275329025377945
+        },
+        "only": {
+          "n": 9,
+          "favorable": 2,
+          "meanNetReturnToExpiry": -0.0007529818916200567
+        },
+        "primary": {
+          "n": 55,
+          "favorable": 16,
+          "meanNetReturnToExpiry": -0.0022275329025377945
+        }
+      },
+      "relativeVolume": {
+        "any": {
+          "n": 57,
+          "favorable": 22,
+          "meanNetReturnToExpiry": -0.0019248076837772973
+        },
+        "only": {
+          "n": 4,
+          "favorable": 3,
+          "meanNetReturnToExpiry": -2.8219876354102955e-06
+        },
+        "primary": {
+          "n": 34,
+          "favorable": 18,
+          "meanNetReturnToExpiry": -0.0003295070765624678
+        }
+      },
+      "countPositive": {
+        "any": {
+          "n": 11,
+          "favorable": 0,
+          "meanNetReturnToExpiry": -0.005333945433705118
+        },
+        "only": {
+          "n": 5,
+          "favorable": 0,
+          "meanNetReturnToExpiry": -0.0060558972456288785
+        },
+        "primary": {
+          "n": 6,
+          "favorable": 0,
+          "meanNetReturnToExpiry": -0.005636500644223422
+        }
+      },
+      "positiveReward": {
+        "any": {
+          "n": 70,
+          "favorable": 25,
+          "meanNetReturnToExpiry": -0.0017517061373459831
+        },
+        "only": {
+          "n": 10,
+          "favorable": 3,
+          "meanNetReturnToExpiry": -0.0015791434113838175
+        },
+        "primary": {
+          "n": 14,
+          "favorable": 4,
+          "meanNetReturnToExpiry": -0.001363256509267539
+        }
+      },
+      "tradeZone": {
+        "any": {
+          "n": 37,
+          "favorable": 11,
+          "meanNetReturnToExpiry": -0.0017613050703495197
+        },
+        "only": {
+          "n": 2,
+          "favorable": 0,
+          "meanNetReturnToExpiry": -0.002824760142838529
+        },
+        "primary": {
+          "n": 7,
+          "favorable": 0,
+          "meanNetReturnToExpiry": -0.0025062626281265534
+        }
+      },
+      "aboveVWAP": {
+        "any": {
+          "n": 22,
+          "favorable": 3,
+          "meanNetReturnToExpiry": -0.004200322814017253
+        },
+        "only": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        },
+        "primary": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        }
+      },
+      "validStop": {
+        "any": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        },
+        "only": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        },
+        "primary": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        }
+      },
+      "total": {
+        "n": 117,
+        "favorable": 39,
+        "meanNetReturnToExpiry": -0.0017205576547857256
+      }
+    },
+    "GLD": {
+      "positiveOpening": {
+        "any": {
+          "n": 41,
+          "favorable": 19,
+          "meanNetReturnToExpiry": -0.0009675370642105503
+        },
+        "only": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        },
+        "primary": {
+          "n": 41,
+          "favorable": 19,
+          "meanNetReturnToExpiry": -0.0009675370642105503
+        }
+      },
+      "relativeVolume": {
+        "any": {
+          "n": 50,
+          "favorable": 14,
+          "meanNetReturnToExpiry": -0.0038798580968469245
+        },
+        "only": {
+          "n": 5,
+          "favorable": 0,
+          "meanNetReturnToExpiry": -0.011548375293714242
+        },
+        "primary": {
+          "n": 33,
+          "favorable": 7,
+          "meanNetReturnToExpiry": -0.00395579237276995
+        }
+      },
+      "countPositive": {
+        "any": {
+          "n": 9,
+          "favorable": 1,
+          "meanNetReturnToExpiry": -0.005094725307963308
+        },
+        "only": {
+          "n": 1,
+          "favorable": 1,
+          "meanNetReturnToExpiry": 0.0023393852939316826
+        },
+        "primary": {
+          "n": 1,
+          "favorable": 1,
+          "meanNetReturnToExpiry": 0.0023393852939316826
+        }
+      },
+      "positiveReward": {
+        "any": {
+          "n": 60,
+          "favorable": 19,
+          "meanNetReturnToExpiry": -0.0023306076261173122
+        },
+        "only": {
+          "n": 11,
+          "favorable": 3,
+          "meanNetReturnToExpiry": -0.0022068964855579305
+        },
+        "primary": {
+          "n": 16,
+          "favorable": 3,
+          "meanNetReturnToExpiry": -0.0028045482030293585
+        }
+      },
+      "tradeZone": {
+        "any": {
+          "n": 40,
+          "favorable": 15,
+          "meanNetReturnToExpiry": -0.0017894089869303104
+        },
+        "only": {
+          "n": 2,
+          "favorable": 1,
+          "meanNetReturnToExpiry": -0.007077620321576276
+        },
+        "primary": {
+          "n": 2,
+          "favorable": 1,
+          "meanNetReturnToExpiry": -0.007077620321576276
+        }
+      },
+      "aboveVWAP": {
+        "any": {
+          "n": 15,
+          "favorable": 1,
+          "meanNetReturnToExpiry": -0.0032661012507942348
+        },
+        "only": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        },
+        "primary": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        }
+      },
+      "validStop": {
+        "any": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        },
+        "only": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        },
+        "primary": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        }
+      },
+      "total": {
+        "n": 93,
+        "favorable": 31,
+        "meanNetReturnToExpiry": -0.002439771984212167
+      }
+    },
+    "USO": {
+      "positiveOpening": {
+        "any": {
+          "n": 53,
+          "favorable": 26,
+          "meanNetReturnToExpiry": 0.0007574720689061143
+        },
+        "only": {
+          "n": 1,
+          "favorable": 1,
+          "meanNetReturnToExpiry": 0.01979115240604632
+        },
+        "primary": {
+          "n": 53,
+          "favorable": 26,
+          "meanNetReturnToExpiry": 0.0007574720689061143
+        }
+      },
+      "relativeVolume": {
+        "any": {
+          "n": 69,
+          "favorable": 35,
+          "meanNetReturnToExpiry": 0.00048484171108220507
+        },
+        "only": {
+          "n": 3,
+          "favorable": 2,
+          "meanNetReturnToExpiry": 0.0019126502378273504
+        },
+        "primary": {
+          "n": 25,
+          "favorable": 13,
+          "meanNetReturnToExpiry": -0.0014069938311855135
+        }
+      },
+      "countPositive": {
+        "any": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        },
+        "only": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        },
+        "primary": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        }
+      },
+      "positiveReward": {
+        "any": {
+          "n": 67,
+          "favorable": 28,
+          "meanNetReturnToExpiry": -0.0007049477099916561
+        },
+        "only": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        },
+        "primary": {
+          "n": 22,
+          "favorable": 5,
+          "meanNetReturnToExpiry": -0.0025605033327597577
+        }
+      },
+      "tradeZone": {
+        "any": {
+          "n": 51,
+          "favorable": 23,
+          "meanNetReturnToExpiry": 0.0012394837663935435
+        },
+        "only": {
+          "n": 3,
+          "favorable": 2,
+          "meanNetReturnToExpiry": 0.0038428266829938977
+        },
+        "primary": {
+          "n": 3,
+          "favorable": 2,
+          "meanNetReturnToExpiry": 0.0038428266829938977
+        }
+      },
+      "aboveVWAP": {
+        "any": {
+          "n": 23,
+          "favorable": 11,
+          "meanNetReturnToExpiry": 0.0009254766811012409
+        },
+        "only": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        },
+        "primary": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        }
+      },
+      "validStop": {
+        "any": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        },
+        "only": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        },
+        "primary": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        }
+      },
+      "total": {
+        "n": 105,
+        "favorable": 47,
+        "meanNetReturnToExpiry": -0.0004575620199591174
+      }
+    },
+    "firstHour": {
+      "positiveOpening": {
+        "any": {
+          "n": 51,
+          "favorable": 19,
+          "meanNetReturnToExpiry": -0.0019487336290360323
+        },
+        "only": {
+          "n": 3,
+          "favorable": 1,
+          "meanNetReturnToExpiry": -0.0006106200961279387
+        },
+        "primary": {
+          "n": 51,
+          "favorable": 19,
+          "meanNetReturnToExpiry": -0.0019487336290360323
+        }
+      },
+      "relativeVolume": {
+        "any": {
+          "n": 71,
+          "favorable": 31,
+          "meanNetReturnToExpiry": -0.0018958081059408459
+        },
+        "only": {
+          "n": 9,
+          "favorable": 3,
+          "meanNetReturnToExpiry": -0.004602013202099212
+        },
+        "primary": {
+          "n": 45,
+          "favorable": 20,
+          "meanNetReturnToExpiry": -0.0024807123335797614
+        }
+      },
+      "countPositive": {
+        "any": {
+          "n": 11,
+          "favorable": 1,
+          "meanNetReturnToExpiry": -0.007205383877229453
+        },
+        "only": {
+          "n": 5,
+          "favorable": 1,
+          "meanNetReturnToExpiry": -0.004862116805449242
+        },
+        "primary": {
+          "n": 5,
+          "favorable": 1,
+          "meanNetReturnToExpiry": -0.004862116805449242
+        }
+      },
+      "positiveReward": {
+        "any": {
+          "n": 73,
+          "favorable": 31,
+          "meanNetReturnToExpiry": -0.0010684487562260532
+        },
+        "only": {
+          "n": 10,
+          "favorable": 3,
+          "meanNetReturnToExpiry": -0.002982730564636183
+        },
+        "primary": {
+          "n": 20,
+          "favorable": 6,
+          "meanNetReturnToExpiry": -0.0020626734405021167
+        }
+      },
+      "tradeZone": {
+        "any": {
+          "n": 54,
+          "favorable": 20,
+          "meanNetReturnToExpiry": -0.002034823999273479
+        },
+        "only": {
+          "n": 5,
+          "favorable": 2,
+          "meanNetReturnToExpiry": -0.0027901227037561245
+        },
+        "primary": {
+          "n": 5,
+          "favorable": 2,
+          "meanNetReturnToExpiry": -0.0027901227037561245
+        }
+      },
+      "aboveVWAP": {
+        "any": {
+          "n": 6,
+          "favorable": 2,
+          "meanNetReturnToExpiry": -0.0021892863690367768
+        },
+        "only": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        },
+        "primary": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        }
+      },
+      "validStop": {
+        "any": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        },
+        "only": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        },
+        "primary": {
+          "n": 0,
+          "favorable": 0,
+          "meanNetReturnToExpiry": null
+        }
+      },
+      "total": {
+        "n": 129,
+        "favorable": 50,
+        "meanNetReturnToExpiry": -0.002293674349764434
+      }
+    }
+  },
+  "sessionOutcomes": {
+    "SPY": {
+      "no evaluated upper breakout": 17,
+      "upper breakout rejected": 40,
+      "traded": 1
+    },
+    "GLD": {
+      "no evaluated upper breakout": 20,
+      "upper breakout rejected": 38
+    },
+    "USO": {
+      "upper breakout rejected": 45,
+      "no evaluated upper breakout": 11,
+      "traded": 2
+    }
+  },
+  "firstFailureDisplayOrder": [
+    "positiveOpening",
+    "relativeVolume",
+    "countPositive",
+    "positiveReward",
+    "tradeZone",
+    "aboveVWAP",
+    "validStop"
+  ],
+  "excursions": "From first entry through complete bars before exit and actual fill. Excludes unknown ordering within stop-fill bar.",
+  "counterfactual": "Same shares or one hypothetical share held to the scheduled expiry open, after fees. No stop, pyramiding or subsequent signal simulated. Multiple crossings may occur per day.",
+  "capitalDays": "Executed principal times elapsed seconds to liquidation / 86400; uninvested time contributes zero."
+}

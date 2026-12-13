@@ -10,7 +10,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SOLARPUNK_PALETTE } from '../../../components/graph/graphVisualTokens';
 import AgentBuilderRail from './AgentBuilderRail';
-import { WorldcyclerOrb, worldcyclerLight } from './BuilderRailWorldView';
+import { WorldcyclerOrb, worldcyclerLight, worldcyclerSurfaceLight } from './BuilderRailWorldView';
 import { watDate, worldcyclerEclipses, worldcyclerFrameAt, worldcyclerReference, worldViewMoonPhase } from './WorldcyclerTiming';
 
 it('keeps Sol and the two intercalary dates outside lunar phase calculations', () => {
@@ -66,16 +66,6 @@ function render(node: React.ReactElement) {
 }
 
 describe('AgentBuilderRail Add Agent control', () => {
-  it('places the Project Home glyph ahead of WorldView without a navigation control', () => {
-    const rail = render(<AgentBuilderRail {...baseProps} visibleRailItems={{ ...baseVisibility, showWorldview: true }}
-      projectSiteLogo="/project-home-inactive.svg" />);
-    const glyph = rail.querySelector('img[alt="Project Home"]')!;
-    const worldView = rail.querySelector('[data-testid="rail-worldview-button"]')!;
-    expect(worldView.previousElementSibling).toBe(glyph.parentElement);
-    expect(glyph.getAttribute('src')).toBe('/project-home-inactive.svg');
-    expect(glyph.closest('button, a')).toBeNull();
-  });
-
   it('keeps Agent Canvas but hides disconnected optional icons even in an open workspace', () => {
     const host = render(<AgentBuilderRail {...baseProps} workspaceView="knowledge"
       visibleRailItems={{ showKnowledge: false, showWorldview: false, showTrading: false }} />);
@@ -209,6 +199,18 @@ describe('AgentBuilderRail product destinations', () => {
     expect(worldcyclerLight(0, 0, { phase01: .5, day: false })).toBe(1);
     expect(worldcyclerLight(.82, 0, { phase01: .25, day: true })).toBe(0);
     expect(worldcyclerLight(-.82, 0, { phase01: .25, day: true })).toBe(1);
+  });
+
+  it('reveals the shadowed Moon with earthshine without lighting Earth or a total eclipse', () => {
+    const quarter = { phase01: .25, day: false };
+    expect(worldcyclerLight(-.8, 0, quarter)).toBe(0);
+    expect(worldcyclerSurfaceLight(-.8, 0, quarter)).toBeGreaterThan(0);
+    expect(worldcyclerSurfaceLight(-.8, 0, quarter)).toBeLessThan(.25);
+    expect(worldcyclerSurfaceLight(.8, 0, quarter)).toBe(1);
+    const day = { phase01: .25, day: true };
+    expect(worldcyclerSurfaceLight(.8, 0, day)).toBe(worldcyclerLight(.8, 0, day));
+    const eclipse = { phase01: 0, day: false, eclipse: { progress: .5, sunrise: false } };
+    expect(worldcyclerSurfaceLight(0, 0, eclipse)).toBe(0);
   });
 
   it.each(['America/New_York', 'America/Detroit'])('shows Earth after sunrise near Full Moon in %s', (timeZone) => {

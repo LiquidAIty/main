@@ -1,0 +1,1185 @@
+﻿ticker,checkpoint,method,reference,relation,observations,calls,callsLong,callsShort,correct,marketRight,absoluteERSum,erSamples,accuracy,marketAccuracyOnJointCalls,meanAbsoluteER
+ALL,240m from open,analogue.direction,from checkpoint quote,agrees,324,324,210,114,154,154,85.27797087328977,324,0.47530864197530864,0.47530864197530864,0.2632036138064499
+ALL,240m from open,analogue.direction,from checkpoint quote,all,747,707,423,284,335,,,,0.4738330975954738,,
+ALL,240m from open,analogue.direction,from checkpoint quote,no comparison,81,41,30,11,25,,,,0.6097560975609756,,
+ALL,240m from open,analogue.direction,from checkpoint quote,opposes,342,342,183,159,156,186,105.81534535475545,342,0.45614035087719296,0.543859649122807,0.3094015946045481
+ALL,240m from open,analogue.direction,from prior close,agrees,324,324,210,114,227,227,85.27797087328977,324,0.7006172839506173,0.7006172839506173,0.2632036138064499
+ALL,240m from open,analogue.direction,from prior close,all,747,707,423,284,350,,,,0.49504950495049505,,
+ALL,240m from open,analogue.direction,from prior close,no comparison,81,41,30,11,22,,,,0.5365853658536586,,
+ALL,240m from open,analogue.direction,from prior close,opposes,342,342,183,159,101,241,105.81534535475545,342,0.2953216374269006,0.7046783625730995,0.3094015946045481
+ALL,240m from open,gaussiannb.direction,from checkpoint quote,agrees,367,367,257,110,178,178,102.73528802780162,367,0.48501362397820164,0.48501362397820164,0.27993266492589
+ALL,240m from open,gaussiannb.direction,from checkpoint quote,all,747,741,486,255,352,,,,0.4750337381916329,,
+ALL,240m from open,gaussiannb.direction,from checkpoint quote,no comparison,49,43,28,15,24,,,,0.5581395348837209,,
+ALL,240m from open,gaussiannb.direction,from checkpoint quote,opposes,331,331,201,130,150,181,98.25196936638706,331,0.45317220543806647,0.5468277945619335,0.29683374430932646
+ALL,240m from open,gaussiannb.direction,from prior close,agrees,367,367,257,110,261,261,102.73528802780162,367,0.7111716621253406,0.7111716621253406,0.27993266492589
+ALL,240m from open,gaussiannb.direction,from prior close,all,747,741,486,255,382,,,,0.5155195681511471,,
+ALL,240m from open,gaussiannb.direction,from prior close,no comparison,49,43,28,15,24,,,,0.5581395348837209,,
+ALL,240m from open,gaussiannb.direction,from prior close,opposes,331,331,201,130,97,234,98.25196936638706,331,0.2930513595166163,0.7069486404833837,0.29683374430932646
+ALL,240m from open,hmm.direction,from checkpoint quote,agrees,383,383,378,5,203,203,112.33447252354728,383,0.5300261096605744,0.5300261096605744,0.29330149483954904
+ALL,240m from open,hmm.direction,from checkpoint quote,all,747,730,718,12,381,,,,0.5219178082191781,,
+ALL,240m from open,hmm.direction,from checkpoint quote,no comparison,57,40,39,1,21,,,,0.525,,
+ALL,240m from open,hmm.direction,from checkpoint quote,opposes,307,307,301,6,157,150,87.29742507990392,307,0.511400651465798,0.48859934853420195,0.28435643348502904
+ALL,240m from open,hmm.direction,from prior close,agrees,383,383,378,5,273,273,112.33447252354728,383,0.7127937336814621,0.7127937336814621,0.29330149483954904
+ALL,240m from open,hmm.direction,from prior close,all,747,730,718,12,390,,,,0.5342465753424658,,
+ALL,240m from open,hmm.direction,from prior close,no comparison,57,40,39,1,24,,,,0.6,,
+ALL,240m from open,hmm.direction,from prior close,opposes,307,307,301,6,93,214,87.29742507990392,307,0.30293159609120524,0.6970684039087948,0.28435643348502904
+ALL,240m from open,jev.direction_sequence,from checkpoint quote,agrees,391,391,348,43,200,200,113.29601634959384,391,0.5115089514066496,0.5115089514066496,0.28975963260765686
+ALL,240m from open,jev.direction_sequence,from checkpoint quote,all,747,736,647,89,370,,,,0.5027173913043478,,
+ALL,240m from open,jev.direction_sequence,from checkpoint quote,no comparison,52,41,35,6,22,,,,0.5365853658536586,,
+ALL,240m from open,jev.direction_sequence,from checkpoint quote,opposes,304,304,264,40,148,156,87.54923654603638,304,0.4868421052631579,0.5131578947368421,0.2879909096909092
+ALL,240m from open,jev.direction_sequence,from prior close,agrees,391,391,348,43,282,282,113.29601634959384,391,0.7212276214833759,0.7212276214833759,0.28975963260765686
+ALL,240m from open,jev.direction_sequence,from prior close,all,747,736,647,89,401,,,,0.5448369565217391,,
+ALL,240m from open,jev.direction_sequence,from prior close,no comparison,52,41,35,6,25,,,,0.6097560975609756,,
+ALL,240m from open,jev.direction_sequence,from prior close,opposes,304,304,264,40,94,210,87.54923654603638,304,0.3092105263157895,0.6907894736842105,0.2879909096909092
+ALL,240m from open,mlp.direction,from checkpoint quote,agrees,318,318,207,111,171,171,91.31518423199651,318,0.5377358490566038,0.5377358490566038,0.2871546673962154
+ALL,240m from open,mlp.direction,from checkpoint quote,all,747,683,411,272,362,,,,0.5300146412884333,,
+ALL,240m from open,mlp.direction,from checkpoint quote,no comparison,102,38,18,20,25,,,,0.6578947368421053,,
+ALL,240m from open,mlp.direction,from checkpoint quote,opposes,327,327,186,141,166,161,93.54172288865743,327,0.5076452599388379,0.4923547400611621,0.28606031464421233
+ALL,240m from open,mlp.direction,from prior close,agrees,318,318,207,111,236,236,91.31518423199651,318,0.7421383647798742,0.7421383647798742,0.2871546673962154
+ALL,240m from open,mlp.direction,from prior close,all,747,683,411,272,366,,,,0.5358711566617862,,
+ALL,240m from open,mlp.direction,from prior close,no comparison,102,38,18,20,24,,,,0.631578947368421,,
+ALL,240m from open,mlp.direction,from prior close,opposes,327,327,186,141,106,221,93.54172288865743,327,0.3241590214067278,0.6758409785932722,0.28606031464421233
+ALL,240m from open,observed hourly ER sign,from checkpoint quote,agrees,431,431,245,186,239,239,134.3125633377308,431,0.5545243619489559,0.5545243619489559,0.3116300773497235
+ALL,240m from open,observed hourly ER sign,from checkpoint quote,all,747,747,392,355,409,,,,0.5475234270414994,,
+ALL,240m from open,observed hourly ER sign,from checkpoint quote,no comparison,43,43,18,25,18,,,,0.4186046511627907,,
+ALL,240m from open,observed hourly ER sign,from checkpoint quote,opposes,273,273,129,144,152,121,68.79702322633824,273,0.5567765567765568,0.4432234432234432,0.2520037480818251
+ALL,240m from open,observed hourly ER sign,from prior close,agrees,431,431,245,186,345,345,134.3125633377308,431,0.8004640371229699,0.8004640371229699,0.3116300773497235
+ALL,240m from open,observed hourly ER sign,from prior close,all,747,747,392,355,486,,,,0.6506024096385542,,
+ALL,240m from open,observed hourly ER sign,from prior close,no comparison,43,43,18,25,22,,,,0.5116279069767442,,
+ALL,240m from open,observed hourly ER sign,from prior close,opposes,273,273,129,144,119,154,68.79702322633824,273,0.4358974358974359,0.5641025641025641,0.2520037480818251
+ALL,240m from open,observed hourly Supertrend,from checkpoint quote,agrees,436,436,243,193,230,230,135.44211038922668,436,0.5275229357798165,0.5275229357798165,0.3106470421771254
+ALL,240m from open,observed hourly Supertrend,from checkpoint quote,all,747,747,383,364,386,,,,0.5167336010709505,,
+ALL,240m from open,observed hourly Supertrend,from checkpoint quote,no comparison,43,43,18,25,18,,,,0.4186046511627907,,
+ALL,240m from open,observed hourly Supertrend,from checkpoint quote,opposes,268,268,122,146,138,130,67.66747617484234,268,0.5149253731343284,0.48507462686567165,0.252490582741949
+ALL,240m from open,observed hourly Supertrend,from prior close,agrees,436,436,243,193,358,358,135.44211038922668,436,0.8211009174311926,0.8211009174311926,0.3106470421771254
+ALL,240m from open,observed hourly Supertrend,from prior close,all,747,747,383,364,507,,,,0.678714859437751,,
+ALL,240m from open,observed hourly Supertrend,from prior close,no comparison,43,43,18,25,22,,,,0.5116279069767442,,
+ALL,240m from open,observed hourly Supertrend,from prior close,opposes,268,268,122,146,127,141,67.66747617484234,268,0.47388059701492535,0.5261194029850746,0.252490582741949
+ALL,240m from open,running market vote,from checkpoint quote,agrees,704,704,389,315,360,360,203.10958656406896,704,0.5113636363636364,0.5113636363636364,0.2885079354603252
+ALL,240m from open,running market vote,from checkpoint quote,all,747,704,389,315,360,,,,0.5113636363636364,,
+ALL,240m from open,running market vote,from checkpoint quote,no comparison,43,,,,,,,,,,
+ALL,240m from open,running market vote,from prior close,agrees,704,704,389,315,499,499,203.10958656406896,704,0.7088068181818182,0.7088068181818182,0.2885079354603252
+ALL,240m from open,running market vote,from prior close,all,747,704,389,315,499,,,,0.7088068181818182,,
+ALL,240m from open,running market vote,from prior close,no comparison,43,,,,,,,,,,
+ALL,240m from open,three direct heads,from checkpoint quote,agrees,366,366,330,36,191,191,105.01354211044864,366,0.5218579234972678,0.5218579234972678,0.28692224620341156
+ALL,240m from open,three direct heads,from checkpoint quote,all,747,720,631,89,370,,,,0.5138888888888888,,
+ALL,240m from open,three direct heads,from checkpoint quote,no comparison,66,39,29,10,25,,,,0.6410256410256411,,
+ALL,240m from open,three direct heads,from checkpoint quote,opposes,315,315,272,43,154,161,92.69859045547922,315,0.4888888888888889,0.5111111111111111,0.2942812395412039
+ALL,240m from open,three direct heads,from prior close,agrees,366,366,330,36,268,268,105.01354211044864,366,0.73224043715847,0.73224043715847,0.28692224620341156
+ALL,240m from open,three direct heads,from prior close,all,747,720,631,89,396,,,,0.55,,
+ALL,240m from open,three direct heads,from prior close,no comparison,66,39,29,10,25,,,,0.6410256410256411,,
+ALL,240m from open,three direct heads,from prior close,opposes,315,315,272,43,103,212,92.69859045547922,315,0.326984126984127,0.6730158730158731,0.2942812395412039
+ALL,240m from open,three plus analogue,from checkpoint quote,agrees,282,282,263,19,141,141,77.89422299007826,282,0.5,0.5,0.27622064890098674
+ALL,240m from open,three plus analogue,from checkpoint quote,all,747,568,511,57,293,,,,0.5158450704225352,,
+ALL,240m from open,three plus analogue,from checkpoint quote,no comparison,213,34,28,6,23,,,,0.6764705882352942,,
+ALL,240m from open,three plus analogue,from checkpoint quote,opposes,252,252,220,32,129,123,76.203113504989,252,0.5119047619047619,0.4880952380952381,0.3023933075594802
+ALL,240m from open,three plus analogue,from prior close,agrees,282,282,263,19,205,205,77.89422299007826,282,0.7269503546099291,0.7269503546099291,0.27622064890098674
+ALL,240m from open,three plus analogue,from prior close,all,747,568,511,57,310,,,,0.545774647887324,,
+ALL,240m from open,three plus analogue,from prior close,no comparison,213,34,28,6,21,,,,0.6176470588235294,,
+ALL,240m from open,three plus analogue,from prior close,opposes,252,252,220,32,84,168,76.203113504989,252,0.3333333333333333,0.6666666666666666,0.3023933075594802
+ALL,30m from open,analogue.direction,from checkpoint quote,agrees,332,332,223,109,158,158,,,0.4759036144578313,0.4759036144578313,
+ALL,30m from open,analogue.direction,from checkpoint quote,all,753,713,428,285,337,,,,0.4726507713884993,,
+ALL,30m from open,analogue.direction,from checkpoint quote,no comparison,92,52,31,21,30,,,,0.5769230769230769,,
+ALL,30m from open,analogue.direction,from checkpoint quote,opposes,329,329,174,155,149,180,,,0.45288753799392095,0.547112462006079,
+ALL,30m from open,analogue.direction,from prior close,agrees,332,332,223,109,211,211,,,0.6355421686746988,0.6355421686746988,
+ALL,30m from open,analogue.direction,from prior close,all,753,713,428,285,354,,,,0.4964936886395512,,
+ALL,30m from open,analogue.direction,from prior close,no comparison,92,52,31,21,30,,,,0.5769230769230769,,
+ALL,30m from open,analogue.direction,from prior close,opposes,329,329,174,155,113,216,,,0.3434650455927052,0.6565349544072948,
+ALL,30m from open,gaussiannb.direction,from checkpoint quote,agrees,382,382,270,112,202,202,,,0.5287958115183246,0.5287958115183246,
+ALL,30m from open,gaussiannb.direction,from checkpoint quote,all,753,746,488,258,382,,,,0.5120643431635389,,
+ALL,30m from open,gaussiannb.direction,from checkpoint quote,no comparison,59,52,34,18,27,,,,0.5192307692307693,,
+ALL,30m from open,gaussiannb.direction,from checkpoint quote,opposes,312,312,184,128,153,159,,,0.49038461538461536,0.5096153846153846,
+ALL,30m from open,gaussiannb.direction,from prior close,agrees,382,382,270,112,250,250,,,0.6544502617801047,0.6544502617801047,
+ALL,30m from open,gaussiannb.direction,from prior close,all,753,746,488,258,385,,,,0.5160857908847185,,
+ALL,30m from open,gaussiannb.direction,from prior close,no comparison,59,52,34,18,23,,,,0.4423076923076923,,
+ALL,30m from open,gaussiannb.direction,from prior close,opposes,312,312,184,128,112,200,,,0.358974358974359,0.6410256410256411,
+ALL,30m from open,hmm.direction,from checkpoint quote,agrees,389,389,385,4,206,206,,,0.5295629820051414,0.5295629820051414,
+ALL,30m from open,hmm.direction,from checkpoint quote,all,753,736,724,12,383,,,,0.5203804347826086,,
+ALL,30m from open,hmm.direction,from checkpoint quote,no comparison,68,51,50,1,32,,,,0.6274509803921569,,
+ALL,30m from open,hmm.direction,from checkpoint quote,opposes,296,296,289,7,145,151,,,0.48986486486486486,0.5101351351351351,
+ALL,30m from open,hmm.direction,from prior close,agrees,389,389,385,4,260,260,,,0.6683804627249358,0.6683804627249358,
+ALL,30m from open,hmm.direction,from prior close,all,753,736,724,12,393,,,,0.5339673913043478,,
+ALL,30m from open,hmm.direction,from prior close,no comparison,68,51,50,1,24,,,,0.47058823529411764,,
+ALL,30m from open,hmm.direction,from prior close,opposes,296,296,289,7,109,187,,,0.36824324324324326,0.6317567567567568,
+ALL,30m from open,jev.direction_sequence,from checkpoint quote,agrees,386,386,349,37,207,207,,,0.5362694300518135,0.5362694300518135,
+ALL,30m from open,jev.direction_sequence,from checkpoint quote,all,753,742,652,90,389,,,,0.5242587601078167,,
+ALL,30m from open,jev.direction_sequence,from checkpoint quote,no comparison,62,51,47,4,29,,,,0.5686274509803921,,
+ALL,30m from open,jev.direction_sequence,from checkpoint quote,opposes,305,305,256,49,153,152,,,0.5016393442622951,0.49836065573770494,
+ALL,30m from open,jev.direction_sequence,from prior close,agrees,386,386,349,37,262,262,,,0.6787564766839378,0.6787564766839378,
+ALL,30m from open,jev.direction_sequence,from prior close,all,753,742,652,90,403,,,,0.5431266846361186,,
+ALL,30m from open,jev.direction_sequence,from prior close,no comparison,62,51,47,4,24,,,,0.47058823529411764,,
+ALL,30m from open,jev.direction_sequence,from prior close,opposes,305,305,256,49,117,188,,,0.3836065573770492,0.6163934426229508,
+ALL,30m from open,mlp.direction,from checkpoint quote,agrees,318,318,210,108,187,187,,,0.5880503144654088,0.5880503144654088,
+ALL,30m from open,mlp.direction,from checkpoint quote,all,753,689,415,274,382,,,,0.5544267053701016,,
+ALL,30m from open,mlp.direction,from checkpoint quote,no comparison,111,47,33,14,23,,,,0.48936170212765956,,
+ALL,30m from open,mlp.direction,from checkpoint quote,opposes,324,324,172,152,172,152,,,0.5308641975308642,0.4691358024691358,
+ALL,30m from open,mlp.direction,from prior close,agrees,318,318,210,108,221,221,,,0.6949685534591195,0.6949685534591195,
+ALL,30m from open,mlp.direction,from prior close,all,753,689,415,274,371,,,,0.5384615384615384,,
+ALL,30m from open,mlp.direction,from prior close,no comparison,111,47,33,14,21,,,,0.44680851063829785,,
+ALL,30m from open,mlp.direction,from prior close,opposes,324,324,172,152,129,195,,,0.39814814814814814,0.6018518518518519,
+ALL,30m from open,running market vote,from checkpoint quote,agrees,701,701,402,299,364,364,,,0.5192582025677603,0.5192582025677603,
+ALL,30m from open,running market vote,from checkpoint quote,all,753,701,402,299,364,,,,0.5192582025677603,,
+ALL,30m from open,running market vote,from checkpoint quote,no comparison,52,,,,,,,,,,
+ALL,30m from open,running market vote,from prior close,agrees,701,701,402,299,456,456,,,0.6504992867332382,0.6504992867332382,
+ALL,30m from open,running market vote,from prior close,all,753,701,402,299,456,,,,0.6504992867332382,,
+ALL,30m from open,running market vote,from prior close,no comparison,52,,,,,,,,,,
+ALL,30m from open,three direct heads,from checkpoint quote,agrees,379,379,339,40,208,208,,,0.5488126649076517,0.5488126649076517,
+ALL,30m from open,three direct heads,from checkpoint quote,all,753,726,636,90,391,,,,0.5385674931129476,,
+ALL,30m from open,three direct heads,from checkpoint quote,no comparison,76,49,46,3,30,,,,0.6122448979591837,,
+ALL,30m from open,three direct heads,from checkpoint quote,opposes,298,298,251,47,153,145,,,0.5134228187919463,0.4865771812080537,
+ALL,30m from open,three direct heads,from prior close,agrees,379,379,339,40,259,259,,,0.683377308707124,0.683377308707124,
+ALL,30m from open,three direct heads,from prior close,all,753,726,636,90,400,,,,0.5509641873278237,,
+ALL,30m from open,three direct heads,from prior close,no comparison,76,49,46,3,23,,,,0.46938775510204084,,
+ALL,30m from open,three direct heads,from prior close,opposes,298,298,251,47,118,180,,,0.3959731543624161,0.6040268456375839,
+ALL,30m from open,three plus analogue,from checkpoint quote,agrees,302,302,278,24,160,160,,,0.5298013245033113,0.5298013245033113,
+ALL,30m from open,three plus analogue,from checkpoint quote,all,753,572,515,57,307,,,,0.5367132867132867,,
+ALL,30m from open,three plus analogue,from checkpoint quote,no comparison,216,35,33,2,21,,,,0.6,,
+ALL,30m from open,three plus analogue,from checkpoint quote,opposes,235,235,204,31,126,109,,,0.5361702127659574,0.46382978723404256,
+ALL,30m from open,three plus analogue,from prior close,agrees,302,302,278,24,202,202,,,0.6688741721854304,0.6688741721854304,
+ALL,30m from open,three plus analogue,from prior close,all,753,572,515,57,313,,,,0.5472027972027972,,
+ALL,30m from open,three plus analogue,from prior close,no comparison,216,35,33,2,18,,,,0.5142857142857142,,
+ALL,30m from open,three plus analogue,from prior close,opposes,235,235,204,31,93,142,,,0.39574468085106385,0.6042553191489362,
+ALL,60m from open,analogue.direction,from checkpoint quote,agrees,326,326,213,113,153,153,87.06788711787263,326,0.46932515337423314,0.46932515337423314,0.2670794083370326
+ALL,60m from open,analogue.direction,from checkpoint quote,all,753,713,428,285,338,,,,0.4740532959326788,,
+ALL,60m from open,analogue.direction,from checkpoint quote,no comparison,75,35,21,14,20,,,,0.5714285714285714,,
+ALL,60m from open,analogue.direction,from checkpoint quote,opposes,352,352,194,158,165,186,110.06603851903512,352,0.46875,0.5284090909090909,0.31268760942907703
+ALL,60m from open,analogue.direction,from prior close,agrees,326,326,213,113,215,215,87.06788711787263,326,0.6595092024539877,0.6595092024539877,0.2670794083370326
+ALL,60m from open,analogue.direction,from prior close,all,753,713,428,285,354,,,,0.4964936886395512,,
+ALL,60m from open,analogue.direction,from prior close,no comparison,75,35,21,14,19,,,,0.5428571428571428,,
+ALL,60m from open,analogue.direction,from prior close,opposes,352,352,194,158,120,232,110.06603851903512,352,0.3409090909090909,0.6590909090909091,0.31268760942907703
+ALL,60m from open,gaussiannb.direction,from checkpoint quote,agrees,381,381,263,118,196,196,108.75647103795681,381,0.5144356955380578,0.5144356955380578,0.2854500552177344
+ALL,60m from open,gaussiannb.direction,from checkpoint quote,all,753,746,488,258,383,,,,0.5134048257372654,,
+ALL,60m from open,gaussiannb.direction,from checkpoint quote,no comparison,46,39,25,14,21,,,,0.5384615384615384,,
+ALL,60m from open,gaussiannb.direction,from checkpoint quote,opposes,326,326,200,126,166,160,95.74780066870348,326,0.50920245398773,0.49079754601226994,0.2937049100266978
+ALL,60m from open,gaussiannb.direction,from prior close,agrees,381,381,263,118,254,254,108.75647103795681,381,0.6666666666666666,0.6666666666666666,0.2854500552177344
+ALL,60m from open,gaussiannb.direction,from prior close,all,753,746,488,258,385,,,,0.5160857908847185,,
+ALL,60m from open,gaussiannb.direction,from prior close,no comparison,46,39,25,14,17,,,,0.4358974358974359,,
+ALL,60m from open,gaussiannb.direction,from prior close,opposes,326,326,200,126,114,212,95.74780066870348,326,0.3496932515337423,0.6503067484662577,0.2937049100266978
+ALL,60m from open,hmm.direction,from checkpoint quote,agrees,383,383,378,5,205,205,117.66645145845555,383,0.5352480417754569,0.5352480417754569,0.3072231108575863
+ALL,60m from open,hmm.direction,from checkpoint quote,all,753,736,724,12,388,,,,0.5271739130434783,,
+ALL,60m from open,hmm.direction,from checkpoint quote,no comparison,53,36,35,1,16,,,,0.4444444444444444,,
+ALL,60m from open,hmm.direction,from checkpoint quote,opposes,317,317,311,6,167,149,86.03831648730139,317,0.526813880126183,0.47003154574132494,0.27141424759401067
+ALL,60m from open,hmm.direction,from prior close,agrees,383,383,378,5,260,260,117.66645145845555,383,0.6788511749347258,0.6788511749347258,0.3072231108575863
+ALL,60m from open,hmm.direction,from prior close,all,753,736,724,12,393,,,,0.5339673913043478,,
+ALL,60m from open,hmm.direction,from prior close,no comparison,53,36,35,1,18,,,,0.5,,
+ALL,60m from open,hmm.direction,from prior close,opposes,317,317,311,6,115,202,86.03831648730139,317,0.3627760252365931,0.637223974763407,0.27141424759401067
+ALL,60m from open,jev.direction_sequence,from checkpoint quote,agrees,384,384,342,42,208,208,118.32037597388548,384,0.5416666666666666,0.5416666666666666,0.3081259790986601
+ALL,60m from open,jev.direction_sequence,from checkpoint quote,all,753,742,652,90,401,,,,0.5404312668463612,,
+ALL,60m from open,jev.direction_sequence,from checkpoint quote,no comparison,49,38,36,2,18,,,,0.47368421052631576,,
+ALL,60m from open,jev.direction_sequence,from checkpoint quote,opposes,320,320,274,46,175,144,87.28743252423317,320,0.546875,0.45,0.27277322663822867
+ALL,60m from open,jev.direction_sequence,from prior close,agrees,384,384,342,42,266,266,118.32037597388548,384,0.6927083333333334,0.6927083333333334,0.3081259790986601
+ALL,60m from open,jev.direction_sequence,from prior close,all,753,742,652,90,403,,,,0.5431266846361186,,
+ALL,60m from open,jev.direction_sequence,from prior close,no comparison,49,38,36,2,17,,,,0.4473684210526316,,
+ALL,60m from open,jev.direction_sequence,from prior close,opposes,320,320,274,46,120,200,87.28743252423317,320,0.375,0.625,0.27277322663822867
+ALL,60m from open,mlp.direction,from checkpoint quote,agrees,318,318,205,113,168,168,93.36147566177142,318,0.5283018867924528,0.5283018867924528,0.2935895461061994
+ALL,60m from open,mlp.direction,from checkpoint quote,all,753,689,415,274,365,,,,0.5297532656023222,,
+ALL,60m from open,mlp.direction,from checkpoint quote,no comparison,97,33,21,12,19,,,,0.5757575757575758,,
+ALL,60m from open,mlp.direction,from checkpoint quote,opposes,338,338,189,149,178,160,96.08007548015539,338,0.5266272189349113,0.47337278106508873,0.284260578343655
+ALL,60m from open,mlp.direction,from prior close,agrees,318,318,205,113,222,222,93.36147566177142,318,0.6981132075471698,0.6981132075471698,0.2935895461061994
+ALL,60m from open,mlp.direction,from prior close,all,753,689,415,274,371,,,,0.5384615384615384,,
+ALL,60m from open,mlp.direction,from prior close,no comparison,97,33,21,12,18,,,,0.5454545454545454,,
+ALL,60m from open,mlp.direction,from prior close,opposes,338,338,189,149,131,207,96.08007548015539,338,0.3875739644970414,0.6124260355029586,0.284260578343655
+ALL,60m from open,observed hourly ER sign,from checkpoint quote,agrees,410,410,229,181,221,221,129.41449497767996,410,0.5390243902439025,0.5390243902439025,0.31564510970165843
+ALL,60m from open,observed hourly ER sign,from checkpoint quote,all,753,753,393,360,408,,,,0.5418326693227091,,
+ALL,60m from open,observed hourly ER sign,from checkpoint quote,no comparison,39,39,23,16,21,,,,0.5384615384615384,,
+ALL,60m from open,observed hourly ER sign,from checkpoint quote,opposes,304,304,141,163,166,138,77.91229045555845,304,0.5460526315789473,0.45394736842105265,0.25629042913012645
+ALL,60m from open,observed hourly ER sign,from prior close,agrees,410,410,229,181,305,305,129.41449497767996,410,0.7439024390243902,0.7439024390243902,0.31564510970165843
+ALL,60m from open,observed hourly ER sign,from prior close,all,753,753,393,360,466,,,,0.6188579017264276,,
+ALL,60m from open,observed hourly ER sign,from prior close,no comparison,39,39,23,16,23,,,,0.5897435897435898,,
+ALL,60m from open,observed hourly ER sign,from prior close,opposes,304,304,141,163,138,166,77.91229045555845,304,0.45394736842105265,0.5460526315789473,0.25629042913012645
+ALL,60m from open,observed hourly Supertrend,from checkpoint quote,agrees,411,411,232,179,216,216,129.86240270121115,411,0.5255474452554745,0.5255474452554745,0.315966916547959
+ALL,60m from open,observed hourly Supertrend,from checkpoint quote,all,753,753,398,355,399,,,,0.5298804780876494,,
+ALL,60m from open,observed hourly Supertrend,from checkpoint quote,no comparison,39,39,23,16,23,,,,0.5897435897435898,,
+ALL,60m from open,observed hourly Supertrend,from checkpoint quote,opposes,303,303,143,160,160,143,77.46438273202735,303,0.528052805280528,0.47194719471947194,0.2556580288185721
+ALL,60m from open,observed hourly Supertrend,from prior close,agrees,411,411,232,179,307,307,129.86240270121115,411,0.7469586374695864,0.7469586374695864,0.315966916547959
+ALL,60m from open,observed hourly Supertrend,from prior close,all,753,753,398,355,467,,,,0.6201859229747676,,
+ALL,60m from open,observed hourly Supertrend,from prior close,no comparison,39,39,23,16,21,,,,0.5384615384615384,,
+ALL,60m from open,observed hourly Supertrend,from prior close,opposes,303,303,143,160,139,164,77.46438273202735,303,0.45874587458745875,0.5412541254125413,0.2556580288185721
+ALL,60m from open,running market vote,from checkpoint quote,agrees,714,714,392,322,359,359,207.32678543323843,714,0.5028011204481793,0.5028011204481793,0.29037364906616026
+ALL,60m from open,running market vote,from checkpoint quote,all,753,714,392,322,359,,,,0.5028011204481793,,
+ALL,60m from open,running market vote,from checkpoint quote,no comparison,39,,,,,,,,,,
+ALL,60m from open,running market vote,from prior close,agrees,714,714,392,322,471,471,207.32678543323843,714,0.6596638655462185,0.6596638655462185,0.29037364906616026
+ALL,60m from open,running market vote,from prior close,all,753,714,392,322,471,,,,0.6596638655462185,,
+ALL,60m from open,running market vote,from prior close,no comparison,39,,,,,,,,,,
+ALL,60m from open,three direct heads,from checkpoint quote,agrees,372,372,331,41,199,199,111.12817929862452,372,0.5349462365591398,0.5349462365591398,0.2987316647812487
+ALL,60m from open,three direct heads,from checkpoint quote,all,753,726,636,90,388,,,,0.5344352617079889,,
+ALL,60m from open,three direct heads,from checkpoint quote,no comparison,62,35,30,5,17,,,,0.4857142857142857,,
+ALL,60m from open,three direct heads,from checkpoint quote,opposes,319,319,275,44,172,147,89.73455927127779,319,0.5391849529780565,0.4608150470219436,0.281299558844131
+ALL,60m from open,three direct heads,from prior close,agrees,372,372,331,41,258,258,111.12817929862452,372,0.6935483870967742,0.6935483870967742,0.2987316647812487
+ALL,60m from open,three direct heads,from prior close,all,753,726,636,90,400,,,,0.5509641873278237,,
+ALL,60m from open,three direct heads,from prior close,no comparison,62,35,30,5,18,,,,0.5142857142857142,,
+ALL,60m from open,three direct heads,from prior close,opposes,319,319,275,44,124,195,89.73455927127779,319,0.3887147335423197,0.6112852664576802,0.281299558844131
+ALL,60m from open,three plus analogue,from checkpoint quote,agrees,285,285,266,19,153,153,82.70942256182668,285,0.5368421052631579,0.5368421052631579,0.2902085002169357
+ALL,60m from open,three plus analogue,from checkpoint quote,all,753,572,515,57,306,,,,0.534965034965035,,
+ALL,60m from open,three plus analogue,from checkpoint quote,no comparison,213,32,27,5,18,,,,0.5625,,
+ALL,60m from open,three plus analogue,from checkpoint quote,opposes,255,255,222,33,135,120,74.1572775870655,255,0.5294117647058824,0.47058823529411764,0.2908128532826098
+ALL,60m from open,three plus analogue,from prior close,agrees,285,285,266,19,197,197,82.70942256182668,285,0.6912280701754386,0.6912280701754386,0.2902085002169357
+ALL,60m from open,three plus analogue,from prior close,all,753,572,515,57,313,,,,0.5472027972027972,,
+ALL,60m from open,three plus analogue,from prior close,no comparison,213,32,27,5,17,,,,0.53125,,
+ALL,60m from open,three plus analogue,from prior close,opposes,255,255,222,33,99,156,74.1572775870655,255,0.38823529411764707,0.611764705882353,0.2908128532826098
+ALL,existing confirmed entry,analogue.direction,from checkpoint quote,agrees,205,205,130,75,95,95,21.27700775497424,79,0.4634146341463415,0.4634146341463415,0.2693292120882815
+ALL,existing confirmed entry,analogue.direction,from checkpoint quote,all,440,416,259,157,191,,,,0.45913461538461536,,
+ALL,existing confirmed entry,analogue.direction,from checkpoint quote,no comparison,32,8,5,3,5,,,,0.625,,
+ALL,existing confirmed entry,analogue.direction,from checkpoint quote,opposes,203,203,124,79,91,112,15.396476169052782,59,0.4482758620689655,0.5517241379310345,0.26095722320428444
+ALL,existing confirmed entry,analogue.direction,from prior close,agrees,205,205,130,75,142,142,21.27700775497424,79,0.6926829268292682,0.6926829268292682,0.2693292120882815
+ALL,existing confirmed entry,analogue.direction,from prior close,all,440,416,259,157,214,,,,0.5144230769230769,,
+ALL,existing confirmed entry,analogue.direction,from prior close,no comparison,32,8,5,3,4,,,,0.5,,
+ALL,existing confirmed entry,analogue.direction,from prior close,opposes,203,203,124,79,68,135,15.396476169052782,59,0.33497536945812806,0.6650246305418719,0.26095722320428444
+ALL,existing confirmed entry,gaussiannb.direction,from checkpoint quote,agrees,219,219,149,70,113,113,20.81810089935753,82,0.5159817351598174,0.5159817351598174,0.25387927926045767
+ALL,existing confirmed entry,gaussiannb.direction,from checkpoint quote,all,440,436,292,144,220,,,,0.5045871559633027,,
+ALL,existing confirmed entry,gaussiannb.direction,from checkpoint quote,no comparison,14,10,5,5,5,,,,0.5,,
+ALL,existing confirmed entry,gaussiannb.direction,from checkpoint quote,opposes,207,207,138,69,102,105,17.331206662590507,62,0.4927536231884058,0.5072463768115942,0.2795355913321049
+ALL,existing confirmed entry,gaussiannb.direction,from prior close,agrees,219,219,149,70,154,154,20.81810089935753,82,0.7031963470319634,0.7031963470319634,0.25387927926045767
+ALL,existing confirmed entry,gaussiannb.direction,from prior close,all,440,436,292,144,233,,,,0.5344036697247706,,
+ALL,existing confirmed entry,gaussiannb.direction,from prior close,no comparison,14,10,5,5,8,,,,0.8,,
+ALL,existing confirmed entry,gaussiannb.direction,from prior close,opposes,207,207,138,69,71,136,17.331206662590507,62,0.34299516908212563,0.6570048309178744,0.2795355913321049
+ALL,existing confirmed entry,hmm.direction,from checkpoint quote,agrees,216,216,212,4,123,123,23.486353434781922,80,0.5694444444444444,0.5694444444444444,0.29357941793477405
+ALL,existing confirmed entry,hmm.direction,from checkpoint quote,all,440,427,419,8,237,,,,0.5550351288056206,,
+ALL,existing confirmed entry,hmm.direction,from checkpoint quote,no comparison,22,9,9,0,7,,,,0.7777777777777778,,
+ALL,existing confirmed entry,hmm.direction,from checkpoint quote,opposes,202,202,198,4,107,95,13.308612039167759,56,0.5297029702970297,0.47029702970297027,0.23765378641371
+ALL,existing confirmed entry,hmm.direction,from prior close,agrees,216,216,212,4,149,149,23.486353434781922,80,0.6898148148148148,0.6898148148148148,0.29357941793477405
+ALL,existing confirmed entry,hmm.direction,from prior close,all,440,427,419,8,222,,,,0.5199063231850117,,
+ALL,existing confirmed entry,hmm.direction,from prior close,no comparison,22,9,9,0,5,,,,0.5555555555555556,,
+ALL,existing confirmed entry,hmm.direction,from prior close,opposes,202,202,198,4,68,134,13.308612039167759,56,0.33663366336633666,0.6633663366336634,0.23765378641371
+ALL,existing confirmed entry,jev.direction_sequence,from checkpoint quote,agrees,220,220,196,24,125,125,23.28201917528988,86,0.5681818181818182,0.5681818181818182,0.2707211532010451
+ALL,existing confirmed entry,jev.direction_sequence,from checkpoint quote,all,440,435,386,49,247,,,,0.5678160919540229,,
+ALL,existing confirmed entry,jev.direction_sequence,from checkpoint quote,no comparison,15,10,9,1,9,,,,0.9,,
+ALL,existing confirmed entry,jev.direction_sequence,from checkpoint quote,opposes,205,205,181,24,113,92,14.569850091758811,56,0.551219512195122,0.44878048780487806,0.26017589449569306
+ALL,existing confirmed entry,jev.direction_sequence,from prior close,agrees,220,220,196,24,157,157,23.28201917528988,86,0.7136363636363636,0.7136363636363636,0.2707211532010451
+ALL,existing confirmed entry,jev.direction_sequence,from prior close,all,440,435,386,49,236,,,,0.542528735632184,,
+ALL,existing confirmed entry,jev.direction_sequence,from prior close,no comparison,15,10,9,1,6,,,,0.6,,
+ALL,existing confirmed entry,jev.direction_sequence,from prior close,opposes,205,205,181,24,73,132,14.569850091758811,56,0.35609756097560974,0.6439024390243903,0.26017589449569306
+ALL,existing confirmed entry,mlp.direction,from checkpoint quote,agrees,189,189,116,73,107,107,16.33605230885799,60,0.5661375661375662,0.5661375661375662,0.2722675384809665
+ALL,existing confirmed entry,mlp.direction,from checkpoint quote,all,440,409,247,162,224,,,,0.5476772616136919,,
+ALL,existing confirmed entry,mlp.direction,from checkpoint quote,no comparison,40,9,5,4,5,,,,0.5555555555555556,,
+ALL,existing confirmed entry,mlp.direction,from checkpoint quote,opposes,211,211,126,85,112,99,17.753239694147055,69,0.5308056872037915,0.46919431279620855,0.25729332890068196
+ALL,existing confirmed entry,mlp.direction,from prior close,agrees,189,189,116,73,135,135,16.33605230885799,60,0.7142857142857143,0.7142857142857143,0.2722675384809665
+ALL,existing confirmed entry,mlp.direction,from prior close,all,440,409,247,162,213,,,,0.5207823960880196,,
+ALL,existing confirmed entry,mlp.direction,from prior close,no comparison,40,9,5,4,6,,,,0.6666666666666666,,
+ALL,existing confirmed entry,mlp.direction,from prior close,opposes,211,211,126,85,72,139,17.753239694147055,69,0.3412322274881517,0.6587677725118484,0.25729332890068196
+ALL,existing confirmed entry,observed hourly ER sign,from checkpoint quote,agrees,75,75,46,29,44,44,22.075604081654397,75,0.5866666666666667,0.5866666666666667,0.294341387755392
+ALL,existing confirmed entry,observed hourly ER sign,from checkpoint quote,all,154,154,81,73,91,,,,0.5909090909090909,,
+ALL,existing confirmed entry,observed hourly ER sign,from checkpoint quote,no comparison,10,10,5,5,3,,,,0.3,,
+ALL,existing confirmed entry,observed hourly ER sign,from checkpoint quote,opposes,69,69,30,39,44,25,16.073703480293645,69,0.6376811594202898,0.36231884057971014,0.23295222435208182
+ALL,existing confirmed entry,observed hourly ER sign,from prior close,agrees,75,75,46,29,57,57,22.075604081654397,75,0.76,0.76,0.294341387755392
+ALL,existing confirmed entry,observed hourly ER sign,from prior close,all,154,154,81,73,90,,,,0.5844155844155844,,
+ALL,existing confirmed entry,observed hourly ER sign,from prior close,no comparison,10,10,5,5,4,,,,0.4,,
+ALL,existing confirmed entry,observed hourly ER sign,from prior close,opposes,69,69,30,39,29,40,16.073703480293645,69,0.42028985507246375,0.5797101449275363,0.23295222435208182
+ALL,existing confirmed entry,observed hourly Supertrend,from checkpoint quote,agrees,74,74,52,22,39,39,21.720949159883673,74,0.527027027027027,0.527027027027027,0.29352633999842803
+ALL,existing confirmed entry,observed hourly Supertrend,from checkpoint quote,all,154,154,94,60,84,,,,0.5454545454545454,,
+ALL,existing confirmed entry,observed hourly Supertrend,from checkpoint quote,no comparison,10,10,5,5,5,,,,0.5,,
+ALL,existing confirmed entry,observed hourly Supertrend,from checkpoint quote,opposes,70,70,37,33,40,30,16.42835840206437,70,0.5714285714285714,0.42857142857142855,0.23469083431520527
+ALL,existing confirmed entry,observed hourly Supertrend,from prior close,agrees,74,74,52,22,54,54,21.720949159883673,74,0.7297297297297297,0.7297297297297297,0.29352633999842803
+ALL,existing confirmed entry,observed hourly Supertrend,from prior close,all,154,154,94,60,87,,,,0.564935064935065,,
+ALL,existing confirmed entry,observed hourly Supertrend,from prior close,no comparison,10,10,5,5,6,,,,0.6,,
+ALL,existing confirmed entry,observed hourly Supertrend,from prior close,opposes,70,70,37,33,27,43,16.42835840206437,70,0.38571428571428573,0.6142857142857143,0.23469083431520527
+ALL,existing confirmed entry,running market vote,from checkpoint quote,agrees,430,430,221,209,220,220,38.14930756194803,144,0.5116279069767442,0.5116279069767442,0.26492574695797244
+ALL,existing confirmed entry,running market vote,from checkpoint quote,all,440,430,221,209,220,,,,0.5116279069767442,,
+ALL,existing confirmed entry,running market vote,from checkpoint quote,no comparison,10,,,,,,,,,,
+ALL,existing confirmed entry,running market vote,from prior close,agrees,430,430,221,209,293,293,38.14930756194803,144,0.6813953488372093,0.6813953488372093,0.26492574695797244
+ALL,existing confirmed entry,running market vote,from prior close,all,440,430,221,209,293,,,,0.6813953488372093,,
+ALL,existing confirmed entry,running market vote,from prior close,no comparison,10,,,,,,,,,,
+ALL,existing confirmed entry,three direct heads,from checkpoint quote,agrees,205,205,184,21,117,117,20.096256416870617,74,0.5707317073170731,0.5707317073170731,0.2715710326604137
+ALL,existing confirmed entry,three direct heads,from checkpoint quote,all,440,425,374,51,236,,,,0.5552941176470588,,
+ALL,existing confirmed entry,three direct heads,from checkpoint quote,no comparison,25,10,7,3,7,,,,0.7,,
+ALL,existing confirmed entry,three direct heads,from checkpoint quote,opposes,210,210,183,27,112,98,16.179266848708526,60,0.5333333333333333,0.4666666666666667,0.26965444747847545
+ALL,existing confirmed entry,three direct heads,from prior close,agrees,205,205,184,21,147,147,20.096256416870617,74,0.7170731707317073,0.7170731707317073,0.2715710326604137
+ALL,existing confirmed entry,three direct heads,from prior close,all,440,425,374,51,231,,,,0.5435294117647059,,
+ALL,existing confirmed entry,three direct heads,from prior close,no comparison,25,10,7,3,8,,,,0.8,,
+ALL,existing confirmed entry,three direct heads,from prior close,opposes,210,210,183,27,76,134,16.179266848708526,60,0.3619047619047619,0.638095238095238,0.26965444747847545
+ALL,existing confirmed entry,three plus analogue,from checkpoint quote,agrees,168,168,155,13,92,92,17.21642985333992,64,0.5476190476190477,0.5476190476190477,0.26900671645843627
+ALL,existing confirmed entry,three plus analogue,from checkpoint quote,all,440,340,308,32,186,,,,0.5470588235294118,,
+ALL,existing confirmed entry,three plus analogue,from checkpoint quote,no comparison,107,7,5,2,5,,,,0.7142857142857143,,
+ALL,existing confirmed entry,three plus analogue,from checkpoint quote,opposes,165,165,148,17,89,76,10.44154848773781,42,0.5393939393939394,0.46060606060606063,0.24860829732709072
+ALL,existing confirmed entry,three plus analogue,from prior close,agrees,168,168,155,13,118,118,17.21642985333992,64,0.7023809523809523,0.7023809523809523,0.26900671645843627
+ALL,existing confirmed entry,three plus analogue,from prior close,all,440,340,308,32,189,,,,0.5558823529411765,,
+ALL,existing confirmed entry,three plus analogue,from prior close,no comparison,107,7,5,2,6,,,,0.8571428571428571,,
+ALL,existing confirmed entry,three plus analogue,from prior close,opposes,165,165,148,17,65,100,10.44154848773781,42,0.3939393939393939,0.6060606060606061,0.24860829732709072
+GLD,240m from open,analogue.direction,from checkpoint quote,agrees,109,109,91,18,52,52,31.684679020077134,109,0.47706422018348627,0.47706422018348627,0.29068512862456086
+GLD,240m from open,analogue.direction,from checkpoint quote,all,249,243,190,53,110,,,,0.45267489711934156,,
+GLD,240m from open,analogue.direction,from checkpoint quote,no comparison,19,13,11,2,6,,,,0.46153846153846156,,
+GLD,240m from open,analogue.direction,from checkpoint quote,opposes,121,121,88,33,52,69,38.320686623757375,121,0.4297520661157025,0.5702479338842975,0.3166998894525403
+GLD,240m from open,analogue.direction,from prior close,agrees,109,109,91,18,73,73,31.684679020077134,109,0.6697247706422018,0.6697247706422018,0.29068512862456086
+GLD,240m from open,analogue.direction,from prior close,all,249,243,190,53,116,,,,0.4773662551440329,,
+GLD,240m from open,analogue.direction,from prior close,no comparison,19,13,11,2,7,,,,0.5384615384615384,,
+GLD,240m from open,analogue.direction,from prior close,opposes,121,121,88,33,36,85,38.320686623757375,121,0.2975206611570248,0.7024793388429752,0.3166998894525403
+GLD,240m from open,gaussiannb.direction,from checkpoint quote,agrees,131,131,98,33,68,68,39.12150110115801,131,0.5190839694656488,0.5190839694656488,0.298637412985939
+GLD,240m from open,gaussiannb.direction,from checkpoint quote,all,249,249,184,65,122,,,,0.4899598393574297,,
+GLD,240m from open,gaussiannb.direction,from checkpoint quote,no comparison,13,13,9,4,6,,,,0.46153846153846156,,
+GLD,240m from open,gaussiannb.direction,from checkpoint quote,opposes,105,105,77,28,48,57,31.91721648615307,105,0.45714285714285713,0.5428571428571428,0.3039734903443149
+GLD,240m from open,gaussiannb.direction,from prior close,agrees,131,131,98,33,91,91,39.12150110115801,131,0.6946564885496184,0.6946564885496184,0.298637412985939
+GLD,240m from open,gaussiannb.direction,from prior close,all,249,249,184,65,133,,,,0.5341365461847389,,
+GLD,240m from open,gaussiannb.direction,from prior close,no comparison,13,13,9,4,7,,,,0.5384615384615384,,
+GLD,240m from open,gaussiannb.direction,from prior close,opposes,105,105,77,28,35,70,31.91721648615307,105,0.3333333333333333,0.6666666666666666,0.3039734903443149
+GLD,240m from open,hmm.direction,from checkpoint quote,agrees,122,122,121,1,67,67,35.81543716865042,122,0.5491803278688525,0.5491803278688525,0.2935691571200854
+GLD,240m from open,hmm.direction,from checkpoint quote,all,249,233,232,1,121,,,,0.51931330472103,,
+GLD,240m from open,hmm.direction,from checkpoint quote,no comparison,26,10,10,0,5,,,,0.5,,
+GLD,240m from open,hmm.direction,from checkpoint quote,opposes,101,101,101,0,49,52,32.19966847217837,101,0.48514851485148514,0.5148514851485149,0.3188085987344393
+GLD,240m from open,hmm.direction,from prior close,agrees,122,122,121,1,84,84,35.81543716865042,122,0.6885245901639344,0.6885245901639344,0.2935691571200854
+GLD,240m from open,hmm.direction,from prior close,all,249,233,232,1,126,,,,0.5407725321888412,,
+GLD,240m from open,hmm.direction,from prior close,no comparison,26,10,10,0,7,,,,0.7,,
+GLD,240m from open,hmm.direction,from prior close,opposes,101,101,101,0,35,66,32.19966847217837,101,0.3465346534653465,0.6534653465346535,0.3188085987344393
+GLD,240m from open,jev.direction_sequence,from checkpoint quote,agrees,126,126,116,10,72,72,38.64086043482065,126,0.5714285714285714,0.5714285714285714,0.3066734955144496
+GLD,240m from open,jev.direction_sequence,from checkpoint quote,all,249,247,227,20,133,,,,0.5384615384615384,,
+GLD,240m from open,jev.direction_sequence,from checkpoint quote,no comparison,15,13,12,1,5,,,,0.38461538461538464,,
+GLD,240m from open,jev.direction_sequence,from checkpoint quote,opposes,108,108,99,9,56,52,31.76211160231832,108,0.5185185185185185,0.48148148148148145,0.29409362594739186
+GLD,240m from open,jev.direction_sequence,from prior close,agrees,126,126,116,10,87,87,38.64086043482065,126,0.6904761904761905,0.6904761904761905,0.3066734955144496
+GLD,240m from open,jev.direction_sequence,from prior close,all,249,247,227,20,127,,,,0.5141700404858299,,
+GLD,240m from open,jev.direction_sequence,from prior close,no comparison,15,13,12,1,6,,,,0.46153846153846156,,
+GLD,240m from open,jev.direction_sequence,from prior close,opposes,108,108,99,9,34,74,31.76211160231832,108,0.3148148148148148,0.6851851851851852,0.29409362594739186
+GLD,240m from open,mlp.direction,from checkpoint quote,agrees,99,99,55,44,55,55,27.3498309088242,99,0.5555555555555556,0.5555555555555556,0.2762609182709515
+GLD,240m from open,mlp.direction,from checkpoint quote,all,249,215,115,100,114,,,,0.5302325581395348,,
+GLD,240m from open,mlp.direction,from checkpoint quote,no comparison,45,11,3,8,8,,,,0.7272727272727273,,
+GLD,240m from open,mlp.direction,from checkpoint quote,opposes,105,105,57,48,51,54,32.485051946667404,105,0.4857142857142857,0.5142857142857142,0.30938144711111815
+GLD,240m from open,mlp.direction,from prior close,agrees,99,99,55,44,73,73,27.3498309088242,99,0.7373737373737373,0.7373737373737373,0.2762609182709515
+GLD,240m from open,mlp.direction,from prior close,all,249,215,115,100,116,,,,0.5395348837209303,,
+GLD,240m from open,mlp.direction,from prior close,no comparison,45,11,3,8,7,,,,0.6363636363636364,,
+GLD,240m from open,mlp.direction,from prior close,opposes,105,105,57,48,36,69,32.485051946667404,105,0.34285714285714286,0.6571428571428571,0.30938144711111815
+GLD,240m from open,observed hourly ER sign,from checkpoint quote,agrees,149,149,75,74,89,89,47.53266963629563,149,0.5973154362416108,0.5973154362416108,0.31901120561272234
+GLD,240m from open,observed hourly ER sign,from checkpoint quote,all,249,249,116,133,146,,,,0.5863453815261044,,
+GLD,240m from open,observed hourly ER sign,from checkpoint quote,no comparison,13,13,5,8,6,,,,0.46153846153846156,,
+GLD,240m from open,observed hourly ER sign,from checkpoint quote,opposes,87,87,36,51,51,36,23.506047951015447,87,0.5862068965517241,0.41379310344827586,0.2701844592070741
+GLD,240m from open,observed hourly ER sign,from prior close,agrees,149,149,75,74,114,114,47.53266963629563,149,0.7651006711409396,0.7651006711409396,0.31901120561272234
+GLD,240m from open,observed hourly ER sign,from prior close,all,249,249,116,133,159,,,,0.6385542168674698,,
+GLD,240m from open,observed hourly ER sign,from prior close,no comparison,13,13,5,8,5,,,,0.38461538461538464,,
+GLD,240m from open,observed hourly ER sign,from prior close,opposes,87,87,36,51,40,47,23.506047951015447,87,0.45977011494252873,0.5402298850574713,0.2701844592070741
+GLD,240m from open,observed hourly Supertrend,from checkpoint quote,agrees,142,142,75,67,81,81,46.46855877349494,142,0.5704225352112676,0.5704225352112676,0.3272433716443306
+GLD,240m from open,observed hourly Supertrend,from checkpoint quote,all,249,249,123,126,137,,,,0.5502008032128514,,
+GLD,240m from open,observed hourly Supertrend,from checkpoint quote,no comparison,13,13,5,8,6,,,,0.46153846153846156,,
+GLD,240m from open,observed hourly Supertrend,from checkpoint quote,opposes,94,94,43,51,50,44,24.57015881381613,94,0.5319148936170213,0.46808510638297873,0.26138466823208645
+GLD,240m from open,observed hourly Supertrend,from prior close,agrees,142,142,75,67,116,116,46.46855877349494,142,0.8169014084507042,0.8169014084507042,0.3272433716443306
+GLD,240m from open,observed hourly Supertrend,from prior close,all,249,249,123,126,170,,,,0.6827309236947792,,
+GLD,240m from open,observed hourly Supertrend,from prior close,no comparison,13,13,5,8,5,,,,0.38461538461538464,,
+GLD,240m from open,observed hourly Supertrend,from prior close,opposes,94,94,43,51,49,45,24.57015881381613,94,0.5212765957446809,0.4787234042553192,0.26138466823208645
+GLD,240m from open,running market vote,from checkpoint quote,agrees,236,236,126,110,125,125,71.03871758731103,236,0.5296610169491526,0.5296610169491526,0.3010115152004704
+GLD,240m from open,running market vote,from checkpoint quote,all,249,236,126,110,125,,,,0.5296610169491526,,
+GLD,240m from open,running market vote,from checkpoint quote,no comparison,13,,,,,,,,,,
+GLD,240m from open,running market vote,from prior close,agrees,236,236,126,110,161,161,71.03871758731103,236,0.6822033898305084,0.6822033898305084,0.3010115152004704
+GLD,240m from open,running market vote,from prior close,all,249,236,126,110,161,,,,0.6822033898305084,,
+GLD,240m from open,running market vote,from prior close,no comparison,13,,,,,,,,,,
+GLD,240m from open,three direct heads,from checkpoint quote,agrees,125,125,113,12,67,67,36.44429667925904,125,0.536,0.536,0.2915543734340723
+GLD,240m from open,three direct heads,from checkpoint quote,all,249,238,215,23,122,,,,0.5126050420168067,,
+GLD,240m from open,three direct heads,from checkpoint quote,no comparison,21,10,8,2,6,,,,0.6,,
+GLD,240m from open,three direct heads,from checkpoint quote,opposes,103,103,94,9,49,54,32.56785714182534,103,0.47572815533980584,0.5242718446601942,0.31619278778471205
+GLD,240m from open,three direct heads,from prior close,agrees,125,125,113,12,89,89,36.44429667925904,125,0.712,0.712,0.2915543734340723
+GLD,240m from open,three direct heads,from prior close,all,249,238,215,23,135,,,,0.5672268907563025,,
+GLD,240m from open,three direct heads,from prior close,no comparison,21,10,8,2,8,,,,0.8,,
+GLD,240m from open,three direct heads,from prior close,opposes,103,103,94,9,38,65,32.56785714182534,103,0.36893203883495146,0.6310679611650486,0.31619278778471205
+GLD,240m from open,three plus analogue,from checkpoint quote,agrees,108,108,103,5,55,55,30.405335468969838,108,0.5092592592592593,0.5092592592592593,0.2815308839719429
+GLD,240m from open,three plus analogue,from checkpoint quote,all,249,216,204,12,107,,,,0.49537037037037035,,
+GLD,240m from open,three plus analogue,from checkpoint quote,no comparison,45,12,10,2,7,,,,0.5833333333333334,,
+GLD,240m from open,three plus analogue,from checkpoint quote,opposes,96,96,91,5,45,51,30.930302681243088,96,0.46875,0.53125,0.3221906529296155
+GLD,240m from open,three plus analogue,from prior close,agrees,108,108,103,5,76,76,30.405335468969838,108,0.7037037037037037,0.7037037037037037,0.2815308839719429
+GLD,240m from open,three plus analogue,from prior close,all,249,216,204,12,119,,,,0.5509259259259259,,
+GLD,240m from open,three plus analogue,from prior close,no comparison,45,12,10,2,8,,,,0.6666666666666666,,
+GLD,240m from open,three plus analogue,from prior close,opposes,96,96,91,5,35,61,30.930302681243088,96,0.3645833333333333,0.6354166666666666,0.3221906529296155
+GLD,30m from open,analogue.direction,from checkpoint quote,agrees,111,111,93,18,43,43,,,0.38738738738738737,0.38738738738738737,
+GLD,30m from open,analogue.direction,from checkpoint quote,all,251,245,191,54,106,,,,0.4326530612244898,,
+GLD,30m from open,analogue.direction,from checkpoint quote,no comparison,27,21,19,2,12,,,,0.5714285714285714,,
+GLD,30m from open,analogue.direction,from checkpoint quote,opposes,113,113,79,34,51,62,,,0.45132743362831856,0.5486725663716814,
+GLD,30m from open,analogue.direction,from prior close,agrees,111,111,93,18,70,70,,,0.6306306306306306,0.6306306306306306,
+GLD,30m from open,analogue.direction,from prior close,all,251,245,191,54,118,,,,0.4816326530612245,,
+GLD,30m from open,analogue.direction,from prior close,no comparison,27,21,19,2,10,,,,0.47619047619047616,,
+GLD,30m from open,analogue.direction,from prior close,opposes,113,113,79,34,38,75,,,0.336283185840708,0.6637168141592921,
+GLD,30m from open,gaussiannb.direction,from checkpoint quote,agrees,128,128,98,30,59,59,,,0.4609375,0.4609375,
+GLD,30m from open,gaussiannb.direction,from checkpoint quote,all,251,251,184,67,121,,,,0.4820717131474104,,
+GLD,30m from open,gaussiannb.direction,from checkpoint quote,no comparison,21,21,18,3,11,,,,0.5238095238095238,,
+GLD,30m from open,gaussiannb.direction,from checkpoint quote,opposes,102,102,68,34,51,51,,,0.5,0.5,
+GLD,30m from open,gaussiannb.direction,from prior close,agrees,128,128,98,30,86,86,,,0.671875,0.671875,
+GLD,30m from open,gaussiannb.direction,from prior close,all,251,251,184,67,134,,,,0.5338645418326693,,
+GLD,30m from open,gaussiannb.direction,from prior close,no comparison,21,21,18,3,9,,,,0.42857142857142855,,
+GLD,30m from open,gaussiannb.direction,from prior close,opposes,102,102,68,34,39,63,,,0.38235294117647056,0.6176470588235294,
+GLD,30m from open,hmm.direction,from checkpoint quote,agrees,124,124,123,1,56,56,,,0.45161290322580644,0.45161290322580644,
+GLD,30m from open,hmm.direction,from checkpoint quote,all,251,235,234,1,114,,,,0.4851063829787234,,
+GLD,30m from open,hmm.direction,from checkpoint quote,no comparison,36,20,20,0,14,,,,0.7,,
+GLD,30m from open,hmm.direction,from checkpoint quote,opposes,91,91,91,0,44,47,,,0.4835164835164835,0.5164835164835165,
+GLD,30m from open,hmm.direction,from prior close,agrees,124,124,123,1,83,83,,,0.6693548387096774,0.6693548387096774,
+GLD,30m from open,hmm.direction,from prior close,all,251,235,234,1,127,,,,0.5404255319148936,,
+GLD,30m from open,hmm.direction,from prior close,no comparison,36,20,20,0,10,,,,0.5,,
+GLD,30m from open,hmm.direction,from prior close,opposes,91,91,91,0,34,57,,,0.37362637362637363,0.6263736263736264,
+GLD,30m from open,jev.direction_sequence,from checkpoint quote,agrees,126,126,119,7,60,60,,,0.47619047619047616,0.47619047619047616,
+GLD,30m from open,jev.direction_sequence,from checkpoint quote,all,251,249,228,21,125,,,,0.5020080321285141,,
+GLD,30m from open,jev.direction_sequence,from checkpoint quote,no comparison,22,20,18,2,12,,,,0.6,,
+GLD,30m from open,jev.direction_sequence,from checkpoint quote,opposes,103,103,91,12,53,50,,,0.5145631067961165,0.4854368932038835,
+GLD,30m from open,jev.direction_sequence,from prior close,agrees,126,126,119,7,83,83,,,0.6587301587301587,0.6587301587301587,
+GLD,30m from open,jev.direction_sequence,from prior close,all,251,249,228,21,127,,,,0.5100401606425703,,
+GLD,30m from open,jev.direction_sequence,from prior close,no comparison,22,20,18,2,7,,,,0.35,,
+GLD,30m from open,jev.direction_sequence,from prior close,opposes,103,103,91,12,37,66,,,0.3592233009708738,0.6407766990291263,
+GLD,30m from open,mlp.direction,from checkpoint quote,agrees,100,100,59,41,54,54,,,0.54,0.54,
+GLD,30m from open,mlp.direction,from checkpoint quote,all,251,217,117,100,119,,,,0.5483870967741935,,
+GLD,30m from open,mlp.direction,from checkpoint quote,no comparison,51,17,10,7,8,,,,0.47058823529411764,,
+GLD,30m from open,mlp.direction,from checkpoint quote,opposes,100,100,48,52,57,43,,,0.57,0.43,
+GLD,30m from open,mlp.direction,from prior close,agrees,100,100,59,41,71,71,,,0.71,0.71,
+GLD,30m from open,mlp.direction,from prior close,all,251,217,117,100,117,,,,0.5391705069124424,,
+GLD,30m from open,mlp.direction,from prior close,no comparison,51,17,10,7,5,,,,0.29411764705882354,,
+GLD,30m from open,mlp.direction,from prior close,opposes,100,100,48,52,41,59,,,0.41,0.59,
+GLD,30m from open,running market vote,from checkpoint quote,agrees,230,230,132,98,110,110,,,0.4782608695652174,0.4782608695652174,
+GLD,30m from open,running market vote,from checkpoint quote,all,251,230,132,98,110,,,,0.4782608695652174,,
+GLD,30m from open,running market vote,from checkpoint quote,no comparison,21,,,,,,,,,,
+GLD,30m from open,running market vote,from prior close,agrees,230,230,132,98,149,149,,,0.6478260869565218,0.6478260869565218,
+GLD,30m from open,running market vote,from prior close,all,251,230,132,98,149,,,,0.6478260869565218,,
+GLD,30m from open,running market vote,from prior close,no comparison,21,,,,,,,,,,
+GLD,30m from open,three direct heads,from checkpoint quote,agrees,125,125,114,11,58,58,,,0.464,0.464,
+GLD,30m from open,three direct heads,from checkpoint quote,all,251,240,217,23,119,,,,0.49583333333333335,,
+GLD,30m from open,three direct heads,from checkpoint quote,no comparison,30,19,19,0,13,,,,0.6842105263157895,,
+GLD,30m from open,three direct heads,from checkpoint quote,opposes,96,96,84,12,48,48,,,0.5,0.5,
+GLD,30m from open,three direct heads,from prior close,agrees,125,125,114,11,87,87,,,0.696,0.696,
+GLD,30m from open,three direct heads,from prior close,all,251,240,217,23,136,,,,0.5666666666666667,,
+GLD,30m from open,three direct heads,from prior close,no comparison,30,19,19,0,9,,,,0.47368421052631576,,
+GLD,30m from open,three direct heads,from prior close,opposes,96,96,84,12,40,56,,,0.4166666666666667,0.5833333333333334,
+GLD,30m from open,three plus analogue,from checkpoint quote,agrees,111,111,106,5,49,49,,,0.44144144144144143,0.44144144144144143,
+GLD,30m from open,three plus analogue,from checkpoint quote,all,251,217,205,12,105,,,,0.4838709677419355,,
+GLD,30m from open,three plus analogue,from checkpoint quote,no comparison,53,19,19,0,12,,,,0.631578947368421,,
+GLD,30m from open,three plus analogue,from checkpoint quote,opposes,87,87,80,7,44,43,,,0.5057471264367817,0.4942528735632184,
+GLD,30m from open,three plus analogue,from prior close,agrees,111,111,106,5,75,75,,,0.6756756756756757,0.6756756756756757,
+GLD,30m from open,three plus analogue,from prior close,all,251,217,205,12,120,,,,0.5529953917050692,,
+GLD,30m from open,three plus analogue,from prior close,no comparison,53,19,19,0,9,,,,0.47368421052631576,,
+GLD,30m from open,three plus analogue,from prior close,opposes,87,87,80,7,36,51,,,0.41379310344827586,0.5862068965517241,
+GLD,60m from open,analogue.direction,from checkpoint quote,agrees,115,115,95,20,50,50,36.059011772080325,115,0.43478260869565216,0.43478260869565216,0.3135566241050463
+GLD,60m from open,analogue.direction,from checkpoint quote,all,251,245,191,54,112,,,,0.45714285714285713,,
+GLD,60m from open,analogue.direction,from checkpoint quote,no comparison,15,9,7,2,4,,,,0.4444444444444444,,
+GLD,60m from open,analogue.direction,from checkpoint quote,opposes,121,121,89,32,58,63,38.55675492396989,121,0.4793388429752066,0.5206611570247934,0.31865086714024704
+GLD,60m from open,analogue.direction,from prior close,agrees,115,115,95,20,76,76,36.059011772080325,115,0.6608695652173913,0.6608695652173913,0.3135566241050463
+GLD,60m from open,analogue.direction,from prior close,all,251,245,191,54,118,,,,0.4816326530612245,,
+GLD,60m from open,analogue.direction,from prior close,no comparison,15,9,7,2,5,,,,0.5555555555555556,,
+GLD,60m from open,analogue.direction,from prior close,opposes,121,121,89,32,37,84,38.55675492396989,121,0.30578512396694213,0.6942148760330579,0.31865086714024704
+GLD,60m from open,gaussiannb.direction,from checkpoint quote,agrees,132,132,99,33,66,66,42.68050142663993,132,0.5,0.5,0.3233371320199995
+GLD,60m from open,gaussiannb.direction,from checkpoint quote,all,251,251,184,67,131,,,,0.5219123505976095,,
+GLD,60m from open,gaussiannb.direction,from checkpoint quote,no comparison,9,9,6,3,5,,,,0.5555555555555556,,
+GLD,60m from open,gaussiannb.direction,from checkpoint quote,opposes,110,110,79,31,60,50,33.159263453890354,110,0.5454545454545454,0.45454545454545453,0.3014478495808214
+GLD,60m from open,gaussiannb.direction,from prior close,agrees,132,132,99,33,91,91,42.68050142663993,132,0.6893939393939394,0.6893939393939394,0.3233371320199995
+GLD,60m from open,gaussiannb.direction,from prior close,all,251,251,184,67,134,,,,0.5338645418326693,,
+GLD,60m from open,gaussiannb.direction,from prior close,no comparison,9,9,6,3,4,,,,0.4444444444444444,,
+GLD,60m from open,gaussiannb.direction,from prior close,opposes,110,110,79,31,39,71,33.159263453890354,110,0.35454545454545455,0.6454545454545455,0.3014478495808214
+GLD,60m from open,hmm.direction,from checkpoint quote,agrees,124,124,123,1,57,57,40.739829344396185,124,0.4596774193548387,0.4596774193548387,0.32854701084190474
+GLD,60m from open,hmm.direction,from checkpoint quote,all,251,235,234,1,112,,,,0.4765957446808511,,
+GLD,60m from open,hmm.direction,from checkpoint quote,no comparison,22,6,6,0,4,,,,0.6666666666666666,,
+GLD,60m from open,hmm.direction,from checkpoint quote,opposes,105,105,105,0,51,54,31.60105132563197,105,0.4857142857142857,0.5142857142857142,0.30096239357744736
+GLD,60m from open,hmm.direction,from prior close,agrees,124,124,123,1,85,85,40.739829344396185,124,0.6854838709677419,0.6854838709677419,0.32854701084190474
+GLD,60m from open,hmm.direction,from prior close,all,251,235,234,1,127,,,,0.5404255319148936,,
+GLD,60m from open,hmm.direction,from prior close,no comparison,22,6,6,0,5,,,,0.8333333333333334,,
+GLD,60m from open,hmm.direction,from prior close,opposes,105,105,105,0,37,68,31.60105132563197,105,0.3523809523809524,0.6476190476190476,0.30096239357744736
+GLD,60m from open,jev.direction_sequence,from checkpoint quote,agrees,127,127,118,9,61,61,43.177695546757974,127,0.48031496062992124,0.48031496062992124,0.3399818546988817
+GLD,60m from open,jev.direction_sequence,from checkpoint quote,all,251,249,228,21,125,,,,0.5020080321285141,,
+GLD,60m from open,jev.direction_sequence,from checkpoint quote,no comparison,11,9,8,1,5,,,,0.5555555555555556,,
+GLD,60m from open,jev.direction_sequence,from checkpoint quote,opposes,113,113,102,11,59,54,32.13287777250606,113,0.5221238938053098,0.4778761061946903,0.2843617501991687
+GLD,60m from open,jev.direction_sequence,from prior close,agrees,127,127,118,9,86,86,43.177695546757974,127,0.6771653543307087,0.6771653543307087,0.3399818546988817
+GLD,60m from open,jev.direction_sequence,from prior close,all,251,249,228,21,127,,,,0.5100401606425703,,
+GLD,60m from open,jev.direction_sequence,from prior close,no comparison,11,9,8,1,4,,,,0.4444444444444444,,
+GLD,60m from open,jev.direction_sequence,from prior close,opposes,113,113,102,11,37,76,32.13287777250606,113,0.3274336283185841,0.672566371681416,0.2843617501991687
+GLD,60m from open,mlp.direction,from checkpoint quote,agrees,100,100,56,44,52,52,29.527652160057826,100,0.52,0.52,0.29527652160057827
+GLD,60m from open,mlp.direction,from checkpoint quote,all,251,217,117,100,119,,,,0.5483870967741935,,
+GLD,60m from open,mlp.direction,from checkpoint quote,no comparison,42,8,4,4,5,,,,0.625,,
+GLD,60m from open,mlp.direction,from checkpoint quote,opposes,109,109,57,52,62,47,36.10679993491757,109,0.5688073394495413,0.43119266055045874,0.3312550452744731
+GLD,60m from open,mlp.direction,from prior close,agrees,100,100,56,44,71,71,29.527652160057826,100,0.71,0.71,0.29527652160057827
+GLD,60m from open,mlp.direction,from prior close,all,251,217,117,100,117,,,,0.5391705069124424,,
+GLD,60m from open,mlp.direction,from prior close,no comparison,42,8,4,4,6,,,,0.75,,
+GLD,60m from open,mlp.direction,from prior close,opposes,109,109,57,52,40,69,36.10679993491757,109,0.3669724770642202,0.6330275229357798,0.3312550452744731
+GLD,60m from open,observed hourly ER sign,from checkpoint quote,agrees,148,148,76,72,76,76,48.01106715574369,148,0.5135135135135135,0.5135135135135135,0.3243991024036736
+GLD,60m from open,observed hourly ER sign,from checkpoint quote,all,251,251,121,130,134,,,,0.5338645418326693,,
+GLD,60m from open,observed hourly ER sign,from checkpoint quote,no comparison,9,9,5,4,4,,,,0.4444444444444444,,
+GLD,60m from open,observed hourly ER sign,from checkpoint quote,opposes,94,94,40,54,54,40,27.828697724786615,94,0.574468085106383,0.425531914893617,0.29604997579560227
+GLD,60m from open,observed hourly ER sign,from prior close,agrees,148,148,76,72,114,114,48.01106715574369,148,0.7702702702702703,0.7702702702702703,0.3243991024036736
+GLD,60m from open,observed hourly ER sign,from prior close,all,251,251,121,130,165,,,,0.6573705179282868,,
+GLD,60m from open,observed hourly ER sign,from prior close,no comparison,9,9,5,4,5,,,,0.5555555555555556,,
+GLD,60m from open,observed hourly ER sign,from prior close,opposes,94,94,40,54,46,48,27.828697724786615,94,0.48936170212765956,0.5106382978723404,0.29604997579560227
+GLD,60m from open,observed hourly Supertrend,from checkpoint quote,agrees,142,142,79,63,73,73,46.13991678927036,142,0.5140845070422535,0.5140845070422535,0.32492899147373494
+GLD,60m from open,observed hourly Supertrend,from checkpoint quote,all,251,251,132,119,135,,,,0.5378486055776892,,
+GLD,60m from open,observed hourly Supertrend,from checkpoint quote,no comparison,9,9,4,5,5,,,,0.5555555555555556,,
+GLD,60m from open,observed hourly Supertrend,from checkpoint quote,opposes,100,100,49,51,57,43,29.699848091259923,100,0.57,0.43,0.2969984809125992
+GLD,60m from open,observed hourly Supertrend,from prior close,agrees,142,142,79,63,108,108,46.13991678927036,142,0.7605633802816901,0.7605633802816901,0.32492899147373494
+GLD,60m from open,observed hourly Supertrend,from prior close,all,251,251,132,119,160,,,,0.6374501992031872,,
+GLD,60m from open,observed hourly Supertrend,from prior close,no comparison,9,9,4,5,6,,,,0.6666666666666666,,
+GLD,60m from open,observed hourly Supertrend,from prior close,opposes,100,100,49,51,46,54,29.699848091259923,100,0.46,0.54,0.2969984809125992
+GLD,60m from open,running market vote,from checkpoint quote,agrees,242,242,130,112,116,116,75.8397648805303,242,0.4793388429752066,0.4793388429752066,0.3133874581840095
+GLD,60m from open,running market vote,from checkpoint quote,all,251,242,130,112,116,,,,0.4793388429752066,,
+GLD,60m from open,running market vote,from checkpoint quote,no comparison,9,,,,,,,,,,
+GLD,60m from open,running market vote,from prior close,agrees,242,242,130,112,162,162,75.8397648805303,242,0.6694214876033058,0.6694214876033058,0.3133874581840095
+GLD,60m from open,running market vote,from prior close,all,251,242,130,112,162,,,,0.6694214876033058,,
+GLD,60m from open,running market vote,from prior close,no comparison,9,,,,,,,,,,
+GLD,60m from open,three direct heads,from checkpoint quote,agrees,127,127,114,13,63,63,41.93338827984994,127,0.49606299212598426,0.49606299212598426,0.33018415968385784
+GLD,60m from open,three direct heads,from checkpoint quote,all,251,240,217,23,125,,,,0.5208333333333334,,
+GLD,60m from open,three direct heads,from checkpoint quote,no comparison,17,6,6,0,4,,,,0.6666666666666666,,
+GLD,60m from open,three direct heads,from checkpoint quote,opposes,107,107,97,10,58,49,32.339610615131924,107,0.5420560747663551,0.45794392523364486,0.302239351543289
+GLD,60m from open,three direct heads,from prior close,agrees,127,127,114,13,90,90,41.93338827984994,127,0.7086614173228346,0.7086614173228346,0.33018415968385784
+GLD,60m from open,three direct heads,from prior close,all,251,240,217,23,136,,,,0.5666666666666667,,
+GLD,60m from open,three direct heads,from prior close,no comparison,17,6,6,0,5,,,,0.8333333333333334,,
+GLD,60m from open,three direct heads,from prior close,opposes,107,107,97,10,41,66,32.339610615131924,107,0.38317757009345793,0.616822429906542,0.302239351543289
+GLD,60m from open,three plus analogue,from checkpoint quote,agrees,111,111,106,5,53,53,34.91430185389437,111,0.4774774774774775,0.4774774774774775,0.3145432599449943
+GLD,60m from open,three plus analogue,from checkpoint quote,all,251,217,205,12,109,,,,0.5023041474654378,,
+GLD,60m from open,three plus analogue,from checkpoint quote,no comparison,43,9,8,1,5,,,,0.5555555555555556,,
+GLD,60m from open,three plus analogue,from checkpoint quote,opposes,97,97,91,6,51,46,29.344954448337933,97,0.5257731958762887,0.4742268041237113,0.30252530359111274
+GLD,60m from open,three plus analogue,from prior close,agrees,111,111,106,5,76,76,34.91430185389437,111,0.6846846846846847,0.6846846846846847,0.3145432599449943
+GLD,60m from open,three plus analogue,from prior close,all,251,217,205,12,120,,,,0.5529953917050692,,
+GLD,60m from open,three plus analogue,from prior close,no comparison,43,9,8,1,6,,,,0.6666666666666666,,
+GLD,60m from open,three plus analogue,from prior close,opposes,97,97,91,6,38,59,29.344954448337933,97,0.3917525773195876,0.6082474226804123,0.30252530359111274
+GLD,existing confirmed entry,analogue.direction,from checkpoint quote,agrees,65,65,54,11,31,31,8.786400005429659,30,0.47692307692307695,0.47692307692307695,0.29288000018098864
+GLD,existing confirmed entry,analogue.direction,from checkpoint quote,all,146,141,114,27,67,,,,0.475177304964539,,
+GLD,existing confirmed entry,analogue.direction,from checkpoint quote,no comparison,7,2,2,0,2,,,,1.0,,
+GLD,existing confirmed entry,analogue.direction,from checkpoint quote,opposes,74,74,58,16,34,40,5.746583472714467,23,0.4594594594594595,0.5405405405405406,0.24985145533541162
+GLD,existing confirmed entry,analogue.direction,from prior close,agrees,65,65,54,11,44,44,8.786400005429659,30,0.676923076923077,0.676923076923077,0.29288000018098864
+GLD,existing confirmed entry,analogue.direction,from prior close,all,146,141,114,27,73,,,,0.5177304964539007,,
+GLD,existing confirmed entry,analogue.direction,from prior close,no comparison,7,2,2,0,1,,,,0.5,,
+GLD,existing confirmed entry,analogue.direction,from prior close,opposes,74,74,58,16,28,46,5.746583472714467,23,0.3783783783783784,0.6216216216216216,0.24985145533541162
+GLD,existing confirmed entry,gaussiannb.direction,from checkpoint quote,agrees,71,71,53,18,37,37,9.27712045988408,33,0.5211267605633803,0.5211267605633803,0.28112486242072965
+GLD,existing confirmed entry,gaussiannb.direction,from checkpoint quote,all,146,146,108,38,75,,,,0.5136986301369864,,
+GLD,existing confirmed entry,gaussiannb.direction,from checkpoint quote,no comparison,3,3,2,1,2,,,,0.6666666666666666,,
+GLD,existing confirmed entry,gaussiannb.direction,from checkpoint quote,opposes,72,72,53,19,36,36,5.28072542099301,21,0.5,0.5,0.2514631152853814
+GLD,existing confirmed entry,gaussiannb.direction,from prior close,agrees,71,71,53,18,49,49,9.27712045988408,33,0.6901408450704225,0.6901408450704225,0.28112486242072965
+GLD,existing confirmed entry,gaussiannb.direction,from prior close,all,146,146,108,38,81,,,,0.5547945205479452,,
+GLD,existing confirmed entry,gaussiannb.direction,from prior close,no comparison,3,3,2,1,3,,,,1.0,,
+GLD,existing confirmed entry,gaussiannb.direction,from prior close,opposes,72,72,53,19,29,43,5.28072542099301,21,0.4027777777777778,0.5972222222222222,0.2514631152853814
+GLD,existing confirmed entry,hmm.direction,from checkpoint quote,agrees,69,69,68,1,39,39,9.5629510872955,30,0.5652173913043478,0.5652173913043478,0.31876503624318336
+GLD,existing confirmed entry,hmm.direction,from checkpoint quote,all,146,134,133,1,72,,,,0.5373134328358209,,
+GLD,existing confirmed entry,hmm.direction,from checkpoint quote,no comparison,14,2,2,0,2,,,,1.0,,
+GLD,existing confirmed entry,hmm.direction,from checkpoint quote,opposes,63,63,63,0,31,32,3.763685982562667,17,0.49206349206349204,0.5079365079365079,0.22139329309192157
+GLD,existing confirmed entry,hmm.direction,from prior close,agrees,69,69,68,1,46,46,9.5629510872955,30,0.6666666666666666,0.6666666666666666,0.31876503624318336
+GLD,existing confirmed entry,hmm.direction,from prior close,all,146,134,133,1,75,,,,0.5597014925373134,,
+GLD,existing confirmed entry,hmm.direction,from prior close,no comparison,14,2,2,0,2,,,,1.0,,
+GLD,existing confirmed entry,hmm.direction,from prior close,opposes,63,63,63,0,27,36,3.763685982562667,17,0.42857142857142855,0.5714285714285714,0.22139329309192157
+GLD,existing confirmed entry,jev.direction_sequence,from checkpoint quote,agrees,71,71,67,4,41,41,10.00086437449462,34,0.5774647887323944,0.5774647887323944,0.2941430698380771
+GLD,existing confirmed entry,jev.direction_sequence,from checkpoint quote,all,146,146,137,9,84,,,,0.5753424657534246,,
+GLD,existing confirmed entry,jev.direction_sequence,from checkpoint quote,no comparison,3,3,3,0,3,,,,1.0,,
+GLD,existing confirmed entry,jev.direction_sequence,from checkpoint quote,opposes,72,72,67,5,40,32,4.556981506382471,20,0.5555555555555556,0.4444444444444444,0.22784907531912352
+GLD,existing confirmed entry,jev.direction_sequence,from prior close,agrees,71,71,67,4,48,48,10.00086437449462,34,0.676056338028169,0.676056338028169,0.2941430698380771
+GLD,existing confirmed entry,jev.direction_sequence,from prior close,all,146,146,137,9,78,,,,0.5342465753424658,,
+GLD,existing confirmed entry,jev.direction_sequence,from prior close,no comparison,3,3,3,0,2,,,,0.6666666666666666,,
+GLD,existing confirmed entry,jev.direction_sequence,from prior close,opposes,72,72,67,5,28,44,4.556981506382471,20,0.3888888888888889,0.6111111111111112,0.22784907531912352
+GLD,existing confirmed entry,mlp.direction,from checkpoint quote,agrees,60,60,31,29,31,31,5.855740760380566,23,0.5166666666666667,0.5166666666666667,0.25459742436437244
+GLD,existing confirmed entry,mlp.direction,from checkpoint quote,all,146,128,69,59,64,,,,0.5,,
+GLD,existing confirmed entry,mlp.direction,from checkpoint quote,no comparison,21,3,1,2,1,,,,0.3333333333333333,,
+GLD,existing confirmed entry,mlp.direction,from checkpoint quote,opposes,65,65,37,28,32,33,5.9171453193605315,23,0.49230769230769234,0.5076923076923077,0.257267187798284
+GLD,existing confirmed entry,mlp.direction,from prior close,agrees,60,60,31,29,38,38,5.855740760380566,23,0.6333333333333333,0.6333333333333333,0.25459742436437244
+GLD,existing confirmed entry,mlp.direction,from prior close,all,146,128,69,59,61,,,,0.4765625,,
+GLD,existing confirmed entry,mlp.direction,from prior close,no comparison,21,3,1,2,2,,,,0.6666666666666666,,
+GLD,existing confirmed entry,mlp.direction,from prior close,opposes,65,65,37,28,21,44,5.9171453193605315,23,0.3230769230769231,0.676923076923077,0.257267187798284
+GLD,existing confirmed entry,observed hourly ER sign,from checkpoint quote,agrees,32,32,20,12,22,22,9.313012958431635,32,0.6875,0.6875,0.2910316549509886
+GLD,existing confirmed entry,observed hourly ER sign,from checkpoint quote,all,57,57,30,27,38,,,,0.6666666666666666,,
+GLD,existing confirmed entry,observed hourly ER sign,from checkpoint quote,no comparison,3,3,1,2,1,,,,0.3333333333333333,,
+GLD,existing confirmed entry,observed hourly ER sign,from checkpoint quote,opposes,22,22,9,13,15,7,5.244832922445456,22,0.6818181818181818,0.3181818181818182,0.23840149647479345
+GLD,existing confirmed entry,observed hourly ER sign,from prior close,agrees,32,32,20,12,23,23,9.313012958431635,32,0.71875,0.71875,0.2910316549509886
+GLD,existing confirmed entry,observed hourly ER sign,from prior close,all,57,57,30,27,35,,,,0.6140350877192983,,
+GLD,existing confirmed entry,observed hourly ER sign,from prior close,no comparison,3,3,1,2,0,,,,0.0,,
+GLD,existing confirmed entry,observed hourly ER sign,from prior close,opposes,22,22,9,13,12,10,5.244832922445456,22,0.5454545454545454,0.45454545454545453,0.23840149647479345
+GLD,existing confirmed entry,observed hourly Supertrend,from checkpoint quote,agrees,30,30,21,9,19,19,9.020889759366176,30,0.6333333333333333,0.6333333333333333,0.30069632531220586
+GLD,existing confirmed entry,observed hourly Supertrend,from checkpoint quote,all,57,57,35,22,35,,,,0.6140350877192983,,
+GLD,existing confirmed entry,observed hourly Supertrend,from checkpoint quote,no comparison,3,3,2,1,2,,,,0.6666666666666666,,
+GLD,existing confirmed entry,observed hourly Supertrend,from checkpoint quote,opposes,24,24,12,12,14,10,5.536956121510912,24,0.5833333333333334,0.4166666666666667,0.23070650506295468
+GLD,existing confirmed entry,observed hourly Supertrend,from prior close,agrees,30,30,21,9,21,21,9.020889759366176,30,0.7,0.7,0.30069632531220586
+GLD,existing confirmed entry,observed hourly Supertrend,from prior close,all,57,57,35,22,34,,,,0.5964912280701754,,
+GLD,existing confirmed entry,observed hourly Supertrend,from prior close,no comparison,3,3,2,1,1,,,,0.3333333333333333,,
+GLD,existing confirmed entry,observed hourly Supertrend,from prior close,opposes,24,24,12,12,12,12,5.536956121510912,24,0.5,0.5,0.23070650506295468
+GLD,existing confirmed entry,running market vote,from checkpoint quote,agrees,143,143,72,71,73,73,14.557845880877093,54,0.5104895104895105,0.5104895104895105,0.269589738534761
+GLD,existing confirmed entry,running market vote,from checkpoint quote,all,146,143,72,71,73,,,,0.5104895104895105,,
+GLD,existing confirmed entry,running market vote,from checkpoint quote,no comparison,3,,,,,,,,,,
+GLD,existing confirmed entry,running market vote,from prior close,agrees,143,143,72,71,92,92,14.557845880877093,54,0.6433566433566433,0.6433566433566433,0.269589738534761
+GLD,existing confirmed entry,running market vote,from prior close,all,146,143,72,71,92,,,,0.6433566433566433,,
+GLD,existing confirmed entry,running market vote,from prior close,no comparison,3,,,,,,,,,,
+GLD,existing confirmed entry,three direct heads,from checkpoint quote,agrees,69,69,62,7,38,38,9.139509875034921,31,0.5507246376811594,0.5507246376811594,0.29482289919467486
+GLD,existing confirmed entry,three direct heads,from checkpoint quote,all,146,139,125,14,74,,,,0.5323741007194245,,
+GLD,existing confirmed entry,three direct heads,from checkpoint quote,no comparison,10,3,2,1,2,,,,0.6666666666666666,,
+GLD,existing confirmed entry,three direct heads,from checkpoint quote,opposes,67,67,61,6,34,33,4.088496746287139,17,0.5074626865671642,0.4925373134328358,0.24049980860512582
+GLD,existing confirmed entry,three direct heads,from prior close,agrees,69,69,62,7,47,47,9.139509875034921,31,0.6811594202898551,0.6811594202898551,0.29482289919467486
+GLD,existing confirmed entry,three direct heads,from prior close,all,146,139,125,14,78,,,,0.5611510791366906,,
+GLD,existing confirmed entry,three direct heads,from prior close,no comparison,10,3,2,1,3,,,,1.0,,
+GLD,existing confirmed entry,three direct heads,from prior close,opposes,67,67,61,6,28,39,4.088496746287139,17,0.417910447761194,0.582089552238806,0.24049980860512582
+GLD,existing confirmed entry,three plus analogue,from checkpoint quote,agrees,62,62,58,4,32,32,8.602682011403111,30,0.5161290322580645,0.5161290322580645,0.28675606704677037
+GLD,existing confirmed entry,three plus analogue,from checkpoint quote,all,146,128,120,8,68,,,,0.53125,,
+GLD,existing confirmed entry,three plus analogue,from checkpoint quote,no comparison,21,3,2,1,2,,,,0.6666666666666666,,
+GLD,existing confirmed entry,three plus analogue,from checkpoint quote,opposes,63,63,60,3,34,29,3.7110320023759384,18,0.5396825396825397,0.4603174603174603,0.206168444576441
+GLD,existing confirmed entry,three plus analogue,from prior close,agrees,62,62,58,4,43,43,8.602682011403111,30,0.6935483870967742,0.6935483870967742,0.28675606704677037
+GLD,existing confirmed entry,three plus analogue,from prior close,all,146,128,120,8,73,,,,0.5703125,,
+GLD,existing confirmed entry,three plus analogue,from prior close,no comparison,21,3,2,1,3,,,,1.0,,
+GLD,existing confirmed entry,three plus analogue,from prior close,opposes,63,63,60,3,27,36,3.7110320023759384,18,0.42857142857142855,0.5714285714285714,0.206168444576441
+SPY,240m from open,analogue.direction,from checkpoint quote,agrees,112,112,82,30,51,51,25.739482067287707,112,0.45535714285714285,0.45535714285714285,0.22981680417221168
+SPY,240m from open,analogue.direction,from checkpoint quote,all,249,218,148,70,102,,,,0.46788990825688076,,
+SPY,240m from open,analogue.direction,from checkpoint quote,no comparison,46,15,12,3,10,,,,0.6666666666666666,,
+SPY,240m from open,analogue.direction,from checkpoint quote,opposes,91,91,54,37,41,50,27.218387092581693,91,0.45054945054945056,0.5494505494505495,0.2991031548635351
+SPY,240m from open,analogue.direction,from prior close,agrees,112,112,82,30,79,79,25.739482067287707,112,0.7053571428571429,0.7053571428571429,0.22981680417221168
+SPY,240m from open,analogue.direction,from prior close,all,249,218,148,70,108,,,,0.4954128440366973,,
+SPY,240m from open,analogue.direction,from prior close,no comparison,46,15,12,3,8,,,,0.5333333333333333,,
+SPY,240m from open,analogue.direction,from prior close,opposes,91,91,54,37,21,70,27.218387092581693,91,0.23076923076923078,0.7692307692307693,0.2991031548635351
+SPY,240m from open,gaussiannb.direction,from checkpoint quote,agrees,121,121,102,19,53,53,33.455867925551225,121,0.4380165289256198,0.4380165289256198,0.27649477624422497
+SPY,240m from open,gaussiannb.direction,from checkpoint quote,all,249,247,190,57,112,,,,0.4534412955465587,,
+SPY,240m from open,gaussiannb.direction,from checkpoint quote,no comparison,19,17,12,5,11,,,,0.6470588235294118,,
+SPY,240m from open,gaussiannb.direction,from checkpoint quote,opposes,109,109,76,33,48,61,28.286744046910115,109,0.44036697247706424,0.5596330275229358,0.25951141327440475
+SPY,240m from open,gaussiannb.direction,from prior close,agrees,121,121,102,19,91,91,33.455867925551225,121,0.7520661157024794,0.7520661157024794,0.27649477624422497
+SPY,240m from open,gaussiannb.direction,from prior close,all,249,247,190,57,128,,,,0.5182186234817814,,
+SPY,240m from open,gaussiannb.direction,from prior close,no comparison,19,17,12,5,10,,,,0.5882352941176471,,
+SPY,240m from open,gaussiannb.direction,from prior close,opposes,109,109,76,33,27,82,28.286744046910115,109,0.24770642201834864,0.7522935779816514,0.25951141327440475
+SPY,240m from open,hmm.direction,from checkpoint quote,agrees,134,134,131,3,65,65,36.153159873145874,134,0.48507462686567165,0.48507462686567165,0.2697997005458647
+SPY,240m from open,hmm.direction,from checkpoint quote,all,249,249,241,8,122,,,,0.4899598393574297,,
+SPY,240m from open,hmm.direction,from checkpoint quote,no comparison,17,17,16,1,9,,,,0.5294117647058824,,
+SPY,240m from open,hmm.direction,from checkpoint quote,opposes,98,98,94,4,48,50,26.283367800404694,98,0.4897959183673469,0.5102040816326531,0.2681976306163744
+SPY,240m from open,hmm.direction,from prior close,agrees,134,134,131,3,96,96,36.153159873145874,134,0.7164179104477612,0.7164179104477612,0.2697997005458647
+SPY,240m from open,hmm.direction,from prior close,all,249,249,241,8,123,,,,0.4939759036144578,,
+SPY,240m from open,hmm.direction,from prior close,no comparison,17,17,16,1,8,,,,0.47058823529411764,,
+SPY,240m from open,hmm.direction,from prior close,opposes,98,98,94,4,19,79,26.283367800404694,98,0.19387755102040816,0.8061224489795918,0.2681976306163744
+SPY,240m from open,jev.direction_sequence,from checkpoint quote,agrees,135,135,116,19,62,62,35.29898880796696,135,0.45925925925925926,0.45925925925925926,0.2614739911701256
+SPY,240m from open,jev.direction_sequence,from checkpoint quote,all,249,241,199,42,111,,,,0.4605809128630705,,
+SPY,240m from open,jev.direction_sequence,from checkpoint quote,no comparison,24,16,12,4,9,,,,0.5625,,
+SPY,240m from open,jev.direction_sequence,from checkpoint quote,opposes,90,90,71,19,40,50,25.508950747316995,90,0.4444444444444444,0.5555555555555556,0.28343278608129996
+SPY,240m from open,jev.direction_sequence,from prior close,agrees,135,135,116,19,103,103,35.29898880796696,135,0.762962962962963,0.762962962962963,0.2614739911701256
+SPY,240m from open,jev.direction_sequence,from prior close,all,249,241,199,42,137,,,,0.5684647302904564,,
+SPY,240m from open,jev.direction_sequence,from prior close,no comparison,24,16,12,4,9,,,,0.5625,,
+SPY,240m from open,jev.direction_sequence,from prior close,opposes,90,90,71,19,25,65,25.508950747316995,90,0.2777777777777778,0.7222222222222222,0.28343278608129996
+SPY,240m from open,mlp.direction,from checkpoint quote,agrees,112,112,74,38,59,59,30.454155264625157,112,0.5267857142857143,0.5267857142857143,0.2719121005770103
+SPY,240m from open,mlp.direction,from checkpoint quote,all,249,235,137,98,127,,,,0.5404255319148936,,
+SPY,240m from open,mlp.direction,from checkpoint quote,no comparison,30,16,9,7,10,,,,0.625,,
+SPY,240m from open,mlp.direction,from checkpoint quote,opposes,107,107,54,53,58,49,28.841802877716773,107,0.5420560747663551,0.45794392523364486,0.2695495596048297
+SPY,240m from open,mlp.direction,from prior close,agrees,112,112,74,38,85,85,30.454155264625157,112,0.7589285714285714,0.7589285714285714,0.2719121005770103
+SPY,240m from open,mlp.direction,from prior close,all,249,235,137,98,123,,,,0.5234042553191489,,
+SPY,240m from open,mlp.direction,from prior close,no comparison,30,16,9,7,11,,,,0.6875,,
+SPY,240m from open,mlp.direction,from prior close,opposes,107,107,54,53,27,80,28.841802877716773,107,0.2523364485981308,0.7476635514018691,0.2695495596048297
+SPY,240m from open,observed hourly ER sign,from checkpoint quote,agrees,142,142,87,55,75,75,43.10722293239686,142,0.528169014084507,0.528169014084507,0.303571992481668
+SPY,240m from open,observed hourly ER sign,from checkpoint quote,all,249,249,136,113,133,,,,0.5341365461847389,,
+SPY,240m from open,observed hourly ER sign,from checkpoint quote,no comparison,17,17,7,10,8,,,,0.47058823529411764,,
+SPY,240m from open,observed hourly ER sign,from checkpoint quote,opposes,90,90,42,48,50,40,19.32930474115374,90,0.5555555555555556,0.4444444444444444,0.214770052679486
+SPY,240m from open,observed hourly ER sign,from prior close,agrees,142,142,87,55,117,117,43.10722293239686,142,0.823943661971831,0.823943661971831,0.303571992481668
+SPY,240m from open,observed hourly ER sign,from prior close,all,249,249,136,113,158,,,,0.6345381526104418,,
+SPY,240m from open,observed hourly ER sign,from prior close,no comparison,17,17,7,10,9,,,,0.5294117647058824,,
+SPY,240m from open,observed hourly ER sign,from prior close,opposes,90,90,42,48,32,58,19.32930474115374,90,0.35555555555555557,0.6444444444444445,0.214770052679486
+SPY,240m from open,observed hourly Supertrend,from checkpoint quote,agrees,145,145,85,60,74,74,44.42821293097879,145,0.5103448275862069,0.5103448275862069,0.3064014684895089
+SPY,240m from open,observed hourly Supertrend,from checkpoint quote,all,249,249,129,120,128,,,,0.5140562248995983,,
+SPY,240m from open,observed hourly Supertrend,from checkpoint quote,no comparison,17,17,7,10,8,,,,0.47058823529411764,,
+SPY,240m from open,observed hourly Supertrend,from checkpoint quote,opposes,87,87,37,50,46,41,18.008314742571816,87,0.5287356321839081,0.47126436781609193,0.20699212347783696
+SPY,240m from open,observed hourly Supertrend,from prior close,agrees,145,145,85,60,119,119,44.42821293097879,145,0.8206896551724138,0.8206896551724138,0.3064014684895089
+SPY,240m from open,observed hourly Supertrend,from prior close,all,249,249,129,120,159,,,,0.6385542168674698,,
+SPY,240m from open,observed hourly Supertrend,from prior close,no comparison,17,17,7,10,9,,,,0.5294117647058824,,
+SPY,240m from open,observed hourly Supertrend,from prior close,opposes,87,87,37,50,31,56,18.008314742571816,87,0.3563218390804598,0.6436781609195402,0.20699212347783696
+SPY,240m from open,running market vote,from checkpoint quote,agrees,232,232,135,97,115,115,62.43652767355061,232,0.4956896551724138,0.4956896551724138,0.2691229641101319
+SPY,240m from open,running market vote,from checkpoint quote,all,249,232,135,97,115,,,,0.4956896551724138,,
+SPY,240m from open,running market vote,from checkpoint quote,no comparison,17,,,,,,,,,,
+SPY,240m from open,running market vote,from prior close,agrees,232,232,135,97,175,175,62.43652767355061,232,0.7543103448275862,0.7543103448275862,0.2691229641101319
+SPY,240m from open,running market vote,from prior close,all,249,232,135,97,175,,,,0.7543103448275862,,
+SPY,240m from open,running market vote,from prior close,no comparison,17,,,,,,,,,,
+SPY,240m from open,three direct heads,from checkpoint quote,agrees,126,126,116,10,59,59,33.35771333927873,126,0.46825396825396826,0.46825396825396826,0.2647437566609423
+SPY,240m from open,three direct heads,from checkpoint quote,all,249,242,215,27,116,,,,0.4793388429752066,,
+SPY,240m from open,three direct heads,from checkpoint quote,no comparison,24,17,12,5,11,,,,0.6470588235294118,,
+SPY,240m from open,three direct heads,from checkpoint quote,opposes,99,99,87,12,46,53,27.894179887484334,99,0.46464646464646464,0.5353535353535354,0.28175939280287204
+SPY,240m from open,three direct heads,from prior close,agrees,126,126,116,10,94,94,33.35771333927873,126,0.746031746031746,0.746031746031746,0.2647437566609423
+SPY,240m from open,three direct heads,from prior close,all,249,242,215,27,127,,,,0.5247933884297521,,
+SPY,240m from open,three direct heads,from prior close,no comparison,24,17,12,5,10,,,,0.5882352941176471,,
+SPY,240m from open,three direct heads,from prior close,opposes,99,99,87,12,23,76,27.894179887484334,99,0.23232323232323232,0.7676767676767676,0.28175939280287204
+SPY,240m from open,three plus analogue,from checkpoint quote,agrees,104,104,101,3,46,46,27.459060455683392,104,0.4423076923076923,0.4423076923076923,0.26402942745849417
+SPY,240m from open,three plus analogue,from checkpoint quote,all,249,195,185,10,94,,,,0.48205128205128206,,
+SPY,240m from open,three plus analogue,from checkpoint quote,no comparison,66,12,11,1,8,,,,0.6666666666666666,,
+SPY,240m from open,three plus analogue,from checkpoint quote,opposes,79,79,73,6,40,39,21.89717215481806,79,0.5063291139240507,0.4936708860759494,0.27717939436478556
+SPY,240m from open,three plus analogue,from prior close,agrees,104,104,101,3,75,75,27.459060455683392,104,0.7211538461538461,0.7211538461538461,0.26402942745849417
+SPY,240m from open,three plus analogue,from prior close,all,249,195,185,10,100,,,,0.5128205128205128,,
+SPY,240m from open,three plus analogue,from prior close,no comparison,66,12,11,1,7,,,,0.5833333333333334,,
+SPY,240m from open,three plus analogue,from prior close,opposes,79,79,73,6,18,61,21.89717215481806,79,0.22784810126582278,0.7721518987341772,0.27717939436478556
+SPY,30m from open,analogue.direction,from checkpoint quote,agrees,115,115,88,27,59,59,,,0.5130434782608696,0.5130434782608696,
+SPY,30m from open,analogue.direction,from checkpoint quote,all,251,220,150,70,109,,,,0.4954545454545455,,
+SPY,30m from open,analogue.direction,from checkpoint quote,no comparison,41,10,7,3,7,,,,0.7,,
+SPY,30m from open,analogue.direction,from checkpoint quote,opposes,95,95,55,40,43,52,,,0.45263157894736844,0.5473684210526316,
+SPY,30m from open,analogue.direction,from prior close,agrees,115,115,88,27,70,70,,,0.6086956521739131,0.6086956521739131,
+SPY,30m from open,analogue.direction,from prior close,all,251,220,150,70,110,,,,0.5,,
+SPY,30m from open,analogue.direction,from prior close,no comparison,41,10,7,3,5,,,,0.5,,
+SPY,30m from open,analogue.direction,from prior close,opposes,95,95,55,40,35,60,,,0.3684210526315789,0.631578947368421,
+SPY,30m from open,gaussiannb.direction,from checkpoint quote,agrees,141,141,114,27,79,79,,,0.5602836879432624,0.5602836879432624,
+SPY,30m from open,gaussiannb.direction,from checkpoint quote,all,251,248,191,57,136,,,,0.5483870967741935,,
+SPY,30m from open,gaussiannb.direction,from checkpoint quote,no comparison,13,10,9,1,9,,,,0.9,,
+SPY,30m from open,gaussiannb.direction,from checkpoint quote,opposes,97,97,68,29,48,49,,,0.4948453608247423,0.5051546391752577,
+SPY,30m from open,gaussiannb.direction,from prior close,agrees,141,141,114,27,87,87,,,0.6170212765957447,0.6170212765957447,
+SPY,30m from open,gaussiannb.direction,from prior close,all,251,248,191,57,129,,,,0.5201612903225806,,
+SPY,30m from open,gaussiannb.direction,from prior close,no comparison,13,10,9,1,7,,,,0.7,,
+SPY,30m from open,gaussiannb.direction,from prior close,opposes,97,97,68,29,35,62,,,0.36082474226804123,0.6391752577319587,
+SPY,30m from open,hmm.direction,from checkpoint quote,agrees,141,141,139,2,77,77,,,0.5460992907801419,0.5460992907801419,
+SPY,30m from open,hmm.direction,from checkpoint quote,all,251,251,243,8,131,,,,0.5219123505976095,,
+SPY,30m from open,hmm.direction,from checkpoint quote,no comparison,10,10,9,1,7,,,,0.7,,
+SPY,30m from open,hmm.direction,from checkpoint quote,opposes,100,100,95,5,47,53,,,0.47,0.53,
+SPY,30m from open,hmm.direction,from prior close,agrees,141,141,139,2,86,86,,,0.6099290780141844,0.6099290780141844,
+SPY,30m from open,hmm.direction,from prior close,all,251,251,243,8,125,,,,0.49800796812749004,,
+SPY,30m from open,hmm.direction,from prior close,no comparison,10,10,9,1,5,,,,0.5,,
+SPY,30m from open,hmm.direction,from prior close,opposes,100,100,95,5,34,66,,,0.34,0.66,
+SPY,30m from open,jev.direction_sequence,from checkpoint quote,agrees,139,139,120,19,80,80,,,0.5755395683453237,0.5755395683453237,
+SPY,30m from open,jev.direction_sequence,from checkpoint quote,all,251,243,201,42,136,,,,0.5596707818930041,,
+SPY,30m from open,jev.direction_sequence,from checkpoint quote,no comparison,18,10,9,1,7,,,,0.7,,
+SPY,30m from open,jev.direction_sequence,from checkpoint quote,opposes,94,94,72,22,49,45,,,0.5212765957446809,0.4787234042553192,
+SPY,30m from open,jev.direction_sequence,from prior close,agrees,139,139,120,19,92,92,,,0.6618705035971223,0.6618705035971223,
+SPY,30m from open,jev.direction_sequence,from prior close,all,251,243,201,42,139,,,,0.5720164609053497,,
+SPY,30m from open,jev.direction_sequence,from prior close,no comparison,18,10,9,1,7,,,,0.7,,
+SPY,30m from open,jev.direction_sequence,from prior close,opposes,94,94,72,22,40,54,,,0.425531914893617,0.574468085106383,
+SPY,30m from open,mlp.direction,from checkpoint quote,agrees,114,114,77,37,70,70,,,0.6140350877192983,0.6140350877192983,
+SPY,30m from open,mlp.direction,from checkpoint quote,all,251,237,139,98,138,,,,0.5822784810126582,,
+SPY,30m from open,mlp.direction,from checkpoint quote,no comparison,24,10,7,3,9,,,,0.9,,
+SPY,30m from open,mlp.direction,from checkpoint quote,opposes,113,113,55,58,59,54,,,0.5221238938053098,0.4778761061946903,
+SPY,30m from open,mlp.direction,from prior close,agrees,114,114,77,37,74,74,,,0.6491228070175439,0.6491228070175439,
+SPY,30m from open,mlp.direction,from prior close,all,251,237,139,98,125,,,,0.5274261603375527,,
+SPY,30m from open,mlp.direction,from prior close,no comparison,24,10,7,3,7,,,,0.7,,
+SPY,30m from open,mlp.direction,from prior close,opposes,113,113,55,58,44,69,,,0.3893805309734513,0.6106194690265486,
+SPY,30m from open,running market vote,from checkpoint quote,agrees,241,241,144,97,130,130,,,0.5394190871369294,0.5394190871369294,
+SPY,30m from open,running market vote,from checkpoint quote,all,251,241,144,97,130,,,,0.5394190871369294,,
+SPY,30m from open,running market vote,from checkpoint quote,no comparison,10,,,,,,,,,,
+SPY,30m from open,running market vote,from prior close,agrees,241,241,144,97,152,152,,,0.6307053941908713,0.6307053941908713,
+SPY,30m from open,running market vote,from prior close,all,251,241,144,97,152,,,,0.6307053941908713,,
+SPY,30m from open,running market vote,from prior close,no comparison,10,,,,,,,,,,
+SPY,30m from open,three direct heads,from checkpoint quote,agrees,138,138,125,13,79,79,,,0.572463768115942,0.572463768115942,
+SPY,30m from open,three direct heads,from checkpoint quote,all,251,244,217,27,136,,,,0.5573770491803278,,
+SPY,30m from open,three direct heads,from checkpoint quote,no comparison,17,10,9,1,9,,,,0.9,,
+SPY,30m from open,three direct heads,from checkpoint quote,opposes,96,96,83,13,48,48,,,0.5,0.5,
+SPY,30m from open,three direct heads,from prior close,agrees,138,138,125,13,87,87,,,0.6304347826086957,0.6304347826086957,
+SPY,30m from open,three direct heads,from prior close,all,251,244,217,27,129,,,,0.5286885245901639,,
+SPY,30m from open,three direct heads,from prior close,no comparison,17,10,9,1,7,,,,0.7,,
+SPY,30m from open,three direct heads,from prior close,opposes,96,96,83,13,35,61,,,0.3645833333333333,0.6354166666666666,
+SPY,30m from open,three plus analogue,from checkpoint quote,agrees,116,116,111,5,64,64,,,0.5517241379310345,0.5517241379310345,
+SPY,30m from open,three plus analogue,from checkpoint quote,all,251,197,187,10,110,,,,0.5583756345177665,,
+SPY,30m from open,three plus analogue,from checkpoint quote,no comparison,63,9,8,1,8,,,,0.8888888888888888,,
+SPY,30m from open,three plus analogue,from checkpoint quote,opposes,72,72,68,4,38,34,,,0.5277777777777778,0.4722222222222222,
+SPY,30m from open,three plus analogue,from prior close,agrees,116,116,111,5,71,71,,,0.6120689655172413,0.6120689655172413,
+SPY,30m from open,three plus analogue,from prior close,all,251,197,187,10,102,,,,0.5177664974619289,,
+SPY,30m from open,three plus analogue,from prior close,no comparison,63,9,8,1,6,,,,0.6666666666666666,,
+SPY,30m from open,three plus analogue,from prior close,opposes,72,72,68,4,25,47,,,0.3472222222222222,0.6527777777777778,
+SPY,60m from open,analogue.direction,from checkpoint quote,agrees,107,107,80,27,56,56,23.47917530167641,107,0.5233644859813084,0.5233644859813084,0.21943154487548047
+SPY,60m from open,analogue.direction,from checkpoint quote,all,251,220,150,70,106,,,,0.4818181818181818,,
+SPY,60m from open,analogue.direction,from checkpoint quote,no comparison,43,12,9,3,8,,,,0.6666666666666666,,
+SPY,60m from open,analogue.direction,from checkpoint quote,opposes,101,101,61,40,42,58,30.97601934111009,101,0.4158415841584158,0.5742574257425742,0.3066932608030702
+SPY,60m from open,analogue.direction,from prior close,agrees,107,107,80,27,69,69,23.47917530167641,107,0.6448598130841121,0.6448598130841121,0.21943154487548047
+SPY,60m from open,analogue.direction,from prior close,all,251,220,150,70,110,,,,0.5,,
+SPY,60m from open,analogue.direction,from prior close,no comparison,43,12,9,3,6,,,,0.5,,
+SPY,60m from open,analogue.direction,from prior close,opposes,101,101,61,40,35,66,30.97601934111009,101,0.3465346534653465,0.6534653465346535,0.3066932608030702
+SPY,60m from open,gaussiannb.direction,from checkpoint quote,agrees,132,132,106,26,76,76,34.165370051509214,132,0.5757575757575758,0.5757575757575758,0.25882856099628193
+SPY,60m from open,gaussiannb.direction,from checkpoint quote,all,251,248,191,57,134,,,,0.5403225806451613,,
+SPY,60m from open,gaussiannb.direction,from checkpoint quote,no comparison,19,16,14,2,10,,,,0.625,,
+SPY,60m from open,gaussiannb.direction,from checkpoint quote,opposes,100,100,71,29,48,52,26.68850336853456,100,0.48,0.52,0.2668850336853456
+SPY,60m from open,gaussiannb.direction,from prior close,agrees,132,132,106,26,87,87,34.165370051509214,132,0.6590909090909091,0.6590909090909091,0.25882856099628193
+SPY,60m from open,gaussiannb.direction,from prior close,all,251,248,191,57,129,,,,0.5201612903225806,,
+SPY,60m from open,gaussiannb.direction,from prior close,no comparison,19,16,14,2,7,,,,0.4375,,
+SPY,60m from open,gaussiannb.direction,from prior close,opposes,100,100,71,29,35,65,26.68850336853456,100,0.35,0.65,0.2668850336853456
+SPY,60m from open,hmm.direction,from checkpoint quote,agrees,135,135,132,3,80,80,38.048248724697935,135,0.5925925925925926,0.5925925925925926,0.2818388794422069
+SPY,60m from open,hmm.direction,from checkpoint quote,all,251,251,243,8,136,,,,0.5418326693227091,,
+SPY,60m from open,hmm.direction,from checkpoint quote,no comparison,16,16,15,1,7,,,,0.4375,,
+SPY,60m from open,hmm.direction,from checkpoint quote,opposes,100,100,96,4,49,50,24.34986575499596,100,0.49,0.5,0.2434986575499596
+SPY,60m from open,hmm.direction,from prior close,agrees,135,135,132,3,87,87,38.048248724697935,135,0.6444444444444445,0.6444444444444445,0.2818388794422069
+SPY,60m from open,hmm.direction,from prior close,all,251,251,243,8,125,,,,0.49800796812749004,,
+SPY,60m from open,hmm.direction,from prior close,no comparison,16,16,15,1,6,,,,0.375,,
+SPY,60m from open,hmm.direction,from prior close,opposes,100,100,96,4,32,68,24.34986575499596,100,0.32,0.68,0.2434986575499596
+SPY,60m from open,jev.direction_sequence,from checkpoint quote,agrees,133,133,113,20,82,82,36.645130923544706,133,0.6165413533834586,0.6165413533834586,0.27552730017702787
+SPY,60m from open,jev.direction_sequence,from checkpoint quote,all,251,243,201,42,142,,,,0.5843621399176955,,
+SPY,60m from open,jev.direction_sequence,from checkpoint quote,no comparison,23,15,14,1,8,,,,0.5333333333333333,,
+SPY,60m from open,jev.direction_sequence,from checkpoint quote,opposes,95,95,74,21,52,42,24.825413737394154,95,0.5473684210526316,0.4421052631578947,0.261320144604149
+SPY,60m from open,jev.direction_sequence,from prior close,agrees,133,133,113,20,94,94,36.645130923544706,133,0.706766917293233,0.706766917293233,0.27552730017702787
+SPY,60m from open,jev.direction_sequence,from prior close,all,251,243,201,42,139,,,,0.5720164609053497,,
+SPY,60m from open,jev.direction_sequence,from prior close,no comparison,23,15,14,1,6,,,,0.4,,
+SPY,60m from open,jev.direction_sequence,from prior close,opposes,95,95,74,21,39,56,24.825413737394154,95,0.4105263157894737,0.5894736842105263,0.261320144604149
+SPY,60m from open,mlp.direction,from checkpoint quote,agrees,113,113,75,38,60,60,32.29522469625439,113,0.5309734513274337,0.5309734513274337,0.28579844863941933
+SPY,60m from open,mlp.direction,from checkpoint quote,all,251,237,139,98,117,,,,0.4936708860759494,,
+SPY,60m from open,mlp.direction,from checkpoint quote,no comparison,27,13,8,5,10,,,,0.7692307692307693,,
+SPY,60m from open,mlp.direction,from checkpoint quote,opposes,111,111,56,55,47,64,27.07003263351548,111,0.42342342342342343,0.5765765765765766,0.24387416786950883
+SPY,60m from open,mlp.direction,from prior close,agrees,113,113,75,38,77,77,32.29522469625439,113,0.6814159292035398,0.6814159292035398,0.28579844863941933
+SPY,60m from open,mlp.direction,from prior close,all,251,237,139,98,125,,,,0.5274261603375527,,
+SPY,60m from open,mlp.direction,from prior close,no comparison,27,13,8,5,7,,,,0.5384615384615384,,
+SPY,60m from open,mlp.direction,from prior close,opposes,111,111,56,55,41,70,27.07003263351548,111,0.36936936936936937,0.6306306306306306,0.24387416786950883
+SPY,60m from open,observed hourly ER sign,from checkpoint quote,agrees,140,140,81,59,85,85,43.33602904796135,140,0.6071428571428571,0.6071428571428571,0.30954306462829534
+SPY,60m from open,observed hourly ER sign,from checkpoint quote,all,251,251,130,121,144,,,,0.5737051792828686,,
+SPY,60m from open,observed hourly ER sign,from checkpoint quote,no comparison,16,16,9,7,9,,,,0.5625,,
+SPY,60m from open,observed hourly ER sign,from checkpoint quote,opposes,95,95,40,55,50,45,19.062085431732545,95,0.5263157894736842,0.47368421052631576,0.20065353086034257
+SPY,60m from open,observed hourly ER sign,from prior close,agrees,140,140,81,59,98,98,43.33602904796135,140,0.7,0.7,0.30954306462829534
+SPY,60m from open,observed hourly ER sign,from prior close,all,251,251,130,121,146,,,,0.5816733067729084,,
+SPY,60m from open,observed hourly ER sign,from prior close,no comparison,16,16,9,7,10,,,,0.625,,
+SPY,60m from open,observed hourly ER sign,from prior close,opposes,95,95,40,55,38,57,19.062085431732545,95,0.4,0.6,0.20065353086034257
+SPY,60m from open,observed hourly Supertrend,from checkpoint quote,agrees,136,136,79,57,76,76,43.28467590445107,136,0.5588235294117647,0.5588235294117647,0.31826967576802256
+SPY,60m from open,observed hourly Supertrend,from checkpoint quote,all,251,251,131,120,131,,,,0.5219123505976095,,
+SPY,60m from open,observed hourly Supertrend,from checkpoint quote,no comparison,16,16,10,6,10,,,,0.625,,
+SPY,60m from open,observed hourly Supertrend,from checkpoint quote,opposes,99,99,42,57,45,54,19.113438575242842,99,0.45454545454545453,0.5454545454545454,0.19306503611356407
+SPY,60m from open,observed hourly Supertrend,from prior close,agrees,136,136,79,57,97,97,43.28467590445107,136,0.7132352941176471,0.7132352941176471,0.31826967576802256
+SPY,60m from open,observed hourly Supertrend,from prior close,all,251,251,131,120,145,,,,0.5776892430278885,,
+SPY,60m from open,observed hourly Supertrend,from prior close,no comparison,16,16,10,6,7,,,,0.4375,,
+SPY,60m from open,observed hourly Supertrend,from prior close,opposes,99,99,42,57,41,58,19.113438575242842,99,0.41414141414141414,0.5858585858585859,0.19306503611356407
+SPY,60m from open,running market vote,from checkpoint quote,agrees,235,235,136,99,130,130,62.39811447969393,235,0.5531914893617021,0.5531914893617021,0.2655238914029529
+SPY,60m from open,running market vote,from checkpoint quote,all,251,235,136,99,130,,,,0.5531914893617021,,
+SPY,60m from open,running market vote,from checkpoint quote,no comparison,16,,,,,,,,,,
+SPY,60m from open,running market vote,from prior close,agrees,235,235,136,99,155,155,62.39811447969393,235,0.6595744680851063,0.6595744680851063,0.2655238914029529
+SPY,60m from open,running market vote,from prior close,all,251,235,136,99,155,,,,0.6595744680851063,,
+SPY,60m from open,running market vote,from prior close,no comparison,16,,,,,,,,,,
+SPY,60m from open,three direct heads,from checkpoint quote,agrees,130,130,118,12,75,75,35.079226826035494,130,0.5769230769230769,0.5769230769230769,0.2698402063541192
+SPY,60m from open,three direct heads,from checkpoint quote,all,251,244,217,27,131,,,,0.5368852459016393,,
+SPY,60m from open,three direct heads,from checkpoint quote,no comparison,22,15,13,2,9,,,,0.6,,
+SPY,60m from open,three direct heads,from checkpoint quote,opposes,99,99,86,13,47,52,25.60394595158376,99,0.47474747474747475,0.5252525252525253,0.25862571668266426
+SPY,60m from open,three direct heads,from prior close,agrees,130,130,118,12,87,87,35.079226826035494,130,0.6692307692307692,0.6692307692307692,0.2698402063541192
+SPY,60m from open,three direct heads,from prior close,all,251,244,217,27,129,,,,0.5286885245901639,,
+SPY,60m from open,three direct heads,from prior close,no comparison,22,15,13,2,7,,,,0.4666666666666667,,
+SPY,60m from open,three direct heads,from prior close,opposes,99,99,86,13,35,64,25.60394595158376,99,0.35353535353535354,0.6464646464646465,0.25862571668266426
+SPY,60m from open,three plus analogue,from checkpoint quote,agrees,105,105,103,2,60,60,27.865691495208658,105,0.5714285714285714,0.5714285714285714,0.26538753804960624
+SPY,60m from open,three plus analogue,from checkpoint quote,all,251,197,187,10,108,,,,0.5482233502538071,,
+SPY,60m from open,three plus analogue,from checkpoint quote,no comparison,69,15,13,2,10,,,,0.6666666666666666,,
+SPY,60m from open,three plus analogue,from checkpoint quote,opposes,77,77,71,6,38,39,21.287175235072578,77,0.4935064935064935,0.5064935064935064,0.2764568212347088
+SPY,60m from open,three plus analogue,from prior close,agrees,105,105,103,2,69,69,27.865691495208658,105,0.6571428571428571,0.6571428571428571,0.26538753804960624
+SPY,60m from open,three plus analogue,from prior close,all,251,197,187,10,102,,,,0.5177664974619289,,
+SPY,60m from open,three plus analogue,from prior close,no comparison,69,15,13,2,7,,,,0.4666666666666667,,
+SPY,60m from open,three plus analogue,from prior close,opposes,77,77,71,6,26,51,21.287175235072578,77,0.33766233766233766,0.6623376623376623,0.2764568212347088
+SPY,existing confirmed entry,analogue.direction,from checkpoint quote,agrees,68,68,50,18,30,30,5.171854321889023,24,0.4411764705882353,0.4411764705882353,0.2154939300787093
+SPY,existing confirmed entry,analogue.direction,from checkpoint quote,all,143,126,89,37,52,,,,0.4126984126984127,,
+SPY,existing confirmed entry,analogue.direction,from checkpoint quote,no comparison,19,2,1,1,2,,,,1.0,,
+SPY,existing confirmed entry,analogue.direction,from checkpoint quote,opposes,56,56,38,18,20,36,2.6203777283445344,12,0.35714285714285715,0.6428571428571429,0.21836481069537786
+SPY,existing confirmed entry,analogue.direction,from prior close,agrees,68,68,50,18,48,48,5.171854321889023,24,0.7058823529411765,0.7058823529411765,0.2154939300787093
+SPY,existing confirmed entry,analogue.direction,from prior close,all,143,126,89,37,66,,,,0.5238095238095238,,
+SPY,existing confirmed entry,analogue.direction,from prior close,no comparison,19,2,1,1,1,,,,0.5,,
+SPY,existing confirmed entry,analogue.direction,from prior close,opposes,56,56,38,18,17,39,2.6203777283445344,12,0.30357142857142855,0.6964285714285714,0.21836481069537786
+SPY,existing confirmed entry,gaussiannb.direction,from checkpoint quote,agrees,74,74,61,13,44,44,5.387615963706616,24,0.5945945945945946,0.5945945945945946,0.22448399848777567
+SPY,existing confirmed entry,gaussiannb.direction,from checkpoint quote,all,143,141,111,30,79,,,,0.5602836879432624,,
+SPY,existing confirmed entry,gaussiannb.direction,from checkpoint quote,no comparison,5,3,1,2,2,,,,0.6666666666666666,,
+SPY,existing confirmed entry,gaussiannb.direction,from checkpoint quote,opposes,64,64,49,15,33,31,3.4780074103830256,16,0.515625,0.484375,0.2173754631489391
+SPY,existing confirmed entry,gaussiannb.direction,from prior close,agrees,74,74,61,13,55,55,5.387615963706616,24,0.7432432432432432,0.7432432432432432,0.22448399848777567
+SPY,existing confirmed entry,gaussiannb.direction,from prior close,all,143,141,111,30,79,,,,0.5602836879432624,,
+SPY,existing confirmed entry,gaussiannb.direction,from prior close,no comparison,5,3,1,2,3,,,,1.0,,
+SPY,existing confirmed entry,gaussiannb.direction,from prior close,opposes,64,64,49,15,21,43,3.4780074103830256,16,0.328125,0.671875,0.2173754631489391
+SPY,existing confirmed entry,hmm.direction,from checkpoint quote,agrees,76,76,74,2,45,45,5.12386890148691,24,0.5921052631578947,0.5921052631578947,0.21349453756195458
+SPY,existing confirmed entry,hmm.direction,from checkpoint quote,all,143,143,138,5,80,,,,0.5594405594405595,,
+SPY,existing confirmed entry,hmm.direction,from checkpoint quote,no comparison,3,3,3,0,2,,,,0.6666666666666666,,
+SPY,existing confirmed entry,hmm.direction,from checkpoint quote,opposes,64,64,61,3,33,31,3.7417544726027323,16,0.515625,0.484375,0.23385965453767077
+SPY,existing confirmed entry,hmm.direction,from prior close,agrees,76,76,74,2,54,54,5.12386890148691,24,0.7105263157894737,0.7105263157894737,0.21349453756195458
+SPY,existing confirmed entry,hmm.direction,from prior close,all,143,143,138,5,73,,,,0.5104895104895105,,
+SPY,existing confirmed entry,hmm.direction,from prior close,no comparison,3,3,3,0,1,,,,0.3333333333333333,,
+SPY,existing confirmed entry,hmm.direction,from prior close,opposes,64,64,61,3,18,46,3.7417544726027323,16,0.28125,0.71875,0.23385965453767077
+SPY,existing confirmed entry,jev.direction_sequence,from checkpoint quote,agrees,79,79,67,12,45,45,6.244396574648516,29,0.569620253164557,0.569620253164557,0.2153240198154661
+SPY,existing confirmed entry,jev.direction_sequence,from checkpoint quote,all,143,139,116,23,77,,,,0.5539568345323741,,
+SPY,existing confirmed entry,jev.direction_sequence,from checkpoint quote,no comparison,7,3,2,1,3,,,,1.0,,
+SPY,existing confirmed entry,jev.direction_sequence,from checkpoint quote,opposes,57,57,47,10,29,28,2.5860040596403135,10,0.5087719298245614,0.49122807017543857,0.25860040596403133
+SPY,existing confirmed entry,jev.direction_sequence,from prior close,agrees,79,79,67,12,60,60,6.244396574648516,29,0.759493670886076,0.759493670886076,0.2153240198154661
+SPY,existing confirmed entry,jev.direction_sequence,from prior close,all,143,139,116,23,83,,,,0.5971223021582733,,
+SPY,existing confirmed entry,jev.direction_sequence,from prior close,no comparison,7,3,2,1,2,,,,0.6666666666666666,,
+SPY,existing confirmed entry,jev.direction_sequence,from prior close,opposes,57,57,47,10,21,36,2.5860040596403135,10,0.3684210526315789,0.631578947368421,0.25860040596403133
+SPY,existing confirmed entry,mlp.direction,from checkpoint quote,agrees,67,67,40,27,43,43,4.3632608793916425,17,0.6417910447761194,0.6417910447761194,0.2566624046700966
+SPY,existing confirmed entry,mlp.direction,from checkpoint quote,all,143,137,75,62,80,,,,0.583941605839416,,
+SPY,existing confirmed entry,mlp.direction,from checkpoint quote,no comparison,9,3,1,2,2,,,,0.6666666666666666,,
+SPY,existing confirmed entry,mlp.direction,from checkpoint quote,opposes,67,67,34,33,35,32,3.9468928183807734,19,0.5223880597014925,0.47761194029850745,0.20773120096740913
+SPY,existing confirmed entry,mlp.direction,from prior close,agrees,67,67,40,27,50,50,4.3632608793916425,17,0.746268656716418,0.746268656716418,0.2566624046700966
+SPY,existing confirmed entry,mlp.direction,from prior close,all,143,137,75,62,74,,,,0.5401459854014599,,
+SPY,existing confirmed entry,mlp.direction,from prior close,no comparison,9,3,1,2,3,,,,1.0,,
+SPY,existing confirmed entry,mlp.direction,from prior close,opposes,67,67,34,33,21,46,3.9468928183807734,19,0.31343283582089554,0.6865671641791045,0.20773120096740913
+SPY,existing confirmed entry,observed hourly ER sign,from checkpoint quote,agrees,21,21,13,8,10,10,5.099958125912835,21,0.47619047619047616,0.47619047619047616,0.24285514885299214
+SPY,existing confirmed entry,observed hourly ER sign,from checkpoint quote,all,43,43,21,22,22,,,,0.5116279069767442,,
+SPY,existing confirmed entry,observed hourly ER sign,from checkpoint quote,no comparison,3,3,1,2,0,,,,0.0,,
+SPY,existing confirmed entry,observed hourly ER sign,from checkpoint quote,opposes,19,19,7,12,12,7,3.765665248176807,19,0.631578947368421,0.3684210526315789,0.19819290779877932
+SPY,existing confirmed entry,observed hourly ER sign,from prior close,agrees,21,21,13,8,17,17,5.099958125912835,21,0.8095238095238095,0.8095238095238095,0.24285514885299214
+SPY,existing confirmed entry,observed hourly ER sign,from prior close,all,43,43,21,22,24,,,,0.5581395348837209,,
+SPY,existing confirmed entry,observed hourly ER sign,from prior close,no comparison,3,3,1,2,1,,,,0.3333333333333333,,
+SPY,existing confirmed entry,observed hourly ER sign,from prior close,opposes,19,19,7,12,6,13,3.765665248176807,19,0.3157894736842105,0.6842105263157895,0.19819290779877932
+SPY,existing confirmed entry,observed hourly Supertrend,from checkpoint quote,agrees,19,19,14,5,8,8,4.681869018400626,19,0.42105263157894735,0.42105263157894735,0.24641415886319082
+SPY,existing confirmed entry,observed hourly Supertrend,from checkpoint quote,all,43,43,25,18,20,,,,0.46511627906976744,,
+SPY,existing confirmed entry,observed hourly Supertrend,from checkpoint quote,no comparison,3,3,1,2,0,,,,0.0,,
+SPY,existing confirmed entry,observed hourly Supertrend,from checkpoint quote,opposes,21,21,10,11,12,9,4.183754355689015,21,0.5714285714285714,0.42857142857142855,0.19922639788995308
+SPY,existing confirmed entry,observed hourly Supertrend,from prior close,agrees,19,19,14,5,14,14,4.681869018400626,19,0.7368421052631579,0.7368421052631579,0.24641415886319082
+SPY,existing confirmed entry,observed hourly Supertrend,from prior close,all,43,43,25,18,20,,,,0.46511627906976744,,
+SPY,existing confirmed entry,observed hourly Supertrend,from prior close,no comparison,3,3,1,2,1,,,,0.3333333333333333,,
+SPY,existing confirmed entry,observed hourly Supertrend,from prior close,opposes,21,21,10,11,5,16,4.183754355689015,21,0.23809523809523808,0.7619047619047619,0.19922639788995308
+SPY,existing confirmed entry,running market vote,from checkpoint quote,agrees,140,140,77,63,76,76,8.865623374089642,40,0.5428571428571428,0.5428571428571428,0.22164058435224104
+SPY,existing confirmed entry,running market vote,from checkpoint quote,all,143,140,77,63,76,,,,0.5428571428571428,,
+SPY,existing confirmed entry,running market vote,from checkpoint quote,no comparison,3,,,,,,,,,,
+SPY,existing confirmed entry,running market vote,from prior close,agrees,140,140,77,63,100,100,8.865623374089642,40,0.7142857142857143,0.7142857142857143,0.22164058435224104
+SPY,existing confirmed entry,running market vote,from prior close,all,143,140,77,63,100,,,,0.7142857142857143,,
+SPY,existing confirmed entry,running market vote,from prior close,no comparison,3,,,,,,,,,,
+SPY,existing confirmed entry,three direct heads,from checkpoint quote,agrees,74,74,67,7,47,47,4.8022837646400545,22,0.6351351351351351,0.6351351351351351,0.21828562566545703
+SPY,existing confirmed entry,three direct heads,from checkpoint quote,all,143,140,124,16,83,,,,0.5928571428571429,,
+SPY,existing confirmed entry,three direct heads,from checkpoint quote,no comparison,6,3,1,2,2,,,,0.6666666666666666,,
+SPY,existing confirmed entry,three direct heads,from checkpoint quote,opposes,63,63,56,7,34,29,3.824505175229163,15,0.5396825396825397,0.4603174603174603,0.2549670116819442
+SPY,existing confirmed entry,three direct heads,from prior close,agrees,74,74,67,7,55,55,4.8022837646400545,22,0.7432432432432432,0.7432432432432432,0.21828562566545703
+SPY,existing confirmed entry,three direct heads,from prior close,all,143,140,124,16,78,,,,0.5571428571428572,,
+SPY,existing confirmed entry,three direct heads,from prior close,no comparison,6,3,1,2,3,,,,1.0,,
+SPY,existing confirmed entry,three direct heads,from prior close,opposes,63,63,56,7,20,43,3.824505175229163,15,0.31746031746031744,0.6825396825396826,0.2549670116819442
+SPY,existing confirmed entry,three plus analogue,from checkpoint quote,agrees,62,62,60,2,37,37,4.480587011484952,20,0.5967741935483871,0.5967741935483871,0.2240293505742476
+SPY,existing confirmed entry,three plus analogue,from checkpoint quote,all,143,112,108,4,65,,,,0.5803571428571429,,
+SPY,existing confirmed entry,three plus analogue,from checkpoint quote,no comparison,33,2,1,1,2,,,,1.0,,
+SPY,existing confirmed entry,three plus analogue,from checkpoint quote,opposes,48,48,47,1,26,22,1.9866793059348107,9,0.5416666666666666,0.4583333333333333,0.22074214510386786
+SPY,existing confirmed entry,three plus analogue,from prior close,agrees,62,62,60,2,46,46,4.480587011484952,20,0.7419354838709677,0.7419354838709677,0.2240293505742476
+SPY,existing confirmed entry,three plus analogue,from prior close,all,143,112,108,4,65,,,,0.5803571428571429,,
+SPY,existing confirmed entry,three plus analogue,from prior close,no comparison,33,2,1,1,2,,,,1.0,,
+SPY,existing confirmed entry,three plus analogue,from prior close,opposes,48,48,47,1,17,31,1.9866793059348107,9,0.3541666666666667,0.6458333333333334,0.22074214510386786
+USO,240m from open,analogue.direction,from checkpoint quote,agrees,103,103,37,66,51,51,27.853809785924923,103,0.49514563106796117,0.49514563106796117,0.27042533772742644
+USO,240m from open,analogue.direction,from checkpoint quote,all,249,246,85,161,123,,,,0.5,,
+USO,240m from open,analogue.direction,from checkpoint quote,no comparison,16,13,7,6,9,,,,0.6923076923076923,,
+USO,240m from open,analogue.direction,from checkpoint quote,opposes,130,130,41,89,63,67,40.27627163841642,130,0.4846153846153846,0.5153846153846153,0.3098174741416648
+USO,240m from open,analogue.direction,from prior close,agrees,103,103,37,66,75,75,27.853809785924923,103,0.7281553398058253,0.7281553398058253,0.27042533772742644
+USO,240m from open,analogue.direction,from prior close,all,249,246,85,161,126,,,,0.5121951219512195,,
+USO,240m from open,analogue.direction,from prior close,no comparison,16,13,7,6,7,,,,0.5384615384615384,,
+USO,240m from open,analogue.direction,from prior close,opposes,130,130,41,89,44,86,40.27627163841642,130,0.3384615384615385,0.6615384615384615,0.3098174741416648
+USO,240m from open,gaussiannb.direction,from checkpoint quote,agrees,115,115,57,58,57,57,30.157919001092395,115,0.4956521739130435,0.4956521739130435,0.2622427739225426
+USO,240m from open,gaussiannb.direction,from checkpoint quote,all,249,245,112,133,118,,,,0.4816326530612245,,
+USO,240m from open,gaussiannb.direction,from checkpoint quote,no comparison,17,13,7,6,7,,,,0.5384615384615384,,
+USO,240m from open,gaussiannb.direction,from checkpoint quote,opposes,117,117,48,69,54,63,38.04800883332389,117,0.46153846153846156,0.5384615384615384,0.32519665669507597
+USO,240m from open,gaussiannb.direction,from prior close,agrees,115,115,57,58,79,79,30.157919001092395,115,0.6869565217391305,0.6869565217391305,0.2622427739225426
+USO,240m from open,gaussiannb.direction,from prior close,all,249,245,112,133,121,,,,0.49387755102040815,,
+USO,240m from open,gaussiannb.direction,from prior close,no comparison,17,13,7,6,7,,,,0.5384615384615384,,
+USO,240m from open,gaussiannb.direction,from prior close,opposes,117,117,48,69,35,82,38.04800883332389,117,0.29914529914529914,0.7008547008547008,0.32519665669507597
+USO,240m from open,hmm.direction,from checkpoint quote,agrees,127,127,126,1,71,71,40.36587548175099,127,0.5590551181102362,0.5590551181102362,0.31784153922638575
+USO,240m from open,hmm.direction,from checkpoint quote,all,249,248,245,3,138,,,,0.5564516129032258,,
+USO,240m from open,hmm.direction,from checkpoint quote,no comparison,14,13,13,0,7,,,,0.5384615384615384,,
+USO,240m from open,hmm.direction,from checkpoint quote,opposes,108,108,106,2,60,48,28.814388807320867,108,0.5555555555555556,0.4444444444444444,0.2667998963640821
+USO,240m from open,hmm.direction,from prior close,agrees,127,127,126,1,93,93,40.36587548175099,127,0.7322834645669292,0.7322834645669292,0.31784153922638575
+USO,240m from open,hmm.direction,from prior close,all,249,248,245,3,141,,,,0.5685483870967742,,
+USO,240m from open,hmm.direction,from prior close,no comparison,14,13,13,0,9,,,,0.6923076923076923,,
+USO,240m from open,hmm.direction,from prior close,opposes,108,108,106,2,39,69,28.814388807320867,108,0.3611111111111111,0.6388888888888888,0.2667998963640821
+USO,240m from open,jev.direction_sequence,from checkpoint quote,agrees,130,130,116,14,66,66,39.356167106806296,130,0.5076923076923077,0.5076923076923077,0.30273974697543304
+USO,240m from open,jev.direction_sequence,from checkpoint quote,all,249,248,221,27,126,,,,0.5080645161290323,,
+USO,240m from open,jev.direction_sequence,from checkpoint quote,no comparison,13,12,11,1,8,,,,0.6666666666666666,,
+USO,240m from open,jev.direction_sequence,from checkpoint quote,opposes,106,106,94,12,52,54,30.278174196401068,106,0.49056603773584906,0.5094339622641509,0.2856431527962365
+USO,240m from open,jev.direction_sequence,from prior close,agrees,130,130,116,14,92,92,39.356167106806296,130,0.7076923076923077,0.7076923076923077,0.30273974697543304
+USO,240m from open,jev.direction_sequence,from prior close,all,249,248,221,27,137,,,,0.5524193548387096,,
+USO,240m from open,jev.direction_sequence,from prior close,no comparison,13,12,11,1,10,,,,0.8333333333333334,,
+USO,240m from open,jev.direction_sequence,from prior close,opposes,106,106,94,12,35,71,30.278174196401068,106,0.330188679245283,0.6698113207547169,0.2856431527962365
+USO,240m from open,mlp.direction,from checkpoint quote,agrees,107,107,78,29,57,57,33.511198058547116,107,0.5327102803738317,0.5327102803738317,0.3131887669023095
+USO,240m from open,mlp.direction,from checkpoint quote,all,249,233,159,74,121,,,,0.51931330472103,,
+USO,240m from open,mlp.direction,from checkpoint quote,no comparison,27,11,6,5,7,,,,0.6363636363636364,,
+USO,240m from open,mlp.direction,from checkpoint quote,opposes,115,115,75,40,57,58,32.214868064273276,115,0.4956521739130435,0.5043478260869565,0.28012928751541977
+USO,240m from open,mlp.direction,from prior close,agrees,107,107,78,29,78,78,33.511198058547116,107,0.7289719626168224,0.7289719626168224,0.3131887669023095
+USO,240m from open,mlp.direction,from prior close,all,249,233,159,74,127,,,,0.5450643776824035,,
+USO,240m from open,mlp.direction,from prior close,no comparison,27,11,6,5,6,,,,0.5454545454545454,,
+USO,240m from open,mlp.direction,from prior close,opposes,115,115,75,40,43,72,32.214868064273276,115,0.3739130434782609,0.6260869565217392,0.28012928751541977
+USO,240m from open,observed hourly ER sign,from checkpoint quote,agrees,140,140,83,57,75,75,43.6726707690383,140,0.5357142857142857,0.5357142857142857,0.31194764835027355
+USO,240m from open,observed hourly ER sign,from checkpoint quote,all,249,249,140,109,130,,,,0.5220883534136547,,
+USO,240m from open,observed hourly ER sign,from checkpoint quote,no comparison,13,13,6,7,4,,,,0.3076923076923077,,
+USO,240m from open,observed hourly ER sign,from checkpoint quote,opposes,96,96,51,45,51,45,25.961670534169038,96,0.53125,0.46875,0.2704340680642608
+USO,240m from open,observed hourly ER sign,from prior close,agrees,140,140,83,57,114,114,43.6726707690383,140,0.8142857142857143,0.8142857142857143,0.31194764835027355
+USO,240m from open,observed hourly ER sign,from prior close,all,249,249,140,109,169,,,,0.678714859437751,,
+USO,240m from open,observed hourly ER sign,from prior close,no comparison,13,13,6,7,8,,,,0.6153846153846154,,
+USO,240m from open,observed hourly ER sign,from prior close,opposes,96,96,51,45,47,49,25.961670534169038,96,0.4895833333333333,0.5104166666666666,0.2704340680642608
+USO,240m from open,observed hourly Supertrend,from checkpoint quote,agrees,149,149,83,66,75,75,44.54533868475295,149,0.5033557046979866,0.5033557046979866,0.29896200459565736
+USO,240m from open,observed hourly Supertrend,from checkpoint quote,all,249,249,131,118,121,,,,0.4859437751004016,,
+USO,240m from open,observed hourly Supertrend,from checkpoint quote,no comparison,13,13,6,7,4,,,,0.3076923076923077,,
+USO,240m from open,observed hourly Supertrend,from checkpoint quote,opposes,87,87,42,45,42,45,25.08900261845438,87,0.4827586206896552,0.5172413793103449,0.28837934044200436
+USO,240m from open,observed hourly Supertrend,from prior close,agrees,149,149,83,66,123,123,44.54533868475295,149,0.825503355704698,0.825503355704698,0.29896200459565736
+USO,240m from open,observed hourly Supertrend,from prior close,all,249,249,131,118,178,,,,0.714859437751004,,
+USO,240m from open,observed hourly Supertrend,from prior close,no comparison,13,13,6,7,8,,,,0.6153846153846154,,
+USO,240m from open,observed hourly Supertrend,from prior close,opposes,87,87,42,45,47,40,25.08900261845438,87,0.5402298850574713,0.45977011494252873,0.28837934044200436
+USO,240m from open,running market vote,from checkpoint quote,agrees,236,236,128,108,120,120,69.63434130320732,236,0.5084745762711864,0.5084745762711864,0.29506076823392935
+USO,240m from open,running market vote,from checkpoint quote,all,249,236,128,108,120,,,,0.5084745762711864,,
+USO,240m from open,running market vote,from checkpoint quote,no comparison,13,,,,,,,,,,
+USO,240m from open,running market vote,from prior close,agrees,236,236,128,108,163,163,69.63434130320732,236,0.690677966101695,0.690677966101695,0.29506076823392935
+USO,240m from open,running market vote,from prior close,all,249,236,128,108,163,,,,0.690677966101695,,
+USO,240m from open,running market vote,from prior close,no comparison,13,,,,,,,,,,
+USO,240m from open,three direct heads,from checkpoint quote,agrees,115,115,101,14,65,65,35.21153209191088,115,0.5652173913043478,0.5652173913043478,0.30618723558183375
+USO,240m from open,three direct heads,from checkpoint quote,all,249,240,201,39,132,,,,0.55,,
+USO,240m from open,three direct heads,from checkpoint quote,no comparison,21,12,9,3,8,,,,0.6666666666666666,,
+USO,240m from open,three direct heads,from checkpoint quote,opposes,113,113,91,22,59,54,32.23655342616952,113,0.5221238938053098,0.4778761061946903,0.2852792338599073
+USO,240m from open,three direct heads,from prior close,agrees,115,115,101,14,85,85,35.21153209191088,115,0.7391304347826086,0.7391304347826086,0.30618723558183375
+USO,240m from open,three direct heads,from prior close,all,249,240,201,39,134,,,,0.5583333333333333,,
+USO,240m from open,three direct heads,from prior close,no comparison,21,12,9,3,7,,,,0.5833333333333334,,
+USO,240m from open,three direct heads,from prior close,opposes,113,113,91,22,42,71,32.23655342616952,113,0.37168141592920356,0.6283185840707964,0.2852792338599073
+USO,240m from open,three plus analogue,from checkpoint quote,agrees,70,70,59,11,40,40,20.029827065425025,70,0.5714285714285714,0.5714285714285714,0.28614038664892893
+USO,240m from open,three plus analogue,from checkpoint quote,all,249,157,122,35,92,,,,0.5859872611464968,,
+USO,240m from open,three plus analogue,from checkpoint quote,no comparison,102,10,7,3,8,,,,0.8,,
+USO,240m from open,three plus analogue,from checkpoint quote,opposes,77,77,56,21,44,33,23.375638668927866,77,0.5714285714285714,0.42857142857142855,0.30357972297308916
+USO,240m from open,three plus analogue,from prior close,agrees,70,70,59,11,54,54,20.029827065425025,70,0.7714285714285715,0.7714285714285715,0.28614038664892893
+USO,240m from open,three plus analogue,from prior close,all,249,157,122,35,91,,,,0.5796178343949044,,
+USO,240m from open,three plus analogue,from prior close,no comparison,102,10,7,3,6,,,,0.6,,
+USO,240m from open,three plus analogue,from prior close,opposes,77,77,56,21,31,46,23.375638668927866,77,0.4025974025974026,0.5974025974025974,0.30357972297308916
+USO,30m from open,analogue.direction,from checkpoint quote,agrees,106,106,42,64,56,56,,,0.5283018867924528,0.5283018867924528,
+USO,30m from open,analogue.direction,from checkpoint quote,all,251,248,87,161,122,,,,0.49193548387096775,,
+USO,30m from open,analogue.direction,from checkpoint quote,no comparison,24,21,5,16,11,,,,0.5238095238095238,,
+USO,30m from open,analogue.direction,from checkpoint quote,opposes,121,121,40,81,55,66,,,0.45454545454545453,0.5454545454545454,
+USO,30m from open,analogue.direction,from prior close,agrees,106,106,42,64,71,71,,,0.6698113207547169,0.6698113207547169,
+USO,30m from open,analogue.direction,from prior close,all,251,248,87,161,126,,,,0.5080645161290323,,
+USO,30m from open,analogue.direction,from prior close,no comparison,24,21,5,16,15,,,,0.7142857142857143,,
+USO,30m from open,analogue.direction,from prior close,opposes,121,121,40,81,40,81,,,0.3305785123966942,0.6694214876033058,
+USO,30m from open,gaussiannb.direction,from checkpoint quote,agrees,113,113,58,55,64,64,,,0.5663716814159292,0.5663716814159292,
+USO,30m from open,gaussiannb.direction,from checkpoint quote,all,251,247,113,134,125,,,,0.5060728744939271,,
+USO,30m from open,gaussiannb.direction,from checkpoint quote,no comparison,25,21,7,14,7,,,,0.3333333333333333,,
+USO,30m from open,gaussiannb.direction,from checkpoint quote,opposes,113,113,48,65,54,59,,,0.4778761061946903,0.5221238938053098,
+USO,30m from open,gaussiannb.direction,from prior close,agrees,113,113,58,55,77,77,,,0.6814159292035398,0.6814159292035398,
+USO,30m from open,gaussiannb.direction,from prior close,all,251,247,113,134,122,,,,0.4939271255060729,,
+USO,30m from open,gaussiannb.direction,from prior close,no comparison,25,21,7,14,7,,,,0.3333333333333333,,
+USO,30m from open,gaussiannb.direction,from prior close,opposes,113,113,48,65,38,75,,,0.336283185840708,0.6637168141592921,
+USO,30m from open,hmm.direction,from checkpoint quote,agrees,124,124,123,1,73,73,,,0.5887096774193549,0.5887096774193549,
+USO,30m from open,hmm.direction,from checkpoint quote,all,251,250,247,3,138,,,,0.552,,
+USO,30m from open,hmm.direction,from checkpoint quote,no comparison,22,21,21,0,11,,,,0.5238095238095238,,
+USO,30m from open,hmm.direction,from checkpoint quote,opposes,105,105,103,2,54,51,,,0.5142857142857142,0.4857142857142857,
+USO,30m from open,hmm.direction,from prior close,agrees,124,124,123,1,91,91,,,0.7338709677419355,0.7338709677419355,
+USO,30m from open,hmm.direction,from prior close,all,251,250,247,3,141,,,,0.564,,
+USO,30m from open,hmm.direction,from prior close,no comparison,22,21,21,0,9,,,,0.42857142857142855,,
+USO,30m from open,hmm.direction,from prior close,opposes,105,105,103,2,41,64,,,0.3904761904761905,0.6095238095238096,
+USO,30m from open,jev.direction_sequence,from checkpoint quote,agrees,121,121,110,11,67,67,,,0.5537190082644629,0.5537190082644629,
+USO,30m from open,jev.direction_sequence,from checkpoint quote,all,251,250,223,27,128,,,,0.512,,
+USO,30m from open,jev.direction_sequence,from checkpoint quote,no comparison,22,21,20,1,10,,,,0.47619047619047616,,
+USO,30m from open,jev.direction_sequence,from checkpoint quote,opposes,108,108,93,15,51,57,,,0.4722222222222222,0.5277777777777778,
+USO,30m from open,jev.direction_sequence,from prior close,agrees,121,121,110,11,87,87,,,0.71900826446281,0.71900826446281,
+USO,30m from open,jev.direction_sequence,from prior close,all,251,250,223,27,137,,,,0.548,,
+USO,30m from open,jev.direction_sequence,from prior close,no comparison,22,21,20,1,10,,,,0.47619047619047616,,
+USO,30m from open,jev.direction_sequence,from prior close,opposes,108,108,93,15,40,68,,,0.37037037037037035,0.6296296296296297,
+USO,30m from open,mlp.direction,from checkpoint quote,agrees,104,104,74,30,63,63,,,0.6057692307692307,0.6057692307692307,
+USO,30m from open,mlp.direction,from checkpoint quote,all,251,235,159,76,125,,,,0.5319148936170213,,
+USO,30m from open,mlp.direction,from checkpoint quote,no comparison,36,20,16,4,6,,,,0.3,,
+USO,30m from open,mlp.direction,from checkpoint quote,opposes,111,111,69,42,56,55,,,0.5045045045045045,0.4954954954954955,
+USO,30m from open,mlp.direction,from prior close,agrees,104,104,74,30,76,76,,,0.7307692307692307,0.7307692307692307,
+USO,30m from open,mlp.direction,from prior close,all,251,235,159,76,129,,,,0.548936170212766,,
+USO,30m from open,mlp.direction,from prior close,no comparison,36,20,16,4,9,,,,0.45,,
+USO,30m from open,mlp.direction,from prior close,opposes,111,111,69,42,44,67,,,0.3963963963963964,0.6036036036036037,
+USO,30m from open,running market vote,from checkpoint quote,agrees,230,230,126,104,124,124,,,0.5391304347826087,0.5391304347826087,
+USO,30m from open,running market vote,from checkpoint quote,all,251,230,126,104,124,,,,0.5391304347826087,,
+USO,30m from open,running market vote,from checkpoint quote,no comparison,21,,,,,,,,,,
+USO,30m from open,running market vote,from prior close,agrees,230,230,126,104,155,155,,,0.6739130434782609,0.6739130434782609,
+USO,30m from open,running market vote,from prior close,all,251,230,126,104,155,,,,0.6739130434782609,,
+USO,30m from open,running market vote,from prior close,no comparison,21,,,,,,,,,,
+USO,30m from open,three direct heads,from checkpoint quote,agrees,116,116,100,16,71,71,,,0.6120689655172413,0.6120689655172413,
+USO,30m from open,three direct heads,from checkpoint quote,all,251,242,202,40,136,,,,0.5619834710743802,,
+USO,30m from open,three direct heads,from checkpoint quote,no comparison,29,20,18,2,8,,,,0.4,,
+USO,30m from open,three direct heads,from checkpoint quote,opposes,106,106,84,22,57,49,,,0.5377358490566038,0.46226415094339623,
+USO,30m from open,three direct heads,from prior close,agrees,116,116,100,16,85,85,,,0.7327586206896551,0.7327586206896551,
+USO,30m from open,three direct heads,from prior close,all,251,242,202,40,135,,,,0.5578512396694215,,
+USO,30m from open,three direct heads,from prior close,no comparison,29,20,18,2,7,,,,0.35,,
+USO,30m from open,three direct heads,from prior close,opposes,106,106,84,22,43,63,,,0.4056603773584906,0.5943396226415094,
+USO,30m from open,three plus analogue,from checkpoint quote,agrees,75,75,61,14,47,47,,,0.6266666666666667,0.6266666666666667,
+USO,30m from open,three plus analogue,from checkpoint quote,all,251,158,123,35,92,,,,0.5822784810126582,,
+USO,30m from open,three plus analogue,from checkpoint quote,no comparison,100,7,6,1,1,,,,0.14285714285714285,,
+USO,30m from open,three plus analogue,from checkpoint quote,opposes,76,76,56,20,44,32,,,0.5789473684210527,0.42105263157894735,
+USO,30m from open,three plus analogue,from prior close,agrees,75,75,61,14,56,56,,,0.7466666666666667,0.7466666666666667,
+USO,30m from open,three plus analogue,from prior close,all,251,158,123,35,91,,,,0.5759493670886076,,
+USO,30m from open,three plus analogue,from prior close,no comparison,100,7,6,1,3,,,,0.42857142857142855,,
+USO,30m from open,three plus analogue,from prior close,opposes,76,76,56,20,32,44,,,0.42105263157894735,0.5789473684210527,
+USO,60m from open,analogue.direction,from checkpoint quote,agrees,104,104,38,66,47,47,27.529700044115845,104,0.4519230769230769,0.4519230769230769,0.2647086542703447
+USO,60m from open,analogue.direction,from checkpoint quote,all,251,248,87,161,120,,,,0.4838709677419355,,
+USO,60m from open,analogue.direction,from checkpoint quote,no comparison,17,14,5,9,8,,,,0.5714285714285714,,
+USO,60m from open,analogue.direction,from checkpoint quote,opposes,130,130,44,86,65,65,40.5332642539551,130,0.5,0.5,0.31179434041503923
+USO,60m from open,analogue.direction,from prior close,agrees,104,104,38,66,70,70,27.529700044115845,104,0.6730769230769231,0.6730769230769231,0.2647086542703447
+USO,60m from open,analogue.direction,from prior close,all,251,248,87,161,126,,,,0.5080645161290323,,
+USO,60m from open,analogue.direction,from prior close,no comparison,17,14,5,9,8,,,,0.5714285714285714,,
+USO,60m from open,analogue.direction,from prior close,opposes,130,130,44,86,48,82,40.5332642539551,130,0.36923076923076925,0.6307692307692307,0.31179434041503923
+USO,60m from open,gaussiannb.direction,from checkpoint quote,agrees,117,117,58,59,54,54,31.910599559807554,117,0.46153846153846156,0.46153846153846156,0.27274016717784233
+USO,60m from open,gaussiannb.direction,from checkpoint quote,all,251,247,113,134,118,,,,0.4777327935222672,,
+USO,60m from open,gaussiannb.direction,from checkpoint quote,no comparison,18,14,5,9,6,,,,0.42857142857142855,,
+USO,60m from open,gaussiannb.direction,from checkpoint quote,opposes,116,116,50,66,58,58,35.90003384627853,116,0.5,0.5,0.30948305039895285
+USO,60m from open,gaussiannb.direction,from prior close,agrees,117,117,58,59,76,76,31.910599559807554,117,0.6495726495726496,0.6495726495726496,0.27274016717784233
+USO,60m from open,gaussiannb.direction,from prior close,all,251,247,113,134,122,,,,0.4939271255060729,,
+USO,60m from open,gaussiannb.direction,from prior close,no comparison,18,14,5,9,6,,,,0.42857142857142855,,
+USO,60m from open,gaussiannb.direction,from prior close,opposes,116,116,50,66,40,76,35.90003384627853,116,0.3448275862068966,0.6551724137931034,0.30948305039895285
+USO,60m from open,hmm.direction,from checkpoint quote,agrees,124,124,123,1,68,68,38.87837338936136,124,0.5483870967741935,0.5483870967741935,0.3135352692690432
+USO,60m from open,hmm.direction,from checkpoint quote,all,251,250,247,3,140,,,,0.56,,
+USO,60m from open,hmm.direction,from checkpoint quote,no comparison,15,14,14,0,5,,,,0.35714285714285715,,
+USO,60m from open,hmm.direction,from checkpoint quote,opposes,112,112,110,2,67,45,30.087399406673406,112,0.5982142857142857,0.4017857142857143,0.26863749470244114
+USO,60m from open,hmm.direction,from prior close,agrees,124,124,123,1,88,88,38.87837338936136,124,0.7096774193548387,0.7096774193548387,0.3135352692690432
+USO,60m from open,hmm.direction,from prior close,all,251,250,247,3,141,,,,0.564,,
+USO,60m from open,hmm.direction,from prior close,no comparison,15,14,14,0,7,,,,0.5,,
+USO,60m from open,hmm.direction,from prior close,opposes,112,112,110,2,46,66,30.087399406673406,112,0.4107142857142857,0.5892857142857143,0.26863749470244114
+USO,60m from open,jev.direction_sequence,from checkpoint quote,agrees,124,124,111,13,65,65,38.497549503582746,124,0.5241935483870968,0.5241935483870968,0.31046410889986087
+USO,60m from open,jev.direction_sequence,from checkpoint quote,all,251,250,223,27,134,,,,0.536,,
+USO,60m from open,jev.direction_sequence,from checkpoint quote,no comparison,15,14,14,0,5,,,,0.35714285714285715,,
+USO,60m from open,jev.direction_sequence,from checkpoint quote,opposes,112,112,98,14,64,48,30.3291410143329,112,0.5714285714285714,0.42857142857142855,0.27079590191368663
+USO,60m from open,jev.direction_sequence,from prior close,agrees,124,124,111,13,86,86,38.497549503582746,124,0.6935483870967742,0.6935483870967742,0.31046410889986087
+USO,60m from open,jev.direction_sequence,from prior close,all,251,250,223,27,137,,,,0.548,,
+USO,60m from open,jev.direction_sequence,from prior close,no comparison,15,14,14,0,7,,,,0.5,,
+USO,60m from open,jev.direction_sequence,from prior close,opposes,112,112,98,14,44,68,30.3291410143329,112,0.39285714285714285,0.6071428571428571,0.27079590191368663
+USO,60m from open,mlp.direction,from checkpoint quote,agrees,105,105,74,31,56,56,31.538598805459163,105,0.5333333333333333,0.5333333333333333,0.30036760767103965
+USO,60m from open,mlp.direction,from checkpoint quote,all,251,235,159,76,129,,,,0.548936170212766,,
+USO,60m from open,mlp.direction,from checkpoint quote,no comparison,28,12,9,3,4,,,,0.3333333333333333,,
+USO,60m from open,mlp.direction,from checkpoint quote,opposes,118,118,76,42,69,49,32.90324291172229,118,0.5847457627118644,0.4152542372881356,0.27884104162476514
+USO,60m from open,mlp.direction,from prior close,agrees,105,105,74,31,74,74,31.538598805459163,105,0.7047619047619048,0.7047619047619048,0.30036760767103965
+USO,60m from open,mlp.direction,from prior close,all,251,235,159,76,129,,,,0.548936170212766,,
+USO,60m from open,mlp.direction,from prior close,no comparison,28,12,9,3,5,,,,0.4166666666666667,,
+USO,60m from open,mlp.direction,from prior close,opposes,118,118,76,42,50,68,32.90324291172229,118,0.423728813559322,0.576271186440678,0.27884104162476514
+USO,60m from open,observed hourly ER sign,from checkpoint quote,agrees,122,122,72,50,60,60,38.067398773974894,122,0.4918032786885246,0.4918032786885246,0.3120278588030729
+USO,60m from open,observed hourly ER sign,from checkpoint quote,all,251,251,142,109,130,,,,0.5179282868525896,,
+USO,60m from open,observed hourly ER sign,from checkpoint quote,no comparison,14,14,9,5,8,,,,0.5714285714285714,,
+USO,60m from open,observed hourly ER sign,from checkpoint quote,opposes,115,115,61,54,62,53,31.02150729903927,115,0.5391304347826087,0.4608695652173913,0.2697522373829502
+USO,60m from open,observed hourly ER sign,from prior close,agrees,122,122,72,50,93,93,38.067398773974894,122,0.7622950819672131,0.7622950819672131,0.3120278588030729
+USO,60m from open,observed hourly ER sign,from prior close,all,251,251,142,109,155,,,,0.6175298804780877,,
+USO,60m from open,observed hourly ER sign,from prior close,no comparison,14,14,9,5,8,,,,0.5714285714285714,,
+USO,60m from open,observed hourly ER sign,from prior close,opposes,115,115,61,54,54,61,31.02150729903927,115,0.46956521739130436,0.5304347826086957,0.2697522373829502
+USO,60m from open,observed hourly Supertrend,from checkpoint quote,agrees,133,133,74,59,67,67,40.43781000748967,133,0.5037593984962406,0.5037593984962406,0.3040436842668396
+USO,60m from open,observed hourly Supertrend,from checkpoint quote,all,251,251,135,116,133,,,,0.5298804780876494,,
+USO,60m from open,observed hourly Supertrend,from checkpoint quote,no comparison,14,14,9,5,8,,,,0.5714285714285714,,
+USO,60m from open,observed hourly Supertrend,from checkpoint quote,opposes,104,104,52,52,58,46,28.651096065524495,104,0.5576923076923077,0.4423076923076923,0.2754913083223509
+USO,60m from open,observed hourly Supertrend,from prior close,agrees,133,133,74,59,102,102,40.43781000748967,133,0.7669172932330827,0.7669172932330827,0.3040436842668396
+USO,60m from open,observed hourly Supertrend,from prior close,all,251,251,135,116,162,,,,0.6454183266932271,,
+USO,60m from open,observed hourly Supertrend,from prior close,no comparison,14,14,9,5,8,,,,0.5714285714285714,,
+USO,60m from open,observed hourly Supertrend,from prior close,opposes,104,104,52,52,52,52,28.651096065524495,104,0.5,0.5,0.2754913083223509
+USO,60m from open,running market vote,from checkpoint quote,agrees,237,237,126,111,113,113,69.08890607301417,237,0.4767932489451477,0.4767932489451477,0.29151437161609356
+USO,60m from open,running market vote,from checkpoint quote,all,251,237,126,111,113,,,,0.4767932489451477,,
+USO,60m from open,running market vote,from checkpoint quote,no comparison,14,,,,,,,,,,
+USO,60m from open,running market vote,from prior close,agrees,237,237,126,111,154,154,69.08890607301417,237,0.6497890295358649,0.6497890295358649,0.29151437161609356
+USO,60m from open,running market vote,from prior close,all,251,237,126,111,154,,,,0.6497890295358649,,
+USO,60m from open,running market vote,from prior close,no comparison,14,,,,,,,,,,
+USO,60m from open,three direct heads,from checkpoint quote,agrees,115,115,99,16,61,61,34.11556419273898,115,0.5304347826086957,0.5304347826086957,0.2966570799368607
+USO,60m from open,three direct heads,from checkpoint quote,all,251,242,202,40,132,,,,0.5454545454545454,,
+USO,60m from open,three direct heads,from checkpoint quote,no comparison,23,14,11,3,4,,,,0.2857142857142857,,
+USO,60m from open,three direct heads,from checkpoint quote,opposes,113,113,92,21,67,46,31.791002704562036,113,0.5929203539823009,0.40707964601769914,0.281336307120018
+USO,60m from open,three direct heads,from prior close,agrees,115,115,99,16,81,81,34.11556419273898,115,0.7043478260869566,0.7043478260869566,0.2966570799368607
+USO,60m from open,three direct heads,from prior close,all,251,242,202,40,135,,,,0.5578512396694215,,
+USO,60m from open,three direct heads,from prior close,no comparison,23,14,11,3,6,,,,0.42857142857142855,,
+USO,60m from open,three direct heads,from prior close,opposes,113,113,92,21,48,65,31.791002704562036,113,0.4247787610619469,0.5752212389380531,0.281336307120018
+USO,60m from open,three plus analogue,from checkpoint quote,agrees,69,69,57,12,40,40,19.92942921272363,69,0.5797101449275363,0.5797101449275363,0.28883230743077726
+USO,60m from open,three plus analogue,from checkpoint quote,all,251,158,123,35,89,,,,0.5632911392405063,,
+USO,60m from open,three plus analogue,from checkpoint quote,no comparison,101,8,6,2,3,,,,0.375,,
+USO,60m from open,three plus analogue,from checkpoint quote,opposes,81,81,60,21,46,35,23.52514790365497,81,0.5679012345679012,0.43209876543209874,0.2904339247364811
+USO,60m from open,three plus analogue,from prior close,agrees,69,69,57,12,52,52,19.92942921272363,69,0.7536231884057971,0.7536231884057971,0.28883230743077726
+USO,60m from open,three plus analogue,from prior close,all,251,158,123,35,91,,,,0.5759493670886076,,
+USO,60m from open,three plus analogue,from prior close,no comparison,101,8,6,2,4,,,,0.5,,
+USO,60m from open,three plus analogue,from prior close,opposes,81,81,60,21,35,46,23.52514790365497,81,0.43209876543209874,0.5679012345679012,0.2904339247364811
+USO,existing confirmed entry,analogue.direction,from checkpoint quote,agrees,72,72,26,46,34,34,7.3187534276555475,25,0.4722222222222222,0.4722222222222222,0.2927501371062219
+USO,existing confirmed entry,analogue.direction,from checkpoint quote,all,151,149,56,93,72,,,,0.48322147651006714,,
+USO,existing confirmed entry,analogue.direction,from checkpoint quote,no comparison,6,4,2,2,1,,,,0.25,,
+USO,existing confirmed entry,analogue.direction,from checkpoint quote,opposes,73,73,28,45,37,36,7.0295149679937765,24,0.5068493150684932,0.4931506849315068,0.2928964569997407
+USO,existing confirmed entry,analogue.direction,from prior close,agrees,72,72,26,46,50,50,7.3187534276555475,25,0.6944444444444444,0.6944444444444444,0.2927501371062219
+USO,existing confirmed entry,analogue.direction,from prior close,all,151,149,56,93,75,,,,0.5033557046979866,,
+USO,existing confirmed entry,analogue.direction,from prior close,no comparison,6,4,2,2,2,,,,0.5,,
+USO,existing confirmed entry,analogue.direction,from prior close,opposes,73,73,28,45,23,50,7.0295149679937765,24,0.3150684931506849,0.684931506849315,0.2928964569997407
+USO,existing confirmed entry,gaussiannb.direction,from checkpoint quote,agrees,74,74,35,39,32,32,6.153364475766827,25,0.43243243243243246,0.43243243243243246,0.24613457903067307
+USO,existing confirmed entry,gaussiannb.direction,from checkpoint quote,all,151,149,73,76,66,,,,0.4429530201342282,,
+USO,existing confirmed entry,gaussiannb.direction,from checkpoint quote,no comparison,6,4,2,2,1,,,,0.25,,
+USO,existing confirmed entry,gaussiannb.direction,from checkpoint quote,opposes,71,71,36,35,33,38,8.57247383121447,25,0.4647887323943662,0.5352112676056338,0.34289895324857883
+USO,existing confirmed entry,gaussiannb.direction,from prior close,agrees,74,74,35,39,50,50,6.153364475766827,25,0.6756756756756757,0.6756756756756757,0.24613457903067307
+USO,existing confirmed entry,gaussiannb.direction,from prior close,all,151,149,73,76,73,,,,0.4899328859060403,,
+USO,existing confirmed entry,gaussiannb.direction,from prior close,no comparison,6,4,2,2,2,,,,0.5,,
+USO,existing confirmed entry,gaussiannb.direction,from prior close,opposes,71,71,36,35,21,50,8.57247383121447,25,0.29577464788732394,0.704225352112676,0.34289895324857883
+USO,existing confirmed entry,hmm.direction,from checkpoint quote,agrees,71,71,70,1,39,39,8.799533445999504,26,0.5492957746478874,0.5492957746478874,0.338443594076904
+USO,existing confirmed entry,hmm.direction,from checkpoint quote,all,151,150,148,2,85,,,,0.5666666666666667,,
+USO,existing confirmed entry,hmm.direction,from checkpoint quote,no comparison,5,4,4,0,3,,,,0.75,,
+USO,existing confirmed entry,hmm.direction,from checkpoint quote,opposes,75,75,74,1,43,32,5.803171584002358,23,0.5733333333333334,0.4266666666666667,0.25231180800010256
+USO,existing confirmed entry,hmm.direction,from prior close,agrees,71,71,70,1,49,49,8.799533445999504,26,0.6901408450704225,0.6901408450704225,0.338443594076904
+USO,existing confirmed entry,hmm.direction,from prior close,all,151,150,148,2,74,,,,0.49333333333333335,,
+USO,existing confirmed entry,hmm.direction,from prior close,no comparison,5,4,4,0,2,,,,0.5,,
+USO,existing confirmed entry,hmm.direction,from prior close,opposes,75,75,74,1,23,52,5.803171584002358,23,0.30666666666666664,0.6933333333333334,0.25231180800010256
+USO,existing confirmed entry,jev.direction_sequence,from checkpoint quote,agrees,70,70,62,8,39,39,7.036758226146734,23,0.5571428571428572,0.5571428571428572,0.3059460098324667
+USO,existing confirmed entry,jev.direction_sequence,from checkpoint quote,all,151,150,133,17,86,,,,0.5733333333333334,,
+USO,existing confirmed entry,jev.direction_sequence,from checkpoint quote,no comparison,5,4,4,0,3,,,,0.75,,
+USO,existing confirmed entry,jev.direction_sequence,from checkpoint quote,opposes,76,76,67,9,44,32,7.4268645257360255,26,0.5789473684210527,0.42105263157894735,0.28564863560523174
+USO,existing confirmed entry,jev.direction_sequence,from prior close,agrees,70,70,62,8,49,49,7.036758226146734,23,0.7,0.7,0.3059460098324667
+USO,existing confirmed entry,jev.direction_sequence,from prior close,all,151,150,133,17,75,,,,0.5,,
+USO,existing confirmed entry,jev.direction_sequence,from prior close,no comparison,5,4,4,0,2,,,,0.5,,
+USO,existing confirmed entry,jev.direction_sequence,from prior close,opposes,76,76,67,9,24,52,7.4268645257360255,26,0.3157894736842105,0.6842105263157895,0.28564863560523174
+USO,existing confirmed entry,mlp.direction,from checkpoint quote,agrees,62,62,45,17,33,33,6.117050669085777,20,0.532258064516129,0.532258064516129,0.30585253345428887
+USO,existing confirmed entry,mlp.direction,from checkpoint quote,all,151,144,103,41,80,,,,0.5555555555555556,,
+USO,existing confirmed entry,mlp.direction,from checkpoint quote,no comparison,10,3,3,0,2,,,,0.6666666666666666,,
+USO,existing confirmed entry,mlp.direction,from checkpoint quote,opposes,79,79,55,24,45,34,7.889201556405748,27,0.569620253164557,0.43037974683544306,0.29219265023724994
+USO,existing confirmed entry,mlp.direction,from prior close,agrees,62,62,45,17,47,47,6.117050669085777,20,0.7580645161290323,0.7580645161290323,0.30585253345428887
+USO,existing confirmed entry,mlp.direction,from prior close,all,151,144,103,41,78,,,,0.5416666666666666,,
+USO,existing confirmed entry,mlp.direction,from prior close,no comparison,10,3,3,0,1,,,,0.3333333333333333,,
+USO,existing confirmed entry,mlp.direction,from prior close,opposes,79,79,55,24,30,49,7.889201556405748,27,0.379746835443038,0.620253164556962,0.29219265023724994
+USO,existing confirmed entry,observed hourly ER sign,from checkpoint quote,agrees,22,22,13,9,12,12,7.662632997309913,22,0.5454545454545454,0.5454545454545454,0.34830149987772335
+USO,existing confirmed entry,observed hourly ER sign,from checkpoint quote,all,54,54,30,24,31,,,,0.5740740740740741,,
+USO,existing confirmed entry,observed hourly ER sign,from checkpoint quote,no comparison,4,4,3,1,2,,,,0.5,,
+USO,existing confirmed entry,observed hourly ER sign,from checkpoint quote,opposes,28,28,14,14,17,11,7.063205309671381,28,0.6071428571428571,0.39285714285714285,0.2522573324882636
+USO,existing confirmed entry,observed hourly ER sign,from prior close,agrees,22,22,13,9,17,17,7.662632997309913,22,0.7727272727272727,0.7727272727272727,0.34830149987772335
+USO,existing confirmed entry,observed hourly ER sign,from prior close,all,54,54,30,24,31,,,,0.5740740740740741,,
+USO,existing confirmed entry,observed hourly ER sign,from prior close,no comparison,4,4,3,1,3,,,,0.75,,
+USO,existing confirmed entry,observed hourly ER sign,from prior close,opposes,28,28,14,14,11,17,7.063205309671381,28,0.39285714285714285,0.6071428571428571,0.2522573324882636
+USO,existing confirmed entry,observed hourly Supertrend,from checkpoint quote,agrees,25,25,17,8,12,12,8.018190382116854,25,0.48,0.48,0.3207276152846742
+USO,existing confirmed entry,observed hourly Supertrend,from checkpoint quote,all,54,54,34,20,29,,,,0.5370370370370371,,
+USO,existing confirmed entry,observed hourly Supertrend,from checkpoint quote,no comparison,4,4,2,2,3,,,,0.75,,
+USO,existing confirmed entry,observed hourly Supertrend,from checkpoint quote,opposes,25,25,15,10,14,11,6.707647924864441,25,0.56,0.44,0.2683059169945776
+USO,existing confirmed entry,observed hourly Supertrend,from prior close,agrees,25,25,17,8,19,19,8.018190382116854,25,0.76,0.76,0.3207276152846742
+USO,existing confirmed entry,observed hourly Supertrend,from prior close,all,54,54,34,20,33,,,,0.6111111111111112,,
+USO,existing confirmed entry,observed hourly Supertrend,from prior close,no comparison,4,4,2,2,4,,,,1.0,,
+USO,existing confirmed entry,observed hourly Supertrend,from prior close,opposes,25,25,15,10,10,15,6.707647924864441,25,0.4,0.6,0.2683059169945776
+USO,existing confirmed entry,running market vote,from checkpoint quote,agrees,147,147,72,75,71,71,14.725838306981293,50,0.48299319727891155,0.48299319727891155,0.29451676613962585
+USO,existing confirmed entry,running market vote,from checkpoint quote,all,151,147,72,75,71,,,,0.48299319727891155,,
+USO,existing confirmed entry,running market vote,from checkpoint quote,no comparison,4,,,,,,,,,,
+USO,existing confirmed entry,running market vote,from prior close,agrees,147,147,72,75,101,101,14.725838306981293,50,0.6870748299319728,0.6870748299319728,0.29451676613962585
+USO,existing confirmed entry,running market vote,from prior close,all,151,147,72,75,101,,,,0.6870748299319728,,
+USO,existing confirmed entry,running market vote,from prior close,no comparison,4,,,,,,,,,,
+USO,existing confirmed entry,three direct heads,from checkpoint quote,agrees,62,62,55,7,32,32,6.154462777195632,21,0.5161290322580645,0.5161290322580645,0.29306965605693486
+USO,existing confirmed entry,three direct heads,from checkpoint quote,all,151,146,125,21,79,,,,0.541095890410959,,
+USO,existing confirmed entry,three direct heads,from checkpoint quote,no comparison,9,4,4,0,3,,,,0.75,,
+USO,existing confirmed entry,three direct heads,from checkpoint quote,opposes,80,80,66,14,44,36,8.266264927192221,28,0.55,0.45,0.2952237473997222
+USO,existing confirmed entry,three direct heads,from prior close,agrees,62,62,55,7,45,45,6.154462777195632,21,0.7258064516129032,0.7258064516129032,0.29306965605693486
+USO,existing confirmed entry,three direct heads,from prior close,all,151,146,125,21,75,,,,0.5136986301369864,,
+USO,existing confirmed entry,three direct heads,from prior close,no comparison,9,4,4,0,2,,,,0.5,,
+USO,existing confirmed entry,three direct heads,from prior close,opposes,80,80,66,14,28,52,8.266264927192221,28,0.35,0.65,0.2952237473997222
+USO,existing confirmed entry,three plus analogue,from checkpoint quote,agrees,44,44,37,7,23,23,4.133160830451852,14,0.5227272727272727,0.5227272727272727,0.2952257736037037
+USO,existing confirmed entry,three plus analogue,from checkpoint quote,all,151,100,80,20,53,,,,0.53,,
+USO,existing confirmed entry,three plus analogue,from checkpoint quote,no comparison,53,2,2,0,1,,,,0.5,,
+USO,existing confirmed entry,three plus analogue,from checkpoint quote,opposes,54,54,41,13,29,25,4.743837179427061,15,0.5370370370370371,0.46296296296296297,0.3162558119618041
+USO,existing confirmed entry,three plus analogue,from prior close,agrees,44,44,37,7,29,29,4.133160830451852,14,0.6590909090909091,0.6590909090909091,0.2952257736037037
+USO,existing confirmed entry,three plus analogue,from prior close,all,151,100,80,20,51,,,,0.51,,
+USO,existing confirmed entry,three plus analogue,from prior close,no comparison,53,2,2,0,1,,,,0.5,,
+USO,existing confirmed entry,three plus analogue,from prior close,opposes,54,54,41,13,21,33,4.743837179427061,15,0.3888888888888889,0.6111111111111112,0.3162558119618041

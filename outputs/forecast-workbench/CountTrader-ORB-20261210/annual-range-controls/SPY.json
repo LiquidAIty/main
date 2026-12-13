@@ -1,0 +1,29 @@
+[
+  {
+    "symbol": "SPY",
+    "mode": "reference-all-in-15min-20251201-20261130",
+    "state": "complete",
+    "file": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\SPY-reference-all-in-15min-20251201-20261130.json.gz",
+    "net": -3639.9147453541955,
+    "fees": 3990.3415682114287,
+    "capitalDays": 206363.3654375
+  },
+  {
+    "symbol": "SPY",
+    "mode": "reference-all-in-30min-20251201-20261130",
+    "state": "complete",
+    "file": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\SPY-reference-all-in-30min-20251201-20261130.json.gz",
+    "net": -5538.2107125146285,
+    "fees": 4149.303598943215,
+    "capitalDays": 218508.13007812502
+  },
+  {
+    "symbol": "SPY",
+    "mode": "reference-all-in-60min-20251201-20261130",
+    "state": "complete",
+    "file": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\SPY-reference-all-in-60min-20251201-20261130.json.gz",
+    "net": -4821.989259986483,
+    "fees": 3767.926404272143,
+    "capitalDays": 180421.3417371528
+  }
+]

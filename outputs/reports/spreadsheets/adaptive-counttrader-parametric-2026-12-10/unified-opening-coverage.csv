@@ -1,0 +1,1495 @@
+﻿ticker,method,reason,sessions
+ALL,A Brusco,Count invalidated by opening,383
+ALL,A Brusco,all,753
+ALL,A Brusco,forecast unavailable before open,6
+ALL,A Brusco,insufficient net forecast room,232
+ALL,A Brusco,market direction unavailable,4
+ALL,A Brusco,validated,128
+ALL,Ascendro Break and Retest,Count invalidated by opening,2
+ALL,Ascendro Break and Retest,all,753
+ALL,Ascendro Break and Retest,market direction unavailable,751
+ALL,B Brusco + opening RVOL,Count invalidated by opening,167
+ALL,B Brusco + opening RVOL,all,753
+ALL,B Brusco + opening RVOL,forecast unavailable before open,2
+ALL,B Brusco + opening RVOL,insufficient net forecast room,79
+ALL,B Brusco + opening RVOL,market direction unavailable,458
+ALL,B Brusco + opening RVOL,validated,47
+ALL,Bateman ORB,Count invalidated by opening,281
+ALL,Bateman ORB,all,753
+ALL,Bateman ORB,forecast unavailable before open,3
+ALL,Bateman ORB,insufficient net forecast room,208
+ALL,Bateman ORB,market direction unavailable,172
+ALL,Bateman ORB,validated,89
+ALL,Brusco Opening Bias,Count invalidated by opening,383
+ALL,Brusco Opening Bias,all,753
+ALL,Brusco Opening Bias,forecast unavailable before open,6
+ALL,Brusco Opening Bias,insufficient net forecast room,232
+ALL,Brusco Opening Bias,market direction unavailable,4
+ALL,Brusco Opening Bias,validated,128
+ALL,C Brusco + Pderer,Count invalidated by opening,332
+ALL,C Brusco + Pderer,all,753
+ALL,C Brusco + Pderer,forecast unavailable before open,6
+ALL,C Brusco + Pderer,insufficient net forecast room,217
+ALL,C Brusco + Pderer,market direction unavailable,108
+ALL,C Brusco + Pderer,validated,90
+ALL,Continuation 30m require Ascendro Break and Retest,Count invalidated by opening,1
+ALL,Continuation 30m require Ascendro Break and Retest,all,753
+ALL,Continuation 30m require Ascendro Break and Retest,market direction unavailable,752
+ALL,Continuation 30m require Bateman ORB,Count invalidated by opening,152
+ALL,Continuation 30m require Bateman ORB,all,753
+ALL,Continuation 30m require Bateman ORB,forecast unavailable before open,2
+ALL,Continuation 30m require Bateman ORB,insufficient net forecast room,111
+ALL,Continuation 30m require Bateman ORB,market direction unavailable,454
+ALL,Continuation 30m require Bateman ORB,validated,34
+ALL,Continuation 30m require Noise Area Momentum,Count invalidated by opening,131
+ALL,Continuation 30m require Noise Area Momentum,all,753
+ALL,Continuation 30m require Noise Area Momentum,forecast unavailable before open,2
+ALL,Continuation 30m require Noise Area Momentum,insufficient net forecast room,122
+ALL,Continuation 30m require Noise Area Momentum,market direction unavailable,498
+ALL,Continuation 30m require Saarva ORB,Count invalidated by opening,166
+ALL,Continuation 30m require Saarva ORB,all,753
+ALL,Continuation 30m require Saarva ORB,forecast unavailable before open,3
+ALL,Continuation 30m require Saarva ORB,insufficient net forecast room,119
+ALL,Continuation 30m require Saarva ORB,market direction unavailable,417
+ALL,Continuation 30m require Saarva ORB,validated,48
+ALL,Continuation 30m require VWAP Reclaim,Count invalidated by opening,2
+ALL,Continuation 30m require VWAP Reclaim,all,753
+ALL,Continuation 30m require VWAP Reclaim,forecast unavailable before open,1
+ALL,Continuation 30m require VWAP Reclaim,insufficient net forecast room,27
+ALL,Continuation 30m require VWAP Reclaim,market direction unavailable,715
+ALL,Continuation 30m require VWAP Reclaim,validated,8
+ALL,Continuation 30m require VWAP Trend,Count invalidated by opening,226
+ALL,Continuation 30m require VWAP Trend,all,753
+ALL,Continuation 30m require VWAP Trend,forecast unavailable before open,4
+ALL,Continuation 30m require VWAP Trend,insufficient net forecast room,156
+ALL,Continuation 30m require VWAP Trend,market direction unavailable,313
+ALL,Continuation 30m require VWAP Trend,validated,54
+ALL,Continuation 30m require opening RVOL,Count invalidated by opening,88
+ALL,Continuation 30m require opening RVOL,all,753
+ALL,Continuation 30m require opening RVOL,forecast unavailable before open,1
+ALL,Continuation 30m require opening RVOL,insufficient net forecast room,46
+ALL,Continuation 30m require opening RVOL,market direction unavailable,598
+ALL,Continuation 30m require opening RVOL,validated,20
+ALL,Continuation 30m without Ascendro Break and Retest,Count invalidated by opening,226
+ALL,Continuation 30m without Ascendro Break and Retest,all,753
+ALL,Continuation 30m without Ascendro Break and Retest,forecast unavailable before open,4
+ALL,Continuation 30m without Ascendro Break and Retest,insufficient net forecast room,156
+ALL,Continuation 30m without Ascendro Break and Retest,market direction unavailable,313
+ALL,Continuation 30m without Ascendro Break and Retest,validated,54
+ALL,Continuation 30m without Bateman ORB,Count invalidated by opening,200
+ALL,Continuation 30m without Bateman ORB,all,753
+ALL,Continuation 30m without Bateman ORB,forecast unavailable before open,4
+ALL,Continuation 30m without Bateman ORB,insufficient net forecast room,143
+ALL,Continuation 30m without Bateman ORB,market direction unavailable,358
+ALL,Continuation 30m without Bateman ORB,validated,48
+ALL,Continuation 30m without Noise Area Momentum,Count invalidated by opening,206
+ALL,Continuation 30m without Noise Area Momentum,all,753
+ALL,Continuation 30m without Noise Area Momentum,forecast unavailable before open,3
+ALL,Continuation 30m without Noise Area Momentum,insufficient net forecast room,148
+ALL,Continuation 30m without Noise Area Momentum,market direction unavailable,342
+ALL,Continuation 30m without Noise Area Momentum,validated,54
+ALL,Continuation 30m without Saarva ORB,Count invalidated by opening,195
+ALL,Continuation 30m without Saarva ORB,all,753
+ALL,Continuation 30m without Saarva ORB,forecast unavailable before open,3
+ALL,Continuation 30m without Saarva ORB,insufficient net forecast room,150
+ALL,Continuation 30m without Saarva ORB,market direction unavailable,371
+ALL,Continuation 30m without Saarva ORB,validated,34
+ALL,Continuation 30m without VWAP Reclaim,Count invalidated by opening,226
+ALL,Continuation 30m without VWAP Reclaim,all,753
+ALL,Continuation 30m without VWAP Reclaim,forecast unavailable before open,4
+ALL,Continuation 30m without VWAP Reclaim,insufficient net forecast room,156
+ALL,Continuation 30m without VWAP Reclaim,market direction unavailable,314
+ALL,Continuation 30m without VWAP Reclaim,validated,53
+ALL,Continuation 30m without hold,Count invalidated by opening,3
+ALL,Continuation 30m without hold,all,753
+ALL,Continuation 30m without hold,forecast unavailable before open,1
+ALL,Continuation 30m without hold,insufficient net forecast room,27
+ALL,Continuation 30m without hold,market direction unavailable,714
+ALL,Continuation 30m without hold,validated,8
+ALL,D add opening RVOL,Count invalidated by opening,145
+ALL,D add opening RVOL,all,753
+ALL,D add opening RVOL,forecast unavailable before open,2
+ALL,D add opening RVOL,insufficient net forecast room,77
+ALL,D add opening RVOL,market direction unavailable,499
+ALL,D add opening RVOL,validated,30
+ALL,E add Ascendro Break and Retest,Count invalidated by opening,1
+ALL,E add Ascendro Break and Retest,all,753
+ALL,E add Ascendro Break and Retest,market direction unavailable,752
+ALL,Existing CountTrader,Count invalidated by opening,381
+ALL,Existing CountTrader,all,753
+ALL,Existing CountTrader,forecast unavailable before open,6
+ALL,Existing CountTrader,insufficient net forecast room,240
+ALL,Existing CountTrader,validated,126
+ALL,F add VWAP Trend,Count invalidated by opening,1
+ALL,F add VWAP Trend,all,753
+ALL,F add VWAP Trend,market direction unavailable,752
+ALL,Full stack without Ascendro Break and Retest,Count invalidated by opening,16
+ALL,Full stack without Ascendro Break and Retest,all,753
+ALL,Full stack without Ascendro Break and Retest,insufficient net forecast room,12
+ALL,Full stack without Ascendro Break and Retest,market direction unavailable,725
+ALL,Full stack without Bateman ORB,all,753
+ALL,Full stack without Bateman ORB,market direction unavailable,753
+ALL,Full stack without Noise Area Momentum,all,753
+ALL,Full stack without Noise Area Momentum,market direction unavailable,753
+ALL,Full stack without Pderer break,all,753
+ALL,Full stack without Pderer break,market direction unavailable,753
+ALL,Full stack without Saarva ORB,all,753
+ALL,Full stack without Saarva ORB,market direction unavailable,753
+ALL,Full stack without VWAP Trend,all,753
+ALL,Full stack without VWAP Trend,market direction unavailable,753
+ALL,Full stack without bias,all,753
+ALL,Full stack without bias,market direction unavailable,753
+ALL,Full stack without opening RVOL,all,753
+ALL,Full stack without opening RVOL,market direction unavailable,753
+ALL,G add Saarva ORB,all,753
+ALL,G add Saarva ORB,market direction unavailable,753
+ALL,Gap Continuation,Count invalidated by opening,31
+ALL,Gap Continuation,all,753
+ALL,Gap Continuation,forecast unavailable before open,1
+ALL,Gap Continuation,insufficient net forecast room,183
+ALL,Gap Continuation,market direction unavailable,538
+ALL,Gap Fade,Count invalidated by opening,12
+ALL,Gap Fade,all,753
+ALL,Gap Fade,market direction unavailable,680
+ALL,Gap Fade,validated,61
+ALL,H add Noise Area Momentum,all,753
+ALL,H add Noise Area Momentum,market direction unavailable,753
+ALL,I add Bateman ORB,all,753
+ALL,I add Bateman ORB,market direction unavailable,753
+ALL,J maximum compatible,all,753
+ALL,J maximum compatible,market direction unavailable,753
+ALL,Noise Area Momentum,Count invalidated by opening,222
+ALL,Noise Area Momentum,all,753
+ALL,Noise Area Momentum,forecast unavailable before open,2
+ALL,Noise Area Momentum,insufficient net forecast room,227
+ALL,Noise Area Momentum,market direction unavailable,302
+ALL,Opening Gap Reversal,Count invalidated by opening,1
+ALL,Opening Gap Reversal,all,753
+ALL,Opening Gap Reversal,market direction unavailable,739
+ALL,Opening Gap Reversal,validated,13
+ALL,Opening Session Momentum,Count invalidated by opening,353
+ALL,Opening Session Momentum,all,753
+ALL,Opening Session Momentum,forecast unavailable before open,6
+ALL,Opening Session Momentum,insufficient net forecast room,325
+ALL,Opening Session Momentum,market direction unavailable,1
+ALL,Opening Session Momentum,validated,68
+ALL,Opening Session Momentum early return,Count invalidated by opening,353
+ALL,Opening Session Momentum early return,all,753
+ALL,Opening Session Momentum early return,forecast unavailable before open,6
+ALL,Opening Session Momentum early return,insufficient net forecast room,387
+ALL,Opening Session Momentum early return,market direction unavailable,1
+ALL,Opening Session Momentum early return,validated,6
+ALL,Opening continuation 15m measured only,Count invalidated by opening,227
+ALL,Opening continuation 15m measured only,all,753
+ALL,Opening continuation 15m measured only,forecast unavailable before open,4
+ALL,Opening continuation 15m measured only,insufficient net forecast room,157
+ALL,Opening continuation 15m measured only,market direction unavailable,311
+ALL,Opening continuation 15m measured only,validated,54
+ALL,Opening continuation 15m occupancy,Count invalidated by opening,219
+ALL,Opening continuation 15m occupancy,all,753
+ALL,Opening continuation 15m occupancy,forecast unavailable before open,4
+ALL,Opening continuation 15m occupancy,insufficient net forecast room,152
+ALL,Opening continuation 15m occupancy,market direction unavailable,324
+ALL,Opening continuation 15m occupancy,validated,54
+ALL,Opening continuation 30m measured only,Count invalidated by opening,228
+ALL,Opening continuation 30m measured only,all,753
+ALL,Opening continuation 30m measured only,forecast unavailable before open,4
+ALL,Opening continuation 30m measured only,insufficient net forecast room,160
+ALL,Opening continuation 30m measured only,market direction unavailable,307
+ALL,Opening continuation 30m measured only,validated,54
+ALL,Opening continuation 30m occupancy,Count invalidated by opening,226
+ALL,Opening continuation 30m occupancy,all,753
+ALL,Opening continuation 30m occupancy,forecast unavailable before open,4
+ALL,Opening continuation 30m occupancy,insufficient net forecast room,156
+ALL,Opening continuation 30m occupancy,market direction unavailable,313
+ALL,Opening continuation 30m occupancy,validated,54
+ALL,Opening continuation without zone,Count invalidated by opening,254
+ALL,Opening continuation without zone,all,753
+ALL,Opening continuation without zone,forecast unavailable before open,4
+ALL,Opening continuation without zone,insufficient net forecast room,180
+ALL,Opening continuation without zone,market direction unavailable,259
+ALL,Opening continuation without zone,validated,56
+ALL,Opening reversal 15m occupancy,Count invalidated by opening,144
+ALL,Opening reversal 15m occupancy,all,753
+ALL,Opening reversal 15m occupancy,forecast unavailable before open,1
+ALL,Opening reversal 15m occupancy,insufficient net forecast room,88
+ALL,Opening reversal 15m occupancy,market direction unavailable,454
+ALL,Opening reversal 15m occupancy,validated,66
+ALL,Opening reversal 30m occupancy,Count invalidated by opening,147
+ALL,Opening reversal 30m occupancy,all,753
+ALL,Opening reversal 30m occupancy,forecast unavailable before open,1
+ALL,Opening reversal 30m occupancy,insufficient net forecast room,90
+ALL,Opening reversal 30m occupancy,market direction unavailable,450
+ALL,Opening reversal 30m occupancy,validated,65
+ALL,Pderer ORB,Count invalidated by opening,332
+ALL,Pderer ORB,all,753
+ALL,Pderer ORB,forecast unavailable before open,6
+ALL,Pderer ORB,insufficient net forecast room,217
+ALL,Pderer ORB,market direction unavailable,108
+ALL,Pderer ORB,validated,90
+ALL,Pderer setup only,Count invalidated by opening,383
+ALL,Pderer setup only,all,753
+ALL,Pderer setup only,forecast unavailable before open,6
+ALL,Pderer setup only,insufficient net forecast room,232
+ALL,Pderer setup only,market direction unavailable,4
+ALL,Pderer setup only,validated,128
+ALL,Price acceptance only 30m occupancy,Count invalidated by opening,276
+ALL,Price acceptance only 30m occupancy,all,753
+ALL,Price acceptance only 30m occupancy,forecast unavailable before open,6
+ALL,Price acceptance only 30m occupancy,insufficient net forecast room,180
+ALL,Price acceptance only 30m occupancy,market direction unavailable,224
+ALL,Price acceptance only 30m occupancy,validated,67
+ALL,Saarva ORB,Count invalidated by opening,340
+ALL,Saarva ORB,all,753
+ALL,Saarva ORB,forecast unavailable before open,5
+ALL,Saarva ORB,insufficient net forecast room,250
+ALL,Saarva ORB,market direction unavailable,41
+ALL,Saarva ORB,validated,117
+ALL,Stocks in Play,Count invalidated by opening,22
+ALL,Stocks in Play,all,753
+ALL,Stocks in Play,forecast unavailable before open,1
+ALL,Stocks in Play,insufficient net forecast room,72
+ALL,Stocks in Play,market direction unavailable,621
+ALL,Stocks in Play,validated,37
+ALL,VWAP Reclaim,Count invalidated by opening,26
+ALL,VWAP Reclaim,all,753
+ALL,VWAP Reclaim,forecast unavailable before open,3
+ALL,VWAP Reclaim,insufficient net forecast room,124
+ALL,VWAP Reclaim,market direction unavailable,504
+ALL,VWAP Reclaim,validated,96
+ALL,VWAP Trend,Count invalidated by opening,378
+ALL,VWAP Trend,all,753
+ALL,VWAP Trend,forecast unavailable before open,6
+ALL,VWAP Trend,insufficient net forecast room,232
+ALL,VWAP Trend,validated,137
+ALL Dec-Jun,A Brusco,Count invalidated by opening,215
+ALL Dec-Jun,A Brusco,all,435
+ALL Dec-Jun,A Brusco,forecast unavailable before open,6
+ALL Dec-Jun,A Brusco,insufficient net forecast room,134
+ALL Dec-Jun,A Brusco,market direction unavailable,3
+ALL Dec-Jun,A Brusco,validated,77
+ALL Dec-Jun,Ascendro Break and Retest,Count invalidated by opening,2
+ALL Dec-Jun,Ascendro Break and Retest,all,435
+ALL Dec-Jun,Ascendro Break and Retest,market direction unavailable,433
+ALL Dec-Jun,B Brusco + opening RVOL,Count invalidated by opening,93
+ALL Dec-Jun,B Brusco + opening RVOL,all,435
+ALL Dec-Jun,B Brusco + opening RVOL,forecast unavailable before open,2
+ALL Dec-Jun,B Brusco + opening RVOL,insufficient net forecast room,45
+ALL Dec-Jun,B Brusco + opening RVOL,market direction unavailable,268
+ALL Dec-Jun,B Brusco + opening RVOL,validated,27
+ALL Dec-Jun,Bateman ORB,Count invalidated by opening,164
+ALL Dec-Jun,Bateman ORB,all,435
+ALL Dec-Jun,Bateman ORB,forecast unavailable before open,3
+ALL Dec-Jun,Bateman ORB,insufficient net forecast room,123
+ALL Dec-Jun,Bateman ORB,market direction unavailable,97
+ALL Dec-Jun,Bateman ORB,validated,48
+ALL Dec-Jun,Brusco Opening Bias,Count invalidated by opening,215
+ALL Dec-Jun,Brusco Opening Bias,all,435
+ALL Dec-Jun,Brusco Opening Bias,forecast unavailable before open,6
+ALL Dec-Jun,Brusco Opening Bias,insufficient net forecast room,134
+ALL Dec-Jun,Brusco Opening Bias,market direction unavailable,3
+ALL Dec-Jun,Brusco Opening Bias,validated,77
+ALL Dec-Jun,C Brusco + Pderer,Count invalidated by opening,186
+ALL Dec-Jun,C Brusco + Pderer,all,435
+ALL Dec-Jun,C Brusco + Pderer,forecast unavailable before open,6
+ALL Dec-Jun,C Brusco + Pderer,insufficient net forecast room,131
+ALL Dec-Jun,C Brusco + Pderer,market direction unavailable,62
+ALL Dec-Jun,C Brusco + Pderer,validated,50
+ALL Dec-Jun,Continuation 30m require Ascendro Break and Retest,Count invalidated by opening,1
+ALL Dec-Jun,Continuation 30m require Ascendro Break and Retest,all,435
+ALL Dec-Jun,Continuation 30m require Ascendro Break and Retest,market direction unavailable,434
+ALL Dec-Jun,Continuation 30m require Bateman ORB,Count invalidated by opening,88
+ALL Dec-Jun,Continuation 30m require Bateman ORB,all,435
+ALL Dec-Jun,Continuation 30m require Bateman ORB,forecast unavailable before open,2
+ALL Dec-Jun,Continuation 30m require Bateman ORB,insufficient net forecast room,67
+ALL Dec-Jun,Continuation 30m require Bateman ORB,market direction unavailable,261
+ALL Dec-Jun,Continuation 30m require Bateman ORB,validated,17
+ALL Dec-Jun,Continuation 30m require Noise Area Momentum,Count invalidated by opening,70
+ALL Dec-Jun,Continuation 30m require Noise Area Momentum,all,435
+ALL Dec-Jun,Continuation 30m require Noise Area Momentum,forecast unavailable before open,2
+ALL Dec-Jun,Continuation 30m require Noise Area Momentum,insufficient net forecast room,68
+ALL Dec-Jun,Continuation 30m require Noise Area Momentum,market direction unavailable,295
+ALL Dec-Jun,Continuation 30m require Saarva ORB,Count invalidated by opening,89
+ALL Dec-Jun,Continuation 30m require Saarva ORB,all,435
+ALL Dec-Jun,Continuation 30m require Saarva ORB,forecast unavailable before open,3
+ALL Dec-Jun,Continuation 30m require Saarva ORB,insufficient net forecast room,77
+ALL Dec-Jun,Continuation 30m require Saarva ORB,market direction unavailable,241
+ALL Dec-Jun,Continuation 30m require Saarva ORB,validated,25
+ALL Dec-Jun,Continuation 30m require VWAP Reclaim,all,435
+ALL Dec-Jun,Continuation 30m require VWAP Reclaim,forecast unavailable before open,1
+ALL Dec-Jun,Continuation 30m require VWAP Reclaim,insufficient net forecast room,16
+ALL Dec-Jun,Continuation 30m require VWAP Reclaim,market direction unavailable,415
+ALL Dec-Jun,Continuation 30m require VWAP Reclaim,validated,3
+ALL Dec-Jun,Continuation 30m require VWAP Trend,Count invalidated by opening,123
+ALL Dec-Jun,Continuation 30m require VWAP Trend,all,435
+ALL Dec-Jun,Continuation 30m require VWAP Trend,forecast unavailable before open,4
+ALL Dec-Jun,Continuation 30m require VWAP Trend,insufficient net forecast room,95
+ALL Dec-Jun,Continuation 30m require VWAP Trend,market direction unavailable,184
+ALL Dec-Jun,Continuation 30m require VWAP Trend,validated,29
+ALL Dec-Jun,Continuation 30m require opening RVOL,Count invalidated by opening,46
+ALL Dec-Jun,Continuation 30m require opening RVOL,all,435
+ALL Dec-Jun,Continuation 30m require opening RVOL,forecast unavailable before open,1
+ALL Dec-Jun,Continuation 30m require opening RVOL,insufficient net forecast room,23
+ALL Dec-Jun,Continuation 30m require opening RVOL,market direction unavailable,354
+ALL Dec-Jun,Continuation 30m require opening RVOL,validated,11
+ALL Dec-Jun,Continuation 30m without Ascendro Break and Retest,Count invalidated by opening,123
+ALL Dec-Jun,Continuation 30m without Ascendro Break and Retest,all,435
+ALL Dec-Jun,Continuation 30m without Ascendro Break and Retest,forecast unavailable before open,4
+ALL Dec-Jun,Continuation 30m without Ascendro Break and Retest,insufficient net forecast room,95
+ALL Dec-Jun,Continuation 30m without Ascendro Break and Retest,market direction unavailable,184
+ALL Dec-Jun,Continuation 30m without Ascendro Break and Retest,validated,29
+ALL Dec-Jun,Continuation 30m without Bateman ORB,Count invalidated by opening,110
+ALL Dec-Jun,Continuation 30m without Bateman ORB,all,435
+ALL Dec-Jun,Continuation 30m without Bateman ORB,forecast unavailable before open,4
+ALL Dec-Jun,Continuation 30m without Bateman ORB,insufficient net forecast room,87
+ALL Dec-Jun,Continuation 30m without Bateman ORB,market direction unavailable,209
+ALL Dec-Jun,Continuation 30m without Bateman ORB,validated,25
+ALL Dec-Jun,Continuation 30m without Noise Area Momentum,Count invalidated by opening,112
+ALL Dec-Jun,Continuation 30m without Noise Area Momentum,all,435
+ALL Dec-Jun,Continuation 30m without Noise Area Momentum,forecast unavailable before open,3
+ALL Dec-Jun,Continuation 30m without Noise Area Momentum,insufficient net forecast room,93
+ALL Dec-Jun,Continuation 30m without Noise Area Momentum,market direction unavailable,198
+ALL Dec-Jun,Continuation 30m without Noise Area Momentum,validated,29
+ALL Dec-Jun,Continuation 30m without Saarva ORB,Count invalidated by opening,108
+ALL Dec-Jun,Continuation 30m without Saarva ORB,all,435
+ALL Dec-Jun,Continuation 30m without Saarva ORB,forecast unavailable before open,3
+ALL Dec-Jun,Continuation 30m without Saarva ORB,insufficient net forecast room,85
+ALL Dec-Jun,Continuation 30m without Saarva ORB,market direction unavailable,222
+ALL Dec-Jun,Continuation 30m without Saarva ORB,validated,17
+ALL Dec-Jun,Continuation 30m without VWAP Reclaim,Count invalidated by opening,123
+ALL Dec-Jun,Continuation 30m without VWAP Reclaim,all,435
+ALL Dec-Jun,Continuation 30m without VWAP Reclaim,forecast unavailable before open,4
+ALL Dec-Jun,Continuation 30m without VWAP Reclaim,insufficient net forecast room,95
+ALL Dec-Jun,Continuation 30m without VWAP Reclaim,market direction unavailable,184
+ALL Dec-Jun,Continuation 30m without VWAP Reclaim,validated,29
+ALL Dec-Jun,Continuation 30m without hold,Count invalidated by opening,1
+ALL Dec-Jun,Continuation 30m without hold,all,435
+ALL Dec-Jun,Continuation 30m without hold,forecast unavailable before open,1
+ALL Dec-Jun,Continuation 30m without hold,insufficient net forecast room,16
+ALL Dec-Jun,Continuation 30m without hold,market direction unavailable,414
+ALL Dec-Jun,Continuation 30m without hold,validated,3
+ALL Dec-Jun,D add opening RVOL,Count invalidated by opening,80
+ALL Dec-Jun,D add opening RVOL,all,435
+ALL Dec-Jun,D add opening RVOL,forecast unavailable before open,2
+ALL Dec-Jun,D add opening RVOL,insufficient net forecast room,47
+ALL Dec-Jun,D add opening RVOL,market direction unavailable,290
+ALL Dec-Jun,D add opening RVOL,validated,16
+ALL Dec-Jun,E add Ascendro Break and Retest,Count invalidated by opening,1
+ALL Dec-Jun,E add Ascendro Break and Retest,all,435
+ALL Dec-Jun,E add Ascendro Break and Retest,market direction unavailable,434
+ALL Dec-Jun,Existing CountTrader,Count invalidated by opening,209
+ALL Dec-Jun,Existing CountTrader,all,435
+ALL Dec-Jun,Existing CountTrader,forecast unavailable before open,6
+ALL Dec-Jun,Existing CountTrader,insufficient net forecast room,148
+ALL Dec-Jun,Existing CountTrader,validated,72
+ALL Dec-Jun,F add VWAP Trend,Count invalidated by opening,1
+ALL Dec-Jun,F add VWAP Trend,all,435
+ALL Dec-Jun,F add VWAP Trend,market direction unavailable,434
+ALL Dec-Jun,Full stack without Ascendro Break and Retest,Count invalidated by opening,8
+ALL Dec-Jun,Full stack without Ascendro Break and Retest,all,435
+ALL Dec-Jun,Full stack without Ascendro Break and Retest,insufficient net forecast room,8
+ALL Dec-Jun,Full stack without Ascendro Break and Retest,market direction unavailable,419
+ALL Dec-Jun,Full stack without Bateman ORB,all,435
+ALL Dec-Jun,Full stack without Bateman ORB,market direction unavailable,435
+ALL Dec-Jun,Full stack without Noise Area Momentum,all,435
+ALL Dec-Jun,Full stack without Noise Area Momentum,market direction unavailable,435
+ALL Dec-Jun,Full stack without Pderer break,all,435
+ALL Dec-Jun,Full stack without Pderer break,market direction unavailable,435
+ALL Dec-Jun,Full stack without Saarva ORB,all,435
+ALL Dec-Jun,Full stack without Saarva ORB,market direction unavailable,435
+ALL Dec-Jun,Full stack without VWAP Trend,all,435
+ALL Dec-Jun,Full stack without VWAP Trend,market direction unavailable,435
+ALL Dec-Jun,Full stack without bias,all,435
+ALL Dec-Jun,Full stack without bias,market direction unavailable,435
+ALL Dec-Jun,Full stack without opening RVOL,all,435
+ALL Dec-Jun,Full stack without opening RVOL,market direction unavailable,435
+ALL Dec-Jun,G add Saarva ORB,all,435
+ALL Dec-Jun,G add Saarva ORB,market direction unavailable,435
+ALL Dec-Jun,Gap Continuation,Count invalidated by opening,19
+ALL Dec-Jun,Gap Continuation,all,435
+ALL Dec-Jun,Gap Continuation,forecast unavailable before open,1
+ALL Dec-Jun,Gap Continuation,insufficient net forecast room,103
+ALL Dec-Jun,Gap Continuation,market direction unavailable,312
+ALL Dec-Jun,Gap Fade,Count invalidated by opening,5
+ALL Dec-Jun,Gap Fade,all,435
+ALL Dec-Jun,Gap Fade,market direction unavailable,393
+ALL Dec-Jun,Gap Fade,validated,37
+ALL Dec-Jun,H add Noise Area Momentum,all,435
+ALL Dec-Jun,H add Noise Area Momentum,market direction unavailable,435
+ALL Dec-Jun,I add Bateman ORB,all,435
+ALL Dec-Jun,I add Bateman ORB,market direction unavailable,435
+ALL Dec-Jun,J maximum compatible,all,435
+ALL Dec-Jun,J maximum compatible,market direction unavailable,435
+ALL Dec-Jun,Noise Area Momentum,Count invalidated by opening,126
+ALL Dec-Jun,Noise Area Momentum,all,435
+ALL Dec-Jun,Noise Area Momentum,forecast unavailable before open,2
+ALL Dec-Jun,Noise Area Momentum,insufficient net forecast room,132
+ALL Dec-Jun,Noise Area Momentum,market direction unavailable,175
+ALL Dec-Jun,Opening Gap Reversal,Count invalidated by opening,1
+ALL Dec-Jun,Opening Gap Reversal,all,435
+ALL Dec-Jun,Opening Gap Reversal,market direction unavailable,425
+ALL Dec-Jun,Opening Gap Reversal,validated,9
+ALL Dec-Jun,Opening Session Momentum,Count invalidated by opening,200
+ALL Dec-Jun,Opening Session Momentum,all,435
+ALL Dec-Jun,Opening Session Momentum,forecast unavailable before open,6
+ALL Dec-Jun,Opening Session Momentum,insufficient net forecast room,182
+ALL Dec-Jun,Opening Session Momentum,market direction unavailable,1
+ALL Dec-Jun,Opening Session Momentum,validated,46
+ALL Dec-Jun,Opening Session Momentum early return,Count invalidated by opening,200
+ALL Dec-Jun,Opening Session Momentum early return,all,435
+ALL Dec-Jun,Opening Session Momentum early return,forecast unavailable before open,6
+ALL Dec-Jun,Opening Session Momentum early return,insufficient net forecast room,223
+ALL Dec-Jun,Opening Session Momentum early return,market direction unavailable,1
+ALL Dec-Jun,Opening Session Momentum early return,validated,5
+ALL Dec-Jun,Opening continuation 15m measured only,Count invalidated by opening,123
+ALL Dec-Jun,Opening continuation 15m measured only,all,435
+ALL Dec-Jun,Opening continuation 15m measured only,forecast unavailable before open,4
+ALL Dec-Jun,Opening continuation 15m measured only,insufficient net forecast room,95
+ALL Dec-Jun,Opening continuation 15m measured only,market direction unavailable,184
+ALL Dec-Jun,Opening continuation 15m measured only,validated,29
+ALL Dec-Jun,Opening continuation 15m occupancy,Count invalidated by opening,117
+ALL Dec-Jun,Opening continuation 15m occupancy,all,435
+ALL Dec-Jun,Opening continuation 15m occupancy,forecast unavailable before open,4
+ALL Dec-Jun,Opening continuation 15m occupancy,insufficient net forecast room,93
+ALL Dec-Jun,Opening continuation 15m occupancy,market direction unavailable,192
+ALL Dec-Jun,Opening continuation 15m occupancy,validated,29
+ALL Dec-Jun,Opening continuation 30m measured only,Count invalidated by opening,125
+ALL Dec-Jun,Opening continuation 30m measured only,all,435
+ALL Dec-Jun,Opening continuation 30m measured only,forecast unavailable before open,4
+ALL Dec-Jun,Opening continuation 30m measured only,insufficient net forecast room,97
+ALL Dec-Jun,Opening continuation 30m measured only,market direction unavailable,180
+ALL Dec-Jun,Opening continuation 30m measured only,validated,29
+ALL Dec-Jun,Opening continuation 30m occupancy,Count invalidated by opening,123
+ALL Dec-Jun,Opening continuation 30m occupancy,all,435
+ALL Dec-Jun,Opening continuation 30m occupancy,forecast unavailable before open,4
+ALL Dec-Jun,Opening continuation 30m occupancy,insufficient net forecast room,95
+ALL Dec-Jun,Opening continuation 30m occupancy,market direction unavailable,184
+ALL Dec-Jun,Opening continuation 30m occupancy,validated,29
+ALL Dec-Jun,Opening continuation without zone,Count invalidated by opening,140
+ALL Dec-Jun,Opening continuation without zone,all,435
+ALL Dec-Jun,Opening continuation without zone,forecast unavailable before open,4
+ALL Dec-Jun,Opening continuation without zone,insufficient net forecast room,113
+ALL Dec-Jun,Opening continuation without zone,market direction unavailable,147
+ALL Dec-Jun,Opening continuation without zone,validated,31
+ALL Dec-Jun,Opening reversal 15m occupancy,Count invalidated by opening,80
+ALL Dec-Jun,Opening reversal 15m occupancy,all,435
+ALL Dec-Jun,Opening reversal 15m occupancy,forecast unavailable before open,1
+ALL Dec-Jun,Opening reversal 15m occupancy,insufficient net forecast room,50
+ALL Dec-Jun,Opening reversal 15m occupancy,market direction unavailable,271
+ALL Dec-Jun,Opening reversal 15m occupancy,validated,33
+ALL Dec-Jun,Opening reversal 30m occupancy,Count invalidated by opening,83
+ALL Dec-Jun,Opening reversal 30m occupancy,all,435
+ALL Dec-Jun,Opening reversal 30m occupancy,forecast unavailable before open,1
+ALL Dec-Jun,Opening reversal 30m occupancy,insufficient net forecast room,52
+ALL Dec-Jun,Opening reversal 30m occupancy,market direction unavailable,267
+ALL Dec-Jun,Opening reversal 30m occupancy,validated,32
+ALL Dec-Jun,Pderer ORB,Count invalidated by opening,186
+ALL Dec-Jun,Pderer ORB,all,435
+ALL Dec-Jun,Pderer ORB,forecast unavailable before open,6
+ALL Dec-Jun,Pderer ORB,insufficient net forecast room,131
+ALL Dec-Jun,Pderer ORB,market direction unavailable,62
+ALL Dec-Jun,Pderer ORB,validated,50
+ALL Dec-Jun,Pderer setup only,Count invalidated by opening,215
+ALL Dec-Jun,Pderer setup only,all,435
+ALL Dec-Jun,Pderer setup only,forecast unavailable before open,6
+ALL Dec-Jun,Pderer setup only,insufficient net forecast room,134
+ALL Dec-Jun,Pderer setup only,market direction unavailable,3
+ALL Dec-Jun,Pderer setup only,validated,77
+ALL Dec-Jun,Price acceptance only 30m occupancy,Count invalidated by opening,152
+ALL Dec-Jun,Price acceptance only 30m occupancy,all,435
+ALL Dec-Jun,Price acceptance only 30m occupancy,forecast unavailable before open,6
+ALL Dec-Jun,Price acceptance only 30m occupancy,insufficient net forecast room,106
+ALL Dec-Jun,Price acceptance only 30m occupancy,market direction unavailable,133
+ALL Dec-Jun,Price acceptance only 30m occupancy,validated,38
+ALL Dec-Jun,Saarva ORB,Count invalidated by opening,186
+ALL Dec-Jun,Saarva ORB,all,435
+ALL Dec-Jun,Saarva ORB,forecast unavailable before open,5
+ALL Dec-Jun,Saarva ORB,insufficient net forecast room,160
+ALL Dec-Jun,Saarva ORB,market direction unavailable,22
+ALL Dec-Jun,Saarva ORB,validated,62
+ALL Dec-Jun,Stocks in Play,Count invalidated by opening,13
+ALL Dec-Jun,Stocks in Play,all,435
+ALL Dec-Jun,Stocks in Play,forecast unavailable before open,1
+ALL Dec-Jun,Stocks in Play,insufficient net forecast room,43
+ALL Dec-Jun,Stocks in Play,market direction unavailable,358
+ALL Dec-Jun,Stocks in Play,validated,20
+ALL Dec-Jun,VWAP Reclaim,Count invalidated by opening,12
+ALL Dec-Jun,VWAP Reclaim,all,435
+ALL Dec-Jun,VWAP Reclaim,forecast unavailable before open,3
+ALL Dec-Jun,VWAP Reclaim,insufficient net forecast room,73
+ALL Dec-Jun,VWAP Reclaim,market direction unavailable,293
+ALL Dec-Jun,VWAP Reclaim,validated,54
+ALL Dec-Jun,VWAP Trend,Count invalidated by opening,208
+ALL Dec-Jun,VWAP Trend,all,435
+ALL Dec-Jun,VWAP Trend,forecast unavailable before open,6
+ALL Dec-Jun,VWAP Trend,insufficient net forecast room,133
+ALL Dec-Jun,VWAP Trend,validated,88
+ALL Jul-Nov,A Brusco,Count invalidated by opening,168
+ALL Jul-Nov,A Brusco,all,318
+ALL Jul-Nov,A Brusco,insufficient net forecast room,98
+ALL Jul-Nov,A Brusco,market direction unavailable,1
+ALL Jul-Nov,A Brusco,validated,51
+ALL Jul-Nov,Ascendro Break and Retest,all,318
+ALL Jul-Nov,Ascendro Break and Retest,market direction unavailable,318
+ALL Jul-Nov,B Brusco + opening RVOL,Count invalidated by opening,74
+ALL Jul-Nov,B Brusco + opening RVOL,all,318
+ALL Jul-Nov,B Brusco + opening RVOL,insufficient net forecast room,34
+ALL Jul-Nov,B Brusco + opening RVOL,market direction unavailable,190
+ALL Jul-Nov,B Brusco + opening RVOL,validated,20
+ALL Jul-Nov,Bateman ORB,Count invalidated by opening,117
+ALL Jul-Nov,Bateman ORB,all,318
+ALL Jul-Nov,Bateman ORB,insufficient net forecast room,85
+ALL Jul-Nov,Bateman ORB,market direction unavailable,75
+ALL Jul-Nov,Bateman ORB,validated,41
+ALL Jul-Nov,Brusco Opening Bias,Count invalidated by opening,168
+ALL Jul-Nov,Brusco Opening Bias,all,318
+ALL Jul-Nov,Brusco Opening Bias,insufficient net forecast room,98
+ALL Jul-Nov,Brusco Opening Bias,market direction unavailable,1
+ALL Jul-Nov,Brusco Opening Bias,validated,51
+ALL Jul-Nov,C Brusco + Pderer,Count invalidated by opening,146
+ALL Jul-Nov,C Brusco + Pderer,all,318
+ALL Jul-Nov,C Brusco + Pderer,insufficient net forecast room,86
+ALL Jul-Nov,C Brusco + Pderer,market direction unavailable,46
+ALL Jul-Nov,C Brusco + Pderer,validated,40
+ALL Jul-Nov,Continuation 30m require Ascendro Break and Retest,all,318
+ALL Jul-Nov,Continuation 30m require Ascendro Break and Retest,market direction unavailable,318
+ALL Jul-Nov,Continuation 30m require Bateman ORB,Count invalidated by opening,64
+ALL Jul-Nov,Continuation 30m require Bateman ORB,all,318
+ALL Jul-Nov,Continuation 30m require Bateman ORB,insufficient net forecast room,44
+ALL Jul-Nov,Continuation 30m require Bateman ORB,market direction unavailable,193
+ALL Jul-Nov,Continuation 30m require Bateman ORB,validated,17
+ALL Jul-Nov,Continuation 30m require Noise Area Momentum,Count invalidated by opening,61
+ALL Jul-Nov,Continuation 30m require Noise Area Momentum,all,318
+ALL Jul-Nov,Continuation 30m require Noise Area Momentum,insufficient net forecast room,54
+ALL Jul-Nov,Continuation 30m require Noise Area Momentum,market direction unavailable,203
+ALL Jul-Nov,Continuation 30m require Saarva ORB,Count invalidated by opening,77
+ALL Jul-Nov,Continuation 30m require Saarva ORB,all,318
+ALL Jul-Nov,Continuation 30m require Saarva ORB,insufficient net forecast room,42
+ALL Jul-Nov,Continuation 30m require Saarva ORB,market direction unavailable,176
+ALL Jul-Nov,Continuation 30m require Saarva ORB,validated,23
+ALL Jul-Nov,Continuation 30m require VWAP Reclaim,Count invalidated by opening,2
+ALL Jul-Nov,Continuation 30m require VWAP Reclaim,all,318
+ALL Jul-Nov,Continuation 30m require VWAP Reclaim,insufficient net forecast room,11
+ALL Jul-Nov,Continuation 30m require VWAP Reclaim,market direction unavailable,300
+ALL Jul-Nov,Continuation 30m require VWAP Reclaim,validated,5
+ALL Jul-Nov,Continuation 30m require VWAP Trend,Count invalidated by opening,103
+ALL Jul-Nov,Continuation 30m require VWAP Trend,all,318
+ALL Jul-Nov,Continuation 30m require VWAP Trend,insufficient net forecast room,61
+ALL Jul-Nov,Continuation 30m require VWAP Trend,market direction unavailable,129
+ALL Jul-Nov,Continuation 30m require VWAP Trend,validated,25
+ALL Jul-Nov,Continuation 30m require opening RVOL,Count invalidated by opening,42
+ALL Jul-Nov,Continuation 30m require opening RVOL,all,318
+ALL Jul-Nov,Continuation 30m require opening RVOL,insufficient net forecast room,23
+ALL Jul-Nov,Continuation 30m require opening RVOL,market direction unavailable,244
+ALL Jul-Nov,Continuation 30m require opening RVOL,validated,9
+ALL Jul-Nov,Continuation 30m without Ascendro Break and Retest,Count invalidated by opening,103
+ALL Jul-Nov,Continuation 30m without Ascendro Break and Retest,all,318
+ALL Jul-Nov,Continuation 30m without Ascendro Break and Retest,insufficient net forecast room,61
+ALL Jul-Nov,Continuation 30m without Ascendro Break and Retest,market direction unavailable,129
+ALL Jul-Nov,Continuation 30m without Ascendro Break and Retest,validated,25
+ALL Jul-Nov,Continuation 30m without Bateman ORB,Count invalidated by opening,90
+ALL Jul-Nov,Continuation 30m without Bateman ORB,all,318
+ALL Jul-Nov,Continuation 30m without Bateman ORB,insufficient net forecast room,56
+ALL Jul-Nov,Continuation 30m without Bateman ORB,market direction unavailable,149
+ALL Jul-Nov,Continuation 30m without Bateman ORB,validated,23
+ALL Jul-Nov,Continuation 30m without Noise Area Momentum,Count invalidated by opening,94
+ALL Jul-Nov,Continuation 30m without Noise Area Momentum,all,318
+ALL Jul-Nov,Continuation 30m without Noise Area Momentum,insufficient net forecast room,55
+ALL Jul-Nov,Continuation 30m without Noise Area Momentum,market direction unavailable,144
+ALL Jul-Nov,Continuation 30m without Noise Area Momentum,validated,25
+ALL Jul-Nov,Continuation 30m without Saarva ORB,Count invalidated by opening,87
+ALL Jul-Nov,Continuation 30m without Saarva ORB,all,318
+ALL Jul-Nov,Continuation 30m without Saarva ORB,insufficient net forecast room,65
+ALL Jul-Nov,Continuation 30m without Saarva ORB,market direction unavailable,149
+ALL Jul-Nov,Continuation 30m without Saarva ORB,validated,17
+ALL Jul-Nov,Continuation 30m without VWAP Reclaim,Count invalidated by opening,103
+ALL Jul-Nov,Continuation 30m without VWAP Reclaim,all,318
+ALL Jul-Nov,Continuation 30m without VWAP Reclaim,insufficient net forecast room,61
+ALL Jul-Nov,Continuation 30m without VWAP Reclaim,market direction unavailable,130
+ALL Jul-Nov,Continuation 30m without VWAP Reclaim,validated,24
+ALL Jul-Nov,Continuation 30m without hold,Count invalidated by opening,2
+ALL Jul-Nov,Continuation 30m without hold,all,318
+ALL Jul-Nov,Continuation 30m without hold,insufficient net forecast room,11
+ALL Jul-Nov,Continuation 30m without hold,market direction unavailable,300
+ALL Jul-Nov,Continuation 30m without hold,validated,5
+ALL Jul-Nov,D add opening RVOL,Count invalidated by opening,65
+ALL Jul-Nov,D add opening RVOL,all,318
+ALL Jul-Nov,D add opening RVOL,insufficient net forecast room,30
+ALL Jul-Nov,D add opening RVOL,market direction unavailable,209
+ALL Jul-Nov,D add opening RVOL,validated,14
+ALL Jul-Nov,E add Ascendro Break and Retest,all,318
+ALL Jul-Nov,E add Ascendro Break and Retest,market direction unavailable,318
+ALL Jul-Nov,Existing CountTrader,Count invalidated by opening,172
+ALL Jul-Nov,Existing CountTrader,all,318
+ALL Jul-Nov,Existing CountTrader,insufficient net forecast room,92
+ALL Jul-Nov,Existing CountTrader,validated,54
+ALL Jul-Nov,F add VWAP Trend,all,318
+ALL Jul-Nov,F add VWAP Trend,market direction unavailable,318
+ALL Jul-Nov,Full stack without Ascendro Break and Retest,Count invalidated by opening,8
+ALL Jul-Nov,Full stack without Ascendro Break and Retest,all,318
+ALL Jul-Nov,Full stack without Ascendro Break and Retest,insufficient net forecast room,4
+ALL Jul-Nov,Full stack without Ascendro Break and Retest,market direction unavailable,306
+ALL Jul-Nov,Full stack without Bateman ORB,all,318
+ALL Jul-Nov,Full stack without Bateman ORB,market direction unavailable,318
+ALL Jul-Nov,Full stack without Noise Area Momentum,all,318
+ALL Jul-Nov,Full stack without Noise Area Momentum,market direction unavailable,318
+ALL Jul-Nov,Full stack without Pderer break,all,318
+ALL Jul-Nov,Full stack without Pderer break,market direction unavailable,318
+ALL Jul-Nov,Full stack without Saarva ORB,all,318
+ALL Jul-Nov,Full stack without Saarva ORB,market direction unavailable,318
+ALL Jul-Nov,Full stack without VWAP Trend,all,318
+ALL Jul-Nov,Full stack without VWAP Trend,market direction unavailable,318
+ALL Jul-Nov,Full stack without bias,all,318
+ALL Jul-Nov,Full stack without bias,market direction unavailable,318
+ALL Jul-Nov,Full stack without opening RVOL,all,318
+ALL Jul-Nov,Full stack without opening RVOL,market direction unavailable,318
+ALL Jul-Nov,G add Saarva ORB,all,318
+ALL Jul-Nov,G add Saarva ORB,market direction unavailable,318
+ALL Jul-Nov,Gap Continuation,Count invalidated by opening,12
+ALL Jul-Nov,Gap Continuation,all,318
+ALL Jul-Nov,Gap Continuation,insufficient net forecast room,80
+ALL Jul-Nov,Gap Continuation,market direction unavailable,226
+ALL Jul-Nov,Gap Fade,Count invalidated by opening,7
+ALL Jul-Nov,Gap Fade,all,318
+ALL Jul-Nov,Gap Fade,market direction unavailable,287
+ALL Jul-Nov,Gap Fade,validated,24
+ALL Jul-Nov,H add Noise Area Momentum,all,318
+ALL Jul-Nov,H add Noise Area Momentum,market direction unavailable,318
+ALL Jul-Nov,I add Bateman ORB,all,318
+ALL Jul-Nov,I add Bateman ORB,market direction unavailable,318
+ALL Jul-Nov,J maximum compatible,all,318
+ALL Jul-Nov,J maximum compatible,market direction unavailable,318
+ALL Jul-Nov,Noise Area Momentum,Count invalidated by opening,96
+ALL Jul-Nov,Noise Area Momentum,all,318
+ALL Jul-Nov,Noise Area Momentum,insufficient net forecast room,95
+ALL Jul-Nov,Noise Area Momentum,market direction unavailable,127
+ALL Jul-Nov,Opening Gap Reversal,all,318
+ALL Jul-Nov,Opening Gap Reversal,market direction unavailable,314
+ALL Jul-Nov,Opening Gap Reversal,validated,4
+ALL Jul-Nov,Opening Session Momentum,Count invalidated by opening,153
+ALL Jul-Nov,Opening Session Momentum,all,318
+ALL Jul-Nov,Opening Session Momentum,insufficient net forecast room,143
+ALL Jul-Nov,Opening Session Momentum,validated,22
+ALL Jul-Nov,Opening Session Momentum early return,Count invalidated by opening,153
+ALL Jul-Nov,Opening Session Momentum early return,all,318
+ALL Jul-Nov,Opening Session Momentum early return,insufficient net forecast room,164
+ALL Jul-Nov,Opening Session Momentum early return,validated,1
+ALL Jul-Nov,Opening continuation 15m measured only,Count invalidated by opening,104
+ALL Jul-Nov,Opening continuation 15m measured only,all,318
+ALL Jul-Nov,Opening continuation 15m measured only,insufficient net forecast room,62
+ALL Jul-Nov,Opening continuation 15m measured only,market direction unavailable,127
+ALL Jul-Nov,Opening continuation 15m measured only,validated,25
+ALL Jul-Nov,Opening continuation 15m occupancy,Count invalidated by opening,102
+ALL Jul-Nov,Opening continuation 15m occupancy,all,318
+ALL Jul-Nov,Opening continuation 15m occupancy,insufficient net forecast room,59
+ALL Jul-Nov,Opening continuation 15m occupancy,market direction unavailable,132
+ALL Jul-Nov,Opening continuation 15m occupancy,validated,25
+ALL Jul-Nov,Opening continuation 30m measured only,Count invalidated by opening,103
+ALL Jul-Nov,Opening continuation 30m measured only,all,318
+ALL Jul-Nov,Opening continuation 30m measured only,insufficient net forecast room,63
+ALL Jul-Nov,Opening continuation 30m measured only,market direction unavailable,127
+ALL Jul-Nov,Opening continuation 30m measured only,validated,25
+ALL Jul-Nov,Opening continuation 30m occupancy,Count invalidated by opening,103
+ALL Jul-Nov,Opening continuation 30m occupancy,all,318
+ALL Jul-Nov,Opening continuation 30m occupancy,insufficient net forecast room,61
+ALL Jul-Nov,Opening continuation 30m occupancy,market direction unavailable,129
+ALL Jul-Nov,Opening continuation 30m occupancy,validated,25
+ALL Jul-Nov,Opening continuation without zone,Count invalidated by opening,114
+ALL Jul-Nov,Opening continuation without zone,all,318
+ALL Jul-Nov,Opening continuation without zone,insufficient net forecast room,67
+ALL Jul-Nov,Opening continuation without zone,market direction unavailable,112
+ALL Jul-Nov,Opening continuation without zone,validated,25
+ALL Jul-Nov,Opening reversal 15m occupancy,Count invalidated by opening,64
+ALL Jul-Nov,Opening reversal 15m occupancy,all,318
+ALL Jul-Nov,Opening reversal 15m occupancy,insufficient net forecast room,38
+ALL Jul-Nov,Opening reversal 15m occupancy,market direction unavailable,183
+ALL Jul-Nov,Opening reversal 15m occupancy,validated,33
+ALL Jul-Nov,Opening reversal 30m occupancy,Count invalidated by opening,64
+ALL Jul-Nov,Opening reversal 30m occupancy,all,318
+ALL Jul-Nov,Opening reversal 30m occupancy,insufficient net forecast room,38
+ALL Jul-Nov,Opening reversal 30m occupancy,market direction unavailable,183
+ALL Jul-Nov,Opening reversal 30m occupancy,validated,33
+ALL Jul-Nov,Pderer ORB,Count invalidated by opening,146
+ALL Jul-Nov,Pderer ORB,all,318
+ALL Jul-Nov,Pderer ORB,insufficient net forecast room,86
+ALL Jul-Nov,Pderer ORB,market direction unavailable,46
+ALL Jul-Nov,Pderer ORB,validated,40
+ALL Jul-Nov,Pderer setup only,Count invalidated by opening,168
+ALL Jul-Nov,Pderer setup only,all,318
+ALL Jul-Nov,Pderer setup only,insufficient net forecast room,98
+ALL Jul-Nov,Pderer setup only,market direction unavailable,1
+ALL Jul-Nov,Pderer setup only,validated,51
+ALL Jul-Nov,Price acceptance only 30m occupancy,Count invalidated by opening,124
+ALL Jul-Nov,Price acceptance only 30m occupancy,all,318
+ALL Jul-Nov,Price acceptance only 30m occupancy,insufficient net forecast room,74
+ALL Jul-Nov,Price acceptance only 30m occupancy,market direction unavailable,91
+ALL Jul-Nov,Price acceptance only 30m occupancy,validated,29
+ALL Jul-Nov,Saarva ORB,Count invalidated by opening,154
+ALL Jul-Nov,Saarva ORB,all,318
+ALL Jul-Nov,Saarva ORB,insufficient net forecast room,90
+ALL Jul-Nov,Saarva ORB,market direction unavailable,19
+ALL Jul-Nov,Saarva ORB,validated,55
+ALL Jul-Nov,Stocks in Play,Count invalidated by opening,9
+ALL Jul-Nov,Stocks in Play,all,318
+ALL Jul-Nov,Stocks in Play,insufficient net forecast room,29
+ALL Jul-Nov,Stocks in Play,market direction unavailable,263
+ALL Jul-Nov,Stocks in Play,validated,17
+ALL Jul-Nov,VWAP Reclaim,Count invalidated by opening,14
+ALL Jul-Nov,VWAP Reclaim,all,318
+ALL Jul-Nov,VWAP Reclaim,insufficient net forecast room,51
+ALL Jul-Nov,VWAP Reclaim,market direction unavailable,211
+ALL Jul-Nov,VWAP Reclaim,validated,42
+ALL Jul-Nov,VWAP Trend,Count invalidated by opening,170
+ALL Jul-Nov,VWAP Trend,all,318
+ALL Jul-Nov,VWAP Trend,insufficient net forecast room,99
+ALL Jul-Nov,VWAP Trend,validated,49
+GLD,A Brusco,Count invalidated by opening,118
+GLD,A Brusco,all,251
+GLD,A Brusco,forecast unavailable before open,2
+GLD,A Brusco,insufficient net forecast room,83
+GLD,A Brusco,validated,48
+GLD,Ascendro Break and Retest,Count invalidated by opening,1
+GLD,Ascendro Break and Retest,all,251
+GLD,Ascendro Break and Retest,market direction unavailable,250
+GLD,B Brusco + opening RVOL,Count invalidated by opening,47
+GLD,B Brusco + opening RVOL,all,251
+GLD,B Brusco + opening RVOL,forecast unavailable before open,1
+GLD,B Brusco + opening RVOL,insufficient net forecast room,30
+GLD,B Brusco + opening RVOL,market direction unavailable,155
+GLD,B Brusco + opening RVOL,validated,18
+GLD,Bateman ORB,Count invalidated by opening,108
+GLD,Bateman ORB,all,251
+GLD,Bateman ORB,forecast unavailable before open,1
+GLD,Bateman ORB,insufficient net forecast room,69
+GLD,Bateman ORB,market direction unavailable,44
+GLD,Bateman ORB,validated,29
+GLD,Brusco Opening Bias,Count invalidated by opening,118
+GLD,Brusco Opening Bias,all,251
+GLD,Brusco Opening Bias,forecast unavailable before open,2
+GLD,Brusco Opening Bias,insufficient net forecast room,83
+GLD,Brusco Opening Bias,validated,48
+GLD,C Brusco + Pderer,Count invalidated by opening,102
+GLD,C Brusco + Pderer,all,251
+GLD,C Brusco + Pderer,forecast unavailable before open,2
+GLD,C Brusco + Pderer,insufficient net forecast room,77
+GLD,C Brusco + Pderer,market direction unavailable,36
+GLD,C Brusco + Pderer,validated,34
+GLD,Continuation 30m require Ascendro Break and Retest,all,251
+GLD,Continuation 30m require Ascendro Break and Retest,market direction unavailable,251
+GLD,Continuation 30m require Bateman ORB,Count invalidated by opening,53
+GLD,Continuation 30m require Bateman ORB,all,251
+GLD,Continuation 30m require Bateman ORB,forecast unavailable before open,1
+GLD,Continuation 30m require Bateman ORB,insufficient net forecast room,38
+GLD,Continuation 30m require Bateman ORB,market direction unavailable,145
+GLD,Continuation 30m require Bateman ORB,validated,14
+GLD,Continuation 30m require Noise Area Momentum,Count invalidated by opening,40
+GLD,Continuation 30m require Noise Area Momentum,all,251
+GLD,Continuation 30m require Noise Area Momentum,forecast unavailable before open,1
+GLD,Continuation 30m require Noise Area Momentum,insufficient net forecast room,36
+GLD,Continuation 30m require Noise Area Momentum,market direction unavailable,174
+GLD,Continuation 30m require Saarva ORB,Count invalidated by opening,53
+GLD,Continuation 30m require Saarva ORB,all,251
+GLD,Continuation 30m require Saarva ORB,forecast unavailable before open,1
+GLD,Continuation 30m require Saarva ORB,insufficient net forecast room,36
+GLD,Continuation 30m require Saarva ORB,market direction unavailable,143
+GLD,Continuation 30m require Saarva ORB,validated,18
+GLD,Continuation 30m require VWAP Reclaim,Count invalidated by opening,1
+GLD,Continuation 30m require VWAP Reclaim,all,251
+GLD,Continuation 30m require VWAP Reclaim,insufficient net forecast room,12
+GLD,Continuation 30m require VWAP Reclaim,market direction unavailable,236
+GLD,Continuation 30m require VWAP Reclaim,validated,2
+GLD,Continuation 30m require VWAP Trend,Count invalidated by opening,74
+GLD,Continuation 30m require VWAP Trend,all,251
+GLD,Continuation 30m require VWAP Trend,forecast unavailable before open,1
+GLD,Continuation 30m require VWAP Trend,insufficient net forecast room,51
+GLD,Continuation 30m require VWAP Trend,market direction unavailable,105
+GLD,Continuation 30m require VWAP Trend,validated,20
+GLD,Continuation 30m require opening RVOL,Count invalidated by opening,26
+GLD,Continuation 30m require opening RVOL,all,251
+GLD,Continuation 30m require opening RVOL,insufficient net forecast room,16
+GLD,Continuation 30m require opening RVOL,market direction unavailable,203
+GLD,Continuation 30m require opening RVOL,validated,6
+GLD,Continuation 30m without Ascendro Break and Retest,Count invalidated by opening,74
+GLD,Continuation 30m without Ascendro Break and Retest,all,251
+GLD,Continuation 30m without Ascendro Break and Retest,forecast unavailable before open,1
+GLD,Continuation 30m without Ascendro Break and Retest,insufficient net forecast room,51
+GLD,Continuation 30m without Ascendro Break and Retest,market direction unavailable,105
+GLD,Continuation 30m without Ascendro Break and Retest,validated,20
+GLD,Continuation 30m without Bateman ORB,Count invalidated by opening,65
+GLD,Continuation 30m without Bateman ORB,all,251
+GLD,Continuation 30m without Bateman ORB,forecast unavailable before open,1
+GLD,Continuation 30m without Bateman ORB,insufficient net forecast room,45
+GLD,Continuation 30m without Bateman ORB,market direction unavailable,122
+GLD,Continuation 30m without Bateman ORB,validated,18
+GLD,Continuation 30m without Noise Area Momentum,Count invalidated by opening,67
+GLD,Continuation 30m without Noise Area Momentum,all,251
+GLD,Continuation 30m without Noise Area Momentum,forecast unavailable before open,1
+GLD,Continuation 30m without Noise Area Momentum,insufficient net forecast room,48
+GLD,Continuation 30m without Noise Area Momentum,market direction unavailable,115
+GLD,Continuation 30m without Noise Area Momentum,validated,20
+GLD,Continuation 30m without Saarva ORB,Count invalidated by opening,66
+GLD,Continuation 30m without Saarva ORB,all,251
+GLD,Continuation 30m without Saarva ORB,forecast unavailable before open,1
+GLD,Continuation 30m without Saarva ORB,insufficient net forecast room,47
+GLD,Continuation 30m without Saarva ORB,market direction unavailable,123
+GLD,Continuation 30m without Saarva ORB,validated,14
+GLD,Continuation 30m without VWAP Reclaim,Count invalidated by opening,74
+GLD,Continuation 30m without VWAP Reclaim,all,251
+GLD,Continuation 30m without VWAP Reclaim,forecast unavailable before open,1
+GLD,Continuation 30m without VWAP Reclaim,insufficient net forecast room,51
+GLD,Continuation 30m without VWAP Reclaim,market direction unavailable,105
+GLD,Continuation 30m without VWAP Reclaim,validated,20
+GLD,Continuation 30m without hold,Count invalidated by opening,1
+GLD,Continuation 30m without hold,all,251
+GLD,Continuation 30m without hold,insufficient net forecast room,12
+GLD,Continuation 30m without hold,market direction unavailable,236
+GLD,Continuation 30m without hold,validated,2
+GLD,D add opening RVOL,Count invalidated by opening,40
+GLD,D add opening RVOL,all,251
+GLD,D add opening RVOL,forecast unavailable before open,1
+GLD,D add opening RVOL,insufficient net forecast room,29
+GLD,D add opening RVOL,market direction unavailable,170
+GLD,D add opening RVOL,validated,11
+GLD,E add Ascendro Break and Retest,Count invalidated by opening,1
+GLD,E add Ascendro Break and Retest,all,251
+GLD,E add Ascendro Break and Retest,market direction unavailable,250
+GLD,Existing CountTrader,Count invalidated by opening,131
+GLD,Existing CountTrader,all,251
+GLD,Existing CountTrader,forecast unavailable before open,2
+GLD,Existing CountTrader,insufficient net forecast room,81
+GLD,Existing CountTrader,validated,37
+GLD,F add VWAP Trend,Count invalidated by opening,1
+GLD,F add VWAP Trend,all,251
+GLD,F add VWAP Trend,market direction unavailable,250
+GLD,Full stack without Ascendro Break and Retest,Count invalidated by opening,4
+GLD,Full stack without Ascendro Break and Retest,all,251
+GLD,Full stack without Ascendro Break and Retest,insufficient net forecast room,6
+GLD,Full stack without Ascendro Break and Retest,market direction unavailable,241
+GLD,Full stack without Bateman ORB,all,251
+GLD,Full stack without Bateman ORB,market direction unavailable,251
+GLD,Full stack without Noise Area Momentum,all,251
+GLD,Full stack without Noise Area Momentum,market direction unavailable,251
+GLD,Full stack without Pderer break,all,251
+GLD,Full stack without Pderer break,market direction unavailable,251
+GLD,Full stack without Saarva ORB,all,251
+GLD,Full stack without Saarva ORB,market direction unavailable,251
+GLD,Full stack without VWAP Trend,all,251
+GLD,Full stack without VWAP Trend,market direction unavailable,251
+GLD,Full stack without bias,all,251
+GLD,Full stack without bias,market direction unavailable,251
+GLD,Full stack without opening RVOL,all,251
+GLD,Full stack without opening RVOL,market direction unavailable,251
+GLD,G add Saarva ORB,all,251
+GLD,G add Saarva ORB,market direction unavailable,251
+GLD,Gap Continuation,Count invalidated by opening,6
+GLD,Gap Continuation,all,251
+GLD,Gap Continuation,forecast unavailable before open,1
+GLD,Gap Continuation,insufficient net forecast room,64
+GLD,Gap Continuation,market direction unavailable,180
+GLD,Gap Fade,Count invalidated by opening,7
+GLD,Gap Fade,all,251
+GLD,Gap Fade,market direction unavailable,228
+GLD,Gap Fade,validated,16
+GLD,H add Noise Area Momentum,all,251
+GLD,H add Noise Area Momentum,market direction unavailable,251
+GLD,I add Bateman ORB,all,251
+GLD,I add Bateman ORB,market direction unavailable,251
+GLD,J maximum compatible,all,251
+GLD,J maximum compatible,market direction unavailable,251
+GLD,Noise Area Momentum,Count invalidated by opening,74
+GLD,Noise Area Momentum,all,251
+GLD,Noise Area Momentum,forecast unavailable before open,1
+GLD,Noise Area Momentum,insufficient net forecast room,62
+GLD,Noise Area Momentum,market direction unavailable,114
+GLD,Opening Gap Reversal,Count invalidated by opening,1
+GLD,Opening Gap Reversal,all,251
+GLD,Opening Gap Reversal,market direction unavailable,246
+GLD,Opening Gap Reversal,validated,4
+GLD,Opening Session Momentum,Count invalidated by opening,113
+GLD,Opening Session Momentum,all,251
+GLD,Opening Session Momentum,forecast unavailable before open,2
+GLD,Opening Session Momentum,insufficient net forecast room,112
+GLD,Opening Session Momentum,validated,24
+GLD,Opening Session Momentum early return,Count invalidated by opening,113
+GLD,Opening Session Momentum early return,all,251
+GLD,Opening Session Momentum early return,forecast unavailable before open,2
+GLD,Opening Session Momentum early return,insufficient net forecast room,132
+GLD,Opening Session Momentum early return,validated,4
+GLD,Opening continuation 15m measured only,Count invalidated by opening,75
+GLD,Opening continuation 15m measured only,all,251
+GLD,Opening continuation 15m measured only,forecast unavailable before open,1
+GLD,Opening continuation 15m measured only,insufficient net forecast room,51
+GLD,Opening continuation 15m measured only,market direction unavailable,104
+GLD,Opening continuation 15m measured only,validated,20
+GLD,Opening continuation 15m occupancy,Count invalidated by opening,73
+GLD,Opening continuation 15m occupancy,all,251
+GLD,Opening continuation 15m occupancy,forecast unavailable before open,1
+GLD,Opening continuation 15m occupancy,insufficient net forecast room,51
+GLD,Opening continuation 15m occupancy,market direction unavailable,106
+GLD,Opening continuation 15m occupancy,validated,20
+GLD,Opening continuation 30m measured only,Count invalidated by opening,75
+GLD,Opening continuation 30m measured only,all,251
+GLD,Opening continuation 30m measured only,forecast unavailable before open,1
+GLD,Opening continuation 30m measured only,insufficient net forecast room,52
+GLD,Opening continuation 30m measured only,market direction unavailable,103
+GLD,Opening continuation 30m measured only,validated,20
+GLD,Opening continuation 30m occupancy,Count invalidated by opening,74
+GLD,Opening continuation 30m occupancy,all,251
+GLD,Opening continuation 30m occupancy,forecast unavailable before open,1
+GLD,Opening continuation 30m occupancy,insufficient net forecast room,51
+GLD,Opening continuation 30m occupancy,market direction unavailable,105
+GLD,Opening continuation 30m occupancy,validated,20
+GLD,Opening continuation without zone,Count invalidated by opening,83
+GLD,Opening continuation without zone,all,251
+GLD,Opening continuation without zone,forecast unavailable before open,1
+GLD,Opening continuation without zone,insufficient net forecast room,58
+GLD,Opening continuation without zone,market direction unavailable,88
+GLD,Opening continuation without zone,validated,21
+GLD,Opening reversal 15m occupancy,Count invalidated by opening,52
+GLD,Opening reversal 15m occupancy,all,251
+GLD,Opening reversal 15m occupancy,insufficient net forecast room,25
+GLD,Opening reversal 15m occupancy,market direction unavailable,158
+GLD,Opening reversal 15m occupancy,validated,16
+GLD,Opening reversal 30m occupancy,Count invalidated by opening,53
+GLD,Opening reversal 30m occupancy,all,251
+GLD,Opening reversal 30m occupancy,insufficient net forecast room,25
+GLD,Opening reversal 30m occupancy,market direction unavailable,157
+GLD,Opening reversal 30m occupancy,validated,16
+GLD,Pderer ORB,Count invalidated by opening,102
+GLD,Pderer ORB,all,251
+GLD,Pderer ORB,forecast unavailable before open,2
+GLD,Pderer ORB,insufficient net forecast room,77
+GLD,Pderer ORB,market direction unavailable,36
+GLD,Pderer ORB,validated,34
+GLD,Pderer setup only,Count invalidated by opening,118
+GLD,Pderer setup only,all,251
+GLD,Pderer setup only,forecast unavailable before open,2
+GLD,Pderer setup only,insufficient net forecast room,83
+GLD,Pderer setup only,validated,48
+GLD,Price acceptance only 30m occupancy,Count invalidated by opening,88
+GLD,Price acceptance only 30m occupancy,all,251
+GLD,Price acceptance only 30m occupancy,forecast unavailable before open,2
+GLD,Price acceptance only 30m occupancy,insufficient net forecast room,57
+GLD,Price acceptance only 30m occupancy,market direction unavailable,81
+GLD,Price acceptance only 30m occupancy,validated,23
+GLD,Saarva ORB,Count invalidated by opening,116
+GLD,Saarva ORB,all,251
+GLD,Saarva ORB,forecast unavailable before open,1
+GLD,Saarva ORB,insufficient net forecast room,76
+GLD,Saarva ORB,market direction unavailable,17
+GLD,Saarva ORB,validated,41
+GLD,Stocks in Play,Count invalidated by opening,5
+GLD,Stocks in Play,all,251
+GLD,Stocks in Play,insufficient net forecast room,29
+GLD,Stocks in Play,market direction unavailable,204
+GLD,Stocks in Play,validated,13
+GLD,VWAP Reclaim,Count invalidated by opening,10
+GLD,VWAP Reclaim,all,251
+GLD,VWAP Reclaim,forecast unavailable before open,1
+GLD,VWAP Reclaim,insufficient net forecast room,39
+GLD,VWAP Reclaim,market direction unavailable,173
+GLD,VWAP Reclaim,validated,28
+GLD,VWAP Trend,Count invalidated by opening,111
+GLD,VWAP Trend,all,251
+GLD,VWAP Trend,forecast unavailable before open,2
+GLD,VWAP Trend,insufficient net forecast room,84
+GLD,VWAP Trend,validated,54
+SPY,A Brusco,Count invalidated by opening,130
+SPY,A Brusco,all,251
+SPY,A Brusco,forecast unavailable before open,2
+SPY,A Brusco,insufficient net forecast room,83
+SPY,A Brusco,market direction unavailable,2
+SPY,A Brusco,validated,34
+SPY,Ascendro Break and Retest,all,251
+SPY,Ascendro Break and Retest,market direction unavailable,251
+SPY,B Brusco + opening RVOL,Count invalidated by opening,60
+SPY,B Brusco + opening RVOL,all,251
+SPY,B Brusco + opening RVOL,insufficient net forecast room,26
+SPY,B Brusco + opening RVOL,market direction unavailable,150
+SPY,B Brusco + opening RVOL,validated,15
+SPY,Bateman ORB,Count invalidated by opening,73
+SPY,Bateman ORB,all,251
+SPY,Bateman ORB,insufficient net forecast room,61
+SPY,Bateman ORB,market direction unavailable,102
+SPY,Bateman ORB,validated,15
+SPY,Brusco Opening Bias,Count invalidated by opening,130
+SPY,Brusco Opening Bias,all,251
+SPY,Brusco Opening Bias,forecast unavailable before open,2
+SPY,Brusco Opening Bias,insufficient net forecast room,83
+SPY,Brusco Opening Bias,market direction unavailable,2
+SPY,Brusco Opening Bias,validated,34
+SPY,C Brusco + Pderer,Count invalidated by opening,113
+SPY,C Brusco + Pderer,all,251
+SPY,C Brusco + Pderer,forecast unavailable before open,2
+SPY,C Brusco + Pderer,insufficient net forecast room,78
+SPY,C Brusco + Pderer,market direction unavailable,38
+SPY,C Brusco + Pderer,validated,20
+SPY,Continuation 30m require Ascendro Break and Retest,all,251
+SPY,Continuation 30m require Ascendro Break and Retest,market direction unavailable,251
+SPY,Continuation 30m require Bateman ORB,Count invalidated by opening,35
+SPY,Continuation 30m require Bateman ORB,all,251
+SPY,Continuation 30m require Bateman ORB,insufficient net forecast room,31
+SPY,Continuation 30m require Bateman ORB,market direction unavailable,181
+SPY,Continuation 30m require Bateman ORB,validated,4
+SPY,Continuation 30m require Noise Area Momentum,Count invalidated by opening,46
+SPY,Continuation 30m require Noise Area Momentum,all,251
+SPY,Continuation 30m require Noise Area Momentum,insufficient net forecast room,47
+SPY,Continuation 30m require Noise Area Momentum,market direction unavailable,158
+SPY,Continuation 30m require Saarva ORB,Count invalidated by opening,58
+SPY,Continuation 30m require Saarva ORB,all,251
+SPY,Continuation 30m require Saarva ORB,forecast unavailable before open,1
+SPY,Continuation 30m require Saarva ORB,insufficient net forecast room,46
+SPY,Continuation 30m require Saarva ORB,market direction unavailable,135
+SPY,Continuation 30m require Saarva ORB,validated,11
+SPY,Continuation 30m require VWAP Reclaim,Count invalidated by opening,1
+SPY,Continuation 30m require VWAP Reclaim,all,251
+SPY,Continuation 30m require VWAP Reclaim,insufficient net forecast room,9
+SPY,Continuation 30m require VWAP Reclaim,market direction unavailable,238
+SPY,Continuation 30m require VWAP Reclaim,validated,3
+SPY,Continuation 30m require VWAP Trend,Count invalidated by opening,73
+SPY,Continuation 30m require VWAP Trend,all,251
+SPY,Continuation 30m require VWAP Trend,forecast unavailable before open,1
+SPY,Continuation 30m require VWAP Trend,insufficient net forecast room,58
+SPY,Continuation 30m require VWAP Trend,market direction unavailable,108
+SPY,Continuation 30m require VWAP Trend,validated,11
+SPY,Continuation 30m require opening RVOL,Count invalidated by opening,32
+SPY,Continuation 30m require opening RVOL,all,251
+SPY,Continuation 30m require opening RVOL,insufficient net forecast room,20
+SPY,Continuation 30m require opening RVOL,market direction unavailable,193
+SPY,Continuation 30m require opening RVOL,validated,6
+SPY,Continuation 30m without Ascendro Break and Retest,Count invalidated by opening,73
+SPY,Continuation 30m without Ascendro Break and Retest,all,251
+SPY,Continuation 30m without Ascendro Break and Retest,forecast unavailable before open,1
+SPY,Continuation 30m without Ascendro Break and Retest,insufficient net forecast room,58
+SPY,Continuation 30m without Ascendro Break and Retest,market direction unavailable,108
+SPY,Continuation 30m without Ascendro Break and Retest,validated,11
+SPY,Continuation 30m without Bateman ORB,Count invalidated by opening,69
+SPY,Continuation 30m without Bateman ORB,all,251
+SPY,Continuation 30m without Bateman ORB,forecast unavailable before open,1
+SPY,Continuation 30m without Bateman ORB,insufficient net forecast room,55
+SPY,Continuation 30m without Bateman ORB,market direction unavailable,115
+SPY,Continuation 30m without Bateman ORB,validated,11
+SPY,Continuation 30m without Noise Area Momentum,Count invalidated by opening,64
+SPY,Continuation 30m without Noise Area Momentum,all,251
+SPY,Continuation 30m without Noise Area Momentum,forecast unavailable before open,1
+SPY,Continuation 30m without Noise Area Momentum,insufficient net forecast room,55
+SPY,Continuation 30m without Noise Area Momentum,market direction unavailable,120
+SPY,Continuation 30m without Noise Area Momentum,validated,11
+SPY,Continuation 30m without Saarva ORB,Count invalidated by opening,56
+SPY,Continuation 30m without Saarva ORB,all,251
+SPY,Continuation 30m without Saarva ORB,insufficient net forecast room,55
+SPY,Continuation 30m without Saarva ORB,market direction unavailable,136
+SPY,Continuation 30m without Saarva ORB,validated,4
+SPY,Continuation 30m without VWAP Reclaim,Count invalidated by opening,73
+SPY,Continuation 30m without VWAP Reclaim,all,251
+SPY,Continuation 30m without VWAP Reclaim,forecast unavailable before open,1
+SPY,Continuation 30m without VWAP Reclaim,insufficient net forecast room,58
+SPY,Continuation 30m without VWAP Reclaim,market direction unavailable,109
+SPY,Continuation 30m without VWAP Reclaim,validated,10
+SPY,Continuation 30m without hold,Count invalidated by opening,1
+SPY,Continuation 30m without hold,all,251
+SPY,Continuation 30m without hold,insufficient net forecast room,9
+SPY,Continuation 30m without hold,market direction unavailable,238
+SPY,Continuation 30m without hold,validated,3
+SPY,D add opening RVOL,Count invalidated by opening,53
+SPY,D add opening RVOL,all,251
+SPY,D add opening RVOL,insufficient net forecast room,28
+SPY,D add opening RVOL,market direction unavailable,162
+SPY,D add opening RVOL,validated,8
+SPY,E add Ascendro Break and Retest,all,251
+SPY,E add Ascendro Break and Retest,market direction unavailable,251
+SPY,Existing CountTrader,Count invalidated by opening,116
+SPY,Existing CountTrader,all,251
+SPY,Existing CountTrader,forecast unavailable before open,2
+SPY,Existing CountTrader,insufficient net forecast room,93
+SPY,Existing CountTrader,validated,40
+SPY,F add VWAP Trend,all,251
+SPY,F add VWAP Trend,market direction unavailable,251
+SPY,Full stack without Ascendro Break and Retest,Count invalidated by opening,9
+SPY,Full stack without Ascendro Break and Retest,all,251
+SPY,Full stack without Ascendro Break and Retest,insufficient net forecast room,3
+SPY,Full stack without Ascendro Break and Retest,market direction unavailable,239
+SPY,Full stack without Bateman ORB,all,251
+SPY,Full stack without Bateman ORB,market direction unavailable,251
+SPY,Full stack without Noise Area Momentum,all,251
+SPY,Full stack without Noise Area Momentum,market direction unavailable,251
+SPY,Full stack without Pderer break,all,251
+SPY,Full stack without Pderer break,market direction unavailable,251
+SPY,Full stack without Saarva ORB,all,251
+SPY,Full stack without Saarva ORB,market direction unavailable,251
+SPY,Full stack without VWAP Trend,all,251
+SPY,Full stack without VWAP Trend,market direction unavailable,251
+SPY,Full stack without bias,all,251
+SPY,Full stack without bias,market direction unavailable,251
+SPY,Full stack without opening RVOL,all,251
+SPY,Full stack without opening RVOL,market direction unavailable,251
+SPY,G add Saarva ORB,all,251
+SPY,G add Saarva ORB,market direction unavailable,251
+SPY,Gap Continuation,Count invalidated by opening,10
+SPY,Gap Continuation,all,251
+SPY,Gap Continuation,insufficient net forecast room,46
+SPY,Gap Continuation,market direction unavailable,195
+SPY,Gap Fade,Count invalidated by opening,2
+SPY,Gap Fade,all,251
+SPY,Gap Fade,market direction unavailable,247
+SPY,Gap Fade,validated,2
+SPY,H add Noise Area Momentum,all,251
+SPY,H add Noise Area Momentum,market direction unavailable,251
+SPY,I add Bateman ORB,all,251
+SPY,I add Bateman ORB,market direction unavailable,251
+SPY,J maximum compatible,all,251
+SPY,J maximum compatible,market direction unavailable,251
+SPY,Noise Area Momentum,Count invalidated by opening,75
+SPY,Noise Area Momentum,all,251
+SPY,Noise Area Momentum,insufficient net forecast room,87
+SPY,Noise Area Momentum,market direction unavailable,89
+SPY,Opening Gap Reversal,all,251
+SPY,Opening Gap Reversal,market direction unavailable,249
+SPY,Opening Gap Reversal,validated,2
+SPY,Opening Session Momentum,Count invalidated by opening,113
+SPY,Opening Session Momentum,all,251
+SPY,Opening Session Momentum,forecast unavailable before open,2
+SPY,Opening Session Momentum,insufficient net forecast room,107
+SPY,Opening Session Momentum,market direction unavailable,1
+SPY,Opening Session Momentum,validated,28
+SPY,Opening Session Momentum early return,Count invalidated by opening,113
+SPY,Opening Session Momentum early return,all,251
+SPY,Opening Session Momentum early return,forecast unavailable before open,2
+SPY,Opening Session Momentum early return,insufficient net forecast room,134
+SPY,Opening Session Momentum early return,market direction unavailable,1
+SPY,Opening Session Momentum early return,validated,1
+SPY,Opening continuation 15m measured only,Count invalidated by opening,72
+SPY,Opening continuation 15m measured only,all,251
+SPY,Opening continuation 15m measured only,forecast unavailable before open,1
+SPY,Opening continuation 15m measured only,insufficient net forecast room,58
+SPY,Opening continuation 15m measured only,market direction unavailable,109
+SPY,Opening continuation 15m measured only,validated,11
+SPY,Opening continuation 15m occupancy,Count invalidated by opening,70
+SPY,Opening continuation 15m occupancy,all,251
+SPY,Opening continuation 15m occupancy,forecast unavailable before open,1
+SPY,Opening continuation 15m occupancy,insufficient net forecast room,56
+SPY,Opening continuation 15m occupancy,market direction unavailable,113
+SPY,Opening continuation 15m occupancy,validated,11
+SPY,Opening continuation 30m measured only,Count invalidated by opening,73
+SPY,Opening continuation 30m measured only,all,251
+SPY,Opening continuation 30m measured only,forecast unavailable before open,1
+SPY,Opening continuation 30m measured only,insufficient net forecast room,60
+SPY,Opening continuation 30m measured only,market direction unavailable,106
+SPY,Opening continuation 30m measured only,validated,11
+SPY,Opening continuation 30m occupancy,Count invalidated by opening,73
+SPY,Opening continuation 30m occupancy,all,251
+SPY,Opening continuation 30m occupancy,forecast unavailable before open,1
+SPY,Opening continuation 30m occupancy,insufficient net forecast room,58
+SPY,Opening continuation 30m occupancy,market direction unavailable,108
+SPY,Opening continuation 30m occupancy,validated,11
+SPY,Opening continuation without zone,Count invalidated by opening,78
+SPY,Opening continuation without zone,all,251
+SPY,Opening continuation without zone,forecast unavailable before open,1
+SPY,Opening continuation without zone,insufficient net forecast room,67
+SPY,Opening continuation without zone,market direction unavailable,94
+SPY,Opening continuation without zone,validated,11
+SPY,Opening reversal 15m occupancy,Count invalidated by opening,47
+SPY,Opening reversal 15m occupancy,all,251
+SPY,Opening reversal 15m occupancy,insufficient net forecast room,37
+SPY,Opening reversal 15m occupancy,market direction unavailable,147
+SPY,Opening reversal 15m occupancy,validated,20
+SPY,Opening reversal 30m occupancy,Count invalidated by opening,48
+SPY,Opening reversal 30m occupancy,all,251
+SPY,Opening reversal 30m occupancy,insufficient net forecast room,37
+SPY,Opening reversal 30m occupancy,market direction unavailable,146
+SPY,Opening reversal 30m occupancy,validated,20
+SPY,Pderer ORB,Count invalidated by opening,113
+SPY,Pderer ORB,all,251
+SPY,Pderer ORB,forecast unavailable before open,2
+SPY,Pderer ORB,insufficient net forecast room,78
+SPY,Pderer ORB,market direction unavailable,38
+SPY,Pderer ORB,validated,20
+SPY,Pderer setup only,Count invalidated by opening,130
+SPY,Pderer setup only,all,251
+SPY,Pderer setup only,forecast unavailable before open,2
+SPY,Pderer setup only,insufficient net forecast room,83
+SPY,Pderer setup only,market direction unavailable,2
+SPY,Pderer setup only,validated,34
+SPY,Price acceptance only 30m occupancy,Count invalidated by opening,94
+SPY,Price acceptance only 30m occupancy,all,251
+SPY,Price acceptance only 30m occupancy,forecast unavailable before open,2
+SPY,Price acceptance only 30m occupancy,insufficient net forecast room,67
+SPY,Price acceptance only 30m occupancy,market direction unavailable,71
+SPY,Price acceptance only 30m occupancy,validated,17
+SPY,Saarva ORB,Count invalidated by opening,111
+SPY,Saarva ORB,all,251
+SPY,Saarva ORB,forecast unavailable before open,2
+SPY,Saarva ORB,insufficient net forecast room,99
+SPY,Saarva ORB,market direction unavailable,9
+SPY,Saarva ORB,validated,30
+SPY,Stocks in Play,Count invalidated by opening,8
+SPY,Stocks in Play,all,251
+SPY,Stocks in Play,insufficient net forecast room,24
+SPY,Stocks in Play,market direction unavailable,206
+SPY,Stocks in Play,validated,13
+SPY,VWAP Reclaim,Count invalidated by opening,9
+SPY,VWAP Reclaim,all,251
+SPY,VWAP Reclaim,insufficient net forecast room,53
+SPY,VWAP Reclaim,market direction unavailable,155
+SPY,VWAP Reclaim,validated,34
+SPY,VWAP Trend,Count invalidated by opening,127
+SPY,VWAP Trend,all,251
+SPY,VWAP Trend,forecast unavailable before open,2
+SPY,VWAP Trend,insufficient net forecast room,82
+SPY,VWAP Trend,validated,40
+USO,A Brusco,Count invalidated by opening,135
+USO,A Brusco,all,251
+USO,A Brusco,forecast unavailable before open,2
+USO,A Brusco,insufficient net forecast room,66
+USO,A Brusco,market direction unavailable,2
+USO,A Brusco,validated,46
+USO,Ascendro Break and Retest,Count invalidated by opening,1
+USO,Ascendro Break and Retest,all,251
+USO,Ascendro Break and Retest,market direction unavailable,250
+USO,B Brusco + opening RVOL,Count invalidated by opening,60
+USO,B Brusco + opening RVOL,all,251
+USO,B Brusco + opening RVOL,forecast unavailable before open,1
+USO,B Brusco + opening RVOL,insufficient net forecast room,23
+USO,B Brusco + opening RVOL,market direction unavailable,153
+USO,B Brusco + opening RVOL,validated,14
+USO,Bateman ORB,Count invalidated by opening,100
+USO,Bateman ORB,all,251
+USO,Bateman ORB,forecast unavailable before open,2
+USO,Bateman ORB,insufficient net forecast room,78
+USO,Bateman ORB,market direction unavailable,26
+USO,Bateman ORB,validated,45
+USO,Brusco Opening Bias,Count invalidated by opening,135
+USO,Brusco Opening Bias,all,251
+USO,Brusco Opening Bias,forecast unavailable before open,2
+USO,Brusco Opening Bias,insufficient net forecast room,66
+USO,Brusco Opening Bias,market direction unavailable,2
+USO,Brusco Opening Bias,validated,46
+USO,C Brusco + Pderer,Count invalidated by opening,117
+USO,C Brusco + Pderer,all,251
+USO,C Brusco + Pderer,forecast unavailable before open,2
+USO,C Brusco + Pderer,insufficient net forecast room,62
+USO,C Brusco + Pderer,market direction unavailable,34
+USO,C Brusco + Pderer,validated,36
+USO,Continuation 30m require Ascendro Break and Retest,Count invalidated by opening,1
+USO,Continuation 30m require Ascendro Break and Retest,all,251
+USO,Continuation 30m require Ascendro Break and Retest,market direction unavailable,250
+USO,Continuation 30m require Bateman ORB,Count invalidated by opening,64
+USO,Continuation 30m require Bateman ORB,all,251
+USO,Continuation 30m require Bateman ORB,forecast unavailable before open,1
+USO,Continuation 30m require Bateman ORB,insufficient net forecast room,42
+USO,Continuation 30m require Bateman ORB,market direction unavailable,128
+USO,Continuation 30m require Bateman ORB,validated,16
+USO,Continuation 30m require Noise Area Momentum,Count invalidated by opening,45
+USO,Continuation 30m require Noise Area Momentum,all,251
+USO,Continuation 30m require Noise Area Momentum,forecast unavailable before open,1
+USO,Continuation 30m require Noise Area Momentum,insufficient net forecast room,39
+USO,Continuation 30m require Noise Area Momentum,market direction unavailable,166
+USO,Continuation 30m require Saarva ORB,Count invalidated by opening,55
+USO,Continuation 30m require Saarva ORB,all,251
+USO,Continuation 30m require Saarva ORB,forecast unavailable before open,1
+USO,Continuation 30m require Saarva ORB,insufficient net forecast room,37
+USO,Continuation 30m require Saarva ORB,market direction unavailable,139
+USO,Continuation 30m require Saarva ORB,validated,19
+USO,Continuation 30m require VWAP Reclaim,all,251
+USO,Continuation 30m require VWAP Reclaim,forecast unavailable before open,1
+USO,Continuation 30m require VWAP Reclaim,insufficient net forecast room,6
+USO,Continuation 30m require VWAP Reclaim,market direction unavailable,241
+USO,Continuation 30m require VWAP Reclaim,validated,3
+USO,Continuation 30m require VWAP Trend,Count invalidated by opening,79
+USO,Continuation 30m require VWAP Trend,all,251
+USO,Continuation 30m require VWAP Trend,forecast unavailable before open,2
+USO,Continuation 30m require VWAP Trend,insufficient net forecast room,47
+USO,Continuation 30m require VWAP Trend,market direction unavailable,100
+USO,Continuation 30m require VWAP Trend,validated,23
+USO,Continuation 30m require opening RVOL,Count invalidated by opening,30
+USO,Continuation 30m require opening RVOL,all,251
+USO,Continuation 30m require opening RVOL,forecast unavailable before open,1
+USO,Continuation 30m require opening RVOL,insufficient net forecast room,10
+USO,Continuation 30m require opening RVOL,market direction unavailable,202
+USO,Continuation 30m require opening RVOL,validated,8
+USO,Continuation 30m without Ascendro Break and Retest,Count invalidated by opening,79
+USO,Continuation 30m without Ascendro Break and Retest,all,251
+USO,Continuation 30m without Ascendro Break and Retest,forecast unavailable before open,2
+USO,Continuation 30m without Ascendro Break and Retest,insufficient net forecast room,47
+USO,Continuation 30m without Ascendro Break and Retest,market direction unavailable,100
+USO,Continuation 30m without Ascendro Break and Retest,validated,23
+USO,Continuation 30m without Bateman ORB,Count invalidated by opening,66
+USO,Continuation 30m without Bateman ORB,all,251
+USO,Continuation 30m without Bateman ORB,forecast unavailable before open,2
+USO,Continuation 30m without Bateman ORB,insufficient net forecast room,43
+USO,Continuation 30m without Bateman ORB,market direction unavailable,121
+USO,Continuation 30m without Bateman ORB,validated,19
+USO,Continuation 30m without Noise Area Momentum,Count invalidated by opening,75
+USO,Continuation 30m without Noise Area Momentum,all,251
+USO,Continuation 30m without Noise Area Momentum,forecast unavailable before open,1
+USO,Continuation 30m without Noise Area Momentum,insufficient net forecast room,45
+USO,Continuation 30m without Noise Area Momentum,market direction unavailable,107
+USO,Continuation 30m without Noise Area Momentum,validated,23
+USO,Continuation 30m without Saarva ORB,Count invalidated by opening,73
+USO,Continuation 30m without Saarva ORB,all,251
+USO,Continuation 30m without Saarva ORB,forecast unavailable before open,2
+USO,Continuation 30m without Saarva ORB,insufficient net forecast room,48
+USO,Continuation 30m without Saarva ORB,market direction unavailable,112
+USO,Continuation 30m without Saarva ORB,validated,16
+USO,Continuation 30m without VWAP Reclaim,Count invalidated by opening,79
+USO,Continuation 30m without VWAP Reclaim,all,251
+USO,Continuation 30m without VWAP Reclaim,forecast unavailable before open,2
+USO,Continuation 30m without VWAP Reclaim,insufficient net forecast room,47
+USO,Continuation 30m without VWAP Reclaim,market direction unavailable,100
+USO,Continuation 30m without VWAP Reclaim,validated,23
+USO,Continuation 30m without hold,Count invalidated by opening,1
+USO,Continuation 30m without hold,all,251
+USO,Continuation 30m without hold,forecast unavailable before open,1
+USO,Continuation 30m without hold,insufficient net forecast room,6
+USO,Continuation 30m without hold,market direction unavailable,240
+USO,Continuation 30m without hold,validated,3
+USO,D add opening RVOL,Count invalidated by opening,52
+USO,D add opening RVOL,all,251
+USO,D add opening RVOL,forecast unavailable before open,1
+USO,D add opening RVOL,insufficient net forecast room,20
+USO,D add opening RVOL,market direction unavailable,167
+USO,D add opening RVOL,validated,11
+USO,E add Ascendro Break and Retest,all,251
+USO,E add Ascendro Break and Retest,market direction unavailable,251
+USO,Existing CountTrader,Count invalidated by opening,134
+USO,Existing CountTrader,all,251
+USO,Existing CountTrader,forecast unavailable before open,2
+USO,Existing CountTrader,insufficient net forecast room,66
+USO,Existing CountTrader,validated,49
+USO,F add VWAP Trend,all,251
+USO,F add VWAP Trend,market direction unavailable,251
+USO,Full stack without Ascendro Break and Retest,Count invalidated by opening,3
+USO,Full stack without Ascendro Break and Retest,all,251
+USO,Full stack without Ascendro Break and Retest,insufficient net forecast room,3
+USO,Full stack without Ascendro Break and Retest,market direction unavailable,245
+USO,Full stack without Bateman ORB,all,251
+USO,Full stack without Bateman ORB,market direction unavailable,251
+USO,Full stack without Noise Area Momentum,all,251
+USO,Full stack without Noise Area Momentum,market direction unavailable,251
+USO,Full stack without Pderer break,all,251
+USO,Full stack without Pderer break,market direction unavailable,251
+USO,Full stack without Saarva ORB,all,251
+USO,Full stack without Saarva ORB,market direction unavailable,251
+USO,Full stack without VWAP Trend,all,251
+USO,Full stack without VWAP Trend,market direction unavailable,251
+USO,Full stack without bias,all,251
+USO,Full stack without bias,market direction unavailable,251
+USO,Full stack without opening RVOL,all,251
+USO,Full stack without opening RVOL,market direction unavailable,251
+USO,G add Saarva ORB,all,251
+USO,G add Saarva ORB,market direction unavailable,251
+USO,Gap Continuation,Count invalidated by opening,15
+USO,Gap Continuation,all,251
+USO,Gap Continuation,insufficient net forecast room,73
+USO,Gap Continuation,market direction unavailable,163
+USO,Gap Fade,Count invalidated by opening,3
+USO,Gap Fade,all,251
+USO,Gap Fade,market direction unavailable,205
+USO,Gap Fade,validated,43
+USO,H add Noise Area Momentum,all,251
+USO,H add Noise Area Momentum,market direction unavailable,251
+USO,I add Bateman ORB,all,251
+USO,I add Bateman ORB,market direction unavailable,251
+USO,J maximum compatible,all,251
+USO,J maximum compatible,market direction unavailable,251
+USO,Noise Area Momentum,Count invalidated by opening,73
+USO,Noise Area Momentum,all,251
+USO,Noise Area Momentum,forecast unavailable before open,1
+USO,Noise Area Momentum,insufficient net forecast room,78
+USO,Noise Area Momentum,market direction unavailable,99
+USO,Opening Gap Reversal,all,251
+USO,Opening Gap Reversal,market direction unavailable,244
+USO,Opening Gap Reversal,validated,7
+USO,Opening Session Momentum,Count invalidated by opening,127
+USO,Opening Session Momentum,all,251
+USO,Opening Session Momentum,forecast unavailable before open,2
+USO,Opening Session Momentum,insufficient net forecast room,106
+USO,Opening Session Momentum,validated,16
+USO,Opening Session Momentum early return,Count invalidated by opening,127
+USO,Opening Session Momentum early return,all,251
+USO,Opening Session Momentum early return,forecast unavailable before open,2
+USO,Opening Session Momentum early return,insufficient net forecast room,121
+USO,Opening Session Momentum early return,validated,1
+USO,Opening continuation 15m measured only,Count invalidated by opening,80
+USO,Opening continuation 15m measured only,all,251
+USO,Opening continuation 15m measured only,forecast unavailable before open,2
+USO,Opening continuation 15m measured only,insufficient net forecast room,48
+USO,Opening continuation 15m measured only,market direction unavailable,98
+USO,Opening continuation 15m measured only,validated,23
+USO,Opening continuation 15m occupancy,Count invalidated by opening,76
+USO,Opening continuation 15m occupancy,all,251
+USO,Opening continuation 15m occupancy,forecast unavailable before open,2
+USO,Opening continuation 15m occupancy,insufficient net forecast room,45
+USO,Opening continuation 15m occupancy,market direction unavailable,105
+USO,Opening continuation 15m occupancy,validated,23
+USO,Opening continuation 30m measured only,Count invalidated by opening,80
+USO,Opening continuation 30m measured only,all,251
+USO,Opening continuation 30m measured only,forecast unavailable before open,2
+USO,Opening continuation 30m measured only,insufficient net forecast room,48
+USO,Opening continuation 30m measured only,market direction unavailable,98
+USO,Opening continuation 30m measured only,validated,23
+USO,Opening continuation 30m occupancy,Count invalidated by opening,79
+USO,Opening continuation 30m occupancy,all,251
+USO,Opening continuation 30m occupancy,forecast unavailable before open,2
+USO,Opening continuation 30m occupancy,insufficient net forecast room,47
+USO,Opening continuation 30m occupancy,market direction unavailable,100
+USO,Opening continuation 30m occupancy,validated,23
+USO,Opening continuation without zone,Count invalidated by opening,93
+USO,Opening continuation without zone,all,251
+USO,Opening continuation without zone,forecast unavailable before open,2
+USO,Opening continuation without zone,insufficient net forecast room,55
+USO,Opening continuation without zone,market direction unavailable,77
+USO,Opening continuation without zone,validated,24
+USO,Opening reversal 15m occupancy,Count invalidated by opening,45
+USO,Opening reversal 15m occupancy,all,251
+USO,Opening reversal 15m occupancy,forecast unavailable before open,1
+USO,Opening reversal 15m occupancy,insufficient net forecast room,26
+USO,Opening reversal 15m occupancy,market direction unavailable,149
+USO,Opening reversal 15m occupancy,validated,30
+USO,Opening reversal 30m occupancy,Count invalidated by opening,46
+USO,Opening reversal 30m occupancy,all,251
+USO,Opening reversal 30m occupancy,forecast unavailable before open,1
+USO,Opening reversal 30m occupancy,insufficient net forecast room,28
+USO,Opening reversal 30m occupancy,market direction unavailable,147
+USO,Opening reversal 30m occupancy,validated,29
+USO,Pderer ORB,Count invalidated by opening,117
+USO,Pderer ORB,all,251
+USO,Pderer ORB,forecast unavailable before open,2
+USO,Pderer ORB,insufficient net forecast room,62
+USO,Pderer ORB,market direction unavailable,34
+USO,Pderer ORB,validated,36
+USO,Pderer setup only,Count invalidated by opening,135
+USO,Pderer setup only,all,251
+USO,Pderer setup only,forecast unavailable before open,2
+USO,Pderer setup only,insufficient net forecast room,66
+USO,Pderer setup only,market direction unavailable,2
+USO,Pderer setup only,validated,46
+USO,Price acceptance only 30m occupancy,Count invalidated by opening,94
+USO,Price acceptance only 30m occupancy,all,251
+USO,Price acceptance only 30m occupancy,forecast unavailable before open,2
+USO,Price acceptance only 30m occupancy,insufficient net forecast room,56
+USO,Price acceptance only 30m occupancy,market direction unavailable,72
+USO,Price acceptance only 30m occupancy,validated,27
+USO,Saarva ORB,Count invalidated by opening,113
+USO,Saarva ORB,all,251
+USO,Saarva ORB,forecast unavailable before open,2
+USO,Saarva ORB,insufficient net forecast room,75
+USO,Saarva ORB,market direction unavailable,15
+USO,Saarva ORB,validated,46
+USO,Stocks in Play,Count invalidated by opening,9
+USO,Stocks in Play,all,251
+USO,Stocks in Play,forecast unavailable before open,1
+USO,Stocks in Play,insufficient net forecast room,19
+USO,Stocks in Play,market direction unavailable,211
+USO,Stocks in Play,validated,11
+USO,VWAP Reclaim,Count invalidated by opening,7
+USO,VWAP Reclaim,all,251
+USO,VWAP Reclaim,forecast unavailable before open,2
+USO,VWAP Reclaim,insufficient net forecast room,32
+USO,VWAP Reclaim,market direction unavailable,176
+USO,VWAP Reclaim,validated,34
+USO,VWAP Trend,Count invalidated by opening,140
+USO,VWAP Trend,all,251
+USO,VWAP Trend,forecast unavailable before open,2
+USO,VWAP Trend,insufficient net forecast room,66
+USO,VWAP Trend,validated,43

@@ -1,0 +1,92 @@
+// Entity: Projects
+// Relationship: Exercises the geometry, wire rules and author controls in the built Joomla canvas.
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const fs=require('node:fs');
+const {unzipSync}=require('fflate');
+const {JSDOM,VirtualConsole}=require('jsdom');
+const {buildSync}=require('esbuild');
+const source=buildSync({entryPoints:[path.join(__dirname,'folio.js')],bundle:true,write:false,platform:'node',format:'cjs'}).outputFiles[0].text;
+const api={exports:{}};new Function('module','exports',source)(api,api.exports);
+const {placement,wires,localPoint,pagePoint,packet,nextPlacement}=api.exports;
+const sample=(id,catid,order,agent,x,y)=>({id,catid,category:'Category '+catid,title:'Article '+id,text:'Editorial sample '+id,
+  editable:true,plain:true,version:1,revision:0,published:false,date:'2026-12-11',layout:{...placement({id}),order,agent,x,y}});
+const data=()=>[sample(1,2,20,'A',0,850),sample(2,2,10,'B',0,0),sample(3,3,1,'A',1200,50)];
+test('blue order is per category even across agents, orange requires a visible different category',()=>{
+ const pages=data();
+ pages[0].layout.links=[{target:2,label:'same',u:0,v:0},{target:93,label:'missing',u:0,v:0},{target:3,label:'based on',u:.18,v:.73}];
+ const view=wires(pages);
+ assert.deepEqual(view.blue.map(s=>[s.from.id,s.to.id]),[[2,1]]);
+ assert.equal(view.orange.length,1);assert.equal(view.orange[0].label,'based on');
+ assert.equal(view.orange[0].to.id,3);
+ assert.ok(nextPlacement(pages,'C').x>pages[2].layout.x+pages[2].layout.width);
+});
+test('links retain the chosen point on a rotated and resized destination',()=>{
+ const p=data()[0];
+ for(const angle of [-180,-137,-50,0,88,176,180]){
+  Object.assign(p.layout,{angle,width:1208,height:338});
+  const local=localPoint(p,pagePoint(p,.3,.9));
+  assert.ok(Math.abs(local.u-.3)<1e-9&&Math.abs(local.v-.9)<1e-9);
+ }
+ assert.equal(packet(p,[p]).articleId,1);
+});
+test('editor displays one page per article and one named relationship node, with a single rotation grip',async t=>{
+ const page=data();
+ page[0].layout.links=[{target:3,u:.3,v:.4,label:'explains the change'}];
+ const errors=[];const console=new VirtualConsole();console.on('jsdomError',e=>errors.push(e.message));console.on('error',e=>errors.push(e));
+ const dom=new JSDOM('<main data-canvas-home><div data-project-canvas data-height="720"></div></main>',{url:'https://example.invalid/',runScripts:'outside-only',pretendToBeVisual:true,virtualConsole:console});
+ const w=dom.window,h=w.document.querySelector('[data-project-canvas]');
+ t.after(()=>w.close());
+ w.ResizeObserver=class {observe(){} unobserve(){} disconnect(){}};
+ w.matchMedia=()=>({matches:true,addEventListener(){},removeEventListener(){}});
+ h.getBoundingClientRect=()=>({width:1200,height:800,x:0,y:0,left:0,top:0});
+ h.dataset.edition=JSON.stringify({articles:page,menu:101,token:'fixture',create:true,categories:[{id:2,title:'A'},{id:3,title:'B'}]});
+ const zip=unzipSync(fs.readFileSync(path.resolve(__dirname,'../../../../artifacts/mod_projectcanvas.zip')));
+ w.eval(Buffer.from(zip['media/js/canvas.js']).toString());
+ const wait=ms=>new Promise(ok=>setTimeout(ok,ms));
+ const root=h.shadowRoot;
+ for(let i=0;i<80&&!root.querySelector('.story');i++)await wait(25);
+ assert.deepEqual(errors,[]);
+ assert.equal(root.querySelectorAll('.story').length,3);
+ assert.equal(root.querySelectorAll('.relation').length,1);
+ assert.equal(root.querySelectorAll('.margin').length,0);
+ assert.equal(root.querySelectorAll('.wire path[stroke="#55aeff"]').length,1);
+ const tool=label=>root.querySelector('[aria-label="'+label+'"]');
+ await wait(140);tool('Edit').click();await wait(100);
+ assert.equal(root.querySelectorAll('.knob').length,1);
+ assert.equal(root.querySelectorAll('.margin').length,1);
+ assert.ok(tool('Article title'));assert.ok(tool('Article text'));
+ const stories=root.querySelectorAll('.story');
+ const pick=element=>element.dispatchEvent(new w.MouseEvent('click',{view:w,bubbles:true,cancelable:true,clientX:360,clientY:260}));
+ tool('Link').click();await wait(60);
+ pick(stories[1]);await wait(60);
+ assert.match(root.querySelector('.notice').textContent,/another category/);
+ pick(stories[2]);await wait(60);
+ const formLink=root.querySelector('form.lightbox');
+ assert.ok(formLink.elements.label.required);
+ formLink.elements.label.value='based on';
+ formLink.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await wait(90);
+ assert.equal(root.querySelectorAll('.relation').length,2);
+ tool('Exit').click();await wait(90);
+ assert.equal(root.querySelectorAll('.relation').length,1);
+ tool('Rotate').dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+ await wait(80);
+ assert.match(root.querySelector('.editing').style.transform,/rotate\(1deg\)/);
+ assert.ok(tool('Save'));tool('Exit').click();await wait(100);
+ assert.match(root.querySelector('.editing').style.transform,/rotate\(0deg\)/);
+ tool('New').click();await wait(75);
+ const form=root.querySelector('form.lightbox');form.elements.title.value='New page';form.elements.body.value='New text';
+ form.dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await wait(90);
+ assert.equal(root.querySelectorAll('.story').length,4);assert.equal(tool('Article title').value,'New page');
+ tool('Exit').click();await wait(65);
+ tool('Edit').click();await wait(65);
+ root.querySelector('.relation').click();await wait(120);
+ assert.match(root.querySelector('.stopover').textContent,/explains the change/);
+ await wait(1700);
+ assert.equal(root.querySelector('.stopover'),null);
+ assert.equal(tool('Previous').disabled,false);
+ tool('Previous').click();await wait(110);tool('Home').click();await wait(120);
+ assert.equal(root.querySelectorAll('.editing').length,0);
+ assert.deepEqual(errors,[]);
+});

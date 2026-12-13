@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Entity: Project Knowledge Graph
- * Relationship: This file verifies one tick per message and independent range handles using acquisition metadata.
+ * Relationship: Checks acquisition ticks, independent range handles and the depth distribution of distinct and simultaneous signals.
  */
 
 import { useState } from 'react';
@@ -73,6 +73,24 @@ it('uses the latest genuine signal for chronological depth without letting impor
   expect(mentioned.get(old.id)?.z).toBe(0);
   const future = galaxyBuoyancy([{ ...old, updatedAt: new Date(late + day).toISOString() }, current], new Set(), late);
   expect(future.get(old.id)?.z).toBe(0);
+});
+
+it('spreads clustered timestamps below the newest surface and uses joined provider times', () => {
+  const older = late - 20 * 86_400_000;
+  const clustered = Array.from({length: 60}, (_, index) => ({
+    id: String(index), label: String(index), updatedAt: new Date(older + index * 60_000).toISOString(),
+  }));
+  const nodes = [...clustered, { id: 'new', label: 'New', authority: 'joined',
+    properties: { memberSignalTimes: [older, late] } },
+    { ...clustered[8], id: 'tie' }, { id: 'missing', label: 'No date' }];
+  const placements = galaxyBuoyancy(nodes, new Set(), late + 60_000);
+  const z = (id: string) => placements.get(id)!.z;
+  expect(z('new')).toBe(0);
+  expect(z('tie')).toBe(z('8'));
+  expect(z('missing')).toBe(z('0'));
+  expect(z('59') - z('0')).toBeGreaterThan(30);
+  expect([...placements.values()].every(node => node.z <= 0)).toBe(true);
+  expect(galaxyBuoyancy([...nodes].reverse(), new Set(), late + 60_000)).toEqual(placements);
 });
 
 it('preserves every eligible Entity and relationship at any depth and keeps the historical cutoff', () => {

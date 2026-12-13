@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<metadata>
+  <layout title="Project application" option="Project application">
+    <message>Open a workspace in the authenticated application for this site's Project.</message>
+  </layout>
+  <fields name="params">
+    <fieldset name="request" label="Project application">
+      <field name="workspace" type="list" label="Workspace" required="true" validate="options">
+        <option value="">JSELECT</option>
+        <option value="analyst">Analyst</option>
+        <option value="trading">Trading</option>
+        <option value="quant">Quant</option>
+        <option value="hedger">Hedger</option>
+        <option value="worldview">WorldView</option>
+        <option value="knowledge">Knowledge</option>
+        <option value="designer">Designer</option>
+        <option value="nrgsim">NRGsim</option>
+      </field>
+      <field name="card_id" type="text" label="Saved Card ID" required="true" maxlength="128"
+        description="Enter the owning Card ID. Readers of this menu item can see the ID. The application checks it against the saved Project." />
+    </fieldset>
+  </fields>
+</metadata>

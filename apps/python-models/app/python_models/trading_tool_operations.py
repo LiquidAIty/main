@@ -1,6 +1,6 @@
 """Trading state and decision Python tool handlers and definitions."""
 # Entity: Trading
-# Relationship: Publishes market analysis, retained trading evidence, and broker position-management operations.
+# Relationship: Exposes ticker research, scoped qualification, Workbench simulations and Trader-owned paper execution to saved Cards.
 
 from __future__ import annotations
 
@@ -25,6 +25,97 @@ async def _evidence_call(function, arguments):
         return await asyncio.to_thread(function, **arguments)
     except TradingBoundaryError as error:
         raise ApplicationToolError(str(error)) from None
+
+
+async def trading_add_ticker_tool(symbol, thesis, evidence, direction, *, projectId, deckId, _callerCardId, _sourceExecution):
+    from app.python_models.trading_ticker_lifecycle import add_ticker
+    return await _evidence_call(add_ticker, dict(project=projectId, deck=deckId, card=_callerCardId,
+        execution=_sourceExecution, symbol=symbol, thesis=thesis, evidence=evidence, direction=direction))
+
+
+async def trading_ticker_status_tool(symbol=None, includeStudy=False, *, projectId, deckId, _callerCardId):
+    from app.python_models.trading_ticker_lifecycle import list_tickers, ticker_status
+    scope = dict(project=projectId, deck=deckId, card=_callerCardId)
+    result=(await _evidence_call(list_tickers, scope) if symbol is None
+            else await _evidence_call(ticker_status, dict(scope, symbol=symbol)))
+    if includeStudy:
+        from app.python_models.quarterly_paper_study import quarterly_study_view
+        study=await asyncio.to_thread(quarterly_study_view,projectId,deckId)
+        if study['status']=='available':
+            report=study['report']
+            result['quarterlyStudy']=dict(studyId=study['studyId'],phase=report['phase'],
+                observedAt=report['reportedAtUtc'],through=study['manifest']['targetDate'],
+                active=report['active'].get(symbol.upper()) if symbol else report['active'],
+                paperAccounts=report['observedPaperAccounts'])
+        else:
+            result['quarterlyStudy']=study
+    return result
+
+
+async def trading_advance_ticker_tool(symbol, action, *, projectId, deckId, _callerCardId, _sourceExecution,
+                                      qualificationRunId=None, strategy=None, allocatedBudgetUsd=None,
+                                      exitPlan=None, optionSnapshot=None, assignmentId=None, maximumBlocks=None):
+    from app.python_models.trading_ticker_lifecycle import advance_ticker
+    return await _evidence_call(advance_ticker, dict(project=projectId, deck=deckId, card=_callerCardId,
+        execution=_sourceExecution, symbol=symbol, action=action, qualification_run_id=qualificationRunId,
+        strategy=strategy, allocated_budget_usd=allocatedBudgetUsd, exit_plan=exitPlan,
+        option_snapshot=optionSnapshot, assignment_id=assignmentId, maximum_blocks=maximumBlocks))
+
+
+async def trading_request_ticker_exit_tool(symbol, *, projectId, deckId, _callerCardId, _sourceExecution):
+    from app.python_models.trading_ticker_lifecycle import request_ticker_exit
+    return await _evidence_call(request_ticker_exit, dict(project=projectId, deck=deckId, card=_callerCardId,
+                                                         execution=_sourceExecution, symbol=symbol))
+
+
+async def trading_options_candidates_tool(symbol, expiry=None, forecastId=None, *, projectId, deckId, _callerCardId):
+    from datetime import date
+    from app.python_models.trading_market_evidence import option_workbench_candidates
+    result = await _evidence_call(option_workbench_candidates, dict(project=projectId,deck=deckId,
+        card=_callerCardId,symbol=symbol,expiry=date.fromisoformat(expiry) if expiry else None,forecast_id=forecastId))
+    fields = ('status','reason','symbol','tickerId','expiry','expirations','underlyingPrice','underlyingAsOf',
+              'underlyingFeed','quoteFeed','holdings','optionPositions','strategies')
+    return {key:result[key] for key in fields if key in result}
+
+
+def _ticker_operations():
+    symbol = {'type':'string', 'minLength':1, 'maxLength':15, 'pattern':'^[A-Za-z][A-Za-z0-9.]{0,14}$'}
+    identity = {'type':'string', 'format':'uuid'}
+    team = frozenset({'signal-analyst','bear','quant-analyst','trading'})
+    operators = frozenset({'quant-analyst','trading'})
+    operations = (
+        ('add_ticker', 'Submit an investment ticker', trading_add_ticker_tool, team, False,
+         'Register or reopen the persistent instrument, thesis, evidence and permitted direction. Returns its saved ID and lifecycle status.',
+         dict(symbol=symbol, thesis={'type':'string','minLength':1,'maxLength':3000},
+              evidence={'type':'array','minItems':1,'maxItems':64,'items':{'oneOf':[
+                  {'type':'string','minLength':1,'maxLength':600},{'type':'object','minProperties':1}]}},
+              direction={'type':'string','enum':['long','short','bearish_only']}), ['symbol','thesis','evidence','direction']),
+        ('ticker_status', 'Read ticker lifecycle and allocations', trading_ticker_status_tool, team, True,
+         'List submitted instruments, or supply one symbol to inspect its thesis, plan, assignments, holdings, reserved capital, options and execution evidence.',
+         dict(symbol=symbol,includeStudy={'type':'boolean','default':False}), []),
+        ('advance_ticker', 'Qualify or manage a ticker assignment', trading_advance_ticker_tool, operators, False,
+         'Quant qualifies a strategy and its budget. Trader executes an approved paper assignment and reconciles broker fills, protection and release. Use the saved ticker and assignment IDs.',
+         dict(symbol=symbol, action={'type':'string','enum':['qualify','execute','reconcile','close']},
+              qualificationRunId=identity, strategy={'type':'string','minLength':1,'maxLength':120},
+              allocatedBudgetUsd={'type':'number','exclusiveMinimum':0},
+              exitPlan={'type':'object'}, optionSnapshot={'oneOf':[{'type':'object'},{'type':'string','maxLength':6500}]},
+              assignmentId=identity, maximumBlocks={'type':'integer','minimum':1,'description':'Explicit Quant block ceiling for this assignment.'}),
+         ['symbol','action']),
+        ('request_ticker_exit', 'Request a planned ticker exit', trading_request_ticker_exit_tool, operators, False,
+         'Record an exit request against the existing ticker plan. Trader reconciles open orders and coverage obligations before releasing available positions.',
+         dict(symbol=symbol), ['symbol']),
+        ('options_candidates', 'Read portfolio-backed option candidates', trading_options_candidates_tool, team, True,
+         'Evaluate exact listed structures for this underlying and expiry with the saved account holdings. Include forecastId for Kronos range, strike selection and expiry scenarios. Returns separate indicative quotes, coverage and collateral.',
+         dict(symbol=symbol, expiry={'type':'string','format':'date'}, forecastId=identity), ['symbol']),
+    )
+    return [OperationDefinition(canonical_id='trading.'+name,title=title,description=description,
+        handler=handler, parameters_schema={'type':'object','properties':properties,'required':required,
+                                          'additionalProperties':False},output_schema={'type':'object'},
+        available=True,publishers=frozenset({'internal-plugin'}),access='read' if read else 'write',
+        namespace='trading',grant_eligible=True,grant_profiles=roles,external_source_id='python_runtime',
+        dispatcher_context_arguments=frozenset({'projectId','deckId','_callerCardId'} | (set() if read else {'_sourceExecution'})),
+        annotations=_annotations(read_only=read,destructive=False,idempotent=True,open_world=name=='advance_ticker'))
+        for name,title,handler,roles,read,description,properties,required in operations]
 
 
 async def quant_backtest_operation(*, projectId, deckId, _callerCardId, _sourceExecution, study=None, **inputs):
@@ -465,7 +556,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
     symbol = {"type": "string", "minLength": 1, "maxLength": 32}
     horizon = {"type": "integer", "minimum": 1, "maximum": 64}
     timeframe = {"type": "string", "enum": list(FRAMES)}
-    component = {"type": "string", "enum": [key for key in COMPONENTS if forecast_tool_id(key)]}
+    component = {"type": "string", "enum": [key for key in COMPONENTS if forecast_tool_id(key,intraday=True)]}
     execution_id = {"type": "string", "format": "uuid"}
     symbols = {"type": "array", "minItems": 2, "maxItems": 8, "items": symbol}
     model_scope = {"symbol": symbol, "timeframe": timeframe}
@@ -500,7 +591,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
     current_tools = []
     for key, (name, description) in FORECAST_TOOL_PURPOSES.items():
         identity = 'trading.' + name
-        variants = tuple(model for model in COMPONENTS if forecast_tool_id(model) == identity)
+        variants = tuple(model for model in COMPONENTS if forecast_tool_id(model,intraday=True) == identity)
         if not variants:
             continue
         inputs = dict(forecast_inputs)
@@ -537,6 +628,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
     ]
     return [
         *_evidence_definitions(),
+        *_ticker_operations(),
         *research_definitions(),
         *current_tools,
         OperationDefinition(
@@ -572,7 +664,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             canonical_id="trading.manage_bot_contract", title="Review or manage a paper bot contract",
             description="Quant records the requested criteria, exact completed replay and qualified or declined decision. "
                         "For a qualified launch include the authorized paper allocation, desk or preauthorized "
-                        "management, reviewAt and expiresAt. Quant can then place the opening limit. Trader uses "
+                        "management, reviewAt and expiresAt. Trader submits the qualified opening limit and uses "
                         "schedule_review, renew or pause on the same contract. For FrogTrader or a portfolio, supply the completed "
                         "study ID as workbenchRunId and an exact frozen profitable validation receipt as solutionId.",
             handler=trading_manage_bot_contract_tool,
@@ -655,15 +747,24 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             annotations=_annotations(read_only=False, destructive=False, idempotent=True, open_world=True),
         ),
         OperationDefinition(
-            canonical_id="trading.list_bots", title="Read available LumiBot strategies",
-            description="Inspect the installed, supported LumiBot strategy examples and their exact rules and limits. Does not run a bot or submit orders.",
-            parameters_schema={"type": "object", "properties": {}, "additionalProperties": False},
+            canonical_id="trading.list_bots", title="Discover Workbench trading strategies",
+            description="List strategy IDs across the Workbench. Use compact=true and family=swing for exact IDs grouped by status and Card backtest symbol count. These are definitions, not completed runs. Specify a bot ID for full native rules, timeframe, availability and source.",
+            parameters_schema={"type": "object", "properties": {
+                "bot":{"type":"string","minLength":1,"maxLength":140},
+                "symbol":symbol,
+                "compact":{"type":"boolean","default":False},
+                "family":{"type":"string","enum":["swing","intraday","scalping","opening","options"]}},
+                "additionalProperties": False},
             output_schema={"type": "object"}, handler=trading_list_bots, available=True, publishers=internal,
             access="read", namespace="trading", grant_eligible=True, external_source_id="python_runtime", annotations=read_closed,
+            dispatcher_context_arguments=frozenset({"projectId"}),
         ),
         OperationDefinition(
             canonical_id="trading.backtest", title="Backtest a LumiBot strategy",
-            description="Run one installed LumiBot example on validated historical US stock/ETF daily Alpaca IEX bars. "
+            description="Run native Workbench strategy rules on validated historical US stock/ETF daily Alpaca bars. "
+                        "Supply forecastId to also simulate its coherent saved daily OHLCV paths and report projected results, "
+                        "exposure, holding times and loss-adjusted capital efficiency separately. "
+                        "Specify pathIndex for one sample or historicalBacktestId to reuse an exact historical control. "
                         "Historical simulation only: no broker connection or orders. Explicit 7-366 day dates, end exclusive. "
                         "Persists the completed result and input snapshot in Trading with actual producing Card/Hermes references. "
                         "Returns a backtestId, native metrics, equity and actual data/cost assumptions; not proof of profitable execution. "
@@ -681,6 +782,10 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                 "capital": {"type": "number", "exclusiveMinimum": 0, "maximum": 1000000},
                 "fee_bps": {"type": "number", "minimum": 0, "maximum": 1000, "default": 0},
                 "slippage_per_share": {"type": "number", "const": 0, "default": 0},
+                "forecastId": execution_id, "historicalBacktestId": execution_id,
+                "optimizationStudyId": execution_id,
+                "optimizationSolution": {"type":"string","minLength":1,"maxLength":160},
+                "pathIndex":{"type":"integer","minimum":0},
                 "study": {"type":"object","properties":{"action":{"type":"string","enum":["evidence","plan","submit","stop","resume","save_solution"]},
                     "studyId":{"type":"string","format":"uuid","description":"Exact existing study for stop, resume or save_solution. For submit, reuse the same ID on a retry."},
                     "extendBudget":{"type":"integer","minimum":1,"description":"New total budget for resuming training before holdout evaluation."},
@@ -714,14 +819,14 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
         OperationDefinition(
             canonical_id="trading.open_paper_order",
             title="Open an Alpaca paper equity order",
-            description="Quant submits a regular-hours equity limit through the Project's Alpaca paper account. "
+            description="Trader submits a qualified regular-hours equity limit through the Project's Alpaca paper account. "
                         "Choose the symbol, whole shares, limit price, side and DAY, GTC or OPG. OPG is eligible only at the opening auction. "
                         "A sell opens a short from flat. "
                         "Pass qualificationRunId and its opportunity to pin the current forecast configurations. "
                         "Supply baseQuantity to retain the bot's original unmultiplied basis for Count management. "
                         "When countEntrySizing is enabled, quantity is the opening ceiling and current positive Count sizes the order. "
                         "An optional strategyReplayRunId records the selected FrogTrader settings for position review. "
-                        "Trader manages the broker execution. For a qualified portfolio supply botContractId and the exact constituentId. "
+                        "Trader owns protection and broker reconciliation. For a qualified portfolio supply botContractId and the exact constituentId. "
                         "For a qualified FrogTrader supply its botContractId. Returns the broker "
                         "receipt and links the accepted order to Trader. A same-turn retry reopens the same order.",
             parameters_schema={"type": "object", "properties": {
@@ -744,7 +849,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             }, "required": ["symbol", "quantity", "limitPrice"], "additionalProperties": False},
             output_schema={"type": "object"}, handler=trading_open_paper_order_tool,
             available=True, publishers=internal, access="write", namespace="trading", grant_eligible=True,
-            grant_profiles=frozenset({"quant-analyst"}), external_source_id="python_runtime",
+            grant_profiles=frozenset({"trading"}), external_source_id="python_runtime",
             annotations=_annotations(read_only=False, destructive=False, idempotent=True, open_world=True),
             dispatcher_context_arguments=frozenset({"projectId", "deckId", "_callerCardId", "_sourceExecution"}),
         ),

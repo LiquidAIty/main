@@ -1,0 +1,4440 @@
+{
+  "ticker": "SPY",
+  "underlyingAsOf": "2026-12-09T20:00:00-05:00",
+  "reference": 724.61,
+  "feed": "iex",
+  "chainFeed": "indicative",
+  "expiry": "2026-12-11",
+  "totalListed": 100,
+  "method": "Indicative bid for sales, ask for purchases. Before fees. No executable quotes or broker order.",
+  "strategies": [
+    {
+      "id": "count-condor",
+      "family": "Condors",
+      "label": "CountCondor \u00b7 weighted forecast",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Required range or model inputs are unavailable for this expiry."
+    },
+    {
+      "id": "count-asymmetric",
+      "family": "Condors",
+      "label": "CountCondor \u00b7 asymmetric wings",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Required range or model inputs are unavailable for this expiry."
+    },
+    {
+      "id": "raw-forecast-condor",
+      "family": "Condors",
+      "label": "Equal-origin forecast condor",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "No compatible quoted strikes at this expiry."
+    },
+    {
+      "id": "credit-condor",
+      "family": "Condors",
+      "label": "Credit iron condor",
+      "legs": [
+        {
+          "right": "put",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 721.0,
+          "contract": "SPY261211P00721000"
+        },
+        {
+          "right": "put",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 724.0,
+          "contract": "SPY261211P00724000"
+        },
+        {
+          "right": "call",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 725.0,
+          "contract": "SPY261211C00725000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 728.0,
+          "contract": "SPY261211C00728000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        1.2100000000000009,
+        2.1900000000000013,
+        0.01999999999999999,
+        0.009999999999999995
+      ],
+      "grossPremium": 192.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T21:14:59.001409968+00:00",
+        "2026-12-10T21:14:59.072429925+00:00",
+        "2026-12-10T21:14:59.233049999+00:00",
+        "2026-12-10T21:14:59.232674988+00:00"
+      ],
+      "beforeFees": {
+        "putWidth": 3.0,
+        "callWidth": 3.0,
+        "multiplier": 100,
+        "maxProfit": 192.0,
+        "maxLoss": 108.0,
+        "shortPut": 724.0,
+        "shortCall": 725.0,
+        "brokerCollateral": null,
+        "lowerBreakeven": 722.08,
+        "upperBreakeven": 726.92
+      },
+      "rangeEvidence": null,
+      "expiryPayoffBeforeFees": {
+        "netPremium": -192.0,
+        "entryCost": -192.0,
+        "maxLoss": 108.0,
+        "maxProfit": 192.0,
+        "breakevens": [
+          722.08,
+          726.92
+        ]
+      }
+    },
+    {
+      "id": "unequal-condor",
+      "family": "Condors",
+      "label": "Asymmetric iron condor",
+      "legs": [
+        {
+          "right": "put",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 721.0,
+          "contract": "SPY261211P00721000"
+        },
+        {
+          "right": "put",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 724.0,
+          "contract": "SPY261211P00724000"
+        },
+        {
+          "right": "call",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 725.0,
+          "contract": "SPY261211C00725000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 726.0,
+          "contract": "SPY261211C00726000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        1.2100000000000009,
+        2.1900000000000013,
+        0.01999999999999999,
+        0.010000000000000009
+      ],
+      "grossPremium": 189.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T21:14:59.001409968+00:00",
+        "2026-12-10T21:14:59.072429925+00:00",
+        "2026-12-10T21:14:59.233049999+00:00",
+        "2026-12-10T21:14:59.653600238+00:00"
+      ],
+      "beforeFees": {
+        "putWidth": 3.0,
+        "callWidth": 1.0,
+        "multiplier": 100,
+        "maxProfit": 189.0,
+        "maxLoss": 111.0,
+        "shortPut": 724.0,
+        "shortCall": 725.0,
+        "brokerCollateral": null,
+        "lowerBreakeven": 722.11,
+        "upperBreakeven": null
+      },
+      "rangeEvidence": null,
+      "expiryPayoffBeforeFees": {
+        "netPremium": -189.0,
+        "entryCost": -189.0,
+        "maxLoss": 111.0,
+        "maxProfit": 189.0,
+        "breakevens": [
+          722.11
+        ]
+      }
+    },
+    {
+      "id": "reverse-condor",
+      "family": "Condors",
+      "label": "Reverse iron condor",
+      "legs": [
+        {
+          "right": "put",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 709.0,
+          "contract": "SPY261211P00709000"
+        },
+        {
+          "right": "put",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 724.0,
+          "contract": "SPY261211P00724000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 725.0,
+          "contract": "SPY261211C00725000"
+        },
+        {
+          "right": "call",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 740.0,
+          "contract": "SPY261211C00740000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        0.5699999999999994,
+        2.1900000000000013,
+        0.01999999999999999,
+        0.010000000000000002
+      ],
+      "grossPremium": -1486.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T21:14:59.961345479+00:00",
+        "2026-12-10T21:14:59.072429925+00:00",
+        "2026-12-10T21:14:59.233049999+00:00",
+        "2026-12-10T21:14:59.229754997+00:00"
+      ],
+      "expiryPayoffBeforeFees": {
+        "netPremium": 1486.0,
+        "entryCost": 1486.0,
+        "maxLoss": 1486.0,
+        "maxProfit": 14.0,
+        "breakevens": [
+          709.14,
+          739.86
+        ]
+      }
+    },
+    {
+      "id": "multiple-condor",
+      "family": "Condors",
+      "label": "Multiple-entry iron condor",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Requires dated entry windows and independent spread exits."
+    },
+    {
+      "id": "delta-condor",
+      "family": "Condors",
+      "label": "Delta-selected condor \u00b7 0.15",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Required range or model inputs are unavailable for this expiry."
+    },
+    {
+      "id": "implied-condor",
+      "family": "Condors",
+      "label": "IV expected-move condor",
+      "legs": [
+        {
+          "right": "put",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 709.0,
+          "contract": "SPY261211P00709000"
+        },
+        {
+          "right": "put",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 712.0,
+          "contract": "SPY261211P00712000"
+        },
+        {
+          "right": "call",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 737.0,
+          "contract": "SPY261211C00737000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 740.0,
+          "contract": "SPY261211C00740000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        0.5699999999999994,
+        1.3399999999999999,
+        0.04,
+        0.010000000000000002
+      ],
+      "grossPremium": 72.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T21:14:59.961345479+00:00",
+        "2026-12-10T21:14:59.067359966+00:00",
+        "2026-12-10T21:14:59.162619905+00:00",
+        "2026-12-10T21:14:59.229754997+00:00"
+      ],
+      "beforeFees": {
+        "putWidth": 3.0,
+        "callWidth": 3.0,
+        "multiplier": 100,
+        "maxProfit": 72.0,
+        "maxLoss": 228.0,
+        "shortPut": 712.0,
+        "shortCall": 737.0,
+        "brokerCollateral": null,
+        "lowerBreakeven": 711.28,
+        "upperBreakeven": 737.72
+      },
+      "rangeEvidence": null,
+      "expiryPayoffBeforeFees": {
+        "netPremium": -72.0,
+        "entryCost": -72.0,
+        "maxLoss": 228.0,
+        "maxProfit": 72.0,
+        "breakevens": [
+          711.28,
+          737.72
+        ]
+      }
+    },
+    {
+      "id": "empirical-condor",
+      "family": "Condors",
+      "label": "Historical return condor",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "No compatible quoted strikes at this expiry."
+    },
+    {
+      "id": "blended-condor",
+      "family": "Condors",
+      "label": "CountCondor \u00b7 wider of IV and forecast",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Required range or model inputs are unavailable for this expiry."
+    },
+    {
+      "id": "regime-condor",
+      "family": "Condors",
+      "label": "Volatility-regime condor",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Requires a qualified volatility regime and comparable dated IV observations."
+    },
+    {
+      "id": "put-credit",
+      "family": "Verticals",
+      "label": "Bull put credit spread",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "No compatible quoted strikes at this expiry."
+    },
+    {
+      "id": "call-credit",
+      "family": "Verticals",
+      "label": "Bear call credit spread",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "No compatible quoted strikes at this expiry."
+    },
+    {
+      "id": "iron-fly",
+      "family": "Butterflies",
+      "label": "Iron butterfly",
+      "legs": [
+        {
+          "right": "put",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 724.0,
+          "contract": "SPY261211P00724000"
+        },
+        {
+          "right": "put",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 725.0,
+          "contract": "SPY261211P00725000"
+        },
+        {
+          "right": "call",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 725.0,
+          "contract": "SPY261211C00725000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 726.0,
+          "contract": "SPY261211C00726000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        2.1900000000000013,
+        3.0799999999999983,
+        0.01999999999999999,
+        0.010000000000000009
+      ],
+      "grossPremium": -187.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T21:14:59.072429925+00:00",
+        "2026-12-10T21:14:59.075109900+00:00",
+        "2026-12-10T21:14:59.233049999+00:00",
+        "2026-12-10T21:14:59.653600238+00:00"
+      ],
+      "expiryPayoffBeforeFees": {
+        "netPremium": 187.0,
+        "entryCost": 187.0,
+        "maxLoss": 287.0,
+        "maxProfit": 0,
+        "breakevens": []
+      }
+    },
+    {
+      "id": "reverse-fly",
+      "family": "Butterflies",
+      "label": "Reverse iron butterfly",
+      "legs": [
+        {
+          "right": "put",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 724.0,
+          "contract": "SPY261211P00724000"
+        },
+        {
+          "right": "put",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 725.0,
+          "contract": "SPY261211P00725000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 725.0,
+          "contract": "SPY261211C00725000"
+        },
+        {
+          "right": "call",
+          "side": "sell",
+          "quantity": 1,
+          "strike": 726.0,
+          "contract": "SPY261211C00726000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        2.1900000000000013,
+        3.0799999999999983,
+        0.01999999999999999,
+        0.010000000000000009
+      ],
+      "grossPremium": -343.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T21:14:59.072429925+00:00",
+        "2026-12-10T21:14:59.075109900+00:00",
+        "2026-12-10T21:14:59.233049999+00:00",
+        "2026-12-10T21:14:59.653600238+00:00"
+      ],
+      "expiryPayoffBeforeFees": {
+        "netPremium": 343.0,
+        "entryCost": 343.0,
+        "maxLoss": 343.0,
+        "maxProfit": 0,
+        "breakevens": []
+      }
+    },
+    {
+      "id": "balanced-fly",
+      "family": "Butterflies",
+      "label": "Balanced call butterfly",
+      "legs": [
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 724.0,
+          "contract": "SPY261211C00724000"
+        },
+        {
+          "right": "call",
+          "side": "sell",
+          "quantity": 2,
+          "strike": 725.0,
+          "contract": "SPY261211C00725000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 726.0,
+          "contract": "SPY261211C00726000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        0.04999999999999999,
+        0.01999999999999999,
+        0.010000000000000009
+      ],
+      "grossPremium": -3.9999999999999982,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T21:14:59.230610027+00:00",
+        "2026-12-10T21:14:59.233049999+00:00",
+        "2026-12-10T21:14:59.653600238+00:00"
+      ],
+      "expiryPayoffBeforeFees": {
+        "netPremium": 3.9999999999999982,
+        "entryCost": 3.9999999999999982,
+        "maxLoss": 3.9999999999999982,
+        "maxProfit": 96.0,
+        "breakevens": [
+          724.04,
+          725.96
+        ]
+      }
+    },
+    {
+      "id": "broken-fly",
+      "family": "Butterflies",
+      "label": "Broken-wing call butterfly",
+      "legs": [
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 724.0,
+          "contract": "SPY261211C00724000"
+        },
+        {
+          "right": "call",
+          "side": "sell",
+          "quantity": 2,
+          "strike": 725.0,
+          "contract": "SPY261211C00725000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 727.0,
+          "contract": "SPY261211C00727000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        0.04999999999999999,
+        0.01999999999999999,
+        0.04999999999999999
+      ],
+      "grossPremium": -1.9999999999999964,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T21:14:59.230610027+00:00",
+        "2026-12-10T21:14:59.233049999+00:00",
+        "2026-12-10T21:14:59.232245488+00:00"
+      ],
+      "expiryPayoffBeforeFees": {
+        "netPremium": 1.9999999999999964,
+        "entryCost": 1.9999999999999964,
+        "maxLoss": 102.0,
+        "maxProfit": 98.0,
+        "breakevens": [
+          724.02,
+          725.98
+        ]
+      }
+    },
+    {
+      "id": "straddle",
+      "family": "Time and volatility",
+      "label": "Long straddle",
+      "legs": [
+        {
+          "right": "put",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 725.0,
+          "contract": "SPY261211P00725000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 725.0,
+          "contract": "SPY261211C00725000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        3.0799999999999983,
+        0.01999999999999999
+      ],
+      "grossPremium": -2347.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T21:14:59.075109900+00:00",
+        "2026-12-10T21:14:59.233049999+00:00"
+      ],
+      "expiryPayoffBeforeFees": {
+        "netPremium": 2347.0,
+        "entryCost": 2347.0,
+        "maxLoss": 2347.0,
+        "maxProfit": null,
+        "breakevens": [
+          701.53,
+          748.47
+        ]
+      }
+    },
+    {
+      "id": "strangle",
+      "family": "Time and volatility",
+      "label": "Long strangle",
+      "legs": [
+        {
+          "right": "put",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 724.0,
+          "contract": "SPY261211P00724000"
+        },
+        {
+          "right": "call",
+          "side": "buy",
+          "quantity": 1,
+          "strike": 725.0,
+          "contract": "SPY261211C00725000"
+        }
+      ],
+      "execution": "research-only",
+      "spreads": [
+        2.1900000000000013,
+        0.01999999999999999
+      ],
+      "grossPremium": -2226.0,
+      "quoteBasis": "indicative",
+      "quoteTimes": [
+        "2026-12-10T21:14:59.072429925+00:00",
+        "2026-12-10T21:14:59.233049999+00:00"
+      ],
+      "expiryPayoffBeforeFees": {
+        "netPremium": 2226.0,
+        "entryCost": 2226.0,
+        "maxLoss": 2226.0,
+        "maxProfit": null,
+        "breakevens": [
+          701.74,
+          747.26
+        ]
+      }
+    },
+    {
+      "id": "calendar",
+      "family": "Time and volatility",
+      "label": "Calendar spread",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Requires two expirations and a near-expiry mark for the far leg."
+    },
+    {
+      "id": "diagonal",
+      "family": "Time and volatility",
+      "label": "Diagonal spread",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Requires two expirations and a near-expiry mark for the far leg."
+    },
+    {
+      "id": "covered-call",
+      "family": "Stock and income",
+      "label": "Covered call",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Requires verified unencumbered shares."
+    },
+    {
+      "id": "secured-put",
+      "family": "Stock and income",
+      "label": "Cash-secured put",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Requires reserved strike cash."
+    },
+    {
+      "id": "wheel",
+      "family": "Stock and income",
+      "label": "Wheel",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Requires assignment and covered-stock state."
+    },
+    {
+      "id": "protective-put",
+      "family": "Stock and income",
+      "label": "Protective put",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Requires a stock holding and basis."
+    },
+    {
+      "id": "collar",
+      "family": "Stock and income",
+      "label": "Collar",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Requires matched share coverage and basis."
+    },
+    {
+      "id": "naked-call",
+      "family": "Disabled",
+      "label": "Naked call",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Undefined risk. Disabled."
+    },
+    {
+      "id": "short-strangle",
+      "family": "Disabled",
+      "label": "Short strangle",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Undefined risk. Disabled."
+    },
+    {
+      "id": "short-straddle",
+      "family": "Disabled",
+      "label": "Short straddle",
+      "legs": [],
+      "execution": "research-only",
+      "reason": "Undefined risk. Disabled."
+    }
+  ],
+  "quotes": [
+    {
+      "contract": "SPY261211C00700000",
+      "strike": 700.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 6.35,
+      "ask": 6.76,
+      "latestQuoteAt": "2026-12-10T21:14:59.899875404+00:00",
+      "bidSize": 191,
+      "askSize": 19,
+      "delta": 0.5997,
+      "gamma": 0.0313,
+      "vega": 0.1422,
+      "theta": -2.4303,
+      "impliedVolatility": 0.3352,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00700000",
+      "strike": 700.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 3.14,
+      "ask": 3.23,
+      "latestQuoteAt": "2026-12-10T21:14:59.037309914+00:00",
+      "bidSize": 101,
+      "askSize": 68,
+      "delta": -0.3927,
+      "gamma": 0.0338,
+      "vega": 0.1414,
+      "theta": -2.1543,
+      "impliedVolatility": 0.3091,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00701000",
+      "strike": 701.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 5.81,
+      "ask": 6.2,
+      "latestQuoteAt": "2026-12-10T21:14:59.937720453+00:00",
+      "bidSize": 70,
+      "askSize": 51,
+      "delta": 0.5676,
+      "gamma": 0.0317,
+      "vega": 0.1447,
+      "theta": -2.483,
+      "impliedVolatility": 0.3371,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00701000",
+      "strike": 701.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 3.58,
+      "ask": 3.64,
+      "latestQuoteAt": "2026-12-10T21:14:59.873330362+00:00",
+      "bidSize": 66,
+      "askSize": 464,
+      "delta": -0.4271,
+      "gamma": 0.0344,
+      "vega": 0.1443,
+      "theta": -2.2006,
+      "impliedVolatility": 0.3097,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00702000",
+      "strike": 702.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 5.29,
+      "ask": 5.38,
+      "latestQuoteAt": "2026-12-10T21:14:59.124314946+00:00",
+      "bidSize": 183,
+      "askSize": 1,
+      "delta": 0.5364,
+      "gamma": 0.0329,
+      "vega": 0.1462,
+      "theta": -2.4432,
+      "impliedVolatility": 0.3285,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00702000",
+      "strike": 702.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 3.84,
+      "ask": 3.98,
+      "latestQuoteAt": "2026-12-10T21:14:59.875330407+00:00",
+      "bidSize": 196,
+      "askSize": 25,
+      "delta": -0.4607,
+      "gamma": 0.036,
+      "vega": 0.1461,
+      "theta": -2.1496,
+      "impliedVolatility": 0.2994,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00703000",
+      "strike": 703.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 4.73,
+      "ask": 4.85,
+      "latestQuoteAt": "2026-12-10T21:14:59.853420377+00:00",
+      "bidSize": 212,
+      "askSize": 138,
+      "delta": 0.5034,
+      "gamma": 0.0332,
+      "vega": 0.1468,
+      "theta": -2.4346,
+      "impliedVolatility": 0.3263,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00703000",
+      "strike": 703.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 4.35,
+      "ask": 4.4,
+      "latestQuoteAt": "2026-12-10T21:14:59.085088777+00:00",
+      "bidSize": 123,
+      "askSize": 23,
+      "delta": -0.4969,
+      "gamma": 0.0364,
+      "vega": 0.1468,
+      "theta": -2.1473,
+      "impliedVolatility": 0.2981,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00704000",
+      "strike": 704.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 4.23,
+      "ask": 4.35,
+      "latestQuoteAt": "2026-12-10T21:14:59.017024885+00:00",
+      "bidSize": 153,
+      "askSize": 4,
+      "delta": 0.4701,
+      "gamma": 0.0333,
+      "vega": 0.1464,
+      "theta": -2.4153,
+      "impliedVolatility": 0.325,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00704000",
+      "strike": 704.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 4.88,
+      "ask": 4.89,
+      "latestQuoteAt": "2026-12-10T21:14:59.051209915+00:00",
+      "bidSize": 61,
+      "askSize": 110,
+      "delta": -0.5333,
+      "gamma": 0.0363,
+      "vega": 0.1463,
+      "theta": -2.1311,
+      "impliedVolatility": 0.2973,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00705000",
+      "strike": 705.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 3.72,
+      "ask": 3.73,
+      "latestQuoteAt": "2026-12-10T21:14:59.001819895+00:00",
+      "bidSize": 225,
+      "askSize": 1,
+      "delta": 0.4352,
+      "gamma": 0.0338,
+      "vega": 0.1448,
+      "theta": -2.3287,
+      "impliedVolatility": 0.3168,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00705000",
+      "strike": 705.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 5.17,
+      "ask": 5.26,
+      "latestQuoteAt": "2026-12-10T21:14:59.449085078+00:00",
+      "bidSize": 380,
+      "askSize": 58,
+      "delta": -0.5736,
+      "gamma": 0.0379,
+      "vega": 0.1443,
+      "theta": -1.9847,
+      "impliedVolatility": 0.2815,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00706000",
+      "strike": 706.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 3.29,
+      "ask": 3.3,
+      "latestQuoteAt": "2026-12-10T21:14:59.805660307+00:00",
+      "bidSize": 230,
+      "askSize": 5,
+      "delta": 0.4015,
+      "gamma": 0.0333,
+      "vega": 0.1423,
+      "theta": -2.2765,
+      "impliedVolatility": 0.3156,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00706000",
+      "strike": 706.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 5.6,
+      "ask": 5.91,
+      "latestQuoteAt": "2026-12-10T21:14:59.033734849+00:00",
+      "bidSize": 140,
+      "askSize": 50,
+      "delta": -0.6126,
+      "gamma": 0.0375,
+      "vega": 0.1409,
+      "theta": -1.905,
+      "impliedVolatility": 0.2774,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00707000",
+      "strike": 707.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 2.82,
+      "ask": 2.9,
+      "latestQuoteAt": "2026-12-10T21:14:59.885060429+00:00",
+      "bidSize": 189,
+      "askSize": 1,
+      "delta": 0.367,
+      "gamma": 0.0329,
+      "vega": 0.1385,
+      "theta": -2.1867,
+      "impliedVolatility": 0.3115,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00707000",
+      "strike": 707.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 6.05,
+      "ask": 6.55,
+      "latestQuoteAt": "2026-12-10T21:14:59.958725473+00:00",
+      "bidSize": 39,
+      "askSize": 24,
+      "delta": -0.653,
+      "gamma": 0.0371,
+      "vega": 0.1359,
+      "theta": -1.7861,
+      "impliedVolatility": 0.2707,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00708000",
+      "strike": 708.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 2.5,
+      "ask": 2.55,
+      "latestQuoteAt": "2026-12-10T21:14:59.958290234+00:00",
+      "bidSize": 199,
+      "askSize": 15,
+      "delta": 0.3352,
+      "gamma": 0.0317,
+      "vega": 0.1341,
+      "theta": -2.1195,
+      "impliedVolatility": 0.3122,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00708000",
+      "strike": 708.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 5.78,
+      "ask": 8.24,
+      "latestQuoteAt": "2026-12-10T21:14:59.637485152+00:00",
+      "bidSize": 50,
+      "askSize": 14,
+      "delta": -0.6873,
+      "gamma": 0.0352,
+      "vega": 0.1303,
+      "theta": -1.7248,
+      "impliedVolatility": 0.2733,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00709000",
+      "strike": 709.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 2.12,
+      "ask": 2.16,
+      "latestQuoteAt": "2026-12-10T21:14:59.070445017+00:00",
+      "bidSize": 139,
+      "askSize": 23,
+      "delta": 0.301,
+      "gamma": 0.0309,
+      "vega": 0.1281,
+      "theta": -1.9884,
+      "impliedVolatility": 0.3067,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00709000",
+      "strike": 709.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 7.36,
+      "ask": 7.93,
+      "latestQuoteAt": "2026-12-10T21:14:59.961345479+00:00",
+      "bidSize": 46,
+      "askSize": 97,
+      "delta": -0.7259,
+      "gamma": 0.0339,
+      "vega": 0.1226,
+      "theta": -1.5791,
+      "impliedVolatility": 0.2673,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00710000",
+      "strike": 710.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 1.77,
+      "ask": 1.79,
+      "latestQuoteAt": "2026-12-10T21:14:59.839205387+00:00",
+      "bidSize": 135,
+      "askSize": 3,
+      "delta": 0.2667,
+      "gamma": 0.0298,
+      "vega": 0.1209,
+      "theta": -1.8353,
+      "impliedVolatility": 0.3001,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00710000",
+      "strike": 710.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 8.25,
+      "ask": 8.93,
+      "latestQuoteAt": "2026-12-10T21:14:59.017804856+00:00",
+      "bidSize": 50,
+      "askSize": 194,
+      "delta": -0.7449,
+      "gamma": 0.0307,
+      "vega": 0.1182,
+      "theta": -1.6194,
+      "impliedVolatility": 0.2843,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00711000",
+      "strike": 711.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 1.5,
+      "ask": 1.51,
+      "latestQuoteAt": "2026-12-10T21:14:59.958235587+00:00",
+      "bidSize": 172,
+      "askSize": 1,
+      "delta": 0.2362,
+      "gamma": 0.0281,
+      "vega": 0.1134,
+      "theta": -1.7064,
+      "impliedVolatility": 0.2977,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00711000",
+      "strike": 711.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 8.77,
+      "ask": 10.44,
+      "latestQuoteAt": "2026-12-10T21:14:59.393335087+00:00",
+      "bidSize": 41,
+      "askSize": 62,
+      "delta": -0.7572,
+      "gamma": 0.0277,
+      "vega": 0.1151,
+      "theta": -1.7024,
+      "impliedVolatility": 0.3065,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00712000",
+      "strike": 712.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 1.29,
+      "ask": 1.32,
+      "latestQuoteAt": "2026-12-10T21:14:59.037185193+00:00",
+      "bidSize": 149,
+      "askSize": 50,
+      "delta": 0.2107,
+      "gamma": 0.0262,
+      "vega": 0.1062,
+      "theta": -1.6071,
+      "impliedVolatility": 0.2994,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00712000",
+      "strike": 712.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 8.69,
+      "ask": 10.03,
+      "latestQuoteAt": "2026-12-10T21:14:59.067359966+00:00",
+      "bidSize": 322,
+      "askSize": 40,
+      "delta": -0.894,
+      "gamma": 0.0257,
+      "vega": 0.0674,
+      "theta": -0.5807,
+      "impliedVolatility": 0.1939,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00713000",
+      "strike": 713.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 1.04,
+      "ask": 1.07,
+      "latestQuoteAt": "2026-12-10T21:14:59.070973086+00:00",
+      "bidSize": 173,
+      "askSize": 11,
+      "delta": 0.181,
+      "gamma": 0.0244,
+      "vega": 0.0969,
+      "theta": -1.4369,
+      "impliedVolatility": 0.2936,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00713000",
+      "strike": 713.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 9.26,
+      "ask": 10.84,
+      "latestQuoteAt": "2026-12-10T21:14:59.073594863+00:00",
+      "bidSize": 90,
+      "askSize": 1,
+      "delta": -0.9737,
+      "gamma": 0.0119,
+      "vega": 0.0224,
+      "theta": -0.0768,
+      "impliedVolatility": 0.1389,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00714000",
+      "strike": 714.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.89,
+      "ask": 0.93,
+      "latestQuoteAt": "2026-12-10T21:14:59.093309899+00:00",
+      "bidSize": 332,
+      "askSize": 1,
+      "delta": 0.16,
+      "gamma": 0.0223,
+      "vega": 0.0895,
+      "theta": -1.337,
+      "impliedVolatility": 0.2959,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00714000",
+      "strike": 714.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 10.89,
+      "ask": 12.05,
+      "latestQuoteAt": "2026-12-10T21:14:59.930110383+00:00",
+      "bidSize": 83,
+      "askSize": 1,
+      "delta": -0.8895,
+      "gamma": 0.0213,
+      "vega": 0.0694,
+      "theta": -0.7642,
+      "impliedVolatility": 0.2411,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00715000",
+      "strike": 715.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.72,
+      "ask": 0.78,
+      "latestQuoteAt": "2026-12-10T21:14:59.978770439+00:00",
+      "bidSize": 168,
+      "askSize": 50,
+      "delta": 0.1375,
+      "gamma": 0.0203,
+      "vega": 0.0809,
+      "theta": -1.2007,
+      "impliedVolatility": 0.2942,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00715000",
+      "strike": 715.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 11.08,
+      "ask": 13.7,
+      "latestQuoteAt": "2026-12-10T21:14:59.232404945+00:00",
+      "bidSize": 11,
+      "askSize": 10,
+      "delta": -0.9063,
+      "gamma": 0.0186,
+      "vega": 0.0616,
+      "theta": -0.6776,
+      "impliedVolatility": 0.2441,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00716000",
+      "strike": 716.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.6,
+      "ask": 0.61,
+      "latestQuoteAt": "2026-12-10T21:14:59.702910265+00:00",
+      "bidSize": 95,
+      "askSize": 48,
+      "delta": 0.1163,
+      "gamma": 0.0182,
+      "vega": 0.072,
+      "theta": -1.0576,
+      "impliedVolatility": 0.2914,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00716000",
+      "strike": 716.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 11.83,
+      "ask": 14.43,
+      "latestQuoteAt": "2026-12-10T21:14:59.005539844+00:00",
+      "bidSize": 1,
+      "askSize": 31,
+      "delta": -0.9569,
+      "gamma": 0.0122,
+      "vega": 0.0337,
+      "theta": -0.2649,
+      "impliedVolatility": 0.2034,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00717000",
+      "strike": 717.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.49,
+      "ask": 0.54,
+      "latestQuoteAt": "2026-12-10T21:14:59.937705446+00:00",
+      "bidSize": 126,
+      "askSize": 10,
+      "delta": 0.1011,
+      "gamma": 0.0164,
+      "vega": 0.0651,
+      "theta": -0.9637,
+      "impliedVolatility": 0.2936,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00717000",
+      "strike": 717.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 12.86,
+      "ask": 15.09,
+      "latestQuoteAt": "2026-12-10T21:14:59.103344979+00:00",
+      "bidSize": 24,
+      "askSize": 38,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00718000",
+      "strike": 718.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.4,
+      "ask": 0.41,
+      "latestQuoteAt": "2026-12-10T21:14:59.651805235+00:00",
+      "bidSize": 427,
+      "askSize": 1,
+      "delta": 0.0835,
+      "gamma": 0.0144,
+      "vega": 0.0565,
+      "theta": -0.8265,
+      "impliedVolatility": 0.2903,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00718000",
+      "strike": 718.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 13.73,
+      "ask": 16.23,
+      "latestQuoteAt": "2026-12-10T21:14:59.074023174+00:00",
+      "bidSize": 10,
+      "askSize": 31,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00719000",
+      "strike": 719.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.37,
+      "ask": 0.39,
+      "latestQuoteAt": "2026-12-10T21:14:59.085769905+00:00",
+      "bidSize": 210,
+      "askSize": 309,
+      "delta": 0.077,
+      "gamma": 0.0131,
+      "vega": 0.0531,
+      "theta": -0.8029,
+      "impliedVolatility": 0.2999,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00719000",
+      "strike": 719.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 14.38,
+      "ask": 16.77,
+      "latestQuoteAt": "2026-12-10T21:14:59.953975155+00:00",
+      "bidSize": 8,
+      "askSize": 17,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00720000",
+      "strike": 720.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.27,
+      "ask": 0.29,
+      "latestQuoteAt": "2026-12-10T21:14:59.234120011+00:00",
+      "bidSize": 351,
+      "askSize": 330,
+      "delta": 0.0606,
+      "gamma": 0.0111,
+      "vega": 0.0442,
+      "theta": -0.6517,
+      "impliedVolatility": 0.2931,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00720000",
+      "strike": 720.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 15.75,
+      "ask": 16.84,
+      "latestQuoteAt": "2026-12-10T21:14:59.086954968+00:00",
+      "bidSize": 1,
+      "askSize": 4,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00721000",
+      "strike": 721.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.26,
+      "ask": 0.27,
+      "latestQuoteAt": "2026-12-10T21:14:59.015739935+00:00",
+      "bidSize": 382,
+      "askSize": 43,
+      "delta": 0.0562,
+      "gamma": 0.0102,
+      "vega": 0.0416,
+      "theta": -0.6346,
+      "impliedVolatility": 0.3027,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00721000",
+      "strike": 721.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 16.81,
+      "ask": 18.02,
+      "latestQuoteAt": "2026-12-10T21:14:59.001409968+00:00",
+      "bidSize": 31,
+      "askSize": 9,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00722000",
+      "strike": 722.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.22,
+      "ask": 0.23,
+      "latestQuoteAt": "2026-12-10T21:14:59.232789961+00:00",
+      "bidSize": 349,
+      "askSize": 1,
+      "delta": 0.0484,
+      "gamma": 0.0089,
+      "vega": 0.037,
+      "theta": -0.5689,
+      "impliedVolatility": 0.3054,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00722000",
+      "strike": 722.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 17.68,
+      "ask": 20.28,
+      "latestQuoteAt": "2026-12-10T21:14:59.953850200+00:00",
+      "bidSize": 9,
+      "askSize": 50,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00723000",
+      "strike": 723.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.19,
+      "ask": 0.21,
+      "latestQuoteAt": "2026-12-10T21:14:59.925275442+00:00",
+      "bidSize": 473,
+      "askSize": 446,
+      "delta": 0.0431,
+      "gamma": 0.008,
+      "vega": 0.0337,
+      "theta": -0.5268,
+      "impliedVolatility": 0.3109,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00723000",
+      "strike": 723.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 18.47,
+      "ask": 21.57,
+      "latestQuoteAt": "2026-12-10T21:14:59.074659879+00:00",
+      "bidSize": 21,
+      "askSize": 41,
+      "delta": -0.9919,
+      "gamma": 0.0027,
+      "vega": 0.0082,
+      "theta": -0.0098,
+      "impliedVolatility": 0.2226,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00724000",
+      "strike": 724.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.13,
+      "ask": 0.18,
+      "latestQuoteAt": "2026-12-10T21:14:59.230610027+00:00",
+      "bidSize": 86,
+      "askSize": 368,
+      "delta": 0.0347,
+      "gamma": 0.0068,
+      "vega": 0.0283,
+      "theta": -0.4386,
+      "impliedVolatility": 0.3084,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00724000",
+      "strike": 724.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 19.91,
+      "ask": 22.1,
+      "latestQuoteAt": "2026-12-10T21:14:59.072429925+00:00",
+      "bidSize": 16,
+      "askSize": 32,
+      "delta": -0.9969,
+      "gamma": 0.0013,
+      "vega": 0.0035,
+      "theta": 0.046,
+      "impliedVolatility": 0.2053,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00725000",
+      "strike": 725.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.14,
+      "ask": 0.16,
+      "latestQuoteAt": "2026-12-10T21:14:59.233049999+00:00",
+      "bidSize": 409,
+      "askSize": 480,
+      "delta": 0.0328,
+      "gamma": 0.0063,
+      "vega": 0.027,
+      "theta": -0.4321,
+      "impliedVolatility": 0.3184,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00725000",
+      "strike": 725.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 20.23,
+      "ask": 23.31,
+      "latestQuoteAt": "2026-12-10T21:14:59.075109900+00:00",
+      "bidSize": 10,
+      "askSize": 1,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00726000",
+      "strike": 726.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.13,
+      "ask": 0.14,
+      "latestQuoteAt": "2026-12-10T21:14:59.653600238+00:00",
+      "bidSize": 311,
+      "askSize": 755,
+      "delta": 0.0295,
+      "gamma": 0.0056,
+      "vega": 0.0247,
+      "theta": -0.4022,
+      "impliedVolatility": 0.3242,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00726000",
+      "strike": 726.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 21.56,
+      "ask": 24.4,
+      "latestQuoteAt": "2026-12-10T21:14:59.234269953+00:00",
+      "bidSize": 21,
+      "askSize": 13,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00727000",
+      "strike": 727.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.07,
+      "ask": 0.12,
+      "latestQuoteAt": "2026-12-10T21:14:59.232245488+00:00",
+      "bidSize": 437,
+      "askSize": 236,
+      "delta": 0.022,
+      "gamma": 0.0045,
+      "vega": 0.0193,
+      "theta": -0.3083,
+      "impliedVolatility": 0.3172,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00727000",
+      "strike": 727.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 22.45,
+      "ask": 24.75,
+      "latestQuoteAt": "2026-12-10T21:14:59.234833678+00:00",
+      "bidSize": 20,
+      "askSize": 19,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00728000",
+      "strike": 728.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.1,
+      "ask": 0.11,
+      "latestQuoteAt": "2026-12-10T21:14:59.232674988+00:00",
+      "bidSize": 449,
+      "askSize": 424,
+      "delta": 0.023,
+      "gamma": 0.0045,
+      "vega": 0.0201,
+      "theta": -0.3364,
+      "impliedVolatility": 0.3333,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00728000",
+      "strike": 728.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 23.2,
+      "ask": 25.79,
+      "latestQuoteAt": "2026-12-10T21:14:59.937470774+00:00",
+      "bidSize": 10,
+      "askSize": 10,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00729000",
+      "strike": 729.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.05,
+      "ask": 0.1,
+      "latestQuoteAt": "2026-12-10T21:14:59.232390480+00:00",
+      "bidSize": 449,
+      "askSize": 524,
+      "delta": 0.0174,
+      "gamma": 0.0036,
+      "vega": 0.0158,
+      "theta": -0.2598,
+      "impliedVolatility": 0.3273,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00729000",
+      "strike": 729.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 24.78,
+      "ask": 26.15,
+      "latestQuoteAt": "2026-12-10T21:14:59.945260636+00:00",
+      "bidSize": 21,
+      "askSize": 10,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00730000",
+      "strike": 730.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.04,
+      "ask": 0.09,
+      "latestQuoteAt": "2026-12-10T21:14:59.232655111+00:00",
+      "bidSize": 449,
+      "askSize": 455,
+      "delta": 0.0151,
+      "gamma": 0.0031,
+      "vega": 0.014,
+      "theta": -0.2334,
+      "impliedVolatility": 0.331,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00730000",
+      "strike": 730.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 25.44,
+      "ask": 27.07,
+      "latestQuoteAt": "2026-12-10T21:14:59.782075302+00:00",
+      "bidSize": 10,
+      "askSize": 1,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00731000",
+      "strike": 731.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.03,
+      "ask": 0.08,
+      "latestQuoteAt": "2026-12-10T21:14:59.232668457+00:00",
+      "bidSize": 449,
+      "askSize": 294,
+      "delta": 0.0129,
+      "gamma": 0.0027,
+      "vega": 0.0123,
+      "theta": -0.2055,
+      "impliedVolatility": 0.3336,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00731000",
+      "strike": 731.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 26.48,
+      "ask": 29.77,
+      "latestQuoteAt": "2026-12-10T21:14:59.721930444+00:00",
+      "bidSize": 11,
+      "askSize": 10,
+      "delta": -0.9754,
+      "gamma": 0.0042,
+      "vega": 0.0212,
+      "theta": -0.3194,
+      "impliedVolatility": 0.3775,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00732000",
+      "strike": 732.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.07,
+      "ask": 0.08,
+      "latestQuoteAt": "2026-12-10T21:14:59.232379970+00:00",
+      "bidSize": 262,
+      "askSize": 608,
+      "delta": 0.016,
+      "gamma": 0.003,
+      "vega": 0.0147,
+      "theta": -0.2654,
+      "impliedVolatility": 0.3586,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00732000",
+      "strike": 732.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 27.12,
+      "ask": 30.16,
+      "latestQuoteAt": "2026-12-10T21:14:59.365840055+00:00",
+      "bidSize": 11,
+      "askSize": 5,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00733000",
+      "strike": 733.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.06,
+      "ask": 0.07,
+      "latestQuoteAt": "2026-12-10T21:14:59.232615414+00:00",
+      "bidSize": 424,
+      "askSize": 524,
+      "delta": 0.014,
+      "gamma": 0.0027,
+      "vega": 0.0131,
+      "theta": -0.2382,
+      "impliedVolatility": 0.3617,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00733000",
+      "strike": 733.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 28.45,
+      "ask": 30.82,
+      "latestQuoteAt": "2026-12-10T21:14:59.929945150+00:00",
+      "bidSize": 10,
+      "askSize": 1,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00734000",
+      "strike": 734.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.02,
+      "ask": 0.07,
+      "latestQuoteAt": "2026-12-10T21:14:59.233014971+00:00",
+      "bidSize": 212,
+      "askSize": 582,
+      "delta": 0.0102,
+      "gamma": 0.0021,
+      "vega": 0.01,
+      "theta": -0.1779,
+      "impliedVolatility": 0.3542,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00734000",
+      "strike": 734.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 28.88,
+      "ask": 31.73,
+      "latestQuoteAt": "2026-12-10T21:14:59.361918762+00:00",
+      "bidSize": 10,
+      "askSize": 10,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00735000",
+      "strike": 735.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.05,
+      "ask": 0.06,
+      "latestQuoteAt": "2026-12-10T21:14:59.233945019+00:00",
+      "bidSize": 424,
+      "askSize": 524,
+      "delta": 0.0117,
+      "gamma": 0.0022,
+      "vega": 0.0112,
+      "theta": -0.2106,
+      "impliedVolatility": 0.3735,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00735000",
+      "strike": 735.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 30.6,
+      "ask": 32.67,
+      "latestQuoteAt": "2026-12-10T21:14:59.465610099+00:00",
+      "bidSize": 8,
+      "askSize": 10,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00736000",
+      "strike": 736.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.01,
+      "ask": 0.06,
+      "latestQuoteAt": "2026-12-10T21:14:59.233954950+00:00",
+      "bidSize": 212,
+      "askSize": 524,
+      "delta": 0.008,
+      "gamma": 0.0016,
+      "vega": 0.008,
+      "theta": -0.1464,
+      "impliedVolatility": 0.3623,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00736000",
+      "strike": 736.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 32.03,
+      "ask": 34.77,
+      "latestQuoteAt": "2026-12-10T21:14:59.618395204+00:00",
+      "bidSize": 1,
+      "askSize": 5,
+      "delta": -0.9499,
+      "gamma": 0.0053,
+      "vega": 0.038,
+      "theta": -0.9258,
+      "impliedVolatility": 0.5288,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00737000",
+      "strike": 737.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.01,
+      "ask": 0.05,
+      "latestQuoteAt": "2026-12-10T21:14:59.162619905+00:00",
+      "bidSize": 579,
+      "askSize": 212,
+      "delta": 0.0069,
+      "gamma": 0.0014,
+      "vega": 0.0071,
+      "theta": -0.1296,
+      "impliedVolatility": 0.365,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00737000",
+      "strike": 737.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 31.85,
+      "ask": 34.5,
+      "latestQuoteAt": "2026-12-10T21:14:59.663045162+00:00",
+      "bidSize": 17,
+      "askSize": 10,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00738000",
+      "strike": 738.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.01,
+      "ask": 0.02,
+      "latestQuoteAt": "2026-12-10T21:14:59.232504967+00:00",
+      "bidSize": 424,
+      "askSize": 424,
+      "delta": 0.0038,
+      "gamma": 0.0009,
+      "vega": 0.0042,
+      "theta": -0.073,
+      "impliedVolatility": 0.3469,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00738000",
+      "strike": 738.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 34.11,
+      "ask": 35.9,
+      "latestQuoteAt": "2026-12-10T21:14:59.519945175+00:00",
+      "bidSize": 11,
+      "askSize": 1,
+      "delta": -0.9976,
+      "gamma": 0.0006,
+      "vega": 0.0028,
+      "theta": 0.0375,
+      "impliedVolatility": 0.3289,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00739000",
+      "strike": 739.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.01,
+      "ask": 0.05,
+      "latestQuoteAt": "2026-12-10T21:14:59.232170149+00:00",
+      "bidSize": 424,
+      "askSize": 424,
+      "delta": 0.0066,
+      "gamma": 0.0013,
+      "vega": 0.0068,
+      "theta": -0.1308,
+      "impliedVolatility": 0.3834,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00739000",
+      "strike": 739.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 34.93,
+      "ask": 37.93,
+      "latestQuoteAt": "2026-12-10T21:14:59.465615120+00:00",
+      "bidSize": 10,
+      "askSize": 10,
+      "delta": -0.9502,
+      "gamma": 0.0049,
+      "vega": 0.0378,
+      "theta": -1.0049,
+      "impliedVolatility": 0.574,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00740000",
+      "strike": 740.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.04,
+      "ask": 0.05,
+      "latestQuoteAt": "2026-12-10T21:14:59.229754997+00:00",
+      "bidSize": 212,
+      "askSize": 480,
+      "delta": 0.0089,
+      "gamma": 0.0016,
+      "vega": 0.0089,
+      "theta": -0.1836,
+      "impliedVolatility": 0.4119,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00740000",
+      "strike": 740.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 35.13,
+      "ask": 38.37,
+      "latestQuoteAt": "2026-12-10T21:14:59.074114893+00:00",
+      "bidSize": 11,
+      "askSize": 1,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00741000",
+      "strike": 741.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.04,
+      "ask": 0.05,
+      "latestQuoteAt": "2026-12-10T21:14:59.232220054+00:00",
+      "bidSize": 100,
+      "askSize": 483,
+      "delta": 0.0087,
+      "gamma": 0.0015,
+      "vega": 0.0087,
+      "theta": -0.1845,
+      "impliedVolatility": 0.4213,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00741000",
+      "strike": 741.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 35.98,
+      "ask": 39.71,
+      "latestQuoteAt": "2026-12-10T21:14:59.363820091+00:00",
+      "bidSize": 11,
+      "askSize": 10,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00742000",
+      "strike": 742.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.03,
+      "ask": 0.04,
+      "latestQuoteAt": "2026-12-10T21:14:58.097224463+00:00",
+      "bidSize": 525,
+      "askSize": 212,
+      "delta": 0.007,
+      "gamma": 0.0013,
+      "vega": 0.0072,
+      "theta": -0.1507,
+      "impliedVolatility": 0.418,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00742000",
+      "strike": 742.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 37.76,
+      "ask": 40.65,
+      "latestQuoteAt": "2026-12-10T21:14:59.930525375+00:00",
+      "bidSize": 11,
+      "askSize": 20,
+      "delta": -0.9721,
+      "gamma": 0.0033,
+      "vega": 0.0236,
+      "theta": -0.5501,
+      "impliedVolatility": 0.5356,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00743000",
+      "strike": 743.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.03,
+      "ask": 0.04,
+      "latestQuoteAt": "2026-12-10T21:14:58.706610380+00:00",
+      "bidSize": 570,
+      "askSize": 424,
+      "delta": 0.0069,
+      "gamma": 0.0012,
+      "vega": 0.0071,
+      "theta": -0.1513,
+      "impliedVolatility": 0.4272,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00743000",
+      "strike": 743.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 37.82,
+      "ask": 41.34,
+      "latestQuoteAt": "2026-12-10T21:14:59.525555165+00:00",
+      "bidSize": 1,
+      "askSize": 10,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00744000",
+      "strike": 744.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.03,
+      "ask": 0.04,
+      "latestQuoteAt": "2026-12-10T21:14:57.733069289+00:00",
+      "bidSize": 524,
+      "askSize": 424,
+      "delta": 0.0067,
+      "gamma": 0.0012,
+      "vega": 0.0069,
+      "theta": -0.1519,
+      "impliedVolatility": 0.4363,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00744000",
+      "strike": 744.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 39.5,
+      "ask": 41.99,
+      "latestQuoteAt": "2026-12-10T21:14:59.584310186+00:00",
+      "bidSize": 10,
+      "askSize": 10,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00745000",
+      "strike": 745.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.03,
+      "ask": 0.04,
+      "latestQuoteAt": "2026-12-10T21:14:58.097314489+00:00",
+      "bidSize": 424,
+      "askSize": 424,
+      "delta": 0.0066,
+      "gamma": 0.0011,
+      "vega": 0.0068,
+      "theta": -0.1526,
+      "impliedVolatility": 0.4454,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00745000",
+      "strike": 745.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 40.94,
+      "ask": 43.18,
+      "latestQuoteAt": "2026-12-10T21:14:59.461620305+00:00",
+      "bidSize": 12,
+      "askSize": 1,
+      "delta": -0.9892,
+      "gamma": 0.0016,
+      "vega": 0.0105,
+      "theta": -0.1676,
+      "impliedVolatility": 0.4798,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00746000",
+      "strike": 746.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.03,
+      "ask": 0.04,
+      "latestQuoteAt": "2026-12-10T21:14:58.962614867+00:00",
+      "bidSize": 424,
+      "askSize": 462,
+      "delta": 0.0065,
+      "gamma": 0.0011,
+      "vega": 0.0067,
+      "theta": -0.1532,
+      "impliedVolatility": 0.4545,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00746000",
+      "strike": 746.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 41.65,
+      "ask": 44.71,
+      "latestQuoteAt": "2026-12-10T21:14:59.233245+00:00",
+      "bidSize": 10,
+      "askSize": 1,
+      "delta": -0.9762,
+      "gamma": 0.0027,
+      "vega": 0.0206,
+      "theta": -0.5028,
+      "impliedVolatility": 0.5682,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00747000",
+      "strike": 747.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.03,
+      "ask": 0.04,
+      "latestQuoteAt": "2026-12-10T21:14:58.714339758+00:00",
+      "bidSize": 334,
+      "askSize": 464,
+      "delta": 0.0064,
+      "gamma": 0.0011,
+      "vega": 0.0066,
+      "theta": -0.1538,
+      "impliedVolatility": 0.4635,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00747000",
+      "strike": 747.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 43.08,
+      "ask": 44.6,
+      "latestQuoteAt": "2026-12-10T21:14:59.612220199+00:00",
+      "bidSize": 1,
+      "askSize": 17,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00748000",
+      "strike": 748.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.03,
+      "ask": 0.04,
+      "latestQuoteAt": "2026-12-10T21:14:59.466615140+00:00",
+      "bidSize": 287,
+      "askSize": 463,
+      "delta": 0.0063,
+      "gamma": 0.001,
+      "vega": 0.0065,
+      "theta": -0.1543,
+      "impliedVolatility": 0.4725,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00748000",
+      "strike": 748.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 44.26,
+      "ask": 45.05,
+      "latestQuoteAt": "2026-12-10T21:14:59.556790098+00:00",
+      "bidSize": 11,
+      "askSize": 1,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211C00749000",
+      "strike": 749.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "call",
+      "bid": 0.03,
+      "ask": 0.04,
+      "latestQuoteAt": "2026-12-10T21:14:58.097199434+00:00",
+      "bidSize": 212,
+      "askSize": 424,
+      "delta": 0.0062,
+      "gamma": 0.001,
+      "vega": 0.0064,
+      "theta": -0.1549,
+      "impliedVolatility": 0.4815,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    },
+    {
+      "contract": "SPY261211P00749000",
+      "strike": 749.0,
+      "expiry": "2026-12-11",
+      "multiplier": 100,
+      "style": "american",
+      "right": "put",
+      "bid": 43.74,
+      "ask": 46.77,
+      "latestQuoteAt": "2026-12-10T21:14:59.200574985+00:00",
+      "bidSize": 10,
+      "askSize": 3,
+      "delta": null,
+      "gamma": null,
+      "vega": null,
+      "theta": null,
+      "impliedVolatility": null,
+      "deliverables": [
+        {
+          "type": "equity",
+          "symbol": "SPY",
+          "asset_id": "b28f4066-5c6d-479b-a2af-85dc1a8f16fb",
+          "amount": "100",
+          "allocation_percentage": "100",
+          "settlement_type": "T+1",
+          "settlement_method": "CCC",
+          "delayed_settlement": false
+        }
+      ]
+    }
+  ],
+  "forecastOrigin": "2026-12-03T20:00:00-05:00",
+  "forecastIssued": "2026-12-04T15:49:11.665552+00:00",
+  "calibration": "unweighted \u00b7 insufficient resolved history",
+  "targets": [
+    {
+      "date": "2026-12-07",
+      "timestamp": "2026-12-07T05:00:00+00:00",
+      "lead": 2,
+      "origins": [
+        {
+          "date": "2026-12-07",
+          "lead": 2,
+          "weekday": 0,
+          "regime": 0,
+          "witching": 0,
+          "origin": "2026-12-03T20:00:00-05:00",
+          "issuedAt": "2026-12-04T15:49:11.665552+00:00",
+          "forecastId": "7c691f76-c94b-4c80-97cc-dd263bf24727",
+          "seed": 443,
+          "samples": [
+            {
+              "open": 740.6841430664062,
+              "high": 743.1434936523438,
+              "low": 735.6046752929688,
+              "close": 737.8265991210938,
+              "sample": 0
+            },
+            {
+              "open": 747.0748291015625,
+              "high": 750.2252807617188,
+              "low": 745.750732421875,
+              "close": 747.390869140625,
+              "sample": 1
+            },
+            {
+              "open": 741.4512939453125,
+              "high": 746.1260375976562,
+              "low": 727.5079956054688,
+              "close": 735.2128295898438,
+              "sample": 2
+            },
+            {
+              "open": 738.2784423828125,
+              "high": 741.2576293945312,
+              "low": 734.2567138671875,
+              "close": 737.0783081054688,
+              "sample": 3
+            },
+            {
+              "open": 732.6908569335938,
+              "high": 735.9418334960938,
+              "low": 723.9454345703125,
+              "close": 726.7212524414062,
+              "sample": 4
+            },
+            {
+              "open": 738.98388671875,
+              "high": 741.6532592773438,
+              "low": 723.6722412109375,
+              "close": 736.6893920898438,
+              "sample": 5
+            },
+            {
+              "open": 743.1307983398438,
+              "high": 746.1771240234375,
+              "low": 741.498046875,
+              "close": 743.2905883789062,
+              "sample": 6
+            },
+            {
+              "open": 742.2138671875,
+              "high": 745.1848754882812,
+              "low": 739.98486328125,
+              "close": 741.70947265625,
+              "sample": 7
+            },
+            {
+              "open": 737.3244018554688,
+              "high": 741.0397338867188,
+              "low": 721.9525756835938,
+              "close": 738.1798095703125,
+              "sample": 8
+            },
+            {
+              "open": 742.867919921875,
+              "high": 747.5225830078125,
+              "low": 741.3958740234375,
+              "close": 744.7557373046875,
+              "sample": 9
+            }
+          ],
+          "weight": 1.0,
+          "open": 741.0677185058594,
+          "high": 744.1641845703125,
+          "low": 734.9306945800781,
+          "close": 738.0032043457031
+        }
+      ],
+      "calibratedOrigins": 0,
+      "effectiveOrigins": 1.0,
+      "median": 737.8265991210938,
+      "p10": 726.7212524414062,
+      "p90": 747.390869140625,
+      "p25": 736.6893920898438,
+      "p75": 743.2905883789062,
+      "outerLow": 721.9525756835938,
+      "outerHigh": 750.2252807617188,
+      "dispersion": 5.525813465706754,
+      "unweighted": [
+        726.7212524414062,
+        747.390869140625
+      ],
+      "empirical": [
+        722.3199339637592,
+        749.5731742368614
+      ],
+      "persistence": 739.03,
+      "realizedMove": 12.915088208768477
+    },
+    {
+      "date": "2026-12-08",
+      "timestamp": "2026-12-08T05:00:00+00:00",
+      "lead": 3,
+      "origins": [
+        {
+          "date": "2026-12-08",
+          "lead": 3,
+          "weekday": 1,
+          "regime": 0,
+          "witching": 0,
+          "origin": "2026-12-03T20:00:00-05:00",
+          "issuedAt": "2026-12-04T15:49:11.665552+00:00",
+          "forecastId": "7c691f76-c94b-4c80-97cc-dd263bf24727",
+          "seed": 443,
+          "samples": [
+            {
+              "open": 738.6593627929688,
+              "high": 741.2134399414062,
+              "low": 729.7278442382812,
+              "close": 731.0665893554688,
+              "sample": 0
+            },
+            {
+              "open": 750.2138671875,
+              "high": 755.09375,
+              "low": 748.6095581054688,
+              "close": 752.9295654296875,
+              "sample": 1
+            },
+            {
+              "open": 735.9957885742188,
+              "high": 738.5209350585938,
+              "low": 725.8372192382812,
+              "close": 728.15771484375,
+              "sample": 2
+            },
+            {
+              "open": 740.5885009765625,
+              "high": 742.686767578125,
+              "low": 730.4164428710938,
+              "close": 731.245361328125,
+              "sample": 3
+            },
+            {
+              "open": 730.727783203125,
+              "high": 734.7314453125,
+              "low": 722.1034545898438,
+              "close": 725.679931640625,
+              "sample": 4
+            },
+            {
+              "open": 738.9014282226562,
+              "high": 743.1796875,
+              "low": 734.8157958984375,
+              "close": 738.6148071289062,
+              "sample": 5
+            },
+            {
+              "open": 746.8258056640625,
+              "high": 749.833984375,
+              "low": 745.4661865234375,
+              "close": 746.9400634765625,
+              "sample": 6
+            },
+            {
+              "open": 742.5567016601562,
+              "high": 745.7960815429688,
+              "low": 738.6683349609375,
+              "close": 742.056396484375,
+              "sample": 7
+            },
+            {
+              "open": 735.1388549804688,
+              "high": 738.7662963867188,
+              "low": 729.167724609375,
+              "close": 733.3701782226562,
+              "sample": 8
+            },
+            {
+              "open": 745.4434204101562,
+              "high": 747.9841918945312,
+              "low": 742.0088500976562,
+              "close": 743.7615966796875,
+              "sample": 9
+            }
+          ],
+          "weight": 1.0,
+          "open": 739.7449645996094,
+          "high": 742.9332275390625,
+          "low": 732.6161193847656,
+          "close": 735.9924926757812
+        }
+      ],
+      "calibratedOrigins": 0,
+      "effectiveOrigins": 1.0,
+      "median": 733.3701782226562,
+      "p10": 725.679931640625,
+      "p90": 752.9295654296875,
+      "p25": 731.0665893554688,
+      "p75": 743.7615966796875,
+      "outerLow": 722.1034545898438,
+      "outerHigh": 755.09375,
+      "dispersion": 8.442841451399932,
+      "unweighted": [
+        725.679931640625,
+        752.9295654296875
+      ],
+      "empirical": [
+        720.4362019141547,
+        752.6199856727545
+      ],
+      "persistence": 739.03,
+      "realizedMove": 15.817688047259175
+    },
+    {
+      "date": "2026-12-09",
+      "timestamp": "2026-12-09T05:00:00+00:00",
+      "lead": 4,
+      "origins": [
+        {
+          "date": "2026-12-09",
+          "lead": 4,
+          "weekday": 2,
+          "regime": 0,
+          "witching": 0,
+          "origin": "2026-12-03T20:00:00-05:00",
+          "issuedAt": "2026-12-04T15:49:11.665552+00:00",
+          "forecastId": "7c691f76-c94b-4c80-97cc-dd263bf24727",
+          "seed": 443,
+          "samples": [
+            {
+              "open": 734.2903442382812,
+              "high": 737.5029907226562,
+              "low": 725.424560546875,
+              "close": 728.3275756835938,
+              "sample": 0
+            },
+            {
+              "open": 755.7902221679688,
+              "high": 760.155029296875,
+              "low": 753.8318481445312,
+              "close": 757.4744873046875,
+              "sample": 1
+            },
+            {
+              "open": 730.9937744140625,
+              "high": 734.04736328125,
+              "low": 723.365234375,
+              "close": 726.0520629882812,
+              "sample": 2
+            },
+            {
+              "open": 735.9942016601562,
+              "high": 740.7374267578125,
+              "low": 732.0653686523438,
+              "close": 736.2113647460938,
+              "sample": 3
+            },
+            {
+              "open": 728.8428344726562,
+              "high": 732.3426513671875,
+              "low": 721.5673828125,
+              "close": 724.6768798828125,
+              "sample": 4
+            },
+            {
+              "open": 739.7919311523438,
+              "high": 742.7344360351562,
+              "low": 734.8272094726562,
+              "close": 737.7987060546875,
+              "sample": 5
+            },
+            {
+              "open": 750.1177368164062,
+              "high": 754.5263671875,
+              "low": 747.8270874023438,
+              "close": 751.4793701171875,
+              "sample": 6
+            },
+            {
+              "open": 743.07763671875,
+              "high": 745.3734130859375,
+              "low": 738.1417236328125,
+              "close": 740.2462158203125,
+              "sample": 7
+            },
+            {
+              "open": 735.1212768554688,
+              "high": 737.8850708007812,
+              "low": 725.2469482421875,
+              "close": 728.0111694335938,
+              "sample": 8
+            },
+            {
+              "open": 744.7153930664062,
+              "high": 746.6517333984375,
+              "low": 737.6813354492188,
+              "close": 739.844482421875,
+              "sample": 9
+            }
+          ],
+          "weight": 1.0,
+          "open": 737.89306640625,
+          "high": 741.7359313964844,
+          "low": 733.4462890625,
+          "close": 737.0050354003906
+        }
+      ],
+      "calibratedOrigins": 0,
+      "effectiveOrigins": 1.0,
+      "median": 736.2113647460938,
+      "p10": 724.6768798828125,
+      "p90": 757.4744873046875,
+      "p25": 728.0111694335938,
+      "p75": 740.2462158203125,
+      "outerLow": 721.5673828125,
+      "outerHigh": 760.155029296875,
+      "dispersion": 10.375311081284336,
+      "unweighted": [
+        724.6768798828125,
+        757.4744873046875
+      ],
+      "empirical": [
+        721.9006725539961,
+        755.2775310229032
+      ],
+      "persistence": 739.03,
+      "realizedMove": 18.264692904085223
+    },
+    {
+      "date": "2026-12-10",
+      "timestamp": "2026-12-10T05:00:00+00:00",
+      "lead": 5,
+      "origins": [
+        {
+          "date": "2026-12-10",
+          "lead": 5,
+          "weekday": 3,
+          "regime": 0,
+          "witching": 0,
+          "origin": "2026-12-03T20:00:00-05:00",
+          "issuedAt": "2026-12-04T15:49:11.665552+00:00",
+          "forecastId": "7c691f76-c94b-4c80-97cc-dd263bf24727",
+          "seed": 443,
+          "samples": [
+            {
+              "open": 731.031982421875,
+              "high": 733.8295288085938,
+              "low": 721.36328125,
+              "close": 724.2373046875,
+              "sample": 0
+            },
+            {
+              "open": 757.7166748046875,
+              "high": 759.3048095703125,
+              "low": 753.9100952148438,
+              "close": 755.834716796875,
+              "sample": 1
+            },
+            {
+              "open": 728.8414916992188,
+              "high": 732.1165771484375,
+              "low": 719.951416015625,
+              "close": 723.0994262695312,
+              "sample": 2
+            },
+            {
+              "open": 738.1282348632812,
+              "high": 741.6895141601562,
+              "low": 733.7420043945312,
+              "close": 737.0877075195312,
+              "sample": 3
+            },
+            {
+              "open": 728.3544921875,
+              "high": 735.0794677734375,
+              "low": 722.6348266601562,
+              "close": 728.9288940429688,
+              "sample": 4
+            },
+            {
+              "open": 739.693359375,
+              "high": 744.41259765625,
+              "low": 735.565185546875,
+              "close": 741.5697631835938,
+              "sample": 5
+            },
+            {
+              "open": 755.7774047851562,
+              "high": 759.5872192382812,
+              "low": 754.4442749023438,
+              "close": 756.9527587890625,
+              "sample": 6
+            },
+            {
+              "open": 742.2367553710938,
+              "high": 744.8429565429688,
+              "low": 737.6932373046875,
+              "close": 740.0155029296875,
+              "sample": 7
+            },
+            {
+              "open": 730.9869995117188,
+              "high": 734.010009765625,
+              "low": 723.4171752929688,
+              "close": 726.19873046875,
+              "sample": 8
+            },
+            {
+              "open": 742.125244140625,
+              "high": 745.04296875,
+              "low": 737.5906982421875,
+              "close": 740.2725830078125,
+              "sample": 9
+            }
+          ],
+          "weight": 1.0,
+          "open": 738.9107971191406,
+          "high": 743.0510559082031,
+          "low": 734.6535949707031,
+          "close": 738.5516052246094
+        }
+      ],
+      "calibratedOrigins": 0,
+      "effectiveOrigins": 1.0,
+      "median": 737.0877075195312,
+      "p10": 723.0994262695312,
+      "p90": 756.9527587890625,
+      "p25": 726.19873046875,
+      "p75": 741.5697631835938,
+      "outerLow": 719.951416015625,
+      "outerHigh": 759.5872192382812,
+      "dispersion": 11.531319681302096,
+      "unweighted": [
+        723.0994262695312,
+        756.9527587890625
+      ],
+      "empirical": [
+        721.5738565482947,
+        756.0083796501328
+      ],
+      "persistence": 739.03,
+      "realizedMove": 20.420547460846304
+    },
+    {
+      "date": "2026-12-11",
+      "timestamp": "2026-12-11T05:00:00+00:00",
+      "lead": 6,
+      "origins": [
+        {
+          "date": "2026-12-11",
+          "lead": 6,
+          "weekday": 4,
+          "regime": 0,
+          "witching": 0,
+          "origin": "2026-12-03T20:00:00-05:00",
+          "issuedAt": "2026-12-04T15:49:11.665552+00:00",
+          "forecastId": "7c691f76-c94b-4c80-97cc-dd263bf24727",
+          "seed": 443,
+          "samples": [
+            {
+              "open": 728.5614624023438,
+              "high": 733.4229736328125,
+              "low": 720.4324340820312,
+              "close": 724.8276977539062,
+              "sample": 0
+            },
+            {
+              "open": 756.9827880859375,
+              "high": 761.123779296875,
+              "low": 754.939453125,
+              "close": 758.9080810546875,
+              "sample": 1
+            },
+            {
+              "open": 727.4623413085938,
+              "high": 732.3792724609375,
+              "low": 719.210205078125,
+              "close": 723.7811889648438,
+              "sample": 2
+            },
+            {
+              "open": 743.8096313476562,
+              "high": 746.3690795898438,
+              "low": 742.2257690429688,
+              "close": 743.5005493164062,
+              "sample": 3
+            },
+            {
+              "open": 730.94091796875,
+              "high": 734.4769287109375,
+              "low": 725.1865234375,
+              "close": 728.1328125,
+              "sample": 4
+            },
+            {
+              "open": 743.0914916992188,
+              "high": 746.12255859375,
+              "low": 739.233642578125,
+              "close": 741.82373046875,
+              "sample": 5
+            },
+            {
+              "open": 741.3545532226562,
+              "high": 744.0610961914062,
+              "low": 736.7720336914062,
+              "close": 739.4204711914062,
+              "sample": 7
+            },
+            {
+              "open": 730.1808471679688,
+              "high": 734.3850708007812,
+              "low": 721.7409057617188,
+              "close": 725.7677001953125,
+              "sample": 8
+            },
+            {
+              "open": 745.657958984375,
+              "high": 749.525390625,
+              "low": 744.1646728515625,
+              "close": 746.7235717773438,
+              "sample": 9
+            }
+          ],
+          "weight": 1.0,
+          "open": 741.3545532226562,
+          "high": 744.0610961914062,
+          "low": 736.7720336914062,
+          "close": 739.4204711914062
+        }
+      ],
+      "calibratedOrigins": 0,
+      "effectiveOrigins": 1.0,
+      "median": 739.4204711914062,
+      "p10": 723.7811889648438,
+      "p90": 758.9080810546875,
+      "p25": 725.7677001953125,
+      "p75": 743.5005493164062,
+      "outerLow": 719.210205078125,
+      "outerHigh": 761.123779296875,
+      "dispersion": 11.41922400882319,
+      "unweighted": [
+        723.7811889648438,
+        758.9080810546875
+      ],
+      "empirical": [
+        717.9288380357818,
+        752.9672101819133
+      ],
+      "persistence": 739.03,
+      "realizedMove": 22.369588961820725
+    },
+    {
+      "date": "2026-12-14",
+      "timestamp": "2026-12-14T05:00:00+00:00",
+      "lead": 7,
+      "origins": [
+        {
+          "date": "2026-12-14",
+          "lead": 7,
+          "weekday": 0,
+          "regime": 0,
+          "witching": 0,
+          "origin": "2026-12-03T20:00:00-05:00",
+          "issuedAt": "2026-12-04T15:49:11.665552+00:00",
+          "forecastId": "7c691f76-c94b-4c80-97cc-dd263bf24727",
+          "seed": 443,
+          "samples": [
+            {
+              "open": 726.3026123046875,
+              "high": 729.6038208007812,
+              "low": 719.3001098632812,
+              "close": 722.4262084960938,
+              "sample": 0
+            },
+            {
+              "open": 760.9539794921875,
+              "high": 763.5114135742188,
+              "low": 756.5232543945312,
+              "close": 759.1426391601562,
+              "sample": 1
+            },
+            {
+              "open": 728.0648803710938,
+              "high": 732.4083862304688,
+              "low": 719.2452392578125,
+              "close": 723.4698486328125,
+              "sample": 2
+            },
+            {
+              "open": 746.8486938476562,
+              "high": 750.8473510742188,
+              "low": 743.6600952148438,
+              "close": 746.917236328125,
+              "sample": 3
+            },
+            {
+              "open": 731.2975463867188,
+              "high": 734.7357788085938,
+              "low": 722.037841796875,
+              "close": 725.4824829101562,
+              "sample": 4
+            },
+            {
+              "open": 746.7177734375,
+              "high": 748.8319091796875,
+              "low": 745.3980102539062,
+              "close": 746.1286010742188,
+              "sample": 5
+            },
+            {
+              "open": 747.8719482421875,
+              "high": 751.65771484375,
+              "low": 744.0127563476562,
+              "close": 750.6632690429688,
+              "sample": 6
+            },
+            {
+              "open": 745.11328125,
+              "high": 747.4797973632812,
+              "low": 743.7067260742188,
+              "close": 744.7478637695312,
+              "sample": 7
+            },
+            {
+              "open": 729.7423095703125,
+              "high": 733.8857421875,
+              "low": 721.0460815429688,
+              "close": 725.1040649414062,
+              "sample": 8
+            },
+            {
+              "open": 747.70263671875,
+              "high": 750.576171875,
+              "low": 744.7236938476562,
+              "close": 746.3201904296875,
+              "sample": 9
+            }
+          ],
+          "weight": 1.0,
+          "open": 745.91552734375,
+          "high": 748.1558532714844,
+          "low": 743.6834106445312,
+          "close": 745.438232421875
+        }
+      ],
+      "calibratedOrigins": 0,
+      "effectiveOrigins": 1.0,
+      "median": 744.7478637695312,
+      "p10": 722.4262084960938,
+      "p90": 759.1426391601562,
+      "p25": 725.1040649414062,
+      "p75": 746.917236328125,
+      "outerLow": 719.2452392578125,
+      "outerHigh": 763.5114135742188,
+      "dispersion": 12.781082583506448,
+      "unweighted": [
+        722.4262084960938,
+        759.1426391601562
+      ],
+      "empirical": [
+        705.4354875788407,
+        754.2909543853168
+      ],
+      "persistence": 739.03,
+      "realizedMove": 24.161917598587802
+    }
+  ]
+}

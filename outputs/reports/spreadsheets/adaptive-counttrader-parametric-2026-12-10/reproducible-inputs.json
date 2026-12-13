@@ -1,0 +1,1163 @@
+{
+  "dateRange": [
+    "2025-12-01",
+    "2026-11-30"
+  ],
+  "rawExecutionFiles": [
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\GLD-baseline-20251201-20261130.json.gz",
+      "size": 480566,
+      "sha256": "a1fbfe4d1d9b8f49e602e9252e138b079b7315ff2b1ec5ed23bc1301dbd93763"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\GLD-orb15-20251201-20261130.json.gz",
+      "size": 459038,
+      "sha256": "26f063f3b652ea70a8d07929c337b38142b20f071da66c561d585b43fae424ff"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\GLD-orb30-20251201-20261130.json.gz",
+      "size": 404365,
+      "sha256": "952e9cdcad342b6a5c4fd44596c48840103462110cf4e3d81a280dfe77305f98"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\GLD-reference-20251201-20261130.json.gz",
+      "size": 122817,
+      "sha256": "64a743a6af03beb075aff06e4b7dd9689abd6b1c9f1a2b7dfcb235d78ca82c72"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\GLD-reference-all-in-15min-20251201-20261130.json.gz",
+      "size": 120630,
+      "sha256": "1e708875def4d637304e6b4f4b6d420197804b8e4c557da1a7c6f114b602abe9"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\GLD-reference-all-in-20251201-20261130.json.gz",
+      "size": 122939,
+      "sha256": "4036710c94efa3c7b6f7262fcbbdbdb11715a588096518d5fccfe860085e6a0a"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\GLD-reference-all-in-30min-20251201-20261130.json.gz",
+      "size": 120962,
+      "sha256": "3bd56973ec8117346269caded0379652730fb022293dade4225ecdca2f356dbd"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\GLD-reference-all-in-60min-20251201-20261130.json.gz",
+      "size": 115708,
+      "sha256": "a1a54c2d5dcd651f5b9032681f7c50d8536bb7fe6f6c848411f96f158ab01e73"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\GLD-trail075-20251201-20261130.json.gz",
+      "size": 466105,
+      "sha256": "8d03819821759c6fa2e26c3cf852233886bf64cfd6345c46c7bd4e2bb1eddf66"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\GLD-trail150-20251201-20261130.json.gz",
+      "size": 482170,
+      "sha256": "d47f125e26c546946055afe28b8f9f5b646ca42d14d071109db4ebce06ed4979"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\GLD-trail200-20251201-20261130.json.gz",
+      "size": 484454,
+      "sha256": "a3a244fa2461afb3531d03907973db5e4ad35fa33a54bae75e8223dd37fd39cf"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-native-day-noise_area_momentum-20251201-20261130.json.gz",
+      "size": 152994,
+      "sha256": "65992b633a1f439793ae973138ab07ab6450ce8e633936a861f2aa8e1de275e2"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-native-day-opening_gap_continuation-20251201-20261130.json.gz",
+      "size": 172412,
+      "sha256": "d4b14a776ef5ccde41f4f56028575c20c3bc083d70d05bd66526bbaf1fedb2fe"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-native-day-opening_gap_fade-20251201-20261130.json.gz",
+      "size": 113878,
+      "sha256": "948d0ffe30e08fc6c8823212f103de7857761f9c3b11083cea78ae77124734c8"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-native-day-opening_gap_reversal-20251201-20261130.json.gz",
+      "size": 78008,
+      "sha256": "16f99fd1fccb0307ec73bf484503382170de1beb7808fdd3e126ec3002245fb8"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-native-day-opening_session_momentum-20251201-20261130.json.gz",
+      "size": 138399,
+      "sha256": "3f383ed39bd1ef8b73ae894dfcb5563d2519e5d2643ee3ae9de2d98488830cc6"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-native-day-vwap_trend-20251201-20261130.json.gz",
+      "size": 506968,
+      "sha256": "949ac17e04742a39fb1c8832785d8fd25408da86c64bb76fb7f44b524b79a56b"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-ascendro-all-in-long-only-20251201-20261130.json.gz",
+      "size": 121485,
+      "sha256": "975dd7e6bc0c942fc183b93ecae16357c3ed8ab27bcf0e1b12a09398a1073824"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-ascendro-long-only-20251201-20261130.json.gz",
+      "size": 121473,
+      "sha256": "982bbdd73882fd73e7652f23ac3af4fad82e0a8e8f2020a2f946d3e9fc7c30cb"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-ascendro-open-trade-zone-20251201-20261130.json.gz",
+      "size": 121477,
+      "sha256": "f7c2fb75234cbf95b1733e948c809225f3dc111b814bf78c9eed4af1d9746e17"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-ascendro-opening-rvol-and-vwap-20251201-20261130.json.gz",
+      "size": 121483,
+      "sha256": "de696dab94dac8fb03999897cfaafda25f5a5e36a56f09891c71745fb92d6549"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-ascendro-positive-count-20251201-20261130.json.gz",
+      "size": 121474,
+      "sha256": "46cafa5b59657d5bf660a65e3bef2d3b821f08762eb3125eaeee76524b0892ea"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-ascendro-positive-median-net-20251201-20261130.json.gz",
+      "size": 121486,
+      "sha256": "6563129a10c0f63951ea775540867f2e4b2de1913eeb76eea996bb1eeb0ffcc1"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-ascendro-source-directions-20251201-20261130.json.gz",
+      "size": 126282,
+      "sha256": "e9caddd8a4cd6fbc162e7139fb6baa0ca3c352ba35167f66a61749a3b428e62c"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-bateman-all-in-long-only-20251201-20261130.json.gz",
+      "size": 382506,
+      "sha256": "d470f539470e38e24628f3b7fa07096084fdff0c16ffb5b0de5b02996760fec1"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-bateman-long-only-20251201-20261130.json.gz",
+      "size": 371272,
+      "sha256": "9c92f429f39228a4b9876864201d23416dbfee249897950d4b88c3b15751fefc"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-bateman-open-trade-zone-20251201-20261130.json.gz",
+      "size": 179175,
+      "sha256": "8485daedc823bfe9e4bc85e8c20881b6a4164d94de96f60fda02aa08af5c0313"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-bateman-opening-rvol-and-vwap-20251201-20261130.json.gz",
+      "size": 148767,
+      "sha256": "64ed014923b00325f5e1f5b4b747e1136b634227e526d2d98749143884ec5e6d"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-bateman-positive-count-20251201-20261130.json.gz",
+      "size": 357004,
+      "sha256": "7b44d5e0d5f1e731ea3a0b1182a605094438b267823ab4c842fbd158fcab615f"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-bateman-positive-median-net-20251201-20261130.json.gz",
+      "size": 212288,
+      "sha256": "bdeccbaa773728a0e6c69fa9bd0864d11e4516107ace90ae2e67e51766bf1c21"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-bateman-source-directions-20251201-20261130.json.gz",
+      "size": 567435,
+      "sha256": "898e3359e89761d3a5ff03d10500442e65749debee71863ef1aafe7a45be7488"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-brusco-all-in-long-only-20251201-20261130.json.gz",
+      "size": 275091,
+      "sha256": "dc46061c3512238becb6846e2b6686d26e446f13b84c5cb2335668e1845d2860"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-pderer-all-in-long-only-20251201-20261130.json.gz",
+      "size": 260177,
+      "sha256": "4d4c603c1083b40914b9b10c2f9c43ec2ff7b40d268cb0bb1307aa6916956be0"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-saarva-all-in-long-only-20251201-20261130.json.gz",
+      "size": 196630,
+      "sha256": "2a35e3c1c2b9cc141992df8c4fc6012aaf3f19e59049793efb4d7e94bed5acbc"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-saarva-long-only-20251201-20261130.json.gz",
+      "size": 196646,
+      "sha256": "810edafcb11bc512d2d919d730947461bd844d1dee2f7a2d84c37433195108d8"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-saarva-open-trade-zone-20251201-20261130.json.gz",
+      "size": 144208,
+      "sha256": "c4fdf5d444c910d681fa69d3fc31965e25b745b771701c21b4393352b9e9c0da"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-saarva-opening-rvol-and-vwap-20251201-20261130.json.gz",
+      "size": 130558,
+      "sha256": "5e413d2280ee95ed0a412f0dc625b3cc0aca54fba288cf88607371b4c39d93d1"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-saarva-positive-count-20251201-20261130.json.gz",
+      "size": 192851,
+      "sha256": "4470faf56fc3fc845207b77198afbc45e44d58a5af4df1c4dfe1aea7c6194f25"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-saarva-positive-median-net-20251201-20261130.json.gz",
+      "size": 157964,
+      "sha256": "deb87f840988955519c63bd39bf813b6bf6bfb2403c5299fdc5e8fcb9a30adc7"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\GLD-public-orb-saarva-source-directions-20251201-20261130.json.gz",
+      "size": 284360,
+      "sha256": "e2b3450d6498373dc8bae1b4493fc4b61de46520da237b9cd4325699b4c32201"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-native-day-noise_area_momentum-20251201-20261130.json.gz",
+      "size": 168877,
+      "sha256": "74e74cf27a7b38704e372fbefc4fb2dc69a9dac60e46436bc4fbf4fe73d42e65"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-native-day-opening_gap_continuation-20251201-20261130.json.gz",
+      "size": 151895,
+      "sha256": "04cd4f7d8d965d793e9d668092d59cae2a2035238804cbe128eb1d64cdfb7e45"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-native-day-opening_gap_fade-20251201-20261130.json.gz",
+      "size": 81577,
+      "sha256": "1afd47c2c4d0274e7c6118bb279a4f907b73d79c0f84a8b02e98472bb6767b29"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-native-day-opening_gap_reversal-20251201-20261130.json.gz",
+      "size": 76557,
+      "sha256": "18a94a7e374e9b0b914a8be0056218c4fa7eaa67a2e50553202fe73498ba3b7f"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-native-day-opening_session_momentum-20251201-20261130.json.gz",
+      "size": 138265,
+      "sha256": "e38476c876c56f85d2aadf1f0446fb0dbf948e010cb9c4dd79d5bce3c75dc2d3"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-native-day-vwap_trend-20251201-20261130.json.gz",
+      "size": 505909,
+      "sha256": "e17a71621499daa63488117f3cd45be34a089685f610bb5635544627d7ff823a"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-ascendro-all-in-long-only-20251201-20261130.json.gz",
+      "size": 119765,
+      "sha256": "6e06679ac0185a2f0a43e2c9746e8f67f3e78eaa12ad96690328879cc98701f0"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-ascendro-long-only-20251201-20261130.json.gz",
+      "size": 119755,
+      "sha256": "ff781cdc39ff2f9dd7d8ebb48b83e02bf2b5a9522c05bcab94613626163ed311"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-ascendro-open-trade-zone-20251201-20261130.json.gz",
+      "size": 119758,
+      "sha256": "2a7a7c4f1b6f3148baef4bd843c5d9870c1bf88c3c378bcdea07c86859582329"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-ascendro-opening-rvol-and-vwap-20251201-20261130.json.gz",
+      "size": 119762,
+      "sha256": "099a245ccfd718eb5f394c71de19a898a047a23de221d797f8d18ef5e4ca4d3c"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-ascendro-positive-count-20251201-20261130.json.gz",
+      "size": 119756,
+      "sha256": "99af11d06f48c2db5686a62453f5a91514cbf36d3235b2977513103286bd91c6"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-ascendro-positive-median-net-20251201-20261130.json.gz",
+      "size": 119771,
+      "sha256": "295c797a4bac19cef4f50cd53f0c631a9a9039c7eb9c0909d48c69ffd01acea7"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-ascendro-source-directions-20251201-20261130.json.gz",
+      "size": 119756,
+      "sha256": "9e315d3fa243a4b49e681f159d0cc98df69ef889f69a8980791f3b493d3270bd"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-bateman-all-in-long-only-20251201-20261130.json.gz",
+      "size": 354331,
+      "sha256": "3b7cc0af4c58a62fab81b5ef6fffd04be63576ea62765ec3c3e9459abadd2e1c"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-bateman-long-only-20251201-20261130.json.gz",
+      "size": 346663,
+      "sha256": "c3fb210034f1b92994ed330dcbc323875e2b8291918ab59f3c7c500b60c44f0c"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-bateman-open-trade-zone-20251201-20261130.json.gz",
+      "size": 155182,
+      "sha256": "65558bfb66b7bdc02164335ee651e30ea3209f9b74914c3aab0df46e49ac8754"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-bateman-opening-rvol-and-vwap-20251201-20261130.json.gz",
+      "size": 149301,
+      "sha256": "9766e4aa06a4fd21fe0ed64531f5b0f90abf672f8a576713ce1e12824c18d0b7"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-bateman-positive-count-20251201-20261130.json.gz",
+      "size": 314287,
+      "sha256": "8b41d6cff82ebbffaf611e7635d99383d84c41ab38664d4383bdd5ba0735133b"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-bateman-positive-median-net-20251201-20261130.json.gz",
+      "size": 169246,
+      "sha256": "6dd1732ff0d06e62c576d933691b9017a53b105c647ad0ec885a41c12000452f"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-bateman-source-directions-20251201-20261130.json.gz",
+      "size": 491050,
+      "sha256": "cbd370ae7aff32c9ac2ce3738e7c96b48c5df109100233999aabd88c81005692"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-brusco-all-in-long-only-20251201-20261130.json.gz",
+      "size": 302705,
+      "sha256": "fac732edebb34ff7cd7d81f807561b645bcc37cf048360b9d4861ce35c6f121b"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-pderer-all-in-long-only-20251201-20261130.json.gz",
+      "size": 244488,
+      "sha256": "0d62b04599c1b06b5a5e7ef4334f9d70aecbfbf61893f756632b118bce2d62f3"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-saarva-all-in-long-only-20251201-20261130.json.gz",
+      "size": 210999,
+      "sha256": "b529f49a8a6f034ce7649933a52225d0cb18f1b63643485a97960fabff1c5c55"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-saarva-long-only-20251201-20261130.json.gz",
+      "size": 210576,
+      "sha256": "693c488dbdb488faca9d64604ddcc9d4950e4c3d5ab26d88bf8a90dbe97e7a68"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-saarva-open-trade-zone-20251201-20261130.json.gz",
+      "size": 147158,
+      "sha256": "c05bdabccbabd78b76435e5abcc33265b24f5d229f003fc7e81c016c0504888b"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-saarva-opening-rvol-and-vwap-20251201-20261130.json.gz",
+      "size": 130087,
+      "sha256": "c6195b1b60aafead22ed4801efe0791ff4061bf7083e9e8eb50c867c500064cf"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-saarva-positive-count-20251201-20261130.json.gz",
+      "size": 200311,
+      "sha256": "210d358617c11a1cca1a9d1e9d8e33bc803011a463e533580870e2a329e13466"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-saarva-positive-median-net-20251201-20261130.json.gz",
+      "size": 160772,
+      "sha256": "3905d393a66554f528c979ae1c34fb2ae56aec909a1688c6faae8fdf649fb75e"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\SPY-public-orb-saarva-source-directions-20251201-20261130.json.gz",
+      "size": 283605,
+      "sha256": "7b2e433afd71bd50b39aa8717af8de7dd962e8212e683e1e0b2f53021646def7"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-native-day-noise_area_momentum-20251201-20261130.json.gz",
+      "size": 164953,
+      "sha256": "33b6a58b099b416e6f174301882cc7c18dba06e210304cc6cc0d84a26a006b07"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-native-day-opening_gap_continuation-20251201-20261130.json.gz",
+      "size": 194383,
+      "sha256": "2419bf8f5d6c33f878bbe562d70d510f4779038177a250d51545a0d752557c10"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-native-day-opening_gap_fade-20251201-20261130.json.gz",
+      "size": 132926,
+      "sha256": "9fce9c810546f7ef3e95187675e3ec1a42c0505e1d25a4aa138d6e228a3df620"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-native-day-opening_gap_reversal-20251201-20261130.json.gz",
+      "size": 81331,
+      "sha256": "d13cb1748c669acb87ddbd4dd883599be2ce5e2e365e34ad5369732d19ef1cfc"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-native-day-opening_session_momentum-20251201-20261130.json.gz",
+      "size": 137164,
+      "sha256": "94b0ccd2d85db9f43d232c05df770a52cb9538aecb2ad7f1b5e9ea25f00fe64a"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-native-day-vwap_trend-20251201-20261130.json.gz",
+      "size": 535068,
+      "sha256": "6bc84e38639e3f2a405756a95aafa4ec865bdb0a112ea500d81228a1e502ca88"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-ascendro-all-in-long-only-20251201-20261130.json.gz",
+      "size": 121816,
+      "sha256": "e0e58cadde88bb1383f638fcd085f83b0b055768fa9ec0ff72ffe84573744281"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-ascendro-long-only-20251201-20261130.json.gz",
+      "size": 121807,
+      "sha256": "2044ca8c1db631929373a3a4e3d737a03227de61d3e33b968e62bffbb75b9416"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-ascendro-open-trade-zone-20251201-20261130.json.gz",
+      "size": 121816,
+      "sha256": "32d25a108bc0e6b65183a8d056b7f4eb2b9fcae74d49a6090f325ea6cf190732"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-ascendro-opening-rvol-and-vwap-20251201-20261130.json.gz",
+      "size": 121817,
+      "sha256": "e86ac94964e9629c7168dae3e039fdaec69a7ab8552e636124530bc0b8d8c79b"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-ascendro-positive-count-20251201-20261130.json.gz",
+      "size": 121811,
+      "sha256": "c5d070d6565fc314d28a39ed59417b738d5b69b2f4612b51dfba194890a4f95c"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-ascendro-positive-median-net-20251201-20261130.json.gz",
+      "size": 121818,
+      "sha256": "56ad802c5a1fe43d0e26c6f03a7be083f3316d5980e3e95a48f58daf82786548"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-ascendro-source-directions-20251201-20261130.json.gz",
+      "size": 124122,
+      "sha256": "b15dd201cc2364463eb6233eeb62af7e3b887588cd5b001c1eea58dcb397696e"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-bateman-all-in-long-only-20251201-20261130.json.gz",
+      "size": 356988,
+      "sha256": "253628bc675b110d28cc8e4ee289b23359376eb2679586bc310b631bcd7bc548"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-bateman-long-only-20251201-20261130.json.gz",
+      "size": 346799,
+      "sha256": "8aea5a1af9da73eff3b2ec7970b7f148d88bfe6c1a311c371d8ed1637f3b390c"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-bateman-open-trade-zone-20251201-20261130.json.gz",
+      "size": 187105,
+      "sha256": "4be16490ccc50fbb58f43e18c4a226ed7a2809f7285ee4639e6d9f135a37b06c"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-bateman-opening-rvol-and-vwap-20251201-20261130.json.gz",
+      "size": 158776,
+      "sha256": "72587fdbff187f38c4148d238df823753588e176ed3bf5b75b1e973f54426d8f"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-bateman-positive-count-20251201-20261130.json.gz",
+      "size": 325144,
+      "sha256": "86637c8e6e786cc0f7df0822d449f294c183594139a63939944876c6c0507797"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-bateman-positive-median-net-20251201-20261130.json.gz",
+      "size": 212390,
+      "sha256": "fa6f566c0081d224b787a4d8049844564737715a0d9ff6ba6d020cf000fa323f"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-bateman-source-directions-20251201-20261130.json.gz",
+      "size": 473201,
+      "sha256": "45d7ee60c05c23c763b009dd292a4c499df1765c38f63c6f5a8147a492026d23"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-brusco-all-in-long-only-20251201-20261130.json.gz",
+      "size": 253724,
+      "sha256": "4a8f17f7ae4d8b64134bc96ca0d756ace3006820d3b45790ab61fdbce976a3e5"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-pderer-all-in-long-only-20251201-20261130.json.gz",
+      "size": 255806,
+      "sha256": "778afb78bd97ec9e3e7cbc02ddb3b841a3cb66cc3093f1affc6e75df394e192e"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-saarva-all-in-long-only-20251201-20261130.json.gz",
+      "size": 202972,
+      "sha256": "0199371e600e48db4a53cefcb3ece9f702863512571754f25c6e5002d79fc314"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-saarva-long-only-20251201-20261130.json.gz",
+      "size": 201874,
+      "sha256": "12e1735f4f11d5da4ffb250363da8292a662a369a1e9ccb553c0ba494bcf5d4a"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-saarva-open-trade-zone-20251201-20261130.json.gz",
+      "size": 149440,
+      "sha256": "b110dfad197c69fa91ff6a037a923148fe058e294e2b4539f7684e96b3ef34b2"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-saarva-opening-rvol-and-vwap-20251201-20261130.json.gz",
+      "size": 131565,
+      "sha256": "2a2cae14426f22d712339313c793edea73c9f92b2f67a0856d59f6d7f50d5389"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-saarva-positive-count-20251201-20261130.json.gz",
+      "size": 193931,
+      "sha256": "be8fb3fa3395fc5d61e14143e7c736faefcbe1af3ed057739596af5ecde7e90b"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-saarva-positive-median-net-20251201-20261130.json.gz",
+      "size": 158269,
+      "sha256": "99fbfb59b8352986ec8fb00b7e0080a26d4391e2b13988dbe91355c52bbeebbd"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual-20251201-20261130\\receipts\\USO-public-orb-saarva-source-directions-20251201-20261130.json.gz",
+      "size": 287742,
+      "sha256": "680b92121b8e132b6cde97f3e5aaf69eacd6e7a1cb431b007cde433db824ee16"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\SPY-baseline-20251201-20261130.json.gz",
+      "size": 535047,
+      "sha256": "a4db90a11e831eccf9c75a8c2b711a54b452a999bbe70cf1d9b27bc302176245"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\SPY-orb15-20251201-20261130.json.gz",
+      "size": 503615,
+      "sha256": "d4ed86270b4c803fb9c79e2b88053a1d7148da1a60131432b22f36f0ebbcf316"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\SPY-orb30-20251201-20261130.json.gz",
+      "size": 420326,
+      "sha256": "ce59e6b5148d6ac2357ac276dc4efce18614464c70b2f0248fb51577f402efb2"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\SPY-reference-20251201-20261130.json.gz",
+      "size": 117152,
+      "sha256": "5ccae8e985ebdd3ed7b1277c79aedb14685d1a83ad7ef1b72ef9cac61c660ba7"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\SPY-reference-all-in-15min-20251201-20261130.json.gz",
+      "size": 116176,
+      "sha256": "a3392cd1fbcabde16a0bb0e6ff671e4a1c8ba05824468cdab84b510444d828a4"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\SPY-reference-all-in-20251201-20261130.json.gz",
+      "size": 117240,
+      "sha256": "91db7a542374b90733a173604e5b1f057d7947dcb06cf514a11f3d828e907034"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\SPY-reference-all-in-30min-20251201-20261130.json.gz",
+      "size": 117488,
+      "sha256": "9c987713b2b3bfcaea5591fd0903ff479a9ffbdb43d56c7311b0961e8a95a305"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\SPY-reference-all-in-60min-20251201-20261130.json.gz",
+      "size": 115505,
+      "sha256": "e7cd484530d391c571d5532e58998a938196bef1b4c1c8c456ece4fbd9ebb640"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\SPY-trail075-20251201-20261130.json.gz",
+      "size": 532455,
+      "sha256": "c07ad65eeadfec071d950deb0e5eab39f614978c5080073a78ea3230827265c7"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\SPY-trail150-20251201-20261130.json.gz",
+      "size": 534567,
+      "sha256": "f8f694b6bf73aeaf7199cab514a93ece6b56f306e5c3b08c693c054c19e57950"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\SPY-trail200-20251201-20261130.json.gz",
+      "size": 532559,
+      "sha256": "5876cebe9e648dd866660587dc5b5ba1310156247f0fa8f1493a59e04d9c3c9a"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\USO-baseline-20251201-20261130.json.gz",
+      "size": 480527,
+      "sha256": "2858a093f855625c43b4c63a784b3bcd4a49c035b69aa1162cf2ef255935ad76"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\USO-orb15-20251201-20261130.json.gz",
+      "size": 487564,
+      "sha256": "c05ecea5a7ec16a1e0ab018c59742dc7c52de44927217b4e174505d8cffe336a"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\USO-orb30-20251201-20261130.json.gz",
+      "size": 462178,
+      "sha256": "8e1a6460dc4a2093b776a3725cc0c4123efecddbe69d164131f1e0b3a3019333"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\USO-reference-20251201-20261130.json.gz",
+      "size": 120203,
+      "sha256": "c4dcbab138b6bfe78672385f9ffc6fc848f12ce5165b81af5c7223599c787d9c"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\USO-reference-all-in-15min-20251201-20261130.json.gz",
+      "size": 117419,
+      "sha256": "d9acb0874fa45e7d957b6d77b973bcc8d50bd33b5a3281011f56384b07c9fcdd"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\USO-reference-all-in-20251201-20261130.json.gz",
+      "size": 120226,
+      "sha256": "a72bf5d513b7f01d815958bf058e74d1689942ca3de664dcaab664c4083ec791"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\USO-reference-all-in-30min-20251201-20261130.json.gz",
+      "size": 118604,
+      "sha256": "6539528f9a22fe7be1d7d19008ecff3e2455987b90da7b68eec715e866aa6415"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\USO-reference-all-in-60min-20251201-20261130.json.gz",
+      "size": 119868,
+      "sha256": "79de128b8c6182b41d21bf32cef7a39011304d6061f3335369896609544b92f5"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\USO-trail075-20251201-20261130.json.gz",
+      "size": 481075,
+      "sha256": "0ffd72bb9379108b6c65b6d60404bb6441ab74db824ef73b4177672080d92cb2"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\USO-trail150-20251201-20261130.json.gz",
+      "size": 482623,
+      "sha256": "b04dc3e7bff0bf22d494b73150949e48e88742c83ee226d299d0210666a7974b"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\USO-trail200-20251201-20261130.json.gz",
+      "size": 486538,
+      "sha256": "4f9eef71c8c42b90ae2e349a96a5c01a089218a463d7cc4e2a8de85e5ae9e589"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\additional-native\\receipts\\GLD-native-day-vwap_reclaim-20251201-20261130--source-study.json.gz",
+      "size": 116714,
+      "sha256": "bda102356e2c42c9c71d7a26d8594d71544ab5ebb34fe9e9e1786df380a1b0b3"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\additional-native\\receipts\\SPY-native-day-vwap_reclaim-20251201-20261130--source-study.json.gz",
+      "size": 128706,
+      "sha256": "41ff1c3da45f0f34afd86163fc1e2a00eb22d6f09dc4546f0c0cfc2750f3f670"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\additional-native\\receipts\\USO-native-day-vwap_reclaim-20251201-20261130--source-study.json.gz",
+      "size": 117138,
+      "sha256": "c29b1760f4b626b5c4db67a8ef014e8046bf08f6528c16e79d73bc29c30617ce"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\GLD-native-day-noise_area_momentum-20251201-20261130--C1.json.gz",
+      "size": 149064,
+      "sha256": "b31858349a2a075f08d5df0bf0baf58b41411f2f780c879fffa10df670609a5b"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\GLD-native-day-opening_gap_continuation-20251201-20261130--C1.json.gz",
+      "size": 166713,
+      "sha256": "927f252160b91c282ee2cac9aacc156277cd46f3ac78c4e895b3dbb30ec3fc9a"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\GLD-native-day-opening_gap_fade-20251201-20261130--C1.json.gz",
+      "size": 113766,
+      "sha256": "16c2090c0b5b331918d0ccc994f34117cafd71ccb388bbf868c871ed901839b4"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\GLD-native-day-opening_gap_reversal-20251201-20261130--C1.json.gz",
+      "size": 81142,
+      "sha256": "35ed6487cae910e4ba86d005cc2bd8ee635a3e3aea15398d7f4f4bdc9189616f"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\GLD-native-day-opening_session_momentum-20251201-20261130--C1.json.gz",
+      "size": 137974,
+      "sha256": "7f2537d6ee7f9043b6da4ae8948b5e546de9644e4ea61a6f02ef5d448d2551dd"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\GLD-native-day-vwap_trend-20251201-20261130--C1.json.gz",
+      "size": 475317,
+      "sha256": "b06d89b0e8c579696179cb6965a74565dc6bb2ae3997dbf56bc8229bad34e47e"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\GLD-public-orb-brusco-all-in-long-only-20251201-20261130--C1.json.gz",
+      "size": 258634,
+      "sha256": "2931110150ad026c21d1cbb2d776787560705a0b42e0ff360277c4bce0121946"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\GLD-public-orb-pderer-all-in-long-only-20251201-20261130--C1.json.gz",
+      "size": 244238,
+      "sha256": "6fb2cd1f1ce44e21f9c7cd939808488b5389c55939a61288d140216762dd1788"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\GLD-reference-20251201-20261130--C1.json.gz",
+      "size": 122770,
+      "sha256": "fee128a740043594b246f26594c6479f5a99957d96733c0f8196a6071256a3b3"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\GLD-reference-20251201-20261130--C2.json.gz",
+      "size": 126032,
+      "sha256": "1b51d3be347fa037bf1ebc6a418179539495fbc24ecf3a6954b0d3b24f5b075b"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\GLD-reference-20251201-20261130--C3.json.gz",
+      "size": 122835,
+      "sha256": "db01fc0ba1a14fb057d2160610ed67bd96da59dbe3b9e22d0dff649b2fc13e39"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\SPY-native-day-noise_area_momentum-20251201-20261130--C1.json.gz",
+      "size": 167939,
+      "sha256": "415d4d601ab06a0cb04969f68a202eeb2e484d72290bebd96f6096aa3ac98fbf"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\SPY-native-day-opening_gap_continuation-20251201-20261130--C1.json.gz",
+      "size": 142631,
+      "sha256": "96dab4f2cf028fdc96dafc911f6e7c675928aa507e60244dd2986dfaaa6f9567"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\SPY-native-day-opening_gap_fade-20251201-20261130--C1.json.gz",
+      "size": 85244,
+      "sha256": "6eb29abe8b5c2a5ce6b2caea65a8a0c629d731881c0e315df214d96120f30d2a"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\SPY-native-day-opening_gap_reversal-20251201-20261130--C1.json.gz",
+      "size": 80151,
+      "sha256": "d6835c5207096785d87c19392f37cdbb70ebbab050ef720ed2ada58da9c9449b"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\SPY-native-day-opening_session_momentum-20251201-20261130--C1.json.gz",
+      "size": 136624,
+      "sha256": "ec66efe0c8cd328aa36f23aae73d9ef888da10aa95bd9d835e70737795daf790"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\SPY-native-day-vwap_trend-20251201-20261130--C1.json.gz",
+      "size": 469796,
+      "sha256": "a6d194f4542b4927d8b46235ae90bf3d27227df09df63a0a13efaf33022d0b52"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\SPY-public-orb-brusco-all-in-long-only-20251201-20261130--C1.json.gz",
+      "size": 280608,
+      "sha256": "216e03f25e8f36baae5a15154a81020e9cbc9ce89fb5d9aefd9f55ca5d23e788"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\SPY-public-orb-pderer-all-in-long-only-20251201-20261130--C1.json.gz",
+      "size": 224204,
+      "sha256": "0ea7576e344dfd3283c59bc25a5b643432a37f14d6fa3bf203b12cf3d2fc8532"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\SPY-reference-20251201-20261130--C1.json.gz",
+      "size": 116282,
+      "sha256": "a8c58fd5f59824fb617696591ece6fa18c0a8b5433d56b909c63fdcb8fcef8c5"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\SPY-reference-20251201-20261130--C2.json.gz",
+      "size": 119878,
+      "sha256": "953defedb283eafe812bd51e28db8ce68c69a887a6dff645d99cc707d3547c43"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\SPY-reference-20251201-20261130--C3.json.gz",
+      "size": 116353,
+      "sha256": "d4c3abc71e6652d6b46b809f6a6bd2295efb9790fb017a7546c8418329293532"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\USO-native-day-noise_area_momentum-20251201-20261130--C1.json.gz",
+      "size": 160692,
+      "sha256": "cb865a1cbd60b24ba502075ed547fef16837cab1076172099bdb1952128fd6bd"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\USO-native-day-opening_gap_continuation-20251201-20261130--C1.json.gz",
+      "size": 180439,
+      "sha256": "8499970f0b5949ea1a2b9fd5d3b4a2fbd98602452bb363e5d30c8283f917acd4"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\USO-native-day-opening_gap_fade-20251201-20261130--C1.json.gz",
+      "size": 135931,
+      "sha256": "e4ef6beebe5546be79fe5f20e373adad0fb10fa3b50350d679a74f24cbc4d8a7"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\USO-native-day-opening_gap_reversal-20251201-20261130--C1.json.gz",
+      "size": 84806,
+      "sha256": "0d4cef041d431fd48c827a461c2badb2fcf0429edeb989de69d0f79129d2afc1"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\USO-native-day-opening_session_momentum-20251201-20261130--C1.json.gz",
+      "size": 134843,
+      "sha256": "bdaf14472c0d4ad5e8adfbc8bcb035346862ddb1ab7ffb05cec03a7d7e5ce52b"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\USO-native-day-vwap_trend-20251201-20261130--C1.json.gz",
+      "size": 496210,
+      "sha256": "4d8fb84c6518dee7eff77bd1501d798f96d60fe4a06130f6f4fe3f893e4f7ed1"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\USO-public-orb-brusco-all-in-long-only-20251201-20261130--C1.json.gz",
+      "size": 232865,
+      "sha256": "57027b23286ad737f965c3cda5442a4a983a57a56fa2c54d242a1d9f7342ddb6"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\USO-public-orb-pderer-all-in-long-only-20251201-20261130--C1.json.gz",
+      "size": 241692,
+      "sha256": "bdddeb2a5122eeadf2a8a54cb421c45fdfff6fe8517e16bd5193f22c014f4ae5"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\USO-reference-20251201-20261130--C1.json.gz",
+      "size": 117290,
+      "sha256": "0fc1e98bfa186094e526dd608f6066a4fa9da6955f7830f31e0a58bc96b5e691"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\USO-reference-20251201-20261130--C2.json.gz",
+      "size": 123101,
+      "sha256": "c64b3ff93454796a205b45529275f854239a80479db3715f41e7fb8b08c9eebd"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\reports\\spreadsheets\\adaptive-counttrader-parametric-2026-12-10\\executed-replays\\receipts\\USO-reference-20251201-20261130--C3.json.gz",
+      "size": 117300,
+      "sha256": "5876264b28ddd4cf46baa12f034879b339065f9913b60454a6bc77c014a6e5a3"
+    }
+  ],
+  "observedInputFiles": [
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\SPY-evidence.json.gz",
+      "size": 4227602,
+      "sha256": "1da043098a172d9a7fcbb3fcbb8be43e6a1488af355a2110de55f3dbaeca98bb"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\GLD-evidence.json.gz",
+      "size": 4049239,
+      "sha256": "d39802e4b2c8eafa1b79af71a5e47aed70c376b478ff88e8105bb74948c02078"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\USO-evidence.json.gz",
+      "size": 4188705,
+      "sha256": "dfe8212786010e9e9c1bfbdf73fd40af4028002e0c2971c1718e82f88282954a"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\market\\SPY-daily.json",
+      "size": 231613,
+      "sha256": "2eeeecabd2a673cdd82b583fb648f495d83b9ac81a6648fbdb7532e1c2d9be9a"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\market\\GLD-daily.json",
+      "size": 231029,
+      "sha256": "2c1f51427c7bf61d3ece0dbbe746daa112f1d80a874aad3a6ee9fcfa39493c3b"
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\market\\USO-daily.json",
+      "size": 227067,
+      "sha256": "a5e2e9891973c5197c645372803105aa79683151a467e14c35aadcd5e88647ed"
+    }
+  ],
+  "forecastArchive": [
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-analogue.direction.jsonl",
+      "bytes": 4304749
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-arima.return.jsonl",
+      "bytes": 3736592
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-bolt.sequence.jsonl",
+      "bytes": 4237974
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-catboost.reversal.jsonl",
+      "bytes": 4049151
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-chronos2.sequence.jsonl",
+      "bytes": 4307129
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-dlinear.return.jsonl",
+      "bytes": 4044497
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-ets.return.jsonl",
+      "bytes": 3988860
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-extratrees.reversal.jsonl",
+      "bytes": 4109209
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-garch.variance.jsonl",
+      "bytes": 3429933
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-gaussiannb.direction.jsonl",
+      "bytes": 3931736
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-gjr.variance.jsonl",
+      "bytes": 3469273
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-hmm.direction.jsonl",
+      "bytes": 4026032
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-jev.direction_sequence.jsonl",
+      "bytes": 3963268
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-kronos-mini.ohlc.jsonl",
+      "bytes": 10953691
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-llm.direction_sequence.jsonl",
+      "bytes": 3970238
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-locallevel.return.jsonl",
+      "bytes": 3976326
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-localtrend.return.jsonl",
+      "bytes": 4036563
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-logistic.reversal.jsonl",
+      "bytes": 4071279
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-markov.variance.jsonl",
+      "bytes": 3601009
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-mlp.direction.jsonl",
+      "bytes": 4107826
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-nbeats.return.jsonl",
+      "bytes": 4052690
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-nhits.return.jsonl",
+      "bytes": 4049970
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-nlinear.return.jsonl",
+      "bytes": 4044519
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-patchtst.return.jsonl",
+      "bytes": 4057731
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-quantile.quantiles.jsonl",
+      "bytes": 4137576
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-randomforest.reversal.jsonl",
+      "bytes": 4113673
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-tcn.quantiles.jsonl",
+      "bytes": 4211627
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\GLD-timesfm.sequence.jsonl",
+      "bytes": 4238026
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-analogue.direction.jsonl",
+      "bytes": 4310163
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-arima.return.jsonl",
+      "bytes": 3848565
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-bolt.sequence.jsonl",
+      "bytes": 4241952
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-catboost.reversal.jsonl",
+      "bytes": 4055080
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-chronos2.sequence.jsonl",
+      "bytes": 4310727
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-dlinear.return.jsonl",
+      "bytes": 4050568
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-ets.return.jsonl",
+      "bytes": 3994809
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-extratrees.reversal.jsonl",
+      "bytes": 4115013
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-garch.variance.jsonl",
+      "bytes": 3435636
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-gaussiannb.direction.jsonl",
+      "bytes": 3937688
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-gjr.variance.jsonl",
+      "bytes": 3472321
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-hmm.direction.jsonl",
+      "bytes": 4032041
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-jev.direction_sequence.jsonl",
+      "bytes": 3969283
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-kronos-mini.ohlc.jsonl",
+      "bytes": 11118974
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-llm.direction_sequence.jsonl",
+      "bytes": 3976218
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-locallevel.return.jsonl",
+      "bytes": 3831316
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-localtrend.return.jsonl",
+      "bytes": 4042443
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-logistic.reversal.jsonl",
+      "bytes": 4077122
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-markov.variance.jsonl",
+      "bytes": 3606647
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-mlp.direction.jsonl",
+      "bytes": 4113639
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-nbeats.return.jsonl",
+      "bytes": 4056989
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-nhits.return.jsonl",
+      "bytes": 4054377
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-nlinear.return.jsonl",
+      "bytes": 4050454
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-patchtst.return.jsonl",
+      "bytes": 4062134
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-quantile.quantiles.jsonl",
+      "bytes": 4143221
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-randomforest.reversal.jsonl",
+      "bytes": 4119577
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-tcn.quantiles.jsonl",
+      "bytes": 4216171
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\SPY-timesfm.sequence.jsonl",
+      "bytes": 4241672
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-analogue.direction.jsonl",
+      "bytes": 4276959
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-arima.return.jsonl",
+      "bytes": 3831369
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-bolt.sequence.jsonl",
+      "bytes": 4211645
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-catboost.reversal.jsonl",
+      "bytes": 4021431
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-chronos2.sequence.jsonl",
+      "bytes": 4281164
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-dlinear.return.jsonl",
+      "bytes": 4016957
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-ets.return.jsonl",
+      "bytes": 3961101
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-extratrees.reversal.jsonl",
+      "bytes": 4081414
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-garch.variance.jsonl",
+      "bytes": 3421489
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-gaussiannb.direction.jsonl",
+      "bytes": 3904078
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-gjr.variance.jsonl",
+      "bytes": 3459668
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-hmm.direction.jsonl",
+      "bytes": 3998191
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-jev.direction_sequence.jsonl",
+      "bytes": 3935569
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-kronos-mini.ohlc.jsonl",
+      "bytes": 10611201
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-llm.direction_sequence.jsonl",
+      "bytes": 3942491
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-locallevel.return.jsonl",
+      "bytes": 3843667
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-localtrend.return.jsonl",
+      "bytes": 4008871
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-logistic.reversal.jsonl",
+      "bytes": 4043509
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-markov.variance.jsonl",
+      "bytes": 3591399
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-mlp.direction.jsonl",
+      "bytes": 4079927
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-nbeats.return.jsonl",
+      "bytes": 4024953
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-nhits.return.jsonl",
+      "bytes": 4022290
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-nlinear.return.jsonl",
+      "bytes": 4016896
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-patchtst.return.jsonl",
+      "bytes": 4029976
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-quantile.quantiles.jsonl",
+      "bytes": 4109853
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-randomforest.reversal.jsonl",
+      "bytes": 4086051
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-tcn.quantiles.jsonl",
+      "bytes": 4183781
+    },
+    {
+      "path": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\forecasts\\USO-timesfm.sequence.jsonl",
+      "bytes": 4211762
+    }
+  ],
+  "archivedSourceFiles": [
+    "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\CountTrader-ORB-20261210\\orb-source-comparison\\annual_public_orbs.py",
+    "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\confidence-trader-annual-2025-12-01-to-2026-11-30\\liquidity-aware-count\\orb_reference.py"
+  ],
+  "completedAdditionalCountReplays": 33
+}

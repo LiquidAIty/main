@@ -1,5 +1,6 @@
 # Entity: WorldView
-# Relationship: This script starts the controlled God’s Eye development doorway with the existing provider settings read literally from the application environment file.
+# Relationship: Runs the installed Node provider server for compiled workspaces and retains explicit Vite source development.
+param([switch]$DevelopmentServer)
 
 $ErrorActionPreference = 'Stop'
 
@@ -45,9 +46,18 @@ foreach ($name in @('GOOGLE_MAPS_API_KEY', 'CESIUM_ION_TOKEN')) {
   }
 }
 
-Push-Location $repoRoot
+$worldViewRoot = Join-Path $repoRoot 'agent-products/gods-eye-view'
+Push-Location $worldViewRoot
 try {
-  & npm.cmd --prefix agent-products/gods-eye-view run dev -- --host 127.0.0.1 --port 4174 --strictPort
+  if ($DevelopmentServer) {
+    & npm.cmd run dev -- --host 127.0.0.1 --port 4174 --strictPort
+  } else {
+    $service = Join-Path $repoRoot 'deploy/oci/worldview-server.mjs'
+    $environmentFiles = @('.env', '.env.local', '.env.production', '.env.production.local') |
+      Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } |
+      ForEach-Object { "--env-file=$_" }
+    & node.exe @environmentFiles $service
+  }
   exit $LASTEXITCODE
 } finally {
   Pop-Location

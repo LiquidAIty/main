@@ -4,6 +4,8 @@
 # Relationship: This file restricts authenticated Builder writes to new ordinary workers and existing non-core blue workers while preserving every system Card.
 # Entity: Magnetic Membership
 # Relationship: This file treats enabled blue membership as Builder's exact editable-worker boundary and protects the fixed Team wildcard plus every other core Card.
+# Entity: Native Codex
+# Relationship: This file protects the fixed Codex Card and profile from Builder creation, mutation, and rewiring.
 
 from __future__ import annotations
 
@@ -20,10 +22,11 @@ PROTECTED_SYSTEM_CARD_IDS = frozenset({
     "card_thinkgraph",
     "card_knowgraph",
     "card_team",
+    "card_codex",
     MAGNETIC_CARD_ID,
 })
 PROTECTED_SYSTEM_PROFILES = frozenset({
-    "main", "builder", "thinkgraph", "knowgraph", "team", "card_magentic",
+    "main", "builder", "thinkgraph", "knowgraph", "team", "codex", "card_magentic",
 })
 
 

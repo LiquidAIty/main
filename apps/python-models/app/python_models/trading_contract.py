@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 import hashlib
 import json
 from typing import Any
@@ -27,6 +28,32 @@ MARKET_TIMEFRAMES = frozenset({"1Min", "5Min", "15Min", "1Hour", "1Day"})
 
 class TradingBoundaryError(ValueError):
     """Typed fail-closed error from the deterministic trading boundary."""
+
+
+def risk_amount(value, name):
+    try:
+        number=Decimal(str(value))
+        if not number.is_finite() or number<0:
+            raise InvalidOperation()
+        return number
+    except (TypeError,ValueError,InvalidOperation) as error:
+        raise TradingBoundaryError(f'trading_{name}_required') from error
+
+
+def paper_account_limit(settings, *, scalp=False):
+    raw=(settings.get('strategyParameters') or {}).get('scalp_budget') if scalp else settings.get('paperBudgetUsd')
+    limit=risk_amount(raw,'paper_account_ceiling')
+    if not limit:
+        raise TradingBoundaryError('trading_positive_paper_account_ceiling_required')
+    return limit
+
+
+def assignment_loss_budget(settings, assigned):
+    budget=risk_amount(assigned,'explicit_assignment_budget')
+    percent=risk_amount(settings.get('maxPlanLossPercent'),'assignment_loss_percent')
+    if not budget or not 0<percent<=100:
+        raise TradingBoundaryError('trading_positive_assignment_loss_budget_required')
+    return budget*percent/100
 
 
 class QuantCalculationError(TradingBoundaryError):
@@ -261,8 +288,8 @@ def validate_plan_against_configuration(
     per_job_budget = settings["paperBudgetUsd"] * settings["allocationPerJobPercent"] / 100
     if plan["budgetCeilingUsd"] > per_job_budget:
         raise TradingBoundaryError("trade_plan_budget_exceeds_card_allocation")
-    per_plan_loss = plan["budgetCeilingUsd"] * settings["maxPlanLossPercent"] / 100
-    if plan["maxLossUsd"] > per_plan_loss:
+    per_plan_loss = assignment_loss_budget(settings,plan["budgetCeilingUsd"])
+    if risk_amount(plan["maxLossUsd"],'plan_loss') > per_plan_loss:
         raise TradingBoundaryError("trade_plan_loss_exceeds_card_risk")
     if plan["expectedRiskReward"] < settings["minimumRiskReward"]:
         raise TradingBoundaryError("trade_plan_risk_reward_below_card_minimum")

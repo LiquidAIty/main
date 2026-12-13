@@ -3,6 +3,8 @@
 
 import gzip
 import json
+from datetime import timedelta
+from functools import lru_cache
 from math import fsum, isclose, isfinite
 from os import environ
 from pathlib import Path
@@ -11,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 from psycopg.rows import dict_row
 
+from app.python_models.native_intraday_rules import NATIVE_INTRADAY_BOTS, REGISTERED_ORB_NAMES, SCALP_RESEARCH_BOTS
 from app.python_models.postgres import connect_postgres
 from app.python_models.trading_contract import TradingBoundaryError
 from app.python_models.trading_forecast_store import _require_forecast_card
@@ -55,6 +58,52 @@ for _letter, _label in {
     FROG_HARVEST_MODES[f'liquidity-study-{_letter}'] = f'current-zone-harvest-{_letter}'
     FROG_HARVEST_LABELS[f'liquidity-study-{_letter}'] = f'Quant · {_letter.upper()} · {_label}'
 ANNUAL_STUDY = 'confidence-trader-annual-2025-12-01-to-2026-11-30'
+COUNTTRADER_MODES={'baseline-20260909-20261130':'Baseline · Sep 9–Nov 30, 2026',
+                   'reference-20260909-20261130':'Published 5-minute control',
+                   'reference-all-in-20260909-20261130':'All-in · fixed ATR stop',
+                   'baseline-20251201-20261130':'Annual baseline · exchange cutoff',
+                   'reference-20251201-20261130':'Annual · published control',
+                   'reference-all-in-20251201-20261130':'Annual · all-in fixed ATR stop',
+                   **{f'reference-all-in-{minutes}min-20251201-20261130':f'Annual · {minutes}m all-in'
+                      for minutes in (15,30,60)},
+                   'annual':'Original','short':'Functional week','orb15':'ORB 15 min','orb30':'ORB 30 min',
+                   'trail075':'Trail ×0.75','trail150':'Trail ×1.50','trail200':'Trail ×2.00'}
+PUBLIC_ORB_ARMS = {'source-directions':'Source sizing and directions', 'long-only':'Source sizing · long only',
+                   'all-in-long-only':'All-in · long only'}
+PUBLIC_ORB_MODES = {f'public-orb-{bot}-{arm}-20251201-20261130':(bot,label)
+                    for bot in REGISTERED_ORB_NAMES for arm,label in PUBLIC_ORB_ARMS.items()}
+NATIVE_DAY_MODES = {f'native-day-{bot}-20251201-20261130':bot for bot in NATIVE_INTRADAY_BOTS}
+
+
+def _orb_bot(kind):
+    if kind in NATIVE_DAY_MODES:
+        return NATIVE_DAY_MODES[kind]
+    if kind in PUBLIC_ORB_MODES:
+        return PUBLIC_ORB_MODES[kind][0]
+    if kind in COUNTTRADER_MODES:
+        return 'orb_reference' if kind.startswith('reference-') else 'counttrader'
+    if kind.startswith('q-') and len(kind)==14 and all(c in '0123456789abcdef' for c in kind[2:]):
+        return 'counttrader'
+    return None
+
+
+def _orb_name(bot):
+    if bot in NATIVE_INTRADAY_BOTS:
+        return NATIVE_INTRADAY_BOTS[bot]['name']
+    return REGISTERED_ORB_NAMES.get(bot, 'ORB-Reference' if bot=='orb_reference' else 'CountTrader')
+
+
+def _extended_native_arm(root, symbol, bot, capital):
+    path=root/'winning-trade-fitness'/'original-extension-receipts.json.gz'
+    if not path.is_file():
+        return None
+    with gzip.open(path, 'rt', encoding='utf8') as stream:
+        saved=json.load(stream).get(symbol, {}).get('originals', ())
+    for receipt in saved:
+        if receipt['status']=='completed' and receipt['genome']['strategy']['bot']==bot:
+            return dict(endingEquity=receipt['equity'][-1]['equity'], startingEquity=capital,
+                        allFills=receipt['fills'], sessionDecisions=receipt['decisions'])
+    return None
 
 
 def _attached_study(project):
@@ -254,6 +303,48 @@ def _study_view(root, scope):
     return dict(id='active-study',title=f'{len(days)}-session study',status=status,start=days[0],end=days[-1],rows=rows)
 
 
+def _capital_time_metrics(summary, capital_days):
+    wins, losses = summary.get('grossProfits'), summary.get('grossLosses')
+    capital = {'profitPerInvestedDollar':summary['profitPerInvestedDollar']} if summary.get('profitPerInvestedDollar') is not None else {}
+    if (not capital_days or capital_days <= 0 or wins is None or losses is None
+            or summary.get('sameBarDurationsUnresolved')):
+        return capital
+    return dict(capital,grossProfits=wins, grossLosses=abs(losses),
+                lossAdjustedPerCapitalDay=(wins-2*abs(losses))/capital_days,
+                holdingHours=summary.get('holdingHours'),
+                averageHoldingHours=summary.get('averageHoldingHours'),
+                peakCommitted=summary.get('peakInvestedCapital'))
+
+
+@lru_cache(maxsize=512)
+def _intraday_entry_principal(path, size, modified):
+    """Opening principal per flat-ended session from confirmed simulation fills."""
+    with gzip.open(path,'rt',encoding='utf8') as stream:
+        return _entry_principal_by_session(json.load(stream).get('fills',[]), require_session=True)
+
+
+def _entry_principal_by_session(trades, *, require_session=False):
+    """Count only newly opened equity exposure, including the opening side of a reversal."""
+    totals={}
+    positions={}
+    for row in trades:
+        side=row.get('side')
+        symbol=row.get('symbol')
+        session=row.get('session')
+        qty=_number(row.get('quantity'))
+        price=_number(row.get('price'))
+        if (side not in ('buy','sell','sell_short','buy_to_cover') or not symbol
+                or (require_session and not session)
+                or qty is None or price is None or qty<=0 or price<=0):
+            return {}
+        sign=1 if side in ('buy','buy_to_cover') else -1
+        held=positions.get(symbol,0)
+        new_qty=qty if held*sign>=0 else max(0.,qty-abs(held))
+        totals[session]=totals.get(session,0.)+new_qty*price
+        positions[symbol]=held+sign*qty
+    return totals
+
+
 def _annual_study_view(root, scope, *, start=None, end=None, result_ids=()):
     days = scope['scoredSessions']
     start = start or days[0]
@@ -265,7 +356,77 @@ def _annual_study_view(root, scope, *, start=None, end=None, result_ids=()):
     result_ids = set(result_ids)
     rows = []
     summaries = _read_report(root, 'annual-rankings.json') if full else None
+    benchmark = _read_report(root, 'native-capital-efficiency.json') if full else None
+    native_by_market = benchmark['markets'] if benchmark and benchmark['period']==[start,end] else {}
+    forecast_coverage={}
     for symbol in scope['symbols']:
+        modes=dict(COUNTTRADER_MODES)
+        modes.update({kind:'All-in · long only' for kind in NATIVE_DAY_MODES})
+        for path in sorted((root/'counttrader'/symbol).glob('public-orb-*/index.json')):
+            kind=path.parent.name
+            if kind in PUBLIC_ORB_MODES:
+                modes[kind]=PUBLIC_ORB_MODES[kind][1]
+        for path in sorted((root/'counttrader'/symbol).glob('q-*/index.json')):
+            name=path.parent.name
+            if len(name)==14 and all(c in '0123456789abcdef' for c in name[2:]):
+                modes[name]=name
+        for kind,label in modes.items():
+            study=_read_report(root,f'counttrader/{symbol}/{kind}/index.json')
+            if not study:
+                continue
+            selected_days=[d for d in study['daily'] if start<=d['session']<=end]
+            if not selected_days:
+                continue
+            sessions=[d['session'] for d in selected_days]
+            coverage=dict(complete=sum(d['models']==study['modelsExpected'] for d in selected_days),total=len(sessions)) \
+                if study['modelsExpected'] else None
+            if kind=='annual':
+                forecast_coverage[symbol]=coverage
+            capital=selected_days[0]['startingEquity']
+            pnl=selected_days[-1]['equity']-capital
+            capital_days=fsum(d['capitalDays'] for d in selected_days) if all('capitalDays' in d for d in selected_days) else None
+            path=root/'counttrader'/symbol/kind/'replay.json.gz'
+            daily_principal={}
+            if path.is_file():
+                stat=path.stat()
+                daily_principal=_intraday_entry_principal(path,stat.st_size,stat.st_mtime_ns)
+            principal=fsum(daily_principal.get(day,0.) for day in sessions)
+            curve=_equity(selected_days,capital)
+            if kind.startswith('q-'):
+                s=study['settings']
+                label=(f"{s['opening_minutes']}m · trail {s['trail_distance_factor']:g} · RV {s['relative_volume']:g}"
+                       f" · {s['risk_fraction']:.1%} · {s['assessment_minutes']}m · {s['pressure_mode']} · {s['volatility_mode']}"
+                       f" · exit −{s['exit_minutes_before_close']}m · pyramid {int(s['exceptional_pyramid'])} · squeeze {int(s['require_squeeze'])}")
+                if s.get('forecast_weighting')=='saved-fitness-7' and s.get('weighting') in ('equal','accuracy64','boost64'):
+                    weighting_label = {'equal':'Equal market votes','accuracy64':'Recent market accuracy','boost64':'Boosted market votes'}
+                    label = weighting_label[s['weighting']] + f' · saved Count · {label}'
+                if s.get('short_opening_scalp') and s.get('scalp_sizing'):
+                    label = f"First movement · 5 min · {s['scalp_sizing']} · ${s['scalp_budget']:,.0f}"
+                elif s.get('short_opening_scalp'):
+                    policy = 'A' if s['opening_entry_deadline_minutes']==45 else 'B'
+                    gate = 'forecast gate' if s.get('require_scalp_forecast_agreement') else 'observed gate'
+                    label = f'Short opening scalp {policy} · {gate}'
+            bot_key=_orb_bot(kind)
+            rows.append(dict(id=f'{symbol}/{bot_key}/orb-{kind}',instrument=symbol,
+                bot=_orb_name(bot_key),
+                mode=('Native intraday · ' if kind in NATIVE_DAY_MODES else 'ORB · ')+label,modeKey='orb-'+kind,
+                parameters=study.get('settings'),
+                status='completed',forecastCoverage=coverage,sessions=sessions,pnl=pnl,returnRate=pnl/capital,
+                objectives={'capitalDays':capital_days,'profitPerCapitalDay':pnl/capital_days if capital_days else None,
+                            'profitPerInvestedDollar':pnl/principal if principal else None,
+                            **(_capital_time_metrics(study['summary'],capital_days) if sessions==study['sessions'] else {})},
+                drawdown=study['summary']['maxDrawdown'] if sessions==study['sessions'] else
+                max(-p['drawdownPercent']/100 for p in curve),
+                trades=study['summary'].get('trades') if sessions==study['sessions'] else None,
+                costs=study['summary'].get('fees') if sessions==study['sessions'] else None,
+                replayDate=study['defaultDay'] if study['defaultDay'] in sessions else sessions[-1]))
+        for bot, native in native_by_market.get(symbol, {}).items():
+            if bot not in scope['botRoster']:
+                rows.append(dict(id=f'{symbol}/{bot}/base', instrument=symbol, bot=bot,
+                    mode='Original bot', modeKey='base', status='completed', sessions=days,
+                    pnl=native['annualNet'], returnRate=native['annualNet']/native['startingCapital'],
+                    drawdown=native['drawdownPct']/100, costs=native['fees'], trades=native['completedCycles'],
+                    fillCount=native['fills'], replayDate=native.get('replayDate') or days[-1]))
         for key,bot,saved in _harvest_replays(root,symbol):
             points={row['session']:row for row in saved['equity']}
             first,last=days.index(start),days.index(end)
@@ -352,9 +513,27 @@ def _annual_study_view(root, scope, *, start=None, end=None, result_ids=()):
                         lossAvoided=attribution.get('lossAvoided'), missedGain=attribution.get('prematureExitCost'),
                         pyramidRealized=arm.get('pyramidRealizedNet') if full else None,
                         pyramidOpen=arm.get('pyramidUnrealizedMark') if full else None)
+    for row in rows:
+        if row.get('capitalEfficiency') is not None:
+            row.setdefault('objectives',{})['profitPerInvestedDollar']=row['capitalEfficiency']
+        if row['modeKey']=='base':
+            native=native_by_market.get(row['instrument'], {}).get(row['bot'])
+            if native:
+                row['objectives']=dict(capitalDays=native['capitalDays'],profitPerCapitalDay=native['profitPerCapitalDay'],
+                                       **_capital_time_metrics(native,native['capitalDays']))
+        if row['instrument'] in forecast_coverage and 'forecastCoverage' not in row:
+            row['forecastCoverage']=forecast_coverage[row['instrument']]
+    scalp_options = [dict(id=key,**value) for key,value in SCALP_RESEARCH_BOTS.items()]
+    scalp_options.extend((
+        dict(id='pderer',name='Pderer ORB',rules='Existing control using the first five-minute opening range.'),
+        dict(id='brusco',name='Brusco opening bias',rules='Existing control using direction of the first completed five-minute candle.'),
+    ))
+    from app.python_models.trading_backtest import strategy_registry
+    catalog = list(strategy_registry().values())
     return dict(id='annual-study', title=f'{len(days)}-session Confidence Trader study',
                 status='completed' if all(row['status'] == 'completed' for row in rows) else 'partial',
-                start=days[0], end=days[-1], sessions=days, rangeStart=start, rangeEnd=end, rows=rows)
+                start=days[0], end=days[-1], sessions=days, rangeStart=start, rangeEnd=end, rows=rows,
+                scalpOptions=scalp_options,strategyLibrary=catalog)
 
 
 def _saved_liquidity(root, symbol, feed, daily, cutoff, *, read_report=_read_report, include_profile=True):
@@ -423,9 +602,19 @@ def _annual_candle(root, scope, result_id, day):
         raise TradingBoundaryError('Select a saved annual simulation.')
     symbol, bot, mode = parts
     days = scope['scoredSessions']
+    orb=None
+    if symbol in scope['symbols'] and mode.startswith('orb-') and bot==_orb_bot(mode[4:]):
+        folder=root/'counttrader'/symbol/mode[4:]
+        index=_read_report(folder,'index.json')
+        if index and day in index['sessions']:
+            with gzip.open(folder/'replay.json.gz','rt',encoding='utf8') as stream:
+                orb=json.load(stream)
     saved_harvest=next((saved for _,_,saved in _harvest_replays(root,symbol,bot=bot,mode=mode)),None) \
         if symbol in scope['symbols'] and mode in FROG_HARVEST_MODES else None
-    if symbol not in scope['symbols'] or (mode not in scope['modeLabels'].get(bot,{}) and saved_harvest is None) or day not in days:
+    extension = (_extended_native_arm(root, symbol, bot, scope['startingCapital'])
+                 if symbol in scope['symbols'] and mode=='base' and bot not in scope['botRoster'] else None)
+    if (symbol not in scope['symbols'] or day not in days or
+            (mode not in scope['modeLabels'].get(bot,{}) and saved_harvest is None and orb is None and extension is None)):
         raise TradingBoundaryError('Select a saved simulation and session in the annual study.')
     market = _read_report(root, f'market/{symbol}-daily.json')
     if not market:
@@ -437,7 +626,7 @@ def _annual_candle(root, scope, result_id, day):
     origin, outcome = bars[index - 1:index + 1]
     cutoff = timestamp(origin['availableAfter'])
     overlays, coverage = [], []
-    for model in scope['models'] + scope['volatilityModels']:
+    for model in (orb['roster'] if orb else scope['models'] + scope['volatilityModels']):
         path = (root / 'forecasts' / f'{symbol}-{model}.jsonl').resolve()
         found = None
         if path.is_relative_to(root) and path.is_file():
@@ -458,13 +647,15 @@ def _annual_candle(root, scope, result_id, day):
                              'timeframe','horizon','origin','targets','native','normalized','seconds','forecastId','metrics') if key in found})
             overlays[-1].update(history=[],actual=[outcome])
 
-    report = _read_report(root, f'{symbol}-{len(days)}-session-results.json') or {}
+    report = {} if orb else _read_report(root, f'{symbol}-{len(days)}-session-results.json') or {}
     name = f'{bot}/long'
-    arm = report.get('bots', {}).get(name, {}).get(mode)
+    arm = extension or report.get('bots', {}).get(name, {}).get(mode)
     if arm is None and mode == 'base':
         arm = ((_read_report(root, f'{symbol}-baseline.json') or {}).get('bots', {}).get(name, {}).get(mode))
     count = next((value for key,value in report.get('counts', {}).items() if timestamp(key) == cutoff), None)
-    if count:
+    if orb:
+        count=orb['counts'].get(day)
+    elif count:
         count = dict(count,recordedKronosPolicy=report.get('kronosConfiguration'))
         for candle in count.get('candles', ()):
             for vote in candle.get('votes', ()):
@@ -502,6 +693,8 @@ def _annual_candle(root, scope, result_id, day):
         context['profile'] = liquidity.pop('profile', context['profile'])
         context['liquidity'] = liquidity
     context['supertrend'] = supertrend(history)
+    from app.python_models.trading_chart_context import add_replay_indicators
+    add_replay_indicators(overlays, bars[:index])
     simulation = None if arm is None else dict(endingValue=arm['endingEquity'], computeSeconds=0,
                                                fills=arm.get('allFills', []), decisions=arm.get('sessionDecisions', []))
     starting_capital=arm['startingEquity'] if arm is not None else None
@@ -510,12 +703,121 @@ def _annual_candle(root, scope, result_id, day):
             computeSeconds=saved_harvest.get('processSeconds',0),fills=_harvest_fills(saved_harvest),
             decisions=saved_harvest.get('permissionDecisions',[]),harvests=saved_harvest.get('reductions',[]))
         starting_capital=saved_harvest['equity'][0]['equity']
+    scalp_opening = False
+    if orb:
+        run_index = _read_report(folder,'index.json')
+        summary=run_index['summary']
+        settings=run_index.get('settings',{})
+        scalp_opening=settings.get('opening_entry_deadline_minutes')==70 or settings.get('short_opening_scalp',False)
+        simulation=dict(endingValue=summary['endingEquity'],computeSeconds=0,fills=orb['fills'],
+                        decisions=orb['decisions'],assignments=orb.get('assignments',[]))
+        starting_capital=summary['startingCapital']
     return dict(symbol=symbol, timeframe=scope['timeframe'], feed=scope['feed'], date=day, cutoff=cutoff.isoformat(), origin=origin,
                 actual=[outcome], history=history, context=context, overlays=overlays, coverage=coverage,
-                resultId=result_id, title=FROG_HARVEST_LABELS[mode] if saved_harvest else scope['modeLabels'][bot][mode],
+                resultId=result_id, title=_orb_name(bot) if orb else
+                FROG_HARVEST_LABELS[mode] if saved_harvest else 'Original bot' if extension else scope['modeLabels'][bot][mode],
                 simulation=simulation,capital=starting_capital,countEvidence=count,supercandle=supercandle,
                 volatilityCount=risk.get('volatilityCount') if risk else None,
-                volatilityModels=risk.get('models', {}) if risk else {})
+                volatilityModels=risk.get('models', {}) if risk else {},
+                intraday=_saved_intraday_models(root,symbol,day,days,scalp_opening,
+                    decision_minutes=settings.get('opening_entry_deadline_minutes'),
+                    lifecycle=settings.get('opening_forecast_bars')==12 and settings.get('short_opening_scalp',False),
+                    midday=settings.get('midday_forecast_bars')==6 and settings.get('middayTimeframe')=='30Min')
+                    if orb and bot=='counttrader' else None)
+
+
+def _saved_intraday_models(root, symbol, day, sessions, morning70=False, *, decision_minutes=None, lifecycle=False,midday=False):
+    from app.python_models.observed_trend import observed_trend_series
+    from app.python_models.trade_count import timestamp
+    from app.python_models.trading_chart_context import _observed_volume_mix
+
+    directory = f'counttrader/intraday-models/{symbol}'
+    directional = _read_report(root,f'{directory}/'+('morning70-direction.json' if morning70 else 'opening-direction.json')) or {}
+    file = 'kronos-morning70.json' if morning70 else 'kronos-opening-5min.json'
+    if lifecycle:
+        file = 'kronos-opening-hour.json'
+    opening = (_read_report(root,f'{directory}/{file}') or {}).get('readings',{}).get(day,{})
+    paths = []
+    for kind, label, color in (('bolt','Bolt upside','#52d7a2'),('chronos2','Chronos-2 downside','#f09b73')):
+        tag = 'morning70' if morning70 else 'first30'
+        name = f'{kind}-opening.json' if lifecycle else f'{kind}-{tag}-opening.json'
+        reading = (_read_report(root,f'{directory}/{name}') or {}).get('readings',{}).get(day)
+        if reading:
+            points = [dict(timestamp=t,value=p) for t,p in zip(reading['targets'],reading['pricePath'],strict=True)]
+            paths.append(dict(model=label,color=color,side=reading['side'],
+                points=[dict(timestamp=reading['cutoff'],value=reading['origin']),
+                        *(points if morning70 else points[2::3])]))
+    votes = [reading for slot in directional.get('slots',{}).values() for reading in slot['readings'] if reading['day']==day]
+    if lifecycle:
+        continuation = _read_report(root,f'{directory}/'+('granular-direction.json' if midday else 'continuation-direction.json')) or {}
+        completed = opening.get('actual') or []
+        votes = [row for row in votes if completed and timestamp(row['timestamp']) < timestamp(completed[-1]['availableAfter'])]
+        votes.extend(row for slot in continuation.get('slots',{}).values() for row in slot['readings'] if row['day']==day
+                     and (not midday or (completed and timestamp(row['timestamp'])>=timestamp(completed[-1]['availableAfter'])
+                          and timestamp(row['target'])<=timestamp(completed[-1]['availableAfter'])+timedelta(hours=3))))
+    if not votes and not paths and not opening:
+        return None
+    prior = sessions[sessions.index(day)-1] if sessions.index(day) else None
+    retained = {}
+    for suffix in ('-annual-prefix','-holdout',''):
+        packet = _read_report(root,f'liquidity-aware-count/{symbol}-five-minute-liquidity-observations{suffix}.json') or {}
+        if (packet.get('symbol'),packet.get('feed'),packet.get('sourceTimeframe'))!=(symbol,'sip','5Min'):
+            continue
+        for session in (prior,day):
+            if session not in retained and session in packet.get('sessions',{}):
+                retained[session] = packet['sessions'][session]
+    if not retained.get(day):
+        return None
+    prior_bars, realized = retained.get(prior,[]), retained[day]
+    source = [*prior_bars,*realized]
+    opening_bars = 12 if lifecycle else 14 if morning70 else 6
+    close_times = {bar['timestamp']:bar['timestamp'] for bar in source[:len(prior_bars)+opening_bars]}
+    history = source[:len(prior_bars)+opening_bars]
+    offset = opening_bars
+    while offset < len(realized):
+        stride = (3 if 48 <= offset < 60 else 6) if midday else (12 if lifecycle else 6)
+        window = realized[offset:offset+stride]
+        offset += stride
+        if len(window)!=stride:
+            continue
+        first,last = window[0],window[-1]
+        history.append(dict(timestamp=first['timestamp'],availableAfter=last['availableAfter'],
+            open=first['open'],high=max(row['high'] for row in window),low=min(row['low'] for row in window),
+            close=last['close'],volume=fsum(row['volume'] for row in window)))
+        close_times[last['timestamp']] = first['timestamp']
+    measured = observed_trend_series(source,'5Min')
+    def place(rows):
+        return [dict(row,timestamp=close_times[row['timestamp']]) for row in rows if row['timestamp'] in close_times]
+    profile = dict(status='unavailable')
+    context = dict(current=dict(status='unavailable',timeframe='5Min'),higher=dict(status='unavailable',timeframe='1Hour'),
+        observedTrend=dict(momentum=place(measured['momentum']),bollinger=place(measured['bollinger']),
+            averages=[dict(item,points=place(item['points'])) for item in measured['averages']]),
+        profile=profile,liquidity=dict(volumeMix=_observed_volume_mix(history,source,'5Min')))
+    early = (opening.get('premarket') or opening.get('priorOnly') or {}).get('forecasts',[])
+    outcomes_rows = opening.get('actual',[])
+    if lifecycle:
+        name = 'kronos-midday-1030.json' if midday else 'kronos-continuation-1030.json'
+        hourly = (_read_report(root,f'{directory}/{name}') or {}).get('readings',{}).get(day,{})
+        early = [*opening.get('forecasts',[]),*hourly.get('forecasts',[])]
+        outcomes_rows = [*outcomes_rows,*hourly.get('actual',[])]
+    errors=[]
+    if early:
+        outcomes={timestamp(row['availableAfter']):row['close'] for row in outcomes_rows}
+        for row in early:
+            actual=outcomes.get(timestamp(row['availableAfter']))
+            if actual is not None:
+                errors.append(dict(timestamp=row['availableAfter'],forecast=row['close'],realized=actual,error=row['close']-actual))
+        paths.extend((
+            dict(model='Kronos forecast close',color='#e7bd77',
+                 points=[dict(timestamp=row['availableAfter'],value=row['close']) for row in early]),
+            dict(model='Measured close',color='#cce6ec',measured=True,
+                 points=[dict(timestamp=row['availableAfter'],value=row['close'])
+                         for i,row in enumerate(outcomes_rows if lifecycle else realized[:opening_bars])
+                         if lifecycle or not morning70 or i%2==1]),
+        ))
+    return dict(history=history,context=context,paths=paths,directions=sorted(votes,key=lambda row:row['timestamp']),
+                candles=early,sessionBars=len(history)-len(prior_bars),openingMinutes=60 if lifecycle else 70 if morning70 else 30,
+                decisionMinutes=decision_minutes,forecastErrors=errors)
 
 
 def _saved_row(run, instrument, bot, key, mode, capital):
@@ -527,8 +829,16 @@ def _saved_row(run, instrument, bot, key, mode, capital):
     drawdown = _number(raw_drawdown.get('drawdown')) if isinstance(raw_drawdown,dict) else _number(raw_drawdown)
     fills = run.get('fills',[])
     fees = [_number(fill.get('tradeCost')) for fill in fills]
-    return dict(id=key,instrument=instrument,bot=bot,mode=mode,status='completed',pnl=pnl,
+    measured=run.get('historicalPerformance') or {}
+    per_dollar=measured.get('markedPerInvestedDollar')
+    if per_dollar is None and pnl is not None and fills and not measured:
+        deployed=fsum(_entry_principal_by_session(fills).values())
+        per_dollar=pnl/deployed if deployed else None
+    return dict(id=key,instrument=instrument,bot=bot,mode=mode,status=run.get('status','completed'),pnl=pnl,
                 returnRate=pnl/capital if pnl is not None and capital else None,
+                objectives=dict(profitPerInvestedDollar=per_dollar,
+                                capitalDays=measured.get('investedDollarDays'),
+                                lossAdjustedPerCapitalDay=measured.get('lossAdjustedEfficiency')),
                 drawdown=abs(drawdown) if drawdown is not None else None,
                 costs=sum(fees) if all(fee is not None for fee in fees) else None,
                 exposure=_number(run.get('peakExposure')),
@@ -560,6 +870,28 @@ def _workbench_rows(run):
     return rows
 
 
+def _quarterly_rows(report):
+    rows=[]
+    for symbol, record in report['active'].items():
+        for key,label in (('historicalReference','Prior 64-session benchmark'),('benchmark','Forward benchmark')):
+            item=record[key]
+            rows.append(dict(id=f'{symbol}/{key}',instrument=symbol,bot='Underlying reference',mode=label,
+                             modeKey=key,status='completed' if item.get('status')=='marked' else item['status'],
+                             pnl=item.get('grossDirectionalPnlUsdPerReferenceShare'),
+                             returnRate=item.get('profitPerInvestedDollar'),
+                             objectives=dict(profitPerInvestedDollar=item.get('profitPerInvestedDollar'),
+                                             capitalDays=item.get('investedDollarDaysPerReferenceShare'))))
+        paper=record.get('paper') or {}
+        measured=paper.get('performance') or {}
+        rows.append(dict(id=f'{symbol}/paper',instrument=symbol,bot='Ticker assignments',mode='Broker paper',
+                         modeKey='paper',status=record['currentTickerStatus'],pnl=measured.get('netProfit'),
+                         trades=len(paper.get('assignments',[])),
+                         objectives=dict(profitPerInvestedDollar=measured.get('profitPerInvestedDollar'),
+                                         capitalDays=measured.get('investedDollarDays'),
+                                         lossAdjustedPerCapitalDay=measured.get('lossAdjustedEfficiency'))))
+    return rows
+
+
 def quant_backtests(project,deck,card,run_id=None, *, start=None, end=None, result_ids=(), replay_date=None):
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         authority = _require_forecast_card(cursor,project,deck,card)
@@ -573,6 +905,13 @@ def quant_backtests(project,deck,card,run_id=None, *, start=None, end=None, resu
         saved = {str(row['lifecycle_run_id']):row for row in cursor.fetchall()}
         choices = [dict(id=key,title=f"{row['bot'] or 'Simulation'} · {', '.join(row['symbols'] or [])}",
                         status=row['status'],createdAt=row['created_at'].isoformat()) for key,row in saved.items()]
+        from app.python_models.quarterly_paper_study import quarterly_study_view
+        quarterly=quarterly_study_view(project,deck)
+        if quarterly['status']=='available':
+            manifest, report=quarterly['manifest'],quarterly['report']
+            study=dict(id=quarterly['studyId'],title='Quarterly paper study · Dec 11–18, 2026',
+                       status=report['phase'],createdAt=manifest['originUtc'])
+            choices.append(study)
         root,scope = _attached_study(project)
         annual_root = (root.parent / ANNUAL_STUDY).resolve() if root else None
         annual_scope = (_read_report(annual_root, 'scope.json')
@@ -584,9 +923,20 @@ def quant_backtests(project,deck,card,run_id=None, *, start=None, end=None, resu
         if annual_scope:
             choices.insert(0,dict(id='annual-study',title=f"{len(annual_scope['scoredSessions'])}-session Confidence Trader study",
                                   status='saved'))
+        if root:
+            from app.python_models.quant_queue_results import queue_choices, queue_view, queue_replay
+            queue_root=root.parent/'annual-research-queue'
+            choices.extend(queue_choices(queue_root))
+            if run_id and run_id.startswith('queue/'):
+                if replay_date and len(result_ids)==1:
+                    return {'replay':queue_replay(queue_root,run_id,result_ids[0],replay_date)}
+                return {'runs':choices,'selected':queue_view(queue_root,run_id,start=start,end=end,result_ids=result_ids)}
         if not choices:
             return {'runs':[],'selected':None}
         selected = run_id or choices[0]['id']
+        if quarterly['status']=='available' and selected==quarterly['studyId']:
+            return {'runs':choices,'selected':dict(study,start=manifest['studySessions'][0]['date'],
+                end=manifest['targetDate'],reportedAt=report['reportedAtUtc'],rows=_quarterly_rows(report))}
         if annual_scope and selected=='annual-study':
             if replay_date and len(result_ids) == 1:
                 return {'replay': _annual_candle(annual_root, annual_scope, result_ids[0], replay_date)}

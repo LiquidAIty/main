@@ -7,7 +7,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { CandlestickSeries, LineSeries, LineStyle, LineType } from 'lightweight-charts';
-import { DEFAULT_VISIBLE_HISTORY, ForecastCandles, forecastDefaults, forecastFitRange, supertrendDrawing, type Forecast } from './KronosForecastPanel';
+import { DEFAULT_VISIBLE_HISTORY, ForecastCandles, forecastDefaults, forecastFitRange, macdCrossovers, supertrendDrawing, type Forecast } from './KronosForecastPanel';
 import { ChartIndicators } from './ChartIndicators';
 import type { ComponentResult } from './ForecastWorkbench';
 
@@ -29,10 +29,44 @@ vi.mock('lightweight-charts', async importOriginal => {
           if (primitive instanceof ChartIndicators) vi.spyOn(primitive, 'setTrendSignals').mockImplementation(signals => { harness.markers = signals; });
         }) };
       harness.series.push(series); return series;
-    }, removeSeries: (series: any) => { harness.series = harness.series.filter(row => row !== series); }, subscribeCrosshairMove: vi.fn(), remove: vi.fn() };
+    }, removeSeries: (series: any) => { harness.series = harness.series.filter(row => row !== series); },
+      subscribeCrosshairMove: vi.fn(), subscribeClick: vi.fn(), remove: vi.fn() };
   } };
 });
 afterEach(() => { cleanup(); harness.series = []; harness.ranges = []; harness.width = 700; harness.markers = []; vi.unstubAllGlobals(); });
+
+it('marks actual MACD crossovers on the associated candle and distinguishes forecast signals', () => {
+  const record = fixture('1Day', 5);
+  const bars = [...record.history.slice(-2), ...record.chart!.candles!.slice(0, 2)];
+  const points = bars.map((bar, index) => ({ timestamp: bar.timestamp, projected: index >= 2,
+    ema9: null, macd: [-1, 1, 2, -1][index], macdSignal: 0, vwap: null }));
+  const markers = macdCrossovers(points, new Map(bars.map(bar => [Date.parse(bar.timestamp) / 1000, bar])));
+  expect(markers).toMatchObject([
+    { time: Date.parse(bars[1].timestamp) / 1000, price: bars[1].low, direction: 'up', text: 'MACD Buy', projected: false },
+    { time: Date.parse(bars[3].timestamp) / 1000, price: bars[3].high, direction: 'down', text: 'MACD Sell', projected: true },
+  ]);
+});
+
+it('plots observed and forecast indicators on the candle chart without moving the liquidity zones', () => {
+  vi.stubGlobal('matchMedia', () => ({}));
+  const record = fixture('1Day', 5);
+  const actual = record.history.at(-1)!;
+  const future = record.chart!.candles![0];
+  const row = (timestamp:string, projected:boolean) => ({
+    timestamp, projected, ema9:100.5, macd:1, macdSignal:.5, vwap:99,
+  });
+  record.chart!.priceIndicators = [row(actual.timestamp,false), row(future.timestamp,true)];
+  const context = {current:{status:'unavailable',timeframe:'1Day'},
+    higher:{status:'unavailable',timeframe:'1Week'},profile:{status:'unavailable'}};
+  render(<ForecastCandles forecast={record} history={record.history} symbol="RDW" timeframe="1Day"
+    context={context} plainPriceChart origin={actual} targets={record.chart!.candles!.map(candle=>candle.timestamp)}/>);
+  for (const color of ['#e6c568','#efac63','#65b9e8','#cbd69c']) {
+    expect(harness.series.some(series=>series.options.color===color && series.options.lineStyle===LineStyle.Solid)).toBe(true);
+    expect(harness.series.some(series=>series.options.color===color && series.options.lineStyle===LineStyle.Dashed)).toBe(true);
+  }
+  expect(harness.markers).toEqual([]);
+  expect(screen.getAllByRole('region')).toHaveLength(1);
+});
 
 it('uses separate native series at every flip and inactive gap, never diagonal bridges', () => {
   const points = ['up','up','down','down','up','none','up','up','down'].map((direction,i) => ({

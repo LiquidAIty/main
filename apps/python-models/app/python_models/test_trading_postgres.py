@@ -296,7 +296,7 @@ def test_retained_result_keeps_quant_authorship_and_exact_journal_reference(scop
     with psycopg.connect(**scope[1], autocommit=True) as owner:
         owner.execute('INSERT INTO ag_catalog.agent_cards VALUES (%s,%s,%s,%s)',
                       (scope[0]['project_id'], 'deck', 'quant', quant_revision))
-        owner.execute("INSERT INTO ag_catalog.agent_card_revisions VALUES (%s,'hermes','delegate','quant','{}',true)", (quant_revision,))
+        owner.execute("INSERT INTO ag_catalog.agent_card_revisions VALUES (%s,'hermes','delegate','quant-analyst','{}',true)", (quant_revision,))
         owner.execute("INSERT INTO ag_catalog.card_capability_grants VALUES (%s,'tool','trading.backtest')", (quant_revision,))
     # Real SQL and persistence; compute is a fixture here, not a claimed LumiBot/model run.
     inputs = [{'symbol': 'RDW', 'bars': [{'timestamp': '2026-10-01', 'close': 10}]}]
@@ -310,11 +310,11 @@ def test_retained_result_keeps_quant_authorship_and_exact_journal_reference(scop
         calls.append(request)
         return deepcopy(result)
     monkeypatch.setattr(backtest, '_run', compute)
-    args = [scope[0]['project_id'], 'deck', 'quant', execution('quant'),
+    args = [scope[0]['project_id'], 'deck', 'quant', execution('quant-analyst'),
             'buy_and_hold', ['RDW'], '2026-10-01', '2026-10-14', 10000, 1, 0]
     saved = backtest._run_and_retain(*args)
     assert backtest._run_and_retain(*args) == saved and len(calls) == 1
-    assert saved['producerCardId'] == 'quant' and saved['sourceExecution']['profile'] == 'quant'
+    assert saved['producerCardId'] == 'quant' and saved['sourceExecution']['profile'] == 'quant-analyst'
     changed = args.copy()
     changed[-3] = 12000
     with pytest.raises(ApplicationToolError, match='reference_conflict'):

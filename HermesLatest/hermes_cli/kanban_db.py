@@ -2157,8 +2157,7 @@ def _latest_event(
 
 
 def _resume_status_from_events(conn: sqlite3.Connection, task_id: str) -> str:
-    """``review`` when the newest lifecycle event carries a review
-    ``resume_status``/``retry_status``/``source_status``, else ``ready`` (legacy)."""
+    """Preserve Team triage and review phases when resuming a blocked task."""
     task = conn.execute(
         "SELECT workflow_template_id,current_step_key FROM tasks WHERE id = ?",
         (task_id,),
@@ -3724,11 +3723,7 @@ def unblock_task(conn: sqlite3.Connection, task_id: str) -> bool:
         )
         # Re-gate on parent completion before restoring the source phase.
         landing_status = _landing_status_after_parents(conn, task_id)
-        new_status = (
-            "review"
-            if landing_status == "ready" and resume_status == "review"
-            else landing_status
-        )
+        new_status = resume_status if landing_status == "ready" else landing_status
         # ``block_kind``/``block_recurrences`` deliberately survive the unblock:
         # resetting them is the amnesia that let cron-unblock <-> re-block loop
         # unbounded; only complete_task clears them. ``consecutive_failures``
@@ -4077,8 +4072,17 @@ def build_worker_context(conn: sqlite3.Connection, task_id: str) -> str:
     now = int(time.time())
     lines: list[str] = []
     _ctx_header(lines, task)
-    from hermes_cli.kanban_team import TEAM_SYNTHESIS_STEP, TEAM_WORKFLOW_ID
+    from hermes_cli.kanban_team import TEAM_SYNTHESIS_STEP, TEAM_WORKER_STEP, TEAM_WORKFLOW_ID
 
+    if task.workflow_template_id == TEAM_WORKFLOW_ID and task.current_step_key == TEAM_WORKER_STEP:
+        lines.extend([
+            "## Team worker assignment",
+            "You are a worker of the original Team mission. The synthesis root waits on "
+            "your report and may appear as a downstream child with the same assignment. "
+            "That edge returns your result for review. Preserve it. Report your own evidence "
+            "or exact blocker on this task. Do not delegate or create tasks.",
+            "",
+        ])
     if (
         task.workflow_template_id == TEAM_WORKFLOW_ID
         and task.current_step_key == TEAM_SYNTHESIS_STEP

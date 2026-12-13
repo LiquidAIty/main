@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { TradingState } from '../features/trading/tradingState';
 import { PaperExecutionOrder } from '../features/trading/PaperOpeningOrder';
+import { QuantBacktests } from '../features/trading/QuantBacktests';
 import TradingUI from './tradingui';
 import type { AgentCardInstance } from '../types/agentgraph';
 const trader: AgentCardInstance = { id: 'card_trading_workbench', title: 'Trader', templateId: 'trader', runtime: { kind: 'hermes', mode: 'delegate', profile: 'trading' }, position: { x: 0, y: 0 } };
@@ -88,7 +89,7 @@ describe('Trading agent UI', () => {
     new URL(visibleChart().getAttribute('src')!).hash.slice(1),
   ));
   const readResponse = (url: string | URL | Request) => new Response(JSON.stringify(String(url).includes('/forecasts?') ? { forecasts: [] } : String(url).includes('/history?') ? { history: [], status: 'available' } : snapshot), { status: 200 });
-  it('loads saved and pending results in Quant Backtests and keeps forecasting setups on Candles', async () => {
+  it('loads saved and pending results in Quant Backtests and keeps forecast controls with the models', async () => {
     const quant:AgentCardInstance={...trader,id:'quant-one',title:'Quant',
       runtime:{kind:'hermes',mode:'delegate',profile:'quant-analyst'},runtimeOptions:{tools:['backtest_market_bars']}};
     const run={id:'active-study',title:'Active study',status:'running'};
@@ -100,18 +101,26 @@ describe('Trading agent UI', () => {
       ? new Response(JSON.stringify({runs:[run],selected:{...run,rows}}))
       : readResponse(url));
     vi.stubGlobal('fetch',fetch);
-    render(<TradingUI workspace="quant" symbol="SPY" projectId="project-one" card={quant} forecastCard={quant}/>);
+    const chart=render(<TradingUI workspace="quant" symbol="SPY" projectId="project-one" card={quant} forecastCard={quant}/>);
     fireEvent.click(screen.getByRole('tab',{name:'Backtests'}));
-    await screen.findByText(/0 of 1 Count comparisons saved · 1 baseline saved/);
-    expect(screen.getByText('Pending')).toBeTruthy();
+    const base=await screen.findByRole('cell',{name:'Original bot'});
+    expect(base.closest('tr')?.textContent).toContain('$25.00');
+    const pending=screen.getByRole('cell',{name:'Full Confidence Count'}).closest('tr');
+    expect(pending?.querySelector('input[type=checkbox]')).toBeNull();
     expect(screen.queryByText('Confidence Count settings')).toBeNull();
     expect(fetch.mock.calls.some(([url])=>String(url).includes('/forecast/backtests?projectId=project-one'))).toBe(true);
-    fireEvent.click(screen.getByRole('button',{name:'Original bot'}));
-    expect(screen.getByText('No fills were recorded for this simulation.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab',{name:'Candles'}));
-    fireEvent.click(screen.getByRole('button',{name:'Setups'}));
-    expect(screen.getByRole('button',{name:'Save setup'})).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab',{name:'Forecast Models'}));
+    await screen.findByRole('group',{name:'Sort forecast models'});
     expect(screen.queryByRole('button',{name:'Initialize Count fit'})).toBeNull();
+    chart.unmount();
+
+    render(<QuantBacktests projectId="project-one" deckId="deck_builder" cardId={quant.id}/>);
+    await screen.findByText(/0 of 1 Count comparisons saved · 1 baseline saved/);
+    expect(screen.getByText('Full Confidence Count · Pending')).toBeTruthy();
+    const baseDetail=screen.getByRole('row',{name:/Original bot/}).querySelector('button');
+    expect(baseDetail).toBeTruthy();
+    fireEvent.click(baseDetail!);
+    expect(screen.getByText('No fills were recorded for this simulation.')).toBeTruthy();
   });
   it('compares saved annual results and opens the matching candle without running forecasts', async () => {
     const quant:AgentCardInstance={...trader,id:'quant-one',title:'Quant',
@@ -224,16 +233,16 @@ describe('Trading agent UI', () => {
   it('mounts visible Portfolio candles using TradingView and opens the selected chart', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string | URL | Request) => readResponse(url)));
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-    const observers: IntersectionObserverCallback[] = [];
+    const observers = new Map<Element,IntersectionObserverCallback>();
     const disconnect = vi.fn();
     vi.stubGlobal('IntersectionObserver', class {
-      constructor(callback: IntersectionObserverCallback) { observers.push(callback); }
-      observe() {}
+      constructor(private callback: IntersectionObserverCallback) {}
+      observe(element:Element) {observers.set(element,this.callback);}
       disconnect = disconnect;
     });
     render(<TradingUI symbol="RDW" projectId="project-one" card={trader} forecastCard={trader} />);
     expect(screen.getByRole('tab', { name: 'Portfolio' }).getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByRole('region', { name: 'Exposure map' })).toBeTruthy();
+    await screen.findByRole('region', { name: 'Exposure map' });
     selectInitialTimeframe();
     expect(screen.getByRole('tab', { name: 'Add trade' }).getAttribute('aria-selected')).toBe('true');
     expect(chartOptions()).toMatchObject({ symbol: 'NYSE:RDW', hide_top_toolbar: '0', interval: '60', theme: 'dark', allow_symbol_change: '1' });
@@ -242,9 +251,11 @@ describe('Trading agent UI', () => {
     expect(document.querySelector('#tv-script')).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Portfolio' }));
     await screen.findByTestId('trade-job-job-one');
-    await waitFor(() => expect(observers).toHaveLength(1));
+    const tile=screen.getByRole('button',{name:'Open RDW chart'}).parentElement;
+    const activeObserver=[...observers].find(([element])=>tile?.contains(element))?.[1];
+    expect(activeObserver).toBeDefined();
     expect(screen.getByTestId('trading-candles').closest('[hidden]')).toBeTruthy();
-    act(() => observers[0]([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
+    act(() => activeObserver!([{ isIntersecting: true } as IntersectionObserverEntry], {} as IntersectionObserver));
     expect(chartOptions()).toMatchObject({ symbol: 'RDW', style: '1', hide_top_toolbar: '1', allow_symbol_change: '0' });
     fireEvent.click(screen.getByRole('button', { name: 'Open RDW chart' }));
     expect(chartOptions()).toMatchObject({ symbol: 'RDW', style: '1', hide_top_toolbar: '0', allow_symbol_change: '0' });
@@ -384,10 +395,21 @@ describe('Trading agent UI', () => {
 
   it('refreshes observed capital without exposing archived research or settings in Portfolio', async () => {
     let body: TradingState = { ...snapshot, jobs: [], researchDecisions: [] };
-    const fetcher = vi.fn(async () => new Response(JSON.stringify(body), { status: 200 }));
+    const fetcher = vi.fn(async (url:string|URL|Request, _init?:RequestInit) => {
+      const path=new URL(String(url),'http://test.local').pathname;
+      if(path==='/api/trading/tickers')return Response.json({tickers:[]});
+      if(path==='/api/trading/state')return Response.json(body);
+      return readResponse(url);
+    });
+    const expectRefreshes=(count:number)=>{
+      for(const path of ['/api/trading/state','/api/trading/tickers']){
+        expect(fetcher.mock.calls.filter(([url])=>new URL(String(url),'http://test.local').pathname===path))
+          .toHaveLength(count);
+      }
+    };
     vi.stubGlobal('fetch', fetcher);
     render(<TradingUI symbol="RDW" projectId="project-one" card={trader} forecastCard={trader} />);
-    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+    await waitFor(() => expectRefreshes(1));
     body = { ...body, researchDecisions: [{
       decisionId: 'research-one', jobId: null, kind: 'research', subject: 'RDW investment thesis',
       producerCardId: trader.id, cardRevisionId: 'trader-revision', action: 'HOLD',
@@ -399,7 +421,7 @@ describe('Trading agent UI', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Portfolio' }));
     fireEvent.click(screen.getByRole('button', { name: 'Refresh portfolio' }));
     await screen.findByText('$100,000.00');
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    await waitFor(() => expectRefreshes(2));
     expect(screen.queryByText('Wait for the next filing before considering a position.')).toBeNull();
     expect(screen.getByTestId('trading-portfolio').querySelector('form, details, [role="tablist"]')).toBeNull();
     expect(screen.queryByText(/Historical simulation/)).toBeNull();
@@ -407,11 +429,37 @@ describe('Trading agent UI', () => {
     expect(screen.queryByText('Maximum loss')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Enter trade' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Refresh portfolio' }));
-    await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(3));
+    await waitFor(() => expectRefreshes(3));
     expect(fetcher.mock.calls.every((call: unknown[]) => !((call[1] as RequestInit)?.method))).toBe(true);
     fireEvent.click(screen.getByRole('tab', { name: 'Portfolio' }));
     expect(screen.queryByTestId('trade-job-research-one')).toBeNull();
     expect(screen.getByText('$100,000.00')).toBeTruthy();
+  });
+
+  it('shows saved paper ceilings and the costed loss of a scoped ticker assignment in Portfolio', async () => {
+    const configured:AgentCardInstance={...trader,runtimeOptions:{configuration:{trading:{
+      paperBudgetUsd:100_000,maxPlanLossPercent:2,strategyParameters:{scalp_budget:10_000},
+    }}}};
+    const mandate={tickerId:'fixture-gld',symbol:'GLD',status:'monitoring',direction:'long',
+      thesis:'Paper portfolio fixture',holdings:{status:'available',brokerShares:0},assignments:[{
+        assignmentId:'fixture-starter',strategy:'initializer',sleeve:'core',status:'awaiting_qualification',
+        budgetUsd:5000,openQuantity:0,riskAdmission:{permittedLossUsd:100,requestedStressLossUsd:100.2},
+      }]};
+    const fetcher=vi.fn(async (input:string|URL|Request)=>{
+      const url=new URL(String(input),'http://test.local');
+      if(url.pathname==='/api/trading/tickers'){
+        expect(url.searchParams.get('projectId')).toBe('project-one');
+        expect(url.searchParams.get('cardId')).toBe(trader.id);
+        return Response.json(url.searchParams.get('symbol')==='GLD'?mandate:{tickers:[mandate]});
+      }
+      return readResponse(input);
+    });
+    vi.stubGlobal('fetch',fetcher);
+    render(<TradingUI symbol="GLD" projectId="project-one" card={configured}/>);
+    await screen.findByText('$100.20 / $100.00');
+    expect(screen.getByText('Main paper ceiling').parentElement?.textContent).toContain('$100,000.00');
+    expect(screen.getByText('Scalp paper ceiling').parentElement?.textContent).toContain('$10,000.00');
+    expect(screen.getByText('2% of its budget')).toBeTruthy();
   });
 
   it('does not reload a frame that has navigated cross-origin, and clears old timers on ticker change', () => {

@@ -71,6 +71,20 @@ export function worldcyclerLight(
   return (frame.day ? 1 - lit : lit) * (1 - shadow);
 }
 
+/** Dim Earth-reflected light reveals the lunar surface without changing the terminator. */
+export function worldcyclerSurfaceLight(
+  x: number,
+  y: number,
+  frame: Pick<WorldcyclerFrame, 'phase01' | 'day' | 'eclipse'>,
+  shadow = eclipseShadow(x, y, frame.eclipse),
+): number {
+  const sunlight = worldcyclerLight(x, y, frame, shadow);
+  if (frame.day) return sunlight;
+  const illumination = .5 * (1 - Math.cos(frame.phase01 * 2 * Math.PI));
+  const earthshine = .16 * (1 - illumination) * (1 - shadow);
+  return Math.max(sunlight, earthshine);
+}
+
 function readTexture(url: string): Promise<ImageData> {
   return new Promise((resolve, reject) => {
     const image = new Image();
@@ -156,7 +170,7 @@ function paintWorldcycler(
     const point = points[index];
     if (!point) continue;
     const shadow = eclipseShadow(point.x, point.y, frame.eclipse);
-    const visible = worldcyclerLight(point.x, point.y, frame, shadow);
+    const visible = worldcyclerSurfaceLight(point.x, point.y, frame, shadow);
     // The light only traces the moving edge. Full coverage still hides the face swap.
     const twilight = .76 * shadow * (1 - shadow);
     const surface = frame.day ? point.earth : point.moon;

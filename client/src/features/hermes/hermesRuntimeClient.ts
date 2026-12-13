@@ -12,6 +12,7 @@ export type HermesRuntimeSnapshot = {
   running: boolean;
   streamingSessionIds?: readonly string[];
   executingSessionIds?: readonly string[];
+  activeSubagentCount?: number | null;
   activeModelCount: number;
   model: string | null;
   totalTokens: number | null;
@@ -37,6 +38,7 @@ function unavailableSnapshot(): HermesRuntimeSnapshot {
     sessionId: null,
     running: false,
     activeModelCount: 0,
+    activeSubagentCount: null,
     model: null,
     totalTokens: null,
     averageLatencyMs: null,
@@ -51,12 +53,12 @@ function newestSession(sessions: SessionActiveItem[]): SessionActiveItem | null 
 export async function readHermesRuntimeSnapshot(profile: string): Promise<HermesRuntimeSnapshot> {
   const active = await hermesRequest(profile, 'session.active_list', { profile });
   const sessions = Array.isArray(active.sessions) ? active.sessions : [];
-  const roster = await hermesRequest(profile, 'subagent.roster', { profile })
-    .catch(() => ({ sessions: [] }));
-  const liveSubagents = (roster.sessions || []).reduce(
-    (count, entry) => count + (Number.isSafeInteger(entry.subagents) ? Number(entry.subagents) : 0),
-    0,
-  );
+  const roster = await hermesRequest(profile, 'subagent.roster', { profile }).catch(() => null);
+  const entries = Array.isArray(roster?.sessions) ? roster.sessions : null;
+  const activeSubagentCount = entries && entries.every(entry => Number.isSafeInteger(entry.subagents)
+    && Number(entry.subagents) >= 0)
+    ? entries.reduce((count, entry) => count + Number(entry.subagents), 0) : null;
+  const liveSubagents = activeSubagentCount ?? 0;
   const runningRoots = sessions.filter((session) => RUNNING_STATUSES.has(session.status)).length;
   const latest = newestSession(sessions);
   if (!latest) {
@@ -65,6 +67,7 @@ export async function readHermesRuntimeSnapshot(profile: string): Promise<Hermes
       available: true,
       running: liveSubagents > 0,
       activeModelCount: liveSubagents,
+      activeSubagentCount,
     };
   }
 
@@ -80,6 +83,7 @@ export async function readHermesRuntimeSnapshot(profile: string): Promise<Hermes
     streamingSessionIds: sessions.filter(session => session.status === 'streaming').map(session => session.id),
     executingSessionIds: sessions.filter(session => session.status === 'working' || session.status === 'streaming').map(session => session.id),
     activeModelCount: runningRoots + liveSubagents,
+    activeSubagentCount,
     model: String(usage?.model || latest.model || '').trim() || null,
     totalTokens: typeof usage?.total_tokens === 'number' ? usage.total_tokens : null,
     averageLatencyMs: typeof averageLatencySeconds === 'number'

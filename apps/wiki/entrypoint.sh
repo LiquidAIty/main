@@ -44,9 +44,14 @@ if [ ! -s "$settings_file" ]; then
     "${MEDIAWIKI_SITE_NAME:-Projects}" \
     "$MEDIAWIKI_ADMIN_USER"
 
-  cat /opt/project-wiki/LocalSettings.append.php >> "$settings_file"
   rm -f "$db_password_file" "$admin_password_file"
   trap - EXIT INT TERM
+fi
+
+# Apply current Project Wiki policy to an existing persistent installation once.
+# The stable marker prevents repeated duplicate settings on later starts.
+if ! grep -Fq '# PROJECT_WIKI_CANVAS_POLICY' "$settings_file"; then
+  cat /opt/project-wiki/LocalSettings.append.php >> "$settings_file"
 fi
 
 chmod 0600 "$settings_file"

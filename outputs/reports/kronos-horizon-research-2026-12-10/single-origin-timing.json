@@ -1,0 +1,213 @@
+{
+  "startedAt": "2026-12-10T09:05:56.219890+00:00",
+  "pid": 21916,
+  "python": "3.11.9",
+  "torch": "2.14.0+cpu",
+  "affinity": [
+    0,
+    1
+  ],
+  "threads": 2,
+  "source": "C:\\Projects\\LiquidAIty\\main\\outputs\\forecast-workbench\\annual-research-queue\\recent-2026-09-09_to_2026-12-09\\market\\SPY\\market.json",
+  "symbol": "SPY",
+  "origin": "2026-12-03T21:00:00+00:00",
+  "historyStart": "2026-10-08",
+  "historyRows": 40,
+  "settings": {
+    "history_limit": 40,
+    "horizon": 12,
+    "temperature": 0.6,
+    "top_p": 0.9,
+    "sample_count": 10,
+    "seed": 443,
+    "top_k": 0,
+    "nSeries": 10,
+    "sample_count_per_series": 1
+  },
+  "model": [
+    "NeoQuasar/Kronos-mini",
+    "f4e68697d9d5aed55cef5c96aabc3376bcad9f81",
+    "NeoQuasar/Kronos-Tokenizer-2k",
+    "26966d0035065a0cae0ebad7af8ece35bc1fb51c",
+    2048
+  ],
+  "sourceRevision": "67b630e67f6a18c9e9be918d9b4337c960db1e9a+relative-import",
+  "appMaxHorizon": 64,
+  "nativeMaxDecodedPath": 2048,
+  "calendar": {
+    "throughLastObservation": {
+      "sessions": 65,
+      "first": "2026-09-09",
+      "last": "2026-12-09"
+    },
+    "throughNextWitching": {
+      "sessions": 72,
+      "first": "2026-09-09",
+      "last": "2026-12-18"
+    },
+    "witchingToWitchingInclusive": {
+      "sessions": 65,
+      "first": "2026-09-18",
+      "last": "2026-12-18"
+    },
+    "preBuffer": {
+      "sessions": 7,
+      "first": "2026-09-09",
+      "last": "2026-09-17"
+    },
+    "afterCutoffThroughWitching": {
+      "sessions": 7,
+      "first": "2026-12-10",
+      "last": "2026-12-18"
+    },
+    "illustrativeSymmetric7SessionPostBuffer": {
+      "sessions": 7,
+      "first": "2026-12-21",
+      "last": "2026-12-30"
+    }
+  },
+  "imports": {
+    "seconds": 117.2522,
+    "rss_start_MiB": 44.26,
+    "rss_peak_MiB": 259.57,
+    "rss_end_MiB": 259.57
+  },
+  "inputPreparation": {
+    "seconds": 19.3758,
+    "rss_start_MiB": 259.57,
+    "rss_peak_MiB": 263.43,
+    "rss_end_MiB": 263.42
+  },
+  "modelLoad": {
+    "seconds": 19.0469,
+    "rss_start_MiB": 263.43,
+    "rss_peak_MiB": 327.77,
+    "rss_end_MiB": 314.98
+  },
+  "inference": [
+    {
+      "horizon": 7,
+      "condition": "first prediction after loading weights",
+      "validMeanOHLCV": 7,
+      "validSamplePaths": 10,
+      "rawEvidence": "SPY-2026-12-03-7-cold.json.gz",
+      "sha256": "96c6eaeeb80b80f97c6e23ffc2a8bbd80df344badc1a6addb1d701e16bf6902d",
+      "seconds": 76.3254,
+      "rss_start_MiB": 315.72,
+      "rss_peak_MiB": 335.03,
+      "rss_end_MiB": 327.22
+    },
+    {
+      "horizon": 7,
+      "condition": "warm",
+      "validMeanOHLCV": 7,
+      "validSamplePaths": 10,
+      "rawEvidence": "SPY-2026-12-03-7-warm.json.gz",
+      "sha256": "96c6eaeeb80b80f97c6e23ffc2a8bbd80df344badc1a6addb1d701e16bf6902d",
+      "seconds": 98.6226,
+      "rss_start_MiB": 328.19,
+      "rss_peak_MiB": 336.63,
+      "rss_end_MiB": 328.51,
+      "earlierForecastOriginsForFitness7": 13,
+      "estimatedKronosOnlyHoursFor65ScoredOriginsColdHistory": 2.137,
+      "estimatedKronosOnlyHoursFor251ScoredOriginsColdHistory": 7.232
+    },
+    {
+      "horizon": 10,
+      "condition": "warm",
+      "validMeanOHLCV": 10,
+      "validSamplePaths": 9,
+      "rawEvidence": "SPY-2026-12-03-10-warm.json.gz",
+      "sha256": "14a9fd11574161d2fa79228826299909e6ee73485ba38bb065d12f40c1b97fa9",
+      "seconds": 101.8131,
+      "rss_start_MiB": 328.72,
+      "rss_peak_MiB": 337.59,
+      "rss_end_MiB": 331.3,
+      "earlierForecastOriginsForFitness7": 16,
+      "estimatedKronosOnlyHoursFor65ScoredOriginsColdHistory": 2.291,
+      "estimatedKronosOnlyHoursFor251ScoredOriginsColdHistory": 7.551
+    },
+    {
+      "horizon": 14,
+      "condition": "warm",
+      "validMeanOHLCV": 14,
+      "validSamplePaths": 8,
+      "rawEvidence": "SPY-2026-12-03-14-warm.json.gz",
+      "sha256": "f7dbb6f0ccc34ae6cd25fc5c020635ae17ef9049fe18dbd53d955d1d09b2ff76",
+      "seconds": 83.0055,
+      "rss_start_MiB": 331.35,
+      "rss_peak_MiB": 339.1,
+      "rss_end_MiB": 337.41,
+      "earlierForecastOriginsForFitness7": 20,
+      "estimatedKronosOnlyHoursFor65ScoredOriginsColdHistory": 1.96,
+      "estimatedKronosOnlyHoursFor251ScoredOriginsColdHistory": 6.248
+    },
+    {
+      "horizon": 17,
+      "condition": "warm",
+      "validMeanOHLCV": 17,
+      "validSamplePaths": 8,
+      "rawEvidence": "SPY-2026-12-03-17-warm.json.gz",
+      "sha256": "f2a18a9ed5c3a19efaf29feeaf7c0c9d088cdcc938f64e5f5c509399a440e38a",
+      "seconds": 110.1374,
+      "rss_start_MiB": 337.43,
+      "rss_peak_MiB": 340.92,
+      "rss_end_MiB": 340.22,
+      "earlierForecastOriginsForFitness7": 23,
+      "estimatedKronosOnlyHoursFor65ScoredOriginsColdHistory": 2.692,
+      "estimatedKronosOnlyHoursFor251ScoredOriginsColdHistory": 8.383
+    },
+    {
+      "horizon": 21,
+      "condition": "warm",
+      "validMeanOHLCV": 21,
+      "validSamplePaths": 8,
+      "rawEvidence": "SPY-2026-12-03-21-warm.json.gz",
+      "sha256": "d3c777dbc43d0a6ff3c4f14dcf7722b55e4b424e46ca602225840ffd8d9776ba",
+      "seconds": 52.9791,
+      "rss_start_MiB": 340.27,
+      "rss_peak_MiB": 342.1,
+      "rss_end_MiB": 336.18,
+      "earlierForecastOriginsForFitness7": 27,
+      "estimatedKronosOnlyHoursFor65ScoredOriginsColdHistory": 1.354,
+      "estimatedKronosOnlyHoursFor251ScoredOriginsColdHistory": 4.091
+    },
+    {
+      "horizon": 64,
+      "condition": "warm, application maximum",
+      "validMeanOHLCV": 64,
+      "validSamplePaths": 7,
+      "rawEvidence": "SPY-2026-12-03-64-warm.json.gz",
+      "sha256": "f79dc985f3776a3b3ae12700a1af9e1ea2f06666d580be97a478e0cf26766c3a",
+      "seconds": 261.1306,
+      "rss_start_MiB": 336.23,
+      "rss_peak_MiB": 352.37,
+      "rss_end_MiB": 333.84,
+      "earlierForecastOriginsForFitness7": 70,
+      "estimatedKronosOnlyHoursFor65ScoredOriginsColdHistory": 9.792,
+      "estimatedKronosOnlyHoursFor251ScoredOriginsColdHistory": 23.284
+    },
+    {
+      "horizon": 69,
+      "condition": "warm, direct installed engine",
+      "validMeanOHLCV": 69,
+      "validSamplePaths": 7,
+      "rawEvidence": "SPY-2026-12-03-69-warm.json.gz",
+      "sha256": "3080e15932fb767a9ca5483e7110f5eb48003ff9b3f72bb89bb0f4b506292184",
+      "seconds": 53.8351,
+      "rss_start_MiB": 334.48,
+      "rss_peak_MiB": 354.13,
+      "rss_end_MiB": 352.77,
+      "earlierForecastOriginsForFitness7": 75,
+      "estimatedKronosOnlyHoursFor65ScoredOriginsColdHistory": 2.094,
+      "estimatedKronosOnlyHoursFor251ScoredOriginsColdHistory": 4.875
+    }
+  ],
+  "completedAt": "2026-12-10T09:20:41.366048+00:00",
+  "status": "completed within 30-minute budget",
+  "deadlineUTC": "2026-12-10T09:30:00Z",
+  "workloadBasis": "One warmed call per horizon in a contended workstation. Single-process projections (D+H+6)*observed_seconds, before cache reuse. Does not include an optional extra forecast after the final scored session. Shapes verified, timing is not accuracy.",
+  "appContext": "App validates horizons 1..64. The installed mini uses a 2048 token context; native decoder slices last max_context positions. Full 2048-step run omitted as out of budget.",
+  "bufferInterpretation": "Sep 9 is 7 sessions before Sep 18. Sep 18 to Dec 18 inclusive is 65 NYSE sessions. Sep 9 to Dec 9 is 65 elapsed sessions; Sep 9 to Dec 18 is 72 scheduled sessions. No numerical post-buffer approved. Seven symmetric hypothetical sessions after Dec 18 would take the end to Dec 30 (79 sessions).",
+  "recentScope": "Mass ticker queue and old six entry experiments stopped. Only one saved SPY origin used for benchmark."
+}

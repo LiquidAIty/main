@@ -35,9 +35,9 @@ _MODELS = {
 _KRONOS_ROOT = Path(__file__).resolve().parents[4] / "agent-products" / "kronos"
 _KRONOS_PACKAGE_NAME = "_liquidaity_kronos_model"
 _PREDICTION_LOCK = Lock()
-_INTERVALS = {"1Min": 1, "5Min": 5, "15Min": 15, "1Hour": 60, "2Hour": 120, "4Hour": 240, "1Day": 0, "1Week": 0, "1Month": 0, "3Month": 0}
+_INTERVALS = {"1Min": 1, "5Min": 5, "15Min": 15, "30Min": 30, "1Hour": 60, "2Hour": 120, "4Hour": 240, "1Day": 0, "1Week": 0, "1Month": 0, "3Month": 0}
 # Kronos paper Table 8 (lookback/horizon), Table 6 (price inference). Not fitted winners.
-PAPER_PRICE_WINDOWS = {"15Min": (160, 32), "1Hour": (80, 12), "2Hour": (60, 12), "4Hour": (90, 18), "1Day": (40, 12)}
+PAPER_PRICE_WINDOWS = {"5Min": (160, 12), "15Min": (160, 32), "30Min": (160, 6), "1Hour": (80, 12), "2Hour": (60, 12), "4Hour": (90, 18), "1Day": (40, 12)}
 
 
 def price_forecast_defaults(timeframe: str) -> dict[str, Any]:
@@ -450,6 +450,8 @@ def forecast_presentation(record: dict[str, Any], *, neutral_return_percent: flo
                     path["points"][index][field] for path in usable])))
                    for field in ("open", "high", "low", "volume")},
                 "close": float(means[index])} for index, point in enumerate(points)]
+            from app.python_models.observed_trend import price_chart_indicators
+            chart["priceIndicators"] = price_chart_indicators(history, chart["candles"])
             # Every actual aligned trajectory stays intact; there is no rank-based path mixing or thinning.
             chart["uniqueTrajectories"] = len({tuple(row["close"] for row in path["points"]) for path in usable})
             chart["trajectories"] = [{"sampleIndex": path["sampleIndex"],
@@ -761,9 +763,9 @@ async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = No
                                paperPlan: dict | None = None, paperExecutionId: str | None = None) -> dict[str, Any]:
     from app.python_models.trading_forecast_store import require_forecast_card, save_forecast
     from app.python_models.forecast_workbench import COMPONENTS, FRAMES, run_component
-    from app.python_models.forecast_components import active_forecast_model, forecast_tool_id
+    from app.python_models.forecast_components import active_forecast_model, forecast_tool_id, INTRADAY_FRAMES
 
-    if component not in {'jev.trade_setup','jev.position_review'} and not active_forecast_model(component,options=True):
+    if component not in {'jev.trade_setup','jev.position_review'} and not active_forecast_model(component,options=True,intraday=timeframe in INTRADAY_FRAMES):
         raise TradingForecastError('Forecast model is archived or unsupported for new forecasts.')
 
     if component in {'jev.trade_setup', 'jev.position_review'}:
@@ -773,7 +775,7 @@ async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = No
     elif component == 'jev.relative' and candidates is not None:
         grant = 'trading.forecast_relative_basket'
     else:
-        grant = forecast_tool_id(component)
+        grant = forecast_tool_id(component,intraday=timeframe in INTRADAY_FRAMES)
         if not grant:
             spec = COMPONENTS.get(component)
             raise TradingForecastError(spec.reason if spec and spec.reason else 'Unsupported forecast model.')
@@ -897,6 +899,46 @@ async def forecast_market_bars(symbol: str, timeframe: str, end: str | None = No
         if status:
             result.update(workbenchRunId=workbenchRunId,runRetention=status)
         return result
+    def current_option_path():
+        from app.python_models.postgres import connect_postgres
+        from app.python_models.trading_workbench_runs import forecast_slot, retain_slot
+
+        instrument = symbol.strip().upper()
+        cutoff = end
+        if not cutoff:
+            from app.python_models.trading_market_evidence import option_underlying
+            bar, _ = option_underlying(instrument)
+            if not bar:
+                raise TradingForecastError('A completed daily underlying candle is required.')
+            cutoff = bar['availableAfter']
+        instant = _timestamp(cutoff).isoformat()
+        # An expiry or option contract never changes the underlying forecast identity.
+        identity = '/'.join((projectId, deckId, _callerCardId, component, instrument, instant, '64'))
+        with connect_postgres() as connection, connection.transaction(), connection.cursor() as cursor:
+            cursor.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))', (identity,))
+            cursor.execute("""
+                SELECT payload FROM ag_catalog.trading_forecasts
+                WHERE project_id=%s AND deck_id=%s AND card_id=%s
+                  AND payload->>'component'=%s AND payload->'marketData'->>'symbol'=%s
+                  AND payload->'marketData'->>'timeframe'='1Day' AND payload->>'horizon'='64'
+                  AND payload->>'phase'='current' AND payload->>'status'='complete'
+                  AND payload->>'evidenceMode'='issued' AND (payload->>'cutoff')::timestamptz=%s::timestamptz
+                  AND jsonb_array_length(payload->'native'->'candles'->'samplePaths') > 0
+                ORDER BY created_at, forecast_id LIMIT 1
+            """, (projectId, deckId, _callerCardId, component, instrument, instant))
+            prior = cursor.fetchone()
+            if not prior:
+                return evaluate_and_retain(instrument, cutoff)
+            result = prior[0]
+            status = retain_slot(projectId, deckId, _callerCardId, workbenchRunId,
+                slot=forecast_slot(component,operation,offset),symbol=instrument,timeframe=timeframe,
+                horizon=h,end=cutoff,result=result)
+            return dict(result, persistence=dict(status='already_saved'), workbenchRunId=workbenchRunId,
+                        runRetention=status)
+
+    if (candidates is None and component == 'kronos-base.ohlc' and operation == 'current'
+            and timeframe == '1Day' and h == 64 and countPathHorizon is None):
+        return await asyncio.to_thread(current_option_path)
     if candidates is None:
         return await asyncio.to_thread(evaluate_and_retain,symbol,end)
     import re

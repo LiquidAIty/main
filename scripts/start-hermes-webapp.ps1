@@ -1,5 +1,5 @@
 # Entity: Hermes Webapp Integration
-# Relationship: Installs only the repo-owned native plugin runtime, builds the existing LiquidAIty UI once in its existing dist directory, then starts the official Hermes browser host against that exact bundle.
+# Relationship: Refreshes changed plugins and idle Bot Chat MCP schemas at supervised startup and launches the compiled Webapp.
 
 param([switch]$SignInOnly, [switch]$SkipBuild, [switch]$NoOpen)
 
@@ -59,6 +59,7 @@ $pluginHomes = & $railsPython -X utf8 -c $profileDiscovery $hermesHome
 if ($LASTEXITCODE -ne 0) {
   throw 'Could not read the profiles that enable the application plugin.'
 }
+$updatedProfiles = [System.Collections.Generic.HashSet[string]]::new()
 foreach ($pluginHome in $(if ($SignInOnly) { @() } else { $pluginHomes | ConvertFrom-Json })) {
   $nativePluginRoot = Join-Path $pluginHome 'plugins\liquidaity'
   New-Item -ItemType Directory -Path $nativePluginRoot -Force | Out-Null
@@ -80,6 +81,7 @@ foreach ($pluginHome in $(if ($SignInOnly) { @() } else { $pluginHomes | Convert
       }
     }
     Copy-Item -LiteralPath $source -Destination $destination -Force
+    [void]$updatedProfiles.Add($pluginHome)
   }
 }
 
@@ -108,6 +110,78 @@ Write-Output "LiquidAIty Webapp renderer: $webappDist"
 
 Push-Location $hermesRoot
 try {
+  # A running owner keeps the imported callbacks in memory even after the file changes.
+  if ($updatedProfiles.Count -gt 0) {
+    $refresh = @'
+import hermes_bootstrap
+from gateway.control_socket import reload_gateway_plugins
+from pathlib import Path
+import sys
+home = Path(sys.argv[1])
+for updated in sys.argv[2:]:
+    profile = Path(updated)
+    answer = reload_gateway_plugins(home, profile_home=profile)
+    if answer is not None and not answer.get('reloaded'):
+        print('Plugin refresh deferred for ' + profile.name)
+'@
+    $profilesToRefresh = @($updatedProfiles)
+    & $hermesPython -X utf8 -c $refresh $hermesHome @profilesToRefresh
+    if ($LASTEXITCODE -ne 0) { Write-Warning 'Hermes could not refresh the installed plugin callbacks.' }
+  }
+  # After a supervised catalog restart an idle owner can still hold the previous schemas.
+  # Never run this on sign-in, open a chat, or bring up a cold profile.
+  if (-not $SignInOnly -and -not $SkipBuild -and $env:LIQUIDAITY_INTERNAL_MCP_URL -eq 'http://127.0.0.1:8765/mcp') {
+    try {
+      $ready = Invoke-RestMethod -Uri 'http://127.0.0.1:8765/health/ready' -TimeoutSec 3
+      if ($ready.sourceCurrent -eq $true -and $ready.catalogReady -eq $true) {
+        $refreshMcp = @'
+import hermes_bootstrap
+import asyncio
+import hermes_yaml as yaml
+import sys
+from pathlib import Path
+from hermes_cli.gateway_runtime import discover_gateway_endpoint
+from hermes_cli.gateway_client import connect_gateway
+
+async def refresh(profile):
+    config = yaml.safe_load((profile / 'config.yaml').read_text(encoding='utf-8')) or {}
+    if 'liquidaity' not in (config.get('mcp_servers') or {}):
+        return
+    endpoint = discover_gateway_endpoint(profile)
+    if endpoint.state != 'ready' or not endpoint.endpoint:
+        return
+    async with connect_gateway(endpoint=endpoint.endpoint) as client:
+        state = await client.rpc('session.active_list', profile=profile.name)
+        if any(item.get('status') != 'idle' for item in state['sessions']):
+            print('Busy profile, MCP refresh deferred for ' + profile.name)
+            return
+        chats = await client.rpc('session.list', profile=profile.name, title='Bot Chat', limit=2, include_hidden=False)
+        matches = [item for item in chats['sessions'] if item.get('title') == 'Bot Chat']
+        if len(matches) != 1:
+            return
+        reply = await client.rpc('reload.mcp', session_id=matches[0]['id'], profile=profile.name, confirm=True)
+        state = 'unavailable' if reply.get('unavailable') else reply.get('session') or reply.get('status')
+        print('MCP ' + profile.name + ' ' + str(state))
+
+async def run():
+    for path in sys.argv[1:]:
+        try:
+            await asyncio.wait_for(refresh(Path(path)), timeout=8)
+        except Exception as exc:
+            print('MCP refresh deferred for ' + Path(path).name + ' (' + type(exc).__name__ + ')')
+
+asyncio.run(run())
+'@
+        $owners = @($pluginHomes | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_ -ne $hermesHome })
+        & $hermesPython -X utf8 -c $refreshMcp @owners
+        if ($LASTEXITCODE -ne 0) { Write-Warning 'Hermes MCP refresh did not complete.' }
+      } else {
+        Write-Warning 'MCP source is out of date. Refresh deferred until the next supervised startup.'
+      }
+    } catch {
+      Write-Warning 'MCP readiness unavailable. Retaining the existing Hermes tool inventory.'
+    }
+  }
   # The official webapp launcher starts/attaches its own host. No separate
   # application Gateway management command belongs in this launch path.
   $launchArguments = @('-X', 'utf8', '-m', 'hermes_cli.main', 'webapp', '--skip-build')

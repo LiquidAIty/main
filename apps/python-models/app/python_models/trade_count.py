@@ -1,5 +1,9 @@
 # Entity: Trading
-# Relationship: Sums verified position contributions and connects their signed total to bounded investment management.
+# Relationship: Sums verified position contributions, retains their market direction, and connects the position total to bounded investment management.
+# Entity: Confidence Count
+# Relationship: Weights eligible forecast votes by measured fit and uses count thresholds to calculate sizing and position management decisions.
+# Entity: Kronos
+# Relationship: Converts eligible forecast path steps into distance-weighted future votes using each lead's measured fit.
 
 from datetime import datetime
 from decimal import Decimal
@@ -85,7 +89,8 @@ def qualified_trade_evidence(configurations, observations, side, *, payoff=None,
             member = dict(component=model,configurationId=config['configurationId'],
                  forecastId=row['forecastId'],family=COMPONENTS[model].family,use=initial['use'],countKind='directional',
                  origin=cutoff.isoformat(),referencePrice=row['history'][-1]['close'],prediction=native_answer,vote=position_vote,**fit,
-                 contribution=position_vote*(fit['fitFactor'] or 0.0))
+                 contribution=position_vote*(fit['fitFactor'] or 0.0), marketVote=vote,
+                 marketContribution=vote*(fit['fitFactor'] or 0.0))
         if path:
             future = []
             for lead,_,step,direction in kronos_future_directions(path):
@@ -94,7 +99,8 @@ def qualified_trade_evidence(configurations, observations, side, *, payoff=None,
                 lead_fit = measured_fit(initial,history,criterion,as_of=row['cutoff'],lead=lead)
                 future.append(dict(lead=lead,target=step['target'],availableAfter=step['availableAfter'],
                                    vote=lead_vote,distanceWeight=weight,
-                                   contribution=weight*lead_vote*(lead_fit['fitFactor'] or 0.0),**lead_fit))
+                                    contribution=weight*lead_vote*(lead_fit['fitFactor'] or 0.0),
+                                    marketVote=direction,marketContribution=weight*direction*(lead_fit['fitFactor'] or 0.0),**lead_fit))
             member['futureVotes'] = future
         members[model] = member
 

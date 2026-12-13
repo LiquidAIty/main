@@ -16,7 +16,8 @@ STATE_KEYS = ('HERMES_STATE_DIR', 'THINKGRAPH_STATE_DIR', 'KNOWGRAPH_UPLOAD_DIR'
               'WORKSPACE_STATE_DIR', 'MODEL_CACHE_DIR', 'WORLDVIEW_CACHE_DIR')
 REQUIRED = ('LIQUIDAITY_DOMAIN', 'POSTGRES_DATA_VOLUME', 'NEO4J_DATA_VOLUME',
             'NEO4J_LOGS_VOLUME', 'POSTGRES_DB', 'POSTGRES_USER', 'POSTGRES_PASSWORD',
-            'DATABASE_URL', 'NEO4J_PASSWORD', 'LIQUIDAITY_INTERNAL_MCP_SECRET', *STATE_KEYS)
+            'DATABASE_URL', 'NEO4J_PASSWORD', 'LIQUIDAITY_INTERNAL_MCP_SECRET',
+            'MCP_AUTH0_ISSUER_URL', 'MCP_AUTH0_CLIENT_ID', *STATE_KEYS)
 # Mirrors only this package's explicit credential allowlist, not Hermes resolution.
 MODEL_KEYS = {'openrouter': ('OPENROUTER_API_KEY',), 'openai-api': ('OPENAI_API_KEY',),
               'anthropic': ('ANTHROPIC_API_KEY',), 'gemini': ('GOOGLE_API_KEY', 'GEMINI_API_KEY')}
@@ -137,7 +138,14 @@ def main() -> int:
                 check('unresolved_placeholder:' + key, False)
         check('public_domain_format', bool(re.fullmatch(r'[A-Za-z0-9.-]+', env.get('LIQUIDAITY_DOMAIN', ''))))
         check('retained_mcp_secret_length', len(env.get('LIQUIDAITY_INTERNAL_MCP_SECRET', '')) >= 32)
-        check('obsolete_mcp_oauth_absent', not any(key.startswith('MCP_AUTH0_') or key == 'MCP_OAUTH_ENFORCED' for key in env))
+        check('public_mcp_oauth_issuer_https', bool(re.fullmatch(
+            r'https://[A-Za-z0-9.-]+(?:/[^\s]*)?', env.get('MCP_AUTH0_ISSUER_URL', ''),
+        )))
+        check('public_mcp_oauth_client_configured', bool(
+            env.get('MCP_AUTH0_CLIENT_ID')
+            and '<' not in env['MCP_AUTH0_CLIENT_ID']
+            and len(env['MCP_AUTH0_CLIENT_ID']) <= 256
+        ))
         for key in ('OPENROUTER_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GOOGLE_API_KEY',
                     'GEMINI_API_KEY', 'FIRECRAWL_API_KEY', 'CESIUM_ION_TOKEN', 'GOOGLE_MAPS_API_KEY', 'LL2_API_TOKEN'):
             value = env.get(key, '')

@@ -1,0 +1,667 @@
+{
+  "studyId": "late-start-quarterly-20261211",
+  "reportedAtUtc": "2026-12-11T21:21:19.443840+00:00",
+  "measurementCutoffUtc": "2026-12-11T21:21:19.443840+00:00",
+  "phase": "in_window",
+  "receiptSource": {
+    "status": "available",
+    "mode": "repeatable-read, read-only",
+    "receiptTablePresent": true
+  },
+  "active": {
+    "SPY": {
+      "direction": "long",
+      "currentTickerStatus": "no_scoped_mandate",
+      "warmupObserved": 64,
+      "missingWarmupSessions": [],
+      "latestObservedBeforeStudy": {
+        "session": "2026-12-10",
+        "open": 717.96,
+        "high": 725.58,
+        "low": 702.75,
+        "close": 703.42,
+        "availableAfter": "2026-12-10T21:00:00+00:00",
+        "source": "outputs/reports/late-start-quarterly-20261211/market/SPY/market.json"
+      },
+      "historicalReference": {
+        "status": "marked",
+        "firstSession": "2026-09-11",
+        "lastMarkedSession": "2026-12-10",
+        "entryPriceUsd": 764.69,
+        "markPriceUsd": 703.42,
+        "ordinaryUnderlyingReturn": -0.08012397180556839,
+        "grossDirectionalPnlUsdPerReferenceShare": -61.270000000000095,
+        "profitPerInvestedDollar": -0.08012397180556839,
+        "investedDollarDaysPerReferenceShare": 69061.065625,
+        "grossPnlPerInvestedDollarDay": -0.0008871858469820721,
+        "source": {
+          "entry": "outputs/forecast-workbench/annual-research-queue/recent-2026-09-09_to_2026-12-09/market/SPY/market.json",
+          "mark": "outputs/reports/late-start-quarterly-20261211/market/SPY/market.json"
+        }
+      },
+      "benchmark": {
+        "status": "marked",
+        "firstSession": "2026-12-11",
+        "lastMarkedSession": "2026-12-11",
+        "entryPriceUsd": 702.88,
+        "markPriceUsd": 705.37,
+        "ordinaryUnderlyingReturn": 0.0035425677213749276,
+        "grossDirectionalPnlUsdPerReferenceShare": 2.490000000000009,
+        "profitPerInvestedDollar": 0.0035425677213749276,
+        "investedDollarDaysPerReferenceShare": 190.36333333333334,
+        "grossPnlPerInvestedDollarDay": 0.013080250048153578,
+        "source": {
+          "entry": "outputs/reports/late-start-quarterly-20261211/market/SPY/market.json",
+          "mark": "outputs/reports/late-start-quarterly-20261211/market/SPY/market.json"
+        }
+      },
+      "paper": null,
+      "sessions": [
+        {
+          "date": "2026-12-11",
+          "status": "observed"
+        },
+        {
+          "date": "2026-12-14",
+          "status": "future"
+        },
+        {
+          "date": "2026-12-15",
+          "status": "future"
+        },
+        {
+          "date": "2026-12-16",
+          "status": "future"
+        },
+        {
+          "date": "2026-12-17",
+          "status": "future"
+        },
+        {
+          "date": "2026-12-18",
+          "status": "future"
+        }
+      ]
+    },
+    "GLD": {
+      "direction": "long",
+      "currentTickerStatus": "no_scoped_mandate",
+      "warmupObserved": 64,
+      "missingWarmupSessions": [],
+      "latestObservedBeforeStudy": {
+        "session": "2026-12-10",
+        "open": 346.72,
+        "high": 347.565,
+        "low": 338.03,
+        "close": 338.18,
+        "availableAfter": "2026-12-10T21:00:00+00:00",
+        "source": "outputs/reports/late-start-quarterly-20261211/market/GLD/market.json"
+      },
+      "historicalReference": {
+        "status": "marked",
+        "firstSession": "2026-09-11",
+        "lastMarkedSession": "2026-12-10",
+        "entryPriceUsd": 402.526,
+        "markPriceUsd": 338.18,
+        "ordinaryUnderlyingReturn": -0.15985551243894805,
+        "grossDirectionalPnlUsdPerReferenceShare": -64.346,
+        "profitPerInvestedDollar": -0.15985551243894805,
+        "investedDollarDaysPerReferenceShare": 36353.129375,
+        "grossPnlPerInvestedDollarDay": -0.0017700264353101517,
+        "source": {
+          "entry": "outputs/reports/kronos-69-vs-7-2026-12-10/inputs/GLD/market.json",
+          "mark": "outputs/reports/late-start-quarterly-20261211/market/GLD/market.json"
+        }
+      },
+      "benchmark": {
+        "status": "marked",
+        "firstSession": "2026-12-11",
+        "lastMarkedSession": "2026-12-11",
+        "entryPriceUsd": 341.4,
+        "markPriceUsd": 340.7509,
+        "ordinaryUnderlyingReturn": -0.001901288810779074,
+        "grossDirectionalPnlUsdPerReferenceShare": -0.6490999999999758,
+        "profitPerInvestedDollar": -0.001901288810779074,
+        "investedDollarDaysPerReferenceShare": 92.46249999999999,
+        "grossPnlPerInvestedDollarDay": -0.00702014330133812,
+        "source": {
+          "entry": "outputs/reports/late-start-quarterly-20261211/market/GLD/market.json",
+          "mark": "outputs/reports/late-start-quarterly-20261211/market/GLD/market.json"
+        }
+      },
+      "paper": null,
+      "sessions": [
+        {
+          "date": "2026-12-11",
+          "status": "observed"
+        },
+        {
+          "date": "2026-12-14",
+          "status": "future"
+        },
+        {
+          "date": "2026-12-15",
+          "status": "future"
+        },
+        {
+          "date": "2026-12-16",
+          "status": "future"
+        },
+        {
+          "date": "2026-12-17",
+          "status": "future"
+        },
+        {
+          "date": "2026-12-18",
+          "status": "future"
+        }
+      ]
+    },
+    "USO": {
+      "direction": "bearish_only",
+      "currentTickerStatus": "no_scoped_mandate",
+      "warmupObserved": 64,
+      "missingWarmupSessions": [],
+      "latestObservedBeforeStudy": {
+        "session": "2026-12-10",
+        "open": 138.16,
+        "high": 138.67,
+        "low": 136.29,
+        "close": 136.39,
+        "availableAfter": "2026-12-10T21:00:00+00:00",
+        "source": "outputs/reports/late-start-quarterly-20261211/market/USO/market.json"
+      },
+      "historicalReference": {
+        "status": "marked",
+        "firstSession": "2026-09-11",
+        "lastMarkedSession": "2026-12-10",
+        "entryPriceUsd": 152.5,
+        "markPriceUsd": 136.39,
+        "ordinaryUnderlyingReturn": -0.10563934426229517,
+        "grossDirectionalPnlUsdPerReferenceShare": 16.110000000000014,
+        "profitPerInvestedDollar": 0.10563934426229517,
+        "investedDollarDaysPerReferenceShare": 13772.65625,
+        "grossPnlPerInvestedDollarDay": 0.0011697090022122648,
+        "source": {
+          "entry": "outputs/reports/kronos-69-vs-7-2026-12-10/inputs/USO/market.json",
+          "mark": "outputs/reports/late-start-quarterly-20261211/market/USO/market.json"
+        }
+      },
+      "benchmark": {
+        "status": "marked",
+        "firstSession": "2026-12-11",
+        "lastMarkedSession": "2026-12-11",
+        "entryPriceUsd": 129.39,
+        "markPriceUsd": 128.85,
+        "ordinaryUnderlyingReturn": -0.004173429167632677,
+        "grossDirectionalPnlUsdPerReferenceShare": 0.539999999999992,
+        "profitPerInvestedDollar": 0.004173429167632677,
+        "investedDollarDaysPerReferenceShare": 35.043124999999996,
+        "grossPnlPerInvestedDollarDay": 0.015409584618951424,
+        "source": {
+          "entry": "outputs/reports/late-start-quarterly-20261211/market/USO/market.json",
+          "mark": "outputs/reports/late-start-quarterly-20261211/market/USO/market.json"
+        }
+      },
+      "paper": null,
+      "sessions": [
+        {
+          "date": "2026-12-11",
+          "status": "observed"
+        },
+        {
+          "date": "2026-12-14",
+          "status": "future"
+        },
+        {
+          "date": "2026-12-15",
+          "status": "future"
+        },
+        {
+          "date": "2026-12-16",
+          "status": "future"
+        },
+        {
+          "date": "2026-12-17",
+          "status": "future"
+        },
+        {
+          "date": "2026-12-18",
+          "status": "future"
+        }
+      ]
+    }
+  },
+  "additionalResearchCoverage": [
+    {
+      "symbol": "NVDA",
+      "dollarVolumeRank": 1,
+      "warmupObserved": 63,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "QQQ",
+      "dollarVolumeRank": 3,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "AAPL",
+      "dollarVolumeRank": 4,
+      "warmupObserved": 63,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "TSLA",
+      "dollarVolumeRank": 5,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "SPCX",
+      "dollarVolumeRank": 6,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "AMZN",
+      "dollarVolumeRank": 7,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "META",
+      "dollarVolumeRank": 8,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "CRWD",
+      "dollarVolumeRank": 10,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "CSCO",
+      "dollarVolumeRank": 11,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "JPM",
+      "dollarVolumeRank": 12,
+      "warmupObserved": 63,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "JNJ",
+      "dollarVolumeRank": 13,
+      "warmupObserved": 63,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "XOM",
+      "dollarVolumeRank": 14,
+      "warmupObserved": 63,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "BABA",
+      "dollarVolumeRank": 15,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "ZS",
+      "dollarVolumeRank": 16,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "NEE",
+      "dollarVolumeRank": 17,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "CEG",
+      "dollarVolumeRank": 18,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "MOD",
+      "dollarVolumeRank": 19,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "RKLB",
+      "dollarVolumeRank": 20,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "RTX",
+      "dollarVolumeRank": 21,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "EQIX",
+      "dollarVolumeRank": 22,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "LMT",
+      "dollarVolumeRank": 23,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "OXY",
+      "dollarVolumeRank": 24,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "ASTS",
+      "dollarVolumeRank": 25,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "NVO",
+      "dollarVolumeRank": 26,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "DLR",
+      "dollarVolumeRank": 27,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "FSLR",
+      "dollarVolumeRank": 28,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "NXT",
+      "dollarVolumeRank": 30,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "UNG",
+      "dollarVolumeRank": 31,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "QBTS",
+      "dollarVolumeRank": 32,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "IRM",
+      "dollarVolumeRank": 33,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "ENPH",
+      "dollarVolumeRank": 34,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "LUNR",
+      "dollarVolumeRank": 35,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "AAON",
+      "dollarVolumeRank": 36,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "JOBY",
+      "dollarVolumeRank": 37,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "PL",
+      "dollarVolumeRank": 38,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "SYM",
+      "dollarVolumeRank": 39,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "RDW",
+      "dollarVolumeRank": 40,
+      "warmupObserved": 63,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "GSAT",
+      "dollarVolumeRank": 41,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "FLY",
+      "dollarVolumeRank": 42,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "GDS",
+      "dollarVolumeRank": 43,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "BEPC",
+      "dollarVolumeRank": 44,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "PSN",
+      "dollarVolumeRank": 45,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "TAN",
+      "dollarVolumeRank": 46,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "CWEN",
+      "dollarVolumeRank": 47,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "SLG",
+      "dollarVolumeRank": 48,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "BEP",
+      "dollarVolumeRank": 49,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "ARRY",
+      "dollarVolumeRank": 50,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "IRDM",
+      "dollarVolumeRank": 51,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "CSIQ",
+      "dollarVolumeRank": 52,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "DBA",
+      "dollarVolumeRank": 53,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "INV",
+      "dollarVolumeRank": 54,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "JBGS",
+      "dollarVolumeRank": 55,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "JKS",
+      "dollarVolumeRank": 56,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "AIRJ",
+      "dollarVolumeRank": 57,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "ANT",
+      "dollarVolumeRank": null,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    },
+    {
+      "symbol": "OPTT",
+      "dollarVolumeRank": null,
+      "warmupObserved": 0,
+      "observedStudySessions": 0
+    }
+  ],
+  "conflictingMarketObservations": {},
+  "observedPaperAccounts": {
+    "main": {
+      "status": "awaiting_attributed_equity_observations",
+      "accountEnding": "9cb1",
+      "baseline": {
+        "role": "main",
+        "paperOnly": true,
+        "currency": "USD",
+        "observedAt": "2026-12-11T05:48:05.977853+00:00",
+        "sourceReceiptId": "alpaca-paper-account-snapshot/1b2c2f3b09d929f1f231f6cd",
+        "equityUsd": 100308.39,
+        "cashUsd": 95247.86,
+        "buyingPowerUsd": 395160.92,
+        "cumulativeExternalNetTransfersUsd": null
+      },
+      "latest": {
+        "role": "main",
+        "paperOnly": true,
+        "currency": "USD",
+        "observedAt": "2026-12-11T21:21:19.413549+00:00",
+        "sourceReceiptId": "alpaca-paper-account-snapshot/209748d1846704cc73104196",
+        "equityUsd": 100393.23,
+        "cashUsd": 95247.86,
+        "buyingPowerUsd": 395398.47,
+        "cumulativeExternalNetTransfersUsd": null
+      },
+      "equityChangeUsd": 84.83999999999651,
+      "netPnlUsd": null,
+      "returnOnOpeningEquity": null
+    },
+    "scalp": {
+      "status": "awaiting_attributed_equity_observations",
+      "accountEnding": null,
+      "baseline": null,
+      "latest": null,
+      "equityChangeUsd": null,
+      "netPnlUsd": null,
+      "returnOnOpeningEquity": null
+    }
+  },
+  "admissionSnapshot": "admission.json",
+  "refresh": {
+    "slot": "2026-12-11",
+    "attemptedAtUtc": "2026-12-11T21:21:06.548624+00:00",
+    "complete": true,
+    "regularSessions": {
+      "2026-12-10": {
+        "SPY": {
+          "status": "retained",
+          "barCount": 78,
+          "inputSha256": "981b087047d9d695a75f89d6af4c61175ab2e365a8d4653c57e77cb22350ae68"
+        },
+        "GLD": {
+          "status": "retained",
+          "barCount": 78,
+          "inputSha256": "c9db892095f8197d1893093376b5b78a8c9564b292c5c42518b21dc0c0e71241"
+        },
+        "USO": {
+          "status": "retained",
+          "barCount": 78,
+          "inputSha256": "b49365f50de624ef8fbaa7672ce0d360f5faa09ee63b58538260f8e1b753c31f"
+        }
+      },
+      "2026-12-11": {
+        "SPY": {
+          "status": "captured",
+          "barCount": 78,
+          "inputSha256": "64f660344648cb49a3052744f115793df8b920518139051e6aca65f59c0719cc"
+        },
+        "GLD": {
+          "status": "captured",
+          "barCount": 78,
+          "inputSha256": "05bcb08c8bf3a3bf980a8484baf1b33525f68826d5e244d0fe2893fba2860a89"
+        },
+        "USO": {
+          "status": "captured",
+          "barCount": 78,
+          "inputSha256": "0d1731fd825ebf08b77ffdb556ec8affee1a94453f2d20634cda97a40a32064b"
+        }
+      }
+    },
+    "paperAccounts": {
+      "main": {
+        "status": "observed",
+        "observedAt": "2026-12-11T21:21:19.413549+00:00",
+        "accountEnding": "9cb1"
+      },
+      "scalp": {
+        "status": "unavailable",
+        "reason": "ticker_distinct_scalp_paper_account_unavailable"
+      }
+    }
+  }
+}

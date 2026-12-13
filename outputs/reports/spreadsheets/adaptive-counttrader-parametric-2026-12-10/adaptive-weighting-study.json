@@ -1,0 +1,101 @@
+{
+  "status": "proposed research comparison",
+  "productionEnabled": false,
+  "tickers": ["SPY", "GLD", "USO"],
+  "archive": {
+    "period": ["2025-12-01", "2026-11-30"],
+    "exchangeCalendar": "NYSE",
+    "inputs": [
+      "Saved annual session calendar, daily and five-minute OHLCV",
+      "Archived native opening observations, resolved outcomes, and original ladder settings",
+      "Saved immediate Confidence Count and forecast observations at their original availability times"
+    ],
+    "allowNewForecasts": false
+  },
+  "rollingCalibration": {
+    "completedSessions": 64,
+    "stepSessions": 1,
+    "overlapSessions": 63,
+    "refit": "At each session, use the immediately preceding 64 completed exchange sessions. Freeze calibration data and fitted parameters for that session. Only use outcomes already resolved and available at refit. Conditional scores may use measured context available at the current decision.",
+    "resolution": "Keep each source's original observation clock and correctness target. Count distinct, directional, resolved observations once. Report unavailable, neutral and unresolved separately.",
+    "warmup": "Use qualifying archived observations from before the evaluation window when present. Otherwise, show warm-up and any missing coverage explicitly and compare arms on the common eligible calendar.",
+    "weight": "Keep the recent measured accuracy as the base vote weight. Opt-in boosting blends 75 percent of that base with 25 percent of conditional correctness. Apply this to measured votes only.",
+    "sourceGate": "Sources stay under evaluation across the full 64-session window. The base has no minimum accuracy cutoff.",
+    "calibrationBins": ["target-session weekday", "30-minute clock bracket of the original observation", "native timeframe", "prediction horizon"],
+    "minimumComparableObservations": 5,
+    "accuracy": "Bin-specific resolved directional accuracy, stabilized by borrowing up to five same-clock and same-horizon observations from other weekdays and adding one success and one failure as a neutral prior.",
+    "noEvidence": "Record unavailable accuracy and no weighted contribution when a source has no resolved outcomes. Continue evaluating every source, including sources currently at zero weight.",
+    "permanentAblation": false,
+    "statisticalTrendFitFactors": false
+  },
+  "comparisonArms": [
+    {
+      "id": "original",
+      "weighting": "Exact saved original opening ladder weighting, including the seven-session decayed fitness calculation and the same eligibility used by the reference arm."
+    },
+    {
+      "id": "accuracy64",
+      "weighting": "Use recent comparable accuracy with the preceding 64-session weekday and clock bins as the stability reference."
+    },
+    {
+      "id": "conditional64",
+      "weighting": "Build the measured reliability bins first. Supply their causal counts, prior-session and weekday accuracy, recent base weight and market context to a shallow gradient-boosted classifier. Blend the resulting estimate into the base. Keep the saved forecast Count and volatility-model weights intact.",
+      "fit": "Use a fixed shallow model and fixed settings throughout the retrospective comparison. Record sparse or single-class training windows and missing model estimates. Report out-of-sample log loss and Brier score alongside the vote results.",
+      "features": [
+        "Ticker, eligible source identity and original signal horizon",
+        "Exchange sessions since the previous triple witching",
+        "Exchange sessions until the next triple witching",
+        "Triple-witching session indicator",
+        "Observed pre-witching market behavior",
+        "Observed post-witching market behavior",
+        "Observed volatility regime",
+        "Measured trend state"
+      ],
+      "featureTiming": "Use calendar information known before the decision and compute measured context from completed archived bars only. Build each training row with the context available at its own decision time. Observe trailing realized volatility and the prior closed daily EMA/Wilder trend without applying Fit Factors to these statistical context inputs.",
+      "prePostContext": {
+        "sessionsPerSide": 5,
+        "measurements": ["Cumulative close-to-close return"],
+        "availability": "Use only the available prefix of the five completed sessions before or after a witching date. Outside the relevant phase, use missing values. Never use the eventual post-witching move as an input on or before the event."
+      }
+    }
+  ],
+  "fiveMinuteEventComparison": {
+    "enabledByDefault": false,
+    "inputs": "Completed five-minute price and volume bars and Market Memory levels known before the event. Carry yesterday's range into each clock and admit overnight extremes only when observed.",
+    "events": [
+      "Opening drive through a known Market Memory high on a qualifying opening gap, bullish body, small upper wick and unusual same-slot volume",
+      "Same-period EMA/Wilder crossover on rising volume",
+      "Failed local extension at a known Market Memory wall followed by two completed opposing closes with volume",
+      "Reclaim or loss of VWAP anchored at the first volume-supported Market Memory break"
+    ],
+    "vwapBasis": "The research anchor uses the low of bullish break bars and subsequent lows, with mirrored highs for bearish breaks. The chart shows one session-open VWAP.",
+    "scoring": "Record one signed vote per completed event and grade its direction over the next 15 minutes, if resolved before close. Train and weight measured events using the same bins as measured opening votes. Raw statistical trend lines receive no Fit Factors.",
+    "execution": "Weighted opposing evidence is an entry and add veto. Existing risk protections retain exit authority.",
+    "archiveLimit": "The original annual five-minute liquidity inputs contain regular-session bars. Separately archived, feed-matched Alpaca SIP premarket observations may supply completed opening references. When missing, use the prior observed close as the explicit reference fallback. Label the five-minute study separately from the native two-minute method."
+  },
+  "validation": {
+    "openingDirection": "Run the observed opening method on its original clock with the existing range, liquidity readiness and invalidation rules. Apply candidate weights to eligible observed votes only. Freeze the resulting direction before reading Count.",
+    "count": "Breakout validates Count. Compare the independently established opening direction against the same saved immediate Count in all arms, with the decision deadline at 10:00 ET. Agreement validates, disagreement invalidates, and missing or neutral inputs remain unconfirmed. Retain the four archived directional checks separately as evidence.",
+    "matchedInputs": "Match ticker, decision cutoff, information availability, observed reference price and resolution target across arms. Keep candidate no-signal cases on the common evaluation calendar and report coverage as well as conditional accuracy.",
+    "witchingContribution": "Fit the same conditional model again with all five witching inputs removed. Hold windows, non-witching features and settings fixed. Compare paired out-of-sample results for the full and reduced models, by ticker, cycle and boundary session.",
+    "report": [
+      "Unique scored exchange sessions and ticker-sessions, unavailable and warm-up counts, directional coverage, and unresolved targets",
+      "Directional accuracy and balanced accuracy from matched observed references, by native horizon, ticker and cycle",
+      "Count and breakout both correct, breakout only correct, Count only correct, both incorrect, and unconfirmed",
+      "Paired full versus no-witching score changes and uncertainty by session, with separately labeled sparse event counts",
+      "On comparable historical execution evidence, gross losses, net profit and capital-days. Keep directional quote-based outcomes separate from executed results."
+    ],
+    "selection": "The annual archive has already been inspected. Report this study as retrospective walk-forward evidence and keep its settings out of production pending independent validation."
+  },
+  "witchingCalendar": {
+    "source": "https://www.cmegroup.com/trading/equity-index/rolldates.html",
+    "dates": ["2025-09-19", "2025-12-19", "2026-03-20", "2026-06-18", "2026-09-18", "2026-12-18"],
+    "sessionDistance": "Count actual exchange sessions, with both distances zero on the boundary session.",
+    "completeCyclesInArchive": [
+      ["2025-12-19", "2026-03-20"],
+      ["2026-03-20", "2026-06-18"],
+      ["2026-06-18", "2026-09-18"]
+    ],
+    "reporting": "Include both endpoint sessions of each cycle wherever the respective targets resolved and the arm has eligible evidence. Show the study-start and study-end fragments as partial cycles. Keep shared boundaries in both adjacent cycle tables, but count each observation once in pooled totals. Calibration rolls through the boundaries without resetting."
+  }
+}

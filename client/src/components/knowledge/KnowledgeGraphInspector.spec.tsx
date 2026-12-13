@@ -71,6 +71,21 @@ describe('shared knowledge inspector', () => {
     expect(details.open).toBe(false);
   });
 
+  it.each([
+    [[], 'This Think is saved. No original conversation link could be resolved.'],
+    [[{ conversationId: 'saved', assistantMessageId: 'answer', status: 'unavailable' }],
+      'The conversation link is saved. The exchange could not be opened.'],
+  ] as const)('keeps the Think visible without an unusable exchange action (%j)', async (sources, message) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ sources }) }));
+    render(<ThinkRecordCard projectId="project-one" item={{ id: 'think-one', summary: 'Saved reasoning.' }} heading="Think" />);
+    const details = screen.getByText('Source excerpts (0)').closest('details')!;
+    details.open = true;
+    fireEvent(details, new Event('toggle'));
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(screen.getByText('Saved reasoning.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open full exchange' })).toBeNull();
+  });
+
   it('shows retained research intent without claiming execution', () => {
     render(<ThinkRecordCard item={{ id: 'think-one', summary: 'Reasoning.', researchRequested: true }} heading="Think" />);
     expect(screen.getByText('Research')).toBeTruthy();

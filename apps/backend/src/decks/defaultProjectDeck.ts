@@ -49,6 +49,9 @@ const DEFAULT_SUBAGENT_MODEL = {
 
 const BUILDER_TOOLS = [
   'project.retrieve',
+  'creative_canvas.read',
+  'creative_canvas.edit',
+  'creative_canvas.write_content',
   'canvas.inspect',
   'canvas.upsert_wire',
   'card.create',
@@ -196,7 +199,7 @@ export const DEFAULT_PROJECT_DECK: DeckDocument = {
         subagentModel: { ...DEFAULT_SUBAGENT_MODEL },
         tools: [...BUILDER_TOOLS],
         skills: ['builder', 'codebase-inspection'],
-        toolsets: ['web', 'terminal', 'file', 'browser', 'vision', 'code_execution', 'skills', 'memory'],
+        toolsets: ['web', 'terminal', 'file', 'browser', 'vision', 'image_gen', 'video_gen', 'code_execution', 'skills', 'memory'],
       },
       parentGraphId: null,
       title: 'Builder',

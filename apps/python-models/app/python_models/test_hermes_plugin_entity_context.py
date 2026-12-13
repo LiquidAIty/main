@@ -1,11 +1,12 @@
 """Contract proof for the plugin's retained hooks and removed context injection."""
 
 # Entity: Hermes Plugin
-# Relationship: Verifies Main's authenticated human-turn extraction hooks and preservation of the request-only map boundary.
+# Relationship: Verifies Main capture, worker read and assignment receipts and the request-only map boundary.
 
 from __future__ import annotations
 
 import importlib.util
+import json
 from pathlib import Path
 import sys
 from typing import Any
@@ -129,6 +130,71 @@ def test_post_llm_hook_schedules_only_its_supplied_pair_without_database_reads(m
     assert len(scheduled) == 1
 
 
+def test_worker_reads_require_an_exact_successful_return_and_never_send_content(monkeypatch):
+    plugin = _load_plugin()
+    calls, hooks = [], {}
+
+    class Context:
+        profile_name = "reviewer"
+
+        def get_config(self, key, default):
+            return default
+
+        def register_hook(self, name, callback):
+            hooks[name] = callback
+
+    context = Context()
+    monkeypatch.setattr(plugin, "_observer_headers", lambda: {})
+    monkeypatch.setattr(plugin, "_post_json", lambda origin, path, payload, **kw: calls.append(payload) or {"ok": True})
+    plugin._register_agentgraph(context)
+    observe = hooks["post_tool_call"]
+    event = dict(session_id="s", turn_id="t", tool_call_id="call#1", status="ok",
+                 tool_name="mcp__liquidaity__engraphis_get_memory", args={"memory_id": "mem_one"})
+    result = json.dumps({"result": json.dumps({"memory": {"id": "mem_one", "content": "private"}})})
+    observe(**event, result=result)
+    observe(**{**event, "tool_name":"mcp__liquidaity__graphiti_get_know", "args":{"uuid":"know-one"}},
+            result={"result":{"know":{"uuid":"know-one", "observation":"private"}}})
+    observe(**{**event, "status":"error"}, result=result)
+    observe(**{**event, "args":{"memory_id":"other"}}, result=result)
+    observe(**{**event, "tool_name":"mcp__unrelated__engraphis_get_memory"}, result=result)
+    observe(**event, result={"result":{"error":"denied", "id":"mem_one", "content":"private"}})
+    observe(**event, result={"result":"truncated"})
+    context.profile_name = "card_magentic"
+    observe(**event, result=result)
+    assert [(c["role"], c["authority"], c["ids"]) for c in calls] == [
+        ("read", "thinkgraph", ["mem_one"]), ("read", "knowgraph", ["know-one"])]
+    assert "private" not in json.dumps(calls)
+
+
+def test_sync_worker_observes_only_an_accepted_mission_with_the_bound_identity(monkeypatch):
+    plugin = _load_plugin()
+    calls = []
+    hooks = {}
+
+    class Context:
+        profile_name = 'card_magentic'
+
+        def get_config(self, key, default):
+            return 'magnetic' if key == 'task_mode' else default
+
+        def register_hook(self, name, callback):
+            hooks[name] = callback
+
+    monkeypatch.setattr(plugin, '_observer_headers', lambda: {})
+    monkeypatch.setattr(plugin, '_post_json', lambda origin, path, payload, **kw: calls.append(payload) or {'ok': True})
+    plugin._register_agentgraph(Context())
+    receipt = dict(ok=True, status='accepted', mode='magnetic', rootTaskId='t_abcdef12')
+    args = dict(tool_name='taskgraph_start', session_id='s', turn_id='t', tool_call_id='c', status='ok')
+    hooks['post_tool_call'](**args, result={**receipt, 'ok': False})
+    hooks['post_tool_call'](**args, result={**receipt, 'mode': 'team'})
+    assert not calls
+    hooks['post_tool_call'](**args, result=receipt)
+    assert len(calls) == 1
+    assert {key: value for key, value in calls[0].items() if key != 'at'} == {
+        'kind':'turn', 'phase':'admitted', 'profile':'card_magentic', 'rootTaskId':'t_abcdef12',
+        'sessionId':'s', 'turnId':'t', 'callId':'c'}
+
+
 def test_observation_http_route_uses_signed_stack_project_without_profile_settings(monkeypatch):
     import time
     import jwt
@@ -236,3 +302,31 @@ def test_completed_turn_calls_saved_thinkgraph_path_without_auxiliary_model(monk
         "projectId": "project-one", "profile": "main", "sessionId": "session-one",
         "turnId": "turn-one", "userMessage": "Question", "assistantResponse": "Answer",
     })]
+
+
+def test_capture_recovery_preserves_the_original_turn_and_does_not_retry_refusals(monkeypatch, caplog):
+    from types import SimpleNamespace
+    from urllib.error import HTTPError, URLError
+    plugin = _load_plugin()
+    context = SimpleNamespace(get_config=lambda key, default: default)
+    original = {"projectId": "p", "sessionId": "s", "turnId": "t", "profile": "main",
+                "userMessage": "Question", "assistantResponse": "Answer", "completedAt": "2026-12-12T10:00:00Z"}
+    attempts, waits = [], []
+    outcomes = [URLError(ConnectionRefusedError()), HTTPError("local", 503, "starting", {}, None), {"ok": True}]
+
+    def transport(origin, path, payload, **kwargs):
+        attempts.append(payload.copy())
+        result = outcomes.pop(0)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    monkeypatch.setattr(plugin, "_post_json", transport)
+    monkeypatch.setattr(plugin, "_observer_headers", lambda: {})
+    monkeypatch.setattr(plugin, "sleep", waits.append)
+    plugin._run_completed_turn(context, original)
+    assert attempts == [original] * 3 and waits == [1, 3]
+    outcomes.extend([HTTPError("local", 401, "unauthorized", {}, None), {"ok": True}])
+    plugin._run_completed_turn(context, original)
+    assert len(attempts) == 4 and waits == [1, 3]
+    assert "Automatic ThinkGraph failed for user turn t" in caplog.text

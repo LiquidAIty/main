@@ -186,15 +186,17 @@ def test_independent_cross_symbol_payoff_uses_each_instrument_price(monkeypatch)
 
 
 
-def test_operating_forecast_rereads_exact_quant_model_on_new_bar(monkeypatch):
+@pytest.mark.parametrize('model_id',['jev.relative','analogue.direction'])
+def test_operating_forecast_rereads_exact_quant_model_on_new_bar(monkeypatch,model_id):
     from contextlib import nullcontext
     from app.python_models import forecast_workbench, trading_forecast, trading_forecast_store, trading_paper_orders, trading_workbench_runs
-    from app.python_models.forecast_components import RELATIVE_BASKET, forecast_recipe
+    from app.python_models.forecast_components import COMPONENTS, RELATIVE_BASKET, forecast_recipe
 
-    recipe = forecast_recipe(RELATIVE_BASKET, '1Hour', benchmark='QQQ')
+    spec=RELATIVE_BASKET if model_id==RELATIVE_BASKET.id else COMPONENTS[model_id]
+    recipe = forecast_recipe(spec, '1Hour', benchmark='QQQ')
     market = {'symbol': 'RKLB', 'timeframe': '1Hour', 'feed': 'iex', 'adjustment': 'raw'}
     config_id = 'fec85d02-1139-4d9a-ab41-d6690ff985a8'
-    choice = dict(configurationId=config_id, backtestReceiptIds=['quant-history'], component='jev.relative', symbol='RKLB', timeframe='1Hour',
+    choice = dict(configurationId=config_id, backtestReceiptIds=['quant-history'], component=model_id, symbol='RKLB', timeframe='1Hour',
                   horizon=5, marketData=market, modelRecipe=recipe, resolvedModel='provider-version')
     read_order = Mock(return_value={'lifecycleStatus': 'PENDING', 'executedPlan': {'forecastConfigurations': [choice]}})
     monkeypatch.setattr(trading_paper_orders, 'read_portfolio_order', read_order)
@@ -202,8 +204,9 @@ def test_operating_forecast_rereads_exact_quant_model_on_new_bar(monkeypatch):
     monkeypatch.setattr(trading_forecast, '_bar_windows', lambda *args: [(origin[0], origin[0])])
 
     def run(symbol, frame, horizon, component, phase, cutoff, **settings):
-        assert (symbol, frame, horizon, component, phase) == ('RKLB', '1Hour', 5, 'jev.relative', 'current')
-        assert settings == {'benchmark': 'QQQ', 'levels': None, 'relative_basket': True}
+        assert (symbol, frame, horizon, component, phase) == ('RKLB', '1Hour', 5, model_id, 'current')
+        expected={'benchmark':'QQQ','levels':None,'relative_basket':True} if model_id==RELATIVE_BASKET.id else {'benchmark':'SPY','levels':None}
+        assert settings==expected
         return {'status': 'complete', 'cutoff': cutoff, 'marketData': market, 'modelRecipe': recipe,
                 'native': {'detail': {'resolvedModel': 'provider-version'}}}
 
@@ -269,7 +272,7 @@ def test_completed_backtest_is_not_discarded_when_optional_retention_fails(monke
     import psycopg
     from app.python_models import trading_backtest as backtest
     cursor = Mock()
-    cursor.fetchone.side_effect = [{'current_revision_id': 'revision', 'runtime_profile': 'quant'}, None]
+    cursor.fetchone.side_effect = [{'current_revision_id': 'revision', 'runtime_profile': 'quant-analyst'}, None]
     connection = SimpleNamespace(cursor=lambda **kwargs: nullcontext(cursor))
     monkeypatch.setattr(backtest, 'connect_postgres', lambda **kwargs: nullcontext(connection))
     result = {'kind': 'historical_simulation_only', 'sources': [], 'inputSnapshotSha256': 'fixture',
@@ -277,7 +280,7 @@ def test_completed_backtest_is_not_discarded_when_optional_retention_fails(monke
     monkeypatch.setattr(backtest, '_run', lambda **kwargs: dict(result))
     retain = Mock(side_effect=psycopg.OperationalError('isolated retention failure'))
     monkeypatch.setattr(backtest, '_retain_backtest', retain)
-    execution = {'runtime': 'hermes', 'profile': 'quant', 'sessionId': 's', 'turnId': 't', 'toolCallId': 'c'}
+    execution = {'runtime': 'hermes', 'profile': 'quant-analyst', 'sessionId': 's', 'turnId': 't', 'toolCallId': 'c'}
     returned = backtest._run_and_retain('project', 'deck', 'quant', execution, 'buy_and_hold',
         ['RDW'], '2026-10-01', '2026-11-01', 10000, 0, 0)
     assert returned['kind'] == 'historical_simulation_only'

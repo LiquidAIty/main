@@ -593,6 +593,52 @@ describe('Hermes Main chat binding', () => {
     })));
   });
 
+  it('retains a settled worker reply when an older history read finishes last', async () => {
+    const initial = {role:'assistant',text:'Research requested.'};
+    const delivery = {role:'user',text:'Filed report',display_metadata:{
+      turn_author:{is_bot:true,name:'Analyst',id:'bot:analyst'},
+    }};
+    let settleOlder!: (history: unknown) => void;
+    const older = new Promise(resolve => { settleOlder = resolve; });
+    let reads = 0;
+    host.request.mockImplementation(async (method:string) => {
+      if (method === 'session.list') return {sessions:[{id:'existing'}]};
+      if (method === 'session.resume') return {session_id:'existing',messages:[initial],running:false};
+      if (method === 'session.history') return ++reads === 1 ? older : {messages:[initial,delivery]};
+      throw new Error(method);
+    });
+    const {result} = renderHook(() => useHermesMainChat('project'));
+    await waitFor(() => expect(result.current.historyLoading).toBe(false));
+    act(() => {
+      for (const kind of ['hidden','process_complete']) {
+        host.handlers.get('message.start')!({session_id:'existing',payload:{display_kind:kind}});
+        host.handlers.get('message.complete')!({session_id:'existing',payload:{status:'completed'}});
+      }
+    });
+    await waitFor(() => expect(result.current.messages.at(-1)?.speaker).toBe('Analyst'));
+    await act(async () => settleOlder({messages:[initial]}));
+    expect(result.current.messages.map(row => row.text)).toEqual(['Research requested.','Filed report']);
+  });
+
+  it('reopens each settled Bot reply once in a batched completion without showing process details', async () => {
+    const output = (target:string,id:string) => [
+      '[IMPORTANT: Background process proc_123abc completed normally (exit code 0).',
+      'Command: C:/Hermes/tools/bot_mode_dm.py --run-delivery --author main -p '+target,
+      'Output:',
+      JSON.stringify({status:'settled',outcome:'@'+target+' answered.',reply:target+' report',delivery_id:id.repeat(64)}),
+      ']',
+    ].join('\n');
+    const batch={role:'user',display_kind:'process_complete',display_metadata:{gateway_input_owner:'gateway'},
+      text:[output('thinkgraph','a'),output('knowgraph','b'),output('unrequested','c')].join('\n\n')};
+    host.request.mockImplementation(async (method:string)=>method==='session.list'
+      ? {sessions:[{id:'session'}]} : {session_id:'session',messages:[
+          {role:'tool',name:'message_agent',args:{target:'thinkgraph'}},
+          {role:'tool',name:'message_agent',args:{target:'knowgraph'}},batch,batch,
+        ]});
+    const {result}=renderHook(()=>useHermesMainChat('project'));
+    await waitFor(()=>expect(result.current.messages.map(m=>m.text)).toEqual(['thinkgraph report','knowgraph report']));
+  });
+
   it('does not render process telemetry, tool receipts, or delivery hashes as chat', async () => {
     host.request.mockImplementation(async (method: string) => {
       if (method === 'session.list') {

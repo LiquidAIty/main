@@ -7,7 +7,7 @@
 # Entity: Tool Catalog
 # Relationship: This file initializes the canonical tool catalog before accepting requests and exposes catalog health and readiness without rebuilding the catalog per client.
 # Entity: Card Profiles
-# Relationship: Binds Project/profile headers to saved-Card requests.
+# Relationship: Binds Project, profile and optional publication-only restrictions for the lifetime of one request.
 
 from __future__ import annotations
 
@@ -147,6 +147,13 @@ class _CardProfileContextMiddleware:
         conversation_id = raw_conversation if not raw_conversation or re.fullmatch(
             r"^[A-Za-z0-9:_-]{1,128}$", raw_conversation,
         ) else "__invalid__"
+        # The private editor can only subtract from a verified Card's real grants.
+        restrictions = [value for key, value in scope.get("headers", []) if key.lower() == b"x-tool-restriction"]
+        if restrictions and restrictions not in ([b"publication"], [b"reads"]):
+            from starlette.responses import PlainTextResponse
+            await PlainTextResponse("invalid_tool_restriction", status_code=403)(scope, receive, send)
+            return
+        restriction_token = mcp_auth.TOOL_RESTRICTION.set(restrictions[0].decode() if restrictions else "")
         profile_token = mcp_auth.set_requested_card_profile(profile)
         project_token = mcp_auth.set_requested_project_id(project_id)
         deck_token = mcp_auth.set_requested_deck_id(deck_id)
@@ -158,6 +165,7 @@ class _CardProfileContextMiddleware:
             mcp_auth.reset_requested_deck_id(deck_token)
             mcp_auth.reset_requested_project_id(project_token)
             mcp_auth.reset_requested_card_profile(profile_token)
+            mcp_auth.TOOL_RESTRICTION.reset(restriction_token)
 
 
 async def run_streamable_http(
@@ -170,7 +178,7 @@ async def run_streamable_http(
     from mcp.server.transport_security import TransportSecuritySettings
     from starlette.applications import Starlette
     from starlette.middleware.authentication import AuthenticationMiddleware
-    from starlette.responses import JSONResponse, PlainTextResponse
+    from starlette.responses import JSONResponse, PlainTextResponse, Response
     from starlette.routing import Mount, Route
 
     from mcp.server.auth.middleware.auth_context import AuthContextMiddleware
@@ -201,6 +209,12 @@ async def run_streamable_http(
                 })(scope, receive, send)
                 return
             await JSONResponse({"error": "mcp_credential_required"}, status_code=403)(scope, receive, send)
+            return
+        # Hermes probes HEAD before initialization. A 405 makes it read the open GET
+        # event stream until the editor's entire discovery deadline expires.
+        if scope.get("method") == "HEAD":
+            await Response(status_code=200, media_type="application/json",
+                           headers={"Cache-Control": "no-store"})(scope, receive, send)
             return
         await session_manager.handle_request(scope, receive, send)
 

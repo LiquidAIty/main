@@ -11,7 +11,11 @@
 // Entity: IDD
 // Relationship: This file returns the canonical Card-editor materialization for one exact Project, deck, and Card to the internal MCP process.
 // Entity: CodeGraph
-// Relationship: Carries authenticated Builder category-selection requests to the same active Project view operation as the user controls.
+// Relationship: Carries authenticated Builder category selections and owner-checked source refresh signals to the active Project view.
+// Entity: Project Knowledge Graph
+// Relationship: Accepts the supervised Python rails startup signal and reuses each open stream's existing Project identity.
+// Entity: Creative Canvas
+// Relationship: Restricts Builder to granted Project canvas edits, referenced media and Wiki pages, and validated layout revisions.
 
 import { Router, type Request } from 'express';
 
@@ -21,7 +25,10 @@ import { getDeckDocument } from '../decks/deckDomainClient';
 import { internalMcpProcessSecretAuthorized } from '../services/mcp/internalMcpAuth';
 import { assertCardProfileOwner, getOwnedProjectByReference } from '../services/projectStore';
 import { materializeCardEditor } from './builderIdd.routes';
-import { configureCodeCategories, notifyThinkGraphChanged, requestWorldViewAction } from './thinkGraph.routes';
+import { configureCodeCategories, notifyGraphServiceReady, notifyThinkGraphChanged, requestWorldViewAction } from './thinkGraph.routes';
+import { pool } from '../db/pool';
+import { mediaWikiEditPage, mediaWikiReadMedia, mediaWikiReadPage } from '../services/mediaWikiClient';
+import { isProjectCanvasMedia, validCreativeLayout } from './creativeCanvas.routes';
 import {
   exactStrings,
   objectRecord,
@@ -56,13 +63,19 @@ mcpInternalRoutes.post('/worldview/action', async (req, res) => {
   }
 });
 
+mcpInternalRoutes.post('/graph-ready', (req, res) => {
+  if (!processAuthorized(req)) return res.status(403).json({ ok: false, error: 'internal_mcp_authorization_required' });
+  notifyGraphServiceReady();
+  return res.json({ ok: true });
+});
+
 mcpInternalRoutes.post('/graph-changed', async (req, res) => {
   if (!processAuthorized(req)) {
     return res.status(403).json({ ok: false, error: 'internal_mcp_authorization_required' });
   }
   const { projectId, ownerUserId, authority } = req.body || {};
   if (typeof projectId !== 'string' || typeof ownerUserId !== 'string'
-    || !['thinkgraph', 'knowgraph', 'agentgraph'].includes(authority)) {
+    || !['thinkgraph', 'knowgraph', 'agentgraph', 'codegraph'].includes(authority)) {
     return res.status(400).json({ ok: false, error: 'graph_change_scope_required' });
   }
   const project = await getOwnedProjectByReference(projectId, ownerUserId);
@@ -203,6 +216,99 @@ mcpInternalRoutes.post('/card-editor', async (req, res) => {
       error: error instanceof Error ? error.message : 'card_editor_context_unavailable',
     });
   }
+});
+
+mcpInternalRoutes.post('/creative-canvas', async (req, res) => {
+  if (!processAuthorized(req)) return res.status(403).json({ ok: false, error: 'internal_mcp_authorization_required' });
+  const projectId=String(req.body?.projectId||'').trim(),deckId=String(req.body?.deckId||'').trim(),cardId=String(req.body?.cardId||'').trim();
+  const operation=String(req.body?.operation||'').trim(),args=req.body?.arguments;
+  if(!projectId||!deckId||!cardId||!['creative_canvas.read','creative_canvas.edit','creative_canvas.write_content'].includes(operation)||!args||typeof args!=='object'||Array.isArray(args))return res.status(400).json({ok:false,error:'creative_canvas_scope_invalid'});
+  try {
+    const project=await pool.query('SELECT id,owner_user_id FROM ag_catalog.projects WHERE id=$1',[projectId]);
+    if(!project.rows.length)return res.status(404).json({ok:false,error:'project_not_found'});
+    const ownerUserId=String(project.rows[0].owner_user_id||'');
+    const authority=await projectCardAuthority(projectId,deckId);
+    const caller=authority.cards.find(binding=>binding.card.id===cardId&&binding.card.runtime.kind==='hermes'&&binding.profile==='builder');
+    if(!caller)return res.status(403).json({ok:false,error:'creative_canvas_builder_required'});
+    await assertCardProfileOwner('builder',ownerUserId);
+    const grants=exactStrings(objectRecord(caller.card.runtimeOptions).tools);
+    if(!grants.includes(operation))return res.status(403).json({ok:false,error:'creative_canvas_tool_not_granted'});
+    if(operation==='creative_canvas.read'){
+      const stored=await pool.query('SELECT revision,layout FROM ag_catalog.project_creative_canvas WHERE project_id=$1',[projectId]);
+      const row=stored.rows[0];let content:any=null;const contentKey=String(args.pageKey||'');
+      if(contentKey){const layout=row?.layout??{frames:[],objects:[],wires:[]};const referenced=[...(layout.objects||[]),...(layout.wires||[])].some((part:any)=>part.pageKey===contentKey||part.relationshipPageKey===contentKey);
+        if(!referenced)return res.status(404).json({ok:false,error:'canvas_content_reference_missing'});content=await mediaWikiReadPage(`Project_Canvas_${require('node:crypto').createHash('sha256').update(projectId).digest('hex').slice(0,16)}_${contentKey}`)}
+      return res.json({ok:true,projectId,revision:row?Number(row.revision):0,layout:row?.layout??{frames:[],objects:[],wires:[]},...(contentKey?{content}:{})});
+    }
+    if(operation==='creative_canvas.write_content'){
+      const pageKey=String(args.pageKey||''),text=args.text,baseRevision=args.baseRevision;
+      if(!/^[A-Za-z0-9-]{1,80}$/.test(pageKey)||typeof text!=='string'||text.length>100000||!(baseRevision===null||Number.isSafeInteger(baseRevision)&&baseRevision>0))return res.status(400).json({ok:false,error:'creative_canvas_content_invalid'});
+      const stored=await pool.query('SELECT layout FROM ag_catalog.project_creative_canvas WHERE project_id=$1',[projectId]);const layout=stored.rows[0]?.layout??{objects:[],wires:[]};
+      if(![...(layout.objects||[]),...(layout.wires||[])].some((part:any)=>part.pageKey===pageKey||part.relationshipPageKey===pageKey))return res.status(404).json({ok:false,error:'canvas_content_reference_missing'});
+      const projectHash=require('node:crypto').createHash('sha256').update(projectId).digest('hex').slice(0,16);return res.json({ok:true,...await mediaWikiEditPage(`Project_Canvas_${projectHash}_${pageKey}`,text,baseRevision)});
+    }
+    const {action,expectedRevision}=args;
+    if(!Number.isSafeInteger(expectedRevision)||expectedRevision<0)return res.status(400).json({ok:false,error:'creative_canvas_revision_required'});
+    const stored=await pool.query('SELECT revision,layout FROM ag_catalog.project_creative_canvas WHERE project_id=$1',[projectId]);
+    const current=stored.rows[0];if(Number(current?.revision||0)!==expectedRevision)return res.status(409).json({ok:false,error:'creative_canvas_conflict'});
+    const layout=current?.layout??{frames:[],objects:[],wires:[]};const next={frames:[...(layout.frames||[])],objects:[...(layout.objects||[])],wires:[...(layout.wires||[])]};
+    const id=String(args.id||'');
+    if(action==='create_frame'){
+      const frame=args.frame;if(!frame||typeof frame.id!=='string'||!/^[A-Za-z0-9-]{1,80}$/.test(frame.id)||!Number.isFinite(frame.x)||!Number.isFinite(frame.y)||!Number.isFinite(frame.width)||!Number.isFinite(frame.height)||!Number.isFinite(frame.rotation)||frame.width<0.001||frame.width>10000||frame.height<0.001||frame.height>10000||typeof frame.name!=='string'||frame.name.length>120||!(frame.parentId===null||typeof frame.parentId==='string'&&next.frames.some((f:any)=>f.id===frame.parentId))||Object.keys(frame).some(key=>!['id','parentId','name','x','y','width','height','rotation','inPresentation'].includes(key)))return res.status(400).json({ok:false,error:'creative_canvas_frame_invalid'});
+      if(next.frames.length>=300||[...next.frames,...next.objects,...next.wires].some((f:any)=>f.id===frame.id))return res.status(409).json({ok:false,error:'creative_canvas_frame_conflict'});next.frames.push(frame);
+    } else if(action==='create_text'){
+      const object=args.object;if(!object||object.type!=='text'||typeof object.id!=='string'||!/^[A-Za-z0-9-]{1,80}$/.test(object.id)||object.pageKey!==object.id||!Number.isFinite(object.x)||!Number.isFinite(object.y)||!Number.isFinite(object.width)||!Number.isFinite(object.height)||object.width<0.001||object.height<0.001||object.width>10000||object.height>10000||!Number.isFinite(object.rotation)||typeof object.font!=='string'||object.font.length>80||!Number.isFinite(object.fontSize)||object.fontSize<0.001||object.fontSize>144||typeof object.color!=='string'||!/^#[0-9a-f]{6}$/i.test(object.color)||typeof object.bold!=='boolean'||typeof object.italic!=='boolean'||!['left','center','right'].includes(object.align)||!(object.frameId===null||typeof object.frameId==='string'&&next.frames.some((f:any)=>f.id===object.frameId))||Object.keys(object).some(key=>!['id','type','pageKey','frameId','x','y','width','height','rotation','font','fontSize','color','bold','italic','align'].includes(key)))return res.status(400).json({ok:false,error:'creative_canvas_text_invalid'});
+      if(next.objects.length>=500||[...next.frames,...next.objects,...next.wires].some((o:any)=>o.id===object.id))return res.status(409).json({ok:false,error:'creative_canvas_object_conflict'});next.objects.push(object);
+    } else if (action === 'place_book' || action === 'import_media') {
+      const item = args.object;
+      if (!item || typeof item.id !== 'string' || !/^[A-Za-z0-9-]{1,80}$/.test(item.id)
+          || !next.frames.some((frame:any) => frame.id === item.frameId)
+          || Object.keys(item).some(key => !['id','frameId','x','y','width','height','rotation',
+            ...(action === 'place_book' ? ['bookId','symbol'] : ['mediaName'])].includes(key))) {
+        return res.status(400).json({ok:false,error:'creative_canvas_placement_invalid'});
+      }
+      let type = 'book';
+      if (action === 'import_media') {
+        if (!isProjectCanvasMedia(projectId, item.mediaName))
+          return res.status(400).json({ok:false,error:'creative_canvas_project_media_required'});
+        const media = await mediaWikiReadMedia(item.mediaName);
+        if (!['image/png','image/jpeg','image/webp','image/gif','application/pdf'].includes(media.mimeType)
+            || !media.bytes.length || media.bytes.length > 8 * 1024 * 1024)
+          return res.status(400).json({ok:false,error:'creative_canvas_media_invalid'});
+        type = media.mimeType === 'application/pdf' ? 'pdf' : 'image';
+      }
+      next.objects.push({...item, type, pageKey:item.id, font:'Inter',fontSize:18,color:'#f1eee7',
+        bold:false,italic:false,align:'left'});
+    } else if (action === 'reuse_media') {
+      const source = next.objects.find((item: any) => item.id === id);
+      const placement = args.object;
+      if (!source || !['image', 'pdf'].includes(source.type) || !source.mediaName
+          || !placement || typeof placement.id !== 'string' || !/^[A-Za-z0-9-]{1,80}$/.test(placement.id)
+          || Object.keys(placement).some(key => !['id', 'frameId', 'x', 'y', 'width', 'rotation'].includes(key))
+          || ![placement.x, placement.y, placement.width, placement.rotation].every(Number.isFinite)
+          || !next.frames.some((frame: any) => frame.id === placement.frameId)) {
+        return res.status(400).json({ok:false, error:'creative_canvas_media_invalid'});
+      }
+      next.objects.push({...source, ...placement, pageKey:placement.id,
+        height:source.height * placement.width / source.width});
+    } else if(action==='transform'){
+      const selectionType=args.type;const collection=selectionType==='frame'?next.frames:selectionType==='object'?next.objects:null;const target=collection?.find((item:any)=>item.id===id);if(!target||!args.patch||typeof args.patch!=='object'||Object.keys(args.patch).some(key=>!['x','y','width','height','rotation','frameId','parentId','name','inPresentation'].includes(key))||Object.values(args.patch).some(value=>typeof value==='number'&&!Number.isFinite(value)))return res.status(400).json({ok:false,error:'creative_canvas_transform_invalid'});
+      if(selectionType==='frame'&&args.patch.parentId!==undefined&&args.patch.parentId!==null){if(args.patch.parentId===id||!next.frames.some((f:any)=>f.id===args.patch.parentId))return res.status(400).json({ok:false,error:'creative_canvas_parent_invalid'});let ancestor=next.frames.find((f:any)=>f.id===args.patch.parentId);while(ancestor?.parentId){if(ancestor.parentId===id)return res.status(400).json({ok:false,error:'creative_canvas_parent_cycle'});ancestor=next.frames.find((f:any)=>f.id===ancestor.parentId)}}
+      if(selectionType==='object'&&args.patch.frameId!==undefined&&args.patch.frameId!==null&&!next.frames.some((f:any)=>f.id===args.patch.frameId))return res.status(400).json({ok:false,error:'creative_canvas_parent_invalid'});
+      Object.assign(target,args.patch);
+    } else if(action==='connect'){
+      const wire=args.wire;if(!wire||typeof wire.id!=='string'||!/^[A-Za-z0-9-]{1,80}$/.test(wire.id)||wire.source===wire.target||!['blue','orange'].includes(wire.color))return res.status(400).json({ok:false,error:'creative_canvas_wire_invalid'});
+      if(wire.color==='blue'&&(!next.objects.some((o:any)=>o.id===wire.source&&o.frameId&&o.frameId===next.objects.find((x:any)=>x.id===wire.target)?.frameId)||!Number.isSafeInteger(wire.order)))return res.status(400).json({ok:false,error:'creative_canvas_blue_wire_invalid'});
+      if(wire.color==='orange'&&(!next.frames.some((f:any)=>f.id===wire.source)||!next.frames.some((f:any)=>f.id===wire.target)||wire.relationshipPageKey!==wire.id))return res.status(400).json({ok:false,error:'creative_canvas_orange_wire_invalid'});
+      if(Object.keys(wire).some(key=>!['id','source','target','color','order','relationshipPageKey'].includes(key)))return res.status(400).json({ok:false,error:'creative_canvas_wire_invalid'});
+      if(next.wires.length>=1000||next.wires.some((w:any)=>w.id===wire.id))return res.status(409).json({ok:false,error:'creative_canvas_wire_conflict'});next.wires.push(wire);
+    } else return res.status(400).json({ok:false,error:'creative_canvas_action_invalid'});
+    if (!validCreativeLayout(next)) return res.status(400).json({ ok:false, error:'creative_canvas_layout_invalid' });
+    const saved=expectedRevision===0
+      ? await pool.query('INSERT INTO ag_catalog.project_creative_canvas (project_id,layout) VALUES ($1,$2::jsonb) ON CONFLICT DO NOTHING RETURNING revision',[projectId,JSON.stringify(next)])
+      : await pool.query('UPDATE ag_catalog.project_creative_canvas SET layout=$2::jsonb,revision=revision+1,updated_at=NOW() WHERE project_id=$1 AND revision=$3 RETURNING revision',[projectId,JSON.stringify(next),expectedRevision]);
+    if(!saved.rowCount)return res.status(409).json({ok:false,error:'creative_canvas_conflict'});return res.json({ok:true,revision:Number(saved.rows[0].revision),action,objectId:id||args.frame?.id||args.object?.id||args.wire?.id});
+  } catch(error) {const message=error instanceof Error?error.message:'creative_canvas_operation_failed';return res.status(message==='mediawiki_not_configured'?503:502).json({ok:false,error:message});}
 });
 
 export default mcpInternalRoutes;

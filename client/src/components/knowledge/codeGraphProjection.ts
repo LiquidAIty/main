@@ -1,6 +1,6 @@
 /**
  * Entity: CodeGraph
- * Relationship: This file validates CBM projections and derives source-tagged Feature membership and active structural views without duplicating identity.
+ * Relationship: Validates CBM projections, scopes coverage to exact files and derives authored membership without duplicating identity.
  *
  * Entity: Project Knowledge Graph
  * Relationship: This file supplies the shared graph workspace with fail-closed Code view parsing, stable expansion merges, and presentation-only Feature filtering.
@@ -14,6 +14,21 @@ import type {
 
 export type CodeGraphReadMode = 'projection' | 'file' | 'source';
 export type CodeGraphReadStatus = 'ready' | 'partial' | 'unavailable' | 'not_found';
+
+export type CodeIndexHealth = {
+  generation: string;
+  recordedAt?: string;
+  paths: { path: string; status: string; freshness: string; state: string; indexed?: boolean }[];
+};
+
+export function codeIndexHealth(coverage: unknown): CodeIndexHealth | undefined {
+  if (!isRecord(coverage) || typeof coverage.generation !== 'string' || !coverage.generation
+    || coverage.generationMatches !== true || !Array.isArray(coverage.paths)
+    || coverage.paths.some(row => !isRecord(row) || typeof row.path !== 'string'
+      || typeof row.status !== 'string' || typeof row.freshness !== 'string' || typeof row.state !== 'string')) return undefined;
+  return { generation: coverage.generation, paths: coverage.paths,
+    recordedAt: typeof coverage.recordedAt === 'string' ? coverage.recordedAt : undefined };
+}
 
 export type CodeGraphFileSource = {
   graphSystem: 'repository';

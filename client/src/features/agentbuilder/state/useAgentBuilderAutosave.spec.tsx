@@ -95,6 +95,23 @@ afterEach(() => {
 });
 
 describe('Agent Builder deck persistence coordinator', () => {
+  it('removes an unsaved Card and its wires locally even when its transient marker is missing', async () => {
+    const initial = deck('Initial', 0);
+    const saved = structuredClone(initial);
+    initial.nodes.push({ ...initial.nodes[0], id: 'card-new', title: 'New',
+      runtime: { kind: 'hermes', mode: 'delegate', profile: 'new' } });
+    initial.edges.push({ id: 'new-wire', source: 'card_main', target: 'card-new', edgeType: 'flow' });
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const properties = args(initial);
+    properties.lastPersistedBoardSnapshotRef.current = saved;
+    const { result } = renderHook(() => useAgentBuilderAutosave(properties));
+    await act(async () => { await result.current.handleDeleteCard('card-new'); });
+    const updated = properties.setDeck.mock.calls.at(-1)![0] as DeckDocument;
+    expect(updated.nodes.some(node => node.id === 'card-new')).toBe(false);
+    expect(updated.edges.some(edge => edge.id === 'new-wire')).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
   it('sends an explicit Card removal, keeps it visible until readback, and retains newer edits without resurrecting it', async () => {
     vi.useFakeTimers();
     const initial = deck('Initial', 0);

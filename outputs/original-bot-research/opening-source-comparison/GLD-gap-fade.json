@@ -1,0 +1,261 @@
+{
+  "symbol": "GLD",
+  "sessions": 251,
+  "nativeTradeCount": 23,
+  "mismatches": [],
+  "nativeTrades": [
+    {
+      "entry_time": "2026-02-17 00:00:00",
+      "exit_time": "2026-02-17 00:00:00",
+      "direction": "LONG",
+      "entry_price": 450.26,
+      "exit_price": 448.0087,
+      "exit_reason": "SL",
+      "pnl_pct": -0.7,
+      "pnl_dollar": -70.0,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-02-24 00:00:00",
+      "exit_time": "2026-02-24 00:00:00",
+      "direction": "LONG",
+      "entry_price": 470.085,
+      "exit_price": 474.58,
+      "exit_reason": "EOD",
+      "pnl_pct": 0.7562,
+      "pnl_dollar": 75.62,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-03-03 00:00:00",
+      "exit_time": "2026-03-03 00:00:00",
+      "direction": "LONG",
+      "entry_price": 472.79,
+      "exit_price": 470.4261,
+      "exit_reason": "SL",
+      "pnl_pct": -0.7,
+      "pnl_dollar": -70.0,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-03-18 00:00:00",
+      "exit_time": "2026-03-18 00:00:00",
+      "direction": "LONG",
+      "entry_price": 446.66,
+      "exit_price": 444.4267,
+      "exit_reason": "SL",
+      "pnl_pct": -0.7,
+      "pnl_dollar": -70.0,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-03-19 00:00:00",
+      "exit_time": "2026-03-19 00:00:00",
+      "direction": "LONG",
+      "entry_price": 420.36,
+      "exit_price": 418.2582,
+      "exit_reason": "SL",
+      "pnl_pct": -0.7,
+      "pnl_dollar": -70.0,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-03-23 00:00:00",
+      "exit_time": "2026-03-23 00:00:00",
+      "direction": "LONG",
+      "entry_price": 405.12,
+      "exit_price": 403.0944,
+      "exit_reason": "SL",
+      "pnl_pct": -0.7,
+      "pnl_dollar": -70.0,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-03-26 00:00:00",
+      "exit_time": "2026-03-26 00:00:00",
+      "direction": "LONG",
+      "entry_price": 408.5,
+      "exit_price": 406.4575,
+      "exit_reason": "SL",
+      "pnl_pct": -0.7,
+      "pnl_dollar": -70.0,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-04-02 00:00:00",
+      "exit_time": "2026-04-02 00:00:00",
+      "direction": "LONG",
+      "entry_price": 422.29,
+      "exit_price": 428.6243,
+      "exit_reason": "TP",
+      "pnl_pct": 1.3,
+      "pnl_dollar": 130.0,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-05-04 00:00:00",
+      "exit_time": "2026-05-04 00:00:00",
+      "direction": "LONG",
+      "entry_price": 418.84,
+      "exit_price": 416.7458,
+      "exit_reason": "SL",
+      "pnl_pct": -0.7,
+      "pnl_dollar": -70.0,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-05-15 00:00:00",
+      "exit_time": "2026-05-15 00:00:00",
+      "direction": "LONG",
+      "entry_price": 417.65,
+      "exit_price": 415.5617,
+      "exit_reason": "SL",
+      "pnl_pct": -0.7,
+      "pnl_dollar": -70.0,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-05-19 00:00:00",
+      "exit_time": "2026-05-19 00:00:00",
+      "direction": "LONG",
+      "entry_price": 412.45,
+      "exit_price": 410.3877,
+      "exit_reason": "SL",
+      "pnl_pct": -0.7,
+      "pnl_dollar": -70.0,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-05-27 00:00:00",
+      "exit_time": "2026-05-27 00:00:00",
+      "direction": "LONG",
+      "entry_price": 404.335,
+      "exit_price": 408.52,
+      "exit_reason": "EOD",
+      "pnl_pct": 0.835,
+      "pnl_dollar": 83.5,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-06-01 00:00:00",
+      "exit_time": "2026-06-01 00:00:00",
+      "direction": "LONG",
+      "entry_price": 409.86,
+      "exit_price": 411.23,
+      "exit_reason": "EOD",
+      "pnl_pct": 0.1343,
+      "pnl_dollar": 13.43,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-06-05 00:00:00",
+      "exit_time": "2026-06-05 00:00:00",
+      "direction": "LONG",
+      "entry_price": 404.29,
+      "exit_price": 402.2686,
+      "exit_reason": "SL",
+      "pnl_pct": -0.7,
+      "pnl_dollar": -70.0,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-06-15 00:00:00",
+      "exit_time": "2026-06-15 00:00:00",
+      "direction": "SHORT",
+      "entry_price": 399.55,
+      "exit_price": 396.57,
+      "exit_reason": "EOD",
+      "pnl_pct": 0.5458,
+      "pnl_dollar": 54.58,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-07-09 00:00:00",
+      "exit_time": "2026-07-09 00:00:00",
+      "direction": "SHORT",
+      "entry_price": 378.505,
+      "exit_price": 378.21,
+      "exit_reason": "EOD",
+      "pnl_pct": -0.1221,
+      "pnl_dollar": -12.21,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-07-22 00:00:00",
+      "exit_time": "2026-07-22 00:00:00",
+      "direction": "SHORT",
+      "entry_price": 379.068,
+      "exit_price": 380.9633,
+      "exit_reason": "SL",
+      "pnl_pct": -0.7,
+      "pnl_dollar": -70.0,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-08-07 00:00:00",
+      "exit_time": "2026-08-07 00:00:00",
+      "direction": "SHORT",
+      "entry_price": 399.595,
+      "exit_price": 398.48,
+      "exit_reason": "EOD",
+      "pnl_pct": 0.079,
+      "pnl_dollar": 7.9,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-08-19 00:00:00",
+      "exit_time": "2026-08-19 00:00:00",
+      "direction": "SHORT",
+      "entry_price": 408.81,
+      "exit_price": 410.854,
+      "exit_reason": "SL",
+      "pnl_pct": -0.7,
+      "pnl_dollar": -70.0,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-11-05 00:00:00",
+      "exit_time": "2026-11-05 00:00:00",
+      "direction": "SHORT",
+      "entry_price": 377.6,
+      "exit_price": 375.58,
+      "exit_reason": "EOD",
+      "pnl_pct": 0.335,
+      "pnl_dollar": 33.5,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-11-09 00:00:00",
+      "exit_time": "2026-11-09 00:00:00",
+      "direction": "SHORT",
+      "entry_price": 378.2,
+      "exit_price": 380.091,
+      "exit_reason": "SL",
+      "pnl_pct": -0.7,
+      "pnl_dollar": -70.0,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-11-23 00:00:00",
+      "exit_time": "2026-11-23 00:00:00",
+      "direction": "SHORT",
+      "entry_price": 337.98,
+      "exit_price": 332.9103,
+      "exit_reason": "TP",
+      "pnl_pct": 1.3,
+      "pnl_dollar": 130.0,
+      "duration_min": 390
+    },
+    {
+      "entry_time": "2026-11-27 00:00:00",
+      "exit_time": "2026-11-27 00:00:00",
+      "direction": "SHORT",
+      "entry_price": 333.16,
+      "exit_price": 334.36,
+      "exit_reason": "EOD",
+      "pnl_pct": -0.5602,
+      "pnl_dollar": -56.02,
+      "duration_min": 390
+    }
+  ]
+}

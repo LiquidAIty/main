@@ -21,6 +21,10 @@ export type OptionSizingImpact = {
   relatedPlans?: Array<{ planId: string; title: string; symbol: string; sharedUnderlying: boolean; sharedSleeve: boolean }>;
 };
 export type Scenarios = {
+  condor?: {putWidth:number;callWidth:number;multiplier:number;maxLoss:number;maxProfit:number}|null;
+  rangeEvidence?: {completePaths:number;containment:number;terminalMean:number;expectedBreach:number;
+    coveredWeight:number;independentSessions:number;touches:{strike:number;fraction:number}[];
+    distribution:{p10:number;p90:number;unweighted:number[];empirical:number[]|null;persistence:number;realizedMove:number|null}}|null;
   idea: Bounds; combined: Bounds | null; curve: Point[];
   heatmap: { dates: string[]; rows: { price: number; values: number[] }[] } | null;
   heatmapReason?: string;

@@ -489,17 +489,23 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
 
 @router.post("/trading/forecast")
 async def trading_forecast(payload: ForecastRequest):
+    import asyncio
+    from app.python_models.option_vintages import attach_saved_cloud
     args = payload.model_dump()
     args["_callerCardId"] = args.pop("cardId")
     configuration=args.pop('forwardConfigurationId')
     try:
         if configuration:
-            import asyncio
             from app.python_models.trading_workbench_runs import refresh_execution_forecast
 
-            return await asyncio.to_thread(refresh_execution_forecast,payload.projectId,payload.deckId,
+            result = await asyncio.to_thread(refresh_execution_forecast,payload.projectId,payload.deckId,
                 payload.cardId,None,configuration,qualification_run_id=payload.workbenchRunId,quant_preview=True)
-        return await forecast_market_bars(**args)
+        else:
+            result = await forecast_market_bars(**args)
+        if (isinstance(result, dict) and result.get('forecastId') and result.get('phase') == 'current'
+                and result.get('component') in ('kronos-mini.ohlc','kronos-base.ohlc')):
+            await asyncio.to_thread(attach_saved_cloud, payload.projectId, payload.deckId, payload.cardId, result)
+        return result
     except (TradingBoundaryError, TradingForecastError, ApplicationToolError) as err:
         raise HTTPException(status_code=400, detail=str(err)) from err
 
@@ -577,9 +583,13 @@ def trading_forecasts(projectId: str, deckId: str, cardId: str, forecastId: str 
             if not forecastId:
                 raise TradingBoundaryError("trading_forecast_id_required")
             return compare_forecast(projectId, deckId, cardId, forecastId)
-        return read_forecasts(projectId, deckId, cardId, forecastId,
+        result = read_forecasts(projectId, deckId, cardId, forecastId,
             neutral_return_percent=neutralReturnPercent, direction_share_percent=directionSharePercent, kind=kind,
             limit=limit,offset=offset,symbol=symbol,timeframe=timeframe)
+        if forecastId and result.get('component') in ('kronos-mini.ohlc','kronos-base.ohlc'):
+            from app.python_models.option_vintages import attach_saved_cloud
+            attach_saved_cloud(projectId, deckId, cardId, result)
+        return result
     except (TradingBoundaryError, TradingForecastError) as err:
         raise HTTPException(status_code=400, detail=str(err)) from err
 
@@ -638,23 +648,11 @@ def chart_market_evidence(projectId: str, deckId: str, cardId: str, symbol: str,
 
 
 @router.get('/trading/options/chain')
-def workbench_option_chain(projectId: str, deckId: str, cardId: str, symbol: str, expiry: date | None = None):
-    from psycopg.rows import dict_row
-    from app.python_models.postgres import connect_postgres
-    from app.python_models.trading_evidence import require_evidence_card
-    from app.python_models.trading_market_evidence import option_chain, option_underlying
-    from app.python_models.forecast_components import current_forecast_grants
-
-    symbol = symbol.strip().upper()
+def workbench_option_chain(projectId: str, deckId: str, cardId: str, symbol: str, expiry: date | None = None,
+                           forecastId: str | None = None):
+    from app.python_models.trading_market_evidence import option_workbench_candidates
     try:
-        with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
-            require_evidence_card(cursor, projectId, deckId, cardId,
-                                  (*current_forecast_grants(), 'trading.options_get_chain', 'trading.read_execution'))
-        bar, feed = option_underlying(symbol)
-        if bar is None:
-            return dict(symbol=symbol, status='unavailable', reason='No completed underlying candle.', expirations=[], contracts=[])
-        chain = option_chain(symbol, bar['close'], datetime.now(ZoneInfo('America/New_York')).date(), expiry)
-        return {**chain, 'underlyingAsOf': bar['availableAfter'], 'underlyingFeed': feed}
+        return option_workbench_candidates(projectId,deckId,cardId,symbol,expiry=expiry,forecast_id=forecastId)
     except (TradingBoundaryError, ValueError, TradingForecastError, ApplicationToolError) as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
@@ -669,9 +667,19 @@ async def workbench_option_ideas(projectId: str, deckId: str, cardId: str, symbo
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 
+@router.get('/trading/tickers')
+def workbench_tickers(projectId: str, deckId: str, cardId: str, symbol: str | None = None):
+    from app.python_models.trading_ticker_lifecycle import list_tickers, ticker_status
+    try:
+        return ticker_status(projectId,deckId,cardId,symbol) if symbol else list_tickers(projectId,deckId,cardId)
+    except TradingBoundaryError as error:
+        raise HTTPException(status_code=400,detail=str(error)) from error
+
+
 class OptionScenarioRequest(ScenarioDraft):
     portfolioCardId: str | None = None
     forecastId: str | None = None
+    stockStrategy: Literal['covered-call','protective-put','collar'] | None = None
 
 
 @router.post('/trading/options/scenarios')
@@ -683,11 +691,38 @@ def workbench_option_scenarios(payload: OptionScenarioRequest):
     try:
         with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
             require_evidence_card(cursor, payload.projectId, payload.deckId, payload.cardId, 'trading.read_evidence')
-        result = option_scenarios(payload)
+        stock = None
+        if payload.stockStrategy:
+            from app.python_models.ticker_option_positions import option_terms
+            if not payload.underlying or payload.hedge or not all(leg.contract for leg in payload.legs):
+                raise TradingBoundaryError('A covered draft requires an underlying and exact listed contracts.')
+            chain=workbench_option_chain(payload.projectId,payload.deckId,payload.cardId,payload.underlying,date.fromisoformat(payload.expiry))
+            holdings=chain['holdings']
+            rows={row['contract']:row for row in chain.get('contracts',[])}
+            terms=[]
+            from app.python_models.count_condor import _standard
+            for leg in payload.legs:
+                row=rows.get(leg.contract)
+                if (not row or not _standard(row,payload.underlying,payload.expiry) or row['right']!=leg.right
+                        or row['strike']!=leg.strike or row['multiplier']!=leg.multiplier):
+                    raise TradingBoundaryError('Verify the exact option deliverable for the stock overlay.')
+                terms.append(dict(contract=leg.contract,right=leg.right,side=leg.side,strike=leg.strike,
+                                  quantity=1,deliverableShares=row['multiplier'],premium=leg.premium))
+            if len({leg.quantity for leg in payload.legs})!=1:
+                raise TradingBoundaryError('A stock overlay requires matched quantities.')
+            option_terms(payload.stockStrategy.replace('-','_'),terms,direction='long')
+            quantity=payload.legs[0].quantity*payload.legs[0].multiplier
+            if (holdings.get('status')!='available' or holdings.get('averageEntryPrice') is None
+                    or (holdings.get('coverEligibleShares') or 0)<quantity):
+                raise TradingBoundaryError('Insufficient verified shares for the selected stock overlay.')
+            stock=dict(symbol=payload.underlying,quantity=quantity,entryPrice=holdings['averageEntryPrice'])
+        result = option_scenarios(payload,stock=stock)
         if payload.forecastId:
             from app.python_models.trading_forecast_store import read_forecasts
             from app.python_models.trading_option_scenarios import forecast_expiry_scenarios
+            from app.python_models.option_vintages import attach_saved_cloud
             forecast=read_forecasts(payload.projectId,payload.deckId,payload.cardId,payload.forecastId)
+            attach_saved_cloud(payload.projectId, payload.deckId, payload.cardId, forecast)
             result['forecastExpiry']=forecast_expiry_scenarios(payload,forecast,result)
         return result
     except TradingBoundaryError as error:

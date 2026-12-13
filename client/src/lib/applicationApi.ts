@@ -20,6 +20,7 @@ export function applicationApiUrl(path: string): string {
   if (!path.startsWith('/api/')) {
     throw new Error(`LiquidAIty API path must begin with /api/: ${path}`);
   }
+  if (import.meta.env.MODE === 'joomla' && window.location.protocol === 'https:') return '/product' + path;
   return isHermesWebappHosted() ? `${APPLICATION_BACKEND_ORIGIN}${path}` : path;
 }
 

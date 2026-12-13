@@ -1,7 +1,16 @@
 # Entity: Trading
 # Relationship: Composes daily LumiBot entries, protective exits, and Count-based position management.
+# Entity: Turtle
+# Relationship: Implements the channel breakout and exit signals, N-based sizing and pyramiding for channel_20_10.
+# Entity: FrogTrader
+# Relationship: Applies the daily Donchian strategy with ATR sizing and optional trend protection for FrogTrader.
+# Entity: RSI mean reversion
+# Relationship: Validates the daily RSI configuration and evaluates its selected template against the market prefix.
+# Entity: Confidence Count
+# Relationship: Applies the configured count thresholds to position sizing, additions and reductions in the daily strategy.
 
 from dataclasses import dataclass, field
+from functools import lru_cache
 from math import floor, isfinite
 from threading import Lock
 from typing import Literal
@@ -222,7 +231,22 @@ def true_range_average(prefix, length):
     return average
 
 
-def base_signal(bot, prefix, settings):
+@lru_cache(maxsize=48)
+def _daily_ranges(symbol, candles, length):
+    """Immutable daily Wilder N, keyed by the exact dated inputs and lookback."""
+    import numpy as np
+    high,low,close=np.ascontiguousarray(np.asarray([r[1:] for r in candles],dtype=np.float64).T)
+    ranges=np.maximum.reduce((high[1:]-low[1:],np.abs(high[1:]-close[:-1]),np.abs(low[1:]-close[:-1]))).tolist()
+    # Preserve Python's initial sum and recurrence order down to the sizing boundary.
+    values=[None]*length
+    if len(ranges)>=length:
+        values.append(sum(ranges[:length])/length)
+        for value in ranges[length:]:
+            values.append(values[-1]+(value-values[-1])/length)
+    return tuple(values)
+
+
+def base_signal(bot, prefix, settings, *, prepared_n=None):
     from app.python_models.trading_chart_context import supertrend
     if bot=='supertrend_long':
         trend=supertrend(prefix,settings.trendLength,settings.trendMultiplier)
@@ -233,7 +257,7 @@ def base_signal(bot, prefix, settings):
     entry,exit=(20,10) if settings.system==1 else (55,20)
     if len(prefix)<=max(entry,settings.atrLength):
         raise ValueError('Insufficient Turtle channel or N warm-up.')
-    n=true_range_average(prefix,settings.atrLength)
+    n=prepared_n if prepared_n is not None else true_range_average(prefix,settings.atrLength)
     last=prefix[-1]['close']
     level=max(r['high'] for r in prefix[-entry-1:-1])
     entered=last>level
@@ -245,7 +269,8 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                  base_allocation_percent=None,fast_exit=False,count_at=None,trend_protection=False,count_actions=False,paper_side='long',
                  enable_pyramiding=None,count_entries=False,count_exits=None,count_adds=None,unit_quantity=None,
                  count_thresholds=None, action_opportunities=None, fee_bps=0,
-                 volatility_entry_at=None, volatility_pyramid_at=None, volatility_research=None, indicator_reader=None):
+                 volatility_entry_at=None, volatility_pyramid_at=None, volatility_research=None, indicator_reader=None,
+                 prepare_daily=False):
     from app.python_models.trading_forecast import _timestamp
     from app.python_models.trade_count import (COUNT_PROJECTION, action_thresholds, confidence_management, confidence_quantity,
         count_threshold_settings, investment_addition, resolve_count_step)
@@ -289,6 +314,14 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                  or bool(research)
                  or count_at is not None and (count_entries or count_exits or count_adds) or bool(rules and rules.pyramid))
     own_rules=frog or named or bot in TEMPLATES or managed_hold
+    ranges=None
+    prepared_rules=None
+    if prepare_daily and own_rules and bars and bot!='supertrend_long':
+        ranges=_daily_ranges(symbol,tuple((r['timestamp'],r['high'],r['low'],r['close']) for r in bars),settings.atrLength)
+    groups=(rules.entry,rules.short,rules.exit,RuleGroup(rules=rules.indicators)) if rules else ()
+    if prepare_daily and indicator_reader is None and groups:
+        from app.python_models.indicator_bot_rules import prepare_daily_rules
+        prepared_rules=prepare_daily_rules(symbol,bars,groups)
     atr_stop=settings.frogAtrStop if frog else (rules.atrStop if rules and rules.atrStop is not None else channels)
     pyramid=rules.pyramid if rules and rules.pyramid is not None else bot=='channel_20_10'
     if channels and quote_at is not None:
@@ -769,10 +802,13 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             if not own_rules:
                 row['action']='STRATEGY_ITERATION'
                 return super().on_trading_iteration()
-            if named:
+            n=ranges[index-1] if ranges is not None else None
+            if channels and n is not None:
+                signal=base_signal(bot,prefix,settings,prepared_n=n)
+            elif named:
                 signal=base_signal(bot,prefix,settings)
             else:
-                signal={'entry':managed_hold,'exit':False,'n':true_range_average(prefix,settings.atrLength)}
+                signal={'entry':managed_hold,'exit':False,'n':n if n is not None else true_range_average(prefix,settings.atrLength)}
             readings={}
             if channels:
                 readings={'Turtle entry channel':dict(value=signal['entryChannel'],onPrice=True),
@@ -781,8 +817,9 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 readings={'Bot Supertrend':dict(value=signal['stop'],onPrice=True)}
             entry,short,exit=None,None,None
             if rules and (rules.entry.rules or rules.short.rules or rules.exit.rules or rules.indicators):
-                groups=(rules.entry,rules.short,rules.exit,RuleGroup(rules=rules.indicators))
-                if indicator_reader is None:
+                if prepared_rules is not None:
+                    (entry,short,exit,_),additional=prepared_rules(index)
+                elif indicator_reader is None:
                     (entry,short,exit,_),additional=evaluate(groups,prefix,settings.trendMultiplier)
                 else:
                     (entry,short,exit,_),additional=evaluate(groups,prefix,settings.trendMultiplier,indicator_reader=indicator_reader)

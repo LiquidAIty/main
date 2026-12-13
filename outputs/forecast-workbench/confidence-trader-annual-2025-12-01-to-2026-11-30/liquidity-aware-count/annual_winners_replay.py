@@ -776,7 +776,7 @@ def qualified_volume_pressure_state(qualified,position_aligned_pressure):
     return 'NEUTRAL'
 
 
-def build_intraday_momentum_inputs(market,retained,memory_by_cutoff):
+def build_intraday_momentum_inputs(market,retained,memory_by_cutoff,*,assessment_minutes=None):
     from collections import defaultdict, deque
     from datetime import time
     from zoneinfo import ZoneInfo
@@ -786,6 +786,8 @@ def build_intraday_momentum_inputs(market,retained,memory_by_cutoff):
     by_session={row['session']:index for index,row in enumerate(market)}
     decision_times=[time(h,m) for h,m in ((10,30),(11,0),(11,30),(12,0),(12,30),(13,0),
         (13,30),(14,0),(14,30),(15,0),(15,30))]
+    if assessment_minutes is not None:
+        decision_times=[time(*divmod(minute,60)) for minute in range(570+assessment_minutes,960,assessment_minutes)]
     pressure_history=defaultdict(lambda:deque(maxlen=20))
     opening_volume_history=deque(maxlen=20)
     opening_volatility_history=deque(maxlen=20)

@@ -1,0 +1,253 @@
+﻿ticker,bot,clock,evidence,observations
+SPY,Stocks in Play,09:35,saved directional observation,35
+SPY,Stocks in Play,09:35,native first fill,35
+SPY,Stocks in Play,09:45,saved directional observation,41
+SPY,Stocks in Play,09:45,native first fill,41
+SPY,Stocks in Play,10:00,saved directional observation,43
+SPY,Stocks in Play,10:00,native first fill,43
+SPY,Pderer ORB,09:35,saved directional observation,249
+SPY,Pderer ORB,09:35,native first fill,91
+SPY,Pderer ORB,09:45,saved directional observation,249
+SPY,Pderer ORB,09:45,native first fill,104
+SPY,Pderer ORB,10:00,saved directional observation,249
+SPY,Pderer ORB,10:00,native first fill,112
+SPY,Bateman ORB,09:35,saved directional observation,0
+SPY,Bateman ORB,09:35,native first fill,0
+SPY,Bateman ORB,09:45,saved directional observation,0
+SPY,Bateman ORB,09:45,native first fill,0
+SPY,Bateman ORB,10:00,saved directional observation,0
+SPY,Bateman ORB,10:00,native first fill,0
+SPY,Saarva ORB,09:35,saved directional observation,0
+SPY,Saarva ORB,09:35,native first fill,0
+SPY,Saarva ORB,09:45,saved directional observation,0
+SPY,Saarva ORB,09:45,native first fill,0
+SPY,Saarva ORB,10:00,saved directional observation,130
+SPY,Saarva ORB,10:00,native first fill,4
+SPY,Ascendro Break and Retest,09:35,saved directional observation,0
+SPY,Ascendro Break and Retest,09:35,native first fill,0
+SPY,Ascendro Break and Retest,09:45,saved directional observation,0
+SPY,Ascendro Break and Retest,09:45,native first fill,0
+SPY,Ascendro Break and Retest,10:00,saved directional observation,0
+SPY,Ascendro Break and Retest,10:00,native first fill,0
+SPY,Brusco Opening Bias,09:35,saved directional observation,249
+SPY,Brusco Opening Bias,09:35,native first fill,127
+SPY,Brusco Opening Bias,09:45,saved directional observation,249
+SPY,Brusco Opening Bias,09:45,native first fill,127
+SPY,Brusco Opening Bias,10:00,saved directional observation,249
+SPY,Brusco Opening Bias,10:00,native first fill,127
+SPY,Existing CountTrader,09:35,saved directional observation,0
+SPY,Existing CountTrader,09:35,native first fill,0
+SPY,Existing CountTrader,09:45,saved directional observation,176
+SPY,Existing CountTrader,09:45,native first fill,2
+SPY,Existing CountTrader,10:00,saved directional observation,232
+SPY,Existing CountTrader,10:00,native first fill,3
+SPY,Noise Area Momentum,09:35,saved directional observation,0
+SPY,Noise Area Momentum,09:35,native first fill,0
+SPY,Noise Area Momentum,09:45,saved directional observation,0
+SPY,Noise Area Momentum,09:45,native first fill,0
+SPY,Noise Area Momentum,10:00,saved directional observation,65
+SPY,Noise Area Momentum,10:00,native first fill,35
+SPY,Gap Fade,09:35,saved directional observation,4
+SPY,Gap Fade,09:35,native first fill,1
+SPY,Gap Fade,09:45,saved directional observation,4
+SPY,Gap Fade,09:45,native first fill,1
+SPY,Gap Fade,10:00,saved directional observation,4
+SPY,Gap Fade,10:00,native first fill,1
+SPY,Gap Continuation,09:35,saved directional observation,56
+SPY,Gap Continuation,09:35,native first fill,56
+SPY,Gap Continuation,09:45,saved directional observation,56
+SPY,Gap Continuation,09:45,native first fill,56
+SPY,Gap Continuation,10:00,saved directional observation,56
+SPY,Gap Continuation,10:00,native first fill,56
+SPY,Opening Gap Reversal,09:35,saved directional observation,2
+SPY,Opening Gap Reversal,09:35,native first fill,2
+SPY,Opening Gap Reversal,09:45,saved directional observation,2
+SPY,Opening Gap Reversal,09:45,native first fill,2
+SPY,Opening Gap Reversal,10:00,saved directional observation,2
+SPY,Opening Gap Reversal,10:00,native first fill,2
+SPY,Opening Session Momentum,09:35,saved directional observation,0
+SPY,Opening Session Momentum,09:35,native first fill,0
+SPY,Opening Session Momentum,09:45,saved directional observation,0
+SPY,Opening Session Momentum,09:45,native first fill,0
+SPY,Opening Session Momentum,10:00,saved directional observation,0
+SPY,Opening Session Momentum,10:00,native first fill,0
+SPY,VWAP Trend,09:35,saved directional observation,251
+SPY,VWAP Trend,09:35,native first fill,130
+SPY,VWAP Trend,09:45,saved directional observation,251
+SPY,VWAP Trend,09:45,native first fill,193
+SPY,VWAP Trend,10:00,saved directional observation,251
+SPY,VWAP Trend,10:00,native first fill,224
+SPY,VWAP Reclaim,09:35,saved directional observation,0
+SPY,VWAP Reclaim,09:35,native first fill,0
+SPY,VWAP Reclaim,09:45,saved directional observation,0
+SPY,VWAP Reclaim,09:45,native first fill,0
+SPY,VWAP Reclaim,10:00,saved directional observation,60
+SPY,VWAP Reclaim,10:00,native first fill,60
+GLD,Stocks in Play,09:35,saved directional observation,34
+GLD,Stocks in Play,09:35,native first fill,34
+GLD,Stocks in Play,09:45,saved directional observation,38
+GLD,Stocks in Play,09:45,native first fill,38
+GLD,Stocks in Play,10:00,saved directional observation,42
+GLD,Stocks in Play,10:00,native first fill,42
+GLD,Pderer ORB,09:35,saved directional observation,251
+GLD,Pderer ORB,09:35,native first fill,84
+GLD,Pderer ORB,09:45,saved directional observation,251
+GLD,Pderer ORB,09:45,native first fill,98
+GLD,Pderer ORB,10:00,saved directional observation,251
+GLD,Pderer ORB,10:00,native first fill,106
+GLD,Bateman ORB,09:35,saved directional observation,0
+GLD,Bateman ORB,09:35,native first fill,0
+GLD,Bateman ORB,09:45,saved directional observation,0
+GLD,Bateman ORB,09:45,native first fill,0
+GLD,Bateman ORB,10:00,saved directional observation,0
+GLD,Bateman ORB,10:00,native first fill,0
+GLD,Saarva ORB,09:35,saved directional observation,0
+GLD,Saarva ORB,09:35,native first fill,0
+GLD,Saarva ORB,09:45,saved directional observation,0
+GLD,Saarva ORB,09:45,native first fill,0
+GLD,Saarva ORB,10:00,saved directional observation,113
+GLD,Saarva ORB,10:00,native first fill,7
+GLD,Ascendro Break and Retest,09:35,saved directional observation,0
+GLD,Ascendro Break and Retest,09:35,native first fill,0
+GLD,Ascendro Break and Retest,09:45,saved directional observation,0
+GLD,Ascendro Break and Retest,09:45,native first fill,0
+GLD,Ascendro Break and Retest,10:00,saved directional observation,0
+GLD,Ascendro Break and Retest,10:00,native first fill,0
+GLD,Brusco Opening Bias,09:35,saved directional observation,251
+GLD,Brusco Opening Bias,09:35,native first fill,130
+GLD,Brusco Opening Bias,09:45,saved directional observation,251
+GLD,Brusco Opening Bias,09:45,native first fill,130
+GLD,Brusco Opening Bias,10:00,saved directional observation,251
+GLD,Brusco Opening Bias,10:00,native first fill,130
+GLD,Existing CountTrader,09:35,saved directional observation,0
+GLD,Existing CountTrader,09:35,native first fill,0
+GLD,Existing CountTrader,09:45,saved directional observation,174
+GLD,Existing CountTrader,09:45,native first fill,4
+GLD,Existing CountTrader,10:00,saved directional observation,232
+GLD,Existing CountTrader,10:00,native first fill,4
+GLD,Noise Area Momentum,09:35,saved directional observation,0
+GLD,Noise Area Momentum,09:35,native first fill,0
+GLD,Noise Area Momentum,09:45,saved directional observation,0
+GLD,Noise Area Momentum,09:45,native first fill,0
+GLD,Noise Area Momentum,10:00,saved directional observation,60
+GLD,Noise Area Momentum,10:00,native first fill,30
+GLD,Gap Fade,09:35,saved directional observation,23
+GLD,Gap Fade,09:35,native first fill,14
+GLD,Gap Fade,09:45,saved directional observation,23
+GLD,Gap Fade,09:45,native first fill,14
+GLD,Gap Fade,10:00,saved directional observation,23
+GLD,Gap Fade,10:00,native first fill,14
+GLD,Gap Continuation,09:35,saved directional observation,71
+GLD,Gap Continuation,09:35,native first fill,71
+GLD,Gap Continuation,09:45,saved directional observation,71
+GLD,Gap Continuation,09:45,native first fill,71
+GLD,Gap Continuation,10:00,saved directional observation,71
+GLD,Gap Continuation,10:00,native first fill,71
+GLD,Opening Gap Reversal,09:35,saved directional observation,5
+GLD,Opening Gap Reversal,09:35,native first fill,5
+GLD,Opening Gap Reversal,09:45,saved directional observation,5
+GLD,Opening Gap Reversal,09:45,native first fill,5
+GLD,Opening Gap Reversal,10:00,saved directional observation,5
+GLD,Opening Gap Reversal,10:00,native first fill,5
+GLD,Opening Session Momentum,09:35,saved directional observation,0
+GLD,Opening Session Momentum,09:35,native first fill,0
+GLD,Opening Session Momentum,09:45,saved directional observation,0
+GLD,Opening Session Momentum,09:45,native first fill,0
+GLD,Opening Session Momentum,10:00,saved directional observation,0
+GLD,Opening Session Momentum,10:00,native first fill,0
+GLD,VWAP Trend,09:35,saved directional observation,251
+GLD,VWAP Trend,09:35,native first fill,137
+GLD,VWAP Trend,09:45,saved directional observation,251
+GLD,VWAP Trend,09:45,native first fill,200
+GLD,VWAP Trend,10:00,saved directional observation,251
+GLD,VWAP Trend,10:00,native first fill,221
+GLD,VWAP Reclaim,09:35,saved directional observation,0
+GLD,VWAP Reclaim,09:35,native first fill,0
+GLD,VWAP Reclaim,09:45,saved directional observation,0
+GLD,VWAP Reclaim,09:45,native first fill,0
+GLD,VWAP Reclaim,10:00,saved directional observation,33
+GLD,VWAP Reclaim,10:00,native first fill,33
+USO,Stocks in Play,09:35,saved directional observation,23
+USO,Stocks in Play,09:35,native first fill,23
+USO,Stocks in Play,09:45,saved directional observation,30
+USO,Stocks in Play,09:45,native first fill,30
+USO,Stocks in Play,10:00,saved directional observation,33
+USO,Stocks in Play,10:00,native first fill,33
+USO,Pderer ORB,09:35,saved directional observation,249
+USO,Pderer ORB,09:35,native first fill,70
+USO,Pderer ORB,09:45,saved directional observation,249
+USO,Pderer ORB,09:45,native first fill,87
+USO,Pderer ORB,10:00,saved directional observation,249
+USO,Pderer ORB,10:00,native first fill,95
+USO,Bateman ORB,09:35,saved directional observation,0
+USO,Bateman ORB,09:35,native first fill,0
+USO,Bateman ORB,09:45,saved directional observation,0
+USO,Bateman ORB,09:45,native first fill,0
+USO,Bateman ORB,10:00,saved directional observation,0
+USO,Bateman ORB,10:00,native first fill,0
+USO,Saarva ORB,09:35,saved directional observation,0
+USO,Saarva ORB,09:35,native first fill,0
+USO,Saarva ORB,09:45,saved directional observation,0
+USO,Saarva ORB,09:45,native first fill,0
+USO,Saarva ORB,10:00,saved directional observation,106
+USO,Saarva ORB,10:00,native first fill,8
+USO,Ascendro Break and Retest,09:35,saved directional observation,0
+USO,Ascendro Break and Retest,09:35,native first fill,0
+USO,Ascendro Break and Retest,09:45,saved directional observation,0
+USO,Ascendro Break and Retest,09:45,native first fill,0
+USO,Ascendro Break and Retest,10:00,saved directional observation,1
+USO,Ascendro Break and Retest,10:00,native first fill,1
+USO,Brusco Opening Bias,09:35,saved directional observation,249
+USO,Brusco Opening Bias,09:35,native first fill,117
+USO,Brusco Opening Bias,09:45,saved directional observation,249
+USO,Brusco Opening Bias,09:45,native first fill,117
+USO,Brusco Opening Bias,10:00,saved directional observation,249
+USO,Brusco Opening Bias,10:00,native first fill,117
+USO,Existing CountTrader,09:35,saved directional observation,0
+USO,Existing CountTrader,09:35,native first fill,0
+USO,Existing CountTrader,09:45,saved directional observation,160
+USO,Existing CountTrader,09:45,native first fill,2
+USO,Existing CountTrader,10:00,saved directional observation,223
+USO,Existing CountTrader,10:00,native first fill,3
+USO,Noise Area Momentum,09:35,saved directional observation,0
+USO,Noise Area Momentum,09:35,native first fill,0
+USO,Noise Area Momentum,09:45,saved directional observation,0
+USO,Noise Area Momentum,09:45,native first fill,0
+USO,Noise Area Momentum,10:00,saved directional observation,57
+USO,Noise Area Momentum,10:00,native first fill,26
+USO,Gap Fade,09:35,saved directional observation,46
+USO,Gap Fade,09:35,native first fill,40
+USO,Gap Fade,09:45,saved directional observation,46
+USO,Gap Fade,09:45,native first fill,40
+USO,Gap Fade,10:00,saved directional observation,46
+USO,Gap Fade,10:00,native first fill,40
+USO,Gap Continuation,09:35,saved directional observation,88
+USO,Gap Continuation,09:35,native first fill,88
+USO,Gap Continuation,09:45,saved directional observation,88
+USO,Gap Continuation,09:45,native first fill,88
+USO,Gap Continuation,10:00,saved directional observation,88
+USO,Gap Continuation,10:00,native first fill,88
+USO,Opening Gap Reversal,09:35,saved directional observation,7
+USO,Opening Gap Reversal,09:35,native first fill,7
+USO,Opening Gap Reversal,09:45,saved directional observation,7
+USO,Opening Gap Reversal,09:45,native first fill,7
+USO,Opening Gap Reversal,10:00,saved directional observation,7
+USO,Opening Gap Reversal,10:00,native first fill,7
+USO,Opening Session Momentum,09:35,saved directional observation,0
+USO,Opening Session Momentum,09:35,native first fill,0
+USO,Opening Session Momentum,09:45,saved directional observation,0
+USO,Opening Session Momentum,09:45,native first fill,0
+USO,Opening Session Momentum,10:00,saved directional observation,0
+USO,Opening Session Momentum,10:00,native first fill,0
+USO,VWAP Trend,09:35,saved directional observation,251
+USO,VWAP Trend,09:35,native first fill,118
+USO,VWAP Trend,09:45,saved directional observation,251
+USO,VWAP Trend,09:45,native first fill,191
+USO,VWAP Trend,10:00,saved directional observation,251
+USO,VWAP Trend,10:00,native first fill,220
+USO,VWAP Reclaim,09:35,saved directional observation,0
+USO,VWAP Reclaim,09:35,native first fill,0
+USO,VWAP Reclaim,09:45,saved directional observation,0
+USO,VWAP Reclaim,09:45,native first fill,0
+USO,VWAP Reclaim,10:00,saved directional observation,39
+USO,VWAP Reclaim,10:00,native first fill,39

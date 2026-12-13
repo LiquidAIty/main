@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Builds a research draft from exact listed contracts or a saved proposal, and presents scoped quotes and scenarios.
+ * Relationship: Presents listed options research strategies, CountCondor drafts, saved proposals, quotes and expiry scenarios.
  */
 import { useEffect, useState } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
@@ -23,6 +23,13 @@ type Chain = {
   status: 'available' | 'unavailable'; reason?: string; underlyingPrice?: number; underlyingAsOf?: string;
   underlyingFeed?: string; provider?: string; quoteFeed?: string; expirations: string[]; expiry?: string;
   contracts: Contract[]; limited?: boolean;
+  strategies?: {id:string; family:string; label:string; legs:Leg[]; reason?:string; spreads?:number[];
+    maximumContracts?:number; reservedSharesPerContract?:number; collateralPerContractUsd?:number;
+    stockLeg?:{symbol:string;quantity:number;entryPrice:number}}[];
+  holdings?:{status:string; brokerShares?:number|null; reservedShares?:number|null; coverEligibleShares?:number|null;
+    discretionarySellableShares?:number|null; minimumCoreShares?:number|null; cashCollateralUsd?:number|null;
+    availableCashUsd?:number|null; observedAt?:string|null; reason?:string};
+  optionPositions?:{assignmentId:string;strategy:string;expiry:string|null;openQuantity?:number|null;status:string}[];
 };
 type Props = {
   active: boolean; projectId: string; deckId: string; cardId: string; symbol: string; symbolDraft: string;
@@ -76,7 +83,7 @@ export default function OptionsWorkbench({
   role = 'trader', portfolioValue, portfolioCardId, optionsBuyingPower, initialIdea, forecastEvidence, onForecastEvidence,
 }: Props) {
   const saved = initialIdea;
-  const [template, setTemplate] = useState<Template>(saved?.contract && saved.side === 'long' ? saved.contract.right : saved?.contract ? 'custom' : 'call');
+  const [template, setTemplate] = useState<string>(saved?.contract && saved.side === 'long' ? saved.contract.right : saved?.contract ? 'custom' : 'call');
   const [draft, setDraft] = useState<Leg[] | undefined>(saved?.contract ? [{ right: saved.contract.right, side: saved.side === 'long' ? 'buy' : 'sell',
       quantity: saved.quantity, strike: saved.contract.strike }] : undefined);
   const [hedge, setHedge] = useState<Leg>();
@@ -95,7 +102,8 @@ export default function OptionsWorkbench({
   const [probePrice, setProbePrice] = useState<number>();
   const [modeledCell, setModeledCell] = useState<{ key: string; cell: ModeledCell }>();
 
-  const params = new URLSearchParams({ projectId, deckId, cardId, symbol, ...(expiry ? { expiry } : {}) }).toString();
+  const params = new URLSearchParams({ projectId, deckId, cardId, symbol, ...(expiry ? { expiry } : {}),
+    ...(role==='quant' && forecastEvidence?.id ? {forecastId:forecastEvidence.id} : {}) }).toString();
   const request = params + ':' + requestVersion;
   const current = readback?.request === request ? readback : undefined;
   const chain = current?.chain;
@@ -104,7 +112,11 @@ export default function OptionsWorkbench({
   // Contract expiry is the listed calendar date. A saved midnight UTC value
   // still refers to that expiry, even though its New York display date differs.
   const expiryDate = saved?.contract?.expiration.slice(0, 10) || '';
-  const legs = draft ?? selectLegs(template, contracts, chain?.underlyingPrice);
+  const library = chain?.strategies ?? [];
+  const strategy = library.find(row => row.id === template);
+  const builtIn = Object.hasOwn(templates, template) ? template as Template : undefined;
+  const vertical = builtIn && templates[builtIn].vertical;
+  const legs = draft ?? (builtIn ? selectLegs(builtIn, contracts, chain?.underlyingPrice) : strategy?.legs ?? []);
   const allLegs = hedge ? [...legs, hedge] : legs;
   const matched = allLegs.map(leg => contracts.find(row => row.expiry === selectedExpiry && row.right === leg.right &&
     (leg.contract ? row.contract === leg.contract : row.strike === leg.strike && row.rootSymbol === symbol)));
@@ -126,8 +138,8 @@ export default function OptionsWorkbench({
       ...(row && !frozen ? { contract: row.contract } : {}),
       style: term.style ?? null, volatility: volatility == null ? (frozen ? null : row?.impliedVolatility ?? null) : volatility / 100 };
   });
-  const invalidShape = templates[template].vertical && (
-    legs[0].side !== 'buy' || legs[1].side !== 'sell' || legs[0].right !== templates[template].right ||
+  const invalidShape = builtIn && vertical && (
+    legs[0].side !== 'buy' || legs[1].side !== 'sell' || legs[0].right !== templates[builtIn].right ||
     legs[0].right !== legs[1].right || legs[0].quantity !== legs[1].quantity ||
     (priced[0] && priced[1] && (priced[0].multiplier !== priced[1].multiplier ||
       (template === 'bull' ? priced[0].strike >= priced[1].strike : priced[0].strike <= priced[1].strike)))
@@ -135,10 +147,11 @@ export default function OptionsWorkbench({
   const invalidInputs = feeValue == null || feeValue < 0 || Object.values(iv).some(v => v.trim() && (!(Number(v) > 0) || Number(v) > 500)) ||
     (rate.trim() && (Number(rate) < -50 || Number(rate) > 100)) ||
     (dividend.trim() && (Number(dividend) < 0 || Number(dividend) > 100));
-  const invalid = !selectedExpiry ? '' : invalidShape ? 'A debit spread requires matched long and short legs, equal quantities and correctly ordered strikes.'
+  const invalid = !selectedExpiry ? '' : !legs.length ? strategy?.reason || 'Select a strategy available for this chain.'
+    : invalidShape ? 'A debit spread requires matched long and short legs, equal quantities and correctly ordered strikes.'
     : invalidInputs ? 'Check fees, IV, rate and dividend assumptions.'
     : priced.some(leg => !leg) ? 'Select every leg with a valid quantity, a quoted contract and verified share deliverable.'
-    : templates[template].vertical && priced[0]!.premium <= priced[1]!.premium
+    : vertical && priced[0]!.premium <= priced[1]!.premium
       ? 'The selected quotes do not price this as a debit spread.' : '';
   const forecastCoversExpiry=!forecastEvidence?.targets.length||forecastEvidence.targets.some(stamp=>stamp.slice(0,10)===selectedExpiry);
   const key = !selectedExpiry || invalid || !symbol ? '' : JSON.stringify({
@@ -146,11 +159,13 @@ export default function OptionsWorkbench({
     expiry: selectedExpiry, spot: chain?.underlyingPrice ?? null, feesPerContract: feeValue,
     asOf: asOf || null, rate: number(rate) == null ? null : Number(rate) / 100,
     dividendYield: number(dividend) == null ? null : Number(dividend) / 100,
+    ...(strategy?.stockLeg ? {underlying:symbol,stockStrategy:strategy.id} : {}),
     ...(role==='quant'&&forecastCoversExpiry&&forecastEvidence?.id
       ?{underlying:symbol,forecastId:forecastEvidence.id}:{}),
   });
   const result = scenario?.key === key ? scenario : undefined;
   const valuation = result?.value;
+  const range = valuation?.rangeEvidence;
   const expiryProjection=valuation?.forecastExpiry;
   const curve = valuation?.curve;
   const selectedPrice = curve ? Math.min(curve.at(-1)!.price, Math.max(curve[0].price,
@@ -202,6 +217,7 @@ export default function OptionsWorkbench({
   }
 
   function selectContract(index: number, row: Contract) {
+    if (strategy) setTemplate('custom');
     if (quoteBasis === 'saved' && index === 0 && (row.strike !== saved?.contract?.strike || row.right !== saved?.contract?.right)) setQuoteBasis('market');
     updateLeg(index, { contract: row.contract, strike: row.strike, right: row.right });
   }
@@ -228,12 +244,17 @@ export default function OptionsWorkbench({
       <label>Ticker<input aria-label="Options ticker" value={symbolDraft} maxLength={32} required
         onChange={event => onSymbolDraft(event.target.value.toUpperCase())} /></label><button type="submit">Load</button>
       <label>Strategy<select value={template} onChange={event => {
-        const value = event.target.value as Template;
-        setTemplate(value); setDraft(undefined); setQuoteBasis('market'); setIv({}); setFocusLeg(0);
-      }}>{Object.entries(templates).map(([value, data]) => <option key={value} value={value}>{data.label}</option>)}</select></label>
+        setTemplate(event.target.value); setDraft(undefined); setHedge(undefined); setQuoteBasis('market'); setIv({}); setFocusLeg(0);
+      }}>{Object.entries(templates).map(([value, data]) => <option key={value} value={value}>{data.label}</option>)}
+        {[...new Set(library.map(row=>row.family))].map(family=><optgroup key={family} label={family}>
+          {library.filter(row=>row.family===family).map(row=><option key={row.id} value={row.id} disabled={!row.legs.length}
+            title={row.reason}>{row.label}{row.reason?' · unavailable':''}</option>)}
+        </optgroup>)}
+      </select></label>
       <label>Expiration<select value={selectedExpiry} disabled={!chain?.expirations.length} onChange={event => {
         const next = event.target.value;
-        if (draft) setDraft(draft.map(leg => ({ ...leg, contract: undefined })));
+        if (strategy) setDraft(undefined);
+        else if (draft) setDraft(draft.map(leg => ({ ...leg, contract: undefined })));
         if (hedge) setHedge({ ...hedge, contract: undefined });
         if (next !== expiryDate) setQuoteBasis('market');
         setIv({}); onExpiry(next);
@@ -246,6 +267,28 @@ export default function OptionsWorkbench({
         {saved?.quote && selectedExpiry === expiryDate && <option value="saved">Original saved quote</option>}
       </select></label>
     </form>
+    {chain?.holdings?.status==='available' && <dl className="options-controls" aria-label="Portfolio coverage">
+      <div><dt>Shares held</dt><dd>{chain.holdings.brokerShares}</dd></div>
+      <div><dt>Available for coverage</dt><dd>{chain.holdings.coverEligibleShares}</dd></div>
+      <div><dt>Available to sell</dt><dd>{chain.holdings.discretionarySellableShares}</dd></div>
+      <div><dt>Options collateral</dt><dd>{money(chain.holdings.cashCollateralUsd)}</dd></div>
+      <div><dt>Available cash</dt><dd>{money(chain.holdings.availableCashUsd)}</dd></div>
+    </dl>}
+    {strategy && <p className="options-status">{strategy.label} · indicative research scenario · broker collateral unverified</p>}
+    {strategy?.stockLeg && <p>{strategy.stockLeg.quantity * (legs[0]?.quantity || 1)} {symbol} shares at recorded basis {money(strategy.stockLeg.entryPrice)}
+      {' · '}{strategy.maximumContracts} eligible {strategy.maximumContracts===1?'contract':'contracts'}</p>}
+    {!!chain?.optionPositions?.length && <details><summary>Options assignments</summary>
+      {chain.optionPositions.map(row=><p key={row.assignmentId}>{row.strategy.replaceAll('_',' ')} · {row.expiry??'Pending expiry'}
+        {' · '}{row.openQuantity??0} open · {row.status}</p>)}
+    </details>}
+    {valuation?.condor && <p className="options-status">
+      Put / call wings {money(valuation.condor.putWidth)} / {money(valuation.condor.callWidth)}
+      {' · '}{valuation.condor.multiplier}× · expiration risk {money(valuation.condor.maxLoss)}
+      {' · '}early assignment can leave a stock position
+    </p>}
+    {library.some(row=>row.reason) && <details><summary>Strategy data requirements</summary>
+      {library.filter(row=>row.reason).map(row=><p key={row.id}>{row.label} — {row.reason}</p>)}
+    </details>}
     {saved?.quote && <p className="options-status">Saved indicative bid / ask {money(saved.quote.bid)} / {money(saved.quote.ask)}
       {' · '}{timestamp(saved.quote.observed_at)} · historical{saved.roundTripCost == null && ' · saved fees unknown'}</p>}
     {valuation && selectedPrice != null ? <OptionPayoff data={valuation} spot={chain?.underlyingPrice}
@@ -263,12 +306,12 @@ export default function OptionsWorkbench({
         const row = matched[index];
         return <fieldset key={name}><legend>{name}</legend>
           <label>Side<select aria-label={name + ' side'} value={leg.side}
-            disabled={templates[template].vertical && index < legs.length || index === legs.length}
+            disabled={!!strategy || vertical && index < legs.length || index === legs.length}
             onChange={event => { updateLeg(index, { side: event.target.value as Leg['side'] }); setTemplate('custom'); }}>
             <option value="buy">Buy</option><option value="sell">Sell</option>
           </select></label>
           <label>Type<select aria-label={name + ' type'} value={leg.right}
-            disabled={templates[template].vertical && index < legs.length}
+            disabled={!!strategy || vertical && index < legs.length}
             onChange={event => {
               updateLeg(index, { right: event.target.value as Right, strike: undefined, contract: undefined });
               if (index === 0) { setTemplate('custom'); setQuoteBasis('market'); }
@@ -284,7 +327,8 @@ export default function OptionsWorkbench({
           <label>Qty<input aria-label={name + ' quantity'} type="number" min="1" step="1" value={leg.quantity || ''}
             onChange={event => {
               const quantity = Number(event.target.value);
-              if (templates[template].vertical && index < legs.length) setDraft(legs.map(item => ({ ...item, quantity })));
+              if (strategy) setDraft(strategy.legs.map(item => ({...item, quantity: item.quantity * quantity / strategy.legs[index].quantity})));
+              else if (vertical && index < legs.length) setDraft(legs.map(item => ({ ...item, quantity })));
               else updateLeg(index, { quantity });
             }} /></label>
           {row && <span className="options-leg-quote">Bid / ask {money(row.bid)} / {money(row.ask)}
@@ -303,7 +347,7 @@ export default function OptionsWorkbench({
           </details>}
         </fieldset>;
       })}
-      <button type="button" onClick={() => {
+      <button type="button" disabled={!legs.length || !!strategy} onClick={() => {
         if (hedge) { setHedge(undefined); setFocusLeg(0); }
         else setHedge(selectLegs(legs[0].right === 'call' ? 'put' : 'call', contracts, chain?.underlyingPrice)[0]);
       }}>{hedge ? 'Remove hedge' : 'Add same-expiry hedge'}</button>
@@ -367,6 +411,16 @@ export default function OptionsWorkbench({
     </section>
     <section className="options-dashboard-section" aria-label="Position alternatives">
       <h3>Position alternatives</h3>
+      {range && <details open><summary>Weighted expiry scenarios · {range.completePaths} complete paths</summary>
+        <p>{(100*range.containment).toFixed(1)}% inside short strikes · average expiry {money(range.terminalMean)}
+          {' · '}mean maximum breach {money(range.expectedBreach)} per share</p>
+        <p>{range.touches.map(touch=>money(touch.strike)+' touched '+(touch.fraction*100).toFixed(1)+'%').join(' · ')}</p>
+        <p>Scenario frequencies · {(100*range.coveredWeight).toFixed(1)}% complete origin weight · {range.independentSessions} resolved sessions</p>
+        <p>10–90% range · weighted {money(range.distribution.p10)}–{money(range.distribution.p90)}
+          {' · '}equal origins {range.distribution.unweighted.map(money).join('–')}
+          {range.distribution.empirical && ' · historical '+range.distribution.empirical.map(money).join('–')}</p>
+        <p>Persistence {money(range.distribution.persistence)} · realized volatility move ±{money(range.distribution.realizedMove)}</p>
+      </details>}
       {selectedExpiry&&!forecastCoversExpiry&&<p>Choose an expiry covered by the forecast, through {forecastEvidence?.targets.at(-1)?.slice(0,10)}.</p>}
       {valuation?.forecastExpiry&&<div aria-label="Forecast expiry scenarios">
         <p>{valuation.forecastExpiry.model} · {valuation.forecastExpiry.completeRangeSamples}/{valuation.forecastExpiry.samples} complete ranges · {valuation.forecastExpiry.positivePayoffs}/{valuation.forecastExpiry.validTerminalSamples} positive modeled expiry payoffs</p>

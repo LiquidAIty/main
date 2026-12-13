@@ -96,6 +96,7 @@ it('keeps saved Main history and submission when completing and sending a connec
     messages: [{ role: 'assistant', text: profile === 'owner-main-profile' ? 'Main history' : 'Target history' }],
     send: profile === 'owner-main-profile' ? mainSend : targetSend,
     busy: false, historyLoading: false, error: null, voiceError: null, voicePhase: 'idle',
+    captureEnabled: true, changeCapture: vi.fn(), savingCapture: false,
     messageTimeline: null,
     pendingRequest: pendingRequests[0], startVoice: vi.fn(), stopVoice: vi.fn(), stop: vi.fn(),
     answerApproval: vi.fn(), answerClarify: vi.fn(), cancelRequest: vi.fn(),

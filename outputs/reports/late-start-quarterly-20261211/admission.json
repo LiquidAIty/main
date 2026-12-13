@@ -1,0 +1,108 @@
+{
+  "studyId": "late-start-quarterly-20261211",
+  "manifestOriginUtc": "2026-12-11T05:17:31+00:00",
+  "capturedAtUtc": "2026-12-11T05:36:19.099558+00:00",
+  "receiptSource": {
+    "status": "available",
+    "mode": "repeatable-read, read-only",
+    "receiptTablePresent": true
+  },
+  "active": {
+    "SPY": {
+      "warmupObserved": 63,
+      "missingWarmupSessions": [
+        "2026-12-10"
+      ],
+      "latestObservedBeforeStudy": {
+        "session": "2026-12-09",
+        "open": 722.22,
+        "high": 727.64,
+        "low": 714.55,
+        "close": 724.64,
+        "availableAfter": "2026-12-09T21:00:00+00:00",
+        "source": "outputs/forecast-workbench/annual-research-queue/recent-2026-09-09_to_2026-12-09/market/SPY/market.json"
+      },
+      "historicalReference": {
+        "status": "marked",
+        "firstSession": "2026-09-11",
+        "lastMarkedSession": "2026-12-09",
+        "entryPriceUsd": 764.69,
+        "markPriceUsd": 724.64,
+        "ordinaryUnderlyingReturn": -0.05237416469418989,
+        "grossDirectionalPnlUsdPerReferenceShare": -40.05000000000007,
+        "profitPerInvestedDollar": -0.05237416469418989,
+        "investedDollarDaysPerReferenceShare": 68296.375625,
+        "grossPnlPerInvestedDollarDay": -0.0005864147201588791,
+        "source": {
+          "entry": "outputs/forecast-workbench/annual-research-queue/recent-2026-09-09_to_2026-12-09/market/SPY/market.json",
+          "mark": "outputs/forecast-workbench/annual-research-queue/recent-2026-09-09_to_2026-12-09/market/SPY/market.json"
+        }
+      },
+      "currentTickerStatus": "no_scoped_mandate"
+    },
+    "GLD": {
+      "warmupObserved": 63,
+      "missingWarmupSessions": [
+        "2026-12-10"
+      ],
+      "latestObservedBeforeStudy": {
+        "session": "2026-12-09",
+        "open": 346.72,
+        "high": 352.91,
+        "low": 340.45,
+        "close": 352.71,
+        "availableAfter": "2026-12-09T21:00:00+00:00",
+        "source": "outputs/reports/kronos-69-vs-7-2026-12-10/inputs/GLD/market.json"
+      },
+      "historicalReference": {
+        "status": "marked",
+        "firstSession": "2026-09-11",
+        "lastMarkedSession": "2026-12-09",
+        "entryPriceUsd": 402.526,
+        "markPriceUsd": 352.71,
+        "ordinaryUnderlyingReturn": -0.12375846529168309,
+        "grossDirectionalPnlUsdPerReferenceShare": -49.81600000000003,
+        "profitPerInvestedDollar": -0.12375846529168309,
+        "investedDollarDaysPerReferenceShare": 35950.603375,
+        "grossPnlPerInvestedDollarDay": -0.0013856791075345903,
+        "source": {
+          "entry": "outputs/reports/kronos-69-vs-7-2026-12-10/inputs/GLD/market.json",
+          "mark": "outputs/reports/kronos-69-vs-7-2026-12-10/inputs/GLD/market.json"
+        }
+      },
+      "currentTickerStatus": "no_scoped_mandate"
+    },
+    "USO": {
+      "warmupObserved": 63,
+      "missingWarmupSessions": [
+        "2026-12-10"
+      ],
+      "latestObservedBeforeStudy": {
+        "session": "2026-12-09",
+        "open": 137.96,
+        "high": 138.9595,
+        "low": 136.23,
+        "close": 137.22,
+        "availableAfter": "2026-12-09T21:00:00+00:00",
+        "source": "outputs/reports/kronos-69-vs-7-2026-12-10/inputs/USO/market.json"
+      },
+      "historicalReference": {
+        "status": "marked",
+        "firstSession": "2026-09-11",
+        "lastMarkedSession": "2026-12-09",
+        "entryPriceUsd": 152.5,
+        "markPriceUsd": 137.22,
+        "ordinaryUnderlyingReturn": -0.10019672131147542,
+        "grossDirectionalPnlUsdPerReferenceShare": 15.280000000000001,
+        "profitPerInvestedDollar": 0.10019672131147542,
+        "investedDollarDaysPerReferenceShare": 13620.15625,
+        "grossPnlPerInvestedDollarDay": 0.0011218667186729228,
+        "source": {
+          "entry": "outputs/reports/kronos-69-vs-7-2026-12-10/inputs/USO/market.json",
+          "mark": "outputs/reports/kronos-69-vs-7-2026-12-10/inputs/USO/market.json"
+        }
+      },
+      "currentTickerStatus": "no_scoped_mandate"
+    }
+  }
+}

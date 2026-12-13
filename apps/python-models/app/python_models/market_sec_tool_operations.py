@@ -9,8 +9,12 @@
 from __future__ import annotations
 
 import asyncio
+from collections import Counter
+from datetime import date, datetime, time, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
+from app.application_tool_error import ApplicationToolError
 from app.python_models.alpaca_market_data import (
     AlpacaInstrumentRef,
     get_historical_bars,
@@ -69,6 +73,39 @@ async def get_market_snapshot_tool(
     )).to_dict()
 
 
+def _daily_coverage(history, first: date, scored: date, stop: date) -> dict[str, Any]:
+    """Compare received session labels with the Workbench's half-open NYSE calendar."""
+    import pandas_market_calendars as calendars
+
+    zone = ZoneInfo("America/New_York")
+    expected = set(calendars.get_calendar("NYSE").valid_days(
+        start_date=first, end_date=stop - timedelta(days=1)).date)
+    dates = Counter(datetime.fromisoformat(bar.timestamp.replace("Z", "+00:00")).astimezone(zone).date()
+                    for bar in history.bars)
+    excluded = dates.pop(stop, 0)  # Alpaca may include the requested end.
+    missing = sorted(expected - dates.keys())
+    extra = sorted(dates.keys() - expected)
+    repeated = sorted(day for day, count in dates.items() if count > 1)
+    complete = bool(history.status == "available" and not history.truncated and not history.diagnostics
+                    and not (missing or extra or repeated) and any(day >= scored for day in expected))
+    return {
+        "provider": history.provider, "feed": history.feed, "symbol": history.symbol,
+        "timeframe": history.timeframe, "status": history.status, "fetchedAt": history.fetchedAt,
+        "adjustment": "raw", "assetClass": history.assetClass, "truncated": history.truncated,
+        "diagnostics": history.diagnostics, "barCount": len(history.bars), "excludedEndBars": excluded,
+        "calendar": "NYSE", "zone": str(zone), "start": first.isoformat(), "scoredFrom": scored.isoformat(),
+        "endExclusive": stop.isoformat(), "calendarCompletenessVerified": complete,
+        "warmupSessions": sum(day < scored for day in dates.keys() & expected),
+        "scoredSessions": sum(day >= scored for day in dates.keys() & expected),
+        "expectedSessions": len(expected),
+        "firstScoredSession": min((d.isoformat() for d in expected & dates.keys() if d >= scored), default=None),
+        "lastScoredSession": max((d.isoformat() for d in expected & dates.keys() if d >= scored), default=None),
+        "lastExpectedSession": max((d.isoformat() for d in expected if d >= scored), default=None),
+        "gaps": {name: {"count": len(days), "first": [d.isoformat() for d in days[:8]]}
+                 for name, days in (("missing", missing), ("unexpected", extra), ("duplicate", repeated))},
+    }
+
+
 async def get_historical_bars_tool(
     symbol: str,
     timeframe: str,
@@ -77,18 +114,42 @@ async def get_historical_bars_tool(
     limit: int = 100,
     feed: str = "iex",
     asset_class: str = "us_equity",
+    coverage_from: str | None = None,
 ) -> dict[str, Any]:
     instrument = AlpacaInstrumentRef(symbol=str(symbol or "").strip(), assetClass=asset_class)
-    return (await asyncio.to_thread(
-        lambda: get_historical_bars(
-            instrument,
-            str(timeframe or "").strip(),
-            start=start,
-            end=end,
-            limit=limit if isinstance(limit, int) else 100,
-            feed=feed,
+    if coverage_from is not None:
+        try:
+            zone = ZoneInfo("America/New_York")
+            begin, finish = (datetime.fromisoformat(value.replace("Z", "+00:00")) for value in (start or "", end or ""))
+            if not begin.tzinfo or not finish.tzinfo:
+                raise ValueError
+            begin, finish = begin.astimezone(zone), finish.astimezone(zone)
+            first, scored, stop = begin.date(), date.fromisoformat(coverage_from), finish.date()
+            if (asset_class != "us_equity" or timeframe != "1Day" or begin.time() != time() or finish.time() != time()
+                    or not first <= scored < stop <= datetime.now(zone).date() or (stop - first).days > 1464):
+                raise ValueError
+        except (TypeError, ValueError) as error:
+            raise ApplicationToolError(
+                "Daily coverage needs US equities, 1Day, New York midnight bounds within four years, "
+                "and start <= coverage_from (YYYY-MM-DD) < exclusive end <= today."
+            ) from error
+    try:
+        result = await asyncio.to_thread(
+            get_historical_bars, instrument, str(timeframe or "").strip(),
+            start=start, end=end, limit=limit, feed=feed,
         )
-    )).to_dict()
+    except ValueError as error:
+        if str(error) in {"alpaca_start_invalid", "alpaca_end_invalid"}:
+            raise ApplicationToolError(
+                "Use ISO 8601 start and end timestamps with a UTC offset or Z, "
+                "for example 2026-12-07T00:00:00-05:00. A date alone has no time zone."
+            ) from error
+        if str(error) == "alpaca_time_range_invalid":
+            raise ApplicationToolError("The start timestamp must not be after the end timestamp.") from error
+        raise
+    if coverage_from is not None:
+        return await asyncio.to_thread(_daily_coverage, result, first, scored, stop)
+    return result.to_dict()
 
 
 async def get_paper_account_readiness_tool() -> dict[str, Any]:
@@ -212,7 +273,8 @@ def market_sec_tool_operation_definitions() -> list[OperationDefinition]:
                 "the unchanged bars. For crypto pass asset_class=crypto and a pair such as BTC/USD. Use "
                 "matching completed bar-start times when comparing crypto to a US equity, and treat "
                 "weekend crypto separately. Summary metrics cover only returned observations, not total return "
-                "or verified calendar completeness. Use explicit dates and a sufficient limit "
+                "or verified calendar completeness. Use ISO 8601 timestamps with Z or a UTC offset "
+                "(for example 2026-12-07T00:00:00-05:00) and a sufficient limit "
                 "(up to 1000; default 100) for a one-year comparison. It "
                 "places no order, mutates nothing, does no streaming, and never calls a live "
                 "endpoint. Returns provider_unconfigured when paper credentials are not configured."
@@ -222,11 +284,15 @@ def market_sec_tool_operation_definitions() -> list[OperationDefinition]:
                 "properties": {
                     "symbol": {"type": "string"},
                     "timeframe": {"type": "string"},
-                    "start": {"type": ["string", "null"]},
-                    "end": {"type": ["string", "null"]},
-                    "limit": {"type": "integer", "default": 100},
+                    "start": {"type": ["string", "null"], "description": "ISO 8601 timestamp including time and zone."},
+                    "end": {"type": ["string", "null"], "description": "ISO 8601 timestamp including time and zone."},
+                    "limit": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 100},
                     "feed": {"type": "string", "default": "iex"},
                     "asset_class": {"type": "string", "enum": ["us_equity", "crypto"], "default": "us_equity"},
+                    "coverage_from": {"type": ["string", "null"], "description":
+                        "For US 1Day only, pass the first scored NY date YYYY-MM-DD to return compact NYSE "
+                        "session coverage instead of bars. Supply zoned NY midnight start including warmup "
+                        "and exclusive end. Raw session coverage alone does not establish total returns or eligibility."},
                 },
                 "required": ["symbol", "timeframe"],
             },

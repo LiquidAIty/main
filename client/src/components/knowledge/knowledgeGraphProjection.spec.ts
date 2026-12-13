@@ -9,6 +9,8 @@
  * Relationship: This file verifies Engraphis Entity and relationship records retain their exact provider identity in the joined presentation.
  * Entity: KnowGraph
  * Relationship: This file verifies Graphiti Entity and relationship records retain their exact provider identity in the joined presentation.
+ * Entity: CodeGraph
+ * Relationship: Tests the originating Entity and the selected file's directed neighborhood independently of the full category view.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -396,6 +398,40 @@ describe('knowledge graph projection composition', () => {
   
     expect(composeThinkKnowPresentation(think, know).projection.nodes)
       .toHaveLength(1);
+  });
+
+  it('keeps the exact source Entity and only the chosen file and its direct structural neighbors on file entry', () => {
+    const current = currentProjections({
+      ...empty('thinkgraph'),
+      nodes: [{ id: 'one', label: 'Shared', properties: {} }, { id: 'two', label: 'Other', properties: {} }],
+    }, empty('knowgraph'));
+    const code: GraphProjectionV1 = {
+      schemaVersion: 'codegraph.projection.v1', authority: 'codegraph', projectId: 'project-1',
+      nodes: [
+        { id: 'feature:shared', label: 'Shared', properties: { recordKind: 'feature', featureName: 'Shared' } },
+        ...['chosen', 'caller', 'import', 'sibling'].map(id => ({
+          id, label: id, properties: { recordKind: 'file', filePath: 'client/' + id + '.ts',
+            features: ['chosen', 'sibling'].includes(id) ? ['Shared'] : [] },
+        })),
+      ],
+      edges: [
+        { id: 'a', source: 'caller', target: 'chosen', predicate: 'CALLS', properties: {structuralAuthority: 'cbm'} },
+        { id: 'b', source: 'chosen', target: 'import', predicate: 'IMPORTS', properties: {structuralAuthority: 'cbm'} },
+        { id: 'c', source: 'sibling', target: 'caller', predicate: 'CALLS', properties: {structuralAuthority: 'cbm'} },
+      ],
+    };
+    const open = (origin: string) => composeVisibleGraphLayers(current.thinkgraph, current.knowgraph, code,
+      { ...DEFAULT_GRAPH_LAYER_VISIBILITY, codegraph: true }, 'feature:shared', 'chosen', origin);
+    const overview = composeVisibleGraphLayers(current.thinkgraph, current.knowgraph, code,
+      { ...DEFAULT_GRAPH_LAYER_VISIBILITY, codegraph: true });
+    const origin = overview.visualNodeIdByProviderMember.get('thinkgraph:one')!;
+    expect(origin).toBe('thinkgraph:one');
+    const graph = open(origin);
+    expect(graph.projection.nodes.map(n => n.label).sort()).toEqual(['Shared', 'caller', 'chosen', 'import']);
+    expect(graph.projection.edges.map(e => e.predicate)).toEqual(['CALLS', 'IMPORTS']);
+    expect(graph.nodeVariants.get(origin)?.[0].node.id).toBe('one');
+    expect(graph.codeNodeVariants?.get(origin)?.id).toBe('feature:shared');
+    expect(open('thinkgraph:two').projection.nodes.some(n => n.id === 'thinkgraph:two')).toBe(false);
   });
 
   it('associates Features in the overview and opens Files only on explicit Feature expansion', () => {

@@ -1,0 +1,780 @@
+{
+  "period": [
+    "2025-12-01",
+    "2026-11-30"
+  ],
+  "capitalBenchmark": 100000,
+  "feesPerSide": 0.0005,
+  "proposed": "Opening continuation 30m occupancy",
+  "paperOnly": true,
+  "lowerTimeframes": {
+    "Handschuh 3-minute range": [
+      "1m observations",
+      false
+    ],
+    "Talley 1-minute close, gap and retest": [
+      "1m observations",
+      false
+    ],
+    "1-minute opening scout": [
+      "1m observations",
+      false
+    ],
+    "2-minute opening mechanism": [
+      "2m observations",
+      false
+    ]
+  },
+  "trials": [
+    {
+      "name": "A Brusco",
+      "required": [
+        "bias"
+      ],
+      "any_of": [],
+      "zone_minutes": 0,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "B Brusco + opening RVOL",
+      "required": [
+        "bias",
+        "opening RVOL"
+      ],
+      "any_of": [],
+      "zone_minutes": 0,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "C Brusco + Pderer",
+      "required": [
+        "bias",
+        "Pderer break"
+      ],
+      "any_of": [],
+      "zone_minutes": 0,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "D add opening RVOL",
+      "required": [
+        "bias",
+        "opening RVOL",
+        "Pderer break"
+      ],
+      "any_of": [],
+      "zone_minutes": 0,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "E add Ascendro Break and Retest",
+      "required": [
+        "bias",
+        "opening RVOL",
+        "Pderer break",
+        "Ascendro Break and Retest"
+      ],
+      "any_of": [],
+      "zone_minutes": 0,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "F add VWAP Trend",
+      "required": [
+        "bias",
+        "opening RVOL",
+        "Pderer break",
+        "Ascendro Break and Retest",
+        "VWAP Trend"
+      ],
+      "any_of": [],
+      "zone_minutes": 0,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "G add Saarva ORB",
+      "required": [
+        "bias",
+        "opening RVOL",
+        "Pderer break",
+        "Ascendro Break and Retest",
+        "VWAP Trend",
+        "Saarva ORB"
+      ],
+      "any_of": [],
+      "zone_minutes": 0,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "H add Noise Area Momentum",
+      "required": [
+        "bias",
+        "opening RVOL",
+        "Pderer break",
+        "Ascendro Break and Retest",
+        "VWAP Trend",
+        "Saarva ORB",
+        "Noise Area Momentum"
+      ],
+      "any_of": [],
+      "zone_minutes": 0,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "I add Bateman ORB",
+      "required": [
+        "bias",
+        "opening RVOL",
+        "Pderer break",
+        "Ascendro Break and Retest",
+        "VWAP Trend",
+        "Saarva ORB",
+        "Noise Area Momentum",
+        "Bateman ORB"
+      ],
+      "any_of": [],
+      "zone_minutes": 0,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "J maximum compatible",
+      "required": [
+        "bias",
+        "opening RVOL",
+        "Pderer break",
+        "Ascendro Break and Retest",
+        "VWAP Trend",
+        "Saarva ORB",
+        "Noise Area Momentum",
+        "Bateman ORB",
+        "VWAP Reclaim"
+      ],
+      "any_of": [],
+      "zone_minutes": 0,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Opening continuation without zone",
+      "required": [
+        "bias",
+        "Pderer break"
+      ],
+      "any_of": [
+        [
+          "hold",
+          "Ascendro Break and Retest",
+          "VWAP Reclaim"
+        ],
+        [
+          "Saarva ORB",
+          "Noise Area Momentum",
+          "Bateman ORB"
+        ]
+      ],
+      "zone_minutes": 0,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Opening continuation 15m occupancy",
+      "required": [
+        "bias",
+        "Pderer break"
+      ],
+      "any_of": [
+        [
+          "hold",
+          "Ascendro Break and Retest",
+          "VWAP Reclaim"
+        ],
+        [
+          "Saarva ORB",
+          "Noise Area Momentum",
+          "Bateman ORB"
+        ]
+      ],
+      "zone_minutes": 15,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Opening continuation 30m occupancy",
+      "required": [
+        "bias",
+        "Pderer break"
+      ],
+      "any_of": [
+        [
+          "hold",
+          "Ascendro Break and Retest",
+          "VWAP Reclaim"
+        ],
+        [
+          "Saarva ORB",
+          "Noise Area Momentum",
+          "Bateman ORB"
+        ]
+      ],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Opening continuation 15m measured only",
+      "required": [
+        "bias",
+        "Pderer break"
+      ],
+      "any_of": [
+        [
+          "hold",
+          "Ascendro Break and Retest",
+          "VWAP Reclaim"
+        ],
+        [
+          "Saarva ORB",
+          "Noise Area Momentum",
+          "Bateman ORB"
+        ]
+      ],
+      "zone_minutes": 15,
+      "occupied_bars": 1,
+      "reversal": false
+    },
+    {
+      "name": "Opening continuation 30m measured only",
+      "required": [
+        "bias",
+        "Pderer break"
+      ],
+      "any_of": [
+        [
+          "hold",
+          "Ascendro Break and Retest",
+          "VWAP Reclaim"
+        ],
+        [
+          "Saarva ORB",
+          "Noise Area Momentum",
+          "Bateman ORB"
+        ]
+      ],
+      "zone_minutes": 30,
+      "occupied_bars": 1,
+      "reversal": false
+    },
+    {
+      "name": "Opening reversal 15m occupancy",
+      "required": [
+        "failed breakout",
+        "reclaim"
+      ],
+      "any_of": [
+        [
+          "Saarva ORB",
+          "Noise Area Momentum",
+          "Bateman ORB"
+        ]
+      ],
+      "zone_minutes": 15,
+      "occupied_bars": 3,
+      "reversal": true
+    },
+    {
+      "name": "Opening reversal 30m occupancy",
+      "required": [
+        "failed breakout",
+        "reclaim"
+      ],
+      "any_of": [
+        [
+          "Saarva ORB",
+          "Noise Area Momentum",
+          "Bateman ORB"
+        ]
+      ],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": true
+    },
+    {
+      "name": "Price acceptance only 30m occupancy",
+      "required": [
+        "bias",
+        "Pderer break",
+        "hold"
+      ],
+      "any_of": [],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Full stack without bias",
+      "required": [
+        "opening RVOL",
+        "Pderer break",
+        "Ascendro Break and Retest",
+        "VWAP Trend",
+        "Saarva ORB",
+        "Noise Area Momentum",
+        "Bateman ORB"
+      ],
+      "any_of": [],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Full stack without opening RVOL",
+      "required": [
+        "bias",
+        "Pderer break",
+        "Ascendro Break and Retest",
+        "VWAP Trend",
+        "Saarva ORB",
+        "Noise Area Momentum",
+        "Bateman ORB"
+      ],
+      "any_of": [],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Full stack without Pderer break",
+      "required": [
+        "bias",
+        "opening RVOL",
+        "Ascendro Break and Retest",
+        "VWAP Trend",
+        "Saarva ORB",
+        "Noise Area Momentum",
+        "Bateman ORB"
+      ],
+      "any_of": [],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Full stack without Ascendro Break and Retest",
+      "required": [
+        "bias",
+        "opening RVOL",
+        "Pderer break",
+        "VWAP Trend",
+        "Saarva ORB",
+        "Noise Area Momentum",
+        "Bateman ORB"
+      ],
+      "any_of": [],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Full stack without VWAP Trend",
+      "required": [
+        "bias",
+        "opening RVOL",
+        "Pderer break",
+        "Ascendro Break and Retest",
+        "Saarva ORB",
+        "Noise Area Momentum",
+        "Bateman ORB"
+      ],
+      "any_of": [],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Full stack without Saarva ORB",
+      "required": [
+        "bias",
+        "opening RVOL",
+        "Pderer break",
+        "Ascendro Break and Retest",
+        "VWAP Trend",
+        "Noise Area Momentum",
+        "Bateman ORB"
+      ],
+      "any_of": [],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Full stack without Noise Area Momentum",
+      "required": [
+        "bias",
+        "opening RVOL",
+        "Pderer break",
+        "Ascendro Break and Retest",
+        "VWAP Trend",
+        "Saarva ORB",
+        "Bateman ORB"
+      ],
+      "any_of": [],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Full stack without Bateman ORB",
+      "required": [
+        "bias",
+        "opening RVOL",
+        "Pderer break",
+        "Ascendro Break and Retest",
+        "VWAP Trend",
+        "Saarva ORB",
+        "Noise Area Momentum"
+      ],
+      "any_of": [],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Continuation 30m without hold",
+      "required": [
+        "bias",
+        "Pderer break"
+      ],
+      "any_of": [
+        [
+          "Ascendro Break and Retest",
+          "VWAP Reclaim"
+        ],
+        [
+          "Saarva ORB",
+          "Noise Area Momentum",
+          "Bateman ORB"
+        ]
+      ],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Continuation 30m without Ascendro Break and Retest",
+      "required": [
+        "bias",
+        "Pderer break"
+      ],
+      "any_of": [
+        [
+          "hold",
+          "VWAP Reclaim"
+        ],
+        [
+          "Saarva ORB",
+          "Noise Area Momentum",
+          "Bateman ORB"
+        ]
+      ],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Continuation 30m without VWAP Reclaim",
+      "required": [
+        "bias",
+        "Pderer break"
+      ],
+      "any_of": [
+        [
+          "hold",
+          "Ascendro Break and Retest"
+        ],
+        [
+          "Saarva ORB",
+          "Noise Area Momentum",
+          "Bateman ORB"
+        ]
+      ],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Continuation 30m without Saarva ORB",
+      "required": [
+        "bias",
+        "Pderer break"
+      ],
+      "any_of": [
+        [
+          "hold",
+          "Ascendro Break and Retest",
+          "VWAP Reclaim"
+        ],
+        [
+          "Noise Area Momentum",
+          "Bateman ORB"
+        ]
+      ],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Continuation 30m without Noise Area Momentum",
+      "required": [
+        "bias",
+        "Pderer break"
+      ],
+      "any_of": [
+        [
+          "hold",
+          "Ascendro Break and Retest",
+          "VWAP Reclaim"
+        ],
+        [
+          "Saarva ORB",
+          "Bateman ORB"
+        ]
+      ],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Continuation 30m without Bateman ORB",
+      "required": [
+        "bias",
+        "Pderer break"
+      ],
+      "any_of": [
+        [
+          "hold",
+          "Ascendro Break and Retest",
+          "VWAP Reclaim"
+        ],
+        [
+          "Saarva ORB",
+          "Noise Area Momentum"
+        ]
+      ],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Continuation 30m require Ascendro Break and Retest",
+      "required": [
+        "bias",
+        "Pderer break",
+        "Ascendro Break and Retest"
+      ],
+      "any_of": [
+        [
+          "hold",
+          "Ascendro Break and Retest",
+          "VWAP Reclaim"
+        ],
+        [
+          "Saarva ORB",
+          "Noise Area Momentum",
+          "Bateman ORB"
+        ]
+      ],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Continuation 30m require VWAP Reclaim",
+      "required": [
+        "bias",
+        "Pderer break",
+        "VWAP Reclaim"
+      ],
+      "any_of": [
+        [
+          "hold",
+          "Ascendro Break and Retest",
+          "VWAP Reclaim"
+        ],
+        [
+          "Saarva ORB",
+          "Noise Area Momentum",
+          "Bateman ORB"
+        ]
+      ],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Continuation 30m require Saarva ORB",
+      "required": [
+        "bias",
+        "Pderer break",
+        "Saarva ORB"
+      ],
+      "any_of": [
+        [
+          "hold",
+          "Ascendro Break and Retest",
+          "VWAP Reclaim"
+        ],
+        [
+          "Saarva ORB",
+          "Noise Area Momentum",
+          "Bateman ORB"
+        ]
+      ],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Continuation 30m require Noise Area Momentum",
+      "required": [
+        "bias",
+        "Pderer break",
+        "Noise Area Momentum"
+      ],
+      "any_of": [
+        [
+          "hold",
+          "Ascendro Break and Retest",
+          "VWAP Reclaim"
+        ],
+        [
+          "Saarva ORB",
+          "Noise Area Momentum",
+          "Bateman ORB"
+        ]
+      ],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Continuation 30m require Bateman ORB",
+      "required": [
+        "bias",
+        "Pderer break",
+        "Bateman ORB"
+      ],
+      "any_of": [
+        [
+          "hold",
+          "Ascendro Break and Retest",
+          "VWAP Reclaim"
+        ],
+        [
+          "Saarva ORB",
+          "Noise Area Momentum",
+          "Bateman ORB"
+        ]
+      ],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Continuation 30m require VWAP Trend",
+      "required": [
+        "bias",
+        "Pderer break",
+        "VWAP Trend"
+      ],
+      "any_of": [
+        [
+          "hold",
+          "Ascendro Break and Retest",
+          "VWAP Reclaim"
+        ],
+        [
+          "Saarva ORB",
+          "Noise Area Momentum",
+          "Bateman ORB"
+        ]
+      ],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    },
+    {
+      "name": "Continuation 30m require opening RVOL",
+      "required": [
+        "bias",
+        "Pderer break",
+        "opening RVOL"
+      ],
+      "any_of": [
+        [
+          "hold",
+          "Ascendro Break and Retest",
+          "VWAP Reclaim"
+        ],
+        [
+          "Saarva ORB",
+          "Noise Area Momentum",
+          "Bateman ORB"
+        ]
+      ],
+      "zone_minutes": 30,
+      "occupied_bars": 3,
+      "reversal": false
+    }
+  ],
+  "reviewParameters": {
+    "zoneMinutes": [
+      15,
+      30
+    ],
+    "occupiedBars": [
+      1,
+      3
+    ],
+    "openingVolumeRatio": [
+      1.0,
+      1.2
+    ],
+    "persistence": [
+      "completed hold",
+      "Ascendro",
+      "VWAP reclaim"
+    ],
+    "largerConfirmation": [
+      "Saarva",
+      "Noise Area",
+      "Bateman"
+    ],
+    "requireVWAP": [
+      false,
+      true
+    ],
+    "reversalBranch": [
+      false,
+      true
+    ],
+    "countPolicy": [
+      "strict",
+      "disagreement diagnostic"
+    ]
+  },
+  "limits": [
+    "No new forecast calls",
+    "OHLCV directional volume is estimated",
+    "Forecast disagreement is graded without changing the market-only receipt",
+    "Comparison periods were previously inspected"
+  ]
+}

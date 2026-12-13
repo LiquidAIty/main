@@ -57,13 +57,14 @@ SUBAGENT_MODEL_FIELDS = {
 }
 
 SUBAGENT_ACCESS_MODES = {
-    "chatgpt-account", "openai-api", "openrouter-api",
+    "chatgpt-account", "openai-api", "openrouter-api", "nous-portal",
 }
 
 SAVED_PROVIDER_ACCESS_PAIRS = {
     ("openai", "chatgpt-account"),
     ("openai", "openai-api"),
     ("openrouter", "openrouter-api"),
+    ("nous", "nous-portal"),
     ("local_openai_compatible", "openai-api"),
 }
 

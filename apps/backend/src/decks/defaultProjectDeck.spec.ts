@@ -84,6 +84,12 @@ const EXPECTED_PROMPT_CONTRACTS = [
 ] as const;
 
 describe('backend-owned default Project deck', () => {
+  it('enables the existing media generation toolsets for a new Builder Card', () => {
+    const builder = createDefaultProjectDeck().nodes.find(card => card.id === 'builder');
+    expect(builder?.runtimeOptions?.toolsets).toContain('image_gen');
+    expect(builder?.runtimeOptions?.toolsets).toContain('video_gen');
+  });
+
   it('keeps Magnetic taskgraph-only and enables memory on the other source-default Cards', () => {
     for (const card of createDefaultProjectDeck().nodes) {
       if (card.id === 'card_magentic') expect(card.runtimeOptions?.toolsets).toEqual(['card-tools']);
@@ -231,7 +237,7 @@ describe('backend-owned default Project deck', () => {
         'cbm.search_code',
         'cbm.query_graph',
       ],
-      toolsets: ['web', 'terminal', 'file', 'browser', 'vision', 'code_execution', 'skills', 'memory'],
+      toolsets: ['web', 'terminal', 'file', 'browser', 'vision', 'image_gen', 'video_gen', 'code_execution', 'skills', 'memory'],
     });
     expect(byId.get('card_thinkgraph')?.runtimeOptions?.tools).toEqual([
       'engraphis_recall_context',

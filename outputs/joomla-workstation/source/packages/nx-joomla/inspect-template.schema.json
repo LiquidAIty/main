@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft-07/schema#",
+  "title": "Inspect a Joomla site template archive",
+  "type": "object",
+  "properties": {
+    "archive": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "pattern": "\\.[zZ][iI][pP]$",
+      "description": "Local ZIP containing a root site template or a WarpTheme-style system installer with template/templateDetails.xml."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-fA-F0-9]{64}$",
+      "description": "Optional expected SHA-256 of the original vendor ZIP."
+    }
+  },
+  "required": ["archive"],
+  "additionalProperties": false
+}

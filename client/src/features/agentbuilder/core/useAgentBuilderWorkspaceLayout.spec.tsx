@@ -58,6 +58,19 @@ function beginDrag(
 }
 
 describe('useAgentBuilderWorkspaceLayout shared hybrid geometry', () => {
+  it('keeps Main open on Home and restores its reading width after an explicit retraction', () => {
+    const {result}=renderHook(()=>useAgentBuilderWorkspaceLayout({workspaceView:'home'}));
+    act(()=>{attachShell(result.current,920);beginDrag(result.current,420)});
+    act(()=>{window.dispatchEvent(pointerEvent('pointermove',352));window.dispatchEvent(pointerEvent('pointerup',352))});
+    expect(result.current.chatPanelWidth).toBe(352);
+    act(()=>{beginDrag(result.current,352)});
+    act(()=>{window.dispatchEvent(pointerEvent('pointermove',32));window.dispatchEvent(pointerEvent('pointerup',32))});
+    expect(result.current.chatPanelWidth).toBe(0);
+    expect(result.current.companionVisibleWidth).toBe(910);
+    act(()=>result.current.toggleChat());
+    expect(result.current.chatPanelWidth).toBe(352);
+  });
+
   it('resizes the companion until its minimum and then converts the remainder to overlap', () => {
     expect(resolveHybridWorkspaceGeometry({
       workspaceWidth: 1200,
@@ -119,6 +132,7 @@ describe('useAgentBuilderWorkspaceLayout shared hybrid geometry', () => {
 
   it('uses source-backed surface-specific minimums', () => {
     expect(companionMinimumWidth('canvas')).toBe(520);
+    expect(companionMinimumWidth('home')).toBe(0);
     expect(companionMinimumWidth('knowledge')).toBe(520);
     expect(companionMinimumWidth('trading')).toBe(520);
     expect(companionMinimumWidth('worldview')).toBe(720);

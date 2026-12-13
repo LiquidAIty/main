@@ -1,0 +1,2861 @@
+{
+  "activeStrategies": 100,
+  "aggregate": {
+    "All": {
+      "completedCycles": 1930,
+      "coverage": {
+        "10": {
+          "botTickerMediansCovered": 119,
+          "classifiableBotTickerPairs": 270,
+          "closedCyclesWithin": 1267,
+          "eligibleClosedCycles": 1930,
+          "openCyclesObservedOlderThanH": 49,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 123,
+          "pairsWithAtLeastHalfCovered": 127
+        },
+        "14": {
+          "botTickerMediansCovered": 139,
+          "classifiableBotTickerPairs": 270,
+          "closedCyclesWithin": 1449,
+          "eligibleClosedCycles": 1930,
+          "openCyclesObservedOlderThanH": 42,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 150,
+          "pairsWithAtLeastHalfCovered": 155
+        },
+        "17": {
+          "botTickerMediansCovered": 152,
+          "classifiableBotTickerPairs": 270,
+          "closedCyclesWithin": 1530,
+          "eligibleClosedCycles": 1930,
+          "openCyclesObservedOlderThanH": 40,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 161,
+          "pairsWithAtLeastHalfCovered": 171
+        },
+        "21": {
+          "botTickerMediansCovered": 173,
+          "classifiableBotTickerPairs": 270,
+          "closedCyclesWithin": 1625,
+          "eligibleClosedCycles": 1930,
+          "openCyclesObservedOlderThanH": 32,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 184,
+          "pairsWithAtLeastHalfCovered": 189
+        },
+        "3": {
+          "botTickerMediansCovered": 20,
+          "classifiableBotTickerPairs": 270,
+          "closedCyclesWithin": 462,
+          "eligibleClosedCycles": 1930,
+          "openCyclesObservedOlderThanH": 65,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 26,
+          "pairsWithAtLeastHalfCovered": 28
+        },
+        "30": {
+          "botTickerMediansCovered": 197,
+          "classifiableBotTickerPairs": 270,
+          "closedCyclesWithin": 1714,
+          "eligibleClosedCycles": 1930,
+          "openCyclesObservedOlderThanH": 30,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 210,
+          "pairsWithAtLeastHalfCovered": 213
+        },
+        "42": {
+          "botTickerMediansCovered": 216,
+          "classifiableBotTickerPairs": 270,
+          "closedCyclesWithin": 1779,
+          "eligibleClosedCycles": 1930,
+          "openCyclesObservedOlderThanH": 27,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 224,
+          "pairsWithAtLeastHalfCovered": 227
+        },
+        "5": {
+          "botTickerMediansCovered": 64,
+          "classifiableBotTickerPairs": 270,
+          "closedCyclesWithin": 795,
+          "eligibleClosedCycles": 1930,
+          "openCyclesObservedOlderThanH": 54,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 67,
+          "pairsWithAtLeastHalfCovered": 70
+        },
+        "69": {
+          "botTickerMediansCovered": 238,
+          "classifiableBotTickerPairs": 270,
+          "closedCyclesWithin": 1863,
+          "eligibleClosedCycles": 1930,
+          "openCyclesObservedOlderThanH": 21,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 240,
+          "pairsWithAtLeastHalfCovered": 242
+        },
+        "7": {
+          "botTickerMediansCovered": 89,
+          "classifiableBotTickerPairs": 270,
+          "closedCyclesWithin": 1037,
+          "eligibleClosedCycles": 1930,
+          "openCyclesObservedOlderThanH": 50,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 96,
+          "pairsWithAtLeastHalfCovered": 99
+        }
+      },
+      "cycleHorizon": {
+        "max": 232,
+        "min": 2,
+        "n": 1930,
+        "p50": 7.0,
+        "p75": 14.0,
+        "p90": 33.0
+      },
+      "durationElapsed": {
+        "max": 231,
+        "min": 1,
+        "n": 1930,
+        "p50": 6.0,
+        "p75": 13.0,
+        "p90": 32.0
+      },
+      "flatNoTrades": 16,
+      "losingClosed": 1018,
+      "medianPerPair": {
+        "max": 232,
+        "min": 2,
+        "n": 270,
+        "p50": 13.75,
+        "p75": 32.75,
+        "p90": 78.49999999999997
+      },
+      "noClosed": 39,
+      "openAge": {
+        "max": 251,
+        "min": 1,
+        "n": 93,
+        "p50": 11,
+        "p75": 58.0,
+        "p90": 209.0
+      },
+      "openCycles": 93,
+      "pairs": 309,
+      "shortestStrictMajorityMedianHorizon": 14,
+      "winningClosed": 912
+    },
+    "Flat": {
+      "completedCycles": 0,
+      "coverage": {
+        "10": {
+          "botTickerMediansCovered": 0,
+          "classifiableBotTickerPairs": 0,
+          "closedCyclesWithin": 0,
+          "eligibleClosedCycles": 0,
+          "openCyclesObservedOlderThanH": 0,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+          "pairsWithAtLeastHalfCovered": 0
+        },
+        "14": {
+          "botTickerMediansCovered": 0,
+          "classifiableBotTickerPairs": 0,
+          "closedCyclesWithin": 0,
+          "eligibleClosedCycles": 0,
+          "openCyclesObservedOlderThanH": 0,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+          "pairsWithAtLeastHalfCovered": 0
+        },
+        "17": {
+          "botTickerMediansCovered": 0,
+          "classifiableBotTickerPairs": 0,
+          "closedCyclesWithin": 0,
+          "eligibleClosedCycles": 0,
+          "openCyclesObservedOlderThanH": 0,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+          "pairsWithAtLeastHalfCovered": 0
+        },
+        "21": {
+          "botTickerMediansCovered": 0,
+          "classifiableBotTickerPairs": 0,
+          "closedCyclesWithin": 0,
+          "eligibleClosedCycles": 0,
+          "openCyclesObservedOlderThanH": 0,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+          "pairsWithAtLeastHalfCovered": 0
+        },
+        "3": {
+          "botTickerMediansCovered": 0,
+          "classifiableBotTickerPairs": 0,
+          "closedCyclesWithin": 0,
+          "eligibleClosedCycles": 0,
+          "openCyclesObservedOlderThanH": 0,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+          "pairsWithAtLeastHalfCovered": 0
+        },
+        "30": {
+          "botTickerMediansCovered": 0,
+          "classifiableBotTickerPairs": 0,
+          "closedCyclesWithin": 0,
+          "eligibleClosedCycles": 0,
+          "openCyclesObservedOlderThanH": 0,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+          "pairsWithAtLeastHalfCovered": 0
+        },
+        "42": {
+          "botTickerMediansCovered": 0,
+          "classifiableBotTickerPairs": 0,
+          "closedCyclesWithin": 0,
+          "eligibleClosedCycles": 0,
+          "openCyclesObservedOlderThanH": 0,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+          "pairsWithAtLeastHalfCovered": 0
+        },
+        "5": {
+          "botTickerMediansCovered": 0,
+          "classifiableBotTickerPairs": 0,
+          "closedCyclesWithin": 0,
+          "eligibleClosedCycles": 0,
+          "openCyclesObservedOlderThanH": 0,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+          "pairsWithAtLeastHalfCovered": 0
+        },
+        "69": {
+          "botTickerMediansCovered": 0,
+          "classifiableBotTickerPairs": 0,
+          "closedCyclesWithin": 0,
+          "eligibleClosedCycles": 0,
+          "openCyclesObservedOlderThanH": 0,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+          "pairsWithAtLeastHalfCovered": 0
+        },
+        "7": {
+          "botTickerMediansCovered": 0,
+          "classifiableBotTickerPairs": 0,
+          "closedCyclesWithin": 0,
+          "eligibleClosedCycles": 0,
+          "openCyclesObservedOlderThanH": 0,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+          "pairsWithAtLeastHalfCovered": 0
+        }
+      },
+      "cycleHorizon": {
+        "max": null,
+        "min": null,
+        "n": 0,
+        "p50": null,
+        "p75": null,
+        "p90": null
+      },
+      "durationElapsed": {
+        "max": null,
+        "min": null,
+        "n": 0,
+        "p50": null,
+        "p75": null,
+        "p90": null
+      },
+      "flatNoTrades": 16,
+      "losingClosed": 0,
+      "medianPerPair": {
+        "max": null,
+        "min": null,
+        "n": 0,
+        "p50": null,
+        "p75": null,
+        "p90": null
+      },
+      "noClosed": 16,
+      "openAge": {
+        "max": null,
+        "min": null,
+        "n": 0,
+        "p50": null,
+        "p75": null,
+        "p90": null
+      },
+      "openCycles": 0,
+      "pairs": 16,
+      "shortestStrictMajorityMedianHorizon": null,
+      "winningClosed": 0
+    },
+    "Losing": {
+      "completedCycles": 758,
+      "coverage": {
+        "10": {
+          "botTickerMediansCovered": 52,
+          "classifiableBotTickerPairs": 95,
+          "closedCyclesWithin": 522,
+          "eligibleClosedCycles": 758,
+          "openCyclesObservedOlderThanH": 18,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 52,
+          "pairsWithAtLeastHalfCovered": 53
+        },
+        "14": {
+          "botTickerMediansCovered": 58,
+          "classifiableBotTickerPairs": 95,
+          "closedCyclesWithin": 606,
+          "eligibleClosedCycles": 758,
+          "openCyclesObservedOlderThanH": 16,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 59,
+          "pairsWithAtLeastHalfCovered": 60
+        },
+        "17": {
+          "botTickerMediansCovered": 61,
+          "classifiableBotTickerPairs": 95,
+          "closedCyclesWithin": 636,
+          "eligibleClosedCycles": 758,
+          "openCyclesObservedOlderThanH": 16,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 61,
+          "pairsWithAtLeastHalfCovered": 65
+        },
+        "21": {
+          "botTickerMediansCovered": 66,
+          "classifiableBotTickerPairs": 95,
+          "closedCyclesWithin": 671,
+          "eligibleClosedCycles": 758,
+          "openCyclesObservedOlderThanH": 11,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 68,
+          "pairsWithAtLeastHalfCovered": 70
+        },
+        "3": {
+          "botTickerMediansCovered": 8,
+          "classifiableBotTickerPairs": 95,
+          "closedCyclesWithin": 177,
+          "eligibleClosedCycles": 758,
+          "openCyclesObservedOlderThanH": 24,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 9,
+          "pairsWithAtLeastHalfCovered": 9
+        },
+        "30": {
+          "botTickerMediansCovered": 70,
+          "classifiableBotTickerPairs": 95,
+          "closedCyclesWithin": 701,
+          "eligibleClosedCycles": 758,
+          "openCyclesObservedOlderThanH": 11,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 74,
+          "pairsWithAtLeastHalfCovered": 76
+        },
+        "42": {
+          "botTickerMediansCovered": 75,
+          "classifiableBotTickerPairs": 95,
+          "closedCyclesWithin": 716,
+          "eligibleClosedCycles": 758,
+          "openCyclesObservedOlderThanH": 10,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 78,
+          "pairsWithAtLeastHalfCovered": 80
+        },
+        "5": {
+          "botTickerMediansCovered": 25,
+          "classifiableBotTickerPairs": 95,
+          "closedCyclesWithin": 321,
+          "eligibleClosedCycles": 758,
+          "openCyclesObservedOlderThanH": 20,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 26,
+          "pairsWithAtLeastHalfCovered": 28
+        },
+        "69": {
+          "botTickerMediansCovered": 83,
+          "classifiableBotTickerPairs": 95,
+          "closedCyclesWithin": 741,
+          "eligibleClosedCycles": 758,
+          "openCyclesObservedOlderThanH": 7,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 84,
+          "pairsWithAtLeastHalfCovered": 86
+        },
+        "7": {
+          "botTickerMediansCovered": 37,
+          "classifiableBotTickerPairs": 95,
+          "closedCyclesWithin": 419,
+          "eligibleClosedCycles": 758,
+          "openCyclesObservedOlderThanH": 18,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 40,
+          "pairsWithAtLeastHalfCovered": 41
+        }
+      },
+      "cycleHorizon": {
+        "max": 232,
+        "min": 2,
+        "n": 758,
+        "p50": 7.0,
+        "p75": 13.0,
+        "p90": 24.300000000000068
+      },
+      "durationElapsed": {
+        "max": 231,
+        "min": 1,
+        "n": 758,
+        "p50": 6.0,
+        "p75": 12.0,
+        "p90": 23.300000000000068
+      },
+      "flatNoTrades": 0,
+      "losingClosed": 510,
+      "medianPerPair": {
+        "max": 232,
+        "min": 2,
+        "n": 95,
+        "p50": 9,
+        "p75": 32.0,
+        "p90": 74.0
+      },
+      "noClosed": 10,
+      "openAge": {
+        "max": 251,
+        "min": 1,
+        "n": 37,
+        "p50": 7,
+        "p75": 51.0,
+        "p90": 200.2
+      },
+      "openCycles": 37,
+      "pairs": 105,
+      "shortestStrictMajorityMedianHorizon": 9,
+      "winningClosed": 248
+    },
+    "Profitable": {
+      "completedCycles": 1172,
+      "coverage": {
+        "10": {
+          "botTickerMediansCovered": 67,
+          "classifiableBotTickerPairs": 175,
+          "closedCyclesWithin": 745,
+          "eligibleClosedCycles": 1172,
+          "openCyclesObservedOlderThanH": 31,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 71,
+          "pairsWithAtLeastHalfCovered": 74
+        },
+        "14": {
+          "botTickerMediansCovered": 81,
+          "classifiableBotTickerPairs": 175,
+          "closedCyclesWithin": 843,
+          "eligibleClosedCycles": 1172,
+          "openCyclesObservedOlderThanH": 26,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 91,
+          "pairsWithAtLeastHalfCovered": 95
+        },
+        "17": {
+          "botTickerMediansCovered": 91,
+          "classifiableBotTickerPairs": 175,
+          "closedCyclesWithin": 894,
+          "eligibleClosedCycles": 1172,
+          "openCyclesObservedOlderThanH": 24,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 100,
+          "pairsWithAtLeastHalfCovered": 106
+        },
+        "21": {
+          "botTickerMediansCovered": 107,
+          "classifiableBotTickerPairs": 175,
+          "closedCyclesWithin": 954,
+          "eligibleClosedCycles": 1172,
+          "openCyclesObservedOlderThanH": 21,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 116,
+          "pairsWithAtLeastHalfCovered": 119
+        },
+        "3": {
+          "botTickerMediansCovered": 12,
+          "classifiableBotTickerPairs": 175,
+          "closedCyclesWithin": 285,
+          "eligibleClosedCycles": 1172,
+          "openCyclesObservedOlderThanH": 41,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 17,
+          "pairsWithAtLeastHalfCovered": 19
+        },
+        "30": {
+          "botTickerMediansCovered": 127,
+          "classifiableBotTickerPairs": 175,
+          "closedCyclesWithin": 1013,
+          "eligibleClosedCycles": 1172,
+          "openCyclesObservedOlderThanH": 19,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 136,
+          "pairsWithAtLeastHalfCovered": 137
+        },
+        "42": {
+          "botTickerMediansCovered": 141,
+          "classifiableBotTickerPairs": 175,
+          "closedCyclesWithin": 1063,
+          "eligibleClosedCycles": 1172,
+          "openCyclesObservedOlderThanH": 17,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 146,
+          "pairsWithAtLeastHalfCovered": 147
+        },
+        "5": {
+          "botTickerMediansCovered": 39,
+          "classifiableBotTickerPairs": 175,
+          "closedCyclesWithin": 474,
+          "eligibleClosedCycles": 1172,
+          "openCyclesObservedOlderThanH": 34,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 41,
+          "pairsWithAtLeastHalfCovered": 42
+        },
+        "69": {
+          "botTickerMediansCovered": 155,
+          "classifiableBotTickerPairs": 175,
+          "closedCyclesWithin": 1122,
+          "eligibleClosedCycles": 1172,
+          "openCyclesObservedOlderThanH": 14,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 156,
+          "pairsWithAtLeastHalfCovered": 156
+        },
+        "7": {
+          "botTickerMediansCovered": 52,
+          "classifiableBotTickerPairs": 175,
+          "closedCyclesWithin": 618,
+          "eligibleClosedCycles": 1172,
+          "openCyclesObservedOlderThanH": 32,
+          "pairsAtLeastHalfCoverageIfAllOpenExceedH": 56,
+          "pairsWithAtLeastHalfCovered": 58
+        }
+      },
+      "cycleHorizon": {
+        "max": 157,
+        "min": 2,
+        "n": 1172,
+        "p50": 7.0,
+        "p75": 17.0,
+        "p90": 41.0
+      },
+      "durationElapsed": {
+        "max": 156,
+        "min": 1,
+        "n": 1172,
+        "p50": 6.0,
+        "p75": 16.0,
+        "p90": 40.0
+      },
+      "flatNoTrades": 0,
+      "losingClosed": 508,
+      "medianPerPair": {
+        "max": 157,
+        "min": 2.0,
+        "n": 175,
+        "p50": 16.5,
+        "p75": 32.5,
+        "p90": 84.49999999999999
+      },
+      "noClosed": 13,
+      "openAge": {
+        "max": 251,
+        "min": 1,
+        "n": 56,
+        "p50": 12.0,
+        "p75": 65.0,
+        "p90": 213.0
+      },
+      "openCycles": 56,
+      "pairs": 188,
+      "shortestStrictMajorityMedianHorizon": 17,
+      "winningClosed": 664
+    }
+  },
+  "allArchivedStrategies": 103,
+  "annualFirst": "2025-12-01",
+  "annualLast": "2026-11-30",
+  "byTicker": {
+    "GLD": {
+      "All": {
+        "completedCycles": 574,
+        "coverage": {
+          "10": {
+            "botTickerMediansCovered": 41,
+            "classifiableBotTickerPairs": 91,
+            "closedCyclesWithin": 376,
+            "eligibleClosedCycles": 574,
+            "openCyclesObservedOlderThanH": 11,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 44,
+            "pairsWithAtLeastHalfCovered": 45
+          },
+          "14": {
+            "botTickerMediansCovered": 47,
+            "classifiableBotTickerPairs": 91,
+            "closedCyclesWithin": 427,
+            "eligibleClosedCycles": 574,
+            "openCyclesObservedOlderThanH": 10,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 50,
+            "pairsWithAtLeastHalfCovered": 51
+          },
+          "17": {
+            "botTickerMediansCovered": 50,
+            "classifiableBotTickerPairs": 91,
+            "closedCyclesWithin": 450,
+            "eligibleClosedCycles": 574,
+            "openCyclesObservedOlderThanH": 9,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 53,
+            "pairsWithAtLeastHalfCovered": 57
+          },
+          "21": {
+            "botTickerMediansCovered": 59,
+            "classifiableBotTickerPairs": 91,
+            "closedCyclesWithin": 486,
+            "eligibleClosedCycles": 574,
+            "openCyclesObservedOlderThanH": 8,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 62,
+            "pairsWithAtLeastHalfCovered": 64
+          },
+          "3": {
+            "botTickerMediansCovered": 6,
+            "classifiableBotTickerPairs": 91,
+            "closedCyclesWithin": 126,
+            "eligibleClosedCycles": 574,
+            "openCyclesObservedOlderThanH": 16,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 7,
+            "pairsWithAtLeastHalfCovered": 7
+          },
+          "30": {
+            "botTickerMediansCovered": 67,
+            "classifiableBotTickerPairs": 91,
+            "closedCyclesWithin": 519,
+            "eligibleClosedCycles": 574,
+            "openCyclesObservedOlderThanH": 8,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 72,
+            "pairsWithAtLeastHalfCovered": 74
+          },
+          "42": {
+            "botTickerMediansCovered": 72,
+            "classifiableBotTickerPairs": 91,
+            "closedCyclesWithin": 535,
+            "eligibleClosedCycles": 574,
+            "openCyclesObservedOlderThanH": 7,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 78,
+            "pairsWithAtLeastHalfCovered": 80
+          },
+          "5": {
+            "botTickerMediansCovered": 20,
+            "classifiableBotTickerPairs": 91,
+            "closedCyclesWithin": 222,
+            "eligibleClosedCycles": 574,
+            "openCyclesObservedOlderThanH": 13,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 21,
+            "pairsWithAtLeastHalfCovered": 21
+          },
+          "69": {
+            "botTickerMediansCovered": 82,
+            "classifiableBotTickerPairs": 91,
+            "closedCyclesWithin": 557,
+            "eligibleClosedCycles": 574,
+            "openCyclesObservedOlderThanH": 5,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 83,
+            "pairsWithAtLeastHalfCovered": 84
+          },
+          "7": {
+            "botTickerMediansCovered": 30,
+            "classifiableBotTickerPairs": 91,
+            "closedCyclesWithin": 304,
+            "eligibleClosedCycles": 574,
+            "openCyclesObservedOlderThanH": 11,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 33,
+            "pairsWithAtLeastHalfCovered": 33
+          }
+        },
+        "cycleHorizon": {
+          "max": 232,
+          "min": 2,
+          "n": 574,
+          "p50": 7.0,
+          "p75": 15.0,
+          "p90": 28.0
+        },
+        "durationElapsed": {
+          "max": 231,
+          "min": 1,
+          "n": 574,
+          "p50": 6.0,
+          "p75": 14.0,
+          "p90": 27.0
+        },
+        "flatNoTrades": 6,
+        "losingClosed": 348,
+        "medianPerPair": {
+          "max": 232,
+          "min": 2,
+          "n": 91,
+          "p50": 13.5,
+          "p75": 33.0,
+          "p90": 68.5
+        },
+        "noClosed": 12,
+        "openAge": {
+          "max": 251,
+          "min": 1,
+          "n": 25,
+          "p50": 6,
+          "p75": 51.0,
+          "p90": 230.20000000000005
+        },
+        "openCycles": 25,
+        "pairs": 103,
+        "shortestStrictMajorityMedianHorizon": 14,
+        "winningClosed": 226
+      },
+      "Flat": {
+        "completedCycles": 0,
+        "coverage": {
+          "10": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "14": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "17": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "21": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "3": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "30": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "42": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "5": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "69": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "7": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          }
+        },
+        "cycleHorizon": {
+          "max": null,
+          "min": null,
+          "n": 0,
+          "p50": null,
+          "p75": null,
+          "p90": null
+        },
+        "durationElapsed": {
+          "max": null,
+          "min": null,
+          "n": 0,
+          "p50": null,
+          "p75": null,
+          "p90": null
+        },
+        "flatNoTrades": 6,
+        "losingClosed": 0,
+        "medianPerPair": {
+          "max": null,
+          "min": null,
+          "n": 0,
+          "p50": null,
+          "p75": null,
+          "p90": null
+        },
+        "noClosed": 6,
+        "openAge": {
+          "max": null,
+          "min": null,
+          "n": 0,
+          "p50": null,
+          "p75": null,
+          "p90": null
+        },
+        "openCycles": 0,
+        "pairs": 6,
+        "shortestStrictMajorityMedianHorizon": null,
+        "winningClosed": 0
+      },
+      "Losing": {
+        "completedCycles": 316,
+        "coverage": {
+          "10": {
+            "botTickerMediansCovered": 23,
+            "classifiableBotTickerPairs": 51,
+            "closedCyclesWithin": 194,
+            "eligibleClosedCycles": 316,
+            "openCyclesObservedOlderThanH": 10,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 23,
+            "pairsWithAtLeastHalfCovered": 24
+          },
+          "14": {
+            "botTickerMediansCovered": 28,
+            "classifiableBotTickerPairs": 51,
+            "closedCyclesWithin": 238,
+            "eligibleClosedCycles": 316,
+            "openCyclesObservedOlderThanH": 9,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 28,
+            "pairsWithAtLeastHalfCovered": 29
+          },
+          "17": {
+            "botTickerMediansCovered": 30,
+            "classifiableBotTickerPairs": 51,
+            "closedCyclesWithin": 255,
+            "eligibleClosedCycles": 316,
+            "openCyclesObservedOlderThanH": 9,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 30,
+            "pairsWithAtLeastHalfCovered": 33
+          },
+          "21": {
+            "botTickerMediansCovered": 33,
+            "classifiableBotTickerPairs": 51,
+            "closedCyclesWithin": 274,
+            "eligibleClosedCycles": 316,
+            "openCyclesObservedOlderThanH": 8,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 34,
+            "pairsWithAtLeastHalfCovered": 36
+          },
+          "3": {
+            "botTickerMediansCovered": 3,
+            "classifiableBotTickerPairs": 51,
+            "closedCyclesWithin": 62,
+            "eligibleClosedCycles": 316,
+            "openCyclesObservedOlderThanH": 15,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 3,
+            "pairsWithAtLeastHalfCovered": 3
+          },
+          "30": {
+            "botTickerMediansCovered": 35,
+            "classifiableBotTickerPairs": 51,
+            "closedCyclesWithin": 289,
+            "eligibleClosedCycles": 316,
+            "openCyclesObservedOlderThanH": 8,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 38,
+            "pairsWithAtLeastHalfCovered": 40
+          },
+          "42": {
+            "botTickerMediansCovered": 37,
+            "classifiableBotTickerPairs": 51,
+            "closedCyclesWithin": 294,
+            "eligibleClosedCycles": 316,
+            "openCyclesObservedOlderThanH": 7,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 39,
+            "pairsWithAtLeastHalfCovered": 41
+          },
+          "5": {
+            "botTickerMediansCovered": 11,
+            "classifiableBotTickerPairs": 51,
+            "closedCyclesWithin": 107,
+            "eligibleClosedCycles": 316,
+            "openCyclesObservedOlderThanH": 12,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 11,
+            "pairsWithAtLeastHalfCovered": 11
+          },
+          "69": {
+            "botTickerMediansCovered": 43,
+            "classifiableBotTickerPairs": 51,
+            "closedCyclesWithin": 305,
+            "eligibleClosedCycles": 316,
+            "openCyclesObservedOlderThanH": 5,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 44,
+            "pairsWithAtLeastHalfCovered": 45
+          },
+          "7": {
+            "botTickerMediansCovered": 15,
+            "classifiableBotTickerPairs": 51,
+            "closedCyclesWithin": 148,
+            "eligibleClosedCycles": 316,
+            "openCyclesObservedOlderThanH": 10,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 16,
+            "pairsWithAtLeastHalfCovered": 16
+          }
+        },
+        "cycleHorizon": {
+          "max": 232,
+          "min": 2,
+          "n": 316,
+          "p50": 8.0,
+          "p75": 14.0,
+          "p90": 28.0
+        },
+        "durationElapsed": {
+          "max": 231,
+          "min": 1,
+          "n": 316,
+          "p50": 7.0,
+          "p75": 13.0,
+          "p90": 27.0
+        },
+        "flatNoTrades": 0,
+        "losingClosed": 212,
+        "medianPerPair": {
+          "max": 232,
+          "min": 2.5,
+          "n": 51,
+          "p50": 13,
+          "p75": 45.25,
+          "p90": 95.0
+        },
+        "noClosed": 6,
+        "openAge": {
+          "max": 251,
+          "min": 1,
+          "n": 19,
+          "p50": 12,
+          "p75": 123.5,
+          "p90": 246.2
+        },
+        "openCycles": 19,
+        "pairs": 57,
+        "shortestStrictMajorityMedianHorizon": 13,
+        "winningClosed": 104
+      },
+      "Profitable": {
+        "completedCycles": 258,
+        "coverage": {
+          "10": {
+            "botTickerMediansCovered": 18,
+            "classifiableBotTickerPairs": 40,
+            "closedCyclesWithin": 182,
+            "eligibleClosedCycles": 258,
+            "openCyclesObservedOlderThanH": 1,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 21,
+            "pairsWithAtLeastHalfCovered": 21
+          },
+          "14": {
+            "botTickerMediansCovered": 19,
+            "classifiableBotTickerPairs": 40,
+            "closedCyclesWithin": 189,
+            "eligibleClosedCycles": 258,
+            "openCyclesObservedOlderThanH": 1,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 22,
+            "pairsWithAtLeastHalfCovered": 22
+          },
+          "17": {
+            "botTickerMediansCovered": 20,
+            "classifiableBotTickerPairs": 40,
+            "closedCyclesWithin": 195,
+            "eligibleClosedCycles": 258,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 23,
+            "pairsWithAtLeastHalfCovered": 24
+          },
+          "21": {
+            "botTickerMediansCovered": 26,
+            "classifiableBotTickerPairs": 40,
+            "closedCyclesWithin": 212,
+            "eligibleClosedCycles": 258,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 28,
+            "pairsWithAtLeastHalfCovered": 28
+          },
+          "3": {
+            "botTickerMediansCovered": 3,
+            "classifiableBotTickerPairs": 40,
+            "closedCyclesWithin": 64,
+            "eligibleClosedCycles": 258,
+            "openCyclesObservedOlderThanH": 1,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 4,
+            "pairsWithAtLeastHalfCovered": 4
+          },
+          "30": {
+            "botTickerMediansCovered": 32,
+            "classifiableBotTickerPairs": 40,
+            "closedCyclesWithin": 230,
+            "eligibleClosedCycles": 258,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 34,
+            "pairsWithAtLeastHalfCovered": 34
+          },
+          "42": {
+            "botTickerMediansCovered": 35,
+            "classifiableBotTickerPairs": 40,
+            "closedCyclesWithin": 241,
+            "eligibleClosedCycles": 258,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 39,
+            "pairsWithAtLeastHalfCovered": 39
+          },
+          "5": {
+            "botTickerMediansCovered": 9,
+            "classifiableBotTickerPairs": 40,
+            "closedCyclesWithin": 115,
+            "eligibleClosedCycles": 258,
+            "openCyclesObservedOlderThanH": 1,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 10,
+            "pairsWithAtLeastHalfCovered": 10
+          },
+          "69": {
+            "botTickerMediansCovered": 39,
+            "classifiableBotTickerPairs": 40,
+            "closedCyclesWithin": 252,
+            "eligibleClosedCycles": 258,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 39,
+            "pairsWithAtLeastHalfCovered": 39
+          },
+          "7": {
+            "botTickerMediansCovered": 15,
+            "classifiableBotTickerPairs": 40,
+            "closedCyclesWithin": 156,
+            "eligibleClosedCycles": 258,
+            "openCyclesObservedOlderThanH": 1,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 17,
+            "pairsWithAtLeastHalfCovered": 17
+          }
+        },
+        "cycleHorizon": {
+          "max": 107,
+          "min": 2,
+          "n": 258,
+          "p50": 6.0,
+          "p75": 16.0,
+          "p90": 33.30000000000001
+        },
+        "durationElapsed": {
+          "max": 106,
+          "min": 1,
+          "n": 258,
+          "p50": 5.0,
+          "p75": 15.0,
+          "p90": 32.30000000000001
+        },
+        "flatNoTrades": 0,
+        "losingClosed": 136,
+        "medianPerPair": {
+          "max": 107,
+          "min": 2,
+          "n": 40,
+          "p50": 17.0,
+          "p75": 27.25,
+          "p90": 46.25
+        },
+        "noClosed": 0,
+        "openAge": {
+          "max": 15,
+          "min": 1,
+          "n": 6,
+          "p50": 1.5,
+          "p75": 2.75,
+          "p90": 9.0
+        },
+        "openCycles": 6,
+        "pairs": 40,
+        "shortestStrictMajorityMedianHorizon": 18,
+        "winningClosed": 122
+      }
+    },
+    "SPY": {
+      "All": {
+        "completedCycles": 723,
+        "coverage": {
+          "10": {
+            "botTickerMediansCovered": 44,
+            "classifiableBotTickerPairs": 88,
+            "closedCyclesWithin": 492,
+            "eligibleClosedCycles": 723,
+            "openCyclesObservedOlderThanH": 17,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 45,
+            "pairsWithAtLeastHalfCovered": 46
+          },
+          "14": {
+            "botTickerMediansCovered": 48,
+            "classifiableBotTickerPairs": 88,
+            "closedCyclesWithin": 563,
+            "eligibleClosedCycles": 723,
+            "openCyclesObservedOlderThanH": 16,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 53,
+            "pairsWithAtLeastHalfCovered": 54
+          },
+          "17": {
+            "botTickerMediansCovered": 52,
+            "classifiableBotTickerPairs": 88,
+            "closedCyclesWithin": 586,
+            "eligibleClosedCycles": 723,
+            "openCyclesObservedOlderThanH": 15,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 54,
+            "pairsWithAtLeastHalfCovered": 56
+          },
+          "21": {
+            "botTickerMediansCovered": 58,
+            "classifiableBotTickerPairs": 88,
+            "closedCyclesWithin": 614,
+            "eligibleClosedCycles": 723,
+            "openCyclesObservedOlderThanH": 11,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 59,
+            "pairsWithAtLeastHalfCovered": 60
+          },
+          "3": {
+            "botTickerMediansCovered": 9,
+            "classifiableBotTickerPairs": 88,
+            "closedCyclesWithin": 184,
+            "eligibleClosedCycles": 723,
+            "openCyclesObservedOlderThanH": 25,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 11,
+            "pairsWithAtLeastHalfCovered": 12
+          },
+          "30": {
+            "botTickerMediansCovered": 64,
+            "classifiableBotTickerPairs": 88,
+            "closedCyclesWithin": 639,
+            "eligibleClosedCycles": 723,
+            "openCyclesObservedOlderThanH": 9,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 67,
+            "pairsWithAtLeastHalfCovered": 67
+          },
+          "42": {
+            "botTickerMediansCovered": 72,
+            "classifiableBotTickerPairs": 88,
+            "closedCyclesWithin": 666,
+            "eligibleClosedCycles": 723,
+            "openCyclesObservedOlderThanH": 8,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 73,
+            "pairsWithAtLeastHalfCovered": 73
+          },
+          "5": {
+            "botTickerMediansCovered": 23,
+            "classifiableBotTickerPairs": 88,
+            "closedCyclesWithin": 325,
+            "eligibleClosedCycles": 723,
+            "openCyclesObservedOlderThanH": 19,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 25,
+            "pairsWithAtLeastHalfCovered": 27
+          },
+          "69": {
+            "botTickerMediansCovered": 77,
+            "classifiableBotTickerPairs": 88,
+            "closedCyclesWithin": 707,
+            "eligibleClosedCycles": 723,
+            "openCyclesObservedOlderThanH": 8,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 78,
+            "pairsWithAtLeastHalfCovered": 79
+          },
+          "7": {
+            "botTickerMediansCovered": 33,
+            "classifiableBotTickerPairs": 88,
+            "closedCyclesWithin": 401,
+            "eligibleClosedCycles": 723,
+            "openCyclesObservedOlderThanH": 18,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 36,
+            "pairsWithAtLeastHalfCovered": 37
+          }
+        },
+        "cycleHorizon": {
+          "max": 157,
+          "min": 2,
+          "n": 723,
+          "p50": 6,
+          "p75": 13.0,
+          "p90": 33.0
+        },
+        "durationElapsed": {
+          "max": 156,
+          "min": 1,
+          "n": 723,
+          "p50": 5,
+          "p75": 12.0,
+          "p90": 32.0
+        },
+        "flatNoTrades": 6,
+        "losingClosed": 419,
+        "medianPerPair": {
+          "max": 157,
+          "min": 2,
+          "n": 88,
+          "p50": 11.5,
+          "p75": 31.625,
+          "p90": 78.39999999999998
+        },
+        "noClosed": 15,
+        "openAge": {
+          "max": 251,
+          "min": 1,
+          "n": 34,
+          "p50": 10.0,
+          "p75": 31.25,
+          "p90": 218.99999999999997
+        },
+        "openCycles": 34,
+        "pairs": 103,
+        "shortestStrictMajorityMedianHorizon": 13,
+        "winningClosed": 304
+      },
+      "Flat": {
+        "completedCycles": 0,
+        "coverage": {
+          "10": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "14": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "17": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "21": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "3": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "30": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "42": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "5": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "69": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "7": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          }
+        },
+        "cycleHorizon": {
+          "max": null,
+          "min": null,
+          "n": 0,
+          "p50": null,
+          "p75": null,
+          "p90": null
+        },
+        "durationElapsed": {
+          "max": null,
+          "min": null,
+          "n": 0,
+          "p50": null,
+          "p75": null,
+          "p90": null
+        },
+        "flatNoTrades": 6,
+        "losingClosed": 0,
+        "medianPerPair": {
+          "max": null,
+          "min": null,
+          "n": 0,
+          "p50": null,
+          "p75": null,
+          "p90": null
+        },
+        "noClosed": 6,
+        "openAge": {
+          "max": null,
+          "min": null,
+          "n": 0,
+          "p50": null,
+          "p75": null,
+          "p90": null
+        },
+        "openCycles": 0,
+        "pairs": 6,
+        "shortestStrictMajorityMedianHorizon": null,
+        "winningClosed": 0
+      },
+      "Losing": {
+        "completedCycles": 407,
+        "coverage": {
+          "10": {
+            "botTickerMediansCovered": 25,
+            "classifiableBotTickerPairs": 38,
+            "closedCyclesWithin": 300,
+            "eligibleClosedCycles": 407,
+            "openCyclesObservedOlderThanH": 6,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 25,
+            "pairsWithAtLeastHalfCovered": 25
+          },
+          "14": {
+            "botTickerMediansCovered": 25,
+            "classifiableBotTickerPairs": 38,
+            "closedCyclesWithin": 334,
+            "eligibleClosedCycles": 407,
+            "openCyclesObservedOlderThanH": 5,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 26,
+            "pairsWithAtLeastHalfCovered": 26
+          },
+          "17": {
+            "botTickerMediansCovered": 26,
+            "classifiableBotTickerPairs": 38,
+            "closedCyclesWithin": 347,
+            "eligibleClosedCycles": 407,
+            "openCyclesObservedOlderThanH": 5,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 26,
+            "pairsWithAtLeastHalfCovered": 27
+          },
+          "21": {
+            "botTickerMediansCovered": 28,
+            "classifiableBotTickerPairs": 38,
+            "closedCyclesWithin": 363,
+            "eligibleClosedCycles": 407,
+            "openCyclesObservedOlderThanH": 2,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 29,
+            "pairsWithAtLeastHalfCovered": 29
+          },
+          "3": {
+            "botTickerMediansCovered": 4,
+            "classifiableBotTickerPairs": 38,
+            "closedCyclesWithin": 102,
+            "eligibleClosedCycles": 407,
+            "openCyclesObservedOlderThanH": 7,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 4,
+            "pairsWithAtLeastHalfCovered": 4
+          },
+          "30": {
+            "botTickerMediansCovered": 30,
+            "classifiableBotTickerPairs": 38,
+            "closedCyclesWithin": 378,
+            "eligibleClosedCycles": 407,
+            "openCyclesObservedOlderThanH": 2,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 31,
+            "pairsWithAtLeastHalfCovered": 31
+          },
+          "42": {
+            "botTickerMediansCovered": 33,
+            "classifiableBotTickerPairs": 38,
+            "closedCyclesWithin": 388,
+            "eligibleClosedCycles": 407,
+            "openCyclesObservedOlderThanH": 2,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 34,
+            "pairsWithAtLeastHalfCovered": 34
+          },
+          "5": {
+            "botTickerMediansCovered": 10,
+            "classifiableBotTickerPairs": 38,
+            "closedCyclesWithin": 187,
+            "eligibleClosedCycles": 407,
+            "openCyclesObservedOlderThanH": 6,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 11,
+            "pairsWithAtLeastHalfCovered": 13
+          },
+          "69": {
+            "botTickerMediansCovered": 34,
+            "classifiableBotTickerPairs": 38,
+            "closedCyclesWithin": 401,
+            "eligibleClosedCycles": 407,
+            "openCyclesObservedOlderThanH": 2,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 34,
+            "pairsWithAtLeastHalfCovered": 35
+          },
+          "7": {
+            "botTickerMediansCovered": 18,
+            "classifiableBotTickerPairs": 38,
+            "closedCyclesWithin": 243,
+            "eligibleClosedCycles": 407,
+            "openCyclesObservedOlderThanH": 6,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 20,
+            "pairsWithAtLeastHalfCovered": 21
+          }
+        },
+        "cycleHorizon": {
+          "max": 154,
+          "min": 2,
+          "n": 407,
+          "p50": 6,
+          "p75": 11.0,
+          "p90": 23.0
+        },
+        "durationElapsed": {
+          "max": 153,
+          "min": 1,
+          "n": 407,
+          "p50": 5,
+          "p75": 10.0,
+          "p90": 22.0
+        },
+        "flatNoTrades": 0,
+        "losingClosed": 279,
+        "medianPerPair": {
+          "max": 115.0,
+          "min": 2,
+          "n": 38,
+          "p50": 7.5,
+          "p75": 22.125,
+          "p90": 53.700000000000124
+        },
+        "noClosed": 2,
+        "openAge": {
+          "max": 147,
+          "min": 1,
+          "n": 15,
+          "p50": 3,
+          "p75": 19.0,
+          "p90": 88.39999999999996
+        },
+        "openCycles": 15,
+        "pairs": 40,
+        "shortestStrictMajorityMedianHorizon": 8,
+        "winningClosed": 128
+      },
+      "Profitable": {
+        "completedCycles": 316,
+        "coverage": {
+          "10": {
+            "botTickerMediansCovered": 19,
+            "classifiableBotTickerPairs": 50,
+            "closedCyclesWithin": 192,
+            "eligibleClosedCycles": 316,
+            "openCyclesObservedOlderThanH": 11,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 20,
+            "pairsWithAtLeastHalfCovered": 21
+          },
+          "14": {
+            "botTickerMediansCovered": 23,
+            "classifiableBotTickerPairs": 50,
+            "closedCyclesWithin": 229,
+            "eligibleClosedCycles": 316,
+            "openCyclesObservedOlderThanH": 11,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 27,
+            "pairsWithAtLeastHalfCovered": 28
+          },
+          "17": {
+            "botTickerMediansCovered": 26,
+            "classifiableBotTickerPairs": 50,
+            "closedCyclesWithin": 239,
+            "eligibleClosedCycles": 316,
+            "openCyclesObservedOlderThanH": 10,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 28,
+            "pairsWithAtLeastHalfCovered": 29
+          },
+          "21": {
+            "botTickerMediansCovered": 30,
+            "classifiableBotTickerPairs": 50,
+            "closedCyclesWithin": 251,
+            "eligibleClosedCycles": 316,
+            "openCyclesObservedOlderThanH": 9,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 30,
+            "pairsWithAtLeastHalfCovered": 31
+          },
+          "3": {
+            "botTickerMediansCovered": 5,
+            "classifiableBotTickerPairs": 50,
+            "closedCyclesWithin": 82,
+            "eligibleClosedCycles": 316,
+            "openCyclesObservedOlderThanH": 18,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 7,
+            "pairsWithAtLeastHalfCovered": 8
+          },
+          "30": {
+            "botTickerMediansCovered": 34,
+            "classifiableBotTickerPairs": 50,
+            "closedCyclesWithin": 261,
+            "eligibleClosedCycles": 316,
+            "openCyclesObservedOlderThanH": 7,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 36,
+            "pairsWithAtLeastHalfCovered": 36
+          },
+          "42": {
+            "botTickerMediansCovered": 39,
+            "classifiableBotTickerPairs": 50,
+            "closedCyclesWithin": 278,
+            "eligibleClosedCycles": 316,
+            "openCyclesObservedOlderThanH": 6,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 39,
+            "pairsWithAtLeastHalfCovered": 39
+          },
+          "5": {
+            "botTickerMediansCovered": 13,
+            "classifiableBotTickerPairs": 50,
+            "closedCyclesWithin": 138,
+            "eligibleClosedCycles": 316,
+            "openCyclesObservedOlderThanH": 13,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 14,
+            "pairsWithAtLeastHalfCovered": 14
+          },
+          "69": {
+            "botTickerMediansCovered": 43,
+            "classifiableBotTickerPairs": 50,
+            "closedCyclesWithin": 306,
+            "eligibleClosedCycles": 316,
+            "openCyclesObservedOlderThanH": 6,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 44,
+            "pairsWithAtLeastHalfCovered": 44
+          },
+          "7": {
+            "botTickerMediansCovered": 15,
+            "classifiableBotTickerPairs": 50,
+            "closedCyclesWithin": 158,
+            "eligibleClosedCycles": 316,
+            "openCyclesObservedOlderThanH": 12,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 16,
+            "pairsWithAtLeastHalfCovered": 16
+          }
+        },
+        "cycleHorizon": {
+          "max": 157,
+          "min": 2,
+          "n": 316,
+          "p50": 7.5,
+          "p75": 16.25,
+          "p90": 45.0
+        },
+        "durationElapsed": {
+          "max": 156,
+          "min": 1,
+          "n": 316,
+          "p50": 6.5,
+          "p75": 15.25,
+          "p90": 44.0
+        },
+        "flatNoTrades": 0,
+        "losingClosed": 140,
+        "medianPerPair": {
+          "max": 157,
+          "min": 2.0,
+          "n": 50,
+          "p50": 15.0,
+          "p75": 36.5,
+          "p90": 137.8
+        },
+        "noClosed": 7,
+        "openAge": {
+          "max": 251,
+          "min": 1,
+          "n": 19,
+          "p50": 20,
+          "p75": 190.5,
+          "p90": 251.0
+        },
+        "openCycles": 19,
+        "pairs": 57,
+        "shortestStrictMajorityMedianHorizon": 15,
+        "winningClosed": 176
+      }
+    },
+    "USO": {
+      "All": {
+        "completedCycles": 633,
+        "coverage": {
+          "10": {
+            "botTickerMediansCovered": 34,
+            "classifiableBotTickerPairs": 91,
+            "closedCyclesWithin": 399,
+            "eligibleClosedCycles": 633,
+            "openCyclesObservedOlderThanH": 21,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 34,
+            "pairsWithAtLeastHalfCovered": 36
+          },
+          "14": {
+            "botTickerMediansCovered": 44,
+            "classifiableBotTickerPairs": 91,
+            "closedCyclesWithin": 459,
+            "eligibleClosedCycles": 633,
+            "openCyclesObservedOlderThanH": 16,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 47,
+            "pairsWithAtLeastHalfCovered": 50
+          },
+          "17": {
+            "botTickerMediansCovered": 50,
+            "classifiableBotTickerPairs": 91,
+            "closedCyclesWithin": 494,
+            "eligibleClosedCycles": 633,
+            "openCyclesObservedOlderThanH": 16,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 54,
+            "pairsWithAtLeastHalfCovered": 58
+          },
+          "21": {
+            "botTickerMediansCovered": 56,
+            "classifiableBotTickerPairs": 91,
+            "closedCyclesWithin": 525,
+            "eligibleClosedCycles": 633,
+            "openCyclesObservedOlderThanH": 13,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 63,
+            "pairsWithAtLeastHalfCovered": 65
+          },
+          "3": {
+            "botTickerMediansCovered": 5,
+            "classifiableBotTickerPairs": 91,
+            "closedCyclesWithin": 152,
+            "eligibleClosedCycles": 633,
+            "openCyclesObservedOlderThanH": 24,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 8,
+            "pairsWithAtLeastHalfCovered": 9
+          },
+          "30": {
+            "botTickerMediansCovered": 66,
+            "classifiableBotTickerPairs": 91,
+            "closedCyclesWithin": 556,
+            "eligibleClosedCycles": 633,
+            "openCyclesObservedOlderThanH": 13,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 71,
+            "pairsWithAtLeastHalfCovered": 72
+          },
+          "42": {
+            "botTickerMediansCovered": 72,
+            "classifiableBotTickerPairs": 91,
+            "closedCyclesWithin": 578,
+            "eligibleClosedCycles": 633,
+            "openCyclesObservedOlderThanH": 12,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 73,
+            "pairsWithAtLeastHalfCovered": 74
+          },
+          "5": {
+            "botTickerMediansCovered": 21,
+            "classifiableBotTickerPairs": 91,
+            "closedCyclesWithin": 248,
+            "eligibleClosedCycles": 633,
+            "openCyclesObservedOlderThanH": 22,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 21,
+            "pairsWithAtLeastHalfCovered": 22
+          },
+          "69": {
+            "botTickerMediansCovered": 79,
+            "classifiableBotTickerPairs": 91,
+            "closedCyclesWithin": 599,
+            "eligibleClosedCycles": 633,
+            "openCyclesObservedOlderThanH": 8,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 79,
+            "pairsWithAtLeastHalfCovered": 79
+          },
+          "7": {
+            "botTickerMediansCovered": 26,
+            "classifiableBotTickerPairs": 91,
+            "closedCyclesWithin": 332,
+            "eligibleClosedCycles": 633,
+            "openCyclesObservedOlderThanH": 21,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 27,
+            "pairsWithAtLeastHalfCovered": 29
+          }
+        },
+        "cycleHorizon": {
+          "max": 117,
+          "min": 2,
+          "n": 633,
+          "p50": 7,
+          "p75": 16.0,
+          "p90": 38.400000000000205
+        },
+        "durationElapsed": {
+          "max": 116,
+          "min": 1,
+          "n": 633,
+          "p50": 6,
+          "p75": 15.0,
+          "p90": 37.400000000000205
+        },
+        "flatNoTrades": 4,
+        "losingClosed": 251,
+        "medianPerPair": {
+          "max": 117,
+          "min": 2.0,
+          "n": 91,
+          "p50": 15.5,
+          "p75": 33.0,
+          "p90": 85.5
+        },
+        "noClosed": 12,
+        "openAge": {
+          "max": 251,
+          "min": 1,
+          "n": 34,
+          "p50": 13.5,
+          "p75": 61.25,
+          "p90": 205.7
+        },
+        "openCycles": 34,
+        "pairs": 103,
+        "shortestStrictMajorityMedianHorizon": 16,
+        "winningClosed": 382
+      },
+      "Flat": {
+        "completedCycles": 0,
+        "coverage": {
+          "10": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "14": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "17": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "21": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "3": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "30": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "42": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "5": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "69": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          },
+          "7": {
+            "botTickerMediansCovered": 0,
+            "classifiableBotTickerPairs": 0,
+            "closedCyclesWithin": 0,
+            "eligibleClosedCycles": 0,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 0,
+            "pairsWithAtLeastHalfCovered": 0
+          }
+        },
+        "cycleHorizon": {
+          "max": null,
+          "min": null,
+          "n": 0,
+          "p50": null,
+          "p75": null,
+          "p90": null
+        },
+        "durationElapsed": {
+          "max": null,
+          "min": null,
+          "n": 0,
+          "p50": null,
+          "p75": null,
+          "p90": null
+        },
+        "flatNoTrades": 4,
+        "losingClosed": 0,
+        "medianPerPair": {
+          "max": null,
+          "min": null,
+          "n": 0,
+          "p50": null,
+          "p75": null,
+          "p90": null
+        },
+        "noClosed": 4,
+        "openAge": {
+          "max": null,
+          "min": null,
+          "n": 0,
+          "p50": null,
+          "p75": null,
+          "p90": null
+        },
+        "openCycles": 0,
+        "pairs": 4,
+        "shortestStrictMajorityMedianHorizon": null,
+        "winningClosed": 0
+      },
+      "Losing": {
+        "completedCycles": 35,
+        "coverage": {
+          "10": {
+            "botTickerMediansCovered": 4,
+            "classifiableBotTickerPairs": 6,
+            "closedCyclesWithin": 28,
+            "eligibleClosedCycles": 35,
+            "openCyclesObservedOlderThanH": 2,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 4,
+            "pairsWithAtLeastHalfCovered": 4
+          },
+          "14": {
+            "botTickerMediansCovered": 5,
+            "classifiableBotTickerPairs": 6,
+            "closedCyclesWithin": 34,
+            "eligibleClosedCycles": 35,
+            "openCyclesObservedOlderThanH": 2,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 5,
+            "pairsWithAtLeastHalfCovered": 5
+          },
+          "17": {
+            "botTickerMediansCovered": 5,
+            "classifiableBotTickerPairs": 6,
+            "closedCyclesWithin": 34,
+            "eligibleClosedCycles": 35,
+            "openCyclesObservedOlderThanH": 2,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 5,
+            "pairsWithAtLeastHalfCovered": 5
+          },
+          "21": {
+            "botTickerMediansCovered": 5,
+            "classifiableBotTickerPairs": 6,
+            "closedCyclesWithin": 34,
+            "eligibleClosedCycles": 35,
+            "openCyclesObservedOlderThanH": 1,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 5,
+            "pairsWithAtLeastHalfCovered": 5
+          },
+          "3": {
+            "botTickerMediansCovered": 1,
+            "classifiableBotTickerPairs": 6,
+            "closedCyclesWithin": 13,
+            "eligibleClosedCycles": 35,
+            "openCyclesObservedOlderThanH": 2,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 2,
+            "pairsWithAtLeastHalfCovered": 2
+          },
+          "30": {
+            "botTickerMediansCovered": 5,
+            "classifiableBotTickerPairs": 6,
+            "closedCyclesWithin": 34,
+            "eligibleClosedCycles": 35,
+            "openCyclesObservedOlderThanH": 1,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 5,
+            "pairsWithAtLeastHalfCovered": 5
+          },
+          "42": {
+            "botTickerMediansCovered": 5,
+            "classifiableBotTickerPairs": 6,
+            "closedCyclesWithin": 34,
+            "eligibleClosedCycles": 35,
+            "openCyclesObservedOlderThanH": 1,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 5,
+            "pairsWithAtLeastHalfCovered": 5
+          },
+          "5": {
+            "botTickerMediansCovered": 4,
+            "classifiableBotTickerPairs": 6,
+            "closedCyclesWithin": 27,
+            "eligibleClosedCycles": 35,
+            "openCyclesObservedOlderThanH": 2,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 4,
+            "pairsWithAtLeastHalfCovered": 4
+          },
+          "69": {
+            "botTickerMediansCovered": 6,
+            "classifiableBotTickerPairs": 6,
+            "closedCyclesWithin": 35,
+            "eligibleClosedCycles": 35,
+            "openCyclesObservedOlderThanH": 0,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 6,
+            "pairsWithAtLeastHalfCovered": 6
+          },
+          "7": {
+            "botTickerMediansCovered": 4,
+            "classifiableBotTickerPairs": 6,
+            "closedCyclesWithin": 28,
+            "eligibleClosedCycles": 35,
+            "openCyclesObservedOlderThanH": 2,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 4,
+            "pairsWithAtLeastHalfCovered": 4
+          }
+        },
+        "cycleHorizon": {
+          "max": 63,
+          "min": 2,
+          "n": 35,
+          "p50": 5,
+          "p75": 5.0,
+          "p90": 13.0
+        },
+        "durationElapsed": {
+          "max": 62,
+          "min": 1,
+          "n": 35,
+          "p50": 4,
+          "p75": 4.0,
+          "p90": 12.0
+        },
+        "flatNoTrades": 0,
+        "losingClosed": 19,
+        "medianPerPair": {
+          "max": 63,
+          "min": 2.0,
+          "n": 6,
+          "p50": 5.0,
+          "p75": 11.0,
+          "p90": 38.0
+        },
+        "noClosed": 2,
+        "openAge": {
+          "max": 62,
+          "min": 1,
+          "n": 3,
+          "p50": 20,
+          "p75": 41.0,
+          "p90": 53.6
+        },
+        "openCycles": 3,
+        "pairs": 8,
+        "shortestStrictMajorityMedianHorizon": 5,
+        "winningClosed": 16
+      },
+      "Profitable": {
+        "completedCycles": 598,
+        "coverage": {
+          "10": {
+            "botTickerMediansCovered": 30,
+            "classifiableBotTickerPairs": 85,
+            "closedCyclesWithin": 371,
+            "eligibleClosedCycles": 598,
+            "openCyclesObservedOlderThanH": 19,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 30,
+            "pairsWithAtLeastHalfCovered": 32
+          },
+          "14": {
+            "botTickerMediansCovered": 39,
+            "classifiableBotTickerPairs": 85,
+            "closedCyclesWithin": 425,
+            "eligibleClosedCycles": 598,
+            "openCyclesObservedOlderThanH": 14,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 42,
+            "pairsWithAtLeastHalfCovered": 45
+          },
+          "17": {
+            "botTickerMediansCovered": 45,
+            "classifiableBotTickerPairs": 85,
+            "closedCyclesWithin": 460,
+            "eligibleClosedCycles": 598,
+            "openCyclesObservedOlderThanH": 14,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 49,
+            "pairsWithAtLeastHalfCovered": 53
+          },
+          "21": {
+            "botTickerMediansCovered": 51,
+            "classifiableBotTickerPairs": 85,
+            "closedCyclesWithin": 491,
+            "eligibleClosedCycles": 598,
+            "openCyclesObservedOlderThanH": 12,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 58,
+            "pairsWithAtLeastHalfCovered": 60
+          },
+          "3": {
+            "botTickerMediansCovered": 4,
+            "classifiableBotTickerPairs": 85,
+            "closedCyclesWithin": 139,
+            "eligibleClosedCycles": 598,
+            "openCyclesObservedOlderThanH": 22,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 6,
+            "pairsWithAtLeastHalfCovered": 7
+          },
+          "30": {
+            "botTickerMediansCovered": 61,
+            "classifiableBotTickerPairs": 85,
+            "closedCyclesWithin": 522,
+            "eligibleClosedCycles": 598,
+            "openCyclesObservedOlderThanH": 12,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 66,
+            "pairsWithAtLeastHalfCovered": 67
+          },
+          "42": {
+            "botTickerMediansCovered": 67,
+            "classifiableBotTickerPairs": 85,
+            "closedCyclesWithin": 544,
+            "eligibleClosedCycles": 598,
+            "openCyclesObservedOlderThanH": 11,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 68,
+            "pairsWithAtLeastHalfCovered": 69
+          },
+          "5": {
+            "botTickerMediansCovered": 17,
+            "classifiableBotTickerPairs": 85,
+            "closedCyclesWithin": 221,
+            "eligibleClosedCycles": 598,
+            "openCyclesObservedOlderThanH": 20,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 17,
+            "pairsWithAtLeastHalfCovered": 18
+          },
+          "69": {
+            "botTickerMediansCovered": 73,
+            "classifiableBotTickerPairs": 85,
+            "closedCyclesWithin": 564,
+            "eligibleClosedCycles": 598,
+            "openCyclesObservedOlderThanH": 8,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 73,
+            "pairsWithAtLeastHalfCovered": 73
+          },
+          "7": {
+            "botTickerMediansCovered": 22,
+            "classifiableBotTickerPairs": 85,
+            "closedCyclesWithin": 304,
+            "eligibleClosedCycles": 598,
+            "openCyclesObservedOlderThanH": 19,
+            "pairsAtLeastHalfCoverageIfAllOpenExceedH": 23,
+            "pairsWithAtLeastHalfCovered": 25
+          }
+        },
+        "cycleHorizon": {
+          "max": 117,
+          "min": 2,
+          "n": 598,
+          "p50": 7.0,
+          "p75": 17.0,
+          "p90": 39.30000000000007
+        },
+        "durationElapsed": {
+          "max": 116,
+          "min": 1,
+          "n": 598,
+          "p50": 6.0,
+          "p75": 16.0,
+          "p90": 38.30000000000007
+        },
+        "flatNoTrades": 0,
+        "losingClosed": 232,
+        "medianPerPair": {
+          "max": 117,
+          "min": 2,
+          "n": 85,
+          "p50": 16.5,
+          "p75": 33.0,
+          "p90": 87.00000000000003
+        },
+        "noClosed": 6,
+        "openAge": {
+          "max": 251,
+          "min": 1,
+          "n": 31,
+          "p50": 13,
+          "p75": 71.0,
+          "p90": 209.0
+        },
+        "openCycles": 31,
+        "pairs": 91,
+        "shortestStrictMajorityMedianHorizon": 17,
+        "winningClosed": 366
+      }
+    }
+  },
+  "family": {
+    "adx_trend": {
+      "closed": 8,
+      "median": 30.0,
+      "threeAccountAggregateNet": 29670.755782499968
+    },
+    "alvarez_low_hv_trend": {
+      "closed": 6,
+      "median": 37.5,
+      "threeAccountAggregateNet": 21530.207049999997
+    },
+    "alvarez_pullback_open": {
+      "closed": 29,
+      "median": 3,
+      "threeAccountAggregateNet": 661.0170275000128
+    },
+    "anchored_volume_reclaim": {
+      "closed": 45,
+      "median": 4,
+      "threeAccountAggregateNet": 25472.638251500044
+    },
+    "aroon_trend": {
+      "closed": 12,
+      "median": 24.0,
+      "threeAccountAggregateNet": 36891.32340499996
+    },
+    "awesome_saucer": {
+      "closed": 6,
+      "median": 83.0,
+      "threeAccountAggregateNet": 41865.06709000004
+    },
+    "awesome_zero": {
+      "closed": 13,
+      "median": 16,
+      "threeAccountAggregateNet": 48330.569043999974
+    },
+    "black_swingline": {
+      "closed": 63,
+      "median": 5,
+      "threeAccountAggregateNet": 15651.042552500061
+    },
+    "bollinger_breakout": {
+      "closed": 7,
+      "median": 41,
+      "threeAccountAggregateNet": 31649.977960000004
+    },
+    "bollinger_reversion": {
+      "closed": 12,
+      "median": 7.0,
+      "threeAccountAggregateNet": 3916.955224999998
+    },
+    "bollinger_squeeze": {
+      "closed": 1,
+      "median": 10,
+      "threeAccountAggregateNet": 250.45387499999197
+    },
+    "buy_and_hold": {
+      "closed": 0,
+      "median": null,
+      "threeAccountAggregateNet": 1408.938004999989
+    },
+    "calhoun_vwma_cross": {
+      "closed": 6,
+      "median": 46.5,
+      "threeAccountAggregateNet": 17558.841945000022
+    },
+    "cci_reversion": {
+      "closed": 11,
+      "median": 16,
+      "threeAccountAggregateNet": -7376.464670000016
+    },
+    "chaikin_money_flow": {
+      "closed": 18,
+      "median": 22.0,
+      "threeAccountAggregateNet": 16591.782215000014
+    },
+    "chaikin_oscillator": {
+      "closed": 32,
+      "median": 10.0,
+      "threeAccountAggregateNet": 27369.70474999999
+    },
+    "chande_reversion": {
+      "closed": 2,
+      "median": 66.0,
+      "threeAccountAggregateNet": 3492.3157875000034
+    },
+    "chandelier_close_flip": {
+      "closed": 10,
+      "median": 44.5,
+      "threeAccountAggregateNet": 33448.85051999999
+    },
+    "channel_20_10": {
+      "closed": 16,
+      "median": 9.5,
+      "threeAccountAggregateNet": 30732.479378999997
+    },
+    "compressed_channel_break": {
+      "closed": 6,
+      "median": 25.5,
+      "threeAccountAggregateNet": 2314.448999499975
+    },
+    "confirmed_hikkake": {
+      "closed": 3,
+      "median": 60,
+      "threeAccountAggregateNet": -12720.976335
+    },
+    "connors_multiple_days_down": {
+      "closed": 28,
+      "median": 4.0,
+      "threeAccountAggregateNet": -2423.4758300000976
+    },
+    "connors_r3": {
+      "closed": 16,
+      "median": 5.5,
+      "threeAccountAggregateNet": 3118.267515000014
+    },
+    "connors_rsi": {
+      "closed": 4,
+      "median": 58.0,
+      "threeAccountAggregateNet": -1412.154552500011
+    },
+    "connors_rsi2": {
+      "closed": 12,
+      "median": 3.0,
+      "threeAccountAggregateNet": 2512.369834999976
+    },
+    "connors_three_day_high_low": {
+      "closed": 15,
+      "median": 4,
+      "threeAccountAggregateNet": -9859.41497250009
+    },
+    "daily_weekly_rsi_agreement": {
+      "closed": 3,
+      "median": 7,
+      "threeAccountAggregateNet": 4165.907500000016
+    },
+    "darvas_closing_box": {
+      "closed": 6,
+      "median": 55.5,
+      "threeAccountAggregateNet": 544.0402199999953
+    },
+    "displaced_ma_ribbon": {
+      "closed": 5,
+      "median": 95,
+      "threeAccountAggregateNet": 5074.697611000025
+    },
+    "donchian_breakout": {
+      "closed": 12,
+      "median": 18.5,
+      "threeAccountAggregateNet": 36113.04581500002
+    },
+    "double_seven_pullback": {
+      "closed": 29,
+      "median": 7,
+      "threeAccountAggregateNet": 8049.467364999931
+    },
+    "dual_thrust_close": {
+      "closed": 15,
+      "median": 18,
+      "threeAccountAggregateNet": 27025.73746750006
+    },
+    "ease_of_movement_zero": {
+      "closed": 35,
+      "median": 5,
+      "threeAccountAggregateNet": 27588.572692499918
+    },
+    "ehlers_autolength_cci": {
+      "closed": 24,
+      "median": 12.0,
+      "threeAccountAggregateNet": 24782.303492499967
+    },
+    "ehlers_center_gravity": {
+      "closed": 71,
+      "median": 5,
+      "threeAccountAggregateNet": 7591.297113499968
+    },
+    "ehlers_correlation_trend": {
+      "closed": 10,
+      "median": 35.5,
+      "threeAccountAggregateNet": 18497.146112500035
+    },
+    "ehlers_cyber_cycle": {
+      "closed": 79,
+      "median": 5,
+      "threeAccountAggregateNet": 15401.787609500127
+    },
+    "ehlers_decycler_cross": {
+      "closed": 13,
+      "median": 18,
+      "threeAccountAggregateNet": 48340.323912000036
+    },
+    "ehlers_fisher_deviation": {
+      "closed": 2,
+      "median": 34.5,
+      "threeAccountAggregateNet": 10557.627500000002
+    },
+    "ehlers_fourier_cycle": {
+      "closed": 80,
+      "median": 5.0,
+      "threeAccountAggregateNet": 14154.298729500064
+    },
+    "ehlers_instantaneous_trendline": {
+      "closed": 28,
+      "median": 9.0,
+      "threeAccountAggregateNet": 25327.193687500025
+    },
+    "ehlers_laguerre_filter_cross": {
+      "closed": 24,
+      "median": 5.5,
+      "threeAccountAggregateNet": 29965.860289499964
+    },
+    "ehlers_mama_fama": {
+      "closed": 15,
+      "median": 18,
+      "threeAccountAggregateNet": 38493.273212500004
+    },
+    "ehlers_quotient_onset": {
+      "closed": 4,
+      "median": 51.0,
+      "threeAccountAggregateNet": 9561.101289999991
+    },
+    "ehlers_reflex_turn": {
+      "closed": 32,
+      "median": 10.0,
+      "threeAccountAggregateNet": 9778.741405000052
+    },
+    "ehlers_relative_vigor": {
+      "closed": 64,
+      "median": 5.0,
+      "threeAccountAggregateNet": -1457.738949999999
+    },
+    "ehlers_reverse_ema": {
+      "closed": 17,
+      "median": 12,
+      "threeAccountAggregateNet": 21545.419017500026
+    },
+    "ehlers_super_passband": {
+      "closed": 7,
+      "median": 13,
+      "threeAccountAggregateNet": -11.837093499998446
+    },
+    "ehlers_trendflex_cross": {
+      "closed": 26,
+      "median": 10.5,
+      "threeAccountAggregateNet": 10585.605072000006
+    },
+    "ehlers_voss_cross": {
+      "closed": 53,
+      "median": 8,
+      "threeAccountAggregateNet": 4896.904476499942
+    },
+    "elder_impulse": {
+      "closed": 20,
+      "median": 11.0,
+      "threeAccountAggregateNet": 38305.964238
+    },
+    "ema_crossover": {
+      "closed": 8,
+      "median": 30.0,
+      "threeAccountAggregateNet": 40354.96376999997
+    },
+    "full_gap_persistence": {
+      "closed": 48,
+      "median": 6.0,
+      "threeAccountAggregateNet": 11707.62667399997
+    },
+    "heikin_ashi_reversal": {
+      "closed": 38,
+      "median": 7.0,
+      "threeAccountAggregateNet": 4035.3879400000005
+    },
+    "ichimoku_cloud": {
+      "closed": 14,
+      "median": 23.0,
+      "threeAccountAggregateNet": 38948.62522999995
+    },
+    "internal_bar_strength": {
+      "closed": 62,
+      "median": 4.0,
+      "threeAccountAggregateNet": 6743.382939999996
+    },
+    "katsanos_fve_divergence": {
+      "closed": 2,
+      "median": 37.5,
+      "threeAccountAggregateNet": 33713.4485
+    },
+    "kaufman_gap_momentum": {
+      "closed": 40,
+      "median": 3.0,
+      "threeAccountAggregateNet": 52317.93523799996
+    },
+    "kaufman_island_reversal": {
+      "closed": 2,
+      "median": 53.5,
+      "threeAccountAggregateNet": -152.9730000000127
+    },
+    "kaufman_key_reversal": {
+      "closed": 10,
+      "median": 39.0,
+      "threeAccountAggregateNet": 29115.459489999994
+    },
+    "kaufman_range_compression": {
+      "closed": 16,
+      "median": 26.0,
+      "threeAccountAggregateNet": 10778.502155499984
+    },
+    "kaufman_wide_range": {
+      "closed": 2,
+      "median": 80.0,
+      "threeAccountAggregateNet": 10347.590059999988
+    },
+    "keltner_breakout": {
+      "closed": 5,
+      "median": 76,
+      "threeAccountAggregateNet": 40491.06458199998
+    },
+    "kestrel_williams_recovery": {
+      "closed": 25,
+      "median": 13,
+      "threeAccountAggregateNet": -8070.857761000021
+    },
+    "leavitt_convolution_acceleration": {
+      "closed": 20,
+      "median": 14.0,
+      "threeAccountAggregateNet": 26290.51518500004
+    },
+    "macd_trend": {
+      "closed": 27,
+      "median": 9,
+      "threeAccountAggregateNet": 8433.390219999987
+    },
+    "mass_index_reversal": {
+      "closed": 0,
+      "median": null,
+      "threeAccountAggregateNet": 37685.74295999999
+    },
+    "money_flow_index": {
+      "closed": 2,
+      "median": 62.0,
+      "threeAccountAggregateNet": 3947.220524999997
+    },
+    "monthly_sma_timing": {
+      "closed": 2,
+      "median": 115.0,
+      "threeAccountAggregateNet": 30291.23216249996
+    },
+    "negative_volume_regime": {
+      "closed": 5,
+      "median": 28,
+      "threeAccountAggregateNet": 22471.822570000004
+    },
+    "november_may_seasonal": {
+      "closed": 0,
+      "median": null,
+      "threeAccountAggregateNet": -12768.513850000003
+    },
+    "parabolic_sar": {
+      "closed": 30,
+      "median": 14.0,
+      "threeAccountAggregateNet": 16795.95838499999
+    },
+    "pendergast_high_low_channel": {
+      "closed": 40,
+      "median": 7.0,
+      "threeAccountAggregateNet": 8581.927576499947
+    },
+    "percent_b_money_flow": {
+      "closed": 4,
+      "median": 77.0,
+      "threeAccountAggregateNet": 8957.892382500038
+    },
+    "percentage_reversal_filter": {
+      "closed": 64,
+      "median": 5.5,
+      "threeAccountAggregateNet": 24787.74878149983
+    },
+    "ppo_signal": {
+      "closed": 27,
+      "median": 9,
+      "threeAccountAggregateNet": 1974.2628669999976
+    },
+    "preholiday_exposure": {
+      "closed": 30,
+      "median": 2.0,
+      "threeAccountAggregateNet": 3435.3040899999614
+    },
+    "radge_pullback_open": {
+      "closed": 15,
+      "median": 2,
+      "threeAccountAggregateNet": -4723.3806200000545
+    },
+    "rate_of_change": {
+      "closed": 42,
+      "median": 4.0,
+      "threeAccountAggregateNet": 28208.579689999955
+    },
+    "rich_simple_trend_channel": {
+      "closed": 28,
+      "median": 8.0,
+      "threeAccountAggregateNet": 7123.567095000049
+    },
+    "rsi_mean_reversion": {
+      "closed": 3,
+      "median": 15,
+      "threeAccountAggregateNet": 4307.854010000025
+    },
+    "rsi_pivot_divergence": {
+      "closed": 0,
+      "median": null,
+      "threeAccountAggregateNet": 6187.245690000011
+    },
+    "sma200_trend": {
+      "closed": 3,
+      "median": 8,
+      "threeAccountAggregateNet": 43972.65223999997
+    },
+    "sma_crossover": {
+      "closed": 4,
+      "median": 90.0,
+      "threeAccountAggregateNet": 30652.116465
+    },
+    "sma_percent_band": {
+      "closed": 5,
+      "median": 76,
+      "threeAccountAggregateNet": 48343.83468099999
+    },
+    "stochastic_reversion": {
+      "closed": 7,
+      "median": 20,
+      "threeAccountAggregateNet": -1124.7652020000096
+    },
+    "supertrend_long": {
+      "closed": 16,
+      "median": 19.5,
+      "threeAccountAggregateNet": 840.7986450000026
+    },
+    "synthetic_volatility_recovery": {
+      "closed": 13,
+      "median": 6,
+      "threeAccountAggregateNet": 4478.418515000012
+    },
+    "ta4j_cci_correction": {
+      "closed": 0,
+      "median": null,
+      "threeAccountAggregateNet": 21484.77035999995
+    },
+    "ta4j_macdv_momentum": {
+      "closed": 12,
+      "median": 7.5,
+      "threeAccountAggregateNet": 10382.407992499982
+    },
+    "ta4j_moving_momentum": {
+      "closed": 0,
+      "median": null,
+      "threeAccountAggregateNet": -5452.789625000005
+    },
+    "time_series_momentum": {
+      "closed": 1,
+      "median": 232,
+      "threeAccountAggregateNet": 36514.083914999996
+    },
+    "trix_signal": {
+      "closed": 19,
+      "median": 16,
+      "threeAccountAggregateNet": 58249.84960500001
+    },
+    "tsi_centerline": {
+      "closed": 8,
+      "median": 30.0,
+      "threeAccountAggregateNet": 39788.04451299997
+    },
+    "turn_of_month": {
+      "closed": 33,
+      "median": 5,
+      "threeAccountAggregateNet": 9620.360865000053
+    },
+    "two_day_false_break": {
+      "closed": 31,
+      "median": 8,
+      "threeAccountAggregateNet": 3791.5944180000515
+    },
+    "vcp_closing_breakout": {
+      "closed": 0,
+      "median": null,
+      "threeAccountAggregateNet": -436.1070699999982
+    },
+    "volume_trend": {
+      "closed": 47,
+      "median": 2,
+      "threeAccountAggregateNet": 23494.43714400004
+    },
+    "vortex_trend": {
+      "closed": 30,
+      "median": 4.5,
+      "threeAccountAggregateNet": 32649.22608050004
+    },
+    "wave_trend_turn": {
+      "closed": 6,
+      "median": 25.5,
+      "threeAccountAggregateNet": 1503.2305349999806
+    },
+    "weinstein_weekly_breakout": {
+      "closed": 1,
+      "median": 106,
+      "threeAccountAggregateNet": 16408.971495000005
+    },
+    "williams_r": {
+      "closed": 17,
+      "median": 18,
+      "threeAccountAggregateNet": 8352.592371000006
+    },
+    "zscore_reentry": {
+      "closed": 11,
+      "median": 6,
+      "threeAccountAggregateNet": -2402.968802999996
+    }
+  },
+  "familySensitivity": {
+    "classifiable": 84,
+    "coverage": {
+      "10": 37,
+      "14": 43,
+      "17": 46,
+      "21": 52,
+      "3": 5,
+      "30": 62,
+      "42": 68,
+      "5": 15,
+      "69": 74,
+      "7": 25
+    },
+    "medianOfFamilyMedians": 14.0,
+    "profitableFamilies": 88
+  },
+  "files": [
+    "outputs\\reports\\spreadsheets\\native-horizon-distributions-by-bot-ticker-20261210.csv",
+    "outputs\\reports\\spreadsheets\\native-horizon-cycle-evidence-20261210.csv",
+    "outputs\\reports\\spreadsheets\\native-horizon-pyramid-fills-20261210.csv"
+  ],
+  "horizons": [
+    3,
+    5,
+    7,
+    10,
+    14,
+    17,
+    21,
+    30,
+    42,
+    69
+  ],
+  "longHorizonExperiment": {
+    "annualNetAfterFees": 8642.52857999997,
+    "coverage": {
+      "10": {
+        "closedTrades": 745,
+        "outOfPairs": 175,
+        "outOfTrades": 1172,
+        "pairMedians": 67
+      },
+      "17": {
+        "closedTrades": 894,
+        "outOfPairs": 175,
+        "outOfTrades": 1172,
+        "pairMedians": 91
+      },
+      "43": {
+        "closedTrades": 1068,
+        "outOfPairs": 175,
+        "outOfTrades": 1172,
+        "pairMedians": 142
+      },
+      "45": {
+        "closedTrades": 1079,
+        "outOfPairs": 175,
+        "outOfTrades": 1172,
+        "pairMedians": 142
+      },
+      "57": {
+        "closedTrades": 1104,
+        "outOfPairs": 175,
+        "outOfTrades": 1172,
+        "pairMedians": 150
+      },
+      "64": {
+        "closedTrades": 1113,
+        "outOfPairs": 175,
+        "outOfTrades": 1172,
+        "pairMedians": 154
+      },
+      "68": {
+        "closedTrades": 1121,
+        "outOfPairs": 175,
+        "outOfTrades": 1172,
+        "pairMedians": 155
+      },
+      "69": {
+        "closedTrades": 1122,
+        "outOfPairs": 175,
+        "outOfTrades": 1172,
+        "pairMedians": 155
+      },
+      "157": {
+        "closedTrades": 1172,
+        "outOfPairs": 175,
+        "outOfTrades": 1172,
+        "pairMedians": 175
+      }
+    },
+    "cycles": [
+      [
+        "2025-12-08",
+        "2026-02-11",
+        "45",
+        "1169.7260799999908"
+      ],
+      [
+        "2026-04-14",
+        "2026-06-16",
+        "45",
+        "6815.3930949999985"
+      ],
+      [
+        "2026-06-26",
+        "2026-06-29",
+        "2",
+        "790.8831749999885"
+      ],
+      [
+        "2026-07-13",
+        "2026-09-10",
+        "43",
+        "565.7810899999946"
+      ],
+      [
+        "2026-09-30",
+        "2026-10-26",
+        "19",
+        "-699.2548599999955"
+      ]
+    ],
+    "futureSteps": 45,
+    "maximaByMinimumClosedCycles": {
+      "1": 157.0,
+      "2": 97.5,
+      "3": 68.0,
+      "4": 43.0,
+      "5": 43.0,
+      "6": 30.0,
+      "8": 18.0
+    },
+    "priorForecastOriginsPerDecision": 45,
+    "recommendedTicker": "SPY",
+    "selectedNativeBot": "ichimoku_cloud"
+  },
+  "method": "Entry-to-exit elapsed = exchange session index(final exit) minus index(entry); forecast horizon = elapsed+1 (origin immediately before entry, entry is lead 1). P&L class uses full-year marked equity after fees vs initial $100k. Closed cycle outcome uses realized cycle P&L after fees. Same-order partial fills do not count as pyramids. Open cycles are right-censored at Nov30. Quantiles use linear interpolation. Coverage by ticker-strategy median weights each strategy-ticker equally. Price holding duration alone cannot establish forecast accuracy.",
+  "priorSource": "40 core baseline + 63 saved original extension rows per ticker, including three since retired. No Count arms or synthesized trades.",
+  "pyramids": {
+    "eachAddToExitElapsed": {
+      "max": 69,
+      "min": 1,
+      "n": 16,
+      "p50": 8.0,
+      "p75": 20.75,
+      "p90": 49.5
+    },
+    "entryToEachAddElapsed": {
+      "max": 11,
+      "min": 1,
+      "n": 16,
+      "p50": 4.0,
+      "p75": 6.0,
+      "p90": 8.0
+    },
+    "entryToFirstAddElapsed": {
+      "max": 11,
+      "min": 1,
+      "n": 11,
+      "p50": 2,
+      "p75": 5.0,
+      "p90": 8.0
+    },
+    "firstAddToExitElapsed": {
+      "max": 69,
+      "min": 1,
+      "n": 11,
+      "p50": 11,
+      "p75": 25.5,
+      "p90": 65.0
+    },
+    "representedBots": [
+      "channel_20_10"
+    ],
+    "verifiedAdds": 16
+  },
+  "retired": [
+    "november_may_seasonal",
+    "radge_pullback_open",
+    "vcp_closing_breakout"
+  ],
+  "scoredSessions": 251
+}

@@ -112,6 +112,19 @@ describe('deck route identity contract', () => {
     );
   });
 
+  it.each([
+    { accessMode: 'chatgpt-account' },
+    { subagentModel: { accessMode: 'chatgpt-account' } },
+  ])('rejects a private account selection without the local owner session', async runtimeOptions => {
+    const document = { id: 'deck_builder', nodes: [{ id: 'agent', runtimeOptions }], edges: [] };
+    const response = await request('/api/projects/project-alias/decks/deck_builder', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ document, expectedRevision: 'before', allowCodexAccount: true }),
+    });
+    expect(response.status).toBe(403);
+    expect(mocks.saveDeckDocument).not.toHaveBeenCalled();
+  });
+
   it('forwards an explicit deletion only under the authorized Project identity', async () => {
     const document = { id: 'deck_builder', name: 'Builder', nodes: [], edges: [], promptTemplates: [] };
     mocks.saveDeckDocument.mockResolvedValue({ deck: document, meta: { deckRevision: 'next' } });

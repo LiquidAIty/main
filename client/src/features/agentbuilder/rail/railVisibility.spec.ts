@@ -21,11 +21,18 @@ const analyst = card('saved-analyst-id', 'signal-analyst');
 const think = card('card_thinkgraph', 'thinkgraph');
 const know = card('card_knowgraph', 'knowgraph');
 const nodes = [main, worldView, worldSignals, trading, quant, analyst, think, know];
-const hidden = { showKnowledge: false, showWorldview: false, showTrading: false, showQuant:false, showAnalyst:false, showHedger:false };
+const hidden = { showKnowledge: false, showWorldview: false, showTrading: false, showQuant:false, showAnalyst:false, showHedger:false, showDesigner:false };
 const wire = (target: string, edgeType: 'flow' | 'magentic_option' = 'flow'): DeckDocument['edges'][number] =>
   ({ id: target, source: main.id, target, edgeType });
 
 describe('product rail visibility', () => {
+  it('exposes the connected Designer only while its workspace is enabled', () => {
+    const designer = card('designer-id','agent-gjt2ed');
+    const deck = { nodes: [main, designer], edges: [wire(designer.id)] };
+    expect(deriveVisibleRailItems({ deck })).toEqual({ ...hidden, showDesigner: true });
+    designer.workspaceEnabled = false;
+    expect(deriveVisibleRailItems({ deck })).toEqual(hidden);
+  });
   it('recognizes WorldView by its stable profile, not its Card id', () => {
     expect(isWorldViewCard(worldView)).toBe(true);
     expect(isWorldViewCard({ ...worldView, id: 'another-id' })).toBe(true);

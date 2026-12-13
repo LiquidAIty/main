@@ -1,6 +1,6 @@
 """CBM file-edge queries and exact symbol reads for CodeGraph."""
 # Entity: CodeGraph
-# Relationship: This file reads source annotations and file text while CBM owns structural traversal and reports the indexed generation and coverage used by the Project view.
+# Relationship: Reconciles current source annotations with per-file CBM coverage, caller and dependency reads and exact source fingerprints.
 # Entity: Builder Card
 # Relationship: This file fixes in-app CodeGraph reads to the persisted Builder Card identity, revision, deck, and exact saved CBM grants.
 # Entity: Tool Catalog
@@ -13,6 +13,8 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import subprocess
+from io import BytesIO, TextIOWrapper
 from itertools import islice
 from pathlib import Path
 from typing import Any
@@ -34,11 +36,6 @@ _CODEGRAPH_DECK_ID = "deck_builder"
 _CODEGRAPH_CARD_ID = "builder"
 _CBM_PAGE_SIZE = 200
 _MAX_FILE_SOURCE_CHARS = 256_000
-_CODEGRAPH_FRESHNESS_PATHS = (
-    "apps/python-models/app/python_models/codegraph_reference_reads.py",
-    "client/src/components/knowledge/KnowledgeAuthorityGraphSurface.tsx",
-    "client/src/features/agentbuilder/state/useAgentBuilderKnowledgeGraphs.ts",
-)
 _EXCLUDED_SOURCE_PARTS = frozenset({
     ".git", ".nx", ".pytest_cache", ".venv", "__pycache__", "dist",
     "node_modules", "vendor", "venv",
@@ -308,7 +305,7 @@ def _provider_failure(
 
 def _eligible_source_path(value: str) -> bool:
     path = value.replace("\\", "/").strip("/")
-    if path == "vite.config.ts":
+    if path in {"vite.config.ts", "packages/nx-joomla/workspace/build.cjs"}:
         return True
     parts = path.split("/")
     if not parts or parts[0] not in {"apps", "client", "services"}:
@@ -359,15 +356,17 @@ def _feature_id(name: str) -> str:
 def _category_source_paths(context: dict[str, Any]) -> list[str]:
     """Ask CBM for authored category declarations, never walk the repository."""
     paths: set[str] = set()
-    offset = 0
+    # Headers outside a parsed symbol appear in CBM's raw match stream.
+    # File mode merges both streams into files but paginates them independently.
+    offsets = {"result_offset": 0, "raw_offset": 0}
     while True:
         results = call_graph_read_tools(
             project_id=context["projectId"], deck_id=context["deckId"], card_id=context["cardId"],
             calls=[("cbm.search_code", {
                 "project": _CODEGRAPH_PROJECT, "pattern": "Entity:",
-                "path_filter": r"^(apps|client|services)/|^vite\.config\.ts$",
+                "path_filter": r"^(apps|client|services)/|^vite\.config\.ts$|^packages/nx-joomla/workspace/build\.cjs$",
                 "mode": "files", "format": "json", "result_limit": 200,
-                "result_offset": offset, "raw_limit": 0, "max_output_tokens": 16000,
+                **offsets, "raw_limit": 200, "max_output_tokens": 16000,
             })],
         )
         result = results[0] if len(results) == 1 else {}
@@ -377,99 +376,198 @@ def _category_source_paths(context: dict[str, Any]) -> list[str]:
             raise GraphReadError("codegraph_categories_unavailable")
         paths.update(path for value in result["files"] if isinstance(value, str)
                      and (path := _repository_path(value)) and _eligible_source_path(path))
-        if not result.get("has_more"):
+        if not result.get("has_more") and not result.get("raw_has_more"):
             return sorted(paths)
-        following = result.get("next_offset")
-        if type(following) is not int or following <= offset:
-            raise GraphReadError("codegraph_category_cursor_not_advancing")
-        offset = following
+        for prefix, key in (("", "result_offset"), ("raw_", "raw_offset")):
+            if result.get(prefix + "has_more"):
+                following = result.get(prefix + "next_offset")
+                if type(following) is not int or following <= offsets[key]:
+                    raise GraphReadError("codegraph_category_cursor_not_advancing")
+                offsets[key] = following
+
+
+def _checkout_source_paths() -> set[str] | None:
+    """List first-party source for the repository served here. Git supplies names only."""
+    if not (_REPO_ROOT / ".git").exists():
+        return None
+    try:
+        listing = subprocess.run(
+            ["git", "-c", "core.fsmonitor=false", "ls-files", "-z", "--cached", "--others",
+             "--exclude-standard", "--", "apps", "client", "services",
+             "packages/nx-joomla/workspace/build.cjs", "vite.config.ts"],
+            cwd=_REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            stdin=subprocess.DEVNULL, timeout=8, check=True,
+        )
+        return {path for name in listing.stdout.decode("utf-8").split("\0")
+                if (path := _repository_path(name)) and _eligible_source_path(path)
+                and (_REPO_ROOT / path).is_file()}
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        return None
 
 
 def _codegraph_freshness(
-    context: dict[str, Any],
+    context: dict[str, Any], paths: list[str],
 ) -> tuple[dict[str, Any], dict[str, str] | None]:
-    """Read one bounded provider generation signal without claiming completeness."""
-    if "cbm.check_index_coverage" not in context["tools"]:
+    """Check precisely the requested paths within one reported index generation."""
+    operation = "cbm.check_index_coverage"
+
+    def unavailable(code: str):
         return {"status": "unverified", "coverage": None}, {
-            "purpose": "freshness",
-            "operation": "cbm.check_index_coverage",
-            "code": "codegraph_saved_tool_not_granted",
+            "purpose": "freshness", "operation": operation, "code": code,
         }
+
+    if operation not in context["tools"]:
+        return unavailable("codegraph_saved_tool_not_granted")
+    if not paths:
+        return unavailable("codegraph_freshness_unavailable")
+    # Keep the path payload small, including on Windows. The authenticated
+    # graph client sends these calls sequentially over one bounded session.
+    batches = [paths[i:i + 48] for i in range(0, len(paths), 48)]
     try:
         results = call_graph_read_tools(
             project_id=context["projectId"], deck_id=context["deckId"], card_id=context["cardId"],
-            calls=[("cbm.check_index_coverage", {
-                "project": _CODEGRAPH_PROJECT,
-                "paths": list(_CODEGRAPH_FRESHNESS_PATHS),
-                "path_limit": len(_CODEGRAPH_FRESHNESS_PATHS),
-                "path_offset": 0,
-                "diagnostics": "none",
-                "format": "json",
-            })],
+            calls=[(operation, {
+                "project": _CODEGRAPH_PROJECT, "paths": batch, "path_limit": len(batch),
+                "path_offset": 0, "diagnostics": "none", "format": "json",
+            }) for batch in batches],
+            deadline_seconds=min(20, 3 + len(batches)),
         )
     except Exception:
-        results = []
-    result = results[0] if len(results) == 1 and isinstance(results[0], dict) else {}
-    if result.get("error"):
-        result = {}
-    metadata = result.get("metadata") if isinstance(result.get("metadata"), dict) else {}
-    rows = result.get("paths") if isinstance(result.get("paths"), list) else []
-    rows = [row for row in rows if isinstance(row, dict)]
-    indexed_at = str(result.get("indexed_at") or "").strip()
-    generation = str(metadata.get("generation") or "").strip()
-    requested = {str(row.get("requested_path") or "").replace("\\", "/") for row in rows}
-    complete = (
-        result.get("project") == _CODEGRAPH_PROJECT
-        and indexed_at
-        and generation
-        and requested == set(_CODEGRAPH_FRESHNESS_PATHS)
-        and result.get("path_has_more") is False
-    )
+        return unavailable("codegraph_freshness_unavailable")
+    if len(results) != len(batches):
+        return unavailable("codegraph_freshness_unavailable")
+    generation = None
+    recorded = None
+    entries = []
+    counts: dict[str, int] = {}
+    for batch, result in zip(batches, results):
+        if (not isinstance(result, dict) or result.get("error") or result.get("project") != _CODEGRAPH_PROJECT
+                or result.get("path_has_more") is not False or not isinstance(result.get("paths"), list)
+                or len(result["paths"]) != len(batch) or result.get("path_total", len(batch)) != len(batch)):
+            return unavailable("codegraph_freshness_unavailable")
+        metadata = result.get("metadata")
+        stamp = result.get("indexed_at")
+        if (not isinstance(metadata, dict) or not isinstance(stamp, str) or not stamp
+                or metadata.get("generation") != stamp or metadata.get("generation_matches") is not True
+                or metadata.get("hash_records_complete", True) is not True
+                or metadata.get("recording_status", "complete") not in ("complete", "truncated")
+                or (generation is not None and (generation != stamp or recorded != metadata.get("recorded_at")))):
+            return unavailable("codegraph_generation_unverified")
+        generation = stamp
+        recorded = metadata.get("recorded_at")
+        remaining = set(batch)
+        for row in result["paths"]:
+            if not isinstance(row, dict):
+                return unavailable("codegraph_freshness_unavailable")
+            path = _repository_path(str(row.get("requested_path") or ""))
+            if path not in remaining or _repository_path(str(row.get("path") or "")) != path:
+                return unavailable("codegraph_freshness_unavailable")
+            remaining.remove(path)
+            signal = row.get("freshness")
+            if signal not in ("current", "metadata_match", "content_match", "metadata_changed",
+                              "content_changed", "missing", "not_tracked", "unavailable"):
+                return unavailable("codegraph_freshness_unavailable")
+            # CBM may truncate its ignored-file ledger and still prove exact
+            # paths. Preserve both signals, including uncertain Windows metadata.
+            status = row.get("status")
+            if not isinstance(status, str) or not status:
+                return unavailable("codegraph_freshness_unavailable")
+            current = signal in ("current", "metadata_match", "content_match")
+            state = "current" if current else signal
+            if status != "no_recorded_issue" and state not in ("missing", "not_tracked", "content_changed"):
+                state = "unverified" if status == "coverage_unavailable" else "coverage_issue"
+            counts[state] = counts.get(state, 0) + 1
+            entries.append({"path": path, "status": status, "freshness": signal, "state": state,
+                            "recommendedAction": row.get("recommended_action")})
     coverage = {
-        "signal": result.get("signal"),
-        "indexedAt": indexed_at or None,
-        "generation": generation or None,
-        "indexMode": metadata.get("index_mode"),
-        "recordedAt": metadata.get("recorded_at"),
-        "generationMatches": metadata.get("generation_matches"),
-        "paths": [{
-            "path": row.get("path"),
-            "status": row.get("status"),
-            "freshness": row.get("freshness"),
-            "recommendedAction": row.get("recommended_action"),
-        } for row in rows],
+        "signal": result.get("signal"), "indexedAt": generation, "generation": generation,
+        "indexMode": metadata.get("index_mode"), "recordedAt": recorded,
+        "generationMatches": True, "paths": entries, "pathCount": len(entries), "counts": counts,
+        "recordingStatus": metadata.get("recording_status"),
         "caveat": result.get("caveat"),
     }
-    if not complete:
-        return {"status": "unverified", "coverage": coverage}, {
-            "purpose": "freshness",
-            "operation": "cbm.check_index_coverage",
-            "code": "codegraph_freshness_unavailable",
-        }
-    stale = metadata.get("generation_matches") is not True or any(
-        row.get("freshness") == "metadata_changed"
-        or "reindex" in str(row.get("recommended_action") or "").lower()
-        for row in rows
+    if counts.get("current") == len(entries):
+        state = "current"
+    elif counts.get("metadata_changed", 0) + counts.get("content_changed", 0) == len(entries):
+        state = "stale"
+    elif counts.get("unverified", 0) + counts.get("unavailable", 0) == len(entries):
+        state = "unverified"
+    else:
+        state = "partial"
+    return {"status": state, "coverage": coverage}, None
+
+
+def _indexed_paths(context: dict[str, Any], paths: list[str]) -> set[str]:
+    """Check actual CBM File nodes. Coverage metadata alone cannot prove membership."""
+    batches = [paths[i:i + 150] for i in range(0, len(paths), 150)]
+    results = call_graph_read_tools(
+        project_id=context["projectId"], deck_id=context["deckId"], card_id=context["cardId"],
+        calls=[("cbm.query_graph", {
+            "project": _CODEGRAPH_PROJECT,
+            "query": (f"MATCH (a:File) WHERE a.file_path IN {json.dumps(batch)} "
+                      "RETURN DISTINCT a.file_path AS selected"),
+            "format": "json", "max_rows": len(batch), "max_output_tokens": 24_000,
+        }) for batch in batches], deadline_seconds=20,
     )
-    if stale:
-        return {"status": "stale", "coverage": coverage}, None
-    if any(row.get("status") != "no_recorded_issue" for row in rows):
-        return {"status": "partial", "coverage": coverage}, None
-    return {"status": "current", "coverage": coverage}, None
+    if len(results) != len(batches):
+        raise ValueError("codegraph_file_presence_incomplete")
+    found = set()
+    for batch, result in zip(batches, results):
+        if result.get("error") or result.get("has_more") or result.get("truncated"):
+            raise ValueError("codegraph_file_presence_incomplete")
+        rows = result.get("rows")
+        if result.get("columns") != ["selected"] or not isinstance(rows, list):
+            raise ValueError("codegraph_file_presence_invalid")
+        for row in rows:
+            if not isinstance(row, list) or len(row) != 1 or not isinstance(row[0], str):
+                raise ValueError("codegraph_file_presence_invalid")
+            path = _repository_path(row[0])
+            if path not in batch or path in found:
+                raise ValueError("codegraph_file_presence_invalid")
+            found.add(path)
+    return found
 
 
 def _read_codegraph_projection(context: dict[str, Any]) -> dict[str, Any]:
     denied = _missing_grants(context, {"cbm.search_code"}, mode="projection")
     if denied:
         return denied
-    try:
-        file_paths = _category_source_paths(context)
-    except GraphReadError as error:
-        return _provider_failure(context, mode="projection", operation="cbm.search_code", code=str(error))
-    except Exception:
-        return _provider_failure(context, mode="projection", operation="cbm.search_code",
-                                 code="codegraph_categories_unavailable")
+    checkout = _checkout_source_paths()
+    # Git provides tracked and uncommitted names. Never let yesterday's
+    # structural inventory resurrect a deleted or renamed source.
+    use_checkout = checkout is not None and "cbm.check_index_coverage" in context["tools"]
+    additional = []
+    if use_checkout:
+        file_paths = sorted(checkout)
+        matched = None
+    else:
+        try:
+            file_paths = _category_source_paths(context)
+        except GraphReadError as error:
+            return _provider_failure(context, mode="projection", operation="cbm.search_code", code=str(error))
+        except Exception:
+            return _provider_failure(context, mode="projection", operation="cbm.search_code",
+                                     code="codegraph_categories_unavailable")
+        matched = len(file_paths)
+        if checkout is not None:
+            additional = sorted(checkout.difference(file_paths))
+            file_paths = sorted(checkout)
     contributions, header_errors = _feature_contributions(file_paths)
+    freshness, freshness_error = _codegraph_freshness(context, file_paths)
+    coverage = freshness.get("coverage")
+    if coverage and file_paths and "cbm.query_graph" in context["tools"]:
+        try:
+            present = _indexed_paths(context, file_paths)
+        except Exception:
+            freshness_error = {"purpose": "freshness", "operation": "cbm.query_graph",
+                               "code": "codegraph_file_presence_unavailable"}
+            freshness["status"] = "unverified"
+        else:
+            coverage["indexedFileCount"] = len(present)
+            for row in coverage["paths"]:
+                row["indexed"] = row["path"] in present
+            if len(present) != len(file_paths):
+                freshness["status"] = "partial"
     contributions_by_path: dict[str, list[dict[str, Any]]] = {}
     feature_members: dict[str, set[str]] = {}
     for contribution in contributions:
@@ -501,14 +599,10 @@ def _read_codegraph_projection(context: dict[str, Any]) -> dict[str, Any]:
         for item in contributions
     )
     revision = hashlib.sha256(revision_material.encode("utf-8")).hexdigest()
-    freshness, freshness_error = (
-        _codegraph_freshness(context)
-        if feature_members
-        else ({"status": "unverified", "coverage": None}, None)
-    )
     errors: list[dict[str, str]] = list(header_errors)
-    if freshness_error:
+    if freshness_error and feature_members:
         errors.append(freshness_error)
+    unclassified = sorted(set(file_paths).difference(contributions_by_path))
     projection = {
         "schemaVersion": "codegraph.projection.v1",
         "authority": "codegraph",
@@ -518,8 +612,12 @@ def _read_codegraph_projection(context: dict[str, Any]) -> dict[str, Any]:
         "nodes": nodes,
         "edges": edges,
         "metadata": {
-            "discoveryAuthority": "cbm.search_code",
+            "discoveryAuthority": "git.ls-files" if use_checkout else "cbm.search_code",
             "featureAuthority": "inline-source-comments",
+            "cbmHeaderFileCount": matched,
+            "checkoutFileCount": len(checkout) if checkout is not None else None,
+            "additionalSourceCount": None if use_checkout else len(additional),
+            "unclassifiedFiles": unclassified,
             "eligibleFileCount": len(file_paths),
             "classifiedFileCount": len(contributions_by_path),
             "featureCount": len(feature_members),
@@ -530,7 +628,7 @@ def _read_codegraph_projection(context: dict[str, Any]) -> dict[str, Any]:
     return {
         "schemaVersion": "codegraph.read.v1",
         "status": "unavailable" if errors and not feature_members else (
-            "partial" if errors or freshness["status"] != "current" else "ready"
+            "partial" if errors or unclassified or additional or freshness["status"] != "current" else "ready"
         ),
         "mode": "projection",
         "scope": _scope(context),
@@ -543,7 +641,7 @@ def _read_codegraph_projection(context: dict[str, Any]) -> dict[str, Any]:
 
 
 def _repository_path(value: str) -> str:
-    path = value.replace("\\\\", "/")
+    path = value.replace("\\\\", "/").replace("\\", "/")
     prefix = _REPO_ROOT.as_posix().rstrip("/") + "/"
     if path.lower().startswith(prefix.lower()):
         path = path[len(prefix):]
@@ -642,31 +740,12 @@ def _read_codegraph_files(context: dict[str, Any], requested_paths: list[str]) -
     edge_free = sorted(selected - observed_files)
     if edge_free and not errors and not truncated:
         try:
-            (presence,) = call_graph_read_tools(
-                project_id=context["projectId"], deck_id=context["deckId"], card_id=context["cardId"],
-                calls=[("cbm.query_graph", {
-                    "project": _CODEGRAPH_PROJECT,
-                    "query": (f"MATCH (a:File) WHERE a.file_path IN {json.dumps(edge_free)} "
-                              "RETURN DISTINCT a.file_path AS selected"),
-                    "format": "json", "max_rows": len(edge_free), "max_output_tokens": 24_000,
-                })], deadline_seconds=30,
-            )
-            if presence.get("error") or presence.get("has_more") or presence.get("truncated"):
-                raise ValueError("codegraph_file_presence_incomplete")
-            rows = presence.get("rows")
-            if presence.get("columns") != ["selected"] or not isinstance(rows, list):
-                raise ValueError("codegraph_file_presence_invalid")
-            for row in rows:
-                if not isinstance(row, list) or len(row) != 1 or not isinstance(row[0], str):
-                    raise ValueError("codegraph_file_presence_invalid")
-                path = _repository_path(row[0])
-                if path not in edge_free:
-                    raise ValueError("codegraph_file_presence_invalid")
-                observed_files.add(path)
+            observed_files.update(_indexed_paths(context, edge_free))
         except Exception:
             errors.append({"purpose": "connections", "operation": "cbm.query_graph",
                            "code": "codegraph_file_presence_unavailable"})
-    missing_code = "codegraph_file_lookup_unverified" if errors or truncated else "codegraph_file_not_indexed"
+    traversal_complete = not errors and not truncated
+    missing_code = "codegraph_file_not_indexed" if traversal_complete else "codegraph_file_lookup_unverified"
     for missing in sorted(selected - observed_files):
         errors.append({"purpose": "connections", "operation": "cbm.query_graph",
                        "code": missing_code, "filePath": missing})
@@ -675,14 +754,23 @@ def _read_codegraph_files(context: dict[str, Any], requested_paths: list[str]) -
     by_path: dict[str, list[dict[str, Any]]] = {}
     for contribution in contributions:
         by_path.setdefault(contribution["filePath"], []).append(contribution)
-    complete = not errors and not truncated
+    freshness = {"status": "unverified", "coverage": None}
+    if "cbm.check_index_coverage" in context["tools"]:
+        freshness, issue = _codegraph_freshness(context, file_paths)
+        if issue:
+            errors.append(issue)
+    coverage = {entry["path"]: entry for entry in (freshness.get("coverage") or {}).get("paths", [])}
+    complete = not errors and not truncated and freshness["status"] not in {"stale", "partial"}
     nodes = [{"id": "source-file:" + path, "label": Path(path).name, "title": path,
               "type": "File", "etype": "File", "authority": "codegraph", "properties": {
                   "recordKind": "file", "filePath": path, "sourceReference": "source-file:" + path,
                   "sourceAuthority": "repository-file", "structuralAuthority": "cbm",
                   "features": sorted({item["feature"] for item in by_path.get(path, [])}),
                   "contributions": by_path.get(path, []),
-                  **({"structuralLoaded": True, "structuralComplete": complete} if path in selected else {}),
+                  **({"structuralLoaded": True, "structuralComplete": traversal_complete and path in observed_files,
+                      "indexFreshness": coverage.get(path, {}).get("freshness", "unverified"),
+                      "indexCoverage": coverage.get(path, {}).get("status"),
+                      "indexState": coverage.get(path, {}).get("state", "unverified")} if path in selected else {}),
               }} for path in sorted(paths)]
     edges = [{
         "id": f"cbm:{predicate}:{source}:{target}",
@@ -701,7 +789,7 @@ def _read_codegraph_files(context: dict[str, Any], requested_paths: list[str]) -
             "counts": {"nodes": len(nodes), "edges": len(edges)}, "nodes": nodes, "edges": edges,
             "metadata": {"structuralAuthority": "cbm", "selectedFilePaths": file_paths},
         },
-        "freshness": {"status": "unverified", "coverage": None}, "truncated": truncated, "errors": errors,
+        "freshness": freshness, "truncated": truncated, "errors": errors,
     }
 
 
@@ -710,9 +798,14 @@ def _read_codegraph_file_source(context: dict[str, Any], file_path: str) -> dict
         file_path = _valid_selected_file(file_path)
         root = _REPO_ROOT.resolve()
         source_path = (root / file_path).resolve(strict=True)
-        source_path.relative_to(root)
-        with source_path.open(encoding="utf-8-sig") as source_file:
-            content = source_file.read(_MAX_FILE_SOURCE_CHARS + 1)
+        if not _eligible_source_path(source_path.relative_to(root).as_posix()):
+            raise ValueError("codegraph_source_path_outside_scope")
+        # Fingerprint the exact bytes shown, including any BOM and original line endings.
+        # Large files keep their bounded preview without claiming a full revision.
+        with source_path.open("rb") as source_file:
+            raw = source_file.read(4 * _MAX_FILE_SOURCE_CHARS + 4)
+        with TextIOWrapper(BytesIO(raw), encoding="utf-8-sig") as text:
+            content = text.read(_MAX_FILE_SOURCE_CHARS + 1)
     except (OSError, ValueError, UnicodeError):
         return _provider_failure(context, mode="source", operation="source-file",
                                  code="codegraph_repository_source_unavailable")
@@ -727,6 +820,7 @@ def _read_codegraph_file_source(context: dict[str, Any], file_path: str) -> dict
         "properties": {"project": _CODEGRAPH_PROJECT, "file": file_path,
                        "startLine": 1, "endLine": len(content.splitlines())},
         "provenance": {"project": _CODEGRAPH_PROJECT, "filePath": file_path,
+                       **({} if truncated else {"sha256": hashlib.sha256(raw).hexdigest()}),
                        "contentAuthority": "repository-file"},
         "asOf": utc_now_text(),
         "readOperation": "repository-file",

@@ -6,11 +6,14 @@
  * Relationship: This file verifies ThinkGraph nodes and relationships retain their distinct renderer material and semantic edge values.
  * Entity: KnowGraph
  * Relationship: This file verifies KnowGraph nodes and relationships retain their distinct renderer material and authority color.
+ * Entity: CodeGraph
+ * Relationship: Checks the Code swatch and the mixed Entity rim against the cyber film shared by the planar and depth renderers.
  * Entity: Jev Decisions
  * Relationship: This file verifies persisted Jev relationship strength, distance, and spring values reach the renderer without changing ordinary provider edges.
  */
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { CODE_GRAPH_MATERIAL, CODE_GRAPH_PALETTE, solarpunkMaterialFields } from './knowledgeGraphProjection';
 
 beforeAll(async () => {
   // The vendored renderer is an IIFE. Importing it installs its public test seam;
@@ -21,6 +24,23 @@ beforeAll(async () => {
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe('Engraphis graph renderer contracts', () => {
+  it('keeps the same face for each knowledge combination and uses the cyber film for code alone', () => {
+    const { materialRecipe } = (window as any).EngraphisGraph._internals;
+    const film = materialRecipe('cyber', {}, 'theme', CODE_GRAPH_PALETTE.violet, CODE_GRAPH_MATERIAL);
+    expect(film.fixedPalette).toMatchObject({ violet: CODE_GRAPH_PALETTE.violet,
+      blue: CODE_GRAPH_PALETTE.blue, cyan: CODE_GRAPH_PALETTE.aqua });
+    expect(film.codePresent).toBe(false);
+    for (const source of ['think', 'know', 'paired'] as const) {
+      const face = solarpunkMaterialFields(source, false, false);
+      const plain = materialRecipe('cyber', {}, 'theme', '#ffffff', face);
+      const withCode = materialRecipe('cyber', { material_code: CODE_GRAPH_PALETTE.violet }, 'theme',
+        '#ffffff', { ...face, material_code_present: true });
+      expect(plain.codePresent).toBe(false);
+      expect(withCode).toMatchObject({ codePresent: true, codeColour: film.identity,
+        fixedPalette: plain.fixedPalette, face: plain.face, identity: plain.identity });
+    }
+  });
+
   it('fits a graph in a pane narrower than the normal fit padding', () => {
     const { fitScale } = (window as any).EngraphisGraph._internals;
     const graph = { x: [0, 200], y: [0, 100] };

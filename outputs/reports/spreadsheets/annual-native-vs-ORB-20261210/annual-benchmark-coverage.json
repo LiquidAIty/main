@@ -1,0 +1,13 @@
+{
+  "period": [
+    "2025-12-01",
+    "2026-11-30"
+  ],
+  "nativeOriginals": 309,
+  "completedOpeningAccounts": 84,
+  "accounting": "The primary ranking uses realized net profit and elapsed entry principal of the shares actually closed. Marked net and total elapsed exposure are reported separately. Native timestamps resolve to sessions. Same-bar intraday elapsed time is unresolved and recorded as zero.",
+  "exchangeSessionAccounting": "Native principal at close. Intraday weighted fraction of the regular session.",
+  "pooledDrawdown": "Synchronized daily marks of three independent accounts. Per-account ORB drawdown uses intraday marks.",
+  "feeSensitivity": "Existing fill prices, quantities and timing held fixed.",
+  "diagnosticExcursion": "Observed whole bars strictly between entry and exit or after exit. Entry and exit bars excluded from ambiguous excursions."
+}

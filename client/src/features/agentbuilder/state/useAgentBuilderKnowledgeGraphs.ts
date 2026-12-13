@@ -4,13 +4,13 @@
  * Use codebase-memory-mcp cli to search tags, trace structure both ways, check coverage, then read source.
  * Change the smallest existing path; remove what it replaces, never duplicate, and update tags when meaning changes.
  * Entity: Project Knowledge Graph
- * Relationship: This file owns the Project graph workspace's independent provider load, error, refresh, removal, and opt-in Code state.
+ * Relationship: Manages independent provider reads and signals the mounted view to republish its current context after reconnection.
  * Entity: ThinkGraph
  * Relationship: Reads Engraphis projections, retries transient Python rails startup failures, and subscribes to graph commits independently of Main chat.
  * Entity: KnowGraph
  * Relationship: Validates Entity-only Graphiti projections, bounds read retries, and refreshes on KnowGraph change notifications or confirmed Know removal.
  * Entity: CodeGraph
- * Relationship: This file loads CodeGraph on demand, validates and accumulates File connections, and opens repository File text only by explicit action.
+ * Relationship: Refreshes loaded CodeGraph views on scoped checkout changes and reconciles coverage, files and selections after recovery.
  * Entity: Jev Decisions
  * Relationship: This file applies validated Jev relationship physics locally to the KnowGraph presentation without modifying provider data.
  * Entity: WorldView
@@ -21,6 +21,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { GraphProjectionV1 } from '../../../components/knowledge/knowledgeGraphProjection';
 import {
+  codeIndexHealth,
+  type CodeIndexHealth,
   emptyCodeGraphProjection,
   mergeCodeGraphProjections,
   validateCodeGraphReadEnvelope,
@@ -33,8 +35,9 @@ import type { GodsEyeBridge } from '../../../components/worldsignal/GodsEyeSurfa
 
 type KnowledgeGraphState = {
   activityRevision: number;
+  viewRevision: number;
   projections: Record<KnowledgeGraphKind, GraphProjectionV1>;
-  errors: Partial<Record<KnowledgeGraphKind, string>>;
+  errors: Partial<Record<KnowledgeGraphKind | 'stream', string>>;
   statuses: Record<KnowledgeGraphKind, 'idle' | 'loading' | 'ready' | 'error'>;
   removeThinkGraphEvidence: (memoryId: string) => Promise<void>;
   removeKnowGraphEvidence: (episodeId: string) => Promise<void>;
@@ -46,6 +49,9 @@ type KnowledgeGraphState = {
     error: string | null;
     warning: string | null;
     freshness: string;
+    index?: CodeIndexHealth;
+    checkoutRevision?: number;
+    refreshing?: boolean;
     selectedCategoryIds?: string[];
     visible?: boolean;
     selectionId?: string;
@@ -75,13 +81,39 @@ function isRecord(value: unknown): value is Record<string, any> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+function codeCategories(projection: GraphProjectionV1) {
+  return projection.nodes.filter(node => node.properties?.recordKind === 'feature')
+    .map(node => ({ id: node.id, label: node.label, memberFilePaths: node.properties?.memberFilePaths || [] }));
+}
+
+async function postCodeSelection(projectId: string, change: object, signal?: AbortSignal) {
+  const response = await applicationFetch('/api/thinkgraph/code-categories', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ projectId, ...change }), signal,
+  });
+  const result = await response.json();
+  if (!response.ok || !result?.active) throw new Error(result?.error || 'codegraph_view_not_active');
+  return result;
+}
+
 function codeGraphMessage(value: {
   status: string;
-  errors: Array<{ code: string }>;
+  errors: Array<{ code: string; filePath?: unknown }>;
 }, fallback: string): string {
   const counts = new Map<string, number>();
-  for (const { code } of value.errors) if (code) counts.set(code, (counts.get(code) || 0) + 1);
-  return [...counts].map(([code, count]) => count > 1 ? `${code} (${count} reads)` : code).join(' · ')
+  const missing = new Set<string>();
+  for (const { code, filePath } of value.errors) {
+    if (code === 'codegraph_file_not_indexed' && typeof filePath === 'string' && filePath)
+      missing.add(filePath);
+    else if (code) counts.set(code, (counts.get(code) || 0) + 1);
+  }
+  const details = [...counts].map(([code, count]) => count > 1 ? `${code} (${count} reads)` : code);
+  if (missing.size) {
+    const names = [...missing].slice(0, 3).map(path => path.split('/').pop()).join(', ');
+    const more = missing.size > 3 ? ` and ${missing.size - 3} more` : '';
+    details.unshift(`The index is missing ${names}${more}. Callers and dependencies are unknown for ${missing.size === 1 ? 'this file' : 'these files'}.`);
+  }
+  return details.join(' · ')
     || (value.status === 'not_found' ? 'codegraph_record_not_found' : fallback);
 }
 
@@ -165,7 +197,9 @@ export default function useAgentBuilderKnowledgeGraphs({
   worldViewRef.current = worldView;
   const [projections, setProjections] = useState(() => emptyGraphs(projectId));
   const [activityRevision, setActivityRevision] = useState(0);
-  const [errors, setErrors] = useState<Partial<Record<KnowledgeGraphKind, string>>>({});
+  const [viewRevision, setViewRevision] = useState(0);
+  const recovering = useRef(false);
+  const [errors, setErrors] = useState<KnowledgeGraphState['errors']>({});
   const [statuses, setStatuses] = useState<KnowledgeGraphState['statuses']>({
     thinkgraph: 'loading',
     knowgraph: 'loading',
@@ -182,16 +216,39 @@ export default function useAgentBuilderKnowledgeGraphs({
     freshness: 'unverified',
   }));
   const codeProjectionRequestRef = useRef(0);
+  const refreshCodeRef = useRef<() => void>(() => undefined);
+  const codeRef = useRef(codeGraph);
+  codeRef.current = codeGraph;
   const selectionRef = useRef({ projectId, revision: -1, selectionId: '' });
-  const applyCodeSelection = useCallback((value: any) => {
-    if (selectionRef.current.projectId !== projectId)
-      selectionRef.current = { projectId, revision: -1, selectionId: '' };
+  const applyCodeSelection = useCallback((value: any, reconciled = false) => {
+    if (selectionRef.current.projectId !== projectId) return;
     if (!value.active || !Array.isArray(value.selectedIds) || typeof value.revision !== 'number'
-      || value.revision < selectionRef.current.revision) return;
+      || (!reconciled && value.revision < selectionRef.current.revision)) return;
     selectionRef.current = { projectId, revision: value.revision, selectionId: value.selectionId };
     setCodeGraph(current => ({ ...current, selectedCategoryIds: value.selectedIds,
-      visible: value.visible, selectionId: value.selectionId, warning: value.reason || null }));
+      visible: value.visible, selectionId: value.selectionId, warning: value.reason || (reconciled ? current.warning : null) }));
   }, [projectId]);
+  const restoreSelection = useCallback(async (signal: AbortSignal) => {
+    const graph = codeRef.current;
+    if (graph.status !== 'ready' || graph.projection.projectId !== projectId) return;
+    const expected = selectionRef.current;
+    const current = () => !signal.aborted && expected === selectionRef.current;
+    try {
+      let value = await postCodeSelection(projectId, {}, signal);
+      if (!current()) return;
+      // A new rails process starts at revision zero. A surviving selection,
+      // including a deliberate clear, always wins over the previous display.
+      if (value.revision === 0 && value.selectionId && !value.selectedIds?.length && !value.categories?.length) {
+        value = await postCodeSelection(projectId, {
+          categories: codeCategories(graph.projection), selectionId: value.selectionId,
+          visible: graph.visible ?? value.visible, enable: graph.selectedCategoryIds ?? [],
+        }, signal);
+      }
+      if (current()) applyCodeSelection(value, true);
+    } catch (error) {
+      if (current()) setCodeGraph(state => ({ ...state, warning: error instanceof Error ? error.message : String(error) }));
+    }
+  }, [projectId, applyCodeSelection]);
   const codeSourceRequestRef = useRef(0);
   const codeProjectionAbortRef = useRef<AbortController | null>(null);
   const codeFileReads = useRef(new Set<AbortController>());
@@ -241,6 +298,13 @@ export default function useAgentBuilderKnowledgeGraphs({
       }));
       setErrors((current) => ({ ...current, thinkgraph: undefined }));
       setStatuses((current) => ({ ...current, thinkgraph: 'ready' }));
+      if (recovering.current) {
+        setViewRevision(revision => revision + 1);
+        // A newer projection can supersede this one while the selection is in flight.
+        void restoreSelection(controller.signal).finally(() => {
+          if (!controller.signal.aborted) recovering.current = false;
+        });
+      }
     } catch (error) {
       if (controller.signal.aborted || requestId !== thinkRequestRef.current) return;
       setErrors((current) => ({
@@ -249,7 +313,7 @@ export default function useAgentBuilderKnowledgeGraphs({
       }));
       setStatuses((current) => ({ ...current, thinkgraph: 'error' }));
     }
-  }, [projectId]);
+  }, [projectId, restoreSelection]);
 
   const refreshKnowGraph = useCallback(async (): Promise<boolean> => {
     const requestId = ++knowRequestRef.current;
@@ -295,6 +359,8 @@ export default function useAgentBuilderKnowledgeGraphs({
   }, [projectId]);
 
   useEffect(() => {
+    recovering.current = false;
+    selectionRef.current = { projectId, revision: -1, selectionId: '' };
     setErrors({});
     setProjections(emptyGraphs(projectId));
     setStatuses({ thinkgraph: 'loading', knowgraph: 'loading' });
@@ -336,6 +402,9 @@ export default function useAgentBuilderKnowledgeGraphs({
     const actions = new Map<string, AbortController>();
     const refresh = () => { void refreshThinkGraph(); };
     const refreshActivity = () => setActivityRevision(revision => revision + 1);
+    const sourceChanged = (event: MessageEvent) => {
+      if (!disposed && JSON.parse(event.data).projectId === projectId) refreshCodeRef.current();
+    };
     const refreshKnow = () => {
       void refreshKnowGraph();
       // The shared Entity directory is returned with the Think projection.
@@ -343,7 +412,7 @@ export default function useAgentBuilderKnowledgeGraphs({
       void refreshThinkGraph();
     };
     const disconnected = () => {
-      setErrors(current => ({ ...current, thinkgraph: 'ThinkGraph live updates disconnected. Reconnecting.' }));
+      setErrors(current => ({ ...current, stream: 'Live updates disconnected. Reconnecting.' }));
     };
     const categoriesChanged = (event: MessageEvent) => {
       const value = JSON.parse(event.data);
@@ -351,6 +420,8 @@ export default function useAgentBuilderKnowledgeGraphs({
     };
     const ready = (event: MessageEvent) => {
       if (mountedWorldView) connectionId = JSON.parse(event.data).connectionId || '';
+      setErrors(current => current.stream ? { ...current, stream: undefined } : current);
+      recovering.current = true;
       refreshKnow();
     };
     const cancelAction = (event: MessageEvent) => {
@@ -386,6 +457,7 @@ export default function useAgentBuilderKnowledgeGraphs({
     stream.addEventListener('agent-activity', refreshActivity);
     stream.addEventListener('ready', refreshActivity);
     stream.addEventListener('code-categories', categoriesChanged as EventListener);
+    stream.addEventListener('codegraph-changed', sourceChanged as EventListener);
     stream.addEventListener('error', disconnected);
     stream.addEventListener('worldview-action', runWorldViewAction as EventListener);
     stream.addEventListener('worldview-cancel', cancelAction as EventListener);
@@ -398,6 +470,7 @@ export default function useAgentBuilderKnowledgeGraphs({
       stream.removeEventListener('agent-activity', refreshActivity);
       stream.removeEventListener('ready', refreshActivity);
       stream.removeEventListener('code-categories', categoriesChanged as EventListener);
+      stream.removeEventListener('codegraph-changed', sourceChanged as EventListener);
       stream.removeEventListener('error', disconnected);
       stream.removeEventListener('worldview-action', runWorldViewAction as EventListener);
       stream.removeEventListener('worldview-cancel', cancelAction as EventListener);
@@ -405,7 +478,7 @@ export default function useAgentBuilderKnowledgeGraphs({
     };
   }, [projectId, refreshKnowGraph, refreshThinkGraph, applyCodeSelection, worldView?.cardId, worldView?.bridge]);
 
-  const loadCodeGraph = useCallback(async (): Promise<GraphProjectionV1 | null> => {
+  const loadCodeGraph = useCallback(async (background = false, confirmOnly = false): Promise<GraphProjectionV1 | null> => {
     const requestId = ++codeProjectionRequestRef.current;
     codeProjectionAbortRef.current?.abort();
     const controller = new AbortController();
@@ -414,9 +487,8 @@ export default function useAgentBuilderKnowledgeGraphs({
       setCodeGraph(current => ({ ...current, status: 'ready' }));
       return emptyCodeGraphProjection(projectId);
     }
-    setCodeGraph(current => ({
-      ...current, status: 'loading', error: null, warning: null,
-    }));
+    setCodeGraph(current => background ? { ...current, refreshing: true }
+      : { ...current, status: 'loading', error: null, warning: null });
     try {
       const response = await applicationFetch('/api/codegraph/read', {
         method: 'POST',
@@ -435,59 +507,94 @@ export default function useAgentBuilderKnowledgeGraphs({
       if (!envelope.projection || ['unavailable', 'not_found'].includes(envelope.status)) {
         throw new Error(codeGraphMessage(envelope, 'codegraph_projection_unavailable'));
       }
-      let warning = envelope.status === 'partial'
+      const index = codeIndexHealth(envelope.freshness.coverage);
+      // Incremental publication can retain the full build's generation time.
+      if (confirmOnly && index?.recordedAt && index.generation === codeRef.current.index?.generation
+        && index.recordedAt === codeRef.current.index?.recordedAt
+        && !codeRef.current.error && envelope.errors.length === 0) {
+        setCodeGraph(current => ({ ...current, refreshing: false }));
+        return codeRef.current.projection;
+      }
+      const metadata = (envelope.projection as GraphProjectionV1 & { metadata?: { unclassifiedFiles?: string[] } }).metadata;
+      const unclassified = metadata?.unclassifiedFiles;
+      let warning = envelope.errors.length
         ? codeGraphMessage(envelope, 'codegraph_projection_partial')
-        : null;
+        : unclassified?.length ? `Missing source annotations in ${unclassified.length} files.` : null;
       let selection: Record<string, unknown> | null = null;
+      const expected = selectionRef.current;
       try {
-        const configured = await applicationFetch('/api/thinkgraph/code-categories', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ projectId, categories: envelope.projection.nodes
-            .filter(node => node.properties?.recordKind === 'feature')
-            .map(node => ({ id: node.id, label: node.label, memberFilePaths: node.properties?.memberFilePaths || [] })) }),
-          signal: controller.signal,
-        });
-        const value = await configured.json();
-        if (configured.ok && value?.active) selection = value;
-        else warning ||= value?.error || 'codegraph_view_not_active';
+        const prior = selectionRef.current.selectionId;
+        selection = await postCodeSelection(projectId, { categories: codeCategories(envelope.projection),
+          ...(background && prior ? { selectionId: prior } : {}) }, controller.signal);
       } catch (error) {
         warning ||= error instanceof Error ? error.message : String(error);
       }
       if (controller.signal.aborted || requestId !== codeProjectionRequestRef.current) return null;
+      // A fresh inventory replaces the old generation. Subsequent selected-file
+      // reads repopulate its edges. No removed path can survive via an old merge.
+      for (const read of codeFileReads.current) read.abort();
+      codeSourceRequestRef.current += 1;
+      codeSourceAbortRef.current?.abort();
       setCodeGraph(current => ({
         ...current,
-        projection: mergeCodeGraphProjections({ ...current.projection,
-          nodes: current.projection.nodes.filter(node => node.properties?.recordKind === 'file'),
-          edges: current.projection.edges.filter(edge => edge.properties?.structuralAuthority === 'cbm'),
-        }, envelope.projection!),
+        projection: envelope.projection!,
+        checkoutRevision: (current.checkoutRevision ?? 0) + 1,
+        refreshing: false,
+        index,
         status: 'ready',
         error: null,
         warning,
         freshness: envelope.freshness.status,
       }));
-      if (selection) applyCodeSelection(selection);
+      if (selection && selectionRef.current === expected) applyCodeSelection(selection, true);
       return envelope.projection;
     } catch (error) {
       if (controller.signal.aborted || requestId !== codeProjectionRequestRef.current) return null;
       const message = error instanceof Error ? error.message : String(error);
       setCodeGraph(current => ({
-        ...current, status: 'error', error: message, warning: null,
+        ...current, status: 'error', error: message, warning: null, refreshing: false,
       }));
       return null;
     }
   }, [projectId, applyCodeSelection]);
 
+  useEffect(() => {
+    let timer: number | undefined;
+    let version = 0;
+    const refresh = async (token: number, attempt = 0) => {
+      const graph = codeRef.current;
+      if (graph.projection.projectId !== projectId || graph.visible === false || graph.status === 'idle') return;
+      const previous = graph.index?.recordedAt;
+      await loadCodeGraph(true, attempt > 0);
+      if (version !== token) return;
+      // CBM's Git scan can trail the source event by a minute. Confirm
+      // convergence with bounded reads; never start an index from the UI.
+      const delay = [15000, 60000, 120000, 120000, 180000, 180000][attempt];
+      if (delay) timer = window.setTimeout(() => {
+        if (version === token && (codeRef.current.error ||
+          (codeRef.current.freshness !== 'current' && codeRef.current.index?.recordedAt === previous))) {
+          void refresh(token, attempt + 1);
+        }
+      }, delay);
+    };
+    refreshCodeRef.current = () => {
+      window.clearTimeout(timer);
+      void refresh(++version);
+    };
+    return () => {
+      version += 1;
+      refreshCodeRef.current = () => undefined;
+      window.clearTimeout(timer);
+    };
+  }, [loadCodeGraph, projectId, deckId, conversationId]);
+
   const configureCodeCategories = useCallback(async (change: { enable?: string[]; disable?: string[]; visible?: boolean }) => {
+    const expected = selectionRef.current;
     try {
-      const response = await applicationFetch('/api/thinkgraph/code-categories', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId, ...change, selectionId: selectionRef.current.selectionId }),
-      });
-      const result = await response.json();
-      if (!response.ok || !result.active) throw new Error(result.error || 'codegraph_view_not_active');
-      applyCodeSelection(result);
+      const result = await postCodeSelection(projectId, { ...change, selectionId: expected.selectionId });
+      if (selectionRef.current === expected) applyCodeSelection(result);
     } catch (error) {
-      setCodeGraph(current => ({ ...current, warning: error instanceof Error ? error.message : String(error) }));
+      if (selectionRef.current === expected) setCodeGraph(current => ({ ...current, warning: error instanceof Error ? error.message : String(error) }));
     }
   }, [projectId, applyCodeSelection]);
 
@@ -517,10 +624,9 @@ export default function useAgentBuilderKnowledgeGraphs({
         ),
         status: 'ready',
         error: null,
-        warning: envelope.status === 'partial'
+        warning: envelope.errors.length || envelope.truncated
           ? codeGraphMessage(envelope, 'codegraph_file_partial')
           : null,
-        freshness: envelope.freshness.status,
       }));
       return envelope.projection;
     } catch (error) {
@@ -552,13 +658,10 @@ export default function useAgentBuilderKnowledgeGraphs({
       if (!envelope.fileSource || ['unavailable', 'not_found'].includes(envelope.status)) {
         throw new Error(codeGraphMessage(envelope, 'codegraph_source_unavailable'));
       }
-      if (envelope.projection || envelope.status === 'partial') {
+      if (envelope.projection) {
         setCodeGraph(current => ({
           ...current,
-          projection: envelope.projection
-            ? mergeCodeGraphProjections(current.projection, envelope.projection) : current.projection,
-          warning: envelope.status === 'partial'
-            ? codeGraphMessage(envelope, 'codegraph_connections_partial') : null,
+          projection: mergeCodeGraphProjections(current.projection, envelope.projection!),
         }));
       }
       return envelope.fileSource;
@@ -608,6 +711,7 @@ export default function useAgentBuilderKnowledgeGraphs({
     removeKnowGraphEvidence,
     removeEmptyEntity,
     activityRevision,
+    viewRevision,
     refreshThinkGraph,
     codeGraph,
     loadCodeGraph,

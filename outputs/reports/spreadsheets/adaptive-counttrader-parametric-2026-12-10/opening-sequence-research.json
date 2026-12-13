@@ -1,0 +1,70 @@
+{
+  "sessions": 251,
+  "tickers": [
+    "SPY",
+    "GLD",
+    "USO"
+  ],
+  "comparableAll14By10": 0,
+  "sourceRoles": {
+    "opening bias": [
+      "Brusco Opening Bias",
+      "Pderer ORB"
+    ],
+    "range acceptance": [
+      "Stocks in Play",
+      "Pderer ORB",
+      "Bateman ORB",
+      "Existing CountTrader"
+    ],
+    "retest": [
+      "Saarva ORB",
+      "Ascendro Break and Retest"
+    ],
+    "trend persistence": [
+      "Noise Area Momentum",
+      "VWAP Trend",
+      "VWAP Reclaim"
+    ],
+    "gap context": [
+      "Gap Continuation"
+    ],
+    "opening reversal": [
+      "Gap Fade",
+      "Opening Gap Reversal"
+    ],
+    "late entry": [
+      "Opening Session Momentum"
+    ]
+  },
+  "method": "Common observations at 09:45 and 10:00 Eastern with outcomes from the same quote to the following hour or the day cutoff. One most recent eligible archived direction per bot. Actual order entry is counted separately.",
+  "sequence": "First five-minute opening direction, a distinct completed five-minute range break before the decision, then a completed 15-minute candle outside the frozen range. Compare volume and persistence as sequential evidence. Count, median and region readiness are applied before the hypothetical opening quote.",
+  "missing": "The first 1-minute strategy cannot be graded with the retained 5-minute market archive.",
+  "limitations": "This compares quoted directional movement after 5 bp each way. Periods were previously inspected and this is not independent validation.",
+  "duplicateEvidence": [
+    {
+      "botA": "Pderer ORB",
+      "botB": "Brusco Opening Bias",
+      "matchedOpenings": 749,
+      "sameDirection": 1.0
+    },
+    {
+      "botA": "VWAP Trend",
+      "botB": "VWAP Reclaim",
+      "matchedOpenings": 132,
+      "sameDirection": 0.7272727272727273
+    },
+    {
+      "botA": "Stocks in Play",
+      "botB": "Pderer ORB",
+      "matchedOpenings": 118,
+      "sameDirection": 1.0
+    },
+    {
+      "botA": "Saarva ORB",
+      "botB": "Ascendro Break and Retest",
+      "matchedOpenings": 1,
+      "sameDirection": 1.0
+    }
+  ]
+}

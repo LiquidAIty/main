@@ -1,0 +1,18 @@
+{
+  "start": "09:30 America/New_York",
+  "lastExecutableEntry": "10:00 America/New_York",
+  "selectedOpeningRangeMinutes": 5,
+  "testedOpeningRangeMinutes": [
+    5,
+    15
+  ],
+  "comparisonKey": "close + volume",
+  "candidate": "Freeze the first five-minute range. Require a completed close outside it, sufficient breakout-bar volume, and an executable quote still outside it before expiration.",
+  "participation": "Completed breakout/confirmation bar volume \u22651.2x the median of 14 completed historical observations at its clock slot.",
+  "vwap": "Close and next executable opening quote stay on breakout side of session HLC3 VWAP.",
+  "optionalPersistence": "Two consecutive closed bars outside the range, with a boundary retest and reclaim counted in the same evidence family. Kept as comparison arms.",
+  "submission": "Next bar opening quote must remain at or beyond the breakout boundary. One hypothetical entry per ticker and session per rule.",
+  "firstMinute": "Unsupported by the archived five-minute bars.",
+  "sourceDifferences": "Pderer/Stocks in Play supply the frozen range and participation. Bateman supplies the close and relative-volume concept. Ascendro supplies retest evidence. Saarva midpoint remains a pullback price, and Brusco supplies opening bias rather than a break trigger.",
+  "proof": "Observed quote-to-quote directional movement with 5 basis points per side. Later dates were already observed in the parent study. Selection identifies a research candidate with negative net realized movement in the later block."
+}

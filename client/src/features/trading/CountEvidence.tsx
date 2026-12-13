@@ -7,6 +7,7 @@ import { useState } from 'react';
 export type CountCandle = {
   target: string; availableAfter: string; count: number | null;
   votes: { configurationId: string; component: string; vote: -1 | 0 | 1; fitFactor: number | null; contribution: number;
+    marketVote?:-1|0|1; marketContribution?:number;
     prediction?: unknown; actual?: unknown; correct?: boolean | null }[];
 };
 export type CountGroup = {

@@ -25,6 +25,7 @@ type AgentCanvasPaneProps = {
   onSelectCard: (cardId: string | null) => void;
   onSelectEdge: (edgeId: string | null) => void;
   onDeleteSelectedEdge: () => void;
+  onDeleteSelectedCard: () => void;
   inspectMode?: boolean;
   focusZone?: { zone: 'agents'; nonce: number } | null;
   presentationViewportKey?: string;
@@ -44,6 +45,7 @@ export default function AgentCanvasPane({
   onSelectCard,
   onSelectEdge,
   onDeleteSelectedEdge,
+  onDeleteSelectedCard,
   inspectMode = false,
   focusZone,
   presentationViewportKey,
@@ -65,6 +67,7 @@ export default function AgentCanvasPane({
         onSelectCard={onSelectCard}
         onSelectEdge={onSelectEdge}
         onDeleteSelectedEdge={onDeleteSelectedEdge}
+        onDeleteSelectedCard={onDeleteSelectedCard}
         inspectMode={inspectMode}
         focusZone={focusZone}
         presentationViewportKey={presentationViewportKey}

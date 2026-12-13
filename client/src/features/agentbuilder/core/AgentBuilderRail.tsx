@@ -26,6 +26,7 @@ type RailVisibility = {
   showQuant?: boolean;
   showAnalyst?: boolean;
   showHedger?: boolean;
+  showDesigner?: boolean;
 };
 
 type AgentBuilderRailProps = {
@@ -36,13 +37,15 @@ type AgentBuilderRailProps = {
   identities?: Readonly<Record<string, { icon?: ProfessionalIcon; color?: string }>>;
   onShowWorldviewWorkspace: () => void;
   onShowCanvasWorkspace: () => void;
+  onShowHomeWorkspace?: () => void;
+  projectSiteLogo?: string;
   onOpenAddAgent: () => void;
   onShowKnowledgeWorkspace: () => void;
-  projectSiteLogo?: string;
   onShowTradingWorkspace: () => void;
   onShowQuantWorkspace?: () => void;
   onShowAnalystWorkspace?: () => void;
   onShowHedgerWorkspace?: () => void;
+  onShowDesignerWorkspace?: () => void;
   onOpenNavigationDrawer: () => void;
 };
 
@@ -161,29 +164,36 @@ export default function AgentBuilderRail({
   identities = {},
   onShowWorldviewWorkspace,
   onShowCanvasWorkspace,
+  onShowHomeWorkspace,
+  projectSiteLogo,
   onOpenAddAgent,
   onShowKnowledgeWorkspace,
-  projectSiteLogo,
   onShowTradingWorkspace,
   onShowQuantWorkspace,
   onShowAnalystWorkspace,
   onShowHedgerWorkspace,
+  onShowDesignerWorkspace,
   onOpenNavigationDrawer,
 }: AgentBuilderRailProps) {
+  const moduleMark = import.meta.env.MODE === 'joomla'
+    ? document.getElementById('project-rail')?.dataset.mark : undefined;
   return (
     <aside
       className="h-full flex flex-col items-center gap-3 py-3"
       style={{
-        width: 54,
+        width: 54, flexShrink: 0, overflowY: 'auto', overflowX: 'hidden',
         background: colors.panel,
         borderRight: `1px solid ${colors.border}`,
       }}
     >
-      {projectSiteLogo ? (
-        <span className="p-2" title="Project Home">
-          <img src={projectSiteLogo} alt="Project Home" width={28} height={28} />
-        </span>
-      ) : null}
+      {onShowHomeWorkspace && (
+        <button type="button" className="p-2 rounded" title="Project Home" aria-label="Project Home"
+          aria-pressed={workspaceView === 'home'} onClick={onShowHomeWorkspace}
+          style={{ color: workspaceView === 'home' ? colors.primary : colors.text }}>
+          <img src={moduleMark || projectSiteLogo || '/project-home-inactive.svg'} alt="" width={28} height={28}
+            style={{height:28,objectFit:'contain'}} />
+        </button>
+      )}
       {visibleRailItems.showWorldview ? (
         <button
           type="button"
@@ -256,6 +266,12 @@ export default function AgentBuilderRail({
         <button type="button" title="Hedger Screener" aria-label="Hedger Screener" aria-pressed={workspaceView === 'hedger'}
           data-testid="rail-hedger-button" className="p-2 rounded" onClick={onShowHedgerWorkspace}>
           <ProfessionalGlyph icon="hedger" active={workspaceView === 'hedger'} />
+        </button>
+      )}
+      {visibleRailItems.showDesigner && onShowDesignerWorkspace && (
+        <button type="button" title="Designer" aria-label="Designer" aria-pressed={workspaceView === 'designer'}
+          className="p-2 rounded" onClick={onShowDesignerWorkspace}>
+          <ProfessionalGlyph icon={identities.designer?.icon ?? 'designer'} active={workspaceView === 'designer'} />
         </button>
       )}
       {visibleRailItems.showTrading ? (

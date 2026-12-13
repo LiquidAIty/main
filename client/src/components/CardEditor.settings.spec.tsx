@@ -11,6 +11,8 @@ const hermes = vi.hoisted(() => ({
   loadProfile: vi.fn(),
   loadSkill: vi.fn(),
   saveSkill: vi.fn(),
+  modelOptions: vi.fn(),
+  imageModels: vi.fn(),
 }));
 vi.mock('../features/agentbuilder/CardScriptEditor', () => ({ CardScriptEditor: ({ cardId }: any) => <div data-testid="python-ide">{cardId}</div> }));
 vi.mock('../features/hermes/hermesProfileClient', () => ({
@@ -20,6 +22,9 @@ vi.mock('../features/hermes/hermesProfileClient', () => ({
   loadHermesProfile: hermes.loadProfile,
   loadHermesSkill: hermes.loadSkill,
   saveHermesSkill: hermes.saveSkill,
+}));
+vi.mock('../features/hermes/hermesHost', () => ({
+  hermesRequest: hermes.modelOptions, hermesWebappHost: () => ({ fetchJSON: hermes.imageModels }),
 }));
 import { CardEditor, compileCardSoul } from './CardEditor';
 const config = { runtime: { kind: 'hermes' as const, mode: 'delegate' as const, profile: 'trading' },
@@ -62,6 +67,9 @@ function profileView(overrides: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  hermes.modelOptions.mockResolvedValue({ providers: [{ slug: 'openai-codex', authenticated: true,
+    models: ['saved-model', 'next-model'] }] });
+  hermes.imageModels.mockResolvedValue({ models: [], current: null });
   hermes.loadProfile.mockResolvedValue(profileView());
   hermes.loadSkill.mockResolvedValue({ name: 'trading', content: cardSkill });
   hermes.createSkill.mockResolvedValue(undefined);
@@ -96,7 +104,7 @@ describe('restored Card settings surfaces', () => {
   ] as const)('preserves provider-specific model choices for %s', async (provider, accessMode) => {
     const save = vi.fn();
     vi.mocked(fetch).mockImplementation(async () => ({ ok: true, json: async () => ({
-      ok: true, script: null,
+      ok: true, script: null, allowCodexAccount: true,
       fields: [
         { name: 'provider', label: 'Provider', control: 'select', options: [] },
         { name: 'accessMode', label: 'Access mode', control: 'select', options: [] },
@@ -117,26 +125,19 @@ describe('restored Card settings surfaces', () => {
         } } }} onSaveLocalConfig={save} />);
     const model = screen.getByLabelText('Model') as HTMLSelectElement;
     await waitFor(() => expect(model.disabled).toBe(false));
-    expect((screen.getByLabelText('Provider') as HTMLSelectElement).value).toBe(provider);
-    if (provider === 'openai') {
-      expect((screen.getByLabelText('Access mode') as HTMLSelectElement).value).toBe(accessMode);
-    } else {
-      expect(screen.queryByLabelText('Access mode')).toBeNull();
-    }
+    await waitFor(() => expect(model.value).toBe(JSON.stringify([provider, accessMode, 'saved-model'])));
     const child = screen.getByLabelText('Subagent model') as HTMLSelectElement;
-    expect([...child.options].map(option => option.text)).toEqual([
-      'Saved model', 'Next model', 'Saved model', 'Next model',
-    ]);
+    await waitFor(() => expect([...child.options].some(option => option.value === JSON.stringify(['openai', 'chatgpt-account', 'next-model']))).toBe(true));
     expect(save).not.toHaveBeenCalled();
     expect(hermes.configureProfile).not.toHaveBeenCalled();
-    fireEvent.change(model, { target: { value: 'next-model' } });
-    fireEvent.change(child, { target: { value: `${provider}\u0000next-model` } });
+    fireEvent.change(model, { target: { value: JSON.stringify([provider, accessMode, 'next-model']) } });
+    fireEvent.change(child, { target: { value: JSON.stringify([provider, accessMode, 'next-model']) } });
     await waitFor(() => expect(save).toHaveBeenCalled());
     expect(save.mock.calls.at(-1)?.[0]).toMatchObject({
       provider, access_mode: accessMode, model_key: 'next-model', reasoning_effort: 'low',
       tools: config.tools, skills: config.skills, prompt_template: config.prompt_template,
-      runtime_options: { subagentType: 'leaf', providerModelId: `${provider}/next`, subagentModel: {
-        provider, accessMode, modelKey: 'next-model', providerModelId: `${provider}/next`,
+      runtime_options: { subagentType: 'leaf', providerModelId: provider === 'openai' ? 'next-model' : `${provider}/next`, subagentModel: {
+        provider, accessMode, modelKey: 'next-model', providerModelId: provider === 'openai' ? 'next-model' : `${provider}/next`,
       } },
     });
   });
@@ -157,13 +158,156 @@ describe('restored Card settings surfaces', () => {
     }) } as Response));
     render(<CardEditor cardId="trader" projectId="project" deckId="deck" activeTab="Runtime"
       localConfig={config} onSaveLocalConfig={save} />);
-    await waitFor(() => expect((screen.getByLabelText('Provider') as HTMLSelectElement).disabled).toBe(false));
-    fireEvent.change(screen.getByLabelText('Provider'), { target: { value: 'openrouter' } });
+    await waitFor(() => expect((screen.getByLabelText('Model') as HTMLSelectElement).disabled).toBe(false));
+    fireEvent.change(screen.getByLabelText('Model'), { target: { value: JSON.stringify(['openrouter', 'openrouter-api', 'glm']) } });
     await waitFor(() => expect(hermes.configureProfile).toHaveBeenCalledWith(expect.objectContaining({
       provider: 'openrouter', model: 'z-ai/glm-5.2',
     })));
     expect(save.mock.calls.at(-1)?.[0]).toMatchObject({ provider: 'openrouter', access_mode: 'openrouter-api',
       model_key: 'glm', runtime_options: { providerModelId: 'z-ai/glm-5.2' } });
+  });
+
+  it('orders both lists and keeps a disconnected account out of the choices', async () => {
+    hermes.modelOptions.mockResolvedValue({ providers: [
+      { slug: 'openai-codex', authenticated: false, models: ['private-gpt'] },
+      { slug: 'nous', authenticated: false, models: [] },
+    ] });
+    vi.mocked(fetch).mockImplementation(async () => ({ ok: true, json: async () => ({
+      ok: true, allowCodexAccount: true, fields: [
+        { name: 'modelKey', label: 'Model', control: 'catalog-select' },
+        { name: 'subagentType', label: 'Subagents', control: 'select', options: [] },
+        { name: 'reasoningEffort', label: 'Reasoning effort', control: 'select', options: [] },
+      ], catalogs: { 'configured-models': [
+        { provider: 'openrouter', key: 'shared', label: 'First', providerModelId: 'shared' },
+        { provider: 'nous', key: 'shared', label: 'Second', providerModelId: 'shared' },
+      ] }, references: [], selectedKnownReferences: [], unresolvedSelectedIds: [],
+    }) } as Response));
+    const save = vi.fn();
+    render(<CardEditor cardId="trader" projectId="project" deckId="deck" activeTab="Runtime"
+      localConfig={{ ...config, provider: 'openrouter', access_mode: 'openrouter-api', model_key: 'shared' }}
+      onSaveLocalConfig={save} />);
+    const model = screen.getByLabelText('Model') as HTMLSelectElement;
+    await screen.findByText(/Connect a Codex account in Hermes/);
+    expect([...model.querySelectorAll('optgroup')].map(group => group.label)).toEqual(['OpenRouter', 'Nous Portal']);
+    expect([...model.options].map(option => option.text)).toEqual(['First', 'Second']);
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.change(model, { target: { value: JSON.stringify(['nous', 'nous-portal', 'shared']) } });
+    await waitFor(() => expect(hermes.configureProfile).toHaveBeenCalledWith(expect.objectContaining({ provider: 'nous', model: 'shared' })));
+    expect(save.mock.calls.at(-1)?.[0]).toMatchObject({ provider: 'nous', access_mode: 'nous-portal', model_key: 'shared' });
+    expect(screen.getByText(/Connect the account before running/)).toBeTruthy();
+  });
+
+  it('keeps an older saved model key when the live catalog uses the provider ID', async () => {
+    hermes.modelOptions.mockResolvedValue({ providers: [] });
+    vi.mocked(fetch).mockImplementation(async () => ({ ok: true, json: async () => ({
+      ok: true, fields: [
+        { name: 'modelKey', label: 'Model', control: 'catalog-select' },
+        { name: 'subagentType', label: 'Subagents', control: 'select', options: [] },
+        { name: 'reasoningEffort', label: 'Reasoning effort', control: 'select', options: [] },
+      ], catalogs: { 'configured-models': [
+        { provider: 'openrouter', key: 'google/gemini-2.5-pro', label: 'Gemini', providerModelId: 'google/gemini-2.5-pro' },
+      ] }, references: [], selectedKnownReferences: [], unresolvedSelectedIds: [],
+    }) } as Response));
+    const save = vi.fn();
+    render(<CardEditor cardId="builder" projectId="project" deckId="deck" activeTab="Runtime"
+      localConfig={{ ...config, provider: 'openrouter', access_mode: 'openrouter-api', model_key: 'or-google-gemini-2.5-pro',
+        runtime_options: { providerModelId: 'google/gemini-2.5-pro' } }} onSaveLocalConfig={save} />);
+    const model = screen.getByLabelText('Model') as HTMLSelectElement;
+    await waitFor(() => expect(model.value).toBe(JSON.stringify(['openrouter', 'openrouter-api', 'or-google-gemini-2.5-pro'])));
+    expect(model.selectedOptions[0].text).toContain('google/gemini-2.5-pro (saved)');
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes a signed-in account from API billing for the same GPT model', async () => {
+    hermes.modelOptions.mockResolvedValue({ providers: [
+      { slug: 'openai-codex', authenticated: true, models: ['gpt-shared'] },
+      { slug: 'openai-api', authenticated: true, models: ['gpt-shared'] },
+    ] });
+    vi.mocked(fetch).mockImplementation(async () => ({ ok: true, json: async () => ({ ok: true, allowCodexAccount: true, fields: [
+      { name: 'modelKey', label: 'Model', control: 'catalog-select' },
+      { name: 'subagentType', label: 'Subagents', control: 'select', options: [] },
+      { name: 'reasoningEffort', label: 'Reasoning effort', control: 'select', options: [] },
+    ], catalogs: { 'configured-models': [
+      { provider: 'openrouter', key: 'public-gpt', label: 'Public GPT', providerModelId: 'public-gpt' },
+    ] }, references: [], selectedKnownReferences: [], unresolvedSelectedIds: [] }) } as Response));
+    const save = vi.fn();
+    render(<CardEditor cardId="trader" projectId="project" deckId="deck" activeTab="Runtime"
+      localConfig={{ ...config, runtime_options: { subagentType: 'leaf' } }} onSaveLocalConfig={save} />);
+    const model = screen.getByLabelText('Model') as HTMLSelectElement;
+    const child = screen.getByLabelText('Subagent model') as HTMLSelectElement;
+    await waitFor(() => expect([...model.options].map(option => option.text)).toEqual(expect.arrayContaining([
+      'gpt-shared · account', 'gpt-shared · API',
+    ])));
+    for (const select of [model, child]) {
+      expect([...select.querySelectorAll('optgroup')].map(group => group.label))
+        .toEqual(['Use Codex account', 'OpenRouter', 'OpenAI API']);
+    }
+    expect(hermes.modelOptions).toHaveBeenCalledWith('trading', 'model.options', { include_unconfigured: true });
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.change(model, { target: { value: JSON.stringify(['openai', 'openai-api', 'gpt-shared']) } });
+    fireEvent.change(child, { target: { value: JSON.stringify(['openai', 'chatgpt-account', 'gpt-shared']) } });
+    await waitFor(() => expect(hermes.configureProfile).toHaveBeenCalledWith(expect.objectContaining({
+      profile: 'trading', provider: 'openai-api', model: 'gpt-shared',
+      subagentModel: expect.objectContaining({ provider: 'openai-codex', model: 'gpt-shared' }),
+    })));
+    expect(save.mock.calls.at(-1)?.[0]).toMatchObject({ provider: 'openai', access_mode: 'openai-api', model_key: 'gpt-shared' });
+  });
+
+  it.each([false, undefined])('keeps private account choices out when the owner permission is %s', async (allowCodexAccount) => {
+    vi.mocked(fetch).mockImplementation(async () => ({ ok: true, json: async () => ({ ok: true, allowCodexAccount, fields: [
+      { name: 'modelKey', label: 'Model', control: 'catalog-select' },
+      { name: 'subagentType', label: 'Subagents', control: 'select', options: [] },
+      { name: 'reasoningEffort', label: 'Reasoning effort', control: 'select', options: [] },
+    ], catalogs: { 'configured-models': [
+      { provider: 'openrouter', key: 'public-gpt', label: 'Public GPT', providerModelId: 'public-gpt' },
+    ] }, references: [], selectedKnownReferences: [], unresolvedSelectedIds: [] }) } as Response));
+    const save = vi.fn();
+    render(<CardEditor cardId="trader" projectId="project" deckId="deck" activeTab="Runtime"
+      localConfig={{ ...config, runtime_options: { subagentType: 'leaf', subagentModel: {
+        provider: 'openai', accessMode: 'chatgpt-account', modelKey: 'gpt-saved', providerModelId: 'gpt-saved',
+      } } }} onSaveLocalConfig={save} />);
+    const model = screen.getByLabelText('Model') as HTMLSelectElement;
+    const child = screen.getByLabelText('Subagent model') as HTMLSelectElement;
+    await waitFor(() => expect(model.disabled).toBe(false));
+    expect(hermes.modelOptions).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Codex account/)).toBeNull();
+    expect(save).not.toHaveBeenCalled();
+    expect(hermes.configureProfile).not.toHaveBeenCalled();
+    for (const [select, savedModel] of [[model, config.model_key], [child, 'gpt-saved']] as const) {
+      expect([...select.querySelectorAll('optgroup')].map(group => group.label)).toEqual(['OpenRouter']);
+      expect(select.selectedOptions[0]).toMatchObject({ disabled: true, text: `${savedModel} (saved)`, value: '' });
+    }
+  });
+
+  it('reads and updates Builder media models through Hermes without changing the Card model', async () => {
+    hermes.imageModels.mockImplementation(async (path: string, init?: RequestInit) => {
+      const kind = path.includes('video_gen') ? 'video' : 'image';
+      return init?.method === 'PUT'
+        ? { ok: true, model: `${kind}/two` }
+        : { models: [{ id: `${kind}/one`, display: 'One' }, { id: `${kind}/two`, display: 'Two' }], current: `${kind}/one` };
+    });
+    const save = vi.fn();
+    vi.mocked(fetch).mockImplementation(async () => ({ ok: true, json: async () => ({ ok: true, fields: [
+      { name: 'modelKey', label: 'Model', control: 'catalog-select' },
+      { name: 'subagentType', label: 'Subagents', control: 'select', options: [] },
+      { name: 'reasoningEffort', label: 'Reasoning effort', control: 'select', options: [] },
+    ], catalogs: { 'configured-models': [] }, references: [], selectedKnownReferences: [], unresolvedSelectedIds: [] }) } as Response));
+    render(<CardEditor cardId="builder" projectId="project" deckId="deck" activeTab="Runtime"
+      localConfig={{ ...config, runtime: { ...config.runtime, profile: 'builder' } }} onSaveLocalConfig={save} />);
+    const select = screen.getByLabelText('Image model') as HTMLSelectElement;
+    await waitFor(() => expect(select.value).toBe('image/one'));
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.change(select, { target: { value: 'image/two' } });
+    await waitFor(() => expect(select.value).toBe('image/two'));
+    expect(hermes.imageModels).toHaveBeenCalledWith('/api/tools/toolsets/image_gen/model?profile=builder',
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ model: 'image/two' }) }));
+    const video = screen.getByLabelText('Video model') as HTMLSelectElement;
+    await waitFor(() => expect(video.value).toBe('video/one'));
+    fireEvent.change(video, { target: { value: 'video/two' } });
+    await waitFor(() => expect(video.value).toBe('video/two'));
+    expect(hermes.imageModels).toHaveBeenCalledWith('/api/tools/toolsets/video_gen/model?profile=builder',
+      expect.objectContaining({ method: 'PUT', body: JSON.stringify({ model: 'video/two' }) }));
+    expect(save).not.toHaveBeenCalled();
   });
 
   it('lets a new Card author its missing job introduction without rewriting existing prompt blocks', async () => {

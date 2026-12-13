@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 // Entity: Project Knowledge Graph
 // Relationship: Verifies complete chronological 3D scene capture, opt-in Code loading, and exact visual edge selection without changing 2D.
+// Entity: CodeGraph
+// Relationship: Checks painted layer controls, Code status isolation, File navigation and restoration of the source Inspector.
 // Entity: Magnetic Tasks
-// Relationship: Verifies the original 2D scene has no collaboration geometry and that 3D keeps selectable Magnetic and worker homes without rebuilding them for activity.
+// Relationship: Verifies independent planet homes, selection-only contributions, saved membership and live reads scoped to the executing worker turn.
 
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -83,7 +85,7 @@ it('preserves individual Engraphis relationship widths in the 3D scene', async (
   expect(depthViewSpy.mock.lastCall?.[0].scene.links).toMatchObject(links);
 });
 
-it('shows recorded historical wires on selection and only the latest completed turn at rest', async () => {
+it('shows verified worker contributions on selection and no persistent wires on an idle planet', async () => {
   const { create } = mountGraph();
   const turn = { card: 'worker', session: 'session' };
   let latestTurn = 'latest';
@@ -100,18 +102,50 @@ it('shows recorded historical wires on selection and only the latest completed t
     }} />;
   const { rerender } = render(graph(0));
   fireEvent.click(screen.getByRole('button', { name: '3D' }));
-  await screen.findByRole('button', { name: 'Worker contribution to B' });
+  await waitFor(() => expect(document.querySelector('button[aria-label="Inspect Worker"]')).toBeTruthy());
+  expect(screen.queryByRole('button', { name: 'Worker contribution to B' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Worker contribution to A' })).toBeNull();
   fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Worker"]')!);
-  expect(screen.getByRole('button', { name: 'Worker contribution to A' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: 'Worker contribution to A' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Worker contribution to B' })).toBeTruthy();
   act(() => create.mock.lastCall![1].onBackgroundClick());
   expect(screen.queryByRole('button', { name: 'Worker contribution to A' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Worker contribution to B' })).toBeNull();
   rerender(graph(0, true));
   expect(screen.queryByRole('button', { name: 'Worker contribution to B' })).toBeNull();
   latestTurn = 'no-contributions';
   rerender(graph(1));
   await waitFor(() => expect(screen.queryByRole('button', { name: /Worker contribution to/ })).toBeNull());
+});
+
+it('separates the saved roster from reads that match the running session, turn and provider', async () => {
+  mountGraph();
+  const turn = { card: 'worker', session: 'session', turn: 'running' };
+  const read = { ...turn, authority: 'thinkgraph', record: 'record-a' };
+  vi.stubGlobal('fetch', async (input: string) => String(input).includes('view=activity') ? Response.json({
+    projectId: 'project', latest: [], activeSessions: [turn], workSubjects: [], knowledge: [], codeFiles: [],
+    activeReads: [read, read, { ...read, record: 'record-b', turn: 'old' },
+      { ...read, record: 'record-b', authority: 'knowgraph' }, { ...read, record: 'record-b', session: 'elsewhere' }],
+  }) : Response.json({ projectId: 'project', works: [], reports: [], thinks: [] }));
+  const projections = { thinkgraph: { ...thinkgraph, nodes: thinkgraph.nodes.map(node => ({
+    ...node, properties: { supportingRecordIds: [`record-${node.id}`] },
+  })) }, knowgraph };
+  const graph = (running: boolean) => <JoinedKnowledgeGraphSurface projections={projections} agents={{
+    cards: [{ cardId: 'bus', profile: 'magnetic', title: 'Magnetic', hasTaskHistory: false },
+      { cardId: 'worker', profile: 'worker', title: 'Worker', hasTaskHistory: false,
+        executingSessions: running ? ['session'] : [] }],
+    magneticCardId: 'bus', blueWorkers: ['worker'], cardTitlesByProfile: { worker: 'Worker' },
+  }} />;
+  const { rerender } = render(graph(true));
+  fireEvent.click(screen.getByRole('button', { name: '3D' }));
+  expect(await screen.findByRole('button', { name: 'Worker retrieved evidence from A' })).toBeTruthy();
+  expect(document.querySelectorAll('[data-relationship="consumption"]')).toHaveLength(1);
+  expect(document.querySelector('[data-relationship="contribution"]')).toBeNull();
+  rerender(graph(false));
+  expect(document.querySelector('[data-relationship="consumption"]')).toBeNull();
+  fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Magnetic"]')!);
+  expect(screen.getByRole('button', { name: 'Magnetic team member · Worker' })).toBeTruthy();
+  expect(document.querySelector('[data-relationship="coordination"]')).toBeNull();
 });
 
 it('opens the normal shared Entity Inspector from a canonical word link in a Card Work', async () => {
@@ -235,6 +269,9 @@ it('keeps Magnetic out of the 2D scene and one selectable home in 3D when the ex
     await screen.findByText('No published Works.');
     fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Magnetic"]')!);
     expect(screen.getByRole('region', { name: 'Magnetic details' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Magnetic assignments to Worker · 1' })
+      .getAttribute('data-relationship')).toBe('coordination');
+    expect(screen.queryByRole('button', { name: /Magnetic contribution/ })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Works' })).toBeNull();
     expect(screen.getByRole('tab', { name: 'Assignment' }).getAttribute('aria-selected')).toBe('true');
     expect(screen.queryByText('Supporting records')).toBeNull();
@@ -296,6 +333,12 @@ it('makes Code opt-in and never enables it after a failed projection load', asyn
     onOpenCodeGraph={open} onConfigureCodeCategories={configure} />);
   fireEvent.click(screen.getByRole('button', { name: 'Open graph settings' }));
   const toggle = screen.getByRole('switch', { name: 'Code layer' });
+  expect(toggle.querySelector('canvas.code-sphere')?.getAttribute('aria-hidden')).toBe('true');
+  for (const label of ['Think', 'Know', 'Code']) {
+    const swatch = screen.getByRole('switch', { name: label + ' layer' }).querySelector('canvas');
+    expect(swatch?.dataset.sphere).toBe(label.toLowerCase() + 'graph');
+    expect(swatch?.getAttribute('aria-hidden')).toBe('true');
+  }
   expect(toggle.getAttribute('aria-checked')).toBe('false');
   expect(toggle.textContent).toContain('Not loaded');
   await act(async () => { fireEvent.click(toggle); });
@@ -303,6 +346,93 @@ it('makes Code opt-in and never enables it after a failed projection load', asyn
   expect(configure).not.toHaveBeenCalled();
   fireEvent.click(toggle);
   await waitFor(() => expect(configure).toHaveBeenCalledWith({ visible: true }));
+});
+
+it('keeps unselected metadata issues in Code settings without labelling the galaxy stale', () => {
+  mountGraph();
+  render(<JoinedKnowledgeGraphSurface projections={{ thinkgraph, knowgraph }}
+    statuses={{ thinkgraph: 'ready', knowgraph: 'ready' }}
+    codeGraph={{ ...codeGraph, visible: true, status: 'ready', freshness: 'partial', index: {
+      generation: '2026-12-13T08:07:59Z', paths: [{
+        path: 'client/unrelated.ts', state: 'not_tracked', freshness: 'not_tracked', status: 'no_recorded_issue',
+      }],
+    } }} />);
+  expect(screen.queryByTestId('knowledge-authority-warning')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Open graph settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Code settings' }));
+  expect(screen.getByTestId('codegraph-scope').textContent).toContain('partially indexed');
+  expect(screen.getByText(/client\/unrelated\.ts/)).toBeTruthy();
+});
+
+it('keeps provider failures and a shared connection interruption distinct from an incomplete file index', () => {
+  mountGraph();
+  render(<JoinedKnowledgeGraphSurface projections={{ thinkgraph, knowgraph }}
+    statuses={{ thinkgraph: 'ready', knowgraph: 'error' }}
+    errors={{ stream: 'Live updates disconnected. Reconnecting.', knowgraph: 'read failed' }}
+    codeGraph={{ ...codeGraph, visible: true, status: 'ready', freshness: 'stale', warning: 'codegraph_file_not_indexed' }} />);
+  const banner = screen.getByTestId('knowledge-authority-warning');
+  expect(banner.textContent).toContain('Code · incomplete');
+  expect(banner.textContent).toContain('codegraph_file_not_indexed');
+  expect(banner.textContent).toContain('Know · unavailable');
+  expect(banner.textContent).toContain('Reconnecting');
+  expect(banner.textContent).not.toContain('Think');
+  expect(banner.hasAttribute('open')).toBe(false);
+  expect(screen.queryByText(/Graph failed/)).toBeNull();
+});
+
+it.each(['thinkgraph', 'knowgraph'] as const)('follows directed %s relationships and returns to the original node', provider => {
+  const { create, renderer } = mountGraph();
+  const data = provider === 'thinkgraph' ? { thinkgraph, knowgraph }
+    : { thinkgraph: { ...thinkgraph, nodes: [], edges: [] }, knowgraph: { ...knowgraph, nodes: thinkgraph.nodes, edges: thinkgraph.edges } };
+  render(<JoinedKnowledgeGraphSurface projections={data} />);
+  const [, events] = create.mock.calls[0];
+  act(() => events.onNodeClick({ id: provider + ':a' }));
+  fireEvent.click(screen.getByText('Relationships · 1'));
+  fireEvent.click(screen.getByRole('button', { name: 'Inspect Outgoing SUPPORTS · B' }));
+  expect(renderer.setHighlight).toHaveBeenLastCalledWith(null, provider + ':edge');
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByTestId(provider + '-node-inspector').getAttribute('data-provider-id')).toBe('a');
+  fireEvent.click(screen.getByText('Relationships · 1'));
+  fireEvent.click(screen.getByRole('button', { name: 'B' }));
+  expect(screen.getByTestId(provider + '-node-inspector').getAttribute('data-provider-id')).toBe('b');
+  fireEvent.click(screen.getByText('Relationships · 1'));
+  expect(screen.getByRole('button', { name: 'Inspect Incoming SUPPORTS · A' })).toBeTruthy();
+});
+
+it('opens file neighbors on the same graph and restores source even if the next read finishes late', async () => {
+  const { create, renderer } = mountGraph();
+  const projection = { ...codeGraph.projection, nodes: [
+    { id: 'feature', label: 'A', properties: { recordKind: 'feature', featureName: 'A' } },
+    { id: 'one', label: 'one.ts', properties: { recordKind: 'file', features: ['A'], filePath: 'one.ts' } },
+    { id: 'two', label: 'two.ts', properties: { recordKind: 'file', features: [], filePath: 'two.ts' } },
+  ], edges: [{ id: 'calls', source: 'two', target: 'one', predicate: 'CALLS', properties: { structuralAuthority: 'cbm' } }] };
+  let finish!: () => void;
+  const delayed = new Promise<void>(resolve => { finish = resolve; });
+  const read = vi.fn(async (file: string) => {
+    if (file === 'two.ts') await delayed;
+    return { graphSystem: 'repository', sourceReference: file, recordKind: 'file', type: 'File', title: file,
+      content: 'Source of ' + file, properties: { project: 'project', file, startLine: 1, endLine: 1 },
+      provenance: {}, asOf: '2026-12-01', readOperation: 'repository-file', truncated: false } as const;
+  });
+  render(<JoinedKnowledgeGraphSurface projections={{ thinkgraph, knowgraph }} onReadCodeGraphSource={read}
+    codeGraph={{ ...codeGraph, projection, selectedCategoryIds: ['feature'], visible: true, status: 'ready' }} />);
+  const [, events] = create.mock.calls[0];
+  act(() => events.onNodeClick({ id: 'thinkgraph:a' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Code' }));
+  fireEvent.click(screen.getByRole('button', { name: 'View source one.ts' }));
+  expect(await screen.findByText('Source of one.ts')).toBeTruthy();
+  const scene = renderer.setData.mock.lastCall?.[0];
+  expect(scene.nodes.map((n: { id: string }) => n.id).sort()).toEqual(['codegraph:one', 'codegraph:two', 'thinkgraph:a']);
+  expect(scene.nodes.find((n: { id: string }) => n.id === 'codegraph:two').material_role).toBe('CODE_MATERIAL');
+  act(() => events.onNodeClick({ id: 'codegraph:two' }));
+  expect(read).toHaveBeenLastCalledWith('two.ts');
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  await act(async () => { finish(); await delayed; });
+  expect(screen.getByText('Source of one.ts')).toBeTruthy();
+  expect(screen.queryByText('Source of two.ts')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Project graph' }));
+  expect(screen.getByRole('button', { name: 'View source one.ts' })).toBeTruthy();
+  expect(screen.queryByRole('navigation', { name: 'Graph navigation' })).toBeNull();
 });
 
 it('hands 2D selection the exact displayed edge and clears it on background click', () => {

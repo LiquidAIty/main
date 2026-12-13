@@ -1,0 +1,109 @@
+﻿ticker,session,method,confirmed,time,side,price,reference,evidence,strict,forecastReward,elapsed
+SPY,2025-12-01,Opening continuation 15m occupancy,True,2025-12-01T10:00:00-05:00,1,681.455,679.67,Pderer break|Saarva ORB|VWAP Trend|bias|hold,forecast unavailable before open,,30.0
+SPY,2025-12-01,Opening continuation 30m occupancy,True,2025-12-01T10:00:00-05:00,1,681.455,679.67,Pderer break|Saarva ORB|VWAP Trend|bias|hold,forecast unavailable before open,,30.0
+SPY,2025-12-01,Ascendro Break and Retest,False,,,,,,market direction unavailable,,
+SPY,2025-12-01,Bateman ORB,False,,,,,,market direction unavailable,,
+SPY,2025-12-01,Brusco Opening Bias,True,2025-12-01T09:35:00-05:00,1,679.68,679.67,Brusco Opening Bias,forecast unavailable before open,,5.0
+SPY,2025-12-01,Existing CountTrader,True,2025-12-01T09:50:00-05:00,1,680.15,679.67,Existing CountTrader,forecast unavailable before open,,20.0
+SPY,2025-12-01,Gap Continuation,False,,,,,,market direction unavailable,,
+SPY,2025-12-01,Gap Fade,False,,,,,,market direction unavailable,,
+SPY,2025-12-01,Noise Area Momentum,False,,,,,,market direction unavailable,,
+SPY,2025-12-01,Opening Gap Reversal,False,,,,,,market direction unavailable,,
+SPY,2025-12-01,Opening Session Momentum,True,2025-12-01T15:30:00-05:00,-1,680.72,678.76,Opening Session Momentum,forecast unavailable before open,,360.0
+SPY,2025-12-01,Opening Session Momentum early return,True,2025-12-01T10:00:00-05:00,-1,681.455,683.39,first half-hour,forecast unavailable before open,,30.0
+SPY,2025-12-01,Pderer ORB,False,,,,,,market direction unavailable,,
+SPY,2025-12-01,Pderer setup only,True,2025-12-01T09:35:00-05:00,1,679.68,679.67,Pderer setup only,forecast unavailable before open,,5.0
+SPY,2025-12-01,Saarva ORB,True,2025-12-01T10:00:00-05:00,1,681.455,679.67,Saarva ORB,forecast unavailable before open,,30.0
+SPY,2025-12-01,Stocks in Play,False,,,,,,market direction unavailable,,
+SPY,2025-12-01,VWAP Reclaim,False,,,,,,market direction unavailable,,
+SPY,2025-12-01,VWAP Trend,True,2025-12-01T09:35:00-05:00,1,679.68,679.67,VWAP Trend,forecast unavailable before open,,5.0
+SPY,2025-12-02,Opening continuation 15m occupancy,False,,,,,,market direction unavailable,,
+SPY,2025-12-02,Opening continuation 30m occupancy,False,,,,,,market direction unavailable,,
+SPY,2025-12-02,Ascendro Break and Retest,False,,,,,,market direction unavailable,,
+SPY,2025-12-02,Bateman ORB,False,,,,,,market direction unavailable,,
+SPY,2025-12-02,Brusco Opening Bias,True,2025-12-02T09:35:00-05:00,-1,681.83,681.63,Brusco Opening Bias,forecast unavailable before open,,5.0
+SPY,2025-12-02,Existing CountTrader,True,2025-12-02T09:40:00-05:00,1,682.72,682.19,Existing CountTrader,forecast unavailable before open,,10.0
+SPY,2025-12-02,Gap Continuation,False,,,,,,market direction unavailable,,
+SPY,2025-12-02,Gap Fade,False,,,,,,market direction unavailable,,
+SPY,2025-12-02,Noise Area Momentum,False,,,,,,market direction unavailable,,
+SPY,2025-12-02,Opening Gap Reversal,False,,,,,,market direction unavailable,,
+SPY,2025-12-02,Opening Session Momentum,True,2025-12-02T15:30:00-05:00,1,682.5,682.19,Opening Session Momentum,forecast unavailable before open,,360.0
+SPY,2025-12-02,Opening Session Momentum early return,True,2025-12-02T10:00:00-05:00,1,682.33,680.27,first half-hour,forecast unavailable before open,,30.0
+SPY,2025-12-02,Pderer ORB,False,,,,,,market direction unavailable,,
+SPY,2025-12-02,Pderer setup only,True,2025-12-02T09:35:00-05:00,-1,681.83,681.63,Pderer setup only,forecast unavailable before open,,5.0
+SPY,2025-12-02,Saarva ORB,True,2025-12-02T10:15:00-05:00,1,682.995,682.19,Saarva ORB,forecast unavailable before open,,45.0
+SPY,2025-12-02,Stocks in Play,False,,,,,,market direction unavailable,,
+SPY,2025-12-02,VWAP Reclaim,False,,,,,,market direction unavailable,,
+SPY,2025-12-02,VWAP Trend,True,2025-12-02T09:35:00-05:00,-1,681.83,681.63,VWAP Trend,forecast unavailable before open,,5.0
+GLD,2025-12-01,Opening continuation 15m occupancy,False,,,,,,market direction unavailable,,
+GLD,2025-12-01,Opening continuation 30m occupancy,False,,,,,,market direction unavailable,,
+GLD,2025-12-01,Ascendro Break and Retest,False,,,,,,market direction unavailable,,
+GLD,2025-12-01,Bateman ORB,False,,,,,,market direction unavailable,,
+GLD,2025-12-01,Brusco Opening Bias,True,2025-12-01T09:35:00-05:00,-1,390.25,389.96,Brusco Opening Bias,forecast unavailable before open,,5.0
+GLD,2025-12-01,Existing CountTrader,True,2025-12-01T09:40:00-05:00,-1,389.19,389.96,Existing CountTrader,forecast unavailable before open,,10.0
+GLD,2025-12-01,Gap Continuation,True,2025-12-01T09:35:00-05:00,1,390.25,390.7001,Gap Continuation,forecast unavailable before open,,5.0
+GLD,2025-12-01,Gap Fade,False,,,,,,market direction unavailable,,
+GLD,2025-12-01,Noise Area Momentum,False,,,,,,market direction unavailable,,
+GLD,2025-12-01,Opening Gap Reversal,False,,,,,,market direction unavailable,,
+GLD,2025-12-01,Opening Session Momentum,True,2025-12-01T15:30:00-05:00,1,389.75,390.7001,Opening Session Momentum,forecast unavailable before open,,360.0
+GLD,2025-12-01,Opening Session Momentum early return,True,2025-12-01T10:00:00-05:00,1,390.11,387.91,first half-hour,forecast unavailable before open,,30.0
+GLD,2025-12-01,Pderer ORB,False,,,,,,market direction unavailable,,
+GLD,2025-12-01,Pderer setup only,True,2025-12-01T09:35:00-05:00,-1,390.25,389.96,Pderer setup only,forecast unavailable before open,,5.0
+GLD,2025-12-01,Saarva ORB,False,,,,,,market direction unavailable,,
+GLD,2025-12-01,Stocks in Play,False,,,,,,market direction unavailable,,
+GLD,2025-12-01,VWAP Reclaim,False,,,,,,market direction unavailable,,
+GLD,2025-12-01,VWAP Trend,True,2025-12-01T09:35:00-05:00,-1,390.25,389.96,VWAP Trend,forecast unavailable before open,,5.0
+GLD,2025-12-02,Opening continuation 15m occupancy,True,2025-12-02T10:15:00-05:00,-1,386.79,388.52,Opening Session Momentum early return|Pderer break|Saarva ORB|VWAP Trend|bias|hold,forecast unavailable before open,,45.0
+GLD,2025-12-02,Opening continuation 30m occupancy,True,2025-12-02T10:15:00-05:00,-1,386.79,388.52,Opening Session Momentum early return|Pderer break|Saarva ORB|VWAP Trend|bias|hold,forecast unavailable before open,,45.0
+GLD,2025-12-02,Ascendro Break and Retest,False,,,,,,market direction unavailable,,
+GLD,2025-12-02,Bateman ORB,True,2025-12-02T10:20:00-05:00,-1,386.07,388.52,Bateman ORB,forecast unavailable before open,,50.0
+GLD,2025-12-02,Brusco Opening Bias,True,2025-12-02T09:35:00-05:00,-1,388.675,388.52,Brusco Opening Bias,forecast unavailable before open,,5.0
+GLD,2025-12-02,Existing CountTrader,True,2025-12-02T09:40:00-05:00,-1,388.241,388.52,Existing CountTrader,forecast unavailable before open,,10.0
+GLD,2025-12-02,Gap Continuation,False,,,,,,market direction unavailable,,
+GLD,2025-12-02,Gap Fade,False,,,,,,market direction unavailable,,
+GLD,2025-12-02,Noise Area Momentum,True,2025-12-02T10:30:00-05:00,-1,385.105,388.52,Noise Area Momentum,forecast unavailable before open,,60.0
+GLD,2025-12-02,Opening Gap Reversal,False,,,,,,market direction unavailable,,
+GLD,2025-12-02,Opening Session Momentum,True,2025-12-02T15:30:00-05:00,-1,386.14,388.52,Opening Session Momentum,forecast unavailable before open,,360.0
+GLD,2025-12-02,Opening Session Momentum early return,True,2025-12-02T10:00:00-05:00,-1,387.99,389.75,first half-hour,forecast unavailable before open,,30.0
+GLD,2025-12-02,Pderer ORB,False,,,,,,market direction unavailable,,
+GLD,2025-12-02,Pderer setup only,True,2025-12-02T09:35:00-05:00,-1,388.675,388.52,Pderer setup only,forecast unavailable before open,,5.0
+GLD,2025-12-02,Saarva ORB,True,2025-12-02T10:15:00-05:00,-1,386.79,388.52,Saarva ORB,forecast unavailable before open,,45.0
+GLD,2025-12-02,Stocks in Play,False,,,,,,market direction unavailable,,
+GLD,2025-12-02,VWAP Reclaim,True,2025-12-02T12:50:00-05:00,1,385.91,388.98,VWAP Reclaim,forecast unavailable before open,,200.0
+GLD,2025-12-02,VWAP Trend,True,2025-12-02T09:35:00-05:00,-1,388.675,388.52,VWAP Trend,forecast unavailable before open,,5.0
+USO,2025-12-01,Opening continuation 15m occupancy,True,2025-12-01T10:15:00-05:00,1,71.23,71.13,Opening Session Momentum early return|Pderer break|Saarva ORB|VWAP Reclaim|VWAP Trend|bias|hold|opening RVOL,forecast unavailable before open,,45.0
+USO,2025-12-01,Opening continuation 30m occupancy,True,2025-12-01T10:15:00-05:00,1,71.23,71.13,Opening Session Momentum early return|Pderer break|Saarva ORB|VWAP Reclaim|VWAP Trend|bias|hold|opening RVOL,forecast unavailable before open,,45.0
+USO,2025-12-01,Ascendro Break and Retest,False,,,,,,market direction unavailable,,
+USO,2025-12-01,Bateman ORB,True,2025-12-01T10:55:00-05:00,1,71.295,71.13,Bateman ORB,forecast unavailable before open,,85.0
+USO,2025-12-01,Brusco Opening Bias,True,2025-12-01T09:35:00-05:00,1,71.1,71.13,Brusco Opening Bias,forecast unavailable before open,,5.0
+USO,2025-12-01,Existing CountTrader,True,2025-12-01T09:45:00-05:00,1,71.16,71.13,Existing CountTrader,forecast unavailable before open,,15.0
+USO,2025-12-01,Gap Continuation,False,,,,,,market direction unavailable,,
+USO,2025-12-01,Gap Fade,False,,,,,,market direction unavailable,,
+USO,2025-12-01,Noise Area Momentum,False,,,,,,market direction unavailable,,
+USO,2025-12-01,Opening Gap Reversal,False,,,,,,market direction unavailable,,
+USO,2025-12-01,Opening Session Momentum,True,2025-12-01T15:30:00-05:00,1,71.13,71.13,Opening Session Momentum,forecast unavailable before open,,360.0
+USO,2025-12-01,Opening Session Momentum early return,True,2025-12-01T10:00:00-05:00,1,71.125,71.06,first half-hour,forecast unavailable before open,,30.0
+USO,2025-12-01,Pderer ORB,False,,,,,,market direction unavailable,,
+USO,2025-12-01,Pderer setup only,True,2025-12-01T09:35:00-05:00,1,71.1,71.13,Pderer setup only,forecast unavailable before open,,5.0
+USO,2025-12-01,Saarva ORB,True,2025-12-01T10:15:00-05:00,1,71.23,71.13,Saarva ORB,forecast unavailable before open,,45.0
+USO,2025-12-01,Stocks in Play,True,2025-12-01T09:40:00-05:00,1,71.04,71.13,Stocks in Play,forecast unavailable before open,,10.0
+USO,2025-12-01,VWAP Reclaim,True,2025-12-01T09:50:00-05:00,1,71.125,71.13,VWAP Reclaim,forecast unavailable before open,,20.0
+USO,2025-12-01,VWAP Trend,True,2025-12-01T09:35:00-05:00,1,71.1,71.13,VWAP Trend,forecast unavailable before open,,5.0
+USO,2025-12-02,Opening continuation 15m occupancy,True,2025-12-02T10:00:00-05:00,-1,69.94,70.44,Noise Area Momentum|Opening Session Momentum early return|Pderer break|VWAP Trend|bias|hold,forecast unavailable before open,,30.0
+USO,2025-12-02,Opening continuation 30m occupancy,True,2025-12-02T10:00:00-05:00,-1,69.94,70.44,Noise Area Momentum|Opening Session Momentum early return|Pderer break|VWAP Trend|bias|hold,forecast unavailable before open,,30.0
+USO,2025-12-02,Ascendro Break and Retest,False,,,,,,market direction unavailable,,
+USO,2025-12-02,Bateman ORB,True,2025-12-02T10:10:00-05:00,1,70.59,70.575,Bateman ORB,forecast unavailable before open,,40.0
+USO,2025-12-02,Brusco Opening Bias,True,2025-12-02T09:35:00-05:00,-1,70.43,70.44,Brusco Opening Bias,forecast unavailable before open,,5.0
+USO,2025-12-02,Existing CountTrader,True,2025-12-02T09:40:00-05:00,-1,70.27,70.44,Existing CountTrader,forecast unavailable before open,,10.0
+USO,2025-12-02,Gap Continuation,False,,,,,,market direction unavailable,,
+USO,2025-12-02,Gap Fade,False,,,,,,market direction unavailable,,
+USO,2025-12-02,Noise Area Momentum,True,2025-12-02T10:00:00-05:00,-1,69.94,70.44,Noise Area Momentum,forecast unavailable before open,,30.0
+USO,2025-12-02,Opening Gap Reversal,False,,,,,,market direction unavailable,,
+USO,2025-12-02,Opening Session Momentum,True,2025-12-02T15:30:00-05:00,-1,70.1,70.44,Opening Session Momentum,forecast unavailable before open,,360.0
+USO,2025-12-02,Opening Session Momentum early return,True,2025-12-02T10:00:00-05:00,-1,69.94,71.09,first half-hour,forecast unavailable before open,,30.0
+USO,2025-12-02,Pderer ORB,False,,,,,,market direction unavailable,,
+USO,2025-12-02,Pderer setup only,True,2025-12-02T09:35:00-05:00,-1,70.43,70.44,Pderer setup only,forecast unavailable before open,,5.0
+USO,2025-12-02,Saarva ORB,True,2025-12-02T10:15:00-05:00,1,70.76,70.575,Saarva ORB,forecast unavailable before open,,45.0
+USO,2025-12-02,Stocks in Play,False,,,,,,market direction unavailable,,
+USO,2025-12-02,VWAP Reclaim,True,2025-12-02T11:25:00-05:00,1,70.6,70.575,VWAP Reclaim,forecast unavailable before open,,115.0
+USO,2025-12-02,VWAP Trend,True,2025-12-02T09:35:00-05:00,-1,70.43,70.44,VWAP Trend,forecast unavailable before open,,5.0

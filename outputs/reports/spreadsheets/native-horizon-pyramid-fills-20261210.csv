@@ -1,0 +1,17 @@
+﻿symbol,bot,cycle,entry,add,final_exit,add_order,entry_to_add_elapsed,add_to_final_exit_elapsed,open_asof_age_after_add,bot_group,ordinal
+SPY,channel_20_10,2,2025-12-26,2026-01-13,2026-01-20,bt_6,11,4,,Profitable,1
+SPY,channel_20_10,3,2026-04-14,2026-04-15,2026-07-24,bt_10,1,69,,Profitable,1
+SPY,channel_20_10,4,2026-08-04,2026-08-05,2026-08-21,bt_15,1,12,,Profitable,1
+GLD,channel_20_10,1,2025-12-02,2025-12-12,2026-03-19,bt_3,8,65,,Profitable,1
+GLD,channel_20_10,3,2026-08-06,2026-08-10,2026-09-02,bt_10,2,17,,Profitable,1
+USO,channel_20_10,1,2026-01-12,2026-01-14,2026-01-15,bt_3,2,1,,Profitable,1
+USO,channel_20_10,2,2026-01-28,2026-01-30,2026-02-02,bt_7,2,1,,Profitable,1
+USO,channel_20_10,3,2026-02-20,2026-03-02,2026-04-20,bt_11,6,34,,Profitable,1
+USO,channel_20_10,3,2026-02-20,2026-03-04,2026-04-20,bt_13,8,32,,Profitable,2
+USO,channel_20_10,5,2026-07-20,2026-07-22,2026-07-27,bt_20,2,3,,Profitable,1
+USO,channel_20_10,5,2026-07-20,2026-07-24,2026-07-27,bt_22,4,1,,Profitable,2
+USO,channel_20_10,6,2026-09-02,2026-09-04,2026-09-22,bt_26,2,11,,Profitable,1
+USO,channel_20_10,6,2026-09-02,2026-09-09,2026-09-22,bt_28,4,9,,Profitable,2
+USO,channel_20_10,6,2026-09-02,2026-09-11,2026-09-22,bt_30,6,7,,Profitable,3
+USO,channel_20_10,7,2026-10-19,2026-10-23,2026-11-02,bt_34,4,6,,Profitable,1
+USO,channel_20_10,7,2026-10-19,2026-10-26,2026-11-02,bt_36,5,5,,Profitable,2

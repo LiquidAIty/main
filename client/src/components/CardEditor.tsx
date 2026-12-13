@@ -5,7 +5,7 @@
 // Entity: IDD
 // Relationship: This file loads the current Card-editor field and choice projection instead of maintaining a second runtime configuration dictionary.
 // Entity: Card Profiles
-// Relationship: Publishes compiled PromptBlocks to SOUL.md, edits the Card's logically named profile skill, and selects optional Hermes library skills without exposing storage paths.
+// Relationship: Publishes Card profile settings and skills and presents Builder's native Hermes media model selectors without exposing storage paths.
 // Entity: Tool Catalog
 // Relationship: Displays selected application capabilities from IDD, preserves unavailable saved selections, and edits the Card's explicit grants through checkboxes.
 // Entity: Card Scripts
@@ -20,11 +20,13 @@ import type {
   CardRuntime,
 } from '../types/agentgraph';
 import { CardScriptEditor } from '../features/agentbuilder/CardScriptEditor';
+import { HermesMediaModel } from './HermesMediaModel';
 import { PROFESSIONAL_ICONS, PROFESSIONAL_JOBS } from '../features/agentbuilder/rail/railVisibility';
 import personalityTemplates from '../../../apps/python-models/app/personality_templates.json';
 import { applicationFetch } from '../lib/applicationApi';
 import { buildBasicHermesCardSkill } from '../features/hermes/hermesCardSkill';
 import type { HermesRuntimeSnapshot } from '../features/hermes/hermesRuntimeClient';
+import { hermesRequest } from '../features/hermes/hermesHost';
 import {
   configureHermesProfile,
   createHermesProfile,
@@ -36,6 +38,23 @@ import {
 } from '../features/hermes/hermesProfileClient';
 
 type ModelOption = { key: string; label: string; providerModelId: string };
+type ModelChoice = ModelOption & {
+  provider: 'openrouter' | 'nous' | 'openai';
+  accessMode: 'openrouter-api' | 'nous-portal' | 'chatgpt-account' | 'openai-api';
+};
+type ModelChoiceGroup = { label: string; models: ModelChoice[] };
+const modelChoiceValue = (provider: string, accessMode: string, key: string) => JSON.stringify([provider, accessMode, key]);
+
+function renderModelChoices(groups: ModelChoiceGroup[]) {
+  return groups.filter(group => group.models.length > 0).map(group => (
+    <optgroup key={group.label} label={group.label}>
+      {group.models.map(model => {
+        const value = modelChoiceValue(model.provider, model.accessMode, model.key);
+        return <option key={value} value={value}>{model.label}</option>;
+      })}
+    </optgroup>
+  ));
+}
 type SavedSubagentModel = NonNullable<AgentCardRuntimeOptions['subagentModel']>;
 type SavedSubagentType = NonNullable<AgentCardRuntimeOptions['subagentType']>;
 type SavedCardScript = NonNullable<AgentCardRuntimeOptions['script']>;
@@ -67,8 +86,7 @@ function hermesProfileProvider(
   accessMode: CardEditorConfig['access_mode'],
 ): string {
   if (provider === 'openai' && accessMode === 'chatgpt-account') return 'openai-codex';
-  if (provider === 'openrouter') return 'openrouter';
-  if (provider === 'openai') return 'openai';
+  if (provider === 'openai' && accessMode === 'openai-api') return 'openai-api';
   return String(provider || '').trim();
 }
 
@@ -220,8 +238,8 @@ export type CardEditorConfig = {
   professionalIconEnabled?: boolean;
   stellarColorOverride?: string;
   output_contract?: unknown;
-  provider?: 'openai' | 'openrouter' | 'local_openai_compatible' | '' | null;
-  access_mode?: 'chatgpt-account' | 'openai-api' | 'openrouter-api' | '' | null;
+  provider?: 'openai' | 'openrouter' | 'nous' | 'local_openai_compatible' | '' | null;
+  access_mode?: 'chatgpt-account' | 'openai-api' | 'openrouter-api' | 'nous-portal' | '' | null;
   model_key?: string | null;
   reasoning_effort?: 'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | null;
   prompt_template?: string | null;
@@ -454,7 +472,7 @@ export function CardEditor({
   }, [cardId]);
   const [provider, setProvider] = useState<NonNullable<CardEditorConfig['provider']>>('');
   const [accessMode, setAccessMode] = useState<
-    'chatgpt-account' | 'openai-api' | 'openrouter-api' | ''
+    'chatgpt-account' | 'openai-api' | 'openrouter-api' | 'nous-portal' | ''
   >('');
   const [{ key: modelKey, providerModelId }, setModel] = useState<{
     key: string; providerModelId?: string | null;
@@ -472,6 +490,20 @@ export function CardEditor({
     'low' | 'medium' | 'high' | 'xhigh' | 'max' | 'ultra' | ''
   >('');
   const [modelsByProvider, setModelsByProvider] = useState<Record<string, ModelOption[]>>({});
+  const [modelSearch, setModelSearch] = useState('');
+  const optionsScope = JSON.stringify([projectId, deckId, cardId]);
+  const [codexAccountScope, setCodexAccountScope] = useState<string | null>(null);
+  const allowCodexAccount = codexAccountScope === optionsScope;
+  const accountProfile = localConfig?.runtime.profile;
+  const inventoryScope = JSON.stringify([optionsScope, accountProfile]);
+  const [accountInventory, setAccountInventory] = useState<{
+    scope: string;
+    models: ModelChoice[];
+    connectedProviders: Record<string, boolean>;
+    status: 'ready' | 'failed';
+  } | null>(null);
+  const currentInventory = allowCodexAccount && accountInventory?.scope === inventoryScope ? accountInventory : null;
+  const [catalogStatus, setCatalogStatus] = useState<Record<string, string>>({});
   const [cardEditorFields, setCardEditorFields] = useState<InputDictionaryEditorField[]>([]);
   const [runtimeOptionsStatus, setRuntimeOptionsStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [toolDictionaryPage, setToolDictionaryPage] = useState<InputDictionaryToolPage>({
@@ -534,6 +566,8 @@ export function CardEditor({
     setRuntimeOptionsStatus('loading');
     setCardEditorFields([]);
     setModelsByProvider({});
+    setModelSearch('');
+    setCodexAccountScope(null);
     void applicationFetch('/api/cards/options')
       .then(async (response) => {
         const payload = await response.json();
@@ -544,6 +578,8 @@ export function CardEditor({
         if (active) {
           setCardEditorFields(parsed.fields);
           setModelsByProvider(parsed.modelsByProvider);
+          setCodexAccountScope(payload.allowCodexAccount === true ? optionsScope : null);
+          setCatalogStatus(payload.catalogStatus && typeof payload.catalogStatus === 'object' ? payload.catalogStatus : {});
           setRuntimeOptionsStatus('ready');
         }
       })
@@ -557,7 +593,36 @@ export function CardEditor({
     return () => {
       active = false;
     };
-  }, [projectId, deckId, cardId]);
+  }, [optionsScope]);
+
+  useEffect(() => {
+    if (activeTab !== 'Runtime' || !allowCodexAccount || !accountProfile) return;
+    let active = true;
+    void hermesRequest(accountProfile, 'model.options', { include_unconfigured: true })
+      .then((result) => {
+        if (!active) return;
+        if (!Array.isArray(result.providers)) throw new Error('model_options_invalid');
+        const rows = result.providers;
+        const models = rows.flatMap((row): ModelChoice[] => {
+          if (row.authenticated !== true || (row.slug !== 'openai-codex' && row.slug !== 'openai-api')) return [];
+          const mode = row.slug === 'openai-codex' ? 'chatgpt-account' : 'openai-api';
+          return (row.models || []).map((id) => ({
+            provider: 'openai', accessMode: mode, key: id,
+            label: `${id} · ${mode === 'chatgpt-account' ? 'account' : 'API'}`, providerModelId: id,
+          }));
+        });
+        setAccountInventory({
+          scope: inventoryScope,
+          models,
+          connectedProviders: Object.fromEntries(rows.map(row => [row.slug, row.authenticated === true])),
+          status: 'ready',
+        });
+      })
+      .catch(() => {
+        if (active) setAccountInventory({ scope: inventoryScope, models: [], connectedProviders: {}, status: 'failed' });
+      });
+    return () => { active = false; };
+  }, [activeTab, allowCodexAccount, accountProfile, inventoryScope]);
 
   useEffect(() => {
     if (!isLocalConfigMode || !localConfig) return;
@@ -572,6 +637,7 @@ export function CardEditor({
       localConfig.access_mode === 'chatgpt-account'
       || localConfig.access_mode === 'openai-api'
       || localConfig.access_mode === 'openrouter-api'
+      || localConfig.access_mode === 'nous-portal'
         ? localConfig.access_mode
         : '',
     );
@@ -1092,9 +1158,33 @@ export function CardEditor({
     return () => window.clearTimeout(timer);
   }, [draftRevision, saveOnCardLeave]);
 
-  const availableModels = provider ? modelsByProvider[provider] || [] : [];
-  const subagentCatalogOptions = Object.entries(modelsByProvider)
-    .flatMap(([modelProvider, models]) => models.map((model) => ({ provider: modelProvider, ...model })));
+  const accountModels = currentInventory?.models || [];
+  const codexModels = accountModels.filter(model => model.accessMode === 'chatgpt-account');
+  const modelGroups: ModelChoiceGroup[] = [
+    { label: 'Use Codex account', models: codexModels },
+    { label: 'OpenRouter', models: (modelsByProvider.openrouter || []).map(model => ({ ...model, provider: 'openrouter', accessMode: 'openrouter-api' })) },
+    { label: 'Nous Portal', models: (modelsByProvider.nous || []).map(model => ({ ...model, provider: 'nous', accessMode: 'nous-portal' })) },
+    { label: 'OpenAI API', models: accountModels.filter(model => model.accessMode === 'openai-api') },
+  ];
+  const modelChoices = modelGroups.flatMap(group => group.models);
+  const searchText = modelSearch.trim().toLowerCase();
+  const visibleModelGroups = modelGroups.map(group => ({
+    ...group,
+    models: group.models.filter(model => `${group.label} ${model.label} ${model.providerModelId}`.toLowerCase().includes(searchText)),
+  }));
+  const visibleModelChoices = visibleModelGroups.flatMap(group => group.models);
+  const codexStatus = allowCodexAccount && accountProfile && codexModels.length === 0
+    ? currentInventory?.status === 'failed' ? 'Codex account models unavailable for this Card.'
+      : !currentInventory ? 'Loading Codex account models…'
+      : currentInventory.connectedProviders['openai-codex'] === false ? 'Connect a Codex account in Hermes to use it for this Card.'
+      : 'Hermes returned no Codex account models for this Card.'
+    : null;
+  const selectedModelValue = !allowCodexAccount && accessMode === 'chatgpt-account'
+    ? '' : modelChoiceValue(provider, accessMode, modelKey);
+  const selectedModelOffered = visibleModelChoices.some(model => modelChoiceValue(model.provider, model.accessMode, model.key) === selectedModelValue);
+  const selectedSubagentValue = !allowCodexAccount && subagentModel.accessMode === 'chatgpt-account'
+    ? '' : modelChoiceValue(subagentModel.provider, subagentModel.accessMode, subagentModel.modelKey);
+  const selectedSubagentOffered = modelChoices.some(model => modelChoiceValue(model.provider, model.accessMode, model.key) === selectedSubagentValue);
 
   const editorField = (name: string) => cardEditorFields.find((field) => field.name === name);
   const subagentTypeField = editorField('subagentType');
@@ -1623,72 +1713,44 @@ export function CardEditor({
             </div>
           ) : null}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                <label style={{ display: 'grid', gap: 6, color: '#E0DED5', fontSize: 12 }}>
-                  Provider
-                  <select aria-label="Provider" disabled={!runtimeDictionaryReady} value={provider}
-                    onChange={(event) => {
-                      const next = event.target.value;
-                      if (next !== 'openai' && next !== 'openrouter') return;
-                      const nextModels = modelsByProvider[next] || [];
-                      const selected = nextModels.find((model) => model.key === modelKey) || nextModels[0];
-                      if (!selected) return;
-                      setProvider(next);
-                      setAccessMode(next === 'openrouter' ? 'openrouter-api'
-                        : accessMode === 'openai-api' ? 'openai-api' : 'chatgpt-account');
-                      setModel({ key: selected.key, providerModelId: selected.providerModelId });
-                      markDraftDirty();
-                    }}>
-                    {!provider ? <option value="">Select provider</option>
-                      : !modelsByProvider[provider] ? <option value={provider}>{provider} (unavailable — saved)</option> : null}
-                    {Object.keys(modelsByProvider).filter((value) => value === 'openai' || value === 'openrouter')
-                      .map((value) => <option key={value} value={value}>{value === 'openai' ? 'OpenAI' : 'OpenRouter'}</option>)}
-                  </select>
-                </label>
-                {provider === 'openai' ? <label style={{ display: 'grid', gap: 6, color: '#E0DED5', fontSize: 12 }}>
-                  Access mode
-                  <select aria-label="Access mode" value={accessMode || 'openai-api'} onChange={(event) => {
-                    const next = event.target.value;
-                    if (next !== 'chatgpt-account' && next !== 'openai-api') return;
-                    setAccessMode(next);
-                    markDraftDirty();
-                  }}>
-                    {accessMode && accessMode !== 'chatgpt-account' && accessMode !== 'openai-api' ? (
-                      <option value={accessMode}>{accessMode} (unavailable — saved)</option>
-                    ) : null}
-                    <option value="chatgpt-account">Codex subscription</option>
-                    <option value="openai-api">OpenAI API</option>
-                  </select>
-                </label> : null}
                 <div>
+                  <input aria-label="Search models" placeholder="Search models" value={modelSearch}
+                    onChange={event => setModelSearch(event.target.value)} style={{ width: '100%', padding: '6px 8px',
+                      marginBottom: 8, background: 'rgba(20,24,28,.52)', color: '#fff', border: '1px solid #3A3A3A', borderRadius: 6 }} />
                   <label style={{ display: 'block', marginBottom: 6, color: '#E0DED5', fontSize: 12 }}>
                     Model
                   </label>
                   <select
                     aria-label="Model"
                     disabled={!runtimeDictionaryReady}
-                    value={modelKey}
+                    value={selectedModelValue}
                     onChange={(event) => {
-                      const key = event.target.value;
-                      const selected = availableModels.find((model) => model.key === key);
-                      if (key && !selected) return;
-                      setModel({ key, providerModelId: selected?.providerModelId ?? null });
+                      const selected = modelChoices.find(model => modelChoiceValue(model.provider, model.accessMode, model.key) === event.target.value);
+                      if (!selected) return;
+                      setProvider(selected.provider);
+                      setAccessMode(selected.accessMode);
+                      setModel({ key: selected.key, providerModelId: selected.providerModelId });
                       markDraftDirty();
                     }}
                   >
-                    <option value="">Select model</option>
-                    {modelKey && !availableModels.some((model) => model.key === modelKey) ? (
-                      <option value={modelKey}>{modelKey} (unavailable — saved)</option>
-                    ) : null}
-                    {availableModels.map((model) => (
-                      <option key={model.key} value={model.key}>{model.label}</option>
-                    ))}
+                    {!modelKey ? <option value={selectedModelValue}>Select model</option> : null}
+                    {modelKey && !selectedModelOffered ? <option disabled value={selectedModelValue}>{providerModelId || modelKey} (saved)</option> : null}
+                    {renderModelChoices(visibleModelGroups)}
                   </select>
-                  {runtimeDictionaryReady && !availableModels.length ? (
+                  {codexStatus ? <div role="status" style={{ color: '#80969F', fontSize: 11 }}>{codexStatus}</div> : null}
+                  {runtimeDictionaryReady && Object.values(catalogStatus).some(status => status !== 'live') ? (
                     <div role="status" style={{ color: '#80969F', fontSize: 11 }}>
-                      No configured models available for this provider. Saved selection is unchanged.
+                      Some model choices may be unavailable or out of date. Your saved selection is unchanged.
                     </div>
                   ) : null}
+                  {(provider === 'nous' || provider === 'openrouter') && currentInventory?.connectedProviders[provider] === false ? (
+                    <div role="status" style={{ color: '#80969F', fontSize: 11 }}>Connect the account before running this model; paid models also need credits.</div>
+                  ) : null}
                 </div>
+                {localConfig?.runtime.profile === 'builder' ? <>
+                  <HermesMediaModel toolset="image_gen" profile="builder" enabled={parseListText(toolsetsText).includes('image_gen')} />
+                  <HermesMediaModel toolset="video_gen" profile="builder" enabled={parseListText(toolsetsText).includes('video_gen')} />
+                </> : null}
                 {runtimeKind === 'hermes'
                 && runtimeMode !== 'magentic_one'
                 && subagentTypeField?.control === 'select' ? (
@@ -1947,36 +2009,27 @@ export function CardEditor({
                 Subagent model
                 <select
                   aria-label="Subagent model"
-                  value={`${subagentModel.provider}\u0000${subagentModel.modelKey}`}
+                  value={selectedSubagentValue}
                   onChange={(event) => {
-                    const [selectedProvider, selectedKey] = event.target.value.split('\u0000');
-                    const selected = subagentCatalogOptions.find((option) => (
-                      option.provider === selectedProvider && option.key === selectedKey
-                    ));
+                    const selected = modelChoices.find(model => modelChoiceValue(model.provider, model.accessMode, model.key) === event.target.value);
                     if (!selected) return;
                     setSubagentTouched(true);
                     setSubagentModel({
                       ...subagentModel,
-                      provider: selected.provider as SavedSubagentModel['provider'],
-                      accessMode: selected.provider === subagentModel.provider ? subagentModel.accessMode
-                        : selected.provider === 'openrouter' ? 'openrouter-api' : 'chatgpt-account',
+                      provider: selected.provider,
+                      accessMode: selected.accessMode,
                       modelKey: selected.key,
                       providerModelId: selected.providerModelId,
                     });
                     markDraftDirty();
                   }}
                 >
-                  {!subagentCatalogOptions.some((option) => option.provider === subagentModel.provider
-                    && option.key === subagentModel.modelKey) ? (
-                    <option value={`${subagentModel.provider}\u0000${subagentModel.modelKey}`}>
-                      {subagentModel.providerModelId} (unavailable — saved)
+                  {!selectedSubagentOffered ? (
+                    <option disabled value={selectedSubagentValue}>
+                      {subagentModel.providerModelId || subagentModel.modelKey} (saved)
                     </option>
                   ) : null}
-                  {subagentCatalogOptions.map((option) => (
-                    <option key={`${option.provider}:${option.key}`} value={`${option.provider}\u0000${option.key}`}>
-                      {option.label}
-                    </option>
-                  ))}
+                  {renderModelChoices(modelGroups)}
                 </select>
               </label>
             ) : null}

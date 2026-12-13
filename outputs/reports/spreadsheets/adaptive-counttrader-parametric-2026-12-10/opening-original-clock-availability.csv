@@ -1,0 +1,149 @@
+﻿ticker,check,evidence,openings,by1000,earliestMinutesFromOpen,medianMinutesFromOpen,latestMinutesFromOpen
+SPY,15m liquidity zone,at least three occupied 5m bars,251,236,15.0,30.0,105.0
+GLD,15m liquidity zone,at least three occupied 5m bars,251,245,15.0,30.0,105.0
+USO,15m liquidity zone,at least three occupied 5m bars,251,240,15.0,30.0,105.0
+ALL,15m liquidity zone,at least three occupied 5m bars,753,721,15.0,30.0,105.0
+SPY,15m liquidity zone,measured region,251,250,15.0,15.0,105.0
+GLD,15m liquidity zone,measured region,251,250,15.0,30.0,105.0
+USO,15m liquidity zone,measured region,251,250,15.0,30.0,105.0
+ALL,15m liquidity zone,measured region,753,750,15.0,30.0,105.0
+SPY,30m liquidity zone,at least three occupied 5m bars,251,143,30.0,30.0,210.0
+GLD,30m liquidity zone,at least three occupied 5m bars,251,97,30.0,60.0,210.0
+USO,30m liquidity zone,at least three occupied 5m bars,251,94,30.0,60.0,210.0
+ALL,30m liquidity zone,at least three occupied 5m bars,753,334,30.0,60.0,210.0
+SPY,30m liquidity zone,measured region,251,167,30.0,30.0,210.0
+GLD,30m liquidity zone,measured region,251,112,30.0,60.0,210.0
+USO,30m liquidity zone,measured region,251,114,30.0,60.0,210.0
+ALL,30m liquidity zone,measured region,753,393,30.0,30.0,210.0
+SPY,"Above then 15m zone, Count, and median agree outside 30m range",ordered observation,1,0,80.0,80.0,80.0
+GLD,"Above then 15m zone, Count, and median agree outside 30m range",ordered observation,7,0,35.0,65.0,165.0
+USO,"Above then 15m zone, Count, and median agree outside 30m range",ordered observation,4,0,75.0,192.5,335.0
+ALL,"Above then 15m zone, Count, and median agree outside 30m range",ordered observation,12,0,35.0,80.0,335.0
+SPY,"Above then 30m zone, Count, and median agree outside 30m range",ordered observation,1,0,80.0,80.0,80.0
+GLD,"Above then 30m zone, Count, and median agree outside 30m range",ordered observation,7,0,65.0,80.0,165.0
+USO,"Above then 30m zone, Count, and median agree outside 30m range",ordered observation,4,0,75.0,192.5,335.0
+ALL,"Above then 30m zone, Count, and median agree outside 30m range",ordered observation,12,0,65.0,82.5,335.0
+SPY,Above then Bateman signal,ordered observation,6,0,40.0,165.0,220.0
+GLD,Above then Bateman signal,ordered observation,11,0,35.0,65.0,165.0
+USO,Above then Bateman signal,ordered observation,17,0,40.0,85.0,305.0
+ALL,Above then Bateman signal,ordered observation,34,0,35.0,82.5,305.0
+SPY,Above then Saarva or Ascendro signal,ordered observation,19,11,30.0,30.0,90.0
+GLD,Above then Saarva or Ascendro signal,ordered observation,26,10,30.0,52.5,120.0
+USO,Above then Saarva or Ascendro signal,ordered observation,25,9,30.0,45.0,120.0
+ALL,Above then Saarva or Ascendro signal,ordered observation,70,30,30.0,45.0,120.0
+SPY,Ascendro Break and Retest,native first fill,0,0,,,
+GLD,Ascendro Break and Retest,native first fill,1,0,105.0,105.0,105.0
+USO,Ascendro Break and Retest,native first fill,1,1,25.0,25.0,25.0
+ALL,Ascendro Break and Retest,native first fill,2,1,25.0,65.0,105.0
+SPY,Ascendro Break and Retest,native signal,0,0,,,
+GLD,Ascendro Break and Retest,native signal,1,0,90.0,90.0,90.0
+USO,Ascendro Break and Retest,native signal,1,1,25.0,25.0,25.0
+ALL,Ascendro Break and Retest,native signal,2,1,25.0,57.5,90.0
+SPY,Bateman ORB,native first fill,149,0,35.0,70.0,290.0
+GLD,Bateman ORB,native first fill,207,0,35.0,75.0,300.0
+USO,Bateman ORB,native first fill,225,0,35.0,80.0,305.0
+ALL,Bateman ORB,native first fill,581,0,35.0,75.0,305.0
+SPY,Bateman ORB,native signal,149,0,35.0,70.0,290.0
+GLD,Bateman ORB,native signal,207,0,35.0,75.0,300.0
+USO,Bateman ORB,native signal,225,0,35.0,80.0,305.0
+ALL,Bateman ORB,native signal,581,0,35.0,75.0,305.0
+SPY,Brusco Opening Bias,native first fill,127,127,5.0,5.0,5.0
+GLD,Brusco Opening Bias,native first fill,130,130,5.0,5.0,5.0
+USO,Brusco Opening Bias,native first fill,117,117,5.0,5.0,5.0
+ALL,Brusco Opening Bias,native first fill,374,374,5.0,5.0,5.0
+SPY,Brusco Opening Bias,native signal,249,249,5.0,5.0,5.0
+GLD,Brusco Opening Bias,native signal,251,251,5.0,5.0,5.0
+USO,Brusco Opening Bias,native signal,249,249,5.0,5.0,5.0
+ALL,Brusco Opening Bias,native signal,749,749,5.0,5.0,5.0
+SPY,Brusco then later Pderer fill,ordered observation,29,21,10.0,20.0,310.0
+GLD,Brusco then later Pderer fill,ordered observation,37,22,10.0,20.0,145.0
+USO,Brusco then later Pderer fill,ordered observation,39,25,10.0,25.0,105.0
+ALL,Brusco then later Pderer fill,ordered observation,105,68,10.0,20.0,310.0
+SPY,Existing CountTrader,native first fill,3,3,10.0,15.0,30.0
+GLD,Existing CountTrader,native first fill,5,4,10.0,10.0,200.0
+USO,Existing CountTrader,native first fill,4,3,10.0,17.5,65.0
+ALL,Existing CountTrader,native first fill,12,10,10.0,12.5,200.0
+SPY,Existing CountTrader,native signal,251,232,10.0,15.0,100.0
+GLD,Existing CountTrader,native signal,251,232,10.0,15.0,75.0
+USO,Existing CountTrader,native signal,251,223,10.0,15.0,380.0
+ALL,Existing CountTrader,native signal,753,687,10.0,15.0,380.0
+SPY,Gap Continuation,native first fill,56,56,5.0,5.0,5.0
+GLD,Gap Continuation,native first fill,71,71,5.0,5.0,5.0
+USO,Gap Continuation,native first fill,88,88,5.0,5.0,5.0
+ALL,Gap Continuation,native first fill,215,215,5.0,5.0,5.0
+SPY,Gap Continuation,native signal,56,56,5.0,5.0,5.0
+GLD,Gap Continuation,native signal,71,71,5.0,5.0,5.0
+USO,Gap Continuation,native signal,88,88,5.0,5.0,5.0
+ALL,Gap Continuation,native signal,215,215,5.0,5.0,5.0
+SPY,Gap Fade,native first fill,1,1,5.0,5.0,5.0
+GLD,Gap Fade,native first fill,14,14,5.0,5.0,5.0
+USO,Gap Fade,native first fill,40,40,5.0,5.0,5.0
+ALL,Gap Fade,native first fill,55,55,5.0,5.0,5.0
+SPY,Gap Fade,native signal,4,4,5.0,5.0,5.0
+GLD,Gap Fade,native signal,23,23,5.0,5.0,5.0
+USO,Gap Fade,native signal,46,46,5.0,5.0,5.0
+ALL,Gap Fade,native signal,73,73,5.0,5.0,5.0
+SPY,Noise Area Momentum,native first fill,87,35,30.0,60.0,360.0
+GLD,Noise Area Momentum,native first fill,68,30,30.0,60.0,360.0
+USO,Noise Area Momentum,native first fill,80,26,30.0,90.0,360.0
+ALL,Noise Area Momentum,native first fill,235,91,30.0,60.0,360.0
+SPY,Noise Area Momentum,native signal,162,65,30.0,60.0,360.0
+GLD,Noise Area Momentum,native signal,137,60,30.0,60.0,360.0
+USO,Noise Area Momentum,native signal,152,57,30.0,60.0,360.0
+ALL,Noise Area Momentum,native signal,451,182,30.0,60.0,360.0
+SPY,Opening Gap Reversal,native first fill,2,2,5.0,5.0,5.0
+GLD,Opening Gap Reversal,native first fill,5,5,5.0,5.0,5.0
+USO,Opening Gap Reversal,native first fill,7,7,5.0,5.0,5.0
+ALL,Opening Gap Reversal,native first fill,14,14,5.0,5.0,5.0
+SPY,Opening Gap Reversal,native signal,2,2,5.0,5.0,5.0
+GLD,Opening Gap Reversal,native signal,5,5,5.0,5.0,5.0
+USO,Opening Gap Reversal,native signal,7,7,5.0,5.0,5.0
+ALL,Opening Gap Reversal,native signal,14,14,5.0,5.0,5.0
+SPY,Opening Session Momentum,native first fill,139,0,180.0,360.0,360.0
+GLD,Opening Session Momentum,native first fill,134,0,180.0,360.0,360.0
+USO,Opening Session Momentum,native first fill,131,0,180.0,360.0,360.0
+ALL,Opening Session Momentum,native first fill,404,0,180.0,360.0,360.0
+SPY,Opening Session Momentum,native signal,250,0,180.0,360.0,360.0
+GLD,Opening Session Momentum,native signal,251,0,180.0,360.0,360.0
+USO,Opening Session Momentum,native signal,251,0,180.0,360.0,360.0
+ALL,Opening Session Momentum,native signal,752,0,180.0,360.0,360.0
+SPY,Pderer ORB,native first fill,120,112,5.0,5.0,310.0
+GLD,Pderer ORB,native first fill,121,106,5.0,5.0,145.0
+USO,Pderer ORB,native first fill,109,95,5.0,5.0,105.0
+ALL,Pderer ORB,native first fill,350,313,5.0,5.0,310.0
+SPY,Pderer ORB,native signal,249,249,5.0,5.0,5.0
+GLD,Pderer ORB,native signal,251,251,5.0,5.0,5.0
+USO,Pderer ORB,native signal,249,249,5.0,5.0,5.0
+ALL,Pderer ORB,native signal,749,749,5.0,5.0,5.0
+SPY,Saarva ORB,native first fill,98,4,30.0,60.0,130.0
+GLD,Saarva ORB,native first fill,99,7,30.0,60.0,130.0
+USO,Saarva ORB,native first fill,132,8,30.0,70.0,130.0
+ALL,Saarva ORB,native first fill,329,19,30.0,65.0,130.0
+SPY,Saarva ORB,native signal,242,130,30.0,30.0,120.0
+GLD,Saarva ORB,native signal,234,113,30.0,45.0,120.0
+USO,Saarva ORB,native signal,236,106,30.0,45.0,120.0
+ALL,Saarva ORB,native signal,712,349,30.0,45.0,120.0
+SPY,Stocks in Play,native first fill,45,43,5.0,5.0,235.0
+GLD,Stocks in Play,native first fill,47,42,5.0,5.0,115.0
+USO,Stocks in Play,native first fill,40,33,5.0,5.0,90.0
+ALL,Stocks in Play,native first fill,132,118,5.0,5.0,235.0
+SPY,Stocks in Play,native signal,45,43,5.0,5.0,235.0
+GLD,Stocks in Play,native signal,47,42,5.0,5.0,115.0
+USO,Stocks in Play,native signal,40,33,5.0,5.0,90.0
+ALL,Stocks in Play,native signal,132,118,5.0,5.0,235.0
+SPY,VWAP Reclaim,native first fill,96,60,20.0,25.0,160.0
+GLD,VWAP Reclaim,native first fill,78,33,20.0,37.5,320.0
+USO,VWAP Reclaim,native first fill,75,39,20.0,30.0,220.0
+ALL,VWAP Reclaim,native first fill,249,132,20.0,30.0,320.0
+SPY,VWAP Reclaim,native signal,96,60,20.0,25.0,160.0
+GLD,VWAP Reclaim,native signal,78,33,20.0,37.5,320.0
+USO,VWAP Reclaim,native signal,75,39,20.0,30.0,220.0
+ALL,VWAP Reclaim,native signal,249,132,20.0,30.0,320.0
+SPY,VWAP Trend,native first fill,249,224,5.0,5.0,160.0
+GLD,VWAP Trend,native first fill,250,221,5.0,5.0,320.0
+USO,VWAP Trend,native first fill,251,220,5.0,10.0,285.0
+ALL,VWAP Trend,native first fill,750,665,5.0,5.0,320.0
+SPY,VWAP Trend,native signal,251,251,5.0,5.0,5.0
+GLD,VWAP Trend,native signal,251,251,5.0,5.0,5.0
+USO,VWAP Trend,native signal,251,251,5.0,5.0,5.0
+ALL,VWAP Trend,native signal,753,753,5.0,5.0,5.0

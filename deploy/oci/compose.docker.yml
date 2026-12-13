@@ -124,6 +124,11 @@ services:
       MCP_TRANSPORT: streamable-http
       MCP_HTTP_PORT: "8765"
       MCP_PUBLIC_RESOURCE_URL: https://${LIQUIDAITY_DOMAIN}/mcp
+      MCP_OAUTH_ENFORCED: "true"
+      MCP_AUTH0_ISSUER_URL: ${MCP_AUTH0_ISSUER_URL:?Public MCP OAuth issuer is required}
+      MCP_AUTH0_AUDIENCE: https://${LIQUIDAITY_DOMAIN}/mcp
+      MCP_AUTH0_CLIENT_ID: ${MCP_AUTH0_CLIENT_ID:?Public MCP OAuth client ID is required}
+      MCP_AUTH0_REQUIRED_SCOPE: liquidaity.main
       MCP_CBM_BINARY: ${MCP_CBM_BINARY:-codebase-memory-mcp}
     volumes: *python-volumes
     depends_on:

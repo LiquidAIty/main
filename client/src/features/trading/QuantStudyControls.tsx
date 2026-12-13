@@ -7,13 +7,14 @@ import { createPortal } from 'react-dom';
 import { applicationFetch } from '../../lib/applicationApi';
 import { hermesGateway } from '../hermes/hermesHost';
 import { openBotChat } from '../hermes/useHermesMainChat';
+import type { StudyRegion } from './QuantLandscape';
 
 type Alternatives=Record<string,(string|number)[]>;
 type DateWindow={first:string;last:string};
 type Limits=Record<string,[number|null,number|null]>;
 type Evolution={population:number;generations:number;crossover:number;mutation:number;tournament:number;cores:number;seed:number;
   patience:number;validationStart:string|null;offspring?:number;rosterOmissions?:string[];baseBots?:string[];entrySources:string[];exitSources:string[];entryLengths:number[];exitLengths:number[];allocations?:number[];stopMultiples?:number[]};
-type Definition={name:string;ticker:string;bot:string;first:string;last:string;budget:number;
+type Definition={name:string;ticker:string;bot:string;first:string;last:string;budget:number;evaluateLosingOriginals?:boolean;
   evolution?:Evolution|null;alternatives:Alternatives;objectives:Record<string,string>;limits:Limits;
   countProfile?:'profit16'|'legacy';timeframe?:string;screenBots?:string[];periodMode?:'saved_count'|'bot_only';parentStudyId?:string|null;countWindow?:DateWindow|null;replayFrom?:string|null};
 type Catalog={annualName?:string;defaultCampaignId?:string|null;annualStudies?:Record<string,string>;studies:{id:string;name:string;status:string;definition:Definition;referenceExample?:boolean;archivedDemo?:boolean;campaignId?:string|null;
@@ -60,7 +61,7 @@ async function request<T>(scope:Scope,body:object,signal?:AbortSignal):Promise<T
   return result;
 }
 
-export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,annualProfile,chartAxes}:{scope:Scope;selected:string;studySlot?:HTMLElement|null;annualProfile:'comparison'|'profit16';chartAxes?:string[];reference:{ticker:string;bot:string;settings?:Record<string,string|number>};
+export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,annualProfile,chartAxes,region}:{region?:StudyRegion;scope:Scope;selected:string;studySlot?:HTMLElement|null;annualProfile:'comparison'|'profit16';chartAxes?:string[];reference:{ticker:string;bot:string;settings?:Record<string,string|number>};
   onOpen:(id:string,d?:Definition,across?:boolean,profile?:'comparison'|'profit16')=>void}){
   const {projectId,deckId,cardId}=scope;
   const [catalog,setCatalog]=useState<Catalog>();
@@ -105,6 +106,35 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
     }catch(e){setError(e instanceof Error?e.message:'Study control failed.');}finally{setBusy(false);}
   }
   const active=catalog?.studies.find(s=>s.id===selected);
+  const prepared=useRef<StudyRegion | undefined>(undefined);
+  useEffect(()=>{
+    if(!region||!catalog||!active||prepared.current===region)return;
+    prepared.current=region;
+    const source=active.definition;
+    const domains=catalog.studiedDomains;
+    const alternatives:Alternatives={};
+    const unsupported=()=>{
+      setError('This region cannot be reproduced by a targeted grid. Select one daily Profit 16 study with supported settings.');
+      editor.current?.scrollIntoView?.({block:'center'});
+    };
+    if(!domains||source.countProfile!=='profit16'||source.evolution||source.ticker!==region.ticker||
+        source.periodMode==='bot_only'||!catalog.bots.includes(region.bot))return unsupported();
+    for(const [key,value] of Object.entries(region.fixed)){
+      if((typeof value!=='number'&&typeof value!=='string')||!domains[key]?.includes(value))return unsupported();
+      alternatives[key]=[value];
+    }
+    let count=1;
+    for(const [key,[low,high]] of Object.entries(region.ranges)){
+      const values=domains[key]?.filter(v=>typeof v==='number'&&v>=low&&v<=high);
+      if(!values||values.length<2)return unsupported();
+      alternatives[key]=values;count*=values.length;
+    }
+    setDefinition({...source,bot:region.bot,name:source.name.slice(0,88)+' · region',parentStudyId:active.id,
+      alternatives,budget:Math.min(8,count+1),evaluateLosingOriginals:false});
+    setPreview(undefined);setToken(crypto.randomUUID());
+    setError(count>7?'This region exceeds seven variations plus the original. Narrow the alternatives before previewing.':'');
+    if(editor.current){editor.current.open=true;editor.current.scrollIntoView?.({block:'start'});}
+  },[region,active,catalog]);
   const chartObjectives=chartAxes?.length===2&&chartAxes[0]!==chartAxes[1]&&
     chartAxes.every(key=>key!=='peak_funding'&&Object.hasOwn(catalog?.metrics??{},key))?chartAxes:null;
   const canAdvance=active?.status==='completed'&&active.definition.periodMode==='bot_only'&&!!active.definition.evolution;

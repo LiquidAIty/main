@@ -202,7 +202,8 @@ def read_saved_portfolio_policy(project_id: str, deck_id: str, card_id: str) -> 
 
 def read_portfolio_context(*, project_id: str, deck_id: str, card_id: str, include_broker_state: bool = False) -> dict:
     """The same saved allocation policy and broker reader, without fetching job charts."""
-    from app.python_models.portfolio_policy import allocation_view, pending_entry_capital
+    from app.python_models.portfolio_policy import allocation_view
+    from app.python_models.trading_ticker_lifecycle import portfolio_reserved_capital
 
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         context = _allocation_context(cursor, project_id, deck_id, card_id)
@@ -217,7 +218,7 @@ def read_portfolio_context(*, project_id: str, deck_id: str, card_id: str, inclu
             raise TradingBoundaryError("portfolio_current_enabled_owner_required")
     broker = read_lumibot_paper_snapshot()
     policy = context["configuration"]["trading"].get("allocationPolicy")
-    allocation = allocation_view(policy, broker, reserved_capital=pending_entry_capital(broker))
+    allocation = allocation_view(policy, broker, reserved_capital=portfolio_reserved_capital(project_id,broker))
     allocation["policySaved"] = policy is not None
     result = {"cardId": card_id, "cardRevisionId": context["cardRevisionId"],
             "allocation": allocation, "positions": broker["positions"],
@@ -225,6 +226,9 @@ def read_portfolio_context(*, project_id: str, deck_id: str, card_id: str, inclu
             "executionAuthorized": False}
     if include_broker_state:
         result["portfolio"] = broker["account"]
+        from app.python_models.trading_broker_observation import paper_accounts
+        from app.python_models.trading_paper_orders import paper_order_enabled
+        result["paperAccounts"] = (broker.get("paperAccounts") if paper_order_enabled(project_id) else None) or paper_accounts()
         result["workingOrders"] = _working_orders(broker)
         result["managedExecutions"] = _current_paper_execution_refs(
             project_id, deck_id, card_id, broker["positions"], result["workingOrders"])
@@ -423,11 +427,12 @@ def read_trading_state(
         if row.get("realized_pnl_usd") is not None
     ]
     recorded_realized = sum(realized)
-    from app.python_models.portfolio_policy import allocation_view, options_sizing_guidance, pending_entry_capital
+    from app.python_models.portfolio_policy import allocation_view, options_sizing_guidance
+    from app.python_models.trading_ticker_lifecycle import portfolio_reserved_capital
     policy = allocation_context["configuration"]["trading"].get("allocationPolicy")
-    allocation = allocation_view(policy, broker_state, reserved_capital=pending_entry_capital(broker_state))
+    allocation = allocation_view(policy, broker_state, reserved_capital=portfolio_reserved_capital(project_id,broker_state))
     allocation["policySaved"] = policy is not None
-    from app.python_models.trading_paper_orders import reconcile_paper_closures
+    from app.python_models.trading_paper_orders import reconcile_paper_closures,paper_order_enabled
     closed_trade_ids = reconcile_paper_closures(project_id, deck_id, card_id) if broker_state['connection']['status'] == 'available' else []
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute("""SELECT sum((snapshot->>'realizedPnlBeforeFeesUsd')::numeric) AS realized
@@ -437,9 +442,11 @@ def read_trading_state(
         paper_realized = (cursor.fetchone() or {}).get("realized")
     working_orders = _working_orders(broker_state)
     executions = _current_paper_execution_refs(project_id, deck_id, card_id, broker_state["positions"], working_orders)
+    from app.python_models.trading_broker_observation import paper_accounts
     execution_ids = {row["clientOrderId"]: row["executionId"] for row in executions if row.get("executionId")}
     return {
         "cardId": card_id,
+        "paperAccounts":(broker_state.get("paperAccounts") if paper_order_enabled(project_id) else None) or paper_accounts(),
         "paperOnly": True,
         "executionApproved": False,
         "timeframe": timeframe,

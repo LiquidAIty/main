@@ -1,0 +1,1770 @@
+{
+  "symbol": "USO",
+  "period": [
+    "2025-12-01",
+    "2026-11-30"
+  ],
+  "sessions": 251,
+  "saarva_mismatches": 0,
+  "brusco_compared": 249,
+  "brusco_mismatches": 0,
+  "rows": [
+    {
+      "session": "2025-12-01",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2025-12-02",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2025-12-03",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2025-12-04",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2025-12-05",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2025-12-08",
+      "saarva_source": 0,
+      "saarva_stack": 0,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2025-12-09",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2025-12-10",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2025-12-11",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2025-12-12",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2025-12-15",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2025-12-16",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2025-12-17",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2025-12-18",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2025-12-19",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2025-12-22",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2025-12-23",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2025-12-24",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2025-12-26",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": null,
+      "brusco_stack": 0
+    },
+    {
+      "session": "2025-12-29",
+      "saarva_source": 0,
+      "saarva_stack": 0,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2025-12-30",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2025-12-31",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-01-02",
+      "saarva_source": 0,
+      "saarva_stack": 0,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-01-05",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-01-06",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-01-07",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-01-08",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-01-09",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-01-12",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-01-13",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-01-14",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-01-15",
+      "saarva_source": 0,
+      "saarva_stack": 0,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-01-16",
+      "saarva_source": 0,
+      "saarva_stack": 0,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-01-20",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-01-21",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-01-22",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-01-23",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-01-26",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-01-27",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-01-28",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-01-29",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-01-30",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-02-02",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-02-03",
+      "saarva_source": 0,
+      "saarva_stack": 0,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-02-04",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-02-05",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-02-06",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-02-09",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-02-10",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-02-11",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-02-12",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-02-13",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-02-17",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-02-18",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-02-19",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-02-20",
+      "saarva_source": 0,
+      "saarva_stack": 0,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-02-23",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-02-24",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-02-25",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-02-26",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-02-27",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-03-02",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-03-03",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-03-04",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-03-05",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-03-06",
+      "saarva_source": 0,
+      "saarva_stack": 0,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-03-09",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-03-10",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-03-11",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-03-12",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-03-13",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-03-16",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-03-17",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-03-18",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-03-19",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-03-20",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-03-23",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-03-24",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-03-25",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-03-26",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-03-27",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-03-30",
+      "saarva_source": 0,
+      "saarva_stack": 0,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-03-31",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-04-01",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-04-02",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-04-06",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-04-07",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-04-08",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-04-09",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-04-10",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-04-13",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-04-14",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-04-15",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-04-16",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-04-17",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-04-20",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-04-21",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-04-22",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-04-23",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-04-24",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-04-27",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-04-28",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-04-29",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-04-30",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-05-01",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-05-04",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-05-05",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-05-06",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-05-07",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-05-08",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": null,
+      "brusco_stack": 0
+    },
+    {
+      "session": "2026-05-11",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-05-12",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-05-13",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-05-14",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-05-15",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-05-18",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-05-19",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-05-20",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-05-21",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-05-22",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-05-26",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-05-27",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-05-28",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-05-29",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-06-01",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-06-02",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-06-03",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-06-04",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-06-05",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-06-08",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-06-09",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-06-10",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-06-11",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-06-12",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-06-15",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-06-16",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-06-17",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-06-18",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-06-22",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-06-23",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-06-24",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-06-25",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-06-26",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-06-29",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-06-30",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-07-01",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-07-02",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-07-06",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-07-07",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-07-08",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-07-09",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-07-10",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-07-13",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-07-14",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-07-15",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-07-16",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-07-17",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-07-20",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-07-21",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-07-22",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-07-23",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-07-24",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-07-27",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-07-28",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-07-29",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-07-30",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-07-31",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-08-03",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-08-04",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-08-05",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-08-06",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-08-07",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-08-10",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-08-11",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-08-12",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-08-13",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-08-14",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-08-17",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-08-18",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-08-19",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-08-20",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-08-21",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-08-24",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-08-25",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-08-26",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-08-27",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-08-28",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-08-31",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-09-01",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-09-02",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-09-03",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-09-04",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-09-08",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-09-09",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-09-10",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-09-11",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-09-14",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-09-15",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-09-16",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-09-17",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-09-18",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-09-21",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-09-22",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-09-23",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-09-24",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-09-25",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-09-28",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-09-29",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-09-30",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-10-01",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-10-02",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-10-05",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-10-06",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-10-07",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-10-08",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-10-09",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-10-12",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-10-13",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-10-14",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-10-15",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-10-16",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-10-19",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-10-20",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-10-21",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-10-22",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-10-23",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-10-26",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-10-27",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-10-28",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-10-29",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-10-30",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-11-02",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-11-03",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-11-04",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-11-05",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-11-06",
+      "saarva_source": 0,
+      "saarva_stack": 0,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-11-09",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-11-10",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-11-11",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-11-12",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-11-13",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-11-16",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-11-17",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-11-18",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-11-19",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-11-20",
+      "saarva_source": 0,
+      "saarva_stack": 0,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-11-23",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-11-24",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-11-25",
+      "saarva_source": 1,
+      "saarva_stack": 1,
+      "brusco_source": 1,
+      "brusco_stack": 1
+    },
+    {
+      "session": "2026-11-27",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    },
+    {
+      "session": "2026-11-30",
+      "saarva_source": -1,
+      "saarva_stack": -1,
+      "brusco_source": -1,
+      "brusco_stack": -1
+    }
+  ]
+}

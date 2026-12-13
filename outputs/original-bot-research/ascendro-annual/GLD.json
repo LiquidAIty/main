@@ -1,0 +1,26 @@
+{
+  "source": "Ascendro original scan_dataframe",
+  "commit": "5544ba63501d1935dc12b51f919ae002603a1512",
+  "symbol": "GLD",
+  "period": [
+    "2025-12-01",
+    "2026-11-30"
+  ],
+  "sessions": 251,
+  "signals": [
+    {
+      "session": "2026-06-10",
+      "direction": "short",
+      "entry": 377.905,
+      "stop": 380.29,
+      "target": 373.1349999999999,
+      "risk": 2.3850000000000477,
+      "vol_breakout": 272428.0,
+      "vol_retest": 159310.0,
+      "vol_ignition": 276860.0,
+      "datetime": "2026-06-10T10:55:00-04:00",
+      "level": 380.24
+    }
+  ],
+  "note": "Original five-minute signal scan only; not a P&L backtest."
+}

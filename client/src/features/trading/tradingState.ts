@@ -282,6 +282,7 @@ export type EquityPoint = {
 
 export type TradingState = {
   cardId: string;
+  paperAccounts?:{distinctVerified:boolean;core:PaperAccountSummary;scalp:PaperAccountSummary};
   paperOnly: true;
   executionApproved: false;
   timeframe: string;
@@ -325,6 +326,11 @@ export type TradingState = {
   };
   engine: TradingEngineReadiness;
   observedAt: string;
+};
+
+export type PaperAccountSummary = {
+  mode:'paper'; status:'available'|'unavailable';accountEnding?:string|null;
+  buyingPowerUsd?:number|null;cashUsd?:number|null;reason?:string|null;
 };
 
 export const DEFAULT_TRADING_CONFIGURATION: TradingConfiguration = {

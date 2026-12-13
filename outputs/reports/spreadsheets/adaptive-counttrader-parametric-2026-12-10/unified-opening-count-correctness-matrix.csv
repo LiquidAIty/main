@@ -1,0 +1,73 @@
+﻿ticker,method,reference,bothCorrect,marketOnly,countOnly,bothIncorrect
+ALL,A Brusco,same entry quote,182,200,183,178
+ALL,A Brusco,same prior close,216,208,175,144
+ALL,C Brusco + Pderer,same entry quote,160,166,166,147
+ALL,C Brusco + Pderer,same prior close,201,195,137,106
+ALL,Opening continuation 15m occupancy,same entry quote,112,105,114,94
+ALL,Opening continuation 15m occupancy,same prior close,146,145,74,60
+ALL,Opening continuation 30m occupancy,same entry quote,114,108,118,96
+ALL,Opening continuation 30m occupancy,same prior close,149,150,76,61
+ALL,Opening reversal 30m occupancy,same entry quote,78,68,79,77
+ALL,Opening reversal 30m occupancy,same prior close,95,79,68,60
+ALL,Price acceptance only 30m occupancy,same entry quote,131,135,141,116
+ALL,Price acceptance only 30m occupancy,same prior close,168,176,100,79
+ALL Dec-Jun,A Brusco,same entry quote,111,118,97,100
+ALL Dec-Jun,A Brusco,same prior close,126,120,95,85
+ALL Dec-Jun,C Brusco + Pderer,same entry quote,98,90,96,83
+ALL Dec-Jun,C Brusco + Pderer,same prior close,121,112,74,60
+ALL Dec-Jun,Opening continuation 15m occupancy,same entry quote,65,54,63,57
+ALL Dec-Jun,Opening continuation 15m occupancy,same prior close,88,82,35,34
+ALL Dec-Jun,Opening continuation 30m occupancy,same entry quote,66,57,66,58
+ALL Dec-Jun,Opening continuation 30m occupancy,same prior close,89,85,38,35
+ALL Dec-Jun,Opening reversal 30m occupancy,same entry quote,41,41,42,43
+ALL Dec-Jun,Opening reversal 30m occupancy,same prior close,49,48,35,35
+ALL Dec-Jun,Price acceptance only 30m occupancy,same entry quote,79,72,80,65
+ALL Dec-Jun,Price acceptance only 30m occupancy,same prior close,98,100,52,46
+ALL Jul-Nov,A Brusco,same entry quote,71,82,86,78
+ALL Jul-Nov,A Brusco,same prior close,90,88,80,59
+ALL Jul-Nov,C Brusco + Pderer,same entry quote,62,76,70,64
+ALL Jul-Nov,C Brusco + Pderer,same prior close,80,83,63,46
+ALL Jul-Nov,Opening continuation 15m occupancy,same entry quote,47,51,51,37
+ALL Jul-Nov,Opening continuation 15m occupancy,same prior close,58,63,39,26
+ALL Jul-Nov,Opening continuation 30m occupancy,same entry quote,48,51,52,38
+ALL Jul-Nov,Opening continuation 30m occupancy,same prior close,60,65,38,26
+ALL Jul-Nov,Opening reversal 30m occupancy,same entry quote,37,27,37,34
+ALL Jul-Nov,Opening reversal 30m occupancy,same prior close,46,31,33,25
+ALL Jul-Nov,Price acceptance only 30m occupancy,same entry quote,52,63,61,51
+ALL Jul-Nov,Price acceptance only 30m occupancy,same prior close,70,76,48,33
+GLD,A Brusco,same entry quote,62,64,54,69
+GLD,A Brusco,same prior close,75,64,54,56
+GLD,C Brusco + Pderer,same entry quote,52,55,47,59
+GLD,C Brusco + Pderer,same prior close,71,59,43,40
+GLD,Opening continuation 15m occupancy,same entry quote,38,36,37,33
+GLD,Opening continuation 15m occupancy,same prior close,48,45,28,23
+GLD,Opening continuation 30m occupancy,same entry quote,38,36,38,33
+GLD,Opening continuation 30m occupancy,same prior close,48,45,29,23
+GLD,Opening reversal 30m occupancy,same entry quote,16,30,23,25
+GLD,Opening reversal 30m occupancy,same prior close,22,28,25,19
+GLD,Price acceptance only 30m occupancy,same entry quote,42,43,45,38
+GLD,Price acceptance only 30m occupancy,same prior close,53,52,36,27
+SPY,A Brusco,same entry quote,61,66,64,56
+SPY,A Brusco,same prior close,70,73,57,47
+SPY,C Brusco + Pderer,same entry quote,54,54,59,44
+SPY,C Brusco + Pderer,same prior close,66,69,44,32
+SPY,Opening continuation 15m occupancy,same entry quote,39,33,37,28
+SPY,Opening continuation 15m occupancy,same prior close,53,48,22,14
+SPY,Opening continuation 30m occupancy,same entry quote,40,36,37,29
+SPY,Opening continuation 30m occupancy,same prior close,54,51,22,15
+SPY,Opening reversal 30m occupancy,same entry quote,34,18,30,23
+SPY,Opening reversal 30m occupancy,same prior close,37,32,16,20
+SPY,Price acceptance only 30m occupancy,same entry quote,48,48,46,36
+SPY,Price acceptance only 30m occupancy,same prior close,60,65,29,24
+USO,A Brusco,same entry quote,59,70,65,53
+USO,A Brusco,same prior close,71,71,64,41
+USO,C Brusco + Pderer,same entry quote,54,57,60,44
+USO,C Brusco + Pderer,same prior close,64,67,50,34
+USO,Opening continuation 15m occupancy,same entry quote,35,36,40,33
+USO,Opening continuation 15m occupancy,same prior close,45,52,24,23
+USO,Opening continuation 30m occupancy,same entry quote,36,36,43,34
+USO,Opening continuation 30m occupancy,same prior close,47,54,25,23
+USO,Opening reversal 30m occupancy,same entry quote,28,20,26,29
+USO,Opening reversal 30m occupancy,same prior close,36,19,27,21
+USO,Price acceptance only 30m occupancy,same entry quote,41,44,50,42
+USO,Price acceptance only 30m occupancy,same prior close,55,59,35,28

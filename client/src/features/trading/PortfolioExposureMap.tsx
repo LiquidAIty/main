@@ -1,6 +1,8 @@
 /**
  * Entity: Trading
  * Relationship: Draws held market value and pending broker entries together on the Portfolio exposure map.
+ * Entity: Portfolio
+ * Relationship: Distinguishes held exposure, pending entries and missing valuations for the broker positions and orders supplied by the selected Card.
  */
 import { optionMoney } from './OptionPayoff';
 import type { PaperOrder, PaperPosition } from './tradingState';

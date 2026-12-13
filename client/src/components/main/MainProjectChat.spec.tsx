@@ -295,6 +295,37 @@ describe('MainProjectChat', () => {
     }
   });
 
+  it('renders streamed GFM tables with safe source links and preserves the original content', async () => {
+    const message = { role: 'assistant', text: '| Agent | Read |\n| --- | --- |\n| **Analyst** | [Source](https://example.org/) |\n\n<img src=x onerror=alert(1)>\n\n[unsafe](javascript:alert(1))' };
+    const original = message.text;
+    render(<VirtuosoMockContext.Provider value={{ viewportHeight: 300, itemHeight: 96 }}>
+      <MainProjectChat messages={[message]} onSend={vi.fn()} knowledgeProjectId="project-1" colors={colors}/>
+    </VirtuosoMockContext.Provider>);
+    scrollVirtualViewportToBottom(1, 96, 300);
+    const table = await screen.findByRole('table');
+    expect(table.querySelector('td strong')?.textContent).toBe('Analyst');
+    expect(table.querySelector('a')?.href).toBe('https://example.org/');
+    const frame = screen.getByTestId('main-chat-message-frame');
+    expect(frame.querySelector('img,script,[onerror],a[href^="javascript"]')).toBeNull();
+    expect(message.text).toBe(original);
+  });
+
+  it('filters saved deliveries by speaker without changing the conversation', async () => {
+    render(<VirtuosoMockContext.Provider value={{ viewportHeight: 500, itemHeight: 80 }}>
+      <MainProjectChat messages={['Quant','Analyst'].map(speaker=>({ role:'assistant',speaker,deliveryId:speaker,text:speaker+' result' }))}
+        onSend={vi.fn()} knowledgeProjectId="project-1" colors={colors}/>
+    </VirtuosoMockContext.Provider>);
+    fireEvent.click(screen.getByText('Agent replies · 2 saved'));
+    fireEvent.change(screen.getByLabelText('Filter replies by agent'), { target: { value: 'Quant' } });
+    scrollVirtualViewportToBottom(1, 80, 500);
+    fireEvent.click(await screen.findByText('Read reply'));
+    expect(screen.getByText('Quant result')).toBeTruthy();
+    expect(screen.queryByText('@Analyst')).toBeNull();
+    fireEvent.click(screen.getByText('Back to conversation'));
+    scrollVirtualViewportToBottom(2, 80, 500);
+    expect(await screen.findByText('@Analyst')).toBeTruthy();
+  });
+
   it('keeps intraword underscores literal while retaining intentional underscore emphasis', async () => {
     render(
       <VirtuosoMockContext.Provider value={{ viewportHeight: 300, itemHeight: 96 }}>

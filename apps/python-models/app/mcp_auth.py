@@ -10,6 +10,8 @@
 # Relationship: This file carries the validated saved-profile identity requested by a profile-owned MCP connection into the backend context lookup.
 # Entity: Tool Catalog
 # Relationship: This file validates the exact granted-tool set carried by authenticated external and graph-read principals.
+# Entity: Public Project Operator
+# Relationship: This file fixes the delegated public operator to Main's safe read ceiling and prevents caller-selected Card profiles, CodeGraph, trading, or mutations from crossing the OAuth boundary.
 
 from __future__ import annotations
 
@@ -56,10 +58,38 @@ OAUTH_SCOPES = (
 OAUTH_ENFORCED = os.environ.get("MCP_OAUTH_ENFORCED", "false").strip().lower() in {
     "1", "true", "yes", "on",
 }
+PUBLIC_OPERATOR_TOOL_CEILING = frozenset({
+    "main.context",
+    "project.retrieve",
+    "canvas.inspect",
+    "agentgraph.inspect",
+    "agentgraph.read",
+    "agentgraph.search",
+    "documents.search",
+    "documents.get_passage",
+    "engraphis_recall_context",
+    "engraphis_get_memory",
+    "engraphis_read_entity",
+    "graphiti.get_know",
+    "graphiti.get_entity_knows",
+    "graphiti.get_entity_edge",
+    "graphiti.get_episode_entities",
+    "graphiti.get_episodes",
+    "graphiti.get_status",
+    "graphiti.search_memory_facts",
+    "graphiti.search_knows",
+    "graphiti.search_nodes",
+    "worldview.read",
+})
 _MAIN_CONTEXT_TIMEOUT_SECONDS = 30.0
 PROJECT_CONTEXT_FIELDS = frozenset(
     {"projectId", "deckId", "conversationId", "callerCardId"}
 )
+# Additional restriction for the saved Builder's private ACP connection.
+# It never authenticates a caller, grants a tool, or changes a public token.
+TOOL_RESTRICTION = ContextVar("tool_restriction", default="")
+RESEARCH_READS = frozenset({"engraphis_get_memory", "graphiti.get_know", "project.retrieve"})
+PUBLICATION_TOOLS = RESEARCH_READS | {"creative_canvas.read", "creative_canvas.edit", "creative_canvas.write_content"}
 PROJECT_CONTEXT_TOOLS_FIELD = "grantedTools"
 PROJECT_CONTEXT_MAIN_ENTRY_FIELD = "mainEntryAuthorized"
 _REQUESTED_HERMES_PROFILE: ContextVar[str] = ContextVar(
@@ -142,6 +172,11 @@ def credential_trace_fields() -> dict[str, str]:
 
 def access_token_available() -> bool:
     return get_access_token() is not None
+
+
+def public_operator_tool_is_allowed(name: str, access: str | None) -> bool:
+    """Return the immutable public OAuth ceiling; saved grants may only narrow it."""
+    return access == "read" and name in PUBLIC_OPERATOR_TOOL_CEILING
 
 
 @dataclass(frozen=True)
@@ -229,7 +264,21 @@ def authenticated_project_context() -> dict[str, Any] | None:
         return None
     claims = getattr(access_token, "claims", None)
     context = claims.get("project") if isinstance(claims, dict) else None
-    return _validated_project_context(context)
+    verified = _validated_project_context(context)
+    restriction = TOOL_RESTRICTION.get()
+    if not restriction or verified is None:
+        return verified
+    principal = internal_mcp_principal() or {}
+    if principal.get("kind") != "card-runtime":
+        return None
+    if restriction == "reads":
+        allowed = RESEARCH_READS
+    elif restriction == "publication" and principal.get("profile") == verified["callerCardId"] == "builder":
+        allowed = PUBLICATION_TOOLS
+    else:
+        return None
+    return {**verified, PROJECT_CONTEXT_MAIN_ENTRY_FIELD: False,
+            PROJECT_CONTEXT_TOOLS_FIELD: sorted(allowed.intersection(verified[PROJECT_CONTEXT_TOOLS_FIELD]))}
 
 
 def internal_mcp_principal() -> dict[str, Any] | None:
@@ -253,7 +302,6 @@ def _resolve_external_project_context_sync(
                 "issuer": issuer,
                 "subject": subject,
                 "projectId": requested_project_id(),
-                "profile": requested_card_profile(),
             }).encode("utf-8"),
             headers=headers,
             method="POST",
@@ -458,7 +506,8 @@ class McpTokenVerifier:
                 resource=self.config.resource_url,
             )
             object.__setattr__(access_token, "subject", subject)
-            verified_claims = dict(claims)
+            # Only the server's own lookup can establish internal and Project authority.
+            verified_claims = {k: v for k, v in claims.items() if k not in {"internal", "project"}}
             if context is not None:
                 verified_claims["project"] = context
             object.__setattr__(access_token, "claims", verified_claims)

@@ -6,6 +6,8 @@
  * Entity: CodeGraph
  * Relationship: This file verifies the backend transports one fixed-purpose CodeGraph request and preserves the Python-owned response unchanged.
  */
+// Entity: Application Transport
+// Relationship: Verifies an interrupted read recovers within its original deadline while writes and HTTP errors are never replayed.
 import { createServer, type Server } from 'node:http';
 import { Agent } from 'undici';
 import type { AddressInfo } from 'node:net';
@@ -104,6 +106,21 @@ describe('pythonRailsClient', () => {
     await expect(
       requestPythonRailsJson('/health', { method: 'GET' }),
     ).rejects.toThrow('PYTHON_RAILS_UNAVAILABLE');
+  });
+
+  it('recovers a single reset GET without replaying an interrupted POST', async () => {
+    const calls:string[] = [];
+    const server = createServer((request, response) => {
+      calls.push(request.method!);
+      if (calls.length !== 2) request.socket.destroy();
+      else response.end('{"confirmed":true}');
+    });
+    process.env.PYTHON_RAILS_URL = await listen(server);
+    try {
+      expect(await requestPythonRailsJson('/read', {method:'GET'})).toEqual({confirmed:true});
+      await expect(requestPythonRailsJson('/write', {method:'POST'})).rejects.toMatchObject({code:'PYTHON_RAILS_UNAVAILABLE'});
+      expect(calls).toEqual(['GET','GET','POST']);
+    } finally { await close(server); }
   });
 
   it('normalizes a real reset and timeout to one unavailable transport error', async () => {

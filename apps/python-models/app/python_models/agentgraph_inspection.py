@@ -1,6 +1,6 @@
 """Read-only saved-deck and AGE AgentGraph inspection."""
 # Entity: AgentGraph
-# Relationship: Reads bounded Project-scoped topology, Run telemetry and publication provenance from existing AGE without exposing record content or inventing execution history.
+# Relationship: Reads Project-scoped topology, native mission admissions, Run telemetry and publication provenance from AGE.
 # Entity: Card Topology
 # Relationship: This file projects the current saved Card roster and orange or blue relationship records into the AgentGraph inspector response.
 # Entity: Run Ledger
@@ -259,14 +259,20 @@ def read_card_mission_roots(project: str, deck: str, card: str) -> list[str]:
         cursor.execute("SET TRANSACTION READ ONLY")
         cursor.execute("LOAD 'age'")
         cursor.execute("SET LOCAL search_path=ag_catalog,public")
+        scope = {"projectId": project, "deckId": deck, "cardId": card}
         rows = agentgraph_query.execute_fixed_agentgraph_query(cursor, """
+            MATCH (t:NativeReference {projectId:$projectId,deckId:$deckId,cardId:$cardId,authority:'hermes'})
+            WHERE t.hermesRootId IS NOT NULL AND t.admissionCallId IS NOT NULL
+            RETURN t.hermesRootId ORDER BY t.acceptedAt DESC LIMIT 50
+            """, scope, "id agtype")
+        rows += agentgraph_query.execute_fixed_agentgraph_query(cursor, """
             MATCH (run:Run {projectId:$projectId, deckId:$deckId})-[:EXECUTED_BY]->
                 (:Card {projectId:$projectId, deckId:$deckId, cardId:$cardId})
             WHERE run.hermesRootId IS NOT NULL AND
                 (run.hermesDeliveryId IS NOT NULL OR run.hermesTaskId=run.hermesRootId)
             RETURN run.hermesRootId AS id
             ORDER BY coalesce(run.acceptedAt, run.startedAt) DESC LIMIT 100
-            """, {"projectId": project, "deckId": deck, "cardId": card}, "id agtype")
+            """, scope, "id agtype")
     return list(dict.fromkeys(str(row["id"]) for row in rows if row.get("id")))[:50]
 
 

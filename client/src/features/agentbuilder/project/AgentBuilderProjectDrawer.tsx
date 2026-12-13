@@ -30,6 +30,8 @@ type DrawerColors = {
 };
 
 type AgentBuilderProjectDrawerProps = {
+  finish?: 'dark' | 'aqua';
+  onFinishChange?: (value:'dark'|'aqua')=>void;
   activeProject: string;
   colors: DrawerColors;
   open: boolean;
@@ -52,6 +54,7 @@ function errorMessage(error: unknown): string {
 }
 
 export default function AgentBuilderProjectDrawer({
+  finish, onFinishChange,
   activeProject,
   colors,
   open,
@@ -65,8 +68,25 @@ export default function AgentBuilderProjectDrawer({
 }: AgentBuilderProjectDrawerProps) {
   const [showCreateProjectForm, setShowCreateProjectForm] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
+  const [signingOut, setSigningOut] = useState(false);
 
   if (!open) return null;
+
+  const signOut = async () => {
+    setSigningOut(true);
+    try {
+      const product = await applicationFetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+      if (import.meta.env.MODE === 'joomla') {
+        const response = await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin', redirect: 'manual' });
+        if (!response.ok && response.type !== 'opaqueredirect') throw new Error('Workspace sign-out failed');
+      }
+      if (!product.ok) throw new Error('Project sign-out failed');
+      window.location.replace('/login');
+    } catch {
+      setProjectsError('Sign-out could not be confirmed. Please try again.');
+      setSigningOut(false);
+    }
+  };
 
   const handleCreateProject = async (event?: FormEvent) => {
     event?.preventDefault();
@@ -148,6 +168,14 @@ export default function AgentBuilderProjectDrawer({
   return (
     <BuilderDrawer title="Projects" onClose={onClose} colors={colors}>
       <div data-testid="navigation-drawer" className="space-y-3">
+        {onFinishChange && <label className="flex items-center justify-between text-xs">
+          Appearance
+          <select aria-label="Appearance" value={finish} onChange={event=>onFinishChange(event.target.value==='dark'?'dark':'aqua')}
+            style={{background:colors.bg,color:colors.text,border:'1px solid '+colors.border,borderRadius:7,padding:'6px 10px'}}>
+            <option value="aqua">Aqua Glass</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>}
         <div
           data-testid="drawer-projects-section"
           className="text-xs uppercase mb-2 flex items-center justify-between"
@@ -299,18 +327,8 @@ export default function AgentBuilderProjectDrawer({
             Account
           </div>
           <button
-            onClick={() => {
-              void applicationFetch('/api/auth/logout', {
-                method: 'POST',
-                credentials: 'include',
-              })
-                .then(() => {
-                  window.location.href = '/login';
-                })
-                .catch((error: unknown) => {
-                  console.error('Logout failed:', error);
-                });
-            }}
+            onClick={signOut}
+            disabled={signingOut}
             className="w-full text-left p-3 rounded"
             style={{
               background: 'transparent',
@@ -318,7 +336,7 @@ export default function AgentBuilderProjectDrawer({
               color: colors.text,
             }}
           >
-            <div className="font-medium">Sign Out</div>
+            <div className="font-medium">{signingOut ? 'Signing out…' : 'Sign Out'}</div>
           </button>
         </div>
       </div>

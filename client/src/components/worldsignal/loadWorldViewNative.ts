@@ -513,7 +513,8 @@ export async function loadWorldViewNative(
   const { mountWorldView } = await importNativeWorldViewMount();
   // Hermes serves the built UI, not Vite's provider proxies. The existing
   // loopback WorldView service owns those APIs and assets in local Webapp mode.
-  const runtimeBaseUrl = isHermesWebappHosted()
+  const hostedJoomla = import.meta.env.MODE === 'joomla' && window.location.protocol === 'https:';
+  const runtimeBaseUrl = isHermesWebappHosted() && !hostedJoomla
     ? String(import.meta.env.VITE_WORLDVIEW_RUNTIME_BASE_URL || new URL('/', WORLDVIEW_NATIVE_MOUNT_MODULE_URL).href)
     : '/worldview-native/';
   const mounted = await mountWorldView(root, {

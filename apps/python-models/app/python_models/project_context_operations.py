@@ -300,8 +300,15 @@ async def retrieve_project_context(*, query: str | None = None, reference: dict 
             principal = mcp_auth.internal_mcp_principal() or {}
             scope = mcp_auth.authenticated_project_context() or {}
             card, deck = scope.get("callerCardId"), scope.get("deckId")
-            if (principal.get("kind") != "card-runtime" or scope.get("projectId") != projectId
-                    or not card or not deck or card == "card_magentic"):
+            if principal.get("kind") != "card-runtime":
+                # Published records also require the verified OAuth owner AND the active stack binding.
+                if kind != "PUBLISHED_WORK" or "agentgraph.read" not in scope.get("grantedTools", []):
+                    raise PermissionError("Private Work lookup requires the authoring Card")
+                from app.team_operations import require_operator
+                operator, *_ = await asyncio.to_thread(require_operator)
+                if operator != scope:
+                    raise PermissionError("Published Work requires the verified Project owner")
+            if scope.get("projectId") != projectId or not card or not deck or card == "card_magentic":
                 raise PermissionError("Work lookup requires an authenticated Card in this Project")
             offset = reference.get("offset", 0)
             if type(offset) is not int or offset < 0:

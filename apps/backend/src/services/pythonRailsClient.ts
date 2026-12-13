@@ -6,6 +6,8 @@
  * Entity: CodeGraph
  * Relationship: This file transports one fixed-purpose saved-Builder CodeGraph read without exposing raw provider operations to the browser.
  */
+// Entity: Application Transport
+// Relationship: Bounds Python rails requests, records the transport failure code, and retries only interrupted bodyless GET connections once.
 // Entity: Building Modeling
 // Relationship: Accepts the NRGSIM caller's explicit long-request dispatcher without changing other Python rails consumers.
 import type { Dispatcher } from 'undici';
@@ -97,7 +99,15 @@ export async function requestPythonRailsJson(
     try {
       const request: RequestInit & { dispatcher?: Dispatcher } = { ...init, signal: controller.signal };
       if (options.dispatcher) request.dispatcher = options.dispatcher;
-      const response = await fetch(`${baseUrl}${endpointPath}`, request);
+      const send = () => fetch(`${baseUrl}${endpointPath}`, request);
+      const response = await send().catch((error: any) => {
+        const code = error?.cause?.code ?? error?.code;
+        if (controller.signal.aborted || init.signal?.aborted || (init.method ?? 'GET').toUpperCase() !== 'GET'
+            || init.body != null || !['ECONNRESET','EPIPE','UND_ERR_SOCKET'].includes(code)) throw error;
+        // Reuse the original deadline. Never replay writes or a response with a partial body.
+        console.warn('[PYTHON_RAILS]', { runtime:'read_connection_interrupted', code });
+        return send();
+      });
       const text = await response.text();
       let data: unknown = null;
       if (text) {
@@ -119,9 +129,11 @@ export async function requestPythonRailsJson(
     } catch (error: any) {
       if (!isPythonRailsTransportError(error, timedOut)) throw error;
       console.error('[PYTHON_RAILS]', {
-        runtime: 'failed_missing_python_rails',
-        baseUrl,
-        error: String(error?.message || error || 'unknown'),
+        runtime: 'transport_unavailable',
+        method: init.method ?? 'GET',
+        service: endpointPath.split(/[/?]/)[1],
+        code: timedOut ? 'DEADLINE_EXCEEDED' : error?.cause?.code || error?.code || error?.name,
+        timeoutMs,
       });
       throw new PythonRailsUnavailableError(baseUrl, error);
     }

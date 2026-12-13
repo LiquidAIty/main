@@ -17,6 +17,24 @@ from app.python_models.test_trading_proposals import proposal
 from app.python_models.trading_portfolio_risk import _joint_shocks, _proposal_pnl, _summaries
 
 
+def test_saved_choices_show_original_quote_and_cutoff_without_filling_missing_terms(monkeypatch):
+    connection = Mock()
+    connection.cursor.return_value = nullcontext(Mock())
+    monkeypatch.setattr(trading_portfolio_risk, "connect_postgres", lambda: nullcontext(connection))
+    monkeypatch.setattr(trading_portfolio_risk, "_quant_reader", Mock())
+    row = {"card_id": "designer", "author": "Designer", "proposal_id": "one",
+           "created_at": datetime(2026, 11, 24, tzinfo=timezone.utc),
+           "proposal": {"underlying": "RKLB", "asset_class": "equity", "side": "long"}}
+    cutoff, observed = "2026-11-24T01:00:00Z", "2026-11-23T17:09:00Z"
+    dated = dict(row, proposal_id="two", proposal=dict(row["proposal"], analystForecastId="book",
+                 information_cutoff=cutoff, quote={"observed_at": observed}, round_trip_cost=0))
+    monkeypatch.setattr(trading_portfolio_risk, "_proposals", lambda *_: [row, dated])
+    old, saved = trading_portfolio_risk.list_risk_proposals("project", "deck", "quant")
+    assert old["analystForecastId"] is old["quoteObservedAt"] is old["informationCutoff"] is None
+    assert not old["costRecorded"] and saved["costRecorded"]
+    assert (saved["analystForecastId"], saved["quoteObservedAt"], saved["informationCutoff"]) == ("book", observed, cutoff)
+
+
 def test_joint_shocks_keep_non_overlapping_shared_scenarios():
     stock = np.array([100, 101, 110, 105, 99])
     hedge = np.array([200, 198, 190, 196, 209])

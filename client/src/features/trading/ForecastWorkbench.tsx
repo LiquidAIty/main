@@ -107,6 +107,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const scope=new URLSearchParams({projectId,deckId,cardId}).toString();
   const key='trading.forecast.setups.'+new URLSearchParams({projectId,deckId,cardId:setupCardId});
   const [models,setModels]=useState<Model[]>([]);
+  const [modelSort,setModelSort]=useState<{key:'family'|'use'|'selected'|'coverage';asc:boolean}>();
   const [ensemble,setEnsemble]=useState<string[]>([]);
   const [catalogStatus,setCatalogStatus]=useState('loading');
   const [catalogRefresh,setCatalogRefresh]=useState(0);
@@ -119,7 +120,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const [marketEvidence,setMarketEvidence]=useState<MarketEvidence|null>(null);
   const [chartExpanded,setChartExpanded]=useState(false);
   const [inspectionTime,setInspectionTime]=useState<number|null>(null);
-  const [chartShare,setChartShare]=useState(defaultChartShare);
+  const [chartShare,setChartShare]=useState(quantChartFirst?1:defaultChartShare);
   const [draggedChartHeight,setDraggedChartHeight]=useState<number>();
   const chartDrag=useRef<{pointerY:number;dividerTop:number;moved:boolean}|null>(null);
   const split=useRef<HTMLDivElement>(null), searchBox=useRef<HTMLInputElement>(null), modelList=useRef<HTMLDivElement>(null);
@@ -148,7 +149,12 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const list=useMemo(()=>models.filter(m=>selected.includes(m.id)),[models,selected]);
   const reviewing=!!savedReplay&&savedReplay.symbol===symbol&&timeframe==='1Day';
   const replayDay=savedReplay?.date??'';
-  const replayQuery=reviewing?new URLSearchParams({runId:'annual-study',results:savedReplay.resultId,replayDate:replayDay}).toString():'';
+  const replayPosition=savedReplay?.sessions.indexOf(replayDay)??-1;
+  const stepReplay=(direction:number)=>{
+    const date=savedReplay?.sessions[replayPosition+direction];
+    if(date&&savedReplay&&onReviewCandles)onReviewCandles({...savedReplay,date,previewHistory:undefined});
+  };
+  const replayQuery=reviewing?new URLSearchParams({runId:savedReplay.runId??'annual-study',results:savedReplay.resultId,replayDate:replayDay}).toString():'';
   const replay=replayRead?.key===replayQuery?replayRead?.data:undefined;
   const replayProblem=replayRead?.key===replayQuery?replayRead?.error:undefined;
   const replaySimulation=useMemo<Simulation|undefined>(()=>replay?.simulation&&replay.capital!=null?{
@@ -185,8 +191,13 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     const value=inspectForecastCandle(result,inspectionTime);
     return value?[{id:result.component,name:result.family,value}]:[];
   }),[layers,inspectionTime]);
-  const paletteModels=useMemo(()=>models.filter(m=>(m.family+' '+m.use+' '+m.group).toLowerCase().includes(search.trim().toLowerCase()))
-    .sort((a,b)=>Number(initial.includes(b.id))-Number(initial.includes(a.id))),[models,search]);
+  const paletteModels=useMemo(()=>{
+    const rows=models.filter(m=>(m.family+' '+m.use+' '+m.group).toLowerCase().includes(search.trim().toLowerCase()));
+    if(!quantChartFirst||!modelSort)return rows.sort((a,b)=>Number(initial.includes(b.id))-Number(initial.includes(a.id)));
+    const value=(m:Model)=>modelSort.key==='selected'?Number(selected.includes(m.id)):modelSort.key==='coverage'?
+      (reviewing?replay?.coverage.find(item=>item.component===m.id)?.status:results[slot(m.id,view)]?.status)??'':m[modelSort.key];
+    return rows.sort((a,b)=>String(value(a)).localeCompare(String(value(b)))*(modelSort.asc?1:-1));
+  },[models,search,quantChartFirst,modelSort,selected,reviewing,replay,results,view]);
   const end=viewCutoff || (view===0?observed.at(-1)?.availableAfter:undefined);
   const indicatorCutoff=observed.at(-1)?.availableAfter;
   const runForecast=(!backtestEnabled||includeForecast)&&list.length>0;
@@ -417,13 +428,8 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     const bounds=split.current?.getBoundingClientRect();
     if(!bounds?.height)return;
     if(quantChartFirst){
-      const viewport=split.current?.parentElement?.clientHeight;
-      if(viewport) {
-        const limit=Math.max(140,viewport-12);
-        const height=Math.max(140,Math.min(limit,clientY-bounds.top));
-        setDraggedChartHeight(height);
-        setChartShare(height/limit);
-      }
+      const room=bounds.height-(split.current?.querySelector('.wb-divider')?.clientHeight??0);
+      if(room>0)setChartShare(Math.max(0,Math.min(1,(clientY-bounds.top)/room)));
       return;
     }
     const room=Math.max(140,window.innerHeight-bounds.top-32);
@@ -431,15 +437,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     setDraggedChartHeight(height);
     setChartShare(clampShare(height/bounds.height));
   };
-  const toggleChartTable=()=>{
-    const limit=Math.max(140,(split.current?.parentElement?.clientHeight??152)-12);
-    if(draggedChartHeight!=null&&draggedChartHeight<limit*.9){
-      setDraggedChartHeight(undefined);setChartShare(1);
-      return;
-    }
-    const height=Math.max(140,Math.round(limit*.62));
-    setDraggedChartHeight(height);setChartShare(height/limit);
-  };
+  const toggleChartTable=()=>setChartShare(share=>share===1?defaultChartShare:1);
   const evidenceSummary=runRetention ? <p role="status">{runRetention}</p>
     : runReceipt && runReceipt.status!=='completed' ? <p role="status">Saved run is {runReceipt.status}.</p> : null;
   const tradeChart=!reviewing&&qualifiedForward?.symbol===symbol && qualifiedForward.timeframe===timeframe ? qualifiedForward : undefined;
@@ -497,13 +495,22 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       profileMessage={quantChartFirst?'':reviewing?(replay?.context.profile.reason??''):profileMessage}
       loadingHistory={reviewing?!replay&&!replayProblem:loadingHistory} priceLevels={priceLevels}/>;
   return <div className={'kronos-panel'+(quantChartFirst?' wb-quant-full':'')+(chartExpanded?' wb-chart-expanded':'')}>
+    {reviewing&&<div className="forecast-topbar" role="group" aria-label="Saved candle review">
+      <button type="button" aria-label="Previous session" disabled={replayPosition<=0} onClick={()=>stepReplay(-1)}>←</button>
+      <span>{replayProblem|| (replay?.cutoff?'Forecast cutoff '+replay.cutoff:'Reading saved candle…')}</span>
+      <button type="button" aria-label="Next session" disabled={replayPosition<0||replayPosition>=savedReplay.sessions.length-1}
+        onClick={()=>stepReplay(1)}>→</button>
+      <button className="forecast-run" disabled title="Exit review to run a forecast">Run</button>
+      <button type="button" onClick={onShowForecasts}>Exit review</button>
+    </div>}
     {!quantChartFirst&&chartControls}
     <div className="wb-split" ref={split} style={{ '--wb-chart-weight': `${chartShare}fr`, '--wb-result-weight': `${1-chartShare}fr`,
       ...(draggedChartHeight==null?{}:{'--wb-chart-height':`${draggedChartHeight}px`}) } as React.CSSProperties}>
     {graph}
     {!chartExpanded&&<div className="wb-divider" role="separator" aria-orientation="horizontal" aria-label="Resize chart and model palette"
       aria-valuemin={quantChartFirst?0:30} aria-valuemax={quantChartFirst?100:90}
-      aria-valuenow={quantChartFirst&&draggedChartHeight==null?100:Math.round(chartShare*100)} tabIndex={0}
+      aria-valuenow={Math.round(chartShare*100)} tabIndex={0}
+      title={quantChartFirst?'Click to show or hide models and backtests. Drag to resize.':'Drag to resize'}
       onPointerDown={event=>{
         if(event.button!==0)return;
         event.currentTarget.setPointerCapture(event.pointerId);
@@ -517,7 +524,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         if(!event.currentTarget.hasPointerCapture(event.pointerId))return;
         const drag=chartDrag.current;
         if(!quantChartFirst){resize(event.clientY);return;}
-        if(!drag||(!drag.moved&&Math.abs(event.clientY-drag.pointerY)<3))return;
+        if(!drag||(!drag.moved&&event.clientY===drag.pointerY))return;
         drag.moved=true;
         resize(drag.dividerTop+event.clientY-drag.pointerY);
       }}
@@ -526,6 +533,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         chartDrag.current=null;
         if(quantChartFirst&&drag&&!drag.moved)toggleChartTable();
       }}
+      onLostPointerCapture={()=>{chartDrag.current=null;}}
       onPointerCancel={()=>{chartDrag.current=null;}}
       onKeyDown={event=>{
         if(quantChartFirst&&(event.key==='Enter'||event.key===' ')){
@@ -535,14 +543,12 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         if(!delta)return;
         event.preventDefault();
         if(quantChartFirst){
-          const bounds=split.current?.getBoundingClientRect();
-          const divider=event.currentTarget.getBoundingClientRect();
-          if(bounds)resize(divider.top+delta*(split.current?.parentElement?.clientHeight??0));
+          setChartShare(previous=>Math.max(0,Math.min(1,previous+delta)));
         }else{
           setDraggedChartHeight(undefined);setChartShare(previous=>clampShare(previous+delta));
         }
       }}><span /></div>}
-    <div className="wb-results">
+    <div className="wb-results" inert={quantChartFirst&&chartShare===1}>
       {quantChartFirst&&<div className="wb-panel-handle">
         <div className="wb-panel-tabs" role="tablist" aria-label="Load into chart">
           <button id="wb-model-tab" type="button" role="tab" aria-selected={chartTable==='models'}
@@ -556,6 +562,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       {quantChartFirst&&chartTable!=='models'&&<div id="saved-chart-results" className="wb-panel-content"
         role="tabpanel" aria-labelledby={chartTable==='bots'?'wb-bots-tab':'wb-backtests-tab'}>
         <QuantBacktests projectId={projectId} deckId={deckId} cardId={cardId}
+          activeSymbol={symbol}
           tableMode={chartTable} selectedReplayId={savedReplay?.resultId} onReviewCandles={onReviewCandles}/>
       </div>}
       {!quantChartFirst&&!reviewing&&evidenceSummary}
@@ -611,6 +618,10 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
           <strong style={{color:layerColor(item.id,colors)}}>{item.name}</strong> {item.value}
         </span>)}
       </div>}
+      {quantChartFirst&&<div className="wb-model-sort" role="group" aria-label="Sort forecast models">
+        {([['selected','Selected'],['family','Model'],['use','Use'],['coverage','Status']] as const).map(([key,label])=>
+          <button key={key} type="button" onClick={()=>setModelSort({key,asc:modelSort?.key===key?!modelSort.asc:key!=='selected'})}
+            aria-pressed={modelSort?.key===key}>{label}{modelSort?.key===key?(modelSort.asc?' ▴':' ▾'):''}</button>)}</div>}
       {paletteModels.map(m=>{
         const offsets=backtestOffsets, state=results[slot(m.id,0)],past=offsets.map(i=>results[slot(m.id,i)]);
         const done=past.filter(s=>s?.status==='complete').length,failed=past.filter(s=>s?.status==='error'||s?.status==='unavailable');
