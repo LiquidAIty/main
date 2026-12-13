@@ -72,30 +72,7 @@
 .quant-optimization .lab-stats dd { margin:.25rem 0 0; font-size:1.22rem; font-variant-numeric:tabular-nums; }
 .quant-optimization .lab-stats-detail dd { font-size:1rem; }
 .quant-optimization .lab-bin { display:flex; align-items:center; gap:1rem; margin:.4rem 0; }
-.quant-optimization .lab-paging { display:inline-flex; align-items:center; margin-left:auto; color:#b8cbd1; font-size:.8rem; font-variant-numeric:tabular-nums; }
-.quant-optimization .lab-paging button { font-size:1.25rem; }
-.quant-optimization .lab-landscape { display:grid; gap:.55rem; font-size:.82rem; color:#bed0d5; font-variant-numeric:tabular-nums; }
-.lab-landscape .land-toolbar,.lab-landscape .land-toolbar label,.lab-landscape .land-slice { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
-.lab-landscape .land-toolbar { justify-content:space-between; }
-.lab-landscape .land-toolbar [role=group] { display:flex; gap:.25rem; }
-.lab-landscape .land-toolbar button { border:1px solid #38575f; padding:.35rem .65rem; border-radius:.45rem; color:#dcebec; }
-.lab-landscape .land-toolbar button[aria-pressed=true] { color:#a5f5ed; background:#103538; border-color:#418984; }
-.lab-landscape .land-toolbar i { display:inline-block; width:6.5rem; height:.52rem; border-radius:.5rem; }
-.lab-landscape .land-toolbar input[type=range] { width:6rem; accent-color:#71cecb; }
-.lab-landscape .land-fields { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.65rem; }
-.lab-landscape .land-fields label { display:grid; gap:.25rem; min-width:0; }
-.lab-landscape .land-slice select { flex:1; }
-.lab-landscape select { min-width:0; background:#0b1b22; color:#edf3f4; border:1px solid #30474d; border-radius:.4rem; padding:.32rem .38rem; text-overflow:ellipsis; }
-.lab-landscape .lab-axis-layout svg { max-height:27rem; background:radial-gradient(ellipse at 50% 58%,#102d34,#07171e 80%); user-select:none; }
-.lab-landscape .land-grid { stroke:#46737a; fill:none; stroke-width:.85; opacity:.55; }
-.lab-landscape .land-readout { color:#dbedeb; margin:.35rem 0; line-height:1.45; min-height:1.5em; }
-.lab-landscape [data-trial] { cursor:pointer; }
-.lab-landscape :focus-visible { outline:2px solid #baf6f2; outline-offset:2px; }
-.lab-landscape [data-trial]:focus-visible { outline:none; }
 @container (max-width:620px) {
-  .lab-landscape .land-fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
-  .lab-landscape .lab-axis-layout { overflow:auto; }
-  .lab-landscape .lab-axis-layout svg { min-width:32rem; }
   .quant-optimization .lab-bubble { grid-template-columns:minmax(0,1fr); }
   .quant-optimization .lab-chart-keys { display:grid; grid-template-columns:1fr 1fr; gap:.8rem; padding:0 .45rem; }
   .quant-optimization .lab-legends { grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:.65rem; }

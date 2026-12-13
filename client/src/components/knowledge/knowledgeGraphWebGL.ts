@@ -24,7 +24,7 @@ import {
   createSpatialLayout, galaxyRelationshipDirected, KNOWLEDGE_INNER_RADIUS, spatialLayoutSignature,
   type GraphDepthScene, type SpatialNode,
 } from './knowledgeGraphSpatialLayout';
-import { branchCurve, clearSampledOpening, routeAroundOpening, selectRiverTrunks, sharedRelationshipWidth, type RiverRouteCache } from './knowledgeRiverRoutes';
+import { branchCurve, clearSampledOpening, riverWidthAt, routeAroundOpening, selectRiverTrunks, sharedRelationshipWidth, type RiverRouteCache } from './knowledgeRiverRoutes';
 
 type Focus = { node: string | null; edge: string | null; labels: boolean; font?: number; labelDensity?: number };
 export type GalaxyPerspective = 'top' | 'front' | 'side';
@@ -233,7 +233,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     rivers.length = 0;
   }
 
-  function writePath(line: Line2, path: Vector3[]) {
+  function writePath(line: Line2, path: Vector3[], startCap = true, endCap = true) {
     const segments = path.length - 1;
     const starts = line.geometry.getAttribute('instanceStart'), ends = line.geometry.getAttribute('instanceEnd');
     if (starts?.count === segments && ends?.count === segments) {
@@ -247,11 +247,12 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     } else {
       line.geometry.dispose();
       line.geometry = new LineGeometry().setPositions(path.flatMap(point => point.toArray()));
-      line.geometry.setAttribute('pathCaps', new InstancedBufferAttribute(new Float32Array(segments * 2), 2));
+      line.geometry.setAttribute('pathCaps', new InstancedBufferAttribute(new Float32Array(segments * 4).fill(1), 4));
+      line.userData.endScale = undefined;
     }
     const caps = line.geometry.getAttribute('pathCaps');
-    caps.setX(0, 1);
-    caps.setY(segments - 1, 1);
+    for (let i = 0; i < segments; i++) caps.setXY(i,
+      i === 0 && startCap ? 1 : 0, i === segments - 1 && endCap ? 1 : 0);
     caps.needsUpdate = true;
   }
 
@@ -283,7 +284,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       if (river.path !== group.path) {
         river.path = group.path;
         if (chronologyInLayout) clearSampledOpening(river.path, KNOWLEDGE_INNER_RADIUS);
-        writePath(river.line, river.path);
+        writePath(river.line, river.path, !group.incoming, false);
       }
       river.line.visible = true;
       for (const link of group.members) link.join = { point: group.junction, tangent: group.tangent, incoming: group.incoming };
@@ -375,7 +376,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
         link.path[i] = path.getPointAt(arc ? Math.min(1, (start + (end - start) * i / divisions) / arc) : 0, link.path[i]);
       }
       if (chronologyInLayout) clearSampledOpening(link.path, KNOWLEDGE_INNER_RADIUS);
-      writePath(line, link.path);
+      writePath(line, link.path, !join || join.incoming, !join || !join.incoming);
       const available = (knowledge?.linkOpacity.get(id) ?? 1) > 0;
       line.visible = available && link.drawable;
       arrow.visible = available && link.hasArrow;
@@ -397,6 +398,17 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       const center = river.path[Math.floor(river.path.length / 2)];
       const topScale = Math.max(1.85, Math.min(2.35, pixelsPerUnit(center)));
       river.line.material.linewidth = KNOWLEDGE_STROKE_SCALE * river.width * (1 + overhead * (topScale - 1));
+      const widest = Math.max(...river.members.map(member => member.line.visible ? member.line.material.linewidth : 0));
+      const endScale = widest > 0 ? Math.min(1, widest / river.line.material.linewidth) : 1;
+      if (river.line.userData.endScale !== endScale) {
+        river.line.userData.endScale = endScale;
+        const caps = river.line.geometry.getAttribute('pathCaps');
+        for (let i = 0; i < caps.count; i++) {
+          caps.setZ(i, riverWidthAt(i / caps.count, 1, endScale));
+          caps.setW(i, riverWidthAt((i + 1) / caps.count, 1, endScale));
+        }
+        caps.needsUpdate = true;
+      }
       const emphasis = !neighbours.size || river.members.some(member => member.id === focus.edge
         || member.from.node.id === focus.node || member.to.node.id === focus.node);
       const strength = Math.max(...river.members.map(member => member.line.material.opacity));
@@ -814,8 +826,9 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       const width = edge.visual_width ?? 1;
       const wire = new LineMaterial({ color, linewidth: width, transparent: true, depthWrite: false });
       wire.onBeforeCompile = shader => {
-        shader.vertexShader = 'attribute vec2 pathCaps;\nvarying vec2 vPathCaps;\n'
-          + shader.vertexShader.replace('void main() {', 'void main() {\nvPathCaps = pathCaps;');
+        shader.vertexShader = 'attribute vec4 pathCaps;\nvarying vec2 vPathCaps;\n'
+          + shader.vertexShader.replace('void main() {', 'void main() {\nvPathCaps = pathCaps.xy;')
+            .replace('offset *= linewidth;', 'offset *= linewidth * (position.y < 0.5 ? pathCaps.z : pathCaps.w);');
         shader.fragmentShader = 'varying vec2 vPathCaps;\n' + shader.fragmentShader.replace(
           'gl_FragColor = vec4( diffuseColor.rgb, alpha );',
           `// Round the two ends without stacking transparent caps at every sample.

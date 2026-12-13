@@ -270,6 +270,31 @@ def _daily_sessions(start, end_exclusive):
         start_date=start,end_date=end_exclusive-timedelta(days=1)).date)
 
 
+_BAR_FIELDS=('timestamp','open','high','low','close','volume')
+
+
+@lru_cache(maxsize=32)
+def _daily_market(symbol, feed, start, end, encoded):
+    """Cache only verified input columns. Never expose the shared frame to LumiBot."""
+    import pandas as pd
+    frame=pd.DataFrame.from_records(json.loads(encoded),columns=_BAR_FIELDS)
+    if frame.empty:
+        raise ApplicationToolError(f'backtest_empty_history:{symbol}')
+    frame.index=pd.to_datetime(frame.pop('timestamp'),utc=True).dt.tz_convert('America/New_York')
+    frame.index.name='datetime'
+    frame=frame.sort_index()
+    days=frame.index.date
+    frame=frame[(days>=start)&(days<end)]
+    if frame.index.has_duplicates or set(frame.index.date)!=_daily_sessions(start,end):
+        raise ApplicationToolError(f'backtest_daily_calendar_gap_or_duplicate:{symbol}')
+    if not all(math.isfinite(float(value)) for value in frame.to_numpy().ravel()) \
+            or (frame[['open','high','low','close']]<=0).any().any() \
+            or (frame.volume<0).any() or (frame.high<frame[['open','close','low']].max(axis=1)).any() \
+            or (frame.low>frame[['open','close']].min(axis=1)).any():
+        raise ApplicationToolError(f'backtest_invalid_bars:{symbol}')
+    return frame,frame.reset_index(names='timestamp').to_json(orient='records',date_format='iso')
+
+
 def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, market_rows=None, context_at=None,
          settings=None, paper_limit=None, count_at=None, quote_reader=None, count_actions=False,
          enable_pyramiding=None, count_entries=False, count_exits=None, count_adds=None, unit_quantity=None,
@@ -334,42 +359,29 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
         # The daily Pandas executor advances to the first row strictly after its clock.
         # Begin before the first projected label so the native strategy sees every scored session.
         engine_begin = begin - timedelta(seconds=1) if synthetic_forward else begin
-        expected = _daily_sessions(data_start,last)
         pandas_data, sources, input_snapshot = {}, [], []
         for symbol in names:
             if market_rows is None:
                 history = get_historical_bars(AlpacaInstrumentRef(symbol=symbol), timeframe='1Day',
                     start=pd.Timestamp(data_start, tz=zone).isoformat(), end=finish.isoformat(), limit=1000)
+                if history.status != 'available' or history.truncated:
+                    raise ApplicationToolError(f'backtest_history_unavailable:{symbol}:{history.status}')
+                provider,feed,fetched=history.provider,history.feed,history.fetchedAt
+                raw=[(r.timestamp,r.open,r.high,r.low,r.close,r.volume) for r in history.bars]
             else:
-                from app.python_models.alpaca_market_data import HistoricalBars, MarketBar
-                history = HistoricalBars('Kronos' if synthetic_forward else 'alpaca',market_feed,symbol,'1Day','available',started_at,
-                    bars=[MarketBar(**{field:r[field] for field in ('timestamp','open','high','low','close','volume')})
-                          for r in market_rows[symbol]])
-            if history.status != 'available' or history.truncated:
-                raise ApplicationToolError(f'backtest_history_unavailable:{symbol}:{history.status}')
-            frame = pd.DataFrame([{'datetime': row.timestamp, 'open': row.open, 'high': row.high,
-                'low': row.low, 'close': row.close, 'volume': row.volume} for row in history.bars])
-            if frame.empty:
-                raise ApplicationToolError(f'backtest_empty_history:{symbol}')
-            frame.index = pd.to_datetime(frame.pop('datetime'), utc=True).dt.tz_convert(zone)
-            frame = frame.sort_index()
-            # Alpaca's end bound is inclusive; this operation's simulation end is exclusive.
-            frame = frame[(frame.index.date >= data_start) & (frame.index.date < last)]
-            if frame.index.has_duplicates or set(frame.index.date) != expected:
-                raise ApplicationToolError(f'backtest_daily_calendar_gap_or_duplicate:{symbol}')
-            values = frame[['open', 'high', 'low', 'close', 'volume']]
-            if not all(math.isfinite(float(value)) for value in values.to_numpy().ravel()) \
-                    or (frame[['open', 'high', 'low', 'close']] <= 0).any().any() \
-                    or (frame.volume < 0).any() or (frame.high < frame[['open', 'close', 'low']].max(axis=1)).any() \
-                    or (frame.low > frame[['open', 'close']].min(axis=1)).any():
-                raise ApplicationToolError(f'backtest_invalid_bars:{symbol}')
+                provider,feed,fetched=('Kronos' if synthetic_forward else 'alpaca'),market_feed,started_at
+                raw=[tuple(r[k] for k in _BAR_FIELDS) for r in market_rows[symbol]]
+            # JSON preserves exact integer/float input types, unlike equality of Python tuple keys.
+            encoded=json.dumps(raw,separators=(',',':'))
+            prepare=_daily_market if prepare_daily and market_rows is not None else _daily_market.__wrapped__
+            template,snapshot=prepare(symbol,feed,data_start,last,encoded)
+            frame=template.copy(deep=True)
             asset = Asset(symbol=symbol, asset_type='stock')
             pandas_data[asset] = Data(asset, frame, timestep='day')
-            sources.append({'symbol': symbol, 'barCount': len(frame), 'provider': history.provider,
-                            'feed': history.feed, 'fetchedAt': history.fetchedAt, 'timeframe': '1Day',
-                            'start': frame.index[0].isoformat(), 'end': frame.index[-1].isoformat()})
-            input_snapshot.append({'symbol': symbol, 'bars': json.loads(
-                frame.reset_index(names='timestamp').to_json(orient='records', date_format='iso'))})
+            sources.append({'symbol': symbol, 'barCount': len(frame), 'provider':provider,
+                            'feed':feed, 'fetchedAt':fetched, 'timeframe':'1Day',
+                            'start':frame.index[0].isoformat(),'end':frame.index[-1].isoformat()})
+            input_snapshot.append({'symbol':symbol,'bars':json.loads(snapshot)})
         strategy_class = BuyAndHold if bot == 'buy_and_hold' else PandasMomentum
         parameters = {'buy_symbol': names[0]} if bot == 'buy_and_hold' else {'symbols': names}
         public_parameters=parameters
@@ -600,7 +612,7 @@ def _run_and_retain(project_id, deck_id, card_id, execution, bot, symbols, start
     forecast = None
     if forecast_id:
         from app.python_models.trading_forecast_store import read_forecasts
-        from app.python_models.trading_forward_scenarios import path_inputs
+        from app.python_models.trading_forward_scenarios import historical_end, path_inputs
         # The ticker pass has already read this exact immutable vintage through
         # the scoped forecast owner. Ordinary Card requests always read it here.
         if ticker_id and ticker_forecast is not None:
@@ -611,7 +623,7 @@ def _run_and_retain(project_id, deck_id, card_id, execution, bot, symbols, start
         else:
             forecast=read_forecasts(project_id,deck_id,card_id,forecast_id)
             prepared=path_inputs(forecast,names[0],path_index)
-        if last > date.fromisoformat(forecast['cutoff'][:10])+timedelta(days=1):
+        if last > historical_end(forecast):
             raise ApplicationToolError('Historical control extends beyond the forecast information cutoff.')
     optimized=None
     settings=None
@@ -671,7 +683,7 @@ def qualify_ticker_strategies(project, deck, quant, symbol, forecast_id, capital
     """Advance one remaining native comparison per visit and reopen precise results on retry."""
     from app.python_models.trading_evidence import require_evidence_card
     from app.python_models.trading_forecast_store import read_forecasts
-    from app.python_models.trading_forward_scenarios import path_inputs, native_optimizer_solutions
+    from app.python_models.trading_forward_scenarios import historical_end, path_inputs, native_optimizer_solutions
 
     symbol=symbol.strip().upper()
     if not forecast_id:
@@ -693,11 +705,11 @@ def qualify_ticker_strategies(project, deck, quant, symbol, forecast_id, capital
             return dict(status='running',tickerId=ticker_id,forecastId=forecast_id,candidates=[])
         forecast=read_forecasts(project,deck,quant,forecast_id)
         prepared=path_inputs(forecast,symbol)
-        origin=date.fromisoformat(forecast['cutoff'][:10])
+        last=historical_end(forecast)
+        origin=last-timedelta(days=1)
         selection_end=date.fromisoformat(str(end)[:10])
         if selection_end<origin:
             raise TradingBoundaryError('Qualification cannot use a later forecast issue.')
-        last=origin+timedelta(days=1)
         first=last-timedelta(days=365)
         selected=native_optimizer_solutions(cursor,project,deck,quant,symbol,forecast.get('issuedAt') or forecast.get('generatedAt'))
         bots=sorted((key for key in selected if key in CARD_BACKTEST_BOTS and
@@ -709,8 +721,9 @@ def qualify_ticker_strategies(project, deck, quant, symbol, forecast_id, capital
         cursor.execute("""SELECT lifecycle_run_id, snapshot->'result' AS result FROM ag_catalog.trading_lifecycle_runs
             WHERE project_id=%s AND deck_id=%s AND card_id=%s AND mode='local_backtest'
               AND source_execution->>'runtime'='ticker_qualification' AND source_execution->>'tickerId'=%s
-              AND source_execution->>'forecastId'=%s AND (snapshot->'request'->>'capital')::numeric=%s""",
-            (project,deck,quant,ticker_id,forecast_id,capital))
+              AND source_execution->>'forecastId'=%s AND (snapshot->'request'->>'capital')::numeric=%s
+              AND snapshot->'request'->>'start'=%s AND snapshot->'request'->>'end'=%s""",
+              (project,deck,quant,ticker_id,forecast_id,capital,first.isoformat(),last.isoformat()))
         results={}
         for saved in cursor.fetchall():
             row=saved['result']

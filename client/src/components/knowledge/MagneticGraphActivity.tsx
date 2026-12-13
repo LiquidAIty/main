@@ -122,16 +122,14 @@ export function magneticLayoutAnchors(coreId: string, workers: readonly (Pick<Wo
   const body = workerBodyRadius(42);
   const pitch = 4 * body + 16 / 2.25;
   const inner = CORE_RADIUS + workerRadius(42) + 1;
-  const turn = 2 * Math.PI;
-  const sweep = turn * 1.25 * Math.sqrt(Math.max(0, workers.length - 1) / 6);
+  const radialSpan = pitch * 1.25 * Math.sqrt(Math.max(0, workers.length - 1) / 6);
   const homes = workers.map((worker, index) => {
     // Same increasing polar angle and screen-Y convention as the knowledge spiral.
     const slot = workers.length === 1 ? 0.5 : index / (workers.length - 1);
-    const phase = sweep * slot;
-    const angle = Math.PI / 6 + phase;
+    const angle = Math.PI * (1 / 3 + 2.16 * slot ** 1.1);
     const relevance = Math.min(1, Math.max(0, worker.relevance ?? 0));
     const radius = workerRadius(worker.diameter);
-    const distance = inner + pitch * phase / turn - 23 * relevance;
+    const distance = inner + radialSpan * slot - 23 * relevance;
     // Clear the largest planet, even when its contribution count changes.
     const lower = Math.max(magneticHeight - horizonRadius, body + 1);
     const z = lower + slot * (magneticHeight + horizonRadius - lower);

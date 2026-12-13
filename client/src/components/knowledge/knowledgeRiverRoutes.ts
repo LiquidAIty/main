@@ -1,6 +1,6 @@
 /**
  * Entity: Project Knowledge Graph
- * Relationship: Routes compatible directed knowledge relationships through shared endpoints while keeping their positions, weights and identities intact.
+ * Relationship: Groups real directed relationships by planar heading and shared endpoint, preserving distinct Jev weights and routing around the knowledge opening.
  */
 
 import { CubicBezierCurve3, Curve, QuadraticBezierCurve3, Vector3 } from 'three';
@@ -56,11 +56,16 @@ export function clearSampledOpening(points: Vector3[], radius: number) {
   }
 }
 
+// 6a93253b5 grouped actual planar headings within about 20 degrees.
+// Keep the December scale and midpoint checks within each direction.
+const SHARED_HEADING = 0.94;
+
 // Holten and van Wijk's angle, scale and midpoint compatibility. The signed
 // angle separates opposite flows. A common directed endpoint supplies the
 // strongest possible topological compatibility in Selassie, Heller and Heer.
 function compatibility<T>(a: Heading<T>, b: Heading<T>): number {
-  const angle = Math.max(0, a.direction.dot(b.direction));
+  const angle = a.direction.dot(b.direction);
+  if (angle < SHARED_HEADING) return 0;
   const mean = (a.length + b.length) / 2;
   const scale = 2 / (mean / Math.min(a.length, b.length) + Math.max(a.length, b.length) / mean);
   return angle * scale * mean / (mean + a.midpoint.distanceTo(b.midpoint));
@@ -71,12 +76,14 @@ function planTrunks<T extends RoutedLink>(links: readonly T[], opening: number) 
   for (const link of links) for (const incoming of [false, true]) {
     const hub = incoming ? link.to : link.from, branch = incoming ? link.from : link.to;
     const delta = branch.mesh.position.clone().sub(hub.mesh.position);
+    // Acquisition height controls the slope, never the Top heading or span.
+    delta.z = 0;
     const length = delta.length(), clearance = length - hub.node.radius - branch.node.radius;
-    if (clearance < 24 || Math.hypot(delta.x, delta.y) < clearance * 0.46) continue;
+    if (clearance < 22) continue;
     const key = JSON.stringify([hub.node.id, link.color, incoming]);
     const group = hubs.get(key) ?? [];
     group.push({ link, hub, branch, incoming, direction: delta.normalize(), length, clearance,
-      midpoint: hub.mesh.position.clone().lerp(branch.mesh.position, 0.5) });
+      midpoint: hub.mesh.position.clone().lerp(branch.mesh.position, 0.5).setZ(0) });
     hubs.set(key, group);
   }
   // Recover the saved longest-compatible-stretch selection from 00e0d8e1a.
@@ -96,12 +103,20 @@ function planTrunks<T extends RoutedLink>(links: readonly T[], opening: number) 
     const heading = new Vector3();
     for (const peer of compatible) heading.addScaledVector(peer.direction, peer.link.width);
     heading.normalize();
+    // One shared stretch per heading at this endpoint. Keep otherwise
+    // incompatible connections as their original individual curves.
+    if (trunks.some(trunk => trunk.incoming === incoming && trunk.leader.color === compatible[0].link.color
+      && (incoming ? trunk.leader.to : trunk.leader.from).node.id === hub.node.id
+      && trunk.heading.dot(heading) >= SHARED_HEADING)) continue;
     const reach = Math.min(...compatible.map(peer => peer.clearance * peer.direction.dot(heading))) * 0.63;
     if (reach < 11) continue;
     const members = compatible.map(peer => peer.link);
     const leader = members.reduce((best, link) => link.width > best.width ? link : best);
     const inner = hub.mesh.position.clone().addScaledVector(heading, hub.node.radius + (incoming ? leader.arrowLength : 0));
     const junction = inner.clone().addScaledVector(heading, reach);
+    const slope = compatible.reduce((sum, peer) =>
+      sum + (peer.branch.mesh.position.z - hub.mesh.position.z) / peer.length, 0) / compatible.length;
+    junction.z += reach * slope;
     const bend = members.reduce((sum, link) => sum + (incoming ? -link.planeBend : link.planeBend), 0) / members.length;
     const control = inner.clone().lerp(junction, 0.63).addScaledVector(new Vector3(-heading.y, heading.x, 0),
       reach * Math.max(-0.38, Math.min(0.38, bend)));
@@ -163,9 +178,17 @@ export function selectRiverTrunks<T extends RoutedLink>(links: readonly T[], ope
 
 export function branchCurve(branch: Vector3, junction: Vector3, tangent: Vector3, incoming: boolean) {
   const a = incoming ? branch : junction, b = incoming ? junction : branch;
-  const lead = junction.clone().addScaledVector(tangent, a.distanceTo(b) * 0.34);
+  const planar = Math.hypot(a.x - b.x, a.y - b.y);
+  const lead = junction.clone().addScaledVector(tangent, planar * 0.34 / (Math.hypot(tangent.x, tangent.y) || 1));
   return new CubicBezierCurve3(a, incoming ? a.clone().lerp(b, 0.32) : lead,
     incoming ? lead : a.clone().lerp(b, 0.68), b);
+}
+
+// Preserve the common stroke through the trunk, then meet its widest
+// outgoing branch at the split. Width changes, never the relationship opacity.
+export function riverWidthAt(fraction: number, trunkWidth: number, branchWidth: number) {
+  const t = Math.max(0, Math.min(1, (fraction - 0.6) / 0.4));
+  return trunkWidth + (branchWidth - trunkWidth) * t * t * (3 - 2 * t);
 }
 
 /** The shortest smooth XY detour past the opening is tangent, circular arc, tangent. */

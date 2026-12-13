@@ -35,6 +35,12 @@ def _bar(source, label, available):
                 session=label.astimezone(NY).date().isoformat())
 
 
+def historical_end(forecast):
+    """The last completed New York daily candle, with the historical end exclusive."""
+    last=forecast['history'][-1]
+    return _moment(last['timestamp']).astimezone(NY).date()+timedelta(days=1)
+
+
 @lru_cache(maxsize=32)
 def _next_sessions(start):
     from app.python_models.trading_forecast import _bar_windows
@@ -57,11 +63,16 @@ def path_inputs(forecast, symbol, path_index=None):
     if not 1 <= len(targets) <= 64 or targets != sorted(set(targets)):
         raise TradingBoundaryError('A consecutive dated forecast horizon is required.')
     known = []
+    previous=None
     for item in forecast.get('history',()):
         available = _moment(item.get('availableAfter'))
-        if available > cutoff:
+        label=_moment(item.get('timestamp'))
+        if available > cutoff or label>=available:
             raise TradingBoundaryError('Forecast inputs include a market candle after the decision cutoff.')
-        bar = _bar(item,_moment(item.get('timestamp')),available)
+        if previous is not None and label<=previous:
+            raise TradingBoundaryError('The daily warm-up must be in chronological order.')
+        previous=label
+        bar = _bar(item,label,available)
         if bar is None:
             raise TradingBoundaryError('The saved native warm-up has an invalid OHLCV bar.')
         known.append(bar)

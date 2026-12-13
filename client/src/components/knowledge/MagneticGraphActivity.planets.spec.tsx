@@ -26,6 +26,12 @@ it('spans the raised horizon in stable ascending order independently of knowledg
   const before = magneticLayoutAnchors('core', workers);
   const resized = magneticLayoutAnchors('core', workers.map(w => ({ ...w, diameter: 42 })));
   const homes = workers.map(w => before.get(w.id)!);
+  homes.forEach((home, i) => {
+    const phase = Math.PI * (1 / 3 + 2.16 * (i / 6) ** 1.1);
+    const distance = Math.hypot(home.x, home.y);
+    expect(home.x / distance).toBeCloseTo(Math.cos(phase), 8);
+    expect(home.y / distance).toBeCloseTo(Math.sin(phase), 8);
+  });
   const center = before.get('core')!.z!;
   expect(center - horizonRadius).toBeCloseTo(0.15 * horizonRadius);
   expect(homes[6].z).toBeCloseTo(center + horizonRadius);

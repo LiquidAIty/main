@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Applies the original study replay and separate Volatility Count to November sessions.
+# Relationship: Replays daily strategies and accounts for executed additions, partial reductions and closing marks in Quant studies.
 
 import ast
 from datetime import date, timedelta
@@ -98,6 +98,55 @@ def simulate(bot,symbol,from_session,until_session,**kwargs):
         assert min(row["session"] for row in result["decisions"])==from_session
         return result
 
+def pyramid_lot_pnl(fills, decisions_by_order, closing_price):
+    """Attribute only added shares. Normal exits use FIFO; Count trims use matching Count lots."""
+    lots = []
+    realized, marked = defaultdict(list), defaultdict(list)
+    for fill in fills:
+        order = fill['orderId']
+        decision = decisions_by_order.get(order, {})
+        side = 1 if fill['side'] in ('buy', 'buy_to_cover') else -1
+        remaining = fill['quantity']
+        if remaining <= 0 or fill.get('tradeCost') is None:
+            raise ValueError('Pyramid accounting requires priced quantities and known fees.')
+        fee = fill['tradeCost'] / remaining
+        if not lots or side == lots[0]['side']:
+            if decision.get('action') in ('REDUCE','REDUCE_SHORT','TACTICAL_REDUCE','COUNT_NATIVE_REDUCE'):
+                raise ValueError('Reduction without matching inventory.')
+            lots.append(dict(side=side, remaining=remaining, basis=fill['price'], fee=fee,
+                             order=order, decision=decision))
+            continue
+        while remaining > 1e-8:
+            for i,lot in enumerate(lots):
+                source = lot['decision']
+                if decision.get('action') == 'COUNT_NATIVE_REDUCE':
+                    if (source.get('addPath')=='count_target' or
+                            source.get('parentNativeOrderId',lot['order']) != decision.get('parentNativeOrderId')):
+                        continue
+                elif decision.get('action') in ('REDUCE','REDUCE_SHORT','TACTICAL_REDUCE'):
+                    if source.get('addPath') != 'count_target':
+                        continue
+                    if decision.get('countOwner') is not None and source.get('countOwner') != decision['countOwner']:
+                        continue
+                break
+            else:
+                raise ValueError('Close exceeds matching simulated inventory.')
+            used = min(remaining,lot['remaining'])
+            if source.get('action') in ('ADD','ADD_SHORT'):
+                realized[lot['order']].append(used*((fill['price']-lot['basis'])*lot['side']-lot['fee']-fee))
+            remaining -= used
+            lot['remaining'] -= used
+            if lot['remaining'] <= 1e-8:
+                lots.pop(i)
+    for lot in lots:
+        if lot['decision'].get('action') in ('ADD','ADD_SHORT'):
+            marked[lot['order']].append(lot['remaining']*((closing_price-lot['basis'])*lot['side']-lot['fee']))
+    totals = [fsum(realized[key]+marked[key]) for key in realized.keys() | marked.keys()]
+    return dict(pyramidRealizedNet=fsum(v for parts in realized.values() for v in parts),
+                pyramidUnrealizedMark=fsum(v for parts in marked.values() for v in parts),
+                profitableAdds=sum(v>0 for v in totals),unprofitableAdds=sum(v<0 for v in totals))
+
+
 def stats(replay,rows,decisions):
     cost=fsum(z["tradeCost"] or 0 for z in replay["fills"])
     sign=lambda z:1 if z["side"] in ("buy","buy_to_cover") else -1
@@ -118,6 +167,7 @@ def stats(replay,rows,decisions):
                       if order.get('orderId')})
     order_ids.update({order['orderId']:order for row in decisions for order in row.get('nativeCountAdjustmentOrders',())
                       if order.get('orderId')})
+    metric.update(pyramid_lot_pnl(replay['fills'],order_ids,marking))
     entry_fill=[z for z in replay["fills"] if order_ids.get(z["orderId"],{}).get("action") in ("ENTER","SHORT")]
     costs_basis=fsum(f["quantity"]*f["price"] for f in replay["fills"]
          if order_ids.get(f["orderId"],{}).get("action") in ("ENTER","SHORT","ADD","ADD_SHORT"))
