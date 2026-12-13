@@ -3,7 +3,7 @@
  * Entity: Main Chat
  * Relationship: This file verifies the bounded conversation viewport, draft-preserving composer, voice controls, and visible transport-error presentation.
  * Entity: Agent Messaging
- * Relationship: Verifies authorized @Card suggestions, direct answers and a separate filterable collection of unique background deliveries.
+ * Relationship: Verifies authorized @Card replies stay attributed in Main and background deliveries remain outside the conversation.
  * Entity: Main Attachments
  * Relationship: Verifies unchanged text and accepted images reach the supplied callback, invalid image selections are rejected, and rejected submissions preserve the draft without claiming Hermes execution.
  * Entity: Project Knowledge Graph
@@ -310,7 +310,7 @@ describe('MainProjectChat', () => {
     expect(message.text).toBe(original);
   });
 
-  it('filters saved deliveries by speaker without changing the conversation', async () => {
+  it('keeps the addressed answer and omits all background deliveries from the same speakers', async () => {
     render(<VirtuosoMockContext.Provider value={{ viewportHeight: 500, itemHeight: 80 }}>
       <MainProjectChat messages={[
         {role:'user', text:'@Analyst give me the source', directId:'request'},
@@ -322,42 +322,33 @@ describe('MainProjectChat', () => {
     scrollVirtualViewportToBottom(2, 80, 500);
     expect(await screen.findByText('Direct answer')).toBeTruthy();
     expect(screen.queryByText('Read reply')).toBeNull();
-    fireEvent.click(screen.getByText('Agent replies · 2 saved'));
-    fireEvent.change(screen.getByLabelText('Filter replies by agent'), { target: { value: 'Quant' } });
-    scrollVirtualViewportToBottom(1, 80, 500);
-    fireEvent.click(await screen.findByText('Read reply'));
-    expect(screen.getByText('Quant result')).toBeTruthy();
-    expect(screen.queryByText('@Analyst')).toBeNull();
-    fireEvent.click(screen.getByText('Back to conversation'));
-    scrollVirtualViewportToBottom(2, 80, 500);
+    expect(screen.queryByText(/Agent replies|Back to conversation/)).toBeNull();
+    expect(screen.queryByText('Quant result')).toBeNull();
+    expect(screen.queryByText('Analyst result')).toBeNull();
+    expect(screen.getAllByTestId('main-chat-message-frame')).toHaveLength(2);
+    expect(screen.getByText('@Analyst')).toBeTruthy();
     expect(await screen.findByText('@Analyst')).toBeTruthy();
     expect(screen.getByText('Direct answer')).toBeTruthy();
     expect(screen.queryByText('Read reply')).toBeNull();
   });
 
-  it('keeps identical answers from different turns, filters missions and acknowledges only current contributions', async () => {
+  it('preserves delayed worker data on refresh without replaying it or exposing controls', async () => {
     const rows = ['a', 'b'].map(id => ({
       role: 'assistant', speaker: 'Builder', text: 'Full **original** report',
       worker: { id, turn: { id, label: 'Question ' + id }, mission: 'mission-' + id, fresh: id === 'b' },
     }));
-    render(<VirtuosoMockContext.Provider value={{ viewportHeight: 500, itemHeight: 80 }}>
-      <MainProjectChat messages={[...rows, rows[1], {role:'user', text:'My current question'}]}
-        onSend={vi.fn()} knowledgeProjectId="project-1" colors={colors}/>
-    </VirtuosoMockContext.Provider>);
-    fireEvent.click(screen.getByText('Agent replies · 1 new · 2 saved'));
-    const turn = screen.getByLabelText('Filter replies by conversation');
-    const mission = screen.getByLabelText('Filter replies by mission');
-    fireEvent.change(turn, { target: { value: 'a' } });
-    fireEvent.change(mission, { target: { value: 'mission-b' } });
-    expect(screen.getByText('No replies match these filters.')).toBeTruthy();
-    fireEvent.change(turn, { target: { value: 'b' } });
-    scrollVirtualViewportToBottom(1, 80, 500);
-    fireEvent.click(await screen.findByText('Read reply'));
-    expect(screen.getByText('original').tagName).toBe('STRONG');
-    expect(rows[1].text).toBe('Full **original** report');
-    expect(screen.getByText('Question b · mission-b')).toBeTruthy();
-    fireEvent.click(screen.getByText('Back to conversation'));
-    expect(screen.getByText('Agent replies · 2 saved')).toBeTruthy();
+    const original = JSON.stringify(rows);
+    const chat = (messages: React.ComponentProps<typeof MainProjectChat>['messages']) => (
+      <VirtuosoMockContext.Provider value={{ viewportHeight: 500, itemHeight: 80 }}>
+        <MainProjectChat messages={messages} onSend={vi.fn()} knowledgeProjectId="project-1" colors={colors}/>
+      </VirtuosoMockContext.Provider>
+    );
+    const current = {role:'user', text:'My current question'};
+    const view = render(chat([current]));
+    view.rerender(chat([rows[0], current, rows[1], rows[1]]));
+    expect(screen.queryByText(/Agent replies|Back to conversation|original|@Builder/)).toBeNull();
+    expect(screen.queryByLabelText(/Filter replies/)).toBeNull();
+    expect(JSON.stringify(rows)).toBe(original);
     scrollVirtualViewportToBottom(1, 80, 500);
     expect(await screen.findByText('My current question')).toBeTruthy();
     expect(screen.queryByText('Read reply')).toBeNull();
