@@ -1,6 +1,8 @@
 /**
  * Entity: Hermes UI Integration
- * Relationship: Connects the unchanged LiquidAIty UI through Hermes Webapp launch-session authentication and Hermes's generated JSON-RPC client without a dashboard SDK, another decoder, or a backend requester.
+ * Relationship: Authenticates the generated Gateway client, Card terminals and HTTP requests through the signed-in or private Hermes Webapp.
+ * Entity: Projects
+ * Relationship: Limits profile connections to the verified mounted Project and retires cached clients and late tickets on departure.
  */
 
 import {
@@ -91,27 +93,75 @@ async function webappFetch(
   return response;
 }
 
+type Workspace = { projectId: string; deckId: string };
+let activeWorkspace: Workspace | null = null;
+
+// The Webapp authenticates the browser. The saved deck response separately
+// confirms which Project is served by this installation. Never infer it from
+// the tab URL, a Card name or a previously connected profile.
+export function bindHermesWorkspace(projectId: string, deckId: string, verified: boolean) {
+  closeWorkspaceClients();
+  const scope = verified === true && projectId && deckId ? { projectId, deckId } : null;
+  activeWorkspace = scope;
+  return () => {
+    if (activeWorkspace !== scope) return;
+    activeWorkspace = null;
+    closeWorkspaceClients();
+  };
+}
+
+function requireWorkspace(scope: Workspace | null): asserts scope is Workspace {
+  if (!scope || scope !== activeWorkspace) throw new Error('This Project has no connected agent workspace.');
+}
+
 function webappHost(bootstrap: WebappBootstrap): HermesWebappHost {
+  const scope = activeWorkspace;
+  const request = async (path: string, init?: RequestInit) => {
+    requireWorkspace(scope);
+    const response = await webappFetch(bootstrap, path, init);
+    requireWorkspace(scope);
+    return response;
+  };
   return {
     async buildWsUrl(path, params = {}) {
-      if (path === '/api/ws') {
+      requireWorkspace(scope);
+      const gateway = path === '/api/ws';
+      if (path === '/api/pty') {
+        const prefix = `card:${scope.projectId}:${scope.deckId}:`;
+        const { channel, profile, attach } = params;
+        if (!channel?.startsWith(prefix) || channel === prefix) {
+          throw new Error('The terminal belongs to a different Project.');
+        }
+        if (!profile?.trim() || !attach?.trim()) throw new Error('A Card profile and terminal attachment are required.');
+        // Hermes silently ignores channels outside [A-Za-z0-9._-]{1,128}.
+        // Keep its active-session marker scoped to this Card and tab, even for long IDs.
+        const key = JSON.stringify([scope.projectId, scope.deckId, channel.slice(prefix.length), profile, attach]);
+        const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+        requireWorkspace(scope);
+        const id = [...new Uint8Array(bytes)].map(value => value.toString(16).padStart(2, '0')).join('');
+        params = { channel: `card.${id}`, profile, attach };
+        if (!bootstrap.authRequired && !bootstrap.token) throw new Error('Run hermes webapp to sign this browser into LiquidAIty.');
+      }
+      if (gateway || (path === '/api/pty' && bootstrap.authRequired)) {
+        // A named Gateway ticket cannot open a PTY. Use the sign-in session's
+        // one-use upgrade ticket for that socket, just as Hermes Chat does.
         const query = new URLSearchParams({ socket: 'gateway' });
         if (params.profile) query.set('profile', params.profile);
-        const response = await webappFetch(
-          bootstrap,
-          `/api/webapp/socket-ticket?${query.toString()}`,
+        const response = await request(
+          gateway ? `/api/webapp/socket-ticket?${query.toString()}` : '/api/auth/ws-ticket',
           { method: 'POST' },
         );
         if (!response.ok) {
           throw new Error(`Hermes Webapp ticket mint failed (${response.status}).`);
         }
         const payload = await response.json() as { ticket?: unknown };
-        const ticket = typeof payload.ticket === 'string' ? payload.ticket.trim() : '';
-        if (!ticket) throw new Error('Hermes Webapp did not return a Gateway ticket.');
+        requireWorkspace(scope);
+        const ticket = typeof payload?.ticket === 'string' ? payload.ticket.trim() : '';
+        if (!ticket) throw new Error(`Hermes Webapp did not return a ${gateway ? 'Gateway' : 'terminal'} ticket.`);
         return buildHermesWebSocketUrl({
           authParam: ['ticket', ticket],
           basePath: bootstrap.basePath,
-          params: { ...params, native_dial: WEBAPP_NATIVE_DIAL },
+          params: gateway ? { ...params, native_dial: WEBAPP_NATIVE_DIAL } : params,
           path,
         });
       }
@@ -124,16 +174,15 @@ function webappHost(bootstrap: WebappBootstrap): HermesWebappHost {
       });
     },
     async fetchJSON<T>(path: string, init?: RequestInit): Promise<T> {
-      const response = await webappFetch(bootstrap, path, init);
+      const response = await request(path, init);
       const body = await response.text();
+      requireWorkspace(scope);
       if (!response.ok) {
         throw new Error(body || `Hermes Webapp request failed (${response.status}).`);
       }
       return (body ? JSON.parse(body) : null) as T;
     },
-    authedFetch(path: string, init?: RequestInit): Promise<Response> {
-      return webappFetch(bootstrap, path, init);
-    },
+    authedFetch: request,
   };
 }
 
@@ -199,16 +248,22 @@ function connectClient(
   const connecting = hermesWebappHost().buildWsUrl('/api/ws', {
     profile,
   }).then(async (url) => {
+    if (clients.get(profile) !== client) throw new Error('The active Project changed.');
     await client.connect(url);
+    if (clients.get(profile) !== client) {
+      client.close();
+      throw new Error('The active Project changed.');
+    }
     return client;
   }).finally(() => {
-    connections.delete(profile);
+    if (connections.get(profile) === connecting) connections.delete(profile);
   });
   connections.set(profile, connecting);
   return connecting;
 }
 
 export async function hermesGateway(profile: string): Promise<JsonRpcGatewayClient> {
+  requireWorkspace(activeWorkspace);
   const canonicalProfile = String(profile || '').trim().toLowerCase();
   if (!canonicalProfile) throw new Error('Hermes profile is required.');
   const existing = clients.get(canonicalProfile);
@@ -268,7 +323,7 @@ export async function onHermesEvent<K extends GatewayEventName>(
   return (await hermesGateway(profile)).on(type, handler);
 }
 
-export function closeHermesClientsForTests(): void {
+function closeWorkspaceClients(): void {
   for (const timer of reconnectTimers.values()) clearTimeout(timer);
   reconnectTimers.clear();
   for (const [profile, client] of [...clients]) {

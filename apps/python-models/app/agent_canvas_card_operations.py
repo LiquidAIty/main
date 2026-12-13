@@ -10,6 +10,8 @@
 #
 # Entity: Card Topology
 # Relationship: This file defines the single-connection update operation for persisted orange or blue topology without executing agents.
+# Entity: TaskGraphs
+# Relationship: Describes separate status and completed-handoff reads on the existing Canvas inspection grant.
 
 from __future__ import annotations
 
@@ -109,7 +111,9 @@ def canvas_card_operation_definitions(
             description=(
                 "Read the saved deck; optionally inspect one exact Card with its editable "
                 "configuration, revisions and current IDD/catalog choices. Use taskResult with an exact "
-                "taskId to read a completed Project Hermes handoff, optionally selecting commentId and offset."
+                "taskId to read a completed Project Hermes handoff, optionally selecting commentId and offset. "
+                "Set taskResult.statusOnly=true for current native task and attempt state with verified dependencies. "
+                "Status reads omit result text and do not accept commentId or offset."
             ),
             parameters_schema=saved_canvas_operation_schema("canvas.inspect"),
             handler=canvas_inspect_operation,

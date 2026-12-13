@@ -1,0 +1,90 @@
+/* Appearance controls belong to the existing Project drawer. */
+.film-settings { display:grid; gap:9px; min-width:0; margin:0; padding:0 0 12px; border:0; border-bottom:1px solid #ffffff1f; color:#edf4f5; font-size:12px; line-height:1.4; }
+.film-settings legend { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#b9cacc; padding:0 0 8px; }
+.film-selector,.film-options,.film-color,.film-options label { display:flex; justify-content:space-between; align-items:center; gap:7px; }
+.film-selector select { min-width:155px; padding:5px 7px; border-radius:7px; color:inherit; border:1px solid #aec6cf42; background:#151b1f; }
+.film-settings input,.film-settings select,.film-settings summary,.film-settings button { cursor:pointer; accent-color:#87cfce; }
+.film-settings :is(input,select,summary,button):focus-visible { outline:2px solid #a2e4e3; outline-offset:2px; }
+.film-color { font-variant-numeric:tabular-nums; color:#cedfe5; }
+.film-color input { border:0; width:38px; height:26px; padding:0; background:transparent; }
+.film-range { display:grid; grid-template-columns:84px 1fr 40px; gap:5px; min-height:25px; align-items:center; }
+.film-range input { width:100%; min-width:0; }
+.film-range span:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+.film-options button { padding:2px 6px; color:#b3e8e9; border-radius:5px; }
+.film-options label,.film-settings summary { color:#d5e2e6; }
+.film-settings details[open] summary { margin-bottom:6px; }
+
+/* The approved material lives in graphVisualTokens. Only the surface that
+   samples the actual scene gets a filter. No filters on the workspace root. */
+[data-liquid-film]:not([data-liquid-film="approved"]) {
+  --film-glint:linear-gradient(119deg, var(--film-reflection), transparent 21%, transparent 74%, rgb(255 255 255 / .027));
+  --film-bevel:linear-gradient(152deg, var(--film-highlight), transparent 8%, transparent 92%, var(--film-edge));
+  --main-material:var(--film-glint), var(--film-main-fill);
+  --main-filter:var(--film-main-filter);
+  --main-edge-light:var(--film-edge);
+  --main-reflection:inset -1px 0 var(--film-reflection), inset 0 var(--film-main-thickness) var(--film-reflection);
+  --inspector-material:var(--film-glint) padding-box, var(--film-inspector-fill) padding-box, var(--film-bevel) border-box;
+  --film-illustration:rgb(12 17 21 / .27);
+  --inspector-filter:var(--film-inspector-filter);
+  /* Paired light and shade on opposite edges suggest the displacement
+     of a bevel without warping foreground glyphs or duplicating the scene. */
+  --inspector-reflection:inset 0 var(--film-inspector-thickness) var(--film-edge),
+    inset var(--film-edge-shift) 0 var(--film-reflection),
+    inset calc(-1 * var(--film-edge-shift)) -1px rgb(0 0 0 / .25),
+    0 10px 23px rgb(0 0 0 / .25);
+  --paper-tools:var(--film-glint), linear-gradient(#08131b70,#08131b70), var(--film-tool-fill);
+  --paper-edge:1px solid var(--film-edge);
+  --paper-filter:var(--film-tool-filter);
+  --film-prose:linear-gradient(160deg,rgb(13 19 25 / .65),rgb(10 16 21 / .68));
+  --film-question:linear-gradient(160deg,rgb(30 37 45 / .70),rgb(19 27 33 / .73));
+}
+[data-liquid-film]:not([data-liquid-film="approved"]) [data-film-instrument] {
+  text-shadow:0 1px 2px rgb(0 0 0 / .9);
+}
+[data-liquid-film]:not([data-liquid-film="approved"]) [data-film-instrument] :is(.knowledge-authority-controls label,.knowledge-authority-controls h4,.knowledge-authority-controls summary) {
+  background:linear-gradient(90deg,rgb(5 14 21 / .54),rgb(5 14 21 / .16) 80%,transparent);
+  border-radius:4px;
+}
+[data-liquid-film]:not([data-liquid-film="approved"]) [data-film-instrument] :is(.graph-layer-controls, .graph-know, .graph-note) {
+  background-color:rgb(7 16 22 / .54);
+}
+[data-liquid-film]:not([data-liquid-film="approved"]) [data-film-instrument] [aria-label="Move panel"] {
+  background-color:rgb(5 13 19 / .48) !important;
+}
+[data-liquid-film]:not([data-liquid-film="approved"]) [data-film-instrument] .knowledge-authority-controls select {
+  color:#f1f7fa;
+  background:rgb(10 19 25 / .67);
+}
+/* One graded coating behind the slide captions. Leave the thumbnail
+   column clear and avoid painting a dark halo around each word. */
+[data-liquid-film]:not([data-liquid-film="approved"]) [data-testid="home-creative-inspector"] .overflow-y-auto:has(.home-slide) {
+  background-image:linear-gradient(90deg, rgb(5 13 19 / .52) 36px, transparent 66px 82px,
+    rgb(5 13 19 / .55) 128px) !important;
+}
+[data-liquid-film]:not([data-liquid-film="approved"]) [data-testid="workspace-chat-resize-handle"]:is(:hover,:active,:focus-visible) {
+  box-shadow:inset 1px 0 var(--film-highlight), inset -1px 0 var(--film-edge) !important;
+}
+[data-liquid-film]:not([data-liquid-film="approved"]) [data-film-instrument]:has([aria-label="Move panel"]:active) {
+  box-shadow:inset 0 1px var(--film-highlight), inset 1px 0 var(--film-edge), 0 12px 24px #0004 !important;
+}
+
+[data-liquid-film][data-reduce-transparency] {
+  --film-illustration:#1c292f !important;
+  --main-material:#172228 !important; --main-filter:none !important;
+  --inspector-material:#1c292f !important; --inspector-filter:none !important;
+  --paper-tools:#1c292f !important; --paper-filter:none !important;
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  [data-liquid-film] { --main-material:#172228 !important; --inspector-material:#1c292f !important; --film-illustration:#1c292f !important; --paper-tools:#1c292f !important; }
+}
+@media (prefers-reduced-transparency:reduce), (prefers-contrast:more), (forced-colors:active) {
+  [data-liquid-film] {
+    --film-illustration:#1c292f !important;
+    --main-material:#172228 !important; --main-filter:none !important;
+    --inspector-material:#1c292f !important; --inspector-filter:none !important;
+    --paper-tools:#1c292f !important; --paper-filter:none !important;
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  [data-liquid-film] :is([data-film-instrument], [data-wall-grip], [data-testid="workspace-large-region"], [data-testid="workspace-chat-resize-handle"]) { transition:none !important; }
+}

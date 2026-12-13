@@ -1,8 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <extension type="template" client="site" method="upgrade">
   <name>workspacepaper</name>
-  <version>1.1.18</version>
+  <version>1.1.29</version>
   <description>LiquidAIty workspace with a positionable navigation rail.</description>
   <files><filename>index.php</filename><filename>templateDetails.xml</filename><filename>shell.css</filename></files>
   <positions><position>workspace-left</position><position>workspace-right</position></positions>
+  <config>
+    <fields name="params">
+      <fieldset name="liquid_film" label="Liquid Film">
+        <field name="film" type="list" default="approved" label="Default film">
+          <option value="approved">Approved glass</option><option value="clear">Clear Film</option>
+          <option value="black">Black Film</option><option value="aqua">Aqua Film</option>
+          <option value="amethyst">Amethyst Film</option><option value="solar">Solar Gold Film</option>
+          <option value="custom">Custom Film</option>
+        </field>
+        <field name="film_tint" type="color" format="hex" default="#498da6" label="Custom tint" />
+        <field name="transmission" type="number" min="30" max="90" default="70" label="Transmission (%)" />
+        <field name="project_films" type="subform" multiple="true" label="Project defaults">
+          <form>
+            <field name="project_id" type="text" required="true" label="Project ID" />
+            <field name="film" type="list" default="approved" label="Film">
+              <option value="approved">Approved glass</option><option value="clear">Clear Film</option>
+              <option value="black">Black Film</option><option value="aqua">Aqua Film</option>
+              <option value="amethyst">Amethyst Film</option><option value="solar">Solar Gold Film</option>
+              <option value="custom">Custom Film</option>
+            </field>
+            <field name="film_tint" type="color" format="hex" default="#498da6" label="Custom tint" />
+            <field name="transmission" type="number" min="30" max="90" default="70" label="Transmission (%)" />
+          </form>
+        </field>
+      </fieldset>
+    </fields>
+  </config>
 </extension>

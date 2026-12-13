@@ -9,7 +9,7 @@
  * Relationship: This file creates and compensates Project-local Card membership and placement records without creating a new Card revision or wire.
  *
  * Entity: Card Profiles
- * Relationship: This file proves one stable logical profile is referenced by exactly one authenticated owner before any reusable Card profile surface is accessed.
+ * Relationship: Checks the exact runtime Project and deck owner for a profile while allowing independent installations to reuse logical Card names.
 
  * Entity: Authentication
  * Relationship: This file scopes Project and reusable Card access to the exact authenticated owner identity supplied by the route boundary.
@@ -205,10 +205,12 @@ export async function getOwnedProjectByReference(
 export async function assertCardProfileOwner(
   runtimeProfile: string,
   ownerUserId: string,
+  projectId: string,
+  deckId: string,
 ): Promise<void> {
   const profile = String(runtimeProfile || '').trim().toLowerCase();
   const owner = String(ownerUserId || '').trim();
-  if (!profile || !owner) throw new Error('card_profile_owner_required');
+  if (!profile || !owner || !projectId?.trim() || !deckId?.trim()) throw new Error('card_profile_owner_required');
   const { rows } = await pool.query(
     `SELECT DISTINCT project.owner_user_id
      FROM ag_catalog.agent_cards AS card
@@ -218,8 +220,9 @@ export async function assertCardProfileOwner(
        ON project.id=card.project_id
       WHERE revision.runtime_kind=$2
         AND LOWER(revision.runtime_profile)=$1
+        AND card.project_id=$3 AND card.deck_id=$4
      ORDER BY project.owner_user_id`,
-    [profile, 'hermes'],
+    [profile, 'hermes', projectId, deckId],
   );
   const owners = rows.map((row) => String(row.owner_user_id || '').trim()).filter(Boolean);
   if (owners.length !== 1 || owners[0] !== owner) {

@@ -1,7 +1,9 @@
 """Contract proof for the plugin's retained hooks and removed context injection."""
 
 # Entity: Hermes Plugin
-# Relationship: Verifies Main capture, worker read and assignment receipts and the request-only map boundary.
+# Relationship: Verifies Main capture, retry identity, worker read and assignment receipts and the request-only map boundary.
+# Entity: Authentication
+# Relationship: Checks observation authorization against the installed stack and the current Project owner.
 
 from __future__ import annotations
 
@@ -195,7 +197,7 @@ def test_sync_worker_observes_only_an_accepted_mission_with_the_bound_identity(m
         'sessionId':'s', 'turnId':'t', 'callId':'c'}
 
 
-def test_observation_http_route_uses_signed_stack_project_without_profile_settings(monkeypatch):
+def test_observation_http_route_uses_signed_stack_project_without_profile_settings(monkeypatch, tmp_path):
     import time
     import jwt
     from fastapi import FastAPI
@@ -213,7 +215,13 @@ def test_observation_http_route_uses_signed_stack_project_without_profile_settin
     from app import backend_operation_transport
     from app.python_models import engraphis
 
-    monkeypatch.setattr(agentgraph_observations, "observe_turn", lambda payload: payload)
+    monkeypatch.setenv("HERMES_MANAGED_DIR", str(tmp_path))
+    (tmp_path / ".env").write_text("MCP_LIQUIDAITY_API_KEY=" + token, encoding="utf-8")
+
+    def receiver(payload, *, owner_id):
+        assert owner_id == "owner"
+        return payload
+    monkeypatch.setattr(agentgraph_observations, "observe_turn", receiver)
     monkeypatch.setattr(engraphis, "project_principal", lambda _project: {"id": "owner"})
     monkeypatch.setattr(backend_operation_transport, "notify_graph_changed", lambda *_: None)
     app = FastAPI()
@@ -229,6 +237,104 @@ def test_observation_http_route_uses_signed_stack_project_without_profile_settin
     for removed_kind in ("kanban", "bot_delivery_settled"):
         response = client.post(path, json={"kind": removed_kind}, headers=headers)
         assert response.status_code == 400
+
+
+def test_observation_requires_the_installed_project_and_current_owner(monkeypatch, tmp_path):
+    import time
+    import jwt
+    import psycopg
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app import mcp_auth
+    from app.graph_routes import graph_settlement_router
+    from app.python_models import agentgraph_observations, engraphis, thinkgraph_automatic
+    from app import backend_operation_transport
+    monkeypatch.setattr(backend_operation_transport, "notify_graph_changed", lambda *_: None)
+
+    secret = "test-observer-stack-secret-at-least-32-characters"
+    monkeypatch.setattr(mcp_auth, "INTERNAL_MCP_SECRET", secret)
+    monkeypatch.setenv("HERMES_MANAGED_DIR", str(tmp_path))
+    def signed(project="a", owner="u", deck="deck_builder"):
+        return jwt.encode({"sub":"project-runtime", "iat":int(time.time()),
+            "iss":mcp_auth.INTERNAL_MCP_ISSUER, "aud":mcp_auth.INTERNAL_MCP_AUDIENCE,
+            "principal":{"kind":"project-runtime", "ownerUserId":owner, "projectId":project, "deckId":deck}},
+            secret, algorithm="HS256")
+
+    binding = tmp_path / ".env"
+    original = signed()
+    headers = {"X-LiquidAIty-Internal-MCP-Secret":secret, "Authorization":"Bearer " + original}
+    app = FastAPI()
+    app.include_router(graph_settlement_router)
+    client = TestClient(app)
+    event = "/agentgraph/hermes-observation"
+    pair = "/thinkgraph/completed-pair/process"
+    payload = {"kind":"turn", "profile":"main", "sessionId":"s", "turnId":"t",
+               "userMessage":"  research?\n", "assistantResponse":"Result", "completedAt":"2026-12-13T12:00:00Z"}
+    calls = []
+    monkeypatch.setattr(engraphis, "project_principal", lambda project: {"id":"u"})
+    monkeypatch.setattr(thinkgraph_automatic, "process_completed_turn",
+                        lambda *args: calls.append(args) or {"ok":True})
+    monkeypatch.setattr(agentgraph_observations, "observe_turn",
+                        lambda record, *, owner_id: calls.append((record, owner_id)) or {"ok":True})
+
+    def refused(expected=403, *, credentials=headers, body=payload):
+        for route in (event, pair):
+            assert client.post(route, json=body, headers=credentials).status_code == expected
+        assert not calls
+
+    refused()  # No installed credential.
+    binding.write_text("MCP_LIQUIDAITY_API_KEY="+original, encoding="utf-8")
+    for other in (signed("b"), signed(owner="v"), signed(deck="other")):
+        refused(credentials={**headers, "Authorization":"Bearer "+other})
+    refused(credentials={"Authorization":"Bearer " + original})
+    refused(body={**payload,"projectId":"b"})
+    monkeypatch.setattr(engraphis, "project_principal", lambda project: {"id":"transferred"})
+    refused()
+    def missing(_project):
+        raise ValueError("thinkgraph_project_owner_unavailable")
+    monkeypatch.setattr(engraphis, "project_principal", missing)
+    refused()
+    def outage(_project):
+        raise psycopg.OperationalError("temporary database issue")
+    monkeypatch.setattr(engraphis, "project_principal", outage)
+    refused(503)
+    monkeypatch.setattr(engraphis, "project_principal", lambda project: {"id":"u"})
+    assert client.post(pair, json=payload, headers=headers).status_code == 200
+    assert calls == [("a","main","s","t","  research?\n","Result","2026-12-13T12:00:00Z")]
+
+
+def test_fresh_main_keeps_one_signed_scope_across_delivery_retries(monkeypatch):
+    import asyncio
+    from types import SimpleNamespace
+    from urllib.error import URLError
+
+    plugin = _load_plugin()
+    monkeypatch.setitem(sys.modules, "session_rules.turns", SimpleNamespace(flatten_message_text=lambda value: value))
+    headers, calls, scheduled, hooks = [], [], [], {}
+    def credential():
+        headers.append("first" if not headers else "another")
+        return {"Authorization": headers[-1]}
+    def transport(origin, path, body, **kwargs):
+        calls.append((kwargs["headers"]["Authorization"], dict(body)))
+        if len(calls) == 1:
+            raise URLError("temporary")
+        return {"ok":True}
+    monkeypatch.setattr(plugin, "_observer_headers", credential)
+    monkeypatch.setattr(plugin, "_post_json", transport)
+    monkeypatch.setattr(plugin, "sleep", lambda _seconds: None)
+    context = SimpleNamespace(profile_name="main", get_config=lambda key, default: default,
+        register_hook=lambda name, callback: hooks.update({name:callback}),
+        spawn_task=lambda coro, **_: scheduled.append(coro))
+    plugin._register_main_capture(context)
+    identity = {"session_id":"session", "turn_id":"turn"}
+    hooks["pre_llm_call"](**identity, conversation_history=[{"role":"user","display_metadata":{"submission_id":"native"}}])
+    hooks["post_llm_call"](**identity, user_message="  research?\n", assistant_response="Result")
+    hooks["on_session_end"](**identity, completed=True)
+    assert len(scheduled) == 1 and not calls
+    asyncio.run(scheduled[0])
+    assert headers == ["first"] and len(calls) == 2 and calls[0] == calls[1]
+    assert "projectId" not in calls[0][1]  # The receiving service supplies the verified Project.
+    assert calls[0][1]["userMessage"] == "  research?\n" and calls[0][1]["turnId"] == "turn"
 
 
 def test_think_entities_exclude_saved_card_owners_and_targets(monkeypatch):

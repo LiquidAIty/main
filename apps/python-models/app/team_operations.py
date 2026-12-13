@@ -3,6 +3,8 @@
 # Relationship: Exposes the owner's connected roster, text submissions and authenticated native result lookup through the existing MCP catalog.
 # Entity: Agent Messaging
 # Relationship: Resolves exact saved addresses and binds one Hermes admission receipt to its Project, actor, Card and conversation.
+# Entity: Authentication
+# Relationship: Resolves the existing signed installation for private agent requests and provides its verified scope to the deck reader.
 
 from __future__ import annotations
 
@@ -25,6 +27,22 @@ ROOT = Path(__file__).resolve().parents[3]
 HERMES = ROOT / "HermesLatest"
 
 
+def _managed_runtime():
+    home = Path(os.environ.get("HERMES_HOME") or HERMES / ".hermes").resolve()
+    managed = Path(os.environ.get("HERMES_MANAGED_DIR") or home / "managed")
+    try:
+        credential = dotenv_values(managed / ".env", interpolate=False).get("MCP_LIQUIDAITY_API_KEY") or ""
+    except (OSError, UnicodeError):
+        credential = ""
+    return mcp_auth.verify_project_runtime_bearer("Bearer " + credential), credential, home
+
+
+def installed_project_scope():
+    """Server use only. Missing or invalid installation data cannot authorize a profile."""
+    principal, _, _ = _managed_runtime()
+    return principal or {}
+
+
 def require_operator():
     """Verify the OAuth issuer, subject, audience, scope and active Project before any team read."""
     token = mcp_auth.get_access_token()
@@ -39,10 +57,7 @@ def require_operator():
             or token.client_id != config.client_id or token.resource != config.resource_url
             or token.claims.get("sub") != token.subject or config.required_scope not in token.scopes):
         raise ApplicationToolError("verified_main_operator_required")
-    home = Path(os.environ.get("HERMES_HOME") or HERMES / ".hermes").resolve()
-    managed = Path(os.environ.get("HERMES_MANAGED_DIR") or home / "managed")
-    credential = dotenv_values(managed / ".env", interpolate=False).get("MCP_LIQUIDAITY_API_KEY")
-    principal = mcp_auth.verify_project_runtime_bearer("Bearer " + (credential or ""))
+    principal, credential, home = _managed_runtime()
     if not principal or any(principal[key] != project[key] for key in ("projectId", "deckId")):
         raise ApplicationToolError("active_project_binding_required")
     actor = [mcp_auth.AUTH0_ISSUER_URL, token.subject, project["projectId"], project["deckId"]]

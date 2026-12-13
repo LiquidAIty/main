@@ -4,7 +4,7 @@
  * Entity: Main Chat
  * Relationship: This file requires exactly one enabled Main Card and exposes that saved identity as the Project's chat authority.
  * Entity: Card Profiles
- * Relationship: This file binds each enabled saved Card to its exact stable profile without deriving a second runtime identity.
+ * Relationship: Requires the verified Hermes installation for the requested deck before resolving enabled saved Card identities.
  */
 
 import { getDeckDocument } from '../decks/deckDomainClient';
@@ -75,6 +75,7 @@ export async function projectCardAuthority(
 ): Promise<ProjectCardAuthority> {
   const loaded = await getDeckDocument(projectId, deckId);
   if (!loaded.deck) throw new Error('deck_not_found');
+  if (loaded.meta.hermesBound !== true) throw new Error('active_project_binding_required');
   const cards = loaded.deck.nodes.filter(enabledCard).map(projectCardBinding);
   const mains = cards.filter(({ card }) => (
     card.runtime.kind === 'hermes' && card.runtime.mode === 'main'

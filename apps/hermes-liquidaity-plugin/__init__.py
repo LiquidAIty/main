@@ -3,7 +3,7 @@
 # Entity: TaskGraphs
 # Relationship: Registers the one categorized Team/Magnetic admission tool while Hermes retains the task ledger, dispatch, workers, and completion.
 # Entity: ThinkGraph
-# Relationship: Submits the exact completed User/Main pair to authenticated intake with bounded retries under the same turn identity.
+# Relationship: Submits the exact completed User/Main pair with one installation identity across retries and an optional configured Project assertion.
 # Entity: AgentGraph
 # Relationship: Sends turn, accepted taskgraph, exact knowledge read and artifact receipts to AgentGraph through Hermes hooks.
 # Entity: Project Knowledge Graph
@@ -97,10 +97,8 @@ def _post_json(origin: str, path: str, payload: dict[str, Any], *, timeout: floa
 
 
 def _project_id(ctx: Any) -> str:
-    project_id = str(ctx.get_config("project_id", "") or "").strip()
-    if not project_id:
-        raise RuntimeError("project_context_unavailable")
-    return project_id
+    """Optional consistency check. Only the receiver verifies installation ownership."""
+    return str(ctx.get_config("project_id", "") or "").strip()
 
 
 def _run_completed_turn(ctx: Any, payload: dict[str, Any]) -> None:
@@ -109,15 +107,15 @@ def _run_completed_turn(ctx: Any, payload: dict[str, Any]) -> None:
         origin = _loopback_origin(
             ctx.get_config("python_rails_url", _DEFAULT_PYTHON_RAILS_URL)
         )
-        # The existing receiver keys both messages and the Hermes delivery by
-        # this exact pair. Retry only transient transport or readiness failures.
+        # Do not resubmit the same turn under a newly assigned installation.
+        headers = _observer_headers()
         for delay in (0, 1, 3, 8, 20, 40):
             if delay:
                 sleep(delay)
             try:
                 settled = _post_json(
                     origin, "/thinkgraph/completed-pair/process", payload, timeout=1_830,
-                    headers=_observer_headers(),
+                    headers=headers,
                 )
                 break
             except HTTPError as error:
@@ -137,7 +135,7 @@ def _run_completed_turn(ctx: Any, payload: dict[str, Any]) -> None:
 
 
 def _register_graph_context(ctx: Any) -> None:
-    project = str(ctx.get_config("project_id", "") or "").strip()
+    project = _project_id(ctx)
     if not project:
         return
     profile = ctx.profile_name
@@ -220,6 +218,8 @@ def _register_agentgraph(ctx: Any) -> None:
 
     def schedule(payload: dict[str, Any]) -> None:
         identity = payload["turnId"]
+        if project := _project_id(ctx):
+            payload["projectId"] = project
         # Bot and task workers invoke hooks from synchronous threads. Keep the
         # same bounded observation there; spawn_task only works inside a loop.
         try:
@@ -376,8 +376,9 @@ def _register_main_capture(ctx: Any) -> None:
         if (not session_id or not turn_id or not user_text.strip()
                 or not isinstance(assistant_response, str) or not assistant_response.strip()):
             return
+        project = _project_id(ctx)
         pending[key] = {
-            "projectId": _project_id(ctx),
+            **({"projectId": project} if project else {}),
             "profile": ctx.profile_name,
             "sessionId": session_id,
             "turnId": turn_id,
@@ -397,7 +398,7 @@ def _register_main_capture(ctx: Any) -> None:
             ctx.spawn_task(work, name=f"liquidaity-thinkgraph:{turn_id}")
         except RuntimeError:
             work.close()
-            _LOGGER.exception("ThinkGraph could not schedule user turn %s", turn_id)
+            _LOGGER.exception("ThinkGraph could not schedule user turn %s. Check Main's profile-local plugin and host isolation.", turn_id)
 
     ctx.register_hook("pre_llm_call", on_user_request)
     ctx.register_hook("post_llm_call", on_user_response)

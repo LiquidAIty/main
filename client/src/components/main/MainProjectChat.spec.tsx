@@ -3,7 +3,7 @@
  * Entity: Main Chat
  * Relationship: This file verifies the bounded conversation viewport, draft-preserving composer, voice controls, and visible transport-error presentation.
  * Entity: Agent Messaging
- * Relationship: This file verifies @Card suggestions come only from the supplied direct roster.
+ * Relationship: Verifies authorized @Card suggestions, direct answers and a separate filterable collection of unique background deliveries.
  * Entity: Main Attachments
  * Relationship: Verifies unchanged text and accepted images reach the supplied callback, invalid image selections are rejected, and rejected submissions preserve the draft without claiming Hermes execution.
  * Entity: Project Knowledge Graph
@@ -312,9 +312,16 @@ describe('MainProjectChat', () => {
 
   it('filters saved deliveries by speaker without changing the conversation', async () => {
     render(<VirtuosoMockContext.Provider value={{ viewportHeight: 500, itemHeight: 80 }}>
-      <MainProjectChat messages={['Quant','Analyst'].map(speaker=>({ role:'assistant',speaker,deliveryId:speaker,text:speaker+' result' }))}
+      <MainProjectChat messages={[
+        {role:'user', text:'@Analyst give me the source', directId:'request'},
+        {role:'assistant', text:'Direct answer', speaker:'Analyst', directId:'request'},
+        ...['Quant','Analyst','Quant'].map(speaker=>({ role:'assistant',speaker,deliveryId:speaker,text:speaker+' result' })),
+      ]}
         onSend={vi.fn()} knowledgeProjectId="project-1" colors={colors}/>
     </VirtuosoMockContext.Provider>);
+    scrollVirtualViewportToBottom(2, 80, 500);
+    expect(await screen.findByText('Direct answer')).toBeTruthy();
+    expect(screen.queryByText('Read reply')).toBeNull();
     fireEvent.click(screen.getByText('Agent replies · 2 saved'));
     fireEvent.change(screen.getByLabelText('Filter replies by agent'), { target: { value: 'Quant' } });
     scrollVirtualViewportToBottom(1, 80, 500);
@@ -324,6 +331,36 @@ describe('MainProjectChat', () => {
     fireEvent.click(screen.getByText('Back to conversation'));
     scrollVirtualViewportToBottom(2, 80, 500);
     expect(await screen.findByText('@Analyst')).toBeTruthy();
+    expect(screen.getByText('Direct answer')).toBeTruthy();
+    expect(screen.queryByText('Read reply')).toBeNull();
+  });
+
+  it('keeps identical answers from different turns, filters missions and acknowledges only current contributions', async () => {
+    const rows = ['a', 'b'].map(id => ({
+      role: 'assistant', speaker: 'Builder', text: 'Full **original** report',
+      worker: { id, turn: { id, label: 'Question ' + id }, mission: 'mission-' + id, fresh: id === 'b' },
+    }));
+    render(<VirtuosoMockContext.Provider value={{ viewportHeight: 500, itemHeight: 80 }}>
+      <MainProjectChat messages={[...rows, rows[1], {role:'user', text:'My current question'}]}
+        onSend={vi.fn()} knowledgeProjectId="project-1" colors={colors}/>
+    </VirtuosoMockContext.Provider>);
+    fireEvent.click(screen.getByText('Agent replies · 1 new · 2 saved'));
+    const turn = screen.getByLabelText('Filter replies by conversation');
+    const mission = screen.getByLabelText('Filter replies by mission');
+    fireEvent.change(turn, { target: { value: 'a' } });
+    fireEvent.change(mission, { target: { value: 'mission-b' } });
+    expect(screen.getByText('No replies match these filters.')).toBeTruthy();
+    fireEvent.change(turn, { target: { value: 'b' } });
+    scrollVirtualViewportToBottom(1, 80, 500);
+    fireEvent.click(await screen.findByText('Read reply'));
+    expect(screen.getByText('original').tagName).toBe('STRONG');
+    expect(rows[1].text).toBe('Full **original** report');
+    expect(screen.getByText('Question b · mission-b')).toBeTruthy();
+    fireEvent.click(screen.getByText('Back to conversation'));
+    expect(screen.getByText('Agent replies · 2 saved')).toBeTruthy();
+    scrollVirtualViewportToBottom(1, 80, 500);
+    expect(await screen.findByText('My current question')).toBeTruthy();
+    expect(screen.queryByText('Read reply')).toBeNull();
   });
 
   it('keeps intraword underscores literal while retaining intentional underscore emphasis', async () => {

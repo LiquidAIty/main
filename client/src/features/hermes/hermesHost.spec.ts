@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 // Entity: Hermes UI Integration
-// Relationship: Verifies the standalone LiquidAIty Webapp host mints one-use Hermes Gateway tickets and authenticates plugin HTTP requests without a dashboard SDK global.
+// Relationship: Verifies independent Gateway and Card terminal authentication, valid terminal channels and plugin HTTP requests through the Webapp.
+// Entity: Projects
+// Relationship: Checks that a stale tab, pending ticket or equal profile name cannot attach a different Project to the previous workspace.
 
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { webcrypto } from 'node:crypto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { checkJoomlaSession, closeHermesClientsForTests, hermesWebappHost } from './hermesHost';
+import { bindHermesWorkspace, checkJoomlaSession, hermesGateway, hermesPtyUrl, hermesWebappHost } from './hermesHost';
 
 type HermesHostWindow = Window & {
   __HERMES_AUTH_REQUIRED__?: boolean;
@@ -17,17 +20,61 @@ function sessionKey(basePath = '') {
   return `hermes.webapp.session.v1:${JSON.stringify([window.location.origin, basePath])}`;
 }
 
+const terminal = { channel: 'card:project-a:deck_builder:builder', attach: 'tab-a' };
+beforeEach(() => {
+  vi.stubGlobal('crypto', webcrypto);
+  return bindHermesWorkspace('project-a', 'deck_builder', true);
+});
+
 afterEach(() => {
   const host = window as HermesHostWindow;
   delete host.__HERMES_AUTH_REQUIRED__;
   delete host.__HERMES_BASE_PATH__;
   delete host.__HERMES_UI_SURFACE__;
   window.sessionStorage.clear();
-  closeHermesClientsForTests();
   vi.unstubAllGlobals();
 });
 
 describe('Hermes Webapp host', () => {
+  it('denies another Project before requesting any session, setting or terminal', async () => {
+    Object.assign(window, { __HERMES_UI_SURFACE__: 'webapp', __HERMES_AUTH_REQUIRED__: true });
+    const http = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', http);
+    const original = hermesWebappHost();
+    await expect(original.buildWsUrl('/api/pty', {channel:'card:project-b:deck_builder:builder'}))
+      .rejects.toThrow('different Project');
+    await expect(original.buildWsUrl('/api/pty')).rejects.toThrow('different Project');
+    await expect(hermesPtyUrl('builder', {channel:terminal.channel})).rejects.toThrow('terminal attachment');
+    await expect(hermesPtyUrl(' ', terminal)).rejects.toThrow('Card profile');
+    const release = bindHermesWorkspace('project-b', 'deck_builder', false);
+    try {
+      await expect(original.fetchJSON?.('/api/plugins')).rejects.toThrow('no connected agent workspace');
+      await expect(hermesWebappHost().buildWsUrl('/api/pty')).rejects.toThrow('no connected agent workspace');
+      await expect(hermesWebappHost().buildWsUrl('/api/ws', {profile:'main'})).rejects.toThrow('no connected agent workspace');
+      await expect(hermesGateway('main')).rejects.toThrow('no connected agent workspace');
+      expect(http).not.toHaveBeenCalled();
+    } finally { release(); }
+  });
+
+  it('rejects a ticket that arrives after switching Projects, even on return to the same ID', async () => {
+    Object.assign(window, { __HERMES_UI_SURFACE__: 'webapp', __HERMES_AUTH_REQUIRED__: true });
+    let complete!: (response: Response) => void;
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>()
+      .mockImplementationOnce(() => new Promise<Response>(resolve => { complete = resolve; }))
+      .mockResolvedValueOnce(Response.json({ticket: 'new'})));
+    const pending = hermesWebappHost().buildWsUrl('/api/ws', {profile:'main'});
+    const leave = bindHermesWorkspace('project-b', 'deck_builder', true);
+    const restored = bindHermesWorkspace('project-a', 'deck_builder', true);
+    leave();
+    try {
+      complete(Response.json({ticket: 'old'}));
+      await expect(pending).rejects.toThrow('no connected agent workspace');
+      const url = new URL(await hermesPtyUrl('builder', terminal));
+      expect(url.searchParams.get('channel')).toMatch(/^card\.[a-f0-9]{64}$/);
+      expect(url.searchParams.get('ticket')).toBe('new');
+    } finally { restored(); }
+  });
+
   const local = 'http://127.0.0.1:4173';
   const health = (auth_required: boolean) => Response.json({ok: true, auth_required});
   const profiles = () => Response.json({profiles: [{name: 'main'}]});
@@ -45,12 +92,76 @@ describe('Hermes Webapp host', () => {
 
   it('accepts a gated browser login without forwarding a stale private tab credential', async () => {
     window.sessionStorage.setItem(sessionKey(), 'stale');
-    const requests = vi.fn<typeof fetch>().mockResolvedValueOnce(health(true)).mockResolvedValueOnce(profiles());
+    const requests = vi.fn<typeof fetch>().mockResolvedValueOnce(health(true)).mockResolvedValueOnce(profiles())
+      .mockResolvedValueOnce(Response.json({ticket:'one-use'}));
     vi.stubGlobal('fetch', requests);
     expect(await checkJoomlaSession(local)).toBe('ready');
     expect(requests.mock.calls[1][1]?.credentials).toBe('same-origin');
     expect((requests.mock.calls[1][1]?.headers as Headers).has('X-Hermes-Session-Token')).toBe(false);
-    expect(new URL(await hermesWebappHost().buildWsUrl('/api/pty')).searchParams.has('token')).toBe(false);
+    const url = new URL(await hermesPtyUrl('builder', terminal));
+    expect(url.searchParams.has('token')).toBe(false);
+    expect(url.searchParams.get('ticket')).toBe('one-use');
+    expect((requests.mock.calls[2][1]?.headers as Headers).has('X-Hermes-Session-Token')).toBe(false);
+  });
+
+  it('mints a fresh signed-in terminal ticket for each attach and keeps the native channel stable only within the same tab and Card', async () => {
+    Object.assign(window, { __HERMES_UI_SURFACE__: 'webapp', __HERMES_AUTH_REQUIRED__: true, __HERMES_BASE_PATH__: '/root/' });
+    let number = 0;
+    const requests = vi.fn<typeof fetch>(async () => Response.json({ ticket: 'once-' + ++number }));
+    vi.stubGlobal('fetch', requests);
+    const open = async (params = terminal) => new URL(await hermesPtyUrl('builder', params));
+    const first = await open();
+    const second = await open();
+    expect(first.pathname).toBe('/root/api/pty');
+    expect(first.searchParams.get('profile')).toBe('builder');
+    expect(first.searchParams.get('attach')).toBe('tab-a');
+    expect(first.searchParams.get('ticket')).toBe('once-1');
+    expect(second.searchParams.get('ticket')).toBe('once-2');
+    expect(first.searchParams.has('native_dial')).toBe(false);
+    const channel = first.searchParams.get('channel');
+    expect(channel).toMatch(/^[A-Za-z0-9._-]{1,128}$/);
+    expect(second.searchParams.get('channel')).toBe(channel);
+    expect((await open({...terminal, attach:'tab-b'})).searchParams.get('channel')).not.toBe(channel);
+    expect((await open({...terminal, channel:terminal.channel+'-other'})).searchParams.get('channel')).not.toBe(channel);
+    expect(requests).toHaveBeenCalledTimes(4);
+    expect(requests.mock.calls.every(([path,init]) => path === '/root/api/auth/ws-ticket'
+      && init?.credentials === 'same-origin' && init.method === 'POST')).toBe(true);
+  });
+
+  it('never falls back to a bare terminal URL or another authentication path after ticket denial', async () => {
+    Object.assign(window, { __HERMES_UI_SURFACE__: 'webapp', __HERMES_AUTH_REQUIRED__: true });
+    const requests = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response(null,{status:401}))
+      .mockResolvedValueOnce(Response.json({ticket:' '}));
+    vi.stubGlobal('fetch', requests);
+    await expect(hermesPtyUrl('builder', terminal)).rejects.toThrow('401');
+    await expect(hermesPtyUrl('builder', terminal)).rejects.toThrow('terminal ticket');
+    expect(requests).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps a private terminal on the launch grant and fails closed without one', async () => {
+    Object.assign(window, { __HERMES_UI_SURFACE__: 'webapp', __HERMES_AUTH_REQUIRED__: false });
+    const requests = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', requests);
+    await expect(hermesPtyUrl('builder', terminal)).rejects.toThrow('Run hermes webapp');
+    window.sessionStorage.setItem(sessionKey(), token);
+    const url = new URL(await hermesPtyUrl('builder', terminal));
+    expect(url.searchParams.get('token')).toBe(token);
+    expect(url.searchParams.has('ticket')).toBe(false);
+    expect(requests).not.toHaveBeenCalled();
+  });
+
+  it('retires a terminal request on a Project switch before it can attach', async () => {
+    Object.assign(window, { __HERMES_UI_SURFACE__: 'webapp', __HERMES_AUTH_REQUIRED__: true });
+    let complete!: (response:Response) => void;
+    const requested = new Promise<void>(resolve => vi.stubGlobal('fetch', () =>
+      new Promise<Response>(done => { complete = done; resolve(); })));
+    const pending = hermesPtyUrl('builder', terminal);
+    await requested;
+    const leave = bindHermesWorkspace('project-b', 'deck_builder', true);
+    try {
+      complete(Response.json({ticket:'old'}));
+      await expect(pending).rejects.toThrow('no connected agent workspace');
+    } finally { leave(); }
   });
 
   it('keeps private launches on the exact workstation and refuses missing and revoked grants', async () => {

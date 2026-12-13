@@ -31,6 +31,10 @@ heavier material for inspector shells only.
 
 ## Current material
 
+The owner approved the December 13, 2026 Joomla 1.1.18 appearance at `8ab931ab9`. Select **Approved glass** in Projects → Appearance to recover it. Keep the original Main fill and 6 px blur, the Inspector's 9 px blur and the local message fills as explicit fallbacks. Reset uses the template default, which an administrator may change.
+
+Use [Liquid Films](../.agents/skills/liquidaity-liquidmorphism/references/liquid-films.md) for interchangeable coatings. The existing workspace reads an owner-listed Project's local choice over its Joomla defaults. `liquidFilm.ts` validates the swatch and optical controls. `liquidFilm.css` supplies separate roles for Main, Inspector and paper tools. `graphVisualTokens.ts` resolves the approved material when the variables are absent. Keep film settings separate from semantic colors, graph styles, layout and the camera.
+
 The [Liquidmorphism skill](../.agents/skills/liquidaity-liquidmorphism/SKILL.md) owns material density, light, motion and Preview checks. Follow its clear glass treatment for Inspector. Reserve stable reading contrast for the content that needs it. The original heavy fill and large blur obscured the underlying galaxy.
 
 Keep the floating instrument distinct from Main. Main uses its square full-height wall and a thin draggable divider. Both show a restore tab only while fully docked. Inspect the actual painted background behind each surface and preserve semantic colors.
@@ -38,7 +42,7 @@ Keep the floating instrument distinct from Main. Main uses its square full-heigh
 ## Where It Is Applied
 
 `client/src/components/graph/RightGlassDrawer.tsx` is the shared shell. Its direct callers are the
-Agent Builder page and `KnowledgeAuthorityGraphSurface.tsx`; verify that exact caller set in current
+Agent Builder page, `HomeCanvas.tsx` and `KnowledgeAuthorityGraphSurface.tsx`. Verify the caller set in current
 source before changing the shared material.
 Keep the material in `graphVisualTokens.ts` and the shell in `RightGlassDrawer.tsx`; do not
 create feature-specific drawer copies.

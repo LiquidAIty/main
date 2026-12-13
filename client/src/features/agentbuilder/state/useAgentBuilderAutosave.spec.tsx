@@ -6,12 +6,12 @@
  * Entity: Card Topology
  * Relationship: This file verifies Card nodes and edges remain one compare-and-set persistence unit.
  * Entity: Projects
- * Relationship: This file verifies persistence stays bound to the active Project scope and cannot accept a stale workspace completion.
+ * Relationship: Verifies departure flushes pending board edits once and cannot transplant writes or late completions into another Project.
  */
 
 // @vitest-environment jsdom
 
-import { act, renderHook } from '@testing-library/react';
+import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { DeckDocument } from '../../../types/agentgraph';
@@ -90,6 +90,7 @@ function args(document: DeckDocument) {
 }
 
 afterEach(() => {
+  cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -213,6 +214,43 @@ describe('Agent Builder deck persistence coordinator', () => {
     await expect(save).resolves.toBeUndefined();
     await act(async () => { await vi.advanceTimersByTimeAsync(500); });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('flushes a pending edit against the original Project before navigation and skips unchanged boards', async () => {
+    vi.useFakeTimers();
+    const pending = deferred<Response>();
+    const write = vi.fn((_url: string, _init?: RequestInit) => pending.promise);
+    vi.stubGlobal('fetch', write);
+    const original = args(deck('Initial', 0));
+    const { result, rerender } = renderHook(useAgentBuilderAutosave, { initialProps: original });
+    await act(async () => { await result.current.flushProjectEdits(); });
+    expect(write).not.toHaveBeenCalled();
+    const changed = deck('Private A', 1);
+    rerender({ ...original, deck: changed });
+    let leaving!: Promise<void>;
+    let ready = false;
+    act(() => { leaving = result.current.flushProjectEdits().then(() => { ready = true; }); });
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(String(write.mock.calls[0][0])).toContain('/projects/project-a/decks/deck_builder');
+    expect(JSON.parse(String(write.mock.calls[0][1]?.body)).expectedRevision).toBe('revision-0');
+    await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    expect(ready).toBe(false);
+    await act(async () => { pending.resolve(response(changed, 'saved-A')); await leaving; });
+    expect(ready).toBe(true);
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects late results after the old Project unmounts without publishing the returned deck', async () => {
+    const pending = deferred<Response>();
+    vi.stubGlobal('fetch', vi.fn(() => pending.promise));
+    const original = args(deck('Private A', 1));
+    const { result, unmount } = renderHook(() => useAgentBuilderAutosave(original));
+    const leaving = result.current.flushProjectEdits();
+    unmount();
+    pending.resolve(response(original.deck, 'saved-A'));
+    await expect(leaving).rejects.toThrow(/deck_workspace/);
+    expect(original.setDeck).not.toHaveBeenCalled();
+    expect(original.setDeckRevision).not.toHaveBeenCalled();
   });
 
   it('retains the local board and freezes after an uncertain network result until reload', async () => {

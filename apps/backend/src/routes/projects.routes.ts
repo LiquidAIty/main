@@ -3,7 +3,7 @@
  * Relationship: This file exposes Project list, create, and delete routes while preserving exact owner scope and explicit partial-state failures.
  *
  * Entity: Saved Cards
- * Relationship: This file persists the source-default saved Card roster through the deck authority during Project creation and returns its exact revision readback.
+ * Relationship: Persists the selected server-owned starter or Trading Team and checks its exact revision readback, including recovery after a lost response.
  * Entity: Card Topology
  * Relationship: This file persists the source-default Card positions and wires as part of the newly created Project deck.
  * Entity: Authentication
@@ -13,6 +13,7 @@
 import { Router } from 'express';
 import { pool } from '../db/pool';
 import { getDeckDocument, saveDeckDocument } from '../decks/deckDomainClient';
+import { createTradingTeamDeck } from '../decks/tradingTeam';
 import {
   createDefaultProjectDeck,
   DEFAULT_PROJECT_DECK_ID,
@@ -40,15 +41,21 @@ router.get('/', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const { name, code } = req.body || {};
+  const { name, code, template = 'core' } = req.body || {};
   if (!name || typeof name !== 'string') {
     return res.status(400).json({ ok: false, error: 'name is required' });
+  }
+  if ((template !== 'core' && template !== 'trading')
+    || (template === 'trading' && Object.keys(req.body).some(key => !['name', 'code', 'template'].includes(key)))) {
+    return res.status(400).json({ ok: false, error: 'Invalid Project template or unexpected template data.' });
   }
   try {
     const ownerUserId = authenticatedUserId(req);
     if (!ownerUserId) {
       return res.status(401).json({ ok: false, error: 'project owner session required' });
     }
+    // Keep one independent seed for this attempt, including its exact wire IDs.
+    const expected = template === 'trading' ? createTradingTeamDeck() : createDefaultProjectDeck();
     const project = await createProject(
       name,
       typeof code === 'string' ? code : null,
@@ -59,11 +66,11 @@ router.post('/', async (req, res) => {
       initialized = await saveDeckDocument(
         project.id,
         DEFAULT_PROJECT_DECK_ID,
-        createDefaultProjectDeck(),
+        expected,
         { expectedRevision: null },
       );
       if (!initialized.meta.deckRevision
-        || !isDefaultProjectDeckReadback(initialized.deck)) {
+        || !isDefaultProjectDeckReadback(initialized.deck, expected)) {
         throw new Error('default_project_deck_readback_invalid');
       }
     } catch (error) {
@@ -77,7 +84,7 @@ router.post('/', async (req, res) => {
       }
       if (recovered.deck) {
         if (!recovered.meta.deckRevision
-          || !isDefaultProjectDeckReadback(recovered.deck)) {
+          || !isDefaultProjectDeckReadback(recovered.deck, expected)) {
           throw new Error('default_project_deck_readback_invalid', {
             cause: error,
           });
@@ -107,6 +114,7 @@ router.post('/', async (req, res) => {
       ok: true,
       project,
       projectId: project.id,
+      ...(template === 'trading' ? { template } : {}),
       deck: initialized.deck,
       meta: initialized.meta,
     });

@@ -6,7 +6,7 @@
 
 from hashlib import sha256
 from app.application_tool_error import ApplicationToolError
-from .agentgraph_query import execute_fixed_agentgraph_query
+from .agentgraph_query import execute_fixed_agentgraph_query, prepare_agentgraph as _age
 from .canonical_entity_directory import build_canonical_entity_directory
 from .postgres import connect_postgres
 from psycopg.rows import dict_row
@@ -23,11 +23,6 @@ def subject_members(project, subject):
         if entry.get(field) == subject["id"]:
             return [{"authority": owner, "id": entry[key]} for owner, key in fields.items() if entry.get(key)]
     raise ApplicationToolError("worker_subject_not_in_project")
-
-
-def _age(cursor):
-    cursor.execute("LOAD 'age'")
-    cursor.execute("SET LOCAL search_path=ag_catalog,public")
 
 
 def _artifact_id(project, deck, card, record, version):

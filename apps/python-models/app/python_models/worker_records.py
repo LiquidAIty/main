@@ -1,5 +1,5 @@
 # Entity: Worker Records
-# Relationship: Provisions worker tables, appends exact result versions and enforces the saved roster for original and subject-index reads.
+# Relationship: Registers eligible worker storage, verifies its schema, appends exact result versions and enforces the saved roster for original and subject-index reads.
 
 import hashlib
 import json
@@ -52,29 +52,6 @@ def _physical_name(project, deck, card):
     return "worker_" + hashlib.sha256(identity).hexdigest()[:40]
 
 
-def _provision(cursor, table, project, deck, card):
-    relation = sql.Identifier(_SCHEMA, table)
-    cursor.execute(sql.SQL("""CREATE TABLE IF NOT EXISTS {} (
-      record_id UUID NOT NULL, version INTEGER NOT NULL CHECK (version > 0),
-      project_id UUID NOT NULL CHECK (project_id = {}::uuid),
-      deck_id TEXT NOT NULL CHECK (deck_id = {}),
-      card_id TEXT NOT NULL CHECK (card_id = {}),
-      card_revision_id UUID NOT NULL,
-      workflow_id UUID NOT NULL, record_type TEXT NOT NULL CHECK (length(record_type) BETWEEN 1 AND 80),
-      status TEXT NOT NULL CHECK (status IN ('working', 'completed', 'failed')),
-      source_card_id TEXT, source_record_id UUID, source_version INTEGER,
-      source_execution JSONB NOT NULL CHECK (jsonb_typeof(source_execution) = 'object'),
-      payload JSONB NOT NULL CHECK (jsonb_typeof(payload) = 'object' AND octet_length(payload::text) <= 32768),
-      operation_key TEXT NOT NULL UNIQUE,
-      created_at TIMESTAMPTZ NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      PRIMARY KEY (record_id, version),
-      CHECK ((source_card_id IS NULL AND source_record_id IS NULL AND source_version IS NULL)
-          OR (source_card_id IS NOT NULL AND source_record_id IS NOT NULL AND source_version IS NOT NULL AND source_version > 0))
-    )""").format(relation, sql.Literal(project), sql.Literal(deck), sql.Literal(card)))
-    cursor.execute(sql.SQL("CREATE INDEX IF NOT EXISTS {} ON {} (workflow_id, updated_at DESC)")
-                   .format(sql.Identifier(table + "_workflow"), relation))
-
-
 def sync_worker_tables(cursor, project, deck, nodes, edges):
     """Run inside the existing save transaction, with the deck's write lock held."""
     workers = eligible_workers(nodes, edges)
@@ -86,8 +63,14 @@ def sync_worker_tables(cursor, project, deck, nodes, edges):
         previous = saved.get(card)
         if previous and (previous["table_name"], previous["storage_kind"]) != (table, kind):
             raise CardDomainError("worker_storage_identity_conflict")
-        if kind == "worker" and previous is None:
-            _provision(cursor, table, project, deck, card)
+        # Registration creates storage for a new ordinary worker in this same
+        # transaction. Validate its columns before the save can commit.
+        if previous is None or previous["magnetic_card_id"] != master or not previous["active"]:
+            cursor.execute("""INSERT INTO ag_catalog.worker_work_ownership
+                (project_id,deck_id,card_id,magnetic_card_id,table_name,storage_kind,schema_version)
+                VALUES (%s,%s,%s,%s,%s,%s,1) ON CONFLICT (project_id,deck_id,card_id)
+                DO UPDATE SET active=true, magnetic_card_id=EXCLUDED.magnetic_card_id""",
+                (project, deck, card, master, table, kind))
         fields = ["project_id", "deck_id", "card_id", *_RECORD_ID_COLUMNS[kind]]
         cursor.execute("""SELECT count(*)=%s AS ready FROM pg_catalog.pg_attribute a
             JOIN pg_catalog.pg_class t ON t.oid=a.attrelid AND t.relkind IN ('r','p')
@@ -95,12 +78,6 @@ def sync_worker_tables(cursor, project, deck, nodes, edges):
             (len(fields), f"{_SCHEMA}.{table}", fields))
         if not cursor.fetchone()["ready"]:
             raise CardDomainError("worker_storage_unavailable")
-        if previous is None or previous["magnetic_card_id"] != master or not previous["active"]:
-            cursor.execute("""INSERT INTO ag_catalog.worker_work_ownership
-                (project_id,deck_id,card_id,magnetic_card_id,table_name,storage_kind,schema_version)
-                VALUES (%s,%s,%s,%s,%s,%s,1) ON CONFLICT (project_id,deck_id,card_id)
-                DO UPDATE SET active=true, magnetic_card_id=EXCLUDED.magnetic_card_id""",
-                (project, deck, card, master, table, kind))
     disconnected = [card for card, row in saved.items() if row["active"] and card not in workers]
     if disconnected:
         cursor.execute("""UPDATE ag_catalog.worker_work_ownership SET active=false

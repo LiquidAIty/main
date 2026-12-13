@@ -7,25 +7,24 @@ allowed path.
 
 ## Product identity
 
-LiquidAIty is a new Hermes UI with its own React experience. It is delivered as a Hermes
-web-dashboard plugin so it can use Hermes's supported browser host, authentication, profiles,
-sessions, Bot Mode, tools, task runtime, and telemetry without rebuilding them.
+Joomla serves the LiquidAIty React workspace. The Hermes Webapp authenticates the browser and
+owns profiles, sessions, Bot Mode, tools, task execution and telemetry. The native directory
+plugin supplies LiquidAIty hooks and tools inside Hermes.
 
 LiquidAIty is not a Desktop/Electron plugin, iframe, second Gateway, second agent runtime, second
 session service, copied transcript store, parallel scheduler, or replacement memory provider. The
 distinctive LiquidAIty Cards, wires, Main composer, voice controls, images, graph canvases,
 inspectors, Builder surface, Trading deck, and other product pixels remain.
 
-## What the dashboard SDK global means
+## Browser entry
 
-`window.__HERMES_PLUGIN_SDK__` is a browser object injected by the Hermes web dashboard into
-loaded dashboard plugins. It is not Electron, a Desktop bridge, a hidden agent runtime, or a
-replacement UI. It provides the host's React instance and authenticated browser helpers such as
-`buildWsUrl`, `fetchJSON`, and `authedFetch`.
-
-LiquidAIty uses the host React instance, registers one page with
-`window.__HERMES_PLUGINS__`, and lazy-loads its existing React workspace. LiquidAIty continues
-to own every component rendered inside that page.
+`client/src/main.tsx` checks the Webapp session before mounting the Joomla workspace. At a hosted
+HTTPS origin, `client/src/lib/workspaceSession.ts` also requires a successful authenticated
+Project list. The Webapp username and Product email forms submit only to their respective
+session owners. The local workstation retains its existing Project bootstrap. The Project drawer
+attempts both sign-outs in Joomla. Neither check links identities or creates profiles.
+`hermesHost.ts` uses same-origin requests, authenticated socket tickets and the verified deck
+binding. This entry has no dashboard SDK global dependency.
 
 The phrase “Hermes generated UI client” means generated TypeScript protocol middleware used by a
 UI. It does not mean Hermes-generated pixels:
@@ -46,30 +45,21 @@ apps/hermes-liquidaity-plugin/
 ├── plugin.yaml
 ├── __init__.py
 ├── card_script_runtime.py
-├── navigation_map.py
+├── graph_context.py
 ├── taskgraph_runtime.py
-├── dashboard/
-│   ├── manifest.json
-│   ├── plugin_api.py
-│   └── dist/                    generated dashboard bundle
-└── tests/test_plugin.py
+└── tests/
 ```
 
-Hermes discovers two related public surfaces:
-
-1. The native directory plugin: `plugin.yaml` plus `__init__.py::register(ctx)`.
-2. The web-dashboard extension: `dashboard/manifest.json`, the prebuilt bootstrap, scoped
-   stylesheet, and authenticated `dashboard/plugin_api.py` router.
-
-The dashboard uses only the documented SDK global. The native plugin registers only its declared
-hooks, auxiliary work, and tools. Neither surface imports Hermes Desktop.
+Hermes discovers `plugin.yaml` and calls `__init__.py::register(ctx)`. The Joomla workspace
+has its own package under `packages/nx-joomla/workspace`. Installing that package updates browser
+assets independently of native plugin registration.
 
 ## One owner per concern
 
 | Concern | Authoritative owner | LiquidAIty responsibility |
 | --- | --- | --- |
 | Product pixels | LiquidAIty React | Render Cards, chat, graphs, inspectors, images, voice, and workbenches. |
-| Dashboard host and browser authentication | Hermes dashboard | Load the plugin and supply host React plus authenticated HTTP/WebSocket helpers. |
+| Browser sign-in and socket admission | Hermes Webapp | Serve the workspace through Joomla and check access before connecting saved profiles. |
 | Sessions, history, streaming, Stop, approvals, reconnect, reply identity | Hermes Gateway | Call the generated client and render reported state. |
 | Profiles, models, tools, MCP, skills, memory provider, Bot roster | Hermes profiles | Project one saved Card into one stable profile and verify readback. |
 | Card revisions, Project topology, wire meaning | LiquidAIty database and AGE | Persist product configuration and publish matching profile fields. |
@@ -86,7 +76,7 @@ hooks, auxiliary work, and tools. Neither surface imports Hermes Desktop.
 
 ```text
 LiquidAIty Main pixels
-  -> dashboard SDK buildWsUrl('/api/ws', { profile: 'main' })
+  -> hermesWebappHost().buildWsUrl('/api/ws', { profile: 'main' })
   -> Hermes JsonRpcGatewayClient
   -> canonical Main Bot Chat
   -> Hermes session and prompt methods
@@ -102,7 +92,11 @@ format, or persists a copied transcript.
 Main may finish before another Bot. A later reply stays a Hermes event/history item with the sender
 Hermes reports. The UI never infers the sender from a mention, wire, title, or prose.
 
-The lower CLI uses Hermes dashboard `/api/pty` through an SDK-authenticated WebSocket URL.
+Gateway connections use profile-specific tickets from `/api/webapp/socket-ticket`. For the lower
+CLI, a signed-in browser requests a fresh one-use ticket at `POST /api/auth/ws-ticket` before each
+`/api/pty` connection. A private local launch uses its tab grant. A failed ticket request ends that
+attempt. The channel identifies the Project, deck, Card, profile and tab using a stable digest in
+Hermes's allowed character set. It carries no authority. Hermes owns attachment and resume.
 LiquidAIty does not spawn `hermes --tui`, proxy PTY bytes, manage a process, or own terminal lifetime.
 
 Runtime glow, model count, token totals, and latency come from Hermes
@@ -115,6 +109,17 @@ Hermes's public Bot Mode contract resolves the canonical `Bot Chat` by stable pr
 Gateway client does not expose a LiquidAIty Project key or Project-scoped Bot-session metadata. Reusing
 one stable Main profile across concurrently active Projects therefore does not prove isolated chat history.
 
+On a canonical deck read, Python rails verifies the existing managed runtime credential and compares its
+owner, Project and deck with the saved record. The product API relays only the boolean `meta.hermesBound`
+for this decision. A missing or different binding leaves saved content available without connecting Main,
+Card terminals, activity or profile settings. Leaving the Project retires its browser clients and pending
+tickets. A matching profile name never grants another Project access to a conversation.
+
+Server-side Card context and Builder publication also require the verified installation. Resolve the
+profile's owner within that exact Project and deck. Other installations may reuse the same logical name.
+This check does not provision a new installation or change the Webapp's own authentication. Hosted
+customer isolation still requires separate execution and data boundaries.
+
 The v0.1 source and acceptance claim only the retained Trading development Project. LiquidAIty does not
 fill this gap with profile clones, a session map, transcript filtering, copied history, or another route.
 Multi-Project Main-history isolation requires a documented Hermes capability or separate upstream proof.
@@ -126,6 +131,24 @@ isolation.
 One saved Card maps to one stable Hermes profile. Saving first persists the Product revision. The UI
 then uses public `profiles.create`, `profiles.describe`, and `profiles.configure` calls and
 verifies the resulting profile.
+
+For an explicit Card save, creation requires the native `profiles.describe` missing-profile
+response (RPC code 4064). A ticket error, inactive Project or failed settings read is
+insufficient. A new Main uses the installation's `default` profile for discovery and
+creation because an absent Main cannot open its own Gateway socket. Ordinary worker
+creation stays on Main. Both cases require the verified Project binding. New Main and
+hosted HTTPS creation turn off credential mirroring, account sharing and channel cloning
+in the create request. Hermes can still resolve a shared root's accounts. Never reuse
+another customer's or an operator's private home for a customer installation.
+
+During that explicit creation, the client reads the new profile's plugin policy,
+respects a disabled selection and leaves an existing enabled selection intact.
+Otherwise it requests the native `plugins.manage` toggle for that profile. A config
+write alone can leave the Gateway's plugin manager inactive. The client checks
+`plugins.list` with no parameters on the profile-bound socket and verifies the
+registered tools, hooks and `card-tools`. A deferred activation is reported to the
+operator. The client never restarts the Gateway to pass this check. Registration
+does not establish that an observation was captured or that Holographic loaded.
 
 Workspace open/reopen only loads saved state. It must not republish profiles or rosters, issue/refresh
 credentials, enable plugins, or force MCP reloads. A successful saved wire edit publishes only rosters
@@ -221,6 +244,16 @@ The plugin correlates the current user submission marker, exact User/Main pair, 
 terminal outcome through Hermes's native pre-response, post-response, and session-end hooks.
 Hermes's plugin host schedules the qualified pair through `ctx.spawn_task` and the existing
 loopback Python-rails endpoint. The saved ThinkGraph Card uses the existing Engraphis write tool.
+Main must load the application directory as a profile plugin in the Hermes host.
+With bundled-only loading, Hermes runs the bounded synchronous completion hook on a
+worker without the running loop that in-process `ctx.spawn_task` requires. A registered
+hook count alone cannot establish dispatch. The [offline Main preparation](deploy/oci/README.md#main-capture-host)
+is an explicit installation step, never an effect of viewing a Project or sending a turn.
+
+Observations use the verified runtime binding. A configured plugin Project ID is a
+consistency check, while the request-only map still requires its own Project setting.
+Both observation routes check the active installation, signed deck and current owner.
+A retry of an existing pair keeps the original headers, turn identity and content.
 Coordination-only exchanges can produce zero Thinks. The write path excludes exact saved Card
 identities from Think owners and relationship targets.
 Main cannot start, stop, steer, approve, choose candidates for, or settle this work. Its completed turn
@@ -349,7 +382,7 @@ automatic model/tool/Jev invocation preparation
 another task store, dispatcher, board, or worker registry
 ```
 
-The generated Hermes client, dashboard SDK, native plugin hooks, official MCP client, and explicitly
+The generated Hermes client, Webapp session and ticket endpoints, native plugin hooks, official MCP client, and explicitly
 recorded Hermes taskgraph fork are the allowed surfaces.
 
 ## Proof boundary

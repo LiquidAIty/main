@@ -5,6 +5,8 @@ No product data is copied; model and broker execution are outside this suite.
 """
 # Entity: Trading
 # Relationship: Exercises optional Trading-data migrations, least-privilege writes, concurrent retries, scope isolation and retained backtest references in an isolated real PostgreSQL database.
+# Entity: Projects
+# Relationship: Tests paper account isolation across different signed Project bindings, decks and ownership changes with a synthetic observer.
 
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
@@ -45,6 +47,7 @@ def database():
     try:
         with psycopg.connect(**params, autocommit=True) as owner:
             owner.execute('CREATE EXTENSION age')
+            owner.execute('CREATE TABLE ag_catalog.projects (id uuid PRIMARY KEY, owner_user_id text NOT NULL)')
             # Only saved-Card columns consumed by these owners; no product rows or graphs.
             owner.execute('''CREATE TABLE ag_catalog.agent_cards (
                 project_id uuid, deck_id text, card_id text, current_revision_id uuid,
@@ -59,7 +62,8 @@ def database():
             for filename in ['032_paper_trade_jobs.sql', '033_trading_lifecycle_runs.sql',
                              '062_trading_forecasts.sql', '063_trading_hermes_evidence.sql',
                              '064_trading_proposal_evidence.sql', '067_trading_position_decision_actions.sql',
-                             '068_trading_workbench_runs.sql', '073_trading_bot_run_contracts.sql']:
+                             '068_trading_workbench_runs.sql', '070_trading_workflow_links.sql',
+                             '073_trading_bot_run_contracts.sql']:
                 owner.execute((MIGRATIONS / filename).read_text(encoding='utf-8'))
             owner.execute(sql.SQL('GRANT USAGE ON SCHEMA ag_catalog TO {}').format(sql.Identifier(role)))
             owner.execute(sql.SQL('GRANT SELECT ON ALL TABLES IN SCHEMA ag_catalog TO {}').format(sql.Identifier(role)))
@@ -219,7 +223,60 @@ def test_research_decision_needs_no_funding_and_is_inspectable(scope, action):
             connection.execute('UPDATE ag_catalog.trading_decisions SET confidence=0')
 
 
-def test_historical_jobs_do_not_reserve_observed_portfolio_capital(scope, monkeypatch):
+@pytest.fixture
+def paper_binding(scope, monkeypatch, tmp_path):
+    from app import mcp_auth
+    from app.python_models.test_mcp_streamable_http_contract import TEST_SECRET, signed
+
+    monkeypatch.setattr(mcp_auth, "INTERNAL_MCP_SECRET", TEST_SECRET)
+    monkeypatch.setenv("HERMES_MANAGED_DIR", str(tmp_path))
+    project = scope[0]["project_id"]
+    with psycopg.connect(**scope[1], autocommit=True) as owner:
+        owner.execute("INSERT INTO ag_catalog.projects VALUES (%s,'owner')", (project,))
+        owner.execute("INSERT INTO ag_catalog.deck_card_memberships VALUES (%s,'deck','trader')", (project,))
+        owner.execute("INSERT INTO ag_catalog.card_capability_grants VALUES (%s,'tool','trading.get_state')", (scope[2],))
+
+    def bind(**changes):
+        principal = {"kind": "project-runtime", "projectId": project, "ownerUserId": "owner", "deckId": "deck"}
+        token = signed(principal={**principal, **changes})
+        (tmp_path / ".env").write_text("MCP_LIQUIDAITY_API_KEY=" + token, encoding="utf-8")
+    bind()
+    return bind
+
+
+def test_account_snapshot_is_never_read_for_another_workspace(scope, paper_binding, monkeypatch):
+    from app.python_models.test_trading import _PublicObserver
+    from app.python_models.trading_broker_observation import read_lumibot_paper_snapshot
+    from app.python_models import trading_paper_orders
+
+    monkeypatch.setattr(jobs, "market_observations", lambda *_: {})
+    monkeypatch.setattr(jobs, "lumibot_readiness", lambda: {"status": "not_started"})
+    monkeypatch.setattr(trading_paper_orders, "reconcile_paper_closures", lambda *_: [])
+    sample = read_lumibot_paper_snapshot(observer=_PublicObserver())
+    sample["account"]["cashUsd"] = 314159
+    observed = []
+    def account():
+        observed.append(True)
+        return sample
+    monkeypatch.setattr(jobs, "read_lumibot_paper_snapshot", account)
+    assert jobs.read_trading_state(**scope[0])["portfolio"]["cashUsd"] == 314159
+    assert jobs.read_portfolio_context(**scope[0], include_broker_state=True)["portfolio"]["cashUsd"] == 314159
+    for changes in ({"projectId":str(uuid4())}, {"deckId":"different"}, {"ownerUserId":"another"}):
+        paper_binding(**changes)
+        for state in (jobs.read_trading_state(**scope[0]),
+                      jobs.read_portfolio_context(**scope[0], include_broker_state=True)):
+            assert state["connection"]["status"] == "provider_unconfigured"
+            assert state["portfolio"]["cashUsd"] is None
+            assert state["positions"] == []
+            assert not state.get("paperAccounts")
+    paper_binding()
+    with psycopg.connect(**scope[1], autocommit=True) as owner:
+        owner.execute("UPDATE ag_catalog.projects SET owner_user_id='changed' WHERE id=%s", (scope[0]['project_id'],))
+    assert jobs.read_trading_state(**scope[0])["portfolio"]["cashUsd"] is None
+    assert len(observed) == 2
+
+
+def test_historical_jobs_do_not_reserve_observed_portfolio_capital(scope, monkeypatch, paper_binding):
     from app.python_models.portfolio_policy import DEFAULT_POLICY
     from app.python_models.trading_broker_observation import read_lumibot_paper_snapshot
     from app.python_models.test_trading import _PublicObserver

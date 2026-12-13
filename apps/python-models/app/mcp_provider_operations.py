@@ -1,6 +1,8 @@
 """CBM and Graphiti publication, invocation, and result policy."""
 # Entity: MCP Host
 # Relationship: This file discovers and dispatches bounded CBM and Graphiti provider operations through their current authenticated MCP contracts.
+# Entity: CodeGraph
+# Relationship: Resolves hosted CBM reads against the authorized checkout on the existing client and keeps provider identity out of Card arguments.
 #
 # Entity: Tool Catalog
 # Relationship: This file publishes canonical provider-operation metadata, availability, eligibility, schemas, and profile ceilings into the authenticated catalog.
@@ -15,11 +17,14 @@ import json
 import os
 import re
 import shutil
+from pathlib import Path
 from typing import Any
 
 from mcp.types import CallToolResult, TextContent, Tool
 
 from app import mcp_cbm_provider, mcp_graphiti_provider
+from app.application_tool_error import ApplicationToolError
+from app.python_models import codegraph_repository
 from app.python_models.operation_definition import OperationDefinition
 from app.python_models.tool_registry import (
     graphiti_operation_policy,
@@ -239,6 +244,13 @@ def namespace_provider_tools(provider: str, tools: list[Tool]) -> list[Tool]:
             "connectionKind": "external-mcp",
         }
         payload["_meta"] = meta
+        if provider == "cbm" and codegraph_repository.managed():
+            schema = payload["inputSchema"]
+            if "project" not in schema.get("properties", {}):
+                continue  # This operation cannot be bound to an explicit repository.
+            schema["properties"].pop("project")
+            if "required" in schema:
+                schema["required"] = [key for key in schema["required"] if key != "project"]
         if provider == "graphiti" and provider_tool_name in {"add_know", "update_know"}:
             _inline_graphiti_know_schema(payload)
         if provider == "graphiti" and provider_tool_name == "add_know":
@@ -287,6 +299,31 @@ def namespace_provider_tools(provider: str, tools: list[Tool]) -> list[Tool]:
     return result
 
 
+async def _checkout_index(project: str, deck: str) -> str:
+    """Resolve a single exact root via host metadata. Never publish the inventory."""
+    try:
+        if not project or not deck:
+            raise ValueError
+        _, root = await asyncio.to_thread(codegraph_repository.installed_checkout, project, deck)
+        result = await mcp_cbm_provider.call_cbm_tool(
+            "list_projects", {"format": "json"}, request_timeout_seconds=5,
+        )
+        if result.is_error or len(result.content) != 1:
+            raise ValueError
+        data = json.loads(result.content[0].text)
+        rows = data["projects"]
+        if (data.get("has_more") is not False or data.get("offset") != 0
+                or not isinstance(rows, list) or data.get("total") != len(rows)):
+            raise ValueError
+        matches = [row["name"] for row in rows if Path(row["root_path"]) == root]
+        if (len(matches) != 1 or not isinstance(matches[0], str) or not matches[0].strip()
+                or sum(row["name"] == matches[0] for row in rows) != 1):
+            raise ValueError
+        return matches[0]
+    except Exception as error:
+        raise ApplicationToolError("codegraph_checkout_index_unavailable") from error
+
+
 def register_cbm_catalog(tools: list[Tool]) -> None:
     """Project the current official CBM catalog into runtime authorization."""
     definitions: list[OperationDefinition] = []
@@ -310,6 +347,12 @@ def register_cbm_catalog(tools: list[Tool]) -> None:
         async def dispatch_cbm(
             *, _provider_tool_name: str = provider_tool_name, **arguments: Any,
         ) -> Any:
+            if codegraph_repository.managed():
+                if "project" in arguments:
+                    raise ApplicationToolError("codegraph_project_override_denied")
+                arguments["project"] = await _checkout_index(
+                    arguments.pop("_authenticatedProjectId", ""), arguments.pop("deckId", ""),
+                )
             return await call_cbm_operation(_provider_tool_name, arguments)
 
         definitions.append(OperationDefinition(
@@ -335,6 +378,8 @@ def register_cbm_catalog(tools: list[Tool]) -> None:
             ),
             annotations=copy.deepcopy(annotations),
             dispatcher_owner="app.mcp_provider_operations.call_cbm_operation",
+            dispatcher_context_arguments=(frozenset({"_authenticatedProjectId", "deckId"})
+                                          if codegraph_repository.managed() else frozenset()),
         ))
     replace_discovered_external_operations("cbm", definitions)
 
@@ -625,6 +670,10 @@ def cbm_config() -> tuple[str, list[str], str]:
     """Open the one current official user-installed CBM frontend owned by this host."""
     command = os.environ.get("MCP_CBM_BINARY", "").strip() or "codebase-memory-mcp"
     binary = shutil.which(command) or command
+    if codegraph_repository.managed():
+        if not os.path.isabs(binary) or not os.path.isfile(binary):
+            raise RuntimeError("cbm_executable_unavailable")
+        return (binary, [], str(codegraph_repository.installed_checkout()[1]))
     return (binary, [], _CBM_HOST_REPO_ROOT)
 
 

@@ -2,6 +2,8 @@
 /**
  * Entity: Main Chat
  * Relationship: Verifies Agent Builder keeps literal @Card completion and submission bound to the saved Main profile without switching its visible Bot Chat.
+ * Entity: Projects
+ * Relationship: Checks that a switch never pairs the previous deck's agent identity or draft with the next Project.
  */
 
 import React from 'react';
@@ -13,6 +15,8 @@ import useHermesMainChat, { type HermesChatRequest } from '../features/hermes/us
 import AgentBuilder from './agentbuilder';
 
 function noop() {}
+let selectedProject = 'project-a';
+let hermesBound = true;
 const deck: DeckDocument = {
   id: 'deck_builder', name: 'Saved Trading', version: 1, promptTemplates: [],
   nodes: [
@@ -33,11 +37,14 @@ const deck: DeckDocument = {
 vi.mock('../features/hermes/useHermesMainChat', () => ({ default: vi.fn() }));
 vi.mock('../features/hermes/useHermesCardRuntime', () => ({ default: () => ({}) }));
 vi.mock('../features/agentbuilder/state/useAgentBuilderProject', () => ({ default: () => ({
-  activeProject: 'project-a', canvasProjectId: 'project-a', builderProjects: [],
+  activeProject: selectedProject, canvasProjectId: selectedProject, builderProjects: [{id:'project-a'}, {id:'project-b'}],
   setProjectsError: noop, setActiveProjectWithUrl: noop, refreshProjects: noop,
 }) }));
 vi.mock('../features/agentbuilder/state/useAgentBuilderDeck', () => ({ default: () => ({
-  deck, deckRevision: 'saved-revision', deckLoadBusy: false, deckSaveBusy: false,
+  hermesBound, setHermesBound: noop,
+  deck: React.useState(() => selectedProject === 'project-a' ? deck : {
+    ...deck, nodes: deck.nodes.map(card => ({...card, runtime: {...card.runtime, profile: 'other-' + card.id}})),
+  })[0], deckRevision: 'saved-revision', deckLoadBusy: false, deckSaveBusy: false,
   setDeckState: noop, setDeckRevision: noop, setDeckLoadBusy: noop,
   setDeckSaveBusy: noop, setDeckStatusMessage: noop, setDeckLoadError: noop,
 }) }));
@@ -73,6 +80,8 @@ vi.mock('../features/worldview/WorldViewSurface', () => ({ default: () => null }
 vi.mock('./tradingui', () => ({ default: () => null }));
 
 beforeEach(() => {
+  selectedProject = 'project-a';
+  hermesBound = true;
   window.history.replaceState({}, '', '/agentbuilder?projectId=project-a');
   Object.defineProperty(HTMLElement.prototype, 'scrollTo', {
     configurable: true,
@@ -128,5 +137,48 @@ it('keeps saved Main history and submission when completing and sending a connec
     expect(call).toEqual(['project-a', 'owner-main-profile', 'Main', [
       { cardId: 'saved-know', title: 'KnowGraph', address: 'KnowGraph', profile: 'owner-know-profile' },
     ]]);
+  }
+});
+
+it('keeps a saved but disconnected Project out of the installation Bot Chat', () => {
+  hermesBound = false;
+  const pendingRequests: HermesChatRequest[] = [];
+  vi.mocked(useHermesMainChat).mockImplementation(() => ({
+    messages: [{role:'assistant',text:'Prior Project text'}], send: vi.fn(), busy: false, historyLoading: false, error: null,
+    voiceError: null, voicePhase: 'idle', captureEnabled: true, changeCapture: vi.fn(),
+    savingCapture: false, messageTimeline: null, pendingRequest: pendingRequests[0], startVoice: vi.fn(),
+    stopVoice: vi.fn(), stop: vi.fn(), answerApproval: vi.fn(), answerClarify: vi.fn(), cancelRequest: vi.fn(),
+  }));
+  render(<AgentBuilder />);
+  expect(screen.getByText('This Project has no connected agent workspace.')).toBeTruthy();
+  expect(screen.queryByText('Prior Project text')).toBeNull();
+  expect((screen.getByTestId('main-chat-input') as HTMLTextAreaElement).disabled).toBe(true);
+  for (const call of vi.mocked(useHermesMainChat).mock.calls) expect(call).toEqual(['', '', 'Main', []]);
+});
+
+it('isolates two Projects with the same Main Card ID while retaining each unsent draft', () => {
+  const pendingRequests: HermesChatRequest[] = [];
+  vi.mocked(useHermesMainChat).mockImplementation(() => ({
+    messages: [], send: vi.fn(), busy: false, historyLoading: false, error: null,
+    voiceError: null, voicePhase: 'idle', captureEnabled: true, changeCapture: vi.fn(),
+    savingCapture: false, messageTimeline: null, pendingRequest: pendingRequests[0], startVoice: vi.fn(),
+    stopVoice: vi.fn(), stop: vi.fn(), answerApproval: vi.fn(), answerClarify: vi.fn(), cancelRequest: vi.fn(),
+  }));
+  const view = render(<AgentBuilder />);
+  const input = () => screen.getByTestId('main-chat-input') as HTMLTextAreaElement;
+  fireEvent.change(input(), { target: { value: 'private A' } });
+  expect(input().value).toBe('private A');
+  selectedProject = 'project-b';
+  view.rerender(<AgentBuilder />);
+  expect(input().value).toBe('');
+  fireEvent.change(input(), { target: { value: 'private B' } });
+  selectedProject = 'project-a';
+  view.rerender(<AgentBuilder />);
+  expect(input().value).toBe('private A');
+  selectedProject = 'project-b';
+  view.rerender(<AgentBuilder />);
+  expect(input().value).toBe('private B');
+  for (const [project, profile] of vi.mocked(useHermesMainChat).mock.calls) {
+    expect(profile).toBe(project === 'project-a' ? 'owner-main-profile' : 'other-saved-main');
   }
 });

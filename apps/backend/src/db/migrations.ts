@@ -57,13 +57,14 @@ const REQUIRED_MIGRATIONS = [
   '076_trading_ticker_mandates.sql',
   '077_ticker_qualification_provenance.sql',
   '078_creative_canvas.sql',
+  '079_worker_storage.sql',
 ] as const;
 const OPTIONAL_MIGRATIONS: readonly string[] = [
   '065_optional_agentgraph_records.sql',
   '066_optional_forecast_comparisons.sql',
   '074_worker_artifact_relationships.sql',
 ];
-const MIGRATION_LOCK = 'liquidaity-backend-migrations';
+export const MIGRATION_LOCK = 'liquidaity-backend-migrations';
 const POSTGRES_RECOVERY_RETRY_DELAY_MS = 5_000;
 const POSTGRES_RECOVERY_RETRY_LIMIT = 18;
 
@@ -87,7 +88,7 @@ function migrationDirectory(): string {
   return path.resolve(process.cwd(), 'migrations');
 }
 
-function migrationBody(filename: string, source: string): string {
+export function migrationBody(filename: string, source: string): string {
   const trimmed = source.trim();
   const leadingEnvelope = /^\s*(?:(?:--[^\r\n]*)(?:\r?\n|$)\s*)*BEGIN;\s*/i;
   if (!leadingEnvelope.test(trimmed) || !/\s*COMMIT;$/i.test(trimmed)) {
@@ -119,13 +120,18 @@ export async function applyBackendMigrations(
   try {
     await client.query('SELECT pg_advisory_lock(hashtext($1))', [MIGRATION_LOCK]);
     locked = true;
-    await client.query(`
-      CREATE TABLE IF NOT EXISTS ag_catalog.backend_schema_migrations (
-        filename TEXT PRIMARY KEY,
-        checksum_sha256 TEXT NOT NULL,
-        applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-      )
-    `);
+    // PostgreSQL checks schema CREATE even for IF NOT EXISTS. After an owner
+    // installs the ledger, the service only needs SELECT to verify its checksums.
+    const ledger = await client.query("SELECT to_regclass('ag_catalog.backend_schema_migrations') IS NOT NULL AS present");
+    if (!ledger.rows[0]?.present) {
+      await client.query(`
+        CREATE TABLE IF NOT EXISTS ag_catalog.backend_schema_migrations (
+          filename TEXT PRIMARY KEY,
+          checksum_sha256 TEXT NOT NULL,
+          applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `);
+    }
 
     for (const filename of selected) {
       let checksum = '';

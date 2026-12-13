@@ -1,6 +1,6 @@
 /**
  * Entity: Projects
- * Relationship: This file loads the authenticated Project list, fences overlapping refreshes, reconciles the active Project with the URL, and preserves explicit preferred selection.
+ * Relationship: Resolves URL and preferred selections only against the latest authenticated Project list and clears access on revocation.
  * Entity: Agent Builder
  * Relationship: This file supplies Agent Builder with its active Project identity and the Project-selection state used by the workspace.
  */
@@ -28,11 +28,14 @@ export function useBuilderProjects({
   const [projectsError, setProjectsError] = useState<string | null>(null);
   const refreshSeq = useRef(0);
   const refreshAbortRef = useRef<AbortController | null>(null);
+  const ownedIds = useRef(new Set<string>());
   const mountRefreshRanRef = useRef(false);
 
   const setActiveProjectWithUrl = useCallback(
     (projectId: string) => {
       const normalizedProjectId = String(projectId ?? "").trim();
+      if (normalizedProjectId && !ownedIds.current.has(normalizedProjectId)) return;
+      setProjectsError(null);
       const currentSearch = window.location.search.replace(/^\?/, "");
       const current = new URLSearchParams(currentSearch).get("projectId") || "";
       if (normalizedProjectId === activeProject && normalizedProjectId === current) {
@@ -45,7 +48,7 @@ export function useBuilderProjects({
         nextSearch.delete("projectId");
       }
       const nextQs = nextSearch.toString();
-      const nextUrl = nextQs ? `${window.location.pathname}?${nextQs}` : window.location.pathname;
+      const nextUrl = window.location.pathname + (nextQs ? "?" + nextQs : "") + window.location.hash;
       setActiveProject(normalizedProjectId);
       if (nextQs !== currentSearch) {
         window.history.replaceState({}, "", nextUrl);
@@ -85,36 +88,29 @@ export function useBuilderProjects({
       const { response, data } = payload;
 
       if (controller.signal.aborted || seq !== refreshSeq.current || !isLatestRequestSequence(requestType, requestSeq)) return;
-      if (!data) {
-        console.warn("[refreshProjects] empty response", { status: response.status, url: response.url });
-        if (response.status !== 304 && response.status !== 204) {
-          setProjectsError(`Error loading projects (HTTP ${response.status})`);
+      if (response.status === 304 || response.status === 204) return;
+      if (!response.ok || !Array.isArray(data?.projects)) {
+        if (response.status === 401 || response.status === 403) {
+          ownedIds.current.clear();
           setProjects([]);
+          setActiveProject("");
         }
+        setProjectsError(`Error loading projects (HTTP ${response.status})`);
         return;
       }
-
-      const rawCards = Array.isArray(data?.projects) ? data.projects : [];
-      const cards = rawCards.filter(
-        (card: any) => typeof card?.id === "string",
-      );
+      const cards = data.projects.filter((row: any) => typeof row?.id === "string" && row.id.trim());
+      ownedIds.current = new Set(cards.map((row: { id: string }) => row.id));
       setProjects(cards);
-
-      const search = new URLSearchParams(window.location.search);
-      const urlId = search.get("projectId") || "";
-      const urlIdValid = urlId && cards.some((card: any) => card.id === urlId);
-      const currentProjectId = preferredProjectId || activeProject || "";
-      const hasCurrentProject = currentProjectId && cards.some((card: any) => card.id === currentProjectId);
-      const nextProjectId =
-        (urlIdValid ? urlId : "") ||
-        (hasCurrentProject ? currentProjectId : "") ||
-        cards[0]?.id ||
-        "";
-      if (nextProjectId) {
-        setActiveProjectWithUrl(nextProjectId);
-      } else {
-        setActiveProjectWithUrl("");
+      const urlId = new URLSearchParams(window.location.search).get("projectId") || "";
+      const requested = preferredProjectId || urlId || activeProject;
+      if (requested && !ownedIds.current.has(requested) && reason !== "after-delete") {
+        // Leave the explicit destination in the URL until the owner chooses
+        // another one. Stripping it makes a reload silently open the first deck.
+        setActiveProject("");
+        setProjectsError("This Project is unavailable. Choose a Project from your account.");
+        return;
       }
+      setActiveProjectWithUrl(ownedIds.current.has(requested) ? requested : cards[0]?.id || "");
     } catch (err: any) {
       if (isAbortLikeError(err)) return;
       console.error("Error loading projects:", err);
@@ -131,18 +127,13 @@ export function useBuilderProjects({
     const timerId = window.setTimeout(() => {
       if (cancelled || mountRefreshRanRef.current) return;
       mountRefreshRanRef.current = true;
-      const search = new URLSearchParams(window.location.search);
-      const urlId = search.get("projectId") || "";
-      if (urlId) {
-        setActiveProjectWithUrl(urlId);
-      }
       void refreshProjects("mount");
     }, 0);
     return () => {
       cancelled = true;
       window.clearTimeout(timerId);
     };
-  }, [refreshProjects, setActiveProjectWithUrl]);
+  }, [refreshProjects]);
 
   useEffect(() => {
     return () => {

@@ -1,5 +1,5 @@
 // Entity: IDD
-// Relationship: This file exposes the Project-authorized Card editor projection materialized from the literal IDD and current model catalogs.
+// Relationship: Loads the IDD editor, tool selections and script runtime only for the authorized canonical Project when a Project is selected.
 // Entity: Tool Catalog
 // Relationship: This file loads, indexes, searches, and filters the live tool catalog against the exact saved Card profile and selections.
 // Entity: Card Scripts
@@ -88,8 +88,9 @@ export async function materializeCardEditor(
 
 builderIddRoutes.get('/card-editor', async (req, res) => {
   try {
-    const projectId = String(req.query.projectId || '').trim();
-    if (projectId && !(await authorizeCardProject(req, projectId))) {
+    const reference = String(req.query.projectId || '').trim();
+    const projectId = reference ? await authorizeCardProject(req, reference) : '';
+    if (projectId === null) {
       return res.status(403).json({
         ok: false,
         error: 'card_editor_project_access_denied',
@@ -115,10 +116,11 @@ builderIddRoutes.get('/card-editor', async (req, res) => {
 });
 builderIddRoutes.get('/tools', async (req, res) => {
   try {
-    const projectId = String(req.query.projectId || '').trim();
+    const reference = String(req.query.projectId || '').trim();
+    const projectId = reference ? await authorizeCardProject(req, reference) : '';
     const deckId = String(req.query.deckId || '').trim();
     const cardId = String(req.query.cardId || '').trim();
-    if (projectId && !(await authorizeCardProject(req, projectId))) {
+    if (projectId === null) {
       return res.status(403).json({ ok: false, error: 'card_editor_project_access_denied' });
     }
     const scope = await cardCatalogScope(projectId, deckId, cardId);
@@ -158,10 +160,11 @@ builderIddRoutes.get('/tools', async (req, res) => {
 });
 builderIddRoutes.get('/script-tools', async (req, res) => {
   try {
-    const projectId = String(req.query.projectId || '').trim();
+    const reference = String(req.query.projectId || '').trim();
+    const projectId = reference ? await authorizeCardProject(req, reference) : '';
     const deckId = String(req.query.deckId || '').trim();
     const cardId = String(req.query.cardId || '').trim();
-    if (projectId && !(await authorizeCardProject(req, projectId))) {
+    if (projectId === null) {
       return res.status(403).json({ ok: false, error: 'card_editor_project_access_denied' });
     }
     const scope = await cardCatalogScope(projectId, deckId, cardId);
@@ -195,13 +198,14 @@ builderIddRoutes.get('/script-tools', async (req, res) => {
   }
 });
 builderIddRoutes.get('/card-script-runtime', async (req, res) => {
-  const projectId = String(req.query.projectId || '').trim();
+  const reference = String(req.query.projectId || '').trim();
   const deckId = String(req.query.deckId || '').trim();
   const cardId = String(req.query.cardId || '').trim();
-  if (!projectId || !deckId || !cardId) {
+  if (!reference || !deckId || !cardId) {
     return res.status(400).json({ ok: false, error: 'card_script_scope_required' });
   }
-  if (!(await authorizeCardProject(req, projectId))) {
+  const projectId = await authorizeCardProject(req, reference);
+  if (!projectId) {
     return res.status(403).json({ ok: false, error: 'card_editor_project_access_denied' });
   }
   try {

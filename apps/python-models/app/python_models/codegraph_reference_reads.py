@@ -1,6 +1,6 @@
 """CBM file-edge queries and exact symbol reads for CodeGraph."""
 # Entity: CodeGraph
-# Relationship: Reconciles current source annotations with per-file CBM coverage, caller and dependency reads and exact source fingerprints.
+# Relationship: Reconciles the authorized checkout's annotations and exact source fingerprints with per-file CBM coverage, callers and dependencies.
 # Entity: Builder Card
 # Relationship: This file fixes in-app CodeGraph reads to the persisted Builder Card identity, revision, deck, and exact saved CBM grants.
 # Entity: Tool Catalog
@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from app.python_models import saved_cards
+from app.python_models import codegraph_repository as repository, saved_cards
 from app.python_models.graph_read_contract import (
     GRAPH_RECORD_BODY_LIMIT,
     MAX_GRAPH_READ_RESULTS,
@@ -48,6 +48,11 @@ _FEATURE_RELATIONSHIP = re.compile(
 )
 
 
+def _provider_scope() -> dict[str, str]:
+    # The hosted MCP adapter resolves the actual CBM name on its trusted connection.
+    return {} if repository.managed() else {"project": _CODEGRAPH_PROJECT}
+
+
 def read_codegraph_exact(
     project_id: str,
     deck_id: str,
@@ -64,11 +69,12 @@ def read_codegraph_exact(
         raise GraphReadError("graph_read_expansion_invalid")
     if result_limit < 1 or result_limit > MAX_GRAPH_READ_RESULTS:
         raise GraphReadError("graph_read_result_limit_invalid")
-    if not deck_id or not card_id:
+    if not project_id or not deck_id or not card_id:
         raise GraphReadError("codegraph_context_missing")
+    root = repository.installed_checkout(project_id, deck_id)[1] if repository.managed() else _REPO_ROOT
     calls: list[tuple[str, dict[str, Any]]] = [
         ("cbm.get_code_snippet", {
-            "project": _CODEGRAPH_PROJECT,
+            **_provider_scope(),
             "qualified_name": requested_qualified_name,
             "include_neighbors": False,
             "format": "json",
@@ -76,7 +82,7 @@ def read_codegraph_exact(
     ]
     if bounded_expansion:
         calls.append(("cbm.trace_path", {
-            "project": _CODEGRAPH_PROJECT,
+            **_provider_scope(),
             "function_name": requested_qualified_name,
             "direction": "both",
             "depth": bounded_expansion,
@@ -101,10 +107,10 @@ def read_codegraph_exact(
     source = str(snippet.get("source") or "")
     if qualified_name != requested_qualified_name or not source.strip():
         return None
-    file_path = str(snippet.get("file_path") or "").replace("\\", "/")
-    repo_prefix = str(_REPO_ROOT).replace("\\", "/").rstrip("/") + "/"
-    if file_path.lower().startswith(repo_prefix.lower()):
-        file_path = file_path[len(repo_prefix):]
+    file_path = _repository_path(str(snippet.get("file_path") or ""), root)
+    if not file_path:
+        raise GraphReadError("codegraph_result_scope_invalid")
+    project = project_id if repository.managed() else _CODEGRAPH_PROJECT
     relationships = results[1] if len(results) > 1 else {}
     evidence = {
         key: _codegraph_trace_records(relationships.get(key))
@@ -119,7 +125,7 @@ def read_codegraph_exact(
         "title": str(snippet.get("name") or qualified_name.rsplit(".", 1)[-1]),
         "content": source[:GRAPH_RECORD_BODY_LIMIT],
         "properties": {
-            "project": _CODEGRAPH_PROJECT,
+            "project": project,
             "file": file_path,
             "startLine": snippet.get("start_line"),
             "endLine": snippet.get("end_line"),
@@ -128,8 +134,8 @@ def read_codegraph_exact(
         },
         "relationshipEvidence": evidence,
         "provenance": {
-            "project": _CODEGRAPH_PROJECT,
-            "repositoryRoot": str(_REPO_ROOT).replace("\\", "/"),
+            "project": project,
+            **({} if repository.managed() else {"repositoryRoot": root.as_posix()}),
             "qualifiedSymbol": qualified_name,
         },
         "asOf": utc_now_text(),
@@ -185,8 +191,13 @@ def read_codegraph_view(payload: dict[str, Any]) -> dict[str, Any]:
         raise ValueError("codegraph_read_mode_invalid")
 
     context = {"projectId": project_id, "deckId": deck_id, "cardId": card_id}
+    if repository.managed():
+        try:
+            _, context["checkout"] = repository.installed_checkout(project_id, deck_id)
+        except GraphReadError as error:
+            return _provider_failure(context, mode=mode, operation="repository", code=str(error))
     if mode == "projection":
-        context = _saved_builder_context(project_id, deck_id, card_id)
+        context.update(_saved_builder_context(project_id, deck_id, card_id))
         return _read_codegraph_projection(context)
     if "qualifiedName" in payload:
         raise ValueError("codegraph_symbol_selection_not_supported")
@@ -197,7 +208,7 @@ def read_codegraph_view(payload: dict[str, Any]) -> dict[str, Any]:
     if file_path or not isinstance(file_paths, list) or not file_paths \
             or any(not isinstance(path, str) or not path.strip() for path in file_paths):
         raise ValueError("codegraph_file_paths_required")
-    context = _saved_builder_context(project_id, deck_id, card_id)
+    context.update(_saved_builder_context(project_id, deck_id, card_id))
     return _read_codegraph_files(context, file_paths)
 
 
@@ -251,7 +262,7 @@ def _scope(context: dict[str, Any]) -> dict[str, Any]:
             "projectId", "deckId", "cardId", "cardRevisionId", "cardRevision",
             "deckRevision",
         )
-    } | {"cbmProject": _CODEGRAPH_PROJECT}
+    } | {"cbmProject": context.get("cbmProject", "") if repository.managed() else _CODEGRAPH_PROJECT}
 
 
 def _missing_grants(
@@ -305,9 +316,13 @@ def _provider_failure(
 
 def _eligible_source_path(value: str) -> bool:
     path = value.replace("\\", "/").strip("/")
+    parts = path.split("/")
+    if repository.managed():
+        if any(not part or part.startswith(".") or part.lower() in _EXCLUDED_SOURCE_PARTS for part in parts):
+            return False
+        return ":" not in path and Path(path).suffix.lower() in {".py", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"}
     if path in {"vite.config.ts", "packages/nx-joomla/workspace/build.cjs"}:
         return True
-    parts = path.split("/")
     if not parts or parts[0] not in {"apps", "client", "services"}:
         return False
     if any(part in _EXCLUDED_SOURCE_PARTS for part in parts):
@@ -317,18 +332,33 @@ def _eligible_source_path(value: str) -> bool:
     return Path(parts[-1]).suffix in {".py", ".ts", ".tsx"}
 
 
-def _feature_contributions(file_paths: list[str]) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+def _source_root(root: Path | None) -> Path:
+    if root is not None:
+        return root
+    if repository.managed():
+        raise GraphReadError("codegraph_checkout_unavailable")
+    return _REPO_ROOT.resolve()
+
+
+def _open_source(root: Path, file_path: str):
+    if ".." in file_path.replace("\\", "/").split("/") or not _eligible_source_path(file_path):
+        raise ValueError("codegraph_source_path_outside_scope")
+    if repository.managed():
+        return repository.open_source(root, file_path)
+    path = (root / file_path).resolve(strict=True)
+    if not _eligible_source_path(path.relative_to(root).as_posix()):
+        raise ValueError("codegraph_source_path_outside_scope")
+    return path.open("rb")
+
+
+def _feature_contributions(file_paths: list[str], root: Path | None = None) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
     """Read the declared category and contribution from exact repository files."""
     contributions: dict[tuple[str, str, str], dict[str, Any]] = {}
     errors: list[dict[str, str]] = []
-    root = _REPO_ROOT.resolve()
+    root = _source_root(root)
     for file_path in file_paths:
         try:
-            source_path = (root / file_path).resolve(strict=True)
-            relative = source_path.relative_to(root).as_posix()
-            if ".." in file_path.replace("\\", "/").split("/") or not _eligible_source_path(relative):
-                raise ValueError("codegraph_source_path_outside_scope")
-            with source_path.open(encoding="utf-8-sig") as source:
+            with TextIOWrapper(_open_source(root, file_path), encoding="utf-8-sig") as source:
                 lines = list(islice(source, 81))
         except (OSError, ValueError):
             errors.append({"purpose": "feature-annotations", "operation": "source-header",
@@ -363,8 +393,10 @@ def _category_source_paths(context: dict[str, Any]) -> list[str]:
         results = call_graph_read_tools(
             project_id=context["projectId"], deck_id=context["deckId"], card_id=context["cardId"],
             calls=[("cbm.search_code", {
-                "project": _CODEGRAPH_PROJECT, "pattern": "Entity:",
-                "path_filter": r"^(apps|client|services)/|^vite\.config\.ts$|^packages/nx-joomla/workspace/build\.cjs$",
+                **_provider_scope(), "pattern": "Entity:",
+                **({} if repository.managed() else {
+                    "path_filter": r"^(apps|client|services)/|^vite\.config\.ts$|^packages/nx-joomla/workspace/build\.cjs$",
+                }),
                 "mode": "files", "format": "json", "result_limit": 200,
                 **offsets, "raw_limit": 200, "max_output_tokens": 16000,
             })],
@@ -375,7 +407,7 @@ def _category_source_paths(context: dict[str, Any]) -> list[str]:
         if not isinstance(result.get("files"), list):
             raise GraphReadError("codegraph_categories_unavailable")
         paths.update(path for value in result["files"] if isinstance(value, str)
-                     and (path := _repository_path(value)) and _eligible_source_path(path))
+                     and (path := _repository_path(value, context.get("checkout"))) and _eligible_source_path(path))
         if not result.get("has_more") and not result.get("raw_has_more"):
             return sorted(paths)
         for prefix, key in (("", "result_offset"), ("raw_", "raw_offset")):
@@ -386,21 +418,27 @@ def _category_source_paths(context: dict[str, Any]) -> list[str]:
                 offsets[key] = following
 
 
-def _checkout_source_paths() -> set[str] | None:
+def _checkout_source_paths(root: Path | None = None) -> set[str] | None:
     """List first-party source for the repository served here. Git supplies names only."""
-    if not (_REPO_ROOT / ".git").exists():
+    root = _source_root(root)
+    git = root / ".git"
+    if not git.exists() or (repository.managed() and (not git.is_dir() or git.is_symlink())):
         return None
+    paths = [] if repository.managed() else [
+        "apps", "client", "services", "packages/nx-joomla/workspace/build.cjs", "vite.config.ts",
+    ]
     try:
         listing = subprocess.run(
-            ["git", "-c", "core.fsmonitor=false", "ls-files", "-z", "--cached", "--others",
-             "--exclude-standard", "--", "apps", "client", "services",
-             "packages/nx-joomla/workspace/build.cjs", "vite.config.ts"],
-            cwd=_REPO_ROOT, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            ["git", "-c", "core.fsmonitor=false",
+             *(["--git-dir=.git", "--work-tree=."] if repository.managed() else []),
+             "ls-files", "-z", "--cached", "--others",
+             "--exclude-standard", "--", *paths],
+            cwd=root, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             stdin=subprocess.DEVNULL, timeout=8, check=True,
         )
         return {path for name in listing.stdout.decode("utf-8").split("\0")
-                if (path := _repository_path(name)) and _eligible_source_path(path)
-                and (_REPO_ROOT / path).is_file()}
+                if (path := _repository_path(name, root)) and _eligible_source_path(path)
+                and (root / path).is_file() and (root / path).resolve() == root / path}
     except (OSError, subprocess.SubprocessError, UnicodeError):
         return None
 
@@ -427,7 +465,7 @@ def _codegraph_freshness(
         results = call_graph_read_tools(
             project_id=context["projectId"], deck_id=context["deckId"], card_id=context["cardId"],
             calls=[(operation, {
-                "project": _CODEGRAPH_PROJECT, "paths": batch, "path_limit": len(batch),
+                **_provider_scope(), "paths": batch, "path_limit": len(batch),
                 "path_offset": 0, "diagnostics": "none", "format": "json",
             }) for batch in batches],
             deadline_seconds=min(20, 3 + len(batches)),
@@ -441,7 +479,11 @@ def _codegraph_freshness(
     entries = []
     counts: dict[str, int] = {}
     for batch, result in zip(batches, results):
-        if (not isinstance(result, dict) or result.get("error") or result.get("project") != _CODEGRAPH_PROJECT
+        if not isinstance(result, dict) or result.get("error"):
+            return unavailable("codegraph_freshness_unavailable")
+        if repository.managed() and isinstance(result.get("project"), str) and result["project"]:
+            context.setdefault("cbmProject", result["project"])
+        if (not result.get("project") or result["project"] != _scope(context)["cbmProject"]
                 or result.get("path_has_more") is not False or not isinstance(result.get("paths"), list)
                 or len(result["paths"]) != len(batch) or result.get("path_total", len(batch)) != len(batch)):
             return unavailable("codegraph_freshness_unavailable")
@@ -459,8 +501,9 @@ def _codegraph_freshness(
         for row in result["paths"]:
             if not isinstance(row, dict):
                 return unavailable("codegraph_freshness_unavailable")
-            path = _repository_path(str(row.get("requested_path") or ""))
-            if path not in remaining or _repository_path(str(row.get("path") or "")) != path:
+            root = context.get("checkout")
+            path = _repository_path(str(row.get("requested_path") or ""), root)
+            if path not in remaining or _repository_path(str(row.get("path") or ""), root) != path:
                 return unavailable("codegraph_freshness_unavailable")
             remaining.remove(path)
             signal = row.get("freshness")
@@ -503,7 +546,7 @@ def _indexed_paths(context: dict[str, Any], paths: list[str]) -> set[str]:
     results = call_graph_read_tools(
         project_id=context["projectId"], deck_id=context["deckId"], card_id=context["cardId"],
         calls=[("cbm.query_graph", {
-            "project": _CODEGRAPH_PROJECT,
+            **_provider_scope(),
             "query": (f"MATCH (a:File) WHERE a.file_path IN {json.dumps(batch)} "
                       "RETURN DISTINCT a.file_path AS selected"),
             "format": "json", "max_rows": len(batch), "max_output_tokens": 24_000,
@@ -521,7 +564,7 @@ def _indexed_paths(context: dict[str, Any], paths: list[str]) -> set[str]:
         for row in rows:
             if not isinstance(row, list) or len(row) != 1 or not isinstance(row[0], str):
                 raise ValueError("codegraph_file_presence_invalid")
-            path = _repository_path(row[0])
+            path = _repository_path(row[0], context.get("checkout"))
             if path not in batch or path in found:
                 raise ValueError("codegraph_file_presence_invalid")
             found.add(path)
@@ -532,7 +575,8 @@ def _read_codegraph_projection(context: dict[str, Any]) -> dict[str, Any]:
     denied = _missing_grants(context, {"cbm.search_code"}, mode="projection")
     if denied:
         return denied
-    checkout = _checkout_source_paths()
+    root = context.get("checkout")
+    checkout = _checkout_source_paths(root) if root else _checkout_source_paths()
     # Git provides tracked and uncommitted names. Never let yesterday's
     # structural inventory resurrect a deleted or renamed source.
     use_checkout = checkout is not None and "cbm.check_index_coverage" in context["tools"]
@@ -552,7 +596,7 @@ def _read_codegraph_projection(context: dict[str, Any]) -> dict[str, Any]:
         if checkout is not None:
             additional = sorted(checkout.difference(file_paths))
             file_paths = sorted(checkout)
-    contributions, header_errors = _feature_contributions(file_paths)
+    contributions, header_errors = _feature_contributions(file_paths, root)
     freshness, freshness_error = _codegraph_freshness(context, file_paths)
     coverage = freshness.get("coverage")
     if coverage and file_paths and "cbm.query_graph" in context["tools"]:
@@ -640,10 +684,10 @@ def _read_codegraph_projection(context: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _repository_path(value: str) -> str:
+def _repository_path(value: str, root: Path | None = None) -> str:
     path = value.replace("\\\\", "/").replace("\\", "/")
-    prefix = _REPO_ROOT.as_posix().rstrip("/") + "/"
-    if path.lower().startswith(prefix.lower()):
+    prefix = (root or _REPO_ROOT).as_posix().rstrip("/") + "/"
+    if path.startswith(prefix) or (not repository.managed() and path.lower().startswith(prefix.lower())):
         path = path[len(prefix):]
     if not path or path.startswith("/") or ":" in path or ".." in path.split("/"):
         return ""
@@ -651,6 +695,8 @@ def _repository_path(value: str) -> str:
 
 
 def _valid_selected_file(value: str) -> str:
+    if repository.managed() and (value.startswith(("/", "\\")) or value.endswith(("/", "\\"))):
+        raise ValueError("codegraph_file_path_invalid")
     path = value.replace("\\", "/").strip("/")
     if not _eligible_source_path(path) or ".." in path.split("/") or "'" in path:
         raise ValueError("codegraph_file_path_invalid")
@@ -671,7 +717,7 @@ def _read_codegraph_files(context: dict[str, Any], requested_paths: list[str]) -
         ("incoming", "(a)<-[r:CALLS|IMPORTS]-(b)"),
     ):
         pending.append((direction, {
-            "project": _CODEGRAPH_PROJECT,
+            **_provider_scope(),
             "query": (
                 f"MATCH {pattern} WHERE a.file_path IN {literals} "
                 "RETURN DISTINCT a.file_path AS selected, b.file_path AS neighbor, type(r) AS predicate"
@@ -709,7 +755,7 @@ def _read_codegraph_files(context: dict[str, Any], requested_paths: list[str]) -
                 if not isinstance(row, list) or len(row) != 3 or not isinstance(row[0], str):
                     errors.append({"purpose": "connections", "operation": "cbm.query_graph", "code": "codegraph_result_invalid"})
                     continue
-                origin = _repository_path(row[0])
+                origin = _repository_path(row[0], context.get("checkout"))
                 if origin not in selected:
                     errors.append({"purpose": "connections", "operation": "cbm.query_graph", "code": "codegraph_result_scope_invalid"})
                     continue
@@ -719,7 +765,7 @@ def _read_codegraph_files(context: dict[str, Any], requested_paths: list[str]) -
                 if not isinstance(row[1], str) or row[2] not in {"CALLS", "IMPORTS"}:
                     errors.append({"purpose": "connections", "operation": "cbm.query_graph", "code": "codegraph_result_invalid"})
                     continue
-                neighbor = _repository_path(row[1])
+                neighbor = _repository_path(row[1], context.get("checkout"))
                 if not neighbor or neighbor.startswith("<") or neighbor == origin:
                     continue
                 source, target = (origin, neighbor) if direction == "outgoing" else (neighbor, origin)
@@ -750,7 +796,8 @@ def _read_codegraph_files(context: dict[str, Any], requested_paths: list[str]) -
         errors.append({"purpose": "connections", "operation": "cbm.query_graph",
                        "code": missing_code, "filePath": missing})
     paths = selected | {endpoint for source, target, _ in pairs for endpoint in (source, target)}
-    contributions, _ = _feature_contributions([path for path in sorted(paths) if _eligible_source_path(path)])
+    contributions, _ = _feature_contributions([path for path in sorted(paths) if _eligible_source_path(path)],
+                                             context.get("checkout"))
     by_path: dict[str, list[dict[str, Any]]] = {}
     for contribution in contributions:
         by_path.setdefault(contribution["filePath"], []).append(contribution)
@@ -796,13 +843,10 @@ def _read_codegraph_files(context: dict[str, Any], requested_paths: list[str]) -
 def _read_codegraph_file_source(context: dict[str, Any], file_path: str) -> dict[str, Any]:
     try:
         file_path = _valid_selected_file(file_path)
-        root = _REPO_ROOT.resolve()
-        source_path = (root / file_path).resolve(strict=True)
-        if not _eligible_source_path(source_path.relative_to(root).as_posix()):
-            raise ValueError("codegraph_source_path_outside_scope")
+        root = _source_root(context.get("checkout"))
         # Fingerprint the exact bytes shown, including any BOM and original line endings.
         # Large files keep their bounded preview without claiming a full revision.
-        with source_path.open("rb") as source_file:
+        with _open_source(root, file_path) as source_file:
             raw = source_file.read(4 * _MAX_FILE_SOURCE_CHARS + 4)
         with TextIOWrapper(BytesIO(raw), encoding="utf-8-sig") as text:
             content = text.read(_MAX_FILE_SOURCE_CHARS + 1)
@@ -812,14 +856,15 @@ def _read_codegraph_file_source(context: dict[str, Any], file_path: str) -> dict
     truncated = len(content) > _MAX_FILE_SOURCE_CHARS
     if truncated:
         content = content[:_MAX_FILE_SOURCE_CHARS]
+    project = context["projectId"] if repository.managed() else _CODEGRAPH_PROJECT
     selected = {
         "graphSystem": "repository",
         "sourceReference": "source-file:" + file_path,
         "recordKind": "file", "type": "File", "title": Path(file_path).name,
         "content": content,
-        "properties": {"project": _CODEGRAPH_PROJECT, "file": file_path,
+        "properties": {"project": project, "file": file_path,
                        "startLine": 1, "endLine": len(content.splitlines())},
-        "provenance": {"project": _CODEGRAPH_PROJECT, "filePath": file_path,
+        "provenance": {"project": project, "filePath": file_path,
                        **({} if truncated else {"sha256": hashlib.sha256(raw).hexdigest()}),
                        "contentAuthority": "repository-file"},
         "asOf": utc_now_text(),

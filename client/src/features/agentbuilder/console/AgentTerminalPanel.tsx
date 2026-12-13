@@ -106,7 +106,7 @@ export default function AgentTerminalPanel({ identity }: AgentTerminalPanelProps
         setStatus('connected');
         sendResize();
         keepalive = setInterval(sendResize, KEEPALIVE_MS);
-        terminal.focus();
+        if (!container.closest('[aria-hidden="true"]') && container.clientHeight > 0) terminal.focus();
       };
       ws.onmessage = (event) => {
         if (disposed) return;

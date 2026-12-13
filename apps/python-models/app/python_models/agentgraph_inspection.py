@@ -253,22 +253,23 @@ def _record_references(cursor, *, project_id: str, deck_id: str, card_id: str, l
         'id agtype,kind agtype,author agtype,created agtype,event agtype')
 
 
-def read_card_mission_roots(project: str, deck: str, card: str) -> list[str]:
+def read_card_mission_roots(project: str, deck: str, card: str, *, root_id: str = "") -> list[str]:
     """Limit the native ledger view to admissions observed for this saved Project Card."""
     with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute("SET TRANSACTION READ ONLY")
-        cursor.execute("LOAD 'age'")
-        cursor.execute("SET LOCAL search_path=ag_catalog,public")
-        scope = {"projectId": project, "deckId": deck, "cardId": card}
+        agentgraph_query.prepare_agentgraph(cursor)
+        scope = {"projectId": project, "deckId": deck, "cardId": card, "rootId": root_id}
         rows = agentgraph_query.execute_fixed_agentgraph_query(cursor, """
             MATCH (t:NativeReference {projectId:$projectId,deckId:$deckId,cardId:$cardId,authority:'hermes'})
             WHERE t.hermesRootId IS NOT NULL AND t.admissionCallId IS NOT NULL
+              AND ($rootId='' OR t.hermesRootId=$rootId)
             RETURN t.hermesRootId ORDER BY t.acceptedAt DESC LIMIT 50
             """, scope, "id agtype")
         rows += agentgraph_query.execute_fixed_agentgraph_query(cursor, """
             MATCH (run:Run {projectId:$projectId, deckId:$deckId})-[:EXECUTED_BY]->
                 (:Card {projectId:$projectId, deckId:$deckId, cardId:$cardId})
             WHERE run.hermesRootId IS NOT NULL AND
+                ($rootId='' OR run.hermesRootId=$rootId) AND
                 (run.hermesDeliveryId IS NOT NULL OR run.hermesTaskId=run.hermesRootId)
             RETURN run.hermesRootId AS id
             ORDER BY coalesce(run.acceptedAt, run.startedAt) DESC LIMIT 100

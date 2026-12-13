@@ -1,11 +1,13 @@
 """Bounded read-only AgentGraph inspection contracts."""
 
 # Entity: AgentGraph
-# Relationship: This file verifies Project-scoped AgentGraph inspection is read-only, bounded, and sourced from exact saved Card and AGE records.
+# Relationship: Verifies scoped AGE session setup and bounded read-only inspection of saved Card and AgentGraph records.
 # Entity: Card Topology
 # Relationship: This file verifies the inspection response preserves the current saved Card and relationship identity for the requested Project deck.
 # Entity: Run Ledger
 # Relationship: This file verifies retained Run, assignment, lineage, and artifact observations remain exact and omit synthetic telemetry and raw model input.
+# Entity: TaskGraphs
+# Relationship: Checks Project-bound native status and handoff reads against exact attempts, dependency links and current claim state.
 
 from __future__ import annotations
 
@@ -16,6 +18,19 @@ from app.python_models import (
     agentgraph_inspection,
     saved_cards,
 )
+
+
+@pytest.mark.parametrize("privilege", ["on", "off", None])
+def test_graph_session_respects_the_server_reported_login_privilege(privilege):
+    from unittest.mock import MagicMock
+
+    cursor = MagicMock()
+    cursor.connection.info.parameter_status.return_value = privilege
+    agentgraph_query.prepare_agentgraph(cursor)
+    cursor.connection.info.parameter_status.assert_called_once_with("is_superuser")
+    commands = [call.args[0] for call in cursor.execute.call_args_list]
+    expected = ["LOAD 'age'"] if privilege == "on" else []
+    assert commands == [*expected, "SET LOCAL search_path=ag_catalog,public"]
 
 
 def test_age_sql_null_stays_unknown_not_a_literal_timestamp():
@@ -215,3 +230,77 @@ def test_completed_team_attempt_requires_one_matching_project_session(monkeypatc
         refs.pop()
         db.execute("INSERT INTO task_runs VALUES(7,'t_10000000','team',NULL,'running')")
         assert resolve() is None
+
+
+def test_status_read_uses_exact_mission_and_current_attempt(monkeypatch, tmp_path):
+    import asyncio
+    import json
+    import sqlite3
+    from contextlib import closing
+    from app.application_tool_error import ApplicationToolError
+    from app.python_models import native_task_result
+    from app.saved_canvas_tools import canvas_inspect, saved_canvas_operation_schema
+
+    schema = saved_canvas_operation_schema("canvas.inspect")["properties"]["taskResult"]
+    assert schema["properties"]["statusOnly"] == {"type": "boolean"}
+    assert schema["required"] == ["taskId"] and schema["additionalProperties"] is False
+    root, worker, outside = "t_10000000", "t_20000000", "t_30000000"
+    path = tmp_path / "board.db"
+    monkeypatch.setattr(native_task_result, "_DB", path)
+    def admitted(project, deck, card, *, root_id=""):
+        return [root] if (project, deck, card, root_id) == ("project", "deck", "card_magentic", root) else []
+    monkeypatch.setattr(agentgraph_inspection, "read_card_mission_roots", admitted)
+    def read(task=root, project="project", deck="deck", **extra):
+        return asyncio.run(canvas_inspect({"projectId": project, "deckId": deck,
+            "taskResult": {"taskId": task, "statusOnly": True, **extra}}))
+
+    with closing(sqlite3.connect(path)) as db:
+        db.executescript("""
+            CREATE TABLE tasks(id PRIMARY KEY, assignee, status, current_run_id, claim_expires,
+                               session_id, tenant, project_id, workflow_template_id, body, result);
+            CREATE TABLE task_runs(id INTEGER PRIMARY KEY, task_id, profile, status, outcome, ended_at);
+            CREATE TABLE task_events(task_id, kind, payload);
+            CREATE TABLE task_links(parent_id, child_id);
+            INSERT INTO tasks VALUES('t_10000000','card_magentic','todo',NULL,NULL,'one',NULL,NULL,
+                'liquidaity-magnetic-v1','PRIVATE','PRIVATE');
+            INSERT INTO tasks VALUES('t_20000000','analyst','blocked',NULL,NULL,'one',NULL,NULL,NULL,'PRIVATE','PRIVATE');
+            INSERT INTO tasks VALUES('t_30000000','foreign','blocked',NULL,NULL,'two',NULL,NULL,NULL,'PRIVATE','PRIVATE');
+            INSERT INTO task_runs VALUES(1,'t_10000000','card_magentic','blocked','blocked',120);
+            INSERT INTO task_runs VALUES(2,'t_20000000','analyst','blocked','blocked',123);
+            INSERT INTO task_links VALUES('t_20000000','t_10000000'),('t_30000000','t_10000000');
+            INSERT INTO task_events VALUES('t_10000000','created','{}'),
+                ('t_20000000','created','{"creator_task_id":"t_10000000"}'),
+                ('t_30000000','created','{"creator_task_id":"t_10000000"}');
+        """)
+        snapshot = read()
+        assert (snapshot["status"],snapshot["nativeStatus"],snapshot["attemptId"],snapshot["attemptOutcome"]) == (
+            "waiting","todo","1","blocked")
+        assert snapshot["waitingOn"] == [{"taskId":worker,"assignee":"analyst","nativeStatus":"blocked"}]
+        assert "PRIVATE" not in json.dumps(snapshot) and "foreign" not in json.dumps(snapshot)
+        assert read(worker)["rootTaskId"] == root and read(worker)["status"] == "blocked"
+        for args in ({"task":outside}, {"task":"t_99999999"}, {"project":"other"}, {"deck":"other"}):
+            with pytest.raises(ApplicationToolError, match="Task not found in this Project"):
+                read(**args)
+        for args in ({"task":"arbitrary"}, {"commentId":2}, {"offset":1}):
+            with pytest.raises(ApplicationToolError):
+                read(**args)
+        db.execute("UPDATE tasks SET status='archived' WHERE id IN (?,?)",(worker, outside))
+        db.execute("UPDATE tasks SET status='running', current_run_id=3, claim_expires=4102444800 WHERE id=?",(root,))
+        db.commit()
+        assert read()["status"] == "unverified"
+        db.execute("INSERT INTO task_runs VALUES(3,?,'card_magentic','running',NULL,NULL)",(root,))
+        db.commit()
+        assert read()["status"] == "running" and read()["attemptId"] == "3" and read()["waitingOn"] == []
+        db.execute("UPDATE tasks SET claim_expires=10 WHERE id=?", (root,))
+        db.commit()
+        assert read()["status"] == "unverified"
+        db.execute("UPDATE tasks SET status='done',current_run_id=NULL WHERE id=?", (root,))
+        db.commit()
+        assert read()["status"] == "unverified"
+        db.execute("UPDATE task_runs SET status='done',outcome='completed',ended_at=130 WHERE id=3")
+        db.commit()
+        assert read()["status"] == "completed" and "result" not in read()
+        db.execute("UPDATE task_events SET payload=? WHERE task_id=?", (json.dumps({"creator_task_id":worker}),worker))
+        db.commit()
+        with pytest.raises(ApplicationToolError):
+            read(worker)

@@ -2,7 +2,7 @@
 
 /**
  * Entity: Projects
- * Relationship: This file verifies Project creation sends only identity fields and navigates only after exact persisted deck and revision readback.
+ * Relationship: Verifies creation sends only the name, code and optional template choice and requires matching deck, template and revision readback.
  */
 
 import React, { act } from 'react';
@@ -92,6 +92,44 @@ describe('AgentBuilderProjectDrawer Project creation', () => {
     }));
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/decks'))).toBe(false);
     expect(refreshProjects).toHaveBeenCalledWith('after-create', 'project-new');
+  });
+
+  it.each(['trading', undefined])('checks the selected Trading Team receipt before navigating (%s)', async returned => {
+    const fetchMock = vi.fn(async () => Response.json({
+      ok:true, projectId:'fresh', project:{id:'fresh'}, template:returned,
+      deck:{id:'deck_builder'}, meta:{deckRevision:'revision-new'},
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { host, refreshProjects, setProjectsError } = renderDrawer();
+    const open = () => (host.querySelector('[data-testid="new-project-button"]') as HTMLButtonElement).click();
+    act(open);
+    const select = host.querySelector('form select') as HTMLSelectElement;
+    expect(select.value).toBe('core');
+    act(() => {
+      select.value = 'trading';
+      select.dispatchEvent(new Event('change', {bubbles:true}));
+    });
+    expect(host.textContent).toContain('13 Cards for research');
+    const input = host.querySelector('[data-testid="project-name-input"]') as HTMLInputElement;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')?.set?.call(input,'My Research');
+      input.dispatchEvent(new Event('input', {bubbles:true}));
+    });
+    await act(async () => {
+      (host.querySelector('[data-testid="create-project-submit"]') as HTMLButtonElement).click();
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith('/api/projects', expect.objectContaining({
+      method:'POST', body:JSON.stringify({name:'My Research',code:'my-research',template:'trading'}),
+    }));
+    if (returned) {
+      expect(refreshProjects).toHaveBeenCalledWith('after-create', 'fresh');
+      act(open);
+      expect((host.querySelector('form select') as HTMLSelectElement).value).toBe('core');
+    } else {
+      expect(refreshProjects).not.toHaveBeenCalled();
+      expect(setProjectsError).toHaveBeenCalledWith('Failed to create project: project_create_readback_invalid');
+    }
   });
 
   it('does not navigate when Project creation lacks canonical deck readback', async () => {

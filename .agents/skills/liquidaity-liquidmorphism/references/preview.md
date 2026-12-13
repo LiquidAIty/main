@@ -13,4 +13,4 @@ At 906 × 541 CSS pixels in the signed-in Joomla workspace, the old 340 × 481 I
 
 Analyst supplied a text review of Apple’s material guidance, KnowGraph supplied optical and contrast references, and Builder traced the live source owners. These are design inputs. The retained tabs on fully closed walls reflect the owner's decision. Browser support, worst-case measured contrast and GPU cost require independent checks.
 
-The observed 20 px blur version obscured the graph heavily. A 6 px treatment on Main and a 9 px Inspector retained more color and separated the controls. This intermediate comparison still needs a clear variant over the same bright and dark content before wider adoption. Do not infer a measured contrast or performance pass from these observations.
+The observed 20 px blur version obscured the graph heavily. A 6 px treatment on Main and a 9 px Inspector retained more color and separated the controls. The owner approved this baseline. The [Liquid Films comparison](liquid-films.md) records the clearer variants over the same galaxy and illustrated spread. Do not infer a measured contrast or performance pass from these observations.

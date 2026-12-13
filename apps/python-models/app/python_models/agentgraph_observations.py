@@ -1,5 +1,9 @@
 # Entity: AgentGraph
 # Relationship: Projects Hermes execution and artifact receipts into AgentGraph, keeping verified knowledge reads separate from authorship.
+# Entity: Authentication
+# Relationship: Verifies and holds the authenticated Project owner through the AgentGraph observation transaction.
+# Entity: CodeGraph
+# Relationship: Associates file receipts with paths inside the observed Project's own source checkout.
 """Passive, Project-scoped projection of Hermes execution metadata."""
 
 from datetime import datetime, timezone
@@ -24,7 +28,7 @@ def _ref(value: Any, pattern: re.Pattern[str], name: str) -> str:
     return value
 
 
-def observe_turn(payload: dict[str, Any]) -> dict[str, Any]:
+def observe_turn(payload: dict[str, Any], *, owner_id: str) -> dict[str, Any]:
     """Index an actual Hermes turn on the same native reference used for versioned outputs."""
     profile = _ref(payload.get("profile"), _PROFILE, "profile")
     session = _ref(payload.get("sessionId"), _REF, "session")
@@ -40,18 +44,19 @@ def observe_turn(payload: dict[str, Any]) -> dict[str, Any]:
         raise CardDomainError("invalid_hermes_turn_time")
     project = payload["projectId"]
     with connect_postgres(autocommit=False) as db, db.cursor(row_factory=dict_row) as cur:
-        cur.execute("""SELECT c.card_id FROM ag_catalog.agent_cards c JOIN ag_catalog.agent_card_revisions r
+        cur.execute("""SELECT c.card_id FROM ag_catalog.projects p
+            JOIN ag_catalog.agent_cards c ON c.project_id=p.id JOIN ag_catalog.agent_card_revisions r
             ON r.revision_id=c.current_revision_id JOIN ag_catalog.deck_card_memberships m
             ON m.project_id=c.project_id AND m.deck_id=c.deck_id AND m.card_id=c.card_id
-            WHERE c.project_id=%s AND c.deck_id=%s AND r.runtime_profile=%s AND r.runtime_kind='hermes'""",
-            (project, _DECK, profile))
+            WHERE p.id=%s AND p.owner_user_id=%s AND c.deck_id=%s
+              AND r.runtime_profile=%s AND r.runtime_kind='hermes' FOR SHARE OF p""",
+            (project, owner_id, _DECK, profile))
         cards = cur.fetchall()
         if len(cards) != 1:
             raise CardDomainError("hermes_observation_target_unavailable")
         card = cards[0]["card_id"]
         cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (f"worker-index:{project}:{_DECK}",))
-        cur.execute("LOAD 'age'")
-        cur.execute("SET LOCAL search_path=ag_catalog,public")
+        agentgraph_query.prepare_agentgraph(cur)
         params = {"project":project, "deck":_DECK, "card":card, "session":session, "turn":turn}
         if admitted:
             if (card, profile) not in {("card_magentic", "card_magentic"), ("card_team", "team")}:
@@ -99,14 +104,24 @@ def observe_turn(payload: dict[str, Any]) -> dict[str, Any]:
             return {"ok":True,"turnId":turn}
         if files:
             from pathlib import Path
+            from . import codegraph_repository as repository
             from .codegraph_reference_reads import _REPO_ROOT, _valid_selected_file
+            from .graph_read_contract import GraphReadError
             call = _ref(payload.get("callId"), _REF, "tool_call")
+            try:
+                root = repository.installed_checkout(project, _DECK)[1] if repository.managed() else _REPO_ROOT.resolve()
+            except GraphReadError as error:
+                raise CardDomainError("codegraph_checkout_unavailable") from error
             for raw in payload.get("paths", []):
                 if not isinstance(raw, str) or not Path(raw).is_absolute():
                     continue
                 try:
-                    file = _valid_selected_file(Path(raw).resolve().relative_to(_REPO_ROOT.resolve()).as_posix())
-                except ValueError:
+                    path = Path(raw) if repository.managed() else Path(raw).resolve()
+                    file = _valid_selected_file(path.relative_to(root).as_posix())
+                    if repository.managed():
+                        with repository.open_source(root, file):
+                            pass
+                except (OSError, ValueError):
                     continue
                 agentgraph_query.execute_fixed_agentgraph_query(cur, """
                     MERGE (t:NativeReference {projectId:$project,deckId:$deck,authority:'hermes',cardId:$card,sessionId:$session,turnId:$turn})

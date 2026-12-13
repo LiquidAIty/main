@@ -1,6 +1,6 @@
 /**
  * Entity: Application Startup
- * Relationship: Verifies required migration integrity and independent optional-storage failure without making shared records an application startup gate.
+ * Relationship: Verifies migration integrity, read-only ledger checks on restart and independent optional-storage failure.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
@@ -29,6 +29,7 @@ COMMIT;
 
 function fakeClient(existingChecksum?: string | Record<string, string>) {
   const query = vi.fn(async (sql: string, params?: unknown[]) => {
+    if (sql.includes('to_regclass')) return { rows: [{ present: existingChecksum !== undefined }] };
     if (sql.includes('SELECT checksum_sha256')) {
       const checksum = typeof existingChecksum === 'string'
         ? existingChecksum
@@ -106,12 +107,14 @@ describe('canonical backend migrations', () => {
       expect.objectContaining({ filename: '076_trading_ticker_mandates.sql', applied: true }),
       expect.objectContaining({ filename: '077_ticker_qualification_provenance.sql', applied: true }),
       expect.objectContaining({ filename: '078_creative_canvas.sql', applied: true }),
+      expect.objectContaining({ filename: '079_worker_storage.sql', applied: true }),
       expect.objectContaining({ filename: '065_optional_agentgraph_records.sql', applied: true }),
       expect.objectContaining({ filename: '066_optional_forecast_comparisons.sql', applied: true }),
       expect.objectContaining({ filename: '074_worker_artifact_relationships.sql', applied: true }),
     ]);
     const statements = client.query.mock.calls.map(([sql]) => String(sql).trim());
     expect(statements).toEqual(expect.arrayContaining([
+      expect.stringContaining('CREATE TABLE IF NOT EXISTS ag_catalog.backend_schema_migrations'),
       'BEGIN',
       expect.stringContaining('ALTER TABLE ag_catalog.agent_runs'),
       expect.stringContaining('INSERT INTO ag_catalog.backend_schema_migrations'),
@@ -437,6 +440,7 @@ describe('canonical backend migrations', () => {
       '076_trading_ticker_mandates.sql',
       '077_ticker_qualification_provenance.sql',
       '078_creative_canvas.sql',
+      '079_worker_storage.sql',
       '065_optional_agentgraph_records.sql',
       '066_optional_forecast_comparisons.sql',
       '074_worker_artifact_relationships.sql',
@@ -649,6 +653,7 @@ describe('canonical backend migrations', () => {
     expect(second).toEqual(first.map((entry) => ({ ...entry, applied: false })));
     const statements = client.query.mock.calls.map(([sql]) => String(sql).trim());
     expect(statements).not.toContain('BEGIN');
+    expect(statements.some(sql => /CREATE TABLE|INSERT INTO/.test(sql))).toBe(false);
     expect(statements.some((sql) => sql.includes('ALTER TABLE ag_catalog.agent_runs'))).toBe(false);
   });
 });

@@ -4,6 +4,8 @@
  * Relationship: This file transports exact deck reads and compare-and-set writes between TypeScript routes and the Python-owned saved Card domain.
  * Entity: Card Topology
  * Relationship: This file preserves the Python-owned Card placement and wire document unchanged while transporting a Project deck.
+ * Entity: Projects
+ * Relationship: Accepts exact Project and deck identities and passes only the server's boolean runtime binding alongside revision metadata.
  */
 
 // TypeScript deliberately owns no SQL, deck aggregate, Card revision,
@@ -16,25 +18,27 @@ export const BUILDER_CARD_ID = 'builder';
 
 type DeckResponse = {
   ok?: boolean;
+  projectId?: unknown;
   deck?: unknown;
   meta?: {
+    hermesBound?: unknown;
     deckRevision?: unknown;
     deckSavedAt?: unknown;
   };
 };
 
-function parseDeckResponse(value: unknown): {
-  deck: DeckDocument;
-  meta: { deckRevision: string | null; deckSavedAt: string | null };
-} {
+type DeckMeta = { deckRevision: string | null; deckSavedAt: string | null; hermesBound?: boolean };
+
+function parseDeckResponse(value: unknown, projectId: string, deckId: string): { deck: DeckDocument; meta: DeckMeta } {
   const response = value && typeof value === 'object' ? value as DeckResponse : {};
   const deck = response.deck && typeof response.deck === 'object'
     ? response.deck as Record<string, unknown>
     : null;
   if (
     response.ok !== true
+    || response.projectId !== projectId
     || !deck
-    || typeof deck.id !== 'string'
+    || deck.id !== deckId
     || typeof deck.name !== 'string'
     || !Array.isArray(deck.nodes)
     || !Array.isArray(deck.edges)
@@ -49,6 +53,7 @@ function parseDeckResponse(value: unknown): {
         typeof response.meta?.deckRevision === 'string' ? response.meta.deckRevision : null,
       deckSavedAt:
         typeof response.meta?.deckSavedAt === 'string' ? response.meta.deckSavedAt : null,
+      ...(typeof response.meta?.hermesBound === 'boolean' ? { hermesBound: response.meta.hermesBound } : {}),
     },
   };
 }
@@ -58,14 +63,14 @@ export async function getDeckDocument(
   deckId: string,
 ): Promise<{
   deck: DeckDocument | null;
-  meta: { deckRevision: string | null; deckSavedAt: string | null };
+  meta: DeckMeta;
 }> {
   try {
     const response = await requestPythonRailsJson(
       `/domain/decks/${encodeURIComponent(projectId)}/${encodeURIComponent(deckId)}`,
       { method: 'GET' },
     );
-    return parseDeckResponse(response);
+    return parseDeckResponse(response, projectId, deckId);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     if (message.includes('deck_not_found')) {
@@ -82,7 +87,7 @@ export async function saveDeckDocument(
   options?: { expectedRevision?: string | null; removeCardId?: string },
 ): Promise<{
   deck: DeckDocument;
-  meta: { deckRevision: string | null; deckSavedAt: string | null };
+  meta: DeckMeta;
 }> {
   const response = await requestPythonRailsJson(
     `/domain/decks/${encodeURIComponent(projectId)}/${encodeURIComponent(deckId)}`,
@@ -96,5 +101,5 @@ export async function saveDeckDocument(
       }),
     },
   );
-  return parseDeckResponse(response);
+  return parseDeckResponse(response, projectId, deckId);
 }

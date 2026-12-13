@@ -36,7 +36,7 @@ describe('provider model catalogs', () => {
 
   it('keeps the available list when the other catalog is offline', async () => {
     vi.resetModules();
-    const fresh = await import('./modelCatalog');
+    const fresh = await import('./modelCatalog.js');
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
       if (url.includes('nousresearch.com')) throw new Error('offline');
       return { ok: true, json: async () => ({ data: [chat('org/available')] }) };

@@ -35,9 +35,8 @@ def main() -> int:
         if target == 'knowgraph':
             build('services/knowgraph/Dockerfile', None, f'local/{image}:{args.tag}')
         else:
-            build('deploy/oci/Dockerfile', target, f'local/{image}:{args.tag}', extra=(
-                '--build-arg', f'HERMES_BASE_IMAGE={base}',
-                '--build-arg', 'CESIUM_ION_TOKEN', '--build-arg', 'GOOGLE_MAPS_API_KEY'))
+            build('deploy/oci/Dockerfile', target, f'local/{image}:{args.tag}',
+                  extra=('--build-arg', f'HERMES_BASE_IMAGE={base}'))
     print('Images built. No deployment, database access, model call or saved-Card execution was performed.')
     return 0
 

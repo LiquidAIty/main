@@ -1,6 +1,6 @@
 /**
  * Entity: Projects
- * Relationship: This file resolves an exact Project reference within the current user scope and rejects access when that user does not own the Project.
+ * Relationship: Resolves references within the authenticated owner scope and passes the canonical Project ID to downstream routes.
  * Entity: Authentication
  * Relationship: This file derives the authenticated user from each request before returning any owner-scoped Project identity.
  */
@@ -13,11 +13,11 @@ export function authenticatedUserId(req: Request): string | null {
   return userId || null;
 }
 
-export async function authorizeCardProject(req: Request, projectId: string): Promise<boolean> {
+export async function authorizeCardProject(req: Request, projectId: string): Promise<string | null> {
   const userId = authenticatedUserId(req);
-  if (!userId) return false;
+  if (!userId) return null;
   const project = await getOwnedProjectByReference(projectId, userId);
-  return Boolean(project && project.ownerUserId === userId);
+  return project?.ownerUserId === userId ? project.id : null;
 }
 
 export async function requireOwnedProject(
@@ -31,7 +31,7 @@ export async function requireOwnedProject(
     return null;
   }
   const project = await getOwnedProjectByReference(projectId, ownerUserId);
-  if (!project) {
+  if (!project || project.ownerUserId !== ownerUserId) {
     res.status(404).json({ ok: false, error: 'project_not_found' });
     return null;
   }

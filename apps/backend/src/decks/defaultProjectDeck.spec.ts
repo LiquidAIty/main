@@ -50,8 +50,8 @@ const EXPECTED_PROMPT_CONTRACTS = [
     asset: 'main.md',
     templateId: 'prompt_main_chat',
     cardId: 'card_main_chat',
-    bytes: 10030,
-    sha256: '881758fa8a6d2e4b09f7e18294f4b0a190a6e00de9e47e09a61665a240665b06',
+    bytes: 12029,
+    sha256: 'fb7a172e50af69fe9e443986a1d96df31b3135157cef10f24c76cae5691dbbe2',
   },
   {
     asset: 'builder.md',
@@ -64,8 +64,8 @@ const EXPECTED_PROMPT_CONTRACTS = [
     asset: 'thinkgraph.md',
     templateId: 'prompt_thinkgraph',
     cardId: 'card_thinkgraph',
-    bytes: 7635,
-    sha256: '603c519617a2bad4ff02dc14762966f73b84043895f3dc8e132560cbde3095b3',
+    bytes: 7381,
+    sha256: 'faa759df35aeeb1a31c0e8117f89c999f18d4a75488f6426e2cbfb6fca77a000',
   },
   {
     asset: 'team.md',
@@ -161,11 +161,14 @@ describe('backend-owned default Project deck', () => {
   it('keeps the exact saved role configuration on its owning Cards', () => {
     const byId = new Map(DEFAULT_PROJECT_DECK.nodes.map((card) => [card.id, card]));
     for (const card of byId.values()) {
+      expect(card.runtimeOptions).toMatchObject({
+        provider: 'openrouter', accessMode: 'openrouter-api', modelKey: 'deepseek/deepseek-v4.1-flash-1017',
+      });
       expect((card.runtimeOptions?.tools ?? []).includes('documents.import_pdf')).toBe(card.id === 'card_knowgraph');
     }
     expect(byId.get('card_main_chat')?.runtimeOptions).toMatchObject({
       subagentType: 'none',
-      modelKey: 'gpt-5.6-sol',
+      modelKey: 'deepseek/deepseek-v4.1-flash-1017',
       tools: [
         'project.retrieve',
         'canvas.inspect',
@@ -208,10 +211,13 @@ describe('backend-owned default Project deck', () => {
     );
     expect(byId.get('builder')?.runtimeOptions).toMatchObject({
       subagentType: 'none',
-      modelKey: 'gpt-5.6-sol',
+      modelKey: 'deepseek/deepseek-v4.1-flash-1017',
       skills: ['builder', 'codebase-inspection'],
       tools: [
         'project.retrieve',
+        'creative_canvas.read',
+        'creative_canvas.edit',
+        'creative_canvas.write_content',
         'canvas.inspect',
         'canvas.upsert_wire',
         'card.create',
@@ -266,7 +272,7 @@ describe('backend-owned default Project deck', () => {
       'Each tool item has entity_name and a concise, self-contained content paragraph',
     );
     expect(byId.get('card_thinkgraph')?.prompt).toContain(
-      'For automatic intake, recover only the supplied completed User/Main pair or exact worker evidence',
+      'Process only the current exchange, not previous extraction turns. Preserve record IDs, attribution, uncertainty, and its source reference.',
     );
     expect(byId.get('card_thinkgraph')?.prompt).not.toContain(
       'use the most Relevant Think first',
@@ -275,7 +281,7 @@ describe('backend-owned default Project deck', () => {
       'One Think may relate to several Entities',
     );
     expect(byId.get('card_team')?.runtimeOptions).toMatchObject({
-      modelKey: 'gpt-5.6-terra',
+      modelKey: 'deepseek/deepseek-v4.1-flash-1017',
       tools: [
         'canvas.inspect',
         'engraphis_recall_context',
@@ -287,11 +293,11 @@ describe('backend-owned default Project deck', () => {
       toolsets: ['web', 'terminal', 'file', 'browser', 'vision', 'code_execution', 'card-tools', 'skills', 'memory'],
     });
     expect(byId.get('card_magentic')?.runtimeOptions).toMatchObject({
-      modelKey: 'gpt-5.6-sol',
+      modelKey: 'deepseek/deepseek-v4.1-flash-1017',
       toolsets: ['card-tools'],
     });
     expect(byId.get('card_knowgraph')?.runtimeOptions).toMatchObject({
-      modelKey: 'gpt-5.6-sol',
+      modelKey: 'deepseek/deepseek-v4.1-flash-1017',
       subagentType: 'none',
       tools: expect.arrayContaining([
         'documents.ingest',

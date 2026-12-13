@@ -1,17 +1,20 @@
 """The one process-owned official Codebase Memory MCP client."""
 
 # Entity: CodeGraph
-# Relationship: This file owns one long-lived official CBM SDK client, loads its complete unique tool catalog, dispatches exact provider calls, and closes the connection with the host lifecycle.
+# Relationship: Opens the official CBM SDK client with hosted checkout limits, discovers its unique catalog and dispatches reads over that one connection.
 # Entity: MCP Host
 # Relationship: This file attaches the official CodeGraph provider client to the one MCP host lifespan and never launches a second fallback frontend.
 
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 from typing import Any
 
 from mcp import Client, StdioServerParameters
 from mcp.types import CallToolResult, Implementation, Tool
+
+from app.python_models import codegraph_repository
 
 
 _CBM_CLIENT: Client | None = None
@@ -28,8 +31,9 @@ async def _open_cbm_client(
     request_timeout_seconds: float,
 ) -> tuple[Client, tuple[Tool, ...]]:
     """Open the one CBM frontend through the official SDK v2 client."""
+    env = codegraph_repository.provider_environment(Path(cwd)) if codegraph_repository.managed() else None
     client = Client(
-        StdioServerParameters(command=command, args=args, cwd=cwd),
+        StdioServerParameters(command=command, args=args, cwd=cwd, env=env),
         mode="auto",
         client_info=Implementation(
             name="main-cbm",

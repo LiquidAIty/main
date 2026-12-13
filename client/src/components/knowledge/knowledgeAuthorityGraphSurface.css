@@ -71,17 +71,6 @@
   right:auto !important;
   z-index:5 !important;
 }
-[data-workspace-finish="aqua"] .knowledge-authority-controls {
-  color:#f1fcff;
-  text-shadow:0 1px 3px rgba(0,22,40,.8);
-}
-[data-workspace-finish="aqua"] .knowledge-authority-controls :is(label,legend,h4,small) { color:#e0f6fa; }
-[data-workspace-finish="aqua"] .knowledge-authority-controls :is(select,input[type=text],textarea,.graph-layer-controls,.graph-layer-legend button,.graph-layer-controls > button) {
-  background-color:rgba(10,53,72,.46);
-  border-color:rgba(183,240,253,.25);
-  color:#e4f8fc;
-}
-[data-workspace-finish="aqua"] .knowledge-authority-controls select option { color:#f2fcff; background:#185167; }
 .graph-layer-controls { display:grid; min-width:0; gap:6px; margin:0; padding:4px 4px 6px; border:1px solid rgba(185,230,235,.16); border-radius:9px; background:rgba(9,24,32,.21); }
 .graph-layer-controls legend { padding:0 4px; color:#d0e2e5; font-size:10px; line-height:14px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; }
 .graph-layer-legend { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }

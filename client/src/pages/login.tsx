@@ -1,13 +1,13 @@
 /**
  * Entity: Authentication
- * Relationship: Opens the product login or the Joomla workspace's browser session and returns the user to the requested view.
+ * Relationship: Presents separate workspace and Project logins and returns successful sign-ins to the requested view.
  * Entity: Credentials
  * Relationship: Sends the masked sign-in form to the appropriate account owner without persisting a password in the application.
  */
 
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { applicationFetch } from '../lib/applicationApi';
+import { signInToProjects, signOutOfWorkspace } from '../lib/workspaceSession';
 import { GraphPaperBackground } from '../components/graph/GraphCanvasChrome';
 import { graphGlassCardStyle } from '../components/graph/graphVisualTokens';
 
@@ -21,16 +21,22 @@ const C = {
   warn: "#D98458",
 };
 
-export default function Login({ workspaceDestination }: { workspaceDestination?: string } = {}) {
+export default function Login({ workspaceDestination, projectDestination }: {
+  workspaceDestination?: string;
+  projectDestination?: string;
+} = {}) {
   const workspace = Boolean(workspaceDestination);
+  const hosted = workspace || Boolean(projectDestination);
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading || leaving) return;
     setLoading(true);
     setError('');
     
@@ -47,38 +53,28 @@ export default function Login({ workspaceDestination }: { workspaceDestination?:
         window.location.replace(workspaceDestination);
         return;
       }
-      const response = await applicationFetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ email, password }),
-      });
-
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || 'Login failed');
-      }
-
-      navigate('/');
+      await signInToProjects('login', { email, password });
+      if (projectDestination) window.location.replace(projectDestination);
+      else navigate('/');
     } catch (err: any) {
-      setError(workspace && (err instanceof TypeError || err instanceof SyntaxError)
+      setError(hosted && (err instanceof TypeError || err instanceof SyntaxError)
         ? 'Sign-in is temporarily unavailable.' : err.message || 'An error occurred');
     } finally {
-      if (workspace) setPassword('');
+      if (hosted) setPassword('');
       setLoading(false);
     }
   };
 
   return (
     <div className="relative min-h-screen flex items-center justify-center" style={{ background: C.bg }}>
-      {workspace && <GraphPaperBackground />}
-      <div className="relative p-8 rounded-lg w-full max-w-md" style={workspace
+      {hosted && <GraphPaperBackground />}
+      <div className="relative p-8 rounded-lg w-full max-w-md" style={hosted
         ? graphGlassCardStyle({ width: 'min(23rem, calc(100% - 2rem))', marginBlock: 16 })
         : { background: C.panel, border: `1px solid ${C.border}` }}>
         <div className="flex items-center gap-3 mb-6">
-          {workspace ? <>
+          {hosted ? <>
             <img src="/media/com_projectapp/client/project-home-active.svg" alt="" width="32" height="32" />
-            <h1 className="text-xl font-medium">LiquidAIty</h1>
+            <h1 className="text-xl font-medium">{projectDestination ? 'Sign in to your Projects' : 'LiquidAIty'}</h1>
           </> : <div
             style={{
               width: 40,
@@ -134,7 +130,7 @@ export default function Login({ workspaceDestination }: { workspaceDestination?:
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || leaving}
             className="w-full font-semibold py-3 px-4 rounded transition-colors"
             style={{
               background: loading ? C.panel : `rgba(79,162,173,0.18)`,
@@ -150,10 +146,25 @@ export default function Login({ workspaceDestination }: { workspaceDestination?:
         {!workspace && <div className="mt-6 text-center">
           <p className="text-sm" style={{ color: C.neutral }}>
             Don't have an account?{' '}
-            <Link to="/signup" style={{ color: C.primary }} className="hover:underline">
+            <Link to={projectDestination ? '/signup' + location.search + location.hash : '/signup'}
+              replace={Boolean(projectDestination)} state={projectDestination ? {destination: projectDestination} : null}
+              style={{ color: C.primary }} className="hover:underline">
               Sign up
             </Link>
           </p>
+          {projectDestination && <button type="button" disabled={loading || leaving}
+            className="text-sm mt-3 hover:underline" style={{ color: C.neutral }}
+            onClick={async () => {
+              setLeaving(true);
+              setPassword('');
+              try {
+                await signOutOfWorkspace();
+                window.location.replace('/login');
+              } catch {
+                setError('Sign-out could not be confirmed. Please try again.');
+                setLeaving(false);
+              }
+            }}>{leaving ? 'Signing out…' : 'Sign out of workspace'}</button>}
         </div>}
       </div>
     </div>

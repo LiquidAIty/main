@@ -5,11 +5,13 @@
 # Entity: Authentication
 # Relationship: Exercises real signed-credential verification, exact saved Project/profile grants, the fixed public-operator ceiling, request isolation and key rotation.
 # Entity: Public Project Operator
-# Relationship: Checks that the verified OAuth subject, installation Project and connected Card roster agree before any research session can open.
+# Relationship: Checks OAuth roster discovery, account-bound research receipts, retries and revocation over real MCP clients with disposable identity and agent fixtures.
 # Entity: Tool Catalog
 # Relationship: This file verifies each authenticated client sees the exact unique subset of the canonical catalog granted to its saved Card context.
 # Entity: CodeGraph
 # Relationship: Verifies host-owned provider reuse with a bounded CBM test double; this HTTP contract suite never launches another CBM frontend or claims live CodeGraph proof.
+# Entity: TaskGraphs
+# Relationship: Checks the optional task-status selector is discoverable through authenticated Canvas readers without granting caller-chosen Project scope.
 
 import json
 import os
@@ -154,8 +156,126 @@ def test_streamable_http_port_accepts_valid_value():
     assert mcp_transport.validated_http_mcp_port("8765") == 8765
 
 
+def _public_connections(monkeypatch, main_context):
+    """Use isolated test keys, two account bindings, and the real public MCP projection."""
+    from types import SimpleNamespace
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from app import team_operations
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    for field, value in {
+        "OAUTH_ENFORCED": True, "PUBLIC_MCP_RESOURCE_URL": "https://project.example/mcp",
+        "AUTH0_AUDIENCE": "https://project.example/mcp", "AUTH0_ISSUER_URL": "https://identity.example/",
+        "AUTH0_CLIENT_ID": "review-client", "AUTH0_REQUIRED_SCOPE": "liquidaity.main",
+    }.items():
+        monkeypatch.setattr(mcp_auth, field, value)
+    config = mcp_auth.oauth_config()
+    verifier = mcp_auth.McpTokenVerifier(config, SimpleNamespace(
+        get_signing_key_from_jwt=lambda _: SimpleNamespace(key=key.public_key())))
+    monkeypatch.setattr(mcp_auth, "McpTokenVerifier", lambda _: verifier)
+
+    # Deliberately include two older editing actions that stale clients may
+    # still offer. Neither action can be granted by the public connection.
+    grants = ["main.context", "project.retrieve", "canvas.inspect", "agentgraph.publish", "worldview.set_capability"]
+    bindings = {actor: {**main_context, "grantedTools": grants} for actor in ("alice", "bob")}
+    monkeypatch.setattr(mcp_auth, "_resolve_external_project_context_sync",
+                        lambda issuer, subject: bindings.get(subject) if issuer == config.issuer_url else None)
+    monkeypatch.setattr(team_operations, "dotenv_values", lambda *a, **kw: {"MCP_LIQUIDAITY_API_KEY": signed()})
+    roster = [{"id": identity, "title": title, "runtime": {"kind": "hermes", "profile": profile, "mode": mode}}
+              for identity, title, profile, mode in (("card_main_chat", "Main", "main", "main"),
+                  ("card-one", "Analyst", "card-one", "delegate"), ("card-two", "Other", "card-two", "delegate"))]
+    deck = {"nodes": roster, "edges": [{"source": "card_main_chat", "target": "card-one", "edgeType": "flow"}]}
+    monkeypatch.setattr(team_operations, "load_deck", lambda *args: {"deck": deck, "meta": {"projectName": "Review"}})
+
+    # Stop at the Hermes client boundary. Assert delivery counts and actor
+    # bindings here. Real agent completion needs separate end-to-end proof.
+    delivered = {}
+    async def exchange(_home, request):
+        if "admissionId" in request:
+            return {"sessionId": request["sessionId"], "admissionId": request["admissionId"], "status": "queued"}
+        assert request["purpose"] == "reads"
+        conversation = request["bindingId"]
+        if request.get("sessionId") and request["sessionId"] != conversation:
+            raise team_operations.ApplicationToolError("conversation_changed")
+        admission = delivered.setdefault(request["submissionId"], str(len(delivered)+1))
+        return {"sessionId": conversation, "admissionId": admission, "status": "queued"}
+    monkeypatch.setattr(team_operations, "_exchange", exchange)
+
+    def bearer(actor):
+        now = int(time.time())
+        return jwt.encode({"iss": config.issuer_url, "aud": config.audience, "azp": config.client_id,
+                           "sub": actor, "scope": config.required_scope, "iat": now, "exp": now + 240},
+                          key, algorithm="RS256")
+    return bearer, bindings, delivered
+
+
+async def _check_public_clients(endpoint, public):
+    from contextlib import asynccontextmanager
+    import httpx2
+    from mcp import Client
+    from mcp.client.streamable_http import streamable_http_client
+    bearer, bindings, delivered = public
+
+    @asynccontextmanager
+    async def client(actor, mode="auto"):
+        async with httpx2.AsyncClient(headers={"Authorization": "Bearer " + bearer(actor)},
+                                     timeout=15, trust_env=False) as connection:
+            async with Client(streamable_http_client(endpoint, http_client=connection),
+                              mode=mode, read_timeout_seconds=15) as session:
+                yield session
+
+    async def result(session, name, args):
+        response = await session.call_tool(name, args)
+        assert not response.is_error, name
+        return json.loads(response.content[0].text)
+
+    prompt = {"target": "@Main", "requestId":"review-01", "text": "Which source documents this result?"}
+    expected = {"main.context", "main.team", "main.message", "main.receipt", "project.retrieve", "canvas.inspect"}
+    async with client("alice") as first:
+        tools = (await first.list_tools(cache_mode="refresh")).tools
+        assert len(tools) == len(expected) and {tool.name for tool in tools} == expected
+        canvas = next(tool for tool in tools if tool.name == "canvas.inspect")
+        properties = canvas.input_schema["properties"]
+        assert not {"projectId", "deckId"}.intersection(properties)
+        assert properties["taskResult"]["properties"]["statusOnly"] == {"type": "boolean"}
+        assert (await first.call_tool("canvas.inspect", {
+            "projectId": "another", "taskResult": {"taskId": "t_10000000", "statusOnly": True}
+        })).is_error
+        context = await result(first, "main.context", {})
+        assert context["diagnostics"]["requestCatalog"] == {"allowed": sorted(expected), "listed": sorted(expected)}
+        team = await result(first, "main.team", {})
+        assert [card["address"] for card in team["agents"]] == ["@Main", "@Analyst"]
+        assert (await first.call_tool("main.message", {**prompt, "target": "@Other"})).is_error
+        assert (await first.call_tool("main.message", {**prompt, "projectId": "other"})).is_error
+        assert not delivered
+        queued = await result(first, "main.message", prompt)
+        assert queued["status"] == "queued" and queued.get("answer") is None
+        receipt = {k: queued[k] for k in ("conversation", "admission", "proof", "requestId")}
+        receipt["target"] = prompt["target"]
+    async with client("alice", "legacy") as reopened, client("bob") as other:
+        assert {t.name for t in (await reopened.list_tools(cache_mode="refresh")).tools} == expected
+        assert (await result(reopened, "main.message", prompt))["admission"] == queued["admission"]
+        assert len(delivered) == 1
+        assert (await other.call_tool("main.receipt", receipt)).is_error
+        assert (await result(reopened, "main.receipt", receipt))["status"] == "queued"
+        followup = {**prompt, "requestId": "review-02", "conversation": queued["conversation"], "text": "How old is it?"}
+        assert (await other.call_tool("main.message", followup)).is_error
+        assert (await result(reopened, "main.message", followup))["conversation"] == queued["conversation"]
+        assert len(delivered) == 2
+        bindings.pop("alice")
+        assert not (await reopened.list_tools(cache_mode="refresh")).tools
+        assert (await reopened.call_tool("canvas.inspect", {
+            "taskResult": {"taskId": "t_10000000", "statusOnly": True}
+        })).is_error
+        assert (await reopened.call_tool("main.receipt", receipt)).is_error
+        assert (await reopened.call_tool("main.message", prompt)).is_error
+        assert len(delivered) == 2
+        assert {t.name for t in (await other.list_tools(cache_mode="refresh")).tools} == expected
+
+
+@pytest.mark.parametrize("public_oauth", [False, True], ids=["card-runtime", "public-oauth"])
 def test_authenticated_streamable_http_is_stateless_across_fresh_official_sdk_clients(
-    monkeypatch, clear_live_provider_operations,
+    monkeypatch, clear_live_provider_operations, public_oauth,
 ):
     import asyncio
     import httpx
@@ -224,6 +344,7 @@ def test_authenticated_streamable_http_is_stateless_across_fresh_official_sdk_cl
     monkeypatch.setattr(mcp_catalog_runtime, "_CATALOG_INITIALIZATION_TASK", None)
 
     stack_bearer = signed()
+    public = _public_connections(monkeypatch, main_context) if public_oauth else None
 
     async def check():
         server_task = asyncio.create_task(mcp_host.main())
@@ -253,8 +374,11 @@ def test_authenticated_streamable_http_is_stateless_across_fresh_official_sdk_cl
                 else:
                     raise RuntimeError("http_mcp_catalog_not_ready")
 
+            endpoint = f"http://127.0.0.1:{port}/mcp"
+            if public:
+                await _check_public_clients(endpoint, public)
+                return
             async with httpx.AsyncClient(timeout=2) as security_client:
-                endpoint = f"http://127.0.0.1:{port}/mcp"
                 assert (await security_client.head(endpoint)).status_code == 403
                 probe = await security_client.head(endpoint, headers={
                     "Authorization": f"Bearer {signed()}", "X-LiquidAIty-Hermes-Profile": "main"})

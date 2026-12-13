@@ -9,6 +9,8 @@
 # Relationship: Exposes Engraphis reads, authenticated completed-pair intake, preparation, and settlement routes.
 # Entity: AgentGraph
 # Relationship: Receives authenticated turn and artifact observations produced by supported Hermes plugin hooks.
+# Entity: Authentication
+# Relationship: Checks the signed runtime against the installed Project, deck and current database owner before accepting graph observations.
 # Entity: KnowGraph
 # Relationship: This file exposes Graphiti reads and bounded Jev fact classification while Graphiti remains writer.
 # Entity: CodeGraph
@@ -39,17 +41,31 @@ def knowgraph_sites(projectId: str, siteId: str | None = None, query: str | None
         raise HTTPException(status_code=503, detail=str(error)) from error
 
 
-def _observed_project(payload: dict[str, Any], secret: str, authorization: str) -> str:
+def _observed_project(payload: dict[str, Any], secret: str, authorization: str) -> tuple[str, str]:
     import secrets
     from app.mcp_auth import INTERNAL_MCP_SECRET, verify_project_runtime_bearer
     from app.python_models.agentgraph_observations import _DECK
+    from app.team_operations import installed_project_scope
 
     if len(INTERNAL_MCP_SECRET) < 32 or not secrets.compare_digest(secret.encode(), INTERNAL_MCP_SECRET.encode()):
         raise HTTPException(status_code=403, detail="hermes_observation_unauthorized")
     scope = verify_project_runtime_bearer(authorization)
-    if not scope or scope["deckId"] != _DECK or payload.get("projectId", scope["projectId"]) != scope["projectId"]:
+    if (not scope or scope["deckId"] != _DECK or scope != installed_project_scope()
+            or payload.get("projectId", scope["projectId"]) != scope["projectId"]):
         raise HTTPException(status_code=403, detail="hermes_observation_project_scope_required")
-    return scope["projectId"]
+    from psycopg import OperationalError
+    from app.python_models.engraphis import project_principal
+
+    # A signed binding can outlive a transfer. Check ownership on every attempt.
+    try:
+        owner = project_principal(scope["projectId"])["id"]
+    except ValueError:
+        raise HTTPException(status_code=403, detail="hermes_observation_project_scope_required") from None
+    except OperationalError:
+        raise HTTPException(status_code=503, detail="hermes_observation_owner_unavailable") from None
+    if scope["ownerUserId"] != owner:
+        raise HTTPException(status_code=403, detail="hermes_observation_project_scope_required")
+    return scope["projectId"], owner
 
 
 @graph_settlement_router.post("/agentgraph/hermes-observation")
@@ -60,15 +76,14 @@ async def hermes_observation(payload: dict[str, Any], background_tasks: Backgrou
     from app.python_models.agentgraph_observations import observe_turn
     from app.python_models.saved_card_contract import CardDomainError
 
-    project = _observed_project(payload, secret, authorization)
+    project, owner = await asyncio.to_thread(_observed_project, payload, secret, authorization)
     if payload.get("kind") not in {"turn", "files", "knowledge"}:
         raise HTTPException(status_code=400, detail="unsupported_hermes_observation_kind")
     try:
         observation = {**payload, "projectId": project}
-        result = await asyncio.to_thread(observe_turn, observation)
+        result = await asyncio.to_thread(observe_turn, observation, owner_id=owner)
         from app.backend_operation_transport import notify_graph_changed
-        from app.python_models.engraphis import project_principal
-        background_tasks.add_task(lambda: notify_graph_changed(project, project_principal(project)["id"], "agentgraph"))
+        background_tasks.add_task(notify_graph_changed, project, owner, "agentgraph")
         return result
     except CardDomainError as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
@@ -254,7 +269,7 @@ async def thinkgraph_completed_turn_process(payload: dict[str, Any],
                                             authorization: str = Header(default="")):
     from app.python_models.thinkgraph_automatic import process_completed_turn
     import asyncio
-    project = _observed_project(payload, secret, authorization)
+    project, _ = await asyncio.to_thread(_observed_project, payload, secret, authorization)
     try:
         return await asyncio.to_thread(
             process_completed_turn, project,

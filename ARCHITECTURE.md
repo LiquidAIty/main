@@ -21,8 +21,8 @@ No layer may recreate an owner that already exists above.
 
 ## Product and status vocabulary
 
-LiquidAIty is its own React UI hosted as a Hermes web-dashboard plugin. It is not Hermes Desktop,
-Electron, an iframe, or another runtime.
+The Joomla package serves the LiquidAIty React workspace. The Hermes Webapp owns browser sign-in
+and runtime connections. The native Hermes plugin registers LiquidAIty tools and hooks.
 
 Current source roles:
 
@@ -44,8 +44,8 @@ never proves a higher one.
 
 | Authority | Current owner | Integration boundary |
 | --- | --- | --- |
-| UI and product interaction | LiquidAIty React | Runs inside the Hermes dashboard plugin page and keeps LiquidAIty's existing components. |
-| Browser host/authentication | Hermes dashboard | Injects host React and authenticated HTTP/WebSocket helpers. |
+| UI and product interaction | LiquidAIty React | Mounts the existing workspace in the Joomla document after the session check. |
+| Browser authentication | Hermes Webapp | Checks the session and issues one-use socket tickets for signed-in browsers. |
 | Chat/session runtime | Hermes Gateway | Generated JSON-RPC contract/client only; no LiquidAIty session backend. |
 | Profiles and Bot roster | Hermes profile service | Project one saved Card and its enabled wires into one stable profile. |
 | Direct delegation | Hermes `message_agent` | Exact profile roster; no application delivery or reply waiting. |
@@ -73,15 +73,15 @@ Automatic Think curation uses completed User/Main exchanges. The saved ThinkGrap
 
 | Boundary | Primary source |
 | --- | --- |
-| Dashboard manifest/API | `apps/hermes-liquidaity-plugin/dashboard/{manifest.json,plugin_api.py}` |
-| Native plugin hooks/tools | `apps/hermes-liquidaity-plugin/{plugin.yaml,__init__.py,card_script_runtime.py,navigation_map.py,taskgraph_runtime.py}` |
-| Dashboard UI entry/build | `client/dashboard-plugin-public/index.js`, `client/src/hermesDashboardPlugin.tsx`, `client/vite.dashboard.config.ts` |
+| Local workspace gateway | `deploy/joomla/workspace.conf` |
+| Native plugin hooks/tools | `apps/hermes-liquidaity-plugin/{plugin.yaml,__init__.py,card_script_runtime.py,graph_context.py,taskgraph_runtime.py}` |
+| Joomla UI entry/build | `client/src/main.tsx`, `packages/nx-joomla/workspace/build.cjs` |
 | Hermes browser host | `client/src/features/hermes/hermesHost.ts` |
 | Main session projection | `client/src/features/hermes/useHermesMainChat.ts`, `client/src/components/main/MainProjectChat.tsx` |
 | Profile publication | `client/src/features/hermes/hermesProfileClient.ts`, Card editor/save owners |
 | Runtime telemetry | `client/src/features/hermes/hermesRuntimeClient.ts` |
-| Navigation-map publication | `client/src/features/hermes/hermesNavigationMapClient.ts`, graph surface, plugin map/API |
-| Saved Card defaults | `apps/backend/src/decks/defaultProjectDeck.ts` and prompt assets |
+| Entity map | `client/src/pages/agentbuilder.tsx` publishes the current view. The plugin reads it from Python rails on turn start. |
+| Saved Card defaults | `apps/backend/src/decks/defaultProjectDeck.ts`, `apps/backend/src/decks/tradingTeam.ts` and prompt assets |
 | Builder mutation enforcement | `apps/python-models/app/builder_worker_policy.py` plus saved Card/wire owners |
 | MCP composition/catalog | `apps/python-models/app/{mcp_host.py,mcp_catalog_runtime.py,mcp_observability.py}` |
 | ThinkGraph automatic intake | plugin hook, `conversations.py`, `thinkgraph_automatic.py`, extraction and settlement owners |
@@ -89,19 +89,24 @@ Automatic Think curation uses completed User/Main exchanges. The saved ThinkGrap
 
 Current source wins over this map whenever it changes.
 
-## Web-dashboard plugin and generated client
+## Joomla workspace and generated client
 
-The dashboard bootstrap reads `window.__HERMES_PLUGIN_SDK__`, uses its React instance, and registers
-LiquidAIty with `window.__HERMES_PLUGINS__`. The built workspace loads inside that registered page.
-CSS is scoped to the LiquidAIty dashboard root. There is no iframe or Electron surface.
+The [Joomla entry](plugin.md#browser-entry) checks Webapp access first. On hosted HTTPS it
+checks the production Project API separately and presents the appropriate existing sign-in
+form before mounting the workspace. The browser preserves a Project destination through
+sign-in and registration. Only the authorized account's current list determines selection.
+The two cookies do not establish that the accounts belong to the same person.
 
-The browser asks the SDK for an authenticated `/api/ws` URL, then reuses Hermes's generated
+After verifying the Webapp session and Project binding, the browser requests a profile-scoped
+Gateway ticket for `/api/ws` and uses Hermes's generated
 `JsonRpcGatewayClient` and generated method/event types. Hermes owns correlation, server requests,
 heartbeat, reconnect/replay, session history, prompt admission, streaming, approvals, clarification,
 Stop, images, and reply identity. LiquidAIty only maps typed state to pixels.
 
-The lower terminal uses a dashboard-SDK authenticated `/api/pty` URL. LiquidAIty does not spawn or
-proxy a TUI.
+The lower terminal connects directly to the Webapp's `/api/pty`. Signed-in browsers mint a new
+`/api/auth/ws-ticket` for each attachment. Private workstation launches retain their tab grant.
+The per-tab attachment and scoped channel let Hermes manage PTY lifetime across a browser reload.
+Collapsing Builder leaves the terminal mounted without taking keyboard focus from Main.
 
 The deleted `/api/main/session`, `mainSessionClient`, `useAgentBuilderMainChat`, backend Bot
 requester, custom SSE protocol, history poller, PTY manager, and Desktop profile bridge have no current
@@ -113,11 +118,27 @@ multi-Project Main-history isolation for one stable profile; the retained Tradin
 acceptance scope. LiquidAIty does not compensate with cloned profiles, copied transcripts, a session map,
 or UI filtering. The profile-bound navigation-map cache has the same explicit concurrency limit.
 
+Each active agent workspace must match its signed installation. The [Hermes integration contract](plugin.md#exact-public-gap-project-scoped-main-history)
+defines the owner, Project and deck check on canonical reads. This keeps an unbound deck from attaching
+to the installed profile through the application. It does not turn one shared Hermes home into private
+customer environments.
+
 ## Saved Cards, profiles, skills, and wires
 
 A saved Card is permanent Product authority for identity, revision, prompt blocks, model/provider,
 profile binding, enabled state, selected skills/toolsets/MCP operations, optional Python recipe, and
 presentation. One saved Card maps to one stable Hermes profile.
+
+Project creation accepts the default six-Card core or an explicit `template: "trading"`.
+The latter adds seven specialists from reviewed source definitions. The server supplies
+the complete seed, including new wire IDs, and checks its persisted revision against
+that same seed even after a lost response. Reused logical Card and profile names do
+not import another Project's revisions, credentials, conversations or trading history.
+Creation persists a deck. It does not publish profiles or provision private Hermes
+sessions. Both the Trading state and portfolio context readers check the installed
+runtime, current owner, Project, deck, enabled Trader membership and saved
+`trading.get_state` grant before consulting the process-level paper account observer.
+See the [fresh Trading Team rehearsal](deploy/oci/README.md#fresh-trading-team).
 
 Card Save first persists the Card. It then uses public `profiles.create`,
 `profiles.describe`, and `profiles.configure` calls and verifies readback. The projection includes:
@@ -227,6 +248,13 @@ The plugin captures the exact Main profile/session and validated loopback Python
 plugin host schedules the background coroutine with `ctx.spawn_task` and runs blocking I/O through
 `asyncio.to_thread`, so Hermes owns task lifecycle and unload cancellation while Main returns.
 
+Main needs its profile-local application plugin with Hermes host isolation. The release
+image provides an explicit [offline preparation and check](deploy/oci/README.md#main-capture-host).
+Ordinary workspace startup never edits a profile. Both graph observation endpoints
+verify the signed installation and current Project owner on every attempt. The AgentGraph
+writer also holds the matching owner row until its AGE transaction completes. Main source
+storage, model delivery and Think settlement have separate outcomes.
+
 The hook sends the exact completed User/Main exchange and resolves authenticated Project context.
 Python rails records the source pair and sends its text and reference to the existing saved ThinkGraph
 profile. ThinkGraph calls `engraphis_add_thinks`; its final answer is not parsed into graph data.
@@ -288,6 +316,23 @@ Codebase Memory remains repository-structure authority. Product Cards use only s
 Repository development uses the installed CLI according to AGENTS.md. Neither consumer opens CBM caches
 or launches another indexer.
 
+### Worker record storage
+
+Python rails resolves eligible workers from the saved enabled Magnetic wires and delegates.
+It computes the existing Project, deck and Card table identity and registers it in
+`ag_catalog.worker_work_ownership` inside the saved deck transaction. Migration 079 creates
+the worker table on the first ordinary worker registration. It leaves the existing specialized
+Trading tables and historical worker tables in place. Reconnecting a worker reuses its
+registered table. Python checks the resulting columns before commit and still checks
+membership, saved grants and record scope for access.
+
+The PostgreSQL [security-definer trigger](https://www.postgresql.org/docs/16/sql-createfunction.html#SQL-CREATEFUNCTION-SECURITY)
+uses a fixed search path, validates the registration, active saved delegate and table name,
+and quotes identifiers and values separately. It refuses to adopt an existing relation.
+The service can select and insert on each new table. It receives no schema creation rights
+or direct execution grant on the trigger function. Follow the [paired upgrade procedure](deploy/oci/README.md#r6-to-r7-worker-storage-upgrade)
+for a retained installation.
+
 ## Memory
 
 New Card creation initializes Holographic with built-in Markdown memory, user-profile Markdown,
@@ -307,14 +352,15 @@ LiquidAIty backend routes own Product authentication, saved Project/Card transpo
 editor options, and deterministic Python-rails operations. They do not own Hermes chat, profiles, Gateway
 tickets, PTY, or task execution.
 
-The authenticated LiquidAIty dashboard plugin API only publishes, reads, and clears the navigation map.
+The native plugin reads the displayed Project map through Python rails at `/project/entity-map/read`.
 Team/Magnetic presentation uses Hermes's bundled Kanban API directly. The plugin API does not submit
 prompts, deliver Bots, start a Gateway, proxy a terminal, or duplicate session/task state.
 
 ## Deployment and security
 
-LiquidAIty executes inside the authenticated Hermes dashboard origin. The dashboard SDK supplies
-authenticated HTTP/WebSocket requests. Profile-scoped Hermes connections remain Hermes-owned.
+The local gateway serves the Joomla document and routes same-origin Webapp API requests and
+socket upgrades to Hermes. A valid browser login and a verified installation binding are separate
+checks. Hosting multiple customers still requires server-side routing to isolated installations.
 
 The Project stack uses one signed owner/Project/deck MCP credential, shared through Hermes's managed
 environment rather than copied into individual profile environments. Each profile keeps its existing
@@ -359,7 +405,7 @@ Report separately:
 1. source structure and forbidden-residue scan;
 2. focused unit/contract tests;
 3. complete relevant tests;
-4. typecheck and normal/dashboard builds;
+4. typecheck and Joomla package build;
 5. loaded plugin discovery and health;
 6. real Main/Card/Team/Magnetic execution;
 7. persistence readback;
@@ -454,6 +500,17 @@ profile, session or process authority changes. **TESTS:**
 refusal of an unready Gateway; loaded startup is a separate proof. **FORK COST:** one
 keyword argument and focused tests. **ROLLBACK:** remove this argument/test when upstream
 Webapp exposes a sufficient supported readiness budget. No state migration.
+
+The release image uses the [upstream Hermes](https://github.com/NousResearch/hermes-agent) s6 entrypoint.
+The imported dashboard service type and scripts and the main-hermes service type include CRLF.
+The Linux supervisor rejects the type before the Gateway can run. No startup option changes the
+service file format. In the `hermes-ui` stage of `deploy/oci/Dockerfile`, normalize only the installed
+`dashboard/{type,run,finish}` and `main-hermes/type` files, set executable modes on the run and finish
+scripts and two wrapper scripts, and compile the service definitions with the packaged s6 compiler.
+An isolated compilation failed before normalization and passed afterward. This packaging step leaves
+the vendor checkout, service definitions' behavior, profiles and public contracts intact. Review the
+paths at upstream upgrades. Drop normalization and mode repair once the upstream checkout carries
+Unix line endings and executable modes. Retain the compile check.
 
 `TaskGraph` is the LiquidAIty product name for this bounded use of the upstream SQLite substrate
 that Hermes source names Kanban. Application prompts and UI use TaskGraph. Exact vendor files and tests
@@ -637,24 +694,16 @@ without taking credit for Quant's execution. The existing Journal renders resear
 receipts; these are simulations and recorded decisions, never broker orders. Migration 063 fails
 atomically on preexisting obsolete journal rows rather than inventing execution provenance.
 
-Migration 064 adds append-only proposals, explicit specialist assessments and intentional Markdown
-journal entries beneath this same Trading owner. `trading.record_proposal` keeps the original author;
-`trading.invert_proposal` retains the exact mechanical counterparty and any explicitly quoted opposing
-directional alternative separately. Equities and complete single-option contracts have deterministic
-payoff arithmetic; unsupported instruments, missing quotes/borrow/costs and unsafe structures remain
-explicit. Expiry payoff is not used to value an option at a different horizon. `trading.compare_proposals`
-returns hypothetical SHADOW scenarios. `trading.observe_proposals` retains an actual later completed
-US-equity daily bar with a SHADOW hold-to-horizon calculation, not orders, fills, a conditional strategy
-backtest or portfolio earnings. Existing LumiBot and Kronos owners remain separate.
+Migration 064 preserves the historical proposal, assessment and journal storage contract.
+The current Trading tool catalog is defined by `trading_tool_operations.py`. The journal and review
+writers left this catalog in `1a638c95d`. The proposal inversion operation left it in `2fb3fa51f`.
+Retained storage, internal calculation code and historical grants do not publish those operations.
 
-`trading.record_assessment` retains submitted rationale and validated local receipt references, not
-hidden reasoning or copied Hermes sessions. `trading.read_evidence` retrieves bounded exact proposal/
-decision trails and related IDs across authorized Project Cards, preserving historical producers.
-Trader appends BEFORE once and dated DURING/AFTER/CORRECTION entries to its own decision. Learner's
-separate `trading.record_review` grant appends an attributed structured REVIEW without rewriting Trader's
-reasoning, job state, P&L or another profile's memory. The existing Journal displays dated Markdown and
-exports the displayed entries as `.md`; the complete paginated evidence remains accessible through its
-reader. These source contracts do not establish live saved-Card orchestration or outcome-triggered learning.
+`trading.read_evidence` retrieves bounded proposal, decision, forecast and Workbench evidence in the
+authorized Project and deck. `trading.compare_proposals` computes conditional outcomes for retained
+proposals. `trading.read_closed_trade` retrieves one exact paper closure for review. The deployment
+check verifies the published readers' schemas and injected scope without invoking a trade or model.
+Historical producers and stored records retain their original attribution.
 
 The vendored Graphiti fork has this bounded additive divergence:
 

@@ -16,7 +16,7 @@ from psycopg import Error as PostgresError
 from psycopg.rows import dict_row
 
 from app.application_tool_error import ApplicationToolError
-from app.python_models.agentgraph_query import execute_fixed_agentgraph_query
+from app.python_models.agentgraph_query import execute_fixed_agentgraph_query, prepare_agentgraph
 from app.python_models.postgres import connect_postgres
 
 
@@ -225,8 +225,7 @@ def read_card_work(project, deck, card, *, page=0):
         if sessions or reports:
             try:
                 with connection.transaction():
-                    cursor.execute("LOAD 'age'")
-                    cursor.execute("SET LOCAL search_path=ag_catalog,public")
+                    prepare_agentgraph(cursor)
                     observed = execute_fixed_agentgraph_query(cursor, '''
                         MATCH (run:Run {projectId:$project,deckId:$deck})-[:EXECUTED_BY]->
                             (:Card {projectId:$project,deckId:$deck,cardId:$card})
@@ -380,8 +379,7 @@ def _project(records, link=None):
     """Independent transaction: an AGE failure cannot undo committed content."""
     try:
         with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
-            cursor.execute("LOAD 'age'")
-            cursor.execute('SET LOCAL search_path=ag_catalog,public')
+            prepare_agentgraph(cursor)
             for record in records:
                 _project_record(cursor, record)
             if link:

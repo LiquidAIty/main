@@ -1,9 +1,9 @@
 """PostgreSQL Project, deck, saved-Card revision, save, and delete authority."""
 
 # Entity: Saved Cards
-# Relationship: Persists revision-checked Project decks and explicit Card membership removals while preserving reusable Card definitions and immutable revisions.
+# Relationship: Requires the current revision for existing decks and returns the locked save snapshot while preserving immutable Card definitions and explicit membership removal.
 # Entity: Projects
-# Relationship: This file resolves exact Project identity and stores each Project's deck name, portable Builder code folder, templates, revision, and save timestamp.
+# Relationship: Stores Project-local decks and checks the selected owner, Project and deck against the verified Hermes installation on scoped reads.
 # Entity: Card Topology
 # Relationship: This file validates and persists Card placement plus orange and blue edges while rejecting missing endpoints, duplicate connections, and invalid Magnetic membership.
 # Entity: AgentGraph
@@ -43,10 +43,17 @@ from app.python_models.saved_card_contract import (
     validate_new_card_revision,
 )
 
+def runtime_matches_project(scope, project_id, deck_id, owner_id) -> bool:
+    """Compare a verified installation with the current saved owner and resource."""
+    return bool(scope and scope.get("kind") == "project-runtime"
+                and owner_id and scope.get("ownerUserId") == str(owner_id)
+                and scope.get("projectId") == project_id and scope.get("deckId") == deck_id)
+
+
 def resolve_project_record(cursor: Any, project_id: str) -> dict[str, Any]:
     cursor.execute(
         """
-        SELECT id, code, name
+        SELECT id, code, name, owner_user_id
         FROM ag_catalog.projects
         WHERE id::text = %s OR code = %s
         ORDER BY CASE WHEN id::text = %s THEN 0 ELSE 1 END
@@ -284,6 +291,7 @@ def load_saved_deck_with_cursor(
     deck_id: str,
     *,
     include_internal: bool = False,
+    runtime_scope: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     project = resolve_project_record(cursor, project_ref)
     project_id = str(project["id"])
@@ -388,16 +396,19 @@ def load_saved_deck_with_cursor(
         },
         "meta": {
             "projectName": project["name"],
+            **({"hermesBound": runtime_matches_project(
+                runtime_scope, project_id, deck_row["deck_id"], project["owner_user_id"]
+            )} if runtime_scope is not None else {}),
             "deckRevision": deck_row["revision"],
             "deckSavedAt": deck_row["saved_at"].isoformat(),
         },
     }
 
-def load_deck(project_ref: str, deck_id: str) -> dict[str, Any]:
+def load_deck(project_ref: str, deck_id: str, *, runtime_scope: dict[str, Any] | None = None) -> dict[str, Any]:
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         # Revision IDs/hashes are public optimistic-edit provenance, not credentials.
         # Inspect/create/update must return the same revision used by persistence.
-        return load_saved_deck_with_cursor(cursor, project_ref, deck_id, include_internal=True)
+        return load_saved_deck_with_cursor(cursor, project_ref, deck_id, include_internal=True, runtime_scope=runtime_scope)
 
 def _create_new_deck_with_cursor(
     cursor: Any, *, project_id: str, deck_id: str,
@@ -467,14 +478,16 @@ def _create_new_deck_with_cursor(
 
 
 def _update_existing_deck_with_cursor(
-    cursor: Any, *, project_ref: str, project_id: str, deck_id: str,
+    cursor: Any, *, project_id: str, deck_id: str,
     document: dict[str, Any], project_code_folder: str | None,
     expected_revision: str | None, incoming_nodes: list[dict[str, Any]],
     incoming_edges: list[dict[str, Any]], incoming_templates: list[dict[str, Any]],
     remove_card_id: str | None = None,
 ) -> None:
-    current = load_saved_deck_with_cursor(cursor, project_ref, deck_id, include_internal=True)
-    if expected_revision and current["meta"]["deckRevision"] != expected_revision:
+    if not expected_revision:
+        raise CardDomainError("card_removal_requires_revision" if remove_card_id is not None else "deck_conflict")
+    current = load_saved_deck_with_cursor(cursor, project_id, deck_id, include_internal=True)
+    if current["meta"]["deckRevision"] != expected_revision:
         raise CardDomainError("deck_conflict")
     agentgraph_topology.validate_card_topology(incoming_nodes, incoming_edges)
     current_by_id = {node["id"]: node for node in current["deck"]["nodes"]}
@@ -488,8 +501,6 @@ def _update_existing_deck_with_cursor(
     if remove_card_id is not None:
         from app.builder_worker_policy import PROTECTED_SYSTEM_CARD_IDS, PROTECTED_SYSTEM_PROFILES
 
-        if not expected_revision:
-            raise CardDomainError("card_removal_requires_revision")
         if removed_ids != {remove_card_id}:
             raise CardDomainError("card_removal_target_mismatch")
         removed = current_by_id[remove_card_id]
@@ -679,7 +690,7 @@ def save_deck(
                 )
             else:
                 _update_existing_deck_with_cursor(
-                    cursor, project_ref=project_ref, project_id=project_id, deck_id=deck_id,
+                    cursor, project_id=project_id, deck_id=deck_id,
                     document=document, project_code_folder=project_code_folder,
                     expected_revision=expected_revision, incoming_nodes=incoming_nodes,
                     incoming_edges=incoming_edges, incoming_templates=incoming_templates,
@@ -688,5 +699,8 @@ def save_deck(
             from app.python_models.worker_records import sync_worker_tables
 
             sync_worker_tables(cursor, project_id, deck_id, incoming_nodes, incoming_edges)
+            # Read through the same transaction while its Project deck is
+            # locked. A later writer cannot supply this caller's response.
+            saved = load_saved_deck_with_cursor(cursor, project_id, deck_id, include_internal=True)
         connection.commit()
-    return load_deck(project_id, deck_id)
+    return saved

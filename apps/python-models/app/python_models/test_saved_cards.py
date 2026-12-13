@@ -1,5 +1,5 @@
 # Entity: Saved Cards
-# Relationship: This file verifies immutable Card revision forking, optimistic deck saves, stable Card identity, and portable Project configuration.
+# Relationship: Verifies revision-checked saves, locked Project readback, immutable Card revision forks and portable Project configuration.
 # Entity: Card Profiles
 # Relationship: This file verifies global Card-to-profile bindings lock deterministically and reject profile reuse by another saved Card identity.
 # Entity: Card Topology
@@ -85,7 +85,7 @@ def test_explicit_removal_keeps_saved_definition_and_removes_only_scoped_members
 
     def remove():
         saved_cards._update_existing_deck_with_cursor(
-            Cursor(), project_ref="project", project_id="project", deck_id="deck",
+            Cursor(), project_id="project", deck_id="deck",
             document={"name": "Project", "version": 2}, project_code_folder=None,
             expected_revision=revision, incoming_nodes=[kept], incoming_edges=[],
             incoming_templates=[], remove_card_id=target,
@@ -112,10 +112,26 @@ def test_explicit_removal_cannot_remove_a_core_card(monkeypatch):
     })
     with pytest.raises(saved_card_contract.CardDomainError, match="system_card_removal_forbidden"):
         saved_cards._update_existing_deck_with_cursor(
-            None, project_ref="project", project_id="project", deck_id="deck",
+            None, project_id="project", deck_id="deck",
             document={}, project_code_folder=None, expected_revision="before",
             incoming_nodes=[], incoming_edges=[], incoming_templates=[], remove_card_id="card_knowgraph",
         )
+
+@pytest.mark.parametrize("revision", [None, "", "revision-from-B"])
+def test_existing_deck_refuses_unversioned_or_foreign_writer(monkeypatch, revision):
+    touched = []
+    monkeypatch.setattr(saved_cards, "load_saved_deck_with_cursor", lambda *_args, **_kwargs: {
+        "projectId": "A", "deck": {"nodes": [], "edges": []}, "meta": {"deckRevision": "revision-A"},
+    })
+    monkeypatch.setattr(agentgraph_topology, "validate_card_topology", lambda *_: touched.append("mutation"))
+    with pytest.raises(saved_card_contract.CardDomainError, match="deck_conflict"):
+        saved_cards._update_existing_deck_with_cursor(
+            None, project_id="A", deck_id="deck_builder",
+            document={"name": "stale"}, project_code_folder=None, expected_revision=revision,
+            incoming_nodes=[], incoming_edges=[], incoming_templates=[],
+        )
+    assert touched == []
+
 
 def test_global_profile_binding_locks_sorted_before_collision_read() -> None:
     calls: list[tuple[str, object]] = []
@@ -447,10 +463,15 @@ def test_card_save_forks_reused_revision_for_exact_project_and_ensures_age_prese
     connection = Connection()
     monkeypatch.setattr(saved_cards, "connect_postgres", lambda **_kwargs: connection)
     monkeypatch.setattr(saved_cards, "resolve_project_record", lambda *_args: {"id": "project-one"})
-    monkeypatch.setattr(saved_cards, "load_saved_deck_with_cursor", lambda *_args, **_kwargs: {
-        "deck": {"nodes": [previous], "edges": []},
-        "meta": {"deckRevision": "deck-revision"},
-    })
+    snapshots = []
+    def read_locked(cursor, project, deck, *, include_internal):
+        assert project == "project-one" and deck == "deck-one" and include_internal
+        assert not connection.committed
+        snapshots.append(cursor)
+        if not inserted:
+            return {"deck": {"nodes": [previous], "edges": []}, "meta": {"deckRevision": "deck-revision"}}
+        return {"projectId": project, "deck": document, "meta": {"deckRevision": "next-deck-revision"}}
+    monkeypatch.setattr(saved_cards, "load_saved_deck_with_cursor", read_locked)
     monkeypatch.setattr(agentgraph_topology, "ensure_card_vertex",
         lambda _cursor, project, deck, card: ensured.append((project, deck, card)),
     )
@@ -460,19 +481,17 @@ def test_card_save_forks_reused_revision_for_exact_project_and_ensures_age_prese
         return "revision-new"
 
     monkeypatch.setattr(saved_cards, "_insert_revision", insert_revision)
-    monkeypatch.setattr(saved_cards, "load_deck", lambda *_args: {
-        "deck": document,
-        "meta": {"deckRevision": "next-deck-revision"},
-    })
+    monkeypatch.setattr(saved_cards, "load_deck", lambda *_: pytest.fail("unlocked post-commit read"))
 
     result = saved_cards.save_deck(
-        "project-one",
+        "original-alias",
         "deck-one",
         document,
         expected_revision="deck-revision",
     )
 
     assert result["meta"]["deckRevision"] == "next-deck-revision"
+    assert len(snapshots) == 2 and snapshots[0] is snapshots[1]
     assert connection.committed is True
     assert ensured == [("project-one", "deck-one", "card-helper")]
     assert inserted == [("project-one", "deck-one", "card-helper", 1)]

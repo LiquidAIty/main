@@ -1,5 +1,5 @@
 // Entity: Oracle Deployment
-// Relationship: Exercises the production Caddy routes and cookie-authentication boundary in an isolated container without real providers or saved state.
+// Relationship: Exercises the Joomla document, authenticated Hermes sockets and provider routes through the production Caddyfile using isolated HTTP fixtures.
 import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
 import { createHash } from 'node:crypto';
@@ -16,6 +16,9 @@ test('Caddy preserves Hermes ownership, provider authentication and refreshed co
       let body = '';
       for await (const chunk of req) body += chunk;
       calls.push({ owner, url: req.url, method: req.method, body, headers: req.headers });
+      if (owner === 'joomla') {
+        res.setHeader('Set-Cookie', 'cms=test; HttpOnly');
+      }
       if (owner === 'hermes' && req.url === '/api/auth/me') {
         if (req.headers.cookie === 'session=outage') {
           res.writeHead(503).end('authentication unavailable');
@@ -47,6 +50,7 @@ test('Caddy preserves Hermes ownership, provider authentication and refreshed co
   const product = await listen('product');
   const worldview = await listen('worldview');
   const mcp = await listen('mcp');
+  const joomla = await listen('joomla');
   const reserve = createServer();
   reserve.listen(0, '127.0.0.1');
   await once(reserve, 'listening');
@@ -66,7 +70,8 @@ test('Caddy preserves Hermes ownership, provider authentication and refreshed co
   });
   const caddy = spawn('caddy', ['run', '--config', new URL('./Caddyfile', import.meta.url).pathname, '--adapter', 'caddyfile'], {
     env: { ...process.env, LIQUIDAITY_DOMAIN: origin, HERMES_HTTP_ORIGIN: hermes,
-      PRODUCT_HTTP_ORIGIN: product, WORLDVIEW_HTTP_ORIGIN: worldview, MCP_HTTP_ORIGIN: mcp },
+      PRODUCT_HTTP_ORIGIN: product, WORLDVIEW_HTTP_ORIGIN: worldview, MCP_HTTP_ORIGIN: mcp,
+      JOOMLA_HTTP_PORT: joomla.split(':')[1] },
     stdio: ['ignore', 'ignore', 'pipe'],
   });
   let diagnostics = '';
@@ -79,6 +84,37 @@ test('Caddy preserves Hermes ownership, provider authentication and refreshed co
       await delay(50);
     }
     assert.ok(ready, diagnostics);
+    const headers = { Cookie: 'session=valid', Authorization: 'Bearer fixture',
+      'X-Hermes-Session-Token': 'fixture', Referer: origin + '/agentbuilder?projectId=private' };
+    for (const path of ['/', '/login', '/signup', '/agentbuilder', '/tradingui',
+      '/media/com_projectapp/client/assets/index-1.js', '/templates/workspacepaper/shell.css']) {
+      const document = !path.includes('.');
+      const response = await fetch(origin + path + '?projectId=private&option=com_users&tmpl=component', { headers });
+      assert.equal(response.status, 200, path);
+      assert.equal(response.headers.get('set-cookie'), null, path);
+      assert.equal(response.headers.get('referrer-policy'), 'no-referrer', path);
+      if (document) assert.match(response.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+      const sent = calls.at(-1);
+      assert.equal(sent.owner, 'joomla');
+      assert.equal(sent.url, document ? '/index.php?option=com_projectapp&view=workspace' : path);
+      for (const name of ['cookie', 'authorization', 'x-hermes-session-token', 'referer']) {
+        assert.equal(sent.headers[name], undefined);
+      }
+    }
+    const count = calls.length;
+    for (const path of ['/administrator/', '/index.php', '/media/com_projectapp/client/index.php',
+      '/templates/workspacepaper/index.php', '/installation/', '/configuration.php']) {
+      assert.equal((await fetch(origin + path)).status, 404);
+    }
+    assert.equal((await fetch(origin + '/login', { method:'POST', body:'private' })).status, 405);
+    assert.equal(calls.length, count);
+    for (const path of ['/auth/password-login', '/auth/logout', '/api/auth/ws-ticket']) {
+      const response = await fetch(origin + path, { method:'POST', headers });
+      assert.equal((await response.json()).owner, 'hermes');
+      assert.equal(calls.at(-1).headers.cookie, 'session=valid');
+    }
+    assert.equal(await upgrade('/api/pty'), 101);
+    assert.equal(calls.at(-1).owner, 'hermes');
     assert.deepEqual(await (await fetch(origin + '/product/api/projects')).json(), {
       owner: 'product', url: '/api/projects', method: 'GET', body: '',
     });

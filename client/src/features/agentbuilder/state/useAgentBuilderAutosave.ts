@@ -6,7 +6,7 @@
  * Entity: Card Topology
  * Relationship: Persists Card placement and edges through the same single writer, then publishes only changed saved wire memberships to Hermes.
  * Entity: Projects
- * Relationship: This file fences queued and in-flight saves to the exact active Project and rejects completions from a superseded workspace scope.
+ * Relationship: Fences writes to the active Project, drains changed boards before Project navigation and rejects superseded responses.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -437,6 +437,22 @@ export default function useAgentBuilderAutosave(args: UseAgentBuilderAutosaveArg
     })
   ), [buildRequest, drain]);
 
+  const flushProjectEdits = useCallback(async () => {
+    const config = configRef.current;
+    if (frozenRef.current) throw new Error('Reload this canvas to resolve the previous save before switching Projects.');
+    if (!config.canvasProjectId || !config.stateLoaded || config.deckLoadBusy || config.deckLoadError) return;
+    const active = inFlightRequestRef.current;
+    if (active?.removeCardId) {
+      // The mounted board still includes this Card until deletion is acknowledged.
+      await new Promise<void>((resolve, reject) => active.waiters.push({ resolve, reject }));
+      return;
+    }
+    const latest = projectDeckForPersistence(currentDeckRef.current, config.transientCardIds);
+    if (!active && !pendingAutosaveRef.current && !manualQueueRef.current.length
+        && boardFingerprint(latest) === config.lastPersistedBoardFingerprintRef.current) return;
+    await handleSaveDeck(latest);
+  }, [handleSaveDeck]);
+
   const handleDeleteCard = useCallback((cardId: string): Promise<void> => {
     const config = configRef.current;
     const current = currentDeckRef.current;
@@ -539,6 +555,7 @@ export default function useAgentBuilderAutosave(args: UseAgentBuilderAutosaveArg
 
   return {
     handleSaveDeck,
+    flushProjectEdits,
     handleDeleteCard,
     persistenceFrozen,
     reloadCanonical,

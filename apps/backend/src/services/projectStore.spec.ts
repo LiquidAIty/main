@@ -9,13 +9,15 @@
  * Relationship: This file verifies attaching a saved Card creates only the requested Project-local membership and position without inventing a revision or wire.
 
  * Entity: Card Profiles
- * Relationship: This file verifies a stable Card profile belongs to exactly one authenticated owner and is locked before Card attachment.
+ * Relationship: Checks exact owner and deck scope for runtime profile access and serialization before Card attachment.
 
  * Entity: Authentication
  * Relationship: This file verifies Project creation, compensation, and reusable Card selection remain scoped to the exact owner identity.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Request, Response } from 'express';
+import { authorizeCardProject, requireOwnedProject } from '../routes/projectAccess';
 
 const db = vi.hoisted(() => ({
   query: vi.fn(),
@@ -37,6 +39,26 @@ describe('projectStore saved Card membership', () => {
   beforeEach(() => {
     db.query.mockReset();
     db.connect.mockReset();
+  });
+
+  it('binds a shared Project code to the authenticated owner and passes only the canonical ID downstream', async () => {
+    const alice = { userId: 'alice', body: { userId: 'bob' } } as unknown as Request;
+    const bob = { userId: 'bob' } as unknown as Request;
+    const res = { status: vi.fn().mockReturnThis(), json: vi.fn() } as unknown as Response;
+    const row = { id: 'alice-one', owner_user_id: 'alice', code: 'desk', name: 'A' };
+    db.query.mockResolvedValueOnce({ rows: [row] }).mockResolvedValueOnce({ rows: [row] })
+      .mockResolvedValueOnce({ rows: [{ ...row, id: 'bob-one', owner_user_id: 'bob' }] });
+    await expect(authorizeCardProject(alice, 'desk')).resolves.toBe('alice-one');
+    await expect(requireOwnedProject(alice, res, 'desk')).resolves.toEqual({ownerUserId: 'alice', projectId: 'alice-one'});
+    await expect(authorizeCardProject(bob, 'desk')).resolves.toBe('bob-one');
+    expect(db.query.mock.calls.map(call => call[1])).toEqual([['desk','alice'], ['desk','alice'], ['desk','bob']]);
+    for (const [sql] of db.query.mock.calls) expect(sql).toContain('owner_user_id = $2');
+    db.query.mockResolvedValue({ rows: [row] });
+    await expect(authorizeCardProject(bob, 'desk')).resolves.toBeNull();
+    await expect(requireOwnedProject(bob, res, 'desk')).resolves.toBeNull();
+    expect(res.status).toHaveBeenCalledWith(404);
+    await expect(authorizeCardProject({} as Request, 'desk')).resolves.toBeNull();
+    expect(db.query).toHaveBeenCalledTimes(5);
   });
 
   it('creates only the owner-scoped Project identity without scanning or copying another Project', async () => {
@@ -173,12 +195,14 @@ describe('projectStore saved Card membership', () => {
   it('accepts a stable Card profile only when exactly one saved owner matches', async () => {
     db.query.mockResolvedValue({ rows: [{ owner_user_id: 'owner-one' }] });
 
-    await expect(assertCardProfileOwner('Builder', 'owner-one')).resolves.toBeUndefined();
+    await expect(assertCardProfileOwner('Builder', 'owner-one', 'project-one', 'deck_builder')).resolves.toBeUndefined();
 
     const [sql, params] = db.query.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain('SELECT DISTINCT project.owner_user_id');
     expect(sql).toContain('revision.runtime_kind=$2');
-    expect(params).toEqual(['builder', 'hermes']);
+    expect(sql).toContain('card.project_id=$3');
+    expect(sql).toContain('card.deck_id=$4');
+    expect(params).toEqual(['builder', 'hermes', 'project-one', 'deck_builder']);
   });
 
   it('fails closed when one stable Card profile is referenced by multiple owners', async () => {
@@ -186,8 +210,16 @@ describe('projectStore saved Card membership', () => {
       rows: [{ owner_user_id: 'owner-one' }, { owner_user_id: 'owner-two' }],
     });
 
-    await expect(assertCardProfileOwner('builder', 'owner-one'))
+    await expect(assertCardProfileOwner('builder', 'owner-one', 'project-one', 'deck_builder'))
       .rejects.toThrow('card_profile_owner_conflict');
+  });
+
+  it('rejects missing owner scope before lookup and never accepts another owner', async () => {
+    await expect(assertCardProfileOwner('main', 'alice', '', 'deck_builder')).rejects.toThrow('card_profile_owner_required');
+    await expect(assertCardProfileOwner('main', 'alice', 'alpha', '')).rejects.toThrow('card_profile_owner_required');
+    expect(db.query).not.toHaveBeenCalled();
+    db.query.mockResolvedValue({ rows: [{ owner_user_id: 'bob' }] });
+    await expect(assertCardProfileOwner('main', 'alice', 'alpha', 'deck_builder')).rejects.toThrow('card_profile_owner_conflict');
   });
 
   it('verifies Project ownership before compensating child rows', async () => {

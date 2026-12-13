@@ -1,8 +1,10 @@
 """Original-version, subject and access checks against an isolated PostgreSQL/AGE database."""
 # Entity: Worker Records
-# Relationship: Exercises same-roster discovery, pinned input versions and the original worker table alongside the AGE metadata index.
+# Relationship: Exercises storage creation on registration, same-roster discovery and pinned input versions alongside the AGE metadata index.
 # Entity: AgentGraph
 # Relationship: Proves retried tool receipts stay distinct from authorship and are visible only during the exact active turn.
+# Entity: Authentication
+# Relationship: Verifies that worker observations cannot write through an obsolete Project owner.
 
 import os
 from pathlib import Path
@@ -44,9 +46,11 @@ def test_author_subject_and_consumer_reopen_same_original(database, directory, m
         cursor.execute("LOAD 'age'")
         cursor.execute("SET search_path=ag_catalog,public")
         cursor.execute("SELECT create_graph('agentgraph')")
+        cursor.execute("INSERT INTO projects (id, owner_user_id) VALUES (%s,'owner')", (project,))
         migrations = Path(__file__).resolve().parents[3] / "backend" / "migrations"
         cursor.execute((migrations / "071_worker_work_ownership.sql").read_text())
         cursor.execute((migrations / "074_worker_artifact_relationships.sql").read_text())
+        cursor.execute((migrations / "079_worker_storage.sql").read_text())
         for card in ("producer", "reviewer", "outsider"):
             revision = str(uuid4())
             cursor.execute("INSERT INTO agent_cards VALUES (%s,%s,%s,%s)", (project, deck, card, revision))
@@ -55,9 +59,10 @@ def test_author_subject_and_consumer_reopen_same_original(database, directory, m
             for grant in ("worker.read", "worker.write"):
                 cursor.execute("INSERT INTO card_capability_grants VALUES (%s,'tool',%s)", (revision, grant))
             table = records._physical_name(project, deck, card)
-            records._provision(cursor, table, project, deck, card)
             cursor.execute("""INSERT INTO worker_work_ownership(project_id,deck_id,card_id,magnetic_card_id,table_name,storage_kind,schema_version)
                 VALUES (%s,%s,%s,%s,%s,'worker',1)""", (project, deck, card, "other" if card == "outsider" else "team", table))
+            cursor.execute("SELECT to_regclass(%s) IS NOT NULL AS installed", ("ag_catalog." + table,))
+            assert cursor.fetchone()["installed"]
             execute_fixed_agentgraph_query(cursor, "CREATE (c:Card {projectId:$p,deckId:$d,cardId:$c}) RETURN c.cardId",
                                           {"p": project, "d": deck, "c": card}, "id agtype")
     think, know = ({"authority":"thinkgraph","id":"think"}, {"authority":"knowgraph","id":"know"})
@@ -98,17 +103,23 @@ def test_author_subject_and_consumer_reopen_same_original(database, directory, m
     turn = dict(profile="reviewer", sessionId="session", turnId="other", projectId=project,
                 at="2026-12-12T12:00:00+00:00")
     receipt = dict(**turn, kind="knowledge", role="read", authority="knowgraph", ids=["exact"], callId="call#0")
-    observations.observe_turn(dict(**turn, kind="turn", phase="started"))
+    with pytest.raises(CardDomainError, match="hermes_observation_target_unavailable"):
+        observations.observe_turn(dict(**turn, kind="turn", phase="started"), owner_id="other")
+    observations.observe_turn(dict(**turn, kind="turn", phase="started"), owner_id="owner")
     for invalid in ({"sessionId":"different"}, {"authority":"codegraph"}, {"callId":"call#bad"}):
         with pytest.raises(CardDomainError):
-            observations.observe_turn({**receipt, **invalid})
+            observations.observe_turn({**receipt, **invalid}, owner_id="owner")
     for _ in range(2):
-        observations.observe_turn(receipt)
+        observations.observe_turn(receipt, owner_id="owner")
     activity = index.contribution_activity(project, deck)
     assert activity["activeReads"] == [dict(card="reviewer", session="session", turn="other",
                                            authority="knowgraph", record="exact")]
     assert activity["knowledge"] == []
-    observations.observe_turn(dict(**turn, kind="turn", phase="completed"))
+    observations.observe_turn(dict(**turn, kind="turn", phase="completed"), owner_id="owner")
     assert index.contribution_activity(project, deck)["activeReads"] == []
     with pytest.raises(CardDomainError):
-        observations.observe_turn(receipt)
+        observations.observe_turn(receipt, owner_id="owner")
+    with connect(autocommit=True) as db:
+        db.execute("UPDATE ag_catalog.projects SET owner_user_id='changed' WHERE id=%s", (project,))
+    with pytest.raises(CardDomainError, match="hermes_observation_target_unavailable"):
+        observations.observe_turn(dict(**turn, kind="turn", phase="completed"), owner_id="owner")

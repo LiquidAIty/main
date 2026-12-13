@@ -1,6 +1,6 @@
 """Read-only HTTP readiness checks; health never substitutes for a saved-Card turn."""
 # Entity: Oracle Deployment
-# Relationship: Checks existing private process health and optional public authentication rejection without calling models, writing graphs or exposing credentials.
+# Relationship: Checks the Joomla document, private processes, MCP source and provider readiness, and public authentication boundaries without invoking models or printing credentials.
 from __future__ import annotations
 import argparse
 import json
@@ -19,6 +19,26 @@ def read(url: str) -> tuple[int, dict]:
         return 0, {}
 
 
+def workspace_ready(origin: str | None = None) -> tuple[bool, int]:
+    url = (origin + '/agentbuilder' if origin else
+           'http://127.0.0.1:8087/index.php?option=com_projectapp&view=workspace')
+    try:
+        with urllib.request.urlopen(url, timeout=8) as response:
+            html = response.read(65536)
+            valid = (response.status == 200 and response.geturl() == url
+                     and response.headers.get_content_type() == 'text/html'
+                     and b'class="workspacepaper"' in html and b'id="root"' in html
+                     and b'media/com_projectapp/client/assets/' in html)
+            if origin:
+                valid = (valid and not response.headers.get('Set-Cookie')
+                         and "frame-ancestors 'none'" in response.headers.get('Content-Security-Policy', ''))
+            return valid, response.status
+    except urllib.error.HTTPError as error:
+        return False, error.code
+    except (OSError, ValueError):
+        return False, 0
+
+
 def local_readiness() -> list[tuple[str, bool, int]]:
     results = []
     for name, url in (
@@ -35,11 +55,20 @@ def local_readiness() -> list[tuple[str, bool, int]]:
             ok = ok and body.get('status') == 'ok'
         elif name == 'mcp-catalog':
             ok = ok and body.get('ok') is True and body.get('catalogReady') is True
+            # Core catalog readiness can be true before all release providers are usable.
+            completed = body.get('completedCatalogFamilies')
+            missing = body.get('unavailableCatalogFamilies')
+            results.append(('mcp-source', ok and body.get('sourceCurrent') is True, status))
+            for family in ('cbm', 'graphiti'):
+                registered = (ok and isinstance(completed, list) and family in completed
+                              and isinstance(missing, list) and family not in missing)
+                results.append(('mcp-' + family, registered, status))
         elif name == 'hermes-webapp':
             ok = ok and body.get('ok') is True and body.get('auth_required') is True
         elif name == 'worldview-provider':
             ok = ok and body.get('ok') is True and body.get('service') == 'worldview' and {'celestrak-proxy', 'rocket-launches-proxy'} <= set(body.get('providers') or [])
         results.append((name, ok, status))
+    results.append(('joomla-workspace', *workspace_ready()))
     return results
 
 
@@ -57,7 +86,11 @@ def main() -> int:
         parsed = urlsplit(origin)
         if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.path:
             parser.error('--public must be an HTTPS origin without path or credentials')
+        ready, status = workspace_ready(origin)
+        checks.append(ready)
+        print(f'{"PASS" if ready else "FAIL"} public-workspace HTTP={status}')
         for name, path, expected in (
+            ('private-cms-denied', '/administrator/', 404),
             ('public-hermes', '/api/health', 200),
             ('public-product', '/product/api/health', 200),
             ('anonymous-worldview-denied', '/worldview-native/api/launches', 401),

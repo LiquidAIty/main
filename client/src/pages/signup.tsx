@@ -1,13 +1,15 @@
 /**
  * Entity: Authentication
- * Relationship: This file requests account and session creation, reports the server's refusal, and navigates successful signups into the application.
+ * Relationship: Creates a Product account and returns hosted visitors to their requested Project through the Joomla session checks.
  * Entity: Credentials
  * Relationship: This file collects the new user's email and bounded password only for the signup request and keeps password input masked in the browser.
  */
 
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { applicationFetch } from '../lib/applicationApi';
+import { signInToProjects } from '../lib/workspaceSession';
+import { GraphPaperBackground } from '../components/graph/GraphCanvasChrome';
+import { graphGlassCardStyle } from '../components/graph/graphVisualTokens';
 
 const C = {
   primary: "#4FA2AD",
@@ -19,7 +21,7 @@ const C = {
   warn: "#D98458",
 };
 
-export default function Signup() {
+export default function Signup({ projectDestination }: { projectDestination?: string } = {}) {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -29,48 +31,48 @@ export default function Signup() {
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError('');
     
     try {
-      const response = await applicationFetch('/api/auth/signup', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ email, password, name: name || undefined }),
-      });
-
-      if (!response.ok) {
-        const data = await response.json();
-        throw new Error(data.error || 'Signup failed');
-      }
-
-      navigate('/');
+      await signInToProjects('signup', { email, password, name: name || undefined });
+      if (projectDestination) window.location.replace(projectDestination);
+      else navigate('/');
     } catch (err: any) {
-      setError(err.message || 'An error occurred');
+      setError(err instanceof TypeError ? 'Sign-up is temporarily unavailable.' : err.message || 'An error occurred');
     } finally {
+      if (projectDestination) setPassword('');
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center" style={{ background: C.bg }}>
-      <div className="p-8 rounded-lg w-full max-w-md" style={{ background: C.panel, border: `1px solid ${C.border}` }}>
+    <div className="relative min-h-screen flex items-center justify-center" style={{ background: C.bg }}>
+      {projectDestination && <GraphPaperBackground />}
+      <div className="relative p-8 rounded-lg w-full max-w-md" style={projectDestination
+        ? graphGlassCardStyle({ width: 'min(23rem, calc(100% - 2rem))', marginBlock: 16 })
+        : { background: C.panel, border: `1px solid ${C.border}` }}>
         <div className="flex items-center gap-3 mb-6">
-          <div
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: "50%",
-              background: `radial-gradient(circle at 35% 30%, #7ED1DB 0%, ${C.primary} 55%, #2E6C75 100%)`,
-              boxShadow: "0 0 0 2px #000 inset",
-            }}
-          />
-          <h1 className="text-2xl font-bold" style={{ color: C.text }}>Create Account</h1>
+          {projectDestination ? <>
+            <img src="/media/com_projectapp/client/project-home-active.svg" alt="" width="32" height="32" />
+            <h1 className="text-xl font-medium">Create a Project account</h1>
+          </> : <>
+            <div
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: "50%",
+                background: `radial-gradient(circle at 35% 30%, #7ED1DB 0%, ${C.primary} 55%, #2E6C75 100%)`,
+                boxShadow: "0 0 0 2px #000 inset",
+              }}
+            />
+            <h1 className="text-2xl font-bold" style={{ color: C.text }}>Create Account</h1>
+          </>}
         </div>
         
         {error && (
-          <div className="px-4 py-3 rounded mb-4" style={{ background: "rgba(217,132,88,0.08)", border: `1px solid rgba(217,132,88,0.35)`, color: C.warn }}>
+          <div role="alert" className="px-4 py-3 rounded mb-4" style={{ background: "rgba(217,132,88,0.08)", border: `1px solid rgba(217,132,88,0.35)`, color: C.warn }}>
             {error}
           </div>
         )}
@@ -83,6 +85,7 @@ export default function Signup() {
             <input
               id="email"
               type="email"
+              autoComplete="username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
@@ -114,6 +117,7 @@ export default function Signup() {
             <input
               id="password"
               type="password"
+              autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
@@ -143,7 +147,9 @@ export default function Signup() {
         <div className="mt-6 text-center">
           <p className="text-sm" style={{ color: C.neutral }}>
             Already have an account?{' '}
-            <Link to="/login" style={{ color: C.primary }} className="hover:underline">
+            <Link to={projectDestination ? '/login' + location.search + location.hash : '/login'}
+              replace={Boolean(projectDestination)} state={projectDestination ? {destination: projectDestination} : null}
+              style={{ color: C.primary }} className="hover:underline">
               Sign in
             </Link>
           </p>

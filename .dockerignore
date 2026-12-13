@@ -68,6 +68,7 @@ apps/backend/.data
 **/id_ed25519
 **/.local
 **/.gev-cache
+**/.gev-logs
 **/.cache
 **/uploads
 **/outputs

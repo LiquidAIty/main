@@ -58,7 +58,7 @@ export default function BuilderDrawer({
             ✕
           </button>
         </div>
-        <div className="p-4 text-sm" style={{ color: colors.text }}>
+        <div className="p-4 text-sm" style={{ color: colors.text, maxHeight: 'calc(100% - 52px)', overflowY: 'auto' }}>
           {children}
         </div>
       </div>

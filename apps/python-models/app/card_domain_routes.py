@@ -1,6 +1,8 @@
 """Card, IDD, tool, Script, deck routes."""
 # Entity: Saved Cards
 # Relationship: This file exposes the Python-owned Project deck read and revision-checked save operations through internal HTTP routes.
+# Entity: Authentication
+# Relationship: Supplies verified installation scope to the deck read without accepting runtime authority from the browser or a deck document.
 #
 # Entity: IDD
 # Relationship: This file exposes literal IDD Card-editor and runtime-option materialization without making HTTP transport the dictionary authority.
@@ -164,8 +166,9 @@ def card_script_runtime(payload: dict[str, Any]):
 
 @router.get("/domain/decks/{project_id}/{deck_id}")
 def domain_deck_read(project_id: str, deck_id: str):
+    from app.team_operations import installed_project_scope
     try:
-        return {"ok": True, **load_deck(project_id, deck_id)}
+        return {"ok": True, **load_deck(project_id, deck_id, runtime_scope=installed_project_scope())}
     except CardDomainError as err:
         status = 404 if str(err) in {"project_not_found", "deck_not_found"} else 409
         raise HTTPException(status_code=status, detail=str(err)) from err

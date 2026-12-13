@@ -1,6 +1,6 @@
 """Read-only source, Docker and deployment-input checks; never print secret values."""
 # Entity: Oracle Deployment
-# Relationship: Checks the AMD64 package and explicit host inputs without installing, starting services, inspecting database content or changing saved state.
+# Relationship: Checks the AMD64 package and runtime inputs, including the managed Project file, without reading database content or changing saved state.
 from __future__ import annotations
 
 import argparse
@@ -30,6 +30,15 @@ def credential_presence(provider: str, env: dict[str, str]) -> str:
         return 'UNPROVEN OAuth/custom/local provider; audit retained authentication on Linux'
     present = any(env.get(key, '').strip() and '<' not in env[key] for key in keys)
     return ('PRESENT' if present else 'MISSING') + ' runtime key; API/model call UNPROVEN'
+
+
+def managed_input_present(home: Path) -> bool:
+    """Test the installed file location only. The running services verify its contents."""
+    path = home / 'managed' / '.env'
+    try:
+        return path.is_file() and path.stat().st_size > 0
+    except OSError:
+        return False
 
 
 def profile_readiness(home: Path, env: dict[str, str]) -> list[str]:
@@ -109,7 +118,8 @@ def main() -> int:
             failed.append(name)
     for name in ('.dockerignore', 'docker-compose.yml', 'deploy/oci/Dockerfile',
                  'deploy/oci/compose.docker.yml', 'deploy/oci/Caddyfile',
-                 'deploy/oci/worldview-server.mjs', 'HermesLatest/Dockerfile',
+                 'deploy/oci/worldview-server.mjs', 'apps/backend/src/db/initializeEmpty.ts',
+                 'apps/backend/migrations/000_empty_projects.sql', 'HermesLatest/Dockerfile',
                  'HermesLatest/.dockerignore', 'agent-products/lumibot/build.py'):
         check('source:' + name, (ROOT / name).is_file())
     requirements = (ROOT / 'apps/python-models/requirements.txt').read_text(encoding='utf-8')
@@ -147,7 +157,7 @@ def main() -> int:
             and len(env['MCP_AUTH0_CLIENT_ID']) <= 256
         ))
         for key in ('OPENROUTER_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GOOGLE_API_KEY',
-                    'GEMINI_API_KEY', 'FIRECRAWL_API_KEY', 'CESIUM_ION_TOKEN', 'GOOGLE_MAPS_API_KEY', 'LL2_API_TOKEN'):
+                    'GEMINI_API_KEY', 'FIRECRAWL_API_KEY', 'GOOGLE_MAPS_API_KEY', 'LL2_API_TOKEN'):
             value = env.get(key, '')
             print(f'PROVIDER {key}: {"present" if value and "<" not in value else "missing"}; live validation not performed')
         alpaca = bool(env.get('ALPACA_API_KEY_ID') and env.get('ALPACA_API_SECRET_KEY'))
@@ -159,11 +169,14 @@ def main() -> int:
                 check('runtime_env_owner_only_permissions', args.env.stat().st_mode & 0o077 == 0)
             for key in STATE_KEYS:
                 check('directory:' + key, Path(env.get(key, '')).is_dir())
-            check('restored_hermes_config', (Path(env.get('HERMES_STATE_DIR', '')) / 'config.yaml').is_file())
-            profiles = Path(env.get('HERMES_STATE_DIR', '')) / 'profiles'
+            home = Path(env.get('HERMES_STATE_DIR', ''))
+            check('restored_hermes_config', (home / 'config.yaml').is_file())
+            check('managed_project_file_present', bool(env.get('HERMES_STATE_DIR')) and managed_input_present(home))
+            print('UNPROVEN managed credential, Project binding and effective Card tool access')
+            profiles = home / 'profiles'
             count = sum(1 for path in profiles.glob('*/config.yaml')) if profiles.is_dir() else 0
             print(f'STATE Hermes profile config files: {count}; contents and credentials withheld')
-            for line in profile_readiness(Path(env.get('HERMES_STATE_DIR', '')), env):
+            for line in profile_readiness(home, env):
                 print(line)
                 if line.startswith('FAIL '):
                     failed.append('profile_configuration')
@@ -189,7 +202,7 @@ def main() -> int:
     print('UNPROVEN Engraphis: retained user database and actual read/write not exercised')
     print('UNPROVEN Graphiti: health/import does not prove Neo4j read/write or provider/model access')
     print('UNPROVEN Holographic/profile state: effective saved provider, plugin and persistence not exercised')
-    print('UNPROVEN CodeGraph: Linux CBM executable and project/index state are not packaged; MCP catalog health is not CodeGraph proof')
+    print('UNPROVEN CodeGraph checkout, index generation and structural reads require a signed Project test')
     print('DEFERRED WorldMonitor: no service included; no restore or probe performed')
     print('NOT RUN remote audit, DNS changes, database restore, service startup, model calls, saved-Card execution')
     return 1 if failed else 0

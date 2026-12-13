@@ -1,13 +1,17 @@
 /**
  * Entity: Card Profiles
- * Relationship: Reads and configures one Hermes profile through profiles.describe/configure and authenticated Hermes Webapp APIs, initializing new-Card memory defaults and preserving each existing profile's memory and learning choices alongside model, skills, and exact tool-selection readback.
+ * Relationship: Creates confirmed missing profiles, initializes new Card memory, verifies live plugin activation and checks saved settings through Hermes RPC and authenticated Webapp APIs.
+ * Entity: Credentials
+ * Relationship: Disables credential mirroring and shared authentication requests for hosted profile creation and the first Main profile.
  */
 
 import type {
   McpServerEntry,
+  PluginsListResult,
   ProfilesDescribeResult,
 } from '../../../../HermesLatest/apps/shared/src/gateway-contract.generated';
-import { hermesRequest, hermesWebappHost } from './hermesHost';
+import { JsonRpcGatewayError } from '../../../../HermesLatest/apps/shared/src/json-rpc-channel';
+import { hermesGateway, hermesRequest, hermesWebappHost } from './hermesHost';
 
 const APPLICATION_MCP_SERVER = 'liquidaity';
 const KNOWGRAPH_PROFILE = 'knowgraph';
@@ -263,13 +267,26 @@ export async function createHermesProfile(input: {
   model?: string;
   provider?: string;
 }): Promise<HermesProfileView> {
-  const created = await hermesRequest('main', 'profiles.create', {
+  // A fresh Main cannot mint its own socket ticket. Hermes's default profile
+  // owns that first creation. Main remains the creator of ordinary workers.
+  const creator = input.profile === 'main' ? 'default' : 'main';
+  // The editor can reach this path after a partial read failed. A failed
+  // ticket, config read or service outage is never evidence of absence.
+  try {
+    await hermesRequest(creator, 'profiles.describe', { name: input.profile });
+    throw new Error('This Hermes profile already exists. Reopen the Card to retry loading its settings.');
+  } catch (error) {
+    if (!(error instanceof JsonRpcGatewayError && error.code === 4064)) throw error;
+  }
+  const isolated = creator === 'default' || globalThis.location?.protocol === 'https:';
+  const created = await hermesRequest(creator, 'profiles.create', {
     name: input.profile,
     description: input.description,
     soul: input.soul,
     model: input.model || null,
     provider: input.provider || null,
-    mirror_credentials: true,
+    mirror_credentials: !isolated,
+    ...(isolated ? { share_auth: false, clone_channels: false, clone_all: false, no_alias: true } : {}),
   });
   if (created.ok !== true || created.name !== input.profile) {
     throw new Error('Hermes profile creation failed.');
@@ -277,6 +294,10 @@ export async function createHermesProfile(input: {
   // Initialize defaults only at creation; ordinary edits preserve native choices.
   const fetchJSON = hermesWebappHost().fetchJSON;
   if (!fetchJSON) throw new Error('Hermes Webapp fetchJSON is unavailable.');
+  const { plugins } = await profileConfig(input.profile);
+  if (strings(plugins?.disabled).includes('liquidaity')) {
+    throw new Error('Hermes explicitly disables the LiquidAIty plugin for this profile.');
+  }
   await fetchJSON(`/api/config?profile=${encodeURIComponent(input.profile)}`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -288,9 +309,35 @@ export async function createHermesProfile(input: {
       curator: { enabled: NEW_CARD_MEMORY_DEFAULTS.curatorEnabled },
     } }),
   });
+  // The Gateway can discover this home during creation, before the first
+  // settings write. Only its native activation updates that live registration.
+  if (!strings(plugins?.enabled).includes('liquidaity')) {
+    const activation = await hermesRequest(input.profile, 'plugins.manage', {
+      action: 'toggle', key: 'liquidaity', enable: true,
+    });
+    if (!activation.ok || activation.name !== 'liquidaity') {
+      throw new Error('Hermes could not activate the LiquidAIty plugin for this profile.');
+    }
+    if (activation.restart_required) {
+      throw new Error('Hermes saved the profile but requires a Gateway restart for plugin activation.');
+    }
+  }
   const after = await loadHermesProfile(input.profile);
+  if (after.name !== input.profile) throw new Error('Hermes new-Card identity readback mismatch.');
+  if (!after.enabledPlugins.includes('liquidaity') || after.disabledPlugins.includes('liquidaity')) {
+    throw new Error('Hermes LiquidAIty plugin enablement readback mismatch.');
+  }
   if (canonicalJson(after.memory) !== canonicalJson(NEW_CARD_MEMORY_DEFAULTS)) {
     throw new Error('Hermes new-Card memory-default readback mismatch.');
+  }
+  // This canonical method takes no parameters. The socket ticket already
+  // identified the profile. The legacy RPC helper would add a profile field.
+  const gateway = await hermesGateway(input.profile);
+  const live = await gateway.request<PluginsListResult>('plugins.list', {});
+  const plugin = live.plugins.find(item => item.name === 'liquidaity');
+  if (!plugin?.enabled || plugin.error || !plugin.hooks || !plugin.tools
+    || !live.toolsets?.some(toolset => toolset.key === 'card-tools')) {
+    throw new Error('The LiquidAIty plugin is not active on this Hermes profile.');
   }
   return after;
 }

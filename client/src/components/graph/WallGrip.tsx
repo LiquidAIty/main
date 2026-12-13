@@ -7,7 +7,7 @@ import { GRAPH_THEME, WALL_GRIP } from './graphVisualTokens';
 
 export function wallTransition(open: boolean, immediate: boolean) {
   return immediate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    ? 'none' : `transform 230ms ease-out, opacity 160ms ease-out, visibility 0s ${open ? '0ms' : '230ms'}`;
+    ? 'none' : `transform 230ms var(--film-settle, ease-out), opacity 160ms ease-out, visibility 0s ${open ? '0ms' : '230ms'}`;
 }
 
 export function WallGrip({ side, label, onToggle, onPull, zIndex, caption, pull = 0 }: {

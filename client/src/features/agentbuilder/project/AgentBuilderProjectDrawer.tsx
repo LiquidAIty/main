@@ -1,6 +1,6 @@
 /**
  * Entity: Projects
- * Relationship: This file renders owner-scoped Project creation, selection, and deletion controls and navigates only after canonical persisted deck readback.
+ * Relationship: Presents appearance and owned Projects, sends the chosen starter team and selects the new Project only after server readback.
  * Entity: Authentication
  * Relationship: This file exposes the authenticated user's sign-out action from the Project drawer and returns the browser to login after the session closes.
  */
@@ -9,7 +9,9 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 
 import BuilderDrawer from '../../../components/builder/BuilderDrawer';
+import { LiquidFilmSettings } from '../../../components/graph/LiquidFilmSettings';
 import { applicationFetch } from '../../../lib/applicationApi';
+import { signOutOfWorkspace } from '../../../lib/workspaceSession';
 import { safeText } from '../deck/deckPrimitives';
 import { BUILDER_DECK_ID } from '../deck/newProjectDeck';
 
@@ -30,9 +32,8 @@ type DrawerColors = {
 };
 
 type AgentBuilderProjectDrawerProps = {
-  finish?: 'dark' | 'aqua';
-  onFinishChange?: (value:'dark'|'aqua')=>void;
   activeProject: string;
+  beforeProjectChange?: () => Promise<boolean>;
   colors: DrawerColors;
   open: boolean;
   projects: ProjectSummary[];
@@ -54,8 +55,8 @@ function errorMessage(error: unknown): string {
 }
 
 export default function AgentBuilderProjectDrawer({
-  finish, onFinishChange,
   activeProject,
+  beforeProjectChange,
   colors,
   open,
   projects,
@@ -68,6 +69,8 @@ export default function AgentBuilderProjectDrawer({
 }: AgentBuilderProjectDrawerProps) {
   const [showCreateProjectForm, setShowCreateProjectForm] = useState(false);
   const [newProjectName, setNewProjectName] = useState('');
+  const [template, setTemplate] = useState<'core' | 'trading'>('core');
+  const [creating, setCreating] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
 
   if (!open) return null;
@@ -75,12 +78,7 @@ export default function AgentBuilderProjectDrawer({
   const signOut = async () => {
     setSigningOut(true);
     try {
-      const product = await applicationFetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
-      if (import.meta.env.MODE === 'joomla') {
-        const response = await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin', redirect: 'manual' });
-        if (!response.ok && response.type !== 'opaqueredirect') throw new Error('Workspace sign-out failed');
-      }
-      if (!product.ok) throw new Error('Project sign-out failed');
+      await signOutOfWorkspace();
       window.location.replace('/login');
     } catch {
       setProjectsError('Sign-out could not be confirmed. Please try again.');
@@ -88,22 +86,34 @@ export default function AgentBuilderProjectDrawer({
     }
   };
 
+  const canLeave = async () => {
+    try {
+      return !beforeProjectChange || await beforeProjectChange();
+    } catch (error: unknown) {
+      setProjectsError(`Could not save the current Project. ${errorMessage(error)}`);
+      return false;
+    }
+  };
+
   const handleCreateProject = async (event?: FormEvent) => {
     event?.preventDefault();
     const name = newProjectName.trim();
-    if (!name) return;
+    if (!name || creating) return;
     const code = name
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '');
 
     try {
+      setCreating(true);
+      if (!(await canLeave())) return;
       const response = await applicationFetch(projectsApi, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name,
           code,
+          ...(template === 'trading' ? { template } : {}),
         }),
       });
       if (!response.ok) {
@@ -114,15 +124,18 @@ export default function AgentBuilderProjectDrawer({
       const record =
         data && typeof data === 'object'
           ? (data as {
+              ok?: unknown;
               id?: unknown;
               projectId?: unknown;
+              template?: unknown;
               project?: { id?: unknown };
               deck?: { id?: unknown };
               meta?: { deckRevision?: unknown };
             })
           : null;
       const newId = String(record?.project?.id || record?.id || '').trim();
-      if (!newId
+      if (!newId || record?.ok !== true
+        || (record?.template ?? 'core') !== template
         || String(record?.projectId || '').trim() !== newId
         || String(record?.deck?.id || '').trim() !== BUILDER_DECK_ID
         || !String(record?.meta?.deckRevision || '').trim()) {
@@ -131,11 +144,13 @@ export default function AgentBuilderProjectDrawer({
 
       setShowCreateProjectForm(false);
       setNewProjectName('');
+      setTemplate('core');
       await refreshProjects('after-create', newId);
-      setActiveProjectWithUrl(newId);
     } catch (error: unknown) {
       console.error('Create project failed', error);
       setProjectsError(`Failed to create project: ${errorMessage(error)}`);
+    } finally {
+      setCreating(false);
     }
   };
 
@@ -154,12 +169,6 @@ export default function AgentBuilderProjectDrawer({
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       await refreshProjects('after-delete');
-      if (activeProject === project.id) {
-        const nextProject = projects.find(
-          (entry) => entry.id !== project.id,
-        );
-        setActiveProjectWithUrl(nextProject?.id || '');
-      }
     } catch (error: unknown) {
       alert(`Failed to delete project: ${errorMessage(error)}`);
     }
@@ -168,14 +177,7 @@ export default function AgentBuilderProjectDrawer({
   return (
     <BuilderDrawer title="Projects" onClose={onClose} colors={colors}>
       <div data-testid="navigation-drawer" className="space-y-3">
-        {onFinishChange && <label className="flex items-center justify-between text-xs">
-          Appearance
-          <select aria-label="Appearance" value={finish} onChange={event=>onFinishChange(event.target.value==='dark'?'dark':'aqua')}
-            style={{background:colors.bg,color:colors.text,border:'1px solid '+colors.border,borderRadius:7,padding:'6px 10px'}}>
-            <option value="aqua">Aqua Glass</option>
-            <option value="dark">Dark</option>
-          </select>
-        </label>}
+        <LiquidFilmSettings />
         <div
           data-testid="drawer-projects-section"
           className="text-xs uppercase mb-2 flex items-center justify-between"
@@ -183,9 +185,11 @@ export default function AgentBuilderProjectDrawer({
         >
           <span>Projects</span>
           <button
-            onClick={() =>
-              setShowCreateProjectForm((current) => !current)
-            }
+            disabled={creating}
+            onClick={() => {
+              setTemplate('core');
+              setShowCreateProjectForm(current => !current);
+            }}
             className="text-[11px] px-2 py-1 rounded"
             style={{
               border: `1px solid ${colors.border}`,
@@ -207,16 +211,31 @@ export default function AgentBuilderProjectDrawer({
             }}
             data-testid="create-project-form"
           >
-            <div className="flex gap-2 mb-2">
+            <label className="film-selector text-xs mb-2" style={{color:colors.text}}>
+              Start with
+              <select value={template} disabled={creating} aria-describedby="project-template-summary"
+                onChange={event => setTemplate(event.currentTarget.value === 'trading' ? 'trading' : 'core')}>
+                <option value="core">Core team</option>
+                <option value="trading">Trading Team</option>
+              </select>
+            </label>
+            <p id="project-template-summary" className="text-xs mb-2" style={{color:colors.neutral}}>
+              {template === 'trading'
+                ? '13 Cards for research. Starts without history or order permissions.'
+                : '6 core Cards. Build your own team with Main.'}
+            </p>
+            <div className="flex gap-2">
               <input
                 type="text"
+                aria-label="Project name"
+                disabled={creating}
                 value={newProjectName}
                 onChange={(event) =>
                   setNewProjectName(event.target.value)
                 }
                 placeholder="Project name"
                 autoFocus
-                className="flex-1 px-2 py-1 text-xs rounded focus:outline-none"
+                className="flex-1 min-w-0 px-2 py-1 text-xs rounded focus-visible:outline"
                 style={{
                   background: colors.panel,
                   border: `1px solid ${colors.border}`,
@@ -226,7 +245,7 @@ export default function AgentBuilderProjectDrawer({
               />
               <button
                 type="submit"
-                disabled={!newProjectName.trim()}
+                disabled={creating || !newProjectName.trim()}
                 className="text-xs py-1 px-3 rounded font-medium"
                 style={{
                   background: newProjectName.trim()
@@ -244,7 +263,7 @@ export default function AgentBuilderProjectDrawer({
                 }}
                 data-testid="create-project-submit"
               >
-                Create
+                {creating ? 'Creating…' : 'Create'}
               </button>
             </div>
           </form>
@@ -262,7 +281,8 @@ export default function AgentBuilderProjectDrawer({
           {projects.map((project) => (
             <div key={project.id} className="flex items-center gap-2">
               <button
-                onClick={() => {
+                onClick={async () => {
+                  if (activeProject !== project.id && !(await canLeave())) return;
                   setActiveProjectWithUrl(project.id);
                   onClose();
                 }}

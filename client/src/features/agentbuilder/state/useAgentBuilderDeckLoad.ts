@@ -1,5 +1,5 @@
 // Entity: Projects
-// Relationship: This file requests the canonical deck only for the selected Project and rejects cross-Project, stale, aborted, or incomplete responses.
+// Relationship: Accepts the installation binding only on an authorized canonical Project and deck response and rejects stale loads.
 // Entity: Saved Cards
 // Relationship: This file loads the exact saved deck and revision into editor state and initializes autosave fingerprints from the persisted Card and edge document.
 import { useEffect } from 'react';
@@ -32,6 +32,7 @@ type UseAgentBuilderDeckLoadArgs = {
   lastPersistedBoardSnapshotRef: MutableRefObject<unknown>;
   setDeck: Dispatch<SetStateAction<DeckDocument>>;
   setDeckRevision: Dispatch<SetStateAction<string | null>>;
+  setHermesBound: Dispatch<SetStateAction<boolean>>;
   setDeckLoadBusy: Dispatch<SetStateAction<boolean>>;
   setDeckLoadError: Dispatch<SetStateAction<string | null>>;
   setStateLoaded: Dispatch<SetStateAction<boolean>>;
@@ -51,6 +52,7 @@ export default function useAgentBuilderDeckLoad({
   lastPersistedBoardSnapshotRef,
   setDeck,
   setDeckRevision,
+  setHermesBound,
   setDeckLoadBusy,
   setDeckLoadError,
   setStateLoaded,
@@ -60,6 +62,7 @@ export default function useAgentBuilderDeckLoad({
   useEffect(() => {
     if (!canvasProjectId) {
       recordDeckWriteReason('builder-await-project');
+      setHermesBound(false);
       setDeckRevision(null);
       setDeckLoadError(null);
       setStateLoaded(false);
@@ -123,6 +126,7 @@ export default function useAgentBuilderDeckLoad({
         });
         lastPersistedBoardSnapshotRef.current = snapshotDeckBoard(persistedDeck);
         setDeckRevision(loadedRevision);
+        setHermesBound(payload.data.ok === true && payload.data.meta.hermesBound === true);
         setStateLoaded(true);
         setDeckLoadError(null);
         setDeckStatusMessage('Canvas loaded.');
@@ -141,6 +145,7 @@ export default function useAgentBuilderDeckLoad({
       } catch (err: unknown) {
         if (controller.signal.aborted) return;
         recordDeckWriteReason('deck-load-error');
+        setHermesBound(false);
         setDeckRevision(null);
         // A failed or incomplete request never promotes the in-memory bootstrap
         // document (or any unsaved quick-add mutation) to a loaded canvas.
@@ -179,6 +184,7 @@ export default function useAgentBuilderDeckLoad({
     setDeckLoadBusy,
     setDeckLoadError,
     setDeckRevision,
+    setHermesBound,
     setDeckStatusMessage,
     setStateLoaded,
     snapshotDeckBoard,

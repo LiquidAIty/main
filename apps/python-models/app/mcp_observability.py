@@ -35,6 +35,8 @@ CATALOG_SOURCE_PATHS = (
     os.path.join(_APP_ROOT, "mcp_catalog_runtime.py"),
     os.path.join(_APP_ROOT, "mcp_catalog_projection.py"),
     os.path.join(_APP_ROOT, "mcp_provider_operations.py"),
+    os.path.join(_APP_ROOT, "mcp_cbm_provider.py"),
+    os.path.join(_APP_ROOT, "python_models", "codegraph_repository.py"),
     os.path.join(_APP_ROOT, "application_operation_catalog.py"),
     os.path.join(_APP_ROOT, "creative_canvas_operations.py"),
     os.path.join(_APP_ROOT, "agent_canvas_card_operations.py"),

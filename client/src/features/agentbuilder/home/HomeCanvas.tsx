@@ -774,7 +774,7 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
       onHome={cameraHome} onBack={hasBack?cameraBack:undefined}
       onPrevious={slides.length>0||Boolean(selectedObject?.frameId)?()=>travelSequence(-1):undefined}
       onNext={slides.length>0||Boolean(selectedObject?.frameId)?()=>travelSequence(1):undefined}
-      style={{left:'50%',transform:'translateX(-50%)',right:'auto',bottom:12,zIndex:12,flexDirection:'row',maxWidth:'calc(100% - 16px)',padding:3,gap:1,background:'var(--paper-tools,rgba(27,30,33,.8))',backdropFilter:'blur(4px)',border:'1px solid rgba(255,255,255,.16)',borderRadius:22}}
+      style={{left:'50%',transform:'translateX(-50%)',right:'auto',bottom:12,zIndex:12,flexDirection:'row',maxWidth:'calc(100% - 16px)',padding:3,gap:1,background:'var(--paper-tools,rgba(27,30,33,.8))',backdropFilter:'var(--paper-filter,blur(4px))',border:'1px solid rgba(255,255,255,.16)',borderRadius:22}}
     />}
     {toolsOpen&&layout.wires.length? <button type="button" aria-label={showWires?'Hide wires':'Show wires'} title={showWires?'Hide wires':'Show wires'} onClick={()=>setShowWires(value=>!value)}
       style={{position:'absolute',right:12,top:12,zIndex:12,...canvasToolButtonStyle(false)}}>
@@ -865,7 +865,7 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
       [data-reading=true] .home-wiki {pointer-events:auto;cursor:text;user-select:text;scrollbar-color:currentColor transparent}
       [data-testid="home-canvas"] .home-wiki {overscroll-behavior:contain}
       [data-reading=true] .home-wiki p:last-child {margin-bottom:0}
-      [data-testid="home-creative-inspector"] {background-color:rgba(16,18,21,.59)!important;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+      [data-testid="home-creative-inspector"] {background-color:var(--film-illustration,rgba(16,18,21,.59))!important;text-shadow:0 1px 3px rgba(0,0,0,.4)}
       .home-slide {display:grid;grid-template-columns:19px 78px 1fr;align-items:center;gap:8px;border:none;background:transparent;color:#e5e7e9;padding:6px 4px;border-radius:8px;font-size:12px;text-align:left;cursor:pointer}
       .home-slide:hover,.home-slide[aria-current=true] {background:rgba(255,255,255,.09)}
       .home-slide-thumb {position:relative;display:block;width:78px;height:52px;border-radius:5px;overflow:hidden;background:#12171a;box-shadow:0 0 0 1px #ffffff20}
@@ -877,7 +877,7 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
       [data-testid="home-canvas"] {container-type:inline-size}
       [data-pan-held=true] .home-content,[data-pan-held=true] .home-content * {pointer-events:none!important}
       .home-actions,.home-tools,.home-save {position:absolute;z-index:15;display:flex;align-items:center;gap:3px;
-        color:#f3f4f5;background:var(--paper-tools,linear-gradient(145deg,rgba(51,54,57,.78),rgba(23,25,28,.78)));backdrop-filter:blur(4px);
+        color:#f3f4f5;background:var(--paper-tools,linear-gradient(145deg,rgba(51,54,57,.78),rgba(23,25,28,.78)));backdrop-filter:var(--paper-filter,blur(4px));
         border:1px solid rgba(255,255,255,.2);border-radius:24px;padding:4px;box-shadow:inset 0 1px 0 #ffffff15,0 4px 18px #0002}
       [data-testid="home-canvas"] [data-testid="graph-navigation-controls"] button {background:transparent!important;border:none!important;border-radius:20px;width:clamp(24px,10cqw,34px)!important;height:32px!important}
       [data-testid="home-canvas"] [data-testid="graph-navigation-controls"] button:hover {background:#b8f7ff33!important}

@@ -3,7 +3,7 @@
  * Relationship: This file verifies Project creation and deletion return exact owner-scoped identities and report partial-state failures honestly.
  *
  * Entity: Saved Cards
- * Relationship: This file verifies Project creation persists and returns the source-default saved Card roster, recovers committed readback, and compensates only a proven absent deck.
+ * Relationship: Verifies exact starter and Trading Team readback, rejection of client seeds, recovery of committed saves and compensation only for absent decks.
  * Entity: Card Topology
  * Relationship: This file verifies the persisted Project deck includes the source-default Card topology without substituting another seed.
  * Entity: Authentication
@@ -113,6 +113,54 @@ describe('Project route lifecycle', () => {
       { expectedRevision: null },
     );
     expect(mocks.discardFreshProject).not.toHaveBeenCalled();
+  });
+
+  it('creates a fresh server-owned Trading Team and preserves its exact readback on retry', async () => {
+    const create = () => request('/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'Market lab', template: 'trading' }),
+    });
+    mocks.saveDeckDocument.mockImplementationOnce(async (_project, _deck, deck) => ({
+      deck: structuredClone(deck), meta: { deckRevision: 'saved' },
+    }));
+    const response = await create();
+    expect(response.status).toBe(200);
+    const created = await response.json();
+    expect(created.template).toBe('trading');
+    expect(created.deck.nodes).toHaveLength(13);
+    expect(created.deck.edges).toHaveLength(12);
+    expect(mocks.createProject).toHaveBeenCalledWith('Market lab', null, 'owner-one');
+    mocks.saveDeckDocument.mockImplementationOnce(async (_project, _deck, deck) => {
+      mocks.getDeckDocument.mockResolvedValueOnce({ deck: structuredClone(deck), meta: { deckRevision: 'recovered' } });
+      throw new Error('lost response');
+    });
+    const recovered = await create();
+    expect(recovered.status).toBe(200);
+    expect(await recovered.json()).toMatchObject({ template:'trading', meta:{ deckRevision:'recovered' } });
+    expect(mocks.discardFreshProject).not.toHaveBeenCalled();
+  });
+
+  it('rejects the starter deck as readback for a committed Trading Team', async () => {
+    mocks.getDeckDocument.mockResolvedValue({ deck: createDefaultProjectDeck(), meta: { deckRevision:'wrong' } });
+    const response = await request('/api/projects', {
+      method:'POST', headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({name:'Team', template:'trading'}),
+    });
+    expect(response.status).toBe(500);
+    expect(mocks.discardFreshProject).not.toHaveBeenCalled();
+  });
+
+  it.each([{ template: 'unknown' }, { template: { from: 'other' } }, { template: null },
+    { template: 'trading', deck: {} }, { template:'trading', sourceProjectId:'another' },
+    { template:'trading', credentials: {} }])('rejects an unsupported template or embedded configuration before writes (%j)', async input => {
+    const response = await request('/api/projects', {
+      method:'POST', headers:{ 'Content-Type':'application/json' },
+      body: JSON.stringify({name:'Team', ...input}),
+    });
+    expect(response.status).toBe(400);
+    expect(mocks.createProject).not.toHaveBeenCalled();
+    expect(mocks.saveDeckDocument).not.toHaveBeenCalled();
   });
 
   it('returns exact canonical readback when the write response is lost after commit', async () => {

@@ -389,6 +389,7 @@ export default function RightGlassDrawer({
 
       <aside
         ref={panelRef}
+        data-film-instrument=""
         aria-label={title || openAriaLabel || "Drawer"}
         aria-hidden={!isOpen}
         data-testid={dataTestId}
@@ -534,6 +535,7 @@ export default function RightGlassDrawer({
               color: GRAPH_THEME.drawer.inputMuted,
               background: "transparent",
               scrollbarWidth: "thin",
+              scrollbarGutter: compact ? "stable" : undefined,
               scrollbarColor: "rgba(126,232,226,.28) transparent",
             }}
           >

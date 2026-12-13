@@ -1,6 +1,6 @@
 /**
  * Entity: Projects
- * Relationship: This file defines the complete Card deck persisted when a new Project is created.
+ * Relationship: Defines the starter Project deck and compares canonical readback against the exact server-selected seed.
  * Entity: Saved Cards
  * Relationship: This file defines the six source-default saved Cards, loading each Card's prompt from its dedicated Markdown asset and retaining model, runtime options, and canvas position here.
  * Entity: Card Topology
@@ -40,8 +40,8 @@ const KNOWGRAPH_MODEL_KEY = DEFAULT_CARD_MODEL_KEY;
 const MAGNETIC_MODEL_KEY = DEFAULT_CARD_MODEL_KEY;
 const TEAM_CARD_MODEL_KEY = DEFAULT_CARD_MODEL_KEY;
 
-const DEFAULT_SUBAGENT_MODEL = {
-  provider: 'openrouter',
+export const DEFAULT_SUBAGENT_MODEL = {
+  provider: DEFAULT_CARD_PROVIDER,
   accessMode: 'openrouter-api' as const,
   modelKey: DEFAULT_CARD_MODEL_KEY,
   providerModelId: DEFAULT_CARD_MODEL_KEY,
@@ -136,7 +136,7 @@ const TEAM_TOOLS = [
   'graphiti.get_episodes',
 ];
 
-function readDefaultCardPrompt(fileName: string): string {
+export function readDefaultCardPrompt(fileName: string): string {
   const content = readFileSync(join(__dirname, 'prompts', fileName), 'utf8');
   return content.endsWith('\n') ? content.slice(0, -1) : content;
 }
@@ -374,7 +374,7 @@ function canonicalJson(value: unknown): string {
   return JSON.stringify(value);
 }
 
-export function isDefaultProjectDeckReadback(deck: DeckDocument): boolean {
+export function isDefaultProjectDeckReadback(deck: DeckDocument, expected: DeckDocument = DEFAULT_PROJECT_DECK): boolean {
   return canonicalJson(seedProjection(deck))
-    === canonicalJson(seedProjection(DEFAULT_PROJECT_DECK));
+    === canonicalJson(seedProjection(expected));
 }

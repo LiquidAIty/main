@@ -4,7 +4,7 @@
  * Entity: Card Topology
  * Relationship: This file defines the Card-canvas materials, flow-edge colors, and navigation tokens used by saved topology presentation.
  * Entity: Main Chat
- * Relationship: Defines Main's translucent conversation wall independently from the floating Inspector shell.
+ * Relationship: Supplies the approved square Main wall material and independent Liquid Film inputs for its reading surface.
  */
 
 import type { CSSProperties } from 'react';
@@ -17,7 +17,8 @@ export const SOLARPUNK_PALETTE = Object.freeze({
 
 // Main and Inspector handles, the range and the compass use the same compact control material.
 export const WALL_GRIP = Object.freeze({
-  glass: 'rgba(34,36,38,.8)', edge: '1px solid rgba(225,232,235,.18)', aqua: '#a9d1cf', filter: 'blur(4px)',
+  glass: 'var(--paper-tools, rgba(34,36,38,.8))', edge: 'var(--paper-edge, 1px solid rgba(225,232,235,.18))',
+  aqua: '#a9d1cf', filter: 'var(--paper-filter, blur(4px))',
 });
 export const wallControlStyle = {
   '--grip-glass': WALL_GRIP.glass, '--grip-edge': WALL_GRIP.edge,
@@ -268,11 +269,11 @@ export function graphGlassCardStyle(overrides?: CSSProperties): CSSProperties {
 // The working edge is the full-height divider beside Main.
 export const mainWallStyle: CSSProperties = {
   borderRadius: 0,
-  borderRight: '1px solid rgba(151,220,224,.22)',
-  background: 'linear-gradient(112deg, rgba(137,220,224,.065), transparent 42%), linear-gradient(165deg, rgba(17,33,42,.63), rgba(11,22,29,.69))',
-  backdropFilter: 'blur(6px) saturate(110%)',
-  WebkitBackdropFilter: 'blur(6px) saturate(110%)',
-  boxShadow: 'inset -1px 0 rgba(195,239,244,.08)',
+  borderRight: '1px solid var(--main-edge-light, rgba(151,220,224,.22))',
+  background: 'var(--main-material, linear-gradient(112deg, rgba(137,220,224,.065), transparent 42%), linear-gradient(165deg, rgba(17,33,42,.63), rgba(11,22,29,.69)))',
+  backdropFilter: 'var(--main-filter, blur(6px) saturate(110%))',
+  WebkitBackdropFilter: 'var(--main-filter, blur(6px) saturate(110%))',
+  boxShadow: 'var(--main-reflection, inset -1px 0 rgba(195,239,244,.08))',
   fontFamily: '"Public Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif',
   fontSize: 14, lineHeight: '20px',
 };
@@ -291,7 +292,7 @@ export function graphInspectorPanelStyle(
     fontSize: 14,
     lineHeight: '20px',
     background: `var(--inspector-material, ${GRAPH_THEME.inspector.fill} padding-box, ${GRAPH_THEME.inspector.edge} border-box)`,
-    boxShadow: `${GRAPH_THEME.inspector.inset}, ${GRAPH_THEME.inspector.drop}`,
+    boxShadow: `var(--inspector-reflection, ${GRAPH_THEME.inspector.inset}, ${GRAPH_THEME.inspector.drop})`,
     backdropFilter: `var(--inspector-filter, ${GRAPH_THEME.inspector.blur})`,
     WebkitBackdropFilter: `var(--inspector-filter, ${GRAPH_THEME.inspector.blur})`,
     ...overrides,

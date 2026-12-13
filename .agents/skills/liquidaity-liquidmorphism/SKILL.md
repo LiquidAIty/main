@@ -1,11 +1,15 @@
 ---
 name: liquidaity-liquidmorphism
-description: Design, implement and verify transparent LiquidAIty controls, glass walls, graph instruments and user-driven motion in React and Joomla. Use for Main, Inspector, Galactic AgentGraph, Creative Canvas, publications and Builder UI work. Leave data, physics and unrelated surfaces alone unless requested.
+description: Design, implement and verify Liquid Films, transparent LiquidAIty controls, glass walls, graph instruments and user-driven motion in React and Joomla. Use for Main, Inspector, Galactic AgentGraph, Creative Canvas, publications and Builder UI work. Leave data, physics and unrelated surfaces alone unless requested.
 ---
 
 # LiquidAIty Liquidmorphism
 
 Liquidmorphism governs light, material and motion. CalmTech governs attention and hierarchy. Solarpunk supplies the scientific and natural visual character. Charcoal is the environment. Keep that order when they conflict. Clear space between words and controls should transmit the actual environment. Give reading contrast to the content that needs it.
+
+## Liquid Films
+
+Treat tint, transmission, optical density, clarity, reflected light and edge depth as independent controls. Preserve **Approved glass** as the owner-approved December 13 baseline. Read [Liquid Films](references/liquid-films.md) before changing optics, choosing a preset, configuring Joomla defaults or adapting the material to a new surface. Change color through the film while preserving graph semantics and the original geometry.
 
 ## Working sequence
 

@@ -1,7 +1,7 @@
 # Entity: AgentGraph
-# Relationship: Authorizes exact completed Hermes result reads from the Project's existing execution observations.
+# Relationship: Authorizes exact Hermes status and result reads through Project mission admissions, run observations and native session receipts.
 # Entity: TaskGraphs
-# Relationship: Reads one confirmed native task attempt and a bounded range of its retained result.
+# Relationship: Reads native dependency and attempt state separately from the bounded result of a confirmed completion.
 
 from contextlib import closing
 from datetime import datetime, timezone
@@ -21,7 +21,7 @@ _DB = Path(__file__).resolve().parents[4] / "HermesLatest" / ".hermes" / "kanban
 def _team_completion(db, project_id, deck_id, task_id):
     """Join a finished native worker to the same Project's observed execution session."""
     from psycopg.rows import dict_row
-    from app.python_models.agentgraph_query import execute_fixed_agentgraph_query
+    from app.python_models.agentgraph_query import execute_fixed_agentgraph_query, prepare_agentgraph
     from app.python_models.postgres import connect_postgres
 
     # Workflow, attempt and session all come from Hermes, never from request fields.
@@ -58,8 +58,7 @@ def _team_completion(db, project_id, deck_id, task_id):
         return None
     with connect_postgres(autocommit=False) as conn, conn.cursor(row_factory=dict_row) as cur:
         cur.execute("SET TRANSACTION READ ONLY")
-        cur.execute("LOAD 'age'")
-        cur.execute("SET LOCAL search_path=ag_catalog,public")
+        prepare_agentgraph(cur)
         refs = execute_fixed_agentgraph_query(cur, """
             MATCH (t:NativeReference {authority:'hermes',sessionId:$session})
             WHERE t.outcome='completed' AND t.startedAt IS NOT NULL AND t.finishedAt IS NOT NULL
@@ -69,6 +68,96 @@ def _team_completion(db, project_id, deck_id, task_id):
         return None
     return {"hermesRootId": root, "hermesRunId": str(row["id"]),
             "finishedAt": datetime.fromtimestamp(row["ended_at"], timezone.utc).isoformat()}
+
+
+def _status_root(db, project_id, deck_id, task_id):
+    """Require native creator ancestry and an actual Project admission, never just a dependency."""
+    from app.python_models.agentgraph_inspection import read_card_mission_roots
+
+    seen = set()
+    current = task_id
+    while current and current not in seen and len(seen) < 32:
+        seen.add(current)
+        rows = db.execute("""
+            SELECT t.id,t.assignee,t.workflow_template_id,
+                   coalesce(json_extract(e.payload,'$.creator_task_id'),
+                            json_extract(e.payload,'$.from_decompose_of')) AS creator
+            FROM tasks t JOIN tasks target ON target.id=? AND
+                 (target.id=t.id OR (target.session_id=t.session_id AND target.tenant IS t.tenant
+                  AND target.project_id IS t.project_id AND t.session_id<>''))
+            JOIN task_events e ON e.task_id=t.id AND e.kind='created'
+            WHERE t.id=? LIMIT 2
+        """, (task_id, current)).fetchall()
+        if len(rows) != 1:
+            break
+        row = rows[0]
+        if row["creator"]:
+            current = row["creator"]
+            if not isinstance(current, str) or not re.fullmatch(r"t_[a-f0-9]{8}", current):
+                break
+            continue
+        card = {("card_magentic", "liquidaity-magnetic-v1"): "card_magentic",
+                ("team", "auto-team-v1"): "card_team"}.get((row["assignee"], row["workflow_template_id"]))
+        if card and current in read_card_mission_roots(project_id, deck_id, card, root_id=current):
+            return current
+        if card == "card_team":
+            # Some historical Team missions only have an exact owner-session receipt.
+            confirmed = _team_completion(db, project_id, deck_id, task_id)
+            if confirmed and confirmed["hermesRootId"] == current:
+                return current
+        break
+    raise ApplicationToolError("Task not found in this Project.")
+
+
+def read_task_status(project_id, deck_id, *, task_id):
+    """Return status metadata only. Hermes owns the board, current attempt and dependency gates."""
+    if not isinstance(task_id, str) or not re.fullmatch(r"t_[a-f0-9]{8}", task_id):
+        raise ApplicationToolError("Invalid Hermes task ID.")
+    try:
+        with closing(sqlite3.connect(_DB.resolve().as_uri() + "?mode=ro", uri=True, timeout=4)) as db:
+            db.row_factory = sqlite3.Row
+            db.execute("BEGIN")
+            root = _status_root(db, project_id, deck_id, task_id)
+            row = db.execute("""
+                SELECT t.status,t.assignee,t.current_run_id,t.claim_expires>unixepoch() AS leased,
+                       r.id,r.status AS attempt_status,r.profile,r.outcome,r.ended_at,
+                       EXISTS (SELECT 1 FROM task_links l JOIN tasks p ON p.id=l.parent_id
+                               WHERE l.child_id=t.id AND p.status NOT IN ('done','archived')) AS waiting
+                FROM tasks t LEFT JOIN task_runs r
+                  ON r.id=(SELECT max(id) FROM task_runs WHERE task_id=t.id) AND r.task_id=t.id
+                WHERE t.id=?
+            """, (task_id,)).fetchone()
+            # Never reveal a linked task merely because it gates a known mission.
+            dependencies = db.execute("""
+                SELECT DISTINCT p.id,p.assignee,p.status FROM tasks t
+                JOIN task_links l ON t.id=l.child_id JOIN tasks p ON p.id=l.parent_id
+                JOIN task_events e ON e.task_id=p.id AND e.kind='created'
+                WHERE t.id=? AND p.status NOT IN ('done','archived')
+                  AND p.session_id=t.session_id AND t.session_id<>''
+                  AND p.tenant IS t.tenant AND p.project_id IS t.project_id
+                  AND json_extract(e.payload,'$.creator_task_id')=t.id
+                ORDER BY p.id LIMIT 33
+            """, (task_id,)).fetchall()
+    except (ValueError, sqlite3.Error) as error:
+        raise ApplicationToolError("Hermes task status unavailable.") from error
+
+    status = row["status"]
+    same_agent = row["profile"] == row["assignee"]
+    if status == "todo" and row["waiting"]:
+        status = "waiting"
+    elif status == "running" and not (
+        same_agent and row["current_run_id"] == row["id"] and row["attempt_status"] == "running"
+        and row["ended_at"] is None and not row["outcome"] and row["leased"]
+    ):
+        status = "unverified"
+    elif status == "done":
+        status = "completed" if same_agent and row["outcome"] == "completed" and row["ended_at"] else "unverified"
+    return dict(taskId=task_id, rootTaskId=root, projectId=project_id, deckId=deck_id,
+                status=status, nativeStatus=row["status"], assignee=row["assignee"],
+                attemptId=str(row["id"]) if same_agent and row["id"] is not None else None,
+                attemptOutcome=row["outcome"] if same_agent else None,
+                waitingOn=[dict(taskId=p["id"], assignee=p["assignee"], nativeStatus=p["status"])
+                           for p in dependencies[:32]], truncated=len(dependencies) > 32)
 
 
 def read_completed_task(project_id, deck_id, *, task_id, comment_id=None, offset=0, full=False):

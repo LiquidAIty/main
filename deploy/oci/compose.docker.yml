@@ -4,9 +4,7 @@ x-app-build: &app-build
   context: .
   dockerfile: deploy/oci/Dockerfile
   args:
-    HERMES_BASE_IMAGE: ${HERMES_BASE_IMAGE:-local/hermes-controlled:oracle-prep}
-    CESIUM_ION_TOKEN: ${CESIUM_ION_TOKEN:-}
-    GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+    HERMES_BASE_IMAGE: ${HERMES_BASE_IMAGE:-local/hermes-controlled:${IMAGE_TAG:-oracle-prep}}
 
 x-python-environment: &python-environment
   DATABASE_URL: ${DATABASE_URL:?Retained database URL is required}

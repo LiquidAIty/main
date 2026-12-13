@@ -22,7 +22,13 @@ For the three negative cases, expect the following outcomes.
 
 Verify the downstream receipts and saved state as well as the response. Never use an owner's credentials, real holdings or private chat as the test fixture. Keep subscriptions, tokens and other digital checkout outside this plugin.
 
-Build the local draft with `apps\python-models\.venv\Scripts\python.exe scripts/package-public-plugin.py`. The ZIP references the existing HTTPS MCP endpoint and registered Auth0 client. It contains public metadata only. Review the host and developer contact before uploading.
+Build the local draft with `apps\python-models\.venv\Scripts\python.exe scripts/package-public-plugin.py`. The ZIP contains the two public manifests, the Project Home mark and the [Project research skill](skills/project-research/SKILL.md). Rebuilds from identical inputs produce the same bytes. The packager checks the archive before replacing an earlier draft. A successful local build says nothing about portal approval.
+
+For approved listing data, pass `--listing PATH` with a JSON object containing exactly `developerName`, `websiteURL`, `supportURL`, `privacyPolicyURL`, `termsOfServiceURL` and `demo_recording_url`. Use public HTTPS links without credentials or query parameters. Keep reviewer credentials and instructions in the review portal. Review the draft publisher, Productivity category, mark and registered client before uploading.
+
+The [OpenAI remote server example](https://developers.openai.com/plugins/deploy/submission) includes the OAuth configuration at `mcpServers.<name>.extensions.com.openai.auth`. The [generic 1.0.0 schema](https://agent-plugins.org/schemas/1.0.0/mcp.schema.json) disallows additional server properties, including that extension. Preserve authentication and record the generic schema error separately from the OpenAI scan. No portal validation has been performed.
+
+Compare the signed-in host's actual actions against `main.context` → `diagnostics.requestCatalog`. Test both a lookup and a receipt with the intended client after discovery. When the lists disagree, check the approved tool list and deployment version. [OpenAI's troubleshooting guide](https://help.openai.com/en/articles/20001497-troubleshooting-plugins-and-apps-in-chatgpt) describes the workspace administrator refresh for custom MCP apps. For a submission draft use the portal's MCP scan. Reconnecting an account alone cannot establish that an updated list is active. Keep public read grants narrow.
 
 The current connector still needs an updated tool scan. A public submission also requires a verified publisher, stable verified domain, published privacy and support information, a reviewer-safe account and demonstration video. Keep the owner’s private trading Project out of review materials. Document what is retained in Hermes and the Project databases, the retention period and the account revocation and deletion process before publication.
 

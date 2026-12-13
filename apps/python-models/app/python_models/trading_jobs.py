@@ -2,6 +2,8 @@
 
 # Entity: Trading
 # Relationship: Reads historical Trade Jobs and simulations, records position-management decisions as evidence, and projects actual broker observations.
+# Entity: Projects
+# Relationship: Restricts paper account snapshots to the active Trader in the installed owner's Project and deck before consulting the shared observer.
 
 from __future__ import annotations
 
@@ -13,6 +15,7 @@ from psycopg.rows import dict_row
 
 from app.python_models.postgres import connect_postgres
 from app.python_models.trading_broker_observation import (
+    _unavailable_broker_state,
     lumibot_readiness,
     market_observations,
     read_lumibot_paper_snapshot,
@@ -200,6 +203,38 @@ def read_saved_portfolio_policy(project_id: str, deck_id: str, card_id: str) -> 
             'optionsSizingPercent': trading.get('optionsSizingPercent')}
 
 
+def _project_paper_snapshot(project_id, deck_id, card_id):
+    from app.team_operations import installed_project_scope
+    from app.python_models.saved_cards import runtime_matches_project
+
+    # The process-level observer, including its cache, belongs to one installation.
+    # Recheck the current owner and grant even when a template reuses a profile.
+    scope = installed_project_scope()
+    if scope.get("projectId") == project_id and scope.get("deckId") == deck_id:
+        with connect_postgres() as db, db.cursor(row_factory=dict_row) as cursor:
+            cursor.execute("""SELECT p.owner_user_id FROM ag_catalog.projects p
+                JOIN ag_catalog.agent_cards c ON c.project_id=p.id
+                JOIN ag_catalog.deck_card_memberships m USING (project_id,deck_id,card_id)
+                JOIN ag_catalog.agent_card_revisions r ON r.revision_id=c.current_revision_id
+                JOIN ag_catalog.card_capability_grants g ON g.revision_id=r.revision_id
+                WHERE p.id=%s AND c.deck_id=%s AND c.card_id=%s AND r.enabled
+                  AND r.runtime_profile='trading' AND g.grant_kind='tool' AND g.grant_id='trading.get_state'""",
+                (project_id, deck_id, card_id))
+            row = cursor.fetchone()
+        if row and runtime_matches_project(scope, project_id, deck_id, row["owner_user_id"]):
+            return read_lumibot_paper_snapshot()
+    return _unavailable_broker_state("provider_unconfigured", "No paper account connected to this Project.")
+
+
+def _account_summaries(project_id, broker):
+    from app.python_models.trading_broker_observation import paper_accounts
+    from app.python_models.trading_paper_orders import paper_order_enabled
+    if broker["connection"]["status"] != "available":
+        return {}
+    accounts = broker.get("paperAccounts") if paper_order_enabled(project_id) else None
+    return {"paperAccounts": accounts or paper_accounts()}
+
+
 def read_portfolio_context(*, project_id: str, deck_id: str, card_id: str, include_broker_state: bool = False) -> dict:
     """The same saved allocation policy and broker reader, without fetching job charts."""
     from app.python_models.portfolio_policy import allocation_view
@@ -216,7 +251,7 @@ def read_portfolio_context(*, project_id: str, deck_id: str, card_id: str, inclu
         enabled_card = cursor.fetchone()
         if not enabled_card or enabled_card["enabled"] is not True:
             raise TradingBoundaryError("portfolio_current_enabled_owner_required")
-    broker = read_lumibot_paper_snapshot()
+    broker = _project_paper_snapshot(project_id, deck_id, card_id)
     policy = context["configuration"]["trading"].get("allocationPolicy")
     allocation = allocation_view(policy, broker, reserved_capital=portfolio_reserved_capital(project_id,broker))
     allocation["policySaved"] = policy is not None
@@ -226,9 +261,7 @@ def read_portfolio_context(*, project_id: str, deck_id: str, card_id: str, inclu
             "executionAuthorized": False}
     if include_broker_state:
         result["portfolio"] = broker["account"]
-        from app.python_models.trading_broker_observation import paper_accounts
-        from app.python_models.trading_paper_orders import paper_order_enabled
-        result["paperAccounts"] = (broker.get("paperAccounts") if paper_order_enabled(project_id) else None) or paper_accounts()
+        result.update(_account_summaries(project_id, broker))
         result["workingOrders"] = _working_orders(broker)
         result["managedExecutions"] = _current_paper_execution_refs(
             project_id, deck_id, card_id, broker["positions"], result["workingOrders"])
@@ -415,7 +448,7 @@ def read_trading_state(
     jobs, decisions, interventions, research, allocation_context = (
         _read_trading_history(project_id, deck_id, card_id)
     )
-    broker_state = read_lumibot_paper_snapshot()
+    broker_state = _project_paper_snapshot(project_id, deck_id, card_id)
     market_by_symbol = market_observations(jobs, timeframe, selected_job_id)
     public_jobs = _project_public_trading_jobs(
         jobs, decisions, interventions,
@@ -432,7 +465,7 @@ def read_trading_state(
     policy = allocation_context["configuration"]["trading"].get("allocationPolicy")
     allocation = allocation_view(policy, broker_state, reserved_capital=portfolio_reserved_capital(project_id,broker_state))
     allocation["policySaved"] = policy is not None
-    from app.python_models.trading_paper_orders import reconcile_paper_closures,paper_order_enabled
+    from app.python_models.trading_paper_orders import reconcile_paper_closures
     closed_trade_ids = reconcile_paper_closures(project_id, deck_id, card_id) if broker_state['connection']['status'] == 'available' else []
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute("""SELECT sum((snapshot->>'realizedPnlBeforeFeesUsd')::numeric) AS realized
@@ -442,11 +475,10 @@ def read_trading_state(
         paper_realized = (cursor.fetchone() or {}).get("realized")
     working_orders = _working_orders(broker_state)
     executions = _current_paper_execution_refs(project_id, deck_id, card_id, broker_state["positions"], working_orders)
-    from app.python_models.trading_broker_observation import paper_accounts
     execution_ids = {row["clientOrderId"]: row["executionId"] for row in executions if row.get("executionId")}
     return {
         "cardId": card_id,
-        "paperAccounts":(broker_state.get("paperAccounts") if paper_order_enabled(project_id) else None) or paper_accounts(),
+        **_account_summaries(project_id, broker_state),
         "paperOnly": True,
         "executionApproved": False,
         "timeframe": timeframe,

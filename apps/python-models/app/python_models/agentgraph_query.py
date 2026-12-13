@@ -1,7 +1,7 @@
 """Fixed-query Apache AGE execution for AgentGraph owners."""
 
 # Entity: AgentGraph
-# Relationship: This file executes only fixed parameterized AGE queries and converts returned agtype values into Python records for AgentGraph owners.
+# Relationship: Prepares AGE transactions for the connected role and converts fixed parameterized Cypher query results into AgentGraph records.
 
 from __future__ import annotations
 
@@ -9,6 +9,14 @@ import json
 from typing import Any
 
 from app.python_models.saved_card_contract import canonical_json
+
+
+def prepare_agentgraph(cursor: Any) -> None:
+    # A restricted service login uses the database owner's session preload.
+    # PostgreSQL rejects an explicit LOAD even when the module is already active.
+    if cursor.connection.info.parameter_status("is_superuser") == "on":
+        cursor.execute("LOAD 'age'")
+    cursor.execute("SET LOCAL search_path=ag_catalog,public")
 
 
 def execute_fixed_agentgraph_query(

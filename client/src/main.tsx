@@ -1,16 +1,17 @@
 // Entity: Application Startup
 // Relationship: This file installs global browser crash hooks and mounts the root React application inside its top-level recovery boundary.
 // Entity: Application Shell
-// Relationship: Verifies workspace access before mounting the Project and routes signed-out visitors to the product login.
+// Relationship: Checks the Joomla workspace and hosted Project sessions before mounting the requested view or its matching login form.
 
 import React from "react";
 import { createRoot } from "react-dom/client";
 // Case-exact import: on the case-insensitive Windows FS a "./app" import
 // resolves but makes tsc treat app.tsx/App.tsx as two files (TS1149).
 import App from "./App";
-import { BrowserRouter } from "react-router-dom";
+import { BrowserRouter, Route, Routes } from "react-router-dom";
 import Login from "./pages/login";
-import { checkJoomlaSession } from "./features/hermes/hermesHost";
+import Signup from "./pages/signup";
+import { checkWorkspaceAccess, workspaceDestination } from "./lib/workspaceSession";
 import { GraphPaperBackground } from "./components/graph/GraphCanvasChrome";
 import { graphControlButtonStyle, graphGlassCardStyle } from "./components/graph/graphVisualTokens";
 import FrontendCrashBoundary from "./components/diagnostics/FrontendCrashBoundary";
@@ -31,19 +32,28 @@ const mount = () => root.render(
 );
 
 async function openWorkspace() {
-  const state = await checkJoomlaSession(location.origin);
-  const here = location.pathname === "/tradingui" ? "/tradingui" : "/agentbuilder";
-  const destination = here + location.search + location.hash;
+  const state = await checkWorkspaceAccess();
+  const destination = workspaceDestination();
+  const signup = location.pathname === "/signup";
   if (state === "ready") {
-    if (location.pathname === "/" || location.pathname === "/login") history.replaceState(null, "", destination);
+    if (location.pathname === "/" || location.pathname === "/login" || (signup && location.protocol === "https:")) {
+      history.replaceState(null, "", destination);
+    }
     mount();
     return;
   }
-  if (state === "login") {
-    if (location.pathname !== "/login") history.replaceState({ destination }, "", "/login" + location.search);
-    const back = history.state?.destination;
-    const target = typeof back === "string" && /^\/(?:agentbuilder|tradingui)(?:[?#]|$)/.test(back) ? back : destination;
-    root.render(<BrowserRouter><Login workspaceDestination={target} /></BrowserRouter>);
+  if (state === "login" || state === "account") {
+    if (!signup && location.pathname !== "/login") {
+      history.replaceState({ destination }, "", "/login" + location.search + location.hash);
+    }
+    root.render(<div className="h-full overflow-y-auto"><BrowserRouter>
+      {state === "login"
+        ? <Login workspaceDestination={signup ? "/signup" + location.search + location.hash : destination} />
+        : <Routes>
+            <Route path="/login" element={<Login projectDestination={destination} />} />
+            <Route path="/signup" element={<Signup projectDestination={destination} />} />
+          </Routes>}
+    </BrowserRouter></div>);
     return;
   }
   const messages = {

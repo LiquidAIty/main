@@ -2,9 +2,9 @@
  * Entity: Agent Builder
  * Relationship: This file composes the Project-scoped Agent Builder workspace and delegates each surface to its established state, transport, and persistence owner.
  * Entity: Projects
- * Relationship: This file binds workspace selection, navigation, canonical deck load, and save scope to the active Project.
+ * Relationship: Mounts a workspace per owned Project and connects its chat, terminals, editor and activity only to the verified agent installation.
  * Entity: Main Chat
- * Relationship: Keeps the conversation bound to Main and supplies enabled saved Card addresses and profiles for direct Hermes messages.
+ * Relationship: Binds Main and direct Hermes targets to the mounted deck and retains unsent text only under its Project and Main Card identity.
  * Entity: Creative Canvas
  * Relationship: Retains Home during Book visits and exchanges exact chart selections with the Screener and publication context with Main.
  * Entity: Agent Input
@@ -36,6 +36,7 @@ import React, {
   lazy,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -66,6 +67,7 @@ import type { GraphViewContext } from '../components/knowledge/knowledgeGraphPro
 import AgentTerminalPanel from '../features/agentbuilder/console/AgentTerminalPanel';
 import MainBuilderSplitPanel from '../features/agentbuilder/console/MainBuilderSplitPanel';
 import useHermesMainChat from '../features/hermes/useHermesMainChat';
+import { bindHermesWorkspace } from '../features/hermes/hermesHost';
 import useHermesCardRuntime from '../features/hermes/useHermesCardRuntime';
 import { applicationFetch } from '../lib/applicationApi';
 import useAgentBuilderAutosave, {
@@ -76,6 +78,7 @@ import useAgentBuilderDeck from '../features/agentbuilder/state/useAgentBuilderD
 import useAgentBuilderDeckLoad from '../features/agentbuilder/state/useAgentBuilderDeckLoad';
 import useAgentBuilderProject from '../features/agentbuilder/state/useAgentBuilderProject';
 import AgentBuilderProjectDrawer from '../features/agentbuilder/project/AgentBuilderProjectDrawer';
+import { WorkspaceFilm } from '../components/graph/LiquidFilmSettings';
 import useAgentBuilderSelection from '../features/agentbuilder/state/useAgentBuilderSelection';
 import useAgentBuilderKnowledgeGraphs from '../features/agentbuilder/state/useAgentBuilderKnowledgeGraphs';
 import TradingUI from './tradingui';
@@ -247,27 +250,12 @@ function hasTaskLedger(card: AgentCardInstance | null | undefined): boolean {
 const PROJECTS_API = '/api/projects';
 const NrgsimWorkspace = lazy(() => import('../../../agent-products/nrgsim/client/src/components/energy/NrgsimWorkspace'));
 
-/** Mean synodic month in days (NASA/USNO convention). */
+type WorkspaceView = 'chat' | 'canvas' | 'home' | 'knowledge' | 'trading' | 'quant'
+  | 'analyst' | 'hedger' | 'designer' | 'worldview' | 'nrgsim';
+type ChatDrafts = Map<string, { cardId: string; text: string }>;
+
 export default function AgentBuilder({ embedded = false }: { embedded?: boolean } = {}): React.ReactElement {
-  const BUILDER_DEV = import.meta.env.DEV;
-  const largeSurface = 'chat' as const;
-  const [finish,setFinish] = useState<'dark'|'aqua'>(() => {
-    try { return localStorage.getItem('workspace.finish') === 'aqua' ? 'aqua' : 'dark'; }
-    catch { return 'dark'; }
-  });
-  const [workspaceView, setWorkspaceView] = useState<
-    | 'chat'
-    | 'canvas'
-    | 'home'
-    | 'knowledge'
-    | 'trading'
-    | 'quant'
-    | 'analyst'
-    | 'hedger'
-    | 'designer'
-    | 'worldview'
-    | 'nrgsim'
-  >(() => {
+  const [workspaceView, setWorkspaceView] = useState<WorkspaceView>(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get('workspace') === 'home') return 'home';
     if (params.get('workspace') === 'knowledge') return 'knowledge';
@@ -280,6 +268,36 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     if (params.get('workspace') === 'nrgsim') return 'nrgsim';
     return params.get('projectId') ? 'canvas' : 'chat';
   });
+  const project = useAgentBuilderProject({
+    projectsApi: PROJECTS_API,
+    workspaceView,
+    openCanvasWorkspace: () => setWorkspaceView('canvas'),
+  });
+  const [drafts, setDrafts] = useState<ChatDrafts>(() => new Map());
+  useEffect(() => {
+    const owned = new Set(project.builderProjects.map(item => item.id));
+    setDrafts(current => {
+      if ([...current.keys()].every(id => owned.has(id))) return current;
+      return new Map([...current].filter(([id]) => owned.has(id)));
+    });
+  }, [project.builderProjects]);
+
+  // A Project owns the mounted deck, writer, editors and Hermes subscriptions.
+  // Moving between views within that Project must keep all of them mounted.
+  return <ProjectWorkspace key={project.canvasProjectId} project={project} embedded={embedded}
+    workspaceView={workspaceView} setWorkspaceView={setWorkspaceView} drafts={drafts} setDrafts={setDrafts} />;
+}
+
+function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, drafts, setDrafts }: {
+  project: ReturnType<typeof useAgentBuilderProject>;
+  embedded: boolean;
+  workspaceView: WorkspaceView;
+  setWorkspaceView: React.Dispatch<React.SetStateAction<WorkspaceView>>;
+  drafts: ChatDrafts;
+  setDrafts: React.Dispatch<React.SetStateAction<ChatDrafts>>;
+}): React.ReactElement {
+  const BUILDER_DEV = import.meta.env.DEV;
+  const largeSurface = 'chat' as const;
   // Left-rail camera focus: carries a requested pan/zoom-to-fit to BuilderCanvas;
   // bumping nonce re-triggers the camera fit without swapping node sets.
   const [canvasFocusZone, setCanvasFocusZone] = useState<
@@ -293,11 +311,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     setProjectsError,
     setActiveProjectWithUrl,
     refreshProjects,
-  } = useAgentBuilderProject({
-    projectsApi: PROJECTS_API,
-    workspaceView,
-    openCanvasWorkspace: () => setWorkspaceView('canvas'),
-  });
+  } = project;
   const publishGraphView = useCallback(async (body: string) => {
     const response = await applicationFetch('/api/thinkgraph/view-context', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -327,6 +341,8 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     setDeckState,
     deckRevision,
     setDeckRevision,
+    hermesBound,
+    setHermesBound,
     deckLoadBusy,
     setDeckLoadBusy,
     deckSaveBusy,
@@ -338,6 +354,8 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
   } = useAgentBuilderDeck({
     createInitialDeck: buildProjectlessDeckDocument,
   });
+  useLayoutEffect(() => bindHermesWorkspace(canvasProjectId, BUILDER_DECK_ID, hermesBound),
+    [canvasProjectId, hermesBound]);
   const [stateLoaded, setStateLoaded] = useState(false);
   const [deletingCardId, setDeletingCardId] = useState<string | null>(null);
   const [deleteCardError, setDeleteCardError] = useState<string | null>(null);
@@ -356,13 +374,13 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       && deckRevision
       && deck.id === BUILDER_DECK_ID,
   );
-  const runtimeIdentities = useMemo(() => canonicalDeckReady
+  const runtimeIdentities = useMemo(() => canonicalDeckReady && hermesBound
     ? deck.nodes.flatMap((card) => (
         card.enabled !== false && card.runtime.kind === 'hermes'
           ? [{ cardId: card.id, profile: card.runtime.profile }]
           : []
       ))
-    : [], [canonicalDeckReady, deck.nodes]);
+    : [], [canonicalDeckReady, hermesBound, deck.nodes]);
   const cardRuntimeSnapshots = useHermesCardRuntime(runtimeIdentities);
   const activeCardIds = useMemo(() => Object.entries(cardRuntimeSnapshots)
     .filter(([, snapshot]) => snapshot.running)
@@ -417,12 +435,14 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
   } = useAgentBuilderSelection({
     deck,
   });
+  useEffect(() => {
+    if (!canvasProjectId && projectsError) setOpenDrawer('navigation');
+  }, [canvasProjectId, projectsError, setOpenDrawer]);
   const cardLeaveRef = useRef<(() => Promise<boolean>) | null>(null);
   const [worldViewInspectorHost, setWorldViewInspectorHost] = useState<HTMLDivElement | null>(null);
   const [worldViewInspectorOpen, setWorldViewInspectorOpen] = useState(false);
   const [modelingInspectorHost, setModelingInspectorHost] = useState<HTMLDivElement | null>(null);
   const [modelingInspectorOpen, setModelingInspectorOpen] = useState(true);
-  const [transientCardInputs, setTransientCardInputs] = useState<Record<string, string>>({});
   const mainCardId = useMemo(
     () => deck.nodes.find((card) => (
       card.runtime.kind === 'hermes' && card.runtime.mode === 'main'
@@ -437,7 +457,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     [deck.nodes],
   );
   const mainChatTargets = useMemo(() => {
-    if (!mainCardId) return [];
+    if (!hermesBound || !mainCardId) return [];
     const cardById = new Map(deck.nodes.map((card) => [card.id, card] as const));
     const targets = new Set<string>();
     for (const edge of deck.edges) {
@@ -455,8 +475,21 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       const title = safeText(card.title || card.id).trim();
       return title ? [{ cardId: card.id, title, address: title, icon: professionalIcon(card), profile: card.runtime.profile }] : [];
     });
-  }, [deck.edges, deck.nodes, mainCardId]);
-  const mainChatCard = deck.nodes.find((card) => card.id === mainCardId);
+  }, [deck.edges, deck.nodes, hermesBound, mainCardId]);
+  const mainChatCard = hermesBound ? deck.nodes.find((card) => card.id === mainCardId) : undefined;
+  const disconnected = !hermesBound && mainCardId ? 'This Project has no connected agent workspace.' : null;
+  const draft = drafts.get(canvasProjectId);
+  function updateDraft(edit: (text: string) => string) {
+    if (!canvasProjectId || !mainCardId) return;
+    setDrafts(current => {
+      const entry = current.get(canvasProjectId);
+      const value = edit(entry?.cardId === mainCardId ? entry.text : '');
+      const next = new Map(current);
+      if (value) next.set(canvasProjectId, { cardId: mainCardId, text: value });
+      else next.delete(canvasProjectId);
+      return next;
+    });
+  }
   const mainChat = useHermesMainChat(
     mainChatCard ? canvasProjectId : '',
     mainChatCard?.runtime.kind === 'hermes' ? mainChatCard.runtime.profile : '',
@@ -625,7 +658,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     const magnetic = buses.length === 1 ? buses[0] : null;
     return {
       cards: saved.map(card => ({ cardId: card.id, title: card.title, profile: card.runtime.profile,
-        hasTaskHistory: hasTaskLedger(card), icon: professionalIcon(card), color: card.stellarColorOverride,
+        hasTaskHistory: hermesBound && hasTaskLedger(card), icon: professionalIcon(card), color: card.stellarColorOverride,
         outputting: Boolean(cardRuntimeSnapshots[card.id]?.streamingSessionIds?.length), working: cardRuntimeSnapshots[card.id]?.running === true,
         executingSessions: cardRuntimeSnapshots[card.id]?.executingSessionIds,
         runtimeKnown: cardRuntimeSnapshots[card.id]?.available === true })),
@@ -634,7 +667,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
         .filter(worker => worker.edgeType === 'magentic_option' && worker.cardRevisionId).map(worker => worker.cardId) : [],
       cardTitlesByProfile: Object.fromEntries(saved.map(card => [card.runtime.profile, card.title])),
     };
-  }, [savedGraphBoard, cardRuntimeSnapshots]);
+  }, [savedGraphBoard, cardRuntimeSnapshots, hermesBound]);
 
   const evaluateBoardIntegrityForSave = useCallback(
     (nextDeck: DeckDocument, reason: string) => {
@@ -731,6 +764,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
   }, [canvasProjectId]);
   const {
     handleSaveDeck,
+    flushProjectEdits,
     handleDeleteCard,
     persistenceFrozen,
     reloadCanonical,
@@ -770,6 +804,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     lastPersistedBoardSnapshotRef,
     setDeck,
     setDeckRevision,
+    setHermesBound,
     setDeckLoadBusy,
     setDeckLoadError,
     setStateLoaded,
@@ -1144,6 +1179,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
 
     const renderEditorContent = () => {
       if (selectedCard && selectedCardConfig) {
+        if (!hermesBound) return <div role="status">{disconnected ?? 'Connecting to the Project…'}</div>;
         if (
           tab === 'CLI'
           && selectedCard.runtime.kind === 'hermes'
@@ -1314,41 +1350,31 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
     compact = false,
     surfaceRole: 'large' | 'companion' = compact ? 'companion' : 'large',
   ) => {
-    const canChangeCapture = Boolean(mainCardId &&
+    const canChangeCapture = Boolean(hermesBound && mainCardId &&
       (workspaceView === 'chat' || workspaceView === 'canvas' && selectedCardId === mainCardId));
     const chat = (
       <div style={{ height: '100%', minHeight: 0 }}>
         <MainProjectChat
-          messages={mainChat.messages}
+          messages={hermesBound ? mainChat.messages : []}
           directChatTargets={mainChatTargets}
           onSend={mainChat.send}
           captureEnabled={mainChat.captureEnabled}
           onCaptureChange={canChangeCapture ? mainChat.changeCapture : undefined}
           savingCapture={mainChat.savingCapture}
           busy={mainChat.busy}
-          historyLoading={mainChat.historyLoading}
-          error={mainChat.error}
+          historyLoading={!hermesBound || mainChat.historyLoading}
+          error={disconnected ?? mainChat.error}
           voiceError={mainChat.voiceError}
           voicePhase={mainChat.voicePhase}
           onVoiceStart={mainChat.startVoice}
           onVoiceStop={mainChat.stopVoice}
           onStop={mainChat.stop}
-          pendingRequest={mainChat.pendingRequest}
+          pendingRequest={hermesBound ? mainChat.pendingRequest : undefined}
           onApproval={mainChat.answerApproval}
           onClarify={mainChat.answerClarify}
           onRequestCancel={mainChat.cancelRequest}
-          draft={mainCardId ? transientCardInputs[mainCardId] || '' : ''}
-          onDraftChange={(value) => {
-            if (!mainCardId) return;
-            setTransientCardInputs((current) => {
-              if (!value) {
-                const next = { ...current };
-                delete next[mainCardId];
-                return next;
-              }
-              return { ...current, [mainCardId]: value };
-            });
-          }}
+          draft={draft?.cardId === mainCardId ? draft.text : ''}
+          onDraftChange={value => updateDraft(() => value)}
           knowledgeProjectId={projectId}
           entityMatcher={canonicalEntityMatcher}
           onEntityFocus={handleCanonicalEntityFocus}
@@ -1358,7 +1384,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       </div>
     );
     const cardWorkSurface = () => (
-      builderCard?.runtime.kind === 'hermes' && canvasProjectId ? (
+      hermesBound && builderCard?.runtime.kind === 'hermes' && canvasProjectId ? (
         <div
           data-testid="under-chat-card-work-surface"
           data-card-id={builderCard.id}
@@ -1817,19 +1843,11 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
 
   return (
     <FrontendCrashBoundary scopeLabel="AgentBuilder">
-      <div
+      <WorkspaceFilm
+        projectId={builderProjects.some(project => project.id === activeProject) ? activeProject : ''}
         className={`${embedded ? 'h-full' : 'h-screen'} w-full flex overflow-hidden`}
-        data-workspace-finish={finish}
         style={{ background: C.bg, color: C.text }}
       >
-        <style>{`
-          [data-workspace-finish="aqua"] {
-            --inspector-material: linear-gradient(135deg,rgba(170,241,239,.13),rgba(67,163,172,.055) 46%,rgba(11,32,38,.22)) padding-box,
-              linear-gradient(155deg,rgba(176,237,239,.22),rgba(33,70,75,.11) 60%,rgba(97,176,182,.13)) border-box;
-            --inspector-filter: blur(3px) saturate(115%);
-            --paper-tools: linear-gradient(155deg,rgba(57,103,110,.55),rgba(18,42,47,.62));
-          }
-        `}</style>
         <AgentBuilderWorkspace
           rail={workspaceRail}
           workspaceShellRef={workspaceShellRef}
@@ -1847,11 +1865,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
                 onPlaced={()=>setChartPlacement(undefined)}
                 onDiscuss={mainCardId ? context => {
                   if (chatPanelWidth === 0) toggleChat();
-                  setTransientCardInputs(current => {
-                    const draft = current[mainCardId] ?? '';
-                    if (draft.includes(context)) return current;
-                    return { ...current, [mainCardId]: [draft, context].filter(Boolean).join('\n\n') };
-                  });
+                  updateDraft(text => text.includes(context) ? text : [text, context].filter(Boolean).join('\n\n'));
                   requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('textarea.main-chat-composer')?.focus());
                 } : undefined}
               /> : null}
@@ -1947,12 +1961,12 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
       ) : null}
 
       <AgentBuilderProjectDrawer
-        finish={finish}
-        onFinishChange={value=>{
-          setFinish(value);
-          try { localStorage.setItem('workspace.finish',value); } catch { /* Session only. */ }
-        }}
         activeProject={activeProject}
+        beforeProjectChange={async () => {
+          if (cardLeaveRef.current && !(await cardLeaveRef.current())) return false;
+          await flushProjectEdits();
+          return true;
+        }}
         colors={C}
         open={openDrawer === 'navigation'}
         projects={builderProjects}
@@ -1963,7 +1977,7 @@ export default function AgentBuilder({ embedded = false }: { embedded?: boolean 
         setActiveProjectWithUrl={setActiveProjectWithUrl}
         setProjectsError={setProjectsError}
       />
-      </div>
+      </WorkspaceFilm>
     </FrontendCrashBoundary>
   );
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Entity: Main Chat
-// Relationship: Verifies native Bot Chat request/event mapping and Hermes-history author projection against a mocked generated Gateway client.
+// Relationship: Verifies Bot Mode events, dispatch attribution, replay suppression and direct answers against a mocked generated Gateway client.
 
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -637,6 +637,58 @@ describe('Hermes Main chat binding', () => {
         ]});
     const {result}=renderHook(()=>useHermesMainChat('project'));
     await waitFor(()=>expect(result.current.messages.map(m=>m.text)).toEqual(['thinkgraph report','knowgraph report']));
+  });
+
+  it('attributes by dispatch ID when replies cross turns and never announces resume or replayed deliveries', async () => {
+    const id = 'a'.repeat(64);
+    const question = (row_id: number) => ({role:'user', row_id, text:'Question ' + row_id,
+      display_metadata:{submission_id:'turn-' + row_id}});
+    const ack = {role:'tool', row_id:2, tool_name:'message_agent',
+      content: JSON.stringify({to:'@builder', status:'queued', delivery_id:id, root_task_id:'first-mission'})};
+    const resultRow = {role:'user',row_id:5,display_kind:'process_complete',display_metadata:{gateway_input_owner:'gateway'},
+      text:['[IMPORTANT: Background process proc_123abc completed normally (exit code 0).',
+        'Command: C:/Hermes/tools/bot_mode_dm.py --run-delivery --author main -p builder','Output:',
+        JSON.stringify({status:'settled',outcome:'@builder answered.',reply:'Report',delivery_id:id}),']'].join('\n')};
+    const notification = (row_id:number) => ({role:'user', row_id, display_kind:'internal_notification',
+      text:'Message from 🤖 Builder (@builder): Report'});
+    const rows: unknown[] = [question(1), ack, question(3), notification(4)];
+    host.request.mockImplementation(async (method:string) => {
+      if (method==='session.list') return {sessions:[{id:'session'}]};
+      if (method==='session.resume') return {session_id:'session',messages:[...rows]};
+      if (method==='session.history') return {messages:rows.map(row=>row===ack
+        ? {role:'tool',name:'message_agent',args:{target:'builder'}} : row)};
+      throw Error(method);
+    });
+    const {result} = renderHook(()=>useHermesMainChat('project'));
+    await waitFor(()=>expect(result.current.historyLoading).toBe(false));
+    const contributions = () => result.current.messages.filter(row=>row.worker);
+    const fresh = () => contributions().filter(row=>row.worker?.fresh);
+    const complete = async (kind:string) => act(async () => {
+      host.handlers.get('message.start')!({session_id:'session',payload:{display_kind:kind}});
+      host.handlers.get('message.complete')!({session_id:'session',payload:{status:'complete',text:'[SILENT]'}});
+    });
+    expect(fresh()).toHaveLength(0);
+    rows.push(resultRow, resultRow);
+    await complete('process_complete');
+    expect(contributions()).toHaveLength(2);
+    expect(contributions().at(-1)?.worker).toMatchObject({turn:{id:'turn-1',label:'Question 1'},mission:'first-mission'});
+    expect(fresh()).toHaveLength(0);
+    rows.push(notification(6),notification(6));
+    await complete('internal_notification');
+    expect(contributions()).toHaveLength(3);
+    expect(fresh()).toHaveLength(1);
+    rows.push({role:'assistant',row_id:7,text:'Synthesis'});
+    await complete('normal');
+    expect(fresh()).toHaveLength(0);
+    rows.push(notification(8));
+    await act(async()=>{host.handlers.get('session.replay_gap')!({session_id:'session'});});
+    expect(contributions()).toHaveLength(4);
+    expect(fresh()).toHaveLength(0);
+    rows.push(notification(9));
+    await act(async()=>{for (const handler of host.stateHandlers) handler('open');});
+    await complete('internal_notification');
+    expect(contributions()).toHaveLength(5);
+    expect(fresh()).toHaveLength(0);
   });
 
   it('does not render process telemetry, tool receipts, or delivery hashes as chat', async () => {

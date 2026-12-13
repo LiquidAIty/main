@@ -2,16 +2,20 @@
 // Relationship: Verifies public profile and Webapp request/readback mapping against mocked Hermes responses without claiming loaded profile writes.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { JsonRpcGatewayError } from '../../../../HermesLatest/apps/shared/src/json-rpc-channel';
 
 const host = vi.hoisted(() => ({
   fetchJSON: vi.fn(),
   request: vi.fn(),
+  gateway: vi.fn(),
+  live: vi.fn(),
   applicationFetch: vi.fn(),
 }));
 vi.mock('../../lib/applicationApi', () => ({ applicationFetch: host.applicationFetch }));
 
 vi.mock('./hermesHost', () => ({
   hermesWebappHost: () => ({ fetchJSON: host.fetchJSON }),
+  hermesGateway: host.gateway,
   hermesRequest: host.request,
 }));
 
@@ -29,8 +33,18 @@ describe('Hermes profile skill binding', () => {
   let described: Record<string, any>;
   let servers: Array<Record<string, any>>;
 
+  function activatePlugin() {
+    config.plugins.enabled.push('liquidaity');
+    return {ok:true, name:'liquidaity', restart_required:false, gateway_reloaded:true};
+  }
+
   beforeEach(() => {
     vi.clearAllMocks();
+    host.gateway.mockResolvedValue({request:host.live});
+    host.live.mockResolvedValue({
+      plugins: [{name:'liquidaity', enabled:true, hooks:3, tools:2}],
+      toolsets: [{key:'card-tools'}],
+    });
     config = {
       mcp_servers: { liquidaity: { headers: { Authorization: 'Bearer ${EXISTING_HERMES_MCP_SECRET}' } } },
       skills: { auto_load: ['research'] },
@@ -498,7 +512,111 @@ describe('Hermes profile skill binding', () => {
     }));
   });
 
+  it.each([
+    new JsonRpcGatewayError('Unavailable', { code: 5063 }),
+    new Error('Hermes Webapp ticket mint failed (404).'),
+    Object.assign(new Error('Wrong error source'), { code: 4064 }),
+  ])('rejects uncertain profile discovery without writes', async failure => {
+    host.request.mockRejectedValueOnce(failure);
+    await expect(createHermesProfile({profile:'trading', description:'Existing Trader', soul:'No edits.'}))
+      .rejects.toBe(failure);
+    expect(host.request.mock.calls).toEqual([['main', 'profiles.describe', { name: 'trading' }]]);
+    expect(host.fetchJSON).not.toHaveBeenCalled();
+  });
+
+  it('never recreates a readable profile after a partial profile read failed', async () => {
+    await expect(createHermesProfile({profile:'trading', description:'Existing Trader', soul:'No edits.'}))
+      .rejects.toThrow('already exists');
+    expect(host.request.mock.calls).toEqual([['main', 'profiles.describe', { name: 'trading' }]]);
+    expect(host.fetchJSON).not.toHaveBeenCalled();
+  });
+
+  it.each([['main','default'], ['trading','main']])(
+    'creates a missing hosted %s via %s without account or channel copying', async (target, creator) => {
+      vi.stubGlobal('location', new URL('https://workspace.example.org/'));
+      try {
+        const input = {profile:target, description:'Fresh team', soul:'Follow the Project assignment.'};
+        host.request.mockRejectedValueOnce(new JsonRpcGatewayError('No such profile', {code:4064}))
+          .mockResolvedValueOnce({ok:true, name:target})
+          .mockImplementationOnce(activatePlugin)
+          .mockResolvedValueOnce({...described, name:target, description:input.description, soul:input.soul});
+        const result = await createHermesProfile(input);
+        expect(result.name).toBe(target);
+        expect(result.memory.provider).toBe('holographic');
+        expect(host.request.mock.calls).toEqual([
+          [creator, 'profiles.describe', {name:target}],
+          [creator, 'profiles.create', expect.objectContaining({
+            name:target, mirror_credentials:false, share_auth:false, clone_channels:false, clone_all:false,
+          })],
+          [target, 'plugins.manage', {action:'toggle', key:'liquidaity', enable:true}],
+          [target, 'profiles.describe', {name:target}],
+        ]);
+        expect(host.gateway).toHaveBeenCalledWith(target);
+        expect(host.live).toHaveBeenCalledWith('plugins.list', {});
+        expect(host.fetchJSON.mock.calls.some(([path])=>path.startsWith('/api/env'))).toBe(false);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+
+  it('activates the plugin before the new profile first describes its toolsets', async () => {
+    const target = 'card_magentic';
+    host.request.mockRejectedValueOnce(new JsonRpcGatewayError('Missing', {code:4064}))
+      .mockResolvedValueOnce({ok:true, name:target})
+      .mockImplementationOnce(activatePlugin)
+      .mockImplementationOnce(async () => {
+        expect(config.plugins.enabled).toEqual(['existing-plugin', 'liquidaity']);
+        return {...described, name:target};
+      });
+    const result = await createHermesProfile({profile:target, description:'Coordinator', soul:'Coordinate.'});
+    expect(result.enabledPlugins).toEqual(['existing-plugin', 'liquidaity']);
+    expect(host.fetchJSON.mock.calls.filter(([, init]) => init?.method === 'PUT')).toHaveLength(1);
+    expect(host.request.mock.calls.some(([, method]) => method.startsWith('reload.'))).toBe(false);
+  });
+
+  it('respects an explicitly disabled plugin on a freshly created profile', async () => {
+    config.plugins.disabled = ['liquidaity'];
+    host.request.mockRejectedValueOnce(new JsonRpcGatewayError('Missing', {code:4064}))
+      .mockResolvedValueOnce({ok:true, name:'team'});
+    await expect(createHermesProfile({profile:'team',description:'Team',soul:'Collaborate.'}))
+      .rejects.toThrow('explicitly disables');
+    expect(host.fetchJSON.mock.calls.some(([, init])=>init?.method==='PUT')).toBe(false);
+  });
+
+  it('rejects a changed identity in the new profile readback', async () => {
+    host.request.mockRejectedValueOnce(new JsonRpcGatewayError('No profile', {code:4064}))
+      .mockResolvedValueOnce({ok:true, name:'new-specialist'})
+      .mockImplementationOnce(activatePlugin)
+      .mockResolvedValueOnce({...described,name:'different'});
+    await expect(createHermesProfile({profile:'new-specialist', description:'New', soul:'New role.'}))
+      .rejects.toThrow('identity');
+  });
+
+  it('verifies a managed selection without toggling it, and refuses a cached inactive plugin', async () => {
+    config.plugins.enabled.push('liquidaity');
+    host.request.mockRejectedValueOnce(new JsonRpcGatewayError('Missing', {code:4064}))
+      .mockResolvedValueOnce({ok:true, name:'trading'});
+    host.live.mockResolvedValueOnce({plugins:[{name:'liquidaity',enabled:false,tools:0,hooks:0}],toolsets:[]});
+    await expect(createHermesProfile({profile:'trading',description:'Trader',soul:'Research'}))
+      .rejects.toThrow('not active');
+    expect(host.request.mock.calls.some(([,method])=>method==='plugins.manage')).toBe(false);
+    expect(host.fetchJSON.mock.calls.some(([,init])=>init?.body?.includes('"plugins"'))).toBe(false);
+  });
+
+  it('reports deferred activation without restarting or reloading the Gateway', async () => {
+    host.request.mockRejectedValueOnce(new JsonRpcGatewayError('Missing', {code:4064}))
+      .mockResolvedValueOnce({ok:true, name:'team'})
+      .mockResolvedValueOnce({ok:true, name:'liquidaity', restart_required:true});
+    await expect(createHermesProfile({profile:'team',description:'Team',soul:'Collaborate'}))
+      .rejects.toThrow('restart');
+    expect(host.request.mock.calls.map(([,method])=>method)).toEqual([
+      'profiles.describe','profiles.create','plugins.manage',
+    ]);
+    expect(host.live).not.toHaveBeenCalled();
+  });
+
   it('uses Hermes profiles.create as the only new-Bot maker', async () => {
+    host.request.mockRejectedValueOnce(new JsonRpcGatewayError('No such profile', { code: 4064 }));
     host.request.mockImplementation(async (_profile: string, method: string, params: Record<string, any>) => {
       if (method === 'profiles.create') {
         expect(_profile).toBe('main');
@@ -526,6 +644,7 @@ describe('Hermes profile skill binding', () => {
           mirrored: { env: true, auth: true, model_inherited: false, voice: false },
         };
       }
+      if (method === 'plugins.manage') return activatePlugin();
       if (method === 'profiles.describe') return structuredClone(described);
       throw new Error(`Unexpected Hermes method: ${method}`);
     });
@@ -539,6 +658,7 @@ describe('Hermes profile skill binding', () => {
     });
 
     expect(profile.name).toBe('new-specialist');
+    expect(host.request).toHaveBeenNthCalledWith(1, 'main', 'profiles.describe', {name:'new-specialist'});
     expect(profile.model).toEqual({
       provider: 'openai-codex',
       default: 'gpt-5.6-luna',

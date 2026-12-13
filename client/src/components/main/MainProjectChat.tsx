@@ -1,6 +1,6 @@
 /**
  * Entity: Main Chat
- * Relationship: Renders safe Markdown, saved replies and the draft-preserving composer on the shared workspace glass without a second blur.
+ * Relationship: Keeps Main and direct replies in the conversation and exposes original worker messages by agent, originating turn and mission above the composer.
  * Entity: Trading Workbench
  * Relationship: Renders assistant-authored analytical view links against the current Project's existing workspace routes.
  * Entity: Agent Messaging
@@ -27,6 +27,7 @@ import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { marked, type Token, type Tokens } from 'marked';
 import { ProfessionalGlyph } from '../../features/agentbuilder/core/AgentBuilderRail';
 import type { ProfessionalIcon } from '../../features/agentbuilder/rail/railVisibility';
+import type { HermesChatMessage } from '../../features/hermes/useHermesMainChat';
 
 import UploadAttachment from "../knowledge/UploadAttachment";
 import {
@@ -92,16 +93,11 @@ function safeText(value: unknown): string {
   return String(value);
 }
 
-export type MainProjectChatMessage = {
-  role: string;
-  text: string;
-  speaker?: string;
-  deliveryId?: string;
-  deliveryProfile?: string;
-  rowId?: number;
-  linkedEvidenceIds?: string[];
-  status?: "pending" | "complete" | "error";
-};
+export type MainProjectChatMessage = HermesChatMessage;
+
+const replyAgent = (row: MainProjectChatMessage) => row.deliveryProfile || row.speaker || 'Agent';
+const replyTurn = (row: MainProjectChatMessage) => row.worker?.turn?.id || 'unassigned';
+const replyMission = (row: MainProjectChatMessage) => row.worker?.mission || 'unassigned';
 
 function shouldRenderMessage(message: MainProjectChatMessage): boolean {
   return Boolean(safeText(message.text).trim());
@@ -418,6 +414,7 @@ function MainProjectChatMessageBubble({
 }) {
   const text = safeText(message.text);
   const [expanded,setExpanded]=useState(false);
+  const savedReply = Boolean(message.deliveryId || message.worker);
   const isUser = message.role === "user";
   const horizontalPadding = isUser ? 30 : 32;
   const maximumBubbleWidth = laneWidth == null
@@ -472,12 +469,17 @@ function MainProjectChatMessageBubble({
               ? "16px 16px 5px 16px"
               : "16px 16px 16px 6px",
             background: isUser
-              ? "linear-gradient(165deg, rgba(52,56,62,.78), rgba(30,34,40,.82))"
-              : "linear-gradient(180deg, rgba(28,30,34,.48), rgba(22,24,28,.64))",
+              ? "var(--film-question, linear-gradient(165deg, rgba(52,56,62,.78), rgba(30,34,40,.82)))"
+              : "var(--film-prose, linear-gradient(180deg, rgba(28,30,34,.48), rgba(22,24,28,.64)))",
             boxShadow: "inset 0 1px 0 rgba(255,255,255,.045)",
           }}
         >
-          {message.deliveryId ? (
+          {savedReply && (message.worker?.turn || message.worker?.mission) && (
+            <div className="main-reply-origin" title={message.worker.turn?.label}>
+              {[message.worker.turn?.label, message.worker.mission].filter(Boolean).join(' · ')}
+            </div>
+          )}
+          {savedReply ? (
             <button type="button" aria-expanded={expanded} className="main-agent-reply" onClick={()=>setExpanded(open=>!open)}>
               <span style={{display:'inline-flex', alignItems:'center', gap:6}}>{icon && <ProfessionalGlyph icon={icon} size={15}/>}@{message.speaker}</span>
               <span>{expanded ? 'Hide reply' : 'Read reply'}</span>
@@ -488,9 +490,9 @@ function MainProjectChatMessageBubble({
           ) : !isUser && message.speaker && message.speaker.toLowerCase() !== 'main' ? (
             <div data-testid="main-chat-message-speaker">@{message.speaker}</div>
           ) : null}
-          {isUser ? text : message.deliveryId && !expanded ? null
+          {isUser ? text : savedReply && !expanded ? null
             : renderChatMarkdown(text, message.role, entityMatcher, onEntityFocus)}
-          {!isUser && message.linkedEvidenceIds?.length && onEvidenceFocus ? (
+          {!isUser && (!savedReply || expanded) && message.linkedEvidenceIds?.length && onEvidenceFocus ? (
             <span data-testid="main-chat-evidence-links" style={{
               display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10,
             }}>
@@ -681,19 +683,48 @@ export default function MainProjectChat({
   };
   const messageViewportRef = useRef<HTMLDivElement>(null);
   const virtuosoRef = useRef<VirtuosoHandle>(null);
-  const [agentRepliesOnly,setAgentRepliesOnly] = useState(false);
-  const [replyFilter,setReplyFilter] = useState('');
-  useEffect(()=>{setAgentRepliesOnly(false);setReplyFilter('')},[knowledgeProjectId]);
-  const allMessages = useMemo(
-    () => messages.filter(shouldRenderMessage),
-    [messages],
-  );
-  const replies = useMemo(()=>allMessages.filter(message=>message.role==='assistant'
-    && message.speaker && message.speaker.toLowerCase()!=='main'),[allMessages]);
-  const showReplies = agentRepliesOnly && replies.length>0;
-  const speakers = [...new Set(replies.map(message=>message.speaker!))];
-  const filter = speakers.includes(replyFilter) ? replyFilter : '';
-  const renderableMessages = !showReplies ? allMessages : filter ? replies.filter(m=>m.speaker===filter) : replies;
+  const [agentRepliesOnly, setAgentRepliesOnly] = useState(false);
+  const [byAgent, setByAgent] = useState('');
+  const [byTurn, setByTurn] = useState('');
+  const [byMission, setByMission] = useState('');
+  const [readReplies, setReadReplies] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    setAgentRepliesOnly(false);
+    setByAgent('');
+    setByTurn('');
+    setByMission('');
+    setReadReplies(new Set());
+  }, [knowledgeProjectId]);
+
+  const { conversation, replies } = useMemo(() => {
+    const conversation: MainProjectChatMessage[] = [];
+    const replies: MainProjectChatMessage[] = [];
+    const seen = new Set<string>();
+    for (const row of messages) {
+      if (!shouldRenderMessage(row)) continue;
+      // Direct Bot Mode answers can share a speaker with a worker. Only
+      // transport attribution belongs here, never a name or a prose match.
+      if (!row.worker && !row.deliveryId) {
+        conversation.push(row);
+        continue;
+      }
+      const id = row.worker?.id ?? row.deliveryId;
+      if (id && seen.has(id)) continue;
+      if (id) seen.add(id);
+      replies.push(row);
+    }
+    return { conversation, replies };
+  }, [messages]);
+  const showReplies = agentRepliesOnly && replies.length > 0;
+  const fresh = replies.flatMap(({ worker }) => worker?.fresh && worker.id && !readReplies.has(worker.id) ? [worker.id] : []);
+  const speakers = new Map(replies.map(row => [replyAgent(row), row.speaker || 'Agent']));
+  const turns = new Map(replies.map(row => [replyTurn(row), row.worker?.turn?.label || 'No recorded turn']));
+  const missions = new Map(replies.map(row => [replyMission(row), row.worker?.mission || 'No recorded mission']));
+  const agent = speakers.has(byAgent) ? byAgent : '';
+  const turn = turns.has(byTurn) ? byTurn : '';
+  const mission = missions.has(byMission) ? byMission : '';
+  const renderableMessages = !showReplies ? conversation : replies.filter(row =>
+    (!agent || agent === replyAgent(row)) && (!turn || turn === replyTurn(row)) && (!mission || mission === replyMission(row)));
 
   useEffect(() => {
     const viewport = messageViewportRef.current;
@@ -798,9 +829,13 @@ export default function MainProjectChat({
           .main-agent-reply { display:flex; align-items:center; gap:7px; padding:0; width:100%; cursor:pointer; border:0; background:none; color:#c4eff4; text-align:left; font-size:13px; font-weight:600; }
           .main-agent-reply span:nth-child(2) { margin-left:auto; white-space:nowrap; color:#a5cbd6; font-size:11px; font-weight:400; }
           .main-agent-reply[aria-expanded="true"] { margin-bottom:10px; }
+          .main-reply-origin { color:#b4c7cc; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-bottom:4px; }
+          .main-reply-filters { display:flex; gap:5px; margin-bottom:6px; }
+          .main-reply-filters select { min-width:0; flex:1; background:#212c32; color:#d8e7eb; font-size:11.5px; border-radius:5px; padding:4px 2px; }
           .main-agent-reply:hover { color:white; }
           .main-chat-scroll [data-testid="main-chat-message-speaker"] { color:#98e6eb; font-weight:600; margin-bottom:4px; }
           .main-chat-scroll {
+            scrollbar-gutter: stable;
             scrollbar-width: thin;
             scrollbar-color: #4E4E4E transparent;
           }
@@ -829,7 +864,7 @@ export default function MainProjectChat({
         }}
       >
         <Virtuoso
-          key={showReplies ? 'replies:'+filter : 'conversation'}
+          key={showReplies ? JSON.stringify([agent, turn, mission]) : 'conversation'}
           ref={virtuosoRef}
           data={renderableMessages}
           data-testid="main-chat-message-list"
@@ -840,11 +875,15 @@ export default function MainProjectChat({
             index: Math.max(0, renderableMessages.length - 1),
             align: "end",
           }}
-          followOutput={followLatestOutput}
+          followOutput={showReplies ? false : followLatestOutput}
           atBottomStateChange={setIsAtBottom}
-          computeItemKey={(index,row) => row.deliveryId ?? (row.rowId != null ? 'row-'+row.rowId : index)}
+          computeItemKey={(index,row) => row.worker?.id ?? row.deliveryId ??
+            (row.directId ? row.role + '-' + row.directId : row.rowId != null ? 'row-' + row.rowId : index)}
           itemContent={renderMessage}
         />
+        {showReplies && !renderableMessages.length && (
+          <p role="status" style={{position:'absolute',top:16,left:20,fontSize:12,color:'#c2d3d9'}}>No replies match these filters.</p>
+        )}
         {!isAtBottom && renderableMessages.length > 0 ? (
           <button
             type="button"
@@ -887,18 +926,32 @@ export default function MainProjectChat({
         ) : null}
       </div>
       <div className="px-4 pb-4">
-        {showReplies && <select value={filter} aria-label="Filter replies by agent" onChange={event=>setReplyFilter(event.target.value)}
-          style={{float:'right',maxWidth:'42%',background:'#23272a',color:'#d8e7eb',fontSize:12,borderRadius:6,padding:3}}>
-          <option value="">All agents</option>{speakers.map(name=><option key={name}>{name}</option>)}
-        </select>}
+        {showReplies && <div className="main-reply-filters">
+          <select value={agent} aria-label="Filter replies by agent" onChange={event => setByAgent(event.target.value)}>
+            <option value="">All agents</option>
+            {[...speakers].map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+          <select value={turn} aria-label="Filter replies by conversation" onChange={event => setByTurn(event.target.value)}>
+            <option value="">All conversations</option>
+            {[...turns].reverse().map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+          <select value={mission} aria-label="Filter replies by mission" onChange={event => setByMission(event.target.value)}>
+            <option value="">All missions</option>
+            {[...missions].map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </div>}
         {replies.length>0 && <button type="button" aria-pressed={showReplies}
-          onClick={()=>setAgentRepliesOnly(!showReplies)}
+          onClick={() => {
+            if (fresh.length) setReadReplies(new Set(replies.flatMap(({worker}) => worker?.fresh && worker.id ? [worker.id] : [])));
+            setAgentRepliesOnly(!showReplies);
+          }}
           style={{display:'flex',alignItems:'center',gap:7,background:'none',border:0,color:'#a6dfe8',
             padding:'2px 6px 9px',cursor:'pointer',fontSize:12}}>
           <svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.5">
             <path d={showReplies?'M16 10H4m6-6-6 6 6 6':'M3 3h14v10H9l-5 4v-4H3zM6 7h8m-8 3h5'} strokeLinejoin="round" strokeLinecap="round"/>
           </svg>
-          {showReplies?'Back to conversation':'Agent replies · '+replies.length+' saved'}
+          {showReplies ? 'Back to conversation' :
+            'Agent replies · ' + (fresh.length ? fresh.length + ' new · ' : '') + replies.length + ' saved'}
         </button>}
         {pendingRequest ? (
           <MainChatRequestPanel

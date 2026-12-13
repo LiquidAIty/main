@@ -5,7 +5,7 @@
 // Entity: Credentials
 // Relationship: This file rejects every internal request that does not carry the exact shared MCP process secret.
 // Entity: Projects
-// Relationship: This file binds external context to one Project actually owned by the granted local user.
+// Relationship: Resolves the canonical owned Project and limits agent execution to its verified Hermes installation.
 // Entity: Saved Cards
 // Relationship: This file resolves one enabled persisted Card and returns only its exact profile, caller identity, and saved tool ceiling.
 // Entity: IDD
@@ -117,7 +117,7 @@ mcpInternalRoutes.post('/context', async (req, res) => {
     if (!project) {
       return res.status(403).json({ ok: false, error: 'external_identity_project_access_denied' });
     }
-    const { deck } = await getDeckDocument(project.id, DEFAULT_PROJECT_DECK_ID);
+    const { deck, meta } = await getDeckDocument(project.id, DEFAULT_PROJECT_DECK_ID);
     const matchingCards = (deck?.nodes || []).filter((card) => (
       card.runtime.kind === 'hermes'
       && card.enabled !== false
@@ -140,7 +140,7 @@ mcpInternalRoutes.post('/context', async (req, res) => {
         conversationId: project.id,
         callerCardId: matchedCard.id,
         grantedTools,
-        mainEntryAuthorized: matchedCard.runtime.mode === 'main',
+        mainEntryAuthorized: meta.hermesBound === true && matchedCard.runtime.mode === 'main',
       },
     });
   } catch (error) {
@@ -159,7 +159,7 @@ mcpInternalRoutes.post('/card-context', async (req, res) => {
   const ownerUserId = String(req.body?.ownerUserId || '').trim();
   const deckId = String(req.body?.deckId || '').trim();
   const profile = String(req.body?.profile || '').trim().toLowerCase();
-  const conversationId = String(req.body?.conversationId || projectId).trim();
+  const conversationId = String(req.body?.conversationId || '').trim();
   if (!ownerUserId || !projectId || !deckId || !profile) {
     return res.status(400).json({ ok: false, error: 'card_runtime_context_required' });
   }
@@ -168,8 +168,8 @@ mcpInternalRoutes.post('/card-context', async (req, res) => {
     if (!project) {
       return res.status(403).json({ ok: false, error: 'card_runtime_project_access_denied' });
     }
-    await assertCardProfileOwner(profile, ownerUserId);
-    const authority = await projectCardAuthority(projectId, deckId);
+    const authority = await projectCardAuthority(project.id, deckId);
+    await assertCardProfileOwner(profile, ownerUserId, project.id, deckId);
     const matches = authority.cards.filter((candidate) => (
       candidate.card.enabled !== false
       && candidate.card.runtime.kind === 'hermes'
@@ -182,19 +182,18 @@ mcpInternalRoutes.post('/card-context', async (req, res) => {
     return res.json({
       ok: true,
       context: {
-        projectId,
+        projectId: project.id,
         deckId,
-        conversationId,
+        conversationId: conversationId || project.id,
         callerCardId: matched.card.id,
         grantedTools: exactStrings(objectRecord(matched.card.runtimeOptions).tools),
         mainEntryAuthorized: false,
       },
     });
   } catch (error) {
-    return res.status(502).json({
-      ok: false,
-      error: error instanceof Error ? error.message : 'card_runtime_context_failed',
-    });
+    const message = error instanceof Error ? error.message : 'card_runtime_context_failed';
+    return res.status(message === 'active_project_binding_required' || message === 'card_profile_owner_conflict' ? 403 : 502)
+      .json({ ok: false, error: message });
   }
 });
 
@@ -230,7 +229,7 @@ mcpInternalRoutes.post('/creative-canvas', async (req, res) => {
     const authority=await projectCardAuthority(projectId,deckId);
     const caller=authority.cards.find(binding=>binding.card.id===cardId&&binding.card.runtime.kind==='hermes'&&binding.profile==='builder');
     if(!caller)return res.status(403).json({ok:false,error:'creative_canvas_builder_required'});
-    await assertCardProfileOwner('builder',ownerUserId);
+    await assertCardProfileOwner('builder',ownerUserId,projectId,deckId);
     const grants=exactStrings(objectRecord(caller.card.runtimeOptions).tools);
     if(!grants.includes(operation))return res.status(403).json({ok:false,error:'creative_canvas_tool_not_granted'});
     if(operation==='creative_canvas.read'){
@@ -308,7 +307,11 @@ mcpInternalRoutes.post('/creative-canvas', async (req, res) => {
       ? await pool.query('INSERT INTO ag_catalog.project_creative_canvas (project_id,layout) VALUES ($1,$2::jsonb) ON CONFLICT DO NOTHING RETURNING revision',[projectId,JSON.stringify(next)])
       : await pool.query('UPDATE ag_catalog.project_creative_canvas SET layout=$2::jsonb,revision=revision+1,updated_at=NOW() WHERE project_id=$1 AND revision=$3 RETURNING revision',[projectId,JSON.stringify(next),expectedRevision]);
     if(!saved.rowCount)return res.status(409).json({ok:false,error:'creative_canvas_conflict'});return res.json({ok:true,revision:Number(saved.rows[0].revision),action,objectId:id||args.frame?.id||args.object?.id||args.wire?.id});
-  } catch(error) {const message=error instanceof Error?error.message:'creative_canvas_operation_failed';return res.status(message==='mediawiki_not_configured'?503:502).json({ok:false,error:message});}
+  } catch(error) {
+    const message=error instanceof Error?error.message:'creative_canvas_operation_failed';
+    const denied=message==='active_project_binding_required'||message==='card_profile_owner_conflict';
+    return res.status(denied ? 403 : message==='mediawiki_not_configured'?503:502).json({ok:false,error:message});
+  }
 });
 
 export default mcpInternalRoutes;
