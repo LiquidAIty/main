@@ -1,7 +1,7 @@
 name: project-workspace
 services:
   workspace:
-    image: local/project-workspace:1.1.30
+    image: local/project-workspace:1.1.31
     build:
       context: ../../dist/packages/nx-joomla/workspace/image
     ports: ["127.0.0.1:4173:80"]

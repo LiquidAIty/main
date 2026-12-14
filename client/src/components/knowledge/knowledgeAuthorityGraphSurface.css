@@ -23,8 +23,9 @@
 .knowledge-view-switch { position:absolute; top:8px; right:15px; z-index:5; display:flex; gap:2px; padding:3px; border:1px solid #35454a; border-radius:8px; background:#101b20; }
 .knowledge-view-switch button { min-width:33px; padding:3px 6px; line-height:15px; border:0; border-radius:5px; background:transparent; color:#a0bac0; cursor:pointer; font-size:11px; }
 .knowledge-view-switch button[aria-pressed="true"] { background:#24414a; color:#f0f9fa; }
-.knowledge-depth-view { position:absolute; inset:0; z-index:1; }
-.knowledge-depth-view canvas { position:absolute; inset:0; display:block; width:100%; height:100%; touch-action:none; cursor:grab; }
+/* The canvases sit below the planets. Their sibling range and compass stay above them. */
+.knowledge-depth-view { position:absolute; inset:0; }
+.knowledge-depth-view canvas { position:absolute; inset:0; z-index:1; display:block; width:100%; height:100%; touch-action:none; cursor:grab; }
 .knowledge-depth-view canvas:active { cursor:grabbing; }
 .knowledge-depth-view .knowledge-depth-labels { pointer-events:none; }
 .knowledge-depth-view > .knowledge-authority-empty { z-index:3; }

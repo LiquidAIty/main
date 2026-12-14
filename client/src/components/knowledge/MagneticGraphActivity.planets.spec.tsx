@@ -79,6 +79,14 @@ it('places a caption above an occupied lower arc and keeps its space for the Ent
   expect(reserved).toHaveLength(2);
 });
 
+it('keeps the same curved name on the planet as it pans through either edge', () => {
+  const caption = (x: number) => fitPlanetCaption({ x, y: 74 }, 21, 'Agent', t => t.length * 8, 140, 160, []);
+  for (const x of [-7, 8, 130, 146]) {
+    expect(caption(x).path).toBe(caption(70).path);
+    expect(caption(x).text).toBe('Agent');
+  }
+});
+
 it('bounds a long planet caption near the edge and keeps its path for focused inspection', () => {
   const reserved: { left: number; right: number; top: number; bottom: number }[] = [];
   const name = 'A very long saved Card title';

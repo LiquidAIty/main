@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <extension type="module" client="site" method="upgrade">
-  <name>Project navigation rail</name><version>1.1.30</version>
+  <name>Project navigation rail</name><version>1.1.31</version>
   <description>Position the existing application glyphs in workspace-left or workspace-right. Publish one instance without a title.</description>
   <files><filename module="mod_projectrail">mod_projectrail.php</filename></files>
   <config>

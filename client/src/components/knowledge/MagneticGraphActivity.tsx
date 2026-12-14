@@ -89,9 +89,9 @@ export function fitPlanetCaption(point: GraphActivityPoint, radius: number, name
     text = chars.join('') + '…';
   }
   const half = measure(text) / 2 + 5;
-  const x = Math.min(width - half - 2, Math.max(half + 2, point.x));
-  const left = x - half, right = x + half;
-  const clear = (y: number) => y >= 10 && y <= height - 10 && left >= 0 && right <= width
+  // Clip the collision footprint at the viewport. The arc stays in the planet's local coordinates.
+  const left = Math.max(0, point.x - half), right = Math.min(width, point.x + half);
+  const clear = (y: number) => y >= 10 && y <= height - 10 && right > left
     && !reserved.some(box => left < box.right && right > box.left && y - 10 < box.bottom && y + 10 > box.top);
   const below = point.y + radius + 12, above = point.y - radius - 12;
   const first = preferAbove ? above : below;
@@ -99,7 +99,7 @@ export function fitPlanetCaption(point: GraphActivityPoint, radius: number, name
   const y = clear(first) || !clear(alternate) ? first : alternate;
   const visible = clear(y);
   if (visible) reserved.push({ left, right, top: y - 10, bottom: y + 10 });
-  const cx = radius + x - point.x, cy = radius + y - point.y + 4;
+  const cx = radius, cy = radius + y - point.y + 4;
   const bow = y > point.y ? 7 : -7;
   return { text, visible, path: `M ${cx - half},${cy - bow} Q ${cx},${cy + bow} ${cx + half},${cy - bow}` };
 }
