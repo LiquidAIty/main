@@ -2,6 +2,7 @@
 # Relationship: Registers independent intraday research strategies and derives entry and exit decisions from completed market observations.
 from collections import defaultdict, deque
 from datetime import datetime
+from decimal import Decimal
 from statistics import fmean
 from zoneinfo import ZoneInfo
 
@@ -107,12 +108,14 @@ def session_strategy_evidence(bars, previous=None):
         known=datetime.fromisoformat(b['availableAfter']).astimezone(NY)
         if known.hour*60+known.minute>=950:continue
         vsm=results['session_volume_surge']
-        if not vsm['side'] and i>=7:
+        if not vsm['side'] and i>=6:
             volume=fmean(r['volume'] for r in bars[i-6:i])
-            change=(b['close']/b['open']-1)*10000
+            # Compare decimal prices so an exact 30 bp body is not rounded below the threshold.
+            opening=Decimal(str(b['open']))
+            change=(Decimal(str(b['close']))-opening)*10000/opening
             if volume>0 and b['volume']>=3*volume and abs(change)>=30:
                 vsm.update(status='signal',side=_sign(change),knownAt=known.isoformat(),holdMinutes=30,
-                           relativeVolume=b['volume']/volume,bodyBps=change)
+                           relativeVolume=b['volume']/volume,bodyBps=float(change))
         divergence=results['session_mfi_divergence']
         if not divergence['side'] and i>=26 and mfi[i] is not None:
             for side,edge,choose,extreme in ((1,'low',min,mfi[i]<=20),(-1,'high',max,mfi[i]>=80)):
