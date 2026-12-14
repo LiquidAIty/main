@@ -1,5 +1,5 @@
 // Entity: Trading
-// Relationship: Uses Workbench selection rows, optional timestamped readings and the right Inspector for chart-only studies.
+// Relationship: Binds each Workbench row's Off, Price or Volume selection to its matching readings and chart scale, keeping advanced settings in the Inspector.
 import { useEffect, useMemo, useState } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
 import RightGlassDrawer from '../../components/graph/RightGlassDrawer';
@@ -8,16 +8,16 @@ import type { PriceIndicatorPoint } from './ChartIndicators';
 
 type Place = 'off'|'price'|'volume';
 export type ChartType = 'standard'|'hollow'|'heikin'|'bars'|'line';
-type Choice = {id:string; label:string; length?:number; multiplier?:number; volume?:boolean; preferred?:'price'|'volume';
-  field?:keyof PriceIndicatorPoint; unit?:'price'|'volume'; source?:'price'|'volume'; place?:Place; color?:string; width?:1|2|3};
+type Choice = {id:string; label:string; length?:number; multiplier?:number; volume?:boolean;
+  field?:keyof PriceIndicatorPoint; unit?:Place; place?:Place; color?:string; width?:1|2|3};
 type Values = (number|null)[];
 type Result = { points:PriceIndicatorPoint[]; displayCandles?:ForecastBar[];
-  lines:{id:string;name:string;values:Values}[] };
+  lines:{id:string;name:string;source?:string;values:Values}[] };
 export type ChartColumn = { times:string[]; values:Values; pane:1|0; scale:string; color:string; width:1|2|3 };
 const defaults:Choice[] = [
   {id:'ema',label:'EMA',length:9,volume:true,unit:'price'},
   {id:'rsi',label:'RSI',length:14,volume:true},
-  {id:'macd',label:'MACD',field:'macd'},
+  {id:'macd',label:'MACD',field:'macd',volume:true},
   {id:'vwap',label:'Anchored VWAP',field:'vwap',unit:'price'},
   {id:'volume',label:'Volume SMA',length:20,unit:'volume'},
   {id:'sma',label:'SMA',length:20,volume:true,unit:'price'},
@@ -29,29 +29,39 @@ const defaults:Choice[] = [
   {id:'bollingerWidthChange',label:'Band width change',field:'bollingerWidthChange'},
   {id:'bollingerMacdMeanPrice',label:'Bollinger / MACD',field:'bollingerMacdMeanPrice',unit:'price'},
   {id:'supertrend',label:'Supertrend',length:10,multiplier:3,unit:'price'},
-  {id:'roc',label:'Rate of change',length:10,volume:true}, {id:'obv',label:'OBV',length:20},
+  {id:'roc',label:'Rate of change',length:10,volume:true}, {id:'obv',label:'OBV'},
   {id:'adx',label:'ADX',length:14}, {id:'cci',label:'CCI',length:20},
   {id:'mfi',label:'Money flow index',length:14}, {id:'willr',label:'Williams %R',length:14},
   ...['wma','vwma','hma','dema','tema'].map(id=>({id,label:id.toUpperCase(),length:20,volume:id!=='vwma',unit:'price' as const})),
 ];
+function compatible(c:Choice, place:Place) {
+  return place==='off' || !!c.volume || (c.id==='volume' || c.id==='obv' ? place==='volume' : place==='price');
+}
+function restriction(c:Choice) {
+  if (c.volume) return '';
+  switch (c.id) {
+    case 'volume': return 'Averages traded shares.';
+    case 'obv': return 'Volume signed by price direction.';
+    case 'vwap': case 'vwma': return 'Requires prices weighted by traded volume.';
+    case 'mfi': return 'Requires price range and volume.';
+    case 'bollingerWidthChange': case 'bollingerMacdMeanPrice': return 'Uses the original price study.';
+    default: return 'Requires price highs, lows and closes.';
+  }
+}
 const number = new Intl.NumberFormat('en-US',{ maximumFractionDigits:4 });
 const date = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'numeric',month:'short',day:'numeric',
   hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const palette = ['#e6c568','#c19aed','#efac63','#65b9e8','#54e1ca','#ef9950'];
 const colorFor = (c:Choice) => c.color || palette[defaults.findIndex(x=>x.id===c.id)%palette.length];
 
-export function useIndicatorSheet(scope:string, bars:ForecastBar[], enabled:boolean, open:boolean) {
-  const [choices,setChoices]=useState(defaults);
-  const [selected,setSelected]=useState('ema');
-  const [inspect,setInspect]=useState(false);
-  const [style,setStyle]=useState<ChartType>('standard');
+// Keep native and share-volume readings separate. Switching an already-loaded
+// segment needs no network request or signal-generation step.
+function useReadings(scope:string, history:ForecastBar[], choices:Choice[], volume:boolean, heikinAshi:boolean) {
   const [response,setResponse]=useState<{key:string;data?:Result;error?:string}>();
-  const active = enabled && (open || style==='heikin' || choices.some(c=>c.place && c.place!=='off'));
-  const history=useMemo(()=>active ? bars.slice(-2000).map(({timestamp,availableAfter,open,high,low,close,volume})=>
-    ({timestamp,availableAfter,open,high,low,close,volume})) : [],[active,bars]);
   const key=useMemo(()=>history.length ? JSON.stringify({...Object.fromEntries(new URLSearchParams(scope)),
-    heikinAshi:style==='heikin',history,lines:choices.filter(c=>!c.field).map(({id,length,multiplier,source})=>
-      ({id,length,multiplier,source}))}) : '',[scope,history,choices,style]);
+    heikinAshi,history,lines:choices.filter(c=>volume ? c.volume : !c.field)
+      .map(c=>({id:c.id,length:c.length,multiplier:c.multiplier,source:volume?'volume':'price'}))})
+    : '',[scope,history,choices,volume,heikinAshi]);
   const current=response?.key===key ? response : undefined;
   useEffect(()=>{
     if (!key || current) return;
@@ -62,6 +72,7 @@ export function useIndicatorSheet(scope:string, bars:ForecastBar[], enabled:bool
         if(!res.ok) throw Error('Readings unavailable ('+res.status+').');
         const data:Result=await res.json();
         if(data.points.length!==history.length || data.points.some((p,i)=>p.projected || p.timestamp!==history[i].timestamp)
+          || (volume && data.lines.some(line=>line.source!=='volume'))
           || data.lines.some(line=>line.values.length && line.values.length!==history.length)
           || data.displayCandles?.some((bar,i)=>bar.timestamp!==history[i]?.timestamp))
           throw Error('Readings do not match these candles.');
@@ -70,37 +81,56 @@ export function useIndicatorSheet(scope:string, bars:ForecastBar[], enabled:bool
     },150);
     return ()=>{window.clearTimeout(timer);controller.abort();};
   },[key,current,history]);
-  const data=current?.data;
+  return {data:current?.data,error:current?.error,retry:()=>setResponse(undefined)};
+}
+
+export function useIndicatorSheet(scope:string, bars:ForecastBar[], enabled:boolean, open:boolean) {
+  const [choices,setChoices]=useState(defaults);
+  const [selected,setSelected]=useState('ema');
+  const [inspect,setInspect]=useState(false);
+  const [style,setStyle]=useState<ChartType>('standard');
+  const active = enabled && (open || style==='heikin' || choices.some(c=>c.place && c.place!=='off'));
+  const history=useMemo(()=>active ? bars.slice(-2000).map(({timestamp,availableAfter,open,high,low,close,volume})=>
+    ({timestamp,availableAfter,open,high,low,close,volume})) : [],[active,bars]);
+  const price=useReadings(scope,history,choices,false,style==='heikin');
+  const volume=useReadings(scope,history,choices,true,false);
   const columns=useMemo(()=>choices.flatMap(c=>{
+    const fromVolume=c.volume && c.place==='volume';
+    const data=fromVolume ? volume.data : price.data;
     if(!data)return [];
-    const series=c.id==='macd' ? [data.points.map(p=>p.macd),data.points.map(p=>p.macdSignal)] :
-      c.field ? [data.points.map(p=>p[c.field!] as number|null)] :
+    const series=c.id==='macd' && !fromVolume ? [data.points.map(p=>p.macd),data.points.map(p=>p.macdSignal)] :
+      c.field && !fromVolume ? [data.points.map(p=>p[c.field!] as number|null)] :
       data.lines.filter(line=>line.id===c.id).map(line=>line.values);
     return series.map((values,i)=>({choice:c,values,label:c.label+
       (series.length>1 ? (c.id==='macd'?['',' signal']:c.id==='stoch' ? [' %K',' %D'] : [' high',' low'])[i] : '')+
-      (c.length?' '+c.length:'')+(c.source==='volume'?' · Vol':'')}));
-  }),[choices,data]);
+      (c.length?' '+c.length:'')+(fromVolume?' · Vol':'')}));
+  }),[choices,price.data,volume.data]);
   const plots=useMemo(()=>{
     const times=history.map(b=>b.timestamp);
     return columns.flatMap<ChartColumn>(({choice:c,values,label})=>{
       if(!c.place || c.place==='off' || !values.some(x=>x!=null))return [];
       const pane=c.place==='volume'?1:0;
-      const unit=c.source==='volume' && c.unit==='price' ? 'volume' : c.unit;
-      const scale=unit===c.place ? (pane?'left':'right') : 'study-'+c.id;
-      return [{times,values,pane,scale,color:label==='MACD signal'?'#65b9e8':colorFor(c),width:c.width??2}];
+      const scale=c.unit ? (pane?'left':'right') : 'study-'+c.id;
+      return [{times,values,pane,scale,color:label.startsWith('MACD signal')?'#65b9e8':colorFor(c),width:c.width??2}];
     });
   },[columns,history]);
   const choice=choices.find(c=>c.id===selected)!;
   function update(delta:Partial<Choice>, id=selected) {
     setChoices(prev=>prev.map(c=>c.id===id?{...c,...delta}:c));
   }
-  function toggle(c:Choice) {
-    const preferred=c.source==='volume' || c.unit!=='price' ? 'volume':'price';
-    update({place:c.place && c.place!=='off'?'off':c.preferred??preferred},c.id);
+  function select(c:Choice,place:Place) {
+    if (compatible(c,place)) update({place},c.id);
   }
-  return {history,columns,plots,style,setStyle,display:data?.displayCandles,error:current?.error,
-    retry:()=>setResponse(undefined),open:(id:string)=>{setSelected(id);setInspect(true);},
-    inspect,setInspect,choice,choices,toggle,update};
+  function ready(c:Choice,place:Place) {
+    if (place==='off') return true;
+    const data=place==='volume' && c.volume ? volume.data : price.data;
+    if (!data) return false;
+    if (c.field && place==='price') return data.points.some(p=>p[c.field!]!=null);
+    return data.lines.some(line=>line.id===c.id && line.values.some(v=>v!=null));
+  }
+  return {history,columns,plots,style,setStyle,display:price.data?.displayCandles,error:price.error||volume.error,
+    retry:()=>{if(price.error)price.retry();if(volume.error)volume.retry();},
+    open:(id:string)=>{setSelected(id);setInspect(true);},inspect,setInspect,choice,choices,select,ready,update};
 }
 type Sheet = ReturnType<typeof useIndicatorSheet>;
 
@@ -119,20 +149,24 @@ export function IndicatorSheet({sheet}:{sheet:Sheet}) {
     {!matches.length && <p role="status">No matching indicators</p>}
     {matches.map(c=>{
       const readings=columns.filter(col=>col.choice.id===c.id);
-      const shown=!!c.place && c.place!=='off';
       const available=readings.some(col=>col.values.some(v=>v!=null));
       const detail=expanded===c.id;
       const summary=[c.id==='macd'?'12 / 26 / 9':c.id==='vwap'?'Confirmed swing':c.length,
-        c.multiplier?'× '+c.multiplier:'', c.source==='volume'?'Volume input':'',
-        shown?(c.place==='price'?'Price':'Volume'):'',columns.length&&!available?'Insufficient history':''].filter(Boolean).join(' · ');
+        c.multiplier?'× '+c.multiplier:'',
+        columns.length&&!available?'Insufficient history':''].filter(Boolean).join(' · ');
       return <div key={c.id} className="wb-result" role="group" aria-label={c.label}>
-        <div className="wb-model-row" style={{gridTemplateColumns:'24px 24px minmax(0,1fr) 24px 24px'}}>
-          <label className="wb-icon wb-selected">
-            <input type="checkbox" aria-label={'Show '+c.label} checked={shown}
-              disabled={!shown && !!columns.length && !available} onChange={()=>sheet.toggle(c)}/>
-          </label>
+        <div className="wb-model-row wb-indicator-row">
           <span className="wb-icon wb-model-color" aria-hidden="true"><span style={{background:colorFor(c)}}/></span>
           <strong className="wb-model-name" title={c.label+' '+summary}>{c.label}<small>{summary}</small></strong>
+          <div className="wb-destination" role="group" aria-label={c.label+' display'}>
+            {(['off','price','volume'] as const).map(place=>{
+              const allowed=compatible(c,place);
+              const disabled=!allowed || !sheet.ready(c,place);
+              return <button type="button" key={place} disabled={disabled} aria-pressed={(c.place??'off')===place}
+                title={!allowed?restriction(c):disabled?'Waiting for sufficient candle history':undefined}
+                onClick={()=>sheet.select(c,place)}>{place==='off'?'Off':place==='price'?'Price':'Volume'}</button>;
+            })}
+          </div>
           <button type="button" className="wb-icon" title="Indicator settings" aria-label={'Settings for '+c.label}
             onClick={()=>sheet.open(c.id)}>
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/>
@@ -173,15 +207,6 @@ export function IndicatorInspector({sheet}:{sheet:Sheet}) {
       <label>Indicator <select aria-label="Indicator" value={c.id} onChange={e=>sheet.open(e.target.value)}>
         {defaults.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
       </select></label>
-      <label>Show on <select aria-label="Show on" value={c.place||'off'} onChange={e=>{
-        const place=e.target.value as Place;
-        update(place==='off'?{place}:{place,preferred:place});
-      }}>
-        <option value="off">Off</option><option value="price">Price</option><option value="volume">Volume</option>
-      </select></label>
-      {c.volume && <label>Input <select aria-label="Indicator input" value={c.source||'price'}
-        onChange={e=>update({source:e.target.value as 'price'|'volume'})}>
-        <option value="price">Price</option><option value="volume">Volume</option></select></label>}
       {c.length && <label>Period <input type="number" min={2} max={120} key={c.id+c.length}
         defaultValue={c.length} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}
         onBlur={e=>{if(e.target.value && e.target.validity.valid)update({length:e.target.valueAsNumber});else e.target.value=String(c.length);}}/></label>}

@@ -1,0 +1,12 @@
+SPY 2026-06-01 Insufficient profitable native history
+SPY 2026-08-01 2026-10-01 base train 0.0008417081045389194 within-fold cycles 0 fold score None
+SPY 2026-08-01 2026-10-01 raw_adds train 0.0008854661635236822 within-fold cycles 0 fold score None
+SPY 2026-10-01 2026-12-01 base train 0.0005963430632174733 within-fold cycles 0 fold score None
+SPY 2026-10-01 2026-12-01 raw_adds train 0.0006277494897787962 within-fold cycles 0 fold score None
+GLD 2026-06-01 2026-08-01 base train 0.0011261028696509488 within-fold cycles 3 fold score -0.0037367542449149548
+GLD 2026-08-01 2026-10-01 base train 0.0008780291830245775 within-fold cycles 1 fold score -0.019141653808210795
+GLD 2026-10-01 2026-12-01 base train 0.0009727125567355473 within-fold cycles 3 fold score -0.008483729583617051
+GLD 2026-10-01 2026-12-01 raw_adds train 0.0010083594733858391 within-fold cycles 3 fold score -0.009112442828445807
+USO 2026-06-01 Insufficient profitable native history
+USO 2026-08-01 Insufficient profitable native history
+USO 2026-10-01 Insufficient profitable native history

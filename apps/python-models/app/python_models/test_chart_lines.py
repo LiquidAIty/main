@@ -59,6 +59,24 @@ def test_volume_input_and_display_candles_do_not_change_the_price_series():
         chart_lines(invalid)
 
 
+def test_macd_volume_only_uses_volume_and_never_changes_the_existing_price_reading():
+    bars = list(candles())
+    selected = request(bars, ['macd'])
+    original = chart_lines(selected)
+    selected.lines[0].source = 'volume'
+    volume = chart_lines(selected)
+    assert original['points'] == volume['points']
+    assert volume['lines'][0]['values'][:33] == [None] * 33
+    assert volume['lines'][1]['values'][:33] == [None] * 33
+    assert volume['lines'][0]['values'][-1] != original['lines'][0]['values'][-1]
+    # With identical values as both inputs, the same smoothing convention must agree.
+    for bar in selected.history:
+        bar['volume'] = bar['close']
+    same = chart_lines(selected)
+    for index in (0, 1):
+        assert same['lines'][index]['values'][33:] == pytest.approx(original['lines'][index]['values'][33:])
+
+
 def test_duplicate_times_are_rejected():
     rows=list(candles())
     with pytest.raises(ValueError):

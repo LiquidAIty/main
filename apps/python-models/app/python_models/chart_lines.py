@@ -13,7 +13,7 @@ from app.python_models.trading_forecast import _timestamp, _valid_bar
 class ChartLine(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
     source: Literal['price', 'volume'] = 'price'
-    id: Literal['volume', 'ema', 'sma', 'rma', 'wma', 'vwma', 'hma', 'dema', 'tema', 'rsi', 'stoch',
+    id: Literal['volume', 'macd', 'ema', 'sma', 'rma', 'wma', 'vwma', 'hma', 'dema', 'tema', 'rsi', 'stoch',
                 'atr', 'donchian', 'mom', 'roc', 'stdev', 'adx', 'cci', 'obv', 'mfi', 'willr', 'supertrend', 'bands']
     length: int = Field(ge=2, le=120, default=20)
     multiplier: float = Field(gt=0, le=10, default=2, allow_inf_nan=False)
@@ -49,7 +49,18 @@ def chart_lines(request: ChartRequest):
     readers = {}
     for line in request.lines:
         key = line.id
-        if line.source == 'volume':
+        if key == 'macd':
+            # Same 12/26/9 EMA convention and warmup as the saved chart MACD.
+            if line.source == 'price':
+                series = [('MACD', pd.Series([p['macd'] for p in base])),
+                          ('Signal', pd.Series([p['macdSignal'] for p in base]))]
+            else:
+                volume = bars.volume.astype(float)
+                difference = volume.ewm(span=12, adjust=False).mean() - volume.ewm(span=26, adjust=False).mean()
+                signal = difference.ewm(span=9, adjust=False).mean()
+                difference.iloc[:33] = signal.iloc[:33] = float('nan')
+                series = [('MACD', difference), ('Signal', signal)]
+        elif line.source == 'volume':
             # Only single-input studies accept a share count. High/low/close studies
             # must never receive an invented volume OHLC bar.
             if key not in {'sma','ema','rma','wma','hma','dema','tema','rsi','roc','mom','stdev','bands'}:
