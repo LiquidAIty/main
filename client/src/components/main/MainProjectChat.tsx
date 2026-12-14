@@ -1,6 +1,6 @@
 /**
  * Entity: Main Chat
- * Relationship: Displays Main and direct Bot Mode exchanges in order while keeping worker deliveries in native history.
+ * Relationship: Renders saved and streaming conversation Markdown with exact Project references while keeping worker deliveries in native history.
  * Entity: Trading Workbench
  * Relationship: Renders assistant-authored analytical view links against the current Project's existing workspace routes.
  * Entity: Agent Messaging
@@ -25,6 +25,7 @@ import {
 } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { marked, type Token, type Tokens } from 'marked';
+import { inlineReferences, typedReference } from '../builder/ProjectReferences';
 import type { ProfessionalIcon } from '../../features/agentbuilder/rail/railVisibility';
 import type { HermesChatMessage } from '../../features/hermes/useHermesMainChat';
 
@@ -284,12 +285,14 @@ function linkedChatText(
       key={`${keyPrefix}:entity:${index}`}
       type="button"
       aria-label={`Open ${segment.text} in graph`}
+      title={segment.referenceId}
       onClick={() => onEntityFocus(segment.target!)}
-      style={CANONICAL_ENTITY_LINK_STYLE}
+      style={{ ...CANONICAL_ENTITY_LINK_STYLE, color: segment.target.view === 'knowgraph' ? '#efbf71'
+        : segment.target.view === 'thinkgraph' ? '#8bdfd9' : CANONICAL_ENTITY_LINK_STYLE.color }}
     >
       {segment.text}
     </button>
-  ) : <Fragment key={`${keyPrefix}:text:${index}`}>{segment.text}</Fragment>);
+  ) : <Fragment key={`${keyPrefix}:text:${index}`}>{inlineReferences(segment.text)}</Fragment>);
 }
 
 function safeMarkdownUrl(value: string): string | null {
@@ -330,7 +333,25 @@ function chatLink(destination: string, role: string) {
 
 // Render only supported Markdown tokens as React nodes. Raw HTML remains inert text.
 // Keep the original message for copying, history, streaming updates and graph references.
-function renderChatMarkdown(
+// Only reinterpret escaped formatting in prose. Let Marked identify code, HTML and links
+// before the second pass, so an escaped marker in a literal never becomes formatting.
+function chatTokens(text: string) {
+  const options = { gfm: true, breaks: true };
+  const tokens = marked.lexer(text, options);
+  if (!/\\[#*_]/.test(text)) return tokens;
+  return tokens.flatMap((block): Token[] => {
+    if (block.type !== 'paragraph' || !block.tokens?.some((t: Token) => t.type === 'escape')) return [block];
+    const raw = block.tokens.map((t: Token) => t.type === 'escape' && /^[#*_]$/.test(t.text)
+      ? t.text : t.raw).join('');
+    const parsed = marked.lexer(raw, options);
+    // Respect standalone escaped punctuation, hashes in prose and incomplete delimiters.
+    let formatted = false;
+    marked.walkTokens(parsed, t => { if (['heading', 'strong', 'em'].includes(t.type)) formatted = true; });
+    return formatted ? parsed : [block];
+  });
+}
+
+export function renderChatMarkdown(
   text: string,
   role: MainProjectChatMessage["role"],
   entityMatcher: CanonicalEntityMatcher | null | undefined,
@@ -357,9 +378,13 @@ function renderChatMarkdown(
         case 'codespan': {
           const ref = !inLink && role === 'assistant' ? entityMatcher?.segmentMessage(role, token.text) : null;
           return ref?.length === 1 && ref[0].target && ref[0].text !== token.text
-            ? <Fragment key={key}>{plain(token.text)}</Fragment> : <code key={key}>{token.text}</code>;
+            ? <Fragment key={key}>{plain(token.text)}</Fragment>
+            : inLink ? <code key={key}>{token.text}</code>
+            : <Fragment key={key}>{inlineReferences(token.text, tokens[i - 1]?.raw ?? '', true)}</Fragment>;
         }
         case 'link': {
+          const record = !inLink && role === 'assistant' && typedReference(token.href);
+          if (record) return <Fragment key={key}>{record}</Fragment>;
           const href = chatLink(token.href, role);
           if (!href || inLink) return <Fragment key={key}>{children()}</Fragment>;
           return <a key={key} href={href} target={href.startsWith('/') ? undefined : '_blank'} rel="noreferrer">
@@ -387,7 +412,7 @@ function renderChatMarkdown(
       }
     });
   }
-  return <div className="main-prose">{render(marked.lexer(text, { gfm: true, breaks: true }), 'body')}</div>;
+  return <div className="main-prose">{render(chatTokens(text), 'body')}</div>;
 }
 
 function MainProjectChatMessageBubble({
@@ -468,7 +493,7 @@ function MainProjectChatMessageBubble({
           {!isUser && message.speaker && message.speaker.toLowerCase() !== 'main' && (
             <div data-testid="main-chat-message-speaker">@{message.speaker}</div>
           )}
-          {isUser ? text : renderChatMarkdown(text, message.role, entityMatcher, onEntityFocus)}
+          {message.status === 'error' ? text : renderChatMarkdown(text, message.role, isUser ? null : entityMatcher, onEntityFocus)}
           {!isUser && message.linkedEvidenceIds?.length && onEvidenceFocus ? (
             <span data-testid="main-chat-evidence-links" style={{
               display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10,
@@ -750,7 +775,11 @@ export default function MainProjectChat({
           .main-prose > :first-child {margin-top:0}
           .main-prose > :last-child {margin-bottom:0}
           .main-prose :is(strong,[role=heading]) {font-weight:600}
-          .main-prose [role=heading] {font-size:1.1em}
+          .main-prose [role=heading] {font-size:1.04em; line-height:1.35}
+          .project-reference > button {display:inline; width:auto; max-width:100%; padding:0; margin:0; border:0; background:none;
+            color:#a6dfe8; font:inherit; text-align:inherit; text-decoration:underline dotted; text-underline-offset:3px;
+            overflow-wrap:anywhere; cursor:pointer}
+          .project-reference > code {margin-inline-start:.4em; font-size:.9em; overflow-wrap:anywhere}
           .main-prose a {color:#a6dfe8;text-decoration:underline;text-underline-offset:2px}
           .main-prose ul {list-style:disc;padding-left:1.25em}
           .main-prose ol {list-style:decimal;padding-left:1.5em}

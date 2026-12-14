@@ -15,7 +15,7 @@ type QuoteReview = { reference: string; symbol: string; expiry: string; underlyi
   assumptions?: { asOf?: string };
   legs: Array<{ contract: string; side: string; quantity: number; bid?: number; ask?: number;
     premium?: number; retrievedAt?: string }> };
-type Work = {
+export type Work = {
   id: string; title: string; author: string; content: string; assignment?: string;
   cardId?: string; rootTaskId?: string; sources?: string[]; quoteReview?: QuoteReview; acquiredAt?: string;
   parts?: WorkPart[]; verification?: string; referenceOnly?: boolean; ownerSubject?: RecordSubject;
@@ -79,9 +79,10 @@ function uniqueWorks(works: Work[]): Work[] {
   return [...unique.values()];
 }
 
-export default function AgentGraphWorkInspector({ projectId, cardId, author, runs = [], subjectsByRun,
+export default function AgentGraphWorkInspector({ projectId, cardId, author, runs = [], subjectsByRun, focusedWork,
   renderText, onSubject, onTeamReport, contributorAction, through = null, subject, resolveSubject, cardName, files, readFile }: {
   projectId: string;
+  focusedWork?: Work;
   cardId?: string;
   author?: string;
   runs?: WorkRun[];
@@ -242,7 +243,7 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
   }, [author, cardId, projectId, runKey, page]);
 
   const works = uniqueWorks([...subjectWorks, ...originals, ...published].filter(work => graphEvidenceWasAvailable(work, through)));
-  const active = works.find(work => work.id === activeId);
+  const active = focusedWork || works.find(work => work.id === activeId);
   const owningEntity = active?.referenceOnly && active.ownerSubject ? resolveSubject?.(active.ownerSubject) : undefined;
   const wikiParts = active?.parts && (active.parts.length ? active.parts : [{ anchor: 'work', title: 'Original contribution' }]);
   const wikiSection = active && wikiPart?.workId === active.id ? wikiWorkLink(projectId, active.id, wikiPart.anchor) : undefined;
@@ -254,7 +255,7 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
   }) : works;
   return <section aria-label="Works">
     {active ? <>
-      <button type="button" onClick={() => setActiveId(null)}>Back to Works</button>
+      {!focusedWork && <button type="button" onClick={() => setActiveId(null)}>Back to Works</button>}
       <h4>{active.title}</h4>
       {active.author ? <p>Produced by {active.author}</p> : null}
       {owningEntity ? <button type="button" onClick={owningEntity.open}>Open Work at {owningEntity.title}</button> : null}

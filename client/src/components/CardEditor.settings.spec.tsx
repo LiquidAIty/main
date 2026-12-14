@@ -27,6 +27,21 @@ vi.mock('../features/hermes/hermesHost', () => ({
   hermesRequest: hermes.modelOptions, hermesWebappHost: () => ({ fetchJSON: hermes.imageModels }),
 }));
 import { CardEditor, compileCardSoul } from './CardEditor';
+import { BuilderDirectory } from './BuilderDirectory';
+
+it('only selects a browsed Builder folder on explicit confirmation', async () => {
+  const change = vi.fn();
+  hermes.imageModels.mockResolvedValueOnce({ cwd: '/assigned' })
+    .mockResolvedValueOnce({ entries: [{ name: 'copy', path: '/assigned/copy', isDirectory: true }] })
+    .mockResolvedValueOnce({ entries: [] });
+  render(<BuilderDirectory value="" onChange={change} />);
+  fireEvent.click(screen.getByText('Choose folder'));
+  fireEvent.change(await screen.findByLabelText('Subfolders'), { target: { value: '/assigned/copy' } });
+  await screen.findByDisplayValue('/assigned/copy');
+  expect(change).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText('Use this folder'));
+  expect(change).toHaveBeenCalledWith('/assigned/copy');
+});
 const config = { runtime: { kind: 'hermes' as const, mode: 'delegate' as const, profile: 'trading' },
   provider: 'openai' as const, access_mode: 'chatgpt-account' as const, model_key: 'gpt-5.6-sol',
   prompt_template: '# CARD_PROMPT_V1\n[ROLE]\nResearch carefully.\n\n[GOAL]\nReturn evidence.',

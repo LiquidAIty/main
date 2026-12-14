@@ -135,11 +135,18 @@ function webappHost(bootstrap: WebappBootstrap): HermesWebappHost {
         if (!profile?.trim() || !attach?.trim()) throw new Error('A Card profile and terminal attachment are required.');
         // Hermes silently ignores channels outside [A-Za-z0-9._-]{1,128}.
         // Keep its active-session marker scoped to this Card and tab, even for long IDs.
-        const key = JSON.stringify([scope.projectId, scope.deckId, channel.slice(prefix.length), profile, attach]);
+        const key = JSON.stringify([scope.projectId, scope.deckId, channel.slice(prefix.length), profile, attach,
+          ...(params.cwd ? [params.cwd] : [])]);
         const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
         requireWorkspace(scope);
         const id = [...new Uint8Array(bytes)].map(value => value.toString(16).padStart(2, '0')).join('');
-        params = { channel: `card.${id}`, profile, attach };
+        const cwd = params.cwd;
+        if (cwd && (profile !== 'builder' || channel !== prefix + 'builder'
+          || window.location.origin !== 'http://127.0.0.1:4173'
+          || !/^(?:[A-Za-z]:[\\/]|\/)/.test(cwd) || /[\0\r\n]/.test(cwd))) {
+          throw new Error('This terminal cannot select a Builder working directory.');
+        }
+        params = { channel: `card.${id}`, profile, attach, ...(cwd ? { cwd } : {}) };
         if (!bootstrap.authRequired && !bootstrap.token) throw new Error('Run hermes webapp to sign this browser into LiquidAIty.');
       }
       if (gateway || (path === '/api/pty' && bootstrap.authRequired)) {

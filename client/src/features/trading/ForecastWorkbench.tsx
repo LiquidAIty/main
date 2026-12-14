@@ -139,7 +139,10 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const [horizon,setHorizon]=useState(String(defaults[timeframe]||5));
   const [view,setView]=useState(0),[results,setResults]=useState<Record<string,State>>({});
   const [includeForecast,setIncludeForecast]=useState(true),[includeBacktest,setIncludeBacktest]=useState(!quantChartFirst);
-  const [chartTable,setChartTable]=useState<'models'|'backtests'|'bots'>('models');
+  const [chartTable,setChartTable]=useState<'models'|'backtests'|'bots'>(() => {
+    const params = new URLSearchParams(window.location.search);
+    return quantChartFirst && params.get('projectId') === projectId && params.get('backtest') ? 'backtests' : 'models';
+  });
   const [busy,setBusy]=useState(false),[error,setError]=useState('');
   const [runReceipt,setRunReceipt]=useState<SavedRun|null>(null);
   const [runRetention,setRunRetention]=useState('');

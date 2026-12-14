@@ -17,7 +17,7 @@
  * Relationship: Separates Magnetic assignments, worker contributions and live retrievals from knowledge geometry and opens original missions and Works.
  */
 
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { lazy, Suspense, useContext, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
 import '../../vendor/engraphis/vendor/d3.min.js';
 import '../../vendor/engraphis/vendor/force-graph.min.js';
 import '../../vendor/engraphis/engraphis-graph.js';
@@ -109,6 +109,8 @@ import MagneticGraphActivity, {
 } from './MagneticGraphActivity';
 import MagneticTaskHistory, { TaskgraphInspector, useTaskgraphStatus } from '../../features/agentbuilder/tasks/MagneticTasksTab';
 import AgentGraphWorkInspector from './AgentGraphWorkInspector';
+import { ReferenceContext, inlineReferences, ForecastReference } from '../builder/ProjectReferences';
+import { renderChatMarkdown } from '../main/MainProjectChat';
 import type { RecordSubject } from './WorkerRecordInspector';
 import './knowledgeAuthorityGraphSurface.css';
 
@@ -578,6 +580,18 @@ export function KnowledgeGraphProjectionSurface({
   const magneticStatus = useTaskgraphStatus(savedMagnetic ? savedMagnetic.profile : '', '', savedMagnetic && workProjectId
     ? { projectId: workProjectId, cardId: savedMagnetic.cardId } : undefined);
   const [workCounts, setWorkCounts] = useState<ReadonlyMap<string, number>>(() => new Map());
+  const references = useContext(ReferenceContext);
+  const setTasks = references?.setTasks;
+  const activeReference = authority === 'joined' ? references?.active : null;
+  useEffect(() => {
+    if (!setTasks || authority !== 'joined') return;
+    setTasks(magneticStatus.error ? [] : [
+      ...(magneticStatus.roots ?? []).filter(root => root.title !== root.id)
+        .map(root => ({ ...root, kind: 'mission' as const })),
+      ...(magneticStatus.run?.tasks ?? []).filter(t => t.title !== t.taskId)
+        .map(t => ({ id: t.taskId, title: t.title, kind: 'task' as const })),
+    ]);
+  }, [authority, setTasks, magneticStatus.roots, magneticStatus.run, magneticStatus.error]);
   const workRevision = joinedPresentation?.providerProjections.thinkgraph.revision;
   type NativeTurn = { card: string; session: string; turn: string };
   type Activity = { projectId: string; latest: (NativeTurn & { outcome: string })[];
@@ -935,6 +949,7 @@ export function KnowledgeGraphProjectionSurface({
     setCodeFileError(null);
   }, [selectedEdgeId, selectedId]);
   const openNodeInspector = (visualNodeId: string) => {
+    if (activeReference) references?.open(null);
     setSelectedTaskId(null);
     setSelectedMissionId('');
     setMagneticTab('mission');
@@ -1058,6 +1073,8 @@ export function KnowledgeGraphProjectionSurface({
     : null, [activeJoinedPresentation, graphAgents]);
   const renderLinkedText = (text: string, mentions?: unknown) => {
     const persisted = createPersistedEntityMentionMatcher(canonicalEntityDirectory, mentions);
+    if (!persisted && /(?:^|\n)#{1,6} |\*\*|\x60\x60\x60|\]\((?:work|study|task|publication|wiki|file|forecast|backtest):/.test(text))
+      return renderChatMarkdown(text, 'assistant', entityMatcher, openMention);
     const segments = persisted?.segmentMessage('assistant', text) || [{ text }];
     return segments.flatMap(segment => !segment.target && entityMatcher
       ? entityMatcher.segmentMessage('assistant', segment.text) : [segment])
@@ -1067,7 +1084,7 @@ export function KnowledgeGraphProjectionSurface({
             background: 'transparent', color: 'inherit', font: 'inherit', fontStyle: 'italic',
             textDecoration: 'underline dotted', textUnderlineOffset: 3, cursor: 'pointer' }}
           onClick={() => openMention(segment.target!)}>{segment.text}</button>
-        : segment.text);
+        : inlineReferences(segment.text));
   };
   const syncPaper = () => {
     const graph = graphRef.current;
@@ -1435,7 +1452,7 @@ export function KnowledgeGraphProjectionSurface({
     const baseProjection = joinedPresentation?.projection;
     if (!baseProjection) return;
     const visualNodeId = resolveCanonicalEntityFocusVisualId({
-      projection: baseProjection,
+      projection: entityFocusRequest.savedCardId ? displayProjection : baseProjection,
       joinedPresentation,
       directory: canonicalEntityDirectory,
       request: entityFocusRequest,
@@ -1495,6 +1512,7 @@ export function KnowledgeGraphProjectionSurface({
   }, [controlsOpen, inspectorOpen, selectedAuthority, selectedEdgeId, selectedId, selectedMemberKey]);
 
   const closePanel = () => {
+    if (activeReference) { references?.open(null); return; }
     evidenceRequestRef.current += 1; setPendingEvidence(null);
     setInspectorOpen(false);
     setControlsOpen(false);
@@ -1586,6 +1604,10 @@ export function KnowledgeGraphProjectionSurface({
     ? thinks.find(item => item.id === selectedThinkMemoryId
       || item.metadata?.supersedes?.includes(selectedThinkMemoryId)) : null;
   const visibleThinks = (focusedThink ? [focusedThink] : thinks).slice(0, INSPECTOR_RECORD_LIMIT);
+  useEffect(() => {
+    if (activeReference?.kind === 'file') void loadCodeSource(activeReference.id);
+    if (activeReference && panelBodyRef.current) panelBodyRef.current.scrollTop = 0;
+  }, [activeReference]);
   const entryTitle = selected?.label || (selectedEdge ? selectedEdge.predicate : '');
   const providerNodeLabel = (id: string) => inspectedProjection?.nodes.find(node => node.id === id)?.label || id;
   const directKnowItems: KnowInspectorRecord[] = inspectedAuthority === 'knowgraph' && selected && !selectedEdge
@@ -1819,8 +1841,8 @@ export function KnowledgeGraphProjectionSurface({
         </div> : null}
       </div>
         <RightGlassDrawer
-          isOpen={controlsOpen || inspectorOpen}
-          title={inspectorOpen ? (selectedEdge ? '' : entryTitle) : 'Graph settings'}
+          isOpen={!!activeReference || controlsOpen || inspectorOpen}
+          title={activeReference?.kind || (inspectorOpen ? (selectedEdge ? '' : entryTitle) : 'Graph settings')}
           onClose={closePanel}
           onOpen={() => {
             const reopenInspector = Boolean(selectedId || selectedEdgeId);
@@ -1834,7 +1856,21 @@ export function KnowledgeGraphProjectionSurface({
           storageKey={`liquidaity.drawer.${authority}.width`}
           top={48} right={12} bottom={12} zIndex={6}
         >
-          {!inspectorOpen ? <div ref={panelBodyRef} className="knowledge-authority-controls" style={layerSwatches} tabIndex={-1}>
+          {activeReference && workProjectId ? <div ref={panelBodyRef} className="knowledge-authority-controls" role="region" aria-label="Referenced record">
+            {activeReference.work && <AgentGraphWorkInspector projectId={workProjectId}
+              focusedWork={activeReference.work} renderText={value => renderChatMarkdown(value, 'assistant', entityMatcher, openMention)} />}
+            {activeReference.kind === 'task' && agents && <TaskgraphInspector status={magneticStatus}
+              cardTitlesByProfile={agents.cardTitlesByProfile} openTaskId={activeReference.id} renderText={renderLinkedText} />}
+            {activeReference.kind === 'mission' && agents && savedMagnetic && <MagneticTaskHistory
+              key={activeReference.id} profile={savedMagnetic.profile} label={savedMagnetic.title}
+              scope={{ projectId: workProjectId, cardId: savedMagnetic.cardId }} initialRootId={activeReference.id}
+              cardTitlesByProfile={agents.cardTitlesByProfile} renderText={renderLinkedText} />}
+            {activeReference.kind === 'file' && <><h4>{activeReference.title}</h4>
+              {codeSourceLoading ? 'Opening source…' : codeSource?.properties.file === activeReference.id
+                ? <pre>{codeSource.content}</pre> : codeSourceError || 'Source unavailable.'}</>}
+            {activeReference.kind === 'forecast' && <ForecastReference key={activeReference.id} projectId={workProjectId} entry={activeReference} />}
+            <details><summary>Technical details</summary><code>{activeReference.id}</code></details>
+          </div> : !inspectorOpen ? <div ref={panelBodyRef} className="knowledge-authority-controls" style={layerSwatches} tabIndex={-1}>
             {authority === 'joined' && layerVisibility && onLayerVisibilityChange
               ? <fieldset className="graph-layer-controls" aria-label="Graph layers">
                 <legend>Layers</legend>

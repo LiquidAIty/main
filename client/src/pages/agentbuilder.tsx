@@ -4,13 +4,13 @@
  * Entity: Projects
  * Relationship: Mounts a workspace per owned Project and connects its chat, terminals, editor and activity only to the verified agent installation.
  * Entity: Main Chat
- * Relationship: Binds Main and direct Hermes targets to the mounted deck and retains unsent text only under its Project and Main Card identity.
+ * Relationship: Binds Main, direct Hermes targets, draft text and reference navigation to the mounted Project.
  * Entity: Creative Canvas
  * Relationship: Retains Home during Book visits and exchanges exact chart selections with the Screener and publication context with Main.
  * Entity: Agent Input
  * Relationship: Maps Hermes approval and clarification requests plus their response callbacks into the Main conversation surface without creating another request owner.
  * Entity: Builder Card
- * Relationship: This file mounts the saved Builder Card's own terminal as the permanent lower work surface beneath Main.
+ * Relationship: Mounts Builder's lower terminal and scopes its optional working directory to the connected Project.
  * Entity: Saved Cards
  * Relationship: Composes exact deck hydration, persistence, Card attachment/authoring/editing, and explicit first-panel Card removal from the Project.
  * Entity: Card Topology
@@ -44,6 +44,7 @@ import React, {
 import { tradingForecastCard } from '../features/trading/tradingState';
 
 import MainProjectChat from '../components/main/MainProjectChat';
+import { ProjectReferences } from '../components/builder/ProjectReferences';
 import {
   createCanonicalEntityMatcher,
   type CanonicalEntityFocusRequest,
@@ -357,6 +358,8 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
   useLayoutEffect(() => bindHermesWorkspace(canvasProjectId, BUILDER_DECK_ID, hermesBound),
     [canvasProjectId, hermesBound]);
   const [stateLoaded, setStateLoaded] = useState(false);
+  const [builderDirectory, setBuilderDirectory] = useState('');
+  useEffect(() => { if (!hermesBound) setBuilderDirectory(''); }, [hermesBound]);
   const [deletingCardId, setDeletingCardId] = useState<string | null>(null);
   const [deleteCardError, setDeleteCardError] = useState<string | null>(null);
   const [savedCardChooserOpen, setSavedCardChooserOpen] = useState(false);
@@ -537,8 +540,8 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
     () => createCanonicalEntityMatcher({
       thinkgraph: knowledgeGraphs.projections.thinkgraph,
       knowgraph: knowledgeGraphs.projections.knowgraph,
-    }),
-    [knowledgeGraphs.projections.knowgraph, knowledgeGraphs.projections.thinkgraph],
+    }, canonicalDeckReady ? deck.nodes.filter(card => card._cardRevisionId).map(card => ({ cardId: card.id, title: card.title })) : []),
+    [knowledgeGraphs.projections.knowgraph, knowledgeGraphs.projections.thinkgraph, canonicalDeckReady, deck.nodes],
   );
   const entityFocusRequestIdentityRef = useRef(0);
   const [entityFocusRequest, setEntityFocusRequest] =
@@ -1226,6 +1229,9 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
                     style={graphDrawerButtonStyle({})} onClick={()=>void showHedgerWorkspace()}>Open Hedger Screener</button>}
                   <CardEditor
                     key="deck-card-editor"
+                    builderDirectory={selectedCard.id === builderCard?.id ? builderDirectory : undefined}
+                    onBuilderDirectoryChange={selectedCard.id === builderCard?.id && window.location.origin === 'http://127.0.0.1:4173'
+                      ? setBuilderDirectory : undefined}
                     cardId={selectedCard.id}
                     projectId={canvasProjectId}
                     deckId={BUILDER_DECK_ID}
@@ -1397,6 +1403,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
               deckId: BUILDER_DECK_ID,
               cardId: builderCard.id,
               profile: builderCard.runtime.profile,
+              cwd: builderDirectory,
             }}
           />
         </div>
@@ -1843,6 +1850,8 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
 
   return (
     <FrontendCrashBoundary scopeLabel="AgentBuilder">
+      <ProjectReferences projectId={hermesBound ? canvasProjectId : ''} cards={knowledgeGraphAgents?.cards ?? []} quantCard={quantCard?.id}
+        showGraph={() => setWorkspaceView('knowledge')}>
       <WorkspaceFilm
         projectId={builderProjects.some(project => project.id === activeProject) ? activeProject : ''}
         className={`${embedded ? 'h-full' : 'h-screen'} w-full flex overflow-hidden`}
@@ -1978,6 +1987,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
         setProjectsError={setProjectsError}
       />
       </WorkspaceFilm>
+      </ProjectReferences>
     </FrontendCrashBoundary>
   );
 }

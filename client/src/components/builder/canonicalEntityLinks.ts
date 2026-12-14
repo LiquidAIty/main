@@ -41,6 +41,7 @@ export type CanonicalEntityFocusRequest = CanonicalEntityFocusTarget & {
 };
 
 export type CanonicalEntityTextSegment = {
+  referenceId?: string;
   text: string;
   target?: CanonicalEntityFocusTarget;
 };
@@ -307,6 +308,8 @@ function segmentText(
     segments.push({
       text: match.target ? match.displayText || text.slice(match.start, match.end) : text.slice(match.start, match.end),
       ...(match.target ? { target: match.target } : {}),
+      ...(match.target && match.displayText && match.displayText !== text.slice(match.start, match.end)
+        ? { referenceId: text.slice(match.start, match.end) } : {}),
     });
     cursor = match.end;
   }
@@ -349,6 +352,8 @@ export function createCanonicalEntityMatcher(
     recordLinks.set(id, recordLinks.has(id) ? { text: id } : link);
   };
   for (const target of targets) {
+    if (target.savedCardId && target.savedCardId !== target.canonicalName)
+      addReference(target.savedCardId, { text: target.canonicalName, target });
     for (const member of target.members) {
       addReference(member.entityId, { text: target.canonicalName, target });
     }

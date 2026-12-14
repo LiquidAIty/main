@@ -46,7 +46,10 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
   selectedReplayId?:string;
   activeSymbol?:string;
 }) {
-  const [runId,setRunId]=useState('');
+  const [runId,setRunId]=useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('projectId') === projectId && tableMode === 'backtests' ? params.get('backtest') || '' : '';
+  });
   const [instrument,setInstrument]=useState('');
   const [bot,setBot]=useState('');
   const [screenOriginals,setScreenOriginals]=useState(false);

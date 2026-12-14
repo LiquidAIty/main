@@ -5,7 +5,9 @@
 // Entity: IDD
 // Relationship: This file loads the current Card-editor field and choice projection instead of maintaining a second runtime configuration dictionary.
 // Entity: Card Profiles
-// Relationship: Publishes Card profile settings and skills and presents Builder's native Hermes media model selectors without exposing storage paths.
+// Relationship: Publishes Card profile settings and skills and presents Builder's native Hermes media model selectors.
+// Entity: Builder Card
+// Relationship: Shows the working directory chooser only on the connected workstation Builder.
 // Entity: Tool Catalog
 // Relationship: Displays selected application capabilities from IDD, preserves unavailable saved selections, and edits the Card's explicit grants through checkboxes.
 // Entity: Card Scripts
@@ -21,6 +23,7 @@ import type {
 } from '../types/agentgraph';
 import { CardScriptEditor } from '../features/agentbuilder/CardScriptEditor';
 import { HermesMediaModel } from './HermesMediaModel';
+import { BuilderDirectory } from './BuilderDirectory';
 import { PROFESSIONAL_ICONS, PROFESSIONAL_JOBS } from '../features/agentbuilder/rail/railVisibility';
 import personalityTemplates from '../../../apps/python-models/app/personality_templates.json';
 import { applicationFetch } from '../lib/applicationApi';
@@ -202,6 +205,8 @@ function buildInputDictionarySelectedRows(
 }
 
 interface CardEditorProps {
+  builderDirectory?: string;
+  onBuilderDirectoryChange?: (path: string) => void;
   cardId?: string;
   projectId?: string;
   deckId?: string;
@@ -435,6 +440,8 @@ async function loadCardScriptRuntime(
 }
 
 export function CardEditor({
+  builderDirectory = '',
+  onBuilderDirectoryChange,
   cardId = '',
   projectId = '',
   deckId = '',
@@ -1748,6 +1755,8 @@ export function CardEditor({
                   ) : null}
                 </div>
                 {localConfig?.runtime.profile === 'builder' ? <>
+                  {cardId === 'builder' && onBuilderDirectoryChange &&
+                    <BuilderDirectory value={builderDirectory} onChange={onBuilderDirectoryChange} />}
                   <HermesMediaModel toolset="image_gen" profile="builder" enabled={parseListText(toolsetsText).includes('image_gen')} />
                   <HermesMediaModel toolset="video_gen" profile="builder" enabled={parseListText(toolsetsText).includes('video_gen')} />
                 </> : null}

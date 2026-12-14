@@ -1,5 +1,5 @@
 // Entity: Card Terminals
-// Relationship: Attaches the existing xterm surface directly to Hermes's authenticated /api/pty endpoint for the selected saved profile.
+// Relationship: Attaches xterm to the authenticated Hermes profile and keeps Builder's selected folders on separate terminal attachments.
 
 import { useEffect, useRef, useState } from 'react';
 import { Terminal } from '@xterm/xterm';
@@ -9,6 +9,7 @@ import '@xterm/xterm/css/xterm.css';
 import { hermesPtyUrl } from '../../hermes/hermesHost';
 
 type AgentTerminalIdentity = {
+  cwd?: string;
   projectId: string;
   deckId: string;
   cardId: string;
@@ -22,6 +23,8 @@ type AgentTerminalPanelProps = {
 const KEEPALIVE_MS = 20_000;
 
 function attachToken(identity: AgentTerminalIdentity): string {
+  // Keep host paths out of browser storage. A chosen directory gets a fresh PTY.
+  if (identity.cwd) return globalThis.crypto.randomUUID();
   const key = `hermes.pty.attach:${identity.projectId}:${identity.deckId}:${identity.cardId}:${identity.profile}`;
   const existing = window.sessionStorage.getItem(key);
   if (existing) return existing;
@@ -95,6 +98,7 @@ export default function AgentTerminalPanel({ identity }: AgentTerminalPanelProps
     void hermesPtyUrl(identity.profile, {
       channel,
       attach: attachToken(identity),
+      ...(identity.cwd ? { cwd: identity.cwd } : {}),
     }).then((url) => {
       if (disposed) return;
       const ws = new WebSocket(url);
@@ -142,7 +146,7 @@ export default function AgentTerminalPanel({ identity }: AgentTerminalPanelProps
       socket?.close();
       terminal.dispose();
     };
-  }, [identity.cardId, identity.deckId, identity.profile, identity.projectId]);
+  }, [identity.cardId, identity.deckId, identity.profile, identity.projectId, identity.cwd]);
 
   return (
     <section

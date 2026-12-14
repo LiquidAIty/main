@@ -683,6 +683,20 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
     }
   };
   useEffect(()=>{if(!active)cancelCamera()},[active]);
+  const visitedReference = useRef(false);
+  useEffect(() => {
+    if (!active || !ready || revision === null || !host.current || visitedReference.current) return;
+    visitedReference.current = true;
+    const query = new URLSearchParams(window.location.search);
+    if (query.get('projectId') !== projectId || query.get('workspace') !== 'home') return;
+    const publication = query.get('publication');
+    const wiki = query.get('wiki');
+    if (publication && covers.some(cover => cover.id === publication)) startPresentation(publication);
+    else if (wiki) {
+      const article = layout.objects.find(o => o.pageKey === wiki && o.type === 'text');
+      if (article) focusItem(article);
+    }
+  }, [active, ready, revision, projectId]);
   const lastPlacement=useRef<typeof placement>(undefined);
   useEffect(()=>{
     if(!active||!ready||revision===null||!placement||!bookReader||!host.current||lastPlacement.current===placement)return;
