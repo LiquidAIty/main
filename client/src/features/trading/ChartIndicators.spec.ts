@@ -1,9 +1,31 @@
 /**
  * Entity: Trading
- * Relationship: Verifies that overlapping observed reference zones paint only two colors without changing prices or the independent volume profile.
+ * Relationship: Verifies zone geometry, compact dollar units, observed liquidity cutoff and signal placement.
  */
 import { expect, it, vi } from 'vitest';
-import { ChartIndicators, OBSERVED_CANDLE_COLORS, SUPERTREND_COLORS, timeframeZones, type ChartContext, type TrendSignal } from './ChartIndicators';
+import { ChartIndicators, compactDollars, OBSERVED_CANDLE_COLORS, SUPERTREND_COLORS, timeframeZones, type ChartContext, type TrendSignal } from './ChartIndicators';
+
+it('formats estimated dollars once at the right magnitude', () => {
+  expect(compactDollars(1_250_000)).toBe('$1.25M');
+  expect(compactDollars(192_522_500_000)).toBe('$192.52B');
+});
+
+it('clips pressure fills and boundary lines halfway between the last real and first forecast candles', () => {
+  const ctx = { save: vi.fn(), restore: vi.fn(), rect: vi.fn(), clip: vi.fn(), beginPath: vi.fn(),
+    setLineDash: vi.fn(), fillRect: vi.fn(), createLinearGradient: () => ({addColorStop:vi.fn()}),
+    moveTo:vi.fn(), lineTo:vi.fn(), stroke:vi.fn(), fillText:vi.fn(), measureText:()=>({width:50}) };
+  const zone = { id:'upper-liquidity',high:100,low:96,upVolume:300,downVolume:100,volume:400,intensity:1,occupiedIntervals:2 };
+  const indicator = new ChartIndicators({liquidity:{zones:[zone]},referenceClose:90} as unknown as ChartContext,
+    {liquidity:true,profile:false,zones:false});
+  indicator.attached({requestUpdate:vi.fn(),chart:{timeScale:()=>({timeToCoordinate:()=>300,options:()=>({barSpacing:12})})},
+    series:{priceToCoordinate:(value:number)=>200-value,priceFormatter:()=>({format:String})}} as any);
+  indicator.setInstruments({kronos:[],lastObserved:'2026-01-01T10:00:00Z'});
+  indicator.paneViews()[0].renderer().draw({useMediaCoordinateSpace:(draw:any)=>draw({context:ctx,mediaSize:{width:650,height:300}})} as any);
+  expect(ctx.rect).toHaveBeenCalledWith(0,0,306,300);
+  expect(ctx.clip).toHaveBeenCalledOnce();
+  expect(ctx.fillRect.mock.calls.every(([x,,width]) => x + width <= 306)).toBe(true);
+  expect(ctx.fillText).toHaveBeenCalledWith('Upper 96 (+6.7%)',301,104);
+});
 
 it.each([true, false])('does not blend overlapping reference zones into a third band (profile=%s)', profile => {
   const data: ChartContext = { referenceClose: 7.05,

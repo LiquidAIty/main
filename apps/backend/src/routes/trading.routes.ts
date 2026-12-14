@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Authenticates Project-scoped Trading state, stock screens, forecasts, comparisons, option-chain reads and readiness while Python rails retains domain authority.
+ * Relationship: Authenticates Project-scoped Trading, chart indicators, forecasts and market reads while Python rails retains domain authority.
  */
 import { Router } from 'express';
 import { Agent } from 'undici';
@@ -276,6 +276,22 @@ export function createTradingRouter(deps: Dependencies = {
     } catch (error) {
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
         .json({ ok: false, error: error instanceof Error ? error.message : 'trading_forecast_read_failed' });
+    }
+  });
+
+  router.post('/forecast/indicators', async (req, res) => {
+    try {
+      const projectId = requiredText(req.body?.projectId, 'project_id_required');
+      const scope = await requireOwnedProject(req, res, projectId);
+      if (!scope) return undefined;
+      const { deckId, cardId, history, lines } = req.body;
+      return res.json(await deps.requestRails('/trading/forecast/indicators', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ projectId: scope.projectId, deckId, cardId, history, lines }),
+      }));
+    } catch (error) {
+      return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
+        .json({ error: 'Chart indicator readings unavailable' });
     }
   });
 

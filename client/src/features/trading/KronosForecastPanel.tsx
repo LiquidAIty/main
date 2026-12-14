@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Displays observed candles, native forecasts and price-aligned indicator lines on the shared chart.
+ * Relationship: Synchronizes observed and forecast candles with independent price, volume and statistical studies on one time axis.
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { CandlestickSeries, ColorType, CrosshairMode, HistogramSeries, LineSeries, LineStyle, LineType, PriceScaleMode, createChart, type CandlestickData, type IChartApi, type ISeriesApi, type UTCTimestamp, type WhitespaceData } from 'lightweight-charts';
@@ -9,6 +9,7 @@ import type { BotDisplay, Simulation } from './TradingBotPanel';
 import type { ComponentResult } from './ForecastWorkbench';
 import type { CountCandle } from './CountEvidence';
 import { ForecastOrigin } from './ForecastOrigin';
+import { chartDefaults, type StudyDisplay } from './IndicatorPanel';
 import { ForecastBands, type GarchShadowPoint } from './ForecastBands';
 import { ChartIndicators, OBSERVED_CANDLE_COLORS, INDICATOR_COLORS, QUANT_SUPERTREND_COLORS, SUPERTREND_COLORS, profileStripGeometry, timeframeZones,
   type ChartContext, type KronosCandle, type PriceIndicatorPoint, type SupercandleEvidence, type TrendSignal } from './ChartIndicators';
@@ -158,7 +159,8 @@ export function visibleHistoryStart(history: ForecastBar[], timeframe: string, c
 }
 export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, actual = NO_ACTUALS, context = null, profileMessage = '', loadingHistory = false, priceLevels = 'custom',
   symbol, timeframe, observedPrice, overlays, targets, origin, originLabel, runKey, colors, shownModels, display, onInspectTime, countCandles, onSelectForecastTime, simulation, botDisplay,
-  referenceLevels, supercandle, plainPriceChart = false, visibleHistory = DEFAULT_VISIBLE_HISTORY[timeframe] || 60 }: {
+  referenceLevels, supercandle, studies=chartDefaults, readings, plainPriceChart = false, visibleHistory = DEFAULT_VISIBLE_HISTORY[timeframe] || 60 }: {
+  studies?: StudyDisplay['choices']; readings?: StudyDisplay['output'];
   forecast?: Forecast | null; history?: ForecastBar[]; actual?: ForecastBar[]; symbol: string; timeframe: string;
   observedPrice?: string; context?: ChartContext | null;
   profileMessage?: string; loadingHistory?: boolean; visibleHistory?: number; overlays?: ComponentResult[]; targets?: string[];
@@ -188,7 +190,10 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
     : history, [history, cutoffTime]);
   const identity = [symbol, timeframe, runKey || forecast?.forecastId || forecast?.generatedAt || 'current'].join(':');
   const targetWindow = useMemo(() => plainPriceChart ? targets?.slice(0, 7) : targets, [plainPriceChart, targets]);
-  const priceIndicators = selectedKronos?.native?.candles?.chart?.priceIndicators ?? forecast?.chart?.priceIndicators ?? context?.priceIndicators ?? [];
+  const priceIndicators = [selectedKronos?.native?.candles?.chart?.priceIndicators, forecast?.chart?.priceIndicators,
+    context?.priceIndicators, readings?.points].find(points => points?.length) ?? [];
+  const studyRef = useRef({ readings, studies });
+  studyRef.current = { readings, studies };
   const live = useRef({ layers, history, points, forecast, context, priceIndicators, loadingHistory, visibleHistory, showKronos, showVolatility, targets: targetWindow, actual, originTime, onInspectTime, countCandles, onSelectForecastTime });
   live.current = { layers, history, points, forecast, context, priceIndicators, loadingHistory, visibleHistory, showKronos, showVolatility, targets: targetWindow, actual, originTime, onInspectTime, countCandles, onSelectForecastTime };
   const container = useRef<HTMLDivElement>(null);
@@ -227,6 +232,7 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
       grid: { vertLines: { color: '#14292f' }, horzLines: { color: '#14292f' } }, crosshair: { mode: CrosshairMode.Normal },
       rightPriceScale: { mode: PriceScaleMode.Normal, borderColor: '#3b5157', minimumWidth: 68,
         entireTextOnly: data.layers.liquidity, scaleMargins: { top: margin, bottom: margin } },
+      leftPriceScale: { visible: plainPriceChart && studies.volume.visible, borderColor:'#28434b' },
       timeScale: { timeVisible: true, secondsVisible: false, borderColor: '#3b5157', shiftVisibleRangeOnNewBar: false,
         lockVisibleTimeRangeOnResize: true },
     });
@@ -280,17 +286,28 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
       const current = live.current, labels: string[] = [new Date(event.time * 1000).toISOString().replace('.000Z', ' UTC')];
       if (current.layers.liquidity) {
         const outcome = current.actual.find(bar => chartTime(bar.timestamp) === event.time);
-        const detail = indicators.inspect(event.time, event.point.x, event.point.y);
+        const detail = event.paneIndex ? '' : indicators.inspect(event.time, event.point.x, event.point.y);
+        const data=studyRef.current;
+        const idx=data.readings?.points.findIndex(point=>chartTime(point.timestamp)===event.time) ?? -1;
+        const extras=data.readings?.lines.flatMap(row=>{
+          const value=row.values[idx];
+          return value==null ? [] : [row.name+' '+value.toLocaleString('en-US',{maximumFractionDigits:5})];
+        }) || [];
+        const volume=current.history.find(bar=>chartTime(bar.timestamp)===event.time)?.volume;
         const realized = outcome?.close != null ? 'Realized close ' + observed.priceFormatter().format(outcome.close) : '';
         const study = current.priceIndicators.find(row => chartTime(row.timestamp) === event.time);
         const stats = study && [
           study.projected ? 'Projected indicators' : 'Observed indicators',
-          study.ema9 != null ? `EMA 9 ${study.ema9.toFixed(2)}` : '',
-          study.macd != null && study.macdSignal != null ? `MACD ${study.macd.toFixed(2)} / signal ${study.macdSignal.toFixed(2)}` : '',
-          study.bollingerMacdMean != null ? `Normalized Bollinger/MACD average ${study.bollingerMacdMean.toFixed(2)}` : '',
-          study.vwap != null ? `Swing-anchored VWAP ${study.vwap.toFixed(2)}` : '',
+          data.studies.ema.visible && data.studies.ema.length===9 && study.ema9 != null ? `EMA 9 ${study.ema9.toFixed(2)}` : '',
+          data.studies.macd.visible && study.macd != null && study.macdSignal != null ? `MACD ${study.macd.toFixed(2)} / signal ${study.macdSignal.toFixed(2)}` : '',
+          data.studies.composite.visible && study.bollingerMacdMean != null ? `Normalized Bollinger/MACD average ${study.bollingerMacdMean.toFixed(2)}` : '',
+          data.studies.anchored.visible && study.vwap != null ? `Swing-anchored VWAP ${study.vwap.toFixed(2)}` : '',
+          data.studies.volatility.visible && study.bollingerWidthChange != null ? `Band width change ${study.bollingerWidthChange.toFixed(3)}` : '',
+          data.studies.bands.visible && data.studies.bands.length===20 && data.studies.bands.multiplier===2 && study.bollingerUpper!=null
+            ? `Price bands ${study.bollingerLower?.toFixed(2)}–${study.bollingerUpper.toFixed(2)}` : '',
         ].filter(Boolean).join(' · ');
-        setHover([detail, realized, stats].filter(Boolean).join(' · '));
+        setHover([detail, realized, !study?.projected && (!current.originTime || event.time<=chartTime(current.originTime)) && data.studies.volume.visible && volume!=null
+          ? 'Volume '+volume.toLocaleString('en-US') : '',...extras,stats].filter(Boolean).join(' · '));
         const timestamp = event.time * 1000;
         current.onInspectTime?.(current.targets?.some(target => Date.parse(target) === timestamp) ? timestamp : null);
         return;
@@ -458,38 +475,85 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
     if (!state) return;
     if (plainPriceChart) {
       const projection = selectedKronos?.native?.candles?.chart ?? forecast?.chart;
-      const points = projection?.priceIndicators ?? context?.priceIndicators ?? [];
+      const points = priceIndicators;
       const observed = new Map(plottedHistory.map(bar => [chartTime(bar.timestamp), bar]));
       const projected = new Map((projection?.candles ?? []).slice(0, 7).map(bar => [chartTime(bar.timestamp), bar]));
       const past = points.filter(point => !point.projected && observed.has(chartTime(point.timestamp)));
       const future = points.filter(point => point.projected && projected.has(chartTime(point.timestamp)));
-      let index = 0;
-      for (const [part, isForecast] of [[past, false], [future, true]] as const) {
+      const active: (ISeriesApi<'Line'> | ISeriesApi<'Histogram'>)[] = [];
+      const lower = (key: string) => studies[key].pane === 'lower';
+      const enabled = (key:string) => studies[key].visible;
+      const rows = plottedHistory.filter(bar => observed.has(chartTime(bar.timestamp)));
+      const lowerPresent = Object.values(studies).some(opt=>opt.visible && opt.pane==='lower');
+      if (enabled('volume')) {
+        const bars = state.api.addSeries(HistogramSeries, {
+          priceScaleId:'left', priceFormat:{ type:'volume' }, lastValueVisible:false, priceLineVisible:false, base:0,
+        }, 1);
+        active.push(bars);
+        bars.setData(rows.map(bar=>bar.volume == null || bar.open == null || bar.close == null || bar.valid === false
+          ? {time:chartTime(bar.timestamp)} : {time:chartTime(bar.timestamp), value:bar.volume,
+            color:bar.close>=bar.open?'#279969bb':'#dc5858bb'}));
+        state.api.priceScale('left',1).applyOptions({visible:true, borderColor:'#28434b',
+          scaleMargins:{top:.24,bottom:.04}});
+      }
+      function line(key:string, color:string, dashed:boolean, values:{time:UTCTimestamp;value?:number}[], width:1|2|3=1) {
+        const pane = lower(key) ? 1 : 0;
+        const scale = !pane ? 'right' : key==='volume' ? 'left' : 'study-'+key;
+        const series = state!.api.addSeries(LineSeries, { color, lineWidth:width, priceScaleId:scale,
+          lineStyle:dashed?LineStyle.Dashed:LineStyle.Solid, priceLineVisible:false, lastValueVisible:false,
+          crosshairMarkerVisible:false, ...(pane ? {} : {autoscaleInfoProvider:()=>null}) },pane);
+        active.push(series);
+        series.setData(values.map(({time,value})=>value==null?{time}:{time,value}));
+      }
+      for (const [part, projectedPart] of [[past,false],[future,true]] as const) {
         if (!part.length) continue;
-        const values = isForecast ? [...past.slice(-1), ...part] : part;
-        for (const [field, color, oscillator] of [['ema9','#e6c568',false],
-          ['bollingerMacdMeanPrice','#9fb7c9',false], ['vwap','#54e1ca',false],
-          ['bollingerUpper','#8db5d0',false], ['bollingerMiddle','#7199b6',false],
-          ['bollingerLower','#8db5d0',false]] as const) {
-          const opts = {color, lineWidth: field === 'vwap' ? 3 as const : field.startsWith('bollinger') ? 1 as const : 2 as const,
-            lineStyle: isForecast ? LineStyle.Dashed : LineStyle.Solid,
-            priceLineVisible:false, lastValueVisible:false, title:'', crosshairMarkerVisible:false,
-            priceScaleId: oscillator ? 'macd-oscillator' : 'right',
-            ...(oscillator ? {} : {autoscaleInfoProvider:()=>null})};
-          const line = state.trendSegments[index] || state.api.addSeries(LineSeries, opts);
-          state.trendSegments[index++] = line;
-          line.applyOptions(opts);
-          line.setData(values.map(point => {
-            const value = point[field];
-            return value == null ? {time:chartTime(point.timestamp)} : {time:chartTime(point.timestamp), value};
-          }));
+        const values = projectedPart ? [...past.slice(-1), ...part] : part;
+        const field = (key:string, name:keyof PriceIndicatorPoint, width:1|2|3, color=studies[key].color) => {
+          if (!enabled(key)) return;
+          line(key,color,projectedPart,values.map(point=>{
+            const value=point[name];
+            return {time:chartTime(point.timestamp),value:typeof value==='number'?value:undefined};
+          }),width);
+        };
+        if (studies.ema.length===9) field('ema','ema9',2);
+        field('composite','bollingerMacdMeanPrice',1);
+        field('anchored','vwap',3);
+        field('macd','macd',2);
+        field('macd','macdSignal',2,'#65b9e8');
+        if (studies.bands.length===20 && studies.bands.multiplier===2) {
+          field('bands','bollingerUpper',1);
+          field('bands','bollingerMiddle',1,studies.bands.color==='#8db5d0'?'#7199b6':studies.bands.color);
+          field('bands','bollingerLower',1);
         }
       }
-      while (state.trendSegments.length > index) state.api.removeSeries(state.trendSegments.pop()!);
-      state.indicators.setTrendSignals(macdCrossovers([...past, ...future], new Map([...observed, ...projected])));
+      for (const reading of readings?.lines || []) {
+        if (!reading.values.length || !enabled(reading.id)) continue;
+        const values = readings!.points.flatMap((point,i) => {
+          const time=chartTime(point.timestamp);
+          return observed.has(time) ? [{time,value:reading.values[i]??undefined}] : [];
+        });
+        line(reading.id,studies[reading.id].color,false,values,reading.id==='bands'?1:2);
+      }
+      if (enabled('volatility')) {
+        const events = state.api.addSeries(LineSeries,{priceScaleId:'width-change',lineVisible:false,
+          pointMarkersVisible:true,pointMarkersRadius:2,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false},1);
+        active.push(events);
+        events.setData(past.flatMap(point=>{
+          const delta=point.bollingerWidthChange;
+          if (!delta) return [];
+          return [{time:chartTime(point.timestamp), value:1, color:delta>0?studies.volatility.color:'#ffdc59'}];
+        }));
+        events.priceScale().applyOptions({scaleMargins:{top:.025,bottom:.88}});
+      }
+      if (lowerPresent) state.api.panes()[1]?.setStretchFactor(.52);
+      const crosses = enabled('macd') ? macdCrossovers([...past,...future],new Map([...observed,...projected])) : [];
+      state.indicators.setTrendSignals(crosses);
+      const pivot = readings?.points.at(-1)?.vwapAnchorTimestamp ?? past.at(-1)?.vwapAnchorTimestamp;
+      state.indicators.setAnchor(enabled('anchored') && !lower('anchored') && pivot ? observed.get(chartTime(pivot)) : undefined,
+        studies.anchored.color);
       state.indicators.setData(context);
       state.indicators.setOptions(layers);
-      return;
+      return () => { if (chart.current === state) for (const series of active.reverse()) state.api.removeSeries(series); };
     }
     const trend = context?.supertrend;
     // Indicator context can have a longer warm-up than the forecast result. Adding
@@ -517,7 +581,8 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
     }) : observedTrend.markers;
     state.indicators.setTrendSignals([...observedMarkers, ...projectedTrend.markers.map(marker => ({ ...marker, projected: true }))]);
     state.indicators.setData(context); state.indicators.setOptions(layers);
-  }, [context, history, identity, showKronos, priceLevels, plainPriceChart, selectedKronos, forecast, plottedHistory]);
+    return undefined;
+  }, [context, history, identity, showKronos, priceLevels, plainPriceChart, selectedKronos, forecast, plottedHistory, readings, studies]);
   useEffect(()=>{
     const indicator=chart.current?.indicators;
     if(!indicator)return;
@@ -536,7 +601,7 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
     });
     const lastObserved = plottedHistory.at(-1);
     indicator.setInstruments({supercandle,kronos,originTime,originClose:origin?.close??undefined,
-      observedClose:lastObserved?.close??undefined});
+      lastObserved:lastObserved?.timestamp, observedClose:lastObserved?.close??undefined});
   },[identity,supercandle,forecast,plainPriceChart,selectedKronos,originTime,origin?.close,plottedHistory]);
   useEffect(()=>{
     const series=chart.current?.observed;
@@ -550,7 +615,7 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M6 2H2v4M10 2h4v4M2 10v4h4M14 10v4h-4" /></svg>
       </button>
       {hover && <div className="forecast-hover" aria-label="Chart crosshair"
-        style={plainPriceChart ? { top: 'auto', bottom: 30, maxHeight: '25%', overflow: 'hidden' } : undefined}>{hover}</div>}
+        style={plainPriceChart ? { top: 'auto', bottom: 30, maxHeight: '38%', overflow: 'hidden' } : undefined}>{hover}</div>}
       {layers.profile && profileMessage && <div role="status" className="forecast-profile-status" aria-label="Volume profile status">{profileMessage}</div>}
       <div ref={container} className="kronos-candles" role="region" aria-label="Interactive forecast candle chart"
         data-visible-history={viewport.bars} data-visible-forecast={viewport.forward} data-visible-realized={viewport.realized}

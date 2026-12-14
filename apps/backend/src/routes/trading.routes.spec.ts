@@ -44,6 +44,18 @@ async function serve(
 }
 
 describe('authenticated Trading presentation transport', () => {
+  it('routes chart studies only after resolving the owner and never forwards strategy actions', async () => {
+    const { base, requestRails } = await serve();
+    const query = () => fetch(base+'/forecast/indicators', {method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({projectId:'alias',deckId:'deck',cardId:'quant',history:[],lines:[],action:'submit'})});
+    vi.mocked(requireOwnedProject).mockImplementationOnce(async (_, res) => { res.sendStatus(404); return null; });
+    expect((await query()).status).toBe(404);
+    expect(requestRails).not.toHaveBeenCalled();
+    vi.mocked(requireOwnedProject).mockResolvedValueOnce({ownerUserId:'owner',projectId:'canonical'});
+    expect((await query()).status).toBe(200);
+    expect(requestRails).toHaveBeenCalledExactlyOnceWith('/trading/forecast/indicators',expect.objectContaining({
+      body:JSON.stringify({projectId:'canonical',deckId:'deck',cardId:'quant',history:[],lines:[]})}));
+  });
   it('preserves the exact Quant risk diagnostic for presentation', async () => {
     const diagnostic = { status: 'ERROR', operation: 'portfolio.risk_distribution',
       reference: { proposalIds: ['signed-contribution'] }, reason: 'portfolio_risk_proposal_reference_unresolved',

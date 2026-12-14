@@ -126,5 +126,5 @@ def price_chart_indicators(history, forecast=()):
             bollingerMacdMean=composite,
             bollingerMacdMeanPrice=center+composite*half_band if composite is not None and center is not None and half_band is not None else None,
             bollingerWidthPercent=width_percent, bollingerWidthChange=width_change,
-            vwap=vwap))
+            vwap=vwap, vwapAnchorTimestamp=anchor['pivotTimestamp'] if known else None))
     return result

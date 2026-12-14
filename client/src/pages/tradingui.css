@@ -370,7 +370,15 @@
 .wb-quant-full .wb-panel-content:not([hidden]) { overscroll-behavior: contain; }
 .wb-quant-full .options-table-wrap { height: 100%; max-height: none; overscroll-behavior: contain; }
 .wb-panel-handle { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 0 4px; }
-.wb-panel-tabs { display: flex; align-items: center; gap: 3px; }
+.wb-panel-tabs { display: flex; align-items: center; gap: 3px; max-width:100%; overflow-x:auto; scrollbar-width:thin }
+.wb-indicators { padding: 4px 9px 12px; font-size:12px; color:#c7dbde; font-variant-numeric:tabular-nums }
+.wb-indicators > div { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; min-height:32px; padding:4px 0; border-bottom:1px solid #8fb9bc21 }
+.wb-indicators label { display:inline-flex; gap:5px; align-items:center }
+.wb-indicators label:first-child { flex:1 1 145px }
+.wb-indicators input[type=number] { width:56px }
+.wb-indicators input[type=color] { width:27px; height:23px; cursor:pointer; padding:1px }
+.wb-indicators input[type=search] { flex:1; min-width:100px }
+.wb-indicators small { color:#a4bcbe }
 .kronos-panel .wb-panel-tabs button { border-color: transparent; background: transparent; white-space: nowrap; }
 .kronos-panel .wb-panel-tabs button[aria-selected=true] { color: #83dce0; border-bottom-color: #79cbd1; border-radius: 0; }
 .wb-panel-tabs small { margin-left: 3px; color: #8ba3a9; }

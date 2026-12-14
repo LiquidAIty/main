@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Draws Quant liquidity films, forecast candles, and price indicators on the shared scale.
+ * Relationship: Draws Quant's observed pressure films up to the market cutoff, compact price references and forecast candles.
  */
 import type { IPrimitivePaneRenderer, ISeriesPrimitive, Logical, SeriesAttachedParameter, UTCTimestamp } from 'lightweight-charts';
 
@@ -24,7 +24,7 @@ export type MarketEvidence = {cutoff:string;
     classifiedShare?:number;priceCount?:number;footprint?:{price:number;volume:number;buy:number;sell:number;unclassified:number}[]}};
 export type PriceIndicatorPoint = {timestamp:string; projected:boolean; ema9:number|null; macd:number|null; macdSignal:number|null;
   macdHistogram?:number|null; bollingerMiddle?:number|null; bollingerUpper?:number|null; bollingerLower?:number|null;
-  bollingerMacdMeanPrice?:number|null;
+  bollingerMacdMeanPrice?:number|null; vwapAnchorTimestamp?:string|null;
   bollingerMacdMean?:number|null; bollingerWidthPercent?:number|null; bollingerWidthChange?:number|null; vwap:number|null};
 export type ChartContext = {
   priceIndicators?:PriceIndicatorPoint[];
@@ -77,10 +77,13 @@ export type SupercandleEvidence = { target: string; weightedMean: number; marks:
   count: number | null; directionOnlyCount?: number | null; garch?: VolatilityEvidence | null; gjrGarch?: VolatilityEvidence | null };
 export type KronosCandle = { timestamp: string; mean: number; close: number; open?: number; ohlc?: PriceRange; fitness?: number };
 type CandleInstruments = { supercandle?: SupercandleEvidence | null; kronos: KronosCandle[];
-  originTime?: string; originClose?: number; observedClose?: number };
+  originTime?: string; originClose?: number; observedClose?: number; lastObserved?: string };
 type ChartTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 const liquidityStackWidth = (paneWidth: number) => Math.min(275, paneWidth * .44);
+const compactUsd = new Intl.NumberFormat('en-US', { style:'currency', currency:'USD',
+  notation:'compact', maximumFractionDigits:2, minimumFractionDigits:0 });
+export const compactDollars = (value: number) => compactUsd.format(value);
 const forecastHalfWidth = (spacing: number) => {
   const normalWidth = spacing >= 2.5 && spacing <= 4 ? 3
     : Math.floor(spacing * (1 - .2 * Math.atan(Math.max(0, spacing - 4)) / (Math.PI / 2)));
@@ -246,6 +249,11 @@ export function profileStripGeometry(paneWidth: number, width = 160) {
 export class ChartIndicators implements ISeriesPrimitive {
   private owner?: SeriesAttachedParameter;
   private signals: TrendSignal[] = [];
+  private anchor?: {time:string; price:number; color:string};
+  setAnchor(bar: {timestamp:string; high:number|null} | undefined, color:string) {
+    this.anchor = bar && finite(bar.high) ? {time:bar.timestamp,price:bar.high,color} : undefined;
+    this.owner?.requestUpdate();
+  }
   private instruments: CandleInstruments | null = null;
   constructor(private data: ChartContext | null, private options: IndicatorOptions) {}
   attached(owner: SeriesAttachedParameter) { this.owner = owner; owner.requestUpdate(); }
@@ -355,6 +363,12 @@ export class ChartIndicators implements ISeriesPrimitive {
       ctx.restore();
     });
   }
+  private liquidityEdge(width: number) {
+    const stamp = this.instruments?.lastObserved ?? this.instruments?.originTime;
+    if (!stamp || !this.owner) return width;
+    const x = this.timeX(stamp);
+    return x == null ? 0 : Math.max(0, Math.min(width, x + this.owner.chart.timeScale().options().barSpacing / 2));
+  }
   private drawLiquidity(target: ChartTarget) {
     if (!this.owner || !this.options.liquidity) return;
     const { series } = this.owner;
@@ -375,8 +389,10 @@ export class ChartIndicators implements ISeriesPrimitive {
     const prices = [...this.forecastBars().map(bar => bar.range ?? { low: bar.close, high: bar.close }),
       ...(finite(observed) ? [{ low: observed, high: observed }] : [])];
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
-      const right = mediaSize.width, budget = liquidityStackWidth(right);
+      const right = this.liquidityEdge(mediaSize.width), budget = liquidityStackWidth(right);
+      if (right < 1) return;
       ctx.save();
+      ctx.beginPath(); ctx.rect(0, 0, right, mediaSize.height); ctx.clip();
       if (display) {
         ctx.globalAlpha = .055;
         ctx.fillStyle = '#438ba5';
@@ -504,7 +520,7 @@ export class ChartIndicators implements ISeriesPrimitive {
           }
           if (bin.stackPeak) {
             const percent = bin.winnerPercent == null ? '—' : `${Math.round(bin.winnerPercent)}%`;
-            const text = `~$${(bin.estimatedDollarVolume / 1_000_000).toFixed(1)}M · ${percent}`;
+            const text = `~${compactDollars(bin.estimatedDollarVolume)} · ${percent}`;
             ctx.font = '600 10px sans-serif';
             ctx.textAlign = 'right';
             ctx.textBaseline = 'middle';
@@ -605,8 +621,21 @@ export class ChartIndicators implements ISeriesPrimitive {
           + ' · predicted L ' + format(low) + ' · H ' + format(high) : 'Kronos forecast close · ' + format(bar.close);
       }
     }
-    const chartWidth = chart.timeScale().width();
-    const overLiquidityStack = x >= chartWidth - liquidityStackWidth(chartWidth);
+    const chartWidth = this.liquidityEdge(chart.timeScale().width());
+    const overLiquidityStack = x <= chartWidth && x >= chartWidth - liquidityStackWidth(chartWidth);
+    if (overLiquidityStack && finite(price)) {
+      const levels = this.data?.liquidity;
+      const observed = this.instruments?.observedClose ?? this.data?.referenceClose;
+      for (const level of [levels?.higher, levels?.current, levels?.lower]) {
+        if (level?.status !== 'available') continue;
+        for (const [name,value] of [['high', level.high],['low', level.low]] as const) {
+          if (!finite(value)) continue;
+          const at = series.priceToCoordinate(value);
+          if (at != null && Math.abs(at-y) < 3) return level.timeframe + ' ' + name + ' ' + format(value)
+            + (observed ? ' · ' + ((value/observed-1)*100).toFixed(2) + '%' : '');
+        }
+      }
+    }
     if (finite(price) && overLiquidityStack) {
       const zones = measuredZones(this.data);
       const bin = groupedPriceRows(this.data, zones).find(item => price >= item.low && price < item.high);
@@ -618,7 +647,7 @@ export class ChartIndicators implements ISeriesPrimitive {
           + (bin.stackPeak ? ' · volume Point of Control' : '')
           + ' · estimated up-volume ' + num(bin.upVolume) + ' / down-volume ' + num(bin.downVolume)
           + (bin.winnerSide==='neutral'?' · pressure balanced':` · winning ${winnerName} ${num(bin.winnerVolume)} (${bin.winnerPercent?.toFixed(1) ?? '—'}% of total)`)
-          + ` · estimated dollar volume $${(bin.estimatedDollarVolume / 1_000_000).toFixed(2)}M`
+          + ' · estimated dollar volume $' + bin.estimatedDollarVolume.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
           + (finite(bin.differencePercent)?` · signed difference ${bin.differencePercent.toFixed(1)}%`:'')
           + ' · occupancy ' + bin.occupiedIntervals.toFixed(1) + ' · intensity ' + num(bin.intensity)
           + (bin.stackPeak ? ` · zone sum of normalized occupancy × intensity ${bin.densityTotal.toFixed(2)} (${bin.densityRelative.toFixed(2)} relative)` : '')
@@ -684,7 +713,7 @@ export class ChartIndicators implements ISeriesPrimitive {
     return finite(time) ? this.owner?.chart.timeScale().timeToCoordinate(time as UTCTimestamp) : null;
   }
   private drawForecastCandles(target: ChartTarget) {
-    if (!this.owner) return;
+    if (!this.owner || !this.instruments) return;
     const { chart, series } = this.owner;
     const half = forecastHalfWidth(chart.timeScale().options().barSpacing);
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
@@ -755,7 +784,7 @@ export class ChartIndicators implements ISeriesPrimitive {
     });
   }
   private drawSignals(target: Parameters<IPrimitivePaneRenderer['draw']>[0]) {
-    if (!this.owner || !this.signals.length) return;
+    if (!this.owner || (!this.signals.length && !this.anchor)) return;
     const { chart, series } = this.owner;
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
       const right = this.options.profile ? profileStripGeometry(mediaSize.width)?.left ?? mediaSize.width : mediaSize.width;
@@ -763,9 +792,25 @@ export class ChartIndicators implements ISeriesPrimitive {
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, right, mediaSize.height); ctx.clip();
       ctx.font = compact ? '600 10px sans-serif' : '600 12px sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      if (this.anchor) {
+        const x = this.timeX(this.anchor.time), y = series.priceToCoordinate(this.anchor.price);
+        if (x != null && x > 0 && x < right && y != null) {
+          ctx.fillStyle = this.anchor.color;
+          ctx.beginPath(); ctx.arc(x, y-5, 2.6, 0, 2*Math.PI); ctx.fill();
+          ctx.fillText('AVWAP',Math.max(22,Math.min(x,right-22)),Math.max(8,y-15));
+        }
+      }
       for (const signal of this.signals) {
         const x = chart.timeScale().timeToCoordinate(signal.time), y = series.priceToCoordinate(signal.price);
         if (x == null || y == null || x < 0 || x >= right || y < 0 || y > mediaSize.height) continue;
+        if (compact) {
+          const sign = signal.direction === 'up' ? 1 : -1;
+          ctx.globalAlpha = signal.projected ? .65 : 1;
+          ctx.fillStyle = '#ff4bcd';
+          ctx.beginPath(); ctx.moveTo(x,y+sign*3); ctx.lineTo(x-4,y+sign*10); ctx.lineTo(x+4,y+sign*10);
+          ctx.closePath(); ctx.fill();
+          continue;
+        }
         const width = ctx.measureText(signal.text).width + (compact ? 8 : 12), height = compact ? 14 : 22;
         const gap = compact ? 3 : 5;
         const top = signal.direction === 'up' ? y + gap : y - height - gap;

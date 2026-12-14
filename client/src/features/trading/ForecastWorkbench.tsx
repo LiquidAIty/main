@@ -1,9 +1,10 @@
 /**
  * Entity: Trading
- * Relationship: Runs the chosen forecast and backtest operations, displays results for one cutoff, and saves model-layer setups.
+ * Relationship: Displays one forecast cutoff with independently selected indicators, bot overlays, saved runs and model-layer setups.
  */
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
+import { IndicatorPanel, chartDefaults, useChartReadings } from './IndicatorPanel';
 import { ForecastCandles, forecastDefaults, observedPriceReadout, type Forecast, type ForecastBar } from './KronosForecastPanel';
 import { detailLayerShown, forecastPalette, layerColor, type ForecastDetailLayer, type ForecastDisplay } from './ForecastLayers';
 import { ForecastModelRow } from './ForecastModelRow';
@@ -139,7 +140,8 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const [horizon,setHorizon]=useState(String(defaults[timeframe]||5));
   const [view,setView]=useState(0),[results,setResults]=useState<Record<string,State>>({});
   const [includeForecast,setIncludeForecast]=useState(true),[includeBacktest,setIncludeBacktest]=useState(!quantChartFirst);
-  const [chartTable,setChartTable]=useState<'models'|'backtests'|'bots'>(() => {
+  const [studies,setStudies]=useState(chartDefaults);
+  const [chartTable,setChartTable]=useState<'models'|'backtests'|'bots'|'indicators'>(() => {
     const params = new URLSearchParams(window.location.search);
     return quantChartFirst && params.get('projectId') === projectId && params.get('backtest') ? 'backtests' : 'models';
   });
@@ -481,7 +483,10 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     }
     return replay?.actual.map(bar=>bar.timestamp);
   },[replay,replayForecast]);
-  const graph = <ForecastCandles symbol={symbol} timeframe={timeframe} history={tradeChart?.history??history} actual={tradeChart?empty:actual}
+  const studyBars=tradeChart?.history??history;
+  const readings=useChartReadings(scope,studyBars,studies,!!quantChartFirst);
+  const graph = <ForecastCandles symbol={symbol} timeframe={timeframe} history={studyBars} actual={tradeChart?empty:actual}
+      studies={studies} readings={readings?.output}
       overlays={tradeChart?.overlays??scene}
       colors={tradeChart?{...Object.fromEntries(tradeChart.overlays.filter(row=>row.task==='variance')
         .map(row=>[row.component,'#9a76df'])),'qualified-forecast-mean':'#efae61'}:colors}
@@ -558,11 +563,17 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
             aria-controls="forecast-model-results" onClick={()=>{setChartTable('models');onShowForecasts?.();}}>Forecast Models</button>
           <button id="wb-bots-tab" type="button" role="tab" aria-selected={chartTable==='bots'}
             aria-controls="saved-chart-results" onClick={()=>setChartTable('bots')}>Bots</button>
+          <button id="wb-indicators-tab" type="button" role="tab" aria-selected={chartTable==='indicators'}
+            aria-controls="chart-indicators" onClick={()=>setChartTable('indicators')}>Indicators</button>
           <button id="wb-backtests-tab" type="button" role="tab" aria-selected={chartTable==='backtests'}
             aria-controls="saved-chart-results" onClick={()=>setChartTable('backtests')}>Backtests</button>
         </div>
       </div>}
-      {quantChartFirst&&chartTable!=='models'&&<div id="saved-chart-results" className="wb-panel-content"
+      {quantChartFirst&&chartTable==='indicators'&&<div id="chart-indicators" className="wb-panel-content"
+        role="tabpanel" aria-labelledby="wb-indicators-tab">
+        <IndicatorPanel choices={studies} change={setStudies} catalog={indicators} readings={readings}/>
+      </div>}
+      {quantChartFirst&&(chartTable==='bots'||chartTable==='backtests')&&<div id="saved-chart-results" className="wb-panel-content"
         role="tabpanel" aria-labelledby={chartTable==='bots'?'wb-bots-tab':'wb-backtests-tab'}>
         <QuantBacktests projectId={projectId} deckId={deckId} cardId={cardId}
           activeSymbol={symbol}

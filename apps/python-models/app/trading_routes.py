@@ -1,7 +1,7 @@
 """Trading boundary routes."""
 
 # Entity: Trading
-# Relationship: Exposes Trading evidence, simulations, and owner-authorized paper submissions through their Python owners.
+# Relationship: Exposes Trading evidence, independent chart readings, simulations and authorized paper submissions through their Python owners.
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from datetime import date, datetime, timedelta
@@ -10,6 +10,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 from app.python_models.trading_broker_observation import lumibot_readiness
 from app.python_models.trading_contract import TradingBoundaryError
+from app.python_models.chart_lines import ChartRequest, chart_lines
 from app.python_models.quant_optimization import BotLookup, DesignQuery, quant_optimization, ticker_results
 from app.python_models.quant_count_studies import StudyRequest, study_action
 from app.application_tool_error import ApplicationToolError
@@ -608,6 +609,16 @@ def trading_compare_forecast(payload: ForecastComparisonRequest):
         return retain_comparison(payload.projectId, payload.deckId, payload.cardId, payload.forecastId)
     except (TradingBoundaryError, TradingForecastError) as err:
         raise HTTPException(status_code=400, detail=str(err)) from err
+
+
+@router.post('/trading/forecast/indicators')
+def independent_indicators(request: ChartRequest):
+    from app.python_models.trading_forecast_store import require_forecast_card
+    try:
+        require_forecast_card(request.projectId, request.deckId, request.cardId)
+        return chart_lines(request)
+    except (TradingBoundaryError, TradingForecastError, ValueError) as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 @router.get("/trading/forecast/history")

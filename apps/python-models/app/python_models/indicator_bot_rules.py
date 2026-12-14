@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Defines editable indicator strategy templates and evaluates typed comparisons on a completed market prefix.
+# Relationship: Shares the bot's indicator series with the chart and applies comparisons only for strategy evaluation.
 # Entity: EMA crossover
 # Relationship: Defines the 12/26 exponential moving average crossover entry and reverse crossover exit preset.
 # Entity: SMA crossover
@@ -246,8 +246,8 @@ def prepare_daily_rules(symbol, bars, groups):
     return read
 
 
-def evaluate(groups, prefix, trend_multiplier, *, indicator_reader=None):
-    """Return matches and inspection values from the same completed candles."""
+def indicator_reader_for(prefix, trend_multiplier, *, indicator_reader=None):
+    """Return aligned rule inputs without evaluating a strategy or generating signals."""
     import pandas as pd
     from pandas_ta_classic import adx, atr, bbands, ema, macd, obv, rsi, sma
 
@@ -305,6 +305,14 @@ def evaluate(groups, prefix, trend_multiplier, *, indicator_reader=None):
         else:
             line = atr(high,low,close,length=length,mamode='rma',talib=False)
         return line, rule.level, line, f'{label} {length}', False
+
+    return values
+
+
+def evaluate(groups, prefix, trend_multiplier, *, indicator_reader=None):
+    """Return matches and inspection values from the same completed candles."""
+    import pandas as pd
+    values = indicator_reader_for(prefix, trend_multiplier, indicator_reader=indicator_reader)
 
     def number(value, step):
         if isinstance(value, pd.Series):
