@@ -16,7 +16,7 @@ it('anchors both films to the supplied lookback and projects only lighter guides
     return {id:side+'-'+regionType,side,regionType,low,high:low+2,
       harvestEntryBoundary:regionType==='harvest'?(index?low+2:low):null,
       upVolume:12,downVolume:8,directionalDelta:4,normalizedDirectionalPressure:.2,volume:20,volumePerDollar:10,
-      occupiedIntervals:2,intensity:5,price:low+1,densityRelative:index?.8:.3,measurementStatus:'available'};
+      occupiedIntervals:2,intensity:5,price:low+1,densityRelative:j===2?.95:index?.8:.3,measurementStatus:'available'};
   }));
   const at=(n:number)=>new Date(n*1000).toISOString();
   const memoryWindows={upper:{start:at(1),lastBar:at(2),end:at(2)},lower:{start:at(0),lastBar:at(2),end:at(2)}};
@@ -41,14 +41,19 @@ it('anchors both films to the supplied lookback and projects only lighter guides
   indicator.paneViews()[0].renderer().draw({useMediaCoordinateSpace:(fn:any)=>fn({context:ctx,mediaSize:{width:650,height:350}})} as any);
   expect(pieces.map(r=>r.rect)).toEqual([[5,120,20,20],[25,120,10,20],[5,140,20,20],[25,140,10,20],
     [0,260,25,20],[25,260,10,20],[0,240,25,20],[25,240,10,20]]);
-  expect(pieces.every(r=>r.color==='#438ba5' && r.alpha>0 && r.alpha<=.2)).toBe(true);
+  expect(pieces.every(r=>r.color==='#438ba8' && r.alpha>0 && r.alpha<=.2)).toBe(true);
+  for(const start of [0,4]){
+    expect(pieces[start+2].alpha).toBe(pieces[start].alpha/2);
+    expect(pieces[start+3].alpha).toBe(pieces[start+1].alpha/2);
+    expect(pieces[start+1].alpha).toBe(pieces[start].alpha/2);
+  }
   expect(pieces[1].alpha).toBeLessThan(pieces[0].alpha);
   expect(pieces[2].alpha).toBeLessThan(pieces[0].alpha);
   expect(pieces[6].alpha).toBeLessThan(pieces[4].alpha);
   expect(pieces[4].alpha).toBeGreaterThan(pieces[0].alpha);
   expect(indicator.inspect(0,1,130)).toBe('');
   expect(ctx.fillText.mock.calls.every(([name])=>!/[\$%]/.test(name))).toBe(true);
-  for(const r of regions)expect(indicator.inspect(1,20,(110-r.price)*10)).toContain(r.side+' '+r.regionType);
+  for(const r of regions)expect(indicator.inspect(1,20,(110-r.price)*10)).toContain(r.side+' '+(r.regionType==='harvest'?'buffer':r.regionType));
   const detail=indicator.inspect(3,600,130);
   for(const value of ['est. up 12 / down 8','Δ 4','pressure 0.2','occupancy 2','intensity 5',at(2)])expect(detail).toContain(value);
   expect(indicator.inspect(1,20,200)).toBe('');
@@ -58,18 +63,35 @@ it('anchors both films to the supplied lookback and projects only lighter guides
   pieces.length=0;
   const draw=()=>indicator.paneViews()[0].renderer().draw({useMediaCoordinateSpace:(fn:any)=>fn({context:ctx,mediaSize:{width:650,height:350}})} as any);
   draw();
-  const painted=pieces.filter(p=>p.color!=='#438ba5');
+  const painted=pieces.filter(p=>p.color!=='#438ba8');
   expect(painted.map(p=>p.color)).toEqual(['#31e6a0','#ff416c','#3981ce','#a2dbff']);
   expect(painted.every(p=>p.rect[0]>=25 && p.rect[0]+p.rect[2]<=35)).toBe(true);
   shift=70;spacing=20;pieces.length=0;draw();
   expect(pieces[0].rect).toEqual([80,120,40,20]);
   expect(pieces[1].rect).toEqual([120,120,20,20]);
   expect(pieces[4].rect).toEqual([60,260,60,20]);
-  expect(pieces.filter(p=>p.color!=='#438ba5').every(p=>p.rect[0]>=120)).toBe(true);
+  expect(pieces.filter(p=>p.color!=='#438ba8').every(p=>p.rect[0]>=120)).toBe(true);
+  const curves=vi.fn(),fills=vi.fn();
+  Object.assign(ctx,{bezierCurveTo:curves,closePath:vi.fn(),fill:fills});
+  const priceProfile=[profile,{...profile,low:97,high:98,upRelative:.4,downRelative:.5},
+    {...profile,id:'lower-liquidity',low:82,high:83},{...profile,id:'lower-liquidity',low:83.2,high:84}];
+  indicator.setData({...data,liquidity:{marketMemory:{...data.liquidity.marketMemory,priceProfile}}} as unknown as ChartContext);
+  pieces.length=0;
+  draw();
+  expect(fills).toHaveBeenCalledTimes(4);
+  expect(curves).toHaveBeenCalledTimes(8);
+  for(const [x1,y1,x2,y2,x3,y3] of curves.mock.calls){
+    expect([x1,x2,x3].every(x=>x>=120&&x<=140)).toBe(true);
+    expect([y1,y2,y3].every(y=>y>=120&&y<=140)).toBe(true);
+  }
+  expect(pieces.filter(p=>p.color!=='#438ba8')).toHaveLength(8);
+  expect(curves.mock.calls[1][0]).toBeCloseTo(140-20*.7*.58);
+  expect(curves.mock.calls[1][2]).toBeCloseTo(140-20*.4*.58);
   indicator.setInstruments({lastObserved:at(2),kronos:[]});
   pieces.length=0;
   draw();
-  expect(pieces.every(p=>p.color==='#438ba5')).toBe(true);
+  expect(pieces.every(p=>p.color==='#438ba8')).toBe(true);
+  expect(fills).toHaveBeenCalledTimes(4);
   indicator.setOptions({liquidity:false,profile:false,zones:false});
   expect(bounds(1,2)).toBeUndefined();
 });
@@ -89,7 +111,9 @@ it('keeps short labels clear of neighboring guides and exposes coincident levels
   const ctx={save:vi.fn(),restore:vi.fn(),beginPath:vi.fn(),stroke:vi.fn(),fillText:vi.fn(),setLineDash:vi.fn(),
     measureText:()=>({width:50}),moveTo:vi.fn(),lineTo:vi.fn()};
   for(const view of indicator.paneViews())view.renderer().draw({useMediaCoordinateSpace:(fn:any)=>fn({context:ctx,mediaSize:{width:650,height:350}})} as any);
-  expect(ctx.fillText.mock.calls.map(([text])=>text)).toEqual(['Liquidity','Harvest','30D High','30D Low','8W High','30H High','Swing High','Prev Low']);
+  expect(ctx.fillText.mock.calls.map(([text])=>text)).toEqual(['Liquidity','Breakout','Buffer','30D High','30D Low','8W High','30H High','Swing High','Prev Low']);
+  expect(ctx.setLineDash).toHaveBeenCalledWith([1,3]);
+  expect(indicator.inspect(1,500,85)).toContain('Buffer · Harvest entry · 106.5');
   const verifyClearance=()=>ctx.fillText.mock.calls.forEach(([,x,y])=>{
     ctx.moveTo.mock.calls.forEach(([start,line],index)=>{
       const [end,lineEnd]=ctx.lineTo.mock.calls[index];

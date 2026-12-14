@@ -209,6 +209,8 @@ export function IndicatorInspector({sheet,memory}:{sheet:Sheet;memory?:NonNullab
     {sheet.inspect && <div className="knowledge-authority-controls" style={{display:'grid',gap:10,padding:12,fontSize:12}}>
       {memory&&<details><summary>Market Memory</summary>
         {memory.status!=='available'?<p>{memory.reason??'Insufficient observations'}</p>:<>
+          <p>Liquidity follows the strongest measured volume per dollar. The inward buffer starts at the Harvest signal, one quarter of Wilder ATR10 from liquidity.</p>
+          <p>Blue film marks the historical window. Its lighter extension shows the cutoff levels. The profile uses observed activity only.</p>
           <p>{[memory.current,memory.higher,memory.lower].map(r=>r?.barsUsed+' × '+r?.timeframe).join(' · ')}</p>
           <p>{memory.measurementBars} completed {memory.sourceTimeframe} bars<br/>{memory.firstObservation} → {memory.lastObservation}</p>
           <p>Previous session {memory.yesterdaySession} · high {memory.yesterdayHigh} · low {memory.yesterdayLow}</p>
@@ -224,10 +226,24 @@ export function IndicatorInspector({sheet,memory}:{sheet:Sheet;memory?:NonNullab
               <p>Confirmed swing {swing?.price??'unavailable'} {swing?.pivotTimestamp}</p>
               <p>Wilder ATR{w.atr.period} · {memory.atr?.toFixed(4)} · {w.atr.bars} {w.atr.timeframe} bars · {w.atr.ready?'ready':'warming up'}</p>
               {discovery&&<p>Search {discovery.searchRange.map(n=>value(n)).join('–')} · {discovery.completeBins} full bins of {value(discovery.binWidth)}</p>}
-              {z&&core?<><p>Peak {value(z.peakPrice)} · Harvest entry {value(z.harvestEntry)} · Breakout {side==='upper'?'above':'below'} {value(z.breakoutBeyond)}</p>
-                <p>Volume {value(core.volume)} · Occupancy {value(core.occupiedIntervals)} intervals · Intensity {value(core.intensity)} per interval per dollar</p>
+              {z&&core?<><p>Liquidity {value(core.low)}–{value(core.high)} · Peak {value(z.peakPrice)}<br/>
+                Buffer depth {value(memory.harvestDepth)} · Harvest entry {value(z.harvestEntry)}<br/>
+                Breakout {side==='upper'?'above':'below'} {value(z.breakoutBeyond)}</p>
+                {z.historicalExtreme!=null&&<p>Beyond the observed {side==='upper'?'high':'low'} of {value(z.historicalExtreme)}, liquidity is unknown.</p>}
+                <details><summary>Activity at the cutoff</summary>
+                  <p>Volume {value(core.volume)} · Density {value(core.volumePerDollar)} per dollar<br/>
+                    Occupancy {value(core.occupiedIntervals)} intervals · Intensity {value(core.intensity)} per interval per dollar</p>
+                  <p>Up and down estimates use five-minute candle direction. Each change compares the same price range before and after the last interval.</p>
+                  {([
+                    ['Volume',core.upVolume,core.downVolume,core.volumeDifference,core.volumeDifferenceChange,core.volumeDelta,core.volumeDeltaChange],
+                    ['Occupancy',core.upOccupiedIntervals,core.downOccupiedIntervals,core.occupancyDifference,core.occupancyDifferenceChange,core.occupancyDelta,core.occupancyDeltaChange],
+                    ['Intensity',core.upIntensity,core.downIntensity,core.intensityDifference,core.intensityDifferenceChange,core.intensityDelta,core.intensityDeltaChange],
+                  ] as const).map(([name,up,down,difference,change,normalized,delta])=><p key={name}><strong>{name}</strong><br/>
+                    Up {value(up)} · Down {value(down)}<br/>Difference {value(difference)} · Change {value(change)}<br/>
+                    Normalized {value(normalized)} · Change {value(delta)}</p>)}
+                  <p>Last visit σ {value(core.volatility)} · MACD histogram {value(memory.momentum?.macdHistogram)}</p>
+                </details>
               </>:discovery?.reason&&<p>{discovery.reason.replaceAll('-',' ')}</p>}
-              {memory.regions.filter(r=>r.side===side).map(r=><div key={r.id}>{r.regionType} · {r.low.toFixed(4)}–{r.high.toFixed(4)}</div>)}
             </div>;
           })}
         </>}
