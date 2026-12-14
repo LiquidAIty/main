@@ -162,6 +162,12 @@ describe('Kronos forecast presentation', () => {
     const chart = screen.getByLabelText('Interactive forecast candle chart');
     const show = kronos.getByLabelText('Show on chart Kronos Small Candles');
     const showBolt = bolt.getByLabelText('Show on chart Chronos-Bolt Price path');
+    const include = kronos.getByRole('checkbox',{name:'Selected Kronos Small Candles'});
+    fireEvent.click(include);
+    expect(kronos.getByLabelText('Forecast complete')).toBeTruthy();
+    expect((show as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByRole('button',{name:'Running…'})).toBeTruthy();
+    fireEvent.click(include);
     if(show.getAttribute('aria-pressed')!=='true')fireEvent.click(show);
     if(showBolt.getAttribute('aria-pressed')!=='true')fireEvent.click(showBolt);
     fireEvent.click(show);

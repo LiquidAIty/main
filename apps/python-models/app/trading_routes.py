@@ -426,11 +426,14 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
                 record=counts.get(_timestamp(cutoff))
                 return {**record,'decisionScope':'add'} if record else {}
 
+            sessions=frozen.get('harvestSessions',{})
             conditioned=_run(*args,**options,count_at=host_count_at,count_adds=True,count_entries=False,count_exits=False,
-                             count_thresholds={'pyramid':{'mode':'raw'}},volatility_research={'independent_count':True})
+                             count_thresholds={'pyramid':{'mode':'raw'}},
+                             volatility_research={'independent_count':True,'executed_opening':True,'harvest_sessions':sessions})
             window=sum(_timestamp(row['availableAfter']) in counts for row in rows[index:index+payload.horizon])
             count_receipt=dict(status='available',matchedDecisionBars=window,requestedDecisionBars=payload.horizon,
                                marketSource='retained study',scope='additions',
+                               harvest=dict(mode='multi-timeframe',observedSessions=len(sessions.get('bars',{})),dynamicPressure=False),
                                referenceCutoff=rows[-1]['availableAfter'])
         else:
             conditioned=(_run(*args,market_rows=material,settings=payload.settings,context_at=context_at,paper_limit=paper_limit)
@@ -473,7 +476,7 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
                 forecastUse=f'base entry, {payload.settings.frogPyramidMode} Count additions and adaptive Count exits',
                 confidenceCount=count_receipt)
         elif payload.frogOverlay:
-            receipt['executionPolicy']=dict(mode='market',forecastUse='Count additions only',
+            receipt['executionPolicy']=dict(mode='market',forecastUse='Count additions with structural Harvest on completed five-minute bars',
                                             confidenceCount=count_receipt)
             snapshot=counts.get(_timestamp(rows[index]['availableAfter']))
             if snapshot:

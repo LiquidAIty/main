@@ -14,6 +14,59 @@ from lumibot.brokers import Alpaca
 from lumibot.entities import Asset, Order
 
 from app.python_models import trading_paper_orders as paper
+
+
+def test_harvest_counts_only_attributed_filled_adds_after_partial_close():
+    now=datetime.now(timezone.utc)
+    def fill(identity,qty,price):
+        return Record(id=identity,filled_qty=str(qty),filled_avg_price=str(price),filled_at=now)
+    events=[dict(kind='broker_order_acknowledged',action='add',order={'orderId':'count'}),
+            dict(kind='forecast_management_evidence',action='add',forecastEvidence=[{'directionalCount':1}])]
+    entries=[fill('open',100,50),fill('native',30,52),fill('count',10,55)]
+    assert paper._count_inventory(events,entries,[fill('close',4,57)])==(6,330)
+    assert paper._count_inventory(events,entries,[fill('close',15,57)])==(0,0)
+    assert paper._count_inventory([],entries,[])==(0,0)
+
+
+def test_harvest_contact_is_scoped_to_execution_cutoff_and_matching_fills():
+    import json
+    cursor=Mock()
+    f=Record(id='owned',filled_qty='3')
+    reading=dict(structuralAsOf='2026-11-27T17:45:00Z',quoteObservedAt='2026-11-27T17:45:04Z',
+                 observedExtreme=103,boundary=102,quantity=3,zones={'upper':{'harvestEntry':102}},
+                 atr=4,estimatedNetAtDecision=9)
+    def save():
+        paper._retain_harvest_contact(cursor,'project','deck','card','execution',reading,[f],[])
+        sql,(record,*scope,identity)=cursor.execute.call_args.args
+        assert scope==['project','deck','card','execution']
+        assert "mode='broker_paper'" in sql and "status='running'" in sql and 'NOT lifecycle_events @>' in sql
+        return json.loads(record)[0],json.loads(identity)[0]
+    first,key=save()
+    reading.update(observedExtreme=104,quoteObservedAt='2026-11-27T17:46:00Z')
+    assert save()[1]==key and first['boundary']==102 and first['observedExtreme']==103
+    f.filled_qty='4'
+    assert save()[1]!=key
+    reading.update(structuralAsOf='2026-11-27T17:50:00Z')
+    assert save()[1]['cutoff']!=key['cutoff']
+
+
+def test_paper_harvest_observes_bid_and_ask_only_within_quote_policy(monkeypatch):
+    from app.python_models import alpaca_market_data, forecast_workbench
+    from app.python_models import count_harvest
+    now=datetime.now(timezone.utc).replace(hour=15,minute=30,second=0,microsecond=0)
+    rows=[dict(availableAfter=now.isoformat())]
+    monkeypatch.setattr(forecast_workbench,'series',lambda *a,**kw:dict(rows=rows))
+    monkeypatch.setattr(count_harvest,'market_memory',lambda *a:dict(status='available',cutoff=now.isoformat(),
+        regions=[dict(id='upper-harvest',harvestEntryBoundary=101),dict(id='lower-harvest',harvestEntryBoundary=98)]))
+    quote=Record(latestQuoteBid=101.,latestQuoteAsk=102.,quoteObservedAt=datetime.now(timezone.utc).isoformat())
+    monkeypatch.setattr(alpaca_market_data,'get_market_snapshot',lambda *a:quote)
+    def check(side):return paper._paper_harvest('SPY',side,Decimal(3),Decimal(300),{'staleDataSeconds':30},now)
+    assert check(1)['action']=='REDUCE' and check(1)['quantity']==3
+    assert not check(-1)['triggered']
+    quote.latestQuoteBid,quote.latestQuoteAsk=97,98
+    assert check(-1)['triggered']
+    quote.quoteObservedAt=(datetime.now(timezone.utc)-timedelta(minutes=3)).isoformat()
+    assert not check(-1)['triggered']
 from app.python_models.trading_contract import TradingBoundaryError
 
 

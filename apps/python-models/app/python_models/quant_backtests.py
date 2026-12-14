@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Projects saved Quant simulations, retained forecast evidence, and the attached study into Backtests and its candle replay.
+# Relationship: Projects saved simulations and supplies matched Count and five-minute Harvest evidence from the attached study.
 
 import gzip
 import json
@@ -195,7 +195,55 @@ def frog_study_counts(project, symbol, anchor, horizon, offset, *, allow_earlier
             matched[cutoff] = record
     if not any(timestamp(row['availableAfter']) in matched for row in rows[first:first+horizon]):
         return None, {}, None
-    return {'rows':rows,'feed':scope['feed']}, matched, scope.get('thresholds')
+    frozen = {'rows':rows,'feed':scope['feed']}
+    if allow_earlier_anchor:
+        days = {row['session'] for row in rows[first+1:first+horizon+1] if row.get('session')}
+        frozen['harvestSessions'] = harvest_sessions(root, symbol, scope['feed'], days, rows)
+    return frozen, matched, scope.get('thresholds')
+
+
+def _completed_weeks(daily, cutoff, lookback=None):
+    import pandas as pd
+    import pandas_market_calendars as calendars
+    by_day = {row['session']: row for row in daily}
+    last_day = pd.Timestamp(daily[-1]['session'])
+    first_day = last_day - pd.Timedelta(weeks=lookback) if lookback else pd.Timestamp(daily[0]['session']).to_period('W-SUN').start_time
+    last_sunday = last_day + pd.Timedelta(days=6-last_day.weekday())
+    schedule = calendars.get_calendar('NYSE').schedule(first_day.date(), last_sunday.date())
+    weeks = []
+    for _, week in schedule.groupby(schedule.index.to_period('W-SUN')):
+        finish = week.market_close.iloc[-1]
+        days = [day.date().isoformat() for day in week.index]
+        if finish > cutoff or any(day not in by_day for day in days):
+            continue
+        rows = [by_day[day] for day in days]
+        weeks.append(dict(timestamp=rows[0]['timestamp'], availableAfter=finish.isoformat(),
+                          open=rows[0]['open'], close=rows[-1]['close'],
+                          low=min(row['low'] for row in rows), high=max(row['high'] for row in rows),
+                          volume=sum(row['volume'] for row in rows)))
+    return weeks
+
+
+def harvest_sessions(root, symbol, feed, days, daily):
+    """Use the same study, instrument, feed and unadjusted tape as the daily Count comparison."""
+    hourly = _read_report(root, f'liquidity-aware-count/{symbol}-hourly.json') or {}
+    if (hourly.get('symbol'),hourly.get('feed'),hourly.get('profileTimeframe')) != (symbol,feed,'1Hour'):
+        return {}
+    sessions = {}
+    history = {}
+    for suffix in ('', '-holdout', '-annual-prefix'):
+        saved = _read_report(root, f'liquidity-aware-count/{symbol}-five-minute-liquidity-observations{suffix}.json') or {}
+        if tuple(saved.get(k) for k in ('symbol','feed','sourceTimeframe','adjustment')) != (symbol,feed,'5Min','raw'):
+            continue
+        for day, samples in saved['sessions'].items():
+            history.setdefault(day,samples)
+            if day in days:
+                sessions.setdefault(day, samples)
+    if not sessions:
+        return {}
+    hours = [row for day,rows in sorted(hourly['sessions'].items()) for row in rows]
+    from app.python_models.trade_count import timestamp
+    return dict(bars=sessions,hours=hours,history=history,weeks=_completed_weeks(daily,timestamp(daily[-1]['availableAfter'])))
 
 
 def _number(value):
@@ -549,21 +597,7 @@ def _saved_liquidity(root, symbol, feed, daily, cutoff, *, read_report=_read_rep
     if (hourly.get('symbol'), hourly.get('feed'), hourly.get('profileTimeframe')) != (symbol, feed, '1Hour'):
         return unavailable
     by_day = {row['session']: row for row in daily}
-    last_day = pd.Timestamp(daily[-1]['session'])
-    first_day = last_day - pd.Timedelta(weeks=12)
-    last_sunday = last_day + pd.Timedelta(days=6-last_day.weekday())
-    schedule = calendars.get_calendar('NYSE').schedule(first_day.date(), last_sunday.date())
-    weeks = []
-    for _, week in schedule.groupby(schedule.index.to_period('W-SUN')):
-        finish = week.market_close.iloc[-1]
-        days = [day.date().isoformat() for day in week.index]
-        if finish > cutoff or any(day not in by_day for day in days):
-            continue
-        rows = [by_day[day] for day in days]
-        weeks.append(dict(timestamp=rows[0]['timestamp'], availableAfter=finish.isoformat(),
-                          open=rows[0]['open'], close=rows[-1]['close'],
-                          low=min(row['low'] for row in rows), high=max(row['high'] for row in rows),
-                          volume=sum(row['volume'] for row in rows)))
+    weeks = _completed_weeks(daily,cutoff,12)
     lower = [bar for day, bars in sorted(hourly['sessions'].items()) if day <= daily[-1]['session']
              for bar in bars if timestamp(bar['availableAfter']) <= cutoff]
 
@@ -590,6 +624,31 @@ def _saved_liquidity(root, symbol, feed, daily, cutoff, *, read_report=_read_rep
 
     return read_liquidity_candles(daily, weeks, symbol, '1Day', feed, lambda *_: {'history': lower},
                                   cutoff.isoformat(), read_source=archived_source, include_profile=include_profile, include_chart_zones=True)
+
+
+def _replay_roster(arm, orb, harvest, count, risk, overlays):
+    """A study-wide overlay isn't proof that an individual bot used that model."""
+    if orb is not None:
+        return list(dict.fromkeys(orb.get('roster',[])))
+    if harvest is not None:
+        return harvest.get('fitness7ModelRoster')
+    if not arm:
+        return None
+    config=arm.get('countConfiguration')
+    if not config:
+        return []
+    ids={item['component']:item.get('forecastId') for item in overlays}
+    roster=[]
+    if config.get('pyramid') or config.get('entry') or config.get('exit') in ('directional','additive'):
+        for vote in (count or {}).get('votes',[]):
+            model=vote.get('component')
+            if vote.get('forecastId') and ids.get(model)==vote['forecastId']:
+                roster.append(model)
+    if config.get('volatilityPyramid') or config.get('volatilityEntry') or config.get('exit') in ('volatility','additive'):
+        for model,record in (risk or {}).get('models',{}).items():
+            if record.get('forecastId') and ids.get(model)==record['forecastId']:
+                roster.append(model)
+    return list(dict.fromkeys(roster)) or None
 
 
 def _annual_candle(root, scope, result_id, day):
@@ -714,6 +773,7 @@ def _annual_candle(root, scope, result_id, day):
         starting_capital=summary['startingCapital']
     return dict(symbol=symbol, timeframe=scope['timeframe'], feed=scope['feed'], date=day, cutoff=cutoff.isoformat(), origin=origin,
                 actual=[outcome], history=history, context=context, overlays=overlays, coverage=coverage,
+                modelRoster=_replay_roster(arm,orb,saved_harvest,count,risk,aligned),
                 resultId=result_id, title=_orb_name(bot) if orb else
                 FROG_HARVEST_LABELS[mode] if saved_harvest else 'Original bot' if extension else scope['modeLabels'][bot][mode],
                 simulation=simulation,capital=starting_capital,countEvidence=count,supercandle=supercandle,

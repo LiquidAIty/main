@@ -264,8 +264,8 @@
 .forecast-chart-frame { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 140px; border: 1px solid #30474c; border-radius: 4px; overflow: hidden; }
 .forecast-profile-status { position: absolute; z-index: 2; top: 38px; right: 76px; max-width: 148px; color: #a8b8bd; font-size: 11px; padding: 6px; background: #08161b; pointer-events: none; }
 .kronos-candles { flex: 1; min-height: 0; width: 100%; }
-.market-memory-labels {position:absolute; inset:0 auto 0 0; width:69px; z-index:3; pointer-events:none}
-.market-memory-labels span {position:absolute; left:0; width:100%; text-align:center; white-space:pre; font:500 10px/12px system-ui; font-variant-numeric:tabular-nums; color:#dceef4; pointer-events:auto}
+/* The chart library reserves 50px for an empty axis. Reclaim only the outer padding. */
+.kronos-candles.market-memory {margin-left:-6px; width:calc(100% + 6px)}
 #chart-readings .options-table :is(th,td):first-child {position:sticky; left:0; z-index:1; background:#101925}
 #chart-readings .options-table thead th:first-child {top:0; z-index:2}
 #chart-readings .options-table thead button {text-decoration:underline dotted; text-underline-offset:3px}
@@ -377,6 +377,18 @@
 .wb-quant-full .wb-results { overflow: hidden; padding-bottom: 0; }
 .wb-quant-full .wb-panel-content:not([hidden]) { overscroll-behavior: contain; }
 .wb-quant-full .options-table-wrap { height: 100%; max-height: none; overscroll-behavior: contain; }
+#saved-chart-results .options-table {table-layout:fixed;font-size:12px}
+#saved-chart-results .options-table :is(td,th) {overflow:hidden;text-overflow:ellipsis;padding:5px 6px}
+#saved-chart-results .options-table :is(td,th):nth-child(2),
+#saved-chart-results[aria-labelledby="wb-backtests-tab"] .options-table :is(td,th):nth-child(3) {text-align:left;white-space:normal;overflow-wrap:anywhere}
+#saved-chart-results .options-table thead th:first-child {width:10%}
+#saved-chart-results .options-table thead th:nth-child(2) {width:24%}
+#saved-chart-results .options-table thead th:nth-last-child(3) {width:16%}
+#saved-chart-results .options-table thead th:nth-last-child(2) {width:14%}
+#saved-chart-results .options-table thead th:last-child {width:11%}
+#saved-chart-results .options-table thead button {white-space:normal;overflow-wrap:anywhere;max-width:100%}
+#forecast-model-results > details {padding:4px 6px}
+#forecast-model-results > .forecast-topbar {padding:3px 0;flex-wrap:wrap}
 .wb-panel-handle { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 0 4px; }
 .wb-panel-tabs { display: flex; align-items: center; gap: 3px; }
 .kronos-panel .wb-panel-tabs button { border-color: transparent; background: transparent; white-space: nowrap; }

@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Executes native and adaptive CountTrader decisions and reconciles assignment-owned scalp orders and protection through LumiBot.
+# Relationship: Retains qualifying Market Memory contacts between CountTrader assessments and executes independent exits with assignment-owned protection through LumiBot.
 from dataclasses import dataclass
 from datetime import timedelta
 from math import ceil, floor, isfinite
@@ -114,7 +114,9 @@ def size_at(price, stop, predicted, count, capital, risk, vol, fee, direction=1)
 
 
 class CountTrader(Strategy):
-    def initialize(self, symbol, observations, config, receipt):
+    def initialize(self, symbol, observations, config, receipt, memory_at=None):
+        self.memory_at=memory_at
+        self.pending_harvest=None
         self.symbol=symbol
         self.observations=observations
         self.cfg=config
@@ -209,6 +211,7 @@ class CountTrader(Strategy):
         fill=dict(time=self.get_datetime().isoformat(),order=str(order.identifier),stage=reason,
                   quantity=int(quantity),price=float(price),fee=trade_fee,stop=self.scalp.stop if managed else self.stop,
                   side=self.entry_side if is_entry else self.exit_side, direction=self.direction)
+        self.pending_harvest=None  # A contact belongs only to the inventory observed at the time.
         self.receipt['fills'].append(fill)
         if self.cfg.short_opening_scalp:
             if is_entry and self.assignment is None:
@@ -290,6 +293,7 @@ class CountTrader(Strategy):
             if self.quantity() or (self.protection and self.protection.is_active()):
                 raise RuntimeError(f'Overnight position at {day}')
             self.day=day; self.entered=False; self.amplified=False; self.exceptional=False
+            self.pending_harvest=None
             self.direction=1; self.entry_side='buy'; self.exit_side='sell'
             self.midday_evidence=None;self.harvest_done=False;self.runner_budget=0.;self.runner_entered=False
             self.scalp=None; self.scalp_orders={}; self.scalp_cancel_requested=set()
@@ -348,6 +352,9 @@ class CountTrader(Strategy):
                 self.midday_evidence=obs['middayOpportunity']
             obs = {**obs,'adaptive':self.midday_evidence,'middayTransition':True,'trendDirection':obs.get('middayTrend'),
                    'rangeHigh':self.midday_evidence['rangeHigh'],'rangeLow':self.midday_evidence['rangeLow']}
+        if self.memory_at:
+            memory=self.memory_at(now)
+            obs={**obs,'marketMemory':memory,'tradeZone':memory.get('tradeZone'),'atr':memory.get('atr')}
         if cfg.weighting != 'original':
             self.adaptive_iteration(now, obs, price, qty)
             return
@@ -366,7 +373,8 @@ class CountTrader(Strategy):
                 and m['marketDirectionalPressure']<=-.10 and (cfg.pressure_mode=='direction' or
                 (m['relativeIntensity'] is not None and m['relativeIntensity']>=1.)) for m in memory.values())
         assess=obs['minutesElapsed']%cfg.assessment_minutes==0
-        if qty and assess and (failure or profitable and opposing):
+        contact=qty and self.harvest_contact(now,obs,1,price,profitable,assess=assess)
+        if qty and assess and (failure or contact or profitable and opposing):
             self.market_order(qty,'sell','orb-vwap-failure' if failure else 'structural-harvest',price)
             return
         if self.entered and not qty: return
@@ -416,6 +424,21 @@ class CountTrader(Strategy):
         else:self.exceptional=True
         self.market_order(quantity,'buy',step,price)
 
+    def harvest_contact(self,now,obs,side,price,profitable,*,assess=True):
+        from app.python_models.count_harvest import structural_harvest
+        memory=obs.get('marketMemory')
+        if self.pending_harvest is None and memory and profitable:
+            result=structural_harvest(memory,side,price,True)
+            if result['triggered']:
+                self.pending_harvest=dict(time=now.isoformat(),side=side,zones=memory['zones'],decision=result)
+                self.receipt.setdefault('harvestContacts',[]).append(self.pending_harvest)
+        if not assess or self.pending_harvest is None:
+            return False
+        contact,self.pending_harvest=self.pending_harvest,None
+        eligible=bool(profitable and contact['side']==side)
+        contact.update(assessedAt=now.isoformat(),eligibleAtAssessment=eligible)
+        return eligible
+
     def adaptive_iteration(self, now, obs, price, qty):
         cfg = self.cfg
         research = obs.get('adaptive') or {}
@@ -445,7 +468,7 @@ class CountTrader(Strategy):
         required_room = .25 * (obs['atr'] or 0.)
         if qty:
             failed = side*(obs['close']-boundary)<0 and side*(obs['close']-obs['vwap'])<0
-            if position_count < 0 or failed or returns > 0 and opposing:
+            if position_count < 0 or failed or self.harvest_contact(now,obs,side,price,returns>0) or returns > 0 and opposing:
                 reason = 'count-invalidated' if position_count < 0 else 'orb-vwap-failure' if failed else 'structural-harvest'
                 self.market_order(qty, self.exit_side, reason, price)
                 return

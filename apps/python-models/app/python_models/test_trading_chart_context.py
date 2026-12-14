@@ -1,6 +1,6 @@
 """Deterministic profile/reference-period contracts; not provider parity claims."""
 # Entity: Trading
-# Relationship: Tests structural Liquidity Candle allocation, profile/reference periods, and observed/projected Supertrend against the published recurrence on identical OHLC inputs.
+# Relationship: Tests causal measured liquidity zones, the structural control, price allocation and observed ATR across chart and bot decisions.
 
 from dataclasses import replace
 import pytest
@@ -170,6 +170,179 @@ def test_liquidity_context_rejects_non_nested_structure_without_source_read(monk
     result=context.read_liquidity_candles(current,higher,'SPY','1Day','iex',lambda *_:{'history':lower},current[-1]['availableAfter'])
     assert result['status']=='unavailable' and result['candles']==[]
     assert 'non-nested' in result['reason']
+
+
+def test_shared_market_memory_uses_completed_structure_and_reports_concentration_without_moving_harvest(monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    from decimal import Decimal
+    from app.python_models.count_harvest import harvest_decision
+
+    end = datetime(2026,10,9,20,tzinfo=timezone.utc)
+    def bars(n, step, low, high):
+        result=[]
+        for i in range(n):
+            close=end-step*(n-i-1)
+            result.append(bar((close-step).isoformat(),availableAfter=close.isoformat(),
+                              low=low,high=high,open=99.,close=101.))
+        return result
+    daily=bars(40,timedelta(days=1),90.,110.)
+    daily[-1].update(low=96.,high=104.)
+    weeks=bars(8,timedelta(weeks=1),85.,115.)
+    hours=bars(30,timedelta(hours=1),95.,105.)
+    tape=bars(6,timedelta(minutes=5),95.,105.)
+    for candle,price in zip(tape,(86.,92.,96.,104.,108.,114.)):
+        candle.update(open=price,high=price,low=price,close=price,volume=1000. if price==114 else 10.)
+    monkeypatch.setenv('QUANT_LIQUIDITY_APPROACH_PERCENT','89')
+    monkeypatch.setenv('QUANT_LIQUIDITY_APPROACH_SPLIT','.85')
+    def read():return context.market_memory(daily,weeks,hours,tape,end.isoformat(),structural_control=True)
+    memory=read()
+    assert memory['status']=='available'
+    assert len(memory['regions'])==6
+    assert memory['concentration']['upper']['strongest']==['breakout']
+    assert memory['concentration']['upper']['outsideLiquidity']
+    assert sum(r['volume'] for r in memory['regions'])==1050
+    assert memory['zones']['upper']['breakoutBeyond']==110.
+    assert memory['zones']['lower']['breakoutBeyond']==90.
+    assert sum(p['volume'] for p in memory['priceProfile'])==40
+    for r in memory['regions']:
+        assert r['directionalDelta']==r['upVolume']-r['downVolume']
+        assert r['normalizedDirectionalPressure']==pytest.approx(r['directionalDelta']/r['volume'])
+        assert r['volumePerDollar']==pytest.approx(r['volume']/(r['high']-r['low']))
+    assert not memory['pressureExecution']
+    for side,edge in [(1,105.),(-1,95.)]:
+        boundary=edge-side*memory['atr']*.25
+        assert not harvest_decision(memory,side,boundary-side*.01,101 if side>0 else 99,Decimal(1),Decimal(100),Decimal(0))['triggered']
+        triggered=harvest_decision(memory,side,boundary,101 if side>0 else 99,Decimal(1),Decimal(100),Decimal(0))
+        assert triggered['boundary']==boundary and triggered['reasons']==['structural-harvest']
+        assert not harvest_decision(memory,side,boundary,100,Decimal(1),Decimal(100),Decimal(0))['triggered']
+    hours.append(bar(end.isoformat(),availableAfter=(end+timedelta(hours=1)).isoformat(),
+                     high=107.,low=94.,open=99.,close=101.))
+    assert read()==memory
+    changed=context.market_memory(daily,weeks,hours,tape,hours[-1]['availableAfter'],structural_control=True)
+    assert changed['innerHigh']==107 and changed['innerLow']==94
+    assert changed['harvestDepth']==memory['harvestDepth']
+    assert memory['innerHigh']==105 and memory['innerLow']==95
+    daily[-1].update(low=95.,high=105.)
+    assert read()['harvestDepth']>memory['harvestDepth']
+    daily[-1].update(low=97.,high=103.)
+    assert read()['harvestDepth']<memory['harvestDepth']
+    weeks.clear()
+    missing=read()
+    assert missing['status']=='unavailable' and missing['regions']==[]
+
+
+def test_peak_uses_unsmoothed_full_bins_and_ignores_partial_edges_and_secondary_metrics():
+    volumes=[5,7,9,22,36,23,10,4]
+    rows=[dict(id='upper-liquidity',low=i,high=i+1,volume=v,occupiedIntervals=999-i,intensity=i)
+          for i,v in enumerate(volumes)]
+    rows.append(dict(id='upper-liquidity',low=8,high=8.01,volume=1000))
+    peak=context._density_peak(rows,'upper',0,8.01,1.)
+    assert peak['peakPrice']==4.5 and peak['liquidity']==[3,6]
+    assert peak['excludedPartialBins']==1
+    assert context._density_peak([dict(r,volume=2) for r in rows],'upper',0,8.01,1.)['status']=='unavailable'
+    assert context._density_peak(rows[4:],'upper',4,8.01,1.)['reason']=='missing-measured-shoulder'
+    assert context._density_peak([],'upper',0,8.01,None)['status']=='unavailable'
+
+
+def test_pressure_identity_minimum_visits_and_same_edge_changes():
+    from datetime import datetime,timedelta,timezone
+    start=datetime(2026,1,7,15,tzinfo=timezone.utc)
+    bars=[]
+    for i,v in enumerate([100,20,90,50,60,10,80,40,150,100,90,50,70,40]):
+        t=start+timedelta(minutes=i*5)
+        bars.append(bar(t.isoformat(),availableAfter=(t+timedelta(minutes=5)).isoformat(),
+                        open=101. if i%2 else 100.,close=100. if i%2 else 101.,
+                        low=100.,high=101.,volume=v))
+    def read(rows):
+        return context.measure_liquidity_intervals(rows,[dict(id='upper-liquidity',low=100.,high=101.,side='upper')],
+                                                   include_visits=True,directional_changes=True)
+    result=read(bars)
+    assert sum(x['volume'] for x in result['priceProfile'])==pytest.approx(sum(x['volume'] for x in bars))
+    for row in [*result['candles'],*result['priceProfile']]:
+        v,o,i=(row[key] for key in ['volumeDelta','occupancyDelta','intensityDelta'])
+        assert v==pytest.approx((o+i)/(1+o*i)) and -1<=v<=1
+        for key in ('up','down'):
+            assert row[key+'Volume']==pytest.approx(row[key+'OccupiedIntervals']*row[key+'Intensity']*(row['high']-row['low']))
+        assert len(row['pressureTrend'])==7
+        assert row['pressureTrend'][-1]['through']==bars[-1]['availableAfter']
+    prev=read(bars[:-1])['candles'][0]
+    for key in ['volumeDelta','occupancyDelta','intensityDelta','volumeDifference','occupancyDifference','intensityDifference']:
+        assert result['candles'][0][key+'Change']==pytest.approx(result['candles'][0][key]-prev[key])
+    for row in [*result['candles'],*result['priceProfile']]:
+        assert row['volume']==row['upVolume']+row['downVolume']
+        assert row['volumeDifference']==row['upVolume']-row['downVolume']
+        assert row['occupancyDifference']==row['upOccupiedIntervals']-row['downOccupiedIntervals']
+        assert row['intensityDifference']==row['upIntensity']-row['downIntensity']
+        assert row['intensity']==pytest.approx(row['volume']/row['occupiedIntervals']/(row['high']-row['low']))
+    assert read(bars[:1])['candles'][0]['intensityDifference'] is None
+    assert read(bars[:1])['candles'][0]['volumeDifferenceChange'] is None
+    assert read(bars[:5])['candles'][0]['intensityDelta'] is None
+    assert read(bars[:1])['candles'][0]['downIntensity'] is None
+    assert context._directional(0,0,0,0,1)['occupancyDelta'] is None
+    assert context._directional(0,0,3,3,1)['volumeDelta'] is None
+    assert context._directional(0,0,3,3,1)['intensityDelta'] is None
+
+
+def test_spy_market_memory_from_completed_bars_matches_chart_count_and_harvest(monkeypatch):
+    from pathlib import Path
+    import json
+    from app.python_models.quant_backtests import _saved_liquidity
+    from app.python_models.trade_count import timestamp
+    from app.python_models.count_harvest import structural_harvest
+    root=Path(__file__).resolve().parents[4]/'outputs/forecast-workbench/confidence-trader-annual-2025-12-01-to-2026-11-30'
+    monkeypatch.syspath_prepend(str(root/'liquidity-aware-count'))
+    from counttrader_replay import market_reader
+    scope=json.loads((root/'scope.json').read_text())
+    daily=json.loads((root/'market/SPY-daily.json').read_text())['rows']
+    read=market_reader('SPY',scope['scoredSessions'])
+    cut=timestamp('2026-11-27T18:00:00Z')
+    chart=_saved_liquidity(root,'SPY',scope['feed'],[b for b in daily if timestamp(b['availableAfter'])<=cut],cut)['marketMemory']
+    bot=read(cut)
+    for key in ('zones','regions','priceProfile','discovery','atr','memoryWindows','pressureExecution'):
+        assert bot[key]==chart[key]
+    assert not bot['pressureExecution'] and bot['measurementBars']==3006
+    assert timestamp(bot['firstObservation'])==timestamp('2026-10-05T13:30:00Z')
+    assert timestamp(bot['lastObservation'])==cut
+    assert bot['harvestDepth']==pytest.approx(.25*bot['atr'])
+    for side,name,edges,entry,peak in [(1,'upper',[766.65,772.35],762.4723,769.025),
+                                       (-1,'lower',[715.35,718.20],722.3777,716.775)]:
+        z=bot['zones'][name]
+        assert z['liquidity']==pytest.approx(edges)
+        assert z['peakPrice']==pytest.approx(peak)
+        assert z['harvestEntry']==pytest.approx(entry,abs=.0001)
+        assert z['breakoutBeyond']==pytest.approx(edges[1 if side>0 else 0])
+        assert timestamp(z['memoryStart'])==timestamp('2026-10-02T04:00:00Z') and timestamp(z['memoryEnd'])==cut
+        assert not structural_harvest(bot,side,z['harvestEntry']-side*.0001,True)['triggered']
+        decision=structural_harvest(bot,side,z['harvestEntry'],True)
+        assert decision['triggered'] and decision['boundary']==chart['zones'][name]['harvestEntry']
+        assert not structural_harvest(bot,side,z['harvestEntry'],False)['triggered']
+    earlier=read(timestamp('2026-11-23T21:00:00Z'))
+    assert earlier['zones']['upper']!=bot['zones']['upper']
+    assert 'lower' not in earlier['zones']
+    assert earlier['discovery']['lower']['status']=='unavailable'
+    assert earlier['zones']['upper']['memoryStart']!=bot['zones']['upper']['memoryStart']
+
+
+@pytest.mark.parametrize('side',[1,-1])
+def test_harvest_contact_survives_new_boundary_only_to_next_assessment(side):
+    from types import SimpleNamespace
+    from datetime import datetime, timedelta, timezone
+    from app.python_models.counttrader import CountTrader
+    trader=SimpleNamespace(pending_harvest=None,receipt={})
+    now=datetime(2026,11,27,16,tzinfo=timezone.utc)
+    name='upper' if side>0 else 'lower'
+    def read(offset,level,assess,profitable=True):
+        at=now+timedelta(minutes=offset)
+        memory=dict(status='available',cutoff=at.isoformat(),zones={name:dict(harvestEntry=level)},
+                    regions=[dict(id=name+'-harvest',side=name,harvestEntryBoundary=level)])
+        return CountTrader.harvest_contact(trader,at,dict(marketMemory=memory),side,100.,profitable,assess=assess)
+    assert not read(0,100.,False)
+    assert read(5,100.+side,True)
+    assert not read(10,100.+side,True)
+    contact,=trader.receipt['harvestContacts']
+    assert contact['decision']['boundary']==100. and contact['time']==now.isoformat()
+    assert not read(15,100.,False)
+    assert not read(20,100.+side,True,False)
 
 
 def test_replay_harvest_pressure_is_position_relative_and_requires_visits():

@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Verifies pressure volume labels, observed cutoff, reference zones and independent volume geometry.
+ * Relationship: Verifies shared price and memory bounds, separate forecast guides, directional hover evidence and Supercandle drawing.
  */
 import { expect, it, vi } from 'vitest';
 import { ChartIndicators, compactDollars, OBSERVED_CANDLE_COLORS, SUPERTREND_COLORS, timeframeZones, type ChartContext, type TrendSignal } from './ChartIndicators';
@@ -10,39 +10,131 @@ it('formats estimated dollars once at the right magnitude', () => {
   expect(compactDollars(192_522_500_000)).toBe('$192.5B');
 });
 
-it('limits the original pressure film to observed slots and keeps its labels outside the candles', () => {
-  const ctx = { save: vi.fn(), restore: vi.fn(), rect: vi.fn(), clip: vi.fn(), beginPath: vi.fn(),
-    setLineDash: vi.fn(), fillRect: vi.fn(), createLinearGradient: () => ({addColorStop:vi.fn()}),
-    moveTo:vi.fn(), lineTo:vi.fn(), stroke:vi.fn(), fillText:vi.fn() };
-  const zone = { id:'upper-liquidity',high:100,low:96,upVolume:300,downVolume:100,volume:400,intensity:1,occupiedIntervals:2 };
-  const labels = { hidden:false,children:[{style:{}},{style:{}},{style:{}}] } as unknown as HTMLElement;
-  const indicator = new ChartIndicators({liquidity:{zones:[zone]},referenceClose:90} as unknown as ChartContext,
-    {liquidity:true,profile:false,zones:false},labels);
-  indicator.attached({requestUpdate:vi.fn(),chart:{timeScale:()=>({timeToCoordinate:()=>300,options:()=>({barSpacing:12})})},
-    series:{priceToCoordinate:(value:number)=>200-value,priceFormatter:()=>({format:String})}} as any);
-  indicator.setInstruments({kronos:[],lastObserved:'2026-01-01T10:00:00Z'});
-  indicator.paneViews()[0].renderer().draw({useMediaCoordinateSpace:(draw:any)=>draw({context:ctx,mediaSize:{width:650,height:300}})} as any);
-  expect(ctx.rect).toHaveBeenCalledWith(0,0,306,300);
-  expect(ctx.clip).toHaveBeenCalledOnce();
-  expect(ctx.fillRect.mock.calls.every(([x,,width])=>x+width<=306)).toBe(true);
-  expect(ctx.fillText).not.toHaveBeenCalled();
-  expect((labels.children[0] as HTMLElement).hidden).toBe(true);
-  const bins = [
-    {...zone,low:98,high:99,volume:10000,upVolume:6000,downVolume:4000},
-    {...zone,low:99,high:100,volume:100,upVolume:60,downVolume:40},
-  ];
-  indicator.setData({referenceClose:90, liquidity:{zones:[zone,{...zone,id:'lower-liquidity',low:80,high:84}],
-    liquidityWave:{status:'available',bins}}} as unknown as ChartContext);
-  indicator.paneViews()[0].renderer().draw({useMediaCoordinateSpace:(draw:any)=>draw({context:ctx,mediaSize:{width:650,height:300}})} as any);
-  expect(labels.children[0].textContent).toBe('$985K\n60%');
-  const prices = indicator.priceAxisViews();
-  expect(prices).toHaveLength(1);
-  expect(prices[0].text()).toBe('98.5');
-  expect(prices[0].coordinate()).toBe(101.5);
-  expect((labels.children[0] as HTMLElement).style.top).toBe('89.5px');
-  expect((labels.children[1] as HTMLElement).hidden).toBe(true);
-  expect((labels.children[2] as HTMLElement).hidden).toBe(true);
-  expect(ctx.fillText).not.toHaveBeenCalled();
+it('anchors both films to the supplied lookback and projects only lighter guides and the forecast-side profile',()=>{
+  const regions=['upper','lower'].flatMap((side,index)=>['breakout','liquidity','harvest'].map((regionType,j)=>{
+    const low=index?80+j*2:98-j*2;
+    return {id:side+'-'+regionType,side,regionType,low,high:low+2,
+      harvestEntryBoundary:regionType==='harvest'?(index?low+2:low):null,
+      upVolume:12,downVolume:8,directionalDelta:4,normalizedDirectionalPressure:.2,volume:20,volumePerDollar:10,
+      occupiedIntervals:2,intensity:5,price:low+1,densityRelative:index?.8:.3,measurementStatus:'available'};
+  }));
+  const at=(n:number)=>new Date(n*1000).toISOString();
+  const memoryWindows={upper:{start:at(1),lastBar:at(2),end:at(2)},lower:{start:at(0),lastBar:at(2),end:at(2)}};
+  let shift=0,spacing=10;
+  const data={referenceClose:90,current:{status:'available',low:1,high:2000},
+    priceIndicators:[1,2,3].map(n=>({timestamp:at(n),projected:n===3,bollingerUpper:90+n*n,bollingerLower:90-n*n})),
+    liquidity:{marketMemory:{status:'available',regions,cutoff:at(2),memoryWindows,
+      concentration:{upper:{peakPrice:97,strongest:['liquidity'],collapsed:[]}}}}};
+  const indicator=new ChartIndicators(data as unknown as ChartContext,{liquidity:true,profile:false,zones:false});
+  indicator.attached({requestUpdate:vi.fn(),series:{priceToCoordinate:(p:number)=>(110-p)*10,
+    coordinateToPrice:(y:number)=>110-y/10,priceFormatter:()=>({format:String})},
+    chart:{timeScale:()=>({width:()=>650,timeToCoordinate:(n:number)=>n*spacing+shift,timeToIndex:(n:number)=>n,options:()=>({barSpacing:spacing})})}} as any);
+  indicator.setInstruments({lastObserved:at(2),kronos:[{timestamp:at(3),mean:103,open:101,close:104,ohlc:{low:99,high:108}}]});
+  const bounds=(start:number,end:number)=>indicator.autoscaleInfo(start as any,end as any)?.priceRange;
+  expect(bounds(1,2)).toEqual({minValue:80,maxValue:100});
+  expect(bounds(1,3)).toEqual({minValue:80,maxValue:108});
+  expect(bounds(3,3)).toEqual({minValue:80,maxValue:108});
+  const pieces:{color:string;alpha:number;rect:number[]}[]=[];
+  const ctx={save:vi.fn(),restore:vi.fn(),beginPath:vi.fn(),rect:vi.fn(),clip:vi.fn(),stroke:vi.fn(),
+    measureText:()=>({width:50}),fillText:vi.fn(),setLineDash:vi.fn(),moveTo:vi.fn(),lineTo:vi.fn(),globalAlpha:1,fillStyle:'',
+    fillRect(...rect:number[]){pieces.push({color:this.fillStyle,alpha:this.globalAlpha,rect});}};
+  indicator.paneViews()[0].renderer().draw({useMediaCoordinateSpace:(fn:any)=>fn({context:ctx,mediaSize:{width:650,height:350}})} as any);
+  expect(pieces.map(r=>r.rect)).toEqual([[5,120,20,20],[25,120,10,20],[5,140,20,20],[25,140,10,20],
+    [0,260,25,20],[25,260,10,20],[0,240,25,20],[25,240,10,20]]);
+  expect(pieces.every(r=>r.color==='#438ba5' && r.alpha>0 && r.alpha<=.2)).toBe(true);
+  expect(pieces[1].alpha).toBeLessThan(pieces[0].alpha);
+  expect(pieces[2].alpha).toBeLessThan(pieces[0].alpha);
+  expect(pieces[6].alpha).toBeLessThan(pieces[4].alpha);
+  expect(pieces[4].alpha).toBeGreaterThan(pieces[0].alpha);
+  expect(indicator.inspect(0,1,130)).toBe('');
+  expect(ctx.fillText.mock.calls.every(([name])=>!/[\$%]/.test(name))).toBe(true);
+  for(const r of regions)expect(indicator.inspect(1,20,(110-r.price)*10)).toContain(r.side+' '+r.regionType);
+  const detail=indicator.inspect(3,600,130);
+  for(const value of ['est. up 12 / down 8','Δ 4','pressure 0.2','occupancy 2','intensity 5',at(2)])expect(detail).toContain(value);
+  expect(indicator.inspect(1,20,200)).toBe('');
+  expect(indicator.priceAxisViews()[0].text()).toBe('97');
+  const profile={id:'upper-liquidity',low:96,high:97,upRelative:.7,downRelative:.3,occupancyRelative:1,intensityRelative:.5};
+  indicator.setData({...data,liquidity:{marketMemory:{...data.liquidity.marketMemory,priceProfile:[profile]}}} as unknown as ChartContext);
+  pieces.length=0;
+  const draw=()=>indicator.paneViews()[0].renderer().draw({useMediaCoordinateSpace:(fn:any)=>fn({context:ctx,mediaSize:{width:650,height:350}})} as any);
+  draw();
+  const painted=pieces.filter(p=>p.color!=='#438ba5');
+  expect(painted.map(p=>p.color)).toEqual(['#31e6a0','#ff416c','#3981ce','#a2dbff']);
+  expect(painted.every(p=>p.rect[0]>=25 && p.rect[0]+p.rect[2]<=35)).toBe(true);
+  shift=70;spacing=20;pieces.length=0;draw();
+  expect(pieces[0].rect).toEqual([80,120,40,20]);
+  expect(pieces[1].rect).toEqual([120,120,20,20]);
+  expect(pieces[4].rect).toEqual([60,260,60,20]);
+  expect(pieces.filter(p=>p.color!=='#438ba5').every(p=>p.rect[0]>=120)).toBe(true);
+  indicator.setInstruments({lastObserved:at(2),kronos:[]});
+  pieces.length=0;
+  draw();
+  expect(pieces.every(p=>p.color==='#438ba5')).toBe(true);
+  indicator.setOptions({liquidity:false,profile:false,zones:false});
+  expect(bounds(1,2)).toBeUndefined();
+});
+
+it('keeps short labels clear of neighboring guides and exposes coincident levels and breakout on hover',()=>{
+  const memory={status:'available',current:{status:'available',timeframe:'1Day',barsUsed:30,high:110,low:90},
+    higher:{status:'available',timeframe:'1Week',barsUsed:8,high:111,low:90},
+    lower:{status:'available',timeframe:'1Hour',barsUsed:30,high:107.6,low:90},
+    yesterdayHigh:107.6,yesterdayLow:95,confirmedSwingLow:{price:90},confirmedSwingHigh:{price:105},
+    regions:[{side:'upper',regionType:'liquidity',low:107,high:109},
+      {side:'upper',regionType:'harvest',low:106.5,high:107,harvestEntryBoundary:106.5}]};
+  const indicator=new ChartIndicators({liquidity:{marketMemory:memory}} as unknown as ChartContext,
+    {liquidity:true,profile:false,zones:false});
+  indicator.attached({requestUpdate:vi.fn(),series:{priceToCoordinate:(p:number)=>(115-p)*10,
+    coordinateToPrice:(y:number)=>115-y/10,priceFormatter:()=>({format:String})},
+    chart:{timeScale:()=>({options:()=>({barSpacing:10})})}} as any);
+  const ctx={save:vi.fn(),restore:vi.fn(),beginPath:vi.fn(),stroke:vi.fn(),fillText:vi.fn(),setLineDash:vi.fn(),
+    measureText:()=>({width:50}),moveTo:vi.fn(),lineTo:vi.fn()};
+  for(const view of indicator.paneViews())view.renderer().draw({useMediaCoordinateSpace:(fn:any)=>fn({context:ctx,mediaSize:{width:650,height:350}})} as any);
+  expect(ctx.fillText.mock.calls.map(([text])=>text)).toEqual(['Liquidity','Harvest','30D High','30D Low','8W High','30H High','Swing High','Prev Low']);
+  const verifyClearance=()=>ctx.fillText.mock.calls.forEach(([,x,y])=>{
+    ctx.moveTo.mock.calls.forEach(([start,line],index)=>{
+      const [end,lineEnd]=ctx.lineTo.mock.calls[index];
+      expect(lineEnd).toBe(line);
+      if(Math.abs(line-y)<=7)expect(end<x||start>x+50).toBe(true);
+    });
+  });
+  verifyClearance();
+  expect(indicator.inspect(1,500,250)).toContain('30 × 1Day Low · 8 × 1Week Low · 30 × 1Hour Low · Confirmed Swing Low');
+  expect(indicator.inspect(1,500,60)).toContain('Breakout above · 109');
+  indicator.setInstruments({kronos:[],observed:[{timestamp:new Date(1000).toISOString(),high:108,low:106}]});
+  indicator.attached({requestUpdate:vi.fn(),series:{priceToCoordinate:(p:number)=>(115-p)*10},
+    chart:{timeScale:()=>({options:()=>({barSpacing:20}),timeToCoordinate:()=>20})}} as any);
+  ctx.fillText.mockClear();
+  ctx.moveTo.mockClear();
+  ctx.lineTo.mockClear();
+  for(const view of indicator.paneViews())view.renderer().draw({useMediaCoordinateSpace:(fn:any)=>fn({context:ctx,mediaSize:{width:650,height:350}})} as any);
+  const [,shifted,y]=ctx.fillText.mock.calls.find(([label])=>label==='Liquidity')!;
+  expect(shifted).toBeGreaterThan(30);
+  expect(y).toBe(80);
+  verifyClearance();
+});
+
+it.each([2,-2,0,null])('draws the original sea-green body, weighted median and only a Count arrow for %s',count=>{
+  const indicator=new ChartIndicators(null,{profile:false,zones:false});
+  const target=new Date(1000).toISOString();
+  const marks=[80,94,97,106,120].map(price=>({component:'model',price,fitFactor:1}));
+  indicator.attached({requestUpdate:vi.fn(),series:{priceToCoordinate:(p:number)=>(130-p)*4},
+    chart:{timeScale:()=>({timeToCoordinate:()=>50,timeToIndex:()=>1,options:()=>({barSpacing:30})})}} as any);
+  indicator.setInstruments({originClose:90,kronos:[],supercandle:{target,weightedMean:99.4,count,marks}});
+  expect(indicator.autoscaleInfo(1 as any,1 as any)?.priceRange).toEqual({minValue:80,maxValue:120});
+  const ctx={save:vi.fn(),restore:vi.fn(),beginPath:vi.fn(),moveTo:vi.fn(),lineTo:vi.fn(),stroke:vi.fn(),fillRect:vi.fn(),fillStyle:'',closePath:vi.fn(),fill:vi.fn()};
+  indicator.paneViews()[1].renderer().draw({useMediaCoordinateSpace:(fn:any)=>fn({context:ctx,mediaSize:{width:200,height:230}})} as any);
+  expect(ctx.fillStyle).toBe('#42c6a2');
+  expect(ctx.fillRect.mock.calls).toEqual([[38,96,24,48]]);
+  expect(ctx.moveTo.mock.calls[0]).toEqual([50,40]);
+  expect(ctx.lineTo.mock.calls[0]).toEqual([50,200]);
+  expect(ctx.stroke).toHaveBeenCalledTimes(2);
+  expect(ctx.fill).toHaveBeenCalledTimes(count?1:0);
+  expect(ctx.moveTo.mock.calls[1]).toEqual([38,132]); // median 97, mean 99.4
+  expect(ctx.lineTo.mock.calls[1]).toEqual([62,132]);
+  if (count) {
+    expect(Math.sign(ctx.lineTo.mock.calls[2][1]-ctx.moveTo.mock.calls[2][1])).toBe(Math.sign(count));
+    expect(Math.max(...[...ctx.moveTo.mock.calls.slice(2),...ctx.lineTo.mock.calls.slice(2)].map(([,y])=>y))).toBe(40);
+  }
 });
 
 it.each([true, false])('does not blend overlapping reference zones into a third band (profile=%s)', profile => {

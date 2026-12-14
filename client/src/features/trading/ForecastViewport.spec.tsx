@@ -64,6 +64,13 @@ it('requires explicit placement and never plots technical readings or volume in 
   const {rerender}=render(<ForecastCandles {...props}/>);
   const active = () => harness.series.filter(s=>s.kind===LineSeries && s.data.length);
   expect(active()).toHaveLength(0);
+  expect(document.querySelector('.market-memory-labels')).toBeNull();
+  const points=record.history.slice(-3).map((b,i)=>({...row(b.timestamp,false),macd:[-1,1,-1][i]}));
+  rerender(<ForecastCandles {...props} macdSignals={{points,color:'#ff4bcd'}}/>);
+  expect(harness.markers.map(m=>m.text)).toEqual(['MACD Buy','MACD Sell']);
+  expect(active()).toHaveLength(0);
+  rerender(<ForecastCandles {...props}/>);
+  expect(harness.markers).toEqual([]);
   const volumes=harness.series.find(s=>s.pane===1 && s.options.priceScaleId==='left');
   expect(volumes.data).toHaveLength(record.history.length);
   expect(volumes.data.at(-1)).toMatchObject({time:Date.parse(actual.timestamp)/1000,value:actual.volume});
@@ -71,6 +78,8 @@ it('requires explicit placement and never plots technical readings or volume in 
   rerender(<ForecastCandles {...props} plots={[{...requested,pane:0,scale:'right'}]}/>);
   expect(active()).toHaveLength(1);
   expect(active()[0].data).toEqual([{time:Date.parse(actual.timestamp)/1000,value:100.5}]);
+  expect(active()[0].options.priceScaleId).toBe('right');
+  expect(active()[0].options.autoscaleInfoProvider).toBeUndefined();
   rerender(<ForecastCandles {...props} plots={[{...requested,pane:1,scale:'study-ema'}]}/>);
   expect(active()).toHaveLength(1);
   expect(active()[0].pane).toBe(1);

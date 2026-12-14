@@ -1,0 +1,130 @@
+{
+  "SPY": {
+    "sequences": {
+      "lower": {
+        "visited": 52,
+        "twoSidedIntensity": 11,
+        "persistent": 13,
+        "persistentThenAdverse": 10,
+        "visitsFirst": 2,
+        "allThree": 2
+      },
+      "upper": {
+        "visited": 26,
+        "twoSidedIntensity": 4,
+        "persistent": 2,
+        "persistentThenAdverse": 0,
+        "visitsFirst": 1
+      }
+    },
+    "regimes": {
+      "high volume / high volatility": {
+        "observations": 170,
+        "reversals": 91,
+        "continuations": 78,
+        "flat": 1
+      },
+      "high volume / low volatility": {
+        "observations": 43,
+        "reversals": 22,
+        "continuations": 21
+      },
+      "low volume / low volatility": {
+        "observations": 207,
+        "continuations": 101,
+        "reversals": 106
+      },
+      "low volume / high volatility": {
+        "observations": 110,
+        "continuations": 60,
+        "reversals": 48,
+        "flat": 2
+      }
+    }
+  },
+  "GLD": {
+    "sequences": {
+      "lower": {
+        "visited": 31,
+        "twoSidedIntensity": 10,
+        "persistent": 13,
+        "persistentThenAdverse": 8
+      },
+      "upper": {
+        "visited": 19,
+        "twoSidedIntensity": 3,
+        "persistent": 6,
+        "persistentThenAdverse": 3
+      }
+    },
+    "regimes": {
+      "high volume / high volatility": {
+        "observations": 150,
+        "reversals": 76,
+        "continuations": 73,
+        "flat": 1
+      },
+      "low volume / high volatility": {
+        "observations": 96,
+        "continuations": 42,
+        "reversals": 53,
+        "flat": 1
+      },
+      "low volume / low volatility": {
+        "observations": 211,
+        "reversals": 113,
+        "continuations": 96,
+        "flat": 2
+      },
+      "high volume / low volatility": {
+        "observations": 80,
+        "continuations": 35,
+        "reversals": 45
+      }
+    }
+  },
+  "USO": {
+    "sequences": {
+      "upper": {
+        "visited": 32,
+        "persistent": 9,
+        "persistentThenAdverse": 2,
+        "twoSidedIntensity": 6,
+        "oneBarIntensitySpike": 1,
+        "spikeThenAdverse": 1
+      },
+      "lower": {
+        "visited": 14,
+        "twoSidedIntensity": 3,
+        "intensityFirst": 1,
+        "allThree": 1,
+        "persistent": 2,
+        "persistentThenAdverse": 1
+      }
+    },
+    "regimes": {
+      "high volume / high volatility": {
+        "observations": 171,
+        "reversals": 96,
+        "continuations": 73,
+        "flat": 2
+      },
+      "high volume / low volatility": {
+        "observations": 36,
+        "reversals": 18,
+        "continuations": 18
+      },
+      "low volume / low volatility": {
+        "observations": 225,
+        "reversals": 108,
+        "continuations": 112,
+        "flat": 5
+      },
+      "low volume / high volatility": {
+        "observations": 110,
+        "reversals": 62,
+        "continuations": 48
+      }
+    }
+  }
+}

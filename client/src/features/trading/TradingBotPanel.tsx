@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Displays the LumiBot library, simulation settings, and recorded replay results in the shared Workbench.
+ * Relationship: Displays the simulation library, bot settings and replay results and isolates forecast controls for the Forecast Models tab.
  */
 import React, { useState } from 'react';
 import type { ForecastBar } from './KronosForecastPanel';
@@ -141,6 +141,7 @@ function RuleFields({ rule, catalog, onChange, onRemove }: {
 }
 
 type Props = { bots: Bot[]; bot: string; second: string; settings: Record<string,string>; disabled: boolean; timeframe: string;
+  separateForecast?:boolean;
   modelReplays: boolean; display: BotDisplay; run?: SimulationState; compare: boolean; strategy: BotStrategy;
   catalog: IndicatorDefinition[]; examples: string[]; directions: { id: string; name: string }[];
   onBot: (id: string) => void; onSecond: (symbol: string) => void; onSetting: (field: string, value: string) => void;
@@ -148,7 +149,39 @@ type Props = { bots: Bot[]; bot: string; second: string; settings: Record<string
   onCompare: (value: boolean) => void; onStrategy: (strategy:BotStrategy) => void;
   onIndicator: (label: string, visible: boolean) => void };
 
-export function TradingBotPanel({ bots, bot, second, settings, disabled, timeframe, modelReplays, display, run,
+export function BotForecastControls({bots,bot,settings,disabled,timeframe,modelReplays,strategy,directions,onSetting,onModelReplays,onStrategy}:
+    Pick<Props,'bots'|'bot'|'settings'|'disabled'|'timeframe'|'modelReplays'|'strategy'|'directions'|'onSetting'|'onModelReplays'|'onStrategy'>) {
+  const selected = bots.find(item => item.id === bot);
+  const frog = bot === 'frogtrader';
+  const channel = bot === 'channel_20_10';
+  const paperLimits = (frog || channel) && settings.paperLimits === 'true';
+  const canFrog=!!selected?.composable&&!selected.secondTicker&&!frog&&!paperLimits&&timeframe==='1Day';
+  const editableRules = selected?.composable && !paperLimits;
+  const forecastComponent = strategy.forecast?.kind==='direction_agrees' ? strategy.forecast.component : '';
+  return <div className="wb-view-row">
+      {bot && <label><input type="checkbox" checked={modelReplays} disabled={disabled}
+        onChange={e => onModelReplays(e.target.checked)} /> Include model replays</label>}
+      {canFrog&&<label title="Compare the native bot with Count additions using compatible saved daily evidence">
+        <input type="checkbox" checked={settings.frogOverlay==='true'} disabled={disabled}
+          onChange={e=>onSetting('frogOverlay',String(e.target.checked))} /> Count additions
+      </label>}
+          {frog&&<label>Add authorization <select value={settings.frogPyramidMode??'raw'} disabled={disabled}
+            onChange={e=>onSetting('frogPyramidMode',e.target.value)}>
+            <option value="raw">Raw Confidence Count</option><option value="adaptive">Adaptive threshold</option>
+          </select></label>}
+    {editableRules&&<>
+            <label>Entry forecast <select aria-label="Entry forecast" value={forecastComponent}
+              onChange={e=>onStrategy({...strategy,forecast:e.target.value?{kind:'direction_agrees',component:e.target.value}:null})}>
+              <option value="">None</option>
+              {forecastComponent&&!directions.some(item=>item.id===forecastComponent)&&
+                <option value={forecastComponent}>Select this model in Forecast Models</option>}
+              {directions.map(item=><option key={item.id} value={item.id}>{item.name} agrees</option>)}
+            </select></label>
+    </>}
+  </div>;
+}
+
+export function TradingBotPanel({ bots, bot, separateForecast, second, settings, disabled, timeframe, modelReplays, display, run,
   compare, strategy, catalog, examples, directions, onBot, onSecond, onSetting, onModelReplays, onLayer,
   onCompare, onStrategy, onIndicator }: Props) {
   const [indicatorSearch,setIndicatorSearch]=useState('');
@@ -156,10 +189,8 @@ export function TradingBotPanel({ bots, bot, second, settings, disabled, timefra
   const frog = bot === 'frogtrader';
   const channel = bot === 'channel_20_10';
   const paperLimits = (frog || channel) && settings.paperLimits === 'true';
-  const canFrog=!!selected?.composable&&!selected.secondTicker&&!frog&&!paperLimits&&timeframe==='1Day';
   const combined = frog && paperLimits && settings.trendPyramids === 'true';
   const editableRules = selected?.composable && !paperLimits;
-  const forecastComponent = strategy.forecast?.kind==='direction_agrees' ? strategy.forecast.component : '';
   const result = run?.data;
   const countEvidence = result?.executionPolicy?.confidenceCount;
   const paired = result?.conditioned;
@@ -179,12 +210,7 @@ export function TradingBotPanel({ bots, bot, second, settings, disabled, timefra
       </select></label>
       {(selected?.secondTicker||bot==='momentum_rotation') && <label>Second ticker <input value={second} disabled={disabled}
         onChange={e => onSecond(e.target.value.toUpperCase())} /></label>}
-      {bot && <label><input type="checkbox" checked={modelReplays} disabled={disabled}
-        onChange={e => onModelReplays(e.target.checked)} /> Include model replays</label>}
-      {canFrog&&<label title="Compare the native bot with Count additions using compatible saved daily evidence">
-        <input type="checkbox" checked={settings.frogOverlay==='true'} disabled={disabled}
-          onChange={e=>onSetting('frogOverlay',String(e.target.checked))} /> Frog it
-      </label>}
+      {!separateForecast&&<BotForecastControls {...{bots,bot,settings,disabled,timeframe,modelReplays,strategy,directions,onSetting,onModelReplays,onStrategy}}/>}
     </div>
     {selected && <>
       <p>{timeframe === '1Day' ? selected.rules : 'Select 1D to run this LumiBot strategy.'}</p>
@@ -199,10 +225,6 @@ export function TradingBotPanel({ bots, bot, second, settings, disabled, timefra
             onChange={e=>onSetting('paperLimits',String(e.target.checked))}/> DAY limits</label>}
           {frog&&<label><input type="checkbox" checked={settings.frogAtrStop==='true'} disabled={disabled}
             onChange={e=>onSetting('frogAtrStop',String(e.target.checked))}/> ATR protective stop</label>}
-          {frog&&<label>Add authorization <select value={settings.frogPyramidMode??'raw'} disabled={disabled}
-            onChange={e=>onSetting('frogPyramidMode',e.target.value)}>
-            <option value="raw">Raw Confidence Count</option><option value="adaptive">Adaptive threshold</option>
-          </select></label>}
           {frog&&paperLimits&&<label><input type="checkbox" checked={combined} disabled={disabled}
             onChange={e=>onSetting('trendPyramids',String(e.target.checked))}/> Supertrend exit protection</label>}
           {frog&&paperLimits&&<label>Paper side <select value={settings.paperSide??'long'} disabled={disabled}
@@ -242,13 +264,6 @@ export function TradingBotPanel({ bots, bot, second, settings, disabled, timefra
               onChange={e=>onStrategy({...strategy,atrStop:e.target.checked})}/> ATR stop</label>
             <label><input type="checkbox" checked={strategy.pyramid??(bot==='channel_20_10')}
               onChange={e=>onStrategy({...strategy,pyramid:e.target.checked})}/> Pyramid</label>
-            <label>Entry forecast <select aria-label="Entry forecast" value={forecastComponent}
-              onChange={e=>onStrategy({...strategy,forecast:e.target.value?{kind:'direction_agrees',component:e.target.value}:null})}>
-              <option value="">None</option>
-              {forecastComponent&&!directions.some(item=>item.id===forecastComponent)&&
-                <option value={forecastComponent}>Select this model in Forecast Models</option>}
-              {directions.map(item=><option key={item.id} value={item.id}>{item.name} agrees</option>)}
-            </select></label>
           </div>
         </fieldset>
       </details>}

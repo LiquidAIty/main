@@ -115,7 +115,7 @@ export function attachBotLayers(api: IChartApi, observed: ISeriesApi<'Candlestic
   };
 }
 
-export function attachComponentLayers(api: IChartApi, observed: ISeriesApi<'Candlestick'|'Bar'|'Line'>, results: ComponentResult[]) {
+export function attachComponentLayers(api: IChartApi, observed: ISeriesApi<'Candlestick'|'Bar'|'Line'>, results: ComponentResult[], profile=true) {
   const dispose: (() => void)[] = [];
   const updates: ((shown: Set<string>, colors?: Record<string, string>, display?: ForecastDisplay) => void)[] = [];
   const markers: { id: string; value: SeriesMarker<UTCTimestamp> }[] = [];
@@ -138,11 +138,11 @@ export function attachComponentLayers(api: IChartApi, observed: ISeriesApi<'Cand
     }
     function interval(points: ForecastBandPoint[]) {
       if (!points.length) return;
-      const band = new ForecastBands(points,false,true,color+'22',color);
+      const band = new ForecastBands(points,false,profile,color+'22',color);
       observed.attachPrimitive(band); dispose.push(()=>observed.detachPrimitive(band));
       updates.push((shown, colors, display) => {
         const tint = layerColor(row.component,colors);
-        band.setOptions(enabled(shown,display,'uncertainty'),true,tint+'22',tint);
+        band.setOptions(enabled(shown,display,'uncertainty'),profile,tint+'22',tint);
       });
     }
     native.lines.forEach(points => line(points,false,'path'));

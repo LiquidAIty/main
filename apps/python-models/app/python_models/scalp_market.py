@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Builds causal opening and reversal readings from regular-session market bars and authenticated forecast vintages for paper assignments.
+# Relationship: Builds causal opening, reversal and rolling Market Memory readings from completed bars for paper assignments.
 from collections import defaultdict, deque
 from dataclasses import asdict
 from datetime import datetime, timedelta
@@ -299,15 +299,19 @@ def _indicator_history(symbol,session,feed):
 
 
 @lru_cache(maxsize=12)
-def _memory(symbol, session, feed):
+def _memory(symbol, session, feed, slot=0):
     from app.python_models.forecast_workbench import series
-    from app.python_models.trading_chart_context import market_memory_structure
+    from app.python_models.trading_chart_context import market_memory, _read_liquidity_source
     if feed!='iex':
         return dict(status='unavailable',reason='a matching structural source has not been supplied for this feed',regions=[])
-    cutoff=datetime.fromisoformat(session).replace(hour=9,minute=30,tzinfo=NY).isoformat()
+    cutoff=(datetime.fromisoformat(session).replace(hour=9,minute=30,tzinfo=NY)+timedelta(minutes=5*slot)).isoformat()
     try:
         rows=[series(symbol,frame,cutoff,count=count)['rows'] for frame,count in (('1Day',40),('1Week',10),('1Hour',32))]
-        return market_memory_structure(*rows,cutoff)
+        refs=market_memory(*rows,[],cutoff)
+        if not refs.get('measurementStart'):
+            return refs
+        tape=_read_liquidity_source(symbol,feed,refs['measurementStart'],cutoff)
+        return market_memory(*rows,tape.get('rows',[]),cutoff)
     except (ValueError,RuntimeError) as exc:
         return dict(status='unavailable',reason=str(exc),regions=[])
 
@@ -339,8 +343,8 @@ def observed_paper_signal(assignment,symbol,now):
     except (ValueError,ImportError) as failure:
         return dict(openingConviction=dict(qualified=False,status=str(failure)))
     stats,reading,votes,weights,reversals,opening_stats=packet
-    memory=inputs.get('memory') or _memory(symbol,session,feed)
-    stats=scalp_statistics(current,stats,reading,memory,inputs.get('pressure') or _pressure(memory,current))
+    memory=_memory(symbol,session,feed,slot)
+    stats=scalp_statistics(current,stats,reading,memory,_pressure(memory,current))
     stats['marketMemoryStatus']=memory.get('status','unavailable')
     conviction=opening_conviction(start.timestamp(),epoch(current[-1]['availableAfter']),current,votes=votes,weights=weights,
         count=inputs.get('count'),predicted_close=inputs.get('predictedClose'),daily_cutoff=inputs.get('dailyCutoff'),
@@ -370,7 +374,7 @@ def _market_packet(symbol,session,slot,feed):
                        low=min(b['low'] for b in current),close=current[-1]['close'],volume=sum(b['volume'] for b in current))]
     market={r['session']:r for r in daily}
     filtered={d:v for d,v in days.items() if d in market}
-    indicators,readings=_readings(filtered,_memory(symbol,session,feed))
+    indicators,readings=_readings(filtered,_memory(symbol,session,feed,slot))
     at=epoch(current[-1]['availableAfter'])
     opening=epoch(current[5]['availableAfter'])
     past=[(history[d]['bars'],readings[d]) for d in sorted(history)[-64:]]
@@ -424,8 +428,8 @@ def midday_long_signal(assignment,symbol,now):
         last=completed[-1]
         prior=list(history.values())[-2:]
         ind=managed_indicators({**{f'prior{i}':p for i,p in enumerate(prior)},'zzz':dict(bars=completed)})
-        memory=inputs.get('memory') or _memory(symbol,session,feed)
-        s=scalp_statistics(completed,ind[last['timestamp']],{},memory,inputs.get('pressure') or _pressure(memory,completed))
+        memory=_memory(symbol,session,feed,slot)
+        s=scalp_statistics(completed,ind[last['timestamp']],{},memory,_pressure(memory,completed))
         previous=prior[-1]['bars'] if prior else None
         bots=session_strategy_evidence(completed,dict(high=max(b['high'] for b in previous),low=min(b['low'] for b in previous)) if previous else None)
     except (ValueError,ImportError) as exc:

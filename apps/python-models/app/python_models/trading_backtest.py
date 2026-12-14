@@ -1,6 +1,6 @@
 """Bounded use of installed LumiBot strategies, with historical simulation only."""
 # Entity: Trading
-# Relationship: Exposes Workbench strategy definitions and retains historical and saved-path LumiBot simulations under Quant authority.
+# Relationship: Exposes Workbench strategy definitions, saved ticker Market Memory and historical and saved-path LumiBot simulations under Quant authority.
 # Entity: Turtle
 # Relationship: Registers the channel_20_10 strategy and passes the selected backtest inputs to the daily strategy factory.
 # Entity: FrogTrader
@@ -458,7 +458,7 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
         class CashLimitedTrader(Trader):
             def add_strategy(self, strategy):
                 raw_adds = count_adds and (count_thresholds or {}).get('pyramid',{}).get('mode')=='raw'
-                if bot=='frogtrader' or raw_adds or constituents is not None:
+                if bot=='frogtrader' or raw_adds or constituents is not None or (volatility_research or {}).get('harvest_sessions'):
                     _limit_stock_buy_fills(strategy.broker,funding_adjustments,protect_position_adds=True,
                                            portfolio=constituents is not None)
                 else:
@@ -821,7 +821,7 @@ async def trading_get_backtest(*, backtestId: str | None = None, studyId: str | 
         if backtestId or not _callerCardId: raise TradingBoundaryError('Choose one ticker lookup or one saved backtest ID.')
         from app.python_models.quant_optimization import ticker_results
         if not 1<=limit<=40: raise TradingBoundaryError('Select between 1 and 40 strategies.')
-        result=await asyncio.to_thread(ticker_results,projectId,deckId,_callerCardId,symbol,mode)
+        result=await asyncio.to_thread(ticker_results,projectId,deckId,_callerCardId,symbol,mode,include_memory=True)
         result.pop('replay',None)
         result['totalStrategies']=len(result['ranking'])
         result['ranking']=result['ranking'][:limit]

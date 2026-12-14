@@ -1,6 +1,6 @@
 """Observed chart context; never model input, a forecast, or an order."""
 # Entity: Trading
-# Relationship: Builds structural Market Memory, chart liquidity zones, measured volume, observed extrema and Supertrend for charts and replay.
+# Relationship: Measures volume-defined zones, ATR Harvest buffers and fixed-price directional changes for charts, replays and bot decisions.
 
 from __future__ import annotations
 
@@ -348,7 +348,8 @@ def _latest_confirmed_pivot(rows: list[dict[str, Any]], edge: str) -> dict[str, 
         price = rows[index][edge]
         if price == extreme(window) and window.count(price) == 1:
             return {"price": price, "availableAfter": rows[index + 2]["availableAfter"],
-                    "pivotTimestamp": rows[index]["timestamp"], "confirmationBars": 2}
+                    "pivotTimestamp": rows[index]["timestamp"], "confirmationBars": 2,
+                    "windowStart": rows[index - 2]["timestamp"]}
     return None
 
 
@@ -380,16 +381,17 @@ def opening_memory_levels(memory, previous_bars, overnight, price, previous_clos
 
 
 def market_memory_structure(daily_rows: list[dict[str, Any]], weekly_rows: list[dict[str, Any]],
-                            hourly_rows: list[dict[str, Any]], cutoff: str) -> dict[str, Any]:
-    """Return daily Count Market Memory boundaries and disjoint measured-region geometry."""
+                            hourly_rows: list[dict[str, Any]], cutoff: str, *, timeframe='1Day', previous_session=None,
+                            references_only=False) -> dict[str, Any]:
+    """Return completed references or the original structural control for historical comparisons."""
     from app.python_models.trading_forecast import _timestamp
     end = _timestamp(cutoff)
     daily = [row for row in daily_rows if _timestamp(row["availableAfter"]) <= end]
     weekly = [row for row in weekly_rows if _timestamp(row["availableAfter"]) <= end]
     hourly = [row for row in hourly_rows if _timestamp(row["availableAfter"]) <= end]
-    current, current_selected = _structural_level(daily, "1Day", LIQUIDITY_WINDOWS["current"])
-    higher, higher_selected = _structural_level(weekly, "1Week", LIQUIDITY_WINDOWS["higher"])
-    lower, lower_selected = _structural_level(hourly, "1Hour", LIQUIDITY_WINDOWS["lower"])
+    current, current_selected = _structural_level(daily, timeframe, LIQUIDITY_WINDOWS["current"])
+    higher, higher_selected = _structural_level(weekly, NEXT_TIMEFRAME[timeframe], LIQUIDITY_WINDOWS["higher"])
+    lower, lower_selected = _structural_level(hourly, PROFILE_TIMEFRAME[timeframe], LIQUIDITY_WINDOWS["lower"])
     if current["status"] != "available" or higher["status"] != "available" or lower["status"] != "available":
         missing = {"current": current, "higher": higher, "lower": lower}
         return {"status": "unavailable", "cutoff": end.isoformat(), "missing": missing,
@@ -397,7 +399,9 @@ def market_memory_structure(daily_rows: list[dict[str, Any]], weekly_rows: list[
 
     atr_result = supertrend(daily, length=LIQUIDITY_ATR_LENGTH)
     atr = atr_result["points"][-1]["atr"] if atr_result.get("status") == "available" else None
-    yesterday = current_selected[-1]
+    yesterday = current_selected[-1] if timeframe=='1Day' else previous_session
+    if not yesterday or not yesterday.get('availableAfter') or _timestamp(yesterday['availableAfter'])>end:
+        return dict(status='unavailable',reason='Previous completed session unavailable',regions=[])
     previous_week = higher_selected[-1]
     swing_high = _latest_confirmed_pivot(daily, "high")
     swing_low = _latest_confirmed_pivot(daily, "low")
@@ -422,9 +426,42 @@ def market_memory_structure(daily_rows: list[dict[str, Any]], weekly_rows: list[
         and current_low < candidate["price"] < current_high]
     lower_candidates = [candidate for candidate in lower_candidates if candidate is not None
         and current_low < candidate["price"] < current_high]
+    valid_atr = type(atr) in (int, float) and math.isfinite(atr) and atr > 0
+    start = min((row["timestamp"] for row in (*current_selected, *higher_selected, *lower_selected)),
+                key=_timestamp)
+    refs = {"status": "available", "cutoff": end.isoformat(), "timeframe": timeframe,
+        "windows": dict(higher=LIQUIDITY_WINDOWS["higher"], current=LIQUIDITY_WINDOWS["current"],
+                         lower=LIQUIDITY_WINDOWS["lower"], atr=LIQUIDITY_ATR_LENGTH),
+        "current": current, "higher": higher, "lower": lower,
+        "currentHigh": current_high, "currentLow": current_low,
+        "higherHigh": higher_high, "higherLow": higher_low,
+        "lowerHigh": lower_high, "lowerLow": lower_low,
+        "yesterdayHigh": float(yesterday["high"]), "yesterdayLow": float(yesterday["low"]),
+        "yesterdaySession": yesterday.get("session"),
+        "confirmedSwingHigh": swing_high, "confirmedSwingLow": swing_low,
+        "previousWeekHigh": float(previous_week["high"]), "previousWeekLow": float(previous_week["low"]),
+        "previousWeekAvailableAfter": previous_week["availableAfter"],
+        "upperCandidates": upper_candidates, "lowerCandidates": lower_candidates,
+        "atr": atr, "atrLength": LIQUIDITY_ATR_LENGTH, "atrSmoothing": "Wilder RMA", "measurementStart": start,
+        "sourceEvidence": dict(dailyBars=current["barsUsed"], weeklyBars=higher["barsUsed"],
+            hourlyBars=lower["barsUsed"], swingConfirmationBars=2)}
+    # The RMA is seeded from the first ten true ranges and consumes every later
+    # completed bar. Its actual input can start before the 30-bar channel.
+    refs['memoryWindows']={}
+    for side,swing in (('upper',swing_high),('lower',swing_low)):
+        sources=dict(current=current['firstTimestamp'],higher=higher['firstTimestamp'],
+                     lower=lower['firstTimestamp'],previousSession=yesterday['timestamp'],
+                     previousHigher=previous_week['timestamp'],atr=daily[0]['timestamp'])
+        if swing:
+            sources['confirmedSwing']=swing['windowStart']
+        refs['memoryWindows'][side]=dict(start=min(sources.values(),key=_timestamp),end=end.isoformat(),
+            lastBar=current_selected[-1]['timestamp'],sources=sources,
+            atr=dict(timeframe=timeframe,period=LIQUIDITY_ATR_LENGTH,bars=len(daily),ready=valid_atr,
+                     seedCompleted=daily[LIQUIDITY_ATR_LENGTH-1]['availableAfter'] if valid_atr else None))
+    if references_only:
+        return refs if valid_atr else dict(refs,status='unavailable',reason='ATR unavailable',regions=[])
     inner_high = max((candidate["price"] for candidate in upper_candidates), default=None)
     inner_low = min((candidate["price"] for candidate in lower_candidates), default=None)
-    valid_atr = type(atr) in (int, float) and math.isfinite(atr) and atr > 0
     valid_inner = inner_high is not None and inner_low is not None
     if not valid_atr or not valid_inner:
         return {"status": "unavailable", "cutoff": end.isoformat(), "current": current,
@@ -482,21 +519,7 @@ def market_memory_structure(daily_rows: list[dict[str, Any]], weekly_rows: list[
     for region in regions:
         region["measurementGroupId"] = group_for_member[region["id"]]
     widths = (trade_high > trade_low)
-    start = min((row["timestamp"] for row in (*current_selected, *higher_selected, *lower_selected)),
-                key=_timestamp)
-    return {"status": "available", "cutoff": end.isoformat(), "timeframe": "1Day",
-        "windows": dict(higher=LIQUIDITY_WINDOWS["higher"], current=LIQUIDITY_WINDOWS["current"],
-                         lower=LIQUIDITY_WINDOWS["lower"], atr=LIQUIDITY_ATR_LENGTH),
-        "current": current, "higher": higher, "lower": lower,
-        "currentHigh": current_high, "currentLow": current_low,
-        "higherHigh": higher_high, "higherLow": higher_low,
-        "lowerHigh": lower_high, "lowerLow": lower_low,
-        "yesterdayHigh": float(yesterday["high"]), "yesterdayLow": float(yesterday["low"]),
-        "yesterdaySession": yesterday.get("session"),
-        "confirmedSwingHigh": swing_high, "confirmedSwingLow": swing_low,
-        "previousWeekHigh": float(previous_week["high"]), "previousWeekLow": float(previous_week["low"]),
-        "previousWeekAvailableAfter": previous_week["availableAfter"],
-        "upperCandidates": upper_candidates, "lowerCandidates": lower_candidates,
+    return {**refs,
         "innerHighSources": sorted(candidate["source"] for candidate in upper_candidates
                                     if candidate["price"]==inner_high),
         "innerLowSources": sorted(candidate["source"] for candidate in lower_candidates
@@ -504,11 +527,241 @@ def market_memory_structure(daily_rows: list[dict[str, Any]], weekly_rows: list[
         "innerHigh": float(inner_high), "innerLow": float(inner_low),
         "tradeZone": {"status": "available" if widths else "collapsed", "low": float(trade_low),
                       "high": float(trade_high)} if widths else None,
-        "tradeZoneExists": bool(widths), "atr": float(atr), "atrLength": LIQUIDITY_ATR_LENGTH,
-        "atrSmoothing": "Wilder RMA", "harvestDepth": harvest_depth,
-        "regions": regions, "measurementGroups": measurement_groups, "measurementStart": start,
-        "sourceEvidence": dict(dailyBars=current["barsUsed"], weeklyBars=higher["barsUsed"],
-            hourlyBars=lower["barsUsed"], swingConfirmationBars=2)}
+        "tradeZoneExists": bool(widths), "harvestDepth": harvest_depth,
+        "regions": regions, "measurementGroups": measurement_groups}
+
+
+def _density_peak(profile, side, low, high, step):
+    """Detect a contiguous peak at half prominence on the existing cent-aligned profile.
+
+    Rank only complete, equal-width bins by total shares per dollar. A missing
+    price interval breaks support; it is never treated as an observed zero.
+    Require a measured trough on each side and prominence greater than the
+    median absolute adjacent change (the local noise floor). The first bin on
+    each side below half prominence is outside the zone. No smoothing or fixed
+    number of zone bins. Equal maxima separated by a trough are ambiguous.
+    """
+    bins = sorted((b for b in profile if b['id']==side+'-liquidity'), key=lambda b:b['low'])
+    full = [b for b in bins if math.isclose(b['high']-b['low'],step,abs_tol=1e-9)]
+    audit = dict(searchRange=[low,high],binWidth=step,completeBins=len(full),
+                 excludedPartialBins=len(bins)-len(full),status='unavailable')
+    if not full:
+        return dict(audit,reason='no-complete-bins')
+    y = [b['volume']/step for b in full]
+    peak = max(y)
+    tied = [i for i,v in enumerate(y) if math.isclose(v,peak,rel_tol=1e-10)]
+    a,b = tied[0],tied[-1]
+    if len(tied)!=b-a+1 or not math.isclose(full[b]['high']-full[a]['low'],step*len(tied),abs_tol=1e-9):
+        return dict(audit,reason='ambiguous-peaks')
+    audit.update(peakPrice=(full[a]['low']+full[b]['high'])/2,peakBin=[full[a]['low'],full[b]['high']],
+                 peakVolumePerDollar=peak)
+    left,right = a,b
+    while left>0 and math.isclose(full[left-1]['high'],full[left]['low'],abs_tol=1e-9):
+        left-=1
+    while right+1<len(full) and math.isclose(full[right]['high'],full[right+1]['low'],abs_tol=1e-9):
+        right+=1
+    if a==left or b==right:
+        return dict(audit,reason='missing-measured-shoulder')
+    prominence = peak-max(min(y[left:a]),min(y[b+1:right+1]))
+    noise = median(abs(y[i]-y[i-1]) for i in range(left+1,right+1))
+    threshold = peak-prominence/2
+    audit.update(prominence=prominence,noiseFloor=noise,transitionDensity=threshold)
+    if prominence<=noise or math.isclose(prominence,noise,rel_tol=1e-10) or math.isclose(peak,peak-prominence):
+        return dict(audit,reason='insufficient-prominence')
+    while a>left and y[a-1]>=threshold:
+        a-=1
+    while b<right and y[b+1]>=threshold:
+        b+=1
+    return dict(audit,status='available',liquidity=[full[a]['low'],full[b]['high']])
+
+
+def _volume_regions(refs, rows, price):
+    """Use structure to bound the search only. Harvest is applied after both peaks are measured."""
+    highs=[refs[k] for k in ('higherHigh','currentHigh','lowerHigh','yesterdayHigh','previousWeekHigh')]
+    lows=[refs[k] for k in ('higherLow','currentLow','lowerLow','yesterdayLow','previousWeekLow')]
+    if refs['confirmedSwingHigh']:
+        highs.append(refs['confirmedSwingHigh']['price'])
+    if refs['confirmedSwingLow']:
+        lows.append(refs['confirmedSwingLow']['price'])
+    low,high=min(lows),max(highs)
+    ranges={'upper':(price,high),'lower':(low,price)}
+    search=[dict(id=side+'-liquidity',side=side,low=start,high=end) for side,(start,end) in ranges.items()
+            if end>start]
+    measured=measure_liquidity_intervals(rows,search,include_visits=True)
+    profile=measured.get('priceProfile',[])
+    peaks={side:_density_peak(profile,side,start,end,measured.get('pocBinWidth'))
+           for side,(start,end) in ranges.items()}
+    depth=.25*refs['atr']
+    regions=[]
+    edges={}
+    def add(side,kind,left,right,boundary=None):
+        if right>left:
+            regions.append(dict(id=side+'-'+kind,side=side,direction=side,regionType=kind,zoneType=kind,
+                                low=left,high=right,rawLevel=edges[side],harvestEntryBoundary=boundary,
+                                sources=['volume-density'],measurementGroupId=side+'-'+kind))
+    for side,peak in peaks.items():
+        if peak['status']!='available':
+            continue
+        lo,hi=peak['liquidity']
+        upper=side=='upper'
+        edges[side]=lo if upper else hi
+        entry=lo-depth if upper else hi+depth
+        if entry<=0:
+            peak.update(status='unavailable',reason='nonpositive-harvest-edge')
+            del edges[side]
+            continue
+        if upper:
+            add(side,'breakout',hi,high)
+            add(side,'liquidity',lo,hi)
+            add(side,'harvest',entry,lo,entry)
+        else:
+            add(side,'harvest',hi,entry,entry)
+            add(side,'liquidity',lo,hi)
+            add(side,'breakout',low,lo)
+    trade=None
+    if len(edges)==2:
+        lower,upper=edges['lower']+depth,edges['upper']-depth
+        if lower>=upper:
+            for peak in peaks.values():
+                peak.update(status='unavailable',reason='overlapping-harvest-buffers')
+            regions.clear()
+            edges.clear()
+        else:
+            trade=dict(status='available',low=lower,high=upper)
+    return dict(refs,referencePrice=price,discovery=peaks,regions=regions,tradeZone=trade,tradeZoneExists=bool(trade),
+                profileRange=[low,high],
+                harvestDepth=depth,innerHigh=edges.get('upper'),innerLow=edges.get('lower'),
+                innerHighSources=['volume-density'] if 'upper' in edges else [],
+                innerLowSources=['volume-density'] if 'lower' in edges else [],
+                historicalHigh=max([high]+[row['high'] for row in rows]),
+                historicalLow=min([low]+[row['low'] for row in rows]),
+                measurementGroups=[dict(id=r['id'],low=r['low'],high=r['high'],members=[r['id']],
+                                   regionTypes=[r['regionType']],directions=[r['side']],sources=r['sources']) for r in regions])
+
+
+def market_memory(current_rows, higher_rows, lower_rows, completed, cutoff, *, timeframe="1Day", previous_session=None,
+                  structural_control=False):
+    """Shared causal indicator. Neither chart coordinates nor archived decisions are inputs."""
+    from app.python_models.trading_forecast import _timestamp
+    from app.python_models.observed_trend import price_chart_indicators
+
+    end = _timestamp(cutoff)
+    def known(rows, count):
+        return [r for r in rows if r.get('availableAfter') and _timestamp(r['availableAfter']) <= end][-count:]
+
+    current=known(current_rows,40)
+    structure = market_memory_structure(current, known(higher_rows,10), known(lower_rows,32),
+                                        cutoff, timeframe=timeframe, previous_session=previous_session,
+                                        references_only=not structural_control)
+    if structure['status']!='available' or structural_control and not structure['tradeZoneExists']:
+        return dict(structure,status='unavailable',reason=structure.get('reason') or 'Incomplete or overlapping structural levels',
+                    regions=[],measurements=[],cutoff=cutoff,sourceTimeframe=LIQUIDITY_SOURCE_TIMEFRAME,
+                    measurementStatus='unavailable',pressureExecution=False)
+    from datetime import datetime
+    start = _timestamp(structure['measurementStart']).to_pydatetime()
+    through = end.to_pydatetime()
+    rows=[]
+    last_stamp=None
+    for item in completed:
+        if not item.get('availableAfter'):
+            continue
+        stamp=datetime.fromisoformat(item['timestamp'])
+        available=datetime.fromisoformat(item['availableAfter'])
+        if not start<=stamp<available<=through:
+            continue
+        if last_stamp is not None and stamp<=last_stamp:
+            raise ValueError('Market Memory requires ordered, unique observations.')
+        last_stamp=stamp
+        rows.append(item)
+    if not structural_control:
+        # Only the most recent completed observation can split the two searches.
+        # Prefer the chart's completed close at identical timestamps.
+        mark = current[-1]
+        if rows and _timestamp(rows[-1]['availableAfter'])>_timestamp(mark['availableAfter']):
+            mark = rows[-1]
+        structure=_volume_regions(structure,rows,float(mark['close']))
+    regions = [r for r in structure['regions'] if r['regionType'] in ('harvest','liquidity','breakout')]
+    if not regions:
+        return dict(structure,status='unavailable',reason='No supported two-sided density transition',zones={},
+                    regions=[],measurements=[],measurementStatus='unavailable',measurementBars=len(rows),
+                    sourceTimeframe=LIQUIDITY_SOURCE_TIMEFRAME,pressureExecution=False)
+    measured = measure_liquidity_intervals(rows,regions,include_visits=True,directional_changes=True,
+                                           profile_range=structure.get('profileRange'))
+    values = {r['id']:r for r in measured['candles']}
+    # The last visit uses the original 20-bar ±2 sigma study. Avoid calculating unused
+    # studies for every historical bar at every decision.
+    bands = {}
+    visits = {r.get('lastVisit') for r in values.values()}
+    for i, bar in enumerate(rows):
+        if i<19 or bar['timestamp'] not in visits:
+            continue
+        readings = price_chart_indicators(rows[i-19:i+1])
+        if readings and readings[-1].get('bollingerUpper') is not None:
+            bands[bar['timestamp']] = (readings[-1]['bollingerUpper']-readings[-1]['bollingerLower'])/4
+    for region in regions:
+        row = values.get(region['id'])
+        if row is None:
+            region.update(measurementStatus='unvisited' if rows and measured.get('status')=='available' else 'unavailable',
+                          volumePerDollar=None,directionalDelta=None,normalizedDirectionalPressure=None,volatility=None)
+            continue
+        width = region['high'] - region['low']
+        region.update(row,measurementStatus='available',volumePerDollar=row['volume']/width,
+                      upPerDollar=row['upVolume']/width,downPerDollar=row['downVolume']/width,
+                      volatility=bands.get(row.get('lastVisit')))
+    def relative(field):
+        maximum = max((r.get(field) or 0 for r in regions),default=0)
+        return lambda row: (row.get(field) or 0)/maximum if maximum else 0.
+    occupancy, intensity = relative('occupiedIntervals'), relative('intensity')
+    maximum = max((r.get('volumePerDollar') or 0 for r in regions),default=0)
+    for region in regions:
+        region.update(upRelative=region.get('upPerDollar',0)/maximum if maximum else 0.,
+                      downRelative=region.get('downPerDollar',0)/maximum if maximum else 0.,
+                      occupancyRelative=occupancy(region),intensityRelative=intensity(region),
+                      density=occupancy(region)*intensity(region))
+    strongest = max((r['density'] for r in regions), default=0.)
+    comparison = {}
+    for side in ('upper','lower'):
+        group = [r for r in regions if r['side']==side]
+        peak = max((r['volumePerDollar'] or 0 for r in group),default=0)
+        leaders = [r['regionType'] for r in group if peak and r['volumePerDollar']==peak]
+        discovery = structure.get('discovery',{}).get(side)
+        if discovery:
+            peak_price = discovery.get('peakPrice') if discovery['status']=='available' else None
+        else:
+            peak_price = measured.get('highPoc' if side=='upper' else 'lowPoc')
+        comparison[side] = dict(strongest=leaders,volumePerDollar=peak if leaders else None,
+            peakPrice=peak_price if leaders else None,
+            outsideLiquidity='liquidity' not in leaders if leaders else None,
+            collapsed=[name for name in ('harvest','liquidity','breakout') if not any(r['regionType']==name for r in group)])
+        for region in group:
+            region['densityRelative'] = region['density']/strongest if strongest else 0.
+            region['concentration'] = region['regionType'] in leaders
+    by_id={r['id']:r for r in regions}
+    zones={}
+    for side in ('upper','lower'):
+        if side+'-liquidity' not in by_id:
+            continue
+        core,buffer=by_id[side+'-liquidity'],by_id[side+'-harvest']
+        zones[side]=dict(liquidity=[core['low'],core['high']], harvest=[buffer['low'],buffer['high']],
+                         memoryStart=structure['memoryWindows'][side]['start'],memoryEnd=structure['cutoff'],
+                         harvestEntry=buffer['harvestEntryBoundary'],peakPrice=comparison[side]['peakPrice'],
+                         historicalExtreme=structure.get('historicalHigh' if side=='upper' else 'historicalLow'),
+                         breakoutBeyond=core['high'] if side=='upper' else core['low'])
+    momentum=price_chart_indicators(rows[-78:]) if len(rows)>=34 else []
+    last=momentum[-1] if momentum else {}
+    previous=momentum[-2] if len(momentum)>1 else {}
+    histogram=last.get('macdHistogram')
+    prior=previous.get('macdHistogram')
+    return dict(structure,regions=regions,zones=zones,measurements=list(values.values()),concentration=comparison,
+                firstObservation=rows[0]['timestamp'] if rows else None,
+                pressureWindow=dict(bars=7,minimumDirectionalVisits=3,comparison='fixed-price-edges',estimated=True),
+                momentum=dict(macdHistogram=histogram,macdHistogramChange=histogram-prior
+                              if histogram is not None and prior is not None else None,
+                              bollingerWidth=last.get('bollingerWidthPercent'),widthChange=last.get('bollingerWidthChange')),
+                priceProfile=measured.get('priceProfile',[]),
+                sourceTimeframe=LIQUIDITY_SOURCE_TIMEFRAME,directionalMethod=measured.get('deltaMethod'),
+                measurementStatus=measured['status'],measurementBars=len(rows),pressureExecution=False,
+                lastObservation=rows[-1]['availableAfter'] if rows else None)
 
 
 def _read_liquidity_source(symbol: str, feed: str, start: Any, end: Any) -> dict[str, Any]:
@@ -549,8 +802,67 @@ def _read_liquidity_source(symbol: str, feed: str, start: Any, end: Any) -> dict
             "source": {"timeframe": LIQUIDITY_SOURCE_TIMEFRAME, "feed": feed}}
 
 
+def _directional(up, down, up_visits, down_visits, width):
+    """Unsmoothed OHLCV estimates. Three visits per side is the existing intensity eligibility rule."""
+    def balance(a,b):
+        return (a-b)/(a+b) if a is not None and b is not None and a+b>0 else None
+
+    u = up/(up_visits*width) if up_visits else None
+    d = down/(down_visits*width) if down_visits else None
+    enough = min(up_visits,down_visits)>=3
+    visits=up_visits+down_visits
+    return dict(upVolume=up,downVolume=down,upOccupiedIntervals=up_visits,downOccupiedIntervals=down_visits,
+                volume=up+down if visits else None,occupiedIntervals=visits,
+                intensity=(up+down)/(visits*width) if visits else None,
+                directionalDelta=up-down if visits else None,volumeDifference=up-down if visits else None,
+                occupancyDifference=up_visits-down_visits if visits else None,
+                intensityDifference=u-d if u is not None and d is not None else None,
+                upIntensity=u,downIntensity=d,volumeDelta=balance(up,down),
+                occupancyDelta=balance(up_visits,down_visits),
+                intensityDelta=balance(u,d) if enough else None,intensityEligible=enough)
+
+
+def _direction_changes(bucket, recent, stamps):
+    """Hold today's exact price edges fixed. Never subtract deltas measured on different regions.
+
+    Top-level changes isolate the latest completed bar using the full reference window.
+    The trend contains up to seven trailing seven-bar windows; a missing visit is not
+    a neutral pressure reading. These are retrospective measurements as of this cutoff.
+    """
+    width=bucket['high']-bucket['low']
+    def change(now,prior):
+        for key in ('volumeDelta','occupancyDelta','intensityDelta',
+                    'volumeDifference','occupancyDifference','intensityDifference'):
+            a,b=now[key],prior.get(key)
+            now[key+'Change']=a-b if a is not None and b is not None else None
+    up,down=bucket['upVolume'],bucket['downVolume']
+    nu,nd=bucket['upOccupiedIntervals'],bucket['downOccupiedIntervals']
+    current=_directional(up,down,nu,nd,width)
+    incoming=recent.get(len(stamps)-1)
+    if incoming:
+        direction,volume=incoming
+        if direction=='upVolume':
+            nu-=1
+            up=max(0.,up-volume) if nu else 0.
+        else:
+            nd-=1
+            down=max(0.,down-volume) if nd else 0.
+    change(current,_directional(up,down,nu,nd,width))
+    frames=[]
+    for end in range(max(6,len(stamps)-7),len(stamps)):
+        hits=[recent[i] for i in range(end-6,end+1) if i in recent]
+        u=[v for key,v in hits if key=='upVolume']
+        d=[v for key,v in hits if key=='downVolume']
+        frame=_directional(sum(u),sum(d),len(u),len(d),width)
+        frame['through']=stamps[end]
+        change(frame,frames[-1] if frames else {})
+        frames.append(frame)
+    return dict(current,pressureTrend=frames)
+
+
 def measure_liquidity_intervals(rows: list[dict[str, Any]], intervals: list[dict[str, Any]], *,
-                                include_visits: bool = False) -> dict[str, Any]:
+                                include_visits: bool = False, directional_changes: bool = False,
+                                profile_range=None) -> dict[str, Any]:
     if not intervals:
         return {"status": "unavailable", "reason": "No structural intervals were supplied.", "candles": []}
     if any(not all(type(row.get(key)) in (int, float) and math.isfinite(row[key]) for key in ("low", "high"))
@@ -568,26 +880,45 @@ def measure_liquidity_intervals(rows: list[dict[str, Any]], intervals: list[dict
               for side, group in edges.items() if group}
     floor, ceiling = ordered[0][1]["low"], ordered[-1][1]["high"]
     # Both regions use the same cent-aligned price grid. Only the portion inside an edge is eligible.
-    bin_width = max(.01, math.ceil(ceiling - floor) / 100)
-    grid = math.floor(floor / bin_width) * bin_width
+    # Retain the discovery grid even when only one side has a supported peak.
+    origin,limit=profile_range or (floor,ceiling)
+    bin_width = max(.01, math.ceil(limit - origin) / 100)
+    grid = math.floor(origin / bin_width) * bin_width
     bins: dict[str, dict[int, float]] = {"upper": {}, "lower": {}}
 
-    def add_bins(side, low, high, volume):
+    directional = {}
+    recent={}
+    stamps=[r.get('availableAfter') for r in rows] if directional_changes else []
+    def add_bins(bucket, low, high, volume, direction):
+        side,identity=bucket['side'],bucket['id']
+        if directional_changes and observation>=len(rows)-13:
+            recent.setdefault(identity,{})[observation]=(direction,volume)
+        def accumulate(index, amount):
+            bins[side][index] = bins[side].get(index, 0.) + amount
+            if identity not in ('upper-harvest','upper-liquidity','lower-harvest','lower-liquidity'):
+                return
+            item = directional.setdefault((identity,index),dict(id=identity,index=index,upVolume=0.,downVolume=0.,
+                occupiedIntervals=0,upOccupiedIntervals=0,downOccupiedIntervals=0))
+            item[direction] += amount
+            item['occupiedIntervals'] += 1
+            item['upOccupiedIntervals' if direction=='upVolume' else 'downOccupiedIntervals']+=1
+            if directional_changes and observation>=len(rows)-13:
+                recent.setdefault((identity,index),{})[observation]=(direction,amount)
         first = math.floor((low - grid) / bin_width)
         if high == low:
-            edge_low, edge_high = bounds[side]
-            if low == edge_high:
+            edge_low, _ = bounds[side]
+            if low == bucket['high']:
                 first = max(math.floor((edge_low - grid) / bin_width), math.ceil((low - grid) / bin_width) - 1)
-            bins[side][first] = bins[side].get(first, 0.) + volume
+            accumulate(first,volume)
             return
         for index in range(first, math.ceil((high - grid) / bin_width)):
             left = grid + index * bin_width
             overlap = max(0., min(high, left + bin_width) - max(low, left))
             if overlap:
-                bins[side][index] = bins[side].get(index, 0.) + volume * overlap / (high - low)
+                accumulate(index,volume * overlap / (high - low))
 
     source_total = allocated_total = outside = 0.
-    for row in rows:
+    for observation,row in enumerate(rows):
         if (not all(isinstance(row.get(key), (int, float)) and math.isfinite(row[key])
                     for key in ("open", "high", "low", "close", "volume"))
                 or row["high"] < row["low"] or row["volume"] < 0):
@@ -611,8 +942,9 @@ def measure_liquidity_intervals(rows: list[dict[str, Any]], intervals: list[dict
                 bucket["occupiedIntervals"] += 1
                 bucket[occupied_direction] += 1
                 bucket["weightedPrice"] += row["volume"] * price
+                bucket["lastVisit"] = row.get("timestamp")
                 allocated = row["volume"]
-                add_bins(bucket["side"], price, price, allocated)
+                add_bins(bucket, price, price, allocated,direction)
             elif price < floor or price > ceiling:
                 outside += row["volume"]
         else:
@@ -631,7 +963,8 @@ def measure_liquidity_intervals(rows: list[dict[str, Any]], intervals: list[dict
                 bucket[occupied_direction] += 1
                 bucket["weightedPrice"] += volume * (low + high) / 2
                 allocated += volume
-                add_bins(bucket["side"], low, high, volume)
+                bucket["lastVisit"] = row.get("timestamp")
+                add_bins(bucket, low, high, volume,direction)
         if allocated > row["volume"] and not math.isclose(allocated, row["volume"], rel_tol=1e-9, abs_tol=1e-6):
             return {"status": "unavailable", "reason": "Structural allocation exceeded source volume.", "candles": []}
         allocated_total += min(allocated, row["volume"])
@@ -657,12 +990,18 @@ def measure_liquidity_intervals(rows: list[dict[str, Any]], intervals: list[dict
             "delta": (bucket["upVolume"] - bucket["downVolume"]) / volume if volume else None,
             "occupiedIntervals": occupied, "intensity": volume / (occupied * width),
             "upOccupiedIntervals": up_occupied, "downOccupiedIntervals": down_occupied,
+            "lastVisit": bucket.get("lastVisit"),
             "upIntensity": up_intensity, "downIntensity": down_intensity,
+            "directionalDelta": bucket["upVolume"] - bucket["downVolume"],
+            "normalizedDirectionalPressure": (bucket["upVolume"] - bucket["downVolume"]) / volume if volume else None,
             "volumeBalance": balance(bucket["upVolume"], bucket["downVolume"]),
             "occupancyBalance": balance(up_occupied, down_occupied),
             "intensityBalance": balance(up_intensity, down_intensity)
                 if up_intensity is not None and down_intensity is not None else None,
         })
+    if directional_changes:
+        for item in candles:
+            item.update(_direction_changes(item,recent.get(item['id'],{}),stamps))
     excluded = source_total - allocated_total
     def point_of_control(side):
         if not bins[side]:
@@ -672,7 +1011,27 @@ def measure_liquidity_intervals(rows: list[dict[str, Any]], intervals: list[dict
         left = grid + index * bin_width
         return (max(left, low) + min(left + bin_width, high)) / 2
 
-    return {"status": "available", "candles": candles, "intervalCount": len(intervals),
+    limits = {r['id']:r for r in intervals}
+    profile = []
+    for item in directional.values():
+        zone = limits[item['id']]
+        index=item.pop('index')
+        edge = grid + index*bin_width
+        low,high = max(edge,zone['low']),min(edge+bin_width,zone['high'])
+        volume=item['upVolume']+item['downVolume']
+        if high>low and volume>0:
+            profile.append(dict(item,low=low,high=high,volume=volume,volumePerDollar=volume/(high-low),
+                                intensity=volume/(high-low)/item['occupiedIntervals']))
+            if directional_changes:
+                profile[-1].update(_direction_changes(profile[-1],recent.get((item['id'],index),{}),stamps))
+    maximum=max((r['volumePerDollar'] for r in profile),default=0)
+    visits=max((r['occupiedIntervals'] for r in profile),default=0)
+    strength=max((r['intensity'] for r in profile),default=0)
+    for row in profile:
+        unit=maximum*(row['high']-row['low'])
+        row.update(upRelative=row['upVolume']/unit,downRelative=row['downVolume']/unit,
+                   occupancyRelative=row['occupiedIntervals']/visits,intensityRelative=row['intensity']/strength)
+    return {"status": "available", "candles": candles, "intervalCount": len(intervals), "priceProfile":profile,
             "availableIntervals": len(candles), "sourceVolume": source_total,
             "allocatedEdgeVolume": allocated_total, "excludedVolume": excluded,
             "upperVolume": sum(row["volume"] for row in candles if row["side"] == "upper"),
@@ -706,6 +1065,12 @@ def current_liquidity_intervals(current: dict[str, Any], approach_atr: float | N
         intervals.append(dict(id="lower-breakout", side="lower", low=floor, high=low))
     if ceiling > high:
         intervals.append(dict(id="upper-breakout", side="upper", low=high, high=ceiling))
+    return intervals + donchian_intervals(low, high, approach_atr, percent, split)
+
+
+def donchian_intervals(low, high, approach_atr, percent=25., split=.50):
+    """Two inward regions per channel edge. Chart settings never override the fixed execution defaults."""
+    intervals = []
     if approach_atr is not None and math.isfinite(approach_atr):
         depth = approach_atr * percent / 100
         if 0 < 2 * depth < high - low:
@@ -1037,64 +1402,20 @@ def read_liquidity_candles(current_rows: list[dict[str, Any]], higher_rows: list
     from app.python_models.trading_forecast import _timestamp
     if not cutoff:
         return {"status": "unavailable", "reason": "A completed chart cutoff is required.", "candles": []}
+    end = _timestamp(cutoff)
+    if include_chart_zones:
+        current_rows = [row for row in current_rows if row.get('availableAfter') and _timestamp(row['availableAfter'])<=end]
+        higher_rows = [row for row in higher_rows if row.get('availableAfter') and _timestamp(row['availableAfter'])<=end]
     current, current_selected = _structural_level(current_rows, timeframe, LIQUIDITY_WINDOWS["current"])
     if current["status"] != "available":
         return {"status": "unavailable", "reason": current["reason"], "candles": [], "current": current}
-    def chart_zones(source=None):
-        if not include_chart_zones:
-            return {}
-        start = current["firstTimestamp"]
-        if source is None or source["status"] != "available":
-            source = (read_source or _read_liquidity_source)(symbol, feed, start, cutoff)
-        if source["status"] != "available":
-            return {"zoneReason": source["reason"]}
-        available = _timestamp(current["availableAfter"])
-        observed = [row for row in source["rows"] if row.get("availableAfter")
-                    and _timestamp(row["timestamp"]) < _timestamp(row["availableAfter"]) <= available]
-        if not observed:
-            return {"zones": [], "zoneReason": "No completed source bars are available at this cutoff."}
-        volatility = supertrend(current_selected, length=LIQUIDITY_ATR_LENGTH)
-        atr = volatility["points"][-1]["atr"] if volatility["status"] == "available" else None
-        zones = _current_chart_zones(observed, current, atr)
-        profile = volume_profile(observed, include_wave=True)
-        tile_profile = None
-        if timeframe == "5Min":
-            # Reuse the available chart history, so the film covers its observed price range.
-            warm = [row for row in current_rows if row.get("availableAfter") and
-                    _timestamp(row["timestamp"]) < _timestamp(row["availableAfter"]) <= available]
-            if warm:
-                tile_profile = volume_profile(warm, include_wave=True, include_timeline=True)
-        measurements = three_zone_measurements(observed, zones)
-        trend = liquidity_trend_evidence(observed)
-        wave_bins = profile.get("bins", [])
-        price_regions = [{"id": str(index), **bucket["wave"]} for index, bucket in enumerate(wave_bins)
-                         if bucket.get("wave")]
-        by_price = {item["id"]: item for item in liquidity_wave_research({"regions": price_regions}, trend)["regions"]}
-        for index, bucket in enumerate(wave_bins):
-            if bucket.get("wave"):
-                bucket["wave"]["research"] = by_price.get(str(index))
-        sections = _current_chart_zones(observed, current, atr, separate=True)
-        return {"zones": zones, "sections": sections,
-                **({"zoneReason": "No measured volume or occupancy at the current channel edges."} if not zones else {}),
-                "threeZoneMeasurements": measurements,
-                "waveTrendEvidence": trend, "waveResearch": liquidity_wave_research(measurements, trend),
-                "waveStacks": liquidity_wave_stacks(measurements, trend),
-                "waveBoundaryCandidates": liquidity_wave_boundary_candidates(measurements, wave_bins),
-                "liquidityWave": {"status": profile["status"],
-                                  "bins": tile_profile.get("bins", []) if tile_profile and tile_profile.get("status") == "available" else wave_bins,
-                                  "timeline": tile_profile.get("timeline") if tile_profile else None,
-                                  "timelineMethod": tile_profile.get("timelineMethod") if tile_profile else None,
-                                  "asOf": observed[-1].get("availableAfter"),
-                                  "smoothing": profile.get("waveSmoothing"), "reason": profile.get("reason")}}
-
     higher_frame, lower_frame = NEXT_TIMEFRAME.get(timeframe), PROFILE_TIMEFRAME.get(timeframe)
     if not higher_frame or not lower_frame:
         return {"status": "unavailable", "reason": "This chart timeframe has no complete higher/current/lower structural ladder.",
-                "candles": [], "current": current, **chart_zones()}
+                "candles": [], "current": current}
     higher, higher_selected = _structural_level(higher_rows, higher_frame, LIQUIDITY_WINDOWS["higher"])
     if higher["status"] != "available":
-        return {"status": "unavailable", "reason": higher["reason"], "candles": [], "current": current, "higher": higher,
-                **chart_zones()}
+        return {"status": "unavailable", "reason": higher["reason"], "candles": [], "current": current, "higher": higher}
     def load_source(lower_selected):
         start = min((*current_selected, *higher_selected, *lower_selected),
                     key=lambda row: _timestamp(row["timestamp"]))["timestamp"]
@@ -1104,16 +1425,33 @@ def read_liquidity_candles(current_rows: list[dict[str, Any]], higher_rows: list
         lower_result = timeframe_history(lower_frame, cutoff)
         lower_rows = lower_result.get("history", [])
     except (KeyError, TypeError, ValueError) as error:
-        return {"status": "unavailable", "reason": str(error), "candles": [], "current": current, "higher": higher,
-                **chart_zones()}
+        return {"status": "unavailable", "reason": str(error), "candles": [], "current": current, "higher": higher}
+    if include_chart_zones:
+        lower_rows = [row for row in lower_rows if row.get('availableAfter') and _timestamp(row['availableAfter'])<=end]
     lower, lower_selected = _structural_level(lower_rows, lower_frame, LIQUIDITY_WINDOWS["lower"])
     if lower["status"] != "available":
         return {"status": "unavailable", "reason": lower["reason"], "candles": [],
-                "current": current, "higher": higher, "lower": lower, **chart_zones()}
+                "current": current, "higher": higher, "lower": lower}
+    if include_chart_zones:
+        previous = None
+        if timeframe!='1Day':
+            sessions = timeframe_history('1Day',cutoff).get('history',[])
+            previous = next((r for r in reversed(sessions) if r.get('availableAfter') and _timestamp(r['availableAfter'])<=end),None)
+        source = load_source(lower_selected)
+        observed = source.get('rows',[]) if source['status']=='available' else []
+        memory = market_memory(current_rows,higher_rows,lower_rows,observed,cutoff,
+                               timeframe=timeframe,previous_session=previous)
+        result = dict(status=memory['status'], current=current,higher=higher,lower=lower,
+                      marketMemory=memory,candles=memory['measurements'],source=source.get('source'),
+                      reason=memory.get('reason') or source.get('reason'))
+        if include_profile and observed:
+            result['profile']=volume_profile(observed)
+        return result
+    # Preserve the separate raw interval report for callers that do not request Market Memory.
     atr_result = supertrend(lower_selected, length=LIQUIDITY_ATR_LENGTH)
     if atr_result["status"] != "available":
         return {"status": "unavailable", "reason": atr_result["reason"], "candles": [],
-                "current": current, "higher": higher, "lower": lower, **chart_zones()}
+                "current": current, "higher": higher, "lower": lower}
     atr = atr_result["points"][-1]["atr"]
     upper_cap, lower_cap = lower["high"] - atr, lower["low"] + atr
     nested = (higher["high"] >= current["high"] >= lower["high"] > upper_cap > lower_cap
@@ -1122,8 +1460,7 @@ def read_liquidity_candles(current_rows: list[dict[str, Any]], higher_rows: list
         return {"status": "unavailable", "reason": "Completed structural levels are non-nested or the inward ATR caps leave no clear middle.",
                 "candles": [], "current": current, "higher": higher, "lower": lower, "atr": atr,
                 "atrLength": LIQUIDITY_ATR_LENGTH, "atrCoefficient": 1,
-                "upperAtrCap": upper_cap, "lowerAtrCap": lower_cap, "middleClear": upper_cap > lower_cap,
-                **chart_zones()}
+                "upperAtrCap": upper_cap, "lowerAtrCap": lower_cap, "middleClear": upper_cap > lower_cap}
     candidates = [
         ("upper-outer", "upper", current["high"], higher["high"]),
         ("upper-middle", "upper", lower["high"], current["high"]),
@@ -1142,16 +1479,15 @@ def read_liquidity_candles(current_rows: list[dict[str, Any]], higher_rows: list
         return {"status": "unavailable", "reason": "Every structural interval collapsed to zero height.", "candles": [],
                 "current": current, "higher": higher, "lower": lower, "atr": atr,
                 "upperAtrCap": upper_cap, "lowerAtrCap": lower_cap, "middleClear": True,
-                "collapsedIntervals": collapsed, **chart_zones()}
+                "collapsedIntervals": collapsed}
     source = load_source(lower_selected)
     if source["status"] != "available":
         return {"status": "unavailable", "reason": source["reason"], "candles": [], "source": source.get("source"),
                 "current": current, "higher": higher, "lower": lower, "atr": atr,
                 "upperAtrCap": upper_cap, "lowerAtrCap": lower_cap, "middleClear": True,
-                "collapsedIntervals": collapsed, **chart_zones(source)}
+                "collapsedIntervals": collapsed}
     source_rows = source["rows"]
     measured = measure_liquidity_intervals(source_rows, intervals)
-    measured.update(chart_zones(source))
     if include_profile:
         measured["profile"] = volume_profile(source_rows)
     if measured["status"] != "available":

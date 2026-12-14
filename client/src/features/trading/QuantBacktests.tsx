@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Shows Quant's saved backtests and the attached study with their recorded outcomes and fills.
+ * Relationship: Shows compact sortable saved bot and backtest results and supplies the forecast-only CountTrader replay selector.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
@@ -42,9 +42,8 @@ const statusName:Record<string,string>={completed:'Completed',running:'Running',
 export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCandles,tableMode,selectedReplayId,activeSymbol}: {
   projectId:string;deckId:string;cardId:string;renderEquity?:(points:Equity)=>ReactNode;
   onReviewCandles?:(selection:SavedReplaySelection)=>void;
-  tableMode?:'backtests'|'bots';
+  tableMode?:'backtests'|'bots'|'count';activeSymbol?:string;
   selectedReplayId?:string;
-  activeSymbol?:string;
 }) {
   const [runId,setRunId]=useState(() => {
     const params = new URLSearchParams(window.location.search);
@@ -63,9 +62,8 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
   const [data,setData]=useState<BacktestsResponse>();
   const [error,setError]=useState('');
   const [loading,setLoading]=useState(true);
-  type Column='instrument'|'bot'|'mode'|'pnl'|'drawdown'|'forecast'|'candles'|'capitalDays'|'efficiency'|'lossAdjusted'|'holding'|'perDollar'|'frontier'|'difference'|'status';
+  type Column='instrument'|'bot'|'mode'|'pnl'|'drawdown'|'candles';
   const [sort,setSort]=useState<{column:Column;asc:boolean}>();
-  const [scalper,setScalper]=useState('');
   const countPreference = `quant-count-market-weighting:${projectId}:${deckId}:${cardId}`;
   const [boostMarket,setBoostMarket]=useState(false);
   const [openingWindow,setOpeningWindow]=useState(30);
@@ -131,74 +129,16 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
   const completedComparisons=comparisons?.filter(row=>row.status==='completed').length ?? 0;
   const completedBaselines=completed-completedComparisons;
 
-  if(tableMode){
-    const library=run?.strategyLibrary;
-    const definition=library?.find(option=>option.id===scalper);
-    const scalpOption=definition??run?.scalpOptions?.find(option=>option.id===scalper);
-    const scalpReplay=rows.find(row=>scalpOption && (row.bot===scalpOption.name||row.bot===scalpOption.id) && row.instrument===activeSymbol
-      && row.status==='completed' && row.sessions?.length);
-    const results=tableMode==='bots'?rows.filter(row=>row.modeKey==='base'):[...rows];
+  if(tableMode==='count' && onReviewCandles){
     const countReplay = rows.filter(row=>row.instrument===(activeSymbol||instrument) && row.bot==='CountTrader'
       && row.status==='completed' && row.parameters?.forecast_weighting==='saved-fitness-7'
       && row.parameters?.market_weighting_version==='recent-accuracy-plus-boost'
       && row.parameters?.opening_entry_deadline_minutes===openingWindow
       && row.parameters?.weighting===(boostMarket?'boost64':'accuracy64') && row.sessions?.length)
       .sort((a,b)=>(b.sessions?.length??0)-(a.sessions?.length??0))[0];
-    const compareCount=tableMode==='backtests'&&run?.id==='annual-study'&&baselines.size>0;
-    const difference=(row:Row)=>row.status==='completed'&&row.modeKey&&row.modeKey!=='base'?delta(row,'base'):null;
-    const value=(row:Row,key:Column)=>{
-      if(key==='difference')return difference(row);
-      if(key==='capitalDays')return row.objectives?.capitalDays;
-      if(key==='efficiency')return row.objectives?.profitPerCapitalDay;
-      if(key==='lossAdjusted')return row.objectives?.lossAdjustedPerCapitalDay;
-      if(key==='holding')return row.objectives?.holdingHours?.median;
-      if(key==='perDollar')return row.objectives?.profitPerInvestedDollar;
-      if(key==='frontier')return row.pareto==null?null:Number(row.pareto);
-      if(key==='forecast')return row.forecastCoverage?.total?row.forecastCoverage.complete/row.forecastCoverage.total:null;
-      if(key==='candles')return row.id===selectedReplayId?2:Number(!!(row.sessions??sessions)?.length&&row.status==='completed');
-      return key==='bot'?botName(row.bot):row[key];
-    };
-    if(sort)results.sort((a,b)=>{
-      const av=value(a,sort.column),bv=value(b,sort.column);
-      if(av==null||bv==null)return av==null?(bv==null?0:1):-1;
-      return (sort.asc?1:-1)*(typeof av==='number'&&typeof bv==='number'?av-bv:String(av).localeCompare(String(bv)));
-    });
-    const columns:[Column,string][]=[['instrument','Symbol'],['bot','Bot']];
-    if(tableMode==='backtests')columns.push(['mode','Configuration'],['status','Status'],['forecast','Forecasts']);
-    if(compareCount)columns.push(['difference','Count difference']);
-    columns.push(['pnl','Net P&L'],['perDollar','P&L / invested $'],['drawdown','Drawdown'],['candles','Candles']);
-    const queue=run?.id.startsWith('queue/');
-    const capitalColumns=queue||results.some(r=>r.objectives?.capitalDays!=null);
-    if(capitalColumns)columns.splice(-1,0,['capitalDays','Capital-days'],['efficiency','Net / $1k-day']);
-    const adjustedColumn=results.some(row=>row.objectives?.lossAdjustedPerCapitalDay!=null);
-    if(adjustedColumn)columns.splice(-1,0,['lossAdjusted','Loss-adjusted / $1k-day']);
-    const showHolding=results.some(row=>row.objectives?.holdingHours);
-    if(showHolding)columns.splice(-1,0,['holding','Median hold (h)']);
-    if(queue)columns.splice(-1,0,['frontier','Pareto']);
-    return <div className="options-table-wrap">
-      {tableMode==='bots'&&run&&Boolean(library?.length||run.scalpOptions?.length)&&<details className="quant-count-settings">
-        <summary>Strategy library</summary>
-        <label>Strategy <select value={scalper} onChange={event=>setScalper(event.target.value)}>
-          <option value="">Choose a bot</option>
-          {library ? [...new Set(library.map(row=>row.family))].map(family=>
-            <optgroup key={family} label={family}>{library.filter(row=>row.family===family).map(row=>
-              <option key={row.id} value={row.id}>{row.name}</option>)}</optgroup>) :
-            run.scalpOptions?.map(option=><option key={option.id} value={option.id}>{option.name}</option>)}
-        </select></label>
-        {scalpOption&&<>
-          {definition&&<p>{definition.timeframe} · {definition.status.replaceAll('_',' ')}
-            {definition.holdingDuration&&' · '+definition.holdingDuration}</p>}
-          {(scalpOption.rules||scalpOption.adaptation)&&<p>{scalpOption.rules} {scalpOption.adaptation}</p>}
-          {definition?.unavailableReason&&<p>{definition.unavailableReason}</p>}
-          {scalpOption.source?.startsWith('https://')&&<a href={scalpOption.source} target="_blank" rel="noreferrer">Strategy source</a>}
-          {scalpReplay?.sessions?.length&&onReviewCandles&&<button type="button" onClick={()=>onReviewCandles({
-            resultId:scalpReplay.id,runId:run.id,symbol:scalpReplay.instrument,sessions:scalpReplay.sessions!,
-            date:scalpReplay.replayDate??scalpReplay.sessions!.at(-1)!,
-          })}>Review saved run</button>}
-        </>}
-      </details>}
-      {tableMode==='backtests'&&onReviewCandles&&<details className="quant-count-settings">
-        <summary>Count settings</summary>
+    if(error)return <p role="alert">{error}</p>;
+    if(loading)return <p role="status">Reading saved CountTrader runs…</p>;
+    return <div className="wb-view-row">
         <label>Opening window <select value={openingWindow} onChange={event=>{
           const minutes=Number(event.target.value);
           setOpeningWindow(minutes);
@@ -215,56 +155,38 @@ export function QuantBacktests({projectId,deckId,cardId,renderEquity,onReviewCan
             sessions:countReplay.sessions,date:countReplay.replayDate??countReplay.sessions.at(-1)!});
         }}>Load CountTrader replay</button>
         <span>{countReplay ? 'Saved forecast Count' : 'No saved replay for this ticker and setting'}</span>
-      </details>}
-      {tableMode==='backtests'&&data?.runs.some(item=>item.id.startsWith('queue/')||item.id.startsWith('late-start-quarterly-'))&&
-        <label>Study <select value={runId||run?.id||''} onChange={e=>{setRunId(e.target.value);setStart('');setEnd('');setRowId('');setChartRows([]);}}>
-          {data.runs.filter(item=>item.id==='annual-study'||item.id.startsWith('queue/')||item.id.startsWith('late-start-quarterly-')).map(item=>
-            <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>}
-      {run?.reportedAt&&<span className="options-status">{run.status.replaceAll('_',' ')} · as of {new Date(run.reportedAt).toLocaleString()}</span>}
+    </div>;
+  }
+  if(tableMode){
+    const results=tableMode==='bots'?rows.filter(row=>row.modeKey==='base'):[...rows];
+    const value=(row:Row,key:Column)=>{
+      if(key==='candles')return row.id===selectedReplayId?2:Number(!!(row.sessions??sessions)?.length&&row.status==='completed');
+      return key==='bot'?botName(row.bot):row[key];
+    };
+    if(sort)results.sort((a,b)=>{
+      const av=value(a,sort.column),bv=value(b,sort.column);
+      if(av==null||bv==null)return av==null?(bv==null?0:1):-1;
+      return (sort.asc?1:-1)*(typeof av==='number'&&typeof bv==='number'?av-bv:String(av).localeCompare(String(bv)));
+    });
+    const columns:[Column,string][]=[['instrument','Symbol'],['bot','Bot']];
+    if(tableMode==='backtests')columns.push(['mode','Configuration']);
+    columns.push(['pnl','Net P&L'],['drawdown','Drawdown'],['candles','Candles']);
+    return <div className="options-table-wrap">
       {error&&<p role="alert">{error}</p>}
       {loading&&!run&&<p role="status">Loading saved results…</p>}
       {!loading&&!error&&results.length===0&&<p>No saved results for this Project.</p>}
-      {tableMode==='backtests'&&selected?.status==='completed'&&sessions?.length&&onReviewCandles&&
-        <button type="button" onClick={()=>onReviewCandles({resultId:selected.id,runId:run?.id,symbol:selected.instrument,
-          sessions:selected.sessions??sessions,date:selected.replayDate??run?.rangeEnd??(selected.sessions??sessions).at(-1)!})}>
-          Review saved candles · {selected.instrument} · {selected.mode}
-        </button>}
       {!!results.length&&<table className="options-table">
         <thead><tr>{columns.map(([key,label])=><th scope="col" key={key}
           aria-sort={sort?.column===key?(sort.asc?'ascending':'descending'):'none'}>
-          <button type="button" onClick={()=>setSort({column:key,asc:sort?.column===key?!sort.asc:!['pnl','forecast','candles'].includes(key)})}>
+          <button type="button" onClick={()=>setSort({column:key,asc:sort?.column===key?!sort.asc:!['pnl','candles'].includes(key)})}>
             {label}{sort?.column===key?(sort.asc?' ▴':' ▾'):''}</button></th>)}</tr></thead>
         <tbody>{results.map(row=>{
-          const holding=row.objectives?.holdingHours;
           const rowSessions=row.sessions??sessions;
           const date=row.replayDate??rowSessions?.at(-1);
           return <tr key={row.id}><td>{row.instrument}</td><th scope="row">{botName(row.bot)}</th>
-            {tableMode==='backtests'&&<>
-              <td title={row.parameters?JSON.stringify(row.parameters):undefined}>
-                {row.status==='completed'&&sessions?.length&&onReviewCandles
-                  ? <button type="button" aria-pressed={selected?.id===row.id} onClick={()=>setRowId(row.id)}>{row.mode}</button>
-                  : row.mode}
-              </td>
-              <td>{row.reason?<details><summary>{statusName[row.status]??row.status}</summary>{row.reason}</details>
-                :statusName[row.status]??row.status}</td>
-              <td title="Sessions with complete saved forecast coverage">
-              {row.forecastCoverage?(row.forecastCoverage.complete===row.forecastCoverage.total?'Complete · ':'Partial · ')+
-                row.forecastCoverage.complete+'/'+row.forecastCoverage.total:'—'}</td></>}
-            {compareCount&&<td title="Net P&L relative to the same bot and symbol’s completed baseline">{show(difference(row),usd)}</td>}
-            <td>{show(row.pnl,usd)}</td><td title="Net P&L divided by total executed entry principal; each redeployment is counted.">
-              {show(row.objectives?.profitPerInvestedDollar,pct)}</td><td>{show(row.drawdown,pct)}</td>
-            {capitalColumns&&<><td>{show(row.objectives?.capitalDays,count)}</td><td title="Net profit per $1,000 of principal held for 24 hours">
-              {row.objectives?.profitPerCapitalDay!=null?usd.format(1000*row.objectives.profitPerCapitalDay):'—'}</td></>}
-            {adjustedColumn&&<td title={row.objectives?.lossAdjustedPerCapitalDay==null?'Requires after-cost trade results and resolved capital time':
-              'After-cost wins '+show(row.objectives.grossProfits,usd)+' less twice losses of '+show(row.objectives.grossLosses,usd)+
-              ' · Peak '+show(row.objectives.peakCommitted,usd)+' · Average hold '+show(row.objectives.averageHoldingHours,count)+' h'}>
-              {row.objectives?.lossAdjustedPerCapitalDay!=null?usd.format(1000*row.objectives.lossAdjustedPerCapitalDay):'—'}</td>}
-            {showHolding&&<td title={holding ? [holding.samples+' measured episodes',
-              'Min '+count.format(holding.minimum)+' h','Max '+count.format(holding.maximum)+' h',
-              holding.unresolved+' unresolved'].join(' · ') : 'Holding duration unavailable'}>
-              {show(holding?.median,count)}</td>}
-            {queue&&<td>{row.pareto==null?'—':row.pareto?'Yes':'No'}</td>}
-            <td>{rowSessions&&date&&onReviewCandles&&row.status==='completed'
+            {tableMode==='backtests'&&<td title={row.mode}>{row.mode}</td>}
+            <td>{show(row.pnl,usd)}</td><td>{show(row.drawdown,pct)}</td>
+            <td>{rowSessions?.length&&date&&onReviewCandles&&row.status==='completed'
               ? <input type="radio" name={`chart-replay:${projectId}:${deckId}:${cardId}`}
                 aria-label={`Load ${row.instrument} · ${botName(row.bot)} · ${row.mode}`}
                 checked={selectedReplayId===row.id}

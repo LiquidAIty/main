@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Presents forecasts, bots and backtests with a separate timestamped readings sheet and chart Inspector.
+ * Relationship: Separates next-run model selection from visible current, historical and qualified forecasts and presents the bot and indicator controls.
  */
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
@@ -8,7 +8,7 @@ import { IndicatorInspector, IndicatorSheet, useIndicatorSheet } from './Indicat
 import { ForecastCandles, forecastDefaults, observedPriceReadout, type Forecast, type ForecastBar } from './KronosForecastPanel';
 import { detailLayerShown, forecastPalette, layerColor, type ForecastDetailLayer, type ForecastDisplay } from './ForecastLayers';
 import { ForecastModelRow } from './ForecastModelRow';
-import { TradingBotPanel, botRunParameters, botTemplate, defaultBotDisplay, type Bot, type BotDisplay, type BotStrategy,
+import { TradingBotPanel, BotForecastControls, botRunParameters, botTemplate, defaultBotDisplay, type Bot, type BotDisplay, type BotStrategy,
   type IndicatorDefinition, type SimulationState } from './TradingBotPanel';
 import { inspectForecastCandle } from './ForecastMiniVisual';
 import type { ChartContext, MarketEvidence, SupercandleEvidence } from './ChartIndicators';
@@ -30,7 +30,7 @@ export type QualifiedForwardChart = { symbol: string; timeframe: string; history
   targets: string[]; cutoff: string; overlays: ComponentResult[]; meanPathCount: number;
   count?: number | null; supporting?: number; opposing?: number; neutral?: number;
   countEvidence?: CountGroup; countReview?: CountReview; supercandle?: SupercandleEvidence | null };
-type SavedCandle = { symbol:string; timeframe:string; feed?:string; date:string; cutoff:string; title:string; resultId:string;
+type SavedCandle = { symbol:string; timeframe:string; feed?:string; date:string; cutoff:string; title:string; resultId:string; modelRoster?:string[]|null;
   origin:ForecastBar; history:ForecastBar[]; actual:ForecastBar[]; overlays:ComponentResult[]; context:ChartContext;
   coverage:{component:string;status:string;reason?:string}[]; countEvidence:CountGroup|null;
   simulation:BotReplay|null; capital:number|null; supercandle?: SupercandleEvidence | null };
@@ -112,7 +112,8 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const [ensemble,setEnsemble]=useState<string[]>([]);
   const [catalogStatus,setCatalogStatus]=useState('loading');
   const [catalogRefresh,setCatalogRefresh]=useState(0);
-  const [selected,setSelected]=useState<string[]>(initial),[visible,setVisible]=useState<string[]>(initial);
+  const [selected,setSelected]=useState<string[]>(initial),[visible,setVisible]=useState<string[]>(quantChartFirst?['kronos-mini.ohlc']:initial);
+  const initialized=useRef('');
   const [focused,setFocused]=useState<string|null>(null), [colors,setColors]=useState<Record<string,string>>({});
   const [display,setDisplay]=useState<ForecastDisplay>({});
   const [jevInputs,setJevInputs]=useState<JevInputs>(defaultJevInputs);
@@ -140,6 +141,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const [horizon,setHorizon]=useState(String(defaults[timeframe]||5));
   const [view,setView]=useState(0),[results,setResults]=useState<Record<string,State>>({});
   const [includeForecast,setIncludeForecast]=useState(true),[includeBacktest,setIncludeBacktest]=useState(!quantChartFirst);
+  const [countOpen,setCountOpen]=useState(false);
   const [chartTable,setChartTable]=useState<'models'|'backtests'|'bots'|'indicators'>(() => {
     const params = new URLSearchParams(window.location.search);
     return quantChartFirst && params.get('projectId') === projectId && params.get('backtest') ? 'backtests' : 'models';
@@ -160,6 +162,8 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   };
   const replayQuery=reviewing?new URLSearchParams({runId:savedReplay.runId??'annual-study',results:savedReplay.resultId,replayDate:replayDay}).toString():'';
   const replay=replayRead?.key===replayQuery?replayRead?.data:undefined;
+  const [reviewSelection,setReviewSelection]=useState<{key:string;ids:string[]}>();
+  const checked=reviewing?(reviewSelection?.key===replayQuery?reviewSelection.ids:replay?.modelRoster??[]):selected;
   const replayProblem=replayRead?.key===replayQuery?replayRead?.error:undefined;
   const replaySimulation=useMemo<Simulation|undefined>(()=>replay?.simulation&&replay.capital!=null?{
     cutoff:replay.cutoff,origin:replay.origin,actual:[...replay.history,...replay.actual],history:replay.history,
@@ -176,8 +180,8 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const activeBot=bots.find(item=>item.id===bot);
   const directions=list.filter(model=>['direction','return','sequence','ohlc'].includes(model.task))
     .map(model=>({id:model.id,name:model.family+' · '+model.use}));
-  const viewResults=useMemo(()=>list.map(m=>results[slot(m.id,view)]?.result)
-    .filter((r):r is ComponentResult=>r?.status==='complete'),[list,results,view]);
+  const viewResults=useMemo(()=>models.map(m=>results[slot(m.id,view)]?.result)
+    .filter((r):r is ComponentResult=>r?.status==='complete'),[models,results,view]);
   const simulation=simulations[view]?.data;
   const botChart=useMemo(()=>{
     const paired=simulation?.conditioned;
@@ -185,11 +189,12 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   },
     [simulation,compareBot]);
   const viewCutoff=simulation?.cutoff||viewResults[0]?.cutoff;
-  const scene=useMemo(()=>reviewing?(replay?.overlays??[]):viewResults.filter(result=>result.cutoff===viewCutoff ||
-    Date.parse(result.cutoff)===Date.parse(viewCutoff||'')),[reviewing,replay,viewResults,viewCutoff]);
+  const tradeChart=!reviewing&&qualifiedForward?.symbol===symbol && qualifiedForward.timeframe===timeframe ? qualifiedForward : undefined;
+  const scene=useMemo(()=>reviewing?(replay?.overlays??[]):tradeChart?.overlays??viewResults.filter(result=>result.cutoff===viewCutoff ||
+    Date.parse(result.cutoff)===Date.parse(viewCutoff||'')),[reviewing,replay,tradeChart,viewResults,viewCutoff]);
   const current=scene[0];
   const activeFocus=scene.some(result=>result.component===focused)?focused:null;
-  const layers=useMemo(()=>scene.filter(r=>activeFocus?r.component===activeFocus:visible.includes(r.component)),[scene,visible,activeFocus]);
+  const layers=useMemo(()=>scene.filter(r=>r.native && (activeFocus?r.component===activeFocus:visible.includes(r.component))),[scene,visible,activeFocus]);
   const shownModels=useMemo(()=>new Set(layers.map(r=>r.component)),[layers]);
   const inspector=useMemo(()=>inspectionTime===null?[]:layers.flatMap(result=>{
     const value=inspectForecastCandle(result,inspectionTime);
@@ -197,11 +202,12 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   }),[layers,inspectionTime]);
   const paletteModels=useMemo(()=>{
     const rows=models.filter(m=>(m.family+' '+m.use+' '+m.group).toLowerCase().includes(search.trim().toLowerCase()));
-    if(!quantChartFirst||!modelSort)return rows.sort((a,b)=>Number(initial.includes(b.id))-Number(initial.includes(a.id)));
-    const value=(m:Model)=>modelSort.key==='selected'?Number(selected.includes(m.id)):modelSort.key==='coverage'?
+    const priority=reviewing?replay?.modelRoster??[]:ensemble.length?ensemble:initial;
+    if(!quantChartFirst||!modelSort)return rows.sort((a,b)=>Number(priority.includes(b.id))-Number(priority.includes(a.id)));
+    const value=(m:Model)=>modelSort.key==='selected'?Number(checked.includes(m.id)):modelSort.key==='coverage'?
       (reviewing?replay?.coverage.find(item=>item.component===m.id)?.status:results[slot(m.id,view)]?.status)??'':m[modelSort.key];
     return rows.sort((a,b)=>String(value(a)).localeCompare(String(value(b)))*(modelSort.asc?1:-1));
-  },[models,search,quantChartFirst,modelSort,selected,reviewing,replay,results,view]);
+  },[models,search,quantChartFirst,modelSort,checked,ensemble,reviewing,replay,results,view]);
   const end=viewCutoff || (view===0?observed.at(-1)?.availableAfter:undefined);
   const indicatorCutoff=observed.at(-1)?.availableAfter;
   const runForecast=(!backtestEnabled||includeForecast)&&list.length>0;
@@ -240,6 +246,10 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     request('/api/trading/forecast/models?'+scope,{signal:ac.signal}).then(body=>{
       if(!ac.signal.aborted){
         setEnsemble(body.studyEnsemble||[]);setModels(body.models||[]);setBots(body.bots||[]);
+        if(quantChartFirst&&initialized.current!==scope&&body.studyEnsemble?.length){
+          initialized.current=scope;
+          setSelected(body.studyEnsemble);
+        }
         setIndicators(body.indicators||[]);setExamples(body.shippedBotExamples||[]);
         setCatalogStatus('ready');
       }
@@ -382,7 +392,12 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     }
   };
   const toggleModel=(id:string)=>{
-    clearRun();
+    if(reviewing) {
+      const ids=change(checked,id);
+      setReviewSelection({key:replayQuery,ids});
+      setSelected(ids);
+      return;
+    }
     setSelected(previous=>change(previous,id));
   };
   const toggleVisible=(id:string)=>{
@@ -411,7 +426,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const validH=Number.isInteger(Number(horizon))&&Number(horizon)>=1&&Number(horizon)<=64;
   const history=reviewing?(replay?.history??(replayDay===savedReplay?.date?savedReplay?.previewHistory:undefined)??empty):current?.history||simulation?.history||(view===0?observed:empty);
   const actual=reviewing?(replay?.actual??empty):current?.actual||simulation?.actual||empty;
-  const loadingHistory=view===0?historyPending:[...list.map(model=>results[slot(model.id,view)]),simulations[view]]
+  const loadingHistory=view===0?historyPending:[...models.map(model=>results[slot(model.id,view)]),simulations[view]]
     .some(state=>state?.status==='queued'||state?.status==='running');
   const profileMessage=context?.profile.status==='available'?'':context?.profile.reason
     ||(profilePending||(!end&&loadingHistory)?'Loading volume profile…':'Volume profile unavailable');
@@ -444,27 +459,26 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const toggleChartTable=()=>setChartShare(share=>share===1?defaultChartShare:1);
   const evidenceSummary=runRetention ? <p role="status">{runRetention}</p>
     : runReceipt && runReceipt.status!=='completed' ? <p role="status">Saved run is {runReceipt.status}.</p> : null;
-  const tradeChart=!reviewing&&qualifiedForward?.symbol===symbol && qualifiedForward.timeframe===timeframe ? qualifiedForward : undefined;
   const countGroup=replay?.countEvidence??tradeChart?.countEvidence??(compareBot?simulation?.countEvidence:undefined);
   const chartControls = <>
     {!reviewing&&<div className="forecast-topbar" role="group" aria-label="Forecast workbench controls">
-      {marketControls||<span>{symbol} · {timeframe}</span>}
+      {!quantChartFirst&&(marketControls||<span>{symbol} · {timeframe}</span>)}
       {!quantChartFirst&&<details><summary>Forecast next candle</summary>
         {(['kronos-mini.ohlc','bolt.sequence','chronos2.sequence'] as const).map(id=><button key={id} disabled={busy||marketPending||!symbol||!defaults[timeframe]||!models.some(m=>m.id===id&&!m.unavailableReason)}
           onClick={()=>void run([id])}>{models.find(m=>m.id===id)?.family??id}</button>)}
         {ensemble.length>0&&<button disabled={busy||marketPending||!symbol||!defaults[timeframe]} onClick={()=>void run(ensemble)}>Profit 16 and volatility ({ensemble.length})</button>}
       </details>}
-      <label className="wb-horizon">{!quantChartFirst&&'Horizon'} <input aria-label="Forecast horizon" type="number" min="1" max="64" value={horizon}
+      <label className="wb-horizon">Horizon <input aria-label="Forecast horizon" type="number" min="1" max="64" value={horizon}
         onChange={e=>{clearRun();setHorizon(e.target.value);}} /></label>
       <div className="wb-run-controls" role="group" aria-label="Run operations">
-        {backtestEnabled&&!quantChartFirst&&<>
+        {backtestEnabled&&<>
         <label><input type="checkbox" checked={includeForecast} disabled={busy}
           onChange={event=>setIncludeForecast(event.target.checked)}/>Forecast</label>
         <label><input type="checkbox" checked={includeBacktest} disabled={busy}
           onChange={event=>setIncludeBacktest(event.target.checked)}/>Backtest</label></>}
-        <button className="forecast-run" disabled={busy||marketPending||!validH||(!runForecast&&!runBacktest)||!defaults[timeframe]}
+        <button className="forecast-run" disabled={busy||marketPending||!validH||!!botIssue||(!runForecast&&!runBacktest)||!defaults[timeframe]}
           title={botIssue||undefined}
-          onClick={()=>void run()}>{busy?'Running…':'Run'}</button>
+          onClick={()=>{if(tradeChart)clearQualifiedForward?.();void run();}}>{busy?'Running…':'Run'}</button>
       </div>
     </div>}
     {!reviewing&&error&&<div className="forecast-error" role="alert">{error}</div>}
@@ -485,11 +499,11 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const chartHistory=tradeChart?.history??history;
   const sheet=useIndicatorSheet(scope,chartHistory,!!quantChartFirst,chartTable==='indicators');
   const graph = <ForecastCandles symbol={symbol} timeframe={timeframe} history={chartHistory} actual={tradeChart?empty:actual}
-      plots={sheet.plots} chartType={sheet.style} displayCandles={sheet.display}
-      overlays={tradeChart?.overlays??scene}
+      plots={sheet.plots} chartType={sheet.style} displayCandles={sheet.display} macdSignals={sheet.macdSignals}
+      overlays={scene}
       colors={tradeChart?{...Object.fromEntries(tradeChart.overlays.filter(row=>row.task==='variance')
-        .map(row=>[row.component,'#9a76df'])),'qualified-forecast-mean':'#efae61'}:colors}
-      shownModels={tradeChart?new Set(tradeChart.overlays.map(row=>row.component)):shownModels} display={display} onInspectTime={setInspectionTime}
+        .map(row=>[row.component,'#9a76df'])),'qualified-forecast-mean':'#efae61',...colors}:colors}
+      shownModels={shownModels} display={display} onInspectTime={setInspectionTime}
       countCandles={quantChartFirst?undefined:countGroup?.candles} plainPriceChart={quantChartFirst}
       runKey={reviewing?replayQuery:tradeChart?.cutoff??[view,viewCutoff||countGroup?.cutoff||'observed'].join('/')}
       targets={reviewing?replayTimes:tradeChart?.targets??countGroup?.candles?.map(candle=>candle.target)??targets}
@@ -502,16 +516,16 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       profileMessage={quantChartFirst?'':reviewing?(replay?.context.profile.reason??''):profileMessage}
       loadingHistory={reviewing?!replay&&!replayProblem:loadingHistory} priceLevels={priceLevels}/>;
   return <div className={'kronos-panel'+(quantChartFirst?' wb-quant-full':'')+(chartExpanded?' wb-chart-expanded':'')}>
-    {quantChartFirst && <IndicatorInspector sheet={sheet}/>}
+    {quantChartFirst && <IndicatorInspector sheet={sheet} memory={(reviewing?replay?.context:displayedContext)?.liquidity?.marketMemory}/>}
     {reviewing&&<div className="forecast-topbar" role="group" aria-label="Saved candle review">
+      <strong>{symbol} · 1D</strong>
       <button type="button" aria-label="Previous session" disabled={replayPosition<=0} onClick={()=>stepReplay(-1)}>←</button>
       <span>{replayProblem|| (replay?.cutoff?'Forecast cutoff '+replay.cutoff:'Reading saved candle…')}</span>
       <button type="button" aria-label="Next session" disabled={replayPosition<0||replayPosition>=savedReplay.sessions.length-1}
         onClick={()=>stepReplay(1)}>→</button>
-      <button className="forecast-run" disabled title="Exit review to run a forecast">Run</button>
       <button type="button" onClick={onShowForecasts}>Exit review</button>
     </div>}
-    {!quantChartFirst&&chartControls}
+    {!quantChartFirst ? chartControls : !reviewing&&<div className="forecast-topbar">{marketControls||<strong>{symbol} · {timeframe}</strong>}</div>}
     <div className="wb-split" ref={split} style={{ '--wb-chart-weight': `${chartShare}fr`, '--wb-result-weight': `${1-chartShare}fr`,
       ...(draggedChartHeight==null?{}:{'--wb-chart-height':`${draggedChartHeight}px`}) } as React.CSSProperties}>
     {graph}
@@ -560,7 +574,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       {quantChartFirst&&<div className="wb-panel-handle">
         <div className="wb-panel-tabs" role="tablist" aria-label="Load into chart">
           <button id="wb-model-tab" type="button" role="tab" aria-selected={chartTable==='models'}
-            aria-controls="forecast-model-results" onClick={()=>{setChartTable('models');onShowForecasts?.();}}>Forecast Models</button>
+            aria-controls="forecast-model-results" onClick={()=>setChartTable('models')}>Forecast Models</button>
           <button id="wb-bots-tab" type="button" role="tab" aria-selected={chartTable==='bots'}
             aria-controls="saved-chart-results" onClick={()=>setChartTable('bots')}>Bots</button>
           <button id="wb-indicators-tab" type="button" role="tab" aria-selected={chartTable==='indicators'}
@@ -574,8 +588,10 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       {quantChartFirst&&(chartTable==='bots'||chartTable==='backtests')&&<div id="saved-chart-results" className="wb-panel-content"
         role="tabpanel" aria-labelledby={chartTable==='bots'?'wb-bots-tab':'wb-backtests-tab'}>
         <QuantBacktests projectId={projectId} deckId={deckId} cardId={cardId}
-          activeSymbol={symbol}
-          tableMode={chartTable} selectedReplayId={savedReplay?.resultId} onReviewCandles={onReviewCandles}/>
+          tableMode={chartTable} selectedReplayId={savedReplay?.resultId} onReviewCandles={onReviewCandles?selection=>{
+            setFocused(null);setModelSort(undefined);setReviewSelection(undefined);
+            setVisible(['kronos-mini.ohlc']);onReviewCandles(selection);setChartTable('models');
+          }:undefined}/>
       </div>}
       {!quantChartFirst&&!reviewing&&evidenceSummary}
       {!quantChartFirst&&<div className="wb-panel-handle">
@@ -596,17 +612,34 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
             {botIssue&&' · '+botIssue}</span>}
         </div>}
       </div>}
-      {!quantChartFirst&&<div className="wb-view-row" hidden={chartExpanded}>
+      {(!quantChartFirst||(chartTable==='models'&&!reviewing&&(Object.keys(simulations).length>0||backtestOffsets.some(n=>models.some(m=>results[slot(m.id,n)])))))&&<div className="wb-view-row" hidden={chartExpanded}>
         <span>{layers.length} on chart · {list.length} models selected</span>
         {backtestEnabled&&!reviewing&&<label className="wb-chart-view">Chart view <select aria-label="Forecast view" value={view} onChange={e=>{
           setInspectionTime(null);setView(Number(e.target.value));
         }}><option value={0}>Current</option>
-          {backtestOffsets.map(n=>{const r=list.map(m=>results[slot(m.id,n)]?.result).find(v=>v?.status==='complete');
+          {backtestOffsets.map(n=>{const r=models.map(m=>results[slot(m.id,n)]?.result).find(v=>v?.status==='complete');
             const stamp=simulations[n]?.data?.cutoff||r?.cutoff;
             return <option key={n} value={n} disabled={!stamp&&view!==n}>Backtest · {stamp?.slice(0,16).replace('T',' ')||n+' window'+(n===1?'':'s')+' back'}</option>;})}</select></label>}
       </div>}
       <div id="forecast-model-results" className="wb-panel-content" role="tabpanel" aria-labelledby="wb-model-tab"
         ref={modelList} tabIndex={0} hidden={quantChartFirst?chartTable!=='models':chartExpanded||panel!=='models'}>
+      {quantChartFirst&&<>
+        {chartControls}
+        <details onToggle={e=>setCountOpen(e.currentTarget.open)}>
+          <summary>Count and forecast settings</summary>
+          {ensemble.length>0&&<div className="wb-view-row">
+            <button type="button" disabled={busy} onClick={()=>{setSelected(ensemble);if(reviewing)setReviewSelection({key:replayQuery,ids:ensemble});}}>Count defaults ({ensemble.length})</button>
+            <span>{checked.length} selected · {layers.length} visible</span>
+          </div>}
+          {bot&&<BotForecastControls bots={bots} bot={bot} settings={botSettings} disabled={busy} timeframe={timeframe}
+            modelReplays={modelReplays} strategy={botStrategy} directions={directions}
+            onSetting={(key,value)=>{clearBacktest();setBotSettings(prev=>({...prev,[key]:value}));}}
+            onModelReplays={value=>{clearBacktest();setModelReplays(value);}}
+            onStrategy={value=>{clearBacktest();setBotStrategy(value);}}/>}
+          {countOpen&&onReviewCandles&&<QuantBacktests projectId={projectId} deckId={deckId} cardId={cardId}
+            tableMode="count" activeSymbol={symbol} onReviewCandles={onReviewCandles}/>}
+        </details>
+      </>}
       {!quantChartFirst&&<header><input aria-label="Find a model" ref={searchBox} placeholder="Find a model"
         value={search} onChange={event=>setSearch(event.target.value)}/>
         <button type="button" title="Show all selected models on the chart"
@@ -630,6 +663,8 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
           <strong style={{color:layerColor(item.id,colors)}}>{item.name}</strong> {item.value}
         </span>)}
       </div>}
+      {quantChartFirst&&reviewing&&replay&&<small>{replay.title} · {replay.modelRoster==null?'Model roster unavailable':
+        replay.modelRoster.length?replay.modelRoster.length+' recorded models':'Native strategy · no forecast models'}</small>}
       {quantChartFirst&&<div className="wb-model-sort" role="group" aria-label="Sort forecast models">
         {([['selected','Selected'],['family','Model'],['use','Use'],['coverage','Status']] as const).map(([key,label])=>
           <button key={key} type="button" onClick={()=>setModelSort({key,asc:modelSort?.key===key?!modelSort.asc:key!=='selected'})}
@@ -638,17 +673,17 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         const offsets=backtestOffsets, state=results[slot(m.id,0)],past=offsets.map(i=>results[slot(m.id,i)]);
         const done=past.filter(s=>s?.status==='complete').length,failed=past.filter(s=>s?.status==='error'||s?.status==='unavailable');
         const savedModel=replay?.coverage.find(row=>row.component===m.id);
-        const r=reviewing?scene.find(row=>row.component===m.id):results[slot(m.id,view)]?.result;
-        const inspected:State|undefined=reviewing?(savedModel?{
+        const r=scene.find(row=>row.component===m.id);
+        const inspected:State|undefined=reviewing||tradeChart?(r?{status:'complete',result:r}:savedModel?{
           status:r?'complete':savedModel.status==='pending'?'queued':'unavailable',result:r,message:savedModel.reason,
         }:undefined):results[slot(m.id,view)];
         const detailLayers=displayLayers(m,r);
         const optionForecastId=timeframe==='1Day'&&r?.phase==='current'&&r.native?.candles?.samplePaths?.length?r.forecastId:undefined;
         return <ForecastModelRow key={m.id} name={m.family} use={m.use} task={m.task} color={layerColor(m.id,colors)}
-          result={r} status={(reviewing?inspected:state)|| (m.unavailableReason?{status:'unavailable',message:m.unavailableReason}:undefined)}
+          result={r} status={(reviewing||tradeChart?inspected:state)|| (m.unavailableReason?{status:'unavailable',message:m.unavailableReason}:undefined)}
           inspectedStatus={inspected} historical={reviewing||view!==0}
           complete={done} windows={backtestEnabled?offsets.length:0} failed={failed.length} backtestStarted={past.some(Boolean)}
-          selected={selected.includes(m.id)} shown={activeFocus?activeFocus===m.id:visible.includes(m.id)}
+          selected={checked.includes(m.id)} shown={shownModels.has(m.id)}
           focused={activeFocus===m.id} canFocus={scene.some(result=>result.component===m.id)&&!!r?.native}
           onSelect={()=>toggleModel(m.id)} onShow={()=>toggleVisible(m.id)}
           onFocus={()=>setFocused(previous=>previous===m.id?null:m.id)}
@@ -696,13 +731,13 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       })}
       {!paletteModels.length&&models.length>0&&<p>No matching models.</p>}
       </div>
-      {!quantChartFirst&&backtestEnabled&&<div id="trading-bot-results" className="wb-panel-content" role="tabpanel" aria-labelledby="wb-bot-tab"
-        hidden={chartExpanded||panel!=='bots'}>
-        <TradingBotPanel bots={bots} bot={bot} second={second} settings={botSettings} disabled={busy} timeframe={timeframe}
+      {backtestEnabled&&<div id="trading-bot-results" className="wb-panel-content" aria-labelledby="wb-bot-tab"
+        hidden={quantChartFirst?chartTable!=='bots'||reviewing:chartExpanded||panel!=='bots'}>
+        <TradingBotPanel separateForecast={quantChartFirst} bots={bots} bot={bot} second={second} settings={botSettings} disabled={busy} timeframe={timeframe}
           modelReplays={modelReplays} display={botDisplay} run={simulations[view]} compare={compareBot} onCompare={setCompareBot}
           catalog={indicators} examples={examples} directions={directions} strategy={botStrategy}
           onStrategy={value=>{clearBacktest();setBotStrategy(value);}}
-          onBot={id=>{clearBacktest();setBot(id);setBotStrategy(botTemplate(bots.find(item=>item.id===id)?.template));}}
+          onBot={id=>{clearBacktest();setBot(id);if(quantChartFirst)setIncludeBacktest(!!id);setBotStrategy(botTemplate(bots.find(item=>item.id===id)?.template));}}
           onSecond={value=>{clearBacktest();setSecond(value);}}
           onSetting={(field,value)=>{clearBacktest();setBotSettings(previous=>({...previous,[field]:value}));}}
           onModelReplays={show=>{clearBacktest();setModelReplays(show);}}

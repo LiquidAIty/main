@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Evaluates Quant design spaces against recorded annual simulations and returns their financial evidence.
+# Relationship: Evaluates Quant designs against recorded simulations and returns their financial evidence and scoped Market Memory readings.
 
 import sqlite3
 from collections import deque
@@ -83,7 +83,7 @@ def annual_candle_controls(cursor, project, deck, ticker, root, scope, result_id
     return controls
 
 
-def ticker_results(project, deck, card, ticker='', mode='', result_id=''):
+def ticker_results(project, deck, card, ticker='', mode='', result_id='', *, include_memory=False):
     with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cur:
         caller=_require_forecast_card(cur,project,deck,card,write=False)
         if not caller['enabled'] or caller['runtime_profile'] not in ('quant-analyst','trading'):
@@ -157,10 +157,17 @@ def ticker_results(project, deck, card, ticker='', mode='', result_id=''):
     # The default chart opens the original Buy and Hold history as a market reference.
     reference=bases.get('buy_and_hold/long')
     replay=dict(resultId=f'{ticker}/buy_and_hold/base',symbol=ticker,date=days[-1],sessions=days) if reference else None
-    if replay:
+    if replay or include_memory:
         market=_read_report(root,f'market/{ticker}-daily.json')
         if market:
-            replay['previewHistory']=[bar for bar in market['rows'] if bar['session']<days[-1]][-60:]
+            prior=[bar for bar in market['rows'] if bar['session']<days[-1]]
+            if replay:
+                replay['previewHistory']=prior[-60:]
+            if include_memory and prior:
+                from app.python_models.quant_backtests import _saved_liquidity
+                from app.python_models.trade_count import timestamp
+                source=_saved_liquidity(root,ticker,scope['feed'],prior,timestamp(prior[-1]['availableAfter']),include_profile=False)
+                report['marketMemory']=source.get('marketMemory') or dict(status='unavailable',reason=source.get('reason'))
     return dict(report,simulations=len(records),startingCapital=scope['startingCapital'],ranking=list(best.values()),replay=replay)
 
 

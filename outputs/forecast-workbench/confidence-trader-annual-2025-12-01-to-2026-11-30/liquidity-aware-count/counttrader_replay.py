@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Supplies causal saved observations to the standalone LumiBot CountTrader and writes its simulation receipts.
+# Relationship: Supplies causal observation windows and recalculated Market Memory to standalone and optimized LumiBot CountTrader replays.
 import json
 import os
 from collections import Counter, defaultdict, deque
@@ -48,6 +48,37 @@ def paper_minute_bars(symbol,session,feed='sip'):
     if result.status!='available' or result.truncated or len(result.bars)!=30:
         raise ValueError(f'{symbol} {session}: complete {feed} one-minute execution feed unavailable ({result.status})')
     return [asdict(b) for b in result.bars]
+
+
+def market_reader(symbol, days):
+    """Use the original bars, never the precomputed daily boundary in the saved evidence."""
+    from bisect import bisect_right
+    from functools import lru_cache
+    from app.python_models.quant_backtests import _read_report, harvest_sessions
+    from app.python_models.trading_chart_context import market_memory
+    root=Path(__file__).resolve().parents[1]
+    scope=_read_report(root,'scope.json')
+    if symbol not in scope['symbols']:
+        raise ValueError('Missing market source for CountTrader.')
+    daily=_read_report(root,f'market/{symbol}-daily.json')['rows']
+    tape=harvest_sessions(root,symbol,scope['feed'],set(days),daily)
+    if not tape:
+        raise ValueError('Missing matching five-minute and hourly observations.')
+    def window(rows,limit):
+        times=[pd.Timestamp(r['availableAfter']).value for r in rows]
+        if times!=sorted(set(times)):
+            raise ValueError('Unordered or duplicate Market Memory source bars.')
+        def prefix(stamp):
+            i=bisect_right(times,stamp)
+            return rows[max(i-limit,0):i]
+        return prefix
+    readers=[window(daily,40),window(tape['weeks'],10),window(tape['hours'],32),
+             window([b for _,bars in sorted(tape['history'].items()) for b in bars],4800)]
+    @lru_cache(maxsize=128)
+    def read(when):
+        cutoff=pd.Timestamp(when)
+        return market_memory(*(reader(cutoff.value) for reader in readers),cutoff.isoformat())
+    return read
 
 
 def observations(days,cfg, *, symbol=None, adaptive=None, period=None, minute_bars=None, simulated_shortable=False):
@@ -327,7 +358,8 @@ def run(symbol,out,mode,config=None,prepared=None,period=(FIRST,LAST),*,minute_b
         folder=Path(scratch)
         active_events={t:v for t,v in events.items() if start<=v['session']<=last}
         _,strategy=CountTrader.run_backtest(ExchangeSessionData,begin,finish,pandas_data={asset:feed},
-            parameters=dict(symbol=symbol,observations=active_events,config=cfg,receipt=receipt),budget=100000,
+            parameters=dict(symbol=symbol,observations=active_events,config=cfg,receipt=receipt,
+                            memory_at=market_reader(symbol,days)),budget=100000,
             benchmark_asset=None,risk_free_rate=0,auto_adjust=False,
             buy_trading_fees=[TradingFee(percent_fee=cfg.fee_rate)],sell_trading_fees=[TradingFee(percent_fee=cfg.fee_rate)],
             buy_trading_slippages=[TradingSlippage(amount=0)],sell_trading_slippages=[TradingSlippage(amount=0)],

@@ -7,7 +7,7 @@
 # Entity: RSI mean reversion
 # Relationship: Validates the daily RSI configuration and evaluates its selected template against the market prefix.
 # Entity: Confidence Count
-# Relationship: Applies the configured count thresholds to position sizing, additions and reductions in the daily strategy.
+# Relationship: Applies Count thresholds and tracks filled Count lots for independent reductions and structural Harvest.
 
 from dataclasses import dataclass, field
 from functools import lru_cache
@@ -308,6 +308,8 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
     count_level_adds=count_adds and enable_pyramiding is not False and pyramid_strength>0
     research_exit=research.get('exit','original')
     reverse=research.get('reverse_pyramid')
+    harvest_sessions=research.get('harvest_sessions')
+    track_lots=bool(reverse or harvest_sessions)
     atr_trail=research_exit in ATR_TRAIL_EXITS
     trailing=atr_trail or research_exit=='trailing'
     managed_hold=bot=='buy_and_hold' and (enable_pyramiding is not None or unit_quantity is not None or base_allocation_percent is not None
@@ -364,7 +366,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             self.filled_units=set()
             self.threshold_state=None
             self.count_step=None
-            if reverse:
+            if track_lots:
                 self.reverse_pyramid_enabled=True
                 self.count_add_ids=set()
                 self.count_lots=[]
@@ -372,6 +374,11 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 self.reduction_target=False
                 self.reduction_reading=(None,0)
                 self.reduction_fill_day=None
+            if harvest_sessions:
+                from app.python_models.count_harvest import attach_harvest
+                if not independent_count or quote_at or reverse or not own_rules:
+                    raise ValueError('Structural Harvest requires the independent market-order Count replay.')
+                attach_harvest(self, symbol, bars, harvest_sessions, trace, fee_bps)
 
         def submit_intent(self, quantity, side, intent, **options):
             order=self.create_order(symbol,quantity,side,**options)
@@ -445,7 +452,9 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 filled=sum((Decimal(str(fill.quantity)) for fill in order.transactions),Decimal(0))
                 remaining=max(Decimal(0),Decimal(str(order.quantity))-filled)
                 reserved+=remaining*Decimal(str(order.limit_price or price))*(Decimal(1)+count_fee_rate)
-            if independent_count:
+            # The fixed-window archive sizes from executed opening principal. Predicted
+            # return belongs only to the later independent intraday momentum policy.
+            if independent_count and not harvest_sessions:
                 if price<=0:
                     row['orderStatus']='invalid_executable_price'
                     return None
@@ -499,8 +508,8 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                     return None
                 return quantity,side,options
             invested=[sum((Decimal(str(fill.price))*Decimal(str(fill.quantity)) for fill in order.transactions),Decimal(0))
-                      for identifier,order in self.invested_orders.items() if not reverse or identifier not in self.count_add_ids]
-            if reverse:
+                      for identifier,order in self.invested_orders.items() if not track_lots or identifier not in self.count_add_ids]
+            if track_lots:
                 invested.extend(quantity*fill_price for quantity,fill_price in self.count_lots)
             executed_basis=research.get('executed_opening')
             basis=invested[0] if invested else Decimal(0)
@@ -558,7 +567,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 quantity,side,options=proposal
                 order=self.submit_intent(quantity,side,action,**options)
                 self.pending_count_adds.append(order)
-                if reverse:
+                if track_lots:
                     self.count_add_ids.add(str(order.identifier))
                 if independent_count and (getattr(self,'daily_count_authorization',{}) or {}).get('session')==session:
                     self.daily_count_authorization.setdefault('countOrderIds',[]).append(str(order.identifier))
@@ -711,7 +720,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
             held=float(position.quantity)
             if intent in ('ENTER','SHORT','ADD','ADD_SHORT'):
                 self.invested_orders[identifier]=order
-                if reverse and identifier in self.count_add_ids:
+                if track_lots and identifier in self.count_add_ids:
                     self.count_lots.append([Decimal(str(quantity)),Decimal(str(price))])
                 if intent in ('ENTER','SHORT'):
                     self.opening_fill=abs(held)
@@ -734,7 +743,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                     self.protect_position(held)
                 elif atr_trail and self.volatility_stop:
                     self.protect_position(held)
-            elif reverse and intent in ('REDUCE','REDUCE_SHORT'):
+            elif track_lots and intent in ('REDUCE','REDUCE_SHORT'):
                 remaining=Decimal(str(quantity))
                 while remaining>0:
                     units,basis=self.count_lots[0]
@@ -753,7 +762,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 self.exit_requested=True
                 self.stop_draining=intent=='STOP' and bool(held)
                 self.cancel_pending_entries()
-                if reverse:
+                if track_lots:
                     self.cancel_pending(self.reduction_order)
                 if not held:
                     self.units=0
@@ -763,7 +772,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                     self.last_fill=self.position_stop=self.fast_floor=None
                     self.volatility_stop=self.volatility_anchor=None
                     self.atr_trail_armed=False
-                    if reverse:
+                    if track_lots:
                         self.count_lots.clear()
                         self.count_add_ids.clear()
                         self.reduction_order=None
@@ -901,7 +910,7 @@ def strategy_for(base,bot,symbol,bars,settings,context_at,trace,*,quote_at=None,
                 if self.stop_draining and self.stop_order and self.stop_order.is_active():
                     row['action']='STOP_WORKING'
                     return
-                if reverse and not self.cancel_pending(self.reduction_order):
+                if track_lots and not self.cancel_pending(self.reduction_order):
                     row['orderStatus']='reduction_cancel_pending'
                     return
                 if not self.cancel_pending(self.stop_order):

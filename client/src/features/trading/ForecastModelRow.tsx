@@ -32,7 +32,7 @@ export function ForecastModelRow({ name, use, task, color, result, status, inspe
   const activeFailed = activeStatus?.status === 'error' || activeStatus?.status === 'unavailable';
   return <div className="wb-result" role="group" aria-label={title}>
     <div className="wb-model-row">
-      <label className="wb-icon wb-selected" title="Select model for Run">
+      <label className="wb-icon wb-selected" title="Include in the next Run">
         <input type="checkbox" checked={selected} aria-label={`Selected ${title}`} onChange={onSelect} />
       </label>
       <button type="button" className="wb-icon wb-model-color" title="Model color" aria-label={`Model color for ${title}`}
@@ -43,8 +43,8 @@ export function ForecastModelRow({ name, use, task, color, result, status, inspe
       <span className="wb-mini-slot"><ForecastMiniVisual result={result} color={color} task={task} /></span>
       <span className="wb-model-status" data-status={activeFailed ? 'failed' : activeStatus?.status || 'idle'}
         role="img" aria-label={activeLabel} title={activeLabel} />
-      <button type="button" className="wb-icon" title="Show on chart" aria-label={`Show on chart ${title}`}
-        aria-pressed={shown} onClick={onShow}>
+      <button type="button" className="wb-icon" title={!result?.native?'No forecast for this view':shown?'Hide forecast':'Show forecast'}
+        aria-label={`Show on chart ${title}`} disabled={!result?.native} aria-pressed={shown} onClick={onShow}>
         <svg viewBox="0 0 16 16" aria-hidden="true">
           <path d="M1.5 8S4 4 8 4s6.5 4 6.5 4-2.5 4-6.5 4S1.5 8 1.5 8Z" /><circle cx="8" cy="8" r="1.6" />
           {!shown && <path d="m2 14 12-12" />}

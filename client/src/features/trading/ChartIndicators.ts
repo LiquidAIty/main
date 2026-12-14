@@ -1,16 +1,15 @@
 /**
  * Entity: Trading
- * Relationship: Draws Market Memory films and forecast candles with peak dollars and percentages on the left and matching prices on the right scale.
+ * Relationship: Projects the shared liquidity evidence windows, forward price guides, forecast profile, Supercandle and selected signals.
  */
 import type { IPrimitivePaneRenderer, ISeriesPrimitive, Logical, SeriesAttachedParameter, UTCTimestamp } from 'lightweight-charts';
 
 export const OBSERVED_CANDLE_COLORS = { up: '#26a65b', down: '#ef5350' };
 export const INDICATOR_COLORS = { up: '#6ec5cc', down: '#e5ad36' };
 export const QUANT_SEA_BLUE = '#67b9c7';
-const LIQUIDITY_PRESSURE_COLORS = { down:'#ff416c', up:'#31e6a0', neutral:'#92b8ce' } as const;
 export const QUANT_SUPERTREND_COLORS = { up: '#72bd9a', down: QUANT_SEA_BLUE };
 export const SUPERTREND_COLORS = { up: '#4caf50', down: '#ff5252' };
-export type TrendSignal = { time: UTCTimestamp; price: number; direction: 'up' | 'down'; text: string; projected?: boolean };
+export type TrendSignal = { time: UTCTimestamp; price: number; direction: 'up' | 'down'; text: string; projected?: boolean; color?:string };
 export type ObservedLevels = { status: string; timeframe: string; timestamp?: string; firstTimestamp?: string; requestedBars?: number; barsUsed?: number; availableAfter?: string;
   high?: number; low?: number; feed?: string; reason?: string };
 type PriceLevel = {label:string;low:number;high:number;price:number;volume?:number;dependencyGroup:string;
@@ -36,15 +35,19 @@ export type ChartContext = {
     projection?: { timestamp: string; value: number; direction: string }[]; projectionReason?: string | null };
   current: ObservedLevels; higher: ObservedLevels;
   liquidity?: { current?: ObservedLevels; higher?: ObservedLevels; lower?: ObservedLevels; reason?: string; zoneReason?: string;
-    candles?: LiquidityZone[]; zones?: LiquidityZone[]; sections?: LiquidityZone[];
-    volumeMix?:VolumeMixRow[];
-    threeZoneMeasurements?: {status:string; regions:LiquidityZone[]};
-    liquidityWave?: {status:string; asOf?:string|null; bins:LiquidityWaveRow[];
-      timeline?:LiquidityWaveFrame[]|null; timelineMethod?:string|null};
-    waveStacks?: {status:string;components:Partial<Record<'volume'|'occupancy'|'intensity'|'macd'|'volatility',
-      {positive:number;negative:number;regions?:number;referenceBars?:number}>>};
-    waveTrendEvidence?: {status:string; macdHistogram?:number|null; macdHistogramPercentOfPrice?:number|null;
-      vwapDistancePercent?:number|null; bollingerPosition?:number|null; bollingerWidthChange?:number|null} };
+    marketMemory?:{status:string;cutoff?:string;timeframe?:string;measurementStatus?:string;atr?:number;
+      memoryWindows?:Partial<Record<'upper'|'lower',MemoryWindow>>;firstObservation?:string;lastObservation?:string;
+      zones?:Partial<Record<'upper'|'lower',{peakPrice?:number|null;harvestEntry:number;breakoutBeyond:number}>>;
+      discovery?:Partial<Record<'upper'|'lower',{reason?:string;searchRange:number[];binWidth?:number;completeBins:number}>>;
+      measurementBars?:number;sourceTimeframe?:string;reason?:string;
+      priceProfile?:(PressureReading & {id:string;upRelative:number;downRelative:number;occupancyRelative:number;intensityRelative:number})[];
+      momentum?:{macdHistogram?:number|null;macdHistogramChange?:number|null};
+      yesterdayHigh?:number;yesterdayLow?:number;yesterdaySession?:string;
+      confirmedSwingHigh?:{price:number;pivotTimestamp?:string}|null;confirmedSwingLow?:{price:number;pivotTimestamp?:string}|null;
+      current?:ObservedLevels;higher?:ObservedLevels;lower?:ObservedLevels;
+      regions:MemoryRegion[]; concentration?:Partial<Record<'upper'|'lower',
+      {strongest:string[];outsideLiquidity:boolean|null;collapsed:string[];peakPrice?:number|null}>>};
+    volumeMix?:VolumeMixRow[] };
   profile: { status: string; reason?: string; maximum?: number; totalVolume?: number; sourceTotalVolume?: number;
     allocationDifference?: number; allocationMethod?: string; deltaMethod?: string; referenceBars?: number; pocIndex?: number; maximumAbsoluteDelta?: number;
     bins?: LiquidityRow[];
@@ -55,21 +58,24 @@ export type ChartContext = {
 };
 export type IndicatorOptions = { profile: boolean; zones: boolean; poc?: boolean; valueArea?: boolean; priceEvidence?: boolean; liquidity?: boolean };
 type PriceRange = { low: number; high: number };
+type MemoryWindow = {start:string;end:string;lastBar:string;sources:Record<string,string>;
+  atr:{timeframe:string;period:number;bars:number;ready:boolean;seedCompleted:string}};
 type LiquidityRow = PriceRange & { volume: number; upVolume: number; downVolume: number;
   estimatedDelta?: number; intensity?: number; occupiedIntervals?: number; upOccupiedIntervals?:number; downOccupiedIntervals?:number;
   upIntensity?:number|null; downIntensity?:number|null };
-type LiquidityZone = LiquidityRow & { id: string; price?: number | null; timeframe?: string | null; measurementStatus?: string;
-  researchCount?:number|null; researchVotes?:Record<string,number|null> };
+type PressureReading = PriceRange & Partial<LiquidityRow> & {
+  volumePerDollar?:number|null;directionalDelta?:number|null;volumeDelta?:number|null;occupancyDelta?:number|null;intensityDelta?:number|null;
+  volumeDeltaChange?:number|null;occupancyDeltaChange?:number|null;intensityDeltaChange?:number|null;
+};
+type MemoryRegion = PressureReading & {
+  id:string; side:'upper'|'lower'; regionType:'harvest'|'liquidity'|'breakout';
+  harvestEntryBoundary?:number|null; price?:number|null; measurementStatus:string;
+  volumePerDollar:number|null; volatility?:number|null; concentration:boolean;
+  directionalDelta?:number|null;normalizedDirectionalPressure?:number|null;densityRelative:number;
+};
 type VolumeMixRow = {timestamp:string;upVolume:number;downVolume:number;upOccupiedIntervals:number;downOccupiedIntervals:number;
   upIntensity:number|null;downIntensity:number|null;volumeDifference:number;occupancyDifference:number;intensityDifference:number|null;
   volumeBalance?:number|null;occupancyBalance?:number|null;intensityBalance?:number|null};
-type LiquidityWaveRow = LiquidityRow & {occupiedIntervals:number;
-  wave?:{upVolumeEma:number;downVolumeEma:number;upOccupancyEma:number;downOccupancyEma:number;
-    research?:{status:string;signedProduct?:number;majoritySignedProduct?:number;count?:number}}};
-type LiquidityWaveCell = {index:number;net:number;depth:number;volumeDelta:number;occupancyDelta:number;
-  intensityDelta:number|null;visits:number};
-type LiquidityWaveFrame = {timestamp:string;availableAfter:string;volatility:string;cells:LiquidityWaveCell[];
-  bollinger?:{upper:number;lower:number}|null};
 type ModelMark = { component: string; name?: string; price: number; fitFactor?: number | null; vote?: number | null;
   weightedVote?: number | null; marketVote?:number|null; marketContribution?:number|null; error?: number | null; errorLabel?: string | null };
 type VolatilityEvidence = { varianceRatio?: number };
@@ -77,13 +83,13 @@ export type SupercandleEvidence = { target: string; weightedMean: number; marks:
   count: number | null; directionOnlyCount?: number | null; garch?: VolatilityEvidence | null; gjrGarch?: VolatilityEvidence | null };
 export type KronosCandle = { timestamp: string; mean: number; close: number; open?: number; ohlc?: PriceRange; fitness?: number };
 type CandleInstruments = { supercandle?: SupercandleEvidence | null; kronos: KronosCandle[];
+  observed?:{timestamp:string;availableAfter?:string;high?:number|null;low?:number|null}[];targets?:string[];
   originTime?: string; originClose?: number; observedClose?: number; lastObserved?: string };
 type ChartTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
 const compactUsd = new Intl.NumberFormat('en-US', { style:'currency', currency:'USD',
   notation:'compact', maximumFractionDigits:1, minimumFractionDigits:0 });
 export const compactDollars = (value: number) => compactUsd.format(value);
-const liquidityStackWidth = (paneWidth: number) => Math.min(275, paneWidth * .44);
 const forecastHalfWidth = (spacing: number) => {
   const normalWidth = spacing >= 2.5 && spacing <= 4 ? 3
     : Math.floor(spacing * (1 - .2 * Math.atan(Math.max(0, spacing - 4)) / (Math.PI / 2)));
@@ -109,8 +115,9 @@ function consensusCandle(candle?: SupercandleEvidence | null, originClose?: numb
     }
     return maximum;
   };
-  const low = minimum;
-  const high = maximum;
+  // The outer forecasts set the wick. The next two prices bound the compact body.
+  const low = marks.length >= 3 ? marks[1].price : close;
+  const high = marks.length >= 3 ? marks[marks.length - 2].price : close;
   const fitness = marks.reduce((sum, mark) => sum + Math.min(1, mark.weight), 0) / marks.length;
   return { timestamp: candle.target, open: originClose, close, range: { low: minimum, high: maximum }, count: candle.count,
     distribution: { low, median: quantile(.50), high, fitness, directionOnlyCount: candle.directionOnlyCount } };
@@ -118,118 +125,10 @@ function consensusCandle(candle?: SupercandleEvidence | null, originClose?: numb
 const stroke = (ctx: CanvasRenderingContext2D, x: number, y: number, endX: number, endY: number) => {
   ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(endX,endY); ctx.stroke();
 };
-function measuredZones(data: ChartContext | null) {
-  const liquidity = data?.liquidity;
-  return (liquidity?.sections?.length ? liquidity.sections : liquidity?.zones ?? []).filter(row =>
-    [row.low, row.high, row.volume, row.upVolume, row.downVolume, row.intensity, row.occupiedIntervals].every(finite)
-    && row.low < row.high && row.upVolume >= 0 && row.downVolume >= 0
-    && (row.measurementStatus === 'unmeasured' || row.volume > 0 || (row.intensity ?? 0) > 0 || (row.occupiedIntervals ?? 0) > 0));
+function measuredZones(data:ChartContext|null) {
+  return data?.liquidity?.marketMemory?.regions.filter(row=>finite(row.low)&&finite(row.high)&&row.low<row.high)??[];
 }
-function liquidityDisplayRange(zones: LiquidityZone[]) {
-  const upper = zones.filter(zone => zone.id.startsWith('upper'));
-  const lower = zones.filter(zone => zone.id.startsWith('lower'));
-  if (!upper.length || !lower.length) return null;
-  const upperInner = Math.min(...upper.map(zone => zone.low));
-  const upperOuter = Math.max(...upper.map(zone => zone.high));
-  const lowerInner = Math.max(...lower.map(zone => zone.high));
-  const lowerOuter = Math.min(...lower.map(zone => zone.low));
-  return {upperInner, upperOuter, lowerInner, lowerOuter,
-    high: upperInner + 2.5 * (upperOuter - upperInner),
-    low: Math.max(0, lowerInner - 2.5 * (lowerInner - lowerOuter))};
-}
-type GroupedPriceRow = LiquidityRow & {group:string; sourceBins:number; occupiedIntervals:number; intensity:number;
-  downRelative:number;upRelative:number;occupancyRelative:number;intensityRelative:number;activityRelative:number;
-  densityTotal:number;densityRelative:number;stackPeak:boolean;winnerSide:'down'|'up'|'neutral';winnerVolume:number;
-  winnerPercent:number|null;estimatedDollarVolume:number;differencePercent:number|null};
-function groupedPriceRows(data: ChartContext | null, zones: LiquidityZone[]): GroupedPriceRow[] {
-  const display = liquidityDisplayRange(zones);
-  const wave = data?.liquidity?.liquidityWave;
-  if (!display || wave?.status !== 'available' || display.upperOuter <= display.lowerOuter) return [];
-  const source = wave.bins.filter(bin => finite(bin.low) && finite(bin.high) && bin.low < bin.high
-    && finite(bin.volume) && bin.volume > 0 && finite(bin.upVolume) && finite(bin.downVolume)
-    && finite(bin.occupiedIntervals) && finite(bin.intensity));
-  if (!source.length) return [];
-  const reference = data?.referenceClose;
-  if (!finite(reference)) return [];
-  const halfSpan=Math.max(reference-display.lowerOuter,display.upperOuter-reference);
-  if(!finite(halfSpan)||halfSpan<=0)return [];
-  const bottom=reference-halfSpan, top=reference+halfSpan;
-  const span = top - bottom, outerWidth = span * .20, middleWidth = span * .10, gap = span * .01;
-  const groups: {name:string; low:number; high:number; rows:number}[] = [
-    {name:'Lower',low:bottom,high:bottom+outerWidth,rows:4},
-    {name:'Upper',low:top-outerWidth,high:top,rows:4},
-  ];
-  const middleLowLimit=bottom+outerWidth+gap, middleHighLimit=top-outerWidth-gap;
-  if (reference>middleLowLimit && reference<middleHighLimit) {
-    const half=Math.min(middleWidth/2,reference-middleLowLimit,middleHighLimit-reference);
-    if(half>0)groups.push({name:'Middle',low:reference-half,high:reference+half,rows:3});
-  }
-  const rows = groups.flatMap(group => Array.from({length:group.rows}, (_, index) => {
-    const size = group.high - group.low;
-    const low = group.low + size * index / group.rows, high = group.low + size * (index + 1) / group.rows;
-    let volume = 0, upVolume = 0, downVolume = 0, visits = 0, intensity = 0, overlapTotal = 0, sourceBins = 0;
-    for (const bin of source) {
-      const overlap = Math.max(0, Math.min(high, bin.high) - Math.max(low, bin.low));
-      if (!overlap) continue;
-      const fraction = overlap / (bin.high - bin.low);
-      volume += bin.volume * fraction;
-      upVolume += bin.upVolume * fraction;
-      downVolume += bin.downVolume * fraction;
-      visits += bin.occupiedIntervals * overlap;
-      intensity += (bin.intensity ?? 0) * overlap;
-      overlapTotal += overlap;
-      sourceBins++;
-    }
-    return {group:group.name, low, high, volume, upVolume, downVolume,
-      occupiedIntervals:overlapTotal ? visits / overlapTotal : 0,
-      intensity:overlapTotal ? intensity / overlapTotal : 0, sourceBins};
-  }));
-  const measured = rows.filter(row => row.sourceBins > 0);
-  const maxima = {
-    volume: Math.max(0, ...measured.map(row => row.volume)),
-    occupancy: Math.max(0, ...measured.map(row => row.occupiedIntervals)),
-    intensity: Math.max(0, ...measured.map(row => row.intensity)),
-  };
-  const ratio = (value:number, maximum:number) => maximum > 0 ? value / maximum : 0;
-  const normalized = rows.map(row => ({...row,
-    downRelative:ratio(row.downVolume,maxima.volume), upRelative:ratio(row.upVolume,maxima.volume),
-    occupancyRelative:ratio(row.occupiedIntervals,maxima.occupancy), intensityRelative:ratio(row.intensity,maxima.intensity)}));
-  const smoothed = normalized.map((row,index) => {
-    if (!row.sourceBins) return {...row,activityRelative:0,densityTotal:0,densityRelative:0,stackPeak:false,
-      winnerSide:'neutral' as const,winnerVolume:0,winnerPercent:null,estimatedDollarVolume:0,differencePercent:null};
-    const neighbors = [-1,0,1].map(offset => ({row:normalized[index+offset],weight:offset===0?2:1}))
-      .filter(item => item.row?.group===row.group && item.row.sourceBins>0);
-    const average = (key:'downRelative'|'upRelative'|'occupancyRelative'|'intensityRelative') => {
-      const total=neighbors.reduce((sum,item)=>sum+item.weight,0);
-      return total ? neighbors.reduce((sum,item)=>sum+item.row[key]*item.weight,0)/total : row[key];
-    };
-    const downRelative=average('downRelative'), upRelative=average('upRelative');
-    const occupancyRelative=average('occupancyRelative'), intensityRelative=average('intensityRelative');
-    const winnerSide:GroupedPriceRow['winnerSide']=downRelative>upRelative?'down':upRelative>downRelative?'up':'neutral';
-    const winnerVolume=winnerSide==='down'?row.downVolume:winnerSide==='up'?row.upVolume:0;
-    return {...row,downRelative,upRelative,occupancyRelative,intensityRelative,
-      activityRelative:(downRelative+upRelative+occupancyRelative+intensityRelative)/4,
-      winnerSide,winnerVolume,
-      winnerPercent:row.volume>0?100*winnerVolume/row.volume:null,
-      estimatedDollarVolume:row.volume*(row.low+row.high)/2,
-      differencePercent:row.volume>0?100*(row.upVolume-row.downVolume)/row.volume:null,
-      densityTotal:0,densityRelative:0,stackPeak:false};
-  });
-  const summaries=groups.map(group=>{
-    const members=smoothed.filter(row=>row.group===group.name&&row.sourceBins>0);
-    const densityTotal=members.reduce((sum,row)=>sum+row.occupancyRelative*row.intensityRelative,0);
-    const peak=members.reduce<GroupedPriceRow|undefined>((best,row)=>
-      !best||row.volume>best.volume?row:best,undefined);
-    return {name:group.name,densityTotal,peakLow:peak?.low};
-  });
-  const maxDensity=Math.max(0,...summaries.map(group=>group.densityTotal));
-  return smoothed.map(row=>{
-    const group=summaries.find(item=>item.name===row.group);
-    return {...row,densityTotal:group?.densityTotal??0,
-      densityRelative:maxDensity>0?(group?.densityTotal??0)/maxDensity:0,
-      stackPeak:group?.peakLow===row.low};
-  });
-}
+
 export function timeframeZones(data: ChartContext | null) {
   const current = data?.current, higher = data?.higher;
   if (current?.status !== 'available' || higher?.status !== 'available'
@@ -248,11 +147,10 @@ export function profileStripGeometry(paneWidth: number, width = 160) {
 }
 export class ChartIndicators implements ISeriesPrimitive {
   private owner?: SeriesAttachedParameter;
+  private guides: {price:number;y:number;labelY:number;x:number;end:number;label:string;names:string[]}[]=[];
   private signals: TrendSignal[] = [];
   private instruments: CandleInstruments | null = null;
-  private peakData?: ChartContext | null;
-  private peakPrices: number[] = [];
-  constructor(private data: ChartContext | null, private options: IndicatorOptions, private labels?: HTMLElement | null) {}
+  constructor(private data: ChartContext | null, private options: IndicatorOptions) {}
   attached(owner: SeriesAttachedParameter) { this.owner = owner; owner.requestUpdate(); }
   detached() { this.owner = undefined; }
   setOptions(options: IndicatorOptions) { this.options = options; this.owner?.requestUpdate(); }
@@ -262,15 +160,22 @@ export class ChartIndicators implements ISeriesPrimitive {
     this.instruments = instruments;
     this.owner?.requestUpdate();
   }
+  private peakPrices() {
+    return Object.values(this.data?.liquidity?.marketMemory?.concentration??{}).map(c=>c?.peakPrice).filter(finite);
+  }
+  priceTicks(prices:number[]) {
+    const series=this.owner?.series;
+    const markers=[...this.peakPrices(),this.instruments?.observedClose].filter(finite)
+      .map(price=>series?.priceToCoordinate(price)).filter(y=>y!=null);
+    return prices.map(price=>{
+      const y=series?.priceToCoordinate(price);
+      return y!=null && markers.some(marker=>Math.abs(marker-y)<16) ? '' : price.toFixed(2);
+    });
+  }
   priceAxisViews() {
     const series = this.owner?.series;
     if (!this.options.liquidity || !series) return [];
-    if (this.peakData !== this.data) {
-      this.peakData = this.data;
-      this.peakPrices = groupedPriceRows(this.data, measuredZones(this.data))
-        .filter(row => row.stackPeak && row.volume>0).map(row => (row.low+row.high)/2);
-    }
-    return this.peakPrices.map(price => ({
+    return this.peakPrices().map(price => ({
       coordinate: () => series.priceToCoordinate(price) ?? -1000,
       text: () => series.priceFormatter().format(price),
       textColor: () => '#dceef4',
@@ -284,23 +189,26 @@ export class ChartIndicators implements ISeriesPrimitive {
     } }) },
     { zOrder: () => 'top' as const, renderer: () => ({ draw: (target: ChartTarget) => {
       this.drawSignals(target); this.draw(target); this.drawForecastCandles(target);
+      if(this.guides.length)target.useMediaCoordinateSpace(({context:ctx})=>{
+        ctx.save();
+        ctx.font='400 10px system-ui';
+        ctx.textBaseline='middle';
+        ctx.fillStyle='#aec3cc';
+        for(const g of this.guides)if(g.label)ctx.fillText(g.label,g.x,g.labelY);
+        ctx.restore();
+      });
     } }) },
   ]; }
   autoscaleInfo(_start: Logical, _end: Logical) {
     const prices: number[] = [];
     if (this.options.liquidity) {
-      const levels = this.data?.liquidity?.current ?? this.data?.current;
-      if (levels?.status === 'available' && finite(levels.low) && finite(levels.high)) prices.push(levels.low, levels.high);
-      const zones = measuredZones(this.data);
-      for (const zone of zones) prices.push(zone.low, zone.high);
-      const display = liquidityDisplayRange(zones);
-      if (display) prices.push(display.low, display.high);
+      for (const zone of measuredZones(this.data)) prices.push(zone.low,zone.high);
     }
     for (const bar of this.forecastBars()) {
       const x = this.owner?.chart.timeScale().timeToIndex(Date.parse(bar.timestamp) / 1000 as UTCTimestamp);
       if (x == null || x < _start || x > _end) continue;
       prices.push(bar.close);
-      if (finite(bar.open)) prices.push(bar.open);
+      if (!bar.distribution && finite(bar.open)) prices.push(bar.open);
       if (bar.range) prices.push(bar.range.low, bar.range.high);
     }
     const profile = this.data?.profile;
@@ -376,194 +284,152 @@ export class ChartIndicators implements ISeriesPrimitive {
       ctx.restore();
     });
   }
-  private pressureEdge(width: number) {
-    const stamp = this.instruments?.lastObserved ?? this.instruments?.originTime;
-    if (!stamp || !this.owner) return width;
-    const x = this.timeX(stamp);
-    return x == null ? 0 : Math.max(0, Math.min(width, x + this.owner.chart.timeScale().options().barSpacing / 2));
-  }
   private drawLiquidity(target: ChartTarget) {
-    if (!this.owner || !this.options.liquidity) return;
-    const labels = this.labels;
-    if (labels) labels.hidden = true;
-    const { series } = this.owner;
-    const zones = measuredZones(this.data);
-    if (!zones.length && !this.data?.liquidity?.liquidityWave?.timeline?.length) return;
-    const wave = this.data?.liquidity?.liquidityWave;
-    const display = liquidityDisplayRange(zones);
-    const rangeHigh = display?.high ?? null;
-    const rangeLow = display?.low ?? null;
-    const groupedRows = groupedPriceRows(this.data, zones);
-    const profileBins = groupedRows.filter(bin => bin.volume > 0);
-    const maxDensity = Math.max(0, ...zones.map(zone => Math.abs(zone.upVolume - zone.downVolume) / (zone.high - zone.low)));
-    const maxIntensity = Math.max(0, ...zones.map(zone => zone.intensity ?? 0));
-    const maxTpo = Math.max(0, ...zones.map(zone => zone.occupiedIntervals ?? 0));
-    const observed = this.instruments?.observedClose ?? this.data?.referenceClose;
-    const prices = [...this.forecastBars().map(bar => bar.range ?? { low: bar.close, high: bar.close }),
-      ...(finite(observed) ? [{ low: observed, high: observed }] : [])];
-    target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
-      const right = this.pressureEdge(mediaSize.width), budget = liquidityStackWidth(right);
-      if (right < 1) return;
+    this.guides=[];
+    const memory=this.data?.liquidity?.marketMemory;
+    if (!this.owner || !this.options.liquidity || memory?.status!=='available') return;
+    const {series}=this.owner;
+    const zones=measuredZones(this.data);
+    target.useMediaCoordinateSpace(({context:ctx,mediaSize})=>{
       ctx.save();
-      ctx.beginPath(); ctx.rect(0, 0, right, mediaSize.height); ctx.clip();
-      if (display) {
-        ctx.globalAlpha = .055;
-        ctx.fillStyle = '#438ba5';
-        for (const [low, high] of [[display.upperOuter, display.high], [display.low, display.lowerOuter]]) {
-          const top = series.priceToCoordinate(high), bottom = series.priceToCoordinate(low);
-          if (top != null && bottom != null && bottom > top) ctx.fillRect(0, top, right, bottom - top);
-        }
+      // Resolve the indicator's timestamps against data slots, never against the visible range.
+      const observed=this.instruments?.observed??[];
+      const half=this.owner!.chart.timeScale().options().barSpacing/2;
+      const bars=this.forecastBars(), profile=memory.priceProfile;
+      const forecastEnd=this.instruments?.targets?.at(-1)??bars.at(-1)?.timestamp;
+      const forward=forecastEnd?this.timeX(forecastEnd):null;
+      const windows=new Map<string,{left:number;right:number;guideEnd:number}>();
+      for(const side of ['upper','lower'] as const){
+        const window=memory.memoryWindows?.[side];
+        if(!window)continue;
+        const start=Date.parse(window.start);
+        const first=observed.find(b=>Date.parse(b.availableAfter??b.timestamp)>start||Date.parse(b.timestamp)>=start);
+        const x=this.timeX(first?.timestamp??window.start);
+        const last=this.timeX(window.lastBar);
+        if(x==null||last==null||x>last)continue;
+        const left=Math.max(0,x-half),right=Math.max(0,Math.min(mediaSize.width,last+half));
+        const guideEnd=forward==null?right:Math.min(mediaSize.width,forward+half);
+        windows.set(side,{left,right,guideEnd});
       }
-      if (wave?.timeline?.length) {
-        const scale = this.owner!.chart.timeScale();
-        const width = Math.max(1, scale.options().barSpacing);
-        for (const frame of wave.timeline) {
-          const time = Date.parse(frame.timestamp) / 1000;
-          const x = finite(time) ? scale.timeToCoordinate(time as UTCTimestamp) : null;
-          if (x == null || x + width / 2 < 0 || x - width / 2 > right) continue;
-          const volatility = frame.volatility === 'expanding' ? 1.15 : frame.volatility === 'contracting' ? .85 : 1;
-          for (const cell of frame.cells) {
-            const bin = wave.bins[cell.index];
-            if (!bin || !finite(cell.depth)) continue;
-            const top = series.priceToCoordinate(bin.high), bottom = series.priceToCoordinate(bin.low);
-            if (top == null || bottom == null || bottom <= top) continue;
-            const imbalance = finite(cell.net) ? Math.abs(cell.net) * Math.min(1, cell.visits / 7) : 0;
-            const depth = Math.sqrt(Math.max(0, Math.min(1, Math.max(cell.depth, imbalance))));
-            ctx.fillStyle = `rgb(${Math.round(95 - 60 * depth)}, ${Math.round(170 - 80 * depth)}, ${Math.round(235 - 45 * depth)})`;
-            ctx.globalAlpha = (.02 + .12 * depth) * volatility;
-            ctx.fillRect(x - width / 2, top, width, bottom - top);
-          }
-        }
-      }
+      ctx.fillStyle='#438ba5';
       for (const zone of zones) {
-        const top = series.priceToCoordinate(zone.high), bottom = series.priceToCoordinate(zone.low);
-        if (top == null || bottom == null || bottom <= top) continue;
-        const approach = (zone.high - zone.low) * .12;
-        const nearby = prices.some(price => price.low <= zone.high + approach && price.high >= zone.low - approach);
-        const harvest = zone.id.endsWith('-harvest');
-        const liquidity = zone.id.endsWith('-liquidity');
-        const tint = harvest ? '#75a8bc' : liquidity ? '#438ba5' : '#3a5889';
-        const shade = ctx.createLinearGradient(0, 0, right, 0);
-        shade.addColorStop(0, tint + '44');
-        shade.addColorStop(1, tint);
-        ctx.fillStyle = shade;
-        ctx.globalAlpha = harvest ? .073 : liquidity ? .10 : .064;
-        ctx.fillRect(0, top, right, bottom - top);
-        const pressure = zone.upVolume - zone.downVolume;
-        if (groupedRows.length) {
-          if (pressure !== 0) {
-            ctx.globalAlpha = .65;
-            ctx.strokeStyle = '#67b9dc';
-            ctx.lineWidth = 1;
-            const warning = zone.id.startsWith('upper') ? bottom - (bottom - top) * .1 : top + (bottom - top) * .1;
-            stroke(ctx, 0, warning, right, warning);
-          }
-          continue;
-        }
-        const priceWidth = zone.high - zone.low;
-        const densityUnit = maxDensity > 0 ? budget * .6 / maxDensity / priceWidth : 0;
-        const volumeWidth = Math.abs(pressure) * densityUnit;
-        const intensityWidth = maxIntensity > 0 ? budget * .2 * (zone.intensity ?? 0) / maxIntensity : 0;
-        const occupancyWidth = maxTpo > 0 ? budget * .2 * (zone.occupiedIntervals ?? 0) / maxTpo : 0;
-        const volatility = this.data?.liquidity?.waveStacks?.components.volatility;
-        const expansion = finite(volatility?.positive) ? volatility.positive : 0;
-        const contraction = finite(volatility?.negative) ? volatility.negative : 0;
-        const volatilityWidth = budget * .15 * Math.min(1, Math.max(expansion, contraction));
-        const width = volumeWidth + intensityWidth + occupancyWidth + volatilityWidth;
-        if (width <= 0) continue;
-        const left = right - width;
-        const fadeEnd = left + Math.min(18, width * .30);
-        let edge = right;
-        ctx.globalAlpha = nearby ? .38 : .30;
-        for (const [color, size] of [
-          ['#4b9ddd', volumeWidth],
-          ['#548fdf', occupancyWidth], ['#c6e8ff', intensityWidth],
-          ['#7bafe4', volatilityWidth],
-        ] as const) {
-          edge -= size;
-          if (size <= 0) continue;
-          ctx.fillStyle = color;
-          if (edge < fadeEnd) {
-            const fade = ctx.createLinearGradient(left, 0, fadeEnd, 0);
-            fade.addColorStop(0, color + '00');
-            fade.addColorStop(1, color);
-            ctx.fillStyle = fade;
-          }
-          ctx.fillRect(edge, top, size, bottom - top);
-        }
-        if (pressure !== 0) {
-          ctx.globalAlpha = .65;
-          ctx.strokeStyle = pressure > 0 ? LIQUIDITY_PRESSURE_COLORS.up : LIQUIDITY_PRESSURE_COLORS.down;
-          ctx.lineWidth = 1;
-          const warning = zone.id.startsWith('upper') ? bottom - (bottom - top) * .1 : top + (bottom - top) * .1;
-          stroke(ctx, 0, warning, right, warning);
+        if (zone.regionType==='breakout') continue;
+        const window=windows.get(zone.side);
+        if(!window)continue;
+        const top=series.priceToCoordinate(zone.high), bottom=series.priceToCoordinate(zone.low);
+        if (top==null || bottom==null || top>=bottom) continue;
+        const density=zone.densityRelative;
+        ctx.globalAlpha=zone.regionType==='harvest' ? .055+.025*density : .10+.04*density;
+        if(window.right>window.left)ctx.fillRect(window.left,top,window.right-window.left,bottom-top);
+        if(window.guideEnd>window.right){
+          ctx.globalAlpha=zone.regionType==='harvest'?.03:.05;
+          ctx.fillRect(window.right,top,window.guideEnd-window.right,bottom-top);
         }
       }
-      if (profileBins.length && finite(rangeLow) && finite(rangeHigh)) {
-        for (const bin of profileBins) {
-          const top = series.priceToCoordinate(Math.min(bin.high, rangeHigh));
-          const bottom = series.priceToCoordinate(Math.max(bin.low, rangeLow));
-          if (top == null || bottom == null || bottom <= top) continue;
-          const stackScale = budget * .62;
-          const downWidth = stackScale * bin.downRelative;
-          const upWidth = stackScale * bin.upRelative;
-          let edge = right;
-          for (const [side, size] of [['down', downWidth], ['up', upWidth]] as const) {
-            if (size <= 0) continue;
-            edge -= size;
-            ctx.globalAlpha = .34;
-            ctx.fillStyle = bin.winnerSide === side ? LIQUIDITY_PRESSURE_COLORS[side] : '#a6b0b8';
-            ctx.fillRect(edge, top, size, Math.max(1, bottom - top));
-          }
-          if (bin.stackPeak && bin.densityRelative > 0) {
-            const size = budget * .22 * bin.densityRelative;
-            edge -= size;
-            ctx.globalAlpha = .27;
-            ctx.fillStyle = '#79b9eb';
-            ctx.fillRect(edge, top, size, Math.max(1, bottom - top));
+      // Emphasize the measured concentration at its supplied prices without moving structural edges.
+      for (const bin of memory.priceProfile??[]) {
+        const window=windows.get(bin.id.startsWith('upper-')?'upper':'lower');
+        if(!window||window.right<=window.left)continue;
+        const top=series.priceToCoordinate(bin.high), bottom=series.priceToCoordinate(bin.low);
+        if (top==null || bottom==null || top>=bottom) continue;
+        const density=bin.upRelative+bin.downRelative;
+        if (!finite(density) || density<=0) continue;
+        ctx.globalAlpha=(bin.id.endsWith('-harvest')?.025:.07)*density;
+        ctx.fillRect(window.left,top,window.right-window.left,bottom-top);
+      }
+      // Historical activity at price is displayed only in the projected slots.
+      // Never stretch the profile over the last actual candle on pan, zoom or when no forecast exists.
+      const stamp=this.instruments?.lastObserved;
+      if (bars.length && profile?.length && stamp) {
+        const last=this.timeX(stamp), first=this.timeX(bars[0].timestamp), end=this.timeX(bars[bars.length-1].timestamp);
+        if (last!=null && first!=null && end!=null) {
+          const left=Math.ceil(Math.max(0,last+half,first-half)), right=Math.min(end+half,mediaSize.width);
+          if (right>left) for (const bin of profile) {
+            const top=series.priceToCoordinate(bin.high), bottom=series.priceToCoordinate(bin.low);
+            if (top==null || bottom==null || top>=bottom) continue;
+            let edge=right;
+            for (const [color,fraction,alpha] of [
+              ['#31e6a0',bin.upRelative*.58,.17],['#ff416c',bin.downRelative*.58,.17],
+              ['#3981ce',bin.occupancyRelative*.15,.20],['#a2dbff',bin.intensityRelative*.15,.16],
+            ] as const) {
+              if (!finite(fraction)||fraction<=0) continue;
+              const width=Math.min(edge-left,(right-left)*fraction);
+              edge-=width;
+              ctx.globalAlpha=alpha;
+              ctx.fillStyle=color;
+              ctx.fillRect(edge,top,width,bottom-top);
+            }
           }
         }
       }
-      // Use the existing left scale gutter. Keep text out of the candle and film layers.
-      if (labels) {
-        labels.hidden = false;
-        const height = mediaSize.height;
-        const box = Math.min(24, Math.floor(height / 3));
-        let last = 0;
-        ['Upper','Middle','Lower'].forEach((group,i)=>{
-          const label = labels.children[i] as HTMLElement;
-          const peak = profileBins.find(bin=>bin.stackPeak && bin.group===group);
-          const y = peak ? series.priceToCoordinate((peak.low+peak.high)/2) : null;
-          label.hidden = y == null || y<0 || y>height || box<12;
-          if (!peak || label.hidden || y == null) return;
-          const top = Math.max(last,Math.min(height-box*(3-i), y-box/2));
-          last = top+box;
-          const percent = peak.winnerPercent == null ? '' : '\n'+Math.round(peak.winnerPercent)+'%';
-          const value = compactDollars(peak.estimatedDollarVolume)+percent;
-          if (label.textContent!==value) label.textContent=value;
-          label.style.top = top+'px';
-          label.title = 'Estimated dollar volume $'+peak.estimatedDollarVolume.toLocaleString('en-US',
-            {minimumFractionDigits:2,maximumFractionDigits:2});
-        });
-      }
-      ctx.globalAlpha = .55;
-      ctx.lineWidth = 1;
-      ctx.setLineDash([3, 4]);
-      const structuralPressureColor = (side:'upper'|'lower') => {
-        const relevant=zones.filter(zone=>zone.id.startsWith(side));
-        const up=relevant.reduce((sum,zone)=>sum+zone.upVolume,0);
-        const down=relevant.reduce((sum,zone)=>sum+zone.downVolume,0);
-        return up===down?LIQUIDITY_PRESSURE_COLORS.neutral:up>down?LIQUIDITY_PRESSURE_COLORS.up:LIQUIDITY_PRESSURE_COLORS.down;
+      const refs=new Map<number,{label:string;names:string[]}>();
+      const reference=(price:number|undefined|null,label:string,detail=label)=>{
+        if (!finite(price)) return;
+        const ref=refs.get(price)??{label,names:[] as string[]};
+        if(!ref.label)ref.label=label;
+        if(!ref.names.includes(detail))ref.names.push(detail);
+        refs.set(price,ref);
       };
-      for (const level of [this.data?.liquidity?.higher, this.data?.liquidity?.current, this.data?.liquidity?.lower]) {
-        if (level?.status !== 'available') continue;
-        for (const [kind, value] of [['H', level.high], ['L', level.low]] as const) {
-          if (!finite(value)) continue;
-          const y = series.priceToCoordinate(value);
-          if (y == null || y < 0 || y > mediaSize.height) continue;
-          ctx.strokeStyle = structuralPressureColor(kind==='H'?'upper':'lower');
-          stroke(ctx, 0, y, right, y);
+      for (const zone of zones) {
+        const upper=zone.side==='upper';
+        if (zone.regionType==='liquidity') {
+          reference(upper?zone.low:zone.high,'Liquidity');
+          reference(upper?zone.high:zone.low,'',upper?'Breakout above':'Breakout below');
         }
+        if (zone.regionType==='harvest') reference(zone.harvestEntryBoundary,'Harvest');
+      }
+      for (const level of [memory.current,memory.higher,memory.lower]) {
+        if (level?.status!=='available') continue;
+        const frame=level.timeframe.replace('Hour','H').replace('Day','D').replace('Week','W').replace('Min','m');
+        const count=level.barsUsed??level.requestedBars;
+        const source=count==null?frame:/^1[HDWm]$/.test(frame)?count+frame.slice(1):count+'×'+frame;
+        const full=count==null?level.timeframe:count+' × '+level.timeframe;
+        reference(level.high,source+' High',full+' High');
+        reference(level.low,source+' Low',full+' Low');
+      }
+      reference(memory.confirmedSwingHigh?.price,'Swing High','Confirmed Swing High');
+      reference(memory.confirmedSwingLow?.price,'Swing Low','Confirmed Swing Low');
+      reference(memory.yesterdayHigh,'Prev High','Previous Session High');
+      reference(memory.yesterdayLow,'Prev Low','Previous Session Low');
+      // A label can slide along its price guide. Never move the guide or obscure a candle to fit it.
+      const candles:{x:number;top:number;bottom:number}[]=[];
+      for(let i=observed.length-1;i>=0;i--){
+        const bar=observed[i];
+        if(!finite(bar.high)||!finite(bar.low))continue;
+        const x=this.timeX(bar.timestamp);
+        if(x==null||x-half>mediaSize.width)continue;
+        if(x+half<0)break;
+        const top=series.priceToCoordinate(bar.high),bottom=series.priceToCoordinate(bar.low);
+        if(top!=null&&bottom!=null)candles.push({x,top,bottom});
+      }
+      candles.reverse();
+      ctx.font='400 10px system-ui';
+      ctx.lineWidth=1;
+      ctx.setLineDash([3,4]);
+      for (const [price,{label,names}] of refs) {
+        const y=series.priceToCoordinate(price);
+        if (y==null || y<0 || y>mediaSize.height) continue;
+        const labelY=Math.max(6,Math.min(mediaSize.height-6,y));
+        const width=label?ctx.measureText(label).width+5:0;
+        const start=Math.max(4,...this.guides.filter(g=>g.label&&Math.abs(g.labelY-labelY)<12).map(g=>g.end+7));
+        let x=start;
+        for(const candle of candles){
+          if(!label||candle.x-half>x+width)break;
+          if(candle.x+half>=x && candle.top<=labelY+6 && candle.bottom>=labelY-6)x=candle.x+half+3;
+        }
+        if(x+width>mediaSize.width-8)x=start;
+        const end=label?x+width:0;
+        this.guides.push({price,y,labelY,x,end,names,label:end<mediaSize.width-8?label:''});
+      }
+      // Reserve all neighboring text before drawing any line, including unlabeled outer edges.
+      ctx.globalAlpha=.31;
+      ctx.strokeStyle='#92b8ce';
+      for(const {y} of this.guides){
+        const nearby=this.guides.filter(g=>g.label&&Math.abs(g.labelY-y)<=7);
+        const first=Math.min(...nearby.map(g=>g.x));
+        if(nearby.length&&first>10)stroke(ctx,0,y,first-5,y);
+        const left=Math.max(0,...nearby.map(g=>g.end));
+        stroke(ctx,left,y,mediaSize.width,y);
       }
       ctx.restore();
     });
@@ -579,7 +445,7 @@ export class ChartIndicators implements ISeriesPrimitive {
   }
   inspect(time: number, x: number, y: number) {
     if (!this.owner) return '';
-    const { series, chart } = this.owner;
+    const {series}=this.owner;
     const format = (price: number) => series.priceFormatter().format(price);
     const price = series.coordinateToPrice(y);
     const bar = this.forecastBars().find(item => Date.parse(item.timestamp) / 1000 === time);
@@ -601,75 +467,41 @@ export class ChartIndicators implements ISeriesPrimitive {
           + ' · predicted L ' + format(low) + ' · H ' + format(high) : 'Kronos forecast close · ' + format(bar.close);
       }
     }
-    const chartWidth = this.pressureEdge(chart.timeScale().width());
-    const overLiquidityStack = x<=chartWidth && x >= chartWidth - liquidityStackWidth(chartWidth);
-    if (finite(price) && overLiquidityStack) {
-      const zones = measuredZones(this.data);
-      const bin = groupedPriceRows(this.data, zones).find(item => price >= item.low && price < item.high);
-      if (bin && !bin.sourceBins) return bin.group + ' price row · no observed activity';
-      if (bin && finite(bin.upVolume) && finite(bin.downVolume) && finite(bin.occupiedIntervals) && finite(bin.intensity)) {
-        const num = (value: number) => Math.round(value).toLocaleString();
-        const winnerName=bin.winnerSide==='up'?'up-volume':bin.winnerSide==='down'?'down-volume':'balanced';
-        return bin.group + ' price-band activity · ' + format(bin.low) + '–' + format(bin.high)
-          + (bin.stackPeak ? ' · volume Point of Control' : '')
-          + ' · estimated up-volume ' + num(bin.upVolume) + ' / down-volume ' + num(bin.downVolume)
-          + (bin.winnerSide==='neutral'?' · pressure balanced':` · winning ${winnerName} ${num(bin.winnerVolume)} (${bin.winnerPercent?.toFixed(1) ?? '—'}% of total)`)
-          + ` · estimated dollar volume $${bin.estimatedDollarVolume.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}`
-          + (finite(bin.differencePercent)?` · signed difference ${bin.differencePercent.toFixed(1)}%`:'')
-          + ' · occupancy ' + bin.occupiedIntervals.toFixed(1) + ' · intensity ' + num(bin.intensity)
-          + (bin.stackPeak ? ` · zone sum of normalized occupancy × intensity ${bin.densityTotal.toFixed(2)} (${bin.densityRelative.toFixed(2)} relative)` : '')
-          + ' · resampled price bins; directional volume estimated from candle direction';
+    const memory=this.data?.liquidity?.marketMemory;
+    if (finite(price) && this.options.liquidity && memory?.status==='available') {
+      const guide=this.guides.find(g=>g.label&&x>=g.x&&x<=g.end&&Math.abs(y-g.labelY)<=5)
+        ??this.guides.filter(g=>Math.abs(y-g.y)<=3).sort((a,b)=>Math.abs(a.y-y)-Math.abs(b.y-y))[0];
+      const details=guide?guide.names.join(' · ')+' · '+format(guide.price):'';
+      const zones=measuredZones(this.data);
+      const region=zones.find(r=>r.regionType==='liquidity' && price>=r.low && price<=r.high)
+        ?? zones.find(r=>price>=r.low && price<=r.high);
+      if (region) {
+        const window=memory.memoryWindows?.[region.side];
+        if(window&&time<Date.parse(window.start)/1000)return details;
+        const comparison=memory.concentration?.[region.side];
+        const bin=bar && memory.priceProfile?.find(b=>b.id===region.id && price>=b.low && price<b.high);
+        const row=bin??region;
+        const title=region.side+' '+region.regionType+(bin?' bin':'')+' · '+format(row.low)+'–'+format(row.high);
+        const num=(n?:number|null)=>finite(n)?n.toLocaleString('en-US',{maximumFractionDigits:4}):'—';
+        const pair=(a?:number|null,b?:number|null)=>num(a)+' / '+num(b);
+        const deltas=(v?:number|null,o?:number|null,i?:number|null)=>[v,o,i].map(num).join(' / ');
+        return (details?details+' · ':'')+title+' · '+(window?window.start+' → '+window.end:'as of '+memory.cutoff)+' · ATR10 '+num(memory.atr)
+          +' · '+(region.measurementStatus==='available'
+            ? 'volume/$ '+num(row.volumePerDollar)+' · est. up '+num(row.upVolume)+' / down '+num(row.downVolume)
+              +' · Δ '+num(row.directionalDelta)+' · pressure '+num(bin?bin.volumeDelta:region.normalizedDirectionalPressure)
+              +' · occupancy '+num(row.occupiedIntervals)+' · intensity '+num(row.intensity)
+              +' · up / down visits '+pair(row.upOccupiedIntervals,row.downOccupiedIntervals)
+              +' · up / down intensity '+pair(row.upIntensity,row.downIntensity)
+              +' · V/O/I deltas '+deltas(row.volumeDelta,row.occupancyDelta,row.intensityDelta)
+              +' · changes '+deltas(row.volumeDeltaChange,row.occupancyDeltaChange,row.intensityDeltaChange)
+              +' · MACD histogram '+num(memory.momentum?.macdHistogram)
+              +' · last visit σ '+num(region.volatility)
+            : region.measurementStatus)
+          +(comparison?.strongest.length?' · highest volume/$ in '+comparison.strongest.join(' / '):'')
+          +(comparison?.outsideLiquidity?' (regional average outside peak zone)':'')
+          +(comparison?.collapsed.length?' · coincident '+comparison.collapsed.join(' / ')+' edges':'');
       }
-      const zone = zones.find(item => price >= item.low && price < item.high)
-        ?? this.data?.liquidity?.threeZoneMeasurements?.regions.find(item => item.id === 'trade-area' && price >= item.low && price < item.high);
-      if (zone) {
-        const upper = zone.id.startsWith('upper');
-        const label = zone.id === 'trade-area' ? 'Trade area' : [zone.timeframe, upper ? 'Upper' : 'Lower', 'Liquidity'].filter(Boolean).join(' ');
-        if (zone.measurementStatus === 'unmeasured') return label + ' · no activity measured in the reference window';
-        const num = (value: number) => Math.round(value).toLocaleString();
-        const priceWidth = zone.high - zone.low;
-        const research = this.data?.liquidity?.threeZoneMeasurements?.regions.find(item => item.id === zone.id);
-        const volatility = this.data?.liquidity?.waveStacks?.components.volatility;
-        const volatilityValue = finite(volatility?.positive) && volatility.positive > 0
-          ? 'expanding ' + volatility.positive.toFixed(2)
-          : finite(volatility?.negative) && volatility.negative > 0
-            ? 'contracting ' + volatility.negative.toFixed(2) : '';
-        return label + ' · ' + format(zone.low) + '–' + format(zone.high)
-          + ' · volume ' + num(zone.volume) + ' · est. up ' + num(zone.upVolume) + ' / down ' + num(zone.downVolume)
-          + ' · volume per $1: est. up ' + num(zone.upVolume / priceWidth) + ' / down ' + num(zone.downVolume / priceWidth)
-          + ' · est. delta ' + num(zone.upVolume - zone.downVolume) + ' · TPO ' + zone.occupiedIntervals
-          + ' · intensity ' + num(zone.intensity ?? 0)
-          + (finite(zone.upOccupiedIntervals) && finite(zone.downOccupiedIntervals)
-            ? ' · visits up ' + zone.upOccupiedIntervals + ' / down ' + zone.downOccupiedIntervals : '')
-          + (finite(zone.upIntensity) && finite(zone.downIntensity)
-            ? ' · intensity up ' + num(zone.upIntensity) + ' / down ' + num(zone.downIntensity) : '')
-          + (finite(research?.researchCount) ? ' · activity research count ' + research.researchCount : '')
-          + (volatilityValue ? ' · shared five-minute Bollinger volatility ' + volatilityValue : '')
-          + (finite(zone.price) ? ' · liquidity ' + format(zone.price) : '')
-          + ' · completed five-minute reference-window data';
-      }
-    }
-    const liquidity = this.data?.liquidity;
-    if (finite(price) && finite(time)) {
-      const wave = liquidity?.liquidityWave;
-      const frame = wave?.timeline?.find(item => Date.parse(item.timestamp) / 1000 === time);
-      const cell = frame?.cells.find(item => {
-        const bin = wave?.bins[item.index];
-        return bin && price >= bin.low && price < bin.high;
-      });
-      if (frame && cell) {
-        const bin = wave!.bins[cell.index];
-        return `Five-minute estimated activity · ${format(bin.low)}–${format(bin.high)} · ${cell.visits} recent visits`
-          + ` · volume difference ${cell.volumeDelta.toFixed(2)} · occupancy difference ${cell.occupancyDelta.toFixed(2)}`
-          + (finite(cell.intensityDelta) ? ` · intensity difference ${cell.intensityDelta.toFixed(2)}` : ' · intensity difference unavailable')
-          + ` · relative activity ${cell.depth.toFixed(2)} · net ${cell.net.toFixed(2)} · Bollinger ${frame.volatility}`
-          + (frame.bollinger ? ` (${format(frame.bollinger.lower)}–${format(frame.bollinger.upper)})` : '')
-          + ' · seven completed bars · directional volume estimated from candle direction';
-      }
-    }
-    if (overLiquidityStack && !liquidity?.zones?.length) {
-      const reason = liquidity?.zoneReason ?? liquidity?.reason;
-      if (reason) return reason;
+      if(details)return details;
     }
     const origin = this.instruments?.originTime;
     const close = this.instruments?.originClose;
@@ -693,40 +525,32 @@ export class ChartIndicators implements ISeriesPrimitive {
         const low = bar.range ? series.priceToCoordinate(bar.range.low) : null;
         const distribution = bar.distribution;
         const direction = distribution ? Math.sign(bar.count ?? 0) : finite(bar.open) ? Math.sign(bar.close - bar.open) : 0;
-        const color = distribution ? QUANT_SEA_BLUE
+        const color = distribution ? '#42c6a2'
           : direction > 0 ? QUANT_SEA_BLUE : direction < 0 ? '#e08c50' : '#a1aeb9';
         const fitness = distribution?.fitness ?? bar.fitness;
         ctx.globalAlpha = finite(fitness) ? .4 + .6 * Math.max(0, Math.min(1, fitness)) : 1;
         ctx.fillStyle = ctx.strokeStyle = color;
         ctx.lineWidth = 1;
-        if (!distribution && open != null && high != null && low != null) stroke(ctx, x, high, x, low);
+        if (open != null && high != null && low != null) stroke(ctx, x, high, x, low);
         const top = distribution ? series.priceToCoordinate(distribution.high) : open == null ? close : Math.min(open, close);
         const bottom = distribution ? series.priceToCoordinate(distribution.low) : open == null ? close : Math.max(open, close);
         if (top == null || bottom == null) { ctx.globalAlpha = 1; continue; }
-        const bodyHalf = half;
-        if (top === bottom) stroke(ctx, x - bodyHalf, top, x + bodyHalf, top);
-        else ctx.fillRect(x - bodyHalf, top, bodyHalf * 2, bottom - top);
+        if (top === bottom) stroke(ctx, x - half, top, x + half, top);
+        else ctx.fillRect(x - half, top, half * 2, bottom - top);
         ctx.globalAlpha = 1;
         if (distribution) {
-          ctx.strokeStyle = '#e5eef0';
-          ctx.lineWidth = 1.3;
-          for (const mark of this.instruments?.supercandle?.marks ?? []) {
-            if (!finite(mark.price) || !finite(mark.fitFactor) || mark.fitFactor < 0) continue;
-            const y = series.priceToCoordinate(mark.price);
-            if (y == null) continue;
-            ctx.globalAlpha = finite(mark.fitFactor) ? Math.max(.12, Math.min(.65, mark.fitFactor)) : .12;
-            stroke(ctx, x - bodyHalf + 1, y, x + bodyHalf - 1, y);
-          }
-          ctx.globalAlpha = 1;
-          if (open != null && open !== close) {
-            const upwards = close < open;
-            const tip = upwards ? top : bottom;
-            const length = Math.min(8, Math.abs(bottom - top));
-            const tail = (upwards ? 1 : -1) * Math.min(4, length);
-            const wing = Math.min(3, bodyHalf);
-            stroke(ctx, x, tip + (upwards ? length : -length), x, tip);
-            stroke(ctx, x, tip, x - wing, tip + tail);
-            stroke(ctx, x, tip, x + wing, tip + tail);
+          const median = series.priceToCoordinate(distribution.median);
+          if (median == null) continue;
+          ctx.strokeStyle = '#effffb';
+          ctx.lineWidth = 1.5;
+          stroke(ctx, x - half, median, x + half, median);
+          if (high != null && finite(bar.count) && direction !== 0) {
+            const wing=Math.min(4,half);
+            const tip=direction>0?high-wing*1.5:high;
+            const base=direction>0?high:high-wing*1.5;
+            ctx.fillStyle=color;
+            ctx.beginPath(); ctx.moveTo(x,tip); ctx.lineTo(x-wing,base); ctx.lineTo(x+wing,base);
+            ctx.closePath(); ctx.fill();
           }
         }
       }
@@ -762,6 +586,14 @@ export class ChartIndicators implements ISeriesPrimitive {
       for (const signal of this.signals) {
         const x = chart.timeScale().timeToCoordinate(signal.time), y = series.priceToCoordinate(signal.price);
         if (x == null || y == null || x < 0 || x >= right || y < 0 || y > mediaSize.height) continue;
+        if (compact && signal.color) {
+          const sign=signal.direction==='up'?1:-1;
+          ctx.fillStyle=signal.color;
+          ctx.beginPath(); ctx.moveTo(x,y+sign*3); ctx.lineTo(x-4,y+sign*10); ctx.lineTo(x+4,y+sign*10);
+          ctx.closePath(); ctx.fill();
+          ctx.fillText(signal.text,Math.max(30,Math.min(right-30,x)),Math.max(6,Math.min(mediaSize.height-6,y+sign*17)));
+          continue;
+        }
         const width = ctx.measureText(signal.text).width + (compact ? 8 : 12), height = compact ? 14 : 22;
         const gap = compact ? 3 : 5;
         const top = signal.direction === 'up' ? y + gap : y - height - gap;

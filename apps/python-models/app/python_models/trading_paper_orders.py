@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Submits authenticated current-run instructions through LumiBot, retains the submitted plan with its Alpaca receipt, and reconciles the resulting position.
+# Relationship: Reconciles authorized paper orders and retains quote-based Harvest contacts for verified Count additions in their execution records.
 
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
@@ -1081,6 +1081,78 @@ def _add_already_requested(entries, cutoff):
                 for order in entries[1:] if getattr(order,'submitted_at',None) and _enum(order.status)!='rejected'))
 
 
+def _count_inventory(events, entries, closes):
+    """Own only acknowledged Count additions. Opening and native pyramid fills never enter this ledger."""
+    from collections import deque
+    identified = set()
+    for event, next_event in zip(events, events[1:]):
+        if (event.get('kind')=='broker_order_acknowledged' and event.get('action')=='add'
+                and next_event.get('kind')=='forecast_management_evidence' and next_event.get('action')=='add'
+                and next_event.get('forecastEvidence')):
+            identified.add(str(event['order']['orderId']))
+    lots = deque()
+    for fill in sorted((r for r in [*entries[1:],*closes] if Decimal(r.filled_qty or 0)>0),
+                       key=lambda r:r.filled_at or r.submitted_at):
+        qty = Decimal(fill.filled_qty)
+        if fill in closes:
+            while qty and lots:
+                used = min(qty,lots[0][0])
+                lots[0][0] -= used
+                qty -= used
+                if not lots[0][0]:
+                    lots.popleft()
+        elif str(fill.id) in identified and fill.filled_avg_price:
+            lots.append([qty,Decimal(fill.filled_avg_price)])
+    return sum((n for n,_ in lots),Decimal(0)),sum((n*p for n,p in lots),Decimal(0))
+
+
+def _paper_harvest(symbol, side, quantity, basis, settings, now):
+    from app.python_models.alpaca_market_data import AlpacaInstrumentRef, get_market_snapshot
+    from app.python_models.count_harvest import market_memory, harvest_decision
+    from app.python_models.forecast_workbench import series
+    from app.python_models.trading_option_quotes import quote_time_preflight
+    from zoneinfo import ZoneInfo
+
+    local=now.astimezone(ZoneInfo('America/New_York'))
+    cutoff=local.replace(minute=local.minute//5*5,second=0,microsecond=0).isoformat()
+    daily,weekly,hourly,bars=[series(symbol,frame,cutoff,count=count)['rows']
+        for frame,count in (('1Day',40),('1Week',10),('1Hour',32),('5Min',80))]
+    # Use the same completed daily observations as the chart, including a just-completed session.
+    current=[b for b in bars if datetime.fromisoformat(b['availableAfter']).astimezone(local.tzinfo).date()==local.date()]
+    from app.python_models.trading_chart_context import _read_liquidity_source
+    memory=market_memory(daily,weekly,hourly,[],cutoff)
+    if memory.get('measurementStart'):
+        tape=_read_liquidity_source(symbol,'iex',memory['measurementStart'],cutoff)
+        memory=market_memory(daily,weekly,hourly,tape.get('rows',[]),cutoff)
+        if not memory.get('lastObservation') or datetime.fromisoformat(memory['lastObservation'])!=datetime.fromisoformat(cutoff):
+            return dict(marketMemory=memory,triggered=False,status='unavailable',
+                        reason=tape.get('reason') or 'Incomplete five-minute Market Memory at the decision cutoff.')
+    result=dict(marketMemory=memory,triggered=False,status='unavailable')
+    if memory['status']!='available' or not current or datetime.fromisoformat(current[-1]['availableAfter'])!=datetime.fromisoformat(cutoff):
+        return result
+    quote=get_market_snapshot(AlpacaInstrumentRef(symbol))
+    check=quote_time_preflight(symbol,quote.quoteObservedAt,settings['staleDataSeconds'])
+    bid,ask=quote.latestQuoteBid,quote.latestQuoteAsk
+    if check['status']!='within_policy' or bid is None or ask is None or not 0<bid<=ask:
+        return dict(result,reason=check['reason'])
+    mark=float(bid if side>0 else ask)
+    decision=harvest_decision(memory,side,mark,mark,quantity,basis,Decimal(str(settings.get('feeBps',0)))/10000)
+    return dict(result,**decision) | dict(status='observed',quoteObservedAt=quote.quoteObservedAt,
+        action='REDUCE' if decision['triggered'] else 'STAY', quantity=int(quantity) if decision['triggered'] else 0)
+
+
+def _retain_harvest_contact(cursor, project, deck, card, execution_id, harvest, entries, closes):
+    """Record the first qualified observation per inventory and cutoff. Never replay it as a fresh quote."""
+    identity=dict(kind='harvest_contact',cutoff=harvest['structuralAsOf'],
+                  fills=sorted((str(r.id),str(r.filled_qty)) for r in [*entries,*closes] if Decimal(r.filled_qty or 0)>0))
+    event=dict(identity,**{k:harvest[k] for k in ('quoteObservedAt','observedExtreme','boundary','quantity',
+                                                'zones','atr','estimatedNetAtDecision')})
+    cursor.execute("""UPDATE ag_catalog.trading_lifecycle_runs SET lifecycle_events=lifecycle_events || %s::jsonb
+        WHERE project_id=%s AND deck_id=%s AND card_id=%s AND lifecycle_run_id=%s
+        AND mode='broker_paper' AND status='running' AND NOT lifecycle_events @> %s::jsonb""",
+        (json.dumps([event],default=str,allow_nan=False),project,deck,card,execution_id,json.dumps([identity])))
+
+
 def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, observer=None, execution_id=None,
                          advance_forecasts=False):
     from app.python_models.trading_trade_qualification import RULE
@@ -1172,7 +1244,6 @@ def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, ob
         elif _enum(entry.order_class) == "bracket" and any(_enum(order.status) not in _TERMINAL for order in closes):
             management_status = "broker_protection_active"
         elif review:
-            from datetime import datetime
             from zoneinfo import ZoneInfo
             if date.fromisoformat(review["expiry"]) < datetime.now(ZoneInfo("America/New_York")).date():
                 management_status = "expiry_requires_broker_review"
@@ -1229,6 +1300,26 @@ def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, ob
         economic=forecast_evidence if count_enabled and count_pyramiding else ()
         native_size=_native_pyramid_sizing(entry.qty,economic,bot_reading['cutoff'],entry.filled_avg_price)
     count_exit_ready=any(row.get('management')=='EXIT' for row in forecast_evidence)
+    harvest=None
+    if (count_enabled and can_close and not count_exit_ready and count_management.get('exit',True)
+            and (bot_reading or {}).get('action')!='SELL'):
+        try:
+            quantity,basis=_count_inventory(booked.get('lifecycle_events') or [],entries,closes)
+            if 0<quantity<=remaining and quantity==int(quantity):
+                from app.python_models.trading_portfolio_plans import _portfolio_settings
+                with connect_postgres() as connection,connection.cursor(row_factory=dict_row) as cursor:
+                    settings=_portfolio_settings(cursor,project,deck,card)
+                harvest=_paper_harvest(entry.symbol,1 if _enum(entry.side)=='buy' else -1,
+                                       quantity,basis,settings,datetime.now(timezone.utc))
+        except (ValueError,RuntimeError,KeyError,TypeError,ArithmeticError,OSError,psycopg.Error,TradingBoundaryError) as error:
+            harvest=dict(status='unavailable',triggered=False,reason=str(error))
+    if harvest and harvest['triggered']:
+        count_exit_ready=True
+        if advance_forecasts:
+            with connect_postgres() as connection,connection.cursor(row_factory=dict_row) as cursor:
+                _retain_harvest_contact(cursor,project,deck,card,execution_id,harvest,entries,closes)
+        for horizon in forecast_evidence:
+            horizon.update(management='REDUCE',harvestQuantity=harvest['quantity'],pyramidQuantity=0)
     next_add = (_pyramid_request(key,bot_reading['cutoff']) if not count_exit_ready and native_size and native_size['quantity']
                 and (not count_enabled or not count_pyramiding or not _add_already_requested(entries,bot_reading['cutoff'])) else None)
     status = _enum(entry.status)
@@ -1249,6 +1340,7 @@ def read_portfolio_order(project, deck, card, plan_id=None, revision=None, *, ob
             "additions": [_receipt(row) for row in entries[1:]],
             "closes": [_receipt(row) for row in closes], "openQuantity": float(remaining),
             "managementStatus": management_status,
+            **({'harvest':harvest} if harvest else {}),
             "paperBot": bot_reading if management_status != "closed" else None,
             "operationalForecasts": forecasts, "forecastEvidence": forecast_evidence,
             "qualifiedForwardChart": forecast_chart,

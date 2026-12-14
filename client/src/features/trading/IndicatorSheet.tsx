@@ -1,10 +1,10 @@
 // Entity: Trading
-// Relationship: Binds each Workbench row's Off, Price or Volume selection to its matching readings and chart scale, keeping advanced settings in the Inspector.
+// Relationship: Binds each indicator to its readings and chart scale and presents its settings and Market Memory evidence in the Inspector.
 import { useEffect, useMemo, useState } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
 import RightGlassDrawer from '../../components/graph/RightGlassDrawer';
 import type { ForecastBar } from './KronosForecastPanel';
-import type { PriceIndicatorPoint } from './ChartIndicators';
+import type { ChartContext, PriceIndicatorPoint } from './ChartIndicators';
 
 type Place = 'off'|'price'|'volume';
 export type ChartType = 'standard'|'hollow'|'heikin'|'bars'|'line';
@@ -33,6 +33,7 @@ const defaults:Choice[] = [
   {id:'adx',label:'ADX',length:14}, {id:'cci',label:'CCI',length:20},
   {id:'mfi',label:'Money flow index',length:14}, {id:'willr',label:'Williams %R',length:14},
   ...['wma','vwma','hma','dema','tema'].map(id=>({id,label:id.toUpperCase(),length:20,volume:id!=='vwma',unit:'price' as const})),
+  {id:'macdSignals',label:'MACD Buy/Sell',field:'macd',color:'#ff4bcd'},
 ];
 function compatible(c:Choice, place:Place) {
   return place==='off' || !!c.volume || (c.id==='volume' || c.id==='obv' ? place==='volume' : place==='price');
@@ -40,6 +41,7 @@ function compatible(c:Choice, place:Place) {
 function restriction(c:Choice) {
   if (c.volume) return '';
   switch (c.id) {
+    case 'macdSignals': return 'Signals mark actual candle highs and lows.';
     case 'volume': return 'Averages traded shares.';
     case 'obv': return 'Volume signed by price direction.';
     case 'vwap': case 'vwma': return 'Requires prices weighted by traded volume.';
@@ -98,22 +100,25 @@ export function useIndicatorSheet(scope:string, bars:ForecastBar[], enabled:bool
     const fromVolume=c.volume && c.place==='volume';
     const data=fromVolume ? volume.data : price.data;
     if(!data)return [];
-    const series=c.id==='macd' && !fromVolume ? [data.points.map(p=>p.macd),data.points.map(p=>p.macdSignal)] :
+    const series=(c.id==='macd'||c.id==='macdSignals') && !fromVolume ? [data.points.map(p=>p.macd),data.points.map(p=>p.macdSignal)] :
       c.field && !fromVolume ? [data.points.map(p=>p[c.field!] as number|null)] :
       data.lines.filter(line=>line.id===c.id).map(line=>line.values);
     return series.map((values,i)=>({choice:c,values,label:c.label+
-      (series.length>1 ? (c.id==='macd'?['',' signal']:c.id==='stoch' ? [' %K',' %D'] : [' high',' low'])[i] : '')+
+      (series.length>1 ? (c.id==='macd'||c.id==='macdSignals'?['',' signal']:c.id==='stoch' ? [' %K',' %D'] : [' high',' low'])[i] : '')+
       (c.length?' '+c.length:'')+(fromVolume?' · Vol':'')}));
   }),[choices,price.data,volume.data]);
   const plots=useMemo(()=>{
     const times=history.map(b=>b.timestamp);
     return columns.flatMap<ChartColumn>(({choice:c,values,label})=>{
-      if(!c.place || c.place==='off' || !values.some(x=>x!=null))return [];
+      if(c.id==='macdSignals' || !c.place || c.place==='off' || !values.some(x=>x!=null))return [];
       const pane=c.place==='volume'?1:0;
       const scale=c.unit ? (pane?'left':'right') : 'study-'+c.id;
       return [{times,values,pane,scale,color:label.startsWith('MACD signal')?'#65b9e8':colorFor(c),width:c.width??2}];
     });
   },[columns,history]);
+  const signalChoice=choices.find(c=>c.id==='macdSignals')!;
+  const macdSignals=useMemo(()=>signalChoice.place==='price' && price.data
+    ? {points:price.data.points,color:colorFor(signalChoice)} : undefined,[signalChoice,price.data]);
   const choice=choices.find(c=>c.id===selected)!;
   function update(delta:Partial<Choice>, id=selected) {
     setChoices(prev=>prev.map(c=>c.id===id?{...c,...delta}:c));
@@ -125,10 +130,12 @@ export function useIndicatorSheet(scope:string, bars:ForecastBar[], enabled:bool
     if (place==='off') return true;
     const data=place==='volume' && c.volume ? volume.data : price.data;
     if (!data) return false;
+    if (c.id==='macdSignals') return data.points.some((p,i)=>i>0 && p.macd!=null && p.macdSignal!=null &&
+      data.points[i-1].macd!=null && data.points[i-1].macdSignal!=null);
     if (c.field && place==='price') return data.points.some(p=>p[c.field!]!=null);
     return data.lines.some(line=>line.id===c.id && line.values.some(v=>v!=null));
   }
-  return {history,columns,plots,style,setStyle,display:price.data?.displayCandles,error:price.error||volume.error,
+  return {history,columns,plots,macdSignals,style,setStyle,display:price.data?.displayCandles,error:price.error||volume.error,
     retry:()=>{if(price.error)price.retry();if(volume.error)volume.retry();},
     open:(id:string)=>{setSelected(id);setInspect(true);},inspect,setInspect,choice,choices,select,ready,update};
 }
@@ -151,7 +158,7 @@ export function IndicatorSheet({sheet}:{sheet:Sheet}) {
       const readings=columns.filter(col=>col.choice.id===c.id);
       const available=readings.some(col=>col.values.some(v=>v!=null));
       const detail=expanded===c.id;
-      const summary=[c.id==='macd'?'12 / 26 / 9':c.id==='vwap'?'Confirmed swing':c.length,
+      const summary=[c.id==='macd'||c.id==='macdSignals'?'12 / 26 / 9':c.id==='vwap'?'Confirmed swing':c.length,
         c.multiplier?'× '+c.multiplier:'',
         columns.length&&!available?'Insufficient history':''].filter(Boolean).join(' · ');
       return <div key={c.id} className="wb-result" role="group" aria-label={c.label}>
@@ -194,12 +201,37 @@ export function IndicatorSheet({sheet}:{sheet:Sheet}) {
   </>;
 }
 
-export function IndicatorInspector({sheet}:{sheet:Sheet}) {
+export function IndicatorInspector({sheet,memory}:{sheet:Sheet;memory?:NonNullable<ChartContext['liquidity']>['marketMemory']}) {
   const {choice:c,update}=sheet;
   return <RightGlassDrawer isOpen={sheet.inspect} title="Chart settings" compact movable defaultWidth={282} minWidth={250}
     maxWidth={400} top={8} bottom={8} collapsedLabel={null} openAriaLabel="Chart settings"
     onOpen={()=>sheet.setInspect(true)} onClose={()=>sheet.setInspect(false)}>
     {sheet.inspect && <div className="knowledge-authority-controls" style={{display:'grid',gap:10,padding:12,fontSize:12}}>
+      {memory&&<details><summary>Market Memory</summary>
+        {memory.status!=='available'?<p>{memory.reason??'Insufficient observations'}</p>:<>
+          <p>{[memory.current,memory.higher,memory.lower].map(r=>r?.barsUsed+' × '+r?.timeframe).join(' · ')}</p>
+          <p>{memory.measurementBars} completed {memory.sourceTimeframe} bars<br/>{memory.firstObservation} → {memory.lastObservation}</p>
+          <p>Previous session {memory.yesterdaySession} · high {memory.yesterdayHigh} · low {memory.yesterdayLow}</p>
+          {(['upper','lower'] as const).map(side=>{
+            const w=memory.memoryWindows?.[side];
+            const z=memory.zones?.[side], discovery=memory.discovery?.[side];
+            const core=memory.regions.find(r=>r.side===side&&r.regionType==='liquidity');
+            const value=(v?:number|null)=>v==null?'unavailable':v.toLocaleString('en-US',{maximumFractionDigits:4});
+            const swing=side==='upper'?memory.confirmedSwingHigh:memory.confirmedSwingLow;
+            if(!w)return null;
+            return <div key={side}><strong>{side==='upper'?'Upper':'Lower'} memory</strong>
+              <p>{w.start} → {w.end}</p>
+              <p>Confirmed swing {swing?.price??'unavailable'} {swing?.pivotTimestamp}</p>
+              <p>Wilder ATR{w.atr.period} · {memory.atr?.toFixed(4)} · {w.atr.bars} {w.atr.timeframe} bars · {w.atr.ready?'ready':'warming up'}</p>
+              {discovery&&<p>Search {discovery.searchRange.map(n=>value(n)).join('–')} · {discovery.completeBins} full bins of {value(discovery.binWidth)}</p>}
+              {z&&core?<><p>Peak {value(z.peakPrice)} · Harvest entry {value(z.harvestEntry)} · Breakout {side==='upper'?'above':'below'} {value(z.breakoutBeyond)}</p>
+                <p>Volume {value(core.volume)} · Occupancy {value(core.occupiedIntervals)} intervals · Intensity {value(core.intensity)} per interval per dollar</p>
+              </>:discovery?.reason&&<p>{discovery.reason.replaceAll('-',' ')}</p>}
+              {memory.regions.filter(r=>r.side===side).map(r=><div key={r.id}>{r.regionType} · {r.low.toFixed(4)}–{r.high.toFixed(4)}</div>)}
+            </div>;
+          })}
+        </>}
+      </details>}
       <label>Chart type <select aria-label="Chart type" value={sheet.style} onChange={e=>sheet.setStyle(e.target.value as ChartType)}>
         <option value="standard">Standard candles</option><option value="hollow">Hollow candles</option>
         <option value="heikin">Heikin Ashi · averaged</option><option value="bars">OHLC bars</option><option value="line">Line</option>
@@ -214,8 +246,8 @@ export function IndicatorInspector({sheet}:{sheet:Sheet}) {
         defaultValue={c.multiplier} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}
         onBlur={e=>{if(e.target.value && e.target.validity.valid)update({multiplier:e.target.valueAsNumber});else e.target.value=String(c.multiplier);}}/></label>}
       <label>Color <input type="color" value={colorFor(c)} onChange={e=>update({color:e.target.value})}/></label>
-      <label>Line width <select aria-label="Line width" value={c.width??2} onChange={e=>update({width:Number(e.target.value) as 1|2|3})}>
-        {[1,2,3].map(w=><option key={w} value={w}>{w} px</option>)}</select></label>
+      {c.id!=='macdSignals' && <label>Line width <select aria-label="Line width" value={c.width??2} onChange={e=>update({width:Number(e.target.value) as 1|2|3})}>
+        {[1,2,3].map(w=><option key={w} value={w}>{w} px</option>)}</select></label>}
       {sheet.error && <span role="alert">{sheet.error} <button type="button" onClick={sheet.retry}>Retry</button></span>}
     </div>}
   </RightGlassDrawer>;
