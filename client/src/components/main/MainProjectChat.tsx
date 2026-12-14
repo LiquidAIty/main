@@ -1,6 +1,6 @@
 /**
  * Entity: Main Chat
- * Relationship: Renders saved and streaming conversation Markdown with exact Project references while keeping worker deliveries in native history.
+ * Relationship: Renders saved and streaming Markdown with Project references and collapses verified worker replies beneath the originating request.
  * Entity: Trading Workbench
  * Relationship: Renders assistant-authored analytical view links against the current Project's existing workspace routes.
  * Entity: Agent Messaging
@@ -27,6 +27,7 @@ import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
 import { marked, type Token, type Tokens } from 'marked';
 import { inlineReferences, typedReference } from '../builder/ProjectReferences';
 import type { ProfessionalIcon } from '../../features/agentbuilder/rail/railVisibility';
+import { ProfessionalGlyph } from '../../features/agentbuilder/core/AgentBuilderRail';
 import type { HermesChatMessage } from '../../features/hermes/useHermesMainChat';
 
 import UploadAttachment from "../knowledge/UploadAttachment";
@@ -416,6 +417,7 @@ export function renderChatMarkdown(
 }
 
 function MainProjectChatMessageBubble({
+  icon,
   colors,
   laneWidth,
   message,
@@ -426,11 +428,14 @@ function MainProjectChatMessageBubble({
   colors: MainProjectChatColors;
   laneWidth: number | null;
   message: MainProjectChatMessage;
+  icon?: ProfessionalIcon;
   entityMatcher?: CanonicalEntityMatcher | null;
   onEntityFocus?: (target: CanonicalEntityFocusTarget) => void;
   onEvidenceFocus?: (episodeId: string) => void;
 }) {
   const text = safeText(message.text);
+  const [expanded, setExpanded] = useState(false);
+  const savedReply = !!message.worker;
   const isUser = message.role === "user";
   const horizontalPadding = isUser ? 30 : 32;
   const maximumBubbleWidth = laneWidth == null
@@ -466,7 +471,8 @@ function MainProjectChatMessageBubble({
         data-testid="main-chat-message-frame"
         style={{
           maxWidth: isUser ? "min(82%, 560px)" : "min(92%, 640px)",
-          width: measuredBubbleWidth == null ? "fit-content" : measuredBubbleWidth,
+          width: savedReply ? '100%' : measuredBubbleWidth == null ? "fit-content" : measuredBubbleWidth,
+          marginTop: savedReply ? 7 : undefined,
         }}
       >
         <div
@@ -490,11 +496,19 @@ function MainProjectChatMessageBubble({
             boxShadow: "inset 0 1px 0 rgba(255,255,255,.045)",
           }}
         >
-          {!isUser && message.speaker && message.speaker.toLowerCase() !== 'main' && (
+          {savedReply ? (
+            <button type="button" aria-expanded={expanded} className="main-agent-reply" onClick={()=>setExpanded(open=>!open)}>
+              <span style={{display:'inline-flex', alignItems:'center', gap:6}}><ProfessionalGlyph icon={icon || 'person'} size={15}/>@{message.speaker}</span>
+              <span>{expanded ? 'Hide reply' : 'Read reply'}</span>
+              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" style={{transform:expanded?'rotate(180deg)':undefined}}>
+                <path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+              </svg>
+            </button>
+          ) : !isUser && message.speaker && message.speaker.toLowerCase() !== 'main' ? (
             <div data-testid="main-chat-message-speaker">@{message.speaker}</div>
-          )}
-          {message.status === 'error' ? text : renderChatMarkdown(text, message.role, isUser ? null : entityMatcher, onEntityFocus)}
-          {!isUser && message.linkedEvidenceIds?.length && onEvidenceFocus ? (
+          ) : null}
+          {savedReply && !expanded ? null : message.status === 'error' ? text : renderChatMarkdown(text, message.role, isUser ? null : entityMatcher, onEntityFocus)}
+          {!isUser && (!savedReply || expanded) && message.linkedEvidenceIds?.length && onEvidenceFocus ? (
             <span data-testid="main-chat-evidence-links" style={{
               display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10,
             }}>
@@ -689,6 +703,26 @@ export default function MainProjectChat({
   const renderableMessages = useMemo(() => messages.filter(
     row => !row.worker && !row.deliveryId && shouldRenderMessage(row),
   ), [messages]);
+  const repliesByTurn = useMemo(() => {
+    const anchors = new Map<string, MainProjectChatMessage | null>();
+    for (const row of renderableMessages) {
+      if (row.role === 'user' && row.humanSubmission && row.submissionId && !row.directId)
+        anchors.set(row.submissionId, anchors.has(row.submissionId) ? null : row);
+    }
+    const grouped = new Map<MainProjectChatMessage, MainProjectChatMessage[]>();
+    const seen = new Set<string>();
+    for (const reply of messages) {
+      const id = reply.worker?.id, origin = reply.worker?.turn?.id;
+      const anchor = origin && anchors.get(origin);
+      if (!anchor || !id || seen.has(id) || reply.directId || !shouldRenderMessage(reply)
+        || (reply.deliveryId && reply.deliveryId !== id)) continue;
+      seen.add(id);
+      const bucket = grouped.get(anchor) || [];
+      bucket.push(reply);
+      grouped.set(anchor, bucket);
+    }
+    return grouped;
+  }, [messages, renderableMessages]);
 
   useEffect(() => {
     const viewport = messageViewportRef.current;
@@ -730,6 +764,11 @@ export default function MainProjectChat({
         onEntityFocus={onEntityFocus}
         onEvidenceFocus={onEvidenceFocus}
       />
+      {repliesByTurn.get(message)?.map(reply => <MainProjectChatMessageBubble
+        key={reply.worker!.id} message={reply} colors={colors} laneWidth={messageLaneWidth}
+        icon={directChatTargets.find(agent => reply.deliveryProfile
+          ? agent.profile === reply.deliveryProfile : agent.title === reply.speaker)?.icon}
+        entityMatcher={entityMatcher} onEntityFocus={onEntityFocus} onEvidenceFocus={onEvidenceFocus} />)}
     </div>
   ), [
     colors,
@@ -737,6 +776,7 @@ export default function MainProjectChat({
     onEntityFocus,
     onEvidenceFocus,
     renderableMessages.length,
+    repliesByTurn, directChatTargets,
     entityMatcher,
   ]);
 
@@ -790,6 +830,10 @@ export default function MainProjectChat({
           .main-table :is(td,th) {padding:6px 9px;min-width:7em;border-bottom:1px solid #ffffff24;vertical-align:top}
           .main-table th {font-weight:600;background:#76bbc115}
           .main-table td:last-child {min-width:11em}
+          .main-agent-reply { display:flex; align-items:center; gap:7px; padding:0; width:100%; cursor:pointer; border:0; background:none; color:#c4eff4; text-align:left; font-size:13px; font-weight:600; }
+          .main-agent-reply span:nth-child(2) { margin-left:auto; white-space:nowrap; color:#a5cbd6; font-size:11px; font-weight:400; }
+          .main-agent-reply[aria-expanded="true"] { margin-bottom:10px; }
+          .main-agent-reply:hover { color:white; }
           .main-chat-scroll [data-testid="main-chat-message-speaker"] { color:#98e6eb; font-weight:600; margin-bottom:4px; }
           .main-chat-scroll {
             scrollbar-gutter: stable;

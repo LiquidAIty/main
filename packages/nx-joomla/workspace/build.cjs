@@ -9,7 +9,7 @@ const client = path.join(out, 'client');
 const manifest = JSON.parse(fs.readFileSync(path.join(client, '.vite/manifest.json')));
 const entry = manifest['index.html'];
 const base = 'media/com_projectapp/client/';
-const version = '1.1.32';
+const version = '1.1.33';
 function files(root, prefix = '') {
   const result = {};
   for (const item of fs.readdirSync(root, { withFileTypes: true })) {

@@ -3,7 +3,7 @@
  * Entity: Main Chat
  * Relationship: This file verifies the bounded conversation viewport, draft-preserving composer, voice controls, and visible transport-error presentation.
  * Entity: Agent Messaging
- * Relationship: Verifies authorized @Card replies stay attributed in Main and background deliveries remain outside the conversation.
+ * Relationship: Verifies direct replies remain attributed and only verified worker deliveries expand on their original turn.
  * Entity: Main Attachments
  * Relationship: Verifies unchanged text and accepted images reach the supplied callback, invalid image selections are rejected, and rejected submissions preserve the draft without claiming Hermes execution.
  * Entity: Project Knowledge Graph
@@ -330,6 +330,29 @@ describe('MainProjectChat', () => {
     expect(await screen.findByText('@Analyst')).toBeTruthy();
     expect(screen.getByText('Direct answer')).toBeTruthy();
     expect(screen.queryByText('Read reply')).toBeNull();
+  });
+
+  it('collapses a late delivery under its own submission and never replays it under a new question', async () => {
+    const first = {role:'user', text:'Original request', submissionId:'one', humanSubmission:true};
+    const second = {...first, text:'Another question', submissionId:'two'};
+    const reply = {role:'assistant', speaker:'Quant', deliveryId:'delivery', text:'**Original result**',
+      worker:{id:'delivery',turn:{id:'one',label:first.text}}};
+    const chat = (messages:typeof first[] | (typeof first | typeof reply)[]) => (
+      <VirtuosoMockContext.Provider value={{viewportHeight:500,itemHeight:80}}>
+        <MainProjectChat messages={messages} knowledgeProjectId="one" onSend={vi.fn()} colors={colors}/>
+      </VirtuosoMockContext.Provider>);
+    const view = render(chat([first,second]));
+    view.rerender(chat([first,second,reply,reply]));
+    scrollVirtualViewportToBottom(2,80,500);
+    const read = await screen.findByRole('button',{name:/@Quant.*Read reply/});
+    expect(read.closest('[data-testid="main-chat-message-row"]')?.textContent).toContain(first.text);
+    expect(screen.queryByText('Original result')).toBeNull();
+    fireEvent.click(read);
+    expect(screen.getByText('Original result').tagName).toBe('STRONG');
+    fireEvent.click(screen.getByText('Hide reply'));
+    expect(screen.queryByText('Original result')).toBeNull();
+    view.rerender(chat([second,reply]));
+    expect(screen.queryByText(/Read reply|Agent replies/)).toBeNull();
   });
 
   it('preserves delayed worker data on refresh without replaying it or exposing controls', async () => {

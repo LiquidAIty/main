@@ -24,7 +24,7 @@ import type {
 import type { GatewayEvent } from '../../../../HermesLatest/apps/shared/src/gateway-events';
 import { JsonRpcGatewayError, type ServerRequest } from '../../../../HermesLatest/apps/shared/src/json-rpc-channel';
 import { randomUuid } from '../../../../HermesLatest/apps/shared/src/session-http-mutations';
-import { hermesGateway } from './hermesHost';
+import { hermesGateway, hermesWebappHost } from './hermesHost';
 import { graphMessageMetadata, type GraphMessageTimeline, type VisualAttentionEntity } from './graphMessageMetadata';
 import { applicationFetch } from '../../lib/applicationApi';
 
@@ -46,6 +46,7 @@ export type HermesChatMessage = {
   directId?: string;
   linkedEvidenceIds?: string[];
   humanSubmission?: boolean;
+  submissionId?: string;
   status?: 'pending' | 'complete' | 'error';
   rowId?: number;
   timestamp?: number;
@@ -129,7 +130,8 @@ function transcriptMessage(row: TranscriptMessage, ownerName: string): HermesCha
   return {
     role,
     text: body,
-    ...(role === 'user' && typeof metadata.submission_id === 'string' && metadata.submission_id ? { humanSubmission: true } : {}),
+    ...(role === 'user' && typeof metadata.submission_id === 'string' && metadata.submission_id
+      ? { humanSubmission: true, submissionId: metadata.submission_id } : {}),
     speaker: botAuthored
       ? text(author.name || author.id)
       : role === 'assistant' ? ownerName : 'You',
@@ -155,6 +157,7 @@ function missionId(record: Record<string, unknown>): string | undefined {
 function replyContext() {
   return {
     origins: new Map<string, { target: string; turn?: ReplyTurn; mission?: string }>(),
+    calls: new Set<string>(),
     seen: new Set<string>(), active: new Set<string>(), lastRow: 0,
   };
 }
@@ -183,7 +186,8 @@ function historyMessages(rows: TranscriptMessage[], ownerName: string,
       try {
         const ack = objectRecord(JSON.parse(row.content));
         if (ack.status === 'queued' && typeof ack.to === 'string' && /^[a-f0-9]{64}$/.test(ack.delivery_id)) {
-          context.origins.set(ack.delivery_id, {
+          if (row.tool_call_id) context.calls.add(row.tool_call_id);
+          if (!context.origins.has(ack.delivery_id)) context.origins.set(ack.delivery_id, {
             target: ack.to.replace(/^@/, '').toLowerCase(), turn, mission: missionId(ack) ?? missionId(metadata),
           });
         }
@@ -567,6 +571,23 @@ export default function useHermesMainChat(
           session_id: sessionId,
           profile,
         });
+        // Compact history omits the dispatch receipt. Join the exact native call within this session.
+        let rows = history.messages;
+        const missing = new Set(rows.flatMap(row => row.role === 'tool' && row.name === 'message_agent'
+          && row.tool_call_id && !replyHistory.current.calls.has(row.tool_call_id) ? [row.tool_call_id] : []));
+        if (missing.size && !disposed && generationRef.current === generation && revision === historyRevision.current) {
+          try {
+            const params = new URLSearchParams({ profile, order: 'latest', limit: '500', inline_images: 'false' });
+            const page = await hermesWebappHost().fetchJSON?.<{session_id:string;profile:string;messages:TranscriptMessage[]}>(
+              '/api/sessions/' + encodeURIComponent(sessionId) + '/messages?' + params, {cache:'no-store'});
+            if (page?.session_id === sessionId && page.profile === profile) {
+              const receipts = new Map(page.messages.flatMap(item => item.role === 'tool' && item.tool_name === 'message_agent'
+                && item.tool_call_id && missing.has(item.tool_call_id) ? [[item.tool_call_id, item.content] as const] : []));
+              rows = rows.map(row => row.name === 'message_agent' && row.tool_call_id && receipts.has(row.tool_call_id)
+                ? { ...row, tool_name: 'message_agent', content: receipts.get(row.tool_call_id) } : row);
+            }
+          } catch { /* The next native resume can supply the missing receipt. */ }
+        }
         if (
           disposed
           || generationRef.current !== generation
@@ -574,7 +595,7 @@ export default function useHermesMainChat(
           || revision !== historyRevision.current
         ) return;
         streamingIndexRef.current = null;
-        setMessages(historyMessages(history.messages, ownerName, replyHistory.current, liveDelivery));
+        setMessages(historyMessages(rows, ownerName, replyHistory.current, liveDelivery));
       };
       const resumeAfterReconnect = (sessionId: string): Promise<void> => {
         const revision = ++historyRevision.current;
