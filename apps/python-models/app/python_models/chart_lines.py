@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Computes bounded, read-only indicator series for supplied observed candles with the native bot indicator reader.
+# Relationship: Computes independent price or volume columns and an optional display-only Heikin Ashi view of observed candles.
 from math import isfinite
 from typing import Literal
 
@@ -12,6 +12,7 @@ from app.python_models.trading_forecast import _timestamp, _valid_bar
 
 class ChartLine(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
+    source: Literal['price', 'volume'] = 'price'
     id: Literal['volume', 'ema', 'sma', 'rma', 'wma', 'vwma', 'hma', 'dema', 'tema', 'rsi', 'stoch',
                 'atr', 'donchian', 'mom', 'roc', 'stdev', 'adx', 'cci', 'obv', 'mfi', 'willr', 'supertrend', 'bands']
     length: int = Field(ge=2, le=120, default=20)
@@ -20,6 +21,7 @@ class ChartLine(BaseModel):
 
 class ChartRequest(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
+    heikinAshi: bool = False
     projectId: str
     deckId: str
     cardId: str
@@ -29,7 +31,7 @@ class ChartRequest(BaseModel):
 
 def chart_lines(request: ChartRequest):
     import pandas as pd
-    from pandas_ta_classic import sma, stoch
+    from pandas_ta_classic import sma, stoch, ha
 
     history = request.history
     if any(not _valid_bar(bar) or not isinstance(bar.get('timestamp'), str) or
@@ -47,7 +49,20 @@ def chart_lines(request: ChartRequest):
     readers = {}
     for line in request.lines:
         key = line.id
-        if key == 'volume':
+        if line.source == 'volume':
+            # Only single-input studies accept a share count. High/low/close studies
+            # must never receive an invented volume OHLC bar.
+            if key not in {'sma','ema','rma','wma','hma','dema','tema','rsi','roc','mom','stdev','bands'}:
+                raise ValueError('Indicator requires price candles.')
+            import pandas_ta_classic as ta
+            volume = bars.volume.astype(float)
+            if key == 'bands':
+                frame = ta.bbands(volume, length=line.length, std=line.multiplier, ddof=0, mamode='sma', talib=False)
+                series = [('Upper', frame.iloc[:,2] if frame is not None else None),
+                          ('Lower', frame.iloc[:,0] if frame is not None else None)]
+            else:
+                series = [(key.upper(), getattr(ta, key)(volume, length=line.length, talib=False))]
+        elif key == 'volume':
             output = sma(bars.volume.astype(float), length=line.length, talib=False)
             series = [('Volume SMA', output)]
         elif key == 'stoch':
@@ -76,5 +91,12 @@ def chart_lines(request: ChartRequest):
         for label, output in series:
             samples = ([float(v) if pd.notna(v) and isfinite(v) else None for v in output]
                        if isinstance(output, pd.Series) and len(output) == len(history) else [])
-            lines.append(dict(id=key, name=label, values=samples if any(v is not None for v in samples) else []))
-    return dict(points=base, lines=lines)
+            lines.append(dict(id=key, name=label, source=line.source, values=samples if any(v is not None for v in samples) else []))
+    result = dict(points=base, lines=lines)
+    if request.heikinAshi:
+        display = ha(bars.open, bars.high, bars.low, bars.close)
+        result['displayCandles'] = [
+            dict(timestamp=row['timestamp'], open=o, high=h, low=l, close=c)
+            for row,(o,h,l,c) in zip(history, display[['HA_open','HA_high','HA_low','HA_close']].itertuples(
+                index=False, name=None), strict=True)]
+    return result

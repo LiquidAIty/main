@@ -37,6 +37,28 @@ def test_chart_indicators_use_completed_candles_and_lagged_donchian():
     assert all(not point['projected'] for point in result['points'])
 
 
+def test_volume_input_and_display_candles_do_not_change_the_price_series():
+    bars=list(candles())
+    original=[dict(b) for b in bars]
+    price=chart_lines(request(bars, ['sma']))
+    selection=request(bars,['sma','bands'])
+    selection.heikinAshi=True
+    for line in selection.lines:
+        line.source='volume'
+    volume=chart_lines(selection)
+    assert volume['points']==price['points'] and bars==original
+    assert volume['lines'][0]['values'][-1]==pytest.approx(sum(b['volume'] for b in bars[-14:])/14)
+    assert volume['lines'][0]['values'][-1]!=price['lines'][0]['values'][-1]
+    assert volume['lines'][1]['values'][-1]>volume['lines'][2]['values'][-1]
+    assert volume['displayCandles'][1]['timestamp']==bars[1]['timestamp']
+    assert volume['displayCandles'][0]['open']==(bars[0]['open']+bars[0]['close'])/2
+    assert 'displayCandles' not in price
+    invalid=request(bars,['atr'])
+    invalid.lines[0].source='volume'
+    with pytest.raises(ValueError,match='requires price'):
+        chart_lines(invalid)
+
+
 def test_duplicate_times_are_rejected():
     rows=list(candles())
     with pytest.raises(ValueError):

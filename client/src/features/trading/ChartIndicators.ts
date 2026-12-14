@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Draws Quant's observed pressure films up to the market cutoff, compact price references and forecast candles.
+ * Relationship: Draws Market Memory films and forecast candles with peak dollars and percentages on the left and matching prices on the right scale.
  */
 import type { IPrimitivePaneRenderer, ISeriesPrimitive, Logical, SeriesAttachedParameter, UTCTimestamp } from 'lightweight-charts';
 
@@ -24,7 +24,7 @@ export type MarketEvidence = {cutoff:string;
     classifiedShare?:number;priceCount?:number;footprint?:{price:number;volume:number;buy:number;sell:number;unclassified:number}[]}};
 export type PriceIndicatorPoint = {timestamp:string; projected:boolean; ema9:number|null; macd:number|null; macdSignal:number|null;
   macdHistogram?:number|null; bollingerMiddle?:number|null; bollingerUpper?:number|null; bollingerLower?:number|null;
-  bollingerMacdMeanPrice?:number|null; vwapAnchorTimestamp?:string|null;
+  bollingerMacdMeanPrice?:number|null;
   bollingerMacdMean?:number|null; bollingerWidthPercent?:number|null; bollingerWidthChange?:number|null; vwap:number|null};
 export type ChartContext = {
   priceIndicators?:PriceIndicatorPoint[];
@@ -80,10 +80,10 @@ type CandleInstruments = { supercandle?: SupercandleEvidence | null; kronos: Kro
   originTime?: string; originClose?: number; observedClose?: number; lastObserved?: string };
 type ChartTarget = Parameters<IPrimitivePaneRenderer['draw']>[0];
 const finite = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
-const liquidityStackWidth = (paneWidth: number) => Math.min(275, paneWidth * .44);
 const compactUsd = new Intl.NumberFormat('en-US', { style:'currency', currency:'USD',
-  notation:'compact', maximumFractionDigits:2, minimumFractionDigits:0 });
+  notation:'compact', maximumFractionDigits:1, minimumFractionDigits:0 });
 export const compactDollars = (value: number) => compactUsd.format(value);
+const liquidityStackWidth = (paneWidth: number) => Math.min(275, paneWidth * .44);
 const forecastHalfWidth = (spacing: number) => {
   const normalWidth = spacing >= 2.5 && spacing <= 4 ? 3
     : Math.floor(spacing * (1 - .2 * Math.atan(Math.max(0, spacing - 4)) / (Math.PI / 2)));
@@ -249,13 +249,10 @@ export function profileStripGeometry(paneWidth: number, width = 160) {
 export class ChartIndicators implements ISeriesPrimitive {
   private owner?: SeriesAttachedParameter;
   private signals: TrendSignal[] = [];
-  private anchor?: {time:string; price:number; color:string};
-  setAnchor(bar: {timestamp:string; high:number|null} | undefined, color:string) {
-    this.anchor = bar && finite(bar.high) ? {time:bar.timestamp,price:bar.high,color} : undefined;
-    this.owner?.requestUpdate();
-  }
   private instruments: CandleInstruments | null = null;
-  constructor(private data: ChartContext | null, private options: IndicatorOptions) {}
+  private peakData?: ChartContext | null;
+  private peakPrices: number[] = [];
+  constructor(private data: ChartContext | null, private options: IndicatorOptions, private labels?: HTMLElement | null) {}
   attached(owner: SeriesAttachedParameter) { this.owner = owner; owner.requestUpdate(); }
   detached() { this.owner = undefined; }
   setOptions(options: IndicatorOptions) { this.options = options; this.owner?.requestUpdate(); }
@@ -264,6 +261,22 @@ export class ChartIndicators implements ISeriesPrimitive {
   setInstruments(instruments: CandleInstruments | null) {
     this.instruments = instruments;
     this.owner?.requestUpdate();
+  }
+  priceAxisViews() {
+    const series = this.owner?.series;
+    if (!this.options.liquidity || !series) return [];
+    if (this.peakData !== this.data) {
+      this.peakData = this.data;
+      this.peakPrices = groupedPriceRows(this.data, measuredZones(this.data))
+        .filter(row => row.stackPeak && row.volume>0).map(row => (row.low+row.high)/2);
+    }
+    return this.peakPrices.map(price => ({
+      coordinate: () => series.priceToCoordinate(price) ?? -1000,
+      text: () => series.priceFormatter().format(price),
+      textColor: () => '#dceef4',
+      backColor: () => '#071519',
+      tickVisible: () => true,
+    }));
   }
   paneViews() { return [
     { zOrder: () => 'bottom' as const, renderer: () => ({ draw: (target: ChartTarget) => {
@@ -363,7 +376,7 @@ export class ChartIndicators implements ISeriesPrimitive {
       ctx.restore();
     });
   }
-  private liquidityEdge(width: number) {
+  private pressureEdge(width: number) {
     const stamp = this.instruments?.lastObserved ?? this.instruments?.originTime;
     if (!stamp || !this.owner) return width;
     const x = this.timeX(stamp);
@@ -371,12 +384,12 @@ export class ChartIndicators implements ISeriesPrimitive {
   }
   private drawLiquidity(target: ChartTarget) {
     if (!this.owner || !this.options.liquidity) return;
+    const labels = this.labels;
+    if (labels) labels.hidden = true;
     const { series } = this.owner;
     const zones = measuredZones(this.data);
     if (!zones.length && !this.data?.liquidity?.liquidityWave?.timeline?.length) return;
     const wave = this.data?.liquidity?.liquidityWave;
-    const upper = zones.filter(zone => zone.id.startsWith('upper'));
-    const lower = zones.filter(zone => zone.id.startsWith('lower'));
     const display = liquidityDisplayRange(zones);
     const rangeHigh = display?.high ?? null;
     const rangeLow = display?.low ?? null;
@@ -389,7 +402,7 @@ export class ChartIndicators implements ISeriesPrimitive {
     const prices = [...this.forecastBars().map(bar => bar.range ?? { low: bar.close, high: bar.close }),
       ...(finite(observed) ? [{ low: observed, high: observed }] : [])];
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
-      const right = this.liquidityEdge(mediaSize.width), budget = liquidityStackWidth(right);
+      const right = this.pressureEdge(mediaSize.width), budget = liquidityStackWidth(right);
       if (right < 1) return;
       ctx.save();
       ctx.beginPath(); ctx.rect(0, 0, right, mediaSize.height); ctx.clip();
@@ -419,15 +432,6 @@ export class ChartIndicators implements ISeriesPrimitive {
             ctx.fillStyle = `rgb(${Math.round(95 - 60 * depth)}, ${Math.round(170 - 80 * depth)}, ${Math.round(235 - 45 * depth)})`;
             ctx.globalAlpha = (.02 + .12 * depth) * volatility;
             ctx.fillRect(x - width / 2, top, width, bottom - top);
-          }
-          if (frame.bollinger) {
-            ctx.globalAlpha = .32;
-            ctx.strokeStyle = '#93dce2';
-            ctx.lineWidth = 1;
-            for (const price of [frame.bollinger.upper, frame.bollinger.lower]) {
-              const y = finite(price) ? series.priceToCoordinate(price) : null;
-              if (y != null) stroke(ctx, x - width / 2, y, x + width / 2, y);
-            }
           }
         }
       }
@@ -518,29 +522,33 @@ export class ChartIndicators implements ISeriesPrimitive {
             ctx.fillStyle = '#79b9eb';
             ctx.fillRect(edge, top, size, Math.max(1, bottom - top));
           }
-          if (bin.stackPeak) {
-            const percent = bin.winnerPercent == null ? '—' : `${Math.round(bin.winnerPercent)}%`;
-            const text = `~${compactDollars(bin.estimatedDollarVolume)} · ${percent}`;
-            ctx.font = '600 10px sans-serif';
-            ctx.textAlign = 'right';
-            ctx.textBaseline = 'middle';
-            const textWidth = ctx.measureText(text).width;
-            const labelRight = edge - 4;
-            ctx.globalAlpha = .82;
-            ctx.fillStyle = 'rgba(8, 22, 30, .88)';
-            ctx.fillRect(labelRight - textWidth - 6, (top + bottom) / 2 - 7, textWidth + 6, 14);
-            ctx.globalAlpha = .96;
-            ctx.fillStyle = '#dceef4';
-            ctx.fillText(text, labelRight - 3, (top + bottom) / 2);
-          }
         }
       }
-      // Show only structural levels actually supplied by the data source.
+      // Use the existing left scale gutter. Keep text out of the candle and film layers.
+      if (labels) {
+        labels.hidden = false;
+        const height = mediaSize.height;
+        const box = Math.min(24, Math.floor(height / 3));
+        let last = 0;
+        ['Upper','Middle','Lower'].forEach((group,i)=>{
+          const label = labels.children[i] as HTMLElement;
+          const peak = profileBins.find(bin=>bin.stackPeak && bin.group===group);
+          const y = peak ? series.priceToCoordinate((peak.low+peak.high)/2) : null;
+          label.hidden = y == null || y<0 || y>height || box<12;
+          if (!peak || label.hidden || y == null) return;
+          const top = Math.max(last,Math.min(height-box*(3-i), y-box/2));
+          last = top+box;
+          const percent = peak.winnerPercent == null ? '' : '\n'+Math.round(peak.winnerPercent)+'%';
+          const value = compactDollars(peak.estimatedDollarVolume)+percent;
+          if (label.textContent!==value) label.textContent=value;
+          label.style.top = top+'px';
+          label.title = 'Estimated dollar volume $'+peak.estimatedDollarVolume.toLocaleString('en-US',
+            {minimumFractionDigits:2,maximumFractionDigits:2});
+        });
+      }
       ctx.globalAlpha = .55;
       ctx.lineWidth = 1;
       ctx.setLineDash([3, 4]);
-      ctx.font = '10px sans-serif';
-      const labels: number[] = [];
       const structuralPressureColor = (side:'upper'|'lower') => {
         const relevant=zones.filter(zone=>zone.id.startsWith(side));
         const up=relevant.reduce((sum,zone)=>sum+zone.upVolume,0);
@@ -555,35 +563,7 @@ export class ChartIndicators implements ISeriesPrimitive {
           if (y == null || y < 0 || y > mediaSize.height) continue;
           ctx.strokeStyle = structuralPressureColor(kind==='H'?'upper':'lower');
           stroke(ctx, 0, y, right, y);
-          if (!labels.some(previous => Math.abs(previous - y) < 12)) {
-            labels.push(y);
-            ctx.fillStyle = ctx.strokeStyle;
-        const displacement = finite(observed) && observed !== 0 ? ((value - observed) / observed) * 100 : null;
-        const percentLabel = finite(displacement) ? ` ${displacement > 0 ? '+' : ''}${displacement.toFixed(1)}%` : '';
-        ctx.fillText(`${level.timeframe} ${kind}${percentLabel}`, 5, y - 3);
-          }
         }
-      }
-      ctx.setLineDash([]);
-      ctx.font = '600 10px sans-serif';
-      ctx.textAlign = 'right';
-      ctx.textBaseline = 'middle';
-      for (const [label, price] of [
-        ['Upper', upper.length ? Math.min(...upper.map(zone => zone.low)) : null],
-        ['Lower', lower.length ? Math.max(...lower.map(zone => zone.high)) : null],
-      ] as const) {
-        if (!finite(price)) continue;
-        const y = series.priceToCoordinate(price);
-        if (y == null || y < 7 || y > mediaSize.height - 7) continue;
-        const displacement = finite(observed) && observed !== 0 ? ((price - observed) / observed) * 100 : null;
-        const percentLabel = finite(displacement) ? ` (${displacement > 0 ? '+' : ''}${displacement.toFixed(1)}%)` : '';
-        const text = `${label} ${series.priceFormatter().format(price)}${percentLabel}`;
-        const width = ctx.measureText(text).width + 10;
-        ctx.globalAlpha = .9;
-        ctx.fillStyle = structuralPressureColor(label==='Upper'?'upper':'lower');
-        ctx.fillRect(right - width, y - 7, width, 14);
-        ctx.fillStyle = '#f0faff';
-        ctx.fillText(text, right - 5, y);
       }
       ctx.restore();
     });
@@ -621,21 +601,8 @@ export class ChartIndicators implements ISeriesPrimitive {
           + ' · predicted L ' + format(low) + ' · H ' + format(high) : 'Kronos forecast close · ' + format(bar.close);
       }
     }
-    const chartWidth = this.liquidityEdge(chart.timeScale().width());
-    const overLiquidityStack = x <= chartWidth && x >= chartWidth - liquidityStackWidth(chartWidth);
-    if (overLiquidityStack && finite(price)) {
-      const levels = this.data?.liquidity;
-      const observed = this.instruments?.observedClose ?? this.data?.referenceClose;
-      for (const level of [levels?.higher, levels?.current, levels?.lower]) {
-        if (level?.status !== 'available') continue;
-        for (const [name,value] of [['high', level.high],['low', level.low]] as const) {
-          if (!finite(value)) continue;
-          const at = series.priceToCoordinate(value);
-          if (at != null && Math.abs(at-y) < 3) return level.timeframe + ' ' + name + ' ' + format(value)
-            + (observed ? ' · ' + ((value/observed-1)*100).toFixed(2) + '%' : '');
-        }
-      }
-    }
+    const chartWidth = this.pressureEdge(chart.timeScale().width());
+    const overLiquidityStack = x<=chartWidth && x >= chartWidth - liquidityStackWidth(chartWidth);
     if (finite(price) && overLiquidityStack) {
       const zones = measuredZones(this.data);
       const bin = groupedPriceRows(this.data, zones).find(item => price >= item.low && price < item.high);
@@ -647,7 +614,7 @@ export class ChartIndicators implements ISeriesPrimitive {
           + (bin.stackPeak ? ' · volume Point of Control' : '')
           + ' · estimated up-volume ' + num(bin.upVolume) + ' / down-volume ' + num(bin.downVolume)
           + (bin.winnerSide==='neutral'?' · pressure balanced':` · winning ${winnerName} ${num(bin.winnerVolume)} (${bin.winnerPercent?.toFixed(1) ?? '—'}% of total)`)
-          + ' · estimated dollar volume $' + bin.estimatedDollarVolume.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
+          + ` · estimated dollar volume $${bin.estimatedDollarVolume.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}`
           + (finite(bin.differencePercent)?` · signed difference ${bin.differencePercent.toFixed(1)}%`:'')
           + ' · occupancy ' + bin.occupiedIntervals.toFixed(1) + ' · intensity ' + num(bin.intensity)
           + (bin.stackPeak ? ` · zone sum of normalized occupancy × intensity ${bin.densityTotal.toFixed(2)} (${bin.densityRelative.toFixed(2)} relative)` : '')
@@ -784,7 +751,7 @@ export class ChartIndicators implements ISeriesPrimitive {
     });
   }
   private drawSignals(target: Parameters<IPrimitivePaneRenderer['draw']>[0]) {
-    if (!this.owner || (!this.signals.length && !this.anchor)) return;
+    if (!this.owner || !this.signals.length) return;
     const { chart, series } = this.owner;
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
       const right = this.options.profile ? profileStripGeometry(mediaSize.width)?.left ?? mediaSize.width : mediaSize.width;
@@ -792,25 +759,9 @@ export class ChartIndicators implements ISeriesPrimitive {
       ctx.save(); ctx.beginPath(); ctx.rect(0, 0, right, mediaSize.height); ctx.clip();
       ctx.font = compact ? '600 10px sans-serif' : '600 12px sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      if (this.anchor) {
-        const x = this.timeX(this.anchor.time), y = series.priceToCoordinate(this.anchor.price);
-        if (x != null && x > 0 && x < right && y != null) {
-          ctx.fillStyle = this.anchor.color;
-          ctx.beginPath(); ctx.arc(x, y-5, 2.6, 0, 2*Math.PI); ctx.fill();
-          ctx.fillText('AVWAP',Math.max(22,Math.min(x,right-22)),Math.max(8,y-15));
-        }
-      }
       for (const signal of this.signals) {
         const x = chart.timeScale().timeToCoordinate(signal.time), y = series.priceToCoordinate(signal.price);
         if (x == null || y == null || x < 0 || x >= right || y < 0 || y > mediaSize.height) continue;
-        if (compact) {
-          const sign = signal.direction === 'up' ? 1 : -1;
-          ctx.globalAlpha = signal.projected ? .65 : 1;
-          ctx.fillStyle = '#ff4bcd';
-          ctx.beginPath(); ctx.moveTo(x,y+sign*3); ctx.lineTo(x-4,y+sign*10); ctx.lineTo(x+4,y+sign*10);
-          ctx.closePath(); ctx.fill();
-          continue;
-        }
         const width = ctx.measureText(signal.text).width + (compact ? 8 : 12), height = compact ? 14 : 22;
         const gap = compact ? 3 : 5;
         const top = signal.direction === 'up' ? y + gap : y - height - gap;

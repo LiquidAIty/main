@@ -1,30 +1,48 @@
 /**
  * Entity: Trading
- * Relationship: Verifies zone geometry, compact dollar units, observed liquidity cutoff and signal placement.
+ * Relationship: Verifies pressure volume labels, observed cutoff, reference zones and independent volume geometry.
  */
 import { expect, it, vi } from 'vitest';
 import { ChartIndicators, compactDollars, OBSERVED_CANDLE_COLORS, SUPERTREND_COLORS, timeframeZones, type ChartContext, type TrendSignal } from './ChartIndicators';
 
 it('formats estimated dollars once at the right magnitude', () => {
-  expect(compactDollars(1_250_000)).toBe('$1.25M');
-  expect(compactDollars(192_522_500_000)).toBe('$192.52B');
+  expect(compactDollars(1_250_000)).toBe('$1.3M');
+  expect(compactDollars(192_522_500_000)).toBe('$192.5B');
 });
 
-it('clips pressure fills and boundary lines halfway between the last real and first forecast candles', () => {
+it('limits the original pressure film to observed slots and keeps its labels outside the candles', () => {
   const ctx = { save: vi.fn(), restore: vi.fn(), rect: vi.fn(), clip: vi.fn(), beginPath: vi.fn(),
     setLineDash: vi.fn(), fillRect: vi.fn(), createLinearGradient: () => ({addColorStop:vi.fn()}),
-    moveTo:vi.fn(), lineTo:vi.fn(), stroke:vi.fn(), fillText:vi.fn(), measureText:()=>({width:50}) };
+    moveTo:vi.fn(), lineTo:vi.fn(), stroke:vi.fn(), fillText:vi.fn() };
   const zone = { id:'upper-liquidity',high:100,low:96,upVolume:300,downVolume:100,volume:400,intensity:1,occupiedIntervals:2 };
+  const labels = { hidden:false,children:[{style:{}},{style:{}},{style:{}}] } as unknown as HTMLElement;
   const indicator = new ChartIndicators({liquidity:{zones:[zone]},referenceClose:90} as unknown as ChartContext,
-    {liquidity:true,profile:false,zones:false});
+    {liquidity:true,profile:false,zones:false},labels);
   indicator.attached({requestUpdate:vi.fn(),chart:{timeScale:()=>({timeToCoordinate:()=>300,options:()=>({barSpacing:12})})},
     series:{priceToCoordinate:(value:number)=>200-value,priceFormatter:()=>({format:String})}} as any);
   indicator.setInstruments({kronos:[],lastObserved:'2026-01-01T10:00:00Z'});
   indicator.paneViews()[0].renderer().draw({useMediaCoordinateSpace:(draw:any)=>draw({context:ctx,mediaSize:{width:650,height:300}})} as any);
   expect(ctx.rect).toHaveBeenCalledWith(0,0,306,300);
   expect(ctx.clip).toHaveBeenCalledOnce();
-  expect(ctx.fillRect.mock.calls.every(([x,,width]) => x + width <= 306)).toBe(true);
-  expect(ctx.fillText).toHaveBeenCalledWith('Upper 96 (+6.7%)',301,104);
+  expect(ctx.fillRect.mock.calls.every(([x,,width])=>x+width<=306)).toBe(true);
+  expect(ctx.fillText).not.toHaveBeenCalled();
+  expect((labels.children[0] as HTMLElement).hidden).toBe(true);
+  const bins = [
+    {...zone,low:98,high:99,volume:10000,upVolume:6000,downVolume:4000},
+    {...zone,low:99,high:100,volume:100,upVolume:60,downVolume:40},
+  ];
+  indicator.setData({referenceClose:90, liquidity:{zones:[zone,{...zone,id:'lower-liquidity',low:80,high:84}],
+    liquidityWave:{status:'available',bins}}} as unknown as ChartContext);
+  indicator.paneViews()[0].renderer().draw({useMediaCoordinateSpace:(draw:any)=>draw({context:ctx,mediaSize:{width:650,height:300}})} as any);
+  expect(labels.children[0].textContent).toBe('$985K\n60%');
+  const prices = indicator.priceAxisViews();
+  expect(prices).toHaveLength(1);
+  expect(prices[0].text()).toBe('98.5');
+  expect(prices[0].coordinate()).toBe(101.5);
+  expect((labels.children[0] as HTMLElement).style.top).toBe('89.5px');
+  expect((labels.children[1] as HTMLElement).hidden).toBe(true);
+  expect((labels.children[2] as HTMLElement).hidden).toBe(true);
+  expect(ctx.fillText).not.toHaveBeenCalled();
 });
 
 it.each([true, false])('does not blend overlapping reference zones into a third band (profile=%s)', profile => {

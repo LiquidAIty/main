@@ -26,7 +26,7 @@ export function detailLayerShown(task: string, key: ForecastDetailLayer, options
   return options?.[key] ?? (key === 'candles' || key === 'path' || (key === 'uncertainty' && task === 'variance'));
 }
 
-export function attachBotLayers(api: IChartApi, observed: ISeriesApi<'Candlestick'>, simulation: Simulation, symbol: string) {
+export function attachBotLayers(api: IChartApi, observed: ISeriesApi<'Candlestick'|'Bar'|'Line'>, simulation: Simulation, symbol: string, includeIndicators = true) {
   const sessions = new Map(simulation.actual.map(bar => [bar.timestamp.slice(0, 10), time(bar.timestamp)]));
   const decisions = simulation.baseline.decisions || [];
   const actions = new Map(decisions.filter(row => row.orderId).map(row => [row.orderId, row.action]));
@@ -88,7 +88,7 @@ export function attachBotLayers(api: IChartApi, observed: ISeriesApi<'Candlestic
   addSegment();
   const availableTimes = new Set([...sessions.values(), ...(simulation.origin ? [time(simulation.origin.timestamp)] : [])]);
   const indicatorValues = new Map<string,Map<UTCTimestamp,number>>();
-  for (const decision of decisions) {
+  for (const decision of includeIndicators ? decisions : []) {
     if (!decision.indicatorTimestamp) continue;
     const at=time(decision.indicatorTimestamp);
     if (!availableTimes.has(at)) continue;
@@ -115,7 +115,7 @@ export function attachBotLayers(api: IChartApi, observed: ISeriesApi<'Candlestic
   };
 }
 
-export function attachComponentLayers(api: IChartApi, observed: ISeriesApi<'Candlestick'>, results: ComponentResult[]) {
+export function attachComponentLayers(api: IChartApi, observed: ISeriesApi<'Candlestick'|'Bar'|'Line'>, results: ComponentResult[]) {
   const dispose: (() => void)[] = [];
   const updates: ((shown: Set<string>, colors?: Record<string, string>, display?: ForecastDisplay) => void)[] = [];
   const markers: { id: string; value: SeriesMarker<UTCTimestamp> }[] = [];

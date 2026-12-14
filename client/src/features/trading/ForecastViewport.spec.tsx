@@ -9,7 +9,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { CandlestickSeries, LineSeries, LineStyle, LineType } from 'lightweight-charts';
 import { DEFAULT_VISIBLE_HISTORY, ForecastCandles, forecastDefaults, forecastFitRange, macdCrossovers, supertrendDrawing, type Forecast } from './KronosForecastPanel';
 import { ChartIndicators } from './ChartIndicators';
-import { chartDefaults } from './IndicatorPanel';
 import type { ComponentResult } from './ForecastWorkbench';
 
 const harness = vi.hoisted(() => ({ series: [] as any[], ranges: [] as any[], size: (() => {}) as () => void, width: 700, markers: [] as any[] }));
@@ -24,10 +23,9 @@ vi.mock('lightweight-charts', async importOriginal => {
       setVisibleLogicalRange: vi.fn((value: typeof range) => { range = value; harness.ranges.push(value); onRange(); }),
       subscribeSizeChange: (callback: () => void) => { harness.size = callback; },
       subscribeVisibleLogicalRangeChange: (callback: () => void) => { onRange = callback; } };
-    const priceScale = () => ({applyOptions:vi.fn()});
-    return { timeScale: () => scale, priceScale, panes:()=>[{}, {setStretchFactor:vi.fn()}],
-      addSeries: (kind: unknown, options: any, pane = 0) => {
-      const series = { kind, options, pane, priceScale, data: [] as any[], setSeriesOrder: vi.fn(), setData(data: any[]) { this.data = data; },
+    return { timeScale: () => scale, panes:()=>[{}, {setStretchFactor:vi.fn()}], priceScale:()=>({applyOptions:vi.fn()}),
+      addSeries: (kind: unknown, options: any, pane=0) => {
+      const series = { kind, options, pane, data: [] as any[], setSeriesOrder: vi.fn(), setData(data: any[]) { this.data = data; },
         applyOptions(next: any) { this.options = { ...this.options, ...next }; }, attachPrimitive: vi.fn((primitive: unknown) => {
           if (primitive instanceof ChartIndicators) vi.spyOn(primitive, 'setTrendSignals').mockImplementation(signals => { harness.markers = signals; });
         }) };
@@ -50,7 +48,7 @@ it('marks actual MACD crossovers on the associated candle and distinguishes fore
   ]);
 });
 
-it('plots observed and forecast indicators on the candle chart without moving the liquidity zones', () => {
+it('requires explicit placement and never plots technical readings or volume in forecast space', () => {
   vi.stubGlobal('matchMedia', () => ({}));
   const record = fixture('1Day', 5);
   const actual = record.history.at(-1)!;
@@ -61,18 +59,25 @@ it('plots observed and forecast indicators on the candle chart without moving th
   record.chart!.priceIndicators = [row(actual.timestamp,false), row(future.timestamp,true)];
   const context = {current:{status:'unavailable',timeframe:'1Day'},
     higher:{status:'unavailable',timeframe:'1Week'},profile:{status:'unavailable'}};
-  render(<ForecastCandles forecast={record} history={record.history} symbol="RDW" timeframe="1Day"
-    studies={{...chartDefaults, anchored:{...chartDefaults.anchored,color:'#cbd69c'},bands:{...chartDefaults.bands,visible:false}}}
-    context={context} plainPriceChart origin={actual} targets={record.chart!.candles!.map(candle=>candle.timestamp)}/>);
-  for (const color of ['#e6c568','#efac63','#65b9e8','#cbd69c']) {
-    expect(harness.series.some(series=>series.options.color===color && series.options.lineStyle===LineStyle.Solid)).toBe(true);
-    expect(harness.series.some(series=>series.options.color===color && series.options.lineStyle===LineStyle.Dashed)).toBe(true);
-  }
+  const props = {forecast:record,history:record.history,symbol:'RDW',timeframe:'1Day',context,
+    plainPriceChart:true,origin:actual,targets:record.chart!.candles!.map(candle=>candle.timestamp)};
+  const {rerender}=render(<ForecastCandles {...props}/>);
+  const active = () => harness.series.filter(s=>s.kind===LineSeries && s.data.length);
+  expect(active()).toHaveLength(0);
+  const volumes=harness.series.find(s=>s.pane===1 && s.options.priceScaleId==='left');
+  expect(volumes.data).toHaveLength(record.history.length);
+  expect(volumes.data.at(-1)).toMatchObject({time:Date.parse(actual.timestamp)/1000,value:actual.volume});
+  const requested = {times:[actual.timestamp,future.timestamp],values:[100.5,999],width:2 as const,color:'#e6c568'};
+  rerender(<ForecastCandles {...props} plots={[{...requested,pane:0,scale:'right'}]}/>);
+  expect(active()).toHaveLength(1);
+  expect(active()[0].data).toEqual([{time:Date.parse(actual.timestamp)/1000,value:100.5}]);
+  rerender(<ForecastCandles {...props} plots={[{...requested,pane:1,scale:'study-ema'}]}/>);
+  expect(active()).toHaveLength(1);
+  expect(active()[0].pane).toBe(1);
+  expect(active()[0].options.priceScaleId).toBe('study-ema');
+  rerender(<ForecastCandles {...props}/>);
+  expect(active()).toHaveLength(0);
   expect(harness.markers).toEqual([]);
-  const volume = harness.series.find(series=>series.pane===1 && series.options.priceScaleId==='left');
-  expect(volume.data.length).toBe(record.history.length);
-  expect(volume.data.at(-1)).toMatchObject({time:Date.parse(actual.timestamp)/1000,value:actual.volume});
-  expect(harness.series.some(series=>series.options.priceScaleId==='study-bands')).toBe(false);
   expect(screen.getAllByRole('region')).toHaveLength(1);
 });
 

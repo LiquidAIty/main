@@ -284,10 +284,10 @@ export function createTradingRouter(deps: Dependencies = {
       const projectId = requiredText(req.body?.projectId, 'project_id_required');
       const scope = await requireOwnedProject(req, res, projectId);
       if (!scope) return undefined;
-      const { deckId, cardId, history, lines } = req.body;
+      const { deckId, cardId, history, lines, heikinAshi } = req.body;
       return res.json(await deps.requestRails('/trading/forecast/indicators', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId: scope.projectId, deckId, cardId, history, lines }),
+        body: JSON.stringify({ projectId: scope.projectId, deckId, cardId, history, lines, heikinAshi }),
       }));
     } catch (error) {
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))

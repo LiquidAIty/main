@@ -1,10 +1,10 @@
 /**
  * Entity: Trading
- * Relationship: Displays one forecast cutoff with independently selected indicators, bot overlays, saved runs and model-layer setups.
+ * Relationship: Presents forecasts, bots and backtests with a separate timestamped readings sheet and chart Inspector.
  */
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
-import { IndicatorPanel, chartDefaults, useChartReadings } from './IndicatorPanel';
+import { IndicatorInspector, IndicatorSheet, useIndicatorSheet } from './IndicatorSheet';
 import { ForecastCandles, forecastDefaults, observedPriceReadout, type Forecast, type ForecastBar } from './KronosForecastPanel';
 import { detailLayerShown, forecastPalette, layerColor, type ForecastDetailLayer, type ForecastDisplay } from './ForecastLayers';
 import { ForecastModelRow } from './ForecastModelRow';
@@ -140,7 +140,6 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const [horizon,setHorizon]=useState(String(defaults[timeframe]||5));
   const [view,setView]=useState(0),[results,setResults]=useState<Record<string,State>>({});
   const [includeForecast,setIncludeForecast]=useState(true),[includeBacktest,setIncludeBacktest]=useState(!quantChartFirst);
-  const [studies,setStudies]=useState(chartDefaults);
   const [chartTable,setChartTable]=useState<'models'|'backtests'|'bots'|'indicators'>(() => {
     const params = new URLSearchParams(window.location.search);
     return quantChartFirst && params.get('projectId') === projectId && params.get('backtest') ? 'backtests' : 'models';
@@ -483,10 +482,10 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     }
     return replay?.actual.map(bar=>bar.timestamp);
   },[replay,replayForecast]);
-  const studyBars=tradeChart?.history??history;
-  const readings=useChartReadings(scope,studyBars,studies,!!quantChartFirst);
-  const graph = <ForecastCandles symbol={symbol} timeframe={timeframe} history={studyBars} actual={tradeChart?empty:actual}
-      studies={studies} readings={readings?.output}
+  const chartHistory=tradeChart?.history??history;
+  const sheet=useIndicatorSheet(scope,chartHistory,!!quantChartFirst,chartTable==='indicators');
+  const graph = <ForecastCandles symbol={symbol} timeframe={timeframe} history={chartHistory} actual={tradeChart?empty:actual}
+      plots={sheet.plots} chartType={sheet.style} displayCandles={sheet.display}
       overlays={tradeChart?.overlays??scene}
       colors={tradeChart?{...Object.fromEntries(tradeChart.overlays.filter(row=>row.task==='variance')
         .map(row=>[row.component,'#9a76df'])),'qualified-forecast-mean':'#efae61'}:colors}
@@ -503,6 +502,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       profileMessage={quantChartFirst?'':reviewing?(replay?.context.profile.reason??''):profileMessage}
       loadingHistory={reviewing?!replay&&!replayProblem:loadingHistory} priceLevels={priceLevels}/>;
   return <div className={'kronos-panel'+(quantChartFirst?' wb-quant-full':'')+(chartExpanded?' wb-chart-expanded':'')}>
+    {quantChartFirst && <IndicatorInspector sheet={sheet}/>}
     {reviewing&&<div className="forecast-topbar" role="group" aria-label="Saved candle review">
       <button type="button" aria-label="Previous session" disabled={replayPosition<=0} onClick={()=>stepReplay(-1)}>←</button>
       <span>{replayProblem|| (replay?.cutoff?'Forecast cutoff '+replay.cutoff:'Reading saved candle…')}</span>
@@ -564,15 +564,13 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
           <button id="wb-bots-tab" type="button" role="tab" aria-selected={chartTable==='bots'}
             aria-controls="saved-chart-results" onClick={()=>setChartTable('bots')}>Bots</button>
           <button id="wb-indicators-tab" type="button" role="tab" aria-selected={chartTable==='indicators'}
-            aria-controls="chart-indicators" onClick={()=>setChartTable('indicators')}>Indicators</button>
+            aria-controls="chart-readings" onClick={()=>setChartTable('indicators')}>Indicators</button>
           <button id="wb-backtests-tab" type="button" role="tab" aria-selected={chartTable==='backtests'}
             aria-controls="saved-chart-results" onClick={()=>setChartTable('backtests')}>Backtests</button>
         </div>
       </div>}
-      {quantChartFirst&&chartTable==='indicators'&&<div id="chart-indicators" className="wb-panel-content"
-        role="tabpanel" aria-labelledby="wb-indicators-tab">
-        <IndicatorPanel choices={studies} change={setStudies} catalog={indicators} readings={readings}/>
-      </div>}
+      {quantChartFirst&&chartTable==='indicators'&&<div id="chart-readings" className="wb-panel-content"
+        role="tabpanel" aria-labelledby="wb-indicators-tab"><IndicatorSheet sheet={sheet}/></div>}
       {quantChartFirst&&(chartTable==='bots'||chartTable==='backtests')&&<div id="saved-chart-results" className="wb-panel-content"
         role="tabpanel" aria-labelledby={chartTable==='bots'?'wb-bots-tab':'wb-backtests-tab'}>
         <QuantBacktests projectId={projectId} deckId={deckId} cardId={cardId}

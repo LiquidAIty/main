@@ -264,6 +264,14 @@
 .forecast-chart-frame { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 140px; border: 1px solid #30474c; border-radius: 4px; overflow: hidden; }
 .forecast-profile-status { position: absolute; z-index: 2; top: 38px; right: 76px; max-width: 148px; color: #a8b8bd; font-size: 11px; padding: 6px; background: #08161b; pointer-events: none; }
 .kronos-candles { flex: 1; min-height: 0; width: 100%; }
+.market-memory-labels {position:absolute; inset:0 auto 0 0; width:69px; z-index:3; pointer-events:none}
+.market-memory-labels span {position:absolute; left:0; width:100%; text-align:center; white-space:pre; font:500 10px/12px system-ui; font-variant-numeric:tabular-nums; color:#dceef4; pointer-events:auto}
+#chart-readings .options-table :is(th,td):first-child {position:sticky; left:0; z-index:1; background:#101925}
+#chart-readings .options-table thead th:first-child {top:0; z-index:2}
+#chart-readings .options-table thead button {text-decoration:underline dotted; text-underline-offset:3px}
+.wb-quant-full .wb-panel-tabs {max-width:100%;overflow-x:auto;scrollbar-width:thin}
+.wb-quant-full .knowledge-authority-controls label {display:flex;justify-content:space-between;align-items:center;gap:8px}
+.wb-quant-full .knowledge-authority-controls :is(input,select) {max-width:60%;min-width:0}
 .forecast-hover { position: absolute; top: 3px; left: 8px; right: 78px; z-index: 2; color: #b6c9cd; font-size: 10px; line-height: 1.35; pointer-events: none; background: #071519ed; max-width: 610px; padding: 3px 5px; font-variant-numeric: tabular-nums; }
 .forecast-status-row { display: flex; flex-wrap: wrap; gap: 3px 18px; flex-shrink: 0; font-variant-numeric: tabular-nums; }
 .kronos-panel .forecast-reset { position: absolute; top: 6px; right: 74px; z-index: 3; display: grid; place-items: center; padding: 5px; color: #91b5bd; background: #0d2027d9; border-color: #30474c; }
@@ -370,15 +378,7 @@
 .wb-quant-full .wb-panel-content:not([hidden]) { overscroll-behavior: contain; }
 .wb-quant-full .options-table-wrap { height: 100%; max-height: none; overscroll-behavior: contain; }
 .wb-panel-handle { display: flex; flex-shrink: 0; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 2px 0 4px; }
-.wb-panel-tabs { display: flex; align-items: center; gap: 3px; max-width:100%; overflow-x:auto; scrollbar-width:thin }
-.wb-indicators { padding: 4px 9px 12px; font-size:12px; color:#c7dbde; font-variant-numeric:tabular-nums }
-.wb-indicators > div { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; min-height:32px; padding:4px 0; border-bottom:1px solid #8fb9bc21 }
-.wb-indicators label { display:inline-flex; gap:5px; align-items:center }
-.wb-indicators label:first-child { flex:1 1 145px }
-.wb-indicators input[type=number] { width:56px }
-.wb-indicators input[type=color] { width:27px; height:23px; cursor:pointer; padding:1px }
-.wb-indicators input[type=search] { flex:1; min-width:100px }
-.wb-indicators small { color:#a4bcbe }
+.wb-panel-tabs { display: flex; align-items: center; gap: 3px; }
 .kronos-panel .wb-panel-tabs button { border-color: transparent; background: transparent; white-space: nowrap; }
 .kronos-panel .wb-panel-tabs button[aria-selected=true] { color: #83dce0; border-bottom-color: #79cbd1; border-radius: 0; }
 .wb-panel-tabs small { margin-left: 3px; color: #8ba3a9; }

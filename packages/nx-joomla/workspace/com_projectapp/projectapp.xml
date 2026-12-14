@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <extension type="component" method="upgrade">
   <name>com_projectapp</name>
-  <version>1.1.35</version>
+  <version>1.1.41</version>
   <description>Serve the LiquidAIty workspace and retain existing Project menu links.</description>
   <namespace path="src">Workspace\Component\Projectapp</namespace>
   <files folder="site"><folder>src</folder><folder>tmpl</folder></files>
