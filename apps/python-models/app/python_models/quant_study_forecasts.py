@@ -59,7 +59,7 @@ def forecast_dataset(ticker, target, first, last, feed, models):
     return {symbol:dict(rows=bars,slot=[slots[bar['session']] for bar in bars]) for symbol,bars in markets.items()}
 
 
-def retain_receipts(cur, scope, study_id, revision, plan, markets, checkpoint):
+def retain_receipts(cur, scope, study_id, revision, plan, markets, checkpoint, *, horizon=1):
     from app.python_models.forecast_workbench import required_symbols, run_component
     from app.python_models.trading_forecast import _timestamp
 
@@ -99,7 +99,8 @@ def retain_receipts(cur, scope, study_id, revision, plan, markets, checkpoint):
                 return None
             inputs={symbol:frozen[symbol] for symbol in keys[model]}
             recipe=profile['recipes'][model]
-            key=str(uuid5(NAMESPACE_URL,digest([*map(str,scope),'profit16-history-v1',ticker,plan['marketFeed'],model,recipe,
+            cache_version='profit16-history-v1' if horizon==1 else f'profit16-history-h{horizon}-v1'
+            key=str(uuid5(NAMESPACE_URL,digest([*map(str,scope),cache_version,ticker,plan['marketFeed'],model,recipe,
                                                cutoff.isoformat(),inputs,target['timestamp'],target['availableAfter']])))
             with cur.connection.transaction():
                 cur.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',(key,))
@@ -113,13 +114,14 @@ def retain_receipts(cur, scope, study_id, revision, plan, markets, checkpoint):
                     else:
                         reused+=1
                 else:
-                    row=run_component(ticker,'1Day',1,model,'current',cutoff.isoformat(),decision_cutoff=cutoff.isoformat(),
-                        frozen_market={'series':inputs},count_path_horizon=7 if model=='kronos-mini.ohlc' else None)
+                    row=run_component(ticker,'1Day',horizon,model,'current',cutoff.isoformat(),decision_cutoff=cutoff.isoformat(),
+                        frozen_market={'series':inputs},count_path_horizon=7 if model=='kronos-mini.ohlc' and horizon==1 else None)
                     if row['status']=='complete':
                         if (_timestamp(row['cutoff'])!=cutoff or _timestamp(row['targets'][0])!=_timestamp(target['timestamp'])
                                 or row['modelRecipe']!=recipe):
                             raise ValueError(f'{model} returned an incompatible forecast target or recipe.')
-                        row['targetAvailability']=[target['availableAfter']]
+                        row['targetAvailability']=[resolved.get(_timestamp(stamp),end)
+                            for stamp,end in zip(row['targets'],row['targetAvailability'],strict=True)]
                         for candle in row['native'].get('countPath',()):
                             stamp=_timestamp(candle['target'])
                             if stamp in resolved: candle['availableAfter']=resolved[stamp]

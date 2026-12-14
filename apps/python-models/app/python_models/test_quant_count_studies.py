@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Verifies effective study identity, strategy locks and elapsed-time capital accounting against independent expectations.
+# Relationship: Verifies the project-bound optimizer roster, fixed-settings campaign identity, strategy locks and elapsed-time capital accounting.
 
 import random
 import sys
@@ -20,6 +20,67 @@ from app.python_models.quant_study_runner import commitment
 
 
 class QuantStudyTests(TestCase):
+    def test_agent_page_projects_the_optimizer_frontier_without_rescoring(self):
+        from app.python_models.trading_tool_operations import _optimizer_page
+        rows=[dict(id=k,studyId='study-'+k,pnl=v,drawdown=.2,trades=1) for k,v in [('a',5),('b',9),('c',5)]]
+        rows[2].update(realized_pnl=7,unrealized_pnl=-2,openAtCutoff=True,accounting='PineWASM',engineVersion='27.0.0')
+        view=dict(rows=rows,period=['2025-12-15','2026-12-11'],frontier=['c','a'],
+                  studyProgress={'RKLB':{'completed':2},'IRDM':{'completed':1}})
+        first=_optimizer_page(view,{'pnl':'max','drawdown':'min'},0,1)
+        self.assertEqual([first['frontier'][0][k] for k in ('realized_pnl','unrealized_pnl','openAtCutoff','accounting','engineVersion')],
+                         [7,-2,True,'PineWASM','27.0.0'])
+        second=_optimizer_page(view,first['objectives'],first['nextOffset'],1)
+        self.assertEqual([first['frontier'][0]['id'],second['frontier'][0]['id']],['c','a'])
+        self.assertEqual(first['frontier'][0]['studyId'],'study-c')
+        self.assertEqual(first['evaluated'],3)
+        self.assertIsNone(second['nextOffset'])
+        view['studyProgress']['RKLB']['completed']=9
+        updated=_optimizer_page(view,first['objectives'],0,20)
+        self.assertEqual((updated['evaluated'],updated['profitable'],updated['frontierCount']),(10,3,2))
+        self.assertEqual([row['id'] for row in updated['frontier']],['c','a'])
+
+    def test_optimizer_roster_is_separate_from_card_inventory_and_requires_attachment(self):
+        import asyncio
+        from app.python_models.trading_tool_operations import workbench_catalog
+        from app.python_models.quant_count_studies import optimizer_roster
+        def read():
+            return asyncio.run(workbench_catalog(projectId='desk',family='swing',compact=True))
+        with patch('app.python_models.quant_count_studies._attached_study',return_value=(None,None)):
+            self.assertEqual(optimizer_roster('other')['status'],'unavailable')
+        with patch('app.python_models.quant_count_studies._attached_study',return_value=(DATA,{})):
+            result=read()
+        ids=result['optimization']['ids']
+        catalog={key for group in result['groups'] for key in group['ids']}
+        self.assertEqual(len(ids),len(set(ids)))
+        self.assertEqual(len(ids),100)
+        self.assertEqual(len(set(ids)-catalog),30)
+        self.assertNotIn('frogtrader',ids)
+        self.assertFalse(set(ids).intersection(result['optimization']['archived']))
+
+    def test_original_campaign_rejects_tuning_or_incomplete_roster(self):
+        import json
+        from app.python_models.quant_count_studies import daily_bot_roster,_matches_original,_original_definition
+        ids=daily_bot_roster(json.loads((DATA/'scope.json').read_bytes()))
+        d=_original_definition('RKLB','2025-12-15','2026-12-11',ids,None).model_dump(mode='json')
+        self.assertTrue(_matches_original(d,ids))
+        self.assertEqual(d['objectives'],dict(pnl='max',drawdown='min'))
+        for key,value in [('generations',2),('entryLengths',[9]),('allocations',[20]),
+                          ('baseBots',ids[2:]),('validationStart','2026-10-01')]:
+            self.assertFalse(_matches_original(dict(d,evolution={**d['evolution'],key:value}),ids))
+        self.assertFalse(_matches_original(dict(d,periodMode='saved_count'),ids))
+        self.assertFalse(_matches_original(dict(d,objectives={'pnl':'max'}),ids))
+
+    def test_mcp_campaign_requires_quant_and_declines_mixed_arguments(self):
+        import asyncio
+        from app.application_tool_error import ApplicationToolError
+        from app.python_models.trading_tool_operations import quant_backtest_operation
+        args=dict(projectId='p',deckId='d',_callerCardId='c',_sourceExecution={},study=dict(
+            action='submit',originals=dict(tickers=['IRDM'],first='2025-12-15',last='2026-12-11')))
+        with self.assertRaises(ApplicationToolError):
+            asyncio.run(quant_backtest_operation(**args))
+        with self.assertRaises(ApplicationToolError):
+            asyncio.run(quant_backtest_operation(**args,capital=1))
+
     def test_default_roster_retains_three_disabled_strategies_for_explicit_research(self):
         import json
         from app.python_models.quant_count_studies import daily_bot_roster

@@ -33,6 +33,18 @@
       "volume": 53569406.0,
       "observedFiveMinuteBars": 78,
       "inputSha256": "64f660344648cb49a3052744f115793df8b920518139051e6aca65f59c0719cc"
+    },
+    {
+      "session": "2026-12-14",
+      "timestamp": "2026-12-14T00:00:00-05:00",
+      "availableAfter": "2026-12-14T21:00:00+00:00",
+      "open": 707.55,
+      "high": 711.64,
+      "low": 697.35,
+      "close": 697.44,
+      "volume": 43685966.0,
+      "observedFiveMinuteBars": 78,
+      "inputSha256": "b7aa1d56e446ba4dfb59280fead20059a7236b5c26fed3f0ac23816a235a5428"
     }
   ]
 }

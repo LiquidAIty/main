@@ -1,0 +1,202 @@
+# Entity: Trading
+# Relationship: Prepares the original daily rule series once, runs PineWASM strategy batches and reconciles the broker ledger with Quant receipts.
+
+from datetime import date, datetime, timedelta
+import json
+from math import isfinite
+import os
+from pathlib import Path
+import shutil
+import subprocess
+from time import monotonic
+from zoneinfo import ZoneInfo
+
+BRIDGE=Path(__file__).with_suffix('.mjs')
+PACKAGE=BRIDGE.parents[4]/'node_modules'/'@aiedge'/'pinewasm'
+ENGINE='pinewasm.daily.v1'
+
+
+def _signals(symbol,bars,start,config):
+    from app.python_models.workbench_bots import BotSettings,_daily_ranges,base_signal
+    from app.python_models.indicator_bot_rules import RuleGroup,_match_groups,indicator_reader_for,prepare_daily_rules
+    from app.python_models.trading_chart_context import supertrend
+    import pandas as pd
+    settings=BotSettings.model_validate(config.get('settings',{}))
+    rules=settings.strategy
+    bot=config['engine']
+    turtle=bot=='channel_20_10'
+    if config.get('side','long')!='long' or config.get('slippagePerShare',0)!=0:
+        raise ValueError('Compiled daily studies require long stock and zero configured share slippage.')
+    if rules and (rules.pyramid or rules.atrStop or rules.forecast or rules.short.rules):
+        raise ValueError('Unsupported daily strategy extension for '+config['bot'])
+    atr=_daily_ranges(symbol,tuple((b['timestamp'],b['high'],b['low'],b['close']) for b in bars),settings.atrLength)
+    if not atr[start-1]:raise ValueError('Wilder warmup unavailable')
+    from app.python_models.option_signals import UNDERLYING, readings
+    if bot==UNDERLYING:
+        bands=readings(bars)
+    elif bot=='supertrend_long':
+        trend={p['timestamp']:p for p in supertrend(bars,settings.trendLength,settings.trendMultiplier)['points']}
+    elif rules:
+        groups=(rules.entry,rules.short,rules.exit,RuleGroup(rules=rules.indicators))
+        prepared=prepare_daily_rules(symbol,bars,groups)
+        if not prepared:
+            reader=indicator_reader_for(bars,settings.trendMultiplier)
+            lines={}
+            for group in groups:
+                for rule in group.rules:
+                    values=reader(rule)
+                    def aligned(line):
+                        if not isinstance(line,pd.Series):return line
+                        # Series such as trend readings can omit warm-up bars.
+                        if len(line)>len(bars):raise ValueError('Invalid indicator length')
+                        return (None,)*(len(bars)-len(line))+tuple(line.to_numpy().tolist())
+                    lines[id(rule)]=(*map(aligned,values[:3]),*values[3:])
+            def prepared(end):
+                def number(v,offset):
+                    if isinstance(v,tuple):v=v[end+offset] if end+offset>=0 else None
+                    return float(v) if v is not None and isfinite(v) else None
+                return _match_groups(groups,lambda rule:lines[id(rule)],number)
+    elif not turtle and bot!='buy_and_hold':
+        raise ValueError('No compiled input for '+bot)
+    entry=[];leave=[];details=[]
+    for i in range(start-1,len(bars)):
+        bar=bars[i]
+        readings={}
+        if turtle:
+            state=base_signal(bot,bars[max(0,i-120):i+1],settings,prepared_n=atr[i])
+            buy,sell=state['entry'],state['exit']
+            readings={'Turtle entry channel':dict(value=state['entryChannel'],onPrice=True),
+                      'Turtle exit channel':dict(value=state['exitChannel'],onPrice=True)}
+        elif bot=='supertrend_long':
+            point=trend[bar['timestamp']]
+            buy,sell=point['direction']=='up',point['direction']=='down'
+            readings={'Bot Supertrend':dict(value=point['value'],onPrice=True)}
+        elif bot==UNDERLYING:
+            point=bands[i]
+            if not point:raise ValueError('Insufficient Bollinger or RSI warmup')
+            buy,sell=point['signal']==1,point['close']>=point['middle']
+            readings={'RSI':dict(value=point['rsi'],onPrice=False),'BB middle':dict(value=point['middle'],onPrice=True),
+                      'BB upper':dict(value=point['upper'],onPrice=True),'BB lower':dict(value=point['lower'],onPrice=True),
+                      'Reversion setup':dict(value=point['signal'],onPrice=False)}
+        elif bot=='buy_and_hold':
+            buy,sell=True,False
+        else:
+            (buy,short,sell,_),readings=prepared(i+1)
+            if short:raise ValueError('A short lane is not valid in this study')
+        entry.append(int(bool(buy)));leave.append(int(bool(sell)));details.append(readings)
+    allocation=config.get('allocation')
+    if allocation is None:allocation=config.get('baseAllocationPercent')
+    return dict(id=config['bot'],entry=entry,exit=leave,atr=list(atr[start-1:]),
+                allocation=100. if allocation is None else allocation,
+                risk=0 if bot in ('supertrend_long','buy_and_hold') else settings.unitRiskPercent,
+                turtle=turtle,units=settings.maxUnits,addN=settings.addN,stopN=settings.stopN),details
+
+
+def _batch(bars,programs,capital,fee):
+    node=shutil.which('node')
+    if not node:raise RuntimeError('PineWASM host unavailable')
+    env={key:os.environ[key] for key in ('SYSTEMROOT','WINDIR','TEMP','TMP') if key in os.environ}
+    result=subprocess.run([node,'--max-old-space-size=384',str(BRIDGE)],
+        input=json.dumps(dict(rows=bars,programs=programs,capital=capital,feeBps=fee),allow_nan=False),
+        text=True,capture_output=True,timeout=150,env=env,creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+    if result.returncode:raise ValueError('PineWASM rejected the batch: '+result.stderr[-380:])
+    out=json.loads(result.stdout)
+    if [v['id'] for v in out]!=[p['id'] for p in programs]:raise ValueError('Unmatched PineWASM output')
+    return out
+
+
+def _ledger(symbol,bars,capital,fee,program,readings,answer):
+    position,equity,intents,stops,_=answer['lanes']
+    fills=[];orders=[];decisions=[];cash=capital
+    exits={}
+    for trade in answer['trades']:
+        if trade['sign']!=1:raise ValueError('Unexpected short position')
+        key=(trade['exitBar'],trade['exitPrice'],trade.get('exitId'))
+        exits[key]=exits.get(key,0)+trade['qty']
+    adjustments={r['bar']:r for r in answer['adjustments']}
+    for i,b in enumerate(bars[1:],1):
+        before=position[i-1];after=position[i]
+        delta=after-before
+        activation=intents[i-1]
+        action=('ADD' if before else 'ENTER') if activation>0 else 'EXIT' if activation<0 else None
+        row=dict(session=b['session'],cutoff=bars[i-1]['availableAfter'],barTimestamp=b['timestamp'],
+                 indicatorTimestamp=bars[i-1]['timestamp'],positionDirection='long' if before else 'flat',
+                 action=action,entryPermitted=True,forecasts={},consumed=[],missing=[],
+                 signal=dict(entry=bool(program['entry'][i-1]),exit=bool(program['exit'][i-1]),n=program['atr'][i-1]),
+                 indicators=readings[i-1],stop=(stops[i-1] or None) if program['turtle'] else None)
+        # A pending add can execute at the open and hit a protective stop later in the
+        # same bar. Net position differences lose both the added shares and their fees.
+        sales=[(-qty,price,'stop' if intent=='stop' else 'market')
+               for (bar,price,intent),qty in exits.items() if bar==i]
+        bought=delta-sum(q for q,_,_ in sales)
+        if bought<0 or (bought and (activation<=0 or bought>activation)):
+            raise ValueError('PineWASM entry does not match a prior buy intent')
+        if i in adjustments:
+            row['fundingAdjustment']=adjustments[i]
+            if bought!=adjustments[i]['executed']:
+                raise ValueError('Opening fill disagrees with the available cash ceiling.')
+            if not bought:row['orderStatus']='insufficient_cash_at_open'
+        for delta,price,kind in ([(bought,b['open'],'market')] if bought else [])+sales:
+            side='buy' if delta>0 else 'sell'
+            qty=abs(delta)
+            if not price or not b['low']-.00001<=price<=b['high']+.00001:
+                raise ValueError('Fill outside bar for '+answer['id']+' '+b['session'])
+            stamp=datetime.combine(date.fromisoformat(b['session']),datetime.min.time(),ZoneInfo('America/New_York')).isoformat()
+            order=dict(id=len(orders),symbol=symbol,session=b['session'],timestamp=stamp,
+                       orderId='bt_'+str(len(fills)+1),side=side,orderType=kind)
+            orders.append(dict(order,status='new'))
+            cost=price*qty*fee/10000
+            fill=dict(order,id=len(orders),status='fill',price=price,quantity=qty,tradeCost=cost)
+            orders.append(fill);fills.append(fill)
+            cash-=price*delta+cost
+            if kind=='market':row.update(orderId=order['orderId'],quantity=qty)
+            if delta>0:row.update(eligibleAction=action,baseInvestment=qty*bars[i-1]['close'],baseQuantity=qty)
+            if kind=='stop':
+                row.update(exitReason='strategy_stop',protectiveFills=[dict(orderId=order['orderId'],price=price,reason='strategy_stop')])
+        if after<0 or cash<-.005 or abs(cash+after*b['close']-equity[i])>.005:
+            raise ValueError(f"Broker reconciliation failed for {answer['id']} {b['session']} {cash=} {delta=} {after=} {equity[i]=} mark={cash+after*b['close']}")
+        decisions.append(row)
+    return dict(initialCapital=capital,endingPortfolioValue=equity[-1],fills=fills,orders=orders,
+                sources=['PineWASM'],metrics={},decisions=decisions,brokerOrdersSubmitted=False)
+
+
+def run_batch(evaluator,configs,first,last,capital):
+    from app.python_models.quant_count_studies import digest
+    begin=monotonic()
+    if not configs:return []
+    source=evaluator.engine
+    symbol=source.TICKER
+    full=[b for b in source.BARS if b['session']<=last]
+    start=next(i for i,b in enumerate(full) if b['session']==first)
+    if start<1 or full[-1]['session']!=last:raise ValueError('Missing exact study dates or prior candle')
+    bars=full[start-1:]
+    fee=evaluator.SCOPE['feeBps']
+    prepared=[]
+    for cfg in configs:
+        if cfg.get('allocation') is None and cfg['bot'] in evaluator.SCOPE['cashSizingStudyBots']:
+            cfg=dict(cfg,allocation=evaluator.SCOPE['cashSizingStudyAllocation']*100)
+        prepared.append(_signals(symbol,full,start,cfg))
+    programs=[p for p,_ in prepared]
+    broker=_batch(bars,programs,capital,fee)
+    version=json.loads((PACKAGE/'package.json').read_text())['version']
+    replay=source.annual.replay
+    replay.manifest.update(startingCapital=capital,scoredSessions=[b['session'] for b in bars[1:]])
+    replay.fill_data.update(start=first,end=(date.fromisoformat(last)+timedelta(days=1)).isoformat(),market=full)
+    results=[]
+    for config,(program,readings),answer in zip(configs,prepared,broker,strict=True):
+        simulation=_ledger(symbol,bars,capital,fee,program,readings,answer)
+        arm=replay.stats(simulation,full,simulation['decisions'])
+        stats=evaluator.scoped_score(arm,first,last,capital)
+        stats.update(realizedPnl=arm['realizedNet'],openPnl=arm['unrealizedMark'],pyramidRealized=arm['pyramidRealizedNet'],
+                     pyramidOpen=arm['pyramidUnrealizedMark'],pyramidFills=arm['pyramidFillCount'],countExits=0,
+                     holdingSessions=arm['holdingSessions'])
+        evidence=dict(engine=ENGINE,signals='Original rule series',accounting='PineWASM',version=version,
+                      bars=len(bars)-1,runMs=answer['runMs'],batchSize=len(configs),adjustments=answer['adjustments'])
+        results.append(dict(id=digest([ENGINE,config,first,last,capital,symbol,source.RESEARCH_CONTEXT]),
+            ticker=symbol,config=config,first=first,last=last,startingCapital=capital,result=stats,executionPath=evidence,
+            seconds=answer['runMs']/1000,brokerOrdersSubmitted=False,thresholdTraining={},
+            decisions=arm['sessionDecisions'],fills=arm['allFills'],orders=arm['orderEvents'],dailyEquity=arm['equitySeries'],
+            completedTrades=arm['completedTrades'],openTrade=arm['openTrade'],blocked=arm['orderStatuses']))
+    for record in results:record['executionPath']['batchSeconds']=monotonic()-begin
+    return results
+

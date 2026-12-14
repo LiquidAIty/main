@@ -268,6 +268,47 @@ describe('Hermes profile skill binding', () => {
     expect(roster).toEqual(['builder', 'thinkgraph', 'knowgraph']);
   });
 
+  it.each(['openrouter', 'nous'])('stops before writing a disconnected %s selection', async provider => {
+    host.request.mockResolvedValueOnce(structuredClone(described))
+      .mockResolvedValueOnce({ providers: [{ slug: provider, authenticated: false }] });
+    await expect(configureHermesProfile({ profile: 'switch-test', provider, model: 'org/shared' }))
+      .rejects.toThrow(/Connect .* in Hermes for profile switch-test/);
+    expect(host.request).toHaveBeenCalledWith('switch-test', 'model.options', { include_unconfigured: true });
+    expect(host.request.mock.calls.some(([, method]) => method === 'profiles.configure')).toBe(false);
+  });
+
+  it.each([true, false])('requires an explicit decision for a guarded switch (accept %s)', async accept => {
+    const confirm = vi.fn(() => accept);
+    vi.stubGlobal('window', { confirm });
+    try {
+      host.request.mockResolvedValueOnce(structuredClone(described))
+        .mockResolvedValueOnce({ providers: [{ slug: 'nous', authenticated: true }] })
+        .mockResolvedValueOnce({ ok: true, applied: {}, confirm_required: true, confirm_message: 'Review model cost' });
+      const pending = configureHermesProfile({ profile: 'switch-test', provider: 'nous', model: 'org/shared' });
+      if (accept) {
+        await expect(pending).resolves.toMatchObject({ model: { provider: 'nous', default: 'org/shared' } });
+      } else {
+        await expect(pending).rejects.toThrow('switch cancelled');
+      }
+      expect(confirm).toHaveBeenCalledWith('Review model cost');
+      const writes = host.request.mock.calls.filter(([, method]) => method === 'profiles.configure');
+      expect(writes).toHaveLength(accept ? 2 : 1);
+      expect(writes[0][2]).not.toHaveProperty('confirm_expensive_model');
+      if (accept) expect(writes[1][2]).toEqual({ ...writes[0][2], confirm_expensive_model: true });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('rejects an unchanged provider even when Hermes returns the same model ID', async () => {
+    described.model = { provider: 'openrouter', default: 'org/shared' };
+    host.request.mockResolvedValueOnce(structuredClone(described))
+      .mockResolvedValueOnce({ providers: [{ slug: 'nous', authenticated: true }] })
+      .mockResolvedValueOnce({ ok: true, applied: { model: true } });
+    await expect(configureHermesProfile({ profile: 'switch-test', provider: 'nous', model: 'org/shared' }))
+      .rejects.toThrow('model readback mismatch');
+  });
+
   it('publishes the profile-named custom skill as enabled and auto-loaded with readback', async () => {
     const profile = await configureHermesProfile({
       profile: 'trading',

@@ -640,6 +640,7 @@ describe('MainProjectChat', () => {
     render(<MainProjectChat messages={[]} onSend={vi.fn()} knowledgeProjectId="project-1" colors={colors} />);
     const input = screen.getByTestId('main-chat-input') as HTMLTextAreaElement;
     expect(input.style.height).toBe('72px');
+    expect(input.parentElement!.hasAttribute('data-narrow')).toBe(false);
     neededHeight = 120;
     fireEvent.change(input, { target: { value: 'A wrapped draft with several lines.' } });
     expect(input.style.height).toBe('120px');
@@ -647,11 +648,17 @@ describe('MainProjectChat', () => {
     neededHeight = 180;
     act(() => resizeCallbacks.get(input.parentElement!)!());
     expect(input.style.height).toBe('180px');
+    expect(getComputedStyle(input).flexBasis).toBe('100%');
+    expect(getComputedStyle(input).order).toBe('-1');
+    expect(input.value).toBe('A wrapped draft with several lines.');
     neededHeight = 900;
     fireEvent.change(input, { target: { value: 'Long draft. '.repeat(100) } });
     expect(Number.parseFloat(input.style.height)).toBeLessThanOrEqual(240);
     expect(input.style.overflowY).toBe('auto');
     expect(getComputedStyle(input).getPropertyValue('scrollbar-width')).toBe('none');
+    panelWidth = 600;
+    act(() => resizeCallbacks.get(input.parentElement!)!());
+    expect(input.parentElement!.hasAttribute('data-narrow')).toBe(false);
     neededHeight = 40;
     fireEvent.change(input, { target: { value: '' } });
     expect(input.style.height).toBe('40px');

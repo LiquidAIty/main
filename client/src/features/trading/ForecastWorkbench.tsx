@@ -497,7 +497,9 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     return replay?.actual.map(bar=>bar.timestamp);
   },[replay,replayForecast]);
   const chartHistory=tradeChart?.history??history;
-  const sheet=useIndicatorSheet(scope,chartHistory,!!quantChartFirst,chartTable==='indicators');
+  const projection=scene.find(r=>r.component.startsWith('kronos-')&&shownModels.has(r.component)
+    &&display[r.component]?.candles!==false&&r.native?.candles?.samplePaths?.length)?.native?.candles;
+  const sheet=useIndicatorSheet(scope,chartHistory,!!quantChartFirst,chartTable==='indicators',projection);
   const graph = <ForecastCandles symbol={symbol} timeframe={timeframe} history={chartHistory} actual={tradeChart?empty:actual}
       plots={sheet.plots} chartType={sheet.style} displayCandles={sheet.display} macdSignals={sheet.macdSignals}
       overlays={scene}

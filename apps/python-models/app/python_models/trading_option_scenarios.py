@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Calculates expiry and early-exit scenarios for an unexecuted option draft and projects payoff on saved underlying forecast paths.
+# Relationship: Calculates contractual expiration payoffs, front-expiration marks and price-by-date scenarios on shared underlying forecasts.
 
 from datetime import date, timedelta
 from math import exp, fsum, isfinite, sqrt
@@ -15,6 +15,7 @@ class ScenarioLeg(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True, allow_inf_nan=False)
     right: Literal['call', 'put']
     side: Literal['buy', 'sell']
+    expiry: str | None = None
     strike: float = Field(gt=0, le=1e6)
     quantity: int = Field(gt=0, le=10000)
     multiplier: int = Field(gt=0, le=10000)
@@ -46,26 +47,43 @@ def _units(leg):
 
 
 def _modeled_option(leg, spot, days, rate, dividend):
-    if days == 0:
-        return option_intrinsic(leg.right, leg.strike, spot)
-    # Recombining Cox–Ross–Rubinstein tree. American exercise is checked at each node.
-    steps = 100
-    dt = days / (365 * steps)
-    up = exp(leg.volatility * sqrt(dt))
-    down = 1 / up
-    if up == down:
+    """CRR, 100 steps, continuous rates and dividend yield. Evaluate a column of prices together."""
+    import numpy as np
+    s=np.asarray(spot,dtype=float)[...,None]
+    sign=1 if leg.right=='call' else -1
+    if days==0:
+        return np.maximum(sign*(s[...,0]-leg.strike),0.)
+    if not leg.volatility or not leg.style or rate is None or dividend is None:
+        raise ValueError('Time value needs exercise style, IV, rate and dividend yield.')
+    steps=100
+    dt=days/(365*steps)
+    u=exp(leg.volatility*sqrt(dt))
+    if u==1:
         raise ValueError('IV is too small for the scenario model.')
-    prob = (exp((rate - dividend) * dt) - down) / (up - down)
-    if not 0 <= prob <= 1:
+    q=(exp((rate-dividend)*dt)-1/u)/(u-1/u)
+    if not 0<=q<=1:
         raise ValueError('Rate, dividend yield and IV are incompatible with the scenario model.')
-    discount = exp(-rate * dt)
-    values = [option_intrinsic(leg.right, leg.strike, spot * up ** (2 * i - steps))
-              for i in range(steps + 1)]
-    for level in range(steps - 1, -1, -1):
-        for i in range(level + 1):
-            hold = discount * (prob * values[i + 1] + (1 - prob) * values[i])
-            values[i] = max(hold, option_intrinsic(leg.right, leg.strike, spot * up ** (2 * i - level))) if leg.style == 'american' else hold
-    return values[0]
+    discount=exp(-rate*dt)
+    assets=s*(u**np.arange(-steps,steps+1))
+    exercise=np.maximum(sign*(assets-leg.strike),0.)
+    values=exercise[...,::2]
+    for offset in range(1,steps+1):
+        values=discount*(q*values[...,1:]+(1-q)*values[...,:-1])
+        if leg.style=='american':
+            np.maximum(values,exercise[...,offset:-offset:2],out=values)
+    return values[...,0]
+
+
+def _marks(legs, prices, day, draft, stock, entry, fraction=0.):
+    import numpy as np
+    spots=np.asarray(prices,dtype=float)
+    pnl=(stock['quantity']*(spots-stock['entryPrice']) if stock else np.zeros_like(spots))-entry
+    for leg in legs:
+        remain=(date.fromisoformat(leg.expiry or draft.expiry)-day).days+fraction
+        pnl+=_modeled_option(leg,spots,remain,draft.rate,draft.dividendYield)*_units(leg)
+    if not np.isfinite(pnl).all():
+        raise ValueError('Nonfinite option valuation.')
+    return pnl.tolist()
 
 
 def forecast_expiry_scenarios(draft, forecast, valuation):
@@ -93,6 +111,7 @@ def forecast_expiry_scenarios(draft, forecast, valuation):
     legs=[*draft.legs,draft.hedge] if draft.hedge else draft.legs
     strikes=sorted({(leg.right,leg.strike) for leg in legs})
     touches={strike:[0,0] for strike in strikes}
+    paths_grid=[]
     for path in paths:
         points=[None]*lead
         for cell in path.get('points',[]):
@@ -104,6 +123,8 @@ def forecast_expiry_scenarios(draft, forecast, valuation):
                     and bounds[0]<=min(bounds[1:3])<=max(bounds[1:3])<=bounds[-1]
                     and cell.get('timestamp','')[:10]==targets[step-1][:10]):
                 points[step-1]=bounds
+        if len(paths_grid)<48:
+            paths_grid.append([dict(date=targets[i][:10],close=pt[2]) for i,pt in enumerate(points) if pt])
         observed=[point for point in points if point is not None]
         incomplete=len(observed)<lead
         if not incomplete:
@@ -117,8 +138,10 @@ def forecast_expiry_scenarios(draft, forecast, valuation):
 
     entry=valuation['combined' if draft.hedge else 'idea']['entryCost']
     stock=valuation.get('stockLeg')
-    payoffs=[fsum(option_intrinsic(leg.right,leg.strike,close)*_units(leg) for leg in legs)-entry
-             + (stock['quantity']*(close-stock['entryPrice']) if stock else 0) for close in closes]
+    payoffs=_marks(legs,closes,date.fromisoformat(draft.expiry),draft,stock,entry)
+    limits=valuation['combined' if draft.hedge else 'idea']['breakevens']
+    breaches=[dict(price=k,below=sum(p<k for p in closes),above=sum(p>k for p in closes)) for k in limits]
+    adverse=[dict(maxRise=max(0.,hi-draft.spot),maxDecline=max(0.,draft.spot-lo)) for lo,hi in ranges] if draft.spot else []
     candles=forecast['native']['candles']
     view=candles.get('chart',{})
     chart=None
@@ -139,9 +162,12 @@ def forecast_expiry_scenarios(draft, forecast, valuation):
                 valuation['rangeEvidence'] = range_evidence(view['cloud'], draft.expiry, draft.legs)
     return dict(forecastId=forecast.get('forecastId'),model=component.family,cutoff=forecast.get('cutoff'),expiry=draft.expiry,lead=lead,
                 samples=len(paths),completeRangeSamples=len(ranges),validTerminalSamples=len(closes),
-                sampledLows=[low for low,_ in ranges],sampledHighs=[high for _,high in ranges],terminalCloses=closes,
+                sampledLows=[low for low,_ in ranges],sampledHighs=[high for _,high in ranges],terminalCloses=closes,paths=paths_grid,
                 touches=[dict(right=right,strike=strike,observed=touches[right,strike][0],unknown=touches[right,strike][1])
                          for right,strike in strikes],
+                terminalBreaches=[dict(strike=l.strike,side=l.side,right=l.right,
+                    breached=sum(p>l.strike if l.right=='call' else p<l.strike for p in closes)) for l in legs],
+                breakevenBreaches=breaches,adverse=adverse,
                 expiryPayoffs=payoffs,positivePayoffs=sum(value>0 for value in payoffs),chart=chart,targets=targets[:lead],
                 basis='Sample frequencies and expiry scenarios using the draft premium and fees')
 
@@ -154,6 +180,13 @@ def option_scenarios(draft: ScenarioDraft, *, stock=None) -> dict:
         raise TradingBoundaryError('Enter valid scenario dates.') from exc
     idea = draft.legs
     total = [*idea, draft.hedge] if draft.hedge else idea
+    try:
+        ends=[date.fromisoformat(leg.expiry or draft.expiry) for leg in total]
+    except ValueError as error:
+        raise TradingBoundaryError('Invalid contract expiration.') from error
+    if min(ends)!=expiry or (max(ends)-expiry).days>730:
+        raise TradingBoundaryError('Use the earliest listed expiry as the scenario horizon.')
+    later=max(ends)>expiry
     strikes = sorted({leg.strike for leg in total})
     centers = [*strikes, draft.spot] if draft.spot else strikes
     low, high = min(centers) * .65, max(centers) * 1.35
@@ -197,7 +230,29 @@ def option_scenarios(draft: ScenarioDraft, *, stock=None) -> dict:
                      *(result['combined'] or {}).get('breakevens', [])})
     result.update(curve=[dict(price=price, idea=pnl(idea, price),
                              combined=pnl(total, price) if draft.hedge else None) for price in prices], heatmap=None)
-    if (not as_of or as_of >= expiry or draft.rate is None or draft.dividendYield is None
+    # The historical payoff breakpoints stay exact. Use a tighter grid around the tradable strikes.
+    landmarks=sorted({*centers,*result['idea']['breakevens'],*(result.get('combined') or {}).get('breakevens',[])})
+    pad=max((landmarks[-1]-landmarks[0])*.35, (draft.spot or strikes[0])*.015, .01)
+    start=max(0.,landmarks[0]-pad)
+    end=landmarks[-1]+pad
+    entry=costs(total)
+    if later:
+        import numpy as np
+        if stock or draft.hedge:
+            raise TradingBoundaryError('Separate stock and hedge overlays require a single expiration.')
+        # Close the back contracts at their theoretical marks on the front expiration.
+        # Sampled extrema are not contractual bounds.
+        xs=sorted({*centers,*np.linspace(start,end,81).tolist()})
+        try:
+            vals=_marks(total,xs,expiry,draft,None,entry)
+        except ValueError as error:
+            raise TradingBoundaryError(str(error)) from error
+        zeros=[a-u*(b-a)/(v-u) for a,b,u,v in zip(xs,xs[1:],vals,vals[1:]) if u*v<0]
+        zeros.extend(x for x,y in zip(xs,vals) if abs(y)<1e-8)
+        result.pop('condor',None)
+        result.update(frontExpiry=True,curve=[dict(price=x,idea=y,combined=None) for x,y in zip(xs,vals)])
+        result['idea'].update(maxLoss=None,maxProfit=None,breakevens=sorted(set(zeros)))
+    if (not as_of or as_of > expiry or draft.rate is None or draft.dividendYield is None
             or any(leg.volatility is None or leg.style is None for leg in total)):
         result['heatmapReason'] = 'Pre-expiry modeling requires a date before expiry, each leg’s IV and exercise style, a rate and a dividend yield.'
         return result
@@ -205,14 +260,25 @@ def option_scenarios(draft: ScenarioDraft, *, stock=None) -> dict:
     if span > 730:
         result['heatmapReason'] = 'The scenario model supports valuation dates within two years of expiry.'
         return result
-    dates = [as_of + timedelta(days=offset) for offset in sorted({round(span * i / 6) for i in range(7)})]
-    grid_prices = [low + (high - low) * i / 10 for i in range(10, -1, -1)]
+    dates = [as_of + timedelta(days=offset) for offset in sorted({round(span * i / 10) for i in range(11)})]
+    stamps=[d.isoformat() for d in dates]
+    fractions=[0.]*len(dates)
+    if not span:
+        from pandas_market_calendars import get_calendar
+        session=get_calendar('NYSE').schedule(start_date=expiry,end_date=expiry)
+        if session.empty:
+            result['heatmapReason']='No regular session on this expiration date.'
+            return result
+        opening,closing=session.iloc[0].market_open,session.iloc[0].market_close
+        times=[opening+timedelta(minutes=30*i) for i in range(int((closing-opening).total_seconds()/1800))]+[closing]
+        stamps=[t.tz_convert('America/New_York').isoformat() for t in times]
+        dates=[expiry]*len(times)
+        fractions=[(closing-t).total_seconds()/86400 for t in times]
+    prices = sorted({*centers,*(start+(end-start)*i/10 for i in range(11))},reverse=True)
     try:
-        entry = costs(total)
-        result['heatmap'] = dict(dates=[day.isoformat() for day in dates], rows=[dict(price=price, values=[
-            (stock['quantity']*(price-stock['entryPrice']) if stock else 0) +
-            sum(_modeled_option(leg, price, (expiry - day).days, draft.rate, draft.dividendYield) * _units(leg)
-                for leg in total) - entry for day in dates]) for price in grid_prices])
+        columns=[_marks(total,prices,day,draft,stock,entry,f) for day,f in zip(dates,fractions)]
+        result['heatmap'] = dict(dates=stamps,rows=[
+            dict(price=price,values=list(values)) for price,values in zip(prices,zip(*columns))])
     except ValueError as error:
         result['heatmapReason'] = str(error)
     return result

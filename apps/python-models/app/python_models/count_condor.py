@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Screens listed option structures against CountCondor ranges, verified portfolio share coverage and assignment cash.
+# Relationship: Builds editable listed strategy legs and scenario diagrams using CountCondor ranges, verified share coverage and assignment cash.
 
 from collections import defaultdict
 from datetime import date
@@ -162,6 +162,10 @@ def strategy_library(chain, session, cloud=None, *, holdings=None):
     def condor(key, label, bounds, **options):
         legs = _condor(puts, calls, *bounds, **options) if bounds else []
         reason = None if bounds else 'Required range or model inputs are unavailable for this expiry.'
+        if key.startswith('count-') and band and not band.get('calibratedOrigins'):
+            reason='No calibrated Kronos origins for this expiry.'
+        elif bounds and not legs:
+            reason='Quoted strikes cannot cover the selected range with valid wing prices.'
         add(key, 'Condors', label, legs, reason)
 
     band = next((item for item in (cloud or {}).get('targets', []) if item['date'] == expiry), None)
@@ -304,6 +308,66 @@ def strategy_library(chain, session, cloud=None, *, holdings=None):
     add('long-put','Directional','Purchased put',[_leg(row,'buy') for row in nearest_put])
     add('long-call','Directional','Purchased call',[_leg(row,'buy') for row in nearest_call] if direction not in ('short','bearish_only') else [],
         'The ticker direction does not authorize a purchased call.' if direction in ('short','bearish_only') else None)
-    for key, label in [('naked-call', 'Naked call'), ('short-strangle', 'Short strangle'), ('short-straddle', 'Short straddle')]:
-        add(key, 'Disabled', label, reason='Undefined risk. Disabled.')
+    # Research templates share the same validated contract book and scenario payoffs.
+    def recipe(key, group, label, specs):
+        rows=[book.get((right,k)) for right,k,_ in specs]
+        add(key,group,label,[_leg(row,'buy' if qty>0 else 'sell',abs(qty))
+                             for row,(_,_,qty) in zip(rows,specs)] if all(rows) else [])
+
+    if center is not None:
+        lo=[k for k in reversed(common) if k<center]
+        hi=[k for k in common if k>center]
+        below,above=next(iter(lo),None),next(iter(hi),None)
+        for right,edge,group in [('call',above,'Bullish'),('put',below,'Bearish')]:
+            recipe('bull' if right=='call' else 'bear',group,'Bull call spread' if right=='call' else 'Bear put spread',
+                   [(right,center,1),(right,edge,-1)])
+            recipe(right+'-backspread',group,right.title()+' backspread',[(right,center,-1),(right,edge,2)])
+            recipe(right+'-ratio','Bearish' if right=='call' else 'Bullish',right.title()+' ratio spread',
+                   [(right,center,1),(right,edge,-2)])
+        pairs=sorted((r-l,l,r) for l in lo for r in hi)
+        for key,right,label,group,sign in [
+            ('put-fly','put','Put butterfly','Neutral',0),
+            ('bull-broken','put','Bullish broken-wing butterfly','Bullish',-1),
+            ('bear-broken','call','Bearish broken-wing butterfly','Bearish',1)]:
+            strikes=next(((l,r) for _,l,r in pairs if (abs(r+l-2*center)<1e-7 if not sign else sign*(r+l-2*center)>1e-7)),None)
+            if strikes:
+                l,r=strikes
+                recipe(key,group,label,[(right,l,1),(right,center,-2),(right,r,1)])
+            else:
+                add(key,group,label)
+        for sign,name in ((1,'Long'),(-1,'Short')):
+            if len(lo)>=2 and len(hi)>=2:
+                recipe(name.lower()+'-condor','Neutral',name+' condor',
+                       [('call',k,q*sign) for k,q in zip([lo[1],lo[0],hi[0],hi[1]],[1,-1,-1,1])])
+            recipe('synthetic-'+name.lower(),'Portfolio','Synthetic '+name.lower(),
+                   [('call',center,sign),('put',center,-sign)])
+            recipe(name.lower()+'-strangle','Volatility',name+' strangle', [('put',below,sign),('call',above,sign)])
+        recipe('short-straddle','Volatility','Short straddle',[('call',center,-1),('put',center,-1)])
+        if lo:
+            recipe('replacement','Portfolio','Stock replacement · ITM call',[('call',lo[-1],1)])
+    if puts and calls:
+        shorts=[min((row for row in side if isinstance(row.get('delta'),(float,int)) and isfinite(row['delta'])),
+                    key=lambda row:abs(abs(row['delta'])-.30),default=None) for side in (puts,calls)]
+        if all(shorts):
+            put,call=shorts
+            wings=[(p,c) for p in puts for c in calls if p['strike']<put['strike'] and c['strike']>call['strike']
+                   and abs(put['strike']-p['strike']-(c['strike']-call['strike']))<1e-7
+                   and put['bid']+call['bid']>p['ask']+c['ask']]
+            if wings:
+                p,c=min(wings,key=lambda pair:pair[1]['strike']-pair[0]['strike'])
+                recipe('delta-30','Neutral','30 delta iron condor',[('put',p['strike'],1),('put',put['strike'],-1),
+                       ('call',call['strike'],-1),('call',c['strike'],1)])
+    add('naked-call','Disabled','Naked call',reason='Undefined risk. Disabled.')
+    from app.python_models.trading_option_scenarios import ScenarioDraft, ScenarioLeg, option_scenarios
+    for item in result:
+        if not item['legs']:
+            continue
+        legs=[]
+        for leg in item['legs']:
+            row=by_id[leg['contract']]
+            legs.append(ScenarioLeg(**leg,multiplier=row['multiplier'],style=row['style'],
+                                    premium=row['ask' if leg['side']=='buy' else 'bid']))
+        draft=ScenarioDraft(projectId='',deckId='',cardId='',spot=spot,expiry=expiry,legs=legs,feesPerContract=0)
+        terms=option_scenarios(draft,stock=item.get('stockLeg'))
+        item['diagram']=[[p['price'],p['idea']] for p in terms['curve']]
     return result

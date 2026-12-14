@@ -448,17 +448,24 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
     if (!owner || !plainPriceChart || !plots?.length) return;
     const times=new Set(plottedHistory.map(b=>b.timestamp));
     const lines=plots.map(plot=>{
-      const series=owner.api.addSeries(LineSeries,{priceScaleId:plot.scale,color:plot.color,lineWidth:plot.width,
-        lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false},plot.pane);
+      const rsi=plot.scale==='study-rsi'&&plot.pane===0;
+      const series=owner.api.addSeries(LineSeries,{priceScaleId:rsi?'right':plot.scale,color:plot.color,lineWidth:plot.width,
+        ...(rsi?{autoscaleInfoProvider:()=>({priceRange:{minValue:0,maxValue:100}})}:{}),
+        lastValueVisible:false,priceLineVisible:false,crosshairMarkerVisible:false,lineStyle:plot.projected?LineStyle.Dashed:LineStyle.Solid},rsi?2:plot.pane);
+      if(rsi&&!plot.projected){
+        owner.api.panes()[2]?.setStretchFactor(.28);
+        for(const price of [30,70])series.createPriceLine({price,color:'#a088c2',lineWidth:1,
+          lineStyle:LineStyle.Dotted,axisLabelVisible:true,title:'RSI'});
+      }
       series.setData(plot.times.flatMap((t,i)=>{
-        if(!times.has(t))return [];
+        if(plot.projected?!targetWindow?.some(v=>chartTime(v)===chartTime(t)):!times.has(t))return [];
         const value=plot.values[i];
         return [value==null?{time:chartTime(t)}:{time:chartTime(t),value}];
       }));
       return series;
     });
     return ()=>{if(chart.current===owner)for(const line of lines)owner.api.removeSeries(line);};
-  },[plots,plottedHistory,identity,plainPriceChart]);
+  },[plots,plottedHistory,identity,plainPriceChart,targetWindow]);
   useEffect(() => {
     const instance = chart.current;
     if (!instance || !overlays?.length) return;

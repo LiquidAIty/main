@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Persists bounded Quant study definitions and their individual simulation receipts in the Project's workbench runs.
+# Relationship: Binds Quant campaigns to their original roster, dated market evidence and evaluator versions and persists individual receipts in Project workbench runs.
 
 import hashlib
 import json
@@ -277,6 +277,10 @@ def evidence_version(ticker, *, bot_only=False, exit_count=False):
                    'forecast_components.py')
     inputs = [*(DATA/m for m in research_modules), *(PACKAGE/m for m in local_modules), DATA/'scope.json',
               DATA/'market'/f'{ticker}-daily.json', DATA/f'{ticker}-baseline.json']
+    if bot_only:
+        from app.python_models.quant_pine import BRIDGE, PACKAGE as pine
+        inputs.extend([BRIDGE,BRIDGE.with_suffix('.py'),PACKAGE/'option_signals.py'])
+        inputs.extend(pine/name for name in ('package.json','pinewasm.js','pinewasm_bg.wasm') if (pine/name).is_file())
     if not bot_only:
         inputs.extend([DATA/'research-evidence'/f'{ticker}.json.gz', *sorted((DATA/'forecasts').glob(f'{ticker}-*.jsonl'))])
         compact = DATA/'optimization'/'count-history'/f'{ticker}.json.gz'
@@ -338,6 +342,125 @@ def study_interval(d):
 def daily_bot_roster(scope, *, include_disabled=False):
     return [bot for bot in dict.fromkeys([*scope['botRoster'],*DAILY_RULES])
             if include_disabled or bot not in DISABLED_DEFAULT_DAILY_BOTS]
+
+
+def optimizer_roster(project):
+    attached,_=_attached_study(project)
+    if not attached or attached.parent!=DATA.parent:
+        return dict(status='unavailable',reason='No matching annual study attached to this Project.')
+    manifest=_read_report(DATA,'scope.json')
+    ids=daily_bot_roster(manifest)
+    from app.python_models.quant_pine import ENGINE
+    return dict(status='available',ids=ids,total=len(ids),timeframe='1Day',executionEngine=ENGINE,
+                archived=[b for b in daily_bot_roster(manifest,include_disabled=True) if b not in ids],
+                source='Quant Optimization',method='trading.backtest with study.action plan or submit and study.originals')
+
+
+class OriginalCampaign(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    tickers:list[str]=Field(min_length=1,max_length=100)
+    first:date
+    last:date
+    campaignId:UUID|None=None
+    continueRemaining:bool=Field(default=False,strict=True)
+
+
+def _original_definition(ticker, first, last, roster, parent=None):
+    # Generation zero evaluates every saved base once. No mutating generations or forecast continuation.
+    return StudyDefinition(name=f'{ticker} · Original swing · {first} – {last}',ticker=ticker,
+        first=str(first),last=str(last),timeframe='1Day',periodMode='bot_only',
+        bot=roster[0],budget=len(roster),alternatives={},objectives={'pnl':'max','drawdown':'min'},
+        parentStudyId=parent,evolution=EvolutionSettings(population=min(6,len(roster)-2),generations=1,
+            crossover=0,mutation=0,cores=1,baseBots=roster[1:]))
+
+
+def _matches_original(d,roster):
+    e=d.get('evolution') or {}
+    return (d.get('periodMode')=='bot_only' and d.get('timeframe')=='1Day'
+            and d.get('objectives')=={'pnl':'max','drawdown':'min'}
+            and e.get('generations')==1 and d.get('budget')==len(roster)
+            and len(e.get('baseBots',[]))==len(roster)-1
+            and {d.get('bot'),*e.get('baseBots',[])}==set(roster)
+            and not any(d.get(k) for k in ('alternatives','volatilityArms','countWindow','replayFrom'))
+            and not any(e.get(k) for k in ('validationStart','entrySources','exitSources','entryLengths',
+                                          'exitLengths','stopMultiples','allocations','rosterOmissions')))
+
+
+def original_campaign(project,deck,card,owner,turn,action,selection):
+    """Use the existing project study rows, locks, receipts and evaluator. No background queue."""
+    from uuid import NAMESPACE_URL,uuid5
+    from app.python_models.quant_pine import ENGINE
+    if action not in ('plan','submit'):
+        raise TradingBoundaryError('An original campaign requires plan or submit.')
+    request=OriginalCampaign.model_validate(selection)
+    tickers=list(dict.fromkeys(t.strip().upper() for t in request.tickers))
+    roster=optimizer_roster(project)
+    if roster['status']!='available':
+        raise TradingBoundaryError(roster['reason'])
+    ids=roster['ids']
+    first,last=str(request.first),str(request.last)
+    for t in tickers:
+        study_interval(_original_definition(t,first,last,ids))
+    scope=(project,deck,card)
+    parent=str(request.campaignId) if request.campaignId else None
+    with connect_postgres() as db,db.cursor(row_factory=dict_row) as cur:
+        saved=_require_forecast_card(cur,*scope)
+        if saved['runtime_profile']!='quant-analyst' or not saved['can_backtest']:
+            raise TradingBoundaryError('A saved Quant Card with backtesting enabled is required.')
+        # Serialize short admissions only, not the actual backtests. A second caller reopens the first receipt.
+        cur.execute('SELECT pg_advisory_lock(hashtextextended(%s,2))',(digest([scope,first,last]),))
+        cur.execute(f"""SELECT lifecycle_run_id AS id,data_provenance->'definition' AS definition,
+            data_provenance->>'campaignId' AS campaign,COALESCE(data_provenance->>'control',status) AS state,
+            jsonb_array_length(lifecycle_events) AS settled,
+            (SELECT count(*) FROM jsonb_array_elements(lifecycle_events) e WHERE e->>'status'='completed') AS completed,
+            error_code AS error FROM ag_catalog.trading_lifecycle_runs WHERE {SCOPED}
+            AND data_provenance->'definition'->>'first'=%s AND data_provenance->'definition'->>'last'=%s
+            AND data_provenance->'definition'->>'periodMode'='bot_only'
+            AND data_provenance->>'executionEngine'=%s ORDER BY created_at DESC""",(*scope,first,last,ENGINE))
+        known=[r for r in cur.fetchall() if _matches_original(r['definition'],ids)]
+        if parent and not any(str(r['id'])==parent==r['campaign'] for r in known):
+            raise TradingBoundaryError('The campaign root must match this Project, roster, dates and objectives.')
+        members=[]
+        active=sum(r['state'] in ('running','stopping') for r in known)
+        for ticker in tickers:
+            row=next((r for r in known if r['definition']['ticker']==ticker),None)
+            if row and row['state']=='failed' and not row['settled']:
+                # Retain the rejected batch for inspection. A fresh submission gets its own
+                # deterministic identity and must never replace a partially settled member.
+                members.append(dict(ticker=ticker,status='not_submitted',previousFailure=str(row['id']),reason=row['error']))
+            elif row:
+                parent=parent or row['campaign']
+                members.append(dict(ticker=ticker,studyId=str(row['id']),campaignId=row['campaign'],
+                                    status=row['state'],settled=row['settled'],completed=row['completed'],error=row['error']))
+            else:
+                members.append(dict(ticker=ticker,status='not_submitted'))
+        for offset,item in enumerate(members):
+            if item['status']!='not_submitted':continue
+            if action=='submit' and active>=2:break
+            d=_original_definition(item['ticker'],first,last,ids,parent)
+            identity=uuid5(NAMESPACE_URL,digest([ENGINE,scope,first,last,d.ticker,ids,d.objectives]))
+            if item.get('previousFailure'):
+                identity=uuid5(identity,item['previousFailure'])
+            req=StudyRequest(projectId=project,deckId=deck,cardId=card,ownerUserId=owner,
+                             action=action,studyId=identity,definition=d)
+            try:
+                remaining=[r['ticker'] for r in members[offset+1:] if r['status']=='not_submitted']
+                result=study_action(req,source_turn=turn,
+                    remaining_originals=remaining if request.continueRemaining and action=='submit' else None)
+            except TradingBoundaryError as exc:
+                item.update(status='unavailable',reason=str(exc))
+                continue
+            if action=='submit':
+                parent=parent or str(result['id'])
+                item.update(status=result['status'],studyId=str(result['id']),campaignId=parent,
+                            alreadySubmitted=result.get('alreadySubmitted',False))
+            else:
+                item.update(status='planned',coverage=result.get('coverage'))
+            break
+        return dict(campaignId=parent,action=action,first=first,last=last,strategyCount=len(ids),executionEngine=ENGINE,
+                    continueRemaining=request.continueRemaining,
+                    fixedSettings=True,objectives={'pnl':'max','drawdown':'min'},members=members,
+                    blockedByCapacity=action=='submit' and active>=2,orders=False)
 
 
 def suggested_daily_windows():
@@ -467,11 +590,14 @@ def retained_screen_survivors(parent, definition):
 
 
 def screen_plan(d,scope):
+    from app.python_models.option_signals import UNDERLYING
     from app.python_models.quant_study_forecasts import daily_bars
     request=d.model_dump(mode='json')
     ticker,first,last=study_interval(d)
     d=d.model_copy(update={'ticker':ticker})
     roster=daily_bot_roster(scope)
+    if not d.evolution and UNDERLYING in [d.bot,*d.screenBots]:
+        roster=[*roster,UNDERLYING]
     if d.evolution and not d.evolution.baseBots:
         options=d.evolution
         additional=[bot for bot in roster if bot!=d.bot]
@@ -485,7 +611,24 @@ def screen_plan(d,scope):
             or d.alternatives or d.volatilityArms):
         raise TradingBoundaryError('Select original daily strategies within the candle-screening budget.')
     known=d.ticker in scope['symbols']
-    if known:
+    dated=_read_report(DATA.parent/'annual-research-queue',f'recent-{d.first}_to_{d.last}/market/{ticker}/market.json')
+    if not dated and UNDERLYING in bots:
+        for folder in sorted((DATA.parent/'annual-research-queue').glob('recent-*_to_*'),reverse=True):
+            if folder.name[7:17]<=d.first and folder.name[-10:]>=d.last:
+                source=_read_report(folder,f'market/{ticker}/market.json')
+                if source:
+                    dated=dict(source,rows=[b for b in source['rows'] if b['session']<=d.last])
+                    break
+    if dated:
+        from pandas_market_calendars import get_calendar
+        source=dated.get('provenance',{})
+        bars=dated['rows']
+        expected=[s.date().isoformat() for s in get_calendar('NYSE').valid_days(first,last)]
+        days=[b['session'] for b in bars]
+        if (source.get('symbol')!=ticker or source.get('feed')!=scope['feed'] or source.get('adjustment')!='raw'
+                or days!=sorted(set(days)) or [day for day in days if day>=d.first]!=expected):
+            raise TradingBoundaryError('Market snapshot does not match the symbol, feed, or completed sessions.')
+    elif known:
         bars=_read_report(DATA,f'market/{d.ticker}-daily.json')['rows']
     elif (stored:=_read_report(DATA,f'market/{d.ticker}-daily-input.json')) and stored.get('provenance',{}).get('symbol')==d.ticker and stored['rows'][0]['session']<=d.first<=d.last<=stored['rows'][-1]['session']:
         bars=stored['rows']
@@ -514,13 +657,15 @@ def screen_plan(d,scope):
     provenance=evidence_version(source_ticker,bot_only=True)
     ref=digest([provenance,d.ticker,bars])
     for bot in bots:
-        original=registered_daily_config(bot) if bot in DAILY_RULES else saved[bot+'/long']['base']
+        original=(dict(engine=UNDERLYING,settings={}) if bot==UNDERLYING else
+                  registered_daily_config(bot) if bot in DAILY_RULES else saved[bot+'/long']['base'])
         strategy=dict(bot=bot,engine=original['engine'],settings=original['settings'],side='long',timeframe='1Day',
                       startingCapital=scope['startingCapital'],feeBps=scope['feeBps'],slippagePerShare=scope['slippagePerShare'],
-                      baseAllocationPercent=scope['cashSizingStudyAllocation']*100 if bot in scope['cashSizingStudyBots'] else None)
+                      baseAllocationPercent=scope['cashSizingStudyAllocation']*100 if bot in scope['cashSizingStudyBots'] or bot==UNDERLYING else None)
         candidates.append(dict(id=digest([FORMAT,strategy,d.first,d.last,ref]),strategy=strategy,label='Original bot',
                                policy=asdict(CountStudyPolicy()),effective=CountStudyPolicy().effective(),comparisonKey=bot))
-    return dict(format=FORMAT,profitGate=PROFIT_GATE,definition=d.model_dump(mode='json'),requestedDefinition=request,strategy=candidates[0]['strategy'],
+    from app.python_models.quant_pine import ENGINE
+    return dict(format=FORMAT,executionEngine=ENGINE,profitGate=PROFIT_GATE,definition=d.model_dump(mode='json'),requestedDefinition=request,strategy=candidates[0]['strategy'],
                 candidates=candidates,methodology='evolution' if d.evolution else 'deterministic grid',submitted=d.budget if d.evolution else len(bots),locked=['original strategy signals'] if not d.evolution else ['original forecast-free execution'],
                 evidence=provenance,reference=ref,screenBars=bars,screenSource=source_ticker,marketFeed=scope['feed'],
                 models=dict(directional=[],volatility=[]),coverage=dict(marketAvailable=[days[0],days[-1]],
@@ -781,7 +926,7 @@ def saved_view(study,query):
         bot_id=bot.removesuffix('/long')
         row={**receipt_metrics(event,p['strategy']['startingCapital']),'id':key,'ticker':d['ticker'],'bot':bot,'mode':label,
              'studyId':str(study['id']),
-             'botLabel':_BOTS.get(bot_id,{}).get('name',bot_id.replace('_',' ').title()),
+             'botLabel':'Bollinger RSI Reversion' if bot_id=='bollinger_rsi_reversion' else _BOTS.get(bot_id,{}).get('name',bot_id.replace('_',' ').title()),
              'original':original_policy(choice.get('policy') or (event.get('genome') or {}).get('policy') or {})}
         row['strategyFamily']=('Portfolio' if p.get('portfolio') else 'Evolved original'
             if row['original'] and event.get('genome',{}).get('category')=='composed' else 'Original bot'
@@ -795,6 +940,13 @@ def saved_view(study,query):
                 (' · reduced roster' if genes.get('forecastRoster')=='reduced' else ''))
             if p.get('portfolio'):
                 row['policyLabel']=' · '.join(f"{member['ticker']} {member['weight']:.0%}" for member in event['genome']['members'])
+        execution=event.get('executionPath') or {}
+        if execution.get('accounting'):
+            row['accounting']=execution['accounting']
+            row['engineVersion']=execution.get('version')
+            row['signalSource']=execution.get('signals')
+        if 'openPosition' in event:
+            row['openAtCutoff']=event['openPosition'] is not None
         if query.countMode and query.countMode!=label: continue
         if query.forecastModel and (row['original'] or query.forecastModel not in [*p['models']['directional'],*p['models']['volatility']] or
                 query.forecastModel in (choice.get('policy') or (event.get('genome') or {}).get('policy') or {}).get('omit',())): continue
@@ -837,7 +989,7 @@ def saved_view(study,query):
                     db.row_factory=sqlite3.Row
                     stats=db.execute('SELECT sr_annual,dsr_all,trials,valid_trials,reason FROM sharpe WHERE trial=?',(event['sourceReceipt'],)).fetchone()
                 detail['statistics']=dict(stats) if stats else None
-            if event.get('genome'):
+            if event.get('genome') and not p.get('executionEngine'):
                 from statistics import median
                 center=event['genome']['genes']
                 neighbors=[r['metrics'] for r in study['receipts'] if r.get('phase')=='training' and r['status']=='completed'
@@ -914,7 +1066,7 @@ def read_study_summary(project, deck, card_id, study_id):
             startingState=event.get('startingState'),
             strategy=genome.get('strategy',next((c['strategy'] for c in design['candidates']
                 if c['id']==event['id'] and 'strategy' in c),design['strategy'])),reused=event.get('reused',False),
-            failure=event.get('reason'),eligibility=reviews[event['id']],
+            executionPath=event.get('executionPath'),failure=event.get('reason'),eligibility=reviews[event['id']],
             saved=event['id'] in design.get('savedSolutions',{})))
     return dict(id=study_id,status=design.get('control',row['status']),settled=len(solutions),
                 expected=design['definition']['budget'] if design['definition'].get('evolution') else len(design['candidates']),
@@ -1041,7 +1193,7 @@ def continue_ticker_into_count(cur, study_id, scope, plan):
                 (Jsonb(outcome),study_id))
 
 
-def study_action(req, *, source_turn=None):
+def study_action(req, *, source_turn=None, remaining_originals=None):
     started=monotonic()
     scope=(req.projectId,req.deckId,req.cardId)
     with connect_postgres() as db, db.cursor(row_factory=dict_row) as cur:
@@ -1201,11 +1353,15 @@ def study_action(req, *, source_turn=None):
                         raise TradingBoundaryError('Finish the original swarm before advancing its training parents.')
                     survivors=retained_screen_survivors(source,req.definition)
         if req.action=='plan':
+            from app.python_models.quant_pine import ENGINE
             cur.execute(f"""SELECT lifecycle_run_id,data_provenance->'definition' AS definition,
+                data_provenance->>'executionEngine' AS engine,
                 data_provenance->'requestedDefinition' AS requested FROM ag_catalog.trading_lifecycle_runs
                 WHERE {SCOPED} AND status='completed' AND data_provenance->'definition'->>'ticker'=%s
                 AND data_provenance->'definition'->>'bot'=%s ORDER BY created_at DESC""",(*scope,req.definition.ticker,req.definition.bot))
             for existing in cur.fetchall():
+                if req.definition.periodMode=='bot_only' and existing.get('engine')!=ENGINE:
+                    continue
                 retained=StudyDefinition.model_validate(existing['requested'] or existing['definition'])
                 saved_evolution=existing['definition'].get('evolution') or {}
                 if (req.definition.periodMode=='bot_only' and req.definition.evolution and not req.definition.evolution.baseBots
@@ -1240,4 +1396,32 @@ def study_action(req, *, source_turn=None):
         if req.action=='plan': return preview
         if p['methodology']=='evolution' and req.studyId:
             p['campaignId']=(source['plan'].get('campaignId') or parent) if source else str(req.studyId)
+        if remaining_originals:
+            if not source_turn or not _matches_original(p['definition'],daily_bot_roster(manifest)):
+                raise TradingBoundaryError('Only an authorized fixed Original campaign can continue across stocks.')
+            p['remainingOriginals']=remaining_originals
         return submit_study(cur,req,scope,card,p,preview,[req.definition.ticker],source_turn,started)
+
+
+def continue_originals(cur,study_id,scope,plan):
+    """Follow this authorized finite stock list once, after the current member completes."""
+    from psycopg import Error
+    from app.python_models.quant_pine import ENGINE
+    remaining=plan.get('remainingOriginals')
+    if not remaining or plan.get('executionEngine')!=ENGINE:return
+    cur.execute(f"""SELECT source_execution FROM ag_catalog.trading_lifecycle_runs
+        WHERE lifecycle_run_id=%s AND {SCOPED} AND status='completed'""",(study_id,*scope))
+    row=cur.fetchone()
+    if not row:return
+    user=row['source_execution']
+    d=plan['definition']
+    try:
+        if not user.get('hermesTurn') or not _matches_original(d,optimizer_roster(str(scope[0]))['ids']):
+            raise TradingBoundaryError('Original campaign authority or roster changed.')
+        result=original_campaign(str(scope[0]),scope[1],scope[2],str(user['ownerUserId']),user['hermesTurn'],'submit',
+            dict(first=d['first'],last=d['last'],campaignId=plan['campaignId'],tickers=remaining,continueRemaining=True))
+        outcome=dict(members=result['members'],blockedByCapacity=result['blockedByCapacity'])
+    except (TradingBoundaryError,KeyError,ValueError,OSError,Error) as error:
+        outcome=dict(status='unavailable',reason=str(error)[:400])
+    cur.execute("""UPDATE ag_catalog.trading_lifecycle_runs SET data_provenance=jsonb_set(data_provenance,'{originalContinuation}',%s)
+                   WHERE lifecycle_run_id=%s""",(Jsonb(outcome),study_id))

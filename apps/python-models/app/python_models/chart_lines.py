@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Computes independent price or volume columns and an optional display-only Heikin Ashi view of observed candles.
+# Relationship: Computes observed indicator columns and extends selected bands and RSI through each supplied Kronos path.
 from math import isfinite
 from typing import Literal
 
@@ -27,6 +27,7 @@ class ChartRequest(BaseModel):
     cardId: str
     history: list[dict] = Field(min_length=1, max_length=2000)
     lines: list[ChartLine] = Field(max_length=24)
+    paths: list[dict] = Field(default_factory=list,max_length=512)
 
 
 def chart_lines(request: ChartRequest):
@@ -104,6 +105,14 @@ def chart_lines(request: ChartRequest):
                        if isinstance(output, pd.Series) and len(output) == len(history) else [])
             lines.append(dict(id=key, name=label, source=line.source, values=samples if any(v is not None for v in samples) else []))
     result = dict(points=base, lines=lines)
+    selected={line.id:line for line in request.lines if line.source=='price'}
+    if request.paths and ('bands' in selected or 'rsi' in selected):
+        from app.python_models.option_signals import projections
+        if any(len(p.get('points',[]))>64 for p in request.paths):
+            raise ValueError('Forecast horizon exceeds 64 observations.')
+        bands=selected.get('bands',ChartLine(id='bands'))
+        result['projected']=projections(history,request.paths,length=bands.length,deviation=bands.multiplier,
+            period=selected.get('rsi',ChartLine(id='rsi',length=14)).length)['ranges']
     if request.heikinAshi:
         display = ha(bars.open, bars.high, bars.low, bars.close)
         result['displayCandles'] = [

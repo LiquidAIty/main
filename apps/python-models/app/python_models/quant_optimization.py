@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Evaluates Quant designs against recorded simulations and returns their financial evidence and scoped Market Memory readings.
+# Relationship: Projects Quant study results, member progress, Pareto comparisons and scoped Market Memory readings from recorded simulations.
 
 import sqlite3
 from collections import deque
@@ -476,12 +476,20 @@ def quant_optimization(query: DesignQuery):
         study=read(query.studyId)
         view=saved_view(study,query)
         d=study['design']['definition']
+        def progress(v):
+            return dict(status=v['studyStatus'],expected=v['expected'],settled=v['settled'],
+                        reused=v['reused'],**v['outcomeCounts'])
+        view['studyProgress']={d['ticker']:progress(view)}
         combined=not study['design'].get('portfolio') and not d.get('replayFrom') and len(view['marketStudies'])>1
         view['combinedMarkets']=combined
         if combined and query.ticker=='*':
-            siblings=[saved_view(read(identity),query.model_copy(update={'ticker':ticker}))
-                      for ticker,identity in view['marketStudies'].items() if identity!=query.studyId]
-            compatible=[other for other in siblings if other['period']==view['period']]
+            compatible=[]
+            for ticker,identity in view['marketStudies'].items():
+                if str(identity)==str(query.studyId):continue
+                other=saved_view(read(identity),query.model_copy(update={'ticker':ticker}))
+                if other['period']==view['period']:
+                    compatible.append(other)
+                    view['studyProgress'][ticker]=progress(other)
             view=merge_result_views(view,compatible,query)
             view['generations']=[]
         return view

@@ -937,7 +937,15 @@ export function CardEditor({
     const payload = buildCurrentLocalPayload();
     const soul = compileCardSoul(cardNameDraft, payload.professionalJob, String(payload.prompt_template || ''), payload.output_contract,
       personaSelection === 'custom' ? personaText : personaSelection === 'none' ? undefined : selectedPersona?.text);
-    await Promise.resolve(onSaveLocalConfig(payload));
+    // Keep a rejected model selection in the draft until Hermes accepts and reads it back.
+    const switchingModel = payload.runtime.kind === 'hermes' && (
+      payload.provider !== localConfig.provider || payload.access_mode !== localConfig.access_mode
+      || payload.model_key !== localConfig.model_key
+      || payload.runtime_options?.providerModelId !== localConfig.runtime_options?.providerModelId
+      || payload.runtime_options?.subagentModel?.provider !== localConfig.runtime_options?.subagentModel?.provider
+      || payload.runtime_options?.subagentModel?.modelKey !== localConfig.runtime_options?.subagentModel?.modelKey
+    );
+    if (!switchingModel) await onSaveLocalConfig(payload);
     if (payload.runtime.kind === 'hermes') {
       const profileDescription = hermesProfileDescription(
         payload.runtime,
@@ -1024,6 +1032,13 @@ export function CardEditor({
       setHermesProfile(state);
       setHermesProfileStatus('ready');
       setHermesProfileError(null);
+      if (switchingModel) {
+        try {
+          await onSaveLocalConfig(payload);
+        } catch (error) {
+          throw new Error(`Hermes switched to ${profileProvider} / ${profileModel}, but the Card save failed. ${error instanceof Error ? error.message : ''}`);
+        }
+      }
     }
     if (cardDraftRevisionRef.current === revision) {
       draftDirtyRef.current = false;

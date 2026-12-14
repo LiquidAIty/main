@@ -30,6 +30,66 @@ def test_asymmetric_condor_bigger_wing_and_fees_reconcile_to_payoff():
     assert option_scenarios(draft([*legs[:3], leg('call','buy',108,.3,multiplier=10)]))['condor'] is None
 
 
+def test_three_lot_reference_condor_credit_asymmetry_and_exit_cost():
+    legs=[leg('put','buy',6170,.37,3),leg('put','sell',6240,5.50,3),
+          leg('call','sell',6270,5.,3),leg('call','buy',6340,.07,3)]
+    risk=option_scenarios(draft(legs))['idea']
+    assert risk['entryCost']==pytest.approx(-3018)
+    assert risk['maxLoss']==pytest.approx(17982)
+    assert risk['breakevens']==pytest.approx([6229.94,6280.06])
+    assert -risk['entryCost']-300*(1.62+6.25-.07-.32)==pytest.approx(774)
+    assert option_scenarios(draft([*legs[:3],leg('call','buy',6350,.07,3)]))['idea']['maxLoss']==pytest.approx(20982)
+
+
+def test_same_day_includes_intraday_time_decay_and_the_exact_close():
+    data=option_scenarios(draft([leg(strike=100,premium=1,volatility=.35)],spot=100,asOf='2026-12-18',rate=0,dividendYield=0))
+    grid=data['heatmap']
+    assert grid['dates'][4].startswith('2026-12-18T11:30')
+    values=next(row['values'] for row in grid['rows'] if row['price']==100)
+    assert values[0]>values[4]>values[-1]==-100
+
+
+@pytest.mark.parametrize('back_strike',[99.,100.])
+def test_later_leg_retains_time_value_at_front_expiration(back_strike):
+    near=leg('call','sell',100,2,volatility=.25)
+    far=leg('call','buy',back_strike,4,volatility=.25).model_copy(update={'expiry':'2027-01-15'})
+    value=option_scenarios(draft([near,far],spot=100,asOf='2026-12-10',rate=.03,dividendYield=0))
+    assert value['frontExpiry'] and value['idea']['maxLoss'] is None
+    atm=next(r for r in value['curve'] if r['price']==100)
+    assert atm['idea']>(100-back_strike)*100-200
+    assert next(r for r in value['heatmap']['rows'] if r['price']==100)['values'][-1]==pytest.approx(atm['idea'])
+
+
+def test_every_quoted_preset_agrees_with_independent_intrinsic_cashflows():
+    from datetime import date
+    from app.python_models.count_condor import strategy_library
+    rows=[]
+    for side in ['put','call']:
+        for k in (85,90,95,100,105,110,115):
+            value=max((100-k)*(1 if side=='call' else -1),0)+5/(1+abs(k-100)/5)
+            rows.append(dict(contract=side+str(k),right=side,rootSymbol='XYZ',expiry='2026-12-18',strike=k,
+                latestQuoteAt='2026-12-14T15:00:00Z',style='american',multiplier=100,bid=value,ask=value+.02,
+                delta=(.5 if k==100 else .3 if abs(k-100)==5 else .15)*(1 if side=='call' else -1),
+                deliverables=[dict(type='equity',amount=100,symbol='XYZ',settlement_type='T+1',settlement_method='CCC')]))
+    chain=dict(symbol='XYZ',expiry='2026-12-18',underlyingPrice=100,contracts=rows)
+    prices={r['contract']:r for r in rows}
+    strategies=strategy_library(chain,date(2026,12,14),holdings=dict(availableShares=200,coverEligibleShares=200,
+        averageEntryPrice=96,availableCashUsd=30000,direction='long',status='available'))
+    assert {'balanced-fly','broken-fly','iron-fly','credit-condor','reverse-condor','put-fly','short-strangle',
+            'straddle','call-backspread','bear','bull'}<={s['id'] for s in strategies if s['legs']}
+    for s in strategies:
+        if not s['legs']:continue
+        for price,actual in s['diagram']:
+            stock=s.get('stockLeg')
+            total=(price-stock['entryPrice'])*stock['quantity'] if stock else 0
+            for l in s['legs']:
+                row=prices[l['contract']]
+                units=l['quantity']*row['multiplier']*(1 if l['side']=='buy' else -1)
+                intrinsic=max(0,price-row['strike'] if row['right']=='call' else row['strike']-price)
+                total+=units*(intrinsic-row['ask' if units>0 else 'bid'])
+            assert actual==pytest.approx(total),s['id']
+
+
 def test_condor_rejects_missing_settlement_and_expiry_mismatch():
     from datetime import date
     from app.python_models.count_condor import strategy_library

@@ -2,7 +2,7 @@
  * Entity: Trading
  * Relationship: Presents market and options views, the selected Card's observed paper portfolio, and the Trader's selected Markdown journal.
  * Entity: Portfolio
- * Relationship: Presents the selected Card's positions, working orders and broker exposure together in the Portfolio tab.
+ * Relationship: Presents positions, working orders and broker exposure and opens saved Portfolio analysis drafts in the shared Options editor.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './tradingui.css';
@@ -17,7 +17,7 @@ import { SavedBotResults, readTickerResults, type SavedStudyChoice } from '../fe
 import PortfolioAllocationPanel from '../features/trading/PortfolioAllocationPanel';
 import PortfolioExposureMap from '../features/trading/PortfolioExposureMap';
 import PortfolioRisk from '../features/trading/PortfolioRisk';
-import OptionsWorkbench from '../features/trading/OptionsWorkbench';
+import OptionsWorkbench, {PortfolioOptionDrafts} from '../features/trading/OptionsWorkbench';
 import TickerPortfolio from '../features/trading/TickerPortfolio';
 import OptionsIdeas, { type Idea } from '../features/trading/OptionsIdeas';
 import { PaperExecutionOrder } from '../features/trading/PaperOpeningOrder';
@@ -167,10 +167,11 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const [homeError,setHomeError]=useState('');
   const [quantView, setQuantView] = useState<'candles' | 'optimization' | 'options' | 'risk'>(() => {
     const selected = new URLSearchParams(window.location.search).get('quantView');
-    return selected === 'optimization' ? selected : 'candles';
+    return selected === 'optimization'||selected==='options' ? selected : 'candles';
   });
   const quantOptions = quantView === 'options';
   const [optionExpiry, setOptionExpiry] = useState<{ market: string; expiry: string }>();
+  const [optionDraft,setOptionDraft]=useState<{market:string;runId:string}>();
   const [optionForecast,setOptionForecast] = useState<{scope:string;id:string;targets:string[]}>();
   const [savedIdea, setSavedIdea] = useState<{ scope: string; idea: Idea }>();
   const [evidenceOpen, setEvidenceOpen] = useState(false);
@@ -193,7 +194,8 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     ?.trading?.optionsSizingPercent;
   const settings = readTradingConfiguration(card?.runtimeOptions?.configuration).trading;
   const timeframe = settings.defaultTimeframe;
-  const initialChartTimeframe = timeframe === '1Min' || timeframe === '5Min' || timeframe === '15Min' ? '' : timeframe;
+  const initialChartTimeframe = workspace==='quant'&&new URLSearchParams(window.location.search).get('optionsDemo')==='reversion'?'1Day':
+    timeframe === '1Min' || timeframe === '5Min' || timeframe === '15Min' ? '' : timeframe;
   const initialSymbol = (symbol || new URLSearchParams(window.location.search).get('symbol') || '').trim().toUpperCase();
   const [market, setMarket] = useState<{ symbol: string; timeframe: ChartTimeframe | '' }>({ symbol: initialSymbol, timeframe: initialChartTimeframe });
   const [symbolDraft, setSymbolDraft] = useState(initialSymbol);
@@ -289,6 +291,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     </form>} /> : <p>Select a Project with an enabled forecast Card.</p>;
   const evidenceIdea = savedIdea?.scope === portfolioScope ? savedIdea.idea : undefined;
   const openEvidenceIdea = (idea: Idea) => {
+    setOptionDraft(undefined);
     const ticker = evidenceSymbol || market.symbol;
     setSavedIdea({ scope: portfolioScope, idea });
     setMarket({ symbol: ticker, timeframe: market.timeframe });
@@ -299,11 +302,12 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const optionsSurface = projectId && optionsCard ? <OptionsWorkbench
     key={optionsMarket + ':' + optionsCard.id + ':' + (evidenceIdea?.proposalId || '')}
     active={isOptionsOpen} projectId={projectId} deckId={deckId} cardId={optionsCard.id}
+    initialDraftId={optionDraft?.market===optionsMarket?optionDraft.runId:undefined}
     role={workspace === 'trading' ? 'trader' : workspace}
     portfolioCardId={portfolioOwner || undefined} portfolioValue={optionsSizing?.equityUsd}
     optionsBuyingPower={optionsSizing?.optionsBuyingPowerUsd}
     symbol={market.symbol} symbolDraft={symbolDraft} onSymbolDraft={setSymbolDraft}
-    onLoadSymbol={() => { setSavedIdea(undefined); applyForecastMarket(); }}
+    onLoadSymbol={() => { setSavedIdea(undefined); setOptionDraft(undefined); applyForecastMarket(); }}
     expiry={optionExpiry?.market === optionsMarket ? optionExpiry.expiry : undefined}
     onExpiry={expiry => setOptionExpiry({ market: optionsMarket, expiry })}
     initialIdea={evidenceIdea}
@@ -419,6 +423,12 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
             </dl>}
           </div>}
           <section aria-label="Broker positions and orders">
+            {projectId&&optionsCard&&market.symbol&&<PortfolioOptionDrafts projectId={projectId} deckId={deckId} cardId={optionsCard.id}
+              symbol={market.symbol} onOpen={(ticker,expiry,runId)=>{
+                const scope=projectId+':'+deckId+':'+ticker;
+                setSavedIdea(undefined);setSymbolDraft(ticker);setMarket({symbol:ticker,timeframe:market.timeframe});
+                setOptionExpiry({market:scope,expiry});setOptionDraft({market:scope,runId});setView('options');
+              }}/>}
             {projectId&&portfolioOwner&&<TickerPortfolio projectId={projectId} deckId={deckId} cardId={portfolioOwner}
               accounts={state?.paperAccounts} settings={card?.id===portfolioOwner&&card.runtimeOptions?.configuration?settings:undefined}
               refresh={readRevision}/>}

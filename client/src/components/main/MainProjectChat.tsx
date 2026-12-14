@@ -647,6 +647,8 @@ export default function MainProjectChat({
   const resizeComposer = useCallback(() => {
     const input = inputRef.current;
     if (!input) return;
+    const composer = composerRef.current;
+    if (composer) composer.toggleAttribute('data-narrow', composer.clientWidth <= 420);
     input.style.height = "0px";
     const maximumHeight = Math.max(40, Math.min(240, window.innerHeight * 0.35));
     const height = Math.min(maximumHeight, Math.max(40, input.scrollHeight));
@@ -852,6 +854,10 @@ export default function MainProjectChat({
           }
           .main-chat-composer { scrollbar-width: none; }
           .main-chat-composer::-webkit-scrollbar { display: none; }
+          .main-chat-input-row[data-narrow] { flex-wrap: wrap; row-gap: 2px; align-items: center; }
+          .main-chat-input-row[data-narrow] > textarea { order: -1; flex: 0 0 100%; }
+          .main-chat-input-row[data-narrow] > [data-testid="main-chat-voice"],
+          .main-chat-input-row[data-narrow]:not(:has([data-testid="main-chat-voice"])) > button:last-child { margin-left: auto; }
         `}
       </style>
       <div
@@ -965,7 +971,7 @@ export default function MainProjectChat({
         ) : null}
         <div
           ref={composerRef}
-          className="flex items-end gap-2"
+          className="main-chat-input-row flex items-end gap-2"
           style={{
             position: "relative",
             borderRadius: 15,

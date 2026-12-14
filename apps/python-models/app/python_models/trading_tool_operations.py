@@ -1,6 +1,6 @@
 """Trading state and decision Python tool handlers and definitions."""
 # Entity: Trading
-# Relationship: Exposes ticker research, scoped qualification, Workbench simulations and Trader-owned paper execution to saved Cards.
+# Relationship: Exposes ticker research, the attached Optimizer roster and fixed-settings studies, scoped qualification and Trader-owned paper execution to saved Cards.
 
 from __future__ import annotations
 
@@ -68,14 +68,18 @@ async def trading_request_ticker_exit_tool(symbol, *, projectId, deckId, _caller
                                                          execution=_sourceExecution, symbol=symbol))
 
 
-async def trading_options_candidates_tool(symbol, expiry=None, forecastId=None, *, projectId, deckId, _callerCardId):
+async def trading_options_candidates_tool(symbol, expiry=None, forecastId=None, saleTarget=None,maxRisk=None,wingWidth=None,longExpiry=None, *, projectId, deckId, _callerCardId):
     from datetime import date
     from app.python_models.trading_market_evidence import option_workbench_candidates
     result = await _evidence_call(option_workbench_candidates, dict(project=projectId,deck=deckId,
-        card=_callerCardId,symbol=symbol,expiry=date.fromisoformat(expiry) if expiry else None,forecast_id=forecastId))
+        card=_callerCardId,symbol=symbol,expiry=date.fromisoformat(expiry) if expiry else None,forecast_id=forecastId,
+        target=saleTarget,risk=maxRisk,width=wingWidth,long_expiry=date.fromisoformat(longExpiry) if longExpiry else None))
     fields = ('status','reason','symbol','tickerId','expiry','expirations','underlyingPrice','underlyingAsOf',
-              'underlyingFeed','quoteFeed','holdings','optionPositions','strategies')
-    return {key:result[key] for key in fields if key in result}
+              'underlyingFeed','quoteFeed','holdings','optionPositions','strategies','forecastIndicators')
+    return {**{key:result[key] for key in fields if key in result},
+            'portfolioDrafts':[{k:plan.get(k) for k in ('title','id','runId','revision','expiry','legs','hedge','basis','fees','forecastId')}
+                               for plan in result.get('plans',[])],
+            'confidenceCount':result.get('confidenceCount')}
 
 
 def _ticker_operations():
@@ -106,7 +110,9 @@ def _ticker_operations():
          dict(symbol=symbol), ['symbol']),
         ('options_candidates', 'Read portfolio-backed option candidates', trading_options_candidates_tool, team, True,
          'Evaluate exact listed structures for this underlying and expiry with the saved account holdings. Include forecastId for Kronos range, strike selection and expiry scenarios. Returns separate indicative quotes, coverage and collateral.',
-         dict(symbol=symbol, expiry={'type':'string','format':'date'}, forecastId=identity), ['symbol']),
+         dict(symbol=symbol, expiry={'type':'string','format':'date'}, forecastId=identity,
+              saleTarget={'type':'number','exclusiveMinimum':0},maxRisk={'type':'number','exclusiveMinimum':0},
+              wingWidth={'type':'number','exclusiveMinimum':0},longExpiry={'type':'string','format':'date'}), ['symbol']),
     )
     return [OperationDefinition(canonical_id='trading.'+name,title=title,description=description,
         handler=handler, parameters_schema={'type':'object','properties':properties,'required':required,
@@ -116,6 +122,66 @@ def _ticker_operations():
         dispatcher_context_arguments=frozenset({'projectId','deckId','_callerCardId'} | (set() if read else {'_sourceExecution'})),
         annotations=_annotations(read_only=read,destructive=False,idempotent=True,open_world=name=='advance_ticker'))
         for name,title,handler,roles,read,description,properties,required in operations]
+
+
+async def workbench_catalog(*, projectId=None, family=None, compact=False, bot=None, symbol=None, **scope):
+    result=await trading_list_bots(projectId=projectId,family=family,compact=compact,bot=bot,symbol=symbol,**scope)
+    if projectId and family=='swing' and not bot:
+        from app.python_models.quant_count_studies import optimizer_roster
+        result['optimization']=await asyncio.to_thread(optimizer_roster,projectId)
+    return result
+
+
+def _optimizer_page(view, objectives, offset, limit):
+    """Preserve the Optimizer's own order, objective senses and exact solution membership."""
+    by_id={r['id']:r for r in view['rows']}
+    front=view['frontier']
+    page=[]
+    for identity in front[offset:offset+limit]:
+        row=by_id[identity]
+        page.append({key:row.get(key) for key in dict.fromkeys((
+            'id','studyId','ticker','bot','botLabel','strategyFamily','pnl','drawdown','trades','fees',
+            'realized_pnl','unrealized_pnl','openAtCutoff','accounting','engineVersion','signalSource',*objectives))})
+    return dict(period=view['period'],objectives=objectives,marketStudies=view.get('marketStudies',{}),
+                progress=view.get('studyProgress',{}),population='profitable',
+                evaluated=sum(v['completed'] for v in view['studyProgress'].values()),
+                profitable=len(by_id),frontierCount=len(front),frontier=page,
+                nextOffset=offset+len(page) if offset+len(page)<len(front) else None,
+                basis='Current Optimizer view. Results can change as remaining studies settle. Drawdown is a fraction.')
+
+
+async def quant_result(*, projectId, deckId, _callerCardId, mode='', offset=0, limit=5, **selection):
+    if not selection.get('studyId'):
+        if offset:
+            raise ApplicationToolError('Use offset with studyId and mode pareto.')
+        return await trading_get_backtest(projectId=projectId,deckId=deckId,_callerCardId=_callerCardId,
+                                          mode=mode,limit=limit,**selection)
+    if mode not in ('','pareto') or not 1<=limit<=40 or offset<0 or any(selection.get(k) for k in ('backtestId','symbol')):
+        raise ApplicationToolError('Supply one studyId with mode pareto, offset and limit.')
+    from app.python_models.postgres import connect_postgres
+    from app.python_models.quant_optimization import DesignQuery, quant_optimization
+    from app.python_models.quant_count_studies import SCOPED
+    def read():
+        with connect_postgres() as db:
+            scoped=db.execute(f"""SELECT data_provenance->'definition'->'objectives',
+                (SELECT owner_user_id FROM ag_catalog.projects WHERE id=project_id)
+                FROM ag_catalog.trading_lifecycle_runs WHERE {SCOPED} AND lifecycle_run_id=%s""",
+                (projectId,deckId,_callerCardId,selection['studyId'])).fetchone()
+        if not scoped or not scoped[0] or not scoped[1]:
+            raise TradingBoundaryError('Study unavailable in this Quant Card.')
+        query=DesignQuery(projectId=projectId,deckId=deckId,cardId=_callerCardId,ownerUserId=str(scoped[1]),
+                          studyId=selection['studyId'],ticker='*',population='profitable',objectives=scoped[0])
+        view=quant_optimization(query)
+        if selection.get('solution'):
+            if selection['solution'] not in view['frontier'] or not any(
+                    r['id']==selection['solution'] and str(r['studyId'])==str(selection['studyId']) for r in view['rows']):
+                raise TradingBoundaryError('Choose a solution on the profitable Optimizer frontier of this study.')
+            return None
+        return _optimizer_page(view,query.objectives,offset,limit)
+    page=await asyncio.to_thread(read)
+    if page is not None:
+        return page
+    return await trading_get_backtest(projectId=projectId,deckId=deckId,_callerCardId=_callerCardId,**selection)
 
 
 async def quant_backtest_operation(*, projectId, deckId, _callerCardId, _sourceExecution, study=None, **inputs):
@@ -134,6 +200,11 @@ async def quant_backtest_operation(*, projectId, deckId, _callerCardId, _sourceE
         with connect_postgres() as db:
             owner=db.execute('SELECT owner_user_id FROM ag_catalog.projects WHERE id=%s',(projectId,)).fetchone()
         if not owner: raise TradingBoundaryError('Project unavailable.')
+        if 'originals' in study:
+            from app.python_models.quant_count_studies import original_campaign
+            if set(study)!={'action','originals'} or study['action'] not in ('plan','submit'):
+                raise TradingBoundaryError('Use plan or submit with originals alone.')
+            return original_campaign(projectId,deckId,_callerCardId,str(owner[0]),turn,study['action'],study['originals'])
         request=StudyRequest(projectId=projectId,deckId=deckId,cardId=_callerCardId,ownerUserId=str(owner[0]),
             action=study['action'],definition=study.get('definition'),portfolio=study.get('portfolio'),solution=study.get('solution'),
             extendBudget=study.get('extendBudget'),extendGenerations=study.get('extendGenerations'),
@@ -748,26 +819,29 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
         ),
         OperationDefinition(
             canonical_id="trading.list_bots", title="Discover Workbench trading strategies",
-            description="List strategy IDs across the Workbench. Use compact=true and family=swing for exact IDs grouped by status and Card backtest symbol count. These are definitions, not completed runs. Specify a bot ID for full native rules, timeframe, availability and source.",
+            description="Use family=swing and compact=true. For fixed-settings campaigns read optimization.ids and optimization.total from the attached Quant Optimizer. The separate groups and total describe individual Workbench definitions only. Specify a bot ID for its single-run rules.",
             parameters_schema={"type": "object", "properties": {
                 "bot":{"type":"string","minLength":1,"maxLength":140},
                 "symbol":symbol,
                 "compact":{"type":"boolean","default":False},
                 "family":{"type":"string","enum":["swing","intraday","scalping","opening","options"]}},
                 "additionalProperties": False},
-            output_schema={"type": "object"}, handler=trading_list_bots, available=True, publishers=internal,
+            output_schema={"type": "object"}, handler=workbench_catalog, available=True, publishers=internal,
             access="read", namespace="trading", grant_eligible=True, external_source_id="python_runtime", annotations=read_closed,
             dispatcher_context_arguments=frozenset({"projectId"}),
         ),
         OperationDefinition(
-            canonical_id="trading.backtest", title="Backtest a LumiBot strategy",
-            description="Run native Workbench strategy rules on validated historical US stock/ETF daily Alpaca bars. "
+            canonical_id="trading.backtest", title="Run Quant Optimization or a historical backtest",
+            description="For all original swing bots use study alone with action plan then submit and originals={tickers,first,last,campaignId?}. "
+                        "This is the actual Quant Optimization workflow. Dates are inclusive sessions. No tuning, Count or broker orders. "
+                        "Use the same campaignId to add tickers. Check returned member statuses before continuing. "
+                        "Run original Workbench strategy rules on validated historical US stock/ETF daily Alpaca bars. "
                         "Supply forecastId to also simulate its coherent saved daily OHLCV paths and report projected results, "
                         "exposure, holding times and loss-adjusted capital efficiency separately. "
                         "Specify pathIndex for one sample or historicalBacktestId to reuse an exact historical control. "
                         "Historical simulation only: no broker connection or orders. Explicit 7-366 day dates, end exclusive. "
                         "Persists the completed result and input snapshot in Trading with actual producing Card/Hermes references. "
-                        "Returns a backtestId, native metrics, equity and actual data/cost assumptions; not proof of profitable execution. "
+                        "Ordinary backtests return a backtestId, original metrics, equity and data/cost assumptions. "
                         "For evolution, pass study alone. Use action plan to preview the evaluation budget. "
                         "A daily candle-only evolutionary study with no baseBots specified seeds the enabled daily roster. "
                         "New Count studies default to frozen Profit 16 with a separate GARCH/GJR-GARCH agreement policy. "
@@ -787,6 +861,13 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                 "optimizationSolution": {"type":"string","minLength":1,"maxLength":160},
                 "pathIndex":{"type":"integer","minimum":0},
                 "study": {"type":"object","properties":{"action":{"type":"string","enum":["evidence","plan","submit","stop","resume","save_solution"]},
+                    "originals":{"type":"object","additionalProperties":False,
+                        "description":"Fixed-settings PineWASM Optimizer campaign. Submit starts one missing stock. With explicit continueRemaining true the completed member hands off to the next requested eligible stock until the finite list ends. A plan is read-only.",
+                        "properties":{"tickers":{"type":"array","items":{"type":"string","pattern":"^[A-Za-z][A-Za-z0-9.-]{0,14}$"},"minItems":1,"maxItems":100},
+                                      "first":{"type":"string","format":"date"},"last":{"type":"string","format":"date"},
+                                      "campaignId":{"type":"string","format":"uuid"},
+                                      "continueRemaining":{"type":"boolean","description":"Continue the authorized list only. No recurring jobs or broker orders."}},
+                        "required":["tickers","first","last"]},
                     "studyId":{"type":"string","format":"uuid","description":"Exact existing study for stop, resume or save_solution. For submit, reuse the same ID on a retry."},
                     "extendBudget":{"type":"integer","minimum":1,"description":"New total budget for resuming training before holdout evaluation."},
                     "extendGenerations":{"type":"integer","minimum":1,"description":"New generation limit for resuming training before holdout evaluation."},
@@ -802,16 +883,17 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
         ),
         OperationDefinition(
             canonical_id="trading.get_backtest", title="Read saved backtest or ticker results",
-            description="Supply a symbol to discover saved Quant studies and annual rankings. Supply a studyId for definition, progress, outcomes and qualification evidence. Include solution to narrow the read to one exact configuration receipt. Supply backtestId to inspect one retained Trading backtest. Read-only.",
+            description="Supply studyId to read progress and the Optimizer's profitable Pareto front with the study's saved objectives. Use limit and offset for more results. Supply a returned studyId and solution ID for one frontier receipt. Supply symbol for saved study discovery or backtestId for a retained backtest. Read-only.",
             parameters_schema={"type": "object", "properties": {
                 "backtestId": {"type": "string", "format": "uuid"},
                 "studyId": {"type": "string", "format": "uuid"},
                 "solution": {"type": "string", "minLength": 1, "description": "Exact configuration receipt ID within studyId."},
                 "symbol": symbol,
                 "limit": {"type":"integer","minimum":1,"maximum":40,"default":5},
-                "mode": {"type":"string","description":"Optional saved configuration key for ticker rankings, e.g. base or raw_adds."},
+                "mode": {"type":"string","description":"pareto with studyId, or a saved configuration key with symbol."},
+                "offset": {"type":"integer","minimum":0,"description":"Next Optimizer frontier offset returned for mode pareto."},
             }, "additionalProperties": False},
-            output_schema={"type": "object"}, handler=trading_get_backtest,
+            output_schema={"type": "object"}, handler=quant_result,
             available=True, publishers=internal, access="read", namespace="trading", grant_eligible=True, grant_profiles=frozenset({"quant-analyst"}),
             external_source_id="python_runtime", annotations=read_closed,
             dispatcher_context_arguments=frozenset({"projectId", "deckId", "_callerCardId"}),

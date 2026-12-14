@@ -284,10 +284,10 @@ export function createTradingRouter(deps: Dependencies = {
       const projectId = requiredText(req.body?.projectId, 'project_id_required');
       const scope = await requireOwnedProject(req, res, projectId);
       if (!scope) return undefined;
-      const { deckId, cardId, history, lines, heikinAshi } = req.body;
+      const { deckId, cardId, history, lines, heikinAshi, paths } = req.body;
       return res.json(await deps.requestRails('/trading/forecast/indicators', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ projectId: scope.projectId, deckId, cardId, history, lines, heikinAshi }),
+        body: JSON.stringify({ projectId: scope.projectId, deckId, cardId, history, lines, heikinAshi, paths }),
       }));
     } catch (error) {
       return res.status(error instanceof PythonRailsHttpError ? error.status : inputStatus(error))
@@ -376,6 +376,9 @@ export function createTradingRouter(deps: Dependencies = {
       });
       const expiry = optionalText(req.query.expiry);
       if (req.path === '/options/chain' && expiry) params.set('expiry', expiry);
+      if(req.path==='/options/chain')for(const key of ['saleTarget','maxRisk','wingWidth','longExpiry','fees']){
+        if(typeof req.query[key]==='string')params.set(key,req.query[key] as string);
+      }
       const forecastId = optionalText(req.query.forecastId);
       if (req.path === '/options/chain' && forecastId) params.set('forecastId', forecastId);
       const path = req.path === '/options/ideas' ? '/trading/options/ideas' : '/trading/options/chain';

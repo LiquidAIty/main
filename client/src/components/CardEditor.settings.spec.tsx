@@ -157,6 +157,32 @@ describe('restored Card settings surfaces', () => {
     });
   });
 
+  it('keeps a rejected switch out of the deck and retries with the other provider for the same model', async () => {
+    const save = vi.fn();
+    hermes.configureProfile.mockRejectedValueOnce(new Error('Hermes rejected OpenRouter'));
+    vi.mocked(fetch).mockImplementation(async () => ({ ok: true, json: async () => ({
+      ok: true, script: null, fields: [
+        { name: 'modelKey', label: 'Model', control: 'catalog-select' },
+        { name: 'subagentType', label: 'Subagents', control: 'select', options: [] },
+        { name: 'reasoningEffort', label: 'Reasoning effort', control: 'select', options: [] },
+      ], catalogs: { 'configured-models': ['openrouter', 'nous'].map(provider => ({
+        provider, key: 'shared', label: provider, providerModelId: 'org/shared',
+      })) }, references: [], selectedKnownReferences: [], unresolvedSelectedIds: [],
+    }) } as Response));
+    render(<CardEditor cardId="switch-test" projectId="project" deckId="deck" activeTab="Runtime"
+      localConfig={config} onSaveLocalConfig={save} />);
+    const model = screen.getByLabelText('Model') as HTMLSelectElement;
+    await waitFor(() => expect(model.disabled).toBe(false));
+    fireEvent.change(model, { target: { value: JSON.stringify(['openrouter', 'openrouter-api', 'shared']) } });
+    await screen.findByText(/Hermes rejected OpenRouter/);
+    expect(save).not.toHaveBeenCalled();
+    fireEvent.change(model, { target: { value: JSON.stringify(['nous', 'nous-portal', 'shared']) } });
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(hermes.configureProfile).toHaveBeenLastCalledWith(expect.objectContaining({ provider: 'nous', model: 'org/shared' }));
+    expect(save.mock.calls[0][0]).toMatchObject({ provider: 'nous', access_mode: 'nous-portal',
+      runtime_options: { providerModelId: 'org/shared' } });
+  });
+
   it('switches provider and publishes the selected OpenRouter model to Hermes', async () => {
     const save = vi.fn();
     vi.mocked(fetch).mockImplementation(async () => ({ ok: true, json: async () => ({

@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Shares the bot's indicator series with the chart and applies comparisons only for strategy evaluation.
+# Relationship: Shares original completed-bar indicator comparisons with charts, trading and the Quant Optimizer.
 # Entity: EMA crossover
 # Relationship: Defines the 12/26 exponential moving average crossover entry and reverse crossover exit preset.
 # Entity: SMA crossover

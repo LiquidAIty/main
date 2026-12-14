@@ -160,7 +160,7 @@ def _har_at_origin(symbol, frame, horizon, observations, origin_index, anchor, *
     return variance, realized, len(past)
 
 
-def _inference(spec, data, symbol, frame, h, stamps, anchor, recipe=None, position=None, *, frozen=False):
+def _inference(spec, data, symbol, frame, h, stamps, anchor, recipe=None, position=None, *, frozen=False, sample_seed=443):
     key = f'{symbol}/{frame}'
     item = data[key]
     rows = item['rows']
@@ -203,12 +203,12 @@ def _inference(spec, data, symbol, frame, h, stamps, anchor, recipe=None, positi
         window = rows[-params['history_limit']:]
         if len(estimators.contiguous(item,params['history_limit']))!=params['history_limit']:
             raise ValueError('The fixed Kronos profile requires consecutive observed bars across its entire input.')
-        prediction = _predict_history(window,pd.Series(pd.to_datetime(stamps,utc=True)),variant,params['sample_count'],443,
+        prediction = _predict_history(window,pd.Series(pd.to_datetime(stamps,utc=True)),variant,params['sample_count'],sample_seed,
                 temperature=.5 if frame=='1Week' else .6,top_p=params['top_p'],top_k=0)
         candle = forecast_presentation(dict(**prediction,status='available',generatedAt=rows[-1]['availableAfter'],
             cutoff=rows[-1]['availableAfter'],marketData=dict(symbol=symbol,timeframe=frame,feed='iex',adjustment='raw'),
             modelRef=_MODELS[variant][0],modelRevision=_MODELS[variant][1],horizon=h,history=window,warnings=[],
-            parameters=dict(historyLimit=len(window),seed=443,sampleCount=params['sample_count'],modelVariant=variant),
+            parameters=dict(historyLimit=len(window),seed=sample_seed,sampleCount=params['sample_count'],modelVariant=variant),
             runtime=dict(device='cpu',seconds=None)))
         if candle['chart']['status']!='available':
             return dict(value=None, detail=dict(validPaths=0,requestedPaths=params['sample_count']),
@@ -416,7 +416,7 @@ def score_observed_component(result,dataset,i,*,realized_days=None):
 
 def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cutoff=None,benchmark='SPY',levels=None,position=None,
                   relative_basket=False,
-                  frozen_market=None, lead_directions=False, count_path_horizon=None):
+                  frozen_market=None, lead_directions=False, count_path_horizon=None, sample_seed=443):
     from datetime import date
     from time import process_time
     symbol=symbol.strip().upper()
@@ -435,6 +435,10 @@ def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cu
         if spec.task == 'relative' and (not re.fullmatch(r'[A-Z][A-Z0-9.-]{0,11}', benchmark) or symbol == benchmark):
             raise ValueError('Select a distinct US equity benchmark.')
         recipe = forecast_recipe(spec,frame,benchmark=benchmark,levels=levels,lead_directions=lead_directions)
+        if sample_seed != 443:
+            if component!='kronos-mini.ohlc' or h!=63 or decision_cutoff is None or sample_seed not in range(444,451):
+                raise ValueError('Extra samples require a historical 63-session Kronos Mini cutoff.')
+            recipe=dict(recipe,parameters=dict(recipe['parameters'],seed=sample_seed))
         if position is not None and spec.method == 'jev' and spec.task == 'barrier':
             recipe['marketQuestion']['usesHeldPosition'] = True
         symbols=required_symbols(spec,symbol,benchmark)
@@ -509,6 +513,7 @@ def run_component(symbol,frame,h,component,phase,end=None,offset=1,*,decision_cu
                     observations[i]['timestamp'], frame, count_path_horizon)]
             native=_inference(spec,prefix,symbol,frame,len(inference_stamps),inference_stamps,anchor.isoformat(),
                               frozen=frozen_market is not None,
+                              **({'sample_seed':sample_seed} if sample_seed!=443 else {}),
                               **({'recipe': recipe,'position': position} if 'marketQuestion' in recipe
                                  or spec.task=='direction_sequence' or recipe.get('countEvidence') else {}))
             if count_path_horizon is not None:

@@ -1,7 +1,8 @@
 # Entity: Trading
-# Relationship: Runs bounded Quant variations in an isolated historical evaluator and records each outcome in its owning study.
+# Relationship: Runs daily Originals through PineWASM, records Quant receipts and advances the authorized stock list after each completed member.
 
 import sys
+from contextlib import nullcontext
 from datetime import datetime
 from dataclasses import replace
 from math import fsum, isclose
@@ -17,6 +18,7 @@ from app.python_models.postgres import connect_postgres
 from app.python_models.quant_count_studies import DATA, FORMAT, cached, digest, evidence_version
 from app.python_models.quant_study_archive import archive_hash, archive_receipt
 from app.python_models.quant_study_policy import compare_profit, original_policy, study_comparisons
+from app.python_models.quant_pine import run_batch
 
 
 def load_screen_inputs(evaluator,plan,ticker):
@@ -161,6 +163,12 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
             cur.execute("UPDATE ag_catalog.trading_lifecycle_runs SET data_provenance=jsonb_set(data_provenance,'{control}','\"paused\"') WHERE lifecycle_run_id=%s",(study_id,))
             return False
         return True
+    # A fixed campaign has a scoped, deterministic admission ID and a study-wide advisory
+    # lock. Its new batch is already priced. A per-pair scan of unrelated historical JSON
+    # would do no useful work. Resume still checks the exact event IDs above each append.
+    from app.python_models.quant_count_studies import _matches_original
+    bulk=screen and _matches_original(plan['definition'],[c['strategy']['bot'] for c in plan['candidates']])
+    compiled={}
     def assess(g,generation,phase,maximum,*,control=False):
         first,last=(d['first'],train_end) if phase=='training' else (opts['validationStart'],d['last'])
         limit=None if phase=='training' else freeze
@@ -186,8 +194,8 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
             original['genes']=g['genes']
             baseline=assess(original,generation,phase,maximum,control=True)
             if not room(): return None
-        with db.transaction():
-            cur.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',(str(scope)+key,))
+        with nullcontext() if bulk else db.transaction():
+            if not bulk:cur.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',(str(scope)+key,))
             hit=None
             event=dict(id=key,genome=g,effective=policy.effective() if policy else {},phase=phase,generation=generation,controlBaseline=control)
             if phase=='validation':
@@ -197,7 +205,7 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
             gate=compare_profit(baseline,None,capital=capital,limits={},baseline_only=True)
             if is_count and not gate['baselineEligible'] and not (d.get('evaluateLosingOriginals') and gate['status']=='baseline_failed'):
                 event.update(status='excluded',reason=gate['reason'],reused=False)
-            else:
+            elif not bulk:
                 hit=cached(cur,scope,key)
             if hit:
                 event={**hit['event'],**event,'reused':True,'sourceStudy':str(hit['lifecycle_run_id'])}
@@ -216,15 +224,21 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
                         replay=evaluator.run_portfolio(g['members'],first,last,freeze=limit,markets=inputs)
                         event.update(portfolio_receipt(replay,first,last),status='completed',reused=False)
                     else:
-                        rec=evaluator.extended_result(g['strategy'],policy,first,last,
-                            freeze=limit,stage='quant-evolution-'+phase,starting_capital=capital,bot_only=screen,publish=not screen,
-                            replay_from=d.get('replayFrom'))
+                        if screen:
+                            if is_count or d.get('replayFrom'):
+                                raise ValueError('Count and carried positions are not fixed daily Originals.')
+                            rec=compiled[g['id']] if phase=='training' and g['id'] in compiled else run_batch(
+                                evaluator,[g['strategy']],first,last,capital)[0]
+                        else:
+                            rec=evaluator.extended_result(g['strategy'],policy,first,last,freeze=limit,
+                                stage='quant-evolution-'+phase,starting_capital=capital,publish=True,replay_from=d.get('replayFrom'))
                         event.update(receipt(rec,evaluator.engine.BARS),sourceReceipt=rec['id'],reused=bool(rec.get('replayedFromCache')),status='completed')
                 except Exception as exc:
                     event.update(status='failed',reason=f'{type(exc).__name__}: {exc}'[:500])
-            event['eligibility']=study_comparisons(plan,[*events,event])[key]
-            cur.execute('UPDATE ag_catalog.trading_lifecycle_runs SET lifecycle_events=lifecycle_events||%s WHERE lifecycle_run_id=%s',
-                        (Jsonb([event]),study_id))
+            if not bulk:
+                event['eligibility']=study_comparisons(plan,[*events,event])[key]
+                cur.execute('UPDATE ag_catalog.trading_lifecycle_runs SET lifecycle_events=lifecycle_events||%s WHERE lifecycle_run_id=%s',
+                            (Jsonb([event]),study_id))
         events.append(event)
         return event
     # Candle-only runs evaluate every selected original before breeding.
@@ -246,9 +260,27 @@ def evolutionary_run(db,cur,study_id,plan,scope,evaluator):
         children=(evo.next_portfolio_population(dict(d,weightPercents=portfolio['selection']['weightPercents']),
                    portfolio['pinned'],gen,prior,n) if portfolio else evo.next_population(d,gen,prior,n))
         if not children: break
-        for child in children:
-            if not checkpoint(dict(currentGeneration=gen+1,phase='training')): return False
-            assess(child,gen,'training',training_budget)
+        if screen:
+            if not checkpoint(dict(currentGeneration=gen+1,phase='training')):return False
+            if any(not original_policy(child['policy']) for child in children):
+                raise ValueError('Fixed daily batches cannot carry a Count policy.')
+            compiled.clear()
+            for offset in range(0,len(children),100):
+                group=children[offset:offset+100]
+                runs=run_batch(evaluator,[child['strategy'] for child in group],d['first'],train_end,plan['strategy']['startingCapital'])
+                compiled.update((child['id'],run) for child,run in zip(group,runs,strict=True))
+        chunk=25 if bulk else 1
+        for index in range(0,len(children),chunk):
+            if not checkpoint(dict(currentGeneration=gen+1,phase='training')):return False
+            saved=len(events)
+            for child in children[index:index+chunk]:
+                assess(child,gen,'training',training_budget)
+            if bulk and len(events)>saved:
+                pending=events[saved:]
+                reviews=study_comparisons(plan,events)
+                for item in pending:item['eligibility']=reviews[item['id']]
+                cur.execute('UPDATE ag_catalog.trading_lifecycle_runs SET lifecycle_events=lifecycle_events||%s WHERE lifecycle_run_id=%s',
+                            (Jsonb(pending),study_id))
         trained=[e for e in events if e['phase']=='training']
         active=evo.selectable(trained,d['objectives'],d['limits'])
         front=next(evo.fronts(active),[])
@@ -366,7 +398,16 @@ def receipt(record, bars):
                  mean_trade=fsum(trade['pnl'] for trade in record['completedTrades'])/s['closedTrades'] if s['closedTrades'] else None,
                  median_trade=s['medianTradePnl'],compute_seconds=record.get('seconds'),
                  fees=s['fees'],trades=s['closedTrades'],pyramid_fills=s['pyramidFills'],count_exits=s['countExits'])
-    event=dict(metrics=metrics,fills=fills,equity=record['dailyEquity'],months=s['monthlyPnl'],
+    from statistics import median
+    closes=[trade['pnl'] for trade in record['completedTrades']]
+    gains=fsum(max(x,0) for x in closes)
+    losses=fsum(max(-x,0) for x in closes)
+    dollar_days=average*(end-start).total_seconds()/86400
+    held_sessions=s.get('holdingSessions') or []
+    metrics.update(gross_wins=gains,gross_losses=losses,worst_loss=max([0.,*(-x for x in closes)]),
+                   invested_dollar_days=dollar_days,loss_adjusted_efficiency=(gains-2*losses)/dollar_days if dollar_days else None,
+                   median_holding_sessions=median(held_sessions) if held_sessions else None)
+    event=dict(metrics=metrics,holdingSessions=held_sessions,fills=fills,equity=record['dailyEquity'],months=s['monthlyPnl'],
                 orders=record['orders'],decisions=record['decisions'],training=record['thresholdTraining'],
                 positions=record['completedTrades'],openPosition=record['openTrade'],turnoverUsd=s['grossCommitted'],
                 clock=dict(start=start.isoformat(),end=end.isoformat(),principal=(
@@ -375,6 +416,8 @@ def receipt(record, bars):
                 realized=s['realizedPnl'],unrealized=s['openPnl'],
                 pyramidProfit=s['pyramidRealized']+s['pyramidOpen'],
                 largestClosedTradeProfit=max((row['pnl'] for row in record['completedTrades']), default=None))
+    if 'executionPath' in record:
+        event['executionPath']=record['executionPath']
     if 'startingState' in record:
         event['startingState']=record['startingState']
     held=[row for row in event['decisions'] if row.get('exitCountResearch')]
@@ -470,6 +513,9 @@ def execute(study_id):
                 if definition.get('countWindow'):
                     from app.python_models.quant_count_studies import continue_ticker_into_count
                     continue_ticker_into_count(cur,study_id,scope,plan)
+                elif plan.get('remainingOriginals'):
+                    from app.python_models.quant_count_studies import continue_originals
+                    continue_originals(cur,study_id,scope,plan)
                 return
             with TemporaryDirectory(prefix='quant-count-') as directory:
                 evaluator.STORE=Path(directory)
@@ -515,6 +561,7 @@ def execute(study_id):
                                 if not initialized:
                                     if 'screenBars' in plan:
                                         load_screen_inputs(evaluator,plan,ticker)
+                                        evaluator.engine.RESEARCH_CONTEXT=plan['reference']
                                     else:
                                         evaluator.engine.ticker_setup(ticker,write_cache=False,bot_only=bot_only)
                                     initialized=True
@@ -526,7 +573,7 @@ def execute(study_id):
                                      evaluator.baseline_config(execution['bot']))
                                 if cfg['settings']!=execution['settings'] or cfg['engine']!=execution['engine']:
                                     raise ValueError('Locked strategy changed.')
-                                record=evaluator.extended_result(cfg,policy,definition['first'],definition['last'],
+                                record=run_batch(evaluator,[cfg],definition['first'],definition['last'],execution['startingCapital'])[0] if 'screenBars' in plan else evaluator.extended_result(cfg,policy,definition['first'],definition['last'],
                                             stage='quant-study',starting_capital=plan['strategy']['startingCapital'],
                                             publish=False,bot_only=bot_only)
                                 event=dict(id=c['id'],status='completed',reused=False,**receipt(record,evaluator.engine.BARS))

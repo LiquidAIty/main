@@ -1,6 +1,6 @@
 /**
  * Entity: Card Profiles
- * Relationship: Creates confirmed missing profiles, initializes new Card memory, verifies live plugin activation and checks saved settings through Hermes RPC and authenticated Webapp APIs.
+ * Relationship: Creates confirmed missing profiles, initializes new Card memory, checks provider connections and model confirmations, and verifies plugin activation and saved settings through Hermes.
  * Entity: Credentials
  * Relationship: Disables credential mirroring and shared authentication requests for hosted profile creation and the first Main profile.
  */
@@ -368,6 +368,24 @@ export async function configureHermesProfile(input: {
   if (before.disabledPlugins.includes('liquidaity')) {
     throw new Error('Hermes explicitly disables the LiquidAIty plugin for this profile.');
   }
+  // Public catalog entries can be saved by Hermes even without a usable connection.
+  // Only check changed picks so a disconnected old provider cannot block switching away.
+  const changedProviders = [
+    input.model && (input.model !== before.model.default || input.provider !== before.model.provider)
+      ? input.provider : undefined,
+    input.subagentModel && input.subagentType !== 'none' && (input.subagentModel.model !== before.subagentModel.model
+      || input.subagentModel.provider !== before.subagentModel.provider)
+      ? input.subagentModel.provider : undefined,
+  ].filter(provider => provider === 'openrouter' || provider === 'nous');
+  if (changedProviders.length) {
+    const inventory = await hermesRequest(input.profile, 'model.options', { include_unconfigured: true });
+    for (const provider of changedProviders) {
+      if (!inventory.providers.some(row => row.slug === provider && row.authenticated === true)) {
+        const name = provider === 'nous' ? 'Nous Portal' : 'OpenRouter';
+        throw new Error(`Connect ${name} in Hermes for profile ${input.profile}, then retry the model switch.`);
+      }
+    }
+  }
   // Saved grants do not create a transport or issue credentials. Hermes owns
   // the shared connection authentication; saves only update its tool selections.
   const updateApplicationTools = input.applicationTools !== undefined
@@ -411,7 +429,20 @@ export async function configureHermesProfile(input: {
     enabled_mcp_servers: enabledMcpServers,
     ...(input.botModeRoster === undefined ? {} : { bot_mode_roster: strings(input.botModeRoster) }),
   };
-  const configured = await hermesRequest(input.profile, 'profiles.configure', configure);
+  let configured = await hermesRequest(input.profile, 'profiles.configure', configure);
+  if (configured.confirm_required) {
+    const warning = configured.confirm_message?.trim();
+    if (!warning || !window.confirm(warning)) {
+      throw new Error('Model switch cancelled. Choose another model or restore the previous selection.');
+    }
+    configured = await hermesRequest(input.profile, 'profiles.configure', {
+      ...configure, confirm_expensive_model: true,
+    });
+    if (configured.confirm_required) throw new Error('Hermes did not confirm the model switch.');
+  }
+  if (configured.applied?.model === false) {
+    throw new Error(`Hermes rejected ${input.provider} / ${input.model}. Check the provider connection and model access for ${input.profile}.`);
+  }
   // Hermes applies profile sections independently. Finish the requested skill/MCP
   // configuration even when another section failed, then report that failure.
   const profileConfigurationFailed = configured.ok !== true;

@@ -19,6 +19,7 @@ from app.python_models.trading_forecast import TradingForecastError, forecast_ma
 from app.python_models.trading_forecast_store import read_forecasts, compare_forecast, retain_comparison
 from app.python_models.workbench_bots import BotSettings
 from app.python_models.trading_option_scenarios import ScenarioDraft, option_scenarios
+from app.python_models.portfolio_option_drafts import DraftRevision, Screen, save_draft, screen_structures
 from pydantic import BaseModel, ConfigDict, Field
 
 router = APIRouter()
@@ -663,10 +664,12 @@ def chart_market_evidence(projectId: str, deckId: str, cardId: str, symbol: str,
 
 @router.get('/trading/options/chain')
 def workbench_option_chain(projectId: str, deckId: str, cardId: str, symbol: str, expiry: date | None = None,
-                           forecastId: str | None = None):
+                           forecastId: str | None = None,saleTarget:float|None=None,maxRisk:float|None=None,
+                           wingWidth:float|None=None,longExpiry:date|None=None,fees:float=0):
     from app.python_models.trading_market_evidence import option_workbench_candidates
     try:
-        return option_workbench_candidates(projectId,deckId,cardId,symbol,expiry=expiry,forecast_id=forecastId)
+        return option_workbench_candidates(projectId,deckId,cardId,symbol,expiry=expiry,forecast_id=forecastId,
+            target=saleTarget,risk=maxRisk,width=wingWidth,long_expiry=longExpiry,fees=fees)
     except (TradingBoundaryError, ValueError, TradingForecastError, ApplicationToolError) as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
@@ -676,7 +679,11 @@ async def workbench_option_ideas(projectId: str, deckId: str, cardId: str, symbo
     from app.python_models.trading_evidence import read_option_ideas
 
     try:
-        return await read_option_ideas(project_id=projectId, deck_id=deckId, card_id=cardId, symbol=symbol)
+        from app.python_models.portfolio_option_drafts import portfolio_index
+        import asyncio
+        view=await read_option_ideas(project_id=projectId, deck_id=deckId, card_id=cardId, symbol=symbol)
+        view['drafts']=await asyncio.to_thread(portfolio_index,projectId,deckId,cardId)
+        return view
     except (TradingBoundaryError, ApplicationToolError) as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
@@ -691,6 +698,8 @@ def workbench_tickers(projectId: str, deckId: str, cardId: str, symbol: str | No
 
 
 class OptionScenarioRequest(ScenarioDraft):
+    saveDraft: DraftRevision | None = None
+    screen: Screen | None = None
     portfolioCardId: str | None = None
     forecastId: str | None = None
     stockStrategy: Literal['covered-call','protective-put','collar'] | None = None
@@ -704,7 +713,15 @@ def workbench_option_scenarios(payload: OptionScenarioRequest):
 
     try:
         with connect_postgres() as connection, connection.cursor(row_factory=dict_row) as cursor:
-            require_evidence_card(cursor, payload.projectId, payload.deckId, payload.cardId, 'trading.read_evidence')
+            card=require_evidence_card(cursor, payload.projectId, payload.deckId, payload.cardId, 'trading.read_evidence')
+            if payload.screen:
+                if payload.saveDraft or not payload.underlying or card['runtime_profile']!='quant-analyst':
+                    raise TradingBoundaryError('A Quant analysis needs the scoped underlying.')
+                require_evidence_card(cursor,payload.projectId,payload.deckId,payload.cardId,'trading.backtest')
+        if payload.screen:
+            chain=workbench_option_chain(payload.projectId,payload.deckId,payload.cardId,payload.underlying,
+                date.fromisoformat(payload.expiry),payload.forecastId)
+            return screen_structures(payload,chain)
         stock = None
         if payload.stockStrategy:
             from app.python_models.ticker_option_positions import option_terms
@@ -738,8 +755,10 @@ def workbench_option_scenarios(payload: OptionScenarioRequest):
             forecast=read_forecasts(payload.projectId,payload.deckId,payload.cardId,payload.forecastId)
             attach_saved_cloud(payload.projectId, payload.deckId, payload.cardId, forecast)
             result['forecastExpiry']=forecast_expiry_scenarios(payload,forecast,result)
+        if payload.saveDraft:
+            result['saved']=save_draft(payload,result)
         return result
-    except TradingBoundaryError as error:
+    except (TradingBoundaryError,ValueError) as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
 

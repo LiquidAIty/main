@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
 import RightGlassDrawer from '../../components/graph/RightGlassDrawer';
-import { macdCrossovers, type ForecastBar } from './KronosForecastPanel';
+import { macdCrossovers, type ForecastBar, type Forecast } from './KronosForecastPanel';
 import type { ChartContext, PriceIndicatorPoint } from './ChartIndicators';
 
 type Place = 'off'|'price'|'volume';
@@ -12,8 +12,9 @@ type Choice = {id:string; label:string; length?:number; multiplier?:number; volu
   field?:keyof PriceIndicatorPoint; unit?:Place; place?:Place; color?:string; colors?:Record<string,string>; width?:1|2|3};
 type Values = (number|null)[];
 type Result = { points:PriceIndicatorPoint[]; displayCandles?:ForecastBar[];
+  projected?:({timestamp:string}&Record<'upper'|'middle'|'lower'|'rsi',number[]>)[];
   lines:{id:string;name:string;source?:string;values:Values}[] };
-export type ChartColumn = { times:string[]; values:Values; pane:1|0; scale:string; color:string; width:1|2|3 };
+export type ChartColumn = { times:string[]; values:Values; pane:1|0; scale:string; color:string; width:1|2|3; projected?:boolean };
 const defaults:Choice[] = [
   {id:'ema',label:'EMA',length:9,volume:true,unit:'price'},
   {id:'rsi',label:'RSI',length:14,volume:true},
@@ -74,12 +75,12 @@ function lineColors(c:Choice):[string,string][] {
 
 // Keep native and share-volume readings separate. Switching an already-loaded
 // segment needs no network request or signal-generation step.
-function useReadings(scope:string, history:ForecastBar[], choices:Choice[], volume:boolean, heikinAshi:boolean) {
+function useReadings(scope:string, history:ForecastBar[], choices:Choice[], volume:boolean, heikinAshi:boolean,paths?:Forecast['samplePaths']) {
   const [response,setResponse]=useState<{key:string;data?:Result;error?:string}>();
   const key=useMemo(()=>history.length ? JSON.stringify({...Object.fromEntries(new URLSearchParams(scope)),
-    heikinAshi,history,lines:choices.filter(c=>volume ? c.volume : !c.field)
+    heikinAshi,history,paths:choices.some(c=>c.place==='price'&&['bands','rsi'].includes(c.id))?paths:undefined,lines:choices.filter(c=>volume ? c.volume : !c.field)
       .map(c=>({id:c.id,length:c.length,multiplier:c.multiplier,source:volume?'volume':'price'}))})
-    : '',[scope,history,choices,volume,heikinAshi]);
+    : '',[scope,history,choices,volume,heikinAshi,paths]);
   const current=response?.key===key ? response : undefined;
   useEffect(()=>{
     if (!key || current) return;
@@ -102,15 +103,18 @@ function useReadings(scope:string, history:ForecastBar[], choices:Choice[], volu
   return {data:current?.data,error:current?.error,retry:()=>setResponse(undefined)};
 }
 
-export function useIndicatorSheet(scope:string, bars:ForecastBar[], enabled:boolean, open:boolean) {
-  const [choices,setChoices]=useState(defaults);
+export function useIndicatorSheet(scope:string, bars:ForecastBar[], enabled:boolean, open:boolean,forecast?:Forecast) {
+  const [choices,setChoices]=useState<Choice[]>(()=>new URLSearchParams(window.location.search).get('optionsDemo')==='reversion'?
+    defaults.map(c=>['bands','rsi'].includes(c.id)?{...c,place:'price'}:c):defaults);
   const [selected,setSelected]=useState('ema');
   const [inspect,setInspect]=useState(false);
   const [style,setStyle]=useState<ChartType>('standard');
   const active = enabled && (open || style==='heikin' || choices.some(c=>c.place && c.place!=='off'));
   const history=useMemo(()=>active ? bars.slice(-2000).map(({timestamp,availableAfter,open,high,low,close,volume})=>
     ({timestamp,availableAfter,open,high,low,close,volume})) : [],[active,bars]);
-  const price=useReadings(scope,history,choices,false,style==='heikin');
+  const first=forecast?.samplePaths?.[0]?.points[0]?.timestamp;
+  const causal=useMemo(()=>first?history.filter(b=>Date.parse(b.timestamp)<Date.parse(first)):history,[history,first]);
+  const price=useReadings(scope,causal,choices,false,style==='heikin',forecast?.samplePaths);
   const volume=useReadings(scope,history,choices,true,false);
   const columns=useMemo(()=>choices.flatMap(c=>{
     const fromVolume=c.volume && c.place==='volume';
@@ -137,11 +141,25 @@ export function useIndicatorSheet(scope:string, bars:ForecastBar[], enabled:bool
         values.every((v,i)=>v===line.values[i])))continue;
       const fixed=part&&part[0]!=='bollingerMacdMeanPrice'?part:undefined;
       const [name,tint]=lineColors(c)[index]??['Color',colorFor(c)];
+      if(c.id==='bands'&&index===0&&pane===0&&values.length>=(c.length??20)){
+        const lower=columns.find(item=>item.choice===c&&item.index===1)?.values;
+        if(lower)lines.push({times,pane,scale,color:'#86bdab',width:1,
+          values:values.map((v,i)=>v==null||lower[i]==null?null:(v+lower[i]!)/2)});
+      }
       lines.push({times,values,pane,scale,color:c.colors?.[name]??tint,
         width:fixed?.[3]??c.width??2});
+      const projected=price.data?.projected;
+      if(projected?.length&&pane===0&&(c.id==='bands'||c.id==='rsi')){
+        const fields=c.id==='rsi'?['rsi'] as const:index===0?['upper','middle'] as const:['lower'] as const;
+        for(const field of fields)for(const q of [0,1,2]){
+          const color=c.colors?.[name]??tint;
+          lines.push({times:projected.map(p=>p.timestamp),values:projected.map(p=>p[field][q]),pane,scale,
+            color:/^#[0-9a-f]{6}$/i.test(color)?color+(q===1?'bb':'44'):color,width:1,projected:true});
+        }
+      }
     }
     return lines;
-  },[columns,history]);
+  },[columns,history,price.data]);
   const signalChoice=choices.find(c=>c.id==='macdSignals')!;
   const combined=choices.find(c=>c.id==='trendRange'&&c.place==='price');
   const macdSignals=useMemo(()=>(signalChoice.place==='price'||combined) && price.data
