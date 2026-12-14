@@ -17,14 +17,14 @@ OPEN = datetime(2026, 11, 23, 9, 30, tzinfo=NY)
 START = OPEN + timedelta(minutes=30)
 
 
-def assignment(side, *, budget=2_000, **settings):
+def assignment(side, *, budget=2_000, session_close=OPEN + timedelta(hours=6, minutes=30), **settings):
     configuration = CountTraderSettings(
         **{'short_opening_scalp': True, 'scalp_budget': budget, 'allow_short_scalps': True,
            'scalp_mode': 'trend-deviation',
            'scalp_initial_stop': 'fixed', 'scalp_fixed_stop_fraction': .015,
            'scalp_trailing_stop': 'fixed', 'scalp_touch_atr_fraction': .2, **settings}
     )
-    return ManagedScalp(configuration, side=side, session_open=OPEN, session_close=OPEN + timedelta(hours=6, minutes=30),
+    return ManagedScalp(configuration, side=side, session_open=OPEN, session_close=session_close,
                         assignment_id='paper-fixture-assignment', budget=budget)
 
 
@@ -168,6 +168,69 @@ def overlay():
 
 def restart(scalp):
     return ManagedScalp.restore(scalp.cfg, json.loads(json.dumps(scalp.snapshot())))
+
+
+@pytest.mark.parametrize('side', [1, -1])
+def test_exchange_close_buffer_survives_restart_with_partial_exposure(side):
+    scalp = assignment(side, session_close=START + timedelta(minutes=34))
+    first = observe(scalp, 0, 100 - .30 * side)
+    assert first['kind'] != 'entry'  # The planned five-minute exit would miss the deadline.
+    scalp = assignment(side, session_close=START + timedelta(minutes=36))
+    first = observe(scalp, 0, 100 - .30 * side)
+    assert first['kind'] == 'entry'
+    fill(scalp, first, 1, 100 - .30 * side, 1)
+    scalp = restart(scalp)
+    assert scalp.cutoff == START + timedelta(minutes=6)
+    close = observe(scalp, 360, 100 - .30 * side)
+    assert (close['kind'], close['stage'], close['quantity']) == ('exit', 'scalp-cutoff', 1)
+
+
+@pytest.mark.parametrize('hours', [3.5, 6.5], ids=['13:00-close', '16:00-close'])
+def test_existing_opening_cutoff_stays_earlier(hours):
+    scalp = assignment(-1, session_close=OPEN + timedelta(hours=hours))
+    assert restart(scalp).cutoff == START + timedelta(minutes=30)
+
+
+@pytest.mark.parametrize('strategy, close_hour, hour, minute, stage', [
+    ('opening', 0, 10, 15, 'scalp-cutoff'),
+    ('midday', 13, 12, 30, 'midday-harvest'),
+    ('harvest_runner', 13, 12, 30, 'runner-cutoff'),
+    ('midday', 16, 13, 30, 'midday-harvest'),
+    ('harvest_runner', 16, 14, 30, 'runner-cutoff'),
+])
+def test_paper_restart_uses_exchange_deadline_for_existing_exposure(monkeypatch, strategy, close_hour, hour, minute, stage):
+    from types import SimpleNamespace as Record
+    from unittest.mock import Mock
+    from app.python_models import paper_scalp
+
+    long = strategy != 'opening'
+    scalp = assignment(1) if long else overlay()
+    first = observe(scalp, 0, 99.70)
+    fill(scalp, first, 1, 99.70, 1)
+    now = START.replace(hour=hour, minute=minute)
+    close_at = OPEN.replace(hour=close_hour, minute=0) if long else now + timedelta(minutes=30)
+    if long:
+        scalp.cutoff = close_at - timedelta(minutes=5)  # Legacy saved exposure.
+    api = Mock()
+    api.get_account.return_value = Record(id='fixture')
+    api.get_clock.return_value = Record(next_close=close_at, is_open=True)
+    observer = Record(broker=Record(is_paper=True, api=api))
+    monkeypatch.setattr(paper_scalp, '_reconcile', Mock())
+    observation = Mock(return_value=None)
+    monkeypatch.setattr(paper_scalp, '_observation', observation)
+    monkeypatch.setattr(paper_scalp, '_protect', Mock())
+    close = Mock()
+    monkeypatch.setattr(paper_scalp, '_close', close)
+    saved = dict(assignmentId=scalp.id, session=OPEN.date().isoformat(), budgetUsd=scalp.budget,
+                 scalpOrders=[], scalpState=scalp.snapshot())
+    saved['strategy'] = strategy
+    manage = paper_scalp.manage_paper_long if long else paper_scalp.manage_paper_scalp
+    result = manage(saved, observer, symbol='SPY', available_cash=0, now=now, stale_seconds=5)
+    close.assert_called_once()
+    assert result['scalpState']['closing'] == stage
+    assert result['scalpState']['cutoff'] == now.isoformat()
+    assert result['openQuantity'] == 1  # Routing an exit is not confirmation of a fill.
+    observation.assert_not_called()
 
 
 def test_default_short_overlay_uses_two_bullish_pullbacks_and_lowers_actual_short_stop():

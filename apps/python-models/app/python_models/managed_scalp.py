@@ -15,7 +15,8 @@ class ManagedScalp:
             raise ValueError('A signed direction and exchange session timestamps are required')
         start = session_open.astimezone(NY)
         self.start = max(start, start.replace(hour=10, minute=0, second=0, microsecond=0))
-        self.cutoff = min(session_close, self.start.replace(hour=10, minute=30, second=0, microsecond=0))
+        self.cutoff = min(session_close - timedelta(minutes=30),
+                          self.start.replace(hour=10, minute=30, second=0, microsecond=0))
         self.id, self.side, self.cfg = assignment_id, side, settings
         self.primary_side = side if primary_side is None else primary_side
         self.overlay = self.primary_side == 1 and side == -1 and settings.scalp_mode == 'bullish-pullback-short'
@@ -298,8 +299,11 @@ class ManagedScalp:
 
     @classmethod
     def restore(cls, settings, saved):
+        cutoff = datetime.fromisoformat(saved['cutoff'])
         episode = cls(settings, side=saved['side'], primary_side=saved['primary_side'],session_open=datetime.fromisoformat(saved['start']),
-                      session_close=datetime.fromisoformat(saved['cutoff']), assignment_id=saved['id'], budget=saved['budget'])
+                      session_close=cutoff + timedelta(minutes=30), assignment_id=saved['id'], budget=saved['budget'])
+        # The snapshot holds the effective deadline, not the exchange close.
+        episode.cutoff = cutoff
         for key in episode.snapshot():
             if key in ('start', 'cutoff', 'id', 'budget', 'side') or key not in saved:
                 continue

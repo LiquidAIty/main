@@ -371,7 +371,10 @@ def _manage(assignment,observer,symbol,available_cash,now,stale_seconds,*,is_lon
              ManagedScalp(cfg,side=1 if is_long else -1,primary_side=1,session_open=start,
                           session_close=close,assignment_id=assignment['assignmentId']))
     if is_long:
-        episode.cutoff=min(close-timedelta(minutes=5),start.replace(hour=14 if assignment['strategy']=='harvest_runner' else 13,minute=30))
+        strategy_cutoff=start.replace(hour=14 if assignment['strategy']=='harvest_runner' else 13,minute=30)
+        episode.cutoff=min(episode.cutoff,strategy_cutoff) if assignment.get('scalpState') else strategy_cutoff
+    if close.date() == start.date():
+        episode.cutoff=min(episode.cutoff,close-timedelta(minutes=30))
     if assignment.get('exitRequested'):
         episode._exit('ticker-exit')
     elif not is_long and paper_signal(assignment,symbol,now).get('primaryValid') is False:

@@ -276,7 +276,7 @@ def test_mcp_forecast_reports_future_cutoff_without_fetching_running_or_saving(m
     })
     monkeypatch.setattr(mcp_request_dispatch, "request_tool_is_allowed", lambda *_: True)
     result = asyncio.run(mcp_request_dispatch.dispatch_tool("trading.forecast_return", {
-        "symbol": "RKLB", "timeframe": "1Day", "model": "ridge.return", "end": "2099-01-01T23:59:00-05:00",
+        "symbol": "RKLB", "timeframe": "1Day", "model": "ets.return", "end": "2099-01-01T23:59:00-05:00",
     })).model_dump(by_alias=True)
     assert result["isError"] is True
     text = str(result)
