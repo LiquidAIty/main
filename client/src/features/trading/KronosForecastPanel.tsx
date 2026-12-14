@@ -162,7 +162,7 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
   referenceLevels, supercandle, plainPriceChart = false, plots, chartType='standard', displayCandles, macdSignals,
   visibleHistory = DEFAULT_VISIBLE_HISTORY[timeframe] || 30 }: {
   plots?:ChartColumn[]; chartType?:ChartType; displayCandles?:ForecastBar[];
-  macdSignals?:{points:PriceIndicatorPoint[];color:string};
+  macdSignals?:{points:PriceIndicatorPoint[];color?:string};
   forecast?: Forecast | null; history?: ForecastBar[]; actual?: ForecastBar[]; symbol: string; timeframe: string;
   observedPrice?: string; context?: ChartContext | null;
   profileMessage?: string; loadingHistory?: boolean; visibleHistory?: number; overlays?: ComponentResult[]; targets?: string[];
@@ -196,6 +196,7 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
   const live = useRef({ layers, history, points, forecast, context, loadingHistory, visibleHistory, showKronos, showVolatility, targets: targetWindow, actual, originTime, onInspectTime, countCandles, onSelectForecastTime });
   live.current = { layers, history, points, forecast, context, loadingHistory, visibleHistory, showKronos, showVolatility, targets: targetWindow, actual, originTime, onInspectTime, countCandles, onSelectForecastTime };
   const container = useRef<HTMLDivElement>(null);
+  const liquidityAxis=useRef<HTMLDivElement>(null);
   type Group = { mean: ISeriesApi<'Line'>; haze: ForecastBands; origin: ForecastOrigin };
   const chart = useRef<{ api: IChartApi; observed: ISeriesApi<'Candlestick'|'Bar'|'Line'>; forwardCandles: ISeriesApi<'Candlestick'>; group: Group; paths: ISeriesApi<'Line'>[];
     trendSegments: ISeriesApi<'Line'>[];
@@ -227,7 +228,21 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
     if (typeof window.matchMedia !== 'function') { setChartError('Chart display APIs are unavailable in this browser.'); return; }
     const data = live.current;
     const margin = data.layers.liquidity ? .025 : .08;
-    const indicators = new ChartIndicators(data.context, data.layers);
+    const indicators = new ChartIndicators(data.context, data.layers, labels=>{
+      const axis=liquidityAxis.current;
+      if(!axis)return;
+      // Use the existing left volume scale, accounting for the chart's negative margin.
+      const width=api.priceScale('left').width()-6;
+      axis.style.width=width+'px';
+      axis.style.fontSize=Math.min(10,width/5.5)+'px';
+      while(axis.childElementCount>labels.length)axis.lastElementChild!.remove();
+      labels.forEach(({text,y,detail},i)=>{
+        const label=(axis.children.item(i) as HTMLElement|null)??axis.appendChild(document.createElement('span'));
+        if(label.textContent!==text)label.textContent=text;
+        if(label.title!==detail)label.title=detail;
+        label.style.cssText='position:absolute;inset:0 0 auto;pointer-events:auto;transform:translateY('+(y-6)+'px)';
+      });
+    });
     const priceLabels=plainPriceChart ? {priceFormat:{type:'custom' as const,minMove:.01,
       formatter:(price:number)=>price.toFixed(2),tickmarksFormatter:(prices:number[])=>indicators.priceTicks(prices)}} : {};
     const api = createChart(container.current, {
@@ -556,6 +571,8 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
   },[identity,referenceLevels]);
   return <div className="forecast-price-view">
     <div className="forecast-chart-frame">
+      {plainPriceChart&&<div ref={liquidityAxis} style={{position:'absolute',inset:'0 auto 0 0',zIndex:3,
+        pointerEvents:'none',font:'400 10px/12px Arial, sans-serif',whiteSpace:'nowrap',textAlign:'center',color:'#9fb9c4'}}/>}
       {chartType==='heikin' && <small style={{position:'absolute',top:4,left:76,zIndex:2,pointerEvents:'none'}}>
         {displayCandles?'Heikin Ashi · averaged':'Standard candles · Heikin Ashi unavailable'}</small>}
       <button type="button" className="forecast-reset" aria-label="Reset view" title="Reset view" onClick={fit}>

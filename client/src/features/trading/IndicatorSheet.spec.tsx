@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Entity: Trading
-// Relationship: Verifies independent source and pane selection, price-range restrictions and scoped timestamped readings.
+// Relationship: Verifies sortable indicators, the combined price study, independent pane selection and scoped timestamped readings.
 import { act, fireEvent, render, renderHook, screen, waitFor, within, cleanup } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { applicationFetch } from '../../lib/applicationApi';
@@ -43,6 +43,42 @@ it('offers a single segment per destination, keeps the advanced controls outside
   expect(screen.getByRole('table')).toBeTruthy();
   fireEvent.change(screen.getByRole('searchbox'),{target:{value:'ema'}});
   expect(screen.queryByRole('group',{name:'MACD display'})).toBeNull();
+  expect(api).toHaveBeenCalledTimes(2);
+});
+
+it('sorts without switching indicators and uses returned range, confirmed VWAP and crossover events together',async()=>{
+  const candles=[0,1,2].map(i=>({...bars[0],timestamp:new Date(Date.parse(bars[0].timestamp)+i*300000).toISOString()}));
+  const points=candles.map(({timestamp},i)=>({timestamp,projected:false,ema9:42+i,macd:[-1,1,-1][i],macdSignal:0,
+    bollingerMacdMeanPrice:43+i,vwap:i?42.1:null,bollingerUpper:46,bollingerMiddle:43,bollingerLower:40}));
+  api.mockImplementation(async()=>Response.json({points,lines:[]}));
+  const {result}=renderHook(()=>useIndicatorSheet(scope,candles,true,true));
+  const choice=()=>result.current.choices.find(c=>c.id==='trendRange')!;
+  await waitFor(()=>expect(result.current.ready(choice(),'price')).toBe(true));
+  expect(result.current.plots).toEqual([]);
+  act(()=>result.current.select(choice(),'volume'));
+  expect(result.current.plots).toEqual([]);
+  act(()=>result.current.select(choice(),'price'));
+  expect(result.current.plots.map(p=>p.values)).toEqual([[42,43,44],[43,44,45],[null,42.1,42.1],[46,46,46],[43,43,43],[40,40,40]]);
+  expect(result.current.plots.every(p=>p.pane===0&&p.scale==='right')).toBe(true);
+  expect([...result.current.events.values()]).toEqual(['MACD Buy','MACD Sell']);
+  expect(result.current.macdSignals?.points).toEqual(points);
+  act(()=>result.current.update({colors:{'Upper band':'#ab12cd'}},'trendRange'));
+  expect(result.current.plots.map(p=>p.color)).toEqual(['#e6c568','#9fb7c9','#54e1ca','#ab12cd','#7199b6','#8db5d0']);
+  render(<IndicatorSheet sheet={result.current}/>);
+  const sort=within(screen.getByRole('group',{name:'Sort indicators'}));
+  fireEvent.click(sort.getByRole('button',{name:'Display'}));
+  expect(screen.getAllByRole('group',{name:/ display$/})[0].getAttribute('aria-label')).toBe('MACD / VWAP range display');
+  fireEvent.click(sort.getByRole('button',{name:'Indicator'}));
+  expect(screen.getAllByRole('group',{name:/ display$/})[0].getAttribute('aria-label')).toBe('ADX display');
+  expect(result.current.plots).toHaveLength(6);
+  act(()=>result.current.select(choice(),'off'));
+  expect(result.current.plots).toHaveLength(0);
+  expect(result.current.macdSignals).toBeUndefined();
+  act(()=>result.current.select(result.current.choices.find(c=>c.id==='macdSignals')!,'price'));
+  act(()=>result.current.update({colors:{MACD:'#123456',Signal:'#78abcd'},color:'#fedcba'},'macdSignals'));
+  expect(result.current.plots.map(p=>[p.scale,p.color])).toEqual([['study-macd','#123456'],['study-macd','#78abcd']]);
+  expect(result.current.macdSignals?.color).toBe('#fedcba');
+  expect(result.current.plots.map(p=>p.values)).toEqual([[-1,1,-1],[0,0,0]]);
   expect(api).toHaveBeenCalledTimes(2);
 });
 

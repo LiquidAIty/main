@@ -25,7 +25,8 @@ it('anchors both films to the supplied lookback and projects only lighter guides
     priceIndicators:[1,2,3].map(n=>({timestamp:at(n),projected:n===3,bollingerUpper:90+n*n,bollingerLower:90-n*n})),
     liquidity:{marketMemory:{status:'available',regions,cutoff:at(2),memoryWindows,
       concentration:{upper:{peakPrice:97,strongest:['liquidity'],collapsed:[]}}}}};
-  const indicator=new ChartIndicators(data as unknown as ChartContext,{liquidity:true,profile:false,zones:false});
+  const axis=vi.fn();
+  const indicator=new ChartIndicators(data as unknown as ChartContext,{liquidity:true,profile:false,zones:false},axis);
   indicator.attached({requestUpdate:vi.fn(),series:{priceToCoordinate:(p:number)=>(110-p)*10,
     coordinateToPrice:(y:number)=>110-y/10,priceFormatter:()=>({format:String})},
     chart:{timeScale:()=>({width:()=>650,timeToCoordinate:(n:number)=>n*spacing+shift,timeToIndex:(n:number)=>n,options:()=>({barSpacing:spacing})})}} as any);
@@ -41,6 +42,7 @@ it('anchors both films to the supplied lookback and projects only lighter guides
   indicator.paneViews()[0].renderer().draw({useMediaCoordinateSpace:(fn:any)=>fn({context:ctx,mediaSize:{width:650,height:350}})} as any);
   expect(pieces.map(r=>r.rect)).toEqual([[5,120,20,20],[25,120,10,20],[5,140,20,20],[25,140,10,20],
     [0,260,25,20],[25,260,10,20],[0,240,25,20],[25,240,10,20]]);
+  expect(axis).toHaveBeenLastCalledWith([expect.objectContaining({text:'Liquidity',y:130}),expect.objectContaining({text:'Liquidity',y:270})]);
   expect(pieces.every(r=>r.color==='#438ba8' && r.alpha>0 && r.alpha<=.2)).toBe(true);
   for(const start of [0,4]){
     expect(pieces[start+2].alpha).toBe(pieces[start].alpha/2);
@@ -67,6 +69,7 @@ it('anchors both films to the supplied lookback and projects only lighter guides
   expect(painted.map(p=>p.color)).toEqual(['#31e6a0','#ff416c','#3981ce','#a2dbff']);
   expect(painted.every(p=>p.rect[0]>=25 && p.rect[0]+p.rect[2]<=35)).toBe(true);
   shift=70;spacing=20;pieces.length=0;draw();
+  expect(axis).toHaveBeenLastCalledWith([expect.objectContaining({text:'Liquidity',y:130}),expect.objectContaining({text:'Liquidity',y:270})]);
   expect(pieces[0].rect).toEqual([80,120,40,20]);
   expect(pieces[1].rect).toEqual([120,120,20,20]);
   expect(pieces[4].rect).toEqual([60,260,60,20]);
@@ -93,6 +96,8 @@ it('anchors both films to the supplied lookback and projects only lighter guides
   expect(pieces.every(p=>p.color==='#438ba8')).toBe(true);
   expect(fills).toHaveBeenCalledTimes(4);
   indicator.setOptions({liquidity:false,profile:false,zones:false});
+  draw();
+  expect(axis).toHaveBeenLastCalledWith([]);
   expect(bounds(1,2)).toBeUndefined();
 });
 
@@ -103,24 +108,29 @@ it('keeps short labels clear of neighboring guides and exposes coincident levels
     yesterdayHigh:107.6,yesterdayLow:95,confirmedSwingLow:{price:90},confirmedSwingHigh:{price:105},
     regions:[{side:'upper',regionType:'liquidity',low:107,high:109},
       {side:'upper',regionType:'harvest',low:106.5,high:107,harvestEntryBoundary:106.5}]};
+  const axis=vi.fn();
   const indicator=new ChartIndicators({liquidity:{marketMemory:memory}} as unknown as ChartContext,
-    {liquidity:true,profile:false,zones:false});
+    {liquidity:true,profile:false,zones:false},axis);
   indicator.attached({requestUpdate:vi.fn(),series:{priceToCoordinate:(p:number)=>(115-p)*10,
     coordinateToPrice:(y:number)=>115-y/10,priceFormatter:()=>({format:String})},
     chart:{timeScale:()=>({options:()=>({barSpacing:10})})}} as any);
   const ctx={save:vi.fn(),restore:vi.fn(),beginPath:vi.fn(),stroke:vi.fn(),fillText:vi.fn(),setLineDash:vi.fn(),
     measureText:()=>({width:50}),moveTo:vi.fn(),lineTo:vi.fn()};
   for(const view of indicator.paneViews())view.renderer().draw({useMediaCoordinateSpace:(fn:any)=>fn({context:ctx,mediaSize:{width:650,height:350}})} as any);
-  expect(ctx.fillText.mock.calls.map(([text])=>text)).toEqual(['Liquidity','Breakout','Buffer','30D High','30D Low','8W High','30H High','Swing High','Prev Low']);
+  expect(ctx.fillText).not.toHaveBeenCalled();
+  const labels=axis.mock.calls[0][0] as {text:string;y:number}[];
+  expect(labels.map(l=>l.text)).toEqual(['30D High','30D Low','8W High','30H High','Swing High','Prev Low']);
+  expect(indicator.inspect(1,500,80)).toContain('Liquidity · 107');
   expect(ctx.setLineDash).toHaveBeenCalledWith([1,3]);
   expect(indicator.inspect(1,500,85)).toContain('Buffer · Harvest entry · 106.5');
-  const verifyClearance=()=>ctx.fillText.mock.calls.forEach(([,x,y])=>{
+  const verifyClearance=()=>{
+    expect(ctx.fillText).not.toHaveBeenCalled();
+    for(const l of labels)for(const other of labels)if(l!==other)expect(Math.abs(l.y-other.y)).toBeGreaterThanOrEqual(12);
     ctx.moveTo.mock.calls.forEach(([start,line],index)=>{
-      const [end,lineEnd]=ctx.lineTo.mock.calls[index];
-      expect(lineEnd).toBe(line);
-      if(Math.abs(line-y)<=7)expect(end<x||start>x+50).toBe(true);
+      expect(start).toBe(0);
+      expect(ctx.lineTo.mock.calls[index]).toEqual([650,line]);
     });
-  });
+  };
   verifyClearance();
   expect(indicator.inspect(1,500,250)).toContain('30 × 1Day Low · 8 × 1Week Low · 30 × 1Hour Low · Confirmed Swing Low');
   expect(indicator.inspect(1,500,60)).toContain('Breakout above · 109');
@@ -131,9 +141,8 @@ it('keeps short labels clear of neighboring guides and exposes coincident levels
   ctx.moveTo.mockClear();
   ctx.lineTo.mockClear();
   for(const view of indicator.paneViews())view.renderer().draw({useMediaCoordinateSpace:(fn:any)=>fn({context:ctx,mediaSize:{width:650,height:350}})} as any);
-  const [,shifted,y]=ctx.fillText.mock.calls.find(([label])=>label==='Liquidity')!;
-  expect(shifted).toBeGreaterThan(30);
-  expect(y).toBe(80);
+  expect(axis).toHaveBeenLastCalledWith(labels);
+  expect(labels.find(l=>l.text==='30H High')?.y).toBeCloseTo(74);
   verifyClearance();
 });
 

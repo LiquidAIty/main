@@ -1,15 +1,15 @@
 // Entity: Trading
-// Relationship: Binds each indicator to its readings and chart scale and presents its settings and Market Memory evidence in the Inspector.
+// Relationship: Sorts selectable studies, binds their readings and original combined price overlays, and presents settings and Market Memory evidence in the Inspector.
 import { useEffect, useMemo, useState } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
 import RightGlassDrawer from '../../components/graph/RightGlassDrawer';
-import type { ForecastBar } from './KronosForecastPanel';
+import { macdCrossovers, type ForecastBar } from './KronosForecastPanel';
 import type { ChartContext, PriceIndicatorPoint } from './ChartIndicators';
 
 type Place = 'off'|'price'|'volume';
 export type ChartType = 'standard'|'hollow'|'heikin'|'bars'|'line';
 type Choice = {id:string; label:string; length?:number; multiplier?:number; volume?:boolean;
-  field?:keyof PriceIndicatorPoint; unit?:Place; place?:Place; color?:string; width?:1|2|3};
+  field?:keyof PriceIndicatorPoint; unit?:Place; place?:Place; color?:string; colors?:Record<string,string>; width?:1|2|3};
 type Values = (number|null)[];
 type Result = { points:PriceIndicatorPoint[]; displayCandles?:ForecastBar[];
   lines:{id:string;name:string;source?:string;values:Values}[] };
@@ -34,7 +34,15 @@ const defaults:Choice[] = [
   {id:'mfi',label:'Money flow index',length:14}, {id:'willr',label:'Williams %R',length:14},
   ...['wma','vwma','hma','dema','tema'].map(id=>({id,label:id.toUpperCase(),length:20,volume:id!=='vwma',unit:'price' as const})),
   {id:'macdSignals',label:'MACD Buy/Sell',field:'macd',color:'#ff4bcd'},
+  {id:'trendRange',label:'MACD / VWAP range',field:'bollingerMacdMeanPrice',unit:'price',color:'#9fb7c9',width:1},
 ];
+// The original price study used these six rails fields together. The oscillator
+// drives the event badges and never goes on the dollar scale.
+const rangeFields=[
+  ['ema9','EMA 9','#e6c568',2],['bollingerMacdMeanPrice','Bollinger / MACD','#9fb7c9',1],
+  ['vwap','Anchored VWAP','#54e1ca',3],['bollingerUpper','Upper band','#8db5d0',1],
+  ['bollingerMiddle','Middle band','#7199b6',1],['bollingerLower','Lower band','#8db5d0',1],
+] as const;
 function compatible(c:Choice, place:Place) {
   return place==='off' || !!c.volume || (c.id==='volume' || c.id==='obv' ? place==='volume' : place==='price');
 }
@@ -46,7 +54,7 @@ function restriction(c:Choice) {
     case 'obv': return 'Volume signed by price direction.';
     case 'vwap': case 'vwma': return 'Requires prices weighted by traded volume.';
     case 'mfi': return 'Requires price range and volume.';
-    case 'bollingerWidthChange': case 'bollingerMacdMeanPrice': return 'Uses the original price study.';
+    case 'trendRange': case 'bollingerWidthChange': case 'bollingerMacdMeanPrice': return 'Uses the original price study.';
     default: return 'Requires price highs, lows and closes.';
   }
 }
@@ -55,6 +63,14 @@ const date = new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',year:'
   hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 const palette = ['#e6c568','#c19aed','#efac63','#65b9e8','#54e1ca','#ef9950'];
 const colorFor = (c:Choice) => c.color || palette[defaults.findIndex(x=>x.id===c.id)%palette.length];
+function lineColors(c:Choice):[string,string][] {
+  if(c.id==='trendRange')return rangeFields.map(([field,name,tint])=>[name,
+    field==='bollingerMacdMeanPrice'?colorFor(c):tint]);
+  if(c.id==='macd'||c.id==='macdSignals')return [['MACD',c.id==='macdSignals'?'#efac63':colorFor(c)],['Signal','#65b9e8']];
+  if(c.id==='bands'||c.id==='donchian')return [['High',colorFor(c)],['Low',colorFor(c)]];
+  if(c.id==='stoch')return [['%K',colorFor(c)],['%D',colorFor(c)]];
+  return [['Color',colorFor(c)]];
+}
 
 // Keep native and share-volume readings separate. Switching an already-loaded
 // segment needs no network request or signal-generation step.
@@ -100,25 +116,38 @@ export function useIndicatorSheet(scope:string, bars:ForecastBar[], enabled:bool
     const fromVolume=c.volume && c.place==='volume';
     const data=fromVolume ? volume.data : price.data;
     if(!data)return [];
+    if(c.id==='trendRange')return rangeFields.map(([field,label],index)=>({
+      choice:c,label,index,values:data.points.map(p=>p[field]??null)}));
     const series=(c.id==='macd'||c.id==='macdSignals') && !fromVolume ? [data.points.map(p=>p.macd),data.points.map(p=>p.macdSignal)] :
       c.field && !fromVolume ? [data.points.map(p=>p[c.field!] as number|null)] :
       data.lines.filter(line=>line.id===c.id).map(line=>line.values);
-    return series.map((values,i)=>({choice:c,values,label:c.label+
+    return series.map((values,i)=>({choice:c,values,index:i,label:c.label+
       (series.length>1 ? (c.id==='macd'||c.id==='macdSignals'?['',' signal']:c.id==='stoch' ? [' %K',' %D'] : [' high',' low'])[i] : '')+
       (c.length?' '+c.length:'')+(fromVolume?' · Vol':'')}));
   }),[choices,price.data,volume.data]);
   const plots=useMemo(()=>{
     const times=history.map(b=>b.timestamp);
-    return columns.flatMap<ChartColumn>(({choice:c,values,label})=>{
-      if(c.id==='macdSignals' || !c.place || c.place==='off' || !values.some(x=>x!=null))return [];
+    const lines:ChartColumn[]=[];
+    for(const {choice:c,values,index} of columns){
+      if(!c.place || c.place==='off' || !values.some(x=>x!=null))continue;
       const pane=c.place==='volume'?1:0;
-      const scale=c.unit ? (pane?'left':'right') : 'study-'+c.id;
-      return [{times,values,pane,scale,color:label.startsWith('MACD signal')?'#65b9e8':colorFor(c),width:c.width??2}];
-    });
+      const scale=c.unit ? (pane?'left':'right') : c.id==='macdSignals'?'study-macd':'study-'+c.id;
+      const part=c.id==='trendRange'?rangeFields[index]:undefined;
+      if((part||c.id==='macdSignals')&&lines.some(line=>line.pane===pane&&line.scale===scale&&line.values.length===values.length&&
+        values.every((v,i)=>v===line.values[i])))continue;
+      const fixed=part&&part[0]!=='bollingerMacdMeanPrice'?part:undefined;
+      const [name,tint]=lineColors(c)[index]??['Color',colorFor(c)];
+      lines.push({times,values,pane,scale,color:c.colors?.[name]??tint,
+        width:fixed?.[3]??c.width??2});
+    }
+    return lines;
   },[columns,history]);
   const signalChoice=choices.find(c=>c.id==='macdSignals')!;
-  const macdSignals=useMemo(()=>signalChoice.place==='price' && price.data
-    ? {points:price.data.points,color:colorFor(signalChoice)} : undefined,[signalChoice,price.data]);
+  const combined=choices.find(c=>c.id==='trendRange'&&c.place==='price');
+  const macdSignals=useMemo(()=>(signalChoice.place==='price'||combined) && price.data
+    ? {points:price.data.points,color:signalChoice.place==='price'?colorFor(signalChoice):combined?.colors?.Markers} : undefined,[signalChoice,combined,price.data]);
+  const events=useMemo(()=>new Map(macdCrossovers(price.data?.points??[],
+    new Map(history.map(b=>[Date.parse(b.timestamp)/1000,b]))).map(s=>[Number(s.time),s.text])),[history,price.data]);
   const choice=choices.find(c=>c.id===selected)!;
   function update(delta:Partial<Choice>, id=selected) {
     setChoices(prev=>prev.map(c=>c.id===id?{...c,...delta}:c));
@@ -135,7 +164,7 @@ export function useIndicatorSheet(scope:string, bars:ForecastBar[], enabled:bool
     if (c.field && place==='price') return data.points.some(p=>p[c.field!]!=null);
     return data.lines.some(line=>line.id===c.id && line.values.some(v=>v!=null));
   }
-  return {history,columns,plots,macdSignals,style,setStyle,display:price.data?.displayCandles,error:price.error||volume.error,
+  return {history,columns,plots,macdSignals,events,style,setStyle,display:price.data?.displayCandles,error:price.error||volume.error,
     retry:()=>{if(price.error)price.retry();if(volume.error)volume.retry();},
     open:(id:string)=>{setSelected(id);setInspect(true);},inspect,setInspect,choice,choices,select,ready,update};
 }
@@ -146,10 +175,26 @@ export function IndicatorSheet({sheet}:{sheet:Sheet}) {
   const [filter,setFilter]=useState('');
   const [expanded,setExpanded]=useState('');
   const [limit,setLimit]=useState(60);
+  const [sort,setSort]=useState<{key:'name'|'parameters'|'display';asc:boolean}>();
+  const last=[...sheet.events].at(-1);
+  const lastSignal=last?last[1]+' · '+date.format(new Date(last[0]*1000)):'No crossover in loaded history';
+  const parameters=(c:Choice)=>c.id==='trendRange'?'EMA 9 · Bollinger 20 × 2 · MACD 12 / 26 / 9':
+    c.id==='macd'||c.id==='macdSignals'?'12 / 26 / 9':c.id==='vwap'?'Confirmed swing':
+    c.id==='bollingerMacdMeanPrice'?'20 × 2 · 12 / 26 / 9':[c.length,c.multiplier?'× '+c.multiplier:''].filter(Boolean).join(' ');
   const matches=sheet.choices.filter(c=>(c.label+' '+c.id).toLowerCase().includes(filter.toLowerCase().trim()));
+  if(sort){
+    const value=(c:Choice)=>sort.key==='name'?c.label:sort.key==='parameters'?parameters(c):c.place??'off';
+    matches.sort((a,b)=>value(a).localeCompare(value(b),'en',{numeric:true})*(sort.asc?1:-1)||a.label.localeCompare(b.label));
+  }
   return <>
     <header><input type="search" aria-label="Search indicators" placeholder="Search indicators"
       value={filter} onChange={event=>setFilter(event.target.value)}/></header>
+    <div className="wb-model-sort" role="group" aria-label="Sort indicators">
+      {([['name','Indicator'],['parameters','Parameters'],['display','Display']] as const).map(([key,label])=>
+        <button key={key} type="button" aria-pressed={sort?.key===key}
+          onClick={()=>setSort({key,asc:sort?.key===key?!sort.asc:key!=='display'})}>
+          {label}{sort?.key===key?(sort.asc?' ▴':' ▾'):''}</button>)}
+    </div>
     {error ? <p role="alert">{error} <button type="button" onClick={sheet.retry}>Retry</button></p>
       : !history.length ? <p role="status">Waiting for market candles…</p>
       : !columns.length ? <p role="status">Reading indicators…</p> : null}
@@ -158,12 +203,13 @@ export function IndicatorSheet({sheet}:{sheet:Sheet}) {
       const readings=columns.filter(col=>col.choice.id===c.id);
       const available=readings.some(col=>col.values.some(v=>v!=null));
       const detail=expanded===c.id;
-      const summary=[c.id==='macd'||c.id==='macdSignals'?'12 / 26 / 9':c.id==='vwap'?'Confirmed swing':c.length,
-        c.multiplier?'× '+c.multiplier:'',
+      const signals=c.id==='macdSignals'||c.id==='trendRange';
+      const summary=[parameters(c),signals&&available?lastSignal:'',
         columns.length&&!available?'Insufficient history':''].filter(Boolean).join(' · ');
       return <div key={c.id} className="wb-result" role="group" aria-label={c.label}>
         <div className="wb-model-row wb-indicator-row">
-          <span className="wb-icon wb-model-color" aria-hidden="true"><span style={{background:colorFor(c)}}/></span>
+          <button type="button" className="wb-icon wb-model-color" title="Edit colors" aria-label={'Colors for '+c.label}
+            onClick={()=>sheet.open(c.id)}><span style={{background:colorFor(c)}}/></button>
           <strong className="wb-model-name" title={c.label+' '+summary}>{c.label}<small>{summary}</small></strong>
           <div className="wb-destination" role="group" aria-label={c.label+' display'}>
             {(['off','price','volume'] as const).map(place=>{
@@ -186,10 +232,11 @@ export function IndicatorSheet({sheet}:{sheet:Sheet}) {
         </div>
         {detail && <div className="options-table-wrap" style={{height:'auto',maxHeight:230}}>
           <table className="options-table" aria-label={c.label+' readings'}>
-            <thead><tr><th scope="col">Time · ET</th>{readings.map(col=><th key={col.label} scope="col">{col.label}</th>)}</tr></thead>
+            <thead><tr><th scope="col">Time · ET</th>{signals&&<th scope="col">Signal</th>}{readings.map(col=><th key={col.label} scope="col">{col.label}</th>)}</tr></thead>
             <tbody>{history.slice(-limit).reverse().map((bar,n)=>{
               const i=history.length-1-n;
               return <tr key={bar.timestamp}><th scope="row" title={bar.timestamp}>{date.format(new Date(bar.timestamp))}</th>
+                {signals&&<td>{sheet.events.get(Date.parse(bar.timestamp)/1000)??'—'}</td>}
                 {readings.map(({label,values})=><td key={label} title={values[i]==null?'No reading':String(values[i])}>
                   {values[i]==null?'—':number.format(values[i]!)}</td>)}</tr>;
             })}</tbody>
@@ -261,9 +308,18 @@ export function IndicatorInspector({sheet,memory}:{sheet:Sheet;memory?:NonNullab
       {c.multiplier && <label>Multiplier <input type="number" min={.1} max={10} step={.1} key={c.id+'factor'+c.multiplier}
         defaultValue={c.multiplier} onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur();}}
         onBlur={e=>{if(e.target.value && e.target.validity.valid)update({multiplier:e.target.valueAsNumber});else e.target.value=String(c.multiplier);}}/></label>}
-      <label>Color <input type="color" value={colorFor(c)} onChange={e=>update({color:e.target.value})}/></label>
-      {c.id!=='macdSignals' && <label>Line width <select aria-label="Line width" value={c.width??2} onChange={e=>update({width:Number(e.target.value) as 1|2|3})}>
-        {[1,2,3].map(w=><option key={w} value={w}>{w} px</option>)}</select></label>}
+      {lineColors(c).map(([name,tint],i)=>{
+        const primary=c.id==='trendRange'?name==='Bollinger / MACD':c.id!=='macdSignals'&&i===0;
+        return <label key={name}>{name}<input type="color" aria-label={name==='Color'?name:name+' color'}
+          value={c.colors?.[name]??tint} onChange={e=>update(primary?{color:e.target.value}:{colors:{...c.colors,[name]:e.target.value}})}/></label>;
+      })}
+      {(c.id==='macdSignals'||c.id==='trendRange')&&<label>Buy/Sell<input type="color" aria-label="Buy/Sell color"
+        value={c.id==='macdSignals'?colorFor(c):c.colors?.Markers??'#ff4bcd'} onChange={e=>update(c.id==='macdSignals'
+          ?{color:e.target.value}:{colors:{...c.colors,Markers:e.target.value}})}/></label>}
+      <label>{c.id==='trendRange'?'Average width':'Line width'} <select aria-label="Line width" value={c.width??2} onChange={e=>update({width:Number(e.target.value) as 1|2|3})}>
+        {[1,2,3].map(w=><option key={w} value={w}>{w} px</option>)}</select></label>
+      {c.id==='trendRange'&&<p>EMA 9, swing-anchored VWAP, three Bollinger lines and the Bollinger/MACD average. Buy and Sell mark confirmed MACD crosses.</p>}
+      {(c.id==='trendRange'||c.id==='bollingerMacdMeanPrice')&&<p>The study averages the close’s distance from the 20-bar mean and the MACD histogram. Each is scaled by two standard deviations and limited to −1 through 1 before averaging and converting back to price.</p>}
       {sheet.error && <span role="alert">{sheet.error} <button type="button" onClick={sheet.retry}>Retry</button></span>}
     </div>}
   </RightGlassDrawer>;

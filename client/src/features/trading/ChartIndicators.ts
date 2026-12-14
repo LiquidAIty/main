@@ -187,10 +187,11 @@ export function profileStripGeometry(paneWidth: number, width = 160) {
 }
 export class ChartIndicators implements ISeriesPrimitive {
   private owner?: SeriesAttachedParameter;
-  private guides: {price:number;y:number;labelY:number;x:number;end:number;label:string;names:string[]}[]=[];
+  private guides: {price:number;y:number;names:string[]}[]=[];
   private signals: TrendSignal[] = [];
   private instruments: CandleInstruments | null = null;
-  constructor(private data: ChartContext | null, private options: IndicatorOptions) {}
+  constructor(private data: ChartContext | null, private options: IndicatorOptions,
+    private positionLabels?:(labels:{text:string;y:number;detail:string}[])=>void) {}
   attached(owner: SeriesAttachedParameter) { this.owner = owner; owner.requestUpdate(); }
   detached() { this.owner = undefined; }
   setOptions(options: IndicatorOptions) { this.options = options; this.owner?.requestUpdate(); }
@@ -229,14 +230,6 @@ export class ChartIndicators implements ISeriesPrimitive {
     } }) },
     { zOrder: () => 'top' as const, renderer: () => ({ draw: (target: ChartTarget) => {
       this.drawSignals(target); this.draw(target); this.drawForecastCandles(target);
-      if(this.guides.length)target.useMediaCoordinateSpace(({context:ctx})=>{
-        ctx.save();
-        ctx.font='400 10px system-ui';
-        ctx.textBaseline='middle';
-        ctx.fillStyle='#aec3cc';
-        for(const g of this.guides)if(g.label)ctx.fillText(g.label,g.x,g.labelY);
-        ctx.restore();
-      });
     } }) },
   ]; }
   autoscaleInfo(_start: Logical, _end: Logical) {
@@ -327,7 +320,10 @@ export class ChartIndicators implements ISeriesPrimitive {
   private drawLiquidity(target: ChartTarget) {
     this.guides=[];
     const memory=this.data?.liquidity?.marketMemory;
-    if (!this.owner || !this.options.liquidity || memory?.status!=='available') return;
+    if (!this.owner || !this.options.liquidity || memory?.status!=='available') {
+      this.positionLabels?.([]);
+      return;
+    }
     const {series}=this.owner;
     const zones=measuredZones(this.data);
     target.useMediaCoordinateSpace(({context:ctx,mediaSize})=>{
@@ -352,6 +348,7 @@ export class ChartIndicators implements ISeriesPrimitive {
         windows.set(side,{left,right,guideEnd});
       }
       ctx.fillStyle='#438ba8';
+      const centers:Partial<Record<'upper'|'lower',number>>={};
       for (const zone of zones) {
         if (zone.regionType==='breakout') continue;
         const window=windows.get(zone.side);
@@ -361,6 +358,9 @@ export class ChartIndicators implements ISeriesPrimitive {
         const core=zones.find(r=>r.side===zone.side&&r.regionType==='liquidity');
         if(!core||!finite(core.densityRelative))continue;
         const opacity=(.14+.06*core.densityRelative)*(zone.regionType==='harvest'?.5:1);
+        if(zone.regionType==='liquidity'&&window.guideEnd>window.left&&top<mediaSize.height&&bottom>0){
+          centers[zone.side]=(Math.max(0,top)+Math.min(mediaSize.height,bottom))/2;
+        }
         ctx.globalAlpha=opacity;
         if(window.right>window.left)ctx.fillRect(window.left,top,window.right-window.left,bottom-top);
         if(window.guideEnd>window.right){
@@ -405,10 +405,10 @@ export class ChartIndicators implements ISeriesPrimitive {
       for (const zone of zones) {
         const upper=zone.side==='upper';
         if (zone.regionType==='liquidity') {
-          reference(upper?zone.low:zone.high,'Liquidity');
-          reference(upper?zone.high:zone.low,'Breakout',upper?'Breakout above':'Breakout below');
+          reference(upper?zone.low:zone.high,'','Liquidity');
+          reference(upper?zone.high:zone.low,'',upper?'Breakout above':'Breakout below');
         }
-        if (zone.regionType==='harvest') reference(zone.harvestEntryBoundary,'Buffer','Buffer · Harvest entry');
+        if (zone.regionType==='harvest') reference(zone.harvestEntryBoundary,'','Buffer · Harvest entry');
       }
       for (const level of [memory.current,memory.higher,memory.lower]) {
         if (level?.status!=='available') continue;
@@ -423,48 +423,35 @@ export class ChartIndicators implements ISeriesPrimitive {
       reference(memory.confirmedSwingLow?.price,'Swing Low','Confirmed Swing Low');
       reference(memory.yesterdayHigh,'Prev High','Previous Session High');
       reference(memory.yesterdayLow,'Prev Low','Previous Session Low');
-      // A label can slide along its price guide. Never move the guide or obscure a candle to fit it.
-      const candles:{x:number;top:number;bottom:number}[]=[];
-      for(let i=observed.length-1;i>=0;i--){
-        const bar=observed[i];
-        if(!finite(bar.high)||!finite(bar.low))continue;
-        const x=this.timeX(bar.timestamp);
-        if(x==null||x-half>mediaSize.width)continue;
-        if(x+half<0)break;
-        const top=series.priceToCoordinate(bar.high),bottom=series.priceToCoordinate(bar.low);
-        if(top!=null&&bottom!=null)candles.push({x,top,bottom});
+      // Reserve film centers first. Only short reference text shifts when prices crowd together.
+      const labels:{text:string;y:number;detail:string}[]=[];
+      function place(text:string,y:number,detail:string){
+        const base=Math.max(6,Math.min(mediaSize.height-6,y));
+        for(let d=0;d<=mediaSize.height;d++){
+          for(const pos of [base-d,base+d]){
+            if(pos<6||pos>mediaSize.height-6||labels.some(l=>Math.abs(l.y-pos)<12))continue;
+            labels.push({text,y:pos,detail});
+            return;
+          }
+        }
       }
-      candles.reverse();
-      ctx.font='400 10px system-ui';
+      for(const y of Object.values(centers))place('Liquidity',y,'Measured volume concentration');
       ctx.lineWidth=1;
-      ctx.setLineDash([3,4]);
       for (const [price,{label,names}] of refs) {
         const y=series.priceToCoordinate(price);
         if (y==null || y<0 || y>mediaSize.height) continue;
-        const labelY=Math.max(6,Math.min(mediaSize.height-6,y));
-        const width=label?ctx.measureText(label).width+5:0;
-        const start=Math.max(4,...this.guides.filter(g=>g.label&&Math.abs(g.labelY-labelY)<12).map(g=>g.end+7));
-        let x=start;
-        for(const candle of candles){
-          if(!label||candle.x-half>x+width)break;
-          if(candle.x+half>=x && candle.top<=labelY+6 && candle.bottom>=labelY-6)x=candle.x+half+3;
-        }
-        if(x+width>mediaSize.width-8)x=start;
-        const end=label?x+width:0;
-        this.guides.push({price,y,labelY,x,end,names,label:end<mediaSize.width-8?label:''});
+        if(label)place(label,y,names.join(' · ')+' · '+price);
+        this.guides.push({price,y,names});
       }
+      this.positionLabels?.(labels);
       // Only the two measured transitions are solid. The outer edge is dotted.
-      for(const {y,label} of this.guides){
-        const inner=label==='Liquidity'||label==='Buffer';
-        const outer=label==='Breakout';
+      for(const {y,names} of this.guides){
+        const inner=names.includes('Liquidity')||names.includes('Buffer · Harvest entry');
+        const outer=names.includes('Breakout above')||names.includes('Breakout below');
         ctx.setLineDash(inner?[]:outer?[1,3]:[3,4]);
         ctx.globalAlpha=inner?.55:outer?.52:.31;
         ctx.strokeStyle=inner?'#4099b5':'#92b8ce';
-        const nearby=this.guides.filter(g=>g.label&&Math.abs(g.labelY-y)<=7);
-        const first=Math.min(...nearby.map(g=>g.x));
-        if(nearby.length&&first>10)stroke(ctx,0,y,first-5,y);
-        const left=Math.max(0,...nearby.map(g=>g.end));
-        stroke(ctx,left,y,mediaSize.width,y);
+        stroke(ctx,0,y,mediaSize.width,y);
       }
       ctx.restore();
     });
@@ -504,8 +491,7 @@ export class ChartIndicators implements ISeriesPrimitive {
     }
     const memory=this.data?.liquidity?.marketMemory;
     if (finite(price) && this.options.liquidity && memory?.status==='available') {
-      const guide=this.guides.find(g=>g.label&&x>=g.x&&x<=g.end&&Math.abs(y-g.labelY)<=5)
-        ??this.guides.filter(g=>Math.abs(y-g.y)<=3).sort((a,b)=>Math.abs(a.y-y)-Math.abs(b.y-y))[0];
+      const guide=this.guides.filter(g=>Math.abs(y-g.y)<=3).sort((a,b)=>Math.abs(a.y-y)-Math.abs(b.y-y))[0];
       const details=guide?guide.names.join(' · ')+' · '+format(guide.price):'';
       const zones=measuredZones(this.data);
       const region=zones.find(r=>r.regionType==='liquidity' && price>=r.low && price<=r.high)
