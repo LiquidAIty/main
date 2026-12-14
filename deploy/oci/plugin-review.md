@@ -2,6 +2,28 @@
 
 LiquidAIty lets the authorized owner inspect one connected Project, read its research and ask an agent a question. The server verifies the OAuth client, account binding, active Project and saved roster. Research sessions use only the agent’s authorized evidence readers. The private Home publication session is separate.
 
+## Expected public actions
+
+| Research step | Operations | Access |
+| --- | --- | --- |
+| Confirm Project and roster | `main.context`, `main.team`, `canvas.inspect` | Read |
+| Ask one authorized research question | `main.message` | Writes a Hermes conversation turn |
+| Resume the original question | `main.receipt` | Read |
+| Resolve saved references | `project.retrieve`, `agentgraph.search`, `agentgraph.read` | Read |
+| Check reasoning and citations | `engraphis_get_memory`, `graphiti.search_knows`, `graphiti.get_know`, `graphiti.get_entity_knows` | Read |
+
+Use the registered OAuth client with the `liquidaity.main` grant. Confirm that protected-resource discovery names the deployed resource and issuer. Compare the authenticated client scan with both the listed and allowed actions in the same Project. Do not approve a scan that still lists publication or capability changes. An updated account grant and a refreshed tool list are separate checks.
+
+## Privacy draft for operator review
+
+The connection uses an account identifier and Project binding to select the authorized workspace. Questions, agent answers, request identifiers and execution status support conversation continuity. Research tools retrieve selected records and source citations. The chosen agent provider may process question text and context. Authentication is handled by the configured identity provider. ChatGPT receives the requested tool results. The installation retains Hermes history and Project records independently of OAuth access. Disconnecting the client does not erase these records.
+
+Before publishing, identify the legal operator, actual providers and hosting regions, retention periods for each store and backup, and a working contact for access, correction and deletion. Verify revocation with the reviewer account. Publish the approved policy and terms at the URLs supplied to the packager.
+
+## Demonstration recording plan
+
+Use the dedicated review account. In the first 15 seconds show the active Project and roster. In the next 30 seconds ask the review-article question and show its completed response. Spend 20 seconds opening the exact cited finding and distinguishing the observation from interpretation. Finish with one same-conversation follow-up and one refused out-of-scope action. Keep credentials, receipt proofs, personal data and owner conversations off screen. Record real waiting or visibly indicate any elapsed time. This script is not a completed recording.
+
 ## Reviewer walkthrough
 
 1. Sign in to a dedicated review Project with the registered OAuth client. Verify the Project returned by `main.context` and the enabled team shown by `main.team`.

@@ -173,6 +173,22 @@ runtime volumes. The separate Joomla installer is version {version}.
 4. Copy the example environment outside the bundle and supply private operator settings.
    Use the two Compose files in this directory with the prebuilt images and `--no-build`.
    Validate the resolved configuration without printing secret values. Do not start a public service.
+5. On the isolated host, after provisioning the required volumes and private Joomla site, run
+   the following from the extracted directory. Keep ingress blocked during acceptance.
+
+   ```sh
+   docker compose --env-file /etc/liquidaity/liquidaity.env -f docker-compose.yml -f deploy/oci/compose.docker.yml config --quiet
+   docker compose --env-file /etc/liquidaity/liquidaity.env -f docker-compose.yml -f deploy/oci/compose.docker.yml up -d --no-build --wait
+   python3 deploy/oci/health.py --public https://YOUR_VERIFIED_DOMAIN
+   ```
+
+6. Confirm anonymous denial, sign in with the test owner's account and verify an authorized
+   response with the configured provider. Reopen the same result after a service restart.
+   Confirm a second owner cannot read it. Health alone does not verify those boundaries.
+7. On failure, stop admission, reconcile outstanding work and retain the affected volumes.
+   Follow [PostgreSQL recovery](deploy/oci/README.md#postgresql-and-age-recovery) into a fresh
+   target. Recover the matching Joomla, Neo4j, Hermes, repository and file state separately.
+   Verify access and pending orders before restoring traffic. Never replay broker requests blindly.
 
 The operator must provide the private Joomla site and its database, PostgreSQL with AGE,
 Neo4j, Caddy, storage, authentication configuration and provider access. The Python image

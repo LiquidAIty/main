@@ -26,6 +26,8 @@ SOURCES = {
                                            'app/python_models/agentgraph_inspection.py', 'app/python_models/agentgraph_observations.py',
                                            'app/python_models/worker_artifacts.py', 'app/python_models/worker_records.py',
                                            'app/python_models/trading_tool_operations.py', 'app/python_models/trading_jobs.py',
+                                           'app/python_models/native_intraday_rules.py', 'app/python_models/managed_scalp.py',
+                                           'app/python_models/paper_scalp.py', 'app/python_models/counttrader.py',
                                            'app/python_models/document_tool_operations.py',
                                            'requirements.txt'),
                      'apps': ('hermes-liquidaity-plugin/plugin.yaml',)},
