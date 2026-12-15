@@ -1,15 +1,22 @@
 /**
  * Entity: Trading
- * Relationship: Projects cumulative research sums and numerical trials with stable playback axes and inspection of each contributing receipt.
+ * Relationship: Presents the selected research landscape and exposes its axis and color mappings in the shared Inspector.
  */
-import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import RightGlassDrawer from '../../components/graph/RightGlassDrawer';
 import type {Point} from './QuantResultsSheet';
 import type {Accounts, Playback, Timeline} from './useNativeTrials';
 import {accumulationMesh, pointBatch, researchTotals, trialMesh, TrajectoryLayer} from './QuantTrajectoryLayer';
+import {palette, PaletteControls, profitKeys, useStudyPalette} from './QuantPalette';
+export {elevationColor} from './QuantPalette';
 import './quantSurface.css';
 
 type Props = {
+  studyScope?:string;
   rows: Point[];
+  settingsOpen?:boolean;
+  openSettings?:()=>void;
+  closeSettings?:()=>void;
   focusBot?:string;
   timeline?:Timeline;
   accounts?:Accounts;
@@ -53,29 +60,6 @@ export function surfaceFields(rows:Point[],parameters:string[]){
   if(new Set(rows.map(r=>r.bot)).size!==1||new Set(rows.map(r=>r.ticker)).size!==1||
      new Set(rows.map(r=>r.studyId)).size!==1)return [];
   return parameters.filter(k=>varies(rows,k));
-}
-const neutral=[68,76,89];
-const blue=[neutral,[11,58,140],[18,114,232],[58,181,255],[153,226,255]];
-const aqua=[neutral,[5,100,96],[6,170,144],[34,230,186],[160,255,221]];
-const loss=[neutral,[110,34,43],[172,48,53],[224,73,66],[255,133,114]];
-const profitKeys=new Set(['session_net','cumulative_net','realized_pnl','pnl']);
-export function elevationColor(value:number,maximum:number,green=false){
-  const ramp=value<0?loss:green?aqua:blue;
-  const magnitude=clamp(Math.abs(value)/(maximum||1),0,1);
-  const at=Math.pow(magnitude,.73)*(ramp.length-1),i=Math.min(ramp.length-2,Math.floor(at));
-  return ramp[i].map((v,j)=>Math.round(v+(ramp[i+1][j]-v)*(at-i)));
-}
-function palette(zero:number|null,green=false){
-  const color=(t:number)=>{
-    const level=clamp(t,0,1);
-    if(zero==null)return elevationColor(.08+.92*level,1);
-    return elevationColor(level-zero,level<zero?zero:1-zero,green);
-  };
-  const css=(t:number)=>'rgb('+color(t).join(',')+')';
-  const stops=Array.from({length:33},(_,i)=>i/32);
-  if(zero!=null&&zero>0&&zero<1)stops.push(zero);
-  const gradient='linear-gradient(90deg,'+stops.sort((a,b)=>a-b).map(t=>css(t)+' '+100*t+'%').join(',')+')';
-  return {color,css,gradient};
 }
 type Sample={row:Point;u:number;v:number;h:number};
 type Edge={u:number;v:number};
@@ -349,16 +333,18 @@ export function accountPoints(annual:Point[],accounts:Accounts,dates:string[]):P
 const dateLabel=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const keyOf=(row:Point)=>String(row.observation??row.id);
 
-export function QuantSurface({rows:annual,loadedRows:all,loaded,expected,fields,metrics:annualMetrics,label,format,selected,onSelect,live,pending,executionStatus,timeline,period,dates,playback,accounts,focusBot}:Props){
+export function QuantSurface({studyScope,settingsOpen=false,openSettings,closeSettings,rows:annual,loadedRows:all,loaded,expected,fields,metrics:annualMetrics,label,format,selected,onSelect,live,pending,executionStatus,timeline,period,dates,playback,accounts,focusBot}:Props){
   const [manual,choose]=useState<string[]>([]);
-  const [cap,setCap]=useState(!accounts);
+  const cap=!accounts;
   const [colorChoice,setColor]=useState('height');
   const fullStudy=!!playback?.calendar.length;
   const playingHistory=!!playback?.through;
   const layout=fullStudy?playback!.view:undefined;
   const capitalTime=layout==='performance'&&!!accounts;
+  const sessionPopulation=fullStudy&&!capitalTime?annual:all;
   const series=useMemo(()=>timeline&&Object.keys(timeline).length?
-    sessionRows(all,timeline,fullStudy?playback!.calendar:period??[]):null,[all,timeline,period,fullStudy,playback?.calendar]);
+    sessionRows(sessionPopulation,timeline,fullStudy?playback!.calendar:period??[]):null,
+    [sessionPopulation,timeline,period,fullStudy,playback?.calendar]);
   const dated=!!series&&(layout?true:manual.includes('profit_session')||manual.includes('session_net')||!manual[1]||!manual[2]);
   const loadedRows:Point[]=useMemo(()=>!dated||!series?all:capitalTime?accountPoints(all,accounts!,series.dates):series.points,
     [all,dated,series,capitalTime,accounts]);
@@ -395,9 +381,11 @@ export function QuantSurface({rows:annual,loadedRows:all,loaded,expected,fields,
   const active=axes.filter(Boolean);
   const flat=active.length===2,details=active.length<2;
   const paths=capitalTime&&!!series&&active[0]==='profit_session'&&active[1]==='cumulative_capital'&&active[2]==='cumulative_net';
-  const [autoScale,setAutoScale]=useState(true);
   const [terrain,setTerrain]=useState(false);
-  const adaptive=autoScale&&paths;
+  useLayoutEffect(()=>{
+    pinned.current=null;choose([]);setTerrain(false);setColor('height');
+  },[layout]);
+  const adaptive=paths;
   // A range edit changes only the visible index interval. Recompute the
   // prefix arrays if and only if the study or included receipt set changes.
   const included=paths?JSON.stringify(annual.map(row=>row.id).sort()):'';
@@ -441,34 +429,70 @@ export function QuantSurface({rows:annual,loadedRows:all,loaded,expected,fields,
   },[scales,live,pending,cap,fit,adaptive]);
   const dims=active.map(key=>scales.get(key)!);
   const colorOptions=metrics.filter(k=>k!=='ticker_axis'&&k!=='profit_session'&&available.includes(k)&&varies(loadedRows,k));
-  const color=colorChoice==='uniform'||colorOptions.includes(colorChoice)?colorChoice:'height';
+  const categoricalHeight=active.at(-1)==='ticker_axis';
+  const color=colorChoice==='uniform'||colorOptions.includes(colorChoice)?colorChoice:categoricalHeight?'uniform':'height';
   const colorKey=color==='height'?active.at(-1):color==='uniform'?undefined:color;
   const colorScale=colorKey?scales.get(colorKey):undefined;
-  const [aquaGains,setAquaGains]=useState(false);
-  const colorZero=colorScale&&profitKeys.has(colorScale.key)?colorScale.fraction(0):null;
-  const colors=useMemo(()=>palette(colorZero,aquaGains),[colorZero,aquaGains]);
+  const paletteState=useStudyPalette(studyScope);
+  const signedInk=!!colorScale&&(profitKeys.has(colorScale.key)||moneyKeys.has(colorScale.key)&&colorScale.low<0);
+  const colors=useMemo(()=>palette(colorScale,paletteState.settings,signedInk),[colorScale,paletteState.settings,signedInk]);
   const colorCoordinate=(r:Point)=>colorKey==='cumulative_net'&&numeric(r.sum_net)?colorScale!.fraction(r.sum_net):
     colorKey==='cumulative_capital'&&numeric(r.sum_capital)?colorScale!.fraction(r.sum_capital):colorScale?.coord(r);
   const inkFor=(r:Point)=>!colorKey?'#90bdcb':numeric(r[colorKey])&&colorScale?colors.css(colorCoordinate(r)!):'none';
+  type Bounds=[number|null,number|null];
+  const rangeKey=JSON.stringify([layout,colorKey]);
+  const [ranges,setRanges]=useState<Record<string,Bounds>>({});
+  const limits=ranges[rangeKey]??[null,null];
+  const setLimits=(next:Bounds)=>setRanges(saved=>({...saved,[rangeKey]:next}));
+  // Retain dollar cutoffs when playback or the enabled group changes.
+  // Only the two normalized positions go to the visibility mask.
+  const minInk=colorScale&&limits[0]!=null?colorScale.fraction(limits[0]):0;
+  const maxInk=colorScale&&limits[1]!=null?colorScale.fraction(limits[1]):1;
+  const lowValue=colorScale?(limits[0]??colorScale.low):0;
+  const highValue=colorScale?(limits[1]??colorScale.high):1;
+  function setThreshold(side:0|1,t:number){
+    if(!colorScale)return;
+    const zero=colorScale.fraction(0);
+    const snap=colorScale.low<0&&colorScale.high>0&&Math.abs(t-zero)<.006;
+    const amount=snap?0:colorScale.valueAt(t);
+    if(side===0)setLimits([t<=0?null:Math.min(amount,highValue),limits[1]]);
+    else setLimits([limits[0],t>=1?null:Math.max(amount,lowValue)]);
+  }
+  const shown=(r:Point)=>{
+    if(minInk===0&&maxInk===1)return true;
+    const t=colorCoordinate(r);
+    return numeric(t)&&t>=minInk&&t<=maxInk;
+  };
   const missingColor=colorKey?plotted.filter(row=>!numeric(row[colorKey])).length:0;
-  const name=(key:string)=>key==='cumulative_net'||key==='realized_pnl'?'Cumulative realized P&L ($)':key==='ticker_axis'?'Ticker':key==='profit_session'?'Date':key==='session_net'?'Session net P&L ($)':
-    key==='pnl'&&series?'Annual net P&L ($)':parameterLabels[key.slice(6)]??label(key);
+  const combined=(totals?.count??0)>1;
+  const name=(key:string)=>key==='cumulative_net'||key==='realized_pnl'?'Cumulative P&L ($)':key==='ticker_axis'?'Ticker':
+    key==='profit_session'?'Date':key==='session_net'?'Session P&L ($)':key==='pnl'&&series?'Annual net P&L ($)':
+    parameterLabels[key.slice(6)]??label(key);
+  function measurement(key:string){
+    if(key==='cumulative_net')return combined?'Combined cumulative P&L ($)':'Individual cumulative P&L ($)';
+    if(key==='cumulative_capital')return combined?'Combined capital invested ($)':'Capital invested ($)';
+    if(key==='peak_commitment')return 'Peak capital ($)';
+    if(key==='gross_wins')return 'Gross profits ($)';
+    return name(key);
+  }
   const value=(key:string,v:Point[string])=>key==='ticker_axis'&&numeric(v)&&series?series.tickers[v]:key==='profit_session'&&numeric(v)&&series?.dates[v]?
     dateLabel.format(new Date(series.dates[v]+'T00:00:00Z')):numeric(v)?format(key==='session_net'||key==='cumulative_net'?'pnl':key,v):
     typeof v==='string'?v.replace('/long','').replaceAll('_',' '):'Unavailable';
+  const variedFields=fields.filter(k=>available.includes(k));
   function control(i:number){
     const current=i===3?color:axes[i];
-    const overridden=i===3?color!=='height':!!current&&current===manual[i];
     const option=(k:string)=>{
       const reason=!available.includes(k)?rows.some(r=>present(r,k))?'constant or incompatible':'unavailable':'';
       return <option key={k} value={k} disabled={!!reason}>{name(k)}{reason?' · '+reason:''}</option>;
     };
-    return <label key={i} className="surface-selector" data-override={overridden}
-      title={i===3?color==='height'?'Height (Z)':color==='uniform'?'Uniform color':name(color):current?name(current):'No varying value'}>
-      <b>{choices[i]}</b>
-      <select aria-label={i===3?'Color by':'Axis '+choices[i]} value={current} onChange={event=>{
+    const interpolate=i===2&&!paths&&(calendarPlane||performancePlane);
+    return <label key={i}>
+      {i===3?'Color by':choices[i]+' axis'}
+      <select aria-label={i===3?'Color by':'Axis '+choices[i]} value={interpolate&&terrain?'interpolated':current} onChange={event=>{
         const next=event.target.value;
         if(i===3){setColor(next);return;}
+        setTerrain(interpolate&&next==='interpolated');
+        if(next==='interpolated')return;
         if(next&&!available.includes(next))return;
         const updates=axes.slice();
         const other=next?axes.indexOf(next):-1;
@@ -476,12 +500,13 @@ export function QuantSurface({rows:annual,loadedRows:all,loaded,expected,fields,
         updates[i]=next;
         choose(updates);
       }}>
-        {i===3?<><option value="height">Height (Z)</option>
+        {i===3?<><option disabled={categoricalHeight} value="height">Height (Z)</option>
           {colorOptions.map(option)}
           <option value="uniform">Uniform color</option></>:<>
           {!current&&<option value="" disabled>No varying value</option>}
           <optgroup label="Performance">{metrics.map(option)}</optgroup>
-          <optgroup label="Strategy parameters">{fields.map(option)}</optgroup>
+          {interpolate&&<option value="interpolated">{name(current)} · interpolated mean</option>}
+          {!!variedFields.length&&<optgroup label="Strategy parameters">{variedFields.map(option)}</optgroup>}
         </>}
       </select>
     </label>;
@@ -556,7 +581,7 @@ export function QuantSurface({rows:annual,loadedRows:all,loaded,expected,fields,
     const u=dims[0].coord(row),v=dims[1].coord(row),h=flat?v:dims[2].coord(row);
     return {row,u,v,h,...project(u,v,h)};
   }).sort((a,b)=>b.depth-a.depth),[model,camera,size,cap,fit,sumAxes,adaptive]);
-  const marks=top&&numeric(top.low)&&numeric(top.high)?levels(top.low,top.high):[];
+  const marks=top&&!categoricalHeight&&numeric(top.low)&&numeric(top.high)?levels(top.low,top.high):[];
   const contours=flat?[]:contourLines(points,active,marks);
   const noTrades=(r:Point)=>r.trades===0&&r.peak_commitment===0;
   const noLoss=(r:Point)=>!noTrades(r)&&r.gross_losses===0;
@@ -583,24 +608,65 @@ export function QuantSurface({rows:annual,loadedRows:all,loaded,expected,fields,
       return v.toLocaleString('en-US',{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:1});
     return value(key,v);
   };
+  const labelBoxes:{x:number;y:number;w:number;h:number}[]=[];
+  function fitsTick(x:number,y:number,w:number){
+    if(x-w<0||x+w>width||y<11||y>height-18)return false;
+    if(labelBoxes.some(b=>Math.abs(x-b.x)<w+b.w+5&&Math.abs(y-b.y)<8+b.h))return false;
+    labelBoxes.push({x,y,w,h:7});
+    return true;
+  }
   function axisTitle(dim:typeof dims[number],i:number){
     const at=(v:number)=>i===0?project(v,fromY,0):i===1?project(fromX,v,0):project(fromX,1-fromY,v);
     const start=at(0),end=at(1),center=at(.5);
     const verticalAxis=i===2||flat&&i===1;
     const side=center.x>mid?1:-1;
     const key=dim.key;
-    const tx=clamp(center.x+(verticalAxis?side*53:flat?0:side*26),15,width-15);
-    const ty=verticalAxis?center.y:Math.min(height-6,center.y+32);
-    return <g key={key} className="surface-axis" data-axis={key}>
+    const title=measurement(key);
+    const tx=verticalAxis?(side>0?width-26:12):clamp(center.x,86,width-86);
+    const ty=verticalAxis?height/2:height-6;
+    const calendar=key==='profit_session';
+    const span=verticalAxis?Math.abs(end.y-start.y):Math.abs(end.x-start.x);
+    const steps=clamp(Math.floor(span/(verticalAxis?36:calendar?76:70)),2,8);
+    const tickValues=new Set<number>();
+    const ticker=key==='ticker_axis';
+    if(ticker)series?.tickers.forEach((_,slot)=>tickValues.add(slot));
+    else if(numeric(dim.low)&&numeric(dim.high)){
+      // Give endpoints priority. Read interior ticks back through the axis transform
+      // and reproject the rounded values so their positions match the data.
+      tickValues.add(dim.low).add(dim.high);
+      if(dim.high>dim.low&&(calendar||moneyKeys.has(key))){
+        for(let n=1;n<steps;n++){
+          const amount=dim.valueAt(n/steps);
+          const tick=calendar?Math.round(amount):Number(amount.toPrecision(2));
+          if(tick>dim.low&&tick<dim.high&&tick!==0)tickValues.add(tick);
+        }
+      }
+    }
+    return <g key={key} className="surface-axis" data-axis={key} pointerEvents="none" aria-label={title}>
       <line x1={start.x} y1={start.y} x2={end.x} y2={end.y}/>
-      <text x={tx} y={ty} transform={verticalAxis?'rotate(-90 '+tx+' '+ty+')':undefined}>
-        {choices[axes.indexOf(key)]} · {paths&&key==='cumulative_net'?'Σ Realized net P&L ($)':paths&&key==='cumulative_capital'?'Σ Capital invested ($)':key==='cumulative_capital'?'Capital invested ($)':key==='gross_wins'?'Gross profits ($)':key==='realized_pnl'?'Net realized ($)':key==='avg_active_capital'?'Average invested ($)':key==='invested_days'?'Invested days':key==='peak_commitment'?'Peak capital ($)':key==='pnl_per_1000'?'Net P&L / $1K':name(key)}</text>
-      {(key==='cumulative_capital'&&dim.low===0&&dim.high===0?[0]:[dim.low,dim.high]).map((v,j)=>{
-        const p=at(j);
+      <text x={tx} y={ty} visibility={verticalAxis&&height<title.length*6.6?'hidden':undefined}
+        transform={verticalAxis?'rotate(-90 '+tx+' '+ty+')':undefined}>{title}</text>
+      {[...tickValues].map(v=>{
+        const t=dim.fraction(v),p=at(t);
         const tick=short(key,v);
-        const offset=verticalAxis?side*25:flat?0:side*(key==='profit_session'?48:j===fromX&&i===0||j===fromY&&i===1?36:16);
-        return <text className="surface-tick" key={j} x={clamp(p.x+offset,38,width-38)} y={Math.min(height-3,p.y+(verticalAxis?3:15))}>
-          {tick.length>17?tick.slice(0,16)+'…':tick}<title>{value(key,v)}</title></text>;
+        const displayed=calendar?tick.split(',')[0]:tick.length>17?tick.slice(0,16)+'…':tick;
+        const half=displayed.length*3.6+2;
+        const shared=i===0?fromX:fromY;
+        const offset=verticalAxis?side*(half+6):flat?0:t===shared?side*(half+5):0;
+        const pad=verticalAxis&&side>0?40:22;
+        const x=clamp(p.x+offset,half+22,width-half-pad);
+        if(p.x<0||p.x>width||p.y<0||p.y>height)return null;
+        const baseline=p.y+(verticalAxis?3:15);
+        const choices=ticker&&!verticalAxis?[baseline,baseline-18,baseline+17]:[baseline,baseline-16];
+        const y=choices.find(b=>fitsTick(x,b,half));
+        if(y==null&&!ticker)return null;
+        return <g key={v} data-tick={v} data-ticker={ticker?tick:undefined} pointerEvents={ticker?'all':undefined}
+            tabIndex={ticker?0:undefined} aria-label={ticker?tick:undefined}>
+          {ticker&&<><title>{tick}</title><circle cx={p.x} cy={p.y} r="4" fill="transparent"/></>}
+          <line x1={p.x} y1={p.y} x2={p.x+(verticalAxis?side*4:0)} y2={p.y+(verticalAxis?0:4)}/>
+          <text className="surface-tick" x={x} y={y??clamp(baseline,12,height-19)}
+            visibility={y==null?'hidden':undefined}>{displayed}</text>
+        </g>;
       })}
     </g>;
   }
@@ -626,12 +692,13 @@ export function QuantSurface({rows:annual,loadedRows:all,loaded,expected,fields,
   const selection=annual.find(r=>r.id===selected);
   const visiblePick=(row:Point|null)=>{
     if(!row||!geometry||!annual.some(r=>r.id===row.id))return null;
-    if(!totals)return row;
+    if(!totals)return plotted.find(p=>p.id===row.id&&p.booked===row.booked)??null;
     const day=Number(row.profit_session),index=totals.column.get(row.id);
     return index!=null&&day>=first&&day<=last?geometry.get(day*totals.count+index):null;
   };
   const selectedObservation=visiblePick(picked);
-  const inspected=visiblePick(inspection);
+  const underPointer=visiblePick(inspection);
+  const inspected=underPointer&&shown(underPointer)?underPointer:null;
   const locatePick=(r:Point)=>{
     const u=dims[0].coord(r);
     const v=numeric(r.sum_capital)?dims[1].fraction(r.sum_capital):dims[1].coord(r);
@@ -643,7 +710,8 @@ export function QuantSurface({rows:annual,loadedRows:all,loaded,expected,fields,
   const selectedMark=selectedObservation?.id===selected?selectedObservation:lastMark;
   const highlight=selectedMark?locatePick(selectedMark):points.find(p=>p.row.id===selected&&keyOf(p.row)===chosenObservation)
     ??points.find(p=>p.row.id===selected);
-  const focused=inspected??rows.find(r=>keyOf(r)===hover)??highlight?.row??selection;
+  const focusRow=inspected??rows.find(r=>keyOf(r)===hover)??highlight?.row??selection;
+  const focused=focusRow&&shown(focusRow)?focusRow:null;
   const hoverMark=inspected&&locatePick(inspected);
   function inspect(r:Point|null){
     inspectPoint(old=>old&&r&&keyOf(old)===keyOf(r)?old:r);
@@ -651,31 +719,25 @@ export function QuantSurface({rows:annual,loadedRows:all,loaded,expected,fields,
   function pick(r:Point){
     pickPoint(r);inspectPoint(null);focusObservation(keyOf(r));onSelect(r.id);
   }
-  return <figure className="lab-surface" data-resolved={resolved} data-camera={totals?.count===1?'focused':'study'} aria-label="Performance landscape">
-    <div className="surface-tools">
-      {choices.map((_,i)=>control(i))}
-      <button type="button" className="surface-auto" title="Restore the study axes. Keep the current filters and color."
-        onClick={()=>{pinned.current=null;choose([]);}}>Reset axes</button>
-    </div>
-    <div className="surface-actions">
-      {fullStudy&&<select aria-label="Landscape" value={layout} onChange={e=>{
-        playback!.setView(e.target.value as Playback['view']);choose([]);setColor('height');pinned.current=null;
-      }}><option value="performance">Performance</option><option value="historical">Historical</option>
-        <option value="session">Session net P&amp;L</option></select>}
-      <label className="surface-toggle">Cap outliers <input type="checkbox" checked={cap} onChange={e=>setCap(e.target.checked)}/></label>
-      {paths&&<label className="surface-toggle" title="Compress extreme capital and profit values using an inverse hyperbolic sine scale. Turn off for linear dollars.">
-        Adaptive scale <input type="checkbox" checked={autoScale} onChange={e=>setAutoScale(e.target.checked)}/></label>}
-      <label className="surface-toggle">Aqua gains <input type="checkbox" checked={aquaGains} onChange={e=>setAquaGains(e.target.checked)}/></label>
-      {!paths&&(calendarPlane||performancePlane)&&<label className="surface-toggle" title="Secondary view. Interpolated mean elevations in occupied cells.">
-        Aggregated terrain <input type="checkbox" checked={terrain} onChange={e=>setTerrain(e.target.checked)}/></label>}
-      <div className="surface-camera">
-        <button type="button" aria-label="Zoom out" onClick={()=>zoomBy(-.15)}>−</button>
-        <button type="button" aria-label="Zoom in" onClick={()=>zoomBy(.15)}>+</button>
-        <button type="button" onClick={resetCamera}>Reset</button>
+  const description=!paths?measurement(topKey)+' by '+active.slice(0,-1).map(name).join(' and '):!totals?.count?'No backtests selected':
+    totals.count===1?'Individual cumulative backtest for '+annual[0].ticker+' · '+botName(annual[0]):
+    'Combined research results for '+totals.count+' independent backtests. Values are summed in ticker, bot and receipt order. No shared-capital portfolio is simulated.';
+  return <>
+    <RightGlassDrawer isOpen={settingsOpen} title="Parametric settings" dataTestId="parametric-mappings" compact movable defaultWidth={282}
+      minWidth={250} maxWidth={400} top={8} bottom={8} collapsedLabel={null} openAriaLabel="Chart settings"
+      onOpen={openSettings} onClose={()=>closeSettings?.()}>
+      <div className="knowledge-authority-controls surface-mappings" inert={!settingsOpen}>
+        {choices.map((_,i)=>control(i))}
+        {colorKey&&<PaletteControls state={paletteState} signed={signedInk}/>}
+        <button type="button" onClick={()=>{
+          pinned.current=null;choose([]);setColor('height');paletteState.reset();setRanges({});setTerrain(false);
+          playback?.setView('performance');
+        }}>Reset mappings</button>
       </div>
-    </div>
+    </RightGlassDrawer>
+    <figure className="lab-surface" data-resolved={resolved} data-camera={totals?.count===1?'focused':'study'} aria-label={description}>
     <svg className="surface-plot" ref={svg} viewBox={'0 0 '+width+' '+height} role="group" tabIndex={0}
-      aria-label="Drag to rotate, use arrow keys to tilt or turn. Select a dot to locate its backtest."
+      aria-label="Drag to rotate. Arrow keys rotate and tilt, plus and minus zoom, Home resets the camera. Select a point to inspect its backtest."
       onKeyDown={e=>{
         if(!['ArrowRight','ArrowLeft','ArrowUp','ArrowDown','Home','+','-'].includes(e.key))return;
         e.preventDefault();
@@ -716,12 +778,13 @@ export function QuantSurface({rows:annual,loadedRows:all,loaded,expected,fields,
           if(flat&&t!==0)return null;
           return <path key={t} d={'M'+a.x+' '+a.y+'L'+b.x+' '+b.y+(flat?'':'M'+c.x+' '+c.y+'L'+d.x+' '+d.y)}/>;
         })}
-        {zero*rise>14&&(1-zero)*rise>14&&<text x={onPlane(fromX,1-fromY,zero).x-9} y={onPlane(fromX,1-fromY,zero).y-3}>
-          {moneyKeys.has(signed.key)?'$0':'0'}</text>}
+        {zero*rise>22&&(1-zero)*rise>22&&fitsTick(onPlane(fromX,1-fromY,zero).x-9,onPlane(fromX,1-fromY,zero).y-3,10)&&
+          <text x={onPlane(fromX,1-fromY,zero).x-9} y={onPlane(fromX,1-fromY,zero).y-3}>{moneyKeys.has(signed.key)?'$0':'0'}</text>}
       </g>}
       {terrainLayer}
-      {dims.map(axisTitle)}</>}
-      {geometry&&<TrajectoryLayer model={geometry} first={first} last={last} combined={paths} width={width} height={height} color={colors.color} inspect={inspect} select={pick}/>}
+      </>}
+      {geometry&&<TrajectoryLayer model={geometry} minInk={minInk} maxInk={maxInk} first={first} last={last} combined={paths} width={width} height={height} color={colors.color} inspect={inspect} select={pick}/>}
+      {!details&&dims.map(axisTitle)}
       <g className="surface-marks" data-gpu={gpu}>
       {useMemo(()=>points.length>128?null:points.map(p=>{
         const {row}=p;
@@ -735,7 +798,7 @@ export function QuantSurface({rows:annual,loadedRows:all,loaded,expected,fields,
         return <circle key={key} className={'surface-dot'+(delay==null?'':' surface-arrival')}
             style={{transform:'translate('+p.x+'px,'+p.y+'px)',animationDelay:delay==null?undefined:Math.min(300,delay*12)+'ms'}}
             data-ticker-highlight={tickerMatch?row.ticker:undefined} data-bot-highlight={botMatch?row.bot:undefined}
-            data-inspected={row.id===selected||undefined}
+            data-inspected={row.id===selected||undefined} visibility={shown(row)?undefined:'hidden'}
             onPointerEnter={()=>setHover(key)} onPointerLeave={()=>setHover('')}
             onFocus={()=>setHover(key)} onBlur={()=>setHover('')}
             onClick={selectPoint} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectPoint();}}}
@@ -743,46 +806,64 @@ export function QuantSurface({rows:annual,loadedRows:all,loaded,expected,fields,
             data-x={row[axes[0]]} data-y={row[axes[1]]} data-z={row[axes[2]]} data-color={measurement}
             r={radius} fill={ink} stroke={related||ink==='none'?'#d6e6f8':'transparent'}
             strokeWidth={related||ink==='none'?.85:2.1}/>;
-      }),[model,camera,size,cap,fit,sumAxes,adaptive,arrivals,selected,colorKey,colors,live,pending,gpu])}
+      }),[model,camera,size,cap,fit,sumAxes,adaptive,arrivals,selected,colorKey,colors,live,pending,gpu,minInk,maxInk])}
       </g>
       {hoverMark&&<circle cx={hoverMark.x} cy={hoverMark.y} r={3} fill={inkFor(hoverMark.row)} stroke={inkFor(hoverMark.row)} strokeWidth=".8" pointerEvents="none"/>}
       {resolved&&hover&&points.filter(p=>keyOf(p.row)===hover).map(p=>
         <circle key={hover} cx={p.x} cy={p.y} r="3.2" fill={inkFor(p.row)} stroke={inkFor(p.row)} strokeWidth=".8" pointerEvents="none"/>)}
-      {highlight&&<g data-highlight={highlight.row.id} pointerEvents="none" className="surface-focus" stroke={inkFor(highlight.row)}>
+      {highlight&&shown(highlight.row)&&<g data-highlight={highlight.row.id} pointerEvents="none" className="surface-focus" stroke={inkFor(highlight.row)}>
         <circle cx={highlight.x} cy={highlight.y} r={6}/>
       </g>}
     </svg>
     {details?<div className="surface-details">
       <strong>{!annual.length?pending?'Loading backtests…':live?'Waiting for the first completed backtest':'No matching backtests':
         annual.length===1?'Backtest details':'Fewer than two varying dimensions'}</strong>
-      {annual.map(r=><button type="button" key={r.id} aria-pressed={selected===r.id} onClick={()=>onSelect(r.id)}>
+      {annual.map(r=><button type="button" key={r.id} data-configuration={r.id} aria-pressed={selected===r.id} onClick={()=>onSelect(r.id)}>
         {r.ticker} · {botName(r)} · {readout(r,'pnl')} · {readout(r,'peak_commitment')} · {readout(r,'trades')}
       </button>)}
     </div>:<aside className="surface-readout">
       {focused?<><strong>{focused.ticker} · {botName(focused)}</strong>
-        {paths?<><span>{value('profit_session',focused.profit_session)} · {focused.timeframe}</span>
-          <span>Invested {value('cumulative_capital',focused.cumulative_capital)}</span>
-          <span>Realized {value('cumulative_net',focused.cumulative_net)}</span>
-          {keys.filter(k=>!active.includes(k)).map(k=><span key={k}>{readout(focused,k)}</span>)}</>:
-          <><span>{focused.mode} · {focused.category} · {focused.timeframe}</span>
-          {keys.map(k=><span key={k}>{readout(focused,k)}</span>)}</>}
-        {numeric(focused.sum_count)&&<><span>Sum through #{focused.sum_count} of {totals?.count}</span>
-          <span>Σ invested {value('cumulative_capital',focused.sum_capital)}</span>
-          <span>Σ realized {value('cumulative_net',focused.sum_net)}</span></>}
-        {paths&&typeof focused.holding==='boolean'?<span>{focused.measured?'Transaction':'Idle'} · {focused.holding?'Holding shares':'Flat'}</span>:
-          noTrades(focused)?<span>No trades</span>:noLoss(focused)&&<span>No gross losses</span>}</>:null}
+        {paths?<><span>{value('profit_session',focused.profit_session)} · {focused.timeframe}{typeof focused.holding==='boolean'&&(focused.measured?' · Transaction':' · Idle')}</span>
+          <div className="readout-amounts">
+            <b>Individual</b><span>{typeof focused.holding==='boolean'?(focused.holding?'Holding shares':'Flat'):''}</span>
+            <span>Invested</span><span>{value('cumulative_capital',focused.cumulative_capital)}</span>
+            <span>Net P&amp;L</span><span>{value('cumulative_net',focused.cumulative_net)}</span>
+          </div>
+          {keys.filter(k=>!active.includes(k)).map(k=><span key={k}>{readout(focused,k)}</span>)}
+          {numeric(focused.sum_count)&&<div className="readout-amounts">
+            <b>Combined</b><span>First {focused.sum_count.toLocaleString('en-US')} of {totals?.count.toLocaleString('en-US')}</span>
+            <span>Invested</span><span>{value('cumulative_capital',focused.sum_capital)}</span>
+            <span>Net P&amp;L</span><span>{value('cumulative_net',focused.sum_net)}</span>
+          </div>}</>:
+          <><span>{[focused.mode,focused.category,focused.timeframe].filter(Boolean).join(' · ')}</span>
+          {keys.filter(k=>k!=='ticker_axis').map(k=><span key={k}>{readout(focused,k)}</span>)}
+          {noTrades(focused)?<span>No trades</span>:noLoss(focused)&&<span>No gross losses</span>}</>}</>:null}
     </aside>}
     {live&&<div className="surface-count"><small>Running · completed / expected</small>
       <strong>{loaded.toLocaleString('en-US')}<span> / {Number.isFinite(expected)?expected.toLocaleString('en-US'):'—'}</span></strong></div>}
     <figcaption>
-      {live&&<small>{annual.length.toLocaleString('en-US')} backtests · {(totals?totals.count*(last-first+1):points.length).toLocaleString('en-US')} {dated?'session points':'points'}</small>}
-      {paths&&<span className="surface-scale-note" title="Running totals of independent historical backtests in ticker, bot and receipt order. No funded portfolio is simulated.">Research aggregate · No shared portfolio</span>}
       {!!totals?.missing&&<small>{totals.missing} missing history</small>}
-      {adaptive&&<span className="surface-scale-note" title="Capital and profit use inverse hyperbolic sine scaling. Settings restores the linear scale.">Adaptive Y/Z</span>}
-      {details?null:colorKey&&colorScale?<div className="surface-scale" data-metric={colorKey}>
-        <strong>{name(colorKey)}</strong><span>{value(colorKey,colorScale.low)}</span>
-        <i aria-hidden="true" style={{background:colors.gradient}}/>
-        <span>{value(colorKey,colorScale.high)}</span>
+      {details||paths&&!totals?.count?null:colorKey&&colorScale?<div className="surface-scale" data-metric={colorKey}
+        role="group" aria-label={measurement(colorKey)} title={measurement(colorKey)+' · Double-click to show the full color range'}
+        onDoubleClick={()=>setLimits([null,null])} onKeyDown={e=>{if(e.key==='Escape')setLimits([null,null]);}}>
+        <span className="scale-name">{measurement(colorKey).replace(/ \(\$\)$/,'')}</span>
+        <span title={value(colorKey,lowValue)}>{fullStudy?short(colorKey,lowValue):value(colorKey,lowValue)}</span>
+        <div className="session-range legend-range">
+          <i style={{'--legend-gradient':colors.gradient} as CSSProperties}>
+            <span style={{width:100*minInk+'%'}}/><span style={{width:100*(1-maxInk)+'%'}}/>
+            {colorScale.low<0&&colorScale.high>0&&moneyKeys.has(colorKey)&&
+              <b style={{left:100*colorScale.fraction(0)+'%'}}>$0</b>}
+          </i>
+          {colorScale.high>colorScale.low&&!terrainLayer&&<>
+            <input type="range" min="0" max="1" step=".001" value={minInk} aria-label="Minimum visible color value"
+              aria-valuemin={colorScale.low} aria-valuemax={colorScale.high} aria-valuenow={lowValue}
+              aria-valuetext={value(colorKey,lowValue)} onChange={e=>setThreshold(0,Number(e.target.value))}/>
+            <input type="range" min="0" max="1" step=".001" value={maxInk} aria-label="Maximum visible color value"
+              aria-valuemin={colorScale.low} aria-valuemax={colorScale.high} aria-valuenow={highValue}
+              aria-valuetext={value(colorKey,highValue)} onChange={e=>setThreshold(1,Number(e.target.value))}/>
+          </>}
+        </div>
+        <span title={value(colorKey,highValue)}>{fullStudy?short(colorKey,highValue):value(colorKey,highValue)}</span>
         {missingColor>0&&<small>{missingColor} unfilled · missing measurement</small>}
       </div>:<span>Uniform color</span>}
       {terrainLayer&&<small className="terrain-note" title="Interpolated from arithmetic means of measured checkpoints in occupied cells. Hover to inspect the underlying observations.">Interpolated means</small>}
@@ -790,5 +871,6 @@ export function QuantSurface({rows:annual,loadedRows:all,loaded,expected,fields,
       {rows.length>plotted.length&&<small>{(rows.length-plotted.length).toLocaleString('en-US')} missing coordinates</small>}
     </figcaption>
     {fullStudy&&<TimeControl playback={playback!}/>}
-  </figure>;
+    </figure>
+  </>;
 }

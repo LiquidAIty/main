@@ -1,8 +1,8 @@
 /**
  * Entity: Trading
- * Relationship: Links saved trials to chart selections and filters the research shortlist by dated realized returns and numerical criteria.
+ * Relationship: Shares one study-scoped receipt selection between ticker, bot and individual spreadsheet controls and the Parametric landscape.
  */
-import {useEffect, useMemo, useRef, useState, type RefObject} from 'react';
+import {useEffect, useMemo, useRef, useState, type ReactNode, type RefObject} from 'react';
 import type {Playback,Timeline} from './useNativeTrials';
 
 export type Point = { id:string; bot:string; mode:string } & Record<string,string|number|boolean|null>;
@@ -13,12 +13,14 @@ const text=(r:Point,k:string)=>k==='bot'?String(r.botLabel??r.bot.replace('/long
   k==='mode'?(r.strategyFamily&&r.strategyFamily!==r.policyLabel?r.strategyFamily+' · ':'')+String(r.policyLabel??r.mode.replaceAll('_',' ')):String(r.ticker??'');
 
 type Ranges=Record<string,{min:string;max:string}>;
-function savedCandidates(key:string):Set<string>{
+function savedCandidates(key:string):Set<string>|undefined{
   try{
-    const ids=JSON.parse(localStorage.getItem(key)??'[]');
+    const saved=localStorage.getItem(key);
+    if(saved==null)return undefined;
+    const ids=JSON.parse(saved);
     if(Array.isArray(ids))return new Set(ids.filter(id=>typeof id==='string'));
-  }catch{/* A failed read must not affect the underlying study. */}
-  return new Set();
+  }catch{/* An unavailable browser store leaves the study at its default. */}
+  return undefined;
 }
 
 const emptyDates={from:'',to:''};
@@ -40,12 +42,20 @@ export function periodRanks(rows:Point[],timeline:Timeline,dates:typeof emptyDat
     profit_percentile:net[i]==null?null:rank.get(totals.get(group(row))!)??null}));
 }
 
-export function useCandidates(scope:string,rows:Point[],percentages:Set<string>,timeline?:Timeline,playback?:Playback){
+type GroupKey='ticker'|'bot';
+type SelectionTab=GroupKey|'backtests';
+
+export function useCandidates(scope:string,rows:Point[],percentages:Set<string>,timeline?:Timeline,playback?:Playback,population:Point[]=rows){
   const [drafts,setDrafts]=useState<Record<string,Set<string>>>({});
   const [limits,setLimits]=useState<Ranges>({});
   const [only,setOnly]=useState(false);
   const [notice,setNotice]=useState('');
   const [localDates,setLocalDates]=useState(emptyDates);
+  const [tab,setTab]=useState<SelectionTab>('backtests');
+  const [search,setSearch]=useState('');
+  function switchTab(next:SelectionTab){
+    setTab(next);setSearch('');setOnly(false);
+  }
   const through=playback?.through??'';
   const useClock=!!playback?.calendar.length;
   const dates=useMemo(()=>useClock?{from:playback!.from,to:through}:localDates,[useClock,playback?.from,through,localDates]);
@@ -55,10 +65,29 @@ export function useCandidates(scope:string,rows:Point[],percentages:Set<string>,
   }
   const hasDates=!!timeline&&Object.keys(timeline).length>0;
   const interval=useMemo(()=>through?{from:dates.from,to:!dates.to||through<dates.to?through:dates.to}:dates,[through,dates]);
-  const ranked=useMemo<Point[]>(()=>hasDates?periodRanks(rows,timeline!,interval):rows,[hasDates,rows,timeline,interval]);
   const id=scope+'-candidates';
-  const selected=useMemo(()=>drafts[id]??savedCandidates(id),[id,drafts]);
-  useEffect(()=>{setLimits({});setLocalDates(emptyDates);setOnly(false);setNotice('');},[id]);
+  // No saved group means the whole study. An explicitly empty group stays empty.
+  const saved=useMemo(()=>savedCandidates(id),[id]);
+  const all=useMemo(()=>new Set(population.map(row=>row.id)),[population]);
+  const selected=drafts[id]??saved??all;
+  const included=useMemo(()=>population.filter(row=>selected.has(row.id)),[population,selected]);
+  useEffect(()=>{setLimits({});setLocalDates(emptyDates);switchTab('backtests');setNotice('');},[id]);
+  // Narrow one dimension against the other, using only enabled receipt IDs.
+  // Filtering and sorting never write the selection. An empty group can start
+  // again from any available ticker, bot or individual receipt.
+  const scopeRows=useMemo(()=>{
+    const other=tab==='bot'?'ticker':'bot';
+    const peers=tab==='backtests'?null:new Set(included.map(row=>row[other]));
+    const needle=search.trim().toLowerCase();
+    return rows.filter(row=>{
+      if(peers?.size&&!peers.has(row[other]))return false;
+      if(!needle)return true;
+      const label=tab==='backtests'?text(row,'ticker')+' '+text(row,'bot'):text(row,tab);
+      return label.toLowerCase().includes(needle);
+    });
+  },[tab,included,rows,search]);
+  const ranked=useMemo<Point[]>(()=>hasDates?periodRanks(scopeRows,timeline!,interval):scopeRows,
+    [hasDates,scopeRows,timeline,interval]);
   const matching=useMemo(()=>{
     const rules=Object.entries(limits).filter(([key,v])=>(v.min!==''||v.max!=='')&&
       (!through||['period_net','profit_percentile','realized_pnl','gross_wins','gross_losses','cumulative_capital','peak_commitment','fees','trades','peak_efficiency'].includes(key)));
@@ -73,10 +102,17 @@ export function useCandidates(scope:string,rows:Point[],percentages:Set<string>,
   },[through,useClock,ranked,limits,percentages,dates,hasDates]);
   const visible=useMemo(()=>only?matching.filter(row=>selected.has(row.id)):matching,[only,matching,selected]);
   function update(ids:Iterable<string>,checked:boolean){
-    const next=new Set(selected);
-    for(const key of ids)if(checked)next.add(key);else next.delete(key);
-    setDrafts(old=>({...old,[id]:next}));
+    const keys=Array.from(ids);
+    setDrafts(prev=>{
+      const next=new Set(prev[id]??selected);
+      for(const key of keys)if(checked)next.add(key);else next.delete(key);
+      return {...prev,[id]:next};
+    });
     setNotice('');
+  }
+  function replace(ids:Iterable<string>){
+    const next=new Set(ids);
+    setDrafts(prev=>({...prev,[id]:next}));setNotice('');
   }
   function save(){
     try{
@@ -84,16 +120,48 @@ export function useCandidates(scope:string,rows:Point[],percentages:Set<string>,
       setNotice('Saved in this browser');
     }catch{setNotice('Selection could not be saved');}
   }
-  return {hasDates,dates,setDates,limits,setLimits,only,setOnly,matching,visible,selected,update,save,notice};
+  return {tab,switchTab,search,setSearch,hasDates,dates,setDates,limits,setLimits,only,setOnly,matching,visible,selected,included,all,update,replace,save,notice};
 }
 type Candidates=ReturnType<typeof useCandidates>;
 
-export function CandidateTools({state,metrics,label,clearHighlight}:{
-  state:Candidates;metrics:string[];label:(key:string)=>string;clearHighlight:()=>void;
+function receiptGroups(rows:Point[],key:GroupKey){
+  const groups=new Map<string,{value:string;name:string;ids:string[]}>();
+  for(const row of rows){
+    const value=String(row[key]);
+    let group=groups.get(value);
+    if(!group){
+      group={value,name:text(row,key),ids:[]};
+      groups.set(value,group);
+    }
+    group.ids.push(row.id);
+  }
+  return [...groups.values()].sort((a,b)=>a.name.localeCompare(b.name));
+}
+
+function SelectionBox({state,ids,label}:{state:Candidates;ids:string[];label:string}){
+  const all=ids.length>0&&ids.every(id=>state.selected.has(id));
+  const some=!all&&ids.some(id=>state.selected.has(id));
+  return <input type="checkbox" aria-label={label} checked={all} disabled={!ids.length}
+    ref={el=>{if(el)el.indeterminate=some;}}
+    onChange={e=>state.update(ids,e.currentTarget.checked)}/>;
+}
+
+export function CandidateTools({state,metrics,label,clearHighlight,children}:{
+  state:Candidates;metrics:string[];label:(key:string)=>string;clearHighlight:()=>void;children:ReactNode;
 }){
-  const {limits,setLimits,matching,selected,only}=state;
-  const active=Object.values(limits).filter(b=>b.min!==''||b.max!=='').length+Number(!!(state.dates.from||state.dates.to));
+  const {limits,setLimits,matching,only,tab}=state;
+  const active=Object.values(limits).filter(b=>b.min!==''||b.max!=='').length;
+  const selected=state.included.length;
   return <>
+    <div className="receipt-tabs" role="tablist" aria-label="Select backtests by">
+      {(['ticker','bot','backtests'] as const).map(key=>
+        <button key={key} type="button" role="tab" aria-selected={tab===key}
+          onClick={()=>state.switchTab(key)}>{key==='ticker'?'Tickers':key==='bot'?'Bots':'Backtests'}</button>)}
+    </div>
+    <input type="search" className="receipt-search" aria-label="Search results" value={state.search}
+      placeholder={tab==='ticker'?'Find ticker':tab==='bot'?'Find bot':'Ticker or bot'}
+      onChange={e=>state.setSearch(e.target.value)}/>
+    {children}
     <details className="lab-criteria">
       <summary>Criteria{active?' ('+active+')':''}</summary>
       <div>
@@ -115,13 +183,38 @@ export function CandidateTools({state,metrics,label,clearHighlight}:{
         })}
       </div>
     </details>
-    <button type="button" disabled={!matching.length} onClick={()=>state.update(matching.map(row=>row.id),true)}>Select all matching</button>
-    <button type="button" aria-pressed={only} onClick={()=>{clearHighlight();state.setOnly(!only);}}>
-      {only?'Show all matching':'Show selected'} ({selected.size})
+    {matching.length>0&&matching.length<state.all.size&&
+      <button type="button" title="Use only the matching backtests" onClick={()=>state.replace(matching.map(row=>row.id))}>Select all matching</button>}
+    <button type="button" disabled={!state.all.size} onClick={()=>state.replace(selected?[]:state.all)}>
+      {selected?'Deselect all':'Select all'}
     </button>
+    <button type="button" aria-pressed={only} title={only?'Show all rows':'Show only the backtests on the graph'}
+      onClick={()=>state.setOnly(!only)}>{selected.toLocaleString('en-US')} on graph</button>
     <button type="button" title="Save research candidates in this browser" onClick={state.save}>Save selection</button>
     {state.notice&&<small role="status">{state.notice}</small>}
   </>;
+}
+
+function GroupSheet({state,by}:{state:Candidates;by:GroupKey}){
+  const groups=receiptGroups(state.matching,by);
+  const title=by==='ticker'?'Ticker':'Bot';
+  return <table className="options-table group-sheet" aria-label={title+' selection'}>
+    <thead><tr>
+      <th scope="col"><SelectionBox state={state} ids={state.matching.map(r=>r.id)} label={'Toggle matching '+title.toLowerCase()+'s'}/>{title}</th>
+      <th scope="col">Selected</th>
+      <th scope="col" aria-label="Isolate group"/>
+    </tr></thead>
+    <tbody>{groups.map(({value,name,ids})=>{
+      const enabled=ids.filter(id=>state.selected.has(id)).length;
+      if(state.only&&!enabled)return null;
+      return <tr key={value}>
+        <td><label><SelectionBox state={state} ids={ids} label={'Select '+title.toLowerCase()+' '+name}/>{name}</label></td>
+        <td>{enabled} / {ids.length}</td>
+        <td><button type="button" aria-label={'Only '+name} title={'Show only '+name}
+          onClick={()=>state.replace(ids)}>Only</button></td>
+      </tr>;
+    })}</tbody>
+  </table>;
 }
 
 export function QuantResultsSheet({sheet,rows,metrics,metricName,displayValue,priority,selectionFirst,onSort,onOpen,onHighlight,candidates}:{
@@ -137,7 +230,6 @@ export function QuantResultsSheet({sheet,rows,metrics,metricName,displayValue,pr
   useEffect(()=>{
     if(candidates?.hasDates)setSort({key:'period_net',ascending:false});
   },[candidates?.hasDates,candidates?.dates]);
-  const allChecked=!!candidates&&rows.length>0&&rows.every(row=>candidates.selected.has(row.id));
   const priorityColumns=candidates?.hasDates?['period_net','profit_percentile',...bars]:bars;
   const columns=['ticker','bot',...priorityColumns.filter(k=>metrics.includes(k)),'mode',...metrics.filter(k=>!priorityColumns.includes(k))];
   const maximum=Object.fromEntries(bars.map(key=>[key,rows.reduce((v,r)=>Math.max(v,Number.isFinite(r[key])?Math.abs(Number(r[key])):0),0)]));
@@ -158,14 +250,20 @@ export function QuantResultsSheet({sheet,rows,metrics,metricName,displayValue,pr
   function changeWidth(key:string,value:number){
     resize(prev=>({...prev,[key]:Math.max(64,Math.min(520,Math.round(value)))}));
   }
+  useEffect(()=>{
+    setWindowTop(0);
+    if(sheet.current)sheet.current.scrollTop=0;
+  },[sheet,candidates?.tab,candidates?.search]);
+  if(candidates&&candidates.tab!=='backtests')return <div ref={sheet} className="options-table-wrap lab-results" tabIndex={0} role="region" aria-label="Scrollable results">
+    <GroupSheet state={candidates} by={candidates.tab}/>
+  </div>;
   return <div ref={sheet} onScroll={e=>setWindowTop(Math.max(0,Math.floor(e.currentTarget.scrollTop/34)-12))} tabIndex={0} role="region" aria-label="Scrollable results" className="options-table-wrap lab-results">
     <table aria-rowcount={ordered.length+1} className="options-table" aria-label="Configurations" style={{width:columns.reduce((sum,k)=>sum+size(k),0)}}>
       <colgroup>{columns.map(k=><col key={k} style={{width:size(k)}}/>)}</colgroup>
       <thead><tr>{columns.map(key=>{
         const label=labels[key]??metricName(key);
         return <th key={key} scope="col" style={key==='bot'?{left:size('ticker')}:undefined} data-text={!!labels[key]} aria-sort={sort.key===key?(sort.ascending?'ascending':'descending'):'none'}>
-          {key==='ticker'&&candidates&&<input type="checkbox" aria-label="Select visible rows" checked={allChecked} disabled={!rows.length}
-            onChange={event=>candidates.update(rows.map(row=>row.id),event.target.checked)}/>}
+          {key==='ticker'&&candidates&&<SelectionBox state={candidates} ids={rows.map(r=>r.id)} label="Select visible rows"/>}
           <button type="button" title={label} onClick={()=>{
             const ascending=sort.key===key?!sort.ascending:!!labels[key];
             onSort(key,ascending);

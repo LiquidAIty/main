@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Links chart points and the sortable results sheet to their exact saved Quant simulations and solution Inspector.
+ * Relationship: Connects the Quant chart and Inspector to saved simulations, with spreadsheet filters and a shared enabled group for Parametric.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { EquityPoint } from './tradingState';
@@ -12,6 +12,7 @@ import { studyTitle, throughDate, useNativeTrials, usePlayback } from './useNati
 import RightGlassDrawer from '../../components/graph/RightGlassDrawer';
 import type { SavedStudyChoice } from './SavedBotResults';
 import './quantOptimization.css';
+
 
 type Eligibility = {status:string;reason:string;eligibleForValidation:boolean;originalNetProfit:number|null;incrementalNetProfit:number|null};
 type Impact = {P0:number;PL:number|null;PLBasis:string;PTReason:string;originalFeasible:boolean;
@@ -133,7 +134,7 @@ function exportSolution(data:unknown) {
 
 export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEquity,parametric}:{projectId:string;deckId:string;cardId:string;initialStudy?:SavedStudyChoice;renderEquity?:(points:EquityPoint[])=>ReactNode;parametric?:boolean}) {
   const storage=JSON.stringify(['quant-designs',projectId,deckId,cardId]);
-  const [hideSettings,setHideSettings]=useState(true);
+  const [mappingOpen,setMappingOpen]=useState(false);
   const [link]=useState(()=>new URLSearchParams(window.location.search));
   const [linkStatus,setLinkStatus]=useState('');
   const [saved,setSaved]=useState(()=>readSaved(storage));
@@ -167,8 +168,8 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const nativeMode=surface||annual;
   useEffect(()=>{if(surface)setAnnual(true);},[surface]);
   const native=useNativeTrials({projectId,deckId,cardId},nativeMode);
-  const [market,setMarket]=useState('');
-  const [nativeBot,setNativeBot]=useState('');
+  const [markets,setMarkets]=useState<string[]>([]);
+  const [bots,setBots]=useState<string[]>([]);
   const [category,setCategory]=useState('');
   const [timeframe,setTimeframe]=useState('');
   const [nativeDetail,setNativeDetail]=useState<Detail|null>(null);
@@ -176,12 +177,12 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
     const group=native.bundle;
     if(!group)return;
     const date=group.studies[0].definition;
-    const trials=native.data.filter(r=>(!market||r.ticker===market)&&(!nativeBot||r.bot===nativeBot)&&
+    const trials=native.data.filter(r=>(surface||(!markets.length||markets.includes(String(r.ticker)))&&(!bots.length||bots.includes(r.bot)))&&
       (!category||r.category===category)&&(!timeframe||r.timeframe===timeframe));
     return {period:[date.first,date.last],markets:Array.from(new Set(group.studies.map(s=>s.definition.ticker))).sort(),
       bots:Array.from(new Set(native.data.map(r=>r.bot))).sort(),rows:trials,parameters:[],metrics:native.metrics,frontier:[],
       configurations:{},detail:nativeDetail,generations:[],studyStatus:group.studies.find(s=>['running','stopping'].includes(s.status))?.status??group.studies[0].status};
-  },[native.bundle,native.data,nativeDetail,market,nativeBot,category,timeframe,native.metrics]);
+  },[native.bundle,native.data,nativeDetail,markets,bots,surface,category,timeframe,native.metrics]);
   const [parallelAxes,setParallelAxes]=useState(['peak_commitment','drawdown','peak_efficiency','pnl']);
   const [plot,setPlot]=useState<SVGSVGElement|null>(null);
   const [plotWidth,setPlotWidth]=useState(720);
@@ -241,6 +242,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
     }
   }
   function chooseRow(id:string,ids:string[]=[]){
+    if(surface)setMappingOpen(false);
     select(id);setSelectedGroup([]);setOverlap(ids);setHovered(undefined);inspect(!!id);
     bringSelectionToTop();
   }
@@ -251,7 +253,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
     setSelectedGroup([id]);
     setSelectionFirst(false);
     setHovered(undefined);
-    if(sheetOnly)restoreSplit();
+    if(sheetOnly&&!surface)restoreSplit();
     if(!surface&&view!=='Parallel coordinates')setView('Bubble chart');
   }
   function toggleSheet(){
@@ -346,7 +348,8 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
     select('');inspect(false);setNativeDetail(null);setOverlap([]);setError('');
   });
   const asOf=useMemo(()=>throughDate(eligible,native.accounts,playback.through),[eligible,native.accounts,playback.through]);
-  const candidates=useCandidates(JSON.stringify([projectId,deckId,cardId,native.bundle?.id]),asOf,percentages,surface?native.timeline:undefined,playback);
+  const studyScope=JSON.stringify([projectId,deckId,cardId,native.bundle?.id]);
+  const candidates=useCandidates(studyScope,asOf,percentages,surface?native.timeline:undefined,playback,native.data);
   const rows=useMemo(()=>{
     if(surface)return candidates.visible;
     if(displayPopulation==='all')return eligible;
@@ -478,7 +481,34 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
   const periodStudies=native.bundle?.matrix?native.catalog.filter(b=>b.matrix&&
     b.studies[0].definition.first===result?.period[0]&&b.studies[0].definition.last===result?.period[1]):[];
   const frames=[...new Set(native.data.map(r=>r.timeframe).filter(Boolean))];
-  return <section className={'quant-optimization'+(surface?' lab-native':'')} data-settings-hidden={surface&&hideSettings} aria-label={surface?'Quant parametric studies':'Quant optimization laboratory'}>
+  const studyControl=nativeMode&&<select aria-label="Saved study" value={native.bundle?.id} onChange={e=>{
+          changeNative();setMarkets([]);setBots([]);setCategory('');setTimeframe('');native.choose(e.target.value);
+        }}>{native.catalog.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>;
+  const tableFilters=nativeMode&&result&&<>
+        {!surface&&<>
+          <select aria-label="Ticker" value={markets[0]??''} onChange={e=>{changeNative();setMarkets(e.target.value?[e.target.value]:[]);}}>
+            <option value="">{result.markets.length===1?result.markets[0]+' only':'All tickers'}</option>
+            {result.markets.map(t=><option key={t} value={t}>{t}</option>)}
+          </select>
+          <select aria-label="Bot" value={bots[0]??''} onChange={e=>{changeNative();setBots(e.target.value?[e.target.value]:[]);}}>
+            <option value="">All bots</option>
+            {result.bots.map(b=><option key={b} value={b}>{studyTitle(b.replace('/long','').replaceAll('_',' '))}</option>)}
+          </select>
+        </>}
+        <select aria-label="Strategy category" value={category} onChange={e=>{changeNative();setCategory(e.target.value);}}>
+          <option value="">All categories</option>{[...new Set(native.data.map(r=>r.category).filter(Boolean))].sort().map(v=><option key={String(v)}>{String(v)}</option>)}</select>
+        {periodStudies.length>1?<select aria-label="Timeframe" value={native.bundle?.id} onChange={e=>{
+          const next=periodStudies.find(b=>b.id===e.target.value);
+          if(!next)return;
+          changeNative();setBots([]);setCategory('');setTimeframe('');
+          setMarkets(old=>old.filter(t=>next.studies.some(s=>s.definition.ticker===t)));
+          native.choose(next.id);
+        }}>{periodStudies.map(b=><option key={b.id} value={b.id}>{b.id.startsWith('compare-')?'Compare studies':b.sessionData?'5 min · Day trading':'Daily · Swing'}</option>)}</select>:
+        <select aria-label="Timeframe" value={timeframe} onChange={e=>{changeNative();setTimeframe(e.target.value);}}>
+          <option value="">{frames.length===1?String(frames[0]):'All timeframes'}</option>
+          {frames.length>1&&frames.map(v=><option key={String(v)}>{String(v)}</option>)}</select>}
+  </>;
+  return <section className={'quant-optimization'+(surface?' lab-native':'')} aria-label={surface?'Quant parametric studies':'Quant optimization laboratory'}>
     <div ref={scrollArea} className={'quant-backtests lab-scroll'+(sheetOnly&&result?' lab-sheet-only':chartOnly?' lab-chart-only':'')+(!controls&&result?' lab-compact':'')}
       data-controls={result?controls??'none':'study'}>
     {!nativeMode&&<header className="lab-heading lab-study-header"><div ref={setStudySlot} className="lab-study-select"/>{result&&<label>Market <select value={design.ticker==='*'&&result.combinedMarkets?'*':result.markets.includes(design.ticker)?design.ticker:result.markets[0]} onChange={e=>{
@@ -492,35 +522,9 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
     {nativeMode&&native.error&&<p role="alert">{native.error} <button onClick={native.refresh}>Retry</button></p>}
     {(!result||busy&&!nativeMode)&&!error&&!native.error&&<p role="status">Reading saved studies…</p>}
     {result&&<>
-      {nativeMode&&<div className="native-filters">
-        <select aria-label="Saved study" value={native.bundle?.id} onChange={e=>{
-          changeNative();setMarket('');setNativeBot('');setCategory('');setTimeframe('');native.choose(e.target.value);
-        }}>{native.catalog.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
-        <select aria-label="Ticker" value={market} onChange={e=>{changeNative();setMarket(e.target.value);}}>
-          {result.markets.length===1?<option value="">{result.markets[0]} only</option>:<>
-            <option value="">All tickers</option>{result.markets.map(t=><option key={t}>{t}</option>)}</>}</select>
-        <select aria-label="Bot" value={nativeBot} onChange={e=>{changeNative();setNativeBot(e.target.value);}}>
-          <option value="">All bots</option>{result.bots.map(b=><option key={b} value={b}>{studyTitle(b.replace('/long','').replaceAll('_',' '))}</option>)}</select>
-        {(!surface||!hideSettings)&&<>
-        <select aria-label="Strategy category" value={category} onChange={e=>{changeNative();setCategory(e.target.value);}}>
-          <option value="">All categories</option>{[...new Set(native.data.map(r=>r.category).filter(Boolean))].sort().map(v=><option key={String(v)}>{String(v)}</option>)}</select>
-        {periodStudies.length>1?<select aria-label="Timeframe" value={native.bundle?.id} onChange={e=>{
-          const next=periodStudies.find(b=>b.id===e.target.value);
-          if(!next)return;
-          changeNative();setNativeBot('');setCategory('');setTimeframe('');
-          if(!next.studies.some(s=>s.definition.ticker===market))setMarket('');
-          native.choose(next.id);
-        }}>{periodStudies.map(b=><option key={b.id} value={b.id}>{b.id.startsWith('compare-')?'Compare studies':b.sessionData?'5 min · Day trading':'Daily · Swing'}</option>)}</select>:
-        <select aria-label="Timeframe" value={timeframe} onChange={e=>{changeNative();setTimeframe(e.target.value);}}>
-          <option value="">{frames.length===1?String(frames[0]):'All timeframes'}</option>
-          {frames.length>1&&frames.map(v=><option key={String(v)}>{String(v)}</option>)}</select>}
-        {surface&&!native.bundle?.matrix&&<small>{result.period[0]} – {native.bundle?.studies[0].definition.evolution?.validationStart?
-          'before '+native.bundle.studies[0].definition.evolution.validationStart:result.period[1]}</small>}
-        {surface&&<CandidateTools state={candidates} metrics={studyColumns} label={k=>periodLabels[k]??native.metrics[k]??fieldName(k)} clearHighlight={changeNative}/>}
-        {surface&&(native.bundle?.sessionData||native.bundle?.studies[0].definition.timeframe==='5Min')&&
-          <small title="Five-minute studies exclude incomplete sessions. Coverage varies by ticker.">Complete sessions only · coverage varies</small>}
-        </>}
-        {!surface&&<button type="button" onClick={()=>{changeNative();setAnnual(false);}}>Optimizer studies</button>}
+      {nativeMode&&!surface&&<div className="native-filters">
+        {studyControl}{tableFilters}
+        <button type="button" onClick={()=>{changeNative();setAnnual(false);}}>Optimizer studies</button>
         {native.pending&&native.data.length===0&&<small role="status">Loading saved results…</small>}
       </div>}
       {!surface&&<div className="forecast-topbar quant-backtests-toolbar lab-research-controls">
@@ -551,26 +555,32 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
 
 
       {missingAxisCount>0&&<p role="status">{missingAxisCount} configurations lack a value for these axes.</p>}
-      <div className="lab-analysis-tabs" role="group" aria-label="Analysis views">{surface?<strong>Performance landscape</strong>:['Bubble chart','Parallel coordinates',...(result.parameters.length?['Parameter histogram']:[]),...(result.generations.length?['Convergence']:[])].map(s=>
+      <div className="lab-analysis-tabs" role="group" aria-label="Analysis views">{surface?<>{studyControl}
+        {!!playback.calendar.length&&<select aria-label="Landscape" value={playback.view}
+          onChange={e=>playback.setView(e.target.value as typeof playback.view)}>
+          <option value="performance">Combined cumulative P&amp;L</option>
+          <option value="historical">Cumulative P&amp;L</option>
+          <option value="session">Session P&amp;L</option>
+        </select>}</>:['Bubble chart','Parallel coordinates',...(result.parameters.length?['Parameter histogram']:[]),...(result.generations.length?['Convergence']:[])].map(s=>
         <button type="button" key={s} aria-pressed={view===s} onClick={()=>{setView(s);setHovered(undefined);if(sheetOnly)toggleSheet();}}>{s==='Bubble chart'?(paretoOnly?'Pareto (':'Results (')+rows.length+')':s==='Parameter histogram'?'Parameter distributions':s}</button>)}
-        <div className="lab-sheet-controls">
-          {surface&&<button type="button" aria-expanded={!hideSettings} onClick={()=>setHideSettings(v=>!v)}>Settings</button>}
-          {!sheetOnly&&!surface&&<button type="button" aria-expanded={controls==='study'} onClick={()=>toggleControls('study')}>Study &amp; filters</button>}
-          {surface&&!chartOnly&&!sheetOnly&&<button type="button" onClick={()=>moveDivider(room)}>Expand graph</button>}
-          {!surface&&!sheetOnly&&(bubble||view==='Parallel coordinates')&&<button type="button" aria-expanded={controls==='chart'} onClick={()=>toggleControls('chart')}>{controls==='chart'?'Hide settings':'Show settings'}</button>}
+        {!surface&&<div className="lab-sheet-controls">
+          {!sheetOnly&&<button type="button" aria-expanded={controls==='study'} onClick={()=>toggleControls('study')}>Study &amp; filters</button>}
+          {!sheetOnly&&(bubble||view==='Parallel coordinates')&&<button type="button" aria-expanded={controls==='chart'} onClick={()=>toggleControls('chart')}>{controls==='chart'?'Hide settings':'Show settings'}</button>}
           <button type="button" aria-pressed={sheetOnly} onClick={chartOnly?restoreSplit:toggleSheet}>{sheetOnly?'Restore chart':chartOnly?'Show table':'Expand table'}</button>
-        </div>
+        </div>}
       </div>
       {bubble&&<div className="lab-legends">{[0,1,3,2].map(axisControl)}</div>}
       <div className="lab-split" ref={split} style={{gridTemplateRows:height+'px 20px minmax(0,1fr)'}}>
-      {surface?<QuantSurface key={native.bundle?.id} rows={rows} playback={playback} fields={native.parameters} metrics={Object.keys(native.metrics).filter(k=>k!=='profit_factor')}
+      {surface?<QuantSurface key={studyScope} studyScope={studyScope} rows={candidates.included} playback={playback} fields={native.parameters} metrics={Object.keys(native.metrics).filter(k=>k!=='profit_factor')}
+        settingsOpen={mappingOpen} openSettings={()=>{inspect(false);setMappingOpen(true);}} closeSettings={()=>setMappingOpen(false)}
         loaded={native.data.length} expected={native.expected} loadedRows={native.data} pending={native.pending}
-        focusBot={nativeBot}
+        focusBot={candidates.included.length===1?candidates.included[0].bot:''}
         accounts={native.accounts} timeline={native.timeline} period={result.period} dates={candidates.dates}
         executionStatus={result.studyStatus}
         label={k=>native.metrics[k]??fieldName(k)} format={displayValue} selected={highlighted} live={['running','stopping'].includes(result.studyStatus??'')}
         onSelect={id=>{
-          highlightRow(id);bringSelectionToTop();if(chartOnly)restoreSplit();
+          highlightRow(id);
+          if(!chartOnly){candidates.switchTab('backtests');bringSelectionToTop();}
         }}/>
         :view==='Parameter histogram'?<figure className="lab-analysis-graph"><div className="lab-axis-layout lab-distribution" aria-label="Parameter distribution">
         {Array.from(bins,([value,ids])=><button type="button" key={value} className="lab-bin" data-bin={value}
@@ -715,11 +725,22 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
             e.preventDefault();moveDivider(e.ctrlKey?(e.key==='ArrowUp'?0:room):height+(e.key==='ArrowUp'?-16:16));
           }
         }}><span/></div>
+      <div data-down={surface&&height<room*.5} className={surface?'research-sheet':undefined} style={surface?undefined:{display:'contents'}}>
+        {surface&&<div className="native-filters sheet-filters" role="group" aria-label="Filter and select backtests">
+          <CandidateTools state={candidates} metrics={studyColumns} label={k=>periodLabels[k]??native.metrics[k]??fieldName(k)} clearHighlight={changeNative}>
+            {tableFilters}
+          </CandidateTools>
+          {!native.bundle?.matrix&&<small>{result.period[0]} – {native.bundle?.studies[0].definition.evolution?.validationStart?
+            'before '+native.bundle.studies[0].definition.evolution.validationStart:result.period[1]}</small>}
+        {surface&&(native.bundle?.sessionData||native.bundle?.studies[0].definition.timeframe==='5Min')&&
+          <small title="Five-minute studies exclude incomplete sessions. Coverage varies by ticker.">Complete sessions only · coverage varies</small>}
+        </div>}
       <QuantResultsSheet key={surface?'sheet-'+native.bundle?.id:'optimizer'} sheet={sheet} rows={rows} candidates={surface?candidates:undefined} metrics={tableColumns} metricName={k=>periodLabels[k]??metricName(k)} displayValue={displayValue}
         priority={priority} selectionFirst={selectionFirst} onSort={(key,ascending)=>{
           setSelectionFirst(false);
           if(!['ticker','bot','mode'].includes(key))setRank({key,ascending});
         }} onOpen={playback.through?highlightRow:chooseRow} onHighlight={highlightRow}/>
+      </div>
       </div>
       {!surface&&view==='Parallel coordinates'&&<div className="lab-view-controls lab-parallel-controls">{axes.map((_,i)=><label key={i}>Axis {i+1} {axisControl(i)}</label>)}</div>}
       {!nativeMode&&<div className="lab-advanced" hidden={!panelOpen}><details ref={filterPanel} open><summary>Filters and constraints</summary>

@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Accumulates independent saved balances in receipt order for each trading date and renders the indexed research surface with exact account inspection.
+ * Relationship: Presents the selected receipts on the indexed research surface and applies the legend’s visibility range consistently to drawing and inspection.
  */
 import {useLayoutEffect,useRef,useState} from 'react';
 import type {Point} from './QuantResultsSheet';
@@ -132,8 +132,9 @@ type Totals=ReturnType<typeof researchTotals>;
 export function contribution(totals:Totals,k:number):Point{
   const {balances,dates,count,capital,net}=totals;
   const day=Math.floor(k/count),balance=balances[k];
-  return {...checkpoint(balance,dates,day),measured:balance.profit_session===day&&balance.measured===true,
-    sum_capital:capital[k],sum_net:net[k],sum_count:k%count+1};
+  const individual={...checkpoint(balance,dates,day),measured:balance.profit_session===day&&balance.measured===true};
+  if(count===1)return individual;
+  return {...individual,sum_capital:capital[k],sum_net:net[k],sum_count:k%count+1};
 }
 
 type Terrain={payload:Float32Array;indices:Uint32Array;offsets:Uint32Array;stride:number;
@@ -188,9 +189,10 @@ export function trialMesh(batch:Batch):Terrain{
 
 // Only the visible strip participates in picking. Interpolation locates
 // the front face, but inspection always returns a measured corner.
-export function pickTerrain(model:Terrain,x:number,y:number,first:number,last:number){
+export function pickTerrain(model:Terrain,x:number,y:number,first:number,last:number,minInk=0,maxInk=1){
   const {payload:p,indices,offsets,stride}=model;
   let best=-1,depth=Infinity;
+  const visible=(n:number)=>n>=minInk&&n<=maxInk;
   const dist=(j:number)=>(p[j]-x)**2+(p[j+1]-y)**2;
   for(let i=offsets[first];i<offsets[last];i+=3){
     const a=8*indices[i],b=8*indices[i+1],c=8*indices[i+2];
@@ -203,15 +205,17 @@ export function pickTerrain(model:Terrain,x:number,y:number,first:number,last:nu
     const v=((y-p[c+1])*ax-(x-p[c])*ay)/det;
     const w=1-u-v;
     if(Math.min(u,v,w)<-1e-6)continue;
+    if(!visible(u*p[a+6]+v*p[b+6]+w*p[c+6]))continue;
     const z=u*p[a+2]+v*p[b+2]+w*p[c+2];
     if(z>depth)continue;
     depth=z;
-    const ab=dist(a)<dist(b)?a:b;
-    best=dist(ab)<dist(c)?ab:c;
+    best=-1;
+    for(const j of [a,b,c])if(visible(p[j+6])&&(best<0||dist(j)<dist(best)))best=j;
   }
-  if(best<0){
+  if(best<0&&depth===Infinity){
     let closest=25;
     for(let j=first*stride*8;j<(last+1)*stride*8;j+=8){
+      if(!visible(p[j+6]))continue;
       const d=dist(j);
       if(d<closest||d===closest&&p[j+2]<depth){best=j;closest=d;depth=p[j+2];}
     }
@@ -244,12 +248,13 @@ const fragment=`#version 300 es
 precision highp float;
 uniform highp int mode;
 uniform sampler2D ramp;
+uniform vec2 visibleInk;
 in vec3 position;
 in float ink;
 in float presence;
 out vec4 surface;
 void main(){
-  if(presence<=0.)discard;
+  if(presence<=0.||ink<visibleInk.x||ink>visibleInk.y)discard;
   vec3 color=texture(ramp,vec2((clamp(ink,0.,1.)*512.+.5)/513.,.5)).rgb;
   if(mode!=0){
     float r=length(gl_PointCoord-.5);
@@ -298,8 +303,8 @@ function resources(gl:WebGL2RenderingContext){
   }catch(e){dispose();throw e;}
 }
 
-export function TrajectoryLayer({model,first,last,combined,width,height,color,inspect,select}:{
-  model:Terrain;first:number;last:number;combined:boolean;width:number;height:number;color:(t:number)=>number[];
+export function TrajectoryLayer({model,first,last,minInk,maxInk,combined,width,height,color,inspect,select}:{
+  model:Terrain;first:number;last:number;minInk:number;maxInk:number;combined:boolean;width:number;height:number;color:(t:number)=>number[];
   inspect:(row:Point|null)=>void;select:(row:Point)=>void;
 }){
   const ref=useRef<HTMLCanvasElement>(null);
@@ -344,6 +349,7 @@ export function TrajectoryLayer({model,first,last,combined,width,height,color,in
     if(!program)return;
     const gl=ref.current!.getContext('webgl2')!;
     const mode=gl.getUniformLocation(program,'mode'),elapsed=gl.getUniformLocation(program,'elapsed');
+    gl.uniform2f(gl.getUniformLocation(program,'visibleInk'),minInk,maxInk);
     const motion=model.animated&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const startIndex=model.offsets[first],indexCount=model.offsets[last]-startIndex;
     const vertexStart=first*model.stride,vertexCount=(last-first+1)*model.stride;
@@ -370,15 +376,15 @@ export function TrajectoryLayer({model,first,last,combined,width,height,color,in
     }
     draw(start);
     return ()=>cancelAnimationFrame(frame);
-  },[model,width,height,color,first,last,revision]);
+  },[model,width,height,color,first,last,minInk,maxInk,revision]);
   function pick(e:{clientX:number;clientY:number}){
     const r=ref.current!.getBoundingClientRect();
-    return pickTerrain(model,(e.clientX-r.left)*width/r.width,(e.clientY-r.top)*height/r.height,first,last);
+    return pickTerrain(model,(e.clientX-r.left)*width/r.width,(e.clientY-r.top)*height/r.height,first,last,minInk,maxInk);
   }
   return <foreignObject className="trajectory-layer" width={width} height={height}
       data-trajectories={combined?model.stride:0} data-sessions={(last-first+1)*model.stride}
       data-faces={(model.offsets[last]-model.offsets[first])/3}>
-    <canvas ref={ref} aria-label={combined?'Historical research aggregate by date and cumulative investment':'Measured backtests'}
+    <canvas ref={ref} aria-label={!combined?'Measured backtests':model.stride===1?'Individual backtest history':'Combined research results from independently funded backtests'}
       style={{display:'block',width:'100%',height:'100%'}} onPointerMove={e=>{if(!e.buttons)inspect(pick(e));}}
       onPointerLeave={()=>inspect(null)} onClick={e=>{const row=pick(e);if(row)select(row);}}/>
     {error&&<div role="alert" className="trajectory-error">{error}</div>}

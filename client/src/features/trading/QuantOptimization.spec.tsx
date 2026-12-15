@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Entity: Trading
- * Relationship: Verifies how Quant's solution explorer separates visual changes from evidence queries.
+ * Relationship: Verifies scope, selection, playback and chart interactions without launching additional Quant work.
  */
 import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -9,7 +9,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { applicationFetch } from '../../lib/applicationApi';
 import { axisFrontier, bubbleRadius, QuantOptimization } from './QuantOptimization';
 import { QuantSurface, accountPoints, elevationColor, performanceMesh, contourLines, terrainSections, surfaceAxes, surfaceFields } from './QuantSurface';
-import {accountBatch,pickMark} from './QuantTrajectoryLayer';
+import {accountBatch,contribution,pickMark,researchTotals} from './QuantTrajectoryLayer';
 import type {Accounts} from './useNativeTrials';
 import type {Point} from './QuantResultsSheet';
 import {periodRanks} from './QuantResultsSheet';
@@ -40,6 +40,13 @@ it('joins only the same receipt, steps on booking dates and carries held and fla
   const cut=accountBatch(rows,accounts,days,2,3,project,new Map(),()=>1);
   expect(cut.marks.filter(m=>m.row.id==='a').map(m=>[m.row.profit_session,m.row.cumulative_capital,m.row.cumulative_net])).toEqual([[2,100,0],[3,100,55]]);
   expect(cut.spans.every(s=>Number(s.b.row.profit_session)<=3)).toBe(true);
+  const singleTotals=researchTotals([rows[0]],accounts,days);
+  expect(contribution(singleTotals,5)).toMatchObject({id:'a',cumulative_net:31,cumulative_capital:160});
+  expect(contribution(singleTotals,5).sum_count).toBeUndefined();
+  const group=researchTotals([rows[1],rows[0],rows[1]],accounts,days);
+  expect(group.count).toBe(2);
+  expect(contribution(group,11)).toMatchObject({sum_count:2,sum_capital:260,sum_net:16});
+  expect(group.net).toEqual(researchTotals([rows[0],rows[1]],accounts,days).net);
 });
 
 it('omits incomplete purchase evidence instead of inventing a zero-balance trajectory',()=>{
@@ -87,6 +94,11 @@ it('replays independent receipts on the session clock without revealing later ac
   expect(values()).toEqual(['4','3200','20']);
   const captionX=(metric:string)=>Number(document.querySelector('[data-axis="'+metric+'"] text')?.getAttribute('x'));
   expect(captionX('profit_session')).toBeLessThan(captionX('cumulative_capital'));
+  for(const metric of ['profit_session','cumulative_capital','cumulative_net']){
+    const ticks=[...document.querySelectorAll('[data-axis="'+metric+'"] [data-tick]')];
+    expect(ticks.length).toBeGreaterThan(2);
+    if(metric==='profit_session')expect(ticks.every(t=>Number.isInteger(Number(t.getAttribute('data-tick'))))).toBe(true);
+  }
   const calls=api.mock.calls.length;
   const domain=document.querySelector('.surface-scale')?.textContent;
   fireEvent.change(screen.getByLabelText('First trading session'),{target:{value:'3'}});
@@ -98,12 +110,134 @@ it('replays independent receipts on the session clock without revealing later ac
   expect(values()).toEqual(['1','200','-10']);
   expect(document.querySelector('.surface-scale')?.textContent).toBe(domain);
   expect(document.querySelector('[data-receipt="SPY0"]')?.textContent).not.toContain('$600');
-  fireEvent.change(screen.getByLabelText('Landscape'),{target:{value:'historical'}});
+  const toolbar=screen.getByRole('group',{name:'Analysis views'});
+  expect([...toolbar.querySelectorAll('select,button')].map(e=>e.getAttribute('aria-label')||e.textContent))
+    .toEqual(['Saved study','Landscape']);
+  const preset=screen.getByLabelText('Landscape') as HTMLSelectElement;
+  expect([...preset.options].map(o=>o.text)).toEqual(['Combined cumulative P&L','Cumulative P&L','Session P&L']);
+  const axisTitle=(key:string)=>document.querySelector('[data-axis="'+key+'"]')?.getAttribute('aria-label');
+  expect(axisTitle('cumulative_net')).toBe('Combined cumulative P&L ($)');
+  const plot=document.querySelector('.surface-plot')!;
+  fireEvent.keyDown(plot,{key:'ArrowRight'});
+  const orientation=()=>plot.querySelector('.surface-grid path')?.getAttribute('d');
+  const rotated=orientation();
+  fireEvent.change(preset,{target:{value:'historical'}});
+  expect([...document.querySelectorAll('[data-axis="ticker_axis"] [data-ticker]')].map(e=>e.getAttribute('data-ticker'))).toEqual(['QQQ','SPY']);
+  expect(axisTitle('cumulative_net')).toBe('Individual cumulative P&L ($)');
+  expect(document.querySelector('.surface-mappings option[value="bot_axis"]')).toBeNull();
+  expect(document.querySelector('.surface-mappings [aria-label="Color by"] option[value="ticker_axis"]')).toBeNull();
   expect(document.querySelectorAll('.surface-dot')).toHaveLength(8);
   expect(dot().getAttribute('data-session')).toBe(calendar[0]);
   fireEvent.click(screen.getByRole('button',{name:'Full Year'}));
   expect(document.querySelectorAll('.surface-dot')).toHaveLength(16);
   expect(document.querySelector('[data-configuration="SPY0"][data-session="2026-01-08"]')?.getAttribute('data-z')).toBe('20');
+  fireEvent.change(preset,{target:{value:'session'}});
+  expect(axisTitle('session_net')).toBe('Session P&L ($)');
+  expect(document.querySelector('.scale-name')?.textContent).toBe('Session P&L');
+  expect(dot().getAttribute('data-z')).toBe('30');
+  fireEvent.change(preset,{target:{value:'performance'}});
+  expect(orientation()).toBe(rotated);
+  expect(document.querySelector('.scale-name')?.textContent).toBe('Combined cumulative P&L');
+  fireEvent.change(screen.getByLabelText('Color by'),{target:{value:'gross_wins'}});
+  expect(document.querySelector('.scale-name')?.textContent).toBe('Gross profits');
+  fireEvent.change(screen.getByLabelText('Color by'),{target:{value:'height'}});
+  fireEvent.keyDown(plot,{key:'Home'});
+  const count=()=>Number(document.querySelector('.trajectory-layer')?.getAttribute('data-trajectories'));
+  const figure=()=>document.querySelector('.lab-surface')?.getAttribute('aria-label');
+  expect(count()).toBe(8);
+  expect(figure()).toContain('Combined research');
+  const low=screen.getByLabelText('Minimum visible color value') as HTMLInputElement;
+  const high=screen.getByLabelText('Maximum visible color value') as HTMLInputElement;
+  const gradient=()=>document.querySelector('.legend-range i')!.getAttribute('style');
+  const originalGradient=gradient();
+  const before=dot().getAttribute('style');
+  fireEvent.change(low,{target:{value:'0.2'}});
+  fireEvent.change(high,{target:{value:'0.8'}});
+  expect(low.value).toBe('0.2');
+  expect(high.value).toBe('0.8');
+  expect(gradient()).toBe(originalGradient);
+  expect(dot().getAttribute('style')).toBe(before);
+  expect(count()).toBe(8);
+  const bounds=[low.ariaValueText,high.ariaValueText];
+  fireEvent.change(preset,{target:{value:'session'}});
+  expect([low.value,high.value]).toEqual(['0','1']);
+  fireEvent.change(preset,{target:{value:'performance'}});
+  expect([low.value,high.value]).toEqual(['0.2','0.8']);
+  expect(count()).toBe(8);
+  fireEvent.change(scrub,{target:{value:'2'}});
+  expect([low.ariaValueText,high.ariaValueText]).toEqual(bounds);
+  fireEvent.click(screen.getByRole('button',{name:'Full Year'}));
+  fireEvent.keyDown(low,{key:'Escape'});
+  expect([low.value,high.value]).toEqual(['0','1']);
+  expect(document.querySelector('.lab-surface figcaption')?.textContent).not.toMatch(/Research aggregate|Adaptive|Cumulative realized/);
+  expect(document.querySelector('.lab-analysis-tabs select')?.getAttribute('aria-label')).toBe('Saved study');
+  const divider=screen.getByRole('separator',{name:'Resize chart and results'});
+  const pullTo=(target:number)=>{
+    const y=Number(divider.getAttribute('aria-valuenow'));
+    for(const type of ['pointerdown','pointermove','pointerup']){
+      const event=new MouseEvent(type,{bubbles:true,button:0,clientY:type==='pointerdown'?y:target});
+      fireEvent(divider,Object.assign(event,{pointerId:1}));
+    }
+    expect(Number(divider.getAttribute('aria-valuenow'))).toBe(target);
+  };
+  const maxHeight=Number(divider.getAttribute('aria-valuemax'));
+  pullTo(0);
+  pullTo(Math.round(maxHeight/2));
+  fireEvent.click(screen.getByLabelText('Chart settings'));
+  expect(Number(divider.getAttribute('aria-valuenow'))).toBe(Math.round(maxHeight/2));
+  fireEvent.click(screen.getByRole('button',{name:'Close drawer'}));
+  pullTo(maxHeight);
+  fireEvent.keyDown(divider,{key:'Enter'});
+  const tab=(name:string)=>screen.getByRole('tab',{name});
+  for(const label of ['Tickers','Bots','Backtests'])expect(tab(label).closest('.research-sheet')).toBeTruthy();
+  expect(Number(divider.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
+  fireEvent.keyDown(divider,{key:'ArrowUp',ctrlKey:true});
+  expect(divider.getAttribute('aria-valuenow')).toBe('0');
+  expect(screen.getByRole('region',{name:'Scrollable results'}).closest('.lab-sheet-only')).toBeTruthy();
+  expect(screen.queryByText('Choose multiple…')).toBeNull();
+  const search=screen.getByLabelText('Search results');
+  fireEvent.change(search,{target:{value:'SPY'}});
+  expect(count()).toBe(8);
+  expect(document.querySelectorAll('tr[data-receipt]')).toHaveLength(4);
+  fireEvent.click(screen.getByText('Select all matching'));
+  expect(count()).toBe(4);
+  fireEvent.click(tab('Bots'));
+  expect(screen.getByText('4 on graph')).toBeTruthy();
+  expect((screen.getByLabelText('Select bot a') as HTMLInputElement).checked).toBe(true);
+  fireEvent.click(screen.getByLabelText('Only a'));
+  expect(figure()).toContain('Individual cumulative backtest for SPY');
+  expect(count()).toBe(1);
+  fireEvent.click(screen.getByLabelText('Select bot b'));
+  expect(count()).toBe(2);
+  fireEvent.click(tab('Tickers'));
+  fireEvent.click(screen.getByLabelText('Select ticker QQQ'));
+  expect(count()).toBe(4);
+  fireEvent.click(tab('Backtests'));
+  expect(document.querySelectorAll('tr[data-receipt]')).toHaveLength(8);
+  fireEvent.click(screen.getByLabelText('Select QQQ a QQQ0'));
+  expect(count()).toBe(3);
+  fireEvent.click(screen.getByText('Strategy'));
+  expect(count()).toBe(3);
+  fireEvent.click(tab('Bots'));
+  expect((screen.getByLabelText('Select bot a') as HTMLInputElement).indeterminate).toBe(true);
+  fireEvent.click(screen.getByLabelText('Select bot a'));
+  expect(count()).toBe(4);
+  fireEvent.click(tab('Tickers'));
+  fireEvent.click(screen.getByLabelText('Only SPY'));
+  expect(count()).toBe(2);
+  fireEvent.click(screen.getByLabelText('Select ticker QQQ'));
+  expect(count()).toBe(4);
+  fireEvent.click(screen.getByText('Deselect all'));
+  expect(document.querySelector('.trajectory-layer')).toBeNull();
+  expect(figure()).toBe('No backtests selected');
+  fireEvent.click(screen.getByText('Select all'));
+  expect(count()).toBe(8);
+  expect(divider.getAttribute('aria-valuenow')).toBe('0');
+  fireEvent.keyDown(divider,{key:'ArrowDown',ctrlKey:true});
+  fireEvent.click(dot());
+  expect(divider.getAttribute('aria-valuenow')).toBe(divider.getAttribute('aria-valuemax'));
+  expect(document.querySelector('.receipt-tabs [aria-selected="true"]')?.textContent).toBe('Tickers');
+  expect(count()).toBe(8);
   expect(api.mock.calls).toHaveLength(calls);
 });
 
@@ -148,12 +282,12 @@ it('requires explicit opt-in to aggregate completed measurements and toggles it 
   expect(document.querySelector('.surface-terrain')).toBeNull();
   rerender(draw('completed'));
   expect(document.querySelector('.surface-terrain')).toBeNull();
-  fireEvent.click(screen.getByLabelText('Aggregated terrain'));
+  fireEvent.change(screen.getByLabelText('Axis Z'),{target:{value:'interpolated'}});
   expect(document.querySelector('.surface-terrain')).toBeTruthy();
   const coords=()=>Array.from(document.querySelectorAll('.surface-dot'),el=>el.getAttribute('style'));
   const before=coords();
   expect(before).toHaveLength(18);
-  fireEvent.click(screen.getByLabelText('Aggregated terrain'));
+  fireEvent.change(screen.getByLabelText('Axis Z'),{target:{value:'session_net'}});
   expect(document.querySelector('.surface-terrain')).toBeNull();
   expect(coords()).toEqual(before);
 });
@@ -206,13 +340,17 @@ it('keeps context and valid axes when a background study appears and the active 
   render(<QuantOptimization parametric projectId="project" deckId="deck" cardId="quant"/>);
   await waitFor(()=>expect(document.querySelectorAll('.surface-dot')).toHaveLength(3),{timeout:10000});
   const field=(label:string)=>screen.getByLabelText(label,{exact:true}) as HTMLSelectElement;
-  fireEvent.change(field('Bot'),{target:{value:'a/long'}});
+  fireEvent.keyDown(screen.getByRole('separator',{name:'Resize chart and results'}),{key:'Enter'});
+  fireEvent.click(screen.getByRole('tab',{name:'Bots'}));
+  fireEvent.change(screen.getByLabelText('Search results'),{target:{value:'a'}});
   fireEvent.change(field('Axis Z'),{target:{value:'fees'}});
-  const before=['Saved study','Ticker','Bot','Axis X','Axis Y','Axis Z'].map(k=>field(k).value);
+  const before=['Saved study','Search results','Axis X','Axis Y','Axis Z'].map(k=>field(k).value);
   expect(before[0]).toBe('watch');
   refreshed=true;
   await waitFor(()=>expect(document.querySelectorAll('.surface-dot')).toHaveLength(4),{timeout:10000});
-  expect(['Saved study','Ticker','Bot','Axis X','Axis Y','Axis Z'].map(k=>field(k).value)).toEqual(before);
+  expect(['Saved study','Search results','Axis X','Axis Y','Axis Z'].map(k=>field(k).value)).toEqual(before);
+  expect(screen.getByRole('tab',{name:'Bots'}).getAttribute('aria-selected')).toBe('true');
+  expect(screen.getByText('4 on graph')).toBeTruthy();
   expect(document.querySelector('.surface-count')).toBeNull();
 });
 
@@ -265,14 +403,28 @@ it('plots only completed bot trials and shares their identity with the spreadshe
   expect(first.getAttribute('data-z')).toBe('0');
   expect(first.getAttribute('data-color')).toBe('0');
   expect(first.isConnected).toBe(true);
-  const settings=screen.getByRole('button',{name:'Settings'});
-  expect(settings.getAttribute('aria-expanded')).toBe('false');
+  const settings=screen.getByLabelText('Chart settings');
+  expect(screen.queryByRole('button',{name:'Inspector'})).toBeNull();
   fireEvent.click(settings);
-  expect(settings.getAttribute('aria-expanded')).toBe('true');
+  expect(screen.queryByLabelText('Chart settings')).toBeNull();
   expect(axis('Z').value).toBe('gross_losses');
-  fireEvent.click(screen.getByText('Reset axes'));
+  const inspector=screen.getByLabelText('Parametric settings');
+  expect(inspector.getAttribute('data-open')).toBe('true');
+  expect(inspector.querySelectorAll('select')).toHaveLength(4);
+  expect(inspector.querySelector('input:not([type="color"]), .research-sheet, .surface-time, .surface-camera')).toBeNull();
+  expect(inspector.querySelectorAll('input[type="color"]')).toHaveLength(2);
+  expect(document.querySelector('.lab-surface select')).toBeNull();
+  expect(screen.queryByLabelText('Cap outliers')).toBeNull();
+  expect(screen.queryByLabelText('Landscape')).toBeNull();
+  fireEvent.click(screen.getByRole('button',{name:'Single Cyan'}));
+  expect(screen.getByRole('button',{name:'Single Cyan'}).getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(screen.getByText('Reset mappings'));
   expect([axis('X').value,axis('Y').value,axis('Z').value]).toEqual(['gross_losses','peak_commitment','pnl']);
-  expect(coloring.value).toBe('gross_losses');
+  expect(coloring.value).toBe('height');
+  expect(screen.getByRole('button',{name:'Red / Ice Blue'}).getAttribute('aria-pressed')).toBe('true');
+  expect(inspector.querySelectorAll('input[type="color"]')).toHaveLength(4);
+  fireEvent.click(screen.getByRole('button',{name:'Close drawer'}));
+  expect(screen.getByLabelText('Chart settings')).toBeTruthy();
   fireEvent.click(document.querySelector('.surface-plot [data-configuration="trial2"]')!);
   expect(document.querySelector('tr[aria-selected="true"]')?.getAttribute('data-receipt')).toBe('trial2');
   rerender(<QuantOptimization parametric={false} projectId="project" deckId="deck" cardId="quant"/>);
@@ -343,16 +495,18 @@ it('animates only newly completed receipts, retains signed dollar values and han
 it('uses the visible color scale while keeping exact raw values and preserving missing readings and a uniform color',()=>{
   const rows=[-80,-30,0,10,10,40,9300].map((pnl,i)=>({id:'r'+i,ticker:'SPY',bot:'b'+i,mode:'original',
     pnl,gross_losses:i,peak_commitment:100*i,fees:i===1?null:10*i,trades:i}));
-  render(<QuantSurface rows={rows} loadedRows={rows} live={false} pending={false} fields={[]}
+  const draw=(measured:boolean)=><QuantSurface accounts={measured?{}:undefined} rows={rows} loadedRows={rows} live={false} pending={false} fields={[]}
     metrics={['pnl','gross_losses','peak_commitment','fees']} expected={7} loaded={7}
-    label={k=>k} format={(_,n)=>'$'+n} onSelect={()=>{}} selected=""/>);
+    label={k=>k} format={(_,n)=>'$'+n} onSelect={()=>{}} selected=""/>;
+  const {rerender}=render(draw(false));
   const colors=()=>Array.from(document.querySelectorAll('[data-configuration]'),e=>e.getAttribute('fill'));
   const by=screen.getByLabelText('Color by');
   const start=colors();
   expect(document.querySelector('.surface-scale')?.textContent).toContain('$70');
   expect(document.querySelector('[data-configuration=r6]')?.getAttribute('data-z')).toBe('9300');
   expect(document.querySelector('[data-configuration=r3]')?.getAttribute('fill')).toBe(document.querySelector('[data-configuration=r4]')?.getAttribute('fill'));
-  fireEvent.click(screen.getByLabelText('Cap outliers'));
+  expect(screen.queryByLabelText('Cap outliers')).toBeNull();
+  rerender(draw(true));
   expect(colors()).not.toEqual(start);
   expect(document.querySelector('.surface-scale')?.textContent).toContain('$9300');
   expect(document.querySelector('[data-configuration=r6]')?.getAttribute('data-z')).toBe('9300');
@@ -385,7 +539,16 @@ it('keeps real exposure and exact numeric coordinates across multiple ranges and
   expect(document.querySelectorAll('tr[data-receipt]')).toHaveLength(5);
   expect(document.querySelectorAll('.surface-dot')).toHaveLength(4);
   const initial=point().closest('.surface-dot')?.getAttribute('style');
-  fireEvent.click(screen.getByRole('button',{name:'Settings'}));
+  fireEvent.click(screen.getByLabelText('Chart settings'));
+  const beforeRamp=document.querySelector('.legend-range i')?.getAttribute('style');
+  fireEvent.click(screen.getByRole('button',{name:'Purple / Cyan'}));
+  fireEvent.change(screen.getByLabelText('Maximum profit'),{target:{value:'#e3da42'}});
+  const afterRamp=document.querySelector('.legend-range i')?.getAttribute('style');
+  expect(afterRamp).not.toBe(beforeRamp);
+  expect(screen.getByRole('button',{name:'Custom'}).getAttribute('aria-pressed')).toBe('true');
+  expect(['x','y','z'].map(k=>point().getAttribute('data-'+k))).toEqual(['300','6','75']);
+  fireEvent.click(screen.getByRole('button',{name:'Close drawer'}));
+  fireEvent.keyDown(screen.getByRole('separator',{name:'Resize chart and results'}),{key:'Enter'});
   fireEvent.click(screen.getByText('Criteria'));
   fireEvent.change(screen.getByLabelText('Net P&L ($) min'),{target:{value:'50'}});
   fireEvent.change(screen.getByLabelText('Maximum drawdown (%) max'),{target:{value:'3'}});
@@ -398,10 +561,17 @@ it('keeps real exposure and exact numeric coordinates across multiple ranges and
   unmount();
   render(studyView);
   await waitFor(()=>expect(point()).toBeTruthy(),{timeout:10000});
-  fireEvent.click(screen.getByRole('button',{name:'Settings'}));
-  fireEvent.click(screen.getByText('Show selected (1)'));
+  fireEvent.click(screen.getByLabelText('Chart settings'));
+  fireEvent.click(screen.getByRole('button',{name:'Close drawer'}));
+  fireEvent.keyDown(screen.getByRole('separator',{name:'Resize chart and results'}),{key:'Enter'});
+  fireEvent.click(screen.getByText('1 on graph'));
   expect(document.querySelectorAll('tr[data-receipt]')).toHaveLength(1);
   expect(document.querySelector('tr[data-receipt=b3]')).toBeTruthy();
+  fireEvent.click(screen.getByText('Deselect all'));
+  fireEvent.click(screen.getByText('Select all'));
+  fireEvent.click(screen.getByLabelText('Chart settings'));
+  expect((screen.getByLabelText('Maximum profit') as HTMLInputElement).value).toBe('#e3da42');
+  expect(document.querySelector('.legend-range i')?.getAttribute('style')).toBe(afterRamp);
   localStorage.clear();
 });
 
@@ -412,7 +582,7 @@ it('plots dated swing profits and losses once per receipt-session without substi
   const select=vi.fn();
   render(<QuantSurface timeline={timeline} period={['2026-01-05','2026-01-07']} rows={rows} loadedRows={rows} live={false}
     pending={false} fields={[]} metrics={['pnl']} expected={2} loaded={2} label={k=>k} format={(_,v)=>String(v)} onSelect={select} selected=""/>);
-  expect([...document.querySelectorAll('.surface-tools select')].map(el=>(el as HTMLSelectElement).value)).toEqual(['ticker_axis','profit_session','session_net','height']);
+  expect([...document.querySelectorAll('.surface-mappings select')].slice(0,4).map(el=>(el as HTMLSelectElement).value)).toEqual(['ticker_axis','profit_session','session_net','height']);
   const dates=[...document.querySelectorAll('[data-configuration=a]')];
   expect(dates.map(el=>el.getAttribute('data-z')).sort()).toEqual(['-10','54']);
   expect(new Set(dates.map(el=>el.getAttribute('data-y'))).size).toBe(2);
