@@ -12,7 +12,7 @@ export {elevationColor} from './QuantPalette';
 import './quantSurface.css';
 
 type Props = {
-  studyScope?:string;
+  paletteState?:ReturnType<typeof useStudyPalette>;
   rows: Point[];
   settingsOpen?:boolean;
   openSettings?:()=>void;
@@ -333,7 +333,7 @@ export function accountPoints(annual:Point[],accounts:Accounts,dates:string[]):P
 const dateLabel=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const keyOf=(row:Point)=>String(row.observation??row.id);
 
-export function QuantSurface({studyScope,settingsOpen=false,openSettings,closeSettings,rows:annual,loadedRows:all,loaded,expected,fields,metrics:annualMetrics,label,format,selected,onSelect,live,pending,executionStatus,timeline,period,dates,playback,accounts,focusBot}:Props){
+export function QuantSurface({paletteState,settingsOpen=false,openSettings,closeSettings,rows:annual,loadedRows:all,loaded,expected,fields,metrics:annualMetrics,label,format,selected,onSelect,live,pending,executionStatus,timeline,period,dates,playback,accounts,focusBot}:Props){
   const [manual,choose]=useState<string[]>([]);
   const cap=!accounts;
   const [colorChoice,setColor]=useState('height');
@@ -433,9 +433,8 @@ export function QuantSurface({studyScope,settingsOpen=false,openSettings,closeSe
   const color=colorChoice==='uniform'||colorOptions.includes(colorChoice)?colorChoice:categoricalHeight?'uniform':'height';
   const colorKey=color==='height'?active.at(-1):color==='uniform'?undefined:color;
   const colorScale=colorKey?scales.get(colorKey):undefined;
-  const paletteState=useStudyPalette(studyScope);
   const signedInk=!!colorScale&&(profitKeys.has(colorScale.key)||moneyKeys.has(colorScale.key)&&colorScale.low<0);
-  const colors=useMemo(()=>palette(colorScale,paletteState.settings,signedInk),[colorScale,paletteState.settings,signedInk]);
+  const colors=useMemo(()=>palette(colorScale,paletteState?.settings,signedInk),[colorScale,paletteState?.settings,signedInk]);
   const colorCoordinate=(r:Point)=>colorKey==='cumulative_net'&&numeric(r.sum_net)?colorScale!.fraction(r.sum_net):
     colorKey==='cumulative_capital'&&numeric(r.sum_capital)?colorScale!.fraction(r.sum_capital):colorScale?.coord(r);
   const inkFor=(r:Point)=>!colorKey?'#90bdcb':numeric(r[colorKey])&&colorScale?colors.css(colorCoordinate(r)!):'none';
@@ -723,14 +722,14 @@ export function QuantSurface({studyScope,settingsOpen=false,openSettings,closeSe
     totals.count===1?'Individual cumulative backtest for '+annual[0].ticker+' · '+botName(annual[0]):
     'Combined research results for '+totals.count+' independent backtests. Values are summed in ticker, bot and receipt order. No shared-capital portfolio is simulated.';
   return <>
-    <RightGlassDrawer isOpen={settingsOpen} title="Parametric settings" dataTestId="parametric-mappings" compact movable defaultWidth={282}
+    <RightGlassDrawer isOpen={settingsOpen} title="Parametric settings" dataTestId="parametric-mappings" compact storageKey="quant.parametric.inspector" defaultWidth={282}
       minWidth={250} maxWidth={400} top={8} bottom={8} collapsedLabel={null} openAriaLabel="Chart settings"
       onOpen={openSettings} onClose={()=>closeSettings?.()}>
       <div className="knowledge-authority-controls surface-mappings" inert={!settingsOpen}>
         {choices.map((_,i)=>control(i))}
-        {colorKey&&<PaletteControls state={paletteState} signed={signedInk}/>}
+        {colorKey&&paletteState&&<PaletteControls state={paletteState} signed={signedInk}/>}
         <button type="button" onClick={()=>{
-          pinned.current=null;choose([]);setColor('height');paletteState.reset();setRanges({});setTerrain(false);
+          pinned.current=null;choose([]);setColor('height');paletteState?.reset();setRanges({});setTerrain(false);
           playback?.setView('performance');
         }}>Reset mappings</button>
       </div>

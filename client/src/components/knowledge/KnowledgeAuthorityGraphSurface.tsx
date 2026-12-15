@@ -1505,14 +1505,13 @@ export function KnowledgeGraphProjectionSurface({
 
   useEffect(() => {
     if (inspectorOpen || controlsOpen) {
-      if (inspectorOpen && panelBodyRef.current) panelBodyRef.current.scrollTop = 0;
       const panel = panelBodyRef.current;
       (panel?.querySelector<HTMLElement>('[tabindex="-1"], .graph-layer-legend button') || panel)?.focus();
     }
   }, [controlsOpen, inspectorOpen, selectedAuthority, selectedEdgeId, selectedId, selectedMemberKey]);
 
   const closePanel = () => {
-    if (activeReference) { references?.open(null); return; }
+    if (activeReference) references?.open(null);
     evidenceRequestRef.current += 1; setPendingEvidence(null);
     setInspectorOpen(false);
     setControlsOpen(false);
@@ -1609,6 +1608,7 @@ export function KnowledgeGraphProjectionSurface({
     if (activeReference && panelBodyRef.current) panelBodyRef.current.scrollTop = 0;
   }, [activeReference]);
   const entryTitle = selected?.label || (selectedEdge ? selectedEdge.predicate : '');
+  const showSelection = inspectorOpen || (!controlsOpen && Boolean(selectedId || selectedEdgeId));
   const providerNodeLabel = (id: string) => inspectedProjection?.nodes.find(node => node.id === id)?.label || id;
   const directKnowItems: KnowInspectorRecord[] = inspectedAuthority === 'knowgraph' && selected && !selectedEdge
     ? evidenceRecords.flatMap((item): KnowInspectorRecord[] => {
@@ -1842,7 +1842,7 @@ export function KnowledgeGraphProjectionSurface({
       </div>
         <RightGlassDrawer
           isOpen={!!activeReference || controlsOpen || inspectorOpen}
-          title={activeReference?.kind || (inspectorOpen ? (selectedEdge ? '' : entryTitle) : 'Graph settings')}
+          title={activeReference?.kind || (showSelection ? (selectedEdge ? '' : entryTitle) : 'Graph settings')}
           onClose={closePanel}
           onOpen={() => {
             const reopenInspector = Boolean(selectedId || selectedEdgeId);
@@ -1851,7 +1851,6 @@ export function KnowledgeGraphProjectionSurface({
           }}
           collapsedLabel={null}
           openAriaLabel={selectedId || selectedEdgeId ? 'Graph Inspector' : 'Open graph settings'}
-          movable
           compact defaultWidth={300} minWidth={280} maxWidth={520}
           storageKey={`liquidaity.drawer.${authority}.width`}
           top={48} right={12} bottom={12} zIndex={6}
@@ -1870,7 +1869,7 @@ export function KnowledgeGraphProjectionSurface({
                 ? <pre>{codeSource.content}</pre> : codeSourceError || 'Source unavailable.'}</>}
             {activeReference.kind === 'forecast' && <ForecastReference key={activeReference.id} projectId={workProjectId} entry={activeReference} />}
             <details><summary>Technical details</summary><code>{activeReference.id}</code></details>
-          </div> : !inspectorOpen ? <div ref={panelBodyRef} className="knowledge-authority-controls" style={layerSwatches} tabIndex={-1}>
+          </div> : !showSelection ? <div ref={panelBodyRef} className="knowledge-authority-controls" style={layerSwatches} tabIndex={-1}>
             {authority === 'joined' && layerVisibility && onLayerVisibilityChange
               ? <fieldset className="graph-layer-controls" aria-label="Graph layers">
                 <legend>Layers</legend>

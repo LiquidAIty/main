@@ -1,11 +1,10 @@
 /**
  * Entity: Application Shell
- * Relationship: Keeps the movable Inspector mounted across resizing and docking, with a restore tab only while closed and a compact graph layout.
+ * Relationship: Keeps each glass Inspector mounted above its workspace, restores its free position and size, and handles dismissal and accessible resizing.
  */
-import React, { useEffect, useMemo, useRef, useState } from "react";
-
-import { GRAPH_THEME, graphDrawerButtonStyle, graphInspectorPanelStyle } from "./graphVisualTokens";
-import { WallGrip, wallTransition } from "./WallGrip";
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { GRAPH_THEME, graphInspectorPanelStyle } from './graphVisualTokens';
+import { WallGrip } from './WallGrip';
 
 type RightGlassDrawerProps = {
   isOpen: boolean;
@@ -18,566 +17,290 @@ type RightGlassDrawerProps = {
   minWidth?: number;
   maxWidth?: number;
   storageKey?: string;
-  resetWidthOnOpen?: boolean;
   top?: number;
   right?: number;
   bottom?: number;
-  dockedHeight?: number | string;
   zIndex?: number;
   collapsedLabel?: string | null;
   openAriaLabel?: string;
-  movable?: boolean;
   compact?: boolean;
 };
 
-type DrawerLayout = "docked" | "floating";
-
-type MoveStart = {
-  x: number;
-  y: number;
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  detached: boolean;
+type Rect = { left: number; top: number; width: number; height: number };
+type Room = { left: number; top: number; right: number; bottom: number };
+const handles = ['w', 'e', 'n', 's', 'nw', 'ne', 'sw', 'se'] as const;
+type Handle = typeof handles[number];
+type Gesture = Handle | 'move';
+const labels: Record<Handle, string> = {
+  w: 'left', e: 'right', n: 'top', s: 'bottom',
+  nw: 'top left', ne: 'top right', sw: 'bottom left', se: 'bottom right',
 };
+const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
-const FLOATING_MAX_INITIAL_WIDTH = 380;
-const FLOATING_MAX_INITIAL_HEIGHT = 420;
-const FLOATING_MIN_HEIGHT = 260;
-const DEFAULT_FLOAT_POSITION = { left: 24, top: 72 };
-const DEFAULT_FLOAT_HEIGHT = 360;
-const MOVE_THRESHOLD_PX = 8;
-const DOCK_SNAP_PX = 36;
-const KEYBOARD_STEP_PX = 16;
+function readPlacement(key?: string): Partial<Rect> {
+  if (!key) return {};
+  try {
+    const saved = JSON.parse(localStorage.getItem(key + '.bounds') || 'null');
+    if (saved && Number.isFinite(saved.left) && Number.isFinite(saved.top)) {
+      return {
+        left: saved.left, top: saved.top,
+        width: Number.isFinite(saved.width) && saved.width > 0 ? saved.width : undefined,
+        height: Number.isFinite(saved.height) && saved.height > 0 ? saved.height : undefined,
+      };
+    }
+    const width = Number(localStorage.getItem(key));
+    if (Number.isFinite(width) && width > 0) return { width };
+  } catch { /* Storage can be disabled. Keep the in-memory placement. */ }
+  return {};
+}
+
+function workspace(panel: HTMLElement) {
+  const parent = (panel.offsetParent as HTMLElement | null) ?? panel.parentElement!;
+  const viewport = parent.closest<HTMLElement>('[data-companion-visible-viewport="true"]')
+    ?? parent.querySelector<HTMLElement>(':scope > [data-companion-visible-viewport="true"]');
+  return { parent, viewport };
+}
+
+function availableRoom(panel: HTMLElement): Room {
+  const { parent, viewport } = workspace(panel);
+  const rect = parent.getBoundingClientRect();
+  const clip = viewport?.getBoundingClientRect();
+  const left = rect.left + parent.clientLeft, top = rect.top + parent.clientTop;
+  const width = parent.clientWidth || rect.width || window.innerWidth;
+  const height = parent.clientHeight || rect.height || window.innerHeight;
+  const x0 = Math.max(0, clip?.width ? clip.left : 0, left) - left;
+  const y0 = Math.max(0, clip?.height ? clip.top : 0, top) - top;
+  const x1 = Math.min(width, window.innerWidth - left, clip?.width ? clip.right - left : width);
+  const y1 = Math.min(height, window.innerHeight - top, clip?.height ? clip.bottom - top : height);
+  return {
+    left: parent.scrollLeft + x0 + 5, top: parent.scrollTop + y0 + 5,
+    right: parent.scrollLeft + Math.max(x0 + 11, x1) - 5,
+    bottom: parent.scrollTop + Math.max(y0 + 11, y1) - 5,
+  };
+}
+
+function handleStyle(edge: Handle): React.CSSProperties {
+  const corner = edge.length === 2;
+  const horizontal = edge === 'n' || edge === 's';
+  return {
+    position: 'absolute', zIndex: 3, touchAction: 'none', userSelect: 'none',
+    cursor: edge + '-resize', outlineOffset: -2,
+    left: edge.includes('w') ? 0 : horizontal ? 14 : undefined,
+    right: edge.includes('e') ? 0 : horizontal ? 14 : undefined,
+    top: edge.includes('n') ? 0 : !corner && !horizontal ? 14 : undefined,
+    bottom: edge.includes('s') ? 0 : !corner && !horizontal ? 14 : undefined,
+    width: corner ? 15 : horizontal ? undefined : 6,
+    height: corner ? 15 : horizontal ? 6 : undefined,
+    background: edge === 'se' ? 'linear-gradient(135deg, transparent 44%, rgba(126,232,226,.35) 50%, transparent 60%)' : undefined,
+  };
+}
 
 export default function RightGlassDrawer({
-  isOpen,
-  title,
-  onClose,
-  onOpen,
-  children,
-  dataTestId,
-  defaultWidth = 420,
-  minWidth = 320,
-  maxWidth = 720,
-  storageKey,
-  resetWidthOnOpen = false,
-  top = 48,
-  right = 12,
-  bottom = 12,
-  dockedHeight,
-  zIndex = 30,
-  collapsedLabel,
-  openAriaLabel,
-  movable = false,
-  compact = false,
+  isOpen, title, onClose, onOpen, children, dataTestId, defaultWidth = 420,
+  minWidth = 320, maxWidth = 720, storageKey, top = 48, right = 12, bottom = 12,
+  zIndex = 30, collapsedLabel, openAriaLabel, compact = false,
 }: RightGlassDrawerProps): React.ReactElement {
-  const defaultDockWidth = Math.max(minWidth, Math.min(maxWidth, defaultWidth));
-  const dockedMinWidth = movable ? defaultDockWidth : minWidth;
-  const [width, setWidth] = useState(defaultDockWidth);
-  const [edgeAffordanceActive, setEdgeAffordanceActive] = useState(false);
+  const panelRef = useRef<HTMLElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const [pull, setPull] = useState(0);
-  const widthRef = useRef(defaultWidth);
-  const dragStartRef = useRef<{ x: number; width: number } | null>(null);
-  const panelRef = useRef<HTMLElement | null>(null);
-  const bodyScrollRef = useRef<HTMLDivElement | null>(null);
-  const moveStartRef = useRef<MoveStart | null>(null);
-  const floatPositionRef = useRef(DEFAULT_FLOAT_POSITION);
-  const cornerResizeStartRef = useRef<{
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-  } | null>(null);
-  const interactionCleanupRef = useRef<(() => void) | null>(null);
-  const wasOpenRef = useRef(false);
-  const [layout, setLayout] = useState<DrawerLayout>("docked");
-  const [floatPosition, setFloatPosition] = useState(DEFAULT_FLOAT_POSITION);
-  const [floatHeight, setFloatHeight] = useState(DEFAULT_FLOAT_HEIGHT);
-  const clampedWidth = useMemo(() => Math.max(minWidth, Math.min(maxWidth, width)), [maxWidth, minWidth, width]);
+  const [placement, place] = useState(() => readPlacement(storageKey));
+  const [room, setRoom] = useState<Room>({left:5,top:5,right:defaultWidth+5,bottom:430});
+  const [natural, measure] = useState({width:defaultWidth,height:0});
+  const drag = useRef<{pointer:number; action:Gesture; x:number; y:number; rect:Rect} | null>(null);
+  const focusTab = useRef(false);
+  const close = useRef(onClose);
+  close.current = onClose;
 
-  useEffect(() => {
-    setWidth(defaultDockWidth);
-    widthRef.current = defaultDockWidth;
-  }, [defaultDockWidth]);
+  useLayoutEffect(() => {
+    place(readPlacement(storageKey));
+    drag.current = null;
+  }, [storageKey]);
+  useLayoutEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [title, storageKey]);
 
-  useEffect(() => {
-    if (isOpen && resetWidthOnOpen) {
-      setWidth(defaultDockWidth);
-      widthRef.current = defaultDockWidth;
-    }
-  }, [defaultDockWidth, isOpen, resetWidthOnOpen]);
-
-  useEffect(() => {
-    widthRef.current = clampedWidth;
-  }, [clampedWidth]);
-
-  useEffect(() => {
-    floatPositionRef.current = floatPosition;
-  }, [floatPosition]);
-
-  useEffect(() => {
-    if (isOpen && bodyScrollRef.current) bodyScrollRef.current.scrollTop = 0;
-  }, [isOpen, title]);
-
-  useEffect(() => {
-    if (isOpen && !wasOpenRef.current) {
-      setLayout("docked");
-      if (movable) {
-        setWidth(defaultDockWidth);
-        widthRef.current = defaultDockWidth;
-        floatPositionRef.current = DEFAULT_FLOAT_POSITION;
-        setFloatPosition(DEFAULT_FLOAT_POSITION);
-        setFloatHeight(DEFAULT_FLOAT_HEIGHT);
-      }
-    }
-    wasOpenRef.current = isOpen;
-  }, [defaultDockWidth, isOpen, movable]);
-
-  useEffect(() => {
-    if (!storageKey || resetWidthOnOpen || movable) return;
-    try {
-      const raw = window.localStorage.getItem(storageKey);
-      if (!raw) return;
-      const parsed = Number(raw);
-      if (!Number.isFinite(parsed)) return;
-      const next = Math.max(minWidth, Math.min(maxWidth, parsed));
-      setWidth(next);
-      widthRef.current = next;
-    } catch {
-      // no-op
-    }
-  }, [maxWidth, minWidth, movable, resetWidthOnOpen, storageKey]);
-
-  useEffect(() => {
+  // Keep saved dimensions independent of temporary changes in available space.
+  useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
     if (!isOpen) {
-      interactionCleanupRef.current?.();
-      dragStartRef.current = null;
-      moveStartRef.current = null;
-      cornerResizeStartRef.current = null;
-      setEdgeAffordanceActive(false);
-    }
-  }, [isOpen]);
-
-  useEffect(() => () => interactionCleanupRef.current?.(), []);
-
-  const persistWidth = (next: number) => {
-    if (!storageKey) return;
-    try {
-      window.localStorage.setItem(storageKey, String(next));
-    } catch {
-      // no-op
-    }
-  };
-
-  const updateWidth = (next: number, lowerBound = minWidth) => {
-    const clamped = Math.max(lowerBound, Math.min(maxWidth, next));
-    widthRef.current = clamped;
-    setWidth(clamped);
-    return clamped;
-  };
-
-  const installMouseInteraction = (
-    onMove: (event: MouseEvent) => void,
-    onUp: (event: MouseEvent) => void,
-  ) => {
-    interactionCleanupRef.current?.();
-    const cleanup = () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-      if (interactionCleanupRef.current === cleanup) interactionCleanupRef.current = null;
-    };
-    interactionCleanupRef.current = cleanup;
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
-    return cleanup;
-  };
-
-  const dock = () => {
-    setLayout("docked");
-    if (movable) updateWidth(defaultDockWidth, defaultDockWidth);
-  };
-
-  const startResize = (clientX: number) => {
-    setEdgeAffordanceActive(true);
-    dragStartRef.current = { x: clientX, width: widthRef.current };
-    const onMove = (event: MouseEvent) => {
-      const drag = dragStartRef.current;
-      if (!drag) return;
-      const delta = drag.x - event.clientX;
-      const next = Math.max(dockedMinWidth, Math.min(maxWidth, drag.width + delta));
-      updateWidth(next, dockedMinWidth);
-    };
-    let cleanup: () => void = () => {};
-    const onUp = () => {
-      setEdgeAffordanceActive(false);
-      const next = widthRef.current;
-      if (!movable) persistWidth(next);
-      dragStartRef.current = null;
-      cleanup();
-    };
-    cleanup = installMouseInteraction(onMove, onUp);
-  };
-
-  const startMove = (clientX: number, clientY: number) => {
-    if (!movable) return;
-    const panel = panelRef.current;
-    const parent = panel?.parentElement?.getBoundingClientRect();
-    const panelRect = panel?.getBoundingClientRect();
-    if (!parent || !panelRect) return;
-    moveStartRef.current = {
-      x: clientX,
-      y: clientY,
-      left: layout === "docked" ? panelRect.left - parent.left : floatPositionRef.current.left,
-      top: layout === "docked" ? panelRect.top - parent.top : floatPositionRef.current.top,
-      width: panelRect.width || clampedWidth,
-      height: panelRect.height || Math.max(FLOATING_MIN_HEIGHT, parent.height - top - bottom),
-      detached: layout === "floating",
-    };
-    const onMove = (event: MouseEvent) => {
-      const drag = moveStartRef.current;
-      const parent = panelRef.current?.parentElement?.getBoundingClientRect();
-      if (!drag || !parent) return;
-
-      if (!drag.detached) {
-        const distance = Math.hypot(event.clientX - drag.x, event.clientY - drag.y);
-        if (distance < MOVE_THRESHOLD_PX) return;
-
-        const compactWidth = Math.max(
-          minWidth,
-          Math.min(maxWidth, drag.width, FLOATING_MAX_INITIAL_WIDTH, parent.width - 16),
-        );
-        const compactHeight = Math.max(
-          FLOATING_MIN_HEIGHT,
-          Math.min(FLOATING_MAX_INITIAL_HEIGHT, drag.height, parent.height - 16),
-        );
-        const pointerOffsetX = Math.max(32, Math.min(compactWidth - 32, drag.x - (parent.left + drag.left)));
-        const pointerOffsetY = Math.max(16, Math.min(48, drag.y - (parent.top + drag.top)));
-        drag.left = event.clientX - parent.left - pointerOffsetX;
-        drag.top = event.clientY - parent.top - pointerOffsetY;
-        drag.x = event.clientX;
-        drag.y = event.clientY;
-        drag.width = compactWidth;
-        drag.height = compactHeight;
-        drag.detached = true;
-        updateWidth(compactWidth);
-        setFloatHeight(compactHeight);
-        setLayout("floating");
+      drag.current = null;
+      if (focusTab.current) {
+        const tab = panel.previousElementSibling;
+        if (tab instanceof HTMLElement && tab.matches('[data-wall-grip]')) tab.focus({preventScroll:true});
+        focusTab.current = false;
       }
-
-      const nextLeft = Math.max(8, Math.min(parent.width - drag.width - 8, drag.left + event.clientX - drag.x));
-      const nextTop = Math.max(8, Math.min(parent.height - drag.height - 8, drag.top + event.clientY - drag.y));
-      floatPositionRef.current = { left: nextLeft, top: nextTop };
-      setFloatPosition(floatPositionRef.current);
-    };
-    const onUp = (event: MouseEvent) => {
-      const drag = moveStartRef.current;
-      const parent = panelRef.current?.parentElement?.getBoundingClientRect();
-      if (drag?.detached && parent) {
-        const panelRight = floatPositionRef.current.left + drag.width;
-        const pointerNearWall = event.clientX - parent.left >= parent.width - DOCK_SNAP_PX;
-        if (pointerNearWall || parent.width - panelRight <= DOCK_SNAP_PX) {
-          dock();
-        }
-      }
-      moveStartRef.current = null;
-      cleanup();
-    };
-    let cleanup: () => void = () => {};
-    cleanup = installMouseInteraction(onMove, onUp);
-  };
-
-  const startCornerResize = (clientX: number, clientY: number) => {
-    if (!movable || layout !== "floating") return;
-    cornerResizeStartRef.current = {
-      x: clientX,
-      y: clientY,
-      width: widthRef.current,
-      height: floatHeight,
-    };
-    const onMove = (event: MouseEvent) => {
-      const drag = cornerResizeStartRef.current;
-      const parent = panelRef.current?.parentElement?.getBoundingClientRect();
-      if (!drag || !parent) return;
-      const widthLimit = Math.min(maxWidth, Math.max(minWidth, parent.width - floatPositionRef.current.left - 8));
-      const heightLimit = Math.max(FLOATING_MIN_HEIGHT, parent.height - floatPositionRef.current.top - 8);
-      updateWidth(Math.max(minWidth, Math.min(widthLimit, drag.width + event.clientX - drag.x)));
-      setFloatHeight(Math.max(FLOATING_MIN_HEIGHT, Math.min(heightLimit, drag.height + event.clientY - drag.y)));
-    };
-    let cleanup: () => void = () => {};
-    const onUp = () => {
-      cornerResizeStartRef.current = null;
-      cleanup();
-    };
-    cleanup = installMouseInteraction(onMove, onUp);
-  };
-
-  const detachForKeyboard = () => {
-    if (!movable || layout !== "docked") return;
-    const panel = panelRef.current;
-    const parent = panel?.parentElement?.getBoundingClientRect();
-    const panelRect = panel?.getBoundingClientRect();
-    if (!parent || !panelRect) return;
-    const compactWidth = Math.max(
-      minWidth,
-      Math.min(maxWidth, panelRect.width || widthRef.current, FLOATING_MAX_INITIAL_WIDTH, parent.width - 16),
-    );
-    const compactHeight = Math.max(
-      FLOATING_MIN_HEIGHT,
-      Math.min(FLOATING_MAX_INITIAL_HEIGHT, panelRect.height || FLOATING_MAX_INITIAL_HEIGHT, parent.height - 16),
-    );
-    const nextPosition = {
-      left: Math.max(8, parent.width - compactWidth - DOCK_SNAP_PX - 12),
-      top: Math.max(8, Math.min(parent.height - compactHeight - 8, panelRect.top - parent.top)),
-    };
-    floatPositionRef.current = nextPosition;
-    setFloatPosition(nextPosition);
-    updateWidth(compactWidth);
-    setFloatHeight(compactHeight);
-    setLayout("floating");
-  };
-
-  const moveFloatingByKeyboard = (deltaX: number, deltaY: number) => {
-    const parent = panelRef.current?.parentElement?.getBoundingClientRect();
-    if (!parent || layout !== "floating") return;
-    const nextLeft = Math.max(8, Math.min(parent.width - widthRef.current - 8, floatPositionRef.current.left + deltaX));
-    const nextTop = Math.max(8, Math.min(parent.height - floatHeight - 8, floatPositionRef.current.top + deltaY));
-    if (deltaX > 0 && parent.width - (nextLeft + widthRef.current) <= DOCK_SNAP_PX) {
-      dock();
       return;
     }
-    const nextPosition = { left: nextLeft, top: nextTop };
-    floatPositionRef.current = nextPosition;
-    setFloatPosition(nextPosition);
+    const {parent, viewport} = workspace(panel);
+    const update = () => {
+      const r = availableRoom(panel);
+      setRoom(old => old.left===r.left && old.right===r.right && old.top===r.top && old.bottom===r.bottom ? old : r);
+      const width = panel.offsetWidth, height = panel.offsetHeight;
+      if (width && height) measure(old => old.width===width && old.height===height ? old : {width,height});
+    };
+    update();
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(update) : null;
+    observer?.observe(parent);
+    observer?.observe(panel);
+    if (viewport && viewport!==parent) observer?.observe(viewport);
+    window.addEventListener('resize',update);
+    window.addEventListener('scroll',update,true);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize',update);
+      window.removeEventListener('scroll',update,true);
+    };
+  }, [isOpen,storageKey]);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!isOpen || !panel) return;
+    const outside = (event: MouseEvent) => {
+      if (drag.current || event.composedPath().includes(panel) || panel.closest('[hidden]')) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest(
+        '[data-wall-grip="right"],[role="listbox"],[role="option"],[role="menu"],[popover],[data-radix-popper-content-wrapper]'
+      )) return;
+      close.current();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || panel.closest('[hidden]')) return;
+      event.preventDefault();
+      focusTab.current = panel.contains(document.activeElement);
+      drag.current = null;
+      close.current();
+    };
+    document.addEventListener('click', outside, true);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('click', outside, true);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [isOpen]);
+
+  const roomWidth = room.right-room.left, roomHeight = room.bottom-room.top;
+  const minW = Math.min(minWidth,roomWidth), minH = Math.min(100,roomHeight);
+  const maxW = Math.min(maxWidth,roomWidth);
+  const width = clamp(placement.width ?? natural.width,minW,maxW);
+  const height = clamp(placement.height ?? natural.height,minH,roomHeight);
+  const rect: Rect = {
+    width, height,
+    left: clamp(placement.left ?? room.right-width-Math.max(0,right-5),room.left,room.right-width),
+    top: clamp(placement.top ?? Math.max(room.top,top),room.top,room.bottom-height),
   };
 
-  const resizeDockedByKeyboard = (delta: number) => {
-    const next = updateWidth(widthRef.current + delta, dockedMinWidth);
-    if (!movable) persistWidth(next);
-  };
+  function adjust(start:Rect, action:Gesture, dx:number, dy:number): Partial<Rect> {
+    if (action==='move') return {...placement,
+      left:clamp(start.left+dx,room.left,room.right-start.width),
+      top:clamp(start.top+dy,room.top,room.bottom-start.height)};
+    const endX=start.left+start.width, endY=start.top+start.height;
+    const next:Partial<Rect>={...placement,left:start.left,top:start.top};
+    if(action.includes('w')){
+      next.left=clamp(start.left+dx,Math.max(room.left,endX-maxW),endX-minW);
+      next.width=endX-next.left;
+    }
+    if(action.includes('e'))next.width=clamp(start.width+dx,minW,Math.min(maxW,room.right-start.left));
+    if(action.includes('n')){
+      next.top=clamp(start.top+dy,room.top,endY-minH);
+      next.height=endY-next.top;
+    }
+    if(action.includes('s'))next.height=clamp(start.height+dy,minH,room.bottom-start.top);
+    return next;
+  }
 
-  const resizeFloatingByKeyboard = (deltaWidth: number, deltaHeight: number) => {
-    const parent = panelRef.current?.parentElement?.getBoundingClientRect();
-    if (!parent || layout !== "floating") return;
-    const widthLimit = Math.min(maxWidth, Math.max(minWidth, parent.width - floatPositionRef.current.left - 8));
-    const heightLimit = Math.max(FLOATING_MIN_HEIGHT, parent.height - floatPositionRef.current.top - 8);
-    updateWidth(Math.max(minWidth, Math.min(widthLimit, widthRef.current + deltaWidth)));
-    setFloatHeight(Math.max(FLOATING_MIN_HEIGHT, Math.min(heightLimit, floatHeight + deltaHeight)));
-  };
+  function commit(next:Partial<Rect>){
+    place(next);
+    if (!storageKey) return;
+    try { localStorage.setItem(storageKey+'.bounds',JSON.stringify(next)); }
+    catch { /* In-memory placement remains available on reopen. */ }
+  }
 
-  const closeIntoDock = () => {
-    interactionCleanupRef.current?.();
-    dragStartRef.current = null;
-    moveStartRef.current = null;
-    cornerResizeStartRef.current = null;
-    setEdgeAffordanceActive(false);
-    dock();
-    floatPositionRef.current = DEFAULT_FLOAT_POSITION;
-    setFloatPosition(DEFAULT_FLOAT_POSITION);
-    setFloatHeight(DEFAULT_FLOAT_HEIGHT);
-    onClose();
-  };
+  function start(event:React.PointerEvent<HTMLElement>,action:Gesture){
+    if(event.button!==0 || event.isPrimary===false || drag.current)return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.focus({preventScroll:true});
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    drag.current={pointer:event.pointerId,action,x:event.clientX,y:event.clientY,rect};
+  }
+  function track(event:React.PointerEvent<HTMLElement>,finished:boolean){
+    const d=drag.current;
+    if(!d||event.pointerId!==d.pointer)return;
+    event.stopPropagation();
+    const dx=event.clientX-d.x,dy=event.clientY-d.y;
+    if(finished)drag.current=null;
+    if(!dx&&!dy&&!finished)return;
+    const next=adjust(d.rect,d.action,dx,dy);
+    if(finished)commit(next);else place(next);
+  }
+  function keyboard(event:React.KeyboardEvent,action:Gesture){
+    const step=event.shiftKey?32:16;
+    const dx=event.key==='ArrowLeft'?-step:event.key==='ArrowRight'?step:0;
+    const dy=event.key==='ArrowUp'?-step:event.key==='ArrowDown'?step:0;
+    if(!dx&&!dy)return;
+    event.preventDefault();
+    event.stopPropagation();
+    commit(adjust(rect,action,dx,dy));
+  }
 
   return (
     <>
       {!isOpen && onOpen ? (
         <WallGrip side="right" label={openAriaLabel || `Open ${title}`}
           caption={collapsedLabel === null ? null : collapsedLabel ?? title}
-          onToggle={onOpen} onPull={setPull} pull={Math.max(-clampedWidth, pull)} zIndex={zIndex} />
+          onToggle={onOpen} onPull={setPull} pull={Math.max(-width,pull)} zIndex={zIndex}/>
       ) : null}
-
-      <aside
-        ref={panelRef}
-        data-film-instrument=""
-        aria-label={title || openAriaLabel || "Drawer"}
-        aria-hidden={!isOpen}
-        data-testid={dataTestId}
-        data-open={isOpen ? "true" : "false"}
-        data-layout={layout}
-        className="absolute transition-[width,opacity,transform] duration-180 ease-out"
+      <aside ref={panelRef} data-film-instrument="" aria-label={title || openAriaLabel || 'Drawer'}
+        aria-hidden={!isOpen} inert={!isOpen} data-testid={dataTestId} data-open={isOpen} data-layout="floating"
+        onPointerMove={e=>track(e,false)} onPointerUp={e=>track(e,true)}
+        onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}
+        onKeyDown={event=>{
+          if(event.key!=='Escape'||event.defaultPrevented||event.nativeEvent.isComposing)return;
+          event.preventDefault();event.stopPropagation();
+          focusTab.current=true;
+          drag.current=null;
+          onClose();
+        }}
         style={graphInspectorPanelStyle({
-          top: layout === "floating" ? floatPosition.top : (dockedHeight ? "auto" : top),
-          right: layout === "floating" ? "auto" : (movable ? 0 : right),
-          bottom: layout === "floating" ? "auto" : bottom,
-          left: layout === "floating" ? floatPosition.left : "auto",
-          height: layout === "floating" ? floatHeight : (dockedHeight ?? "auto"),
-          maxHeight: compact && layout === 'docked' ? 'min(440px, 76%, calc(100% - 56px))' : undefined,
-          width: clampedWidth,
-          maxWidth: "100%",
-          minWidth: 0,
-          zIndex,
-          position: "absolute",
-          pointerEvents: isOpen ? "auto" : "none",
-          visibility: isOpen || pull < 0 ? "visible" : "hidden",
-          opacity: isOpen || pull < 0 ? 1 : 0,
-          transform: isOpen ? `translateX(${pull}px)` : `translateX(calc(100% + ${pull ? Math.max(-clampedWidth,pull) : right + 4}px))`,
-          transition: wallTransition(isOpen, Boolean(pull || edgeAffordanceActive || layout === 'floating')),
-          borderRadius: layout === "docked" && movable ? "18px 0 0 18px" : 18,
-          overflow: "hidden",
-        })}
-        >
-        {layout === "docked" ? (
-          <div
-            aria-label="Resize drawer"
-            aria-orientation="vertical"
-            aria-valuemin={dockedMinWidth}
-            aria-valuemax={maxWidth}
-            aria-valuenow={clampedWidth}
-            role="separator"
-            tabIndex={isOpen ? 0 : -1}
-            title="Drag to resize drawer"
-            onMouseEnter={() => setEdgeAffordanceActive(true)}
-            onMouseLeave={() => setEdgeAffordanceActive(false)}
-            onMouseDown={(event) => {
-              event.preventDefault();
-              startResize(event.clientX);
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-              event.preventDefault();
-              resizeDockedByKeyboard(event.key === "ArrowLeft" ? KEYBOARD_STEP_PX : -KEYBOARD_STEP_PX);
-            }}
-            style={{
-              position: "absolute",
-              left: 0,
-              top: 0,
-              bottom: 0,
-              width: 8,
-              cursor: "col-resize",
-              zIndex: 3,
-              borderRight: `1px solid ${edgeAffordanceActive ? GRAPH_THEME.accent.primaryBorder : GRAPH_THEME.drawer.sectionBorder}`,
-              boxShadow: edgeAffordanceActive
-                ? "inset 0 0 0 1px rgba(55,173,170,0.14), 0 0 8px rgba(55,173,170,0.1)"
-                : "none",
-              background: edgeAffordanceActive
-                ? "linear-gradient(90deg, rgba(55,173,170,0.2), rgba(55,173,170,0.02))"
-                : "linear-gradient(90deg, rgba(167,176,186,0.14), rgba(167,176,186,0.01))",
-              transition: "border-color 120ms ease, box-shadow 120ms ease, background 120ms ease",
-            }}
-          />
-        ) : null}
-        <div className="flex h-full min-h-0 flex-col overflow-hidden">
-          <div aria-hidden="true" style={{ height: 1, flex: '0 0 auto', background: 'linear-gradient(90deg, transparent, rgba(255,255,255,.42), rgba(255,255,255,.12), transparent)', boxShadow: '0 0 14px rgba(255,255,255,.08)' }} />
-          <div
-            aria-label={movable ? "Move panel" : undefined}
-            aria-roledescription={movable ? "movable panel header" : undefined}
-            role={movable ? "button" : undefined}
-            tabIndex={movable && isOpen ? 0 : undefined}
-            className="flex items-center justify-between gap-2"
-            onMouseDown={(event) => {
-              if ((event.target as HTMLElement).closest("button")) return;
-              startMove(event.clientX, event.clientY);
-            }}
-            onKeyDown={(event) => {
-              if (event.target !== event.currentTarget && (event.target as HTMLElement).closest("button")) return;
-              if (event.key === "Escape") {
-                event.preventDefault();
-                closeIntoDock();
-                return;
-              }
-              if (layout === "docked") {
-                if (event.key !== "ArrowLeft") return;
-                event.preventDefault();
-                detachForKeyboard();
-                return;
-              }
-              const step = event.shiftKey ? KEYBOARD_STEP_PX * 2 : KEYBOARD_STEP_PX;
-              const direction = ({
-                ArrowLeft: [-step, 0],
-                ArrowRight: [step, 0],
-                ArrowUp: [0, -step],
-                ArrowDown: [0, step],
-              } as Record<string, [number, number]>)[event.key];
-              if (!direction) return;
-              event.preventDefault();
-              moveFloatingByKeyboard(direction[0], direction[1]);
-            }}
-            style={{
-              padding: compact ? '6px 8px 6px 13px' : '10px 12px 10px 16px',
-              flexShrink: 0,
-              borderBottom: '1px solid rgba(126,232,226,.12)',
-              background: 'linear-gradient(110deg, rgba(255,255,255,.055), rgba(255,255,255,.018), transparent 68%)',
-              cursor: movable ? (layout === "docked" ? 'grab' : 'move') : 'default',
-            }}
-          >
-            <div
-              style={{
-                color: GRAPH_THEME.drawer.inputText,
-                fontSize: compact ? 11 : 12,
-                lineHeight: compact ? '15px' : undefined,
-                overflowWrap: 'anywhere',
-                fontWeight: 700,
-                letterSpacing: "0.06em",
-                textTransform: "uppercase",
-              }}
-            >
-              {title}
-            </div>
-            <div style={{ display: 'flex', gap: 5 }}>
-              <button
-                type="button"
-                aria-label="Close drawer"
-                title="Close"
-                onClick={closeIntoDock}
-                style={graphDrawerButtonStyle({ color: GRAPH_THEME.drawer.inputText,
-                  ...(compact ? { padding: 0, minWidth: 26, height: 26, lineHeight: '14px' } : { padding: '6px 8px', minWidth: 32 }) })}
-              >
-                ×
-              </button>
-            </div>
-          </div>
-          <div
-            ref={bodyScrollRef}
-            className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden"
-            style={{
-              padding: compact ? '8px 8px 12px 12px' : '12px',
-              color: GRAPH_THEME.drawer.inputMuted,
-              background: "transparent",
-              scrollbarWidth: "thin",
-              scrollbarGutter: compact ? "stable" : undefined,
-              scrollbarColor: "rgba(126,232,226,.28) transparent",
-            }}
-          >
-            {children}
-          </div>
+          position:'absolute',left:rect.left,top:rect.top,zIndex,
+          // Absolute positioning with one horizontal inset makes auto shrink to content.
+          width:placement.width==null?'auto':width,
+          minWidth:minW,maxWidth:placement.width==null?clamp(defaultWidth,minW,maxW):maxW,
+          height:placement.height==null?'auto':height,
+          maxHeight:placement.height==null?Math.max(minH,roomHeight-Math.max(0,top-5)-Math.max(0,bottom-5)):roomHeight,
+          display:'flex',flexDirection:'column',boxSizing:'border-box',borderRadius:16,overflow:'hidden',
+          pointerEvents:isOpen?'auto':'none',visibility:isOpen?'visible':'hidden',opacity:isOpen?1:0,
+          transition:'opacity 120ms ease-out',
+        })}>
+        <div aria-hidden="true" style={{height:1,flexShrink:0,
+          background:'linear-gradient(90deg, transparent, rgba(255,255,255,.42), rgba(255,255,255,.12), transparent)',
+          boxShadow:'0 0 14px rgba(255,255,255,.08)'}}/>
+        <div role="button" aria-label="Move panel" aria-roledescription="movable panel header"
+          tabIndex={isOpen?0:-1} title="Drag or use arrow keys to move. Escape to close."
+          onPointerDown={e=>start(e,'move')} onKeyDown={e=>keyboard(e,'move')}
+          style={{
+            padding:compact?'8px 13px':'10px 16px',flexShrink:0,minHeight:compact?31:36,
+            cursor:'move',touchAction:'none',userSelect:'none',outlineOffset:-3,
+            borderBottom:'1px solid rgba(126,232,226,.12)',
+            background:'linear-gradient(110deg, rgba(255,255,255,.055), rgba(255,255,255,.018), transparent 68%)',
+            color:GRAPH_THEME.drawer.inputText,fontSize:compact?11:12,lineHeight:compact?'15px':undefined,
+            overflowWrap:'anywhere',fontWeight:700,letterSpacing:'0.06em',textTransform:'uppercase',
+          }}>
+          {title || <span aria-hidden="true" style={{display:'block',margin:'5px auto',width:32,height:3,
+            background:GRAPH_THEME.drawer.inputMuted,borderRadius:2}}/>}
         </div>
-        {movable && layout === "floating" ? (
-          <div
-            aria-label="Resize floating panel"
-            aria-roledescription="resize handle"
-            role="button"
-            tabIndex={isOpen ? 0 : -1}
-            title="Drag to expand panel"
-            onMouseDown={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              startCornerResize(event.clientX, event.clientY);
-            }}
-            onKeyDown={(event) => {
-              const step = event.shiftKey ? KEYBOARD_STEP_PX * 2 : KEYBOARD_STEP_PX;
-              const direction = ({
-                ArrowLeft: [-step, 0],
-                ArrowRight: [step, 0],
-                ArrowUp: [0, -step],
-                ArrowDown: [0, step],
-              } as Record<string, [number, number]>)[event.key];
-              if (!direction) return;
-              event.preventDefault();
-              resizeFloatingByKeyboard(direction[0], direction[1]);
-            }}
-            style={{
-              position: 'absolute',
-              right: 0,
-              bottom: 0,
-              width: 18,
-              height: 18,
-              zIndex: 4,
-              cursor: 'nwse-resize',
-              background: 'linear-gradient(135deg, transparent 48%, rgba(126,232,226,.35) 50%, rgba(126,232,226,.08) 72%, transparent 74%)',
-            }}
-          />
-        ) : null}
+        <div ref={bodyRef} className="min-h-0 flex-auto overflow-y-auto overflow-x-hidden"
+          style={{padding:compact?'8px 10px 12px 12px':'12px',color:GRAPH_THEME.drawer.inputMuted,
+            scrollbarWidth:'thin',scrollbarGutter:compact?'stable':undefined,
+            scrollbarColor:'rgba(126,232,226,.28) transparent'}}>
+          {children}
+        </div>
+        {handles.map(edge=>
+          <div key={edge} role="button" tabIndex={isOpen?0:-1} aria-label={'Resize panel '+labels[edge]}
+            title={'Resize '+labels[edge]+' with drag or arrow keys'}
+            onPointerDown={e=>start(e,edge)} onKeyDown={e=>keyboard(e,edge)} style={handleStyle(edge)}/>
+        )}
       </aside>
     </>
   );

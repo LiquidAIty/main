@@ -1334,7 +1334,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
     return true;
   }, []);
 
-  const dockInspectorDrawer = useCallback(() => {
+  const hideInspectorDrawer = useCallback(() => {
     setInspectorDrawerOpen(false);
     if (cardLeaveRef.current) void cardLeaveRef.current();
     return true;
@@ -1760,7 +1760,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
               ? () => setWorldViewInspectorOpen(false)
             : inspectorDrawerRole === 'trading'
               ? () => setInspectorDrawerOpen(false)
-              : dockInspectorDrawer
+              : hideInspectorDrawer
         }
         onOpen={inspectorDrawerRole === 'nrgsim' ? () => setModelingInspectorOpen(true) : inspectorDrawerRole === 'worldview'
             ? () => setWorldViewInspectorOpen(true)
@@ -1773,9 +1773,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
             : inspectorDrawerRole === 'agent'
               ? 'Open Card editor'
               : 'Open Trading Inspector'}
-        movable={inspectorDrawerRole !== 'trading'}
         defaultWidth={inspectorDrawerDefaultWidth}
-        resetWidthOnOpen={false}
         minWidth={300}
         maxWidth={560}
         storageKey={

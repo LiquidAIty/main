@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Shares Parametric color ramps between the terrain, legend and drawer previews and saves palette choices per study.
+ * Relationship: Shares study-specific color ramps across the Parametric terrain, matrix, legend and drawer previews.
  */
 import {useState} from 'react';
 
@@ -55,14 +55,18 @@ function readSettings(key?:string):Settings{
 
 export function useStudyPalette(scope?:string){
   const key=scope&&scope+'-palette';
-  const [settings,set]=useState(()=>readSettings(key));
+  const [state,set]=useState(()=>({key,settings:readSettings(key)}));
   const [unsaved,warn]=useState(false);
+  if(state.key!==key){
+    set({key,settings:readSettings(key)});
+    warn(false);
+  }
   function change(next:Settings){
-    set(next);
+    set({key,settings:next});
     if(!key)return;
     try{localStorage.setItem(key,JSON.stringify(next));warn(false);}catch{warn(true);}
   }
-  return {settings,change,unsaved,reset:()=>change(defaults)};
+  return {settings:state.settings,change,unsaved,reset:()=>change(defaults)};
 }
 
 const rgb=(hex:string)=>[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
@@ -87,7 +91,7 @@ function gradient(color:(t:number)=>number[],steps:number,zero?:number){
   return 'linear-gradient(90deg,'+stops.sort((a,b)=>a-b).map(t=>css(color(t))+' '+100*t+'%').join(',')+')';
 }
 
-export function palette(scale:Scale|undefined,settings:Settings,signed:boolean){
+export function palette(scale:Scale|undefined,settings:Settings=defaults,signed:boolean){
   const mode=signed?settings.mode:'single';
   const color=scale?ramp(mode,settings[mode],scale):()=>[144,189,203];
   return {color,css:(t:number)=>css(color(t)),gradient:gradient(color,512,scale?.fraction(0))};

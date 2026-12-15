@@ -4,6 +4,7 @@
  */
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
+import RightGlassDrawer from '../../components/graph/RightGlassDrawer';
 import { IndicatorInspector, IndicatorSheet, useIndicatorSheet } from './IndicatorSheet';
 import { ForecastCandles, forecastDefaults, observedPriceReadout, type Forecast, type ForecastBar } from './KronosForecastPanel';
 import { detailLayerShown, forecastPalette, layerColor, type ForecastDetailLayer, type ForecastDisplay } from './ForecastLayers';
@@ -751,8 +752,9 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       </div>}
     </div>
     </div>
-    {setupsOpen&&<aside className="forecast-detail forecast-detail-compact" aria-label="Saved setups">
-      <header><strong>Setups</strong><button aria-label="Close drawer" onClick={()=>setSetupsOpen(false)}>×</button></header>
+    {!quantChartFirst&&<RightGlassDrawer title="Saved setups" isOpen={setupsOpen} onClose={()=>setSetupsOpen(false)}
+      storageKey="forecast.setups.inspector" compact defaultWidth={440} minWidth={260}>
+      <div style={{fontSize:12}}>
         <p>US equities · saved in this browser</p>{Object.entries(saved).map(([n,s])=><button key={n} onClick={()=>{setName(n);apply(s);}}>{n} · {s.symbol} · {s.timeframe}</button>)}
           <label>Setup name<input value={name} onChange={e=>setName(e.target.value)}/></label>
           <button disabled={!name.trim()||!validH} onClick={save}>Save setup</button>
@@ -790,6 +792,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
           <p>Historical depth unavailable.</p>
         </>}
       </details>
-    </aside>}
+      </div>
+    </RightGlassDrawer>}
   </div>;
 }

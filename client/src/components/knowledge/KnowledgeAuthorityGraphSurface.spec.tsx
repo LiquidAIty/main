@@ -233,6 +233,8 @@ it('keeps Magnetic out of the 2D scene and one selectable home in 3D when the ex
     expect(screen.getByRole('region', { name: 'Magnetic details' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '3D' }));
     expect(create.mock.lastCall?.[1].originalLabelPlacement?.()).toBe(false);
+    expect(screen.queryByRole('region', { name: 'Magnetic details' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Graph Inspector' }));
     expect(screen.getByRole('region', { name: 'Magnetic details' })).toBeTruthy();
     act(() => create.mock.lastCall?.[1].onBackgroundClick());
     const geometryUpdates = renderer.setData.mock.calls.length;
@@ -445,7 +447,7 @@ it('hands 2D selection the exact displayed edge and clears it on background clic
   expect(screen.getByTestId('thinkgraph-edge-inspector').getAttribute('data-provider-id')).toBe('edge');
   expect(screen.getByRole('complementary', { name: 'Graph Inspector' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Graph settings' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Close drawer' }));
+  fireEvent.keyDown(screen.getByRole('complementary', { name: 'Graph Inspector' }), {key:'Escape'});
   expect(screen.getByRole('button', { name: 'Graph Inspector' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Open graph settings' })).toBeNull();
   act(() => events.onNodeClick({ id: 'thinkgraph:a' }));

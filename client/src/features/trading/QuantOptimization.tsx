@@ -8,6 +8,7 @@ import { applicationFetch } from '../../lib/applicationApi';
 import { QuantStudyControls } from './QuantStudyControls';
 import { CandidateTools, periodLabels, QuantResultsSheet, useCandidates, type Point } from './QuantResultsSheet';
 import { QuantSurface } from './QuantSurface';
+import { useStudyPalette } from './QuantPalette';
 import { studyTitle, throughDate, useNativeTrials, usePlayback } from './useNativeTrials';
 import RightGlassDrawer from '../../components/graph/RightGlassDrawer';
 import type { SavedStudyChoice } from './SavedBotResults';
@@ -264,12 +265,6 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
     if(!sheetOnly)inspect(false);
     requestAnimationFrame(()=>{if(scrollArea.current)scrollArea.current.scrollTop=sheetOnly?previousScroll.current:0;});
   }
-  useEffect(()=>{
-    if(!inspecting||!solution)return;
-    const close=(e:KeyboardEvent)=>{if(e.key==='Escape')inspect(false);};
-    document.addEventListener('keydown',close);
-    return ()=>document.removeEventListener('keydown',close);
-  },[inspecting,solution]);
   function chooseGroup(ids:string[]){
     select(ids.length===1?ids[0]:'');setOverlap([]);setSelectedGroup(ids);
     bringSelectionToTop();
@@ -349,6 +344,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   });
   const asOf=useMemo(()=>throughDate(eligible,native.accounts,playback.through),[eligible,native.accounts,playback.through]);
   const studyScope=JSON.stringify([projectId,deckId,cardId,native.bundle?.id]);
+  const studyPalette=useStudyPalette(surface?studyScope:undefined);
   const candidates=useCandidates(studyScope,asOf,percentages,surface?native.timeline:undefined,playback,native.data);
   const rows=useMemo(()=>{
     if(surface)return candidates.visible;
@@ -571,7 +567,7 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
       </div>
       {bubble&&<div className="lab-legends">{[0,1,3,2].map(axisControl)}</div>}
       <div className="lab-split" ref={split} style={{gridTemplateRows:height+'px 20px minmax(0,1fr)'}}>
-      {surface?<QuantSurface key={studyScope} studyScope={studyScope} rows={candidates.included} playback={playback} fields={native.parameters} metrics={Object.keys(native.metrics).filter(k=>k!=='profit_factor')}
+      {surface?<QuantSurface key={studyScope} paletteState={studyPalette} rows={candidates.included} playback={playback} fields={native.parameters} metrics={Object.keys(native.metrics).filter(k=>k!=='profit_factor')}
         settingsOpen={mappingOpen} openSettings={()=>{inspect(false);setMappingOpen(true);}} closeSettings={()=>setMappingOpen(false)}
         loaded={native.data.length} expected={native.expected} loadedRows={native.data} pending={native.pending}
         focusBot={candidates.included.length===1?candidates.included[0].bot:''}
@@ -725,17 +721,15 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
             e.preventDefault();moveDivider(e.ctrlKey?(e.key==='ArrowUp'?0:room):height+(e.key==='ArrowUp'?-16:16));
           }
         }}><span/></div>
-      <div data-down={surface&&height<room*.5} className={surface?'research-sheet':undefined} style={surface?undefined:{display:'contents'}}>
+      <div className={surface?'research-sheet':undefined} style={surface?undefined:{display:'contents'}}>
         {surface&&<div className="native-filters sheet-filters" role="group" aria-label="Filter and select backtests">
-          <CandidateTools state={candidates} metrics={studyColumns} label={k=>periodLabels[k]??native.metrics[k]??fieldName(k)} clearHighlight={changeNative}>
-            {tableFilters}
-          </CandidateTools>
+          <CandidateTools state={candidates}>{tableFilters}</CandidateTools>
           {!native.bundle?.matrix&&<small>{result.period[0]} – {native.bundle?.studies[0].definition.evolution?.validationStart?
             'before '+native.bundle.studies[0].definition.evolution.validationStart:result.period[1]}</small>}
         {surface&&(native.bundle?.sessionData||native.bundle?.studies[0].definition.timeframe==='5Min')&&
           <small title="Five-minute studies exclude incomplete sessions. Coverage varies by ticker.">Complete sessions only · coverage varies</small>}
         </div>}
-      <QuantResultsSheet key={surface?'sheet-'+native.bundle?.id:'optimizer'} sheet={sheet} rows={rows} candidates={surface?candidates:undefined} metrics={tableColumns} metricName={k=>periodLabels[k]??metricName(k)} displayValue={displayValue}
+      <QuantResultsSheet key={surface?'sheet-'+native.bundle?.id:'optimizer'} paletteSettings={studyPalette.settings} sheet={sheet} rows={rows} candidates={surface?candidates:undefined} metrics={tableColumns} metricName={k=>periodLabels[k]??(surface?native.metrics[k]:undefined)??metricName(k)} displayValue={displayValue}
         priority={priority} selectionFirst={selectionFirst} onSort={(key,ascending)=>{
           setSelectionFirst(false);
           if(!['ticker','bot','mode'].includes(key))setRank({key,ascending});
@@ -790,7 +784,9 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
           {' · '}{review.reason}</p>)}
       </details>}
       </div>}
-      {inspecting&&solution&&<RightGlassDrawer title="Simulation" isOpen movable defaultWidth={360} minWidth={260} maxWidth={600} top={8} bottom={8} onClose={()=>inspect(false)}>
+      {solution&&<RightGlassDrawer title="Simulation" isOpen={inspecting} storageKey="quant.simulation.inspector"
+        defaultWidth={360} minWidth={260} maxWidth={600} top={8} bottom={8} collapsedLabel={null}
+        onOpen={surface?undefined:()=>inspect(true)} onClose={()=>inspect(false)}>
         <div className="lab-solution" key={solution}>
         {overlap.length>1&&<label>{overlap.length} configurations at this point <select value={solution} onChange={e=>chooseRow(e.target.value,overlap)}>
           {overlap.map((id,index)=>{

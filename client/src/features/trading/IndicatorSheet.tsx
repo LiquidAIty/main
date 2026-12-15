@@ -269,10 +269,10 @@ export function IndicatorSheet({sheet}:{sheet:Sheet}) {
 export function IndicatorInspector({sheet,memory,gamma}:{sheet:Sheet;memory?:NonNullable<ChartContext['liquidity']>['marketMemory'];
   gamma?:{enabled:boolean;toggle:(value:boolean)=>void;options?:MarketEvidence['options']}}) {
   const {choice:c,update}=sheet;
-  return <RightGlassDrawer isOpen={sheet.inspect} title="Chart settings" compact movable defaultWidth={282} minWidth={250}
+  return <RightGlassDrawer isOpen={sheet.inspect} title="Chart settings" compact storageKey="quant.chart.inspector" defaultWidth={282} minWidth={250}
     maxWidth={400} top={8} bottom={8} collapsedLabel={null} openAriaLabel="Chart settings"
     onOpen={()=>sheet.setInspect(true)} onClose={()=>sheet.setInspect(false)}>
-    {sheet.inspect && <div className="knowledge-authority-controls" style={{display:'grid',gap:10,padding:12,fontSize:12}}>
+    <div className="knowledge-authority-controls" style={{display:'grid',gap:10,padding:12,fontSize:12}}>
       {gamma&&<section>
         <label><input type="checkbox" checked={gamma.enabled} onChange={e=>gamma.toggle(e.target.checked)}/> Gross gamma levels</label>
         {gamma.enabled&&<>
@@ -353,6 +353,6 @@ export function IndicatorInspector({sheet,memory,gamma}:{sheet:Sheet;memory?:Non
       {c.id==='trendRange'&&<p>EMA 9, swing-anchored VWAP, three Bollinger lines and the Bollinger/MACD average. Buy and Sell mark confirmed MACD crosses.</p>}
       {(c.id==='trendRange'||c.id==='bollingerMacdMeanPrice')&&<p>The study averages the close’s distance from the 20-bar mean and the MACD histogram. Each is scaled by two standard deviations and limited to −1 through 1 before averaging and converting back to price.</p>}
       {sheet.error && <span role="alert">{sheet.error} <button type="button" onClick={sheet.retry}>Retry</button></span>}
-    </div>}
+    </div>
   </RightGlassDrawer>;
 }

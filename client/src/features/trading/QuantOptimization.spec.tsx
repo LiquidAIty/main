@@ -1,18 +1,18 @@
 // @vitest-environment jsdom
 /**
  * Entity: Trading
- * Relationship: Verifies scope, selection, playback and chart interactions without launching additional Quant work.
+ * Relationship: Verifies study selection, grouped and matrix filtering, playback and chart interactions without launching additional Quant work.
  */
 import React from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, renderHook, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { applicationFetch } from '../../lib/applicationApi';
 import { axisFrontier, bubbleRadius, QuantOptimization } from './QuantOptimization';
 import { QuantSurface, accountPoints, elevationColor, performanceMesh, contourLines, terrainSections, surfaceAxes, surfaceFields } from './QuantSurface';
 import {accountBatch,contribution,pickMark,researchTotals} from './QuantTrajectoryLayer';
 import type {Accounts} from './useNativeTrials';
 import type {Point} from './QuantResultsSheet';
-import {periodRanks} from './QuantResultsSheet';
+import {periodRanks,useCandidates} from './QuantResultsSheet';
 import { nativeRows, nativeCatalog } from './useNativeTrials';
 import {submitWithReceipt} from './QuantStudyControls';
 
@@ -185,10 +185,12 @@ it('replays independent receipts on the session clock without revealing later ac
   pullTo(Math.round(maxHeight/2));
   fireEvent.click(screen.getByLabelText('Chart settings'));
   expect(Number(divider.getAttribute('aria-valuenow'))).toBe(Math.round(maxHeight/2));
-  fireEvent.click(screen.getByRole('button',{name:'Close drawer'}));
+  fireEvent.keyDown(screen.getByLabelText('Parametric settings'),{key:'Escape'});
   pullTo(maxHeight);
   fireEvent.keyDown(divider,{key:'Enter'});
   const tab=(name:string)=>screen.getByRole('tab',{name});
+  expect(screen.queryByText('Criteria')).toBeNull();
+  expect(document.querySelector('.research-sheet input[type="date"]')).toBeNull();
   for(const label of ['Tickers','Bots','Backtests'])expect(tab(label).closest('.research-sheet')).toBeTruthy();
   expect(Number(divider.getAttribute('aria-valuenow'))).toBeGreaterThan(0);
   fireEvent.keyDown(divider,{key:'ArrowUp',ctrlKey:true});
@@ -213,7 +215,8 @@ it('replays independent receipts on the session clock without revealing later ac
   fireEvent.click(screen.getByLabelText('Select ticker QQQ'));
   expect(count()).toBe(4);
   fireEvent.click(tab('Backtests'));
-  expect(document.querySelectorAll('tr[data-receipt]')).toHaveLength(8);
+  expect([...document.querySelectorAll('tr[data-receipt]')].map(r=>r.getAttribute('data-receipt')).sort())
+    .toEqual(['QQQ0','QQQ1','SPY0','SPY1']);
   fireEvent.click(screen.getByLabelText('Select QQQ a QQQ0'));
   expect(count()).toBe(3);
   fireEvent.click(screen.getByText('Strategy'));
@@ -227,6 +230,27 @@ it('replays independent receipts on the session clock without revealing later ac
   expect(count()).toBe(2);
   fireEvent.click(screen.getByLabelText('Select ticker QQQ'));
   expect(count()).toBe(4);
+  fireEvent.click(screen.getByLabelText('Expand QQQ'));
+  expect(document.querySelectorAll('tr[data-receipt]')).toHaveLength(2);
+  fireEvent.click(screen.getByLabelText('Select QQQ b QQQ1'));
+  expect(count()).toBe(3);
+  fireEvent.click(tab('Matrix'));
+  const cell=screen.getByLabelText('Select QQQ b QQQ1');
+  expect(cell.getAttribute('aria-pressed')).toBe('false');
+  expect(cell.textContent).toContain('$20.00');
+  fireEvent.click(cell);
+  expect(count()).toBe(4);
+  fireEvent.click(screen.getByLabelText('Select ticker SPY'));
+  expect(count()).toBe(2);
+  fireEvent.click(screen.getByLabelText('Select bot b'));
+  expect(count()).toBe(1);
+  expect(figure()).toContain('QQQ');
+  fireEvent.change(screen.getByLabelText('Matrix metric'),{target:{value:'pnl'}});
+  expect(screen.getByLabelText('Select QQQ a QQQ0').textContent).toContain('$600.00');
+  fireEvent.click(tab('Bots'));
+  fireEvent.click(screen.getByLabelText('Expand a'));
+  expect(document.querySelectorAll('tr[data-receipt]')).toHaveLength(1);
+  fireEvent.click(tab('Tickers'));
   fireEvent.click(screen.getByText('Deselect all'));
   expect(document.querySelector('.trajectory-layer')).toBeNull();
   expect(figure()).toBe('No backtests selected');
@@ -423,7 +447,7 @@ it('plots only completed bot trials and shares their identity with the spreadshe
   expect(coloring.value).toBe('height');
   expect(screen.getByRole('button',{name:'Red / Ice Blue'}).getAttribute('aria-pressed')).toBe('true');
   expect(inspector.querySelectorAll('input[type="color"]')).toHaveLength(4);
-  fireEvent.click(screen.getByRole('button',{name:'Close drawer'}));
+  fireEvent.keyDown(screen.getByLabelText('Parametric settings'),{key:'Escape'});
   expect(screen.getByLabelText('Chart settings')).toBeTruthy();
   fireEvent.click(document.querySelector('.surface-plot [data-configuration="trial2"]')!);
   expect(document.querySelector('tr[aria-selected="true"]')?.getAttribute('data-receipt')).toBe('trial2');
@@ -547,11 +571,14 @@ it('keeps real exposure and exact numeric coordinates across multiple ranges and
   expect(afterRamp).not.toBe(beforeRamp);
   expect(screen.getByRole('button',{name:'Custom'}).getAttribute('aria-pressed')).toBe('true');
   expect(['x','y','z'].map(k=>point().getAttribute('data-'+k))).toEqual(['300','6','75']);
-  fireEvent.click(screen.getByRole('button',{name:'Close drawer'}));
+  fireEvent.keyDown(screen.getByLabelText('Parametric settings'),{key:'Escape'});
   fireEvent.keyDown(screen.getByRole('separator',{name:'Resize chart and results'}),{key:'Enter'});
-  fireEvent.click(screen.getByText('Criteria'));
+  fireEvent.click(screen.getByLabelText('Filter Net P&L ($)'));
   fireEvent.change(screen.getByLabelText('Net P&L ($) min'),{target:{value:'50'}});
+  fireEvent.click(screen.getByLabelText('Filter Maximum drawdown (%)'));
   fireEvent.change(screen.getByLabelText('Maximum drawdown (%) max'),{target:{value:'3'}});
+  fireEvent.keyDown(screen.getByLabelText('Maximum drawdown (%) max'),{key:'Escape'});
+  expect(screen.getByText('Clear filters (2)')).toBeTruthy();
   expect(document.querySelectorAll('tr[data-receipt]')).toHaveLength(2);
   expect(point().closest('.surface-dot')?.getAttribute('style')).toBe(initial);
   fireEvent.click(screen.getByText('Select all matching'));
@@ -562,7 +589,7 @@ it('keeps real exposure and exact numeric coordinates across multiple ranges and
   render(studyView);
   await waitFor(()=>expect(point()).toBeTruthy(),{timeout:10000});
   fireEvent.click(screen.getByLabelText('Chart settings'));
-  fireEvent.click(screen.getByRole('button',{name:'Close drawer'}));
+  fireEvent.keyDown(screen.getByLabelText('Parametric settings'),{key:'Escape'});
   fireEvent.keyDown(screen.getByRole('separator',{name:'Resize chart and results'}),{key:'Enter'});
   fireEvent.click(screen.getByText('1 on graph'));
   expect(document.querySelectorAll('tr[data-receipt]')).toHaveLength(1);
@@ -803,4 +830,51 @@ it('switches the saved demo between USO, SPY and GLD and resets the bot filter w
     })).toBe(true));
   }
   expect(api.mock.calls.some(([,options])=>JSON.parse(String(options?.body)).action==='submit')).toBe(false);
+});
+
+it('preserves independent facets, sparse combinations, saved exceptions and incoming results',()=>{
+  const r=(id:string,ticker:string,bot:string)=>({id,ticker,bot,mode:'test'});
+  const rows=[r('s1','SPY','a'),r('s2','SPY','a'),r('s3','SPY','b'),r('g1','GLD','a'),r('q1','QQQ','c')];
+  const scope='faceted';
+  const key=scope+'-candidates';
+  const open=()=>renderHook((inputs:Point[])=>useCandidates(scope,inputs,new Set()),{initialProps:rows});
+  const first=open();
+  const pick=()=>first.result.current;
+  const ids=()=>pick().included.map(row=>row.id);
+  act(()=>pick().isolate('ticker',['SPY']));
+  act(()=>pick().isolate('bot',['a']));
+  expect(ids()).toEqual(['s1','s2']);
+  act(()=>pick().update(['s2'],false));
+  act(()=>pick().isolate('ticker',['GLD']));
+  expect(ids()).toEqual(['g1']);
+  act(()=>pick().isolate('ticker',['SPY']));
+  expect(ids()).toEqual(['s1']);
+  act(()=>pick().isolate('bot',['c']));
+  expect(ids()).toEqual([]);
+  act(()=>pick().isolate('ticker',['QQQ']));
+  expect(ids()).toEqual(['q1']);
+  act(()=>pick().isolate('bot',['a']));
+  act(()=>pick().isolate('ticker',['SPY']));
+  expect(ids()).toEqual(['s1']);
+  act(()=>pick().save());
+  first.unmount();
+  const second=open();
+  expect([...second.result.current.selected]).toEqual(['s1']);
+  act(()=>second.result.current.group('ticker',['GLD'],true));
+  expect([...second.result.current.selected]).toEqual(['s1','g1']);
+  act(()=>second.result.current.toggleAll());
+  act(()=>second.result.current.save());
+  second.unmount();
+  const empty=open();
+  expect(empty.result.current.included).toEqual([]);
+  empty.unmount();
+  localStorage.setItem(key,JSON.stringify(['s2','g1']));
+  const legacy=open();
+  expect([...legacy.result.current.selected]).toEqual(['s2','g1']);
+  legacy.unmount();
+  localStorage.removeItem(key);
+  const live=open();
+  act(()=>live.result.current.update(['s1'],false));
+  live.rerender([...rows,r('inbound','D','d')]);
+  expect([...live.result.current.selected]).toEqual(['s2','s3','g1','q1','inbound']);
 });

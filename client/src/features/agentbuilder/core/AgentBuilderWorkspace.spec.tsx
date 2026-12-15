@@ -70,7 +70,7 @@ function renderWorkspace(overrides: Partial<React.ComponentProps<typeof AgentBui
 }
 
 describe('AgentBuilderWorkspace shared hybrid companion layout', () => {
-  it('keeps Main square with a full-height divider and mirrors the Inspector grip only when docked', () => {
+  it('keeps Main square with a full-height divider and mirrors the Inspector grip only when closed', () => {
     const toggle = vi.fn();
     const panel = (open: boolean) => <RightGlassDrawer isOpen={open} title="Inspector" collapsedLabel={null}
       onClose={toggle} onOpen={toggle} dataTestId="paired-drawer"><div>Inspector body</div></RightGlassDrawer>;
@@ -97,7 +97,7 @@ describe('AgentBuilderWorkspace shared hybrid companion layout', () => {
         expect(edge.style.cursor).toBe('col-resize');
         act(() => {
           edge.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
-          right.querySelector<HTMLButtonElement>('button[aria-label="Close drawer"]')!.click();
+          right.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape',bubbles:true}));
         });
         continue;
       }

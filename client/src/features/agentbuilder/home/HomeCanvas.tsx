@@ -281,8 +281,7 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
   const [hasBack,setHasBack]=useState(false);
   const area=()=>{
     const el=host.current!;
-    const drawer=el.querySelector<HTMLElement>('[data-testid="home-creative-inspector"][data-open="true"]');
-    const width=Math.max(60,el.clientWidth-(drawer?.offsetWidth??0)),height=el.clientHeight;
+    const width=el.clientWidth,height=el.clientHeight;
     const playing=el.dataset.presenting==='true';
     const inset=playing?24:30;
     return {width:Math.max(80,width-inset-28),height:Math.max(80,height-(playing?94:toolsOpen?196:144)),x:(width+inset-28)/2,y:height/2+(playing?-23:toolsOpen?-25:0)};
@@ -721,9 +720,8 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
   useLayoutEffect(()=>{
     const el=host.current;
     if(!el||!active||!ready||typeof ResizeObserver==='undefined')return;
-    const drawer=el.querySelector<HTMLElement>('[data-testid="home-creative-inspector"]');
     const resize=()=>{
-      const width=el.clientWidth-(drawer?.dataset.open==='true'?drawer.offsetWidth:0);
+      const width=el.clientWidth;
       const height=el.clientHeight;
       if(width<120||height<80)return;
       const before=priorArea.current;
@@ -745,9 +743,8 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
     const observer=new ResizeObserver(resize);
     resize();
     observer.observe(el);
-    if(drawer)observer.observe(drawer);
     return()=>observer.disconnect();
-  },[active,inspectorOpen,ready]);
+  },[active,ready]);
   const zoomAtCenter=(factor:number)=>{
     stopReading();
     const center=area(),zoom=Math.max(MIN_ZOOM,Math.min(MAX_ZOOM,viewport.zoom*factor));
@@ -879,7 +876,7 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
       [data-reading=true] .home-wiki {pointer-events:auto;cursor:text;user-select:text;scrollbar-color:currentColor transparent}
       [data-testid="home-canvas"] .home-wiki {overscroll-behavior:contain}
       [data-reading=true] .home-wiki p:last-child {margin-bottom:0}
-      [data-testid="home-creative-inspector"] {background-color:var(--film-illustration,rgba(16,18,21,.59))!important;text-shadow:0 1px 3px rgba(0,0,0,.4)}
+      [data-testid="home-creative-inspector"] {text-shadow:0 1px 3px rgba(0,0,0,.4)}
       .home-slide {display:grid;grid-template-columns:19px 78px 1fr;align-items:center;gap:8px;border:none;background:transparent;color:#e5e7e9;padding:6px 4px;border-radius:8px;font-size:12px;text-align:left;cursor:pointer}
       .home-slide:hover,.home-slide[aria-current=true] {background:rgba(255,255,255,.09)}
       .home-slide-thumb {position:relative;display:block;width:78px;height:52px;border-radius:5px;overflow:hidden;background:#12171a;box-shadow:0 0 0 1px #ffffff20}
@@ -955,7 +952,7 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
       isOpen={inspectorOpen}
       title={!slideList&&selection&&(editing||selectedWire) ? (selectedObject ? (selectedObject.type === 'svg' ? 'DRAWING' : selectedObject.type.toUpperCase()) : selection.type === 'frame' ? 'BRACKET' : 'WIRE') : 'SLIDES'}
       onClose={()=>setInspectorOpen(false)}
-      onOpen={()=>{setSlideList(true);setInspectorOpen(true)}}
+      onOpen={()=>setInspectorOpen(true)}
       collapsedLabel={null}
       openAriaLabel="Open slides"
       defaultWidth={252}
@@ -964,7 +961,6 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
       top={0}
       right={0}
       bottom={0}
-      movable={false}
       storageKey="liquidaity.drawer.home-creative.v1.width"
       dataTestId="home-creative-inspector"
     >
