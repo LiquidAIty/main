@@ -24,9 +24,22 @@ FIRST='2026-09-09'; LAST='2026-11-30'
 ROOT=Path(__file__).resolve().parents[1]
 
 
+def native_order(setup, cash, risk_budget, all_in=False):
+    """Stocks in Play, long lane. Use only the completed range and prior daily observations."""
+    high=setup['high']
+    distance=.1*setup['atr14']
+    capacity=floor(cash/(high*1.0005))
+    shares=capacity if all_in else min(capacity,floor(risk_budget/distance)) if distance>0 else 0
+    gates=dict(positiveOpening=setup['openingDirection']=='up',price5=setup['open']>5,
+               avgVolume1M=setup['averageDailyVolume14']>=1e6,atr50c=setup['atr14']>.50,
+               relativeVolume=setup['relativeVolume'] is not None and setup['relativeVolume']>=1,cash=shares>0)
+    return shares,distance,gates
+
+
 class ORBReference(CountTrader):
     def initialize(self,symbol,observations,config,receipt):
         super().initialize(symbol,observations,config,receipt)
+        self.direction,self.entry_side,self.exit_side=1,'buy','sell'
         self.entry=None
         self.stop_distance=None
         _limit_stock_buy_fills(self.broker,[])
@@ -69,12 +82,9 @@ class ORBReference(CountTrader):
             return
         if bar['arm'] and self.entry is None:
             setup=self.receipt['days'][day]
-            high=setup['high']; self.stop_distance=.1*setup['atr14']
-            cash_shares=floor(float(self.get_cash())/(high*1.0005))
-            shares=cash_shares if self.receipt['settings'].get('allIn') else min(cash_shares,floor(self.risk_budget/self.stop_distance))
-            gates={'positiveOpening':setup['openingDirection']=='up','price5':setup['open']>5,
-                   'avgVolume1M':setup['averageDailyVolume14']>=1e6,'atr50c':setup['atr14']>.50,
-                   'relativeVolume':setup['relativeVolume']>=1,'cash':shares>0}
+            high=setup['high']
+            shares,self.stop_distance,gates=native_order(setup,float(self.get_cash()),self.risk_budget,
+                                                         self.receipt['settings'].get('allIn',False))
             if self.receipt.get('experiment'):
                 shares,gates=self.research_entry(setup,shares,gates)
             self.receipt['decisions'].append(dict(session=day,time=now.isoformat(),gates=gates,stopTrigger=high,
@@ -113,7 +123,7 @@ def run(symbol,out,*,all_in=False,period=(FIRST,LAST),opening_minutes=5,
             high=max(bar['high'] for bar in opening),low=min(bar['low'] for bar in opening),
             averageDailyVolume14=float(avgvol.loc[day]),atr14=float(atr.loc[day]),relativeVolume=rvol,
             actualClose=bars[-1]['close'],openingDirection='up' if opening[-1]['close']>opening[0]['open'] else 'down-or-flat')
-        if experiment:
+        if experiment and 'count' in row:
             dayinfo[day]['count']=row['count']
         bounds=schedule.loc[day]; expiry=bounds.market_close-pd.Timedelta(minutes=5)
         for b in bars:

@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Computes causal band and Wilder momentum series, per-path projections and option research decisions.
+# Relationship: Applies native Bollinger and RSI rules and projects the stock chart's MACD and anchored VWAP on each option research path.
 
 from math import isfinite
 from statistics import median
@@ -37,6 +37,7 @@ def readings(bars,length=20,deviation=2.,period=14,upper=70.,lower=30.):
 
 def projections(history,paths,**settings):
     from app.python_models.trading_forecast import _timestamp
+    from app.python_models.observed_trend import price_chart_indicators
     current=readings(history,**settings)
     samples=[]
     if not current or current[-1] is None:return dict(current=None,paths=[],ranges=[])
@@ -55,14 +56,20 @@ def projections(history,paths,**settings):
             except (ValueError,TypeError,KeyError):break
         else:
             values=readings([*history,*points],**settings)[len(history):]
-            if all(values):samples.append(values)
+            if not all(values):continue
+            chart=price_chart_indicators(history,points)[len(history):]
+            if len(chart)==len(values):
+                for reading,trend in zip(values,chart,strict=True):
+                    reading.update({key:trend[key] for key in ('macd','macdSignal','vwap')})
+            samples.append(values)
     ranges=[]
     for points in zip(*samples):
         if len({p['timestamp'] for p in points})!=1:break
         row=dict(timestamp=points[0]['timestamp'],samples=len(points))
-        for field in ('upper','lower','middle','bandwidth','rsi','direction'):
-            values=[p[field] for p in points]
-            row[field]=[min(values),median(values),max(values)]
+        for field in ('upper','lower','middle','bandwidth','rsi','direction','macd','macdSignal','vwap'):
+            values=[p.get(field) for p in points]
+            if all(value is not None for value in values):
+                row[field]=[min(values),median(values),max(values)]
         ranges.append(row)
     return dict(current=current[-1],paths=samples,ranges=ranges)
 
@@ -95,7 +102,7 @@ def exit_checks(open_credit,close_debit,reading,side,*,forecast_failed=False,str
                 exits={k:bool(v or protective) for k,v in exits.items()})
 
 
-def structures(chain,history,projection,count,*,target=None,far=None,width=None,risk=None,fees=0.):
+def structures(chain,history,projection,count,*,target=None,far=None,width=None,risk=None,fees=0.,observed=None):
     from app.python_models.count_condor import _leg,_standard,_terms
     from app.python_models.trading_option_scenarios import ScenarioDraft,ScenarioLeg,option_scenarios
     from datetime import date
@@ -104,7 +111,8 @@ def structures(chain,history,projection,count,*,target=None,far=None,width=None,
     spot=chain.get('underlyingPrice')
     today=chain['session']
     rows=[r for r in chain.get('contracts',[]) if _standard(r,symbol,expiry)]
-    observed=readings(history) if history else []
+    if observed is None:
+        observed=readings(history) if history else []
     now=observed[-1] if observed else None
     signal=now['signal'] if now else 0
     days=(date.fromisoformat(expiry)-today).days if expiry else -1

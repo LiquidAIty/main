@@ -16,7 +16,7 @@ from app.python_models.quant_study_policy import (
     adverse_closing_quantile, compare_profit, count_profile_rosters, exit_count_decision,
     position_reversal, signed_count, study_comparisons, volatility_agreement,
 )
-from app.python_models.quant_study_runner import commitment
+from app.python_models.quant_study_runner import commitment, investment_metrics, realized_sessions, account_history, purchase_history
 
 
 class QuantStudyTests(TestCase):
@@ -90,6 +90,48 @@ class QuantStudyTests(TestCase):
         complete=set(daily_bot_roster(scope,include_disabled=True))
         self.assertEqual(len(default),100)
         self.assertEqual(complete-default,{'november_may_seasonal','radge_pullback_open','vcp_closing_breakout'})
+
+    def test_account_history_recognizes_only_booked_fills_and_gross_losses(self):
+        def f(day,side,price):
+            return dict(session=day,side=side,orderId=day,price=price,quantity=1,tradeCost=1)
+        fills=[f('2026-02-02','buy',100),f('2026-02-03','sell',92),
+               f('2026-02-03','buy',150),f('2026-02-03','sell',165),f('2026-02-05','buy',200)]
+        positions=[dict(closes=[fills[1]],pnl=-10),dict(closes=[fills[3]],pnl=13)]
+        self.assertEqual(purchase_history(fills),[100,250,450])
+        self.assertEqual(account_history(fills,positions),[
+            ['2026-02-02',100,1,0,0,0],['2026-02-03',150,4,3,10,2],['2026-02-05',200,5,3,10,2]])
+
+    def test_realized_sessions_are_sparse_and_net_all_closures_on_the_booked_day(self):
+        def trade(date, pnl):
+            return dict(open=dict(price=50,quantity=3),adds=[],closes=[dict(session=date)],pnl=pnl)
+        self.assertEqual(realized_sessions([trade('2026-03-06',-24),trade('2026-03-02',2),trade('2026-03-06',16)]),[
+            dict(session='2026-03-02',profit=2,capital=150,trades=1),
+            dict(session='2026-03-06',profit=-8,capital=150,trades=2)])
+        self.assertEqual(realized_sessions([]),[])
+
+    def test_annual_investment_metrics_integrate_union_of_filled_intervals(self):
+        start=datetime.fromisoformat('2026-01-01T00:00:00+00:00')
+        end=datetime.fromisoformat('2026-01-08T12:00:00+00:00')
+        def fill(day,side,quantity,symbol='SPY'):
+            return dict(timestamp=f'2026-01-{day:02}T00:00:00+00:00',side=side,quantity=quantity,symbol=symbol)
+        fills=[fill(1,'buy',2),fill(2,'buy',3),fill(2,'buy',1,'QQQ'),
+               fill(3,'sell',3),fill(4,'sell',2),fill(5,'sell',1,'QQQ'),fill(8,'buy',1)]
+        metrics=investment_metrics(dict(invested_dollar_days=9000,peak_commitment=5000,pnl=-125),fills,start,end)
+        self.assertEqual(metrics,dict(avg_active_capital=2000,invested_days=4.5,pnl_per_1000=-25.))
+        self.assertEqual(investment_metrics(dict(peak_commitment=0,pnl=0),[],start,end),
+                         dict(avg_active_capital=None,invested_days=0.,pnl_per_1000=None))
+        same=[fill(3,'buy',3),fill(3,'sell',3)]
+        self.assertEqual(investment_metrics(dict(peak_commitment=500,pnl=5),same,start,end),
+                         dict(avg_active_capital=None,invested_days=None,pnl_per_1000=10.))
+        self.assertIsNone(investment_metrics(dict(peak_commitment=500,pnl=5),None,start,end)['invested_days'])
+
+    def test_invested_days_clip_inherited_position_and_measure_elapsed_hours(self):
+        start=datetime.fromisoformat('2026-11-01T00:00:00-04:00')
+        end=datetime.fromisoformat('2026-11-03T00:00:00-05:00')
+        opening=dict(timestamp='2026-10-30T10:00:00-04:00',quantity=1,side='buy')
+        closing=dict(timestamp='2026-11-02T00:00:00-05:00',quantity=1,side='sell')
+        actual=investment_metrics(dict(pnl=0,peak_commitment=100),[closing],start,end,opening_fills=[opening])
+        self.assertEqual(actual,dict(avg_active_capital=None,invested_days=25/24,pnl_per_1000=0.))
 
     def test_commitment_includes_inherited_principal_before_the_first_new_fill(self):
         start=datetime.fromisoformat('2026-11-02T00:00:00-05:00')
@@ -242,6 +284,31 @@ class QuantStudyTests(TestCase):
             result=plan(study,scope)
         self.assertEqual(result['coverage']['newForecasts'],0)
         self.assertEqual(result['definition']['budget'],len(result['candidates'])+14)
+
+    def test_fixed_research_generation_preserves_defaults_and_sizes_the_stock_signal(self):
+        import json
+        from app.python_models.quant_count_studies import (
+            StudyDefinition, daily_bot_roster, fixed_bot_selection, plan,
+        )
+        from app.python_models.option_signals import UNDERLYING
+
+        scope=json.loads((DATA/'scope.json').read_bytes())
+        sessions=scope['scoredSessions']
+        ids=[*daily_bot_roster(scope,include_disabled=True),UNDERLYING]
+        study=StudyDefinition(name='Original research',ticker='SPY',bot=ids[0],first=sessions[0],
+            last=sessions[-1],periodMode='bot_only',budget=len(ids)+2,alternatives={},
+            objectives={'pnl':'max','peak_commitment':'min'},
+            evolution=dict(baseBots=ids[1:],generations=1,mutation=0,crossover=0,validationStart=sessions[-58]))
+        result=plan(study,scope)
+        self.assertTrue(fixed_bot_selection(result['definition'],ids))
+        self.assertEqual([item['strategy']['bot'] for item in result['candidates']],ids)
+        self.assertEqual(result['candidates'][-1]['strategy']['baseAllocationPercent'],scope['cashSizingStudyAllocation']*100)
+        self.assertEqual(result['coverage']['newForecasts'],0)
+        self.assertEqual(len(daily_bot_roster(scope)),100)
+        self.assertEqual(len(ids),104)
+        for update in (dict(allocations=[25]),dict(generations=2),dict(entryLengths=[10])):
+            changed=study.model_copy(update={'evolution':study.evolution.model_copy(update=update)})
+            self.assertFalse(fixed_bot_selection(changed.model_dump(),ids))
 
     def test_daily_history_ends_at_last_completed_label_and_excludes_next_session(self):
         from datetime import date

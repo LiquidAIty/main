@@ -46,7 +46,8 @@ REFERENCE_CONTRACTS={
 for k in ('OPENBLAS_NUM_THREADS','MKL_NUM_THREADS','NUMEXPR_NUM_THREADS','OMP_NUM_THREADS'):
     os.environ[k]='1'
 os.environ.setdefault('MPLBACKEND','Agg')
-psutil.Process().cpu_affinity([c for c in psutil.Process().cpu_affinity() if 4<=c<=7])
+if __name__=='__main__':
+    psutil.Process().cpu_affinity([c for c in psutil.Process().cpu_affinity() if 4<=c<=7])
 sys.path.insert(0,str(REPO/'apps/python-models'))
 sys.path.insert(0,str(ANNUAL/'liquidity-aware-count'))
 import numpy as np
@@ -77,9 +78,11 @@ def source_defs(path,names,env):
     exec(compile(ast.Module(body=functions,type_ignores=[]),str(path),'exec'),env)
 
 
-def opening_references(symbol, days):
+def opening_references(symbol, days, *, daily=None, first_day=FIRST,last_day=LAST):
     """Derive the two fixed source signals from completed opening observations."""
-    daily=json.loads((ANNUAL/'market'/f'{symbol}-daily.json').read_bytes())['rows']
+    archived=daily is None
+    if archived:
+        daily=json.loads((ANNUAL/'market'/f'{symbol}-daily.json').read_bytes())['rows']
     market=pd.DataFrame(daily).set_index('session')
     prior=market.close.shift()
     true_range=pd.concat([market.high-market.low,(market.high-prior).abs(),(market.low-prior).abs()],axis=1).max(axis=1)
@@ -87,7 +90,7 @@ def opening_references(symbol, days):
     volume=market.volume.rolling(14).mean().shift()
     prices=[]; events={}; sessions={}; signals={bot:{} for bot in NEW_REFERENCES}
     for day,evidence in sorted(days.items()):
-        if not FIRST<=day<=LAST:
+        if not first_day<=day<=last_day:
             continue
         bars=evidence['bars']
         first,second=bars[:2]
@@ -112,7 +115,7 @@ def opening_references(symbol, days):
             signals['Pderer'][entry_time]=[dict(side=first_direction,kind='stop',entry=trigger,
                 stop=trigger-first_direction*.10*atr.loc[day],target=None,knownAt=entry_time.isoformat(),
                 until=last_time.isoformat())]
-    if len(sessions)!=251 or min(sessions)!=FIRST or max(sessions)!=LAST:
+    if archived and (len(sessions)!=251 or min(sessions)!=FIRST or max(sessions)!=LAST):
         raise ValueError(f'{symbol}: incomplete archived year ({len(sessions)} sessions)')
     return pd.DataFrame(prices).set_index('time'),events,sessions,signals
 
@@ -143,6 +146,10 @@ def prepare(symbol,bots=BOTS):
         return prepare_day_strategies(symbol,days,bots)
     if all(bot in NEW_REFERENCES for bot in bots):
         return opening_references(symbol,days)
+    return source_signals(symbol,days,FIRST,LAST,enriched=True)
+
+
+def source_signals(symbol,days,first_day,last_day,*,enriched=False):
     sam=HERE/'sources/sam';daniel=HERE/'sources/daniel';scanner=HERE/'additional-control/source'
     env={'pd':pd,'np':np}
     source_defs(sam/'intraday_data.py',('add_vwap','add_cumulative_volume','add_time_bucket','add_opening_range',
@@ -165,12 +172,14 @@ def prepare(symbol,bots=BOTS):
         opening_vol=float(frame.Volume.iloc[0])
         rvol=opening_vol/(fsum(opening_volumes[-14:])/14) if len(opening_volumes)>=14 else None
         opening_volumes.append(opening_vol)
-        if not FIRST<=day<=LAST:continue
+        if not first_day<=day<=last_day:continue
         frame=frame.reset_index(drop=True); first=frame.iloc[0];last=frame.iloc[-1]
-        history=days[day];zone=(history['memory'] or {}).get('tradeZone')
-        sessions[day]=dict(cutoff=history['cutoff'],count=history['count'],median=history['median'],models=history['models'],
-            tradeZone=zone,relativeVolume=rvol,openingDirection='up' if first.Close>first.Open else 'down-or-flat',
-            open=float(first.Open),high=float(first.High),low=float(first.Low),actualClose=float(last.Close))
+        sessions[day]=dict(cutoff=days[day]['cutoff'],relativeVolume=rvol,openingDirection='up' if first.Close>first.Open else 'down-or-flat',
+                           open=float(first.Open),high=float(first.High),low=float(first.Low),actualClose=float(last.Close))
+        if enriched:
+            history=days[day]
+            sessions[day].update(count=history['count'],median=history['median'],models=history['models'],
+                                 tradeZone=(history['memory'] or {}).get('tradeZone'))
         prev_vwap=None;prev_close=None
         for b in frame.itertuples():
             t=b.Date;events[t]=dict(day=day,px=float(b.Open),prevVwap=prev_vwap,prevClose=prev_close,
@@ -198,14 +207,15 @@ def prepare(symbol,bots=BOTS):
             sigs['Ascendro'][t].append(dict(side=1 if sg['direction']=='long' else -1,kind='stop',
                 entry=float(sg['entry']),stop=float(sg['stop']),target=float(sg['target']),
                 knownAt=t.isoformat(),until=last.Date.isoformat()))
-    if len(sessions)!=251 or min(sessions)!=FIRST or max(sessions)!=LAST:
+    if enriched and (len(sessions)!=251 or min(sessions)!=FIRST or max(sessions)!=LAST):
         raise ValueError(f'{symbol}: incomplete archived year ({len(sessions)} sessions)')
-    raw=raw[raw.trading_day.between(FIRST,LAST)].set_index('Date')
+    raw=raw[raw.trading_day.between(first_day,last_day)].set_index('Date')
     prices=raw[['Open','High','Low','Close','Volume']].rename(columns=str.lower)
     return prices,events,sessions,sigs
 
 
-class PublicORB(Strategy):
+class SessionDecisions:
+    """Shared native orders, protection and round-trip accounting for both historical clocks."""
     def initialize(self,symbol,bot,stage,events,sessions,signals,receipt):
         self.symbol=symbol;self.bot=bot;self.stage=stage;self.events=events;self.days=sessions
         self.signals=signals;self.r=receipt;self.sleeptime='5M';self.minutes_before_closing=5
@@ -237,7 +247,7 @@ class PublicORB(Strategy):
             setup=self.pending.copy()
             if self.bot=='Bateman':
                 setup['stop']+=float(price)-setup['entry'];setup['target']+=float(price)-setup['entry']
-            elif self.bot=='Pderer':
+            elif self.bot in ('Pderer','orb_reference','orb_reference_memory'):
                 setup['stop']+=float(price)-setup['entry']
             elif self.bot=='Brusco':
                 setup['target']=float(price)+10*(float(price)-setup['stop'])
@@ -261,7 +271,7 @@ class PublicORB(Strategy):
 
     def block(self,signal,quote,bar,day):
         if self.stage>=1 and signal['side']<0:return 'long-only'
-        if self.stage==6:return None
+        if self.stage in (0,1,6):return None
         if self.stage>=2 and (day['count'] is None or day['count']<=0):return 'count'
         price=quote if signal['kind']=='market' else signal['entry']
         if self.stage>=3 and (day['median'] is None or day['median']-price<=FEE*(day['median']+price)):return 'median-net'
@@ -294,10 +304,10 @@ class PublicORB(Strategy):
             self.day=day;self.pending=None;self.traded=False
             self.r['sessions'].append(day)
             n=len(self.r['sessions'])
-            if n in (1,2) or n%20==0:
+            if not getattr(self,'batch_replay',False) and (n in (1,2) or n%20==0):
                 write(OUT/'progress'/f'{self.symbol}-{self.r["mode"]}.json',dict(state='running',pid=os.getpid(),
                     sessions=n,day=day,trades=len(self.r['trades']),startedAt=self.r['startedAt'],updatedAt=now()))
-            if n==1:
+            if not getattr(self,'batch_replay',False) and n==1:
                 print(f'{self.symbol} {self.r["mode"]} processing {day} (session 1)',flush=True)
         expiry=bar['expiry'] or (self.bot=='Bateman' and t.hour==15 and t.minute>=55)
         if expiry:
@@ -323,7 +333,9 @@ class PublicORB(Strategy):
             if self.active is None:
                 s=self.pending
                 if s and t<=pd.Timestamp(s['until']):
-                    if self.stage==6:
+                    if 'referenceQuantity' in s:
+                        qty=s['referenceQuantity']
+                    elif self.stage==6:
                         executable=(px if s['kind']=='market' else max(px,s['entry']) if s['kind']=='stop' else min(px,s['entry']))
                         qty=floor(float(self.get_cash())/(executable*(1+FEE)))
                     else:
@@ -338,6 +350,10 @@ class PublicORB(Strategy):
                 if self.pending and t>=pd.Timestamp(self.pending['until']):self.pending=None
         self.r['equity'].append(dict(time=t.isoformat(),equity=float(self.get_portfolio_value()),
                                      invested=abs(self.quantity())*px,cash=float(self.get_cash())))
+
+
+class PublicORB(SessionDecisions,Strategy):
+    """Full LumiBot historical strategy."""
 
 
 def mode(bot,stage):

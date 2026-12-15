@@ -4,7 +4,7 @@
 from dataclasses import asdict
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
-from threading import Lock
+from threading import Lock, local
 from time import perf_counter
 import math
 import re
@@ -75,14 +75,51 @@ def _completed_examples(data,ticker,frame,h,cutoff):
             if (row:=make_example(data,ticker,frame,i,h)) and row['targets'] and row['labelEnd']<=cutoff]
 
 
+_direction_windows = local()
+
+
+def _daily_direction_examples(dataset, ticker, cutoff):
+    """Reuse the overlapping labeled examples of a frozen 640-bar daily window."""
+    key = ticker + '/1Day'
+    data = dataset[key]
+    if len(data['rows']) != 640 or data['available'][-1] > cutoff:
+        return _completed_examples(dataset, ticker, '1Day', 1, cutoff)
+    # Only MLP returns and analogue shapes use this path. Neither feature nor
+    # the direction label uses SPY covariates. Keep peer samples independent.
+    single = {key: data}
+    cache = vars(_direction_windows)
+    previous = cache.get(key)
+    columns = ('open', 'high', 'low', 'close', 'volume', 'available')
+    stamps = tuple((r['timestamp'], r['availableAfter']) for r in data['rows'])
+    gaps = np.diff(data['slot'])
+    if (previous and previous[0][1:] == stamps[:-1]
+            and np.array_equal(previous[1][1:], gaps[:-1])
+            and all(previous[2][k].dtype == data[k].dtype
+                    and np.array_equal(previous[2][k][1:], data[k][:-1]) for k in columns)):
+        rows = [dict(r, i=r['i']-1) for r in previous[3] if r['i'] > 64]
+        latest = make_example(single, ticker, '1Day', 638, 1)
+        if latest and latest['targets'] and latest['labelEnd'] <= cutoff:
+            rows.append(latest)
+    else:
+        rows = _completed_examples(single, ticker, '1Day', 1, cutoff)
+    if key not in cache and len(cache) >= 8:
+        cache.pop(next(iter(cache)))
+    cache[key] = stamps, gaps, {k:data[k].copy() for k in columns}, rows
+    return rows
+
+
 def _training(dataset, spec, symbol, frame, h, cutoff, anchor, *, frozen=False):
     training = []
     for key,d in dataset.items():
         ticker = key.split('/')[0]
         if spec.policy == 'single' and ticker != symbol:
             continue
-        rows = (_completed_examples(dataset,ticker,frame,h,cutoff) if frozen else
-                _examples(ticker,frame,h,anchor,cutoff,spec.inputs=='market' or spec.task=='excess'))
+        if frozen and frame == '1Day' and h == 1 and spec.id in ('mlp.direction','analogue.direction'):
+            rows = _daily_direction_examples(dataset, ticker, cutoff)
+        elif frozen:
+            rows = _completed_examples(dataset,ticker,frame,h,cutoff)
+        else:
+            rows = _examples(ticker,frame,h,anchor,cutoff,spec.inputs=='market' or spec.task=='excess')
         training.extend(row for row in rows if spec.inputs in row['features'] and estimators.yvalue(row,spec.task) is not None)
     if len(training)<80:
         raise ValueError(f'Fixed training profile requires 80 completed labeled windows; found {len(training)}.')

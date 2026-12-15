@@ -1,10 +1,10 @@
 // Entity: Trading
-// Relationship: Sorts selectable studies, binds their readings and original combined price overlays, and presents settings and Market Memory evidence in the Inspector.
+// Relationship: Presents selectable chart readings, Market Memory and optional observed strike concentrations in the Inspector.
 import { useEffect, useMemo, useState } from 'react';
 import { applicationFetch } from '../../lib/applicationApi';
 import RightGlassDrawer from '../../components/graph/RightGlassDrawer';
 import { macdCrossovers, type ForecastBar, type Forecast } from './KronosForecastPanel';
-import type { ChartContext, PriceIndicatorPoint } from './ChartIndicators';
+import type { ChartContext, MarketEvidence, PriceIndicatorPoint } from './ChartIndicators';
 
 type Place = 'off'|'price'|'volume';
 export type ChartType = 'standard'|'hollow'|'heikin'|'bars'|'line';
@@ -266,12 +266,26 @@ export function IndicatorSheet({sheet}:{sheet:Sheet}) {
   </>;
 }
 
-export function IndicatorInspector({sheet,memory}:{sheet:Sheet;memory?:NonNullable<ChartContext['liquidity']>['marketMemory']}) {
+export function IndicatorInspector({sheet,memory,gamma}:{sheet:Sheet;memory?:NonNullable<ChartContext['liquidity']>['marketMemory'];
+  gamma?:{enabled:boolean;toggle:(value:boolean)=>void;options?:MarketEvidence['options']}}) {
   const {choice:c,update}=sheet;
   return <RightGlassDrawer isOpen={sheet.inspect} title="Chart settings" compact movable defaultWidth={282} minWidth={250}
     maxWidth={400} top={8} bottom={8} collapsedLabel={null} openAriaLabel="Chart settings"
     onOpen={()=>sheet.setInspect(true)} onClose={()=>sheet.setInspect(false)}>
     {sheet.inspect && <div className="knowledge-authority-controls" style={{display:'grid',gap:10,padding:12,fontSize:12}}>
+      {gamma&&<section>
+        <label><input type="checkbox" checked={gamma.enabled} onChange={e=>gamma.toggle(e.target.checked)}/> Gross gamma levels</label>
+        {gamma.enabled&&<>
+          <p>{gamma.options?.gammaMethod??gamma.options?.reason??'Waiting for current options evidence.'}</p>
+          {gamma.options&&!gamma.options.gammaLevels?.length&&<p>No usable gamma observations.</p>}
+          {gamma.options?.gammaLevels?.map(level=><details key={level.label+level.price}>
+            <summary>{level.label} · {level.price} · ${Math.round(level.grossGammaUsdPer1pct!).toLocaleString()}/1%</summary>
+            <p>{level.gammaCoverage} of {level.contributors?.length} contracts · {level.openInterest?.toLocaleString()} open</p>
+            {level.contributors?.map(c=><p key={c.contract}>{c.expires} · Δ {c.delta?.toFixed(3)??'—'} · Γ {c.gamma?.toFixed(4)??'—'}
+              {' '}· IV {c.impliedVolatility==null?'—':(100*c.impliedVolatility).toFixed(1)+'%'} · OI {c.openInterest} on {c.observedOn}</p>)}
+          </details>)}
+        </>}
+      </section>}
       {memory&&<details><summary>Market Memory</summary>
         {memory.status!=='available'?<p>{memory.reason??'Insufficient observations'}</p>:<>
           <p>Liquidity follows the strongest measured volume per dollar. The inward buffer starts at the Harvest signal, one quarter of Wilder ATR10 from liquidity.</p>

@@ -80,7 +80,8 @@ EXTRA = {'net_return': 'Net account return', 'avg_commitment': 'Average capital 
 EXTRA.update(peak_commitment='Maximum capital committed ($)',turnover='Entry and add principal / starting capital',
              peak_efficiency='Net P&L / peak committed principal',minimum_cash='Minimum cash after fills ($)',
              positive_months='Fraction of profitable months',median_trade='Median closed trade P&L ($)',compute_seconds='Evaluation time (s)',
-             dollar_drawdown='Maximum closing-equity drawdown ($)')
+             dollar_drawdown='Maximum closing-equity drawdown ($)',
+             loss_adjusted_efficiency='Loss-adjusted capital efficiency',gross_losses='Gross losses ($)')
 SCOPED = """project_id=%s AND deck_id=%s AND card_id=%s AND mode='workbench'
             AND data_provenance->>'format'='quant.count-study.v1'"""
 
@@ -350,9 +351,11 @@ def optimizer_roster(project):
         return dict(status='unavailable',reason='No matching annual study attached to this Project.')
     manifest=_read_report(DATA,'scope.json')
     ids=daily_bot_roster(manifest)
+    from app.python_models.option_signals import UNDERLYING
     from app.python_models.quant_pine import ENGINE
     return dict(status='available',ids=ids,total=len(ids),timeframe='1Day',executionEngine=ENGINE,
                 archived=[b for b in daily_bot_roster(manifest,include_disabled=True) if b not in ids],
+                researchIds=[*daily_bot_roster(manifest,include_disabled=True),UNDERLYING],
                 source='Quant Optimization',method='trading.backtest with study.action plan or submit and study.originals')
 
 
@@ -374,16 +377,21 @@ def _original_definition(ticker, first, last, roster, parent=None):
             crossover=0,mutation=0,cores=1,baseBots=roster[1:]))
 
 
-def _matches_original(d,roster):
+def fixed_bot_selection(d,roster):
+    """A single original generation with bot identity as the only variable."""
     e=d.get('evolution') or {}
     return (d.get('periodMode')=='bot_only' and d.get('timeframe')=='1Day'
-            and d.get('objectives')=={'pnl':'max','drawdown':'min'}
-            and e.get('generations')==1 and d.get('budget')==len(roster)
+            and e.get('generations')==1 and d.get('budget')==len(roster)+(2 if e.get('validationStart') else 0)
             and len(e.get('baseBots',[]))==len(roster)-1
             and {d.get('bot'),*e.get('baseBots',[])}==set(roster)
             and not any(d.get(k) for k in ('alternatives','volatilityArms','countWindow','replayFrom'))
-            and not any(e.get(k) for k in ('validationStart','entrySources','exitSources','entryLengths',
+            and not any(e.get(k) for k in ('entrySources','exitSources','entryLengths',
                                           'exitLengths','stopMultiples','allocations','rosterOmissions')))
+
+
+def _matches_original(d,roster):
+    return (fixed_bot_selection(d,roster) and not d['evolution'].get('validationStart')
+            and d.get('objectives')=={'pnl':'max','drawdown':'min'})
 
 
 def original_campaign(project,deck,card,owner,turn,action,selection):
@@ -607,6 +615,10 @@ def screen_plan(d,scope):
         budget=max(d.budget,minimum,options.population+2)
         d=d.model_copy(update={'budget':budget,'evolution':options.model_copy(update={'baseBots':additional})})
     bots=list(dict.fromkeys([d.bot,*d.screenBots,*(d.evolution.baseBots if d.evolution else []),*(d.evolution.entrySources+d.evolution.exitSources if d.evolution else [])]))
+    # Explicit research selections can compare archived originals and the
+    # Options Studio stock signal. Default campaigns still use the active roster.
+    if d.evolution and fixed_bot_selection(d.model_dump(),bots):
+        roster=[*daily_bot_roster(scope,include_disabled=True),UNDERLYING]
     if (d.timeframe!='1Day' or not set(bots)<=set(roster) or len(bots)>d.budget
             or d.alternatives or d.volatilityArms):
         raise TradingBoundaryError('Select original daily strategies within the candle-screening budget.')
@@ -673,8 +685,50 @@ def screen_plan(d,scope):
                     marketBarsBeforeStart=days.index(d.first),newForecasts=0))
 
 
+def session_plan(d):
+    from app.python_models.native_intraday_rules import NATIVE_INTRADAY_BOTS, SESSION_RESEARCH_BOTS, SCALP_RESEARCH_BOTS
+    from importlib.metadata import version as package_version
+    queue=DATA.parent/'annual-research-queue'
+    market=queue/'recent-2025-12-15_to_2026-12-11'/'market'
+    available={r['ticker']:r for r in _read_report(market.parent,'session-coverage.json') or []}
+    orbs=['bateman','saarva','ascendro','brusco','pderer','orb_reference','orb_reference_memory']
+    roster=[*NATIVE_INTRADAY_BOTS,*SESSION_RESEARCH_BOTS,*orbs]
+    bots=[d.bot,*d.screenBots]
+    if (d.ticker not in available or d.first!='2025-12-15' or d.last!='2026-12-11' or d.timeframe!='5Min'
+            or d.periodMode!='bot_only' or d.evolution or d.countWindow or d.volatilityArms or d.alternatives
+            or d.exitCountStudy or d.parentStudyId or d.replayFrom or d.calibrationThrough or d.limits
+            or len(bots)!=len(set(bots)) or d.budget!=len(bots) or not set(bots)<=set(roster)):
+        raise TradingBoundaryError('Choose fixed five-minute controls and the matched annual study period.')
+    coverage=available[d.ticker]
+    source=DATA.parent/'CountTrader-ORB-20261210'/'orb-source-comparison'
+    files=[market/d.ticker/f for f in ('sessions-5min-sip.json.gz','market.json')]
+    files.extend([source/'annual_public_orbs.py',DATA/'liquidity-aware-count'/'orb_reference.py',
+                  queue/'session_controls.py',queue/'session_inputs.py',PACKAGE/'native_intraday_rules.py',
+                  PACKAGE/'trading_chart_context.py',PACKAGE/'count_harvest.py',PACKAGE/'quant_study_runner.py'])
+    evidence=dict(lumibot=package_version('lumibot'),files={
+        str(path.relative_to(PACKAGE.parents[3])):file_digest(path,path.stat().st_size,path.stat().st_mtime_ns)
+        for path in files})
+    ref=digest(evidence)
+    candidates=[]
+    for bot in bots:
+        category='Scalping' if bot in SCALP_RESEARCH_BOTS else 'Opening range' if bot in orbs else 'Day trading'
+        strategy=dict(bot=bot,engine='LumiBot historical fills',startingCapital=100000.,feeBps=5.,slippagePerShare=0.,
+            settings=dict(category=category,side='long',timeframe='5Min',marketMemory=bot=='orb_reference_memory',
+                          sizing='source risk cap' if bot in orbs and bot not in ('brusco','pderer') else 'cash limited'))
+        candidates.append(dict(id=digest([ref,strategy]),label='Original rules',strategy=strategy,comparisonKey=bot,
+            policy=asdict(CountStudyPolicy()),effective={}))
+    return dict(format=FORMAT,profitGate=PROFIT_GATE,definition=d.model_dump(mode='json'),
+        strategy=candidates[0]['strategy'],candidates=candidates,methodology='session controls',
+        executionEngine='LumiBot historical fills',submitted=len(bots),locked=['original strategy signals'],
+        evidence=evidence,reference=ref,marketFeed='sip',models=dict(directional=[],volatility=[]),
+        coverage=dict(marketAvailable=[d.first,d.last],forecastEvaluation=None,marketBarsBeforeStart=None,
+                      evaluationSessions=coverage['complete'],excludedSessions=coverage['sessions']-coverage['complete'],newForecasts=0))
+
+
 def plan(definition, scope, *, parent=None):
     d = definition
+    if d.periodMode=='bot_only' and d.timeframe=='5Min':
+        return session_plan(d)
     if d.replayFrom and d.periodMode!='saved_count':
         raise TradingBoundaryError('A starting replay date applies to a Count comparison.')
     if d.periodMode=='bot_only' and (d.screenBots or d.evolution or d.bot in DAILY_RULES or d.ticker not in scope['symbols']):
@@ -1024,6 +1078,7 @@ def saved_view(study,query):
                 outcomeCounts={status:sum(r['status']==status for r in study['receipts'])
                                for status in ('completed','excluded','failed')},
                 generations=search.get('generations',[]),hasValidation=any(e.get('phase')=='validation' for e in study['receipts']),search=search,studyStatus=p.get('control','running') if study['status']=='running' else study['status'],
+                elapsedSeconds=study.get('elapsed_seconds'),
                 expected=d['budget'] if d.get('evolution') else len(choices),settled=len(study['receipts']),
                  reused=sum(bool(e.get('reused')) for e in study['receipts']),coverage=p.get('coverage'),
                  studiedProfile=p.get('studiedProfile'),pilot=p.get('pilot'),references=p.get('references'),
@@ -1320,7 +1375,8 @@ def study_action(req, *, source_turn=None, remaining_originals=None):
                             (Jsonb({**p.get('savedSolutions',{}),req.solution:saved}),req.studyId))
             return saved
         if req.action=='read':
-            cur.execute(f"""SELECT lifecycle_run_id AS id,status,data_provenance AS design,lifecycle_events AS receipts,error_code
+            cur.execute(f"""SELECT lifecycle_run_id AS id,status,data_provenance AS design,lifecycle_events AS receipts,error_code,
+                            EXTRACT(EPOCH FROM coalesce(finished_at,clock_timestamp())-created_at)::float AS elapsed_seconds
                 FROM ag_catalog.trading_lifecycle_runs WHERE {SCOPED} AND lifecycle_run_id=%s""",(*scope,req.studyId))
             row=cur.fetchone()
             if not row:
@@ -1388,6 +1444,8 @@ def study_action(req, *, source_turn=None, remaining_originals=None):
                 preview.update(initialBots=len(original_roster),initialBotRoster=original_roster)
             elif survivors is not None:
                 preview['inheritedConfigurations']=len(survivors)
+        elif p['methodology']=='session controls':
+            preview=dict(requested=p['submitted'],distinct=p['submitted'],method=p['methodology'])
         else:
             reused=sum(bool(c.get('archiveReceipt')) or cached(cur,scope,c['id']) is not None for c in p['candidates'])
             preview=dict(requested=p['submitted'],distinct=len(p['candidates']),reused=reused,new=len(p['candidates'])-reused,

@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Presents market and options views, the selected Card's observed paper portfolio, and the Trader's selected Markdown journal.
+ * Relationship: Presents market and options views, shared Quant parametric and optimization studies, the paper portfolio and Trader journal.
  * Entity: Portfolio
  * Relationship: Presents positions, working orders and broker exposure and opens saved Portfolio analysis drafts in the shared Options editor.
  */
@@ -165,9 +165,9 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
   const [view, setView] = useState<'ticker' | 'portfolio' | 'journal' | 'forecast' | 'options' | 'bots'>('portfolio');
   const [selectedStudy,setSelectedStudy]=useState<SavedStudyChoice>();
   const [homeError,setHomeError]=useState('');
-  const [quantView, setQuantView] = useState<'candles' | 'optimization' | 'options' | 'risk'>(() => {
+  const [quantView, setQuantView] = useState<'candles' | 'parametric' | 'optimization' | 'options' | 'risk'>(() => {
     const selected = new URLSearchParams(window.location.search).get('quantView');
-    return selected === 'optimization'||selected==='options' ? selected : 'candles';
+    return selected === 'optimization'||selected==='parametric'||selected==='options' ? selected : 'candles';
   });
   const quantOptions = quantView === 'options';
   const [optionExpiry, setOptionExpiry] = useState<{ market: string; expiry: string }>();
@@ -330,6 +330,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     <header className="trading-toolbar">
       <nav aria-label="Quant views" role="tablist" className="trading-tabs">
         <button type="button" role="tab" aria-selected={quantView === 'candles'} onClick={() => setQuantView('candles')}>Candles</button>
+        <button type="button" role="tab" aria-selected={quantView === 'parametric'} onClick={() => setQuantView('parametric')}>Parametric</button>
         <button type="button" role="tab" aria-selected={quantView === 'optimization'} onClick={() => setQuantView('optimization')}>Optimization</button>
         {optionsSurface && <button type="button" role="tab" aria-selected={quantOptions}
           onClick={() => setQuantView('options')}>Options</button>}
@@ -338,7 +339,7 @@ export default function TradingUI({ symbol, projectId, deckId = 'deck_builder', 
     </header>
     <div hidden={quantView !== 'candles'} className="trading-forecast-section">{forecastSurface}</div>
     {homeError&&quantView==='candles'&&!market.symbol&&<p role="status">{homeError}</p>}
-    {quantView === 'optimization' && projectId && forecastCard && <QuantOptimization
+    {(quantView === 'optimization'||quantView === 'parametric') && projectId && forecastCard && <QuantOptimization parametric={quantView==='parametric'}
       key={JSON.stringify([projectId,deckId,forecastCard.id])} initialStudy={selectedStudy} projectId={projectId} deckId={deckId} cardId={forecastCard.id} renderEquity={points=><EquityChart points={points}/>}/>}
     {quantView === 'risk' && projectId && forecastCard && portfolioOwner && <div className="overflow-auto">
       <PortfolioRisk key={portfolioScope + ':' + forecastCard.id} projectId={projectId} deckId={deckId}

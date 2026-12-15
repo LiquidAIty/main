@@ -28,6 +28,26 @@ def test_options_keep_source_contracts_and_discard_stale_interest(monkeypatch):
     assert level['grossGammaUsdPer1pct'] == .01 * 91 * 100 * 765**2 * .01
 
 
+def test_gamma_ranks_covered_strikes_independently_and_retains_expiration_evidence(monkeypatch):
+    common = dict(underlying_symbol='SPY', expiration_date='2026-11-27', open_interest_date='2026-11-20',
+                  multiplier='100', type='call')
+    contracts=[dict(common,symbol=str(i),strike_price=str(760+i),open_interest=str(10-i)) for i in range(3)]
+    contracts.append(dict(contracts[2],symbol='p',type='put'))
+    monkeypatch.setattr(evidence.alpaca,'read_option_open_interest',lambda *a,**k:
+                        dict(status='available',fetchedAt='2026-11-21T21:00:00Z',rows=contracts))
+    monkeypatch.setattr(evidence.alpaca,'read_indicative_option_snapshots',lambda ids:
+                        dict(fetchedAt='2026-11-21T21:00:00Z',rows={k:dict(
+                            latestQuote={'t':'2026-11-20T21:00:00Z'},
+                            greeks={'gamma':.3 if k=='2' else .01,'delta':-.2 if k=='p' else .2}) for k in ids}))
+    snapshot=evidence.option_levels('SPY',765,date(2026,11,21))
+    assert snapshot['levels'][0]['price']==760
+    assert snapshot['gammaLevels'][0]['price']==762
+    assert snapshot['gammaLevels'][-1]['contributors'][0]['delta']==-.2
+    assert snapshot['gammaLevels'][-1]['grossGammaUsdPer1pct']>0
+    assert snapshot['gammaLevels'][0]['contributors'][0]['expires']=='2026-11-27'
+    assert snapshot['zeroGamma'] is None and snapshot['dealerPositioning']=='unavailable'
+
+
 def test_option_chain_keeps_listed_contracts_with_missing_or_crossed_quotes(monkeypatch):
     common = dict(underlying_symbol='RDW', expiration_date='2026-12-18', strike_price='5.50', multiplier='100')
     monkeypatch.setattr(evidence.alpaca, 'read_option_open_interest', lambda *_a, **_kw: dict(

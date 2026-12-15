@@ -39,7 +39,7 @@ type Setup = {symbol:string; timeframe:string; horizon:number; models:string[]; 
   colors?:Record<string,string>; chartShare?:number; display?:ForecastDisplay; botSettings?:Record<string,string>;
   botDisplay?:BotDisplay; modelReplays?:boolean; botStrategy?:BotStrategy;
   jevInputs?:JevInputs;
-  priceLevels?:'custom'|'evidence'|'both'; showTape?:boolean};
+  priceLevels?:'custom'|'evidence'|'both'; showTape?:boolean;showGamma?:boolean};
 type Props = {projectId:string;deckId:string;cardId:string;setupCardId?:string;backtestEnabled?:boolean;quantChartFirst?:boolean;symbol:string;timeframe:string;marketControls?:React.ReactNode;marketPending?:boolean;
   restoreMarket?:(symbol:string,frame:string)=>void; qualifiedForward?: QualifiedForwardChart; clearQualifiedForward?:()=>void;
   onUseOptionsForecast?:(forecastId:string,targets:string[])=>void;
@@ -118,6 +118,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
   const [display,setDisplay]=useState<ForecastDisplay>({});
   const [jevInputs,setJevInputs]=useState<JevInputs>(defaultJevInputs);
   const [priceLevels,setPriceLevels]=useState<NonNullable<Setup['priceLevels']>>('custom');
+  const [showGamma,setShowGamma]=useState(false);
   const [showTape,setShowTape]=useState(false);
   const [marketEvidence,setMarketEvidence]=useState<MarketEvidence|null>(null);
   const [chartExpanded,setChartExpanded]=useState(false);
@@ -288,16 +289,16 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     if(reviewing)return;
     const ac=new AbortController();
     setMarketEvidence(null);
-    if(end&&priceLevels!=='custom'&&(view===0||showTape)) {
+    if(end&&((priceLevels!=='custom'&&(view===0||showTape))||(showGamma&&view===0))) {
       const params=new URLSearchParams({symbol,timeframe,end,options:String(view===0),tape:String(showTape)});
       request('/api/trading/forecast/market-evidence?'+scope+'&'+params,{signal:ac.signal})
         .then(value=>{if(!ac.signal.aborted)setMarketEvidence(value);})
         .catch(error=>{if(!ac.signal.aborted)setMarketEvidence({cutoff:end,options:{status:'unavailable',levels:[],reason:String(error)}});});
     }
     return ()=>ac.abort();
-  },[end,scope,symbol,timeframe,view,priceLevels,showTape,reviewing]);
+  },[end,scope,symbol,timeframe,view,priceLevels,showTape,showGamma,reviewing]);
   const captureSetup=():Setup=>({symbol,timeframe,horizon:Number(horizon),models:selected,visible,colors,chartShare,display,
-    bot,second,botSettings,botDisplay,modelReplays,botStrategy,priceLevels,showTape,jevInputs});
+    bot,second,botSettings,botDisplay,modelReplays,botStrategy,priceLevels,showTape,showGamma,jevInputs});
   const run=async(quick?:string[])=>{
     const current=!!quick||runForecast, historical=!quick&&runModelBacktest, simulateBot=!quick&&runBot;
     const ids=quick??list.map(m=>m.id), leads=quick?1:Number(horizon);
@@ -414,6 +415,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
     setJevInputs(setup.jevInputs||defaultJevInputs);
     setPriceLevels(setup.priceLevels||'custom');
     setShowTape(setup.showTape===true);
+    setShowGamma(setup.showGamma===true);
     setBot(setup.bot||'');setSecond(setup.second||'');
     setBotSettings(setup.botSettings||{});setBotDisplay({...defaultBotDisplay,...setup.botDisplay});setModelReplays(setup.modelReplays===true);
     setBotStrategy(setup.botStrategy||botTemplate(bots.find(item=>item.id===setup.bot)?.template));
@@ -516,9 +518,10 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
       simulation={reviewing?replaySimulation:tradeChart?undefined:botChart} botDisplay={botDisplay}
       observedPrice={observedPriceReadout([],history,actual,'iex')?.description}
       profileMessage={quantChartFirst?'':reviewing?(replay?.context.profile.reason??''):profileMessage}
-      loadingHistory={reviewing?!replay&&!replayProblem:loadingHistory} priceLevels={priceLevels}/>;
+      loadingHistory={reviewing?!replay&&!replayProblem:loadingHistory} priceLevels={priceLevels} showGamma={showGamma&&view===0&&!reviewing&&!tradeChart}/>;
   return <div className={'kronos-panel'+(quantChartFirst?' wb-quant-full':'')+(chartExpanded?' wb-chart-expanded':'')}>
-    {quantChartFirst && <IndicatorInspector sheet={sheet} memory={(reviewing?replay?.context:displayedContext)?.liquidity?.marketMemory}/>}
+    {quantChartFirst && <IndicatorInspector sheet={sheet} memory={(reviewing?replay?.context:displayedContext)?.liquidity?.marketMemory}
+      gamma={view===0&&!reviewing&&!tradeChart?{enabled:showGamma,toggle:setShowGamma,options:displayedContext?.marketEvidence?.options}:undefined}/>}
     {reviewing&&<div className="forecast-topbar" role="group" aria-label="Saved candle review">
       <strong>{symbol} · 1D</strong>
       <button type="button" aria-label="Previous session" disabled={replayPosition<=0} onClick={()=>stepReplay(-1)}>←</button>
@@ -666,7 +669,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
         </span>)}
       </div>}
       {quantChartFirst&&reviewing&&replay&&<small>{replay.title} · {replay.modelRoster==null?'Model roster unavailable':
-        replay.modelRoster.length?replay.modelRoster.length+' recorded models':'Native strategy · no forecast models'}</small>}
+        replay.modelRoster.length?replay.modelRoster.length+' recorded models':'Original rules · no forecast models'}</small>}
       {quantChartFirst&&<div className="wb-model-sort" role="group" aria-label="Sort forecast models">
         {([['selected','Selected'],['family','Model'],['use','Use'],['coverage','Status']] as const).map(([key,label])=>
           <button key={key} type="button" onClick={()=>setModelSort({key,asc:modelSort?.key===key?!modelSort.asc:key!=='selected'})}
@@ -727,7 +730,7 @@ export default function ForecastWorkbench({projectId,deckId,cardId,setupCardId=c
               {r?.task==='variance'&&<p>Per-bar volatility · band centered on last observed close.</p>}
               {failed.length>0&&<p>{failed[0]?.message}</p>}
               {r?.native?.detail&&Object.keys(r.native.detail).length>0&&
-                <details><summary>Native details</summary><pre>{JSON.stringify(r.native.detail,null,2)}</pre></details>}
+                <details><summary>Model details</summary><pre>{JSON.stringify(r.native.detail,null,2)}</pre></details>}
             </div>
         </ForecastModelRow>;
       })}

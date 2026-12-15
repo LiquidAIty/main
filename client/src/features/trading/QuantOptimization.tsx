@@ -6,7 +6,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { EquityPoint } from './tradingState';
 import { applicationFetch } from '../../lib/applicationApi';
 import { QuantStudyControls } from './QuantStudyControls';
-import { QuantResultsSheet, type Point } from './QuantResultsSheet';
+import { CandidateTools, periodLabels, QuantResultsSheet, useCandidates, type Point } from './QuantResultsSheet';
+import { QuantSurface } from './QuantSurface';
+import { studyTitle, throughDate, useNativeTrials, usePlayback } from './useNativeTrials';
 import RightGlassDrawer from '../../components/graph/RightGlassDrawer';
 import type { SavedStudyChoice } from './SavedBotResults';
 import './quantOptimization.css';
@@ -50,12 +52,15 @@ const names:Record<string,string>={entry:'Entry',pyramid:'Pyramiding',exit:'Exit
 const pct = new Intl.NumberFormat(undefined,{style:'percent',maximumFractionDigits:2});
 const num = new Intl.NumberFormat(undefined,{maximumFractionDigits:2});
 const tickMoney=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:2});
-const monetary=new Set(['pnl','original_pnl','count_improvement','realized_pnl','unrealized_pnl','peak_commitment','avg_commitment','peak_funding','exposure','fees','dollar_drawdown','median_trade','mean_trade']);
+const exactMoney=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+const monetary=new Set(['cumulative_capital','period_net','avg_active_capital','pnl_per_1000','gross_wins','minimum_cash','worst_loss','pnl','original_pnl','count_improvement','realized_pnl','unrealized_pnl','peak_commitment','avg_commitment','peak_funding','exposure','fees','dollar_drawdown','median_trade','mean_trade','gross_losses']);
 const defaultColumns=['pnl','count_improvement','realized_pnl','unrealized_pnl','peak_commitment','dollar_drawdown','drawdown','peak_efficiency','trades'];
 const percentages = new Set(['drawdown','win_rate','capital_return','net_return','commitment_return','peak_efficiency','positive_months','turnover']);
 const finite = (value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value);
+const elapsedDays=new Intl.NumberFormat('en-US',{maximumFractionDigits:5});
 function format(key:string,val:unknown) {
   if(!finite(val)) return '—';
+  if(key==='invested_days')return elapsedDays.format(val);
   return (percentages.has(key)?pct:num).format(val);
 }
 
@@ -126,8 +131,9 @@ function exportSolution(data:unknown) {
   window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 
-export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEquity}:{projectId:string;deckId:string;cardId:string;initialStudy?:SavedStudyChoice;renderEquity?:(points:EquityPoint[])=>ReactNode}) {
+export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEquity,parametric}:{projectId:string;deckId:string;cardId:string;initialStudy?:SavedStudyChoice;renderEquity?:(points:EquityPoint[])=>ReactNode;parametric?:boolean}) {
   const storage=JSON.stringify(['quant-designs',projectId,deckId,cardId]);
+  const [hideSettings,setHideSettings]=useState(true);
   const [link]=useState(()=>new URLSearchParams(window.location.search));
   const [linkStatus,setLinkStatus]=useState('');
   const [saved,setSaved]=useState(()=>readSaved(storage));
@@ -138,21 +144,44 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const [solution,select]=useState(link.get('receipt')||'');
   const [studyId,setStudyId]=useState(initialStudy?.id??link.get('quantStudy')??'');
   const [annualProfile,setAnnualProfile]=useState<'profit16'|'comparison'>(link.get('archive')==='comparison'?'comparison':'profit16');
-  const [population,setPopulation]=useState(['all','failed'].includes(link.get('population')??'')?link.get('population')!:'profitable');
-  const [paretoOnly,setParetoOnly]=useState(link.get('population')==='pareto');
+  const [displayPopulation,setDisplayPopulation]=useState(()=>link.get('population')??(parametric===undefined?'profitable':'upper'));
+  const [rank,setRank]=useState({key:'pnl',ascending:false});
+  const population=parametric!==undefined?'all':displayPopulation==='failed'||displayPopulation==='all'?displayPopulation:'profitable';
+  const capitalFront=displayPopulation==='capital';
+  const paretoOnly=!parametric&&(displayPopulation==='pareto'||capitalFront);
   const [strategyMode,setStrategyMode]=useState('all');
   const [studySlot,setStudySlot]=useState<HTMLDivElement|null>(null);
   const filterPanel=useRef<HTMLDetailsElement>(null);
-  const [cohort,setCohort]=useState<"training"|"validation"|null>(null);
+  const [cohort,setCohort]=useState<"training"|"validation"|null>(link.get('cohort')==='training'?'training':link.get('cohort')==='validation'?'validation':null);
   const [generation,setGeneration]=useState(link.get('generation')||'');
   const [savedSolution,setSavedSolution]=useState('');
   const [loaded,setLoaded]=useState<{scope:string;response:Results}>();
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(true);
   const [refresh,setRefresh]=useState(0);
-  const [dimensions,setAxes]=useState([link.get('xMetric')||(paretoOnly?'drawdown':'peak_commitment'),link.get('yMetric')||'pnl',link.get('colorMetric')||'peak_efficiency',link.get('sizeMetric')||'drawdown']);
+  const [dimensions,setAxes]=useState([link.get('xMetric')||(paretoOnly&&!capitalFront?'drawdown':'peak_commitment'),link.get('yMetric')||'pnl',link.get('colorMetric')||'peak_efficiency',link.get('sizeMetric')||'drawdown']);
   const [colorBy,setColorBy]=useState(link.get('colorMetric')||'peak_efficiency');
   const [view,setView]=useState('Bubble chart');
+  const surface=!!parametric;
+  const [annual,setAnnual]=useState(surface);
+  const nativeMode=surface||annual;
+  useEffect(()=>{if(surface)setAnnual(true);},[surface]);
+  const native=useNativeTrials({projectId,deckId,cardId},nativeMode);
+  const [market,setMarket]=useState('');
+  const [nativeBot,setNativeBot]=useState('');
+  const [category,setCategory]=useState('');
+  const [timeframe,setTimeframe]=useState('');
+  const [nativeDetail,setNativeDetail]=useState<Detail|null>(null);
+  const nativeResult=useMemo<Results|undefined>(()=>{
+    const group=native.bundle;
+    if(!group)return;
+    const date=group.studies[0].definition;
+    const trials=native.data.filter(r=>(!market||r.ticker===market)&&(!nativeBot||r.bot===nativeBot)&&
+      (!category||r.category===category)&&(!timeframe||r.timeframe===timeframe));
+    return {period:[date.first,date.last],markets:Array.from(new Set(group.studies.map(s=>s.definition.ticker))).sort(),
+      bots:Array.from(new Set(native.data.map(r=>r.bot))).sort(),rows:trials,parameters:[],metrics:native.metrics,frontier:[],
+      configurations:{},detail:nativeDetail,generations:[],studyStatus:group.studies.find(s=>['running','stopping'].includes(s.status))?.status??group.studies[0].status};
+  },[native.bundle,native.data,nativeDetail,market,nativeBot,category,timeframe,native.metrics]);
   const [parallelAxes,setParallelAxes]=useState(['peak_commitment','drawdown','peak_efficiency','pnl']);
   const [plot,setPlot]=useState<SVGSVGElement|null>(null);
   const [plotWidth,setPlotWidth]=useState(720);
@@ -169,7 +198,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const [selectionFirst,setSelectionFirst]=useState(true);
   const [additionalColumns,setAdditionalColumns]=useState<string[]>([]);
   const [panelOpen,setPanelOpen]=useState(false);
-  const pull=useRef<{y:number;height:number;moved:boolean}|null>(null);
+  const pull=useRef<{y:number;height:number;moved:boolean;pointer:number}|null>(null);
   useEffect(()=>{
     if(!split.current||typeof ResizeObserver==='undefined')return;
     const resize=new ResizeObserver(entries=>{
@@ -181,18 +210,18 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
     if(plot)resize.observe(plot);
     resize.observe(split.current);
     return ()=>resize.disconnect();
-  },[plot,!!loaded]);
+  },[plot,!!loaded,!!nativeResult,nativeMode]);
   const room=Math.max(1,(availableHeight||604)-20);
-  const height=Math.round(room*(share??.58));
+  const height=Math.round(room*(share??(surface?1:.58)));
   const sheetOnly=height===0,chartOnly=height===room;
   const plotHeight=Math.max(174,height-2);
   function moveDivider(px:number,released=false){
     if(!sheetOnly&&!chartOnly&&!pull.current)previousShare.current=share;
-    setShare(px<=0||released&&px<92?0:px>=room||released&&room-px<52?1:px/room);
+    setShare(px<=0||released&&px<Math.min(72,room*.19)?0:px>=room||released&&room-px<Math.min(60,room*.19)?1:px/room);
     setHovered(undefined);
   }
   function restoreSplit(){
-    setShare(sheetOnly||chartOnly?previousShare.current:undefined);
+    setShare(sheetOnly||chartOnly?(previousShare.current??(surface?.62:undefined)):undefined);
   }
   const left=64,right=plotWidth-36,top=44,bottom=plotHeight-55;
   const [histogram,setHistogram]=useState('pyramid');
@@ -215,6 +244,16 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
     select(id);setSelectedGroup([]);setOverlap(ids);setHovered(undefined);inspect(!!id);
     bringSelectionToTop();
   }
+  function highlightRow(id:string){
+    inspect(false);
+    select('');
+    setOverlap([]);
+    setSelectedGroup([id]);
+    setSelectionFirst(false);
+    setHovered(undefined);
+    if(sheetOnly)restoreSplit();
+    if(!surface&&view!=='Parallel coordinates')setView('Bubble chart');
+  }
   function toggleSheet(){
     if(!sheetOnly)previousScroll.current=scrollArea.current?.scrollTop??0;
     if(sheetOnly)restoreSplit();
@@ -235,8 +274,8 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   }
   async function copyChartLink(){
     const url=new URL(window.location.href);
-    for(const [key,value] of Object.entries({workspace:'quant',quantView:'optimization',quantStudy:studyId,archive:annualProfile,
-      market:design.ticker,strategy:design.bot,policy:design.countMode,forecastModel:design.forecastModel,population:paretoOnly?'pareto':population,
+    for(const [key,value] of Object.entries({workspace:'quant',quantView:surface?'parametric':'optimization',quantStudy:studyId,archive:annualProfile,
+      market:design.ticker,strategy:design.bot,policy:design.countMode,forecastModel:design.forecastModel,population:surface?'':displayPopulation,cohort,
       receipt:solution,generation,xMetric:dimensions[0],yMetric:dimensions[1],sizeMetric:dimensions[3],colorMetric:colorBy})){
       if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);
     }
@@ -246,36 +285,49 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   }
   const requestScope=JSON.stringify([projectId,deckId,cardId,studyId,annualProfile,population,design,cohort]);
   useEffect(()=>{setSelectedGroup([]);},[requestScope]);
-  const result=loaded?.scope===requestScope?loaded.response:undefined;
-  const bubble=view==='Bubble chart';
+  const result=nativeMode?nativeResult:loaded?.scope===requestScope?loaded.response:undefined;
+  const nativeOrigin=nativeMode&&solution?native.data.find(r=>r.id===solution):undefined;
+  function changeNative(){
+    select('');inspect(false);setNativeDetail(null);setOverlap([]);setSelectedGroup([]);setError('');
+  }
+  const bubble=!surface&&view==='Bubble chart';
   const axes=bubble?dimensions.map((key,i)=>i===2?colorBy:key):parallelAxes;
   const change=(delta:Partial<Design>)=>{select('');setOverlap([]);setSelectedGroup([]);setDesign({...design,...delta});};
   useEffect(()=>{
+    if(nativeMode&&!nativeOrigin){setBusy(false);return;}
     const controller=new AbortController(); setBusy(true);setError('');
     (async()=>{
       try {
         const response=await applicationFetch('/api/trading/forecast/optimization',{method:'POST',credentials:'include',
-          headers:{'Content-Type':'application/json'},body:JSON.stringify({projectId,deckId,cardId,...design,annualProfile,population,cohort,solution,studyId:studyId||null}),signal:controller.signal});
+          headers:{'Content-Type':'application/json'},body:JSON.stringify(nativeOrigin?
+            {projectId,deckId,cardId,studyId:nativeOrigin.studyId,solution,ticker:nativeOrigin.ticker,population:'all',cohort:'training'}:
+            {projectId,deckId,cardId,...design,annualProfile,population,cohort,solution,studyId:studyId||null}),signal:controller.signal});
         const payload=await response.json();
         if(!response.ok)throw new Error(payload.error||'Could not read the optimization study.');
-        if(!controller.signal.aborted)setLoaded({scope:requestScope,response:payload});
+        if(!controller.signal.aborted){
+          if(nativeOrigin){
+            if(payload.detail?.simulation?.id!==solution)throw new Error('Saved backtest details unavailable.');
+            setNativeDetail(payload.detail);
+          }else setLoaded({scope:requestScope,response:payload});
+        }
       }catch(e){if(!controller.signal.aborted)setError(e instanceof Error?e.message:'Study unavailable.');}
       finally{if(!controller.signal.aborted)setBusy(false);}
     })();
     return ()=>controller.abort();
-  },[projectId,deckId,cardId,design,solution,refresh,studyId,cohort,requestScope,annualProfile,population]);
+  },[projectId,deckId,cardId,design,solution,refresh,studyId,cohort,requestScope,annualProfile,population,nativeOrigin,nativeMode]);
   useEffect(()=>{
-    if(!studyId||!['running','stopping'].includes(result?.studyStatus??'')||busy||error||inspecting&&solution)return;
+    if(nativeMode||!studyId||!['running','stopping'].includes(result?.studyStatus??'')||busy||error||inspecting&&solution)return;
     const timer=window.setTimeout(()=>setRefresh(v=>v+1),4000);
     return ()=>window.clearTimeout(timer);
-  },[studyId,result,busy,error,inspecting,solution]);
+  },[nativeMode,studyId,result,busy,error,inspecting,solution]);
   const chartMetrics=useMemo<Record<string,string>>(()=>({...result?.metrics,pnl:'Net P&L ($)',dollar_drawdown:'Max drawdown ($)',
+    gross_losses:'Gross losses ($)',loss_adjusted_efficiency:'Loss-adjusted efficiency',profit_factor:'Profit factor',
     original_pnl:'Matched original P&L ($)',count_improvement:'Count P&L change ($)',
     drawdown:'Max drawdown (%)',mean_trade:'Average trade P&L ($)',trades:'Closed trades',peak_commitment:'Maximum capital committed ($)',
     peak_efficiency:'Capital efficiency'}),[result?.metrics]);
   const generationsAvailable=Array.from(new Set(result?.rows.map(row=>row.generation).filter(finite)??[])).sort((a,b)=>a-b);
-  const activeGeneration=generationsAvailable.includes(Number(generation))?Number(generation):null;
-  const contextRows=useMemo<Point[]>(()=>result?.rows.filter(row=>row.comparisonFilterPass!==false&&
+  const activeGeneration=generation!==''&&generationsAvailable.includes(Number(generation))?Number(generation):null;
+  const contextRows=useMemo<Point[]>(()=>nativeMode?result?.rows??[]:result?.rows.filter(row=>row.comparisonFilterPass!==false&&
     (activeGeneration==null||row.generation===activeGeneration)&&
     (strategyMode==='all'||(strategyMode==='count')===(row.strategyFamily==='Count-enhanced bot'))).map(row=>({...row,
     ...Object.fromEntries(Object.entries(result.configurations[row.id]??result.configurations[row.mode]??{})
@@ -283,17 +335,32 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
     peak_efficiency:finite(row.pnl)&&finite(row.peak_commitment)&&row.peak_commitment>0?row.pnl/row.peak_commitment:null,
     original_pnl:result.eligibility?.[row.id]?.originalNetProfit??null,
     count_improvement:result.eligibility?.[row.id]?.incrementalNetProfit??null,
-  }))??[],[result,activeGeneration,strategyMode]);
+  }))??[],[nativeMode,result,activeGeneration,strategyMode]);
   const eligible=useMemo(()=>{
     if(!result?.feasibleIds) return contextRows;
     const ids=new Set(result.feasibleIds);
     return contextRows.filter(row=>ids.has(row.id));
   },[contextRows,result?.feasibleIds]);
+  const playback=usePlayback(native.bundle?.id??'',surface?native.calendar:[],()=>{
+    if(solution)setSelectedGroup([solution]);
+    select('');inspect(false);setNativeDetail(null);setOverlap([]);setError('');
+  });
+  const asOf=useMemo(()=>throughDate(eligible,native.accounts,playback.through),[eligible,native.accounts,playback.through]);
+  const candidates=useCandidates(JSON.stringify([projectId,deckId,cardId,native.bundle?.id]),asOf,percentages,surface?native.timeline:undefined,playback);
   const rows=useMemo(()=>{
-    if(!paretoOnly)return eligible;
-    const front=axisFrontier(eligible,'drawdown','pnl','min','max');
-    return eligible.filter(row=>front.has(row.id));
-  },[eligible,paretoOnly]);
+    if(surface)return candidates.visible;
+    if(displayPopulation==='all')return eligible;
+    if(displayPopulation==='failed')return eligible.filter(r=>finite(r.pnl)&&r.pnl<=0);
+    const winners=eligible.filter(r=>finite(r.pnl)&&r.pnl>0);
+    if(displayPopulation==='upper'){
+      const ranked=winners.filter(r=>finite(r[rank.key])).sort((a,b)=>
+        (Number(a[rank.key])-Number(b[rank.key]))*(rank.ascending?1:-1)||a.id.localeCompare(b.id));
+      return ranked.slice(0,Math.ceil(ranked.length/2));
+    }
+    if(!paretoOnly)return winners;
+    const front=axisFrontier(winners,capitalFront?'peak_commitment':'drawdown','pnl','min','max');
+    return winners.filter(row=>front.has(row.id));
+  },[candidates.visible,eligible,surface,displayPopulation,rank,paretoOnly,capitalFront]);
   const measuredParameters=[...new Set(rows.flatMap(row=>Object.keys(row).filter(key=>key.startsWith('param:'))))];
   const measuredMetrics=[...Object.keys(chartMetrics).filter(k=>rows.some(row=>finite(row[k]))),...measuredParameters];
   const measuredBots=[...new Set(rows.map(row=>row.bot))].sort();
@@ -330,8 +397,12 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   }
   const largestBin=Math.max(1,...Array.from(bins.values(),v=>v.length));
   const pinned=new Set(selectedGroup);
+  const highlighted=solution||(selectedGroup.length===1?selectedGroup[0]:'');
   const priority=(r:Point)=>r.id===solution?2:pinned.has(r.id)?1:0;
-  const tableColumns=measuredMetrics.filter(k=>defaultColumns.includes(k)||additionalColumns.includes(k))
+  const studyColumns=playback.through?['cumulative_capital','realized_pnl','gross_losses','peak_commitment','trades','gross_wins','fees','peak_efficiency']:
+surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='profit_factor'&&native.data.some(row=>finite(row[k]))):[];
+  if(candidates.hasDates)studyColumns.unshift(...Object.keys(periodLabels));
+  const tableColumns=surface?studyColumns:nativeMode?['pnl','peak_commitment','profit_factor','drawdown','gross_losses','trades','fees','loss_adjusted_efficiency']:measuredMetrics.filter(k=>defaultColumns.includes(k)||additionalColumns.includes(k))
     .sort((a,b)=>([...defaultColumns,...additionalColumns].indexOf(a)-[...defaultColumns,...additionalColumns].indexOf(b)));
   const categoriesBy:Record<string,string>={bot:'Base strategy',mode:'Count policy',ticker:'Market'};
   const categorical=colorBy in categoriesBy;
@@ -350,11 +421,11 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   };
 
   const pointName=(point:Point)=>(point.ticker?point.ticker+' · ':'')+(point.botLabel??point.bot.replace('/long','').replaceAll('_',' '))+' · '+(point.policyLabel??point.mode.replaceAll('_',' '));
-  const primaryStats=['pnl','dollar_drawdown','mean_trade','trades'];
+  const primaryStats=['pnl','peak_commitment','dollar_drawdown','gross_losses','mean_trade','trades'];
   const hoverPoint=bubble&&hovered&&rows.find(r=>r.id===hovered.id);
   const selectedPoint=result?.rows.find(r=>r.id===solution);
   const displayValue=(key:string,value:unknown)=>monetary.has(key)&&finite(value)
-    ?value.toLocaleString('en-US',{style:'currency',currency:'USD'}):format(key,value);
+    ?exactMoney.format(value):format(key,value);
   function toggleParameter(key:string,value:string) {
     const selected=design.parameters[key]??[];
     change({parameters:{...design.parameters,[key]:selected.includes(value)?selected.filter(v=>v!==value):[...selected,value]}});
@@ -404,56 +475,104 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
     setControls(current=>current===which?null:which);setMapping(null);setPanelOpen(false);
     if(scrollArea.current)scrollArea.current.scrollTop=0;
   }
-  return <section className="quant-optimization" aria-label="Quant optimization laboratory">
+  const periodStudies=native.bundle?.matrix?native.catalog.filter(b=>b.matrix&&
+    b.studies[0].definition.first===result?.period[0]&&b.studies[0].definition.last===result?.period[1]):[];
+  const frames=[...new Set(native.data.map(r=>r.timeframe).filter(Boolean))];
+  return <section className={'quant-optimization'+(surface?' lab-native':'')} data-settings-hidden={surface&&hideSettings} aria-label={surface?'Quant parametric studies':'Quant optimization laboratory'}>
     <div ref={scrollArea} className={'quant-backtests lab-scroll'+(sheetOnly&&result?' lab-sheet-only':chartOnly?' lab-chart-only':'')+(!controls&&result?' lab-compact':'')}
       data-controls={result?controls??'none':'study'}>
-    <header className="lab-heading lab-study-header"><div ref={setStudySlot} className="lab-study-select"/>{result&&<label>Market <select value={design.ticker==='*'&&result.combinedMarkets?'*':result.markets.includes(design.ticker)?design.ticker:result.markets[0]} onChange={e=>{
+    {!nativeMode&&<header className="lab-heading lab-study-header"><div ref={setStudySlot} className="lab-study-select"/>{result&&<label>Market <select value={design.ticker==='*'&&result.combinedMarkets?'*':result.markets.includes(design.ticker)?design.ticker:result.markets[0]} onChange={e=>{
           const ticker=e.target.value;
           if(result.marketStudies?.[ticker]) setStudyId(result.marketStudies[ticker]);
           setOverlap([]);
           change({ticker,bot:'',parameters:{},countMode:'',forecastModel:'',pilotOnly:false});
         }}>
-          {(!studyId||result.combinedMarkets)&&<option value="*">All markets</option>}{result.markets.map(s=><option key={s}>{s}</option>)}</select></label>}</header>
+          {(!studyId||result.combinedMarkets)&&<option value="*">All markets</option>}{result.markets.map(s=><option key={s}>{s}</option>)}</select></label>}</header>}
     {error&&<p role="alert">{error}</p>}
-    {busy&&<p role="status">Reading evaluated solutions…</p>}
+    {nativeMode&&native.error&&<p role="alert">{native.error} <button onClick={native.refresh}>Retry</button></p>}
+    {(!result||busy&&!nativeMode)&&!error&&!native.error&&<p role="status">Reading saved studies…</p>}
     {result&&<>
-      <div className="forecast-topbar quant-backtests-toolbar lab-research-controls">
+      {nativeMode&&<div className="native-filters">
+        <select aria-label="Saved study" value={native.bundle?.id} onChange={e=>{
+          changeNative();setMarket('');setNativeBot('');setCategory('');setTimeframe('');native.choose(e.target.value);
+        }}>{native.catalog.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
+        <select aria-label="Ticker" value={market} onChange={e=>{changeNative();setMarket(e.target.value);}}>
+          {result.markets.length===1?<option value="">{result.markets[0]} only</option>:<>
+            <option value="">All tickers</option>{result.markets.map(t=><option key={t}>{t}</option>)}</>}</select>
+        <select aria-label="Bot" value={nativeBot} onChange={e=>{changeNative();setNativeBot(e.target.value);}}>
+          <option value="">All bots</option>{result.bots.map(b=><option key={b} value={b}>{studyTitle(b.replace('/long','').replaceAll('_',' '))}</option>)}</select>
+        {(!surface||!hideSettings)&&<>
+        <select aria-label="Strategy category" value={category} onChange={e=>{changeNative();setCategory(e.target.value);}}>
+          <option value="">All categories</option>{[...new Set(native.data.map(r=>r.category).filter(Boolean))].sort().map(v=><option key={String(v)}>{String(v)}</option>)}</select>
+        {periodStudies.length>1?<select aria-label="Timeframe" value={native.bundle?.id} onChange={e=>{
+          const next=periodStudies.find(b=>b.id===e.target.value);
+          if(!next)return;
+          changeNative();setNativeBot('');setCategory('');setTimeframe('');
+          if(!next.studies.some(s=>s.definition.ticker===market))setMarket('');
+          native.choose(next.id);
+        }}>{periodStudies.map(b=><option key={b.id} value={b.id}>{b.id.startsWith('compare-')?'Compare studies':b.sessionData?'5 min · Day trading':'Daily · Swing'}</option>)}</select>:
+        <select aria-label="Timeframe" value={timeframe} onChange={e=>{changeNative();setTimeframe(e.target.value);}}>
+          <option value="">{frames.length===1?String(frames[0]):'All timeframes'}</option>
+          {frames.length>1&&frames.map(v=><option key={String(v)}>{String(v)}</option>)}</select>}
+        {surface&&!native.bundle?.matrix&&<small>{result.period[0]} – {native.bundle?.studies[0].definition.evolution?.validationStart?
+          'before '+native.bundle.studies[0].definition.evolution.validationStart:result.period[1]}</small>}
+        {surface&&<CandidateTools state={candidates} metrics={studyColumns} label={k=>periodLabels[k]??native.metrics[k]??fieldName(k)} clearHighlight={changeNative}/>}
+        {surface&&(native.bundle?.sessionData||native.bundle?.studies[0].definition.timeframe==='5Min')&&
+          <small title="Five-minute studies exclude incomplete sessions. Coverage varies by ticker.">Complete sessions only · coverage varies</small>}
+        </>}
+        {!surface&&<button type="button" onClick={()=>{changeNative();setAnnual(false);}}>Optimizer studies</button>}
+        {native.pending&&native.data.length===0&&<small role="status">Loading saved results…</small>}
+      </div>}
+      {!surface&&<div className="forecast-topbar quant-backtests-toolbar lab-research-controls">
         {generationsAvailable.length>1&&<label>Generation <select value={activeGeneration??''} onChange={e=>{
           setGeneration(e.target.value);select('');setSelectedGroup([]);setOverlap([]);
         }}><option value="">All generations</option>{generationsAvailable.map(value=><option key={value} value={value}>{value}</option>)}</select></label>}
         <label>Strategy <select value={design.bot} onChange={e=>change({bot:e.target.value})}><option value="">All strategies</option>
           {measuredBots.map(s=><option key={s} value={s}>{result.botLabels?.[s]??s.replace('/long','').replaceAll('_',' ')}</option>)}</select></label>
-        <label>Population <select aria-label="Show" value={paretoOnly?'pareto':population} onChange={e=>{
-          const pareto=e.target.value==='pareto';
-          select('');setOverlap([]);setParetoOnly(pareto);setPopulation(pareto?'profitable':e.target.value);
-          if(pareto)setAxes(current=>['drawdown','pnl',current[2],current[3]]);
+        {!surface&&<label>Population <select aria-label="Show" value={displayPopulation} onChange={e=>{
+          const capital=e.target.value==='capital';
+          select('');setOverlap([]);setSelectedGroup([]);setDisplayPopulation(e.target.value);
+          if(capital||e.target.value==='pareto')setAxes(current=>[capital?'peak_commitment':'drawdown','pnl',current[2],current[3]]);
         }}>
+          <option value="upper">Top half of winners · {metricName(rank.key)} {rank.ascending?'↑':'↓'}</option>
+          <option value="capital">Profit vs capital · Pareto</option>
           <option value="pareto">Profit vs drawdown · Pareto</option>
-          <option value="profitable">Profitable</option><option value="failed">Zero or losing</option><option value="all">All evaluated</option></select></label>
+          <option value="profitable">Profitable</option><option value="failed">Zero or losing</option><option value="all">All evaluated</option></select></label>}
         {result.rows.some(row=>row.strategyFamily==='Count-enhanced bot')&&<label>Policy <select value={strategyMode} onChange={e=>{setStrategyMode(e.target.value);chooseGroup([]);}}>
           <option value="all">All</option><option value="original">Originals</option><option value="count">Count</option></select></label>}
         <span>{result.period.join(' – ')} · {result.accountBasis??'Daily'}</span>
         <div className="lab-actions"><button onClick={()=>void copyChartLink()}>Copy chart link</button>{linkStatus&&<small role="status">{linkStatus}</small>}
         <button onClick={()=>setRefresh(n=>n+1)} disabled={busy}>Refresh results</button></div>
         <button onClick={()=>{setPanelOpen(true);setMapping(null);requestAnimationFrame(()=>{if(filterPanel.current){filterPanel.current.open=true;filterPanel.current.scrollIntoView({block:'nearest'});}})}}>Filters</button>
-      </div>
+      </div>}
       {result.hasValidation&&<div className="forecast-topbar"><button onClick={()=>{setCohort('training');select('');}}>Training population</button><button onClick={()=>{setCohort('validation');select('');}}>Frozen validation</button></div>}
       {result.coverage?.originals!=null&&<small className="lab-coverage">{result.coverage.originals} original bot–market runs · {result.coverage.profit16} completed Count comparisons</small>}
 
 
 
       {missingAxisCount>0&&<p role="status">{missingAxisCount} configurations lack a value for these axes.</p>}
-      <div className="lab-analysis-tabs" role="group" aria-label="Analysis views">{['Bubble chart','Parallel coordinates',...(result.parameters.length?['Parameter histogram']:[]),...(result.generations.length?['Convergence']:[])].map(s=>
+      <div className="lab-analysis-tabs" role="group" aria-label="Analysis views">{surface?<strong>Performance landscape</strong>:['Bubble chart','Parallel coordinates',...(result.parameters.length?['Parameter histogram']:[]),...(result.generations.length?['Convergence']:[])].map(s=>
         <button type="button" key={s} aria-pressed={view===s} onClick={()=>{setView(s);setHovered(undefined);if(sheetOnly)toggleSheet();}}>{s==='Bubble chart'?(paretoOnly?'Pareto (':'Results (')+rows.length+')':s==='Parameter histogram'?'Parameter distributions':s}</button>)}
         <div className="lab-sheet-controls">
-          {!sheetOnly&&<button type="button" aria-expanded={controls==='study'} onClick={()=>toggleControls('study')}>Study &amp; filters</button>}
-          {!sheetOnly&&(bubble||view==='Parallel coordinates')&&<button type="button" aria-expanded={controls==='chart'} onClick={()=>toggleControls('chart')}>{controls==='chart'?'Hide settings':'Show settings'}</button>}
+          {surface&&<button type="button" aria-expanded={!hideSettings} onClick={()=>setHideSettings(v=>!v)}>Settings</button>}
+          {!sheetOnly&&!surface&&<button type="button" aria-expanded={controls==='study'} onClick={()=>toggleControls('study')}>Study &amp; filters</button>}
+          {surface&&!chartOnly&&!sheetOnly&&<button type="button" onClick={()=>moveDivider(room)}>Expand graph</button>}
+          {!surface&&!sheetOnly&&(bubble||view==='Parallel coordinates')&&<button type="button" aria-expanded={controls==='chart'} onClick={()=>toggleControls('chart')}>{controls==='chart'?'Hide settings':'Show settings'}</button>}
           <button type="button" aria-pressed={sheetOnly} onClick={chartOnly?restoreSplit:toggleSheet}>{sheetOnly?'Restore chart':chartOnly?'Show table':'Expand table'}</button>
         </div>
       </div>
       {bubble&&<div className="lab-legends">{[0,1,3,2].map(axisControl)}</div>}
       <div className="lab-split" ref={split} style={{gridTemplateRows:height+'px 20px minmax(0,1fr)'}}>
-      {view==='Parameter histogram'?<figure className="lab-analysis-graph"><div className="lab-axis-layout lab-distribution" aria-label="Parameter distribution">
+      {surface?<QuantSurface key={native.bundle?.id} rows={rows} playback={playback} fields={native.parameters} metrics={Object.keys(native.metrics).filter(k=>k!=='profit_factor')}
+        loaded={native.data.length} expected={native.expected} loadedRows={native.data} pending={native.pending}
+        focusBot={nativeBot}
+        accounts={native.accounts} timeline={native.timeline} period={result.period} dates={candidates.dates}
+        executionStatus={result.studyStatus}
+        label={k=>native.metrics[k]??fieldName(k)} format={displayValue} selected={highlighted} live={['running','stopping'].includes(result.studyStatus??'')}
+        onSelect={id=>{
+          highlightRow(id);bringSelectionToTop();if(chartOnly)restoreSplit();
+        }}/>
+        :view==='Parameter histogram'?<figure className="lab-analysis-graph"><div className="lab-axis-layout lab-distribution" aria-label="Parameter distribution">
         {Array.from(bins,([value,ids])=><button type="button" key={value} className="lab-bin" data-bin={value}
           aria-pressed={ids.length===pinned.size&&ids.every(id=>pinned.has(id))}
           onClick={()=>chooseGroup(ids.length===pinned.size&&ids.every(id=>pinned.has(id))?[]:ids)}>
@@ -481,8 +600,8 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
             <g key={i}><line x1={left+i*(right-left)/3} x2={left+i*(right-left)/3} y1={top} y2={bottom}/>
               <text x={left+i*(right-left)/3} y={top-11} textAnchor={i===0?'start':i===3?'end':'middle'}>{axisLevels[i]?.at(-1)??displayValue(axes[i],domains[i][1])}</text>
               <text x={left+i*(right-left)/3} y={bottom+20} textAnchor={i===0?'start':i===3?'end':'middle'}>{axisLevels[i]?.[0]??displayValue(axes[i],domains[i][0])}</text></g>)}
-          {bubble?[...groups.entries()].sort((a,b)=>Number(a[1].some(r=>r.id===solution))-Number(b[1].some(r=>r.id===solution))).map(([key,group])=>{
-            const row=group.find(r=>r.id===solution)??group[0];
+          {bubble?[...groups.entries()].sort((a,b)=>Number(a[1].some(r=>r.id===highlighted))-Number(b[1].some(r=>r.id===highlighted))).map(([key,group])=>{
+            const row=group.find(r=>r.id===highlighted)??group[0];
             const x=scale(row,0)!,y=scale(row,1)!,[minColor,maxColor]=domains[2],maxArea=domains[3][1];
             const title=pointName(row)+' · '+group.length+' '+(group.length===1?'configuration':'configurations')+' · '+metricName(axes[0])+' '+format(axes[0],row[axes[0]])+
               ' · '+metricName(axes[1])+' '+format(axes[1],row[axes[1]])+' · Area '+metricName(axes[3])+' '+format(axes[3],row[axes[3]])+
@@ -500,20 +619,22 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
                 const size=point[axes[3]],color=point[colorBy],radius=bubbleRadius(size,maxArea);
                 const fill=categorical?categoryColor(String(color)):colorBy==='none'?'#78a1a7':
                   finite(color)&&minColor!==null&&maxColor!==null?metricColor(color,minColor,maxColor):'#6f7f84';
-                const stroke=point.id===solution?'white':fill;
-                const opacity=point.id===solution?1:.82;
+                const stroke=point.id===highlighted?'white':fill;
+                const opacity=point.id===highlighted?1:.82;
                 return radius!==null?<circle key={point.id} cx={cx} cy={cy} r={radius*markerScale} fill={fill} stroke={stroke} opacity={opacity}
                   data-configuration={point.id} data-area={finite(size)?size:undefined} />:
                   <circle key={point.id} cx={cx} cy={cy} r={3} fill="none" stroke={stroke} strokeDasharray={size===0?undefined:'2 2'} opacity={opacity}
                     data-configuration={point.id} />;
               })}
+              {row.id===highlighted&&<circle data-highlight={row.id} cx={cx} cy={cy} pointerEvents="none"
+                r={(bubbleRadius(row[axes[3]],maxArea)??4)*markerScale+5} fill="none" stroke="#ffdc89" strokeWidth={2.5}/>}
             </g>;
           }):[...rows].sort((a,b)=>priority(a)-priority(b)).map(row=>{
             const s=axes.map((_,i)=>scale(row,i));if(s.some(v=>v===null))return null;
             const title=row.bot.replaceAll('_',' ')+' · '+metricName(axes[1])+' '+format(axes[1],row[axes[1]]);
             return <polyline key={row.id} role="button" tabIndex={0} aria-label={title} data-configuration={row.id}
               points={s.map((v,i)=>(left+i*(right-left)/3)+','+(bottom-(bottom-top)*v!)).join(' ')} fill="none"
-              stroke={row.id===solution?'white':metricColor(s[1]!,0,1)} strokeWidth={priority(row)?3:2}
+              stroke={row.id===highlighted?'#ffdc89':metricColor(s[1]!,0,1)} strokeWidth={priority(row)?3:2}
               opacity={priority(row)?1:.55} onClick={()=>chooseRow(row.id)}
               onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();chooseRow(row.id);}}}/>;
           })}
@@ -556,35 +677,52 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
         aria-label="Resize chart and results" aria-orientation="horizontal" aria-valuemin={0} aria-valuemax={room} aria-valuenow={height}
         title="Drag to resize or dock either side. Click to restore the split."
         onPointerDown={e=>{
-          if(e.button!==0)return;
+          if(e.button!==0||pull.current)return;
+          e.preventDefault();
           if(!sheetOnly&&!chartOnly)previousShare.current=share;
-          pull.current={y:e.clientY,height,moved:false};e.currentTarget.setPointerCapture(e.pointerId);
+          pull.current={y:e.clientY,height,moved:false,pointer:e.pointerId};
+          e.currentTarget.setPointerCapture?.(e.pointerId);
         }}
         onPointerMove={e=>{
           const start=pull.current;
-          if(!start)return;
+          if(!start||start.pointer!==e.pointerId)return;
           const delta=e.clientY-start.y;
           if(Math.abs(delta)>3)start.moved=true;
-          if(start.moved)moveDivider(start.height+delta);
+          if(!start.moved)return;
+          // Move the handle independently, then refit the large chart once on release.
+          const y=Math.max(-start.height,Math.min(room-start.height,delta));
+          e.currentTarget.style.transform='translateY('+y+'px)';
+          e.currentTarget.dataset.dragging='true';
         }}
         onPointerUp={e=>{
           const start=pull.current;
-          if(start?.moved)moveDivider(start.height+e.clientY-start.y,true);
-          else if(start)restoreSplit();
+          if(!start||start.pointer!==e.pointerId)return;
+          e.currentTarget.style.transform='';
+          delete e.currentTarget.dataset.dragging;
+          if(start.moved||Math.abs(e.clientY-start.y)>3)moveDivider(start.height+e.clientY-start.y,true);
+          else restoreSplit();
           pull.current=null;
         }}
-        onLostPointerCapture={()=>{pull.current=null;}}
+        onLostPointerCapture={e=>{
+          e.currentTarget.style.transform='';delete e.currentTarget.dataset.dragging;pull.current=null;
+        }}
+        onPointerCancel={e=>{
+          e.currentTarget.style.transform='';delete e.currentTarget.dataset.dragging;pull.current=null;
+        }}
         onKeyDown={e=>{
           if(e.key==='Enter'||e.key===' '||e.key==='Home'){e.preventDefault();restoreSplit();}
           if(e.key==='ArrowUp'||e.key==='ArrowDown'){
             e.preventDefault();moveDivider(e.ctrlKey?(e.key==='ArrowUp'?0:room):height+(e.key==='ArrowUp'?-16:16));
           }
         }}><span/></div>
-      <QuantResultsSheet sheet={sheet} rows={rows} metrics={tableColumns} metricName={metricName} displayValue={displayValue}
-        priority={priority} selectionFirst={selectionFirst} onSort={()=>setSelectionFirst(false)} onOpen={chooseRow}/>
+      <QuantResultsSheet key={surface?'sheet-'+native.bundle?.id:'optimizer'} sheet={sheet} rows={rows} candidates={surface?candidates:undefined} metrics={tableColumns} metricName={k=>periodLabels[k]??metricName(k)} displayValue={displayValue}
+        priority={priority} selectionFirst={selectionFirst} onSort={(key,ascending)=>{
+          setSelectionFirst(false);
+          if(!['ticker','bot','mode'].includes(key))setRank({key,ascending});
+        }} onOpen={playback.through?highlightRow:chooseRow} onHighlight={highlightRow}/>
       </div>
-      {view==='Parallel coordinates'&&<div className="lab-view-controls lab-parallel-controls">{axes.map((_,i)=><label key={i}>Axis {i+1} {axisControl(i)}</label>)}</div>}
-      <div className="lab-advanced" hidden={!panelOpen}><details ref={filterPanel} open><summary>Filters and constraints</summary>
+      {!surface&&view==='Parallel coordinates'&&<div className="lab-view-controls lab-parallel-controls">{axes.map((_,i)=><label key={i}>Axis {i+1} {axisControl(i)}</label>)}</div>}
+      {!nativeMode&&<div className="lab-advanced" hidden={!panelOpen}><details ref={filterPanel} open><summary>Filters and constraints</summary>
         <details><summary>Spreadsheet columns</summary><div className="lab-metric-choices">
           {measuredMetrics.filter(key=>!defaultColumns.includes(key)).map(key=><label key={key}><input type="checkbox"
             checked={additionalColumns.includes(key)} onChange={e=>setAdditionalColumns(current=>e.target.checked?[...current,key]:current.filter(k=>k!==key))}/>{metricName(key)}</label>)}
@@ -630,7 +768,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
           {result.rows.some(r=>r.id===id)?<button onClick={()=>chooseRow(id)}>{id.slice(0,8)}</button>:id.slice(0,8)}
           {' · '}{review.reason}</p>)}
       </details>}
-      </div>
+      </div>}
       {inspecting&&solution&&<RightGlassDrawer title="Simulation" isOpen movable defaultWidth={360} minWidth={260} maxWidth={600} top={8} bottom={8} onClose={()=>inspect(false)}>
         <div className="lab-solution" key={solution}>
         {overlap.length>1&&<label>{overlap.length} configurations at this point <select value={solution} onChange={e=>chooseRow(e.target.value,overlap)}>
@@ -678,7 +816,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
           </p>)}
         </details>}
         {result.detail.savedCandidate?.status==='research_candidate'&&<p>Saved research evidence. The receipt does not record a selection reason.</p>}
-        {result.detail.impact&&<details><summary>Count opportunity and account impact</summary>
+        {!nativeMode&&result.detail.impact&&<details><summary>Count opportunity and account impact</summary>
           <p>{result.detail.impact.observed.distinctPositions} original positions · {result.detail.impact.observed.heldDecisionBars} resolved holding decisions
             {' · '}{result.detail.impact.observed.pricedAddBars} priced additions · {result.detail.impact.observed.pricedExitBars} priced exits</p>
           <p>Original net P&amp;L $ {format('pnl',result.detail.impact.P0)}
@@ -695,10 +833,13 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
         {result.detail.baseline&&<p>{result.detail.exitCountStudy?'Matched raw-pyramiding control':'Original bot'} P&amp;L ${format('pnl',result.detail.baseline.pnl)} · Difference ${format('pnl',Number(result.detail.simulation.pnl)-result.detail.baseline.pnl)}</p>}
         <details><summary>Performance details</summary><dl className="lab-stats lab-stats-detail">{Object.keys(result.metrics).filter(k=>!primaryStats.includes(k)).map(k=>
           <div key={k}><dt>{metricName(k)}</dt><dd>{displayValue(k,result.detail!.simulation[k])}</dd></div>)}</dl></details>
-        <details><summary>Strategy and forecast settings</summary>
-          <dl className="lab-stats lab-stats-detail">{Object.entries(names).filter(([key])=>result.detail!.configuration[key]!=null).map(([key,label])=>
+        <details><summary>{nativeMode?'Strategy configuration':'Strategy and forecast settings'}</summary>
+          <dl className="lab-stats lab-stats-detail">{Object.entries(names).filter(([key,label])=>result.detail!.configuration[key]!=null&&
+            (!nativeMode||['entryLength','exitLength','allocation','stopMultiple'].includes(key))).map(([key,label])=>
             <div key={key}><dt>{label}</dt><dd>{String(result.detail!.configuration[key]).replaceAll('_',' ')}</dd></div>)}</dl>
-          <details><summary>Technical details</summary><pre>{JSON.stringify({id:solution,startingCapital:result.detail.startingCapital,configuration:result.detail.configuration,policy:result.detail.policy,strategy:result.detail.strategy,referenceModels:result.detail.referenceModels},null,2)}</pre></details>
+          <details><summary>Technical details</summary><pre>{JSON.stringify(nativeMode?{id:solution,startingCapital:result.detail.startingCapital,
+            bot:result.detail.strategy.engine,parameters:result.detail.strategy.settings}:
+            {id:solution,startingCapital:result.detail.startingCapital,configuration:result.detail.configuration,policy:result.detail.policy,strategy:result.detail.strategy,referenceModels:result.detail.referenceModels},null,2)}</pre></details>
           <p>{result.detail.validation}</p></details>
         <details><summary>Monthly equity</summary>{result.detail.months.map(m=><p key={m.month}>{m.month} · Equity ${num.format(m.equity)} · Net P&L ${num.format(m.pnl)}</p>)}</details>
         <details><summary>Simulated fills ({result.detail.fills.length})</summary>{result.detail.fills.map(f=><p key={f.order_id+f.session}>{f.session} · {f.side} {f.quantity} @ ${num.format(f.price)} · Fee ${num.format(f.fee)}</p>)}</details>
@@ -706,17 +847,18 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
         </div>
       </RightGlassDrawer>}
     </>}
-    <div className="lab-advanced-run" hidden={!panelOpen}><QuantStudyControls chartAxes={dimensions.slice(0,2)} studySlot={studySlot} scope={{projectId,deckId,cardId}} selected={studyId} annualProfile={annualProfile}
+    {!nativeMode&&<div className="lab-advanced-run" hidden={!panelOpen}><QuantStudyControls chartAxes={dimensions.slice(0,2)} studySlot={studySlot} scope={{projectId,deckId,cardId}} selected={studyId} annualProfile={annualProfile}
       reference={{ticker:design.ticker==='*'?String(result?.detail?.simulation.ticker||result?.markets[0]||''):design.ticker||result?.markets[0]||'',bot:result?.detail?.simulation.bot||design.bot,
         settings:result?.archivedDemo&&result.detail&&!result.detail.simulation.original?result.detail.configuration:undefined}} onOpen={(id,d,across,profile)=>{
       if(profile)setAnnualProfile(profile);
       setStudyId(id);setCohort(null);setGeneration('');setStrategyMode('all');select('');setSelectedGroup([]);setError('');setLoaded(undefined);setOverlap([]);setView('Bubble chart');
+      setDisplayPopulation('upper');setRank({key:'pnl',ascending:false});
       const goals=d&&!across?d.objectives:initial.objectives;
       const metrics=Object.keys(goals);
       const x=metrics.find(k=>goals[k]==='min')??metrics[0],y=metrics.find(k=>k!==x)??'pnl';
       setAxes([x,y,'peak_efficiency','drawdown']);
       setDesign(d?{ticker:d.ticker,bot:across||d.evolution||d.screenBots?.length?'':d.bot+'/long',parameters:{},objectives:goals,limits:d.limits}:{...initial,ticker:design.ticker});
-    }}/></div>
+    }}/></div>}
     </div>
   </section>;
 }

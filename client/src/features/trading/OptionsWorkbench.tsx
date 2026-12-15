@@ -38,7 +38,10 @@ type Chain = {
   plans?:Plan[];
   marketStatus?:string;
   longContracts?:Contract[];
-  forecastIndicators?:{timestamp:string;rsi:number[];lower:number[];upper:number[];middle:number[]}[];
+  underlyingIndicators?:{timestamp:string;macd:number|null;macdSignal:number|null;vwap:number|null;
+    vwapAnchorTimestamp:string|null;signal:number|null;rsi:number|null};
+  forecastIndicators?:{timestamp:string;rsi:number[];lower:number[];upper:number[];middle:number[];
+    macd?:number[];macdSignal?:number[];vwap?:number[]}[];
   confidenceCount?:{cutoff:string;timeframe:string;availableAfter?:string;directionalCount:number;
     kronosImmediateContribution?:number;kronosFutureContribution?:number;fitness:{model:string;fit?:number}[]};
   holdings?:{status:string; brokerShares?:number|null; reservedShares?:number|null; coverEligibleShares?:number|null;
@@ -396,8 +399,24 @@ export default function OptionsWorkbench({
   const bounds=(v:number|null|undefined)=>v===null?(valuation?.frontExpiry?'Modeled': 'Unbounded'):money(v);
   const readout=matched.map(c=>c?.latestQuoteAt??'').filter(Boolean).sort()[0];
   const fpoints=(chain?.forecastIndicators??[]).filter(p=>p.timestamp.slice(0,10)<=selectedExpiry);
-  const pathPrices=fpoints.flatMap(p=>[p.upper[2],p.lower[0]]);
+  const observed=chain?.underlyingIndicators;
+  const pathPrices=fpoints.flatMap(p=>[p.upper[2],p.lower[0],...(p.vwap??[])]);
   const high=Math.max(...pathPrices),low=Math.min(...pathPrices);
+  const momentum=fpoints.flatMap(p=>[...(p.macd??[]),...(p.macdSignal??[])]);
+  const momentumScale=Math.max(.000001,...momentum.map(Math.abs));
+  function projectedLine(key:'macd'|'macdSignal'|'vwap',color:string){
+    let connected=false;
+    const d=fpoints.map((point,index)=>{
+      const value=point[key]?.[1];
+      if(value==null||!Number.isFinite(value)){connected=false;return '';}
+      const x=5+240*index/Math.max(1,fpoints.length-1);
+      const y=key==='vwap'?80-74*(value-low)/(high-low||1):42-37*value/momentumScale;
+      const command=connected?'L':'M';
+      connected=true;
+      return command+x+' '+y;
+    }).join(' ');
+    return <path d={d} stroke={color} strokeWidth="1.5" fill="none"/>;
+  }
   const shortest=chain?.expirations.filter(d=>Date.parse(d)>Date.now()).sort((a,b)=>
     Math.abs(Date.parse(a)-Date.now()-30*86400000)-Math.abs(Date.parse(b)-Date.now()-30*86400000))[0];
   useEffect(()=>{
@@ -594,10 +613,22 @@ export default function OptionsWorkbench({
       </div>
         </>}
         {panel==='Forecast'&&<>
+          {observed&&<section aria-label="Underlying stock indicators">
+            <h4>{symbol} · {observed.timestamp.slice(0,10)}</h4>
+            <p>Bollinger / RSI · {observed.signal==null?'Unavailable':observed.signal>0?'Lower-band extreme':observed.signal<0?'Upper-band extreme':'Neutral'} · RSI {observed.rsi?.toFixed(1)??'—'}</p>
+            <p>MACD {observed.macd?.toFixed(3)??'—'} · Signal {observed.macdSignal?.toFixed(3)??'—'}</p>
+            <p>Swing VWAP {observed.vwap==null?'—':money(observed.vwap)} {observed.vwapAnchorTimestamp&&'· anchored '+observed.vwapAnchorTimestamp.slice(0,10)}</p>
+          </section>}
           {fpoints.length>0&&<><h4>Projected Bollinger Bands</h4>
             <svg viewBox="0 0 250 86">{(['upper','middle','lower'] as const).map(name=>
               <polyline key={name} points={fpoints.map((p,i)=>[5+240*i/Math.max(1,fpoints.length-1),80-74*(p[name][1]-low)/(high-low||1)].join(',')).join(' ')}
-                fill="none" stroke={name==='middle'?'#ffbd72':'#73cde2'} strokeDasharray="4 2"/>)}</svg>
+                fill="none" stroke={name==='middle'?'#ffbd72':'#73cde2'} strokeDasharray="4 2"/>)}
+              {projectedLine('vwap','#c4a0ff')}</svg>
+            {fpoints.some(p=>p.vwap)&&<small style={{color:'#c4a0ff'}}>Swing VWAP · median by lead</small>}
+            {momentum.length>0&&<><h4><span style={{color:'#76e0c0'}}>MACD</span> / <span style={{color:'#ffbd72'}}>signal</span> · median by lead</h4>
+              <svg viewBox="0 0 250 86" aria-label="Projected MACD and signal">
+                <path d="M5 42H245" stroke="#456067"/>{projectedLine('macd','#76e0c0')}{projectedLine('macdSignal','#ffbd72')}
+              </svg></>}
             <h4>Forecast RSI · median by lead</h4><svg viewBox="0 0 250 100">
               {[30,70].map(level=><g key={level}><text x="0" y={100-level} fill="#bfd9dd" fontSize="10">{level}</text><path d={'M18 '+(100-level)+'H250'} stroke="#456067"/></g>)}
               <polyline points={fpoints.map((p,i)=>[18+230*i/Math.max(1,fpoints.length-1),100-p.rsi[1]].join(',')).join(' ')} fill="none" stroke="#76e0c0"/></svg></>}

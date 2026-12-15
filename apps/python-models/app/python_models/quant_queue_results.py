@@ -63,7 +63,7 @@ def queue_choices(queue_root):
             if not SYMBOL.fullmatch(symbol) or not _safe(period, 'tickers', symbol).is_dir():
                 continue
             choices.append(dict(id=f'queue/{period.name}/{symbol}', status=item.get('status','incomplete'),
-                                title=f'{symbol} native optimization · {bounds[1]} – {bounds[2]}',
+                                title=f'{symbol} bot optimization · {bounds[1]} – {bounds[2]}',
                                 createdAt=item.get('startedAt') or manifest.get('startedAt')))
     return choices
 
@@ -165,7 +165,7 @@ def queue_view(queue_root, run_id, *, start=None, end=None, result_ids=()):
     all_days = [r['session'] for r in bars if first<=r['session']<=last]
     start,end = start or first,end or last
     if start > end or start<first or end>last or all_days and (start not in all_days or end not in all_days):
-        raise TradingBoundaryError('Choose saved sessions within this native study.')
+        raise TradingBoundaryError('Choose saved sessions within this study.')
     days = [d for d in all_days if start<=d<=end]
     origins = {cur['session']:prior['session'] for prior,cur in zip(bars,bars[1:])}
     coverage,day_counts = _forecast_coverage(_safe(folder,'forecasts'),origins,days)
@@ -182,8 +182,8 @@ def queue_view(queue_root, run_id, *, start=None, end=None, result_ids=()):
         params = settings.get('configurations',{}).get(key)
         base = settings.get('configurations',{}).get(entry.get('defaultComparator'))
         changes = _settings_changed(base,params) if base and params else {}
-        label = entry.get('label',key)
-        if label=='Registered native parameter mutation' and changes:
+        label = entry.get('label',key).replace('Original native default','Original rules').replace('Registered native parameter mutation','Registered parameter mutation')
+        if label=='Registered parameter mutation' and changes:
             label = ' · '.join(f"{field.removeprefix('settings.').removeprefix('strategy.').replace('.rules[0]','')} {values['selected']}"
                                for field,values in changes.items())
         status = entry.get('status','incomplete')
@@ -212,7 +212,7 @@ def queue_view(queue_root, run_id, *, start=None, end=None, result_ids=()):
             else:
                 row.update(status='unavailable',reason='The configuration receipt is unreadable.')
         rows.append(row)
-    return dict(id=run_id,title=f'{symbol} native optimization',start=first,end=last,rangeStart=start,rangeEnd=end,
+    return dict(id=run_id,title=f'{symbol} bot optimization',start=first,end=last,rangeStart=start,rangeEnd=end,
                 sessions=all_days,status=summary.get('status',item.get('status','incomplete')),rows=rows,
                 forecastCoverage=coverage,forecastOriginsPerSession=day_counts,
                 completedConfigurations=summary.get('completed',0),totalConfigurations=summary.get('total'),
@@ -260,7 +260,7 @@ def queue_replay(queue_root, run_id, result_id, day):
                   f"{symbol}/{r.get('bot')}/{r.get('configurationId')}"==result_id),None)
     saved = _receipt(native,symbol,entry) if entry else None
     if not saved or day not in {p['session'] for p in saved['equity']}:
-        raise TradingBoundaryError('Select a completed native configuration and a session in its receipt.')
+        raise TradingBoundaryError('Select a completed configuration and a session in its receipt.')
     bars,feed = _snapshot(root,symbol)
     idx = next((i for i,r in enumerate(bars) if r['session']==day),None)
     if not idx:

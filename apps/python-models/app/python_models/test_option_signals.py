@@ -27,6 +27,20 @@ def test_path_state_is_causal_and_not_averaged():
     assert p['bandwidth']==pytest.approx(4*pstdev(prices)/mean(prices))
 
 
+def test_projected_stock_indicators_follow_each_path_with_the_original_reversion_signal():
+    from app.python_models.observed_trend import price_chart_indicators
+    history=[bar(i,100+i*.5) for i in range(40)]+[bar(40,112),bar(41,110)]
+    history=[dict(b,availableAfter=b['timestamp'].replace('15:00','21:00')) for b in history]
+    paths=[dict(points=[bar(42,value)]) for value in (95,130)]
+    result=projections(history,paths)
+    for field in ('vwap','macd','macdSignal'):
+        expected=[price_chart_indicators(history,p['points'])[-1][field] for p in paths]
+        assert [p[0][field] for p in result['paths']]==pytest.approx(expected)
+        assert result['ranges'][0][field]==pytest.approx([min(expected),mean(expected),max(expected)])
+    for p,v in zip(paths,result['paths'],strict=True):
+        assert v[0]['signal']==readings(history+p['points'])[-1]['signal']
+
+
 def test_signed_delta_and_sale_floor():
     rows=[dict(expiry='2026-02-01',strike=k,right=side,rootSymbol='QQQ',multiplier=100,contract=side+str(k),
                delta=d,style='american',bid=b,ask=b+.1,latestQuoteAt='2026-01-02T15:00:00Z',

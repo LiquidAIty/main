@@ -1586,7 +1586,7 @@ def _advance_one(cur,project,deck,row,a,observer,*,action,actor):
     if a.get('prepared'):
         return True
     if not closing and a.get('optimizationSource') and not a.get('entryOrder') and not _native_swing_signal(a,row['symbol'],'entry'):
-        a['lastDecision']='qualified native entry condition has not triggered'
+        a['lastDecision']='qualified entry condition has not triggered'
         return False
     if (closing and a['openQuantity']>0) or (not closing and not a.get('entryOrder') and not a.get('stockTransfer')):
         a['executionAuthority']=actor

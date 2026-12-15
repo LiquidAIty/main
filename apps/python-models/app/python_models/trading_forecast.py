@@ -107,6 +107,17 @@ def _timestamp(value: str) -> Any:
         raise TradingForecastError("trading_forecast_timestamp_invalid") from None
 
 
+@lru_cache(maxsize=16)
+def _daily_windows(year):
+    """Keep only exchange dates and completion times, never instrument observations."""
+    import pandas as pd
+    import pandas_market_calendars as calendars
+    sessions = calendars.get_calendar("NYSE").valid_days(f"{year}-01-01", f"{year}-12-31")
+    midnight = pd.DatetimeIndex(sessions.date).tz_localize("America/New_York")
+    # Daily aggregates include post-market prints. Preserve the 20:00 local cutoff.
+    return tuple(zip(sessions.date, midnight.tz_convert("UTC"), midnight + pd.Timedelta(hours=20)))
+
+
 def _bar_windows(start: Any, end: Any, timeframe: str, *, include_extended: bool = False) -> list[tuple[Any, Any]]:
     """IEX provider buckets and availability, including early closes/DST.
 
@@ -134,27 +145,26 @@ def _bar_windows(start: Any, end: Any, timeframe: str, *, include_extended: bool
             local = pd.Timestamp(day.date()).tz_localize("America/New_York")
             periods[period(local).tz_convert("UTC")] = local + pd.Timedelta(hours=20)
         return list(periods.items())
+    if timeframe == "1Day":
+        first = start.tz_convert("America/New_York").date()
+        last = end.tz_convert("America/New_York").date()
+        return [(label, close) for year in range(first.year, last.year + 1)
+                for day, label, close in _daily_windows(year) if first <= day <= last]
     schedule = calendars.get_calendar("NYSE").schedule(
         start_date=start.tz_convert("America/New_York").date(),
         end_date=end.tz_convert("America/New_York").date(),
     )
     windows = []
     for day, row in schedule.iterrows():
-        if timeframe == "1Day":
-            label = pd.Timestamp(day.date()).tz_localize("America/New_York").tz_convert("UTC")
-            # Alpaca daily aggregates include extended trading. At a historical
-            # 16:00 cutoff the final daily bar can contain later prints: exclude it.
-            windows.append((label, label.tz_convert("America/New_York") + pd.Timedelta(hours=20)))
-        else:
-            step = pd.Timedelta(minutes=_INTERVALS[timeframe])
-            provider_close = row.market_close + pd.Timedelta(hours=1)
-            provider_open = pd.Timestamp(day.date()).tz_localize("America/New_York") + pd.Timedelta(hours=8)
-            first = provider_open if include_extended else row.market_open
-            last = provider_close if include_extended else row.market_close
-            label = first.tz_convert("UTC").floor(f"{_INTERVALS[timeframe]}min")
-            while label < last:
-                windows.append((label, min(label + step, provider_close)))
-                label += step
+        step = pd.Timedelta(minutes=_INTERVALS[timeframe])
+        provider_close = row.market_close + pd.Timedelta(hours=1)
+        provider_open = pd.Timestamp(day.date()).tz_localize("America/New_York") + pd.Timedelta(hours=8)
+        first = provider_open if include_extended else row.market_open
+        last = provider_close if include_extended else row.market_close
+        label = first.tz_convert("UTC").floor(f"{_INTERVALS[timeframe]}min")
+        while label < last:
+            windows.append((label, min(label + step, provider_close)))
+            label += step
     return windows
 
 
@@ -715,7 +725,7 @@ def _forecast_market_bars(symbol: str, timeframe: str, *, start: str | None = No
                 volatility["targetTimestamps"] = [stamp.isoformat() for stamp in future.iloc[bridge_count:]]
                 volatility["historyPolicy"] = "Independent completed same-timeframe returns; overnight gaps are part of consecutive observed bar returns."
                 if timeframe == "1Week":
-                    volatility["historyPolicy"] = "Native weekly-return fit. Daily-to-weekly variance aggregation is not implemented; no daily variance is labeled weekly."
+                    volatility["historyPolicy"] = "weekly-return fit. Daily-to-weekly variance aggregation is not implemented; no daily variance is labeled weekly."
                 if bridge_count and volatility["status"] == "available":
                     volatility["interveningSteps"] = {"timestamps": [stamp.isoformat() for stamp in future.iloc[:bridge_count]],
                         "varianceForecast": volatility["varianceForecast"][:bridge_count]}

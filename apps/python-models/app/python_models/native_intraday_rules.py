@@ -53,23 +53,23 @@ SOURCE_NATIVE_SCALP_BOTS = {
     'atobot_vwap_scalp': dict(name='AtoBot VWAP Scalp', source=_ATO+'vwap_strategy.py',
         rules='Trade signed deviation from HLC3 volume-weighted VWAP after 35 five-minute bars and source confluence. Profitable VWAP return, configured target, ATR loss limit and optional trailing protection.',
         nativeTimeframe='5Min', holdingDuration='Intraday', license='MIT declared in pyproject.toml and README',
-        status='unavailable', unavailableReason='Native AtoBot confluence, risk and exchange runtime is not installed.'),
+        status='unavailable', unavailableReason='AtoBot confluence, risk and exchange runtime is not installed.'),
     'atobot_ema_pullback': dict(name='AtoBot EMA Pullback', source=_ATO+'ema_pullback_strategy.py',
         rules='Long above EMA50 with EMA9 above EMA21, pullback into the fast-EMA band, RSI14 in the configured pullback range and confirming relative volume. Trail, loss limit, profit target and RSI exhaustion exit.',
         nativeTimeframe='5Min', holdingDuration='Intraday', license='MIT declared in pyproject.toml and README',
-        status='unavailable', unavailableReason='Native AtoBot strategy settings, risk and exchange runtime are not installed.'),
+        status='unavailable', unavailableReason='AtoBot strategy settings, risk and exchange runtime are not installed.'),
     'atobot_momentum': dict(name='AtoBot Momentum', source=_ATO+'momentum_strategy.py',
         rules='RSI extreme or crossing back from it, relative volume and aligned MACD. Configured target, loss limit, trailing protection and opposite momentum exit.',
         nativeTimeframe='5Min', holdingDuration='Intraday', license='MIT declared in pyproject.toml and README',
-        status='unavailable', unavailableReason='Native AtoBot strategy settings, risk and exchange runtime are not installed.'),
+        status='unavailable', unavailableReason='AtoBot strategy settings, risk and exchange runtime are not installed.'),
     'londarth_touch_turn': dict(name='Londarth Touch & Turn', source=_LONDARTH+'touch-turn-bot.js',
         rules='Scanner-selected opening range. Resting long limit at its low after a red range or short at its high after a green range. Default target 0.618 of range and stop half the target distance.',
         nativeTimeframe='5Min, first three candles for the 15-minute opening range', holdingDuration='Morning, hard exit 11:30 ET',
-        license='MIT', status='unavailable', unavailableReason='Pinned pre-Helios native scanner, watchlist and execution runtime are not installed.'),
+        license='MIT', status='unavailable', unavailableReason='Pinned pre-Helios scanner, watchlist and execution runtime are not installed.'),
     'londarth_pivot_revert': dict(name='Londarth Pivot Revert', source=_LONDARTH+'pivot-revert-bot.js',
         rules='Trade a wick rejection at prior-session S1/R1, target the central pivot, protect beyond the rejected level by the configured daily ATR distance and require the source reward/risk.',
         nativeTimeframe='5Min and prior daily pivots', holdingDuration='Morning intraday',
-        license='MIT', status='unavailable', unavailableReason='Pinned pre-Helios native scanner and execution runtime are not installed.'),
+        license='MIT', status='unavailable', unavailableReason='Pinned pre-Helios scanner and execution runtime are not installed.'),
 }
 
 _SESSION_SOURCE = 'https://github.com/solste7en/strategy-research/blob/7dae4258cf1c7859ce11d0ae57b36e2bb70557b5/strategy/strategies/'
@@ -166,7 +166,7 @@ def session_strategy_evidence(bars, previous=None):
                 if name=='session_mfi_divergence' and mfi[index] is not None and side*(mfi[index]-50)>=0:
                     reason='MFI midpoint'
                 elif at>=known+timedelta(minutes=reading['holdMinutes']) or at.hour*60+at.minute>=950:
-                    reason='native time exit'
+                    reason='scheduled time exit'
             if reason:
                 reading.update(exitKnownAt=bar['availableAfter'],exitCondition=reason)
                 break

@@ -74,10 +74,10 @@ def path_inputs(forecast, symbol, path_index=None):
         previous=label
         bar = _bar(item,label,available)
         if bar is None:
-            raise TradingBoundaryError('The saved native warm-up has an invalid OHLCV bar.')
+            raise TradingBoundaryError('The saved warm-up has an invalid OHLCV bar.')
         known.append(bar)
     if not known or _moment(known[-1]['availableAfter']) != cutoff:
-        raise TradingBoundaryError('The dated native warm-up must end at the forecast origin.')
+        raise TradingBoundaryError('The dated warm-up must end at the forecast origin.')
     start = _timestamp(known[-1]['timestamp'])
     calendar = _next_sessions(start)[:len(targets)]
     if [item[0] for item in calendar] != targets:
@@ -177,10 +177,10 @@ def validated_native_solution(cursor, project, deck, quant, symbol, bot, study_i
     try:
         study=str(UUID(str(study_id)))
     except ValueError as error:
-        raise TradingBoundaryError('Invalid native optimization study ID.') from error
+        raise TradingBoundaryError('Invalid bot optimization study ID.') from error
     result=native_optimizer_solutions(cursor,project,deck,quant,symbol,as_of,study_id=study,solution_id=solution_id)
     if bot not in result:
-        raise TradingBoundaryError('No matching published native validation for this ticker and forecast issue.')
+        raise TradingBoundaryError('No matching published validation for this ticker and forecast issue.')
     return result[bot]
 
 
@@ -304,4 +304,4 @@ def evaluate_native_paths(forecast, bot, symbol, capital, fee_bps, path_index=No
                 expectedLossUsd=fmean(r['grossLosses'] for r in outcomes) if all(r['grossLosses'] is not None for r in outcomes) else None,
                 expectedCapitalUsd=fmean(r['peakCommitment'] for r in outcomes),lossAdjustedEfficiency=efficiency,
                 observedProfits=False, brokerOrdersSubmitted=False,
-                costBasis='Simulated native fills and configured fees. Historical bid/ask, market impact and financing are unobserved on forecast paths.')
+                costBasis='Simulated fills and configured fees. Historical bid/ask, market impact and financing are unobserved on forecast paths.')

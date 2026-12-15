@@ -3,6 +3,7 @@
  * Relationship: Displays the Project's saved strategy rankings and Quant study results for a ticker in Quant and Trader.
  */
 import { useEffect, useState } from 'react';
+import { studyTitle } from './useNativeTrials';
 import { applicationFetch } from '../../lib/applicationApi';
 import type { SavedReplaySelection } from './QuantBacktests';
 
@@ -98,7 +99,7 @@ export function SavedBotResults({scope,symbol,onMarket,onStudy}:{scope:Scope;sym
           <td>{r.mode.replaceAll('_',' ')}</td><td>{usd.format(r.pnl)}</td><td>{r.original?usd.format(r.original.pnl):'—'}</td><td>{percent.format(r.drawdown)}</td><td>{r.trades}</td></tr>)}</tbody></table></div></details>
       <h3>Saved Quant studies · {data.ticker}</h3>
       {data.studies.length===0&&<p>No bounded study has been saved for this ticker.</p>}
-      {data.studies.map(s=><details key={s.id}><summary>{s.definition.name} · {s.status}</summary>
+      {data.studies.map(s=><details key={s.id}><summary>{studyTitle(s.definition.name)} · {s.status}</summary>
         <p>{s.definition.first} – {s.definition.last} · {botName(s.definition.bot)}</p>
         {s.candidates.map(c=><p key={c.id}>{c.phase&&c.phase+' · '}{c.family&&c.family.replaceAll('_',' ')+' · '}Candidate {c.id.slice(0,8)} · {c.status} · {c.metrics?
           usd.format(c.metrics.pnl)+' net · '+percent.format(c.metrics.net_return)+' return · '+percent.format(c.metrics.drawdown)+' drawdown · '+c.metrics.pyramid_fills+' pyramid fills':c.reason}</p>)}

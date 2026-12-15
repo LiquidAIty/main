@@ -92,10 +92,12 @@ def controls():
 
 def baseline_config(bot):
     from app.python_models.indicator_bot_rules import DAILY_RULES, registered_daily_config
+    from app.python_models.option_signals import UNDERLYING
     if bot in DAILY_RULES:
         return registered_daily_config(bot)
     old=engine.BASES[bot+'/long']['base']
-    return dict(bot=bot,engine=old['engine'],settings=old['settings'],allocation=None)
+    allocation=old.get('baseAllocationPercent') if bot==UNDERLYING else None
+    return dict(bot=bot,engine=old['engine'],settings=old['settings'],allocation=allocation)
 
 
 def configuration_id(config):

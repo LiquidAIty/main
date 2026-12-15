@@ -490,7 +490,7 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                           pd.Timestamp(value).tz_convert(zone).date() for value in stats['datetime']}
                 if scored-observed:
                     missing=', '.join(day.isoformat() for day in sorted(scored-observed))
-                    raise ApplicationToolError(f'Projected sessions missing from native equity marks: {missing}.')
+                    raise ApplicationToolError(f'Projected sessions missing from equity marks: {missing}.')
             equity = [] if stats.empty else json.loads(stats[[key for key in
                 ['datetime', 'portfolio_value', 'cash', 'return'] if key in stats]].to_json(orient='records'))
             event_file = root/'events.csv'
@@ -556,15 +556,15 @@ def _run_and_retain(project_id, deck_id, card_id, execution, bot, symbols, start
                    capital=capital, fee_bps=fee_bps, slippage_per_share=slippage_per_share)
     run_inputs=dict(historical_request)
     if bool(optimization_study)!=bool(optimization_solution):
-        raise ApplicationToolError('Provide both the native optimization study and its frozen validation receipt.')
+        raise ApplicationToolError('Provide both the bot optimization study and its frozen validation receipt.')
     if optimization_study:
         if len(names)!=1:
-            raise ApplicationToolError('A saved native optimizer configuration belongs to one ticker.')
+            raise ApplicationToolError('A saved optimizer configuration belongs to one ticker.')
         historical_request.update(optimizationStudyId=optimization_study,optimizationSolution=optimization_solution)
     if (path_index is not None or historical_id is not None) and not forecast_id:
         raise ApplicationToolError('A saved forecast ID is required for forward simulation.')
     if forecast_id and (len(names)!=1 or bot in (*TWO_SYMBOL_BOTS,'momentum_rotation')):
-        raise ApplicationToolError('A single-underlying native strategy is required for forward simulation.')
+        raise ApplicationToolError('A single-underlying strategy is required for forward simulation.')
     request = dict(historical_request)
     if forecast_id:
         request.update(forecastId=forecast_id, pathIndex=path_index, historicalBacktestId=historical_id)
@@ -645,7 +645,7 @@ def _run_and_retain(project_id, deck_id, card_id, execution, bot, symbols, start
                 AND mode='local_backtest' AND status='completed'""",(project_id,deck_id,card_id,UUID(historical_id)))
             control=cursor.fetchone()
         if not control or control['snapshot']['request']!=historical_request:
-            raise ApplicationToolError('The saved native control must match bot, ticker, capital, dates and costs.')
+            raise ApplicationToolError('The saved control must match bot, ticker, capital, dates and costs.')
         result=dict(control['snapshot']['result'])
         inputs=control['snapshot']['inputSnapshot']
     else:
@@ -738,7 +738,7 @@ def qualify_ticker_strategies(project, deck, quant, symbol, forecast_id, capital
                                    optimization_study=selected[remaining]['studyId'],
                                    optimization_solution=selected[remaining]['solutionId'])
             if not result.get('backtestId'):
-                return dict(status='unavailable',tickerId=ticker_id,reason='Native comparison retention unconfirmed.',candidates=[])
+                return dict(status='unavailable',tickerId=ticker_id,reason='Bot comparison retention unconfirmed.',candidates=[])
             results[remaining]=result
     candidates=[]
     for key,r in results.items():

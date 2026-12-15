@@ -99,7 +99,7 @@ def market(path, symbol):
     from pandas_market_calendars import get_calendar
     expected = [day.date().isoformat() for day in get_calendar('NYSE').valid_days(FIRST, LAST)]
     if not expected or [d for d in days if d >= FIRST] != expected or FIRST not in bot_sessions(days):
-        raise ValueError('Selected NYSE sessions or full native signal warm-up unavailable')
+        raise ValueError('Selected NYSE sessions or full signal warm-up unavailable')
     return rows, data['provenance'], digest(dates_and_prices(rows))
 
 
@@ -190,7 +190,7 @@ def save_receipt(output, symbol, cfg, bars, fingerprint, provenance, packet, sou
     equity, fills, decisions = packet['equity'], packet['fills'], packet['decisions']
     if ([r['session'] for r in equity] != sessions or [r['session'] for r in decisions] != sessions
             or not isclose(equity[-1]['equity'] - CAPITAL, packet['pnl'], abs_tol=.005)):
-        raise ValueError('Incomplete annual dates, native decision chronology or marked P&L mismatch')
+        raise ValueError('Incomplete annual dates, decision chronology or marked P&L mismatch')
     if any(f['symbol'] != symbol or f['session'] not in sessions
            or not isclose(f['tradeCost'], f['price'] * f['quantity'] * FEE / 10000, abs_tol=.005) for f in fills):
         raise ValueError('Incompatible fill, symbol, dates or transaction cost')
@@ -270,7 +270,7 @@ def variants(defaults):
             identity = digest(cfg)[:20]
             by_id[identity] = cfg
             labels.setdefault(identity, author)
-        add(base, 'Original native default')
+        add(base, 'Original rules')
         for val in sorted(allocation_values):
             add(dict(base, allocation=val), f'Opening allocation {val:g}%')
         if bot == 'channel_20_10':
@@ -289,7 +289,7 @@ def variants(defaults):
             except NeedChoice as next_step:
                 paths.extend(seq+(i,) for i in reversed(range(next_step.args[0])))
                 continue
-            add(trial, 'Registered native parameter mutation')
+            add(trial, 'Registered parameter mutation')
         # Quant's assemble() applies the saved entry lookback alternatives to the
         # first native rule when that rule implements length. Fixed study signals
         # have no lookback setter. Leave all other rule fields as saved.
@@ -340,7 +340,7 @@ def simulate(cfg, symbol, source, output, fingerprint):
                market_rows={symbol:MARKET}, market_feed=PROVENANCE['feed'],
                settings=BotSettings.model_validate(cfg['settings']),base_allocation_percent=cfg['allocation'])
     if out['brokerOrdersSubmitted'] or out['engine']!='LumiBot':
-        raise ValueError('Native replay execution boundary mismatch')
+        raise ValueError('Replay execution boundary mismatch')
     result = replay.stats(out, MARKET, out['decisions'])
     packet = from_base(result)
     packet['execution'] = {k:out[k] for k in ('engine','version','startedAt','completedAt','inputSnapshotSha256',

@@ -3,10 +3,31 @@
  * Relationship: Submits bounded Quant studies and reopens their Project-owned definitions in the solution explorer.
  */
 import { useEffect, useRef, useState } from 'react';
+import { studyTitle } from './useNativeTrials';
 import { createPortal } from 'react-dom';
 import { applicationFetch } from '../../lib/applicationApi';
 import { hermesGateway } from '../hermes/hermesHost';
 import { openBotChat } from '../hermes/useHermesMainChat';
+
+// A gateway timeout can arrive after the worker has already accepted this submission.
+export async function submitWithReceipt(scope:Scope,studyId:string,definition:Definition,uncertain:Set<string>){
+  async function reconcile(){
+    const {studies}=await request<Catalog>(scope,{action:'catalog'});
+    return studies.find(study=>study.id===studyId);
+  }
+  if(uncertain.has(studyId)){
+    const existing=await reconcile();
+    if(existing)return existing;
+  }
+  try{
+    return await request<{id:string}>(scope,{action:'submit',studyId,definition});
+  }catch(error){
+    uncertain.add(studyId);
+    const receipt=await reconcile().catch(()=>undefined);
+    if(receipt)return receipt;
+    throw error;
+  }
+}
 
 type Alternatives=Record<string,(string|number)[]>;
 type DateWindow={first:string;last:string};
@@ -72,6 +93,9 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
   const [missingLookup,setMissingLookup]=useState(false);
   const [reload,setReload]=useState(0);
   const [token,setToken]=useState(()=>crypto.randomUUID());
+  const uncertain=useRef(new Set<string>());
+  const currentStudy=useRef(selected);
+  currentStudy.current=selected;
   const editor=useRef<HTMLDetailsElement>(null);
   const [ticker,setTicker]=useState('');
   const [frame,setFrame]=useState('1Day');
@@ -181,8 +205,11 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
     setBusy(true);setError('');
     try{
       if(submit){
-        const result=await request<{id:string}>(scope,{action:'submit',studyId:token,definition});
-        onOpen(result.id,definition);setPreview(undefined);setToken(crypto.randomUUID());setReload(v=>v+1);
+        if(!definition)return;
+        const result=await submitWithReceipt(scope,token,definition,uncertain.current);
+        if(currentStudy.current===selected)onOpen(result.id,definition);
+        uncertain.current.delete(token);
+        setPreview(undefined);setToken(crypto.randomUUID());setReload(v=>v+1);
       }else setPreview(await request<Preview>(scope,{action:'plan',definition}));
     }catch(e){setError(e instanceof Error?e.message:'Study request failed.');}finally{setBusy(false);}
   }
@@ -199,9 +226,9 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
         const study=catalog.studies.find(s=>s.id===e.target.value);
         if(study){edit(study.definition);onOpen(study.id,study.definition,study.archivedDemo);}else onOpen('',undefined,false,e.target.value==='comparison'?'comparison':'profit16');
       }}><optgroup label="Default study"><option value="">Annual campaign · Originals and Profit 16</option></optgroup>
-        {campaignStudies.length>0&&<optgroup label="Current campaign">{campaignStudies.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>}
-        <optgroup label="Earlier research"><option value="comparison">Exploratory comparison · 30 configurations</option>{catalog.studies.filter(s=>s.archivedDemo).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</optgroup>
-        <optgroup label="Other project studies">{catalog.studies.filter(s=>!s.archivedDemo&&!campaignStudies.includes(s)).map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</optgroup></select></label>,studySlot)}
+        {campaignStudies.length>0&&<optgroup label="Current campaign">{campaignStudies.map(s=><option key={s.id} value={s.id}>{studyTitle(s.name)}</option>)}</optgroup>}
+        <optgroup label="Earlier research"><option value="comparison">Exploratory comparison · 30 configurations</option>{catalog.studies.filter(s=>s.archivedDemo).map(s=><option key={s.id} value={s.id}>{studyTitle(s.name)}</option>)}</optgroup>
+        <optgroup label="Other project studies">{catalog.studies.filter(s=>!s.archivedDemo&&!campaignStudies.includes(s)).map(s=><option key={s.id} value={s.id}>{studyTitle(s.name)}</option>)}</optgroup></select></label>,studySlot)}
       <button disabled={busy} onClick={clone}>{reference.settings?'Clone selected configuration':active?'Clone study':'Derive from annual reference'}</button>
       {active?.countContinuation?.id?<button type="button" disabled={busy} onClick={()=>onOpen(active.countContinuation!.id!)}>Open Count optimization</button>
         :canAdvance&&<button type="button" disabled={busy} onClick={advance}>Advance profitable bots to Count</button>}
@@ -353,7 +380,7 @@ export function QuantStudyControls({scope,selected,reference,onOpen,studySlot,an
                 value={definition.limits[k]?.[i]??''} onChange={e=>{const pair:[number|null,number|null]=[...(definition.limits[k]??[null,null])];
                   pair[i]=e.target.value===''?null:Number(e.target.value);edit({limits:{...definition.limits,[k]:pair}});}}/></td>)}</tr>)}</tbody></table></div></details>
           <button disabled={!definition.name.trim()} onClick={()=>void run(false)}>Preview evaluations</button>
-          {preview?.existingStudyId&&<button onClick={()=>onOpen(preview.existingStudyId!,definition)}>Reopen completed study · {preview.existingName}</button>}
+          {preview?.existingStudyId&&<button onClick={()=>onOpen(preview.existingStudyId!,definition)}>Reopen completed study · {studyTitle(preview.existingName??'')}</button>}
           {preview&&!preview.existingStudyId&&<><p>{preview.method==='evolution'?`Up to ${preview.requested} training and validation evaluations. Reuse is checked as candidates are generated.`:
             `${preview.requested} submitted combinations · ${preview.distinct} distinct · ${preview.reused} reusable · ${preview.new} new evaluations`}</p>
             {preview.initialBots!=null&&<p>First generation includes all {preview.initialBots} selected daily bots.</p>}

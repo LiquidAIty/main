@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Reads listed contracts and indicative quotes and derives chart price levels from dated options interest and completed-window equity trades.
+# Relationship: Pairs underlying stock readings with listed option quotes, path indicators and price levels from dated interest and equity trades.
 
 from bisect import bisect_left
 from collections import defaultdict
@@ -33,28 +33,38 @@ def option_levels(symbol, close, session):
         seen.add(contract)
         groups[side,strike].append(dict(contract=contract, expires=expiration.isoformat(),
                       observedOn=observed.isoformat(), openInterest=interest, multiplier=multiplier))
-    levels = []
-    for side in ('call','put'):
-        strikes = [(strike, rows) for (kind,strike), rows in groups.items() if kind == side]
-        for strike, rows in sorted(strikes, key=lambda item: (-sum(row['openInterest'] for row in item[1]), item[0]))[:2]:
-            levels.append(dict(label=f'{side.title()} open interest', low=strike, high=strike, price=strike,
-                openInterest=sum(row['openInterest'] for row in rows), contributors=rows,
-                dependencyGroup='options-positioning', quality='published-dated-interest'))
-    contracts = [row['contract'] for level in levels for row in level['contributors']]
-    snapshots = alpaca.read_indicative_option_snapshots(contracts) if contracts else {'rows':{}}
-    for level in levels:
-        for row in level['contributors']:
-            native = snapshots['rows'].get(row['contract'])
+    # A high-gamma strike can sit outside the biggest interest concentrations.
+    contracts = [row for rows in groups.values() for row in rows]
+    for offset in range(0,len(contracts),100):
+        batch=contracts[offset:offset+100]
+        snapshots=alpaca.read_indicative_option_snapshots([row['contract'] for row in batch])
+        for row in batch:
+            native=snapshots['rows'].get(row['contract'])
             if isinstance(native, dict):
                 row.update(_option_snapshot_fields(row, native, close, snapshots['fetchedAt']))
-        magnitudes = [row['grossGammaUsdPer1pct'] for row in level['contributors'] if 'grossGammaUsdPer1pct' in row]
+    candidates = defaultdict(list)
+    for (side,strike),rows in groups.items():
+        level=dict(label=f'{side.title()} open interest', low=strike, high=strike, price=strike,
+                   openInterest=sum(row['openInterest'] for row in rows), contributors=rows,
+                   dependencyGroup='options-positioning', quality='published-dated-interest')
+        magnitudes = [row['grossGammaUsdPer1pct'] for row in rows if 'grossGammaUsdPer1pct' in row]
         if magnitudes:
             level.update(grossGammaUsdPer1pct=sum(magnitudes), gammaCoverage=len(magnitudes))
+        candidates[side].append(level)
+    levels, gamma_levels = [], []
+    for side in ('call','put'):
+        levels.extend(sorted(candidates[side],key=lambda r:(-r['openInterest'],r['price']))[:2])
+        covered=[r for r in candidates[side] if r.get('grossGammaUsdPer1pct',0)>0]
+        for level in sorted(covered,key=lambda r:(-r['grossGammaUsdPer1pct'],r['price']))[:2]:
+            gamma_levels.append(dict(level,label=side.title()+' gross gamma',quality='indicative-unsigned'))
     return dict(status='available' if levels else 'unavailable', levels=levels, fetchedAt=source['fetchedAt'],
+        gammaLevels=gamma_levels, gammaContracts=len(contracts),
+        gammaObserved=sum('grossGammaUsdPer1pct' in r for r in contracts),
+        zeroGamma=None, dealerPositioning='unavailable',
         reason=None if levels else 'No dated positive interest matched the underlying, strike or expiration window.',
         method='Top strikes by published call or put open interest, within 10% of spot and seven calendar days.',
-        gammaMethod=('Indicative snapshot magnitude for covered contracts. Gamma × open interest × contract multiplier '
-                     '× underlying price squared × 0.01. Uses the completed underlying close and dated open interest.'),
+        gammaMethod=('Largest indicative gross gamma estimates per 1% move, within 10% of spot and seven days. '
+                     'Dealer direction and zero gamma are unknown.'),
         provider='Alpaca paper option contracts', expiryThrough=last.isoformat())
 
 
@@ -145,7 +155,7 @@ def option_chain(symbol: str, close: float, session: date, expiry: date | None =
             continue
         fields = _option_snapshot_fields(row, snapshot, close, snapshots['fetchedAt'])
         for key in ('latestQuoteAt', 'snapshotFetchedAt', 'impliedVolatility', 'optionVolume', 'optionVolumeBar',
-                    'delta', 'gamma', 'theta', 'vega'):
+                    'delta', 'gamma', 'theta', 'vega', 'grossGammaUsdPer1pct'):
             if key in fields:
                 row[key] = fields[key]
         if 'latestQuoteAt' not in fields:
@@ -219,7 +229,8 @@ def option_workbench_candidates(project, deck, card, symbol, *, expiry=None, for
     session=datetime.now(ZoneInfo('America/New_York')).date()
     chain = (option_chain(symbol,bar['close'],session,expiry) if bar else
              dict(symbol=symbol,status='unavailable',reason='No completed underlying candle.',expirations=[],contracts=[]))
-    from app.python_models.option_signals import structures,projections
+    from app.python_models.option_signals import structures,projections,readings
+    from app.python_models.observed_trend import price_chart_indicators
     cloud=None
     projected={}
     history=[]
@@ -245,9 +256,18 @@ def option_workbench_candidates(project, deck, card, symbol, *, expiry=None, for
     count=max(counts,key=lambda e:e['cutoff'],default=None)
     memory=((forecast.get('chartContext') or {}).get('liquidity') or {}).get('marketMemory') if forecast_id else None
     if memory and history and memory.get('cutoff')!=history[-1].get('availableAfter'):memory=None
+    observed=readings(history) if history else []
     extra=structures(dict(chain,session=session,symbol=symbol,holdings=holdings,memory=memory),history,projected,count,
-                     target=target,risk=risk,width=width,far=far,fees=fees)
+                     target=target,risk=risk,width=width,far=far,fees=fees,observed=observed)
+    indicators=None
+    if history:
+        trend=price_chart_indicators(history)
+        if trend:
+            native=observed[-1] or {}
+            indicators={key:trend[-1][key] for key in ('timestamp','macd','macdSignal','vwap','vwapAnchorTimestamp')}
+            indicators.update(rsi=native.get('rsi'),signal=native.get('signal'))
     return dict(chain,underlyingAsOf=bar['availableAfter'] if bar else None,underlyingFeed=feed,
+                underlyingIndicators=indicators,
                 forecastIndicators=projected.get('ranges',[]),longContracts=(far or {}).get('contracts',[]),
                 marketStatus='Regular session' if opened else 'Closed',plans=plans,forecasts=forecasts,
                 confidenceCount=max(counts,key=lambda e:e['cutoff'],default=None),

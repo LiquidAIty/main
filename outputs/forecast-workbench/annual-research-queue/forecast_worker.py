@@ -292,7 +292,7 @@ def build_model(symbol, model, market_path, out, first, last, peer_paths):
             result = generate(symbol, model, bars, i, sources, schedule, peer_paths)
             record = prepare(result, symbol, model, recipe, bars, i, schedule, days, day_indices, i >= first)
             if record is None:
-                raise ValueError('Generated forecast did not supply the requested native evidence or session provenance')
+                raise ValueError('Generated forecast did not supply the requested evidence or session provenance')
             write(raw_path(out, model, bars[i]), record)
             generated += 1
         except Exception as error:

@@ -160,7 +160,7 @@ export function PaperExecutionOrder({ scope, executionId, onDismiss, onFocusFore
       {legacyLevels.takeProfitPrice != null && <> · {optionMoney(legacyLevels.takeProfitPrice)} target level</>}
     </p>}
     {execution?.paperBot?.action && <p>Strategy signal {execution.paperBot.action}</p>}
-    {execution?.nativePyramidSizing && <p>Native add multiplier {execution.nativePyramidSizing.multiplier}
+    {execution?.nativePyramidSizing && <p>Strategy add multiplier {execution.nativePyramidSizing.multiplier}
       {' · '}{execution.nativePyramidSizing.quantity} shares
       {execution.nativePyramidSizing.requestedInvestmentUsd!=null&&<> · {optionMoney(execution.nativePyramidSizing.requestedInvestmentUsd)}</>}</p>}
     {execution && !forwardChart && (execution.adaptiveForecasts || plan?.entryForecastEvidence) &&

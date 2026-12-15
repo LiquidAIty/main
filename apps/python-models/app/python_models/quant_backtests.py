@@ -457,7 +457,7 @@ def _annual_study_view(root, scope, *, start=None, end=None, result_ids=()):
             bot_key=_orb_bot(kind)
             rows.append(dict(id=f'{symbol}/{bot_key}/orb-{kind}',instrument=symbol,
                 bot=_orb_name(bot_key),
-                mode=('Native intraday · ' if kind in NATIVE_DAY_MODES else 'ORB · ')+label,modeKey='orb-'+kind,
+                mode=('Intraday · ' if kind in NATIVE_DAY_MODES else 'ORB · ')+label,modeKey='orb-'+kind,
                 parameters=study.get('settings'),
                 status='completed',forecastCoverage=coverage,sessions=sessions,pnl=pnl,returnRate=pnl/capital,
                 objectives={'capitalDays':capital_days,'profitPerCapitalDay':pnl/capital_days if capital_days else None,

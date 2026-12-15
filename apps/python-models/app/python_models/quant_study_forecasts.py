@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Acquires and reuses exact Profit 16 forecast receipts for a Quant study's pinned daily market inputs.
+# Relationship: Plans forecast cutoffs from pinned native Quant decisions and acquires exact Profit 16 receipts from pinned market inputs.
 
 from bisect import bisect_right
 from collections import defaultdict
@@ -59,7 +59,71 @@ def forecast_dataset(ticker, target, first, last, feed, models):
     return {symbol:dict(rows=bars,slot=[slots[bar['session']] for bar in bars]) for symbol,bars in markets.items()}
 
 
-def retain_receipts(cur, scope, study_id, revision, plan, markets, checkpoint, *, horizon=1):
+def strategy_forecast_schedule(bars, originals, *, starting_capital, evaluation_first, evaluation_last):
+    """Plan the native seed demand from decisions and equity known by the development cutoff."""
+    from pandas_market_calendars import get_calendar
+    from app.python_models.trading_forecast import _timestamp
+
+    closes = [_timestamp(bar['availableAfter']) for bar in bars]
+    positions = {close:i for i,close in enumerate(closes)}
+    sessions = [bar['session'] for bar in bars]
+    if closes != sorted(positions) or len(closes) != len(positions):
+        raise ValueError('Expected unique chronological market closes')
+    calendar_days = get_calendar('NYSE').valid_days(sessions[0],date.fromisoformat(sessions[-1])+timedelta(days=7))
+    if [str(d.date()) for d in calendar_days if str(d.date())<=sessions[-1]] != sessions:
+        raise ValueError('A demand schedule requires contiguous NYSE sessions')
+    session_closes = dict(zip(sessions,closes,strict=True))
+    week_ends = {day.date().isocalendar()[:2]:str(day.date()) for day in calendar_days}
+    month_ends = {(day.year,day.month):str(day.date()) for day in calendar_days}
+    weekly = [close for close,session in zip(closes,sessions,strict=True) if
+              week_ends[date.fromisoformat(session).isocalendar()[:2]]==session]
+    frames = {'1Day':closes,'1Week':weekly}
+    demand = {frame:defaultdict(set) for frame in frames}
+    requests = defaultdict(int)
+    qualified = []
+    for original in originals:
+        if original['status']!='completed' or original['genome']['category']!='original':
+            continue
+        strategy = original['genome']['strategy']
+        before = [row for row in original['equity'] if row['session']<evaluation_first]
+        if not before or before[-1]['equity'] <= starting_capital:
+            continue
+        qualified.append(original['id'])
+        frame = '1Week' if strategy['bot']=='weinstein_weekly_breakout' else '1Day'
+        available = frames[frame]
+        eligible = set(available)
+        for decision in original['decisions']:
+            if not evaluation_first<=decision['session']<=evaluation_last:
+                continue
+            cutoff = _timestamp(decision['cutoff'])
+            observed = session_closes.get(str(cutoff.tz_convert('America/New_York').date()))
+            if observed is None or observed > cutoff:
+                raise ValueError('Pinned market was unavailable at the decision cutoff')
+            cutoff = observed
+            if cutoff not in eligible:
+                continue
+            local = cutoff.tz_convert('America/New_York').date()
+            if strategy['bot']=='monthly_sma_timing' and month_ends[local.year,local.month]!=str(local):
+                continue
+            if decision.get('action') or decision['signal'].get('entry') or decision['positionDirection']!='flat':
+                demand[frame][cutoff].add(original['id'])
+                requests[frame]+=1
+    result = {}
+    for frame, decisions in demand.items():
+        available = frames[frame]
+        prior = set()
+        for cutoff in decisions:
+            index = bisect_right(available,cutoff)-1
+            prior.update(available[max(0,index-7):index])
+        result[frame] = dict(decisionCutoffs=[t.isoformat() for t in sorted(decisions)],
+                             calibrationCutoffs=[t.isoformat() for t in sorted(prior)],
+                             forecastCutoffs=[t.isoformat() for t in sorted(prior|decisions.keys())],
+                             originalRequests=requests[frame],duplicateDecisions=requests[frame]-len(decisions))
+    return dict(qualified=qualified,frames=result)
+
+
+def retain_receipts(cur, scope, study_id, revision, plan, markets, checkpoint, *, horizon=1,
+                    retry_unavailable=False, cutoffs=None):
     from app.python_models.forecast_workbench import required_symbols, run_component
     from app.python_models.trading_forecast import _timestamp
 
@@ -75,15 +139,19 @@ def retain_receipts(cur, scope, study_id, revision, plan, markets, checkpoint, *
     rows={}; total=plan['coverage']['newForecasts']; done=0; reused=0; unavailable=0; elapsed=0.
     first=plan.get('forecastFirst',definition['first'])
     fitness_first=plan.get('fitnessFirst',first)
+    selected = None if cutoffs is None else {_timestamp(cutoff) for cutoff in cutoffs}
+    if selected is not None and selected.difference(timestamps[ticker][:-1]):
+        raise TradingBoundaryError('A forecast cutoff does not have a pinned origin and next trading session.')
 
     def progress():
         return dict(phase='forecasting',completed=done,total=total,reused=reused,computed=done-reused,
                     unavailable=unavailable,inferenceSeconds=round(elapsed,3))
 
     for index,(origin,target) in enumerate(zip(bars,bars[1:])):
-        if not first<=target['session']<=definition['last']:
-            continue
         cutoff=_timestamp(origin['availableAfter'])
+        if (selected is None and not first<=target['session']<=definition['last']) or (
+                selected is not None and cutoff not in selected):
+            continue
         if index<639:
             raise TradingBoundaryError(f'{ticker} lacks 640 completed daily candles for the Profit 16 input window.')
         frozen={}
@@ -104,9 +172,20 @@ def retain_receipts(cur, scope, study_id, revision, plan, markets, checkpoint, *
                                                cutoff.isoformat(),inputs,target['timestamp'],target['availableAfter']])))
             with cur.connection.transaction():
                 cur.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',(key,))
-                cur.execute('SELECT payload FROM ag_catalog.trading_forecasts WHERE forecast_id=%s AND project_id=%s AND deck_id=%s AND card_id=%s',
-                            (key,*scope))
+                lookup='SELECT payload FROM ag_catalog.trading_forecasts WHERE forecast_id=%s AND project_id=%s AND deck_id=%s AND card_id=%s'
+                cur.execute(lookup,(key,*scope))
                 saved=cur.fetchone()
+                # Preserve pinned failures. Under the original lock, only a successful
+                # reconstruction can occupy the corresponding recovery key.
+                failed_id=None
+                if saved and saved['payload']['status']!='complete':
+                    failed_id=key
+                    key=str(uuid5(UUID(failed_id),'complete'))
+                    cur.execute(lookup,(key,*scope))
+                    recovered=cur.fetchone()
+                    reason=saved['payload'].get('reason') or ''
+                    retry=retry_unavailable and not reason.endswith('_optimizer_not_converged')
+                    saved=recovered or (None if retry else saved)
                 if saved:
                     row=saved['payload']
                     if row.get('studyId')==str(study_id):
@@ -127,7 +206,15 @@ def retain_receipts(cur, scope, study_id, revision, plan, markets, checkpoint, *
                             if stamp in resolved: candle['availableAfter']=resolved[stamp]
                         row['marketData']['feed']=plan['marketFeed']
                     row.update(forecastId=key,kind='workbench',evidenceMode='reconstructed',studyId=str(study_id))
-                    _insert_forecast(cur,*scope,row,revision,immutable_cache=True)
+                    if failed_id:
+                        if row['status']!='complete':
+                            # Keep the original receipt immutable and report this
+                            # attempt to the caller without occupying the recovery key.
+                            row['forecastId']=failed_id
+                        else:
+                            row['recoveredFrom']=failed_id
+                    if not failed_id or row['status']=='complete':
+                        _insert_forecast(cur,*scope,row,revision,immutable_cache=True)
                     elapsed+=row.get('seconds',0.)
             rows[origin['availableAfter']][model]=row
             done+=1
@@ -153,7 +240,7 @@ def saved_study_market(cur, scope, plan):
                 evidence=evidence,volatility_models=profile['volatility'])
 
 
-def causal_evidence(ticker, bars, receipts, profile):
+def causal_evidence(ticker, bars, receipts, profile, *, require_direction=True):
     from app.python_models.trading_forecast import _timestamp
 
     events={}; grades=defaultdict(dict); covered=defaultdict(list); targets={}
@@ -185,7 +272,7 @@ def causal_evidence(ticker, bars, receipts, profile):
                 projected=volatility_vote(recent,predicted)
                 event['risk'][model]=dict(change=projected['vote'],level=None,forecast=predicted,reference=projected['referenceVariance'])
                 grades[f'{model}@change'][until]=(until,projected['vote']==volatility_vote(recent,actual)['vote'],at)
-    if not events or not any(event['votes'] for event in events.values()):
+    if require_direction and (not events or not any(event['votes'] for event in events.values())):
         raise TradingBoundaryError(f'No usable directional forecasts were retained for {ticker}.')
     return dict(events=events,grades={key:sorted(values.values()) for key,values in grades.items()},
                 coverage=dict(covered),targets=targets,days=[bar['session'] for bar in bars])

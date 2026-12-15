@@ -72,9 +72,9 @@ def prepare_registry(run_dir, end):
         record = dict(symbol=symbol, name=row['name'], classification=row['research_class'],
                       averageDailyDollarVolume=None, meanDailyShares=None, status='eligible')
         if ':' in symbol:
-            record.update(status='unsupported', reason='Qualified local exchange/currency has no configured native NYSE/SIP research adapter')
+            record.update(status='unsupported', reason='Qualified local exchange/currency has no configured NYSE/SIP research adapter')
         elif '/' in symbol:
-            record.update(status='unsupported', reason='Native strategy, pooled forecast market inputs and session model require equities; FX/crypto has different volume units and calendar')
+            record.update(status='unsupported', reason='These studies require equities. FX and crypto use different volume units and calendars.')
         else:
             try:
                 if symbol in ('ANT','SPCX'):

@@ -157,7 +157,7 @@ export const DEFAULT_VISIBLE_HISTORY: Record<string, number> = { '15Min': 30, '1
 export function visibleHistoryStart(history: ForecastBar[], timeframe: string, count = DEFAULT_VISIBLE_HISTORY[timeframe] || 30) {
   return history[Math.max(0, history.length - count)];
 }
-export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, actual = NO_ACTUALS, context = null, profileMessage = '', loadingHistory = false, priceLevels = 'custom',
+export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, actual = NO_ACTUALS, context = null, profileMessage = '', loadingHistory = false, priceLevels = 'custom', showGamma=false,
   symbol, timeframe, observedPrice, overlays, targets, origin, originLabel, runKey, colors, shownModels, display, onInspectTime, countCandles, onSelectForecastTime, simulation, botDisplay,
   referenceLevels, supercandle, plainPriceChart = false, plots, chartType='standard', displayCandles, macdSignals,
   visibleHistory = DEFAULT_VISIBLE_HISTORY[timeframe] || 30 }: {
@@ -166,7 +166,7 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
   forecast?: Forecast | null; history?: ForecastBar[]; actual?: ForecastBar[]; symbol: string; timeframe: string;
   observedPrice?: string; context?: ChartContext | null;
   profileMessage?: string; loadingHistory?: boolean; visibleHistory?: number; overlays?: ComponentResult[]; targets?: string[];
-  priceLevels?: 'custom'|'evidence'|'both';
+  priceLevels?: 'custom'|'evidence'|'both'; showGamma?:boolean;
   origin?: ForecastBar; originLabel?: string; runKey?: string; colors?: Record<string, string>; shownModels?: Set<string>; display?: ForecastDisplay;
   onInspectTime?: (timestamp: number|null) => void;
   countCandles?: CountCandle[]; onSelectForecastTime?: (timestamp: number) => void;
@@ -175,7 +175,7 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
   plainPriceChart?: boolean;
   supercandle?: SupercandleEvidence | null;
 }) {
-  const layers = { ...CHART_LAYERS, profile: !plainPriceChart, liquidity: plainPriceChart,
+  const layers = { ...CHART_LAYERS, gamma:showGamma, profile: !plainPriceChart, liquidity: plainPriceChart,
     zones: !plainPriceChart && priceLevels!=='evidence', priceEvidence: !plainPriceChart && priceLevels!=='custom' };
   const showKronos = forecast?.chart?.status === 'available';
   const selectedKronos = plainPriceChart ? overlays?.find(row => row.component.startsWith('kronos-') &&
@@ -316,10 +316,14 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
       if (current.layers.liquidity) {
         const outcome = current.actual.find(bar => chartTime(bar.timestamp) === event.time);
         const detail = indicators.inspect(event.time, event.point.x, event.point.y);
+        const gamma=current.layers.gamma?current.context?.marketEvidence?.options?.gammaLevels?.filter(level=>{
+          const y=observed.priceToCoordinate(level.price);
+          return y!=null&&Math.abs(event.point!.y-y)<5;
+        }).map(level=>level.label+' '+level.price.toFixed(2)+' · $'+Math.round(level.grossGammaUsdPer1pct!).toLocaleString()+' per 1% move').join(' · '):'';
         const realized = outcome?.close != null ? 'Realized close ' + observed.priceFormatter().format(outcome.close) : '';
         const volume = current.history.find(bar=>chartTime(bar.timestamp)===event.time)?.volume;
         setHover(event.paneIndex === 1 && volume != null ? 'Volume '+volume.toLocaleString('en-US')
-          : [detail, realized].filter(Boolean).join(' · '));
+          : [detail, realized, gamma].filter(Boolean).join(' · '));
         const timestamp = event.time * 1000;
         current.onInspectTime?.(current.targets?.some(target => Date.parse(target) === timestamp) ? timestamp : null);
         return;
@@ -548,7 +552,7 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
     }) : observedTrend.markers;
     state.indicators.setTrendSignals([...observedMarkers, ...projectedTrend.markers.map(marker => ({ ...marker, projected: true }))]);
     state.indicators.setData(context); state.indicators.setOptions(layers);
-  }, [context, history, identity, showKronos, priceLevels, plainPriceChart, selectedKronos, forecast, plottedHistory, macdSignals]);
+  }, [context, history, identity, showKronos, priceLevels, showGamma, plainPriceChart, selectedKronos, forecast, plottedHistory, macdSignals]);
   useEffect(()=>{
     const indicator=chart.current?.indicators;
     if(!indicator)return;

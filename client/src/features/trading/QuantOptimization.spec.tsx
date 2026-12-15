@@ -8,9 +8,417 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { applicationFetch } from '../../lib/applicationApi';
 import { axisFrontier, bubbleRadius, QuantOptimization } from './QuantOptimization';
+import { QuantSurface, accountPoints, elevationColor, performanceMesh, contourLines, terrainSections, surfaceAxes, surfaceFields } from './QuantSurface';
+import {accountBatch,pickMark} from './QuantTrajectoryLayer';
+import type {Accounts} from './useNativeTrials';
+import type {Point} from './QuantResultsSheet';
+import {periodRanks} from './QuantResultsSheet';
+import { nativeRows, nativeCatalog } from './useNativeTrials';
+import {submitWithReceipt} from './QuantStudyControls';
 
 vi.mock('../../lib/applicationApi',()=>({applicationFetch:vi.fn()}));
 afterEach(()=>{cleanup();vi.resetAllMocks();});
+
+it('joins only the same receipt, steps on booking dates and carries held and flat balances to the cutoff',()=>{
+  const days=['2026-01-05','2026-01-06','2026-01-07','2026-01-08','2026-01-09','2026-01-12'];
+  const rows=['a','b','c'].map((id,i)=>({id,ticker:'IRDM',bot:i===2?'other':'channel',mode:'Original',timeframe:'1Day'}));
+  const accounts:Accounts={
+    a:[[days[1],100,1,0,0,0,100],[days[3],100,2,55,0,1,100],[days[4],100,4,31,24,2,160]],
+    b:[[days[0],100,1,0,0,0,100],[days[2],100,2,-15,15,1,100]],c:[]};
+  const project=(r:Point)=>({x:10*Number(r.profit_session),y:Number(r.cumulative_net),depth:0,u:Number(r.profit_session)/5,v:Number(r.cumulative_capital)/160,h:0,ink:0});
+  const full=accountBatch(rows,accounts,days,0,5,project,new Map(),r=>r.id==='a'?2:0);
+  expect(full.count).toBe(3);expect(full.sessions).toBe(18);
+  expect(full.spans.every(p=>p.a.row.id===p.b.row.id&&p.a.y===p.previousEnd.y&&p.b.x===p.previousEnd.x)).toBe(true);
+  const last=full.marks.filter(m=>m.row.profit_session===5);
+  expect(last.map(m=>[m.row.id,m.row.cumulative_capital,m.row.cumulative_net])).toEqual([['a',160,31],['b',100,-15],['c',0,0]]);
+  expect(full.marks.some(m=>m.row.cumulative_net===55)).toBe(true);
+  expect(full.marks.filter(m=>m.row.id==='a').every(m=>m.emphasis===2)).toBe(true);
+  const single=accountBatch([rows[0]],accounts,days,0,5,project,new Map(),()=>1);
+  expect(pickMark(single,20,0)?.row).toMatchObject({id:'a',booked:days[2],holding:true,measured:false,cumulative_capital:100});
+  expect(pickMark(single,30,55)?.row).toMatchObject({id:'a',booked:days[3],holding:false,cumulative_net:55});
+  expect(pickMark(single,30,25)).toBeUndefined();
+  const cut=accountBatch(rows,accounts,days,2,3,project,new Map(),()=>1);
+  expect(cut.marks.filter(m=>m.row.id==='a').map(m=>[m.row.profit_session,m.row.cumulative_capital,m.row.cumulative_net])).toEqual([[2,100,0],[3,100,55]]);
+  expect(cut.spans.every(s=>Number(s.b.row.profit_session)<=3)).toBe(true);
+});
+
+it('omits incomplete purchase evidence instead of inventing a zero-balance trajectory',()=>{
+  const data:Accounts={missing:[['2026-01-06',10,1,0,0,0]]};
+  const batch=accountBatch([{id:'missing',bot:'channel',mode:'Original'}],data,['2026-01-06'],0,0,
+    ()=>({x:0,y:0,u:0,v:0,h:0,depth:0,ink:0}),new Map(),()=>1);
+  expect(batch.count).toBe(0);
+});
+
+it('assigns signed colors around neutral and interpolates only inside occupied bins',()=>{
+  const low=elevationColor(-100,100),high=elevationColor(100,100),zero=elevationColor(0,100);
+  expect(low[0]).toBeGreaterThan(low[1]);
+  expect(high[1]).toBeGreaterThan(high[0]);
+  expect(elevationColor(-0,100)).toEqual(zero);
+  expect(low[0]).toBeGreaterThan(elevationColor(-25,100)[0]);
+  expect(high[1]).toBeGreaterThan(elevationColor(25,100)[1]);
+  const samples=[0,1,6,7].map(i=>({row:{id:String(i),bot:'trend',mode:'test'},u:(i+.5)/8,v:.5,h:.25}));
+  const mesh=performanceMesh(samples,(u,v,h)=>({x:u,y:v,depth:h}),8);
+  expect(mesh.length).toBe(16);
+  expect(mesh.every(t=>t.every(v=>v.x<=.25)||t.every(v=>v.x>=.75))).toBe(true);
+  expect(accountPoints([{id:'a',bot:'trend',mode:'test'}],{a:[['2026-01-01',100,1,10,3,2,350]]},['2026-01-01'])[0])
+    .toMatchObject({cumulative_capital:350,profit_session:0,cumulative_net:10});
+});
+
+it('replays independent receipts on the session clock without revealing later account balances or submitting work',async()=>{
+  const calendar=['2026-01-05','2026-01-06','2026-01-07','2026-01-08'];
+  const studies=['SPY','QQQ'].map((ticker,i)=>({id:'year'+i,status:'completed',definition:{
+    ticker,first:'2025-12-15',last:'2026-12-11',timeframe:'1Day',name:'Swing',bot:'a',periodMode:'bot_only',budget:4,
+    evolution:{generations:1,baseBots:['b','c','d']}},
+    candidates:['a','b','c','d'].map((baseBot,j)=>({id:ticker+j,status:'completed',family:'original',phase:'training',
+      genes:{baseBot},metrics:{pnl:600+j,gross_wins:30+j,gross_losses:10+i,peak_commitment:3000+j,
+        purchase_history:[200,3200+j],
+        realized_sessions:[{session:calendar[0],profit:-10-i,trades:1,capital:200},{session:calendar[3],profit:30+j,trades:1,capital:3000}],
+        account_history:[[calendar[0],200,1,-10-i,10+i,1],[calendar[3],3000+j,3,20+j-i,10+i,2]]}}))}));
+  const api=vi.mocked(applicationFetch);
+  api.mockImplementation(async(_url,opts)=>{
+    const body=JSON.parse(String(opts?.body));
+    return new Response(JSON.stringify({studies:body.ticker?studies.filter(s=>s.definition.ticker===body.ticker):studies,
+      botSessions:{SPY:calendar,QQQ:calendar}}));
+  });
+  render(<QuantOptimization parametric projectId="project" deckId="deck" cardId="quant"/>);
+  const scrub=await screen.findByLabelText('Last trading session',{}, {timeout:10000});
+  const dot=()=>Array.from(document.querySelectorAll('[data-configuration="SPY0"]')).sort((a,b)=>String(b.getAttribute('data-session')).localeCompare(String(a.getAttribute('data-session'))))[0];
+  const values=()=>['x','y','z'].map(k=>dot().getAttribute('data-'+k));
+  expect(values()).toEqual(['4','3200','20']);
+  const captionX=(metric:string)=>Number(document.querySelector('[data-axis="'+metric+'"] text')?.getAttribute('x'));
+  expect(captionX('profit_session')).toBeLessThan(captionX('cumulative_capital'));
+  const calls=api.mock.calls.length;
+  const domain=document.querySelector('.surface-scale')?.textContent;
+  fireEvent.change(screen.getByLabelText('First trading session'),{target:{value:'3'}});
+  expect(document.querySelectorAll('[data-configuration="SPY0"]')).toHaveLength(1);
+  expect(values()).toEqual(['4','3200','20']);
+  expect(document.querySelector('tr[data-receipt="SPY0"]')?.textContent).toContain('$30.00');
+  fireEvent.change(screen.getByLabelText('First trading session'),{target:{value:'0'}});
+  fireEvent.change(scrub,{target:{value:'2'}});
+  expect(values()).toEqual(['1','200','-10']);
+  expect(document.querySelector('.surface-scale')?.textContent).toBe(domain);
+  expect(document.querySelector('[data-receipt="SPY0"]')?.textContent).not.toContain('$600');
+  fireEvent.change(screen.getByLabelText('Landscape'),{target:{value:'historical'}});
+  expect(document.querySelectorAll('.surface-dot')).toHaveLength(8);
+  expect(dot().getAttribute('data-session')).toBe(calendar[0]);
+  fireEvent.click(screen.getByRole('button',{name:'Full Year'}));
+  expect(document.querySelectorAll('.surface-dot')).toHaveLength(16);
+  expect(document.querySelector('[data-configuration="SPY0"][data-session="2026-01-08"]')?.getAttribute('data-z')).toBe('20');
+  expect(api.mock.calls).toHaveLength(calls);
+});
+
+it('unmounts the prior plot and table in both directions when switching timeframes',async()=>{
+  const studies=['1Day','5Min'].map((timeframe,i)=>({id:'scope'+i,status:'completed',
+    definition:{timeframe,ticker:'SPY',name:timeframe,first:'2026-01-05',last:'2026-01-07',bot:'test',periodMode:'bot_only',budget:2},
+    candidates:[1,2].map(n=>({id:timeframe+n,phase:'training',status:'completed',family:'original',
+      metrics:{pnl:n,gross_losses:n*2,peak_commitment:n*10},genes:{baseBot:'test'+n}}))}));
+  vi.mocked(applicationFetch).mockImplementation(async()=>new Response(JSON.stringify({studies})));
+  render(<QuantOptimization parametric projectId="probe" deckId="deck" cardId="quant"/>);
+  await waitFor(()=>expect(document.querySelector('[data-configuration="1Day1"]')).toBeTruthy(),{timeout:10000});
+  for(const i of [1,0]){
+    fireEvent.change(screen.getByLabelText('Saved study'),{target:{value:studies[i].id}});
+    await waitFor(()=>expect(document.querySelector('[data-configuration="'+studies[i].definition.timeframe+'1"]')).toBeTruthy());
+    expect(document.querySelectorAll('.lab-surface')).toHaveLength(1);
+    expect(document.querySelectorAll('.surface-dot')).toHaveLength(2);
+    expect(document.querySelectorAll('tr[data-receipt]')).toHaveLength(2);
+  }
+});
+
+it('ranks net realized results within an inclusive period and excludes unobserved sessions',()=>{
+  const rows=['a','b','c'].map((id,i)=>({id,bot:id,mode:'original',ticker:'ABC',pnl:10000*i}));
+  const event=(session:string,profit:number)=>({session,profit,capital:100,trades:1});
+  const ranked=periodRanks(rows,{a:[event('2026-01-01',1000),event('2026-01-02',-3),event('2026-01-03',2)],
+    b:[event('2026-01-02',4)],c:[]},{from:'2026-01-02',to:'2026-01-03'});
+  expect(ranked.map(r=>[r.period_net,r.profit_percentile])).toEqual([[-1,0],[4,100],[null,null]]);
+});
+
+it('uses the measured mean per ticker and leaves missing five-session groups empty',()=>{
+  const points=[[0,0,-10],[0,2,50],[0,7,-3],[0,15,70],[1,3,120],[2,6,99]].map(([x,y,z],i)=>({
+    id:String(i),mode:'Original',bot:'bot'+i,ticker_axis:x,profit_session:y,session_net:z}));
+  expect(terrainSections(points,'session_net')).toEqual([{x:0,i:0,y0:1,z0:20,y1:7,z1:-3}]);
+});
+
+it('requires explicit opt-in to aggregate completed measurements and toggles it without moving a dot',()=>{
+  const rows=['AB','XY'].map((ticker,i)=>({id:'t'+i,ticker,mode:'Original',bot:'b'+i,pnl:12}));
+  const events=Array.from({length:9},(_,i)=>({session:'2026-01-0'+(i+1),capital:100,trades:1,profit:i-4}));
+  const draw=(state:string)=><QuantSurface rows={rows} loadedRows={rows} timeline={{t0:events,t1:events}}
+    executionStatus={state} live={state==='running'} expected={2} loaded={2} pending={false} fields={[]}
+    metrics={['pnl']} label={k=>k} format={(_,v)=>String(v)} selected="" onSelect={()=>{}}/>;
+  const {rerender}=render(draw('running'));
+  expect(document.querySelector('.surface-terrain')).toBeNull();
+  rerender(draw('completed'));
+  expect(document.querySelector('.surface-terrain')).toBeNull();
+  fireEvent.click(screen.getByLabelText('Aggregated terrain'));
+  expect(document.querySelector('.surface-terrain')).toBeTruthy();
+  const coords=()=>Array.from(document.querySelectorAll('.surface-dot'),el=>el.getAttribute('style'));
+  const before=coords();
+  expect(before).toHaveLength(18);
+  fireEvent.click(screen.getByLabelText('Aggregated terrain'));
+  expect(document.querySelector('.surface-terrain')).toBeNull();
+  expect(coords()).toEqual(before);
+});
+
+it('only contours complete, unique parameter cells from a single study and bot',()=>{
+  const points=[0,1,2,3].map(i=>({u:i%2,v:Math.floor(i/2),h:i/3,row:{id:String(i),ticker:'SPY',bot:'a',
+    studyId:'s',mode:'original',pnl:i-1.5,'param:entryLength':i%2,'param:exitLength':Math.floor(i/2)}}));
+  const fields=['param:entryLength','param:exitLength','pnl'];
+  expect(contourLines(points,fields,[0])).toHaveLength(1);
+  expect(contourLines(points.slice(1),fields,[0])).toHaveLength(0);
+  expect(contourLines([...points,points[1]],fields,[0])).toHaveLength(0);
+  expect(contourLines(points,['bot','ticker','pnl'],[0])).toHaveLength(0);
+  points[0].row.bot='b';
+  expect(contourLines(points,fields,[0])).toHaveLength(0);
+});
+
+it('reconciles a lost submission response before any retry and keeps the original study ID',async()=>{
+  const scope={projectId:'project',deckId:'deck',cardId:'quant'};
+  const spec={name:'Swing',ticker:'SPY',bot:'turtle',first:'2026-01-05',last:'2026-01-30',budget:2,
+    objectives:{pnl:'max'},limits:{},alternatives:{}};
+  const pending=new Set<string>();
+  const records:string[]=[];
+  const api=vi.mocked(applicationFetch);
+  api.mockImplementation(async(_url,opts)=>{
+    const body=JSON.parse(String(opts?.body));
+    records.push(body.action);
+    if(body.action==='submit'){
+      expect(body.studyId).toBe('request-a');
+      throw new Error('Gateway timed out');
+    }
+    return new Response(JSON.stringify({studies:records.length===2?[]:[{id:'request-a',status:'running',definition:spec}]}));
+  });
+  await expect(submitWithReceipt(scope,'request-a',spec,pending)).rejects.toThrow('Gateway timed out');
+  expect((await submitWithReceipt(scope,'request-a',spec,pending)).id).toBe('request-a');
+  expect(records).toEqual(['submit','catalog','catalog']);
+});
+
+it('keeps context and valid axes when a background study appears and the active run receives more results',async()=>{
+  const study={id:'watch',status:'running',definition:{name:'Observed',ticker:'SPY',bot:'a',
+    periodMode:'bot_only',first:'2026-01-05',last:'2026-01-30',budget:4,timeframe:'5Min'}};
+  const other={...study,id:'another',definition:{...study.definition,ticker:'QQQ',name:'Other study'}};
+  const candidates=[1,2,3,4].map(i=>({id:'id-'+i,status:'completed',phase:'training',family:'original',
+    metrics:{pnl:i,fees:5*i,peak_commitment:100*i,gross_losses:i>3?25:0},genes:{baseBot:'a',strategyCategory:'Scalping'}}));
+  let refreshed=false;
+  vi.mocked(applicationFetch).mockImplementation(async(_url,opts)=>{
+    const body=JSON.parse(String(opts?.body));
+    if(body.action==='catalog')return new Response(JSON.stringify({studies:refreshed?[other,{...study,status:'completed'}]:[study]}));
+    return new Response(JSON.stringify({studies:[{...study,candidates:candidates.slice(0,refreshed?4:3)}]}));
+  });
+  render(<QuantOptimization parametric projectId="project" deckId="deck" cardId="quant"/>);
+  await waitFor(()=>expect(document.querySelectorAll('.surface-dot')).toHaveLength(3),{timeout:10000});
+  const field=(label:string)=>screen.getByLabelText(label,{exact:true}) as HTMLSelectElement;
+  fireEvent.change(field('Bot'),{target:{value:'a/long'}});
+  fireEvent.change(field('Axis Z'),{target:{value:'fees'}});
+  const before=['Saved study','Ticker','Bot','Axis X','Axis Y','Axis Z'].map(k=>field(k).value);
+  expect(before[0]).toBe('watch');
+  refreshed=true;
+  await waitFor(()=>expect(document.querySelectorAll('.surface-dot')).toHaveLength(4),{timeout:10000});
+  expect(['Saved study','Ticker','Bot','Axis X','Axis Y','Axis Z'].map(k=>field(k).value)).toEqual(before);
+  expect(document.querySelector('.surface-count')).toBeNull();
+});
+
+it('plots only completed bot trials and shares their identity with the spreadsheet and Optimizer',async()=>{
+  const study={id:'study',status:'completed',definition:{name:'Native trial',ticker:'SPY',bot:'channel_20_10',
+    periodMode:'bot_only',first:'2026-01-05',last:'2026-01-30'}};
+  const candidates=[[1,10],[2,10],[1,20],[2,20]].map(([x,y],i)=>({
+    id:'trial'+i,status:'completed',phase:'training',family:'original',metrics:{gross_wins:5,gross_losses:i,pnl:i+2,peak_commitment:i*10+50},
+    genes:{baseBot:'channel_20_10',entryLength:x,exitLength:y},
+  }));
+  const api=vi.mocked(applicationFetch);
+  api.mockImplementation(async(_url,options)=>{
+    const body=JSON.parse(String(options?.body));
+    return new Response(JSON.stringify(body.action==='catalog'?{studies:[study]}:
+      body.action==='ticker_results'?{studies:[{...study,candidates}]}:{detail:null}));
+  });
+  const {rerender}=render(<QuantOptimization parametric projectId="project" deckId="deck" cardId="quant"/>);
+  await screen.findByLabelText('Axis Z');
+  await waitFor(()=>expect(document.querySelectorAll('.surface-plot [data-configuration]')).toHaveLength(4));
+  expect(document.querySelectorAll('.surface-plot polygon')).toHaveLength(0);
+  const axis=(id:string)=>screen.getByLabelText('Axis '+id) as HTMLSelectElement;
+  expect([axis('X').value,axis('Y').value,axis('Z').value]).toEqual(['gross_losses','peak_commitment','pnl']);
+  const coloring=screen.getByLabelText('Color by') as HTMLSelectElement;
+  expect(coloring.value).toBe('height');
+  expect([...coloring.options].map(o=>o.value)).toEqual(['height','pnl','gross_losses','peak_commitment','uniform']);
+  for(const field of [axis('X'),axis('Y'),axis('Z'),coloring]){
+    for(const key of ['bot','ticker','category','timeframe','profit_factor'])expect(field.querySelector('[value="'+key+'"]')).toBeNull();
+  }
+  fireEvent.change(axis('X'),{target:{value:'param:entryLength'}});
+  fireEvent.change(axis('Y'),{target:{value:'param:exitLength'}});
+  expect([axis('X').value,axis('Y').value,axis('Z').value]).toEqual(['param:entryLength','param:exitLength','pnl']);
+  const first=document.querySelector('[data-configuration="trial0"]')!;
+  expect(first.getAttribute('data-x')).toBe('1');
+  expect(first.getAttribute('data-y')).toBe('10');
+  expect(first.getAttribute('data-z')).toBe('2');
+  expect(screen.queryAllByText(/profit factor/i)).toHaveLength(0);
+  expect(axis('X').querySelector<HTMLOptionElement>('[value="trades"]')?.disabled).toBe(true);
+  const calls=api.mock.calls.length;
+  expect(axis('X').querySelector<HTMLOptionElement>('[value="param:exitLength"]')?.disabled).toBe(false);
+  fireEvent.change(axis('X'),{target:{value:'param:exitLength'}});
+  expect([axis('X').value,axis('Y').value,axis('Z').value]).toEqual(['param:exitLength','param:entryLength','pnl']);
+  fireEvent.change(axis('Y'),{target:{value:'pnl'}});
+  expect([axis('X').value,axis('Y').value,axis('Z').value]).toEqual(['param:exitLength','pnl','param:entryLength']);
+  fireEvent.change(axis('Z'),{target:{value:'pnl'}});
+  expect([axis('X').value,axis('Y').value,axis('Z').value]).toEqual(['param:exitLength','param:entryLength','pnl']);
+  fireEvent.click(document.querySelector('[data-receipt="trial1"] td:first-child button')!);
+  expect(document.querySelector('.surface-plot [data-highlight="trial1"]')).toBeTruthy();
+  fireEvent.change(axis('Z'),{target:{value:'gross_losses'}});
+  fireEvent.change(screen.getByLabelText('Color by'),{target:{value:'gross_losses'}});
+  expect(first.getAttribute('data-z')).toBe('0');
+  expect(first.getAttribute('data-color')).toBe('0');
+  expect(first.isConnected).toBe(true);
+  const settings=screen.getByRole('button',{name:'Settings'});
+  expect(settings.getAttribute('aria-expanded')).toBe('false');
+  fireEvent.click(settings);
+  expect(settings.getAttribute('aria-expanded')).toBe('true');
+  expect(axis('Z').value).toBe('gross_losses');
+  fireEvent.click(screen.getByText('Reset axes'));
+  expect([axis('X').value,axis('Y').value,axis('Z').value]).toEqual(['gross_losses','peak_commitment','pnl']);
+  expect(coloring.value).toBe('gross_losses');
+  fireEvent.click(document.querySelector('.surface-plot [data-configuration="trial2"]')!);
+  expect(document.querySelector('tr[aria-selected="true"]')?.getAttribute('data-receipt')).toBe('trial2');
+  rerender(<QuantOptimization parametric={false} projectId="project" deckId="deck" cardId="quant"/>);
+  await screen.findByRole('button',{name:'Results (2)'});
+  expect(document.querySelector('[data-highlight="trial2"]')).toBeTruthy();
+  expect(api.mock.calls).toHaveLength(calls);
+  fireEvent.click(document.querySelector('[data-receipt="trial2"] td:nth-child(2) button')!);
+  await waitFor(()=>expect(api.mock.calls.some(([,options])=>{
+    const body=JSON.parse(String(options?.body));return body.solution==='trial2'&&body.studyId==='study';
+  })).toBe(true));
+});
+
+it('keeps categorical comparisons distinct from variations within one bot',()=>{
+  const rows=[1,2].map(i=>({id:'trial'+i,bot:'native',ticker:'SPY',mode:'original','param:entryLength':i,'param:exitLength':10}));
+  expect(surfaceFields(rows,['param:entryLength','param:exitLength'])).toEqual(['param:entryLength']);
+  expect(surfaceFields([rows[0],{...rows[1],bot:'other'}],['param:entryLength'])).toEqual([]);
+});
+
+it('retains valid overrides through filtering and replaces constants without duplicating axes',()=>{
+  const rows=['a','b','a','b'].map((bot,i)=>({bot,id:String(i),ticker:i<2?'A':'B',mode:'original',category:'Swing',
+    pnl:i-2,peak_commitment:90-i,gross_losses:i,fees:null}));
+  const metrics=['pnl','peak_commitment','gross_losses','fees'];
+  const resolve=(n:number,manual:string[])=>surfaceAxes(rows.slice(0,n),metrics,[],manual);
+  expect(resolve(4,[]).axes).toEqual(['gross_losses','peak_commitment','pnl']);
+  expect(resolve(2,['gross_losses','ticker','pnl']).axes).toEqual(['gross_losses','peak_commitment','pnl']);
+  expect(resolve(2,['gross_losses','gross_losses','pnl']).axes).toEqual(['gross_losses','peak_commitment','pnl']);
+  expect(resolve(1,[]).axes).toEqual(['','','']);
+  expect(resolve(4,[]).available).not.toContain('fees');
+  expect(resolve(4,[]).available).not.toContain('category');
+  const sparse=surfaceAxes([{...rows[0],gross_losses:null},...rows.slice(1)],metrics,[],['gross_losses']);
+  expect(sparse.plotted.map(r=>r.id)).toEqual(['1','2','3']);
+});
+
+it('keeps legacy research and missing measurements intact',()=>{
+  const study={id:'s',status:'completed',definition:{ticker:'SPY',bot:'a',first:'2026-01-01',last:'2026-01-31',budget:3,
+    name:'SPY native study',periodMode:'bot_only',timeframe:'1Day'}};
+  const bundle=nativeCatalog([study])[0];
+  expect(bundle.name).toBe('SPY Baseline study');
+  const [a,b]=nativeRows([{...study,candidates:[
+    {id:'1',status:'completed',metrics:{gross_wins:12,gross_losses:0}},
+    {id:'2',status:'completed',metrics:{gross_wins:12,gross_losses:3,pnl:-5}},
+    {id:'3',status:'pending'}]}],bundle);
+  expect(a.profit_factor).toBeNull();
+  expect(a.pnl).toBeUndefined();
+  expect(b.profit_factor).toBe(4);
+  expect(b.pnl).toBe(-5);
+});
+
+it('animates only newly completed receipts, retains signed dollar values and handles 2D and individual cases',()=>{
+  const first={id:'first',ticker:'FSLR',bot:'a',mode:'original',pnl:-1200,gross_losses:1200};
+  const second={...first,id:'second',bot:'b',pnl:2500,gross_losses:100};
+  const third={...first,id:'third',bot:'c',pnl:600,gross_losses:50};
+  const draw=(loadedRows:typeof first[],live:boolean,rows=loadedRows)=><QuantSurface rows={rows} loadedRows={loadedRows}
+    live={live} pending={false} fields={[]} metrics={['pnl','gross_losses']} expected={3} loaded={loadedRows.length}
+    label={k=>k} format={(_,n)=>String(n)} onSelect={()=>{}} selected=""/>;
+  const {rerender}=render(draw([first,second],true));
+  expect(document.querySelectorAll('.surface-arrival')).toHaveLength(0);
+  expect(document.querySelectorAll('.surface-axis')).toHaveLength(2);
+  expect(document.querySelector('[data-zero]')).toBeTruthy();
+  expect(document.querySelector('[data-configuration="first"]')?.getAttribute('data-z')).toBe('-1200');
+  rerender(draw([first,second,third],false));
+  expect(document.querySelector('.surface-arrival[data-configuration]')?.getAttribute('data-configuration')).toBe('third');
+  rerender(draw([first,second,third],false,[first]));
+  expect(screen.getByText('Backtest details')).toBeTruthy();
+  expect(document.querySelectorAll('.surface-dot')).toHaveLength(0);
+});
+
+it('uses the visible color scale while keeping exact raw values and preserving missing readings and a uniform color',()=>{
+  const rows=[-80,-30,0,10,10,40,9300].map((pnl,i)=>({id:'r'+i,ticker:'SPY',bot:'b'+i,mode:'original',
+    pnl,gross_losses:i,peak_commitment:100*i,fees:i===1?null:10*i,trades:i}));
+  render(<QuantSurface rows={rows} loadedRows={rows} live={false} pending={false} fields={[]}
+    metrics={['pnl','gross_losses','peak_commitment','fees']} expected={7} loaded={7}
+    label={k=>k} format={(_,n)=>'$'+n} onSelect={()=>{}} selected=""/>);
+  const colors=()=>Array.from(document.querySelectorAll('[data-configuration]'),e=>e.getAttribute('fill'));
+  const by=screen.getByLabelText('Color by');
+  const start=colors();
+  expect(document.querySelector('.surface-scale')?.textContent).toContain('$70');
+  expect(document.querySelector('[data-configuration=r6]')?.getAttribute('data-z')).toBe('9300');
+  expect(document.querySelector('[data-configuration=r3]')?.getAttribute('fill')).toBe(document.querySelector('[data-configuration=r4]')?.getAttribute('fill'));
+  fireEvent.click(screen.getByLabelText('Cap outliers'));
+  expect(colors()).not.toEqual(start);
+  expect(document.querySelector('.surface-scale')?.textContent).toContain('$9300');
+  expect(document.querySelector('[data-configuration=r6]')?.getAttribute('data-z')).toBe('9300');
+  fireEvent.change(by,{target:{value:'fees'}});
+  expect(document.querySelector('[data-configuration=r1]')?.getAttribute('fill')).toBe('none');
+  expect(document.querySelector('[data-configuration=r1]')?.hasAttribute('data-color')).toBe(false);
+  fireEvent.change(by,{target:{value:'uniform'}});
+  expect(new Set(colors()).size).toBe(1);
+  expect(document.querySelector('.surface-scale')).toBeNull();
+});
+
+it('keeps real exposure and exact numeric coordinates across multiple ranges and a persistent shortlist',async()=>{
+  localStorage.clear();
+  const study={id:'time',status:'completed',definition:{name:'Annual',ticker:'SPY',bot:'a',
+    periodMode:'bot_only',first:'2025-12-15',last:'2026-12-11',budget:5,timeframe:'1Day'}};
+  const candidates=[0,1,2,3,4].map(i=>({id:'b'+i,phase:'training',family:'original',status:'completed',
+    genes:{baseBot:'bot'+i},metrics:{pnl:25*i,peak_commitment:100*i,invested_days:i===1?null:2*i,
+      drawdown:i/100,gross_losses:i+1,peak_efficiency:i?0.25:null}}));
+  const api=vi.mocked(applicationFetch);
+  api.mockImplementation(async(_url,opts)=>{
+    const body=JSON.parse(String(opts?.body));
+    expect(['catalog','ticker_results']).toContain(body.action);
+    return new Response(JSON.stringify({studies:[{...study,candidates}]}));
+  });
+  const studyView=<QuantOptimization parametric projectId="project" deckId="deck" cardId="quant"/>;
+  const {unmount}=render(studyView);
+  const point=()=>document.querySelector('[data-configuration=b3]')!;
+  await waitFor(()=>expect(point()).toBeTruthy(),{timeout:10000});
+  expect(['x','y','z'].map(k=>point().getAttribute('data-'+k))).toEqual(['300','6','75']);
+  expect(document.querySelectorAll('tr[data-receipt]')).toHaveLength(5);
+  expect(document.querySelectorAll('.surface-dot')).toHaveLength(4);
+  const initial=point().closest('.surface-dot')?.getAttribute('style');
+  fireEvent.click(screen.getByRole('button',{name:'Settings'}));
+  fireEvent.click(screen.getByText('Criteria'));
+  fireEvent.change(screen.getByLabelText('Net P&L ($) min'),{target:{value:'50'}});
+  fireEvent.change(screen.getByLabelText('Maximum drawdown (%) max'),{target:{value:'3'}});
+  expect(document.querySelectorAll('tr[data-receipt]')).toHaveLength(2);
+  expect(point().closest('.surface-dot')?.getAttribute('style')).toBe(initial);
+  fireEvent.click(screen.getByText('Select all matching'));
+  fireEvent.click(screen.getByLabelText('Select SPY bot2 b2'));
+  fireEvent.click(screen.getByText('Save selection'));
+  expect(api.mock.calls).toHaveLength(2);
+  unmount();
+  render(studyView);
+  await waitFor(()=>expect(point()).toBeTruthy(),{timeout:10000});
+  fireEvent.click(screen.getByRole('button',{name:'Settings'}));
+  fireEvent.click(screen.getByText('Show selected (1)'));
+  expect(document.querySelectorAll('tr[data-receipt]')).toHaveLength(1);
+  expect(document.querySelector('tr[data-receipt=b3]')).toBeTruthy();
+  localStorage.clear();
+});
+
+it('plots dated swing profits and losses once per receipt-session without substituting annual totals',()=>{
+  const rows=[{id:'a',ticker:'ASTS',bot:'trend',pnl:44,mode:'Original'},{id:'b',ticker:'SPY',bot:'test',pnl:100,mode:'Original'}];
+  const timeline={a:[{session:'2026-01-06',profit:-10,capital:300,trades:1},{session:'2026-01-07',profit:54,capital:300,trades:2}],
+    b:[{session:'2026-01-06',profit:100,capital:400,trades:1}]};
+  const select=vi.fn();
+  render(<QuantSurface timeline={timeline} period={['2026-01-05','2026-01-07']} rows={rows} loadedRows={rows} live={false}
+    pending={false} fields={[]} metrics={['pnl']} expected={2} loaded={2} label={k=>k} format={(_,v)=>String(v)} onSelect={select} selected=""/>);
+  expect([...document.querySelectorAll('.surface-tools select')].map(el=>(el as HTMLSelectElement).value)).toEqual(['ticker_axis','profit_session','session_net','height']);
+  const dates=[...document.querySelectorAll('[data-configuration=a]')];
+  expect(dates.map(el=>el.getAttribute('data-z')).sort()).toEqual(['-10','54']);
+  expect(new Set(dates.map(el=>el.getAttribute('data-y'))).size).toBe(2);
+  fireEvent.click(dates[1]);expect(select).toHaveBeenCalledWith('a');
+  expect(document.querySelector('.surface-count')).toBeNull();
+});
 
 it('changes chart dimensions locally and requests the chosen simulation from the scoped study',async()=>{
   const api=vi.mocked(applicationFetch);

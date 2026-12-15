@@ -79,7 +79,7 @@ export function ForecastMiniVisual({ result, color, task: outputType }: { result
   const regime = normalized?.regimeProbabilities;
   if (task === 'direction' && normalized?.direction) {
     const direction = normalized.direction;
-    return <MiniIcon label={`Direction ${direction.replace('_', ' ')}${regime?.length ? ', native regime distribution' : ''}`} color={color}>
+    return <MiniIcon label={`Direction ${direction.replace('_', ' ')}${regime?.length ? ', regime distribution' : ''}`} color={color}>
       {direction === 'BUY' ? <path d="M26 14l6-8 6 8z" fill="currentColor" /> :
         direction === 'SELL' ? <path d="M26 6l6 8 6-8z" fill="currentColor" /> : <path d="M29 10h6" />}
       {regime?.length === 2 && regime.every(v => finite(v) && v >= 0 && v <= 1) &&

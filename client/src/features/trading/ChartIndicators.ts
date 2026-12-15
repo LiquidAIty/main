@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Projects the shared liquidity evidence windows, forward price guides, forecast profile, Supercandle and selected signals.
+ * Relationship: Projects Market Memory, optional gross gamma strikes, forward price guides, forecast profiles, Supercandles and selected signals.
  */
 import type { IPrimitivePaneRenderer, ISeriesPrimitive, Logical, SeriesAttachedParameter, UTCTimestamp } from 'lightweight-charts';
 
@@ -16,9 +16,9 @@ type PriceLevel = {label:string;low:number;high:number;price:number;volume?:numb
   openInterest?:number; grossGammaUsdPer1pct?:number; gammaCoverage?:number;
   contributors?:{contract:string;expires:string;observedOn:string;openInterest:number;multiplier:number;
     impliedVolatility?:number;optionVolume?:number;optionVolumeBar?:string;latestQuoteAt?:string;
-    gamma?:number;grossGammaUsdPer1pct?:number}[]};
+    delta?:number;gamma?:number;grossGammaUsdPer1pct?:number}[]};
 export type MarketEvidence = {cutoff:string;
-  options?:{status:string;reason?:string;method?:string;gammaMethod?:string;levels:PriceLevel[];fetchedAt?:string};
+  options?:{status:string;reason?:string;method?:string;gammaMethod?:string;levels:PriceLevel[];gammaLevels?:PriceLevel[];fetchedAt?:string};
   tape?:{status:string;reason?:string;method?:string;start?:string;cutoff?:string;feed?:string;delta?:number|null;
     classifiedShare?:number;priceCount?:number;footprint?:{price:number;volume:number;buy:number;sell:number;unclassified:number}[]}};
 export type PriceIndicatorPoint = {timestamp:string; projected:boolean; ema9:number|null; macd:number|null; macdSignal:number|null;
@@ -57,7 +57,7 @@ export type ChartContext = {
       start?: string; end?: string; firstTimestamp?: string; lastAvailableAfter?: string; excludedBoundaryBars?: number;
       fetchedAt?: string; priceGrid?: string; session?: string } };
 };
-export type IndicatorOptions = { profile: boolean; zones: boolean; poc?: boolean; valueArea?: boolean; priceEvidence?: boolean; liquidity?: boolean };
+export type IndicatorOptions = { profile: boolean; zones: boolean; poc?: boolean; valueArea?: boolean; priceEvidence?: boolean; liquidity?: boolean; gamma?: boolean };
 type PriceRange = { low: number; high: number };
 type MemoryWindow = {start:string;end:string;lastBar:string;sources:Record<string,string>;
   atr:{timeframe:string;period:number;bars:number;ready:boolean;seedCompleted:string}};
@@ -254,7 +254,7 @@ export class ChartIndicators implements ISeriesPrimitive {
     return prices.length ? { priceRange: { minValue: Math.min(...prices), maxValue: Math.max(...prices) } } : null;
   }
   private drawZones(target: Parameters<IPrimitivePaneRenderer['draw']>[0]) {
-    if (!this.owner || (!this.options.zones && !this.options.priceEvidence)) return;
+    if (!this.owner || (!this.options.zones && !this.options.priceEvidence && !this.options.gamma)) return;
     const series = this.owner.series;
     target.useMediaCoordinateSpace(({ context: ctx, mediaSize }) => {
       const right = this.options.profile ? profileStripGeometry(mediaSize.width)?.left ?? mediaSize.width : mediaSize.width;
@@ -274,6 +274,19 @@ export class ChartIndicators implements ISeriesPrimitive {
           labeled.push(y);
           ctx.fillStyle = ctx.strokeStyle;
           ctx.fillText(level.label, 10, y - 4);
+        }
+      }
+      if(this.options.gamma){
+        const seen=new Set<number>();
+        ctx.strokeStyle='#d5acff';
+        ctx.globalAlpha=.86;
+        ctx.setLineDash([2,5]);
+        for(const level of this.data?.marketEvidence?.options?.gammaLevels??[]){
+          if(seen.has(level.price))continue;
+          seen.add(level.price);
+          const y=series.priceToCoordinate(level.price);
+          if(y==null||y<0||y>mediaSize.height)continue;
+          ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(right,y);ctx.stroke();
         }
       }
       ctx.restore();

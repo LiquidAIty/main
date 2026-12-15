@@ -161,7 +161,7 @@ export function BotForecastControls({bots,bot,settings,disabled,timeframe,modelR
   return <div className="wb-view-row">
       {bot && <label><input type="checkbox" checked={modelReplays} disabled={disabled}
         onChange={e => onModelReplays(e.target.checked)} /> Include model replays</label>}
-      {canFrog&&<label title="Compare the native bot with Count additions using compatible saved daily evidence">
+      {canFrog&&<label title="Compare the original rules with Count additions using compatible saved daily evidence">
         <input type="checkbox" checked={settings.frogOverlay==='true'} disabled={disabled}
           onChange={e=>onSetting('frogOverlay',String(e.target.checked))} /> Count additions
       </label>}

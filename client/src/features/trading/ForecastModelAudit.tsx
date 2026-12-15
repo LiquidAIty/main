@@ -103,7 +103,7 @@ function ModelEvidence({ model }: { model: AuditModel }) {
   return <div className="wb-audit-detail">
     <dl className="wb-profile">
       <dt>Model</dt><dd>{model.family} · {model.method}</dd>
-      <dt>Native output</dt><dd>{model.nativeOutput}</dd>
+      <dt>Model output</dt><dd>{model.nativeOutput}</dd>
       <dt>Units and timing</dt><dd>{model.units} · {model.temporal}</dd>
       <dt>Supported frames</dt><dd>{model.supportedFrames.join(', ') || 'Unavailable in Workbench'}</dd>
       <dt>Requirements</dt><dd>{model.requirements}</dd>

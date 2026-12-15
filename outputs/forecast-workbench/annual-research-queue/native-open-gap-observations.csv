@@ -1,0 +1,203 @@
+﻿ticker,session,prior_5_vs_21,prior_close,open,floor,reached_prior_close,first_touch,period
+USO,2025-12-01,other,71.06,70.61,70.25695,True,prior close first,earlier
+USO,2025-12-02,other,71.09,70.54,70.18730000000001,False,down another 0.5% first,earlier
+USO,2025-12-08,rising,71.9,70.82,70.46589999999999,False,down another 0.5% first,earlier
+USO,2025-12-10,rising,69.88,69.43,69.08285000000001,True,prior close first,earlier
+USO,2025-12-11,rising,70.55,68.59,68.24705,False,neither,earlier
+USO,2025-12-12,other,69.27,68.87,68.52565,False,down another 0.5% first,earlier
+USO,2025-12-15,other,68.84,68.49,68.14755,False,down another 0.5% first,earlier
+USO,2025-12-16,other,67.915,66.75,66.41625,False,down another 0.5% first,earlier
+USO,2025-12-26,other,70.185,69.66,69.3117,False,down another 0.5% first,earlier
+USO,2026-01-02,rising,69.13,68.43,68.08785,True,prior close first,earlier
+USO,2026-01-15,rising,72.61,71.6,71.24199999999999,False,down another 0.5% first,earlier
+USO,2026-01-22,rising,73.33,72.43,72.06785,False,down another 0.5% first,earlier
+USO,2026-01-26,rising,73.93,73.36,72.9932,False,down another 0.5% first,earlier
+USO,2026-02-02,rising,79.535,75.5,75.1225,False,down another 0.5% first,earlier
+USO,2026-02-04,rising,77.47,76.52,76.1374,True,prior close first,earlier
+USO,2026-02-05,rising,77.86,76.86,76.4757,False,down another 0.5% first,earlier
+USO,2026-02-06,rising,76.69,76.24,75.85879999999999,True,prior close first,earlier
+USO,2026-02-12,rising,78.9,78.0,77.61,False,down another 0.5% first,earlier
+USO,2026-02-20,rising,81.21,80.54,80.13730000000001,True,prior close first,earlier
+USO,2026-02-25,rising,80.76,80.1,79.6995,False,down another 0.5% first,earlier
+USO,2026-02-26,rising,79.7,78.15,77.75925000000001,True,prior close first,earlier
+USO,2026-03-11,rising,105.94,105.03,104.50485,True,down another 0.5% first,earlier
+USO,2026-03-13,rising,118.36,115.08,114.5046,True,prior close first,earlier
+USO,2026-03-16,rising,119.84,116.93,116.34535000000001,False,down another 0.5% first,earlier
+USO,2026-03-19,rising,121.67,120.4,119.798,True,down another 0.5% first,earlier
+USO,2026-03-23,rising,121.44,113.29,112.72355,False,down another 0.5% first,earlier
+USO,2026-03-25,rising,114.535,109.29,108.74355,False,neither,earlier
+USO,2026-04-01,rising,127.246,124.86,124.2357,False,down another 0.5% first,earlier
+USO,2026-04-08,rising,138.0899,119.055,118.459725,False,down another 0.5% first,earlier
+USO,2026-04-10,rising,126.97,125.61,124.98195,True,down another 0.5% first,earlier
+USO,2026-04-14,rising,128.47,127.1,126.46449999999999,False,down another 0.5% first,earlier
+USO,2026-04-15,rising,123.89,123.25,122.63375,True,down another 0.5% first,earlier
+USO,2026-04-17,rising,125.85,114.66,114.0867,False,down another 0.5% first,earlier
+USO,2026-04-22,other,128.22,127.36,126.7232,True,prior close first,earlier
+USO,2026-04-24,other,134.7,132.63,131.96685,False,down another 0.5% first,earlier
+USO,2026-04-30,rising,150.67,146.32,145.58839999999998,False,down another 0.5% first,earlier
+USO,2026-05-01,rising,147.09,143.53,142.81235,False,down another 0.5% first,earlier
+USO,2026-05-05,rising,147.64,143.91,143.19045,False,down another 0.5% first,earlier
+USO,2026-05-06,rising,144.18,135.33,134.65335000000002,False,down another 0.5% first,earlier
+USO,2026-05-07,rising,133.94,128.77,128.12615,True,down another 0.5% first,earlier
+USO,2026-05-08,rising,135.07,132.37,131.70815000000002,True,prior close first,earlier
+USO,2026-05-14,rising,142.06,140.935,140.230325,True,prior close first,earlier
+USO,2026-05-18,rising,148.18,145.91,145.18045,True,down another 0.5% first,earlier
+USO,2026-05-20,rising,152.99,149.452,148.70474,False,down another 0.5% first,earlier
+USO,2026-05-22,rising,142.57,141.43,140.72285,True,prior close first,earlier
+USO,2026-05-26,rising,140.96,136.34,135.6583,False,neither,earlier
+USO,2026-05-27,rising,137.05,131.39,130.73305,False,down another 0.5% first,earlier
+USO,2026-05-29,other,131.11,128.31,127.66845,False,down another 0.5% first,earlier
+USO,2026-06-04,other,140.89,136.67,135.98665,False,down another 0.5% first,earlier
+USO,2026-06-05,other,136.73,135.14,134.46429999999998,False,down another 0.5% first,earlier
+USO,2026-06-09,other,135.25,132.01,131.34994999999998,False,down another 0.5% first,earlier
+USO,2026-06-12,other,128.82,127.03,126.39485,True,prior close first,earlier
+USO,2026-06-15,other,125.45,119.84,119.24080000000001,False,down another 0.5% first,earlier
+USO,2026-06-16,other,121.21,116.34,115.7583,False,down another 0.5% first,earlier
+USO,2026-06-18,other,114.28,112.47,111.90765,True,down another 0.5% first,earlier
+USO,2026-06-22,other,114.88,112.63,112.06684999999999,False,down another 0.5% first,earlier
+USO,2026-06-23,other,112.68,110.92,110.36540000000001,False,down another 0.5% first,earlier
+USO,2026-06-24,other,111.26,106.29,105.75855,False,down another 0.5% first,earlier
+USO,2026-06-26,other,109.33,105.83,105.30085,False,down another 0.5% first,earlier
+USO,2026-07-01,other,106.44,104.55,104.02725,False,down another 0.5% first,earlier
+USO,2026-07-09,other,112.21,110.84,110.28580000000001,False,down another 0.5% first,earlier
+USO,2026-07-24,rising,139.48,137.72,137.0314,False,down another 0.5% first,earlier
+USO,2026-07-27,rising,136.66,128.655,128.011725,False,down another 0.5% first,earlier
+USO,2026-07-28,rising,124.58,123.67,123.05165,False,down another 0.5% first,earlier
+USO,2026-07-30,rising,129.32,127.12,126.48440000000001,False,neither,earlier
+USO,2026-08-03,rising,129.18,120.8,120.196,False,down another 0.5% first,earlier
+USO,2026-08-04,rising,122.16,117.0,116.415,False,down another 0.5% first,earlier
+USO,2026-08-07,other,118.8535,117.67,117.08165,True,prior close first,earlier
+USO,2026-08-11,other,125.92,124.75,124.12625,True,prior close first,earlier
+USO,2026-08-12,other,127.59,126.64,126.0068,True,down another 0.5% first,earlier
+USO,2026-08-13,other,127.32,124.57,123.94715,False,down another 0.5% first,earlier
+USO,2026-08-24,rising,134.67,133.5,132.8325,False,down another 0.5% first,earlier
+USO,2026-08-25,rising,132.16,128.09,127.44955,False,down another 0.5% first,earlier
+USO,2026-08-28,rising,130.03,128.13,127.48935,True,prior close first,earlier
+USO,2026-09-02,rising,140.91,139.42,138.72289999999998,True,down another 0.5% first,earlier
+USO,2026-09-04,rising,142.05,140.15,139.44925,True,down another 0.5% first,earlier
+USO,2026-09-11,rising,158.36,152.5,151.7375,False,neither,earlier
+USO,2026-09-16,rising,161.89,159.31,158.51345,False,down another 0.5% first,earlier
+USO,2026-09-17,rising,156.18,154.1,153.3295,True,prior close first,earlier
+USO,2026-09-21,rising,153.85,148.88,148.13559999999998,False,down another 0.5% first,earlier
+USO,2026-09-22,rising,148.17,145.41,144.68295,False,down another 0.5% first,later
+USO,2026-09-25,rising,153.08,149.81,149.06095,False,down another 0.5% first,later
+USO,2026-09-29,rising,150.04,145.43,144.70285,False,down another 0.5% first,later
+USO,2026-10-02,other,150.03,143.56,142.8422,False,down another 0.5% first,later
+USO,2026-10-05,other,147.42,144.64,143.9168,False,down another 0.5% first,later
+USO,2026-10-06,other,144.01,142.32,141.6084,True,prior close first,later
+USO,2026-10-13,other,151.05,150.1,149.3495,True,prior close first,later
+USO,2026-10-19,rising,161.78,159.0,158.205,True,prior close first,later
+USO,2026-10-21,rising,160.64,159.41,158.61294999999998,True,down another 0.5% first,later
+USO,2026-10-26,rising,169.53,166.11,165.27945000000003,False,down another 0.5% first,later
+USO,2026-10-29,rising,166.52,164.31,163.48845,True,down another 0.5% first,later
+USO,2026-11-02,rising,168.8,159.52,158.72240000000002,False,down another 0.5% first,later
+USO,2026-11-04,rising,158.14,153.22,152.4539,False,down another 0.5% first,later
+USO,2026-11-09,other,148.41,142.57,141.85715,False,down another 0.5% first,later
+USO,2026-11-10,other,142.6549,138.68,137.9866,False,neither,later
+USO,2026-11-16,other,145.59,142.69,141.97655,False,down another 0.5% first,later
+USO,2026-11-20,other,138.125,136.61,135.92695,True,down another 0.5% first,later
+USO,2026-11-23,other,139.64,136.52,135.8374,False,down another 0.5% first,later
+SPY,2025-12-01,other,683.39,678.8,675.406,False,neither,earlier
+SPY,2026-01-20,rising,691.58,681.49,678.08255,False,down another 0.5% first,earlier
+SPY,2026-02-05,rising,686.12,680.94,677.5353,False,down another 0.5% first,earlier
+SPY,2026-02-27,other,689.32,683.06,679.6447,False,neither,earlier
+SPY,2026-03-02,other,686.22,678.7,675.3065,True,prior close first,earlier
+SPY,2026-03-03,rising,686.37,675.05,671.6747499999999,False,down another 0.5% first,earlier
+SPY,2026-03-06,other,681.44,673.39,670.02305,False,down another 0.5% first,earlier
+SPY,2026-03-09,other,672.46,666.39,663.05805,True,down another 0.5% first,earlier
+SPY,2026-03-12,other,676.35,671.13,667.77435,False,down another 0.5% first,earlier
+SPY,2026-03-19,other,661.51,656.97,653.68515,True,prior close first,earlier
+SPY,2026-03-24,other,655.375,651.32,648.0634,True,prior close first,earlier
+SPY,2026-03-26,other,656.74,652.05,648.7897499999999,False,down another 0.5% first,earlier
+SPY,2026-04-02,other,655.17,646.42,643.1878999999999,True,prior close first,earlier
+SPY,2026-05-15,rising,748.15,741.8,738.091,False,down another 0.5% first,earlier
+SPY,2026-05-19,rising,738.56,734.75,731.07625,False,neither,earlier
+SPY,2026-06-05,rising,757.06,752.31,748.5484499999999,False,down another 0.5% first,earlier
+SPY,2026-06-23,rising,744.37,733.74,730.0713,False,neither,earlier
+SPY,2026-06-26,other,733.26,728.95,725.30525,True,prior close first,earlier
+SPY,2026-07-08,rising,747.69,743.16,739.4441999999999,False,neither,earlier
+SPY,2026-07-17,rising,750.76,742.05,738.33975,False,neither,earlier
+SPY,2026-07-23,rising,747.39,739.35,735.6532500000001,False,down another 0.5% first,earlier
+SPY,2026-08-18,rising,772.68,768.7,764.8565000000001,False,neither,earlier
+SPY,2026-09-01,other,766.95,762.03,758.21985,False,neither,earlier
+SPY,2026-09-10,other,762.34,758.02,754.2298999999999,False,neither,earlier
+SPY,2026-09-14,other,764.195,758.99,755.19505,False,neither,earlier
+SPY,2026-10-22,other,773.1,766.37,762.53815,False,down another 0.5% first,later
+SPY,2026-10-23,other,763.97,759.896,756.0965199999999,False,neither,later
+SPY,2026-10-30,other,769.5,761.38,757.5731,False,down another 0.5% first,later
+SPY,2026-11-10,other,752.65,747.94,744.2003000000001,False,neither,later
+SPY,2026-11-12,other,759.79,753.99,750.22005,True,prior close first,later
+SPY,2026-11-16,other,754.25,749.67,745.92165,False,down another 0.5% first,later
+SPY,2026-11-24,other,722.42,715.18,711.6040999999999,False,neither,later
+SPY,2026-11-25,other,718.79,703.19,699.6740500000001,False,down another 0.5% first,later
+GLD,2025-12-29,rising,416.68,403.68,401.6616,False,down another 0.5% first,earlier
+GLD,2026-01-07,rising,413.1414,408.63,406.58684999999997,False,neither,earlier
+GLD,2026-01-08,rising,409.23,406.965,404.93017499999996,True,prior close first,earlier
+GLD,2026-01-15,rising,425.94,423.02,420.9049,False,neither,earlier
+GLD,2026-01-30,rising,495.7353,466.245,463.913775,False,down another 0.5% first,earlier
+GLD,2026-02-02,rising,445.6,434.02,431.8499,False,down another 0.5% first,earlier
+GLD,2026-02-05,rising,453.87,444.29,442.06855,False,down another 0.5% first,earlier
+GLD,2026-02-12,rising,467.55,464.9,462.5755,False,down another 0.5% first,earlier
+GLD,2026-02-17,rising,462.6,450.26,448.0087,False,down another 0.5% first,earlier
+GLD,2026-02-24,rising,481.31,470.085,467.73457499999995,False,neither,earlier
+GLD,2026-03-03,rising,490.05,472.79,470.42605000000003,False,down another 0.5% first,earlier
+GLD,2026-03-09,rising,473.52,468.09,465.74955,False,down another 0.5% first,earlier
+GLD,2026-03-18,other,459.3,446.66,444.42670000000004,False,down another 0.5% first,earlier
+GLD,2026-03-19,other,444.83,420.36,418.2582,False,down another 0.5% first,earlier
+GLD,2026-03-23,other,413.57,405.12,403.0944,True,prior close first,earlier
+GLD,2026-03-24,other,403.9,400.24,398.2388,True,prior close first,earlier
+GLD,2026-03-26,other,416.285,408.5,406.4575,False,down another 0.5% first,earlier
+GLD,2026-04-02,other,437.79,422.29,420.17855000000003,False,neither,earlier
+GLD,2026-04-13,rising,437.16,434.775,432.60112499999997,False,down another 0.5% first,earlier
+GLD,2026-04-20,rising,445.88,443.13,440.91435,False,down another 0.5% first,earlier
+GLD,2026-04-21,rising,442.1699,438.55,436.35725,False,down another 0.5% first,earlier
+GLD,2026-04-28,other,429.87,420.72,418.6164,False,down another 0.5% first,earlier
+GLD,2026-04-29,other,422.0,416.74,414.6563,False,down another 0.5% first,earlier
+GLD,2026-05-01,other,423.72,421.412,419.30494,True,prior close first,earlier
+GLD,2026-05-04,other,423.3,418.84,416.7458,False,down another 0.5% first,earlier
+GLD,2026-05-12,other,434.68,430.7,428.5465,False,down another 0.5% first,earlier
+GLD,2026-05-13,rising,432.98,430.52,428.3674,False,neither,earlier
+GLD,2026-05-15,rising,427.22,417.65,415.56174999999996,False,down another 0.5% first,earlier
+GLD,2026-05-19,other,418.42,412.45,410.38775,False,down another 0.5% first,earlier
+GLD,2026-05-21,other,417.37,413.14,411.0743,True,prior close first,earlier
+GLD,2026-05-27,other,414.0099,404.335,402.31332499999996,False,neither,earlier
+GLD,2026-06-01,other,417.18,409.86,407.8107,False,neither,earlier
+GLD,2026-06-03,other,411.922,408.38,406.3381,False,down another 0.5% first,earlier
+GLD,2026-06-05,other,411.27,404.29,402.26855,False,down another 0.5% first,earlier
+GLD,2026-06-10,other,390.87,380.75,378.84625,False,down another 0.5% first,earlier
+GLD,2026-06-22,other,387.085,384.25,382.32875,False,neither,earlier
+GLD,2026-06-23,other,384.58,377.75,375.86125,False,neither,earlier
+GLD,2026-06-24,other,377.3,364.9,363.0755,False,neither,earlier
+GLD,2026-06-29,other,373.67,370.575,368.722125,False,down another 0.5% first,earlier
+GLD,2026-07-08,other,377.46,373.17,371.30415,False,down another 0.5% first,earlier
+GLD,2026-07-10,other,378.21,375.0,373.125,False,neither,earlier
+GLD,2026-07-13,other,376.98,372.77,370.90614999999997,False,down another 0.5% first,earlier
+GLD,2026-07-16,other,372.29,367.45,365.61275,False,down another 0.5% first,earlier
+GLD,2026-07-23,other,379.094,372.36,370.4982,False,neither,earlier
+GLD,2026-07-28,rising,374.56,369.605,367.756975,False,neither,earlier
+GLD,2026-07-31,other,377.18,370.84,368.9858,False,down another 0.5% first,earlier
+GLD,2026-08-13,rising,404.91,402.2,400.18899999999996,False,down another 0.5% first,earlier
+GLD,2026-08-18,rising,405.47,402.55,400.53725000000003,False,down another 0.5% first,earlier
+GLD,2026-08-20,rising,413.88,410.04,407.9898,True,prior close first,earlier
+GLD,2026-08-25,rising,426.71,422.79,420.67605000000003,True,prior close first,earlier
+GLD,2026-08-26,rising,428.1,423.0,420.885,False,down another 0.5% first,earlier
+GLD,2026-09-01,rising,408.44,398.29,396.29855000000003,False,neither,earlier
+GLD,2026-09-04,other,410.27,404.67,402.64665,False,neither,earlier
+GLD,2026-09-08,other,406.745,403.52,401.50239999999997,False,down another 0.5% first,earlier
+GLD,2026-09-10,other,403.36,399.5,397.5025,False,down another 0.5% first,earlier
+GLD,2026-09-14,other,398.6,391.83,389.87084999999996,False,neither,earlier
+GLD,2026-09-23,other,400.13,395.33,393.35335,False,down another 0.5% first,later
+GLD,2026-09-28,other,393.35,379.81,377.91095,False,down another 0.5% first,later
+GLD,2026-10-07,other,382.27,374.98,373.1051,False,neither,later
+GLD,2026-10-12,other,384.6,382.605,380.691975,False,neither,later
+GLD,2026-10-14,other,381.65,374.92,373.04540000000003,False,neither,later
+GLD,2026-10-22,other,378.93,373.535,371.667325,False,down another 0.5% first,later
+GLD,2026-10-29,other,373.47,368.8,366.956,False,neither,later
+GLD,2026-10-30,other,368.58,361.44,359.6328,False,down another 0.5% first,later
+GLD,2026-11-06,other,375.58,369.47,367.62265,False,neither,later
+GLD,2026-11-10,other,379.52,371.375,369.518125,False,down another 0.5% first,later
+GLD,2026-11-12,rising,365.17,357.63,355.84185,False,down another 0.5% first,later
+GLD,2026-11-18,other,352.46,346.31,344.57845,False,down another 0.5% first,later
+GLD,2026-11-20,other,335.19,326.96,325.3252,False,down another 0.5% first,later
+GLD,2026-11-25,other,325.4761,318.02,316.4299,True,down another 0.5% first,later
+GLD,2026-11-30,other,334.36,331.25,329.59375,True,prior close first,later
