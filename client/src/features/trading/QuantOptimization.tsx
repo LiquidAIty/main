@@ -1,6 +1,6 @@
 /**
  * Entity: Trading
- * Relationship: Connects the Quant chart and Inspector to saved simulations, with spreadsheet filters and a shared enabled group for Parametric.
+ * Relationship: Shares selected backtests between Parametric and Optimizer and opens an exact ticker, bot and study in the existing solution explorer.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { EquityPoint } from './tradingState';
@@ -165,7 +165,8 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const [colorBy,setColorBy]=useState(link.get('colorMetric')||'peak_efficiency');
   const [view,setView]=useState('Bubble chart');
   const surface=!!parametric;
-  const [annual,setAnnual]=useState(surface);
+  const [annual,setAnnual]=useState(surface || (parametric===false && !initialStudy &&
+    !!link.get('quantStudy') && !link.get('receipt') && !link.get('market')));
   const nativeMode=surface||annual;
   useEffect(()=>{if(surface)setAnnual(true);},[surface]);
   const native=useNativeTrials({projectId,deckId,cardId},nativeMode);
@@ -346,11 +347,24 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
   const studyScope=JSON.stringify([projectId,deckId,cardId,native.bundle?.id]);
   const studyPalette=useStudyPalette(surface?studyScope:undefined);
   const candidates=useCandidates(studyScope,asOf,percentages,surface?native.timeline:undefined,playback,native.data);
+  const previousSurface=useRef(surface);
+  useEffect(()=>{
+    if(surface!==previousSurface.current){
+      setMarkets([]);setBots([]);
+      if(!surface && candidates.selected.size<candidates.total)setDisplayPopulation('all');
+      previousSurface.current=surface;
+    }
+  },[surface,candidates.selected.size,candidates.total]);
+  const comparison=useMemo(()=>nativeMode&&!surface
+    ? eligible.filter(row=>candidates.selected.has(row.id)) : eligible,[nativeMode,surface,eligible,candidates.selected]);
+  const selectedMarkets=useMemo(()=>[...new Set(candidates.included.map(r=>String(r.ticker)))].sort(),[candidates.included]);
+  const selectedBots=useMemo(()=>[...new Set(candidates.included.filter(r=>!markets.length||
+    markets.includes(String(r.ticker))).map(r=>r.bot))].sort(),[candidates.included,markets]);
   const rows=useMemo(()=>{
     if(surface)return candidates.visible;
-    if(displayPopulation==='all')return eligible;
-    if(displayPopulation==='failed')return eligible.filter(r=>finite(r.pnl)&&r.pnl<=0);
-    const winners=eligible.filter(r=>finite(r.pnl)&&r.pnl>0);
+    if(displayPopulation==='all')return comparison;
+    if(displayPopulation==='failed')return comparison.filter(r=>finite(r.pnl)&&r.pnl<=0);
+    const winners=comparison.filter(r=>finite(r.pnl)&&r.pnl>0);
     if(displayPopulation==='upper'){
       const ranked=winners.filter(r=>finite(r[rank.key])).sort((a,b)=>
         (Number(a[rank.key])-Number(b[rank.key]))*(rank.ascending?1:-1)||a.id.localeCompare(b.id));
@@ -359,7 +373,7 @@ export function QuantOptimization({projectId,deckId,cardId,initialStudy,renderEq
     if(!paretoOnly)return winners;
     const front=axisFrontier(winners,capitalFront?'peak_commitment':'drawdown','pnl','min','max');
     return winners.filter(row=>front.has(row.id));
-  },[candidates.visible,eligible,surface,displayPopulation,rank,paretoOnly,capitalFront]);
+  },[candidates.visible,comparison,surface,displayPopulation,rank,paretoOnly,capitalFront]);
   const measuredParameters=[...new Set(rows.flatMap(row=>Object.keys(row).filter(key=>key.startsWith('param:'))))];
   const measuredMetrics=[...Object.keys(chartMetrics).filter(k=>rows.some(row=>finite(row[k]))),...measuredParameters];
   const measuredBots=[...new Set(rows.map(row=>row.bot))].sort();
@@ -477,18 +491,31 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
   const periodStudies=native.bundle?.matrix?native.catalog.filter(b=>b.matrix&&
     b.studies[0].definition.first===result?.period[0]&&b.studies[0].definition.last===result?.period[1]):[];
   const frames=[...new Set(native.data.map(r=>r.timeframe).filter(Boolean))];
+  function openOptimizer(){
+    const target=comparison.find(row=>row.id===solution || (selectedGroup.length===1 && row.id===selectedGroup[0]))
+      ??(comparison.length===1?comparison[0]:undefined);
+    changeNative();
+    setAnnual(false);
+    if(target?.studyId){
+      setStudyId(String(target.studyId));setCohort('training');setGeneration('');setStrategyMode('all');
+      setDesign({...initial,ticker:String(target.ticker),bot:target.bot});
+      setDisplayPopulation('all');select(target.id);inspect(true);
+    }else if(studyId && native.catalog.some(b=>b.matrix && b.id===studyId)){
+      setStudyId('');
+    }
+  }
   const studyControl=nativeMode&&<select aria-label="Saved study" value={native.bundle?.id} onChange={e=>{
           changeNative();setMarkets([]);setBots([]);setCategory('');setTimeframe('');native.choose(e.target.value);
         }}>{native.catalog.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>;
   const tableFilters=nativeMode&&result&&<>
         {!surface&&<>
-          <select aria-label="Ticker" value={markets[0]??''} onChange={e=>{changeNative();setMarkets(e.target.value?[e.target.value]:[]);}}>
-            <option value="">{result.markets.length===1?result.markets[0]+' only':'All tickers'}</option>
-            {result.markets.map(t=><option key={t} value={t}>{t}</option>)}
+          <select aria-label="Ticker" value={markets[0]??''} onChange={e=>{changeNative();setBots([]);setMarkets(e.target.value?[e.target.value]:[]);}}>
+            <option value="">{selectedMarkets.length===1?selectedMarkets[0]+' only':'All selected tickers'}</option>
+            {selectedMarkets.map(t=><option key={t} value={t}>{t}</option>)}
           </select>
           <select aria-label="Bot" value={bots[0]??''} onChange={e=>{changeNative();setBots(e.target.value?[e.target.value]:[]);}}>
-            <option value="">All bots</option>
-            {result.bots.map(b=><option key={b} value={b}>{studyTitle(b.replace('/long','').replaceAll('_',' '))}</option>)}
+            <option value="">All selected bots</option>
+            {selectedBots.map(b=><option key={b} value={b}>{studyTitle(b.replace('/long','').replaceAll('_',' '))}</option>)}
           </select>
         </>}
         <select aria-label="Strategy category" value={category} onChange={e=>{changeNative();setCategory(e.target.value);}}>
@@ -520,15 +547,15 @@ surface?[...Object.keys(native.metrics),...native.parameters].filter(k=>k!=='pro
     {result&&<>
       {nativeMode&&!surface&&<div className="native-filters">
         {studyControl}{tableFilters}
-        <button type="button" onClick={()=>{changeNative();setAnnual(false);}}>Optimizer studies</button>
+        <button type="button" onClick={openOptimizer}>Optimizer studies</button>
         {native.pending&&native.data.length===0&&<small role="status">Loading saved results…</small>}
       </div>}
       {!surface&&<div className="forecast-topbar quant-backtests-toolbar lab-research-controls">
         {generationsAvailable.length>1&&<label>Generation <select value={activeGeneration??''} onChange={e=>{
           setGeneration(e.target.value);select('');setSelectedGroup([]);setOverlap([]);
         }}><option value="">All generations</option>{generationsAvailable.map(value=><option key={value} value={value}>{value}</option>)}</select></label>}
-        <label>Strategy <select value={design.bot} onChange={e=>change({bot:e.target.value})}><option value="">All strategies</option>
-          {measuredBots.map(s=><option key={s} value={s}>{result.botLabels?.[s]??s.replace('/long','').replaceAll('_',' ')}</option>)}</select></label>
+        {!nativeMode&&<label>Strategy <select value={design.bot} onChange={e=>change({bot:e.target.value})}><option value="">All strategies</option>
+          {measuredBots.map(s=><option key={s} value={s}>{result.botLabels?.[s]??s.replace('/long','').replaceAll('_',' ')}</option>)}</select></label>}
         {!surface&&<label>Population <select aria-label="Show" value={displayPopulation} onChange={e=>{
           const capital=e.target.value==='capital';
           select('');setOverlap([]);setSelectedGroup([]);setDisplayPopulation(e.target.value);

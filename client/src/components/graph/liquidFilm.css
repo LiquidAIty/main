@@ -2,7 +2,7 @@
 .film-settings { display:grid; gap:9px; min-width:0; margin:0; padding:0 0 12px; border:0; border-bottom:1px solid #ffffff1f; color:#edf4f5; font-size:12px; line-height:1.4; }
 .film-settings legend { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:#b9cacc; padding:0 0 8px; }
 .film-selector,.film-options,.film-color,.film-options label { display:flex; justify-content:space-between; align-items:center; gap:7px; }
-.film-selector select { min-width:155px; padding:5px 7px; border-radius:7px; color:inherit; border:1px solid #aec6cf42; background:#151b1f; }
+.film-selector select { min-width:155px; padding:5px 7px; border-radius:7px; color:inherit; border:1px solid #aec6cf42; background:#1f1f1f; }
 .film-settings input,.film-settings select,.film-settings summary,.film-settings button { cursor:pointer; accent-color:#87cfce; }
 .film-settings :is(input,select,summary,button):focus-visible { outline:2px solid #a2e4e3; outline-offset:2px; }
 .film-color { font-variant-numeric:tabular-nums; color:#cedfe5; }
@@ -14,75 +14,146 @@
 .film-options label,.film-settings summary { color:#d5e2e6; }
 .film-settings details[open] summary { margin-bottom:6px; }
 
-/* The approved material lives in graphVisualTokens. Only the surface that
-   samples the actual scene gets a filter. No filters on the workspace root. */
+/* The picker controls glass only. Paper, reading contrast and instrument
+   backgrounds stay neutral while accent and data colors stay with their owners. */
+[data-liquid-film] {
+  --workspace-paper:linear-gradient(#151515,#151515);
+  --film-illustration:rgb(15 15 15 / .27);
+  --paper-tools:rgb(34 34 34 / .8);
+  --paper-edge:1px solid rgb(255 255 255 / .16);
+  --paper-filter:blur(4px);
+  --workspace-base:#101010;
+  --workspace-panel:#1f1f1f;
+  --workspace-raised:#2b2b2b;
+  --workspace-rule:#3a3a3a;
+}
 [data-liquid-film]:not([data-liquid-film="approved"]) {
-  --film-glint:linear-gradient(119deg, var(--film-reflection), transparent 21%, transparent 74%, rgb(255 255 255 / .027));
-  --film-bevel:linear-gradient(152deg, var(--film-highlight), transparent 8%, transparent 92%, var(--film-edge));
+  /* One reflection across the pane. Keep the reading area free of glare. */
+  --film-glint:linear-gradient(125deg, var(--film-reflection), transparent 23%, transparent 78%, var(--film-reflection));
   --main-material:var(--film-glint), var(--film-main-fill);
-  --main-filter:var(--film-main-filter);
+  --main-filter:var(--film-main-filter) brightness(.78);
   --main-edge-light:var(--film-edge);
-  --main-reflection:inset -1px 0 var(--film-reflection), inset 0 var(--film-main-thickness) var(--film-reflection);
-  --inspector-material:var(--film-glint) padding-box, var(--film-inspector-fill) padding-box, var(--film-bevel) border-box;
-  --film-illustration:rgb(12 17 21 / .27);
-  --inspector-filter:var(--film-inspector-filter);
-  /* Paired light and shade on opposite edges suggest the displacement
-     of a bevel without warping foreground glyphs or duplicating the scene. */
-  --inspector-reflection:inset 0 var(--film-inspector-thickness) var(--film-edge),
-    inset var(--film-edge-shift) 0 var(--film-reflection),
+  --main-reflection:inset -1px 0 var(--film-edge), inset 0 var(--film-main-thickness) var(--film-highlight);
+  --inspector-material:var(--film-glint), var(--film-inspector-fill);
+  --inspector-filter:var(--film-inspector-filter) brightness(.78);
+  --inspector-reflection:inset 0 var(--film-inspector-thickness) var(--film-highlight),
+    inset var(--film-edge-shift) 0 var(--film-edge),
     inset calc(-1 * var(--film-edge-shift)) -1px rgb(0 0 0 / .25),
-    0 10px 23px rgb(0 0 0 / .25);
-  --paper-tools:var(--film-glint), linear-gradient(#08131b70,#08131b70), var(--film-tool-fill);
-  --paper-edge:1px solid var(--film-edge);
-  --paper-filter:var(--film-tool-filter);
-  --film-prose:linear-gradient(160deg,rgb(13 19 25 / .65),rgb(10 16 21 / .68));
-  --film-question:linear-gradient(160deg,rgb(30 37 45 / .70),rgb(19 27 33 / .73));
+    0 2px 5px rgb(0 0 0 / .16), 0 14px 32px rgb(0 0 0 / .28);
 }
-[data-liquid-film]:not([data-liquid-film="approved"]) [data-film-instrument] {
-  text-shadow:0 1px 2px rgb(0 0 0 / .9);
+[data-liquid-film="smoke"] {
+  --chat-reply:linear-gradient(160deg, rgb(24 24 24 / .60), rgb(12 12 12 / .47));
+  --chat-question:linear-gradient(160deg, rgb(59 59 59 / .69), rgb(35 35 35 / .58));
+  --chat-composer:linear-gradient(158deg, rgb(58 58 58 / .67), rgb(31 31 31 / .62));
+  --chat-rim:var(--film-reflection);
 }
-[data-liquid-film]:not([data-liquid-film="approved"]) [data-film-instrument] :is(.knowledge-authority-controls label,.knowledge-authority-controls h4,.knowledge-authority-controls summary) {
-  background:linear-gradient(90deg,rgb(5 14 21 / .54),rgb(5 14 21 / .16) 80%,transparent);
-  border-radius:4px;
+[data-liquid-film="smoke"] [data-film-instrument] .knowledge-authority-controls :is(section,article):not([aria-selected="true"]) {
+  background-color:rgb(12 12 12 / .32);
 }
-[data-liquid-film]:not([data-liquid-film="approved"]) [data-film-instrument] :is(.graph-layer-controls, .graph-know, .graph-note) {
-  background-color:rgb(7 16 22 / .54);
+[data-liquid-film] :is(.main-chat-scroll, [data-film-instrument] > .overflow-y-auto) {
+  scrollbar-color:rgba(126,232,226,.28) transparent;
+  scrollbar-width:thin;
 }
-[data-liquid-film]:not([data-liquid-film="approved"]) [data-film-instrument] [aria-label="Move panel"] {
-  background-color:rgb(5 13 19 / .48) !important;
+[data-liquid-film] [data-film-instrument] {
+  text-shadow:0 1px 2px rgb(0 0 0 / .7);
+  color-scheme:dark;
 }
-[data-liquid-film]:not([data-liquid-film="approved"]) [data-film-instrument] .knowledge-authority-controls select {
+[data-liquid-film] [data-film-instrument] :is(.graph-layer-controls, .graph-know, .graph-note) {
+  background-color:rgb(10 10 10 / .28);
+  border-color:rgb(255 255 255 / .13);
+}
+[data-liquid-film] [data-film-instrument] .knowledge-authority-controls :is(input[type=range],input[type=checkbox]) {
+  accent-color:#87cfce;
+}
+[data-liquid-film] [data-film-instrument] .knowledge-authority-controls select {
   color:#f1f7fa;
-  background:rgb(10 19 25 / .67);
+  background:rgb(12 12 12 / .52);
+  border-color:rgb(255 255 255 / .17);
+  box-shadow:inset 0 1px 2px rgb(0 0 0 / .2), 0 1px rgb(255 255 255 / .04);
 }
-/* One graded coating behind the slide captions. Leave the thumbnail
-   column clear and avoid painting a dark halo around each word. */
-[data-liquid-film]:not([data-liquid-film="approved"]) [data-testid="home-creative-inspector"] .overflow-y-auto:has(.home-slide) {
-  background-image:linear-gradient(90deg, rgb(5 13 19 / .52) 36px, transparent 66px 82px,
-    rgb(5 13 19 / .55) 128px) !important;
+[data-liquid-film] [data-testid="home-creative-inspector"] .overflow-y-auto:has(.home-slide) {
+  background-image:linear-gradient(90deg, rgb(9 9 9 / .52) 36px, transparent 66px 82px,
+    rgb(9 9 9 / .55) 128px) !important;
 }
-[data-liquid-film]:not([data-liquid-film="approved"]) [data-testid="workspace-chat-resize-handle"]:is(:hover,:active,:focus-visible) {
-  box-shadow:inset 1px 0 var(--film-highlight), inset -1px 0 var(--film-edge) !important;
+[data-liquid-film] [data-testid="workspace-chat-resize-handle"]:focus-visible {
+  outline:2px solid #a2e4e3;
 }
-[data-liquid-film]:not([data-liquid-film="approved"]) [data-film-instrument]:has([aria-label="Move panel"]:active) {
-  box-shadow:inset 0 1px var(--film-highlight), inset 1px 0 var(--film-edge), 0 12px 24px #0004 !important;
+[data-liquid-film] [data-testid="main-chat-agent-builder-divider"] {
+  background:rgb(15 15 15 / .78) !important;
+  border-color:var(--workspace-rule) !important;
 }
 
+/* Keep the same charcoal behind the actual workspace, with independent
+   graph grids, candle marks, selected controls and P&L gradients. */
+[data-liquid-film] [data-testid="workspace-companion-region"] {
+  background:var(--workspace-base) !important;
+  border-left:0 !important;
+}
+[data-liquid-film] .trading-workspace { background:var(--workspace-base) !important; }
+[data-liquid-film] .trading-workspace > header.trading-toolbar {
+  background:var(--workspace-panel) !important;
+  border-color:var(--workspace-rule) !important;
+}
+[data-liquid-film] .analyst-research {
+  --research-bg:var(--workspace-base);
+  --research-panel:var(--workspace-panel);
+  --research-line:var(--workspace-rule);
+}
+[data-liquid-film] .kronos-panel,
+[data-liquid-film] .quant-optimization .lab-axis-layout,
+[data-liquid-film] .quant-optimization svg:not(.surface-plot),
+[data-liquid-film] .quant-optimization .lab-split > .lab-surface,
+[data-liquid-film] .options-table-wrap,
+[data-liquid-film] .options-contract,
+[data-liquid-film] .options-dashboard-section,
+[data-liquid-film] .portfolio-overview > section,
+[data-liquid-film] .portfolio-plans,
+[data-liquid-film] .portfolio-exposure,
+[data-liquid-film] .options-workbench.studio { background:var(--workspace-base); }
+[data-liquid-film] .quant-optimization .lab-surface figcaption { background:none; }
+[data-liquid-film] .quant-optimization .lab-hover-readout,
+[data-liquid-film] .quant-optimization .surface-count,
+[data-liquid-film] .quant-optimization .surface-readout,
+[data-liquid-film] .kronos-panel .forecast-hover,
+[data-liquid-film] .kronos-panel .forecast-profile-status,
+[data-liquid-film] .quant-optimization .legend-range i > span { background:rgb(16 16 16 / .9); }
+[data-liquid-film] .quant-optimization .lab-results thead th,
+[data-liquid-film] .quant-optimization .lab-results tr.receipt-group,
+[data-liquid-film] .quant-optimization .lab-results tbody tr:not([aria-selected=true]):not(:hover):not(.receipt-group) { background:var(--workspace-base); }
+[data-liquid-film] .quant-optimization .lab-results .receipt-matrix thead th,
+[data-liquid-film] .quant-optimization .surface-scale i b,
+[data-liquid-film] .quant-optimization .lab-results .receipt-group td:first-child,
+[data-liquid-film] .quant-optimization .receipt-range,
+[data-liquid-film] .quant-optimization .receipt-range input,
+[data-liquid-film] .kronos-panel :is(select,input,button):not([aria-pressed=true]),
+[data-liquid-film] .kronos-panel .wb-model-sort,
+[data-liquid-film] .kronos-panel .wb-results thead th,
+[data-liquid-film] .options-table thead th,
+[data-liquid-film] .options-workbench.studio :is(select,input:not([type=checkbox],[type=range])),
+[data-liquid-film] .studio .studio-legs button,
+[data-liquid-film] .studio :is(.studio-chain,.studio-matrix) th:not([data-active=true]),
+[data-liquid-film] .research-picker,
+[data-liquid-film] .research-chip:not([aria-pressed=true]),
+[data-liquid-film] .studio-header,
+[data-liquid-film] .studio-summary { background:var(--workspace-panel); }
+[data-liquid-film] .studio-plot { background-color:var(--workspace-base); }
+[data-liquid-film] .options-workbench.studio { --glass:rgb(24 24 24 / .96); --rim:var(--workspace-rule); }
+
 [data-liquid-film][data-reduce-transparency] {
-  --film-illustration:#1c292f !important;
-  --main-material:#172228 !important; --main-filter:none !important;
-  --inspector-material:#1c292f !important; --inspector-filter:none !important;
-  --paper-tools:#1c292f !important; --paper-filter:none !important;
+  --film-illustration:#2b2b2b !important;
+  --main-material:#1f1f1f !important; --main-filter:none !important;
+  --inspector-material:#1f1f1f !important; --inspector-filter:none !important;
+  --paper-tools:#2b2b2b !important; --paper-filter:none !important;
 }
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
-  [data-liquid-film] { --main-material:#172228 !important; --inspector-material:#1c292f !important; --film-illustration:#1c292f !important; --paper-tools:#1c292f !important; }
+  [data-liquid-film] { --main-material:#1f1f1f !important; --inspector-material:#1f1f1f !important; --film-illustration:#2b2b2b !important; --paper-tools:#2b2b2b !important; }
 }
 @media (prefers-reduced-transparency:reduce), (prefers-contrast:more), (forced-colors:active) {
   [data-liquid-film] {
-    --film-illustration:#1c292f !important;
-    --main-material:#172228 !important; --main-filter:none !important;
-    --inspector-material:#1c292f !important; --inspector-filter:none !important;
-    --paper-tools:#1c292f !important; --paper-filter:none !important;
+    --film-illustration:#2b2b2b !important;
+    --main-material:#1f1f1f !important; --main-filter:none !important;
+    --inspector-material:#1f1f1f !important; --inspector-filter:none !important;
+    --paper-tools:#2b2b2b !important; --paper-filter:none !important;
   }
 }
 @media (prefers-reduced-motion:reduce) {

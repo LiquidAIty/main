@@ -4,70 +4,53 @@
  * Entity: Main Chat
  * Relationship: Owns Main's adjustable width and returns a retracted pane to its last reading width.
  * Entity: Card Topology
- * Relationship: This file protects the Card canvas viewport floor and closes its inspector before resize overlap would obscure the usable canvas.
+ * Relationship: Holds the Card canvas at its minimum working width when Main covers it.
  * Entity: Project Knowledge Graph
- * Relationship: This file protects the Project graph tab strip and renderer width while allowing Main to overlap only the graph underplane.
+ * Relationship: Applies the same resize and overlap boundary to the Project graph and its controls.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 
 const CHAT_MIN_WIDTH = 280;
-const SPLITTER_WIDTH = 10;
+export const SPLITTER_WIDTH = 10;
 const DEFAULT_CHAT_WIDTH = 420;
-// The existing 12px knowledge-tab row (10px left inset, five labels with 12px
-// horizontal padding, 1px borders, and 6px gaps) ends at 400.84375px in the
-// product font stack. Keep the full CodeGraph control visible in integer CSS
-// pixels, then let Main overlap the graph underplane beyond that boundary.
-export const KNOWLEDGE_TAB_STRIP_SAFE_WIDTH = 401;
 export const CANVAS_INSPECTOR_WIDTH = 344;
 
 export const COMPANION_MIN_WIDTHS = Object.freeze({
-  home: 0,
+  home: 320,
   canvas: 520,
-  knowledge: 520,
+  // The original CodeGraph tab strip ends at 400.84375 CSS pixels.
+  knowledge: 401,
   trading: 520,
-  // Analyst's responsive charts and scrollable grid fit the visible companion pane.
-  analyst: 0,
+  quant: 520,
+  // The responsive Analyst view can reflow to a single event and a 270px picker.
+  analyst: 300,
   worldview: 720,
 });
 
 export function companionMinimumWidth(workspaceView: string): number {
   return COMPANION_MIN_WIDTHS[
     workspaceView as keyof typeof COMPANION_MIN_WIDTHS
-  ] ?? COMPANION_MIN_WIDTHS.knowledge;
-}
-
-export function workspaceCollisionWidth(
-  workspaceView: string,
-  companionMinWidth: number,
-): number {
-  return workspaceView === 'knowledge'
-    ? KNOWLEDGE_TAB_STRIP_SAFE_WIDTH
-    : companionMinWidth;
+  ] ?? COMPANION_MIN_WIDTHS.canvas;
 }
 
 export function resolveHybridWorkspaceGeometry({
   workspaceWidth,
   mainWidth,
   companionMinWidth,
-  collisionWidth = companionMinWidth,
-  splitterWidth = SPLITTER_WIDTH,
+  splitterWidth = mainWidth > 0 ? SPLITTER_WIDTH : 0,
 }: {
   workspaceWidth: number;
   mainWidth: number;
   companionMinWidth: number;
-  collisionWidth?: number;
   splitterWidth?: number;
 }) {
   const boundedWorkspaceWidth = Math.max(0, Number(workspaceWidth) || 0);
   const boundedSplitterWidth = Math.max(0, Number(splitterWidth) || 0);
   const boundedMainWidth = Math.max(0, Number(mainWidth) || 0);
-  const boundedCompanionMinWidth = Math.max(0, Number(companionMinWidth) || 0);
-  const boundedCollisionWidth = Math.min(
-    boundedCompanionMinWidth,
-    Math.max(0, Number(collisionWidth) || 0),
-  );
+  // A closed Main must reveal everything even on a screen narrower than the floor.
+  const boundedCompanionMinWidth = Math.min(boundedWorkspaceWidth, Math.max(0, Number(companionMinWidth) || 0));
   const companionVisibleWidth = Math.max(
     0,
     boundedWorkspaceWidth - boundedMainWidth - boundedSplitterWidth,
@@ -79,10 +62,7 @@ export function resolveHybridWorkspaceGeometry({
     boundedCompanionMinWidth,
     companionVisibleWidth,
   );
-  const companionOverlayWidth = Math.max(
-    0,
-    boundedCollisionWidth - companionVisibleWidth,
-  );
+  const companionOverlayWidth = companionViewportWidth - companionVisibleWidth;
   return {
     companionOverlayWidth,
     companionContentMinWidth: boundedCompanionMinWidth,
@@ -126,8 +106,8 @@ function releaseCapturedPointer(session: ResizeSession) {
 export default function useAgentBuilderWorkspaceLayout<T extends string>({
   workspaceView,
 }: UseAgentBuilderWorkspaceLayoutArgs<T>) {
-  const [standardChatPanelWidth, setStandardChatPanelWidth] = useState(DEFAULT_CHAT_WIDTH);
-  const [worldviewChatPanelWidth, setWorldviewChatPanelWidth] = useState(DEFAULT_CHAT_WIDTH);
+  const [standardChatPanelWidth, setStandardChatPanelWidth] = useState<number | null>(null);
+  const [worldviewChatPanelWidth, setWorldviewChatPanelWidth] = useState<number | null>(null);
   const lastReadingWidth = useRef({standard: DEFAULT_CHAT_WIDTH, worldview: DEFAULT_CHAT_WIDTH});
   const [workspaceWidth, setWorkspaceWidth] = useState(0);
   const [splitterActive, setSplitterActive] = useState(false);
@@ -135,10 +115,14 @@ export default function useAgentBuilderWorkspaceLayout<T extends string>({
   const workspaceShellRef = useRef<HTMLDivElement | null>(null);
   const resizeSessionRef = useRef<ResizeSession | null>(null);
   const resizeFrameRef = useRef<number | null>(null);
-  const chatPanelWidth = workspaceView === 'worldview'
-    ? worldviewChatPanelWidth
-    : standardChatPanelWidth;
-  const companionMinWidth = companionMinimumWidth(workspaceView);
+  // Fit the initial split to the available space. After a drag, honor the
+  // user's width, including intentional overlap. Never shrink a closed wall's tab.
+  const preferred = workspaceView === 'worldview' ? worldviewChatPanelWidth : standardChatPanelWidth;
+  const available = workspaceWidth > 0 ? Math.max(0, workspaceWidth - SPLITTER_WIDTH) : Infinity;
+  const floor = companionMinimumWidth(workspaceView);
+  const companionMinWidth = workspaceView === 'worldview' ? floor : Math.min(floor, Math.max(320, available - CHAT_MIN_WIDTH));
+  const initialWidth = clamp(available - companionMinWidth, CHAT_MIN_WIDTH, DEFAULT_CHAT_WIDTH);
+  const chatPanelWidth = Math.min(preferred ?? initialWidth, available);
 
   const clampChatWidth = useCallback((nextWidth: number) => {
     if (nextWidth === 0) return 0;
@@ -208,7 +192,7 @@ export default function useAgentBuilderWorkspaceLayout<T extends string>({
     };
     const handleWindowBlur = () => finishResize('commit');
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || !resizeSessionRef.current) return;
       event.preventDefault();
       finishResize('cancel');
     };
@@ -237,15 +221,9 @@ export default function useAgentBuilderWorkspaceLayout<T extends string>({
     [],
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const syncWidth = () => {
-      const shellWidth = workspaceShellRef.current?.clientWidth ?? 0;
-      setWorkspaceWidth(shellWidth);
-      if (workspaceView === 'worldview') {
-        setWorldviewChatPanelWidth((current) => clampChatWidth(current));
-      } else {
-        setStandardChatPanelWidth((current) => clampChatWidth(current));
-      }
+      setWorkspaceWidth(workspaceShellRef.current?.clientWidth ?? 0);
     };
     syncWidth();
     const shell = workspaceShellRef.current;
@@ -258,7 +236,7 @@ export default function useAgentBuilderWorkspaceLayout<T extends string>({
       observer?.disconnect();
       window.removeEventListener('resize', syncWidth);
     };
-  }, [clampChatWidth, workspaceView]);
+  }, [workspaceView]);
 
   const handleSplitterPointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
@@ -291,9 +269,8 @@ export default function useAgentBuilderWorkspaceLayout<T extends string>({
       workspaceWidth,
       mainWidth: chatPanelWidth,
       companionMinWidth,
-      collisionWidth: workspaceCollisionWidth(workspaceView, companionMinWidth),
     }),
-    [chatPanelWidth, companionMinWidth, workspaceView, workspaceWidth],
+    [chatPanelWidth, companionMinWidth, workspaceWidth],
   );
 
   return {

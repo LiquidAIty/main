@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Prepares the original daily rule series once, runs PineWASM strategy batches and reconciles the broker ledger with Quant receipts.
+# Relationship: Runs Quant and Workbench daily signals through PineWASM and reconciles fills, forecast permissions and account marks with the existing result contracts.
 
 from datetime import date, datetime, timedelta
 import json
@@ -16,7 +16,7 @@ PACKAGE=BRIDGE.parents[4]/'node_modules'/'@aiedge'/'pinewasm'
 ENGINE='pinewasm.daily.v1'
 
 
-def _signals(symbol,bars,start,config):
+def _signals(symbol,bars,start,config,*,workbench=False):
     from app.python_models.workbench_bots import BotSettings,_daily_ranges,base_signal
     from app.python_models.indicator_bot_rules import RuleGroup,_match_groups,indicator_reader_for,prepare_daily_rules
     from app.python_models.trading_chart_context import supertrend
@@ -27,7 +27,7 @@ def _signals(symbol,bars,start,config):
     turtle=bot=='channel_20_10'
     if config.get('side','long')!='long' or config.get('slippagePerShare',0)!=0:
         raise ValueError('Compiled daily studies require long stock and zero configured share slippage.')
-    if rules and (rules.pyramid or rules.atrStop or rules.forecast or rules.short.rules):
+    if rules and (rules.pyramid or rules.atrStop or (rules.forecast and not workbench) or rules.short.rules):
         raise ValueError('Unsupported daily strategy extension for '+config['bot'])
     atr=_daily_ranges(symbol,tuple((b['timestamp'],b['high'],b['low'],b['close']) for b in bars),settings.atrLength)
     if not atr[start-1]:raise ValueError('Wilder warmup unavailable')
@@ -36,7 +36,7 @@ def _signals(symbol,bars,start,config):
         bands=readings(bars)
     elif bot=='supertrend_long':
         trend={p['timestamp']:p for p in supertrend(bars,settings.trendLength,settings.trendMultiplier)['points']}
-    elif rules:
+    elif rules and bot not in ('buy_and_hold','channel_20_10'):
         groups=(rules.entry,rules.short,rules.exit,RuleGroup(rules=rules.indicators))
         prepared=prepare_daily_rules(symbol,bars,groups)
         if not prepared:
@@ -105,7 +105,7 @@ def _batch(bars,programs,capital,fee):
     return out
 
 
-def _ledger(symbol,bars,capital,fee,program,readings,answer):
+def _ledger(symbol,bars,capital,fee,program,readings,answer,permissions=None):
     position,equity,intents,stops,_=answer['lanes']
     fills=[];orders=[];decisions=[];cash=capital
     exits={}
@@ -114,6 +114,7 @@ def _ledger(symbol,bars,capital,fee,program,readings,answer):
         key=(trade['exitBar'],trade['exitPrice'],trade.get('exitId'))
         exits[key]=exits.get(key,0)+trade['qty']
     adjustments={r['bar']:r for r in answer['adjustments']}
+    marks=[]
     for i,b in enumerate(bars[1:],1):
         before=position[i-1];after=position[i]
         delta=after-before
@@ -124,12 +125,20 @@ def _ledger(symbol,bars,capital,fee,program,readings,answer):
                  action=action,entryPermitted=True,forecasts={},consumed=[],missing=[],
                  signal=dict(entry=bool(program['entry'][i-1]),exit=bool(program['exit'][i-1]),n=program['atr'][i-1]),
                  indicators=readings[i-1],stop=(stops[i-1] or None) if program['turtle'] else None)
+        if permissions and activation>0:
+            context=permissions[i-1]
+            allowed,missing=context.entry('BUY')
+            row.update(eligibleAction=action,entryPermitted=allowed,missing=missing,
+                       consumed=[key for key in context.required if key not in missing],
+                       forecasts={key:v.get('normalized',{}) for key,v in context.results.items()})
+            if not allowed:
+                row['action']=None
         # A pending add can execute at the open and hit a protective stop later in the
         # same bar. Net position differences lose both the added shares and their fees.
         sales=[(-qty,price,'stop' if intent=='stop' else 'market')
                for (bar,price,intent),qty in exits.items() if bar==i]
         bought=delta-sum(q for q,_,_ in sales)
-        if bought<0 or (bought and (activation<=0 or bought>activation)):
+        if bought<0 or (bought and (activation<=0 or bought>activation or not row['entryPermitted'])):
             raise ValueError('PineWASM entry does not match a prior buy intent')
         if i in adjustments:
             row['fundingAdjustment']=adjustments[i]
@@ -156,8 +165,61 @@ def _ledger(symbol,bars,capital,fee,program,readings,answer):
         if after<0 or cash<-.005 or abs(cash+after*b['close']-equity[i])>.005:
             raise ValueError(f"Broker reconciliation failed for {answer['id']} {b['session']} {cash=} {delta=} {after=} {equity[i]=} mark={cash+after*b['close']}")
         decisions.append(row)
+        marks.append(dict(session=b['session'],portfolio_value=equity[i],cash=cash))
     return dict(initialCapital=capital,endingPortfolioValue=equity[-1],fills=fills,orders=orders,
-                sources=['PineWASM'],metrics={},decisions=decisions,brokerOrdersSubmitted=False)
+                sources=['PineWASM'],metrics={},decisions=decisions,equity=marks,brokerOrdersSubmitted=False)
+
+
+def workbench_daily(symbol,bars,start,config,capital,fee,context_at=None):
+    """Reuse the prepared broker. A forecast may veto a buy, never an exit or a stop."""
+    import pandas as pd
+    from lumibot.tools.indicators import stats_summary
+    if not 0<start<len(bars):
+        raise ValueError('Missing the preceding completed candle or requested session.')
+    program,readings=_signals(symbol,bars,start,config,workbench=True)
+    window=bars[start-1:]
+    for prior,current in zip(window,window[1:]):
+        if (prior['session']>=current['session'] or
+                pd.Timestamp(prior['availableAfter'])>pd.Timestamp(current['timestamp'])):
+            raise ValueError('Unsettled candle at the strategy decision cutoff.')
+    permissions={}
+    if context_at:
+        program['permit']=[1]*len(window)
+    # A rejected entry changes subsequent position-dependent intentions. Resolve
+    # cutoffs in order, and discard the tentative suffix at the first veto.
+    while True:
+        answer=_batch(window,[program],capital,fee)[0]
+        if not context_at:
+            break
+        for i,intent in enumerate(answer['lanes'][2][:-1]):
+            if intent<=0 or i in permissions:
+                continue
+            context=context_at(window[i]['availableAfter'])
+            permissions[i]=context
+            if not context.entry('BUY')[0]:
+                program['permit'][i]=0
+                break
+        else:
+            break
+    result=_ledger(symbol,window,capital,fee,program,readings,answer,permissions)
+    marks=result['equity']
+    days=pd.DatetimeIndex([b['session'] for b in window],tz='America/New_York')
+    frame=pd.DataFrame({'portfolio_value':answer['lanes'][1]},index=days)
+    frame['return']=frame.portfolio_value.pct_change()
+    for mark,stamp,change in zip(marks,days[1:],frame['return'].iloc[1:],strict=True):
+        mark.update(datetime=str(stamp))
+        mark['return']=float(change)
+    # The opening cash balance anchors the first return. Report the final close
+    # on the actual final session, including its fees and open P&L.
+    metrics=stats_summary(frame,0)
+    version=json.loads((PACKAGE/'package.json').read_text())['version']
+    result.update(engine='PineWASM',version=version,fundingAdjustments=answer['adjustments'],
+                  metrics=json.loads(json.dumps(metrics,default=str),parse_constant=lambda _:None),
+                  executionPath=dict(engine=ENGINE,accounting='PineWASM',version=version,
+                                     signals='Workbench daily strategy',bars=len(marks),
+                                     forecastChecks=len(permissions),runMs=answer['runMs'],
+                                     compileMs=answer['compileMs'],setupMs=answer['setupMs']))
+    return result
 
 
 def run_batch(evaluator,configs,first,last,capital):

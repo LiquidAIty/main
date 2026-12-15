@@ -161,8 +161,30 @@ describe('AgentBuilderWorkspace shared hybrid companion layout', () => {
 
     expect(handle.textContent).toBe('');
     expect(handle.style.touchAction).toBe('none');
+    expect(handle.style.background).toBe('transparent');
+    expect(handle.style.position).toBe('absolute');
+    expect(handle.style.left).toBe('420px');
+    expect(handle.querySelector('span')?.style.height).toBe('30px');
+    expect(handle.parentElement?.querySelector('[style*="background-image"]')).toBeNull();
     act(() => handle.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true })));
     expect(onPointerDown).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the full Quant view under the glass during overlap and preserves the same controls', () => {
+    const view = renderWorkspace({ workspaceView:'quant', companionMinWidth:520, companionContentMinWidth:520,
+      companionOverlayWidth:0, companionViewportWidth:520, companionVisibleWidth:520,
+      companion:<input aria-label="Selection" defaultValue="IRDM" /> });
+    const field = view.host.querySelector('input')!;
+    field.value='FSLR';
+    for (const overlap of [1,204,520,204,0]) {
+      view.rerender({chatPanelWidth:470+overlap,companionOverlayWidth:overlap,companionVisibleWidth:520-overlap});
+      const content=view.host.querySelector<HTMLElement>('[data-testid="workspace-companion-content"]')!;
+      expect(content.style.paddingInlineStart).toBe('');
+      expect(content.style.width).toBe('520px');
+      expect(content.style.left).toBe(`${-overlap}px`);
+      expect(view.host.querySelector('input')).toBe(field);
+      expect(field.value).toBe('FSLR');
+    }
   });
 
   it('keeps one Canvas instance mounted while its true adjacent pane shrinks', () => {
@@ -226,9 +248,10 @@ describe('AgentBuilderWorkspace shared hybrid companion layout', () => {
     expect(content.style.left).toBe('-46px');
   });
 
-  it('holds the knowledge tab strip at the viewport edge only after collision', () => {
+  it('keeps the content edge available for the full knowledge canvas across the collision boundary', () => {
     const view = renderWorkspace({
       workspaceView: 'knowledge',
+      chatPanelWidth: 400,
       companionMinWidth: 520,
       companionContentMinWidth: 520,
       companionVisibleWidth: 401,
@@ -239,6 +262,8 @@ describe('AgentBuilderWorkspace shared hybrid companion layout', () => {
       '[data-testid="workspace-companion-content"]',
     ) as HTMLElement;
     expect(content.style.left).toBe('0px');
+    expect(parseFloat(content.style.getPropertyValue('--main-edge'))).toBeGreaterThan(400);
+    const initialEdge=content.style.getPropertyValue('--main-edge');
 
     view.rerender({
       companionVisibleWidth: 350,
@@ -248,6 +273,9 @@ describe('AgentBuilderWorkspace shared hybrid companion layout', () => {
       '[data-testid="workspace-companion-content"]',
     ) as HTMLElement;
     expect(content.style.left).toBe('-51px');
+    expect(content.style.getPropertyValue('--main-edge')).toBe(initialEdge);
+    view.rerender({chatPanelWidth:0, companionOverlayWidth:0});
+    expect(content.style.getPropertyValue('--main-edge')).toBe('0px');
   });
 
   it.each([

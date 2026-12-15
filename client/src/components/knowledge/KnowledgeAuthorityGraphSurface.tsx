@@ -14,7 +14,7 @@
  * Entity: Jev Decisions
  * Relationship: This file presents validated relationship probabilities as transient physics without writing graph meaning.
  * Entity: Magnetic Tasks
- * Relationship: Separates Magnetic assignments, worker contributions and live retrievals from knowledge geometry and opens original missions and Works.
+ * Relationship: Shows a selected worker's relationships separately from its details and projects live Hermes execution on the saved Magnetic roster.
  */
 
 import { lazy, Suspense, useContext, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -110,7 +110,6 @@ import MagneticGraphActivity, {
 import MagneticTaskHistory, { TaskgraphInspector, useTaskgraphStatus } from '../../features/agentbuilder/tasks/MagneticTasksTab';
 import AgentGraphWorkInspector from './AgentGraphWorkInspector';
 import { ReferenceContext, inlineReferences, ForecastReference } from '../builder/ProjectReferences';
-import { renderChatMarkdown } from '../main/MainProjectChat';
 import type { RecordSubject } from './WorkerRecordInspector';
 import './knowledgeAuthorityGraphSurface.css';
 
@@ -394,7 +393,9 @@ declare global {
       labels: T[], project: (x: number, y: number) => { x: number; y: number }, measure: (text: string) => number,
       width: number, height: number, lineHeight: number, scale?: number,
       reserved?: { left: number; right: number; top: number; bottom: number }[],
-    ) => T[]; create: (host: HTMLElement, options: {
+    ) => (T & {arc?: {radius: number; side: number}})[];
+      paintCurvedName: (ctx: CanvasRenderingContext2D, label: { x: number; y: number; text: string }) => void;
+      create: (host: HTMLElement, options: {
       onNodeClick: (node: { id: string }) => void;
       onNodeDoubleClick?: (node: { id: string }) => void;
       onLinkClick: (link: { id: string }) => void;
@@ -545,7 +546,7 @@ export function KnowledgeGraphProjectionSurface({
   const [solarpunkColors, setSolarpunkColors] = useState<SolarpunkColors>(
     savedPresentation.solarpunkColors || DEFAULT_SOLARPUNK_COLORS,
   );
-  const inspectNodeRef = useRef<(id: string) => void>(() => undefined);
+  const inspectNodeRef = useRef<(id: string, details?: boolean) => void>(() => undefined);
   const consumedEntityFocusRequestRef = useRef<number | null>(null);
   const panelBodyRef = useRef<HTMLDivElement>(null);
   const [renderError, setRenderError] = useState<string | null>(null);
@@ -690,11 +691,13 @@ export function KnowledgeGraphProjectionSurface({
   })), [magnetic, blueWorkers, orbitalAnchors]);
   const workingTasks = magneticStatus.error ? [] : magneticStatus.run?.tasks.filter(task =>
     task.executing && task.taskId !== magneticStatus.run?.rootTaskId) || [];
-  const workers = blueWorkers.map(card => ({ ...card,
-    executing: Boolean(workingTasks.some(task => task.assignee === card.profile) ||
-      observed?.activeSessions.some(turn => turn.card === card.cardId && card.executingSessions?.includes(turn.session))),
-    task: workingTasks.find(task => task.assignee === card.profile) }));
-  const magneticCoordinating = !magneticStatus.error && Boolean(magneticStatus.run?.tasks.some(task => task.executing));
+  const workers = blueWorkers.map(card => {
+    const task = workingTasks.find(item => item.assignee === card.profile);
+    return { ...card, task, workCount: workCounts.get(card.cardId),
+      executing: Boolean(task || card.executingSessions?.length) };
+  });
+  const magneticCoordinating = Boolean(magnetic?.executingSessions?.length ||
+    (!magneticStatus.error && magneticStatus.run?.tasks.some(task => task.executing)));
   const rangeProjection = graphMode === '3d' ? rendererProjection : displayProjection;
   const rangeModel = useMemo(() => buildKnowledgeRange(rangeProjection, messageTimeline), [rangeProjection, messageTimeline]);
   const galaxyRangeModel = useMemo(() => buildGalaxyKnowledgeRange(rendererProjection), [rendererProjection]);
@@ -948,7 +951,7 @@ export function KnowledgeGraphProjectionSurface({
     setCodeSourceError(null);
     setCodeFileError(null);
   }, [selectedEdgeId, selectedId]);
-  const openNodeInspector = (visualNodeId: string) => {
+  const openNodeInspector = (visualNodeId: string, open = true) => {
     if (activeReference) references?.open(null);
     setSelectedTaskId(null);
     setSelectedMissionId('');
@@ -962,7 +965,7 @@ export function KnowledgeGraphProjectionSurface({
     setSelectedThinkMemoryId(null);
     setSelectedId(visualNodeId);
     setSelectedEdgeId(null);
-    setInspectorOpen(true);
+    setInspectorOpen(open);
     setCodeSource(null);
     setCodeSourceError(null);
   };
@@ -1052,7 +1055,11 @@ export function KnowledgeGraphProjectionSurface({
     setSelectedAuthority('codegraph');
     openNodeInspector(visualId);
   };
-  inspectNodeRef.current = visualId => {
+  inspectNodeRef.current = (visualId, details = true) => {
+    if (!details) {
+      openNodeInspector(visualId, false);
+      return;
+    }
     const file = activeJoinedPresentation?.codeNodeVariants?.get(visualId);
     if (expandedCodeFeatureId && file?.properties?.recordKind === 'file') openCodeFile(file);
     else openNodeInspector(visualId);
@@ -1073,8 +1080,6 @@ export function KnowledgeGraphProjectionSurface({
     : null, [activeJoinedPresentation, graphAgents]);
   const renderLinkedText = (text: string, mentions?: unknown) => {
     const persisted = createPersistedEntityMentionMatcher(canonicalEntityDirectory, mentions);
-    if (!persisted && /(?:^|\n)#{1,6} |\*\*|\x60\x60\x60|\]\((?:work|study|task|publication|wiki|file|forecast|backtest):/.test(text))
-      return renderChatMarkdown(text, 'assistant', entityMatcher, openMention);
     const segments = persisted?.segmentMessage('assistant', text) || [{ text }];
     return segments.flatMap(segment => !segment.target && entityMatcher
       ? entityMatcher.segmentMessage('assistant', segment.text) : [segment])
@@ -1146,7 +1151,8 @@ export function KnowledgeGraphProjectionSurface({
       const graph = window.EngraphisGraph.create(hostRef.current, {
         linkCurvature: magneticWireCurvature,
         originalLabelPlacement: () => graphModeRef.current === '2d',
-        onNodeClick: inspectNode,
+        onNodeClick: node => inspectNodeRef.current(node.id, false),
+        onNodeDoubleClick: inspectNode,
         onLinkClick: link => inspectEdge(String(link.id)),
         onBackgroundClick: clearGraphSelection,
       });
@@ -1762,7 +1768,7 @@ export function KnowledgeGraphProjectionSurface({
     }) || [] : [];
   return (
     <div data-testid={`knowledge-${authority}-surface`} className="knowledge-authority-graph" data-graph-mode={graphMode} data-layout={layout} data-style={style} data-physics-profile={physicsProfile} data-panel-open={controlsOpen || inspectorOpen} aria-busy={status === 'loading'}
-      style={wallControlStyle}
+      data-inspector-canvas="" style={wallControlStyle}
       onKeyDown={event => {
         if (event.key !== 'Escape') return;
         if (inspectorOpen || controlsOpen) {
@@ -1808,17 +1814,19 @@ export function KnowledgeGraphProjectionSurface({
         {depthScene ? <Suspense fallback={graphMode === '3d'
           ? <div className="knowledge-authority-empty" role="status">Loading 3D graph…</div> : null}>
           <KnowledgeGraphDepthView scene={depthScene} cameraRef={depthCamera} activityHomes={activityHomes} active={graphMode === '3d'}
-            selectedId={selectedKnowledgeId} selectedEdgeId={selectedEdgeId}
+            selectedId={selectedKnowledgeId} selectedEdgeId={selectedEdgeId} subjects={historicalSubjects}
             labels={settings.labels !== false} font={Number(settings.font) || 13}
             labelDensity={overviewLabelDensity}
             presentation={depthPresentation} activityPositions={depthPositions} range={graphMode === '3d' ? rangeControl : undefined}
-            onNode={id => inspectNodeRef.current(id)} onEdge={inspectEdge} onClear={clearGraphSelection} />
+            onNode={(id, details) => inspectNodeRef.current(id, details)} onEdge={inspectEdge} onClear={clearGraphSelection} />
         </Suspense> : null}
         {graphMode === '3d' && magnetic ? <MagneticGraphActivity key={magnetic.id} magnetic={magnetic}
           coordinating={magneticCoordinating} workers={workers}
           arrows={[...arrows.values()]} onSubject={openNodeInspector}
-          selectedId={selectedId} foregroundIds={foregroundIds} getPositions={activityPositions} onAgent={id => inspectNodeRef.current(id)}
-          onMagnetic={() => { if (magnetic) inspectNodeRef.current(magnetic.id); }}
+          selectedId={selectedId} foregroundIds={foregroundIds} getPositions={activityPositions}
+          onAgent={id => selectedId === id ? clearGraphSelection() : openNodeInspector(id, false)}
+          onMagnetic={() => selectedId === magnetic.id ? clearGraphSelection() : openNodeInspector(magnetic.id, false)}
+          onDetails={id => inspectNodeRef.current(id)}
           onWorker={(id, task) => { inspectNodeRef.current(id); setSelectedTaskId(task.taskId); }} /> : null}
         {graphMode === '2d' ? <GraphNavigationControls
           onZoomIn={() => zoom('+')}
@@ -1851,13 +1859,13 @@ export function KnowledgeGraphProjectionSurface({
           }}
           collapsedLabel={null}
           openAriaLabel={selectedId || selectedEdgeId ? 'Graph Inspector' : 'Open graph settings'}
-          compact defaultWidth={300} minWidth={280} maxWidth={520}
-          storageKey={`liquidaity.drawer.${authority}.width`}
-          top={48} right={12} bottom={12} zIndex={6}
+          compact defaultWidth={300} minWidth={260} maxWidth={520} fillHeight
+          storageKey={`liquidaity.drawer.${authority}.graph.width`}
+          top={40} right={5} bottom={5} zIndex={6}
         >
           {activeReference && workProjectId ? <div ref={panelBodyRef} className="knowledge-authority-controls" role="region" aria-label="Referenced record">
             {activeReference.work && <AgentGraphWorkInspector projectId={workProjectId}
-              focusedWork={activeReference.work} renderText={value => renderChatMarkdown(value, 'assistant', entityMatcher, openMention)} />}
+              focusedWork={activeReference.work} renderText={renderLinkedText} />}
             {activeReference.kind === 'task' && agents && <TaskgraphInspector status={magneticStatus}
               cardTitlesByProfile={agents.cardTitlesByProfile} openTaskId={activeReference.id} renderText={renderLinkedText} />}
             {activeReference.kind === 'mission' && agents && savedMagnetic && <MagneticTaskHistory
@@ -2068,7 +2076,6 @@ export function KnowledgeGraphProjectionSurface({
               </button>)}
             </div>
             <div id={`${magneticTabsId}-panel`} role="tabpanel" aria-labelledby={`${magneticTabsId}-${magneticTab}`}>
-            {blueWorkers.length > 0 && <small className="graph-roster-key">Dashed · saved team &nbsp; Arrow · assigned in this mission</small>}
             {magneticTab === 'activity' && blueWorkers.length > 0 ? <ul aria-label="Mission roster">
               {blueWorkers.map(worker => <li key={worker.id}><button type="button"
                 onClick={() => inspectNodeRef.current(worker.id)}>{worker.title}</button></li>)}

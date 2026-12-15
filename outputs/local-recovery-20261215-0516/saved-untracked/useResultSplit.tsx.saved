@@ -1,0 +1,76 @@
+/**
+ * Entity: Trading
+ * Relationship: Keeps the graph and spreadsheet split, edge positions and pointer and keyboard resizing consistent across Quant charts.
+ */
+import {useEffect,useRef,useState} from 'react';
+
+export function useResultSplit(initial:number,ready:boolean,onMove?:()=>void){
+  const [share,setShare]=useState<number>();
+  const split=useRef<HTMLDivElement>(null);
+  const previousShare=useRef<number|undefined>(undefined);
+  const [availableHeight,setAvailableHeight]=useState(0);
+  const pull=useRef<{y:number;height:number;moved:boolean;pointer:number}|null>(null);
+  useEffect(()=>{
+    const panel=split.current;
+    if(!panel||typeof ResizeObserver==='undefined')return;
+    const resize=new ResizeObserver(([entry])=>setAvailableHeight(Math.round(entry.contentRect.height)));
+    resize.observe(panel);
+    return ()=>resize.disconnect();
+  },[ready]);
+  const room=Math.max(1,(availableHeight||604)-20);
+  const height=Math.round(room*(share??initial));
+  const sheetOnly=height===0,chartOnly=height===room;
+  function moveDivider(px:number,released=false){
+    if(!sheetOnly&&!chartOnly&&!pull.current)previousShare.current=share;
+    setShare(px<=0||released&&px<Math.min(72,room*.19)?0:px>=room||released&&room-px<Math.min(60,room*.19)?1:px/room);
+    onMove?.();
+  }
+  function restoreSplit(){
+    setShare(sheetOnly||chartOnly?(previousShare.current??(initial===1?.62:undefined)):undefined);
+  }
+  const divider=(
+      <div className="wb-divider lab-pull-handle" role="separator" tabIndex={0}
+        aria-label="Resize chart and results" aria-orientation="horizontal" aria-valuemin={0} aria-valuemax={room} aria-valuenow={height}
+        title="Drag to resize or dock either side. Click to restore the split."
+        onPointerDown={e=>{
+          if(e.button!==0||pull.current)return;
+          e.preventDefault();
+          if(!sheetOnly&&!chartOnly)previousShare.current=share;
+          pull.current={y:e.clientY,height,moved:false,pointer:e.pointerId};
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        }}
+        onPointerMove={e=>{
+          const start=pull.current;
+          if(!start||start.pointer!==e.pointerId)return;
+          const delta=e.clientY-start.y;
+          if(Math.abs(delta)>3)start.moved=true;
+          if(!start.moved)return;
+          // Move the handle independently, then refit the large chart once on release.
+          const y=Math.max(-start.height,Math.min(room-start.height,delta));
+          e.currentTarget.style.transform='translateY('+y+'px)';
+          e.currentTarget.dataset.dragging='true';
+        }}
+        onPointerUp={e=>{
+          const start=pull.current;
+          if(!start||start.pointer!==e.pointerId)return;
+          e.currentTarget.style.transform='';
+          delete e.currentTarget.dataset.dragging;
+          if(start.moved||Math.abs(e.clientY-start.y)>3)moveDivider(start.height+e.clientY-start.y,true);
+          else restoreSplit();
+          pull.current=null;
+        }}
+        onLostPointerCapture={e=>{
+          e.currentTarget.style.transform='';delete e.currentTarget.dataset.dragging;pull.current=null;
+        }}
+        onPointerCancel={e=>{
+          e.currentTarget.style.transform='';delete e.currentTarget.dataset.dragging;pull.current=null;
+        }}
+        onKeyDown={e=>{
+          if(e.key==='Enter'||e.key===' '||e.key==='Home'){e.preventDefault();restoreSplit();}
+          if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+            e.preventDefault();moveDivider(e.ctrlKey?(e.key==='ArrowUp'?0:room):height+(e.key==='ArrowUp'?-16:16));
+          }
+        }}><span/></div>
+  );
+  return {split,height,room,divider,sheetOnly,chartOnly,moveDivider,restoreSplit};
+}

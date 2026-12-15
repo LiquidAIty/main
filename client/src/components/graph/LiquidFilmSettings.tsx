@@ -5,7 +5,7 @@
  * Relationship: Lets the current Project's owner adjust the film in Appearance and restore the Joomla template default.
  */
 import { createContext, useContext, useEffect, useMemo, useState, type HTMLAttributes } from 'react';
-import { approvedGlass, films, filmPreferenceKey, filmTokens, readFilm, templateFilm, validFilm, type Film } from './liquidFilm';
+import { smokeGlass, films, filmPreferenceKey, filmTokens, readFilm, templateFilm, validFilm, type Film } from './liquidFilm';
 import './liquidFilm.css';
 
 type Settings = { film: Film; update: (value: Film | null) => void; saved: boolean; temporary: boolean };
@@ -14,7 +14,7 @@ const Appearance = createContext<Settings | null>(null);
 export function WorkspaceFilm({ projectId, style, children, ...props }: HTMLAttributes<HTMLDivElement> & { projectId: string }) {
   const key = filmPreferenceKey(projectId);
   const [choice, setChoice] = useState(() => ({ key, override: readFilm(key), temporary: false }));
-  const [defaults, setDefaults] = useState({ key: '', film: approvedGlass });
+  const [defaults, setDefaults] = useState({ key: '', film: smokeGlass });
   useEffect(() => {
     let current = true;
     void templateFilm(projectId, document.body.dataset).then(film => {
@@ -27,7 +27,7 @@ export function WorkspaceFilm({ projectId, style, children, ...props }: HTMLAttr
     return () => { current = false; window.removeEventListener('storage', sync); };
   }, [key, projectId]);
   const override = choice.key === key ? choice.override : null;
-  const film = override ?? (defaults.key === key ? defaults.film : approvedGlass);
+  const film = override ?? (defaults.key === key ? defaults.film : smokeGlass);
   const tokens = useMemo(() => filmTokens(film), [film]);
   const update = (value: Film | null) => {
     if (!key) return;

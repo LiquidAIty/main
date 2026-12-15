@@ -1,0 +1,1462 @@
+diff --git a/ARCHITECTURE.md b/ARCHITECTURE.md
+index 442f8447d..3a48dc7d4 100644
+--- a/ARCHITECTURE.md
++++ b/ARCHITECTURE.md
+@@ -468,6 +468,16 @@ require a second session lookup and would miss other Hermes senders. The recover
+ follower runs once. Fork cost and rollback are confined to the status mapping, sender text, and
+ test assertions. Queue ownership, retries, and persistence remain Hermes-owned.
+ 
++The [Hermes Agent v0.23.3](https://github.com/NousResearch/hermes-agent/tree/caafe5389ae585ef77387a962aee05b1bcf17029)
++local Bot Mode notification runner in `HermesLatest/tools/bot_mode_dm.py` uses its existing
++`read_delivery_result` and `_wait_live_dm` on a matching admission. A second WebSocket
++handshake previously obscured accepted deliveries during gateway stalls. Only the waiter
++reuses an exact owner, profile, session, author, category, payload and delivery ID. The
++gateway still admits every new request. The same-file guard and its cases in
++`HermesLatest/tests/tools/test_bot_mode_dm.py` are the sync cost and rollback scope.
++Remove them when upstream waits directly on the pinned admission. An application hook
++cannot repair a failure inside this notification process.
++
+ The Hermes Agent v0.23.3 keyless Keenable adapter preserves the provider's explicit truncation flag.
+ `plugins/web/keyless_mcp.py::keenable_extract_keyless` passes the flag through existing response
+ metadata. `tools/web_tools_truncate.py::_truncate_results` and `_truncate_with_footer` label the
+diff --git a/HermesLatest/tests/tools/test_bot_mode_dm.py b/HermesLatest/tests/tools/test_bot_mode_dm.py
+index 7961e5528..7114b6d25 100644
+--- a/HermesLatest/tests/tools/test_bot_mode_dm.py
++++ b/HermesLatest/tests/tools/test_bot_mode_dm.py
+@@ -877,6 +877,45 @@ def test_live_dm_runner_retry_never_reexecutes_failed_admission(tmp_path, monkey
+     assert dm_file.read_text(encoding="utf-8") == "hello"
+ 
+ 
++def test_admitted_notification_uses_existing_receipt_without_a_second_handshake(tmp_path, monkeypatch, capsys):
++    from gateway.owner_identity import host_owner_subject
++    from tools import bot_live_delivery as live
++
++    home = _managed_home(tmp_path)
++    target = (home / "profiles" / "researcher").resolve()
++    authority = _canonical_target(monkeypatch, target)
++    payload = tmp_path / "message.txt"
++    payload.write_text("question", encoding="utf-8")
++    author = {"id": "bot:default", "name": "Main", "is_bot": True}
++    ack = bot_mode_dm._admit_live_dm(target, str(payload), author)
++    key = ack["delivery_id"]
++    authority.settle(key, status="settled", author=author, principal_id=host_owner_subject(), reply="answer")
++    monkeypatch.setattr(live, "authority_delivery", lambda *_: pytest.fail("already admitted"))
++    assert bot_mode_dm._run_delivery([], str(payload), stdin_file=False, profile_home=target, author=author) == 0
++    notice = json.loads(capsys.readouterr().out)
++    assert (notice["delivery_id"], notice["status"], notice["reply"]) == (key, "settled", "answer")
++    assert len(authority.calls) == 1
++
++
++@pytest.mark.parametrize("field", ["message", "session_id", "principal_id", "author", "delivery_id", "profile_home"])
++def test_waiter_never_uses_a_mismatched_local_receipt(tmp_path, monkeypatch, field):
++    from gateway.owner_identity import host_owner_subject
++    from tools import bot_live_delivery as live
++
++    home = _managed_home(tmp_path)
++    target = (home / "profiles" / "researcher").resolve()
++    authority = _canonical_target(monkeypatch, target)
++    payload = tmp_path / "message.txt"
++    payload.write_text("question", encoding="utf-8")
++    ack = bot_mode_dm._admit_live_dm(target, str(payload))
++    key = ack["delivery_id"]
++    record = dict(authority.records[key], status="settled", principal_id=host_owner_subject(), reply="unrelated")
++    record[field] = "different"
++    monkeypatch.setattr(live, "read_delivery_result", lambda *_: record)
++    assert bot_mode_dm._admit_live_dm(target, str(payload), waiting=True)["status"] == "queued"
++    assert len(authority.calls) == 2
++
++
+ def _admitted_live_dm(tmp_path, monkeypatch, delivery_id):
+     """One DM admitted to a ready (fake) authority, with the wait loop sped up."""
+     from tools import bot_live_delivery as live
+diff --git a/HermesLatest/tools/bot_mode_dm.py b/HermesLatest/tools/bot_mode_dm.py
+index 3aa49812c..493c4b898 100644
+--- a/HermesLatest/tools/bot_mode_dm.py
++++ b/HermesLatest/tools/bot_mode_dm.py
+@@ -570,7 +570,8 @@ def _held_disposition(record: dict | None) -> bool:
+     return bool(record) and record.get("refused") is True and record.get("reason") == HELD_NOT_SENT
+ 
+ 
+-def _admit_live_dm(profile_home: Path | None, dm_file: str, author: Optional[dict] = None) -> dict | None:
++def _admit_live_dm(profile_home: Path | None, dm_file: str, author: Optional[dict] = None,
++                   *, waiting: bool = False) -> dict | None:
+     """Pin intent before admission; retries may inspect, never change transport."""
+     from tools.bot_live_delivery import (PreDialError, deliver_to_live_owner, find_canonical_live_owner,
+                                          read_delivery_result)
+@@ -606,6 +607,21 @@ def _admit_live_dm(profile_home: Path | None, dm_file: str, author: Optional[dic
+             pinned_now = True
+     home = intent["owner"]["profile_home"]
+     record = read_delivery_result(home, intent["delivery_id"])
++    # The notification runner follows an already admitted local delivery. Do
++    # not reopen the gateway just to wait for its published receipt. Initial
++    # admissions, refusals and unverified intents still go through the owner.
++    if (waiting and not pinned_now and profile_home is not None and record
++            and intent["owner"].get("canonical") and record.get("admission_id")
++            and record.get("delivery_id") == intent["delivery_id"] == _dm_delivery_id(dm_file)
++            and record.get("profile_home") == home == str(Path(profile_home).resolve())
++            and record.get("session_id") and intent["owner"].get("session_id") in ("", record["session_id"])
++            and record.get("message") == intent["message"] and record.get("author") == intent.get("author") == author
++            and record.get("notification_category", "result") == "result"
++            and record.get("status") in {"queued", "claimed", "settled", "failed", "cancelled"}
++            and record.get("principal_id") and not record.get("refused")):
++        from gateway.owner_identity import host_owner_subject, same_owner
++        if same_owner(record["principal_id"], host_owner_subject()):
++            return record
+     if record is None or intent["owner"].get("canonical"):
+         from hermes_cli.gateway_client import GatewayRPCError
+         from tools.bot_failure_reasons import HELD_NOT_SENT
+@@ -746,7 +762,7 @@ def _run_delivery(argv: list[str], dm_file: str, *, stdin_file: bool,
+         home = profile_home or _local_delivery_home(argv)
+         if home is not None or os.path.exists(_live_intent_file(dm_file)):
+             try:
+-                record = _admit_live_dm(home, dm_file, author)
++                record = _admit_live_dm(home, dm_file, author, waiting=True)
+             except LiveTargetHeldError as exc:
+                 print(_settled_no_send(dm_file, exc))  # the owner settled the id: drop the payload too
+                 return 1
+diff --git a/client/src/components/knowledge/KnowledgeAuthorityGraphSurface.spec.tsx b/client/src/components/knowledge/KnowledgeAuthorityGraphSurface.spec.tsx
+index 5f845c307..ba4305fa4 100644
+--- a/client/src/components/knowledge/KnowledgeAuthorityGraphSurface.spec.tsx
++++ b/client/src/components/knowledge/KnowledgeAuthorityGraphSurface.spec.tsx
+@@ -1,10 +1,10 @@
+ // @vitest-environment jsdom
+ // Entity: Project Knowledge Graph
+-// Relationship: Verifies complete chronological 3D scene capture, opt-in Code loading, and exact visual edge selection without changing 2D.
++// Relationship: Verifies chronological 3D scene capture, opt-in Code loading, exact visual selection and returning to settings through the edge tab.
+ // Entity: CodeGraph
+ // Relationship: Checks painted layer controls, Code status isolation, File navigation and restoration of the source Inspector.
+ // Entity: Magnetic Tasks
+-// Relationship: Verifies independent planet homes, selection-only contributions, saved membership and live reads scoped to the executing worker turn.
++// Relationship: Verifies independent planet homes, Hermes-driven motion and selection-only links scoped to the executing worker turn.
+ 
+ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+ import { afterEach, expect, it, vi } from 'vitest';
+@@ -94,10 +94,10 @@ it('shows verified worker contributions on selection and no persistent wires on
+     workSubjects: [{ ...turn, turn: 'older', authority: 'thinkgraph', entity: 'a' },
+       { ...turn, turn: 'latest', authority: 'thinkgraph', entity: 'b' }], knowledge: [], codeFiles: [],
+   }) : Response.json({ projectId: 'project', works: [], reports: [], thinks: [] }));
+-  const graph = (activityRevision: number, working = false) => <JoinedKnowledgeGraphSurface
++  const graph = (activityRevision: number, working = false, executingSessions: string[] = []) => <JoinedKnowledgeGraphSurface
+     projections={{ thinkgraph, knowgraph }} activityRevision={activityRevision} agents={{
+       cards: [{ cardId: 'bus', profile: 'magnetic', title: 'Magnetic', hasTaskHistory: false },
+-        { cardId: 'worker', profile: 'worker', title: 'Worker', hasTaskHistory: false, runtimeKnown: true, working }],
++        { cardId: 'worker', profile: 'worker', title: 'Worker', hasTaskHistory: false, runtimeKnown: true, working, executingSessions }],
+       magneticCardId: 'bus', blueWorkers: ['worker'], cardTitlesByProfile: { worker: 'Worker' },
+     }} />;
+   const { rerender } = render(graph(0));
+@@ -108,13 +108,23 @@ it('shows verified worker contributions on selection and no persistent wires on
+   fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Worker"]')!);
+   expect(await screen.findByRole('button', { name: 'Worker contribution to A' })).toBeTruthy();
+   expect(screen.getByRole('button', { name: 'Worker contribution to B' })).toBeTruthy();
++  expect(screen.queryByRole('region', { name: 'Worker details' })).toBeNull();
++  expect(screen.queryByRole('complementary')).toBeNull();
+   act(() => create.mock.lastCall![1].onBackgroundClick());
+   expect(screen.queryByRole('button', { name: 'Worker contribution to A' })).toBeNull();
+   expect(screen.queryByRole('button', { name: 'Worker contribution to B' })).toBeNull();
+   rerender(graph(0, true));
+   expect(screen.queryByRole('button', { name: 'Worker contribution to B' })).toBeNull();
++  const worker = document.querySelector('button[aria-label="Inspect Worker"]')!;
++  expect(worker.getAttribute('data-orbiting')).toBe('false');
++  rerender(graph(0, true, ['current-bot-chat']));
++  expect(worker.getAttribute('data-orbiting')).toBe('true');
++  expect(worker.getAttribute('aria-busy')).toBe('true');
++  expect(document.querySelector('.magnetic-graph-core')?.getAttribute('data-coordinating')).toBe('false');
++  expect(document.querySelector('[data-relationship]')).toBeNull();
+   latestTurn = 'no-contributions';
+   rerender(graph(1));
++  expect(worker.getAttribute('data-orbiting')).toBe('false');
+   await waitFor(() => expect(screen.queryByRole('button', { name: /Worker contribution to/ })).toBeNull());
+ });
+ 
+@@ -138,11 +148,16 @@ it('separates the saved roster from reads that match the running session, turn a
+   }} />;
+   const { rerender } = render(graph(true));
+   fireEvent.click(screen.getByRole('button', { name: '3D' }));
++  const planet = document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Worker"]')!;
++  await waitFor(() => expect(planet.getAttribute('data-orbiting')).toBe('true'));
++  expect(document.querySelector('[data-relationship="consumption"]')).toBeNull();
++  fireEvent.click(planet);
+   expect(await screen.findByRole('button', { name: 'Worker retrieved evidence from A' })).toBeTruthy();
+   expect(document.querySelectorAll('[data-relationship="consumption"]')).toHaveLength(1);
+   expect(document.querySelector('[data-relationship="contribution"]')).toBeNull();
+   rerender(graph(false));
+   expect(document.querySelector('[data-relationship="consumption"]')).toBeNull();
++  expect(planet.getAttribute('data-orbiting')).toBe('false');
+   fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Magnetic"]')!);
+   expect(screen.getByRole('button', { name: 'Magnetic team member · Worker' })).toBeTruthy();
+   expect(document.querySelector('[data-relationship="coordination"]')).toBeNull();
+@@ -229,13 +244,14 @@ it('keeps Magnetic out of the 2D scene and one selectable home in 3D when the ex
+     expect(document.querySelector('.magnetic-graph-core')).toBeNull();
+     expect(create.mock.lastCall?.[1].originalLabelPlacement?.()).toBe(true);
+     fireEvent.click(screen.getByRole('button', { name: 'Open graph settings' }));
+-    fireEvent.click(screen.getByRole('button', { name: 'Inspect Magnetic' }));
+-    expect(screen.getByRole('region', { name: 'Magnetic details' })).toBeTruthy();
++    expect(screen.queryByRole('button', { name: 'Inspect Magnetic' })).toBeNull();
++    expect(screen.getByRole('combobox', { name: 'Layout' })).toBeTruthy();
+     fireEvent.click(screen.getByRole('button', { name: '3D' }));
+     expect(create.mock.lastCall?.[1].originalLabelPlacement?.()).toBe(false);
+     expect(screen.queryByRole('region', { name: 'Magnetic details' })).toBeNull();
+-    fireEvent.click(screen.getByRole('button', { name: 'Graph Inspector' }));
+-    expect(screen.getByRole('region', { name: 'Magnetic details' })).toBeTruthy();
++    fireEvent.click(screen.getByRole('button', { name: 'Open graph settings' }));
++    expect(screen.getByRole('complementary', { name: 'Graph settings' })).toBeTruthy();
++    expect(screen.queryByRole('tablist', { name: 'Magnetic mission' })).toBeNull();
+     act(() => create.mock.lastCall?.[1].onBackgroundClick());
+     const geometryUpdates = renderer.setData.mock.calls.length;
+     const projected = renderer.setData.mock.lastCall?.[0] as { nodes: Array<{ id: string; layout_anchor?: { x: number; y: number; radius: number } }>; links: Array<{ id: string }> };
+@@ -252,6 +268,9 @@ it('keeps Magnetic out of the 2D scene and one selectable home in 3D when the ex
+     expect(document.querySelector('.magnetic-graph-core')?.textContent).toBe('');
+     expect(document.querySelector('.magnetic-graph-core')?.hasAttribute('title')).toBe(false);
+     const home = document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Worker"]')!;
++    fireEvent.doubleClick(home);
++    await screen.findByText('No published Works.');
++    act(() => create.mock.lastCall![1].onBackgroundClick());
+     const name = home.querySelector('textPath');
+     expect(name?.textContent).toBe('Worker');
+     expect(name?.getAttribute('href')).toBe(`#${home.querySelector('path[data-worker-label]')?.id}`);
+@@ -267,10 +286,16 @@ it('keeps Magnetic out of the 2D scene and one selectable home in 3D when the ex
+     expect(document.querySelectorAll('.graph-agent-contribution')).toHaveLength(0);
+     expect(depthViewSpy.mock.lastCall![0].scene).toBe(view.scene);
+     expect(depthViewSpy.mock.lastCall![0].selectedId).toBeNull();
++    expect(screen.queryByRole('region', { name: 'Worker details' })).toBeNull();
++    fireEvent.keyDown(home, {key:'Enter', shiftKey:true});
+     expect(screen.getByRole('region', { name: 'Worker details' })).toBeTruthy();
+-    await screen.findByText('No published Works.');
++    expect(screen.getByRole('region', { name: 'Worker details' }).textContent).toContain('Running');
+     fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Magnetic"]')!);
++    expect(screen.queryByRole('region', {name:'Magnetic details'})).toBeNull();
++    expect(screen.getByRole('button', { name: 'Magnetic assignments to Worker · 1' })).toBeTruthy();
++    fireEvent.doubleClick(document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Magnetic"]')!);
+     expect(screen.getByRole('region', { name: 'Magnetic details' })).toBeTruthy();
++    expect(screen.queryByText(/Dashed · saved team/)).toBeNull();
+     expect(screen.getByRole('button', { name: 'Magnetic assignments to Worker · 1' })
+       .getAttribute('data-relationship')).toBe('coordination');
+     expect(screen.queryByRole('button', { name: /Magnetic contribution/ })).toBeNull();
+@@ -283,12 +308,48 @@ it('keeps Magnetic out of the 2D scene and one selectable home in 3D when the ex
+     expect(screen.getByRole('list', { name: 'Worker tasks' })).toBeTruthy();
+     fireEvent.keyDown(screen.getByRole('tab', { name: 'Activity' }), { key: 'ArrowRight' });
+     expect(screen.getByRole('tabpanel', { name: 'Assignment' })).toBeTruthy();
++    fireEvent.keyDown(screen.getByRole('region', { name: 'Magnetic details' }), {key:'Escape'});
++    fireEvent.click(screen.getByRole('button', { name: 'Open graph settings' }));
++    expect(screen.getByRole('complementary', { name: 'Graph settings' })).toBeTruthy();
++    expect(screen.queryByRole('tablist', { name: 'Magnetic mission' })).toBeNull();
++    expect(screen.queryByRole('region', { name: 'Magnetic details' })).toBeNull();
++    fireEvent.doubleClick(document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Magnetic"]')!);
++    expect(screen.getByRole('region', { name: 'Magnetic details' })).toBeTruthy();
+     fireEvent.click(screen.getByRole('button', { name: '2D' }));
+     expect(renderer.setData.mock.lastCall?.[0]).toEqual(scene2D);
+     expect(document.querySelector('.magnetic-graph-core')).toBeNull();
++    fireEvent.click(screen.getByRole('button', { name: 'Open graph settings' }));
++    expect(screen.getByRole('combobox', { name: 'Layout' })).toBeTruthy();
++    expect(screen.queryByRole('button', { name: 'Inspect Magnetic' })).toBeNull();
+   } finally { fetchMock.mockRestore(); }
+ });
+ 
++it('shows a directly addressed Card without granting it Magnetic membership or requiring an activity publication', async () => {
++  mountGraph();
++  const graph = (executing: boolean, wired: boolean) => <JoinedKnowledgeGraphSurface
++    projections={{ thinkgraph, knowgraph }} agents={{
++      cards: [
++        {cardId:'bus',profile:'magnetic',title:'Magnetic',hasTaskHistory:false},
++        {cardId:'helper',profile:'helper',title:'Helper',hasTaskHistory:false,executingSessions:executing?['chat']:[]},
++        {cardId:'worker',profile:'worker',title:'Worker',hasTaskHistory:false,executingSessions:[]},
++      ],
++      magneticCardId:'bus', directAgents:['helper'], blueWorkers:wired?['worker','helper']:['worker'],
++      cardTitlesByProfile:{helper:'Helper',worker:'Worker'},
++    }}/>;
++  const {rerender}=render(graph(true,false));
++  fireEvent.click(screen.getByRole('button',{name:'3D'}));
++  const planet = document.querySelector<HTMLButtonElement>('[aria-label="Inspect Helper"]')!;
++  expect(planet.getAttribute('data-orbiting')).toBe('true');
++  expect(document.querySelector('[aria-label="Inspect Worker"]')?.getAttribute('data-orbiting')).toBe('false');
++  fireEvent.click(document.querySelector<HTMLButtonElement>('[aria-label="Inspect Magnetic"]')!);
++  expect(screen.queryByRole('button',{name:'Magnetic team member · Helper'})).toBeNull();
++  rerender(graph(false,true));
++  expect(planet.getAttribute('data-orbiting')).toBe('false');
++  expect(await screen.findByRole('button',{name:'Magnetic team member · Helper'})).toBeTruthy();
++  rerender(graph(false,false));
++  expect(screen.queryByRole('button',{name:'Magnetic team member · Helper'})).toBeNull();
++});
++
+ it('spaces mixed contribution sizes around Magnetic without collisions or a uniform ring', () => {
+   const workers = ['Quant', 'Analyst', 'Trader', 'Designer', 'Hedger', 'WorldView']
+     .map((id, index) => ({ id, diameter: 22 + index * 4 }));
+@@ -448,8 +509,9 @@ it('hands 2D selection the exact displayed edge and clears it on background clic
+   expect(screen.getByRole('complementary', { name: 'Graph Inspector' })).toBeTruthy();
+   expect(screen.queryByRole('button', { name: 'Graph settings' })).toBeNull();
+   fireEvent.keyDown(screen.getByRole('complementary', { name: 'Graph Inspector' }), {key:'Escape'});
+-  expect(screen.getByRole('button', { name: 'Graph Inspector' })).toBeTruthy();
+-  expect(screen.queryByRole('button', { name: 'Open graph settings' })).toBeNull();
++  fireEvent.click(screen.getByRole('button', { name: 'Open graph settings' }));
++  expect(screen.getByRole('combobox', { name: 'Layout' })).toBeTruthy();
++  expect(renderer.setHighlight).toHaveBeenLastCalledWith(null, 'thinkgraph:edge');
+   act(() => events.onNodeClick({ id: 'thinkgraph:a' }));
+   expect(screen.getByRole('complementary', { name: 'A' })).toBeTruthy();
+   expect(screen.queryByRole('button', { name: 'Graph settings' })).toBeNull();
+diff --git a/client/src/components/knowledge/KnowledgeAuthorityGraphSurface.tsx b/client/src/components/knowledge/KnowledgeAuthorityGraphSurface.tsx
+index a4615fc85..867f889a0 100644
+--- a/client/src/components/knowledge/KnowledgeAuthorityGraphSurface.tsx
++++ b/client/src/components/knowledge/KnowledgeAuthorityGraphSurface.tsx
+@@ -4,7 +4,7 @@
+  * Use codebase-memory-mcp cli to search tags, trace structure both ways, check coverage, then read source.
+  * Change the smallest existing path; remove what it replaces, never duplicate, and update tags when meaning changes.
+  * Entity: Project Knowledge Graph
+- * Relationship: Shares the graph materials and navigates exact provider relationships in the same 2D or 3D scene, with separate layer health and Inspector state.
++ * Relationship: Opens graph settings from the edge tab and inspects explicitly selected objects and relationships in the same 2D or 3D scene.
+  * Entity: ThinkGraph
+  * Relationship: This file renders exact Engraphis nodes, relationships, Think records, native mention references, Jev provenance, and confirmed removal actions.
+  * Entity: KnowGraph
+@@ -14,7 +14,7 @@
+  * Entity: Jev Decisions
+  * Relationship: This file presents validated relationship probabilities as transient physics without writing graph meaning.
+  * Entity: Magnetic Tasks
+- * Relationship: Separates Magnetic assignments, worker contributions and live retrievals from knowledge geometry and opens original missions and Works.
++ * Relationship: Shows live Hermes execution independently of knowledge, then displays the selected agent’s assignments or evidence links.
+  */
+ 
+ import { lazy, Suspense, useContext, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react';
+@@ -654,7 +654,7 @@ export function KnowledgeGraphProjectionSurface({
+         }
+       }
+     }
+-    const roster = agents.magneticCardId ? new Set([agents.magneticCardId, ...agents.blueWorkers]) : null;
++    const roster = agents.magneticCardId ? new Set([agents.magneticCardId, ...agents.blueWorkers, ...(agents.directAgents ?? [])]) : null;
+     return agents.cards.filter(card => !roster || roster.has(card.cardId)).map(card => {
+       const linked = activeProjection?.nodes.find(node => node.properties?.savedCardId === card.cardId);
+       const id = linked?.id || `agentgraph:${encodeURIComponent(baseProjection.projectId)}:${encodeURIComponent(card.cardId)}`;
+@@ -679,22 +679,26 @@ export function KnowledgeGraphProjectionSurface({
+         nodes: [...baseProjection.scene.nodes, ...added] } } : {}) };
+   }, [agents?.magneticCardId, baseProjection, graphAgents]);
+   const magnetic = graphAgents.find(card => card.cardId === agents?.magneticCardId);
+-  const blueWorkers = useMemo(() => magnetic ? graphAgents.filter(card => card.id !== magnetic.id
+-    && agents?.blueWorkers.includes(card.cardId)).sort((a, b) => a.cardId.localeCompare(b.cardId)) : [],
+-  [agents?.blueWorkers, graphAgents, magnetic]);
+-  const orbitalAnchors = useMemo(() => magnetic ? magneticLayoutAnchors(magnetic.id, blueWorkers) : null,
+-    [magnetic, blueWorkers]);
++  const planets = useMemo(() => magnetic ? graphAgents.filter(card => card.id !== magnetic.id)
++    .sort((a, b) => a.cardId.localeCompare(b.cardId))
++    .map(card => ({ ...card, diameter: 22 })) : [],
++  [graphAgents, magnetic]);
++  const blueWorkers = useMemo(() => planets.filter(card => agents?.blueWorkers.includes(card.cardId)),
++    [planets, agents?.blueWorkers]);
++  const orbitalAnchors = useMemo(() => magnetic ? magneticLayoutAnchors(magnetic.id, planets) : null,
++    [magnetic, planets]);
+   const rendererProjection = baseProjection;
+-  const activityHomes = useMemo(() => !magnetic || !orbitalAnchors ? [] : [magnetic, ...blueWorkers].map(card => ({
++  const activityHomes = useMemo(() => !magnetic || !orbitalAnchors ? [] : [magnetic, ...planets].map(card => ({
+     id: card.id, label: card.title, anchor: orbitalAnchors.get(card.id)!,
+-  })), [magnetic, blueWorkers, orbitalAnchors]);
++  })), [magnetic, planets, orbitalAnchors]);
+   const workingTasks = magneticStatus.error ? [] : magneticStatus.run?.tasks.filter(task =>
+     task.executing && task.taskId !== magneticStatus.run?.rootTaskId) || [];
+-  const workers = blueWorkers.map(card => ({ ...card,
+-    executing: Boolean(workingTasks.some(task => task.assignee === card.profile) ||
+-      observed?.activeSessions.some(turn => turn.card === card.cardId && card.executingSessions?.includes(turn.session))),
+-    task: workingTasks.find(task => task.assignee === card.profile) }));
+-  const magneticCoordinating = !magneticStatus.error && Boolean(magneticStatus.run?.tasks.some(task => task.executing));
++  const workers = planets.map(card => {
++    const task = agents?.blueWorkers.includes(card.cardId) ? workingTasks.find(item => item.assignee === card.profile) : undefined;
++    return { ...card, task, executing: Boolean(task || card.executingSessions?.length) };
++  });
++  const magneticCoordinating = Boolean(magnetic?.executingSessions?.length ||
++    (!magneticStatus.error && magneticStatus.run?.tasks.some(task => task.executing)));
+   const rangeProjection = graphMode === '3d' ? rendererProjection : displayProjection;
+   const rangeModel = useMemo(() => buildKnowledgeRange(rangeProjection, messageTimeline), [rangeProjection, messageTimeline]);
+   const galaxyRangeModel = useMemo(() => buildGalaxyKnowledgeRange(rendererProjection), [rendererProjection]);
+@@ -771,7 +775,7 @@ export function KnowledgeGraphProjectionSurface({
+     kind: 'roster' | 'coordination' | 'contribution' | 'consumption' }>();
+   if (graphMode === '3d' && selectedAgent) {
+     if (selectedAgent.id === magnetic?.id) {
+-      for (const worker of workers) {
++      for (const worker of blueWorkers) {
+         const assigned = assignmentRun?.tasks.filter(task =>
+           task.taskId !== assignmentRun.rootTaskId && task.assignee === worker.profile) ?? [];
+         arrows.set(worker.id, { from: magnetic.id, to: worker.id, kind: assigned.length ? 'coordination' : 'roster',
+@@ -788,9 +792,9 @@ export function KnowledgeGraphProjectionSurface({
+       }
+     }
+   }
+-  if (graphMode === '3d' && observed?.activeReads?.length) {
++  if (graphMode === '3d' && selectedAgent && observed?.activeReads?.length) {
+     for (const read of observed.activeReads) {
+-      const reader = workers.find(worker => worker.executing && worker.cardId === read.card
++      const reader = workers.find(worker => worker.id === selectedAgent.id && worker.executing && worker.cardId === read.card
+         && worker.executingSessions?.includes(read.session));
+       if (!reader || !read.turn || !observed.activeSessions.some(turn =>
+         turn.card === read.card && turn.session === read.session && turn.turn === read.turn)) continue;
+@@ -948,7 +952,7 @@ export function KnowledgeGraphProjectionSurface({
+     setCodeSourceError(null);
+     setCodeFileError(null);
+   }, [selectedEdgeId, selectedId]);
+-  const openNodeInspector = (visualNodeId: string) => {
++  const openNodeInspector = (visualNodeId: string, open = true) => {
+     if (activeReference) references?.open(null);
+     setSelectedTaskId(null);
+     setSelectedMissionId('');
+@@ -962,7 +966,7 @@ export function KnowledgeGraphProjectionSurface({
+     setSelectedThinkMemoryId(null);
+     setSelectedId(visualNodeId);
+     setSelectedEdgeId(null);
+-    setInspectorOpen(true);
++    setInspectorOpen(open);
+     setCodeSource(null);
+     setCodeSourceError(null);
+   };
+@@ -1136,6 +1140,10 @@ export function KnowledgeGraphProjectionSurface({
+     setInspectorOpen(false);
+     setControlsOpen(false);
+   };
++  const selectPlanet = (id: string) => {
++    if (selectedId === id) clearGraphSelection();
++    else openNodeInspector(id, false);
++  };
+ 
+   useEffect(() => {
+     if (!hostRef.current) return;
+@@ -1817,8 +1825,8 @@ export function KnowledgeGraphProjectionSurface({
+         {graphMode === '3d' && magnetic ? <MagneticGraphActivity key={magnetic.id} magnetic={magnetic}
+           coordinating={magneticCoordinating} workers={workers}
+           arrows={[...arrows.values()]} onSubject={openNodeInspector}
+-          selectedId={selectedId} foregroundIds={foregroundIds} getPositions={activityPositions} onAgent={id => inspectNodeRef.current(id)}
+-          onMagnetic={() => { if (magnetic) inspectNodeRef.current(magnetic.id); }}
++          selectedId={selectedId} foregroundIds={selectedAgent ? foregroundIds : null} getPositions={activityPositions}
++          onAgent={selectPlanet} onMagnetic={() => selectPlanet(magnetic.id)} onDetails={id => inspectNodeRef.current(id)}
+           onWorker={(id, task) => { inspectNodeRef.current(id); setSelectedTaskId(task.taskId); }} /> : null}
+         {graphMode === '2d' ? <GraphNavigationControls
+           onZoomIn={() => zoom('+')}
+@@ -1845,12 +1853,11 @@ export function KnowledgeGraphProjectionSurface({
+           title={activeReference?.kind || (showSelection ? (selectedEdge ? '' : entryTitle) : 'Graph settings')}
+           onClose={closePanel}
+           onOpen={() => {
+-            const reopenInspector = Boolean(selectedId || selectedEdgeId);
+-            setControlsOpen(!reopenInspector);
+-            setInspectorOpen(reopenInspector);
++            setInspectorOpen(false);
++            setControlsOpen(true);
+           }}
+           collapsedLabel={null}
+-          openAriaLabel={selectedId || selectedEdgeId ? 'Graph Inspector' : 'Open graph settings'}
++          openAriaLabel={inspectorOpen && selectedEdge ? 'Graph Inspector' : 'Open graph settings'}
+           compact defaultWidth={300} minWidth={280} maxWidth={520}
+           storageKey={`liquidaity.drawer.${authority}.width`}
+           top={48} right={12} bottom={12} zIndex={6}
+@@ -1999,8 +2006,6 @@ export function KnowledgeGraphProjectionSurface({
+                   </label>)}
+               </fieldset> : <p>Layer colors are available with the shared Solarpunk style.</p>}
+             </section> : null}
+-            {graphMode === '2d' && magnetic ? <button type="button"
+-              onClick={() => openNodeInspector(magnetic.id)}>Inspect Magnetic</button> : null}
+             <h4>Shared graph presentation</h4>
+             {workingView ? <label>2D working Entities<select value={workingEntityLimit} onChange={event => {
+               const next = WORKING_ENTITY_LIMITS.find(limit => String(limit) === event.target.value);
+@@ -2068,7 +2073,6 @@ export function KnowledgeGraphProjectionSurface({
+               </button>)}
+             </div>
+             <div id={`${magneticTabsId}-panel`} role="tabpanel" aria-labelledby={`${magneticTabsId}-${magneticTab}`}>
+-            {blueWorkers.length > 0 && <small className="graph-roster-key">Dashed · saved team &nbsp; Arrow · assigned in this mission</small>}
+             {magneticTab === 'activity' && blueWorkers.length > 0 ? <ul aria-label="Mission roster">
+               {blueWorkers.map(worker => <li key={worker.id}><button type="button"
+                 onClick={() => inspectNodeRef.current(worker.id)}>{worker.title}</button></li>)}
+diff --git a/client/src/components/knowledge/MagneticGraphActivity.planets.spec.tsx b/client/src/components/knowledge/MagneticGraphActivity.planets.spec.tsx
+index 7291c1db4..f726c33d0 100644
+--- a/client/src/components/knowledge/MagneticGraphActivity.planets.spec.tsx
++++ b/client/src/components/knowledge/MagneticGraphActivity.planets.spec.tsx
+@@ -1,7 +1,7 @@
+ // @vitest-environment jsdom
+ /**
+  * Entity: Project Knowledge Graph
+- * Relationship: Verifies planet sizes, inclined orbital homes, horizon clearance and shared label placement.
++ * Relationship: Verifies the independent planet spiral, real execution motion, horizon clearance and shared label placement.
+  */
+ import { act, cleanup, render, screen } from '@testing-library/react';
+ import { afterEach, expect, it, vi } from 'vitest';
+@@ -37,7 +37,7 @@ it('spans the raised horizon in stable ascending order independently of knowledg
+   expect(homes[6].z).toBeCloseTo(center + horizonRadius);
+   expect(homes[0].z! - homes[0].planetRadius!).toBeGreaterThan(0);
+   expect(homes.slice(1).every((p, i) => p.z! > homes[i].z!)).toBe(true);
+-  expect(Math.hypot(homes[6].x, homes[6].y)).toBeLessThan(6 * horizonRadius);
++  expect(Math.hypot(homes[6].x, homes[6].y)).toBeCloseTo(57.6 + 17.5 * 2.16 * Math.PI);
+   for (const home of resized.values()) {
+     if (!home.curveRadius) expect(Math.hypot(home.x, home.y)).toBeGreaterThan(resized.get('core')!.radius + home.radius);
+   }
+@@ -70,6 +70,55 @@ it('reserves the actual minimum planet size at Fit without enlarging the physics
+   expect(planetPixels(home.planetRadius!, 4)).toBeCloseTo(35);
+ });
+ 
++it('places the seven homes on one outward turn without a guide or knowledge inputs', () => {
++  const agents = Array.from({length: 7}, (_, i) => ({id: String(i), diameter: 22}));
++  const homes = magneticLayoutAnchors('bus', agents);
++  let previous = homes.get('0')!;
++  let phase = 0;
++  for (const agent of agents.slice(1)) {
++    const point = homes.get(agent.id)!;
++    phase += Math.atan2(previous.x * point.y - previous.y * point.x, previous.x * point.x + previous.y * point.y);
++    expect(Math.hypot(point.x,point.y)).toBeCloseTo(57.6 + 17.5 * phase);
++    previous = point;
++  }
++  expect(phase).toBeGreaterThan(2 * Math.PI);
++  expect(Math.hypot(previous.x,previous.y)).toBeGreaterThan(3 * Math.hypot(homes.get('0')!.x,homes.get('0')!.y));
++});
++
++it('orbits only the executing planet in one direction and immediately stops at idle', () => {
++  vi.useFakeTimers();
++  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => window.setTimeout(() => cb(performance.now()), 1));
++  vi.stubGlobal('cancelAnimationFrame', (id: number) => window.clearTimeout(id));
++  vi.stubGlobal('matchMedia', () => ({matches: false}));
++  vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
++  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(700);
++  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(500);
++  const angles: number[] = [];
++  const scene = (executing: boolean) => <MagneticGraphActivity
++    workers={['Analyst','Quant'].map(title => ({ id: title, title, diameter: 22, task: undefined,
++      executing: title === 'Quant' && executing }))}
++    arrows={[]} selectedId={null} foregroundIds={null} onSubject={vi.fn()} onMagnetic={vi.fn()}
++    onAgent={vi.fn()} onWorker={vi.fn()} getPositions={(ids, phases) => {
++      if (phases?.has('Quant')) angles.push(phases.get('Quant')!);
++      return new Map(ids.map(id => [id, {x: 140 + 50 * Math.cos(phases?.get(id) ?? 0), y: 100}]));
++    }} />;
++  const view = render(scene(false));
++  act(() => { vi.advanceTimersByTime(100); });
++  const quant = screen.getByRole('button', {name: 'Inspect Quant'});
++  const analyst = screen.getByRole('button', {name: 'Inspect Analyst'});
++  const home = quant.style.transform;
++  view.rerender(scene(true));
++  act(() => { vi.advanceTimersByTime(32_000); });
++  expect(angles.at(-1)).toBeGreaterThan(2 * Math.PI);
++  expect(angles.every((phase, i) => i === 0 || phase > angles[i - 1])).toBe(true);
++  expect(view.container.querySelector('svg.graph-turn-contributions')).toBeNull();
++  expect(quant.style.transform).not.toBe(home);
++  expect(analyst.style.transform).toBe(home);
++  view.rerender(scene(false));
++  act(() => { vi.advanceTimersByTime(100); });
++  expect(quant.style.transform).toBe(home);
++});
++
+ it('places a caption above an occupied lower arc and keeps its space for the Entity label pass', () => {
+   const reserved = [{ left: 115, right: 155, top: 124, bottom: 150 }];
+   const fit = () => fitPlanetCaption({ x: 130, y: 100 }, 20, 'Analyst', t => t.length * 7, 320, 240, reserved);
+diff --git a/client/src/components/knowledge/MagneticGraphActivity.tsx b/client/src/components/knowledge/MagneticGraphActivity.tsx
+index 8ba12f773..0127ca43d 100644
+--- a/client/src/components/knowledge/MagneticGraphActivity.tsx
++++ b/client/src/components/knowledge/MagneticGraphActivity.tsx
+@@ -1,6 +1,6 @@
+ /**
+  * Entity: Magnetic Tasks
+- * Relationship: Assigns compact spiral homes and inclined elliptical paths around Magnetic, and opens each saved worker’s Inspector.
++ * Relationship: Places the roster on an independent spiral around Magnetic and animates only executing agents on their inclined orbits.
+  * Entity: Project Knowledge Graph
+  * Relationship: Projects planet artwork, curved captions and temporary coordination and evidence overlays independently of knowledge physics.
+  */
+@@ -23,6 +23,7 @@ export type KnowledgeGraphAgent = {
+ export type KnowledgeGraphAgents = {
+   cards: KnowledgeGraphAgent[];
+   magneticCardId: string | null;
++  directAgents?: readonly string[];
+   blueWorkers: string[];
+   cardTitlesByProfile: Record<string, string>;
+ };
+@@ -115,25 +116,30 @@ export function orbitalPosition(home: GraphLayoutAnchor, anomaly: number) {
+   return { x: x * radial - y * transverse, y: y * radial + x * transverse, z: magneticHeight + dz * radial };
+ }
+ 
++const spiralInner = CORE_RADIUS + workerRadius(42) + 1;
++const spiralPitch = 17.5;
++const spiralSweep = (count: number) => 2.16 * Math.PI * Math.max(1, Math.sqrt((count - 1) / 6));
++
++function spiralPosition(phase: number, slot: number, relevance = 0) {
++  const angle = Math.PI / 3 + phase;
++  const distance = spiralInner + spiralPitch * phase - 23 * relevance;
++  const lower = Math.max(magneticHeight - horizonRadius, workerBodyRadius(42) + 1);
++  return { x: Math.cos(angle) * distance, y: Math.sin(angle) * distance,
++    z: lower + slot * (magneticHeight + horizonRadius - lower) };
++}
++
+ export function magneticLayoutAnchors(coreId: string, workers: readonly (Pick<Worker, 'id' | 'diameter'> & { relevance?: number })[]) {
+   const anchors = new Map<string, GraphLayoutAnchor>();
+-  // Reserve the same largest marble and caption even when contribution counts change.
+-  // One turn clears two neighbouring diameters and one caption line at minimum scale.
++  // The roster alone determines the spiral. Keep a constant radial step per
++  // revolution and continue the arm when more agents join.
+   const body = workerBodyRadius(42);
+-  const pitch = 4 * body + 16 / 2.25;
+-  const inner = CORE_RADIUS + workerRadius(42) + 1;
+-  const radialSpan = pitch * 1.25 * Math.sqrt(Math.max(0, workers.length - 1) / 6);
++  const sweep = spiralSweep(workers.length);
+   const homes = workers.map((worker, index) => {
+-    // Same increasing polar angle and screen-Y convention as the knowledge spiral.
+     const slot = workers.length === 1 ? 0.5 : index / (workers.length - 1);
+-    const angle = Math.PI * (1 / 3 + 2.16 * slot ** 1.1);
++    const phase = sweep * slot ** 1.1;
+     const relevance = Math.min(1, Math.max(0, worker.relevance ?? 0));
+     const radius = workerRadius(worker.diameter);
+-    const distance = inner + radialSpan * slot - 23 * relevance;
+-    // Clear the largest planet, even when its contribution count changes.
+-    const lower = Math.max(magneticHeight - horizonRadius, body + 1);
+-    const z = lower + slot * (magneticHeight + horizonRadius - lower);
+-    return { id: worker.id, x: Math.cos(angle) * distance, y: Math.sin(angle) * distance, z, radius,
++    return { id: worker.id, ...spiralPosition(phase, slot, relevance), radius,
+       eccentricity: 0.1 + 0.08 * slot,
+       planetRadius: workerBodyRadius(worker.diameter) };
+   });
+@@ -150,7 +156,7 @@ export function magneticLayoutAnchors(coreId: string, workers: readonly (Pick<Wo
+   return anchors;
+ }
+ 
+-export default function MagneticGraphActivity({ magnetic, coordinating = false, workers, arrows, onSubject, selectedId, foregroundIds, getPositions, onMagnetic, onAgent, onWorker }: {
++export default function MagneticGraphActivity({ magnetic, coordinating = false, workers, arrows, onSubject, selectedId, foregroundIds, getPositions, onMagnetic, onAgent, onWorker, onDetails }: {
+   magnetic?: { id: string; title: string };
+   coordinating?: boolean;
+   workers: Worker[];
+@@ -162,6 +168,7 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false,
+   onMagnetic: () => void;
+   onAgent: (id: string) => void;
+   onWorker: (id: string, task: MagneticTask) => void;
++  onDetails?: (id: string) => void;
+ }) {
+   const layer = useRef<HTMLDivElement>(null);
+   const core = useRef<HTMLButtonElement>(null);
+@@ -175,7 +182,6 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false,
+     let timer = 0;
+     let frame = 0;
+     const orbitStarts = new Map<string, number>();
+-    const returning = new Map<string, number>();
+     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+     const paint = () => {
+       const host = layer.current;
+@@ -191,14 +197,10 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false,
+         if (worker.executing && !reducedMotion?.matches) {
+           const start = orbitStarts.get(worker.id) ?? now;
+           orbitStarts.set(worker.id, start);
+-          const anomaly = 0.24 * Math.sin((now - start) / 7000);
+-          angles.set(worker.id, anomaly);
+-          returning.set(worker.id, anomaly);
++          // One revolution every 30 seconds. A completed turn returns to its own slot.
++          angles.set(worker.id, (now - start) * (2 * Math.PI / 30_000));
+         } else {
+           orbitStarts.delete(worker.id);
+-          const offset = (returning.get(worker.id) ?? 0) * 0.62;
+-          if (Math.abs(offset) < 0.0002 || reducedMotion?.matches) returning.delete(worker.id);
+-          else { angles.set(worker.id, offset); returning.set(worker.id, offset); }
+         }
+       }
+       for (const arrow of arrows) ids.push(arrow.from, arrow.to);
+@@ -262,9 +264,11 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false,
+           onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onSubject(subject); } }} />;
+       })}</svg>}
+     {magnetic ? <button type="button" hidden ref={core} className="magnetic-graph-core"
+-      data-coordinating={coordinating}
++      data-coordinating={coordinating} aria-busy={coordinating}
+       aria-label={`Inspect ${magnetic.title}`} aria-pressed={selectedId === magnetic.id}
+-      onClick={onMagnetic}>
++      onClick={onMagnetic} onDoubleClick={() => onDetails?.(magnetic.id)}
++      aria-keyshortcuts="Shift+Enter"
++      onKeyDown={event => { if (event.shiftKey && event.key === 'Enter') { event.preventDefault(); onDetails?.(magnetic.id); } }}>
+       <svg className="magnetic-core-art" viewBox="-100 -100 200 200" aria-hidden="true">
+         <circle className="magnetic-core-horizon" r={MAGNETIC_HORIZON_RATIO * 100} fill={MAGNETIC_HORIZON_COLOR} stroke="#bba1ff" strokeOpacity=".3" />
+       </svg>
+@@ -272,8 +276,15 @@ export default function MagneticGraphActivity({ magnetic, coordinating = false,
+     {workers.map((worker, index) => <button type="button" hidden key={worker.id}
+       ref={element => { if (element) anchors.current.set(worker.id, element); else anchors.current.delete(worker.id); }}
+       className="magnetic-graph-worker magnetic-graph-home" style={{ color: worker.color }}
+-      data-working={Boolean(worker.task || worker.working)} data-orbiting={Boolean(worker.executing)} data-outputting={worker.outputting || undefined}
+-      onDoubleClick={() => { if (worker.task) onWorker(worker.id, worker.task); }}
++      data-working={Boolean(worker.executing)} data-orbiting={Boolean(worker.executing)} aria-busy={Boolean(worker.executing)}
++      data-outputting={worker.outputting || undefined}
++      onDoubleClick={() => worker.task ? onWorker(worker.id, worker.task) : onDetails?.(worker.id)}
++      aria-keyshortcuts="Shift+Enter"
++      onKeyDown={event => { if (event.shiftKey && event.key === 'Enter') {
++        event.preventDefault();
++        if (worker.task) onWorker(worker.id, worker.task);
++        else onDetails?.(worker.id);
++      } }}
+       data-home="magnetic"
+       aria-label={`Inspect ${worker.title}`} aria-pressed={selectedId === worker.id} onClick={() => onAgent(worker.id)}>
+       <span className="graph-worker-planet" aria-hidden="true" style={{ backgroundImage: `url("${worldsUrl}")`, backgroundPosition: planetPosition(worker) }} />
+diff --git a/client/src/components/knowledge/knowledgeAuthorityGraphSurface.css b/client/src/components/knowledge/knowledgeAuthorityGraphSurface.css
+index 61541bef2..0d80d5149 100644
+--- a/client/src/components/knowledge/knowledgeAuthorityGraphSurface.css
++++ b/client/src/components/knowledge/knowledgeAuthorityGraphSurface.css
+@@ -11,12 +11,6 @@
+ }
+ 
+ .knowledge-authority-graph { position:relative; display:flex; width:100%; height:100%; min-height:0; box-sizing:border-box; padding:48px 0 0; container-type:size; --entry-width:min(340px, 46%); color:#dce8e8; font-family:"Public Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+-/* Keep one physical graph under both walls. Only its controls follow the splitter. */
+-[data-companion-visible-viewport] > [data-testid="workspace-companion-content"]:has(.knowledge-authority-graph) {
+-  width: calc(100% + var(--main-edge, 0px)) !important;
+-  min-width: 0 !important;
+-  left: calc(0px - var(--main-edge, 0px)) !important;
+-}
+ .knowledge-authority-canvas { flex:1; min-width:0; position:relative; overflow:hidden; }
+ .knowledge-authority-network { position:absolute; inset:0; z-index:1; }
+ .knowledge-authority-network:focus-visible { outline:2px solid #a9d6db; outline-offset:-2px; }
+@@ -29,7 +23,7 @@
+ .knowledge-depth-view canvas:active { cursor:grabbing; }
+ .knowledge-depth-view .knowledge-depth-labels { pointer-events:none; }
+ .knowledge-depth-view > .knowledge-authority-empty { z-index:3; }
+-.knowledge-viewport-tools { position:absolute; z-index:4; left:calc(var(--main-edge,0px) + 6px); top:16px; bottom:16px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:6px; pointer-events:none; }
++.knowledge-viewport-tools { position:absolute; z-index:4; left:6px; top:16px; bottom:16px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:6px; pointer-events:none; }
+ .knowledge-viewport-tools > * { pointer-events:auto; }
+ .knowledge-viewport-tools .knowledge-range { position:relative; inset:auto; flex:1; min-height:0; }
+ .knowledge-navigation-compass { flex:none; display:grid; grid-template:repeat(3, 20px) / repeat(3, 20px); place-content:center; width:64px; height:64px; box-sizing:border-box; border:var(--grip-edge); border-radius:50%; background:var(--grip-glass); backdrop-filter:var(--grip-filter); box-shadow:0 4px 16px rgba(0,0,0,.18); }
+@@ -45,7 +39,7 @@
+ .knowledge-navigation-compass [data-position="east"] { grid-area:2 / 3; }
+ .knowledge-navigation-compass [data-position="south"] { grid-area:3 / 2; font-size:17px; }
+ .knowledge-compass-fit { width:11px; height:11px; border:1.25px solid currentColor; clip-path:polygon(0 0, 42% 0, 42% 42%, 58% 42%, 58% 0, 100% 0, 100% 42%, 58% 42%, 58% 58%, 100% 58%, 100% 100%, 58% 100%, 58% 58%, 42% 58%, 42% 100%, 0 100%, 0 58%, 42% 58%, 42% 42%, 0 42%); }
+-.knowledge-range { position:absolute; z-index:4; left:calc(var(--main-edge,0px) + 6px); top:16px; bottom:16px; width:23px; padding:7px 2px; border:var(--grip-edge); border-radius:7px; background:var(--grip-glass); backdrop-filter:var(--grip-filter); }
++.knowledge-range { position:absolute; z-index:4; left:6px; top:16px; bottom:16px; width:23px; padding:7px 2px; border:var(--grip-edge); border-radius:7px; background:var(--grip-glass); backdrop-filter:var(--grip-filter); }
+ .knowledge-range-track { position:relative; height:100%; }
+ .knowledge-range-track::before { content:''; position:absolute; top:6px; bottom:6px; left:8px; width:1px; background:#49616a; }
+ .knowledge-range-ticks { position:absolute; inset:6px 0; }
+@@ -68,7 +62,7 @@
+   --code-wash:linear-gradient(115deg, color-mix(in srgb,var(--code-violet) 24%,transparent), color-mix(in srgb,var(--code-blue) 12%,transparent));
+ }
+ .knowledge-authority-graph:has(aside[data-open="true"]) [data-testid="graph-navigation-controls"] {
+-  left:calc(var(--main-edge,0px) + 52px) !important;
++  left:52px !important;
+   right:auto !important;
+   z-index:5 !important;
+ }
+@@ -82,7 +76,7 @@
+ .graph-layer-legend button[aria-checked="false"] .graph-layer-swatch { opacity:.65; }
+ .graph-layer-legend .graph-layer-settings { min-width:21px; padding:2px; border-left:0; border-radius:0 999px 999px 0; font-size:12px; }
+ .graph-layer-settings-panel { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+-.graph-breadcrumb { position:absolute; top:6px; left:calc(var(--main-edge,0px) + 12px); z-index:7; display:flex; align-items:center; gap:8px; font-size:12px; }
++.graph-breadcrumb { position:absolute; top:6px; left:12px; z-index:7; display:flex; align-items:center; gap:8px; font-size:12px; }
+ .graph-breadcrumb button { padding:5px 8px; border:1px solid #35454a; border-radius:7px; color:#dce8e8; background:#101b20; cursor:pointer; }
+ .graph-layer-legend button small { color:inherit; font-size:9px; font-variant-numeric:tabular-nums; opacity:.72; }
+ .graph-layer-swatch { display:inline-block; vertical-align:middle; width:12px; height:12px; flex:0 0 12px; }
+@@ -133,8 +127,8 @@
+ .graph-linked-entities button:hover { text-decoration:underline; }
+ .knowledge-authority-controls .graph-linked-entities p { font-size:12px; line-height:1.45; margin:0; }
+ .graph-provider-health {
+-  position:absolute; top:8px; left:calc(var(--main-edge,0px) + 48px); z-index:6;
+-  max-width:calc(100% - var(--main-edge,0px) - 128px); box-sizing:border-box; font-size:11px; line-height:1.45;
++  position:absolute; top:8px; left:48px; z-index:6;
++  max-width:calc(100% - 128px); box-sizing:border-box; font-size:11px; line-height:1.45;
+   border-radius:7px; color:#b8c7cc; background:rgba(11,20,24,.78); overflow-wrap:anywhere;
+ }
+ .graph-provider-health summary { padding:4px 8px; cursor:pointer; }
+@@ -277,7 +271,6 @@
+ .magnetic-core-horizon { pointer-events: all; }
+ .graph-turn-contributions path[data-relationship="roster"] { stroke-dasharray:5 6; opacity:.75; }
+ .graph-turn-contributions path[data-relationship="consumption"] { stroke-dasharray:2 5; stroke-linecap:round; }
+-.graph-roster-key { display:block; margin:8px 0; color:#bba1ff; font-size:11px; }
+ .knowledge-authority-controls ul[aria-label="Implementation references"] button {
+   max-width:100%; text-align:left; overflow-wrap:anywhere; color:var(--code-text);
+ }
+@@ -285,20 +278,6 @@
+ .knowledge-authority-controls .codegraph-source summary { color:var(--code-text); }
+ 
+ .magnetic-core-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+-.magnetic-graph-worker[data-orbiting="true"]::after {
+-  content: "";
+-  position: absolute;
+-  inset: -12%;
+-  border: 1.5px solid;
+-  border-radius: 50%;
+-  pointer-events: none;
+-  border-color: #98ecf4 #98ecf43d #98ecf43d;
+-  box-shadow: 0 0 10px #62dce449;
+-}
+-@media (prefers-reduced-motion: no-preference) {
+-  .magnetic-graph-worker[data-orbiting="true"]::after { animation: galaxy-work-ring 9s linear infinite; }
+-}
+-@keyframes galaxy-work-ring { to { transform: rotate(360deg); } }
+ 
+ .magnetic-graph-worker {
+   width: 24px;
+@@ -352,7 +331,6 @@
+ }
+ 
+ .magnetic-graph-core[data-scene-core="true"] .magnetic-core-horizon { fill: transparent; stroke: transparent; }
+-.magnetic-graph-home[aria-pressed="true"] { box-shadow: 0 0 0 1px #b4e8e8; }
+ .magnetic-inspector-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+ .magnetic-inspector-tabs > [aria-selected="true"] { background: rgba(115, 186, 190, .24); color: #eefcff; }
+ 
+diff --git a/client/src/components/main/MainProjectChat.spec.tsx b/client/src/components/main/MainProjectChat.spec.tsx
+index 11e007b84..ba2c4e5c2 100644
+--- a/client/src/components/main/MainProjectChat.spec.tsx
++++ b/client/src/components/main/MainProjectChat.spec.tsx
+@@ -3,7 +3,7 @@
+  * Entity: Main Chat
+  * Relationship: This file verifies the bounded conversation viewport, draft-preserving composer, voice controls, and visible transport-error presentation.
+  * Entity: Agent Messaging
+- * Relationship: Verifies direct replies remain attributed and only verified worker deliveries expand on their original turn.
++ * Relationship: Verifies addressed answers remain visible and historical worker reply cards stay out of Main.
+  * Entity: Main Attachments
+  * Relationship: Verifies unchanged text and accepted images reach the supplied callback, invalid image selections are rejected, and rejected submissions preserve the draft without claiming Hermes execution.
+  * Entity: Project Knowledge Graph
+@@ -313,8 +313,8 @@ describe('MainProjectChat', () => {
+   it('keeps the addressed answer and omits all background deliveries from the same speakers', async () => {
+     render(<VirtuosoMockContext.Provider value={{ viewportHeight: 500, itemHeight: 80 }}>
+       <MainProjectChat messages={[
+-        {role:'user', text:'@Analyst give me the source', directId:'request'},
+-        {role:'assistant', text:'Direct answer', speaker:'Analyst', directId:'request'},
++        {role:'user', text:'@Analyst give me the source'},
++        {role:'assistant', text:'Direct answer', speaker:'Analyst'},
+         ...['Quant','Analyst','Quant'].map(speaker=>({ role:'assistant',speaker,deliveryId:speaker,text:speaker+' result' })),
+       ]}
+         onSend={vi.fn()} knowledgeProjectId="project-1" colors={colors}/>
+@@ -332,7 +332,7 @@ describe('MainProjectChat', () => {
+     expect(screen.queryByText('Read reply')).toBeNull();
+   });
+ 
+-  it('collapses a late delivery under its own submission and never replays it under a new question', async () => {
++  it('keeps historical deliveries out of the original and later requests', async () => {
+     const first = {role:'user', text:'Original request', submissionId:'one', humanSubmission:true};
+     const second = {...first, text:'Another question', submissionId:'two'};
+     const reply = {role:'assistant', speaker:'Quant', deliveryId:'delivery', text:'**Original result**',
+@@ -344,12 +344,10 @@ describe('MainProjectChat', () => {
+     const view = render(chat([first,second]));
+     view.rerender(chat([first,second,reply,reply]));
+     scrollVirtualViewportToBottom(2,80,500);
+-    const read = await screen.findByRole('button',{name:/@Quant.*Read reply/});
+-    expect(read.closest('[data-testid="main-chat-message-row"]')?.textContent).toContain(first.text);
+-    expect(screen.queryByText('Original result')).toBeNull();
+-    fireEvent.click(read);
+-    expect(screen.getByText('Original result').tagName).toBe('STRONG');
+-    fireEvent.click(screen.getByText('Hide reply'));
++    expect(await screen.findByText(first.text)).toBeTruthy();
++    expect(screen.getByText(second.text)).toBeTruthy();
++    expect(screen.getAllByTestId('main-chat-message-frame')).toHaveLength(2);
++    expect(screen.queryByRole('button',{name:/@Quant.*Read reply/})).toBeNull();
+     expect(screen.queryByText('Original result')).toBeNull();
+     view.rerender(chat([second,reply]));
+     expect(screen.queryByText(/Read reply|Agent replies/)).toBeNull();
+@@ -619,6 +617,26 @@ describe('MainProjectChat', () => {
+     expect(input.value).toBe('');
+   });
+ 
++  it('keeps the empty and short draft on one row at Main’s default width and shrinks after clearing', () => {
++    let neededHeight = 40;
++    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(388);
++    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockImplementation(() => neededHeight);
++    render(<MainProjectChat messages={[]} onSend={vi.fn()} knowledgeProjectId="project-1" colors={colors} />);
++    const input = screen.getByTestId('main-chat-input') as HTMLTextAreaElement;
++    const row = input.parentElement!;
++    expect(row.hasAttribute('data-narrow')).toBe(false);
++    expect(input.style.height).toBe('40px');
++    fireEvent.change(input, {target:{value:'A short draft'}});
++    expect(row.hasAttribute('data-narrow')).toBe(false);
++    neededHeight = 95;
++    fireEvent.change(input, {target:{value:'Multiple\nlines'}});
++    expect(row.hasAttribute('data-narrow')).toBe(true);
++    neededHeight = 40;
++    fireEvent.change(input, {target:{value:''}});
++    expect(row.hasAttribute('data-narrow')).toBe(false);
++    expect(input.style.height).toBe('40px');
++  });
++
+   it('grows and reflows the composer as its panel narrows, bounding tall drafts without visible scrollbars', () => {
+     let panelWidth = 600;
+     let neededHeight = 72;
+diff --git a/client/src/components/main/MainProjectChat.tsx b/client/src/components/main/MainProjectChat.tsx
+index 8cc9b3f94..c0213f715 100644
+--- a/client/src/components/main/MainProjectChat.tsx
++++ b/client/src/components/main/MainProjectChat.tsx
+@@ -1,6 +1,6 @@
+ /**
+  * Entity: Main Chat
+- * Relationship: Renders saved and streaming Markdown with Project references and collapses verified worker replies beneath the originating request.
++ * Relationship: Displays the Project conversation and explicitly addressed turns with the original Hermes authors.
+  * Entity: Trading Workbench
+  * Relationship: Renders assistant-authored analytical view links against the current Project's existing workspace routes.
+  * Entity: Agent Messaging
+@@ -27,7 +27,6 @@ import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
+ import { marked, type Token, type Tokens } from 'marked';
+ import { inlineReferences, typedReference } from '../builder/ProjectReferences';
+ import type { ProfessionalIcon } from '../../features/agentbuilder/rail/railVisibility';
+-import { ProfessionalGlyph } from '../../features/agentbuilder/core/AgentBuilderRail';
+ import type { HermesChatMessage } from '../../features/hermes/useHermesMainChat';
+ 
+ import UploadAttachment from "../knowledge/UploadAttachment";
+@@ -417,7 +416,6 @@ export function renderChatMarkdown(
+ }
+ 
+ function MainProjectChatMessageBubble({
+-  icon,
+   colors,
+   laneWidth,
+   message,
+@@ -428,14 +426,11 @@ function MainProjectChatMessageBubble({
+   colors: MainProjectChatColors;
+   laneWidth: number | null;
+   message: MainProjectChatMessage;
+-  icon?: ProfessionalIcon;
+   entityMatcher?: CanonicalEntityMatcher | null;
+   onEntityFocus?: (target: CanonicalEntityFocusTarget) => void;
+   onEvidenceFocus?: (episodeId: string) => void;
+ }) {
+   const text = safeText(message.text);
+-  const [expanded, setExpanded] = useState(false);
+-  const savedReply = !!message.worker;
+   const isUser = message.role === "user";
+   const horizontalPadding = isUser ? 30 : 32;
+   const maximumBubbleWidth = laneWidth == null
+@@ -471,8 +466,7 @@ function MainProjectChatMessageBubble({
+         data-testid="main-chat-message-frame"
+         style={{
+           maxWidth: isUser ? "min(82%, 560px)" : "min(92%, 640px)",
+-          width: savedReply ? '100%' : measuredBubbleWidth == null ? "fit-content" : measuredBubbleWidth,
+-          marginTop: savedReply ? 7 : undefined,
++          width: measuredBubbleWidth == null ? "fit-content" : measuredBubbleWidth,
+         }}
+       >
+         <div
+@@ -491,24 +485,21 @@ function MainProjectChatMessageBubble({
+               ? "16px 16px 5px 16px"
+               : "16px 16px 16px 6px",
+             background: isUser
+-              ? "var(--film-question, linear-gradient(165deg, rgba(52,56,62,.78), rgba(30,34,40,.82)))"
+-              : "var(--film-prose, linear-gradient(180deg, rgba(28,30,34,.48), rgba(22,24,28,.64)))",
+-            boxShadow: "inset 0 1px 0 rgba(255,255,255,.045)",
++              ? "linear-gradient(165deg, rgba(52,56,62,0.98) 0%, rgba(36,40,46,0.99) 55%, rgba(30,34,40,1) 100%)"
++              : "linear-gradient(180deg, rgba(28,30,34,0.55) 0%, rgba(22,24,28,0.72) 100%)",
++            border: isUser
++              ? "1px solid rgba(79,162,173,0.22)"
++              : "1px solid rgba(255,255,255,0.06)",
++            boxShadow: isUser
++              ? "inset 0 1px 0 rgba(255,255,255,0.07), 0 1px 0 rgba(0,0,0,0.35), 0 10px 28px rgba(0,0,0,0.22), 0 0 0 1px rgba(79,162,173,0.06)"
++              : "inset 0 1px 0 rgba(255,255,255,0.04), inset 0 -1px 0 rgba(0,0,0,0.18), 0 4px 18px rgba(0,0,0,0.14)",
+           }}
+         >
+-          {savedReply ? (
+-            <button type="button" aria-expanded={expanded} className="main-agent-reply" onClick={()=>setExpanded(open=>!open)}>
+-              <span style={{display:'inline-flex', alignItems:'center', gap:6}}><ProfessionalGlyph icon={icon || 'person'} size={15}/>@{message.speaker}</span>
+-              <span>{expanded ? 'Hide reply' : 'Read reply'}</span>
+-              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" style={{transform:expanded?'rotate(180deg)':undefined}}>
+-                <path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+-              </svg>
+-            </button>
+-          ) : !isUser && message.speaker && message.speaker.toLowerCase() !== 'main' ? (
++          {!isUser && message.speaker && message.speaker.toLowerCase() !== 'main' ? (
+             <div data-testid="main-chat-message-speaker">@{message.speaker}</div>
+           ) : null}
+-          {savedReply && !expanded ? null : message.status === 'error' ? text : renderChatMarkdown(text, message.role, isUser ? null : entityMatcher, onEntityFocus)}
+-          {!isUser && (!savedReply || expanded) && message.linkedEvidenceIds?.length && onEvidenceFocus ? (
++          {message.status === 'error' ? text : renderChatMarkdown(text, message.role, isUser ? null : entityMatcher, onEntityFocus)}
++          {!isUser && message.linkedEvidenceIds?.length && onEvidenceFocus ? (
+             <span data-testid="main-chat-evidence-links" style={{
+               display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10,
+             }}>
+@@ -648,8 +639,13 @@ export default function MainProjectChat({
+     const input = inputRef.current;
+     if (!input) return;
+     const composer = composerRef.current;
+-    if (composer) composer.toggleAttribute('data-narrow', composer.clientWidth <= 420);
++    // Start on the original single line. Give a wrapped draft the full row
++    // only when it needs it, never reserve an empty row above the buttons.
++    composer?.removeAttribute('data-narrow');
+     input.style.height = "0px";
++    if (composer && composer.clientWidth <= 420 && input.value && input.scrollHeight > 40) {
++      composer.setAttribute('data-narrow', '');
++    }
+     const maximumHeight = Math.max(40, Math.min(240, window.innerHeight * 0.35));
+     const height = Math.min(maximumHeight, Math.max(40, input.scrollHeight));
+     input.style.height = `${height}px`;
+@@ -701,30 +697,10 @@ export default function MainProjectChat({
+   };
+   const messageViewportRef = useRef<HTMLDivElement>(null);
+   const virtuosoRef = useRef<VirtuosoHandle>(null);
+-  // Only the view is filtered. Worker attribution and graph metadata stay in Hermes history.
+-  const renderableMessages = useMemo(() => messages.filter(
+-    row => !row.worker && !row.deliveryId && shouldRenderMessage(row),
+-  ), [messages]);
+-  const repliesByTurn = useMemo(() => {
+-    const anchors = new Map<string, MainProjectChatMessage | null>();
+-    for (const row of renderableMessages) {
+-      if (row.role === 'user' && row.humanSubmission && row.submissionId && !row.directId)
+-        anchors.set(row.submissionId, anchors.has(row.submissionId) ? null : row);
+-    }
+-    const grouped = new Map<MainProjectChatMessage, MainProjectChatMessage[]>();
+-    const seen = new Set<string>();
+-    for (const reply of messages) {
+-      const id = reply.worker?.id, origin = reply.worker?.turn?.id;
+-      const anchor = origin && anchors.get(origin);
+-      if (!anchor || !id || seen.has(id) || reply.directId || !shouldRenderMessage(reply)
+-        || (reply.deliveryId && reply.deliveryId !== id)) continue;
+-      seen.add(id);
+-      const bucket = grouped.get(anchor) || [];
+-      bucket.push(reply);
+-      grouped.set(anchor, bucket);
+-    }
+-    return grouped;
+-  }, [messages, renderableMessages]);
++  const renderableMessages = useMemo(
++    () => messages.filter(row => !('worker' in row) && !('deliveryId' in row) && shouldRenderMessage(row)),
++    [messages],
++  );
+ 
+   useEffect(() => {
+     const viewport = messageViewportRef.current;
+@@ -766,11 +742,6 @@ export default function MainProjectChat({
+         onEntityFocus={onEntityFocus}
+         onEvidenceFocus={onEvidenceFocus}
+       />
+-      {repliesByTurn.get(message)?.map(reply => <MainProjectChatMessageBubble
+-        key={reply.worker!.id} message={reply} colors={colors} laneWidth={messageLaneWidth}
+-        icon={directChatTargets.find(agent => reply.deliveryProfile
+-          ? agent.profile === reply.deliveryProfile : agent.title === reply.speaker)?.icon}
+-        entityMatcher={entityMatcher} onEntityFocus={onEntityFocus} onEvidenceFocus={onEvidenceFocus} />)}
+     </div>
+   ), [
+     colors,
+@@ -778,7 +749,6 @@ export default function MainProjectChat({
+     onEntityFocus,
+     onEvidenceFocus,
+     renderableMessages.length,
+-    repliesByTurn, directChatTargets,
+     entityMatcher,
+   ]);
+ 
+@@ -832,10 +802,6 @@ export default function MainProjectChat({
+           .main-table :is(td,th) {padding:6px 9px;min-width:7em;border-bottom:1px solid #ffffff24;vertical-align:top}
+           .main-table th {font-weight:600;background:#76bbc115}
+           .main-table td:last-child {min-width:11em}
+-          .main-agent-reply { display:flex; align-items:center; gap:7px; padding:0; width:100%; cursor:pointer; border:0; background:none; color:#c4eff4; text-align:left; font-size:13px; font-weight:600; }
+-          .main-agent-reply span:nth-child(2) { margin-left:auto; white-space:nowrap; color:#a5cbd6; font-size:11px; font-weight:400; }
+-          .main-agent-reply[aria-expanded="true"] { margin-bottom:10px; }
+-          .main-agent-reply:hover { color:white; }
+           .main-chat-scroll [data-testid="main-chat-message-speaker"] { color:#98e6eb; font-weight:600; margin-bottom:4px; }
+           .main-chat-scroll {
+             scrollbar-gutter: stable;
+@@ -884,8 +850,7 @@ export default function MainProjectChat({
+           }}
+           followOutput={followLatestOutput}
+           atBottomStateChange={setIsAtBottom}
+-          computeItemKey={(index, row) => row.directId ? row.role + '-' + row.directId
+-            : row.rowId != null ? 'row-' + row.rowId : index}
++          computeItemKey={(index) => index}
+           itemContent={renderMessage}
+         />
+         {!isAtBottom && renderableMessages.length > 0 ? (
+@@ -975,9 +940,9 @@ export default function MainProjectChat({
+           style={{
+             position: "relative",
+             borderRadius: 15,
+-            background: "rgba(22,24,28,.68)",
+-            border: "1px solid rgba(255,255,255,.11)",
+-            boxShadow: "inset 0 1px 0 rgba(255,255,255,.055)",
++            background: colors.panel,
++            border: `1px solid ${colors.border}`,
++            boxShadow: "inset 0 1px 0 rgba(255,255,255,0.03)",
+             padding: "5px 6px 5px 7px",
+           }}
+         >
+diff --git a/client/src/features/hermes/useHermesMainChat.spec.tsx b/client/src/features/hermes/useHermesMainChat.spec.tsx
+index eb3793ec3..48ac7b111 100644
+--- a/client/src/features/hermes/useHermesMainChat.spec.tsx
++++ b/client/src/features/hermes/useHermesMainChat.spec.tsx
+@@ -1,6 +1,6 @@
+ // @vitest-environment jsdom
+ // Entity: Main Chat
+-// Relationship: Verifies Bot Mode events, dispatch attribution, replay suppression and direct answers against a mocked generated Gateway client.
++// Relationship: Verifies Hermes chat events and addressed answers while keeping process receipts out of the transcript.
+ 
+ import { act, renderHook, waitFor } from '@testing-library/react';
+ import { beforeEach, describe, expect, it, vi } from 'vitest';
+@@ -620,7 +620,7 @@ describe('Hermes Main chat binding', () => {
+     expect(result.current.messages.map(row => row.text)).toEqual(['Research requested.','Filed report']);
+   });
+ 
+-  it('reopens each settled Bot reply once in a batched completion without showing process details', async () => {
++  it('never reconstructs messages from batched process output, even when the dispatch is present', async () => {
+     const output = (target:string,id:string) => [
+       '[IMPORTANT: Background process proc_123abc completed normally (exit code 0).',
+       'Command: C:/Hermes/tools/bot_mode_dm.py --run-delivery --author main -p '+target,
+@@ -636,10 +636,11 @@ describe('Hermes Main chat binding', () => {
+           {role:'tool',name:'message_agent',args:{target:'knowgraph'}},batch,batch,
+         ]});
+     const {result}=renderHook(()=>useHermesMainChat('project'));
+-    await waitFor(()=>expect(result.current.messages.map(m=>m.text)).toEqual(['thinkgraph report','knowgraph report']));
++    await waitFor(()=>expect(result.current.historyLoading).toBe(false));
++    expect(result.current.messages).toEqual([]);
+   });
+ 
+-  it('attributes by dispatch ID when replies cross turns and never announces resume or replayed deliveries', async () => {
++  it('preserves actual messages across turns and reconnects without rebuilding worker cards from receipts', async () => {
+     const id = 'a'.repeat(64);
+     const question = (row_id: number) => ({role:'user', row_id, text:'Question ' + row_id,
+       display_metadata:{submission_id:'turn-' + row_id}});
+@@ -661,34 +662,26 @@ describe('Hermes Main chat binding', () => {
+     });
+     const {result} = renderHook(()=>useHermesMainChat('project'));
+     await waitFor(()=>expect(result.current.historyLoading).toBe(false));
+-    const contributions = () => result.current.messages.filter(row=>row.worker);
+-    const fresh = () => contributions().filter(row=>row.worker?.fresh);
++    const visible = () => result.current.messages.map(row => [row.rowId, row.text]);
+     const complete = async (kind:string) => act(async () => {
+       host.handlers.get('message.start')!({session_id:'session',payload:{display_kind:kind}});
+       host.handlers.get('message.complete')!({session_id:'session',payload:{status:'complete',text:'[SILENT]'}});
+     });
+-    expect(fresh()).toHaveLength(0);
++    const saved = [[1, 'Question 1'], [3, 'Question 3'], [4, 'Report']];
++    expect(visible()).toEqual(saved);
+     rows.push(resultRow, resultRow);
+     await complete('process_complete');
+-    expect(contributions()).toHaveLength(2);
+-    expect(contributions().at(-1)?.worker).toMatchObject({turn:{id:'turn-1',label:'Question 1'},mission:'first-mission'});
+-    expect(fresh()).toHaveLength(0);
+-    rows.push(notification(6),notification(6));
+-    await complete('internal_notification');
+-    expect(contributions()).toHaveLength(3);
+-    expect(fresh()).toHaveLength(1);
++    expect(visible()).toEqual(saved);
+     rows.push({role:'assistant',row_id:7,text:'Synthesis'});
+     await complete('normal');
+-    expect(fresh()).toHaveLength(0);
+-    rows.push(notification(8));
++    const settled = [...saved, [7,'Synthesis']];
++    await waitFor(() => expect(visible()).toEqual(settled));
+     await act(async()=>{host.handlers.get('session.replay_gap')!({session_id:'session'});});
+-    expect(contributions()).toHaveLength(4);
+-    expect(fresh()).toHaveLength(0);
+-    rows.push(notification(9));
++    expect(visible()).toEqual(settled);
+     await act(async()=>{for (const handler of host.stateHandlers) handler('open');});
+-    await complete('internal_notification');
+-    expect(contributions()).toHaveLength(5);
+-    expect(fresh()).toHaveLength(0);
++    await complete('process_complete');
++    expect(visible()).toEqual(settled);
++    expect(result.current.messages.some(row => 'worker' in row || 'deliveryId' in row)).toBe(false);
+   });
+ 
+   it('does not render process telemetry, tool receipts, or delivery hashes as chat', async () => {
+diff --git a/client/src/features/hermes/useHermesMainChat.ts b/client/src/features/hermes/useHermesMainChat.ts
+index ed97c5b0c..a4ec8b2d3 100644
+--- a/client/src/features/hermes/useHermesMainChat.ts
++++ b/client/src/features/hermes/useHermesMainChat.ts
+@@ -1,6 +1,6 @@
+ /**
+  * Entity: Main Chat
+- * Relationship: Separates addressed turns from verified worker deliveries, maps dispatches to their originating turns and suppresses replay notices in Main's history.
++ * Relationship: Projects Main's native history and the current view's addressed Hermes turns without loading another Bot's transcript.
+  * Entity: Project Knowledge Graph
+  * Relationship: Requests visual attention for human Main turns and reads and changes their session-scoped automatic Think capture setting.
+  */
+@@ -24,7 +24,7 @@ import type {
+ import type { GatewayEvent } from '../../../../HermesLatest/apps/shared/src/gateway-events';
+ import { JsonRpcGatewayError, type ServerRequest } from '../../../../HermesLatest/apps/shared/src/json-rpc-channel';
+ import { randomUuid } from '../../../../HermesLatest/apps/shared/src/session-http-mutations';
+-import { hermesGateway, hermesWebappHost } from './hermesHost';
++import { hermesGateway } from './hermesHost';
+ import { graphMessageMetadata, type GraphMessageTimeline, type VisualAttentionEntity } from './graphMessageMetadata';
+ import { applicationFetch } from '../../lib/applicationApi';
+ 
+@@ -40,13 +40,8 @@ export type HermesChatMessage = {
+   role: string;
+   text: string;
+   speaker?: string;
+-  deliveryId?: string;
+-  deliveryProfile?: string;
+-  worker?: WorkerReply;
+-  directId?: string;
+   linkedEvidenceIds?: string[];
+   humanSubmission?: boolean;
+-  submissionId?: string;
+   status?: 'pending' | 'complete' | 'error';
+   rowId?: number;
+   timestamp?: number;
+@@ -130,8 +125,7 @@ function transcriptMessage(row: TranscriptMessage, ownerName: string): HermesCha
+   return {
+     role,
+     text: body,
+-    ...(role === 'user' && typeof metadata.submission_id === 'string' && metadata.submission_id
+-      ? { humanSubmission: true, submissionId: metadata.submission_id } : {}),
++    ...(role === 'user' && typeof metadata.submission_id === 'string' && metadata.submission_id ? { humanSubmission: true } : {}),
+     speaker: botAuthored
+       ? text(author.name || author.id)
+       : role === 'assistant' ? ownerName : 'You',
+@@ -144,110 +138,11 @@ function transcriptMessage(row: TranscriptMessage, ownerName: string): HermesCha
+   };
+ }
+ 
+-type ReplyTurn = { id: string; label: string; mission?: string };
+-type WorkerReply = { id?: string; turn?: ReplyTurn; mission?: string; fresh?: boolean };
+-
+-function missionId(record: Record<string, unknown>): string | undefined {
+-  const value = record.mission_id ?? record.root_task_id ?? record.rootTaskId;
+-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
+-}
+-
+-// One mounted Main session. Only identifiers and labels survive a compact
+-// history refresh. Resume and replay always establish a quiet baseline.
+-function replyContext() {
+-  return {
+-    origins: new Map<string, { target: string; turn?: ReplyTurn; mission?: string }>(),
+-    calls: new Set<string>(),
+-    seen: new Set<string>(), active: new Set<string>(), lastRow: 0,
+-  };
+-}
+-
+-function historyMessages(rows: TranscriptMessage[], ownerName: string,
+-  context: ReturnType<typeof replyContext>, liveDelivery = false): HermesChatMessage[] {
+-  const deliveries = new Set<string>();
+-  const requested = new Set<string>();
+-  const previousRow = context.lastRow;
+-  if (!liveDelivery) context.active.clear();
+-  let turn: ReplyTurn | undefined;
+-  const messages = rows.flatMap((row): HermesChatMessage[] => {
+-    const metadata = objectRecord(row.display_metadata);
+-    const rowId = typeof row.row_id === 'number' ? row.row_id : 0;
+-    context.lastRow = Math.max(context.lastRow, rowId);
+-    function worker(id?: string, mission?: string): WorkerReply {
+-      const origin = id ? context.origins.get(id) : undefined;
+-      if (id && liveDelivery && !context.seen.has(id) && rowId > previousRow
+-          && (!origin?.turn || origin.turn.id === turn?.id)) context.active.add(id);
+-      if (id) context.seen.add(id);
+-      return { id, turn: origin?.turn, mission: mission ?? origin?.mission ?? origin?.turn?.mission };
+-    }
+-    // Associate the dispatch with the human turn that requested it. An
+-    // out-of-order completion must never be attached to a later question.
+-    if (row.role === 'tool' && row.tool_name === 'message_agent' && typeof row.content === 'string') {
+-      try {
+-        const ack = objectRecord(JSON.parse(row.content));
+-        if (ack.status === 'queued' && typeof ack.to === 'string' && /^[a-f0-9]{64}$/.test(ack.delivery_id)) {
+-          if (row.tool_call_id) context.calls.add(row.tool_call_id);
+-          if (!context.origins.has(ack.delivery_id)) context.origins.set(ack.delivery_id, {
+-            target: ack.to.replace(/^@/, '').toLowerCase(), turn, mission: missionId(ack) ?? missionId(metadata),
+-          });
+-        }
+-      } catch { /* Tool diagnostics are never chat content. */ }
+-    }
+-    if (row.role === 'tool' && row.name === 'message_agent' && typeof row.args?.target === 'string') {
+-      requested.add(row.args.target.replace(/^@/, '').toLowerCase());
+-    }
+-    if (row.role === 'user' && row.display_kind === 'process_complete'
+-        && typeof objectRecord(row.display_metadata).gateway_input_owner === 'string') {
+-      // Hermes can batch settled Bot outputs. Never display the command or generic process output.
+-      const lines = text(row.text ?? row.content).split(/\r?\n/);
+-      const replies: HermesChatMessage[] = [];
+-      for (let i = 0; i + 4 < lines.length; i++) {
+-        if (!/^\[IMPORTANT: Background process proc_[a-z0-9]+ completed normally \(exit code 0\)\.$/.test(lines[i])
+-            || lines[i+2] !== 'Output:' || lines[i+4] !== ']') continue;
+-        const target = /^Command: .*[\\/]bot_mode_dm\.py["']? --run-delivery .* -p ([a-z0-9_-]+)$/.exec(lines[i+1])?.[1];
+-        if (!target) continue;
+-        let receipt: Record<string, unknown>;
+-        try { receipt = objectRecord(JSON.parse(lines[i+3])); } catch { continue; }
+-        const id = text(receipt.delivery_id);
+-        if (context.origins.has(id) ? context.origins.get(id)?.target !== target : !requested.has(target)) continue;
+-        if (receipt.status !== 'settled' || receipt.outcome !== '@'+target+' answered.'
+-          || typeof receipt.reply !== 'string' || !receipt.reply.trim() || isSilentReply(receipt.reply)
+-          || !/^[a-f0-9]{64}$/.test(id) || deliveries.has(id)) continue;
+-        deliveries.add(id);
+-        replies.push({ role: 'assistant', speaker: target, deliveryId: id, deliveryProfile: target,
+-          worker: worker(id, missionId(receipt) ?? missionId(metadata)),
+-          text: receipt.reply, status: 'complete', timestamp: row.timestamp ?? undefined });
+-      }
+-      return replies;
+-    }
++function historyMessages(rows: TranscriptMessage[], ownerName: string): HermesChatMessage[] {
++  return rows.flatMap((row) => {
+     const mapped = transcriptMessage(row, ownerName);
+-    if (!mapped) return [];
+-    if (row.display_kind === 'internal_notification' || objectRecord(metadata.turn_author || row.turn_author).is_bot === true) {
+-      const id = text(metadata.delivery_id || row.delivery_id) || (rowId ? 'row-' + rowId : text(row.message_uid));
+-      if (id && deliveries.has(id)) return [];
+-      if (id) deliveries.add(id);
+-      mapped.worker = worker(id || undefined, missionId(metadata));
+-    } else if (mapped.role === 'user') {
+-      turn = mapped.humanSubmission ? {
+-        id: metadata.submission_id, label: mapped.text.trim().replace(/\s+/g, ' ').slice(0, 74),
+-        mission: missionId(metadata),
+-      } : undefined;
+-    }
+-    return [mapped];
++    return mapped ? [mapped] : [];
+   });
+-  // Only contributions since the most recent user turn or finished Main
+-  // answer can still be awaiting synthesis. Never infer completion from prose.
+-  const fresh = new Set<string>();
+-  for (let i = messages.length - 1; i >= 0; i--) {
+-    const row = messages[i];
+-    if (!row.worker && (row.role === 'user' || row.status === 'complete')) break;
+-    if (row.worker?.id && context.active.has(row.worker.id)) {
+-      row.worker.fresh = true;
+-      fresh.add(row.worker.id);
+-    }
+-  }
+-  context.active = fresh;
+-  return messages;
+ }
+ 
+ function base64(dataUrl: string): string {
+@@ -303,8 +198,6 @@ export default function useHermesMainChat(
+   const sessionRef = useRef('');
+   const streamingIndexRef = useRef<number | null>(null);
+   const visibleTurnRef = useRef(true);
+-  const replyHistory = useRef(replyContext());
+-  const workerTurn = useRef(false);
+   const deltaCursorRef = useRef({ turnId: '', segment: -1, offset: 0 });
+   const pendingVoiceRef = useRef<{ draft: string; images: ComposerImage[] } | null>(null);
+   const resumePromiseRef = useRef<Promise<void> | null>(null);
+@@ -322,19 +215,15 @@ export default function useHermesMainChat(
+   const [voicePhase, setVoicePhase] = useState<VoicePhase>('idle');
+   const [pendingRequests, setPendingRequests] = useState<HermesChatRequest[]>([]);
+   const visibleMessages = useMemo(() => {
+-    const view = messages.map(row => {
+-      if (!row.deliveryProfile) return row;
+-      const author=directTargets?.find(card=>card.profile===row.deliveryProfile);
+-      return author ? {...row,speaker:author.title} : row;
+-    });
++    if (!directExchanges.length) return messages;
++    const view = [...messages];
+     for (const exchange of [...directExchanges].reverse()) {
+       const nextMain = messages.findIndex((row) => row.timestamp !== undefined && row.timestamp > exchange.submittedAt);
+       const index = nextMain === -1 ? Math.min(exchange.mainRowCount, messages.length) : nextMain;
+-      view.splice(index, 0, { ...exchange.user, directId: exchange.submissionId },
+-        ...(exchange.reply ? [{ ...exchange.reply, directId: exchange.submissionId }] : []));
++      view.splice(index, 0, exchange.user, ...(exchange.reply ? [exchange.reply] : []));
+     }
+     return view;
+-  }, [messages, directExchanges, directTargets]);
++  }, [messages, directExchanges]);
+   const [timelineState, setTimelineState] = useState<{ projectId: string; timeline: GraphMessageTimeline } | null>(null);
+   const graphSessionId = sessionRef.current;
+   const persistedRows = messages.filter(row => row.rowId !== undefined && row.status !== 'pending');
+@@ -478,7 +367,7 @@ export default function useHermesMainChat(
+       const opened = await openBotChat(gateway, profile, createIfMissing, false, current);
+       if (!opened || !current()) return '';
+       sessionRef.current = opened.session_id;
+-      setMessages(historyMessages(opened.messages, ownerName, replyHistory.current));
++      setMessages(historyMessages(opened.messages, ownerName));
+       if ('running' in opened && opened.running) setBusy(true);
+       return opened.session_id;
+     })();
+@@ -534,8 +423,6 @@ export default function useHermesMainChat(
+     const generation = generationRef.current;
+     boundProfileRef.current = '';
+     sessionRef.current = '';
+-    replyHistory.current = replyContext();
+-    workerTurn.current = false;
+     streamingIndexRef.current = null;
+     visibleTurnRef.current = true;
+     deltaCursorRef.current = { turnId: '', segment: -1, offset: 0 };
+@@ -563,7 +450,7 @@ export default function useHermesMainChat(
+       const belongs = (event: GatewayEvent) => (
+         Boolean(sessionRef.current) && event.session_id === sessionRef.current
+       );
+-      const refreshHistory = async (liveDelivery = false): Promise<void> => {
++      const refreshHistory = async (): Promise<void> => {
+         const sessionId = sessionRef.current;
+         if (!sessionId) return;
+         const revision = ++historyRevision.current;
+@@ -571,23 +458,6 @@ export default function useHermesMainChat(
+           session_id: sessionId,
+           profile,
+         });
+-        // Compact history omits the dispatch receipt. Join the exact native call within this session.
+-        let rows = history.messages;
+-        const missing = new Set(rows.flatMap(row => row.role === 'tool' && row.name === 'message_agent'
+-          && row.tool_call_id && !replyHistory.current.calls.has(row.tool_call_id) ? [row.tool_call_id] : []));
+-        if (missing.size && !disposed && generationRef.current === generation && revision === historyRevision.current) {
+-          try {
+-            const params = new URLSearchParams({ profile, order: 'latest', limit: '500', inline_images: 'false' });
+-            const page = await hermesWebappHost().fetchJSON?.<{session_id:string;profile:string;messages:TranscriptMessage[]}>(
+-              '/api/sessions/' + encodeURIComponent(sessionId) + '/messages?' + params, {cache:'no-store'});
+-            if (page?.session_id === sessionId && page.profile === profile) {
+-              const receipts = new Map(page.messages.flatMap(item => item.role === 'tool' && item.tool_name === 'message_agent'
+-                && item.tool_call_id && missing.has(item.tool_call_id) ? [[item.tool_call_id, item.content] as const] : []));
+-              rows = rows.map(row => row.name === 'message_agent' && row.tool_call_id && receipts.has(row.tool_call_id)
+-                ? { ...row, tool_name: 'message_agent', content: receipts.get(row.tool_call_id) } : row);
+-            }
+-          } catch { /* The next native resume can supply the missing receipt. */ }
+-        }
+         if (
+           disposed
+           || generationRef.current !== generation
+@@ -595,7 +465,7 @@ export default function useHermesMainChat(
+           || revision !== historyRevision.current
+         ) return;
+         streamingIndexRef.current = null;
+-        setMessages(historyMessages(rows, ownerName, replyHistory.current, liveDelivery));
++        setMessages(historyMessages(history.messages, ownerName));
+       };
+       const resumeAfterReconnect = (sessionId: string): Promise<void> => {
+         const revision = ++historyRevision.current;
+@@ -612,9 +482,8 @@ export default function useHermesMainChat(
+           ) return;
+           sessionRef.current = opened.session_id;
+           streamingIndexRef.current = null;
+-          workerTurn.current = false;
+           visibleTurnRef.current = true;
+-          setMessages(historyMessages(opened.messages, ownerName, replyHistory.current));
++          setMessages(historyMessages(opened.messages, ownerName));
+           setBusy(opened.running === true);
+           setError(null);
+         });
+@@ -638,11 +507,9 @@ export default function useHermesMainChat(
+       )));
+       unsubscribers.push(gateway.on('message.start', (event) => {
+         if (!belongs(event)) return;
+-        // A prior completion read must never replace the stream or a later worker contribution.
+         historyRevision.current += 1;
+         const displayKind = text(event.payload?.display_kind).trim().toLowerCase();
+-        workerTurn.current = displayKind === 'process_complete' || displayKind === 'internal_notification';
+-        visibleTurnRef.current = displayKind !== 'hidden' && !workerTurn.current;
++        visibleTurnRef.current = displayKind !== 'hidden' && displayKind !== 'process_complete';
+         if (!visibleTurnRef.current) return;
+         streamingIndexRef.current = null;
+         deltaCursorRef.current = { turnId: '', segment: -1, offset: 0 };
+@@ -682,19 +549,14 @@ export default function useHermesMainChat(
+       unsubscribers.push(gateway.on('message.complete', (event) => {
+         if (!belongs(event)) return;
+         const failed = event.payload?.status === 'error' || event.payload?.status === 'interrupted';
+-        const delivery = workerTurn.current && !resumePromiseRef.current;
+-        workerTurn.current = false;
+-        const persisted = event.payload?.persisted_turn;
+-        const replay = persisted?.complete && persisted.row_ids.length > 0 &&
+-          persisted.row_ids.every(id => id <= replyHistory.current.lastRow);
+-        if (!visibleTurnRef.current || replay) {
++        if (!visibleTurnRef.current) {
+           visibleTurnRef.current = true;
+           streamingIndexRef.current = null;
+           deltaCursorRef.current = { turnId: '', segment: -1, offset: 0 };
+           setBusy(false);
+           if (failed) setError(text(event.payload?.error || event.payload?.warning || 'Hermes turn did not complete.'));
+           else setError(current => current === 'stale_generation' || current === EMPTY_REPLY_ERROR ? null : current);
+-          void refreshHistory(delivery && !failed && !replay).catch(() => undefined);
++          void refreshHistory().catch(() => undefined);
+           return;
+         }
+         const returnedText = text(event.payload?.text);
+diff --git a/client/src/pages/agentbuilder.tsx b/client/src/pages/agentbuilder.tsx
+index 4c19a060d..3dac2b1d9 100644
+--- a/client/src/pages/agentbuilder.tsx
++++ b/client/src/pages/agentbuilder.tsx
+@@ -18,7 +18,7 @@
+  * Entity: Card Terminals
+  * Relationship: This file mounts the selected non-Main Card terminal in its CLI tab and keeps Builder's terminal separate from other Cards.
+  * Entity: Magnetic Membership
+- * Relationship: Supplies the saved Card identities and exact blue-wire roster to the shared graph's mission Inspector.
++ * Relationship: Supplies Main's connected agents for display separately from Magnetic's exact blue-wire assignment roster.
+  * Entity: Project Knowledge Graph
+  * Relationship: Mounts the shared graph, routes chat Entity focus and republishes the current display after its Project connection recovers.
+  * Entity: CodeGraph
+@@ -659,6 +659,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView,
+     const saved = savedGraphBoard.nodes.filter(card => card._cardRevisionId && card.runtime.kind === 'hermes');
+     const buses = saved.filter(card => card.enabled !== false && card.runtime.mode === 'magentic_one');
+     const magnetic = buses.length === 1 ? buses[0] : null;
++    const main = saved.find(card => card.enabled !== false && card.runtime.mode === 'main');
+     return {
+       cards: saved.map(card => ({ cardId: card.id, title: card.title, profile: card.runtime.profile,
+         hasTaskHistory: hermesBound && hasTaskLedger(card), icon: professionalIcon(card), color: card.stellarColorOverride,
+@@ -666,6 +667,8 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView,
+         executingSessions: cardRuntimeSnapshots[card.id]?.executingSessionIds,
+         runtimeKnown: cardRuntimeSnapshots[card.id]?.available === true })),
+       magneticCardId: magnetic?.id || null,
++      directAgents: main ? wiredBotTargets(savedGraphBoard, main.id)
++        .filter(target => target.cardRevisionId && target.cardId !== magnetic?.id).map(target => target.cardId) : [],
+       blueWorkers: magnetic ? wiredBotTargets(savedGraphBoard, magnetic.id)
+         .filter(worker => worker.edgeType === 'magentic_option' && worker.cardRevisionId).map(worker => worker.cardId) : [],
+       cardTitlesByProfile: Object.fromEntries(saved.map(card => [card.runtime.profile, card.title])),
+@@ -1450,7 +1453,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView,
+         onDeleteSelectedCard={() => { void deleteSelectedCard(); }}
+         inspectMode={false}
+         focusZone={canvasFocusZone}
+-        presentationViewportKey={`${chatPanelWidth}:${companionVisibleWidth}`}
++        presentationViewportKey={canvasProjectId}
+       />
+     ) : persistenceFrozen ? (
+       <div

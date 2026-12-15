@@ -1,0 +1,263 @@
+/**
+ * Entity: Trading
+ * Relationship: Compares selected simulated parent and hosted lots, their marked and realized performance and their reconciled incremental contributions.
+ */
+import {useMemo,useRef,useState,type ReactNode} from 'react';
+import {GraphPaperBackground} from '../../components/graph/GraphCanvasChrome';
+import RightGlassDrawer from '../../components/graph/RightGlassDrawer';
+import {QuantResultsSheet,CandidateTools,useCandidates,type Point} from './QuantResultsSheet';
+import {palette,PaletteControls,useStudyPalette} from './QuantPalette';
+import {usePlayback} from './useNativeTrials';
+import {TimeControl} from './QuantSurface';
+import {useResultSplit} from './useResultSplit';
+import {EquityChart} from './EquityChart';
+import './quantOptimization.css';
+import './quantSurface.css';
+import './QuantReversion.css';
+
+type Close=[string,...number[]];
+type EventRow={id:string;date:string;label:string;base:number;extra:number};
+type Account={id:string;ticker:string;cohort:string;host:string;method:string;policy:string;curve:Close[];
+  day_source?:string;hosted_marked:number;hosted_realized:number;incremental_marked:number;
+  hosted_dd:number;entries:number;profitable:number;retained:number;transferred:number;retained_open:number;retained_basis:number;
+  events?:EventRow[];front?:boolean;timeframe?:string;source?:string;allocation?:number;
+  parentBasis?:number[];independent?:number[];plainHosted?:number[];plainDay?:number[]};
+export type ComparisonStudy={version:number;study:string;first:string;last:string;rows:Account[]};
+const money=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'});
+const policies:Record<string,string>={
+  C_target:'C · Protective target',C_trail:'C · Protective trail',D_recover:'D · Retain and trail',
+  D_follow:'D · Follow parent exit',D_distance:'D · Distance trail',E_transfer:'E · Authorized transfer',
+  day_rules:'Original day rules',
+};
+const metrics:Record<string,string>={pnl:'Extra marked P&L',hosted_marked:'Hosted marked',hosted_realized:'Hosted realized',
+  held:'Open lot P&L',basis:'Held basis',drawdown:'Close drawdown',entries:'Entries',wins:'Profitable exits',
+  retained:'Retained',transferred:'Transferred',allocation:'Allocation',day_net:'Day alone',parent:'Swing alone'};
+const human=(s:string)=>s.replaceAll('_',' ');
+const names=['Original swing','Hosted swing','Incremental','Day alone'];
+const colors=['#77b6ff','#60efc6','#ffbc66','#caadff','#fb89ab'];
+const percentages=new Set(['drawdown']);
+const n=(p:Close,i:number)=>Number(p[i]);
+const numeric=(k:string,value:unknown)=>typeof value!=='number'?'—':k==='drawdown'?(100*value).toFixed(2)+'%':
+  ['entries','wins','retained','transferred'].includes(k)?String(value):money.format(value);
+type Group='session'|'week'|'month'|'ticker'|'strategy'|'trade';
+type Basis='marked'|'realized'|'drawdown'|'committed'|'retained'|'incremental';
+function dateGroup(date:string,group:Group){
+  if(group==='month')return date.slice(0,7);
+  if(group!=='week')return date;
+  const monday=new Date(date+'T12:00:00Z');
+  monday.setUTCDate(monday.getUTCDate()-(monday.getUTCDay()+6)%7);
+  return monday.toISOString().slice(0,10);
+}
+function seriesFor(r:Account,basis:Basis){
+  const path=(i:number)=>r.curve.map(p=>n(p,i));
+  const dd=(a:number[])=>{let peak=0;return a.map(x=>{peak=Math.max(peak,x);return x-peak;});};
+  const a=basis==='drawdown'?dd(path(1)):basis==='committed'?r.parentBasis:
+    basis==='retained'||basis==='incremental'?r.curve.map(()=>0):path(basis==='realized'?4:1);
+  if(!a)return [];
+  const b=basis==='drawdown'?dd(path(2)):basis==='committed'?a.map((x,i)=>x+(n(r.curve[i],14)?0:n(r.curve[i],8))):
+    basis==='retained'?path(7):basis==='incremental'?path(3):path(basis==='realized'?5:2);
+  const lines=[a,b,b.map((x,i)=>x-a[i])];
+  if(r.independent&&(basis==='realized'||basis==='marked'))lines.push(r.independent);
+  return lines;
+}
+
+function contributions(r:Account,group:Group,cumulative:boolean,real:boolean,first:number,last:number,accounts:Account[],trades:Point[]){
+  const interaction=!!(r.independent&&r.plainDay&&r.plainHosted)&&!['trade','ticker','strategy'].includes(group);
+  const labels=interaction?['Swing','Day alone','Parent gate','Market Memory','Interaction']:['Swing','Increment'];
+  const dates:string[]=[],values=labels.map(()=>[] as number[]),sums=labels.map(()=>0);
+  const append=(key:string,parts:number[],net:number,combine=false)=>{
+    if(Math.abs(parts.reduce((a,b)=>a+b,0)-net)>.005)throw Error('Contribution mismatch');
+    if(!combine||key!==dates.at(-1)){
+      dates.push(key);
+      values.forEach(series=>series.push(0));
+    }
+    parts.forEach((value,i)=>{
+      sums[i]+=value;
+      const end=dates.length-1;
+      values[i][end]=cumulative&&group!=='ticker'&&group!=='strategy'?sums[i]:values[i][end]+value;
+    });
+  };
+  if(group==='ticker'||group==='strategy'){
+    const i=real?4:1;
+    const delta=(a:Account,j:number)=>n(a.curve[last],j)-(first&&!cumulative?n(a.curve[first-1],j):0);
+    const label=(a:Account)=>(group==='ticker'?a.ticker+' · '+a.host:a.host+' · '+a.ticker)+
+      ' · '+human(a.method)+' · '+a.policy+' · '+money.format(a.allocation??10000);
+    for(const a of [...accounts].sort((a,b)=>label(a).localeCompare(label(b)))){
+      const source=delta(a,i),extra=delta(a,i+2);
+      append(label(a),[source,extra],delta(a,i+1));
+    }
+  }else if(group==='trade'){
+    for(const trade of trades)append(String(trade.date)+' '+trade.mode,[Number(trade.parent),Number(trade.pnl)],Number(trade.net));
+  }else{
+    const i=real?4:1;
+    const at=(p:number,k:number)=>p<0?0:n(r.curve[p],k);
+    for(let j=first;j<=last;j++){
+      const prev=cumulative&&j===first?-1:j-1;
+      const a=at(j,i)-at(prev,i),x=at(j,i+2)-at(prev,i+2);
+      const change=(v:number[])=>v[j]-(prev<0?0:v[prev]);
+      const base=interaction?change(r.plainDay!):0;
+      const gate=interaction?change(r.plainHosted!)-base:0;
+      const memory=interaction?change(r.independent!)-base:0;
+      append(dateGroup(r.curve[j][0],group),interaction?[a,base,gate,memory,x-base-gate-memory]:[a,x],at(j,i+1)-at(prev,i+1),true);
+    }
+  }
+  return {dates,series:labels.map((label,i)=>({label,color:colors[i],values:values[i]}))};
+}
+
+export function QuantReversion({data,studyControl,optimization=false}:{data:ComparisonStudy;studyControl?:ReactNode;optimization?:boolean}){
+  const [method,setMethod]=useState(data.rows.some(r=>r.method==='range_mid')?'range_mid':'hourly_recovery');
+  const [policy,setPolicy]=useState('D_follow');
+  const [id,select]=useState('');
+  const [mode,setMode]=useState<Basis>('marked');
+  const [bars,barMode]=useState(false);
+  const [group,groupBy]=useState<Group>('session');
+  const [cumulative,total]=useState(false);
+  const [front,pareto]=useState(false);
+  const [index,setIndex]=useState<number|null>(null);
+  const [settings,open]=useState(false);
+  const [shown,show]=useState([true,true,true,true]);
+  const [swatches,setSwatches]=useState(colors);
+  const ink=useStudyPalette('quant-hosted-performance');
+  const {split,height,divider,chartOnly,sheetOnly}=useResultSplit(.61,true);
+  const sheet=useRef<HTMLDivElement>(null);
+  const methods=useMemo(()=>[...new Set(data.rows.map(r=>r.method))],[data]);
+  const day=method.startsWith('day/');
+  const rule=day?'day_rules':policy;
+  const accounts=useMemo(()=>data.rows.filter(r=>(!method||r.method===method)&&(!rule||r.policy===rule)&&(!front||r.front)),
+    [data,method,rule,front]);
+  const calendar=useMemo(()=>data.rows[0].curve.map(p=>p[0]),[data]);
+  const playback=usePlayback(data.study,calendar,()=>setIndex(null));
+  const first=playback.start,last=playback.index;
+  const rows=useMemo<Point[]>(()=>accounts.map(r=>{
+    const p=r.curve[last];
+    return {id:r.id,bot:r.host,botLabel:human(r.host),ticker:r.ticker,timeframe:r.timeframe??'',
+      mode:[r.cohort,human(r.method),policies[r.policy],money.format(r.allocation??10000)].join(' · '),
+      pnl:n(p,3),hosted_marked:n(p,2),hosted_realized:n(p,5),held:n(p,7),basis:n(p,8),allocation:r.allocation??10000,
+      day_net:r.independent?.[last]??null,parent:n(p,1),
+      ...(last===calendar.length-1?{drawdown:r.hosted_dd,entries:r.entries,wins:r.profitable,
+        retained:r.retained,transferred:r.transferred}:{})};
+  }),[accounts,last,calendar]);
+  const scope=JSON.stringify([data.study,data.first,data.last,method,rule,front]);
+  const candidates=useCandidates(scope,rows,percentages);
+  const enabled=accounts.filter(a=>candidates.selected.has(a.id));
+  const current=enabled.find(r=>r.id===id)||enabled.find(r=>r.curve.slice(0,last+1).some(p=>n(p,3)!==0||n(p,8)>0))||enabled[0];
+  const tradeView=bars&&group==='trade';
+  const tradeRows=useMemo<Point[]>(()=>current?.events?.filter(e=>e.date>=calendar[first]&&e.date<=calendar[last])
+    .map(e=>({id:e.id,ticker:current.ticker,bot:current.host,botLabel:human(current.host),mode:e.label,date:e.date,
+      parent:e.base,pnl:e.extra,net:e.base+e.extra}))??[],[current,calendar,first,last]);
+  const tradeSelection=useCandidates('exits-'+current?.id,tradeRows,percentages);
+  const active=tradeView?tradeSelection:candidates;
+  const selectRow=(receipt:string)=>{
+    if(tradeView)setIndex(tradeSelection.included.findIndex(t=>t.id===receipt));
+    else {select(receipt);setIndex(null);}
+  };
+  const basis=tradeView?'realized':mode;
+  const result=useMemo(()=>{
+    if(!current)return {dates:[],series:[]};
+    if(bars)return contributions(current,group,cumulative,basis==='realized',first,last,enabled,tradeSelection.included);
+    const lines=seriesFor(current,basis);
+    const labels=basis==='retained'?['','Carried lot mark','']:basis==='incremental'?['','','Incremental']:names;
+    return {dates:calendar.slice(first,last+1),series:lines.map((values,i)=>({
+      label:labels[i],color:swatches[i],values:values.slice(first,last+1),
+    })).filter((s,i)=>s.label&&(shown[i]||basis==='retained'||basis==='incremental'))};
+  },[current,bars,basis,first,last,calendar,group,cumulative,candidates.included,tradeSelection.included,swatches,shown]);
+  const at=Math.max(0,Math.min(index??result.dates.length-1,result.dates.length-1));
+  const cross=bars&&(group==='ticker'||group==='strategy');
+  const session=!bars?at+first:group==='session'?at+first:last;
+  const row=current?.curve[session];
+  const visible=bars?result.series.map((s,i)=>({...s,color:swatches[i]})):result.series;
+  const shade=useMemo(()=>{
+    const xs=visible.flatMap(s=>s.values);
+    const low=Math.min(0,...xs),high=Math.max(0,...xs);
+    const fraction=(v:number)=>high>low?(v-low)/(high-low):.5;
+    const ramp=palette({low,high,fraction,valueAt:t=>low+t*(high-low)},ink.settings,true);
+    return (v:number)=>ramp.css(fraction(v));
+  },[result,ink.settings]);
+  const splitClass=chartOnly?' lab-chart-only':sheetOnly?' lab-sheet-only':'';
+  const pick=tradeView?['parent','pnl','net']:Object.keys(metrics).filter(k=>rows.some(r=>typeof r[k]==='number'));
+  return <section className={'quant-optimization lab-native reversion-study'+splitClass} aria-label="Trend Reversion Scalper research">
+    <header>
+      {studyControl??<strong>Quant · Trend Reversion Scalper</strong>}
+      <span>Simulation · {data.first} – {data.last}</span>
+      <select aria-label="Graph" value={bars?'contribution':'performance'} onChange={e=>{
+        barMode(e.target.value==='contribution');setIndex(null);
+        if(e.target.value==='contribution'&&mode!=='realized'&&mode!=='marked')setMode('marked');
+      }}>
+        <option value="performance">Performance</option><option value="contribution">Contribution</option>
+      </select>
+      <select aria-label="Profit basis" disabled={tradeView} value={basis} onChange={e=>setMode(e.target.value as Basis)}>
+        <option value="marked">Marked to market</option><option value="realized">Realized net P&amp;L</option>
+        {!bars&&<><option value="incremental">Incremental P&amp;L</option><option value="drawdown">Drawdown ($)</option>
+        <option value="committed">Capital at close</option><option value="retained">Retained P&amp;L</option></>}
+      </select>
+      {bars&&<><select aria-label="Group contributions" value={group} onChange={e=>{groupBy(e.target.value as Group);setIndex(null);}}>
+        {(['session','week','month','trade','ticker','strategy'] as const).map(g=><option key={g} value={g}>{g}</option>)}
+      </select><button type="button" aria-pressed={cumulative} onClick={()=>total(!cumulative)}>{cumulative?'Cumulative':'Period'}</button></>}
+    </header>
+    <div ref={split} className="lab-split" style={{gridTemplateRows:height+'px 20px minmax(0,1fr)'}}>
+      <figure className="comparison-figure">
+        {current&&visible.length&&result.dates.length?<div className="reversion-chart">
+          <GraphPaperBackground/>
+          <div className="reversion-legend">
+            <strong>{cross?result.dates[at]:current.ticker+' · '+human(current.host)+' · '+money.format(current.allocation??10000)}</strong>
+            {visible.map(s=><span key={s.label} style={{color:s.color}}>{s.label} {money.format(s.values[at])}</span>)}
+            {bars&&<strong>Net {money.format(visible.reduce((sum,s)=>sum+s.values[at],0))}</strong>}
+          </div>
+          <EquityChart comparison={{...result,series:visible,index:at,inspect:setIndex,bars,tint:shade,
+            description:bars?'Simulated P&L contributions':'Simulated strategy performance'}}/>
+        </div>:<p role="status">No matching {tradeView?'closed trades':'backtests'} selected.</p>}
+        <div className="reversion-cursor">
+          {!cross&&<time>{result.dates[at]}</time>}
+          {row&&(!bars||group==='session')&&<>
+            <span>{row[14]?'Transferred':row[13]?'Retained':'No open lot'} · {row[13]} shares</span>
+            <span>Basis {money.format(Number(row[8]))}</span><span>Open lot {money.format(Number(row[7]))}</span>
+          </>}
+        </div>
+        <TimeControl playback={playback} resetLabel="Full period"/>
+      </figure>
+      {divider}
+      <div className="research-sheet">
+        <div className="reversion-pickers">
+          <select aria-label="Entry signal" value={method} onChange={e=>{setMethod(e.target.value);setIndex(null);}}>
+            <option value="">All methods</option>
+            {methods.map(m=><option key={m} value={m}>{human(m)}</option>)}
+          </select>
+          {!day&&<select aria-label="Exit policy" value={policy} onChange={e=>{setPolicy(e.target.value);setIndex(null);}}>
+            <option value="">All exit rules</option>
+            {Object.entries(policies).filter(([k])=>k!=='day_rules').map(([v,label])=><option key={v} value={v}>{label}</option>)}
+          </select>}
+          <button type="button" aria-pressed={front} onClick={()=>{pareto(!front);if(!front){setMethod('');setPolicy('');}}}>
+            {optimization?'Optimization · ':''}Development frontier</button>
+          <small>{tradeView?'Booked exits only':current?.timeframe} · {current?.policy==='day_rules'?'Recorded bot rules, 5 bp fees':'5 bp fee + 2 bp adverse fill per side'}</small>
+        </div>
+        <div className="native-filters sheet-filters">
+          <CandidateTools state={active}>{null}</CandidateTools>
+        </div>
+        <QuantResultsSheet sheet={sheet} key={tradeView?'trade':'account'} rows={active.visible} metrics={pick} candidates={active}
+          paletteSettings={ink.settings} metricName={k=>k==='net'?'Total':metrics[k]??k} displayValue={numeric}
+          priority={r=>r.id===(tradeView?tradeSelection.included[at]?.id:current?.id)?1:0}
+          selectionFirst={false} onSort={()=>{}} onHighlight={selectRow} onOpen={selectRow}/>
+      </div>
+      <RightGlassDrawer isOpen={settings} title="Performance chart" compact storageKey="quant.reversion.inspector"
+        top={8} bottom={8} minWidth={240} defaultWidth={285} collapsedLabel={null} openAriaLabel="Performance chart settings"
+        onOpen={()=>open(true)} onClose={()=>open(false)}>
+        <div className="reversion-drawer">
+          {(bars?visible.map(s=>s.label):names).map((name,i)=><label key={name}>
+            {!bars&&<input type="checkbox" checked={shown[i]} disabled={i<3&&shown[i]&&shown.slice(0,3).filter(Boolean).length===1}
+              onChange={()=>show(shown.map((v,j)=>i===j?!v:v))}/>} {name}
+            <input type="color" aria-label={name+' color'} value={swatches[i]}
+              onChange={e=>setSwatches(swatches.map((v,j)=>i===j?e.target.value:v))}/>
+          </label>)}
+          <PaletteControls state={ink} signed/>
+          {row&&<><strong>{row[0]}</strong><span>Parent shares {row[12]}</span>
+            <span>Open lot value {money.format(Number(row[10]))}</span>
+            <span>Free cash {money.format(Number(row[11]))}</span>
+            <span>Available reserve {money.format(Number(row[15]))}</span>
+            <span>Parent open P&amp;L {money.format(Number(row[9]))}</span>
+            <span>Extra realized {money.format(Number(row[6]))}</span>
+            <span>Extra marked {money.format(Number(row[3]))}</span></>}
+        </div>
+      </RightGlassDrawer>
+    </div>
+  </section>;
+}

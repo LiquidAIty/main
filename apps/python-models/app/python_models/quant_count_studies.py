@@ -345,10 +345,16 @@ def daily_bot_roster(scope, *, include_disabled=False):
             if include_disabled or bot not in DISABLED_DEFAULT_DAILY_BOTS]
 
 
-def optimizer_roster(project):
+def optimizer_roster(project, family='swing'):
     attached,_=_attached_study(project)
     if not attached or attached.parent!=DATA.parent:
         return dict(status='unavailable',reason='No matching annual study attached to this Project.')
+    if family in ('intraday','scalping','opening'):
+        from app.python_models.native_intraday_rules import SCALP_RESEARCH_BOTS
+        ids=[bot for bot in session_roster() if ('scalping' if bot in SCALP_RESEARCH_BOTS else
+             'opening' if bot in SESSION_ORBS else 'intraday')==family]
+        return dict(status='available',ids=ids,total=len(ids),timeframe='5Min',executionEngine=SESSION_ENGINE,
+                    source='Quant Optimization',method='trading.backtest with study.definition and periodMode=bot_only')
     manifest=_read_report(DATA,'scope.json')
     ids=daily_bot_roster(manifest)
     from app.python_models.option_signals import UNDERLYING
@@ -656,13 +662,14 @@ def screen_plan(d,scope):
         start,end=map(str,(d.countWindow.first,d.countWindow.last))
         if not d.evolution or not {start,end}<=set(valid) or not d.first<=start<=end<=d.last:
             raise TradingBoundaryError('Automatic Count needs an evolutionary swarm and a Count window inside its completed candle dates.')
+    if any(k not in METRICS|EXTRA for k in (*d.objectives,*d.limits)) or any(
+            lo is not None and hi is not None and lo>hi for lo,hi in d.limits.values()):
+        raise TradingBoundaryError('Unsupported candle-only objective or constraint.')
     if d.evolution:
         validate_evolution(d,valid,set(roster),None)
         original_count=len(set([d.bot,*d.evolution.baseBots]))
         if d.budget<original_count+int(d.evolution.validationStart is not None):
             raise TradingBoundaryError('Set a budget that covers every original bot and any holdout evaluation.')
-        if any(k not in METRICS|EXTRA for k in (*d.objectives,*d.limits)) or any(lo is not None and hi is not None and lo>hi for lo,hi in d.limits.values()):
-            raise TradingBoundaryError('Unsupported candle-only objective or constraint.')
     source_ticker=d.ticker if known else scope['symbols'][0]
     saved=_read_report(DATA,f'{source_ticker}-baseline.json')['bots']
     candidates=[]
@@ -685,14 +692,22 @@ def screen_plan(d,scope):
                     marketBarsBeforeStart=days.index(d.first),newForecasts=0))
 
 
+SESSION_ENGINE = 'LumiBot historical fills'
+SESSION_ORBS = ('bateman','saarva','ascendro','brusco','pderer','orb_reference','orb_reference_memory')
+
+
+def session_roster():
+    from app.python_models.native_intraday_rules import NATIVE_INTRADAY_BOTS, SESSION_RESEARCH_BOTS
+    return [*NATIVE_INTRADAY_BOTS,*SESSION_RESEARCH_BOTS,*SESSION_ORBS]
+
+
 def session_plan(d):
-    from app.python_models.native_intraday_rules import NATIVE_INTRADAY_BOTS, SESSION_RESEARCH_BOTS, SCALP_RESEARCH_BOTS
+    from app.python_models.native_intraday_rules import SCALP_RESEARCH_BOTS
     from importlib.metadata import version as package_version
     queue=DATA.parent/'annual-research-queue'
     market=queue/'recent-2025-12-15_to_2026-12-11'/'market'
     available={r['ticker']:r for r in _read_report(market.parent,'session-coverage.json') or []}
-    orbs=['bateman','saarva','ascendro','brusco','pderer','orb_reference','orb_reference_memory']
-    roster=[*NATIVE_INTRADAY_BOTS,*SESSION_RESEARCH_BOTS,*orbs]
+    roster=session_roster()
     bots=[d.bot,*d.screenBots]
     if (d.ticker not in available or d.first!='2025-12-15' or d.last!='2026-12-11' or d.timeframe!='5Min'
             or d.periodMode!='bot_only' or d.evolution or d.countWindow or d.volatilityArms or d.alternatives
@@ -711,15 +726,15 @@ def session_plan(d):
     ref=digest(evidence)
     candidates=[]
     for bot in bots:
-        category='Scalping' if bot in SCALP_RESEARCH_BOTS else 'Opening range' if bot in orbs else 'Day trading'
-        strategy=dict(bot=bot,engine='LumiBot historical fills',startingCapital=100000.,feeBps=5.,slippagePerShare=0.,
+        category='Scalping' if bot in SCALP_RESEARCH_BOTS else 'Opening range' if bot in SESSION_ORBS else 'Day trading'
+        strategy=dict(bot=bot,engine=SESSION_ENGINE,startingCapital=100000.,feeBps=5.,slippagePerShare=0.,
             settings=dict(category=category,side='long',timeframe='5Min',marketMemory=bot=='orb_reference_memory',
-                          sizing='source risk cap' if bot in orbs and bot not in ('brusco','pderer') else 'cash limited'))
+                          sizing='source risk cap' if bot in SESSION_ORBS and bot not in ('brusco','pderer') else 'cash limited'))
         candidates.append(dict(id=digest([ref,strategy]),label='Original rules',strategy=strategy,comparisonKey=bot,
             policy=asdict(CountStudyPolicy()),effective={}))
     return dict(format=FORMAT,profitGate=PROFIT_GATE,definition=d.model_dump(mode='json'),
         strategy=candidates[0]['strategy'],candidates=candidates,methodology='session controls',
-        executionEngine='LumiBot historical fills',submitted=len(bots),locked=['original strategy signals'],
+        executionEngine=SESSION_ENGINE,submitted=len(bots),locked=['original strategy signals'],
         evidence=evidence,reference=ref,marketFeed='sip',models=dict(directional=[],volatility=[]),
         coverage=dict(marketAvailable=[d.first,d.last],forecastEvaluation=None,marketBarsBeforeStart=None,
                       evaluationSessions=coverage['complete'],excludedSessions=coverage['sessions']-coverage['complete'],newForecasts=0))
@@ -731,7 +746,10 @@ def plan(definition, scope, *, parent=None):
         return session_plan(d)
     if d.replayFrom and d.periodMode!='saved_count':
         raise TradingBoundaryError('A starting replay date applies to a Count comparison.')
-    if d.periodMode=='bot_only' and (d.screenBots or d.evolution or d.bot in DAILY_RULES or d.ticker not in scope['symbols']):
+    if d.periodMode=='bot_only' and (d.screenBots or d.evolution or d.bot in DAILY_RULES or d.ticker not in scope['symbols']
+            or (d.timeframe=='1Day' and not (d.volatilityArms or d.exitCountStudy or d.calibrationThrough or d.alternatives))):
+        if not d.evolution and 'peak_funding' in d.objectives:
+            raise TradingBoundaryError('Peak funding is a constraint.')
         return screen_plan(d,scope)
     if d.periodMode=='saved_count' and d.countProfile!='profit16':
         raise TradingBoundaryError('New Count studies use the active Profit 16 profile.')
@@ -949,7 +967,7 @@ def cached(cursor, scope, key):
     return cursor.fetchone()
 
 
-def saved_view(study,query):
+def saved_view(study,query,*,frontier_only=False):
     from app.python_models.trading_backtest import _BOTS
 
     p=study['design']; d=p['definition']
@@ -960,7 +978,9 @@ def saved_view(study,query):
         raise TradingBoundaryError('A lower constraint exceeds its upper bound.')
     configurations={}; rows=[]; detail=None
     choices={c['id']:c for c in p['candidates']}
-    reviews = study_comparisons(p,study['receipts'])
+    # The Optimizer's feasible frontier uses measured metrics and constraints.
+    # Validation eligibility and opportunity impact require complete accounts.
+    reviews = {} if frontier_only else study_comparisons(p,study['receipts'])
     impact = opportunity_impact(p,study['receipts'],reviews) if query.solution in reviews else {}
     baselines = {event['id']:event['metrics']|{'id':event['id']} for event in study['receipts'] if event['status']=='completed'}
     pilot=p.get('pilot') or {}
@@ -1060,7 +1080,7 @@ def saved_view(study,query):
         if detail and query.solution not in {r['id'] for r in rows}: detail=None
     first=d['evolution']['validationStart'] if d.get('evolution') and holdout else d['first']
     last=next((g['train_end'] for g in search.get('generations',[])),d['last']) if d.get('evolution') and not holdout else d['last']
-    eligible = [row for row in rows if row['comparisonFilterPass'] and
+    eligible = [] if frontier_only else [row for row in rows if row['comparisonFilterPass'] and
                 (reviews[row['id']]['eligibleForValidation'] or d.get('periodMode')=='bot_only'
                  and reviews[row['id']]['baselineEligible'] and not constraint_failures(row,d['limits']))]
     bots=list(dict.fromkeys(c['strategy']['bot']+'/long' for c in choices.values() if c.get('strategy'))) or [b+'/long' for b in dict.fromkeys([d['bot'],*(d.get('evolution') or {}).get('baseBots',[])])]
@@ -1248,7 +1268,7 @@ def continue_ticker_into_count(cur, study_id, scope, plan):
                 (Jsonb(outcome),study_id))
 
 
-def study_action(req, *, source_turn=None, remaining_originals=None):
+def study_action(req, *, source_turn=None, remaining_originals=None, overview=False, campaign=None, frontier_only=False):
     started=monotonic()
     scope=(req.projectId,req.deckId,req.cardId)
     with connect_postgres() as db, db.cursor(row_factory=dict_row) as cur:
@@ -1375,19 +1395,34 @@ def study_action(req, *, source_turn=None, remaining_originals=None):
                             (Jsonb({**p.get('savedSolutions',{}),req.solution:saved}),req.studyId))
             return saved
         if req.action=='read':
-            cur.execute(f"""SELECT lifecycle_run_id AS id,status,data_provenance AS design,lifecycle_events AS receipts,error_code,
+            # A ranking needs the actual fills, equity, policies and positions for
+            # reconciliation, but never the per-bar decision or order transcripts.
+            # Keep the original event order and read the full record for chart detail.
+            receipts = """(SELECT coalesce(json_agg(e - ARRAY['decisions','orders','months'] ORDER BY ord),'[]')
+                FROM jsonb_array_elements(lifecycle_events) WITH ORDINALITY AS events(e,ord))""" if overview else 'lifecycle_events'
+            if frontier_only:
+                # A constraint may depend on ratios computed from the full path.
+                # Never trim paths in that case, or for a requested derived objective.
+                receipts = f"""CASE WHEN data_provenance->'definition'->'limits'='{{}}'::jsonb THEN
+                    (SELECT coalesce(json_agg(e - ARRAY['decisions','orders','months','equity','positions','fills']
+                         ORDER BY ord),'[]') FROM jsonb_array_elements(lifecycle_events) WITH ORDINALITY AS events(e,ord))
+                    ELSE {receipts} END"""
+            cur.execute(f"""SELECT lifecycle_run_id AS id,status,data_provenance AS design,{receipts} AS receipts,error_code,
                             EXTRACT(EPOCH FROM coalesce(finished_at,clock_timestamp())-created_at)::float AS elapsed_seconds
                 FROM ag_catalog.trading_lifecycle_runs WHERE {SCOPED} AND lifecycle_run_id=%s""",(*scope,req.studyId))
             row=cur.fetchone()
             if not row:
                 row=archive_study(req.studyId)
             if not row: raise TradingBoundaryError('Study unavailable in this Quant Card.')
+            row['marketStudies']=campaign if campaign is not None else campaign_members(cur,scope,row)
+            if overview:
+                # saved_view applies the comparison policy and requested objectives once.
+                return row
             d=row['design']['definition']
             row['eligibility']=study_comparisons(row['design'],row['receipts'])
             feasible=[r['metrics']|{'id':r['id']} for r in row['receipts']
                       if row['eligibility'][r['id']]['eligibleForValidation']]
             row['frontier']=frontier(feasible,d['objectives'])
-            row['marketStudies']=campaign_members(cur,scope,row)
             return row
         if req.definition is None: raise TradingBoundaryError('A study definition is required.')
         survivors=None; source=None
@@ -1416,7 +1451,8 @@ def study_action(req, *, source_turn=None, remaining_originals=None):
                 WHERE {SCOPED} AND status='completed' AND data_provenance->'definition'->>'ticker'=%s
                 AND data_provenance->'definition'->>'bot'=%s ORDER BY created_at DESC""",(*scope,req.definition.ticker,req.definition.bot))
             for existing in cur.fetchall():
-                if req.definition.periodMode=='bot_only' and existing.get('engine')!=ENGINE:
+                expected_engine=SESSION_ENGINE if req.definition.timeframe=='5Min' else ENGINE
+                if req.definition.periodMode=='bot_only' and existing.get('engine')!=expected_engine:
                     continue
                 retained=StudyDefinition.model_validate(existing['requested'] or existing['definition'])
                 saved_evolution=existing['definition'].get('evolution') or {}

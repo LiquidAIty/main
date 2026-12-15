@@ -182,6 +182,19 @@ describe('Engraphis graph renderer contracts', () => {
     expect(labels[1].text).toBe(full);
   });
 
+  it('puts focused neighbors on free rows without moving nodes in either view', () => {
+    const { fitEntityLabels } = (window as any).EngraphisGraph._internals;
+    const labels = ['Channel breakout', 'Channel reentry', 'Channel exit'].map((text, rank) =>
+      ({ x: 238, y: 60, r: 4, text, isHilite: rank === 0, rank, focused: true }));
+    for (const planar of [true, false]) {
+      const result = fitEntityLabels(labels, (x: number, y: number) => ({ x, y }),
+        (text: string) => text.length * 6, 244, 120, 16, 1, [], planar);
+      expect(result.map((r: {text: string}) => r.text)).toEqual(labels.map(r => r.text));
+      expect(new Set(result.map((r: {y: number}) => r.y)).size).toBe(3);
+      expect(labels.every(r => r.x === 238 && r.y === 60)).toBe(true);
+    }
+  });
+
   it('retains pre-Magnetic right-only label placement in the 2D working scene', () => {
     const { fitEntityLabels } = (window as any).EngraphisGraph._internals;
     const labels = [{ x: 132, y: 30, r: 4, text: 'Right edge', isHilite: false, rank: 0 }];
@@ -189,6 +202,16 @@ describe('Engraphis graph renderer contracts', () => {
     const measure = (text: string) => text.length * 5;
     expect(fitEntityLabels(labels, project, measure, 135, 100, 12, 1, [], true)).toEqual([]);
     expect(fitEntityLabels(labels, project, measure, 135, 100, 12)).toHaveLength(1);
+  });
+
+  it('places readable upper and lower arcs for focused names without moving their subjects', () => {
+    const {fitEntityLabels}=(window as any).EngraphisGraph;
+    const nodes=['Alpha','Beta'].map((text,i)=>({x:111.6,y:80,r:10,text,rank:i,focused:true,isHilite:!i}));
+    const fitted=fitEntityLabels(nodes,(x:number,y:number)=>({x,y}),(s:string)=>6*s.length,200,160,14);
+    expect(fitted.map((label:{arc:{side:number}})=>label.arc.side)).toEqual([1,-1]);
+    expect(fitted[0].x).toBeCloseTo(100);
+    expect(fitted[0].y).toBeLessThan(70);
+    expect(fitted[1].y).toBeGreaterThan(90);
   });
 
   it('shares a curve guide between nearby real community links without changing their endpoints', () => {

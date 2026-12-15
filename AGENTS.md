@@ -231,9 +231,10 @@ later removal; do not mix that migration into feature work.
 
 ### Ask only when the choice is materially irreversible
 
-Proceed with reasonable bounded assumptions for ordinary read-only discovery and normal implementation
-steps. Stop and ask when a missing decision would change storage authority, delete data, change a public
-contract, spend significant money, message external people, or create an irreversible migration.
+Proceed with ordinary discovery and implementation within the owner's request. Repairing the
+discovery, projection or execution of an already authorized agent tool needs no repeat approval.
+Keep Project, Card, caller and operation authorization checks in force. Ask only for an unresolved
+decision affecting data loss, significant spending, external communication or irreversible changes.
 
 ### Idea Reality Check
 
@@ -370,8 +371,8 @@ directly inspected documentation edit and report the missing Git proof.
   direct coupling to the requested outcome; record that evidence before expanding the work.
 - Accepted and closed features stay closed. If the requested change necessarily affects one,
   show the exact coupling and ask first. Better style or possible improvement is not authorization.
-- Creativity stays inside the authorized outcome. Ask before adding a new design, authority,
-  abstraction, dependency, runtime, storage path or user experience.
+- Creativity stays inside the authorized outcome. Use the existing design, authority, runtime and
+  storage owners. A new design or grant beyond the requested scope remains a proposal.
 - Map every changed file and meaningful hunk to a requirement or proven prerequisite. Keep the
   ledger in the task, not another repository document. Finish and prove one boundary before the next.
 - Cleanup covers only residue created inside the authorized boundary. Documentation changes also

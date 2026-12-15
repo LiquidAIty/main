@@ -70,6 +70,30 @@ it('sends every enabled Entity into a chronological 3D funnel without requiring 
   expect(renderer.setData.mock.lastCall?.[0].nodes).toHaveLength(140);
 });
 
+it('highlights a 3D node on a single pick, opens details on a double pick and clears on a blank pick', async () => {
+  mountGraph();
+  render(<JoinedKnowledgeGraphSurface projections={{ thinkgraph, knowgraph }} />);
+  fireEvent.click(screen.getByRole('button', { name: '3D' }));
+  await waitFor(() => expect(depthViewSpy).toHaveBeenCalled());
+  const canvas = document.createElement('canvas');
+  document.querySelector('.knowledge-authority-canvas')!.appendChild(canvas);
+  const pick = (id?: string, details = false) => {
+    const view = depthViewSpy.mock.lastCall![0];
+    act(() => id ? view.onNode(id, details) : view.onClear());
+    fireEvent.click(canvas);
+  };
+  for (const id of ['a', 'b']) {
+    pick('thinkgraph:' + id);
+    expect(depthViewSpy.mock.lastCall![0].selectedId).toBe('thinkgraph:' + id);
+    expect(screen.queryByRole('button', {name: 'Move panel'})).toBeNull();
+    pick('thinkgraph:' + id, true);
+    expect(screen.getByTestId('thinkgraph-node-inspector').getAttribute('data-provider-id')).toBe(id);
+    expect(screen.getByRole('button', {name: 'Move panel'})).toBeTruthy();
+  }
+  pick();
+  expect(screen.queryByRole('button', {name:'Move panel'})).toBeNull();
+});
+
 it('preserves individual Engraphis relationship widths in the 3D scene', async () => {
   const { renderer } = mountGraph();
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => window.setTimeout(() => callback(performance.now()), 0));
@@ -106,6 +130,7 @@ it('shows verified worker contributions on selection and no persistent wires on 
   expect(screen.queryByRole('button', { name: 'Worker contribution to B' })).toBeNull();
   expect(screen.queryByRole('button', { name: 'Worker contribution to A' })).toBeNull();
   fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Worker"]')!);
+  expect(screen.queryByRole('region', { name: 'Worker details' })).toBeNull();
   expect(await screen.findByRole('button', { name: 'Worker contribution to A' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Worker contribution to B' })).toBeTruthy();
   act(() => create.mock.lastCall![1].onBackgroundClick());
@@ -177,7 +202,7 @@ it('opens the normal shared Entity Inspector from a canonical word link in a Car
     const [, events] = create.mock.calls[0];
     fireEvent.click(screen.getByRole('button', { name: '3D' }));
     const geometryUpdates = renderer.setData.mock.calls.length;
-    act(() => events.onNodeClick({ id: 'agentgraph:project:worker' }));
+    act(() => events.onNodeDoubleClick!({ id: 'agentgraph:project:worker' }));
     expect(document.querySelectorAll('.graph-agent-contribution')).toHaveLength(0);
     fireEvent.click(await screen.findByRole('button', { name: 'Updated evidence for Rocket Lab.' }));
     fireEvent.click(screen.getByRole('button', { name: 'Open Rocket Lab in graph' }));
@@ -267,9 +292,15 @@ it('keeps Magnetic out of the 2D scene and one selectable home in 3D when the ex
     expect(document.querySelectorAll('.graph-agent-contribution')).toHaveLength(0);
     expect(depthViewSpy.mock.lastCall![0].scene).toBe(view.scene);
     expect(depthViewSpy.mock.lastCall![0].selectedId).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Worker details' })).toBeNull();
+    fireEvent.keyDown(home, { key: 'Enter', shiftKey: true });
     expect(screen.getByRole('region', { name: 'Worker details' })).toBeTruthy();
     await screen.findByText('No published Works.');
-    fireEvent.click(document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Magnetic"]')!);
+    const magnetic = document.querySelector<HTMLButtonElement>('button[aria-label="Inspect Magnetic"]')!;
+    fireEvent.click(magnetic);
+    expect(screen.queryByRole('region', { name: 'Magnetic details' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Magnetic assignments to Worker · 1' })).toBeTruthy();
+    fireEvent.doubleClick(magnetic);
     expect(screen.getByRole('region', { name: 'Magnetic details' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Magnetic assignments to Worker · 1' })
       .getAttribute('data-relationship')).toBe('coordination');
@@ -389,6 +420,9 @@ it.each(['thinkgraph', 'knowgraph'] as const)('follows directed %s relationships
   render(<JoinedKnowledgeGraphSurface projections={data} />);
   const [, events] = create.mock.calls[0];
   act(() => events.onNodeClick({ id: provider + ':a' }));
+  expect(renderer.setHighlight).toHaveBeenLastCalledWith(provider + ':a', null);
+  expect(screen.queryByRole('button', { name: 'Move panel' })).toBeNull();
+  act(() => events.onNodeDoubleClick!({ id: provider + ':a' }));
   fireEvent.click(screen.getByText('Relationships · 1'));
   fireEvent.click(screen.getByRole('button', { name: 'Inspect Outgoing SUPPORTS · B' }));
   expect(renderer.setHighlight).toHaveBeenLastCalledWith(null, provider + ':edge');
@@ -419,14 +453,14 @@ it('opens file neighbors on the same graph and restores source even if the next 
   render(<JoinedKnowledgeGraphSurface projections={{ thinkgraph, knowgraph }} onReadCodeGraphSource={read}
     codeGraph={{ ...codeGraph, projection, selectedCategoryIds: ['feature'], visible: true, status: 'ready' }} />);
   const [, events] = create.mock.calls[0];
-  act(() => events.onNodeClick({ id: 'thinkgraph:a' }));
+  act(() => events.onNodeDoubleClick!({ id: 'thinkgraph:a' }));
   fireEvent.click(screen.getByRole('tab', { name: 'Code' }));
   fireEvent.click(screen.getByRole('button', { name: 'View source one.ts' }));
   expect(await screen.findByText('Source of one.ts')).toBeTruthy();
   const scene = renderer.setData.mock.lastCall?.[0];
   expect(scene.nodes.map((n: { id: string }) => n.id).sort()).toEqual(['codegraph:one', 'codegraph:two', 'thinkgraph:a']);
   expect(scene.nodes.find((n: { id: string }) => n.id === 'codegraph:two').material_role).toBe('CODE_MATERIAL');
-  act(() => events.onNodeClick({ id: 'codegraph:two' }));
+  act(() => events.onNodeDoubleClick!({ id: 'codegraph:two' }));
   expect(read).toHaveBeenLastCalledWith('two.ts');
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   await act(async () => { finish(); await delayed; });
@@ -451,6 +485,8 @@ it('hands 2D selection the exact displayed edge and clears it on background clic
   expect(screen.getByRole('button', { name: 'Graph Inspector' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Open graph settings' })).toBeNull();
   act(() => events.onNodeClick({ id: 'thinkgraph:a' }));
+  expect(screen.queryByRole('complementary', { name: 'A' })).toBeNull();
+  act(() => events.onNodeDoubleClick!({ id: 'thinkgraph:a' }));
   expect(screen.getByRole('complementary', { name: 'A' })).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Graph settings' })).toBeNull();
   act(() => events.onBackgroundClick());

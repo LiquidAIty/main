@@ -479,6 +479,32 @@
     return semanticRelationshipSpring(link, 1 / Math.max(1, Math.min(source?.degree || 1, target?.degree || 1)));
   }
 
+  // Keep letters upright along the upper or lower arc. The same positions
+  // work in graph units (2D) and screen pixels (3D).
+  function paintCurvedName(ctx, label, scale = 1) {
+    const { radius, side } = label.arc;
+    const letters = Array.from(label.text);
+    const advances = letters.map(letter => ctx.measureText(letter).width);
+    let cursor = -advances.reduce((total, w) => total + w, 0) / 2;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 2.5 / scale;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(10,10,10,.92)';
+    for (let i = 0; i < letters.length; i++) {
+      const angle = (cursor + advances[i] / 2) / radius;
+      ctx.save();
+      ctx.translate(label.x + radius * Math.sin(angle), label.y + side * radius * (1 - Math.cos(angle)));
+      ctx.rotate(side * angle);
+      ctx.strokeText(letters[i], 0, 0);
+      ctx.fillText(letters[i], 0, 0);
+      ctx.restore();
+      cursor += advances[i];
+    }
+    ctx.restore();
+  }
+
   function fitEntityLabels(labels, project, measure, width, height, lineHeight, scale = 1, reserved = [], originalPlacement = false) {
     const placed = [];
     const overlaps = (a, b) =>
@@ -501,22 +527,46 @@
       }
       return text;
     };
-    for (const label of prioritized) {
+    nextLabel: for (const label of prioritized) {
       const point = project(label.x, label.y);
+      if (label.focused && Number.isFinite(label.r)) {
+        const x = point.x - (label.r + 1.6) * scale;
+        const span = Array.from(label.text).reduce((sum, ch) => sum + measure(ch), 0);
+        const radius = Math.max(label.r * scale + lineHeight, span / 1.9);
+        const bow = radius * (1 - Math.cos(span / (2 * radius)));
+        const half = radius * Math.sin(span / (2 * radius)) + lineHeight * .48;
+        for (const side of [1, -1]) {
+          const y = point.y - side * (label.r * scale + lineHeight * .5 + 5 + bow);
+          const box = { left: x - half, right: x + half,
+            top: y - lineHeight / 2 - (side < 0 ? bow : 0),
+            bottom: y + lineHeight / 2 + (side > 0 ? bow : 0) };
+          if (box.left < 0 || box.right > width || box.top < 0 || box.bottom > height ||
+              reserved.some(r => overlaps(box, r)) || placed.some(r => overlaps(box, r.box))) continue;
+          placed.push({ label: { ...label, x: label.x - label.r - 1.6, y: label.y + (y - point.y) / scale,
+            arc: { radius: radius / scale, side } }, box });
+          continue nextLabel;
+        }
+      }
       if (point.y < lineHeight / 2 || point.y + lineHeight / 2 > height) continue;
-      const cap = originalPlacement ? width / 3 : Math.min(width / 3, label.isHilite ? 220 : 160);
+      const cap = label.focused ? width : originalPlacement ? width / 3 : Math.min(width / 3, label.isHilite ? 220 : 160);
       const leftEnd = Number.isFinite(label.r) ? point.x - 2 * (label.r + 1.6) * scale : -1;
-      for (const side of (originalPlacement ? [1] : [1, -1])) {
+      // In a selection give each endpoint a chance on either side, including
+      // adjacent rows. Keep ordinary overview placement and zoom unchanged.
+      const sides = label.focused ? (width - point.x >= leftEnd ? [1, -1] : [-1, 1]) : originalPlacement ? [1] : [1, -1];
+      const rows = label.focused ? [0, -1, 1, -2, 2, -3, 3] : [0];
+      position: for (const row of rows) for (const side of sides) {
         const available = Math.min(cap, side === 1 ? width - point.x : leftEnd);
         if ((originalPlacement ? available <= 0 : available < 18) || (side === 1 ? point.x < 0 : leftEnd > width)) continue;
         const text = fitText(label.text, available);
         if (!text) continue;
         const textWidth = measure(text);
         const left = side === 1 ? point.x : leftEnd - textWidth;
-        const box = { left, right: left + textWidth, top: point.y - lineHeight / 2, bottom: point.y + lineHeight / 2 };
+        const y = point.y + row * lineHeight;
+        const box = { left, right: left + textWidth, top: y - lineHeight / 2, bottom: y + lineHeight / 2 };
+        if (box.top < 0 || box.bottom > height) continue;
         if (reserved.some(prior => overlaps(box, prior)) || placed.some(({ box: prior }) => overlaps(box, prior))) continue;
-        placed.push({ label: { ...label, x: label.x + (left - point.x) / scale, text }, box });
-        break;
+        placed.push({ label: { ...label, x: label.x + (left - point.x) / scale, y: label.y + row * lineHeight / scale, text }, box });
+        break position;
       }
     }
     return placed.map(({ label }) => label);
@@ -1543,7 +1593,7 @@
     };
     let raw = { nodes: [], links: [], suggestions: [], communities: [], community_bridges: [], meta: {} };
     let adj = Object.create(null), liveAdj = Object.create(null), hilite = null, hoverSet = null, maxDeg = 1;
-    let selectedLinkId = null;
+    let selectedLinkId = null, selectedNodeId = null;
     // The classic renderer treats label density as a hard ranked cap, not merely a looser
     // degree threshold. Keeping chosen IDs outside the paint callback bounds fillText work.
     let labelRanks = new Map();
@@ -2237,9 +2287,10 @@
         ctx.beginPath(); ctx.arc(node.x, node.y, r + 5.8 / scale, 0, 6.2832); ctx.stroke();
         ctx.restore();
       }
-      if (node.id === hilite) {
-        /* Hover lifts exposure without changing the material or rotating its light. The two
-           unblurred rings remain crisp at every DPR and also serve explicit selection. */
+      if (node.id === selectedNodeId) {
+        strokeCircle(ctx, node.x, node.y, r + 3 / scale, '#c296ff', 2 / scale);
+      } else if (node.id === hilite) {
+        // Hover leaves both source colors and the selection marker distinct.
         fillCircle(ctx, node.x, node.y, r * 0.76, alpha('#ffffff', 0.065));
         ctx.lineWidth = 1.15 / scale;
         ctx.strokeStyle = alpha(nodeMaterial.sheen, 0.98);
@@ -2260,12 +2311,13 @@
       if (!opacity) return;
       const focus = hoverSet && hoverSet.size > 1, neighbor = focus && hoverSet.has(node.id);
       const r = node.radius;
-      const showLabel = (state.settings.labels && labelRanks.has(node.id)) || node.id === hilite || neighbor;
-      if (showLabel && scale > 0.35) {
+      const focused = selectedNodeId !== null;
+      const showLabel = node.id === hilite || neighbor || (!focused && state.settings.labels && labelRanks.has(node.id));
+      if (showLabel && (scale > 0.35 || focused)) {
         pendingLabels.push({
           x: node.x + r + 1.6, y: node.y, r, text: nodeName(node),
-          isHilite: node.id === hilite,
-          opacity: opacity * (!opts.originalLabelPlacement?.() && focus && !neighbor ? 0.24 : 1),
+          isHilite: node.id === hilite, focused,
+          opacity: focused ? 1 : opacity * (!opts.originalLabelPlacement?.() && focus && !neighbor ? 0.24 : 1),
           rank: labelRanks.get(node.id) ?? Infinity,
           fitLabel: ['thinkgraph', 'knowgraph', 'joined', 'engraphis', 'codegraph'].includes(node.authority),
         });
@@ -2682,7 +2734,11 @@
         );
         for (const label of [...batch.filter(label => !label.fitLabel), ...entityLabels]) {
           ctx.globalAlpha = label.opacity ?? 1;
-          if (label.cluster) {
+          if (label.arc) {
+            ctx.font = font;
+            ctx.fillStyle = '#edf7f8';
+            paintCurvedName(ctx, label, scale);
+          } else if (label.cluster) {
             ctx.font = '500 ' + Math.max(2.6, label.r * 0.4) + 'px system-ui, sans-serif';
             ctx.textAlign = 'center';
             ctx.fillStyle = state.themeColors.label || '#e7e9ee';
@@ -2743,9 +2799,10 @@
         return selectedLinkId !== null && String(l.id) === selectedLinkId ? Math.max(2, width * 1.6) : width;
       })
       .onNodeHover(node => {
+        el.classList.toggle('engraphis-graph-node-hover', !!node);
+        if (selectedNodeId !== null) return;
         hilite = node ? node.id : null;
         hoverSet = node ? new Set([node.id].concat(adj[node.id] || [])) : null;
-        el.classList.toggle('engraphis-graph-node-hover', !!node);
         invalidate();
       })
       .onNodeClick(handleNodeClick)
@@ -3049,7 +3106,7 @@
       // A refresh can replace the workspace while a prior focus/highlight still names an old id.
       // Drop those references before visible() so the next render cannot isolate an empty view or
       // paint a stale hover neighbourhood.
-      if (hilite != null && !nodeIds.has(hilite)) hilite = null;
+      if (hilite != null && !nodeIds.has(hilite)) hilite = selectedNodeId = null;
       hoverSet = hilite == null ? null : new Set([hilite].concat(adj[hilite] || []));
       // Bridge *edges* are cheap (linear) and feed the stats readout, so they stay eager.
       const liveLinks = raw.links.filter(link => !link.ghost);
@@ -3193,7 +3250,7 @@
     /* One render for a whole batch of setters — see `batch`. */
     api.apply = (fn, fit, reheat) => { batch(typeof fn === 'function' ? fn : () => {}, fit, reheat); };
     api.setHighlight = (id, edgeId = null) => {
-      hilite = id == null ? null : id;
+      hilite = selectedNodeId = id == null ? null : id;
       hoverSet = id == null ? null : new Set([id].concat(adj[id] || []));
       selectedLinkId = edgeId == null ? null : String(edgeId);
       const selected = selectedLinkId === null ? undefined : fg.graphData().links.find(link => String(link.id) === selectedLinkId);
@@ -3477,7 +3534,7 @@
   }
 
   window.EngraphisGraph = {
-    create, fitEntityLabels, paintKnowledgeMaterial, limitGraphVelocity, PRESETS, PALETTES, STYLE_LAYERS, COMMUNITY_PALS, GRAPH_HEAT, THEME_ETYPE, STYLE_PAL,
+    create, fitEntityLabels, paintCurvedName, paintKnowledgeMaterial, limitGraphVelocity, PRESETS, PALETTES, STYLE_LAYERS, COMMUNITY_PALS, GRAPH_HEAT, THEME_ETYPE, STYLE_PAL,
     /* Pure helpers, exported so the offline test suite can assert real behaviour (escaping,
        component labelling, bridge detection, stack safety) without a browser or a bundler.
        Nothing in the dashboard uses these; treat them as the engine's unit-test seam. */

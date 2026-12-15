@@ -364,8 +364,9 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
         actual=rows[index+1:index+1+payload.horizon]
         first=_timestamp(actual[0]['timestamp']).tz_convert('America/New_York').date().isoformat()
         last=(_timestamp(actual[-1]['timestamp']).tz_convert('America/New_York').date()+timedelta(days=1)).isoformat()
-        # LumiBot advances past its start date before the first daily decision.
-        engine_first=(date.fromisoformat(first)-timedelta(days=1)).isoformat() if payload.bot=='frogtrader' else first
+        # Historical strategy clocks advance past the anchor. Include the
+        # first actual candle, including when the horizon is a single bar.
+        engine_first=(date.fromisoformat(first)-timedelta(days=1)).isoformat()
         args=(payload.bot,symbols,engine_first,last,payload.capital,payload.feeBps,payload.slippage)
         if payload.forecastIds and payload.bot!='frogtrader':
             raise ValueError('Select an explicit decision-cutoff forecast condition in the strategy editor.')
@@ -455,7 +456,7 @@ def workspace_bot_backtest(payload: WorkspaceBotRequest):
             comparison=dict(conditioned=summary(conditioned),blockedDecisions=blocked)
             if condition and not payload.frogOverlay:
                 comparison['condition']=condition.model_dump()
-        receipt=dict(bot=payload.bot,engine='LumiBot',source='manual-workspace',start=first,endExclusive=last,
+        receipt=dict(bot=payload.bot,engine=result['engine'],source='manual-workspace',start=first,endExclusive=last,
                     cutoff=rows[index]['availableAfter'],origin=rows[index],history=rows[max(0,index-149):index+1],actual=actual,
                     baseline=summary(result),capital=payload.capital,settings=payload.settings.model_dump(),
                     symbols=symbols,brokerOrdersSubmitted=False,**comparison)

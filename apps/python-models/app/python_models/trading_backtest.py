@@ -1,6 +1,6 @@
-"""Bounded use of installed LumiBot strategies, with historical simulation only."""
+"""Bounded use of the installed trading strategies, with simulation only."""
 # Entity: Trading
-# Relationship: Exposes Workbench strategy definitions, saved ticker Market Memory and historical and saved-path LumiBot simulations under Quant authority.
+# Relationship: Binds supported daily Workbench and saved-path strategies to PineWASM and preserves the specialist order callbacks and scoped Quant evidence.
 # Entity: Turtle
 # Relationship: Registers the channel_20_10 strategy and passes the selected backtest inputs to the daily strategy factory.
 # Entity: FrogTrader
@@ -327,6 +327,18 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
     paper_side=(paper_limit or {}).get('side','long')
     if paper_side not in ('long','short') or paper_side=='short' and bot!='frogtrader':
         raise ApplicationToolError('short_paper_limit_replay_requires_frogtrader')
+    # Do not translate quotes, cross-symbol orders, Count callbacks, custom
+    # protective logic or the continuous reference replay into a long-only lane.
+    rules=settings.strategy
+    compiled=(len(names)==1 and bot in ('channel_20_10','supertrend_long','buy_and_hold',*TEMPLATES)
+        and not continuous_bot_history and constituents is None and paper_limit is None
+        and count_at is None and not (count_actions or count_entries or count_exits or count_adds)
+        and count_thresholds is None and action_opportunities is None
+        and enable_pyramiding is None and unit_quantity is None and volatility_entry_at is None
+        and volatility_pyramid_at is None and not volatility_research
+        and (not rules or (not (rules.short.rules or rules.atrStop or rules.pyramid) and
+             (bot in TEMPLATES or not (rules.entry.rules or rules.exit.rules or rules.indicators
+                                       or rules.atrStop is not None or rules.pyramid is not None)))))
     if not _RUN_LOCK.acquire(blocking=market_rows is not None):
         raise ApplicationToolError('backtest_busy_no_request_queued')
     try:
@@ -353,7 +365,7 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
         managed_hold=bot=='buy_and_hold' and (count_at is not None or enable_pyramiding is not None or unit_quantity is not None
                                             or base_allocation_percent is not None or volatility_entry_at is not None or volatility_research
                                             or bool(settings.strategy and settings.strategy.pyramid))
-        data_start = first - timedelta(days=150 if indicator_bot or managed_hold or constituents is not None else 14)
+        data_start = first - timedelta(days=150 if compiled or indicator_bot or managed_hold or constituents is not None else 14)
         begin = pd.Timestamp(first, tz=zone).to_pydatetime()
         finish = pd.Timestamp(last, tz=zone).to_pydatetime()
         # The daily Pandas executor advances to the first row strictly after its clock.
@@ -376,12 +388,40 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
             prepare=_daily_market if prepare_daily and market_rows is not None else _daily_market.__wrapped__
             template,snapshot=prepare(symbol,feed,data_start,last,encoded)
             frame=template.copy(deep=True)
-            asset = Asset(symbol=symbol, asset_type='stock')
-            pandas_data[asset] = Data(asset, frame, timestep='day')
+            if not compiled:
+                asset = Asset(symbol=symbol, asset_type='stock')
+                pandas_data[asset] = Data(asset, frame, timestep='day')
             sources.append({'symbol': symbol, 'barCount': len(frame), 'provider':provider,
                             'feed':feed, 'fetchedAt':fetched, 'timeframe':'1Day',
                             'start':frame.index[0].isoformat(),'end':frame.index[-1].isoformat()})
             input_snapshot.append({'symbol':symbol,'bars':json.loads(snapshot)})
+        if compiled:
+            from app.python_models.quant_pine import workbench_daily
+            supplied=market_rows[names[0]] if market_rows is not None else [
+                dict(timestamp=t.isoformat(),availableAfter=(t+pd.Timedelta(hours=20)).isoformat(),**r)
+                for t,r in frame.to_dict('index').items()]
+            # Keep the same decision clock as the pinned strategy. A synthetic
+            # path starts just before its first bar. History starts at its anchor.
+            bars=[]
+            for candle in supplied:
+                day=pd.Timestamp(candle['timestamp']).tz_convert(zone).date()
+                if day<last:
+                    bars.append(dict(candle,session=day.isoformat()))
+            start_index=next((i for i,b in enumerate(bars)
+                              if b['session']>first.isoformat() or (synthetic_forward and b['session']==first.isoformat())),len(bars))
+            config=dict(bot=bot,engine=bot,settings=settings.model_dump(),allocation=base_allocation_percent)
+            run=workbench_daily(names[0],bars,start_index,config,capital,fee_bps,context_at)
+            return dict(run,bot=bot,symbols=names,start=start,endExclusive=end,botSettings=settings.model_dump(),
+                parameters={'buy_symbol':names[0]} if bot=='buy_and_hold' else {},
+                mode='synthetic_forward_simulation' if synthetic_forward else 'historical_simulation_only',
+                startedAt=started_at,completedAt=datetime.now(timezone.utc).isoformat(),dataCutoffExclusive=finish.isoformat(),
+                inputSnapshotSha256=hashlib.sha256(json.dumps(input_snapshot,sort_keys=True,
+                    separators=(',',':'),allow_nan=False).encode()).hexdigest(),
+                _inputSnapshot=input_snapshot,sources=sources,
+                costs=dict(feeBpsPerSide=fee_bps,slippagePerSharePerSide=slippage_per_share),
+                computeSeconds=round(perf_counter()-started,3),
+                limitations=['Projected prices on one saved forecast path.' if synthetic_forward else
+                             'Simulated daily fills on historical candles. Corporate actions and dividends are excluded.'])
         strategy_class = BuyAndHold if bot == 'buy_and_hold' else PandasMomentum
         parameters = {'buy_symbol': names[0]} if bot == 'buy_and_hold' else {'symbols': names}
         public_parameters=parameters
@@ -537,7 +577,8 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
     except ApplicationToolError:
         raise
     except Exception as error:
-        raise ApplicationToolError(f'lumibot_backtest_failed:{type(error).__name__}') from error
+        engine='pinewasm' if compiled else 'lumibot'
+        raise ApplicationToolError(f'{engine}_backtest_failed:{type(error).__name__}') from error
     finally:
         _RUN_LOCK.release()
 

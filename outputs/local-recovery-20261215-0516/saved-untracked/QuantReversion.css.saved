@@ -1,0 +1,29 @@
+.quant-optimization.reversion-study {
+  position:relative;display:grid;grid-template-rows:auto minmax(0,1fr);
+  flex:1;min-height:0;min-width:0;overflow:auto;gap:4px;color:#d5e6ed;background:#09141c;
+  font:12px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;
+}
+.reversion-study > header,.reversion-cursor,.reversion-pickers,.reversion-legend {
+  display:flex;align-items:center;flex-wrap:wrap;gap:4px 16px;padding:4px 10px;
+}
+.reversion-study > header {justify-content:space-between;color:#b3cad1;}
+.reversion-study select {max-width:100%;padding:4px 8px;background:#10212c;color:#c7eef3;border:1px solid #25414a;border-radius:5px;}
+.reversion-chart {display:grid;grid-template-rows:auto minmax(0,1fr);position:relative;isolation:isolate;overflow:hidden;}
+.reversion-legend {position:relative;z-index:1;background:#0a141caa;}
+.reversion-chart canvas {min-width:0;min-height:0;cursor:crosshair;z-index:1;}
+.reversion-cursor input {flex:1;min-width:78px;accent-color:#79d6e3;}
+.reversion-pickers {color:#a1b9c4;}
+.reversion-study > .lab-split {order:0;grid-row:2;min-height:0;min-width:0}
+.reversion-study .comparison-figure {display:grid;grid-template-rows:minmax(0,1fr) auto auto;position:relative;overflow:hidden;margin:0}
+.reversion-study .comparison-figure .surface-time {grid-area:auto;width:100%;justify-self:stretch;}
+.reversion-study .wb-divider {display:grid;place-items:center}
+.reversion-study .lab-results {min-height:0;max-height:none;}
+.reversion-study .reversion-pickers {order:-8;gap:4px 12px;padding:2px 6px;}
+.reversion-study .reversion-pickers select {max-width:34%;text-overflow:ellipsis;padding:3px 6px;}
+.reversion-study .reversion-drawer label {display:flex;align-items:center;justify-content:space-between;}
+.reversion-study .reversion-drawer input[type=color] {width:34px;height:22px;}
+.reversion-study .reversion-pickers button {color:#91c8d3;}
+.reversion-study .reversion-pickers button[aria-pressed=true] {color:#65f9dd;text-decoration:underline;}
+.reversion-study .reversion-pickers small {color:#b5c8d0;}
+.reversion-study .lab-results table {font-size:12px;}
+.reversion-drawer {display:grid;gap:7px;color:#deeff6;font-size:12px;}

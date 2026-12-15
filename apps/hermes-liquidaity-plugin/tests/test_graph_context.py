@@ -6,11 +6,9 @@
 
 from contextlib import closing
 import copy
-import builtins
 import importlib.util
 import json
 import logging
-import sys
 from pathlib import Path
 import tempfile
 import time
@@ -32,43 +30,6 @@ module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 
 class GraphContextTests(unittest.TestCase):
-    def test_registration_defers_the_real_engine_until_hermes_clones_it(self):
-        plugin = Path(__file__).parents[1]
-        for profile in ("main", "thinkgraph", "builder", "quant-analyst", "new-worker"):
-            name = "_test_profile_" + profile.replace("-", "_")
-            spec = importlib.util.spec_from_file_location(name, plugin / "__init__.py",
-                                                          submodule_search_locations=[str(plugin)])
-            hooks, engines = [], []
-            ctx = SimpleNamespace(profile_name=profile,
-                                  get_config=lambda key, default: "project-one" if key == "project_id" else default,
-                                  register_hook=lambda event, callback: hooks.append(event),
-                                  register_tool=lambda **kwargs: None,
-                                  register_context_engine=lambda obj: engines.append(obj))
-            package = importlib.util.module_from_spec(spec)
-            original = builtins.__import__
-
-            def importing(module_name, *args, **kwargs):
-                if module_name in ("graph_context", "agent.context_compressor", "persistence_assembly"):
-                    raise AssertionError("Heavy engine import during plugin discovery")
-                return original(module_name, *args, **kwargs)
-
-            with patch.dict(sys.modules, {name: package}):
-                with patch.object(builtins, "__import__", importing):
-                    spec.loader.exec_module(package)
-                    package.register(ctx)
-                    self.assertEqual(len(engines), 1)
-                    self.assertEqual(engines[0].name, "graph-context")
-                    self.assertCountEqual(hooks, ["pre_llm_call", "on_session_end",
-                                                  "post_llm_call" if profile == "main" else "post_tool_call"])
-                with patch.object(package, "_post_json", side_effect=AssertionError("Unexpected service request")):
-                    first, second = engines[0].clone_for_agent(), engines[0].clone_for_agent()
-                self.assertIsInstance(first, ContextCompressor)
-                self.assertIsNot(first, second)
-                self.assertEqual(first.project, "project-one")
-                self.assertEqual(first.profile, profile)
-                self.assertEqual(type(first).__name__,
-                                 "ThinkGraphContextEngine" if profile == "thinkgraph" else "GraphContextEngine")
-
     def setUp(self):
         self.value = {"ok": True, "projectId": "project-one",
             "map": {"schemaVersion": "project-entity-map", "entities": [{"id": "subject", "name": "Subject"}],

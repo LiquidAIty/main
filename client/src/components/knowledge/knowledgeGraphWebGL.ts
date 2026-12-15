@@ -1,6 +1,6 @@
 /**
  * Entity: Project Knowledge Graph
- * Relationship: Frames the agent spiral and renders Magnetic's dark sphere with an internal violet reflection and a disk only during verified coordination.
+ * Relationship: Renders knowledge and live Magnetic activity, labels selected connections and separates 3D selection from inspection.
  * Entity: CodeGraph
  * Relationship: Captures and restores the 3D camera across File navigation without changing the layout or camera of the saved knowledge scene.
  */
@@ -26,12 +26,12 @@ import {
 } from './knowledgeGraphSpatialLayout';
 import { branchCurve, clearSampledOpening, riverWidthAt, routeAroundOpening, selectRiverTrunks, sharedRelationshipWidth, type RiverRouteCache } from './knowledgeRiverRoutes';
 
-type Focus = { node: string | null; edge: string | null; labels: boolean; font?: number; labelDensity?: number };
+type Focus = { node: string | null; edge: string | null; subjects?: ReadonlySet<string> | null; labels: boolean; font?: number; labelDensity?: number };
 export type GalaxyPerspective = 'top' | 'front' | 'side';
 export type GraphCameraView = {
   eye: Vector3; target: Vector3; minDistance: number; maxDistance: number; far: number;
 };
-type Callbacks = { camera?: (perspective: GalaxyPerspective | null) => void; node: (id: string) => void;
+type Callbacks = { camera?: (perspective: GalaxyPerspective | null) => void; node: (id: string, details: boolean) => void;
   edge: (id: string, memberIds?: string[]) => void; clear: () => void };
 const KNOWLEDGE_MATERIAL_EXTENT = 1.12;
 const KNOWLEDGE_STROKE_SCALE = 1.4;
@@ -463,6 +463,8 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     projectedHomes.clear();
     const reserved: { left: number; right: number; top: number; bottom: number }[] = [];
     const knowledgeBodies: typeof reserved = [];
+    const selection = focus.subjects ?? neighbours;
+    const focused = selection.size > 0;
     for (const entry of nodes) {
       if (!entry.node.layout_anchor && !entry.mesh.visible) continue;
       const point = projectPoint(entry);
@@ -471,10 +473,22 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       const { x, y } = point;
       const radius = point.radius! * (point.sceneCore ? MAGNETIC_HORIZON_RATIO : 1);
       const boxes = entry.node.layout_anchor ? reserved : knowledgeBodies;
-      boxes.push({ left: x - radius, right: x + radius, top: y - radius, bottom: y + radius });
+      if (!focused || entry.node.layout_anchor || selection.has(entry.node.id))
+        boxes.push({ left: x - radius, right: x + radius, top: y - radius, bottom: y + radius });
     }
     if (!labelCtx) return;
     labelCtx.clearRect(0, 0, width, height);
+    if (focus.node) {
+      const selected = nodes.find(entry => entry.node.id === focus.node && entry.mesh.visible);
+      const point = selected && projectPoint(selected);
+      if (point?.radius) {
+        labelCtx.strokeStyle = '#c296ff';
+        labelCtx.lineWidth = 2;
+        labelCtx.beginPath();
+        labelCtx.arc(point.x, point.y, point.radius + 3, 0, Math.PI * 2);
+        labelCtx.stroke();
+      }
+    }
     // Reserve the actual range and compass footprints at the current pointer size.
     const surface = canvas.getBoundingClientRect();
     for (const tool of canvas.parentElement?.querySelectorAll('.knowledge-viewport-tools > *') ?? []) {
@@ -490,12 +504,12 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
         width, height, reserved, coreY !== undefined && coreY !== null && point.y < coreY);
       point.caption.visible &&= focus.labels;
     }
-    if (!focus.labels) return;
+    if (!focus.labels && !focused) return;
     reserved.push(...knowledgeBodies);
     const font = Math.max(12, focus.font || 13);
     labelCtx.font = `500 ${font}px system-ui`;
     labelCtx.textBaseline = 'middle';
-    if (chronologyInLayout && perspective === 'top') {
+    if (chronologyInLayout && perspective === 'top' && !focused) {
       // Keep knowledge names out of the same fixed opening as the routes.
       const radius = KNOWLEDGE_INNER_RADIUS * pixelsPerUnit(scratch.set(0, 0, 0));
       const origin = scratch.set(0, 0, 0).project(projection);
@@ -514,22 +528,26 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       - Math.max(a.node.nodeImportance?.value ?? 0, a.node.visual_jev_weight ?? 0)
       || b.node.radius - a.node.radius);
     const candidates = ordered.flatMap(({ node, mesh }, rank) => {
-      if (!mesh.visible) return [];
+      if (!mesh.visible || (focused && !selection.has(node.id))) return [];
       const offset = node.radius * pixelsPerUnit(mesh.position);
       const p = scratch.copy(mesh.position).project(projection);
       if (p.z < -1 || p.z > 1) return [];
       return [{ id: node.id, x: (p.x + 1) * width / 2 + offset + 1.6, y: (1 - p.y) * height / 2,
-        r: offset, text: node.label || node.id, rank, isHilite: node.id === focus.node, opacity: mesh.material.opacity }];
+        r: offset, text: node.label || node.id, rank, isHilite: node.id === focus.node, focused,
+        opacity: focused ? 1 : mesh.material.opacity }];
     });
-    const labelLimit = Math.max(1, focus.labelDensity || 40);
-    const priority = candidates.filter(candidate => candidate.isHilite || neighbours.has(candidate.id));
-    const priorityIds = new Set(priority.map(candidate => candidate.id));
-    const bounded = [...priority, ...candidates.filter(candidate => !priorityIds.has(candidate.id))]
-      .slice(0, Math.max(labelLimit * 4, priority.length));
+    const labelLimit = focused ? candidates.length : Math.max(1, focus.labelDensity || 40);
+    const bounded = candidates.slice(0, labelLimit * 4);
     const labels = window.EngraphisGraph.fitEntityLabels(bounded, (x, y) => ({ x, y }),
       text => labelCtx.measureText(text).width, width, height, font + 3, 1, reserved);
-    for (const { x, y, text, opacity } of labels.slice(0, labelLimit)) {
+    for (const label of labels.slice(0, labelLimit)) {
+      const { x, y, text, opacity } = label;
       labelCtx.globalAlpha = opacity;
+      if (label.arc) {
+        labelCtx.fillStyle = '#edf7f8';
+        window.EngraphisGraph.paintCurvedName(labelCtx,label);
+        continue;
+      }
       labelCtx.strokeStyle = '#0b161c'; labelCtx.lineWidth = 3; labelCtx.strokeText(text, x, y);
       labelCtx.fillStyle = '#e0eded'; labelCtx.fillText(text, x, y);
     }
@@ -972,25 +990,13 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     down = null;
     if (!start || event.button !== 0 || Math.hypot(start.x - event.clientX, start.y - event.clientY) > 5) return;
     const picked = hitObject(event);
-    if (typeof picked?.userData.node === 'string') { callbacks.node(picked.userData.node); return; }
+    if (typeof picked?.userData.node === 'string') { callbacks.node(picked.userData.node, false); return; }
     const ids = picked?.userData.choices ?? (typeof picked?.userData.edge === 'string' ? [picked.userData.edge] : nearbyLink());
     if (ids.length) callbacks.edge(ids[0], ids); else callbacks.clear();
   }
-  function focusNode(event: MouseEvent) {
+  function inspectNode(event: MouseEvent) {
     const id = hitObject(event)?.userData.node;
-    const selected = nodes.find(entry => entry.node.id === id);
-    if (!selected) return;
-    cameraExplored = true;
-    refitOnSettle = false;
-    const related = links.flatMap(link => link.from === selected ? [link.to] : link.to === selected ? [link.from] : []);
-    const radius = Math.max(selected.node.radius * 3, ...related.map(entry =>
-      entry.mesh.position.distanceTo(selected.mesh.position) * 0.68 + entry.node.radius));
-    const desired = radius / (Math.tan(camera.fov * Math.PI / 360) * Math.min(1, camera.aspect));
-    const distance = Math.max(controls.minDistance, Math.min(controls.maxDistance, desired));
-    scratch.subVectors(camera.position, controls.target).setLength(distance);
-    controls.target.copy(selected.mesh.position);
-    camera.position.copy(controls.target).add(scratch);
-    controls.update(); schedule();
+    if (typeof id === 'string') callbacks.node(id, true);
   }
   const remember = (event: PointerEvent) => { down = { x: event.clientX, y: event.clientY }; };
   function keyboard(event: KeyboardEvent) {
@@ -1011,7 +1017,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
   canvas.addEventListener('wheel', pinch, { capture: true, passive: false });
   canvas.addEventListener('pointerdown', remember);
   canvas.addEventListener('pointerup', pick);
-  canvas.addEventListener('dblclick', focusNode);
+  canvas.addEventListener('dblclick', inspectNode);
   canvas.addEventListener('keydown', keyboard);
   controls.addEventListener('change', schedule);
   controls.addEventListener('start', () => { cameraExplored = true; refitOnSettle = false; });
@@ -1083,7 +1089,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       disposed = true; cancelAnimationFrame(frame); observer.disconnect(); controls.dispose();
       canvas.removeEventListener('wheel', pinch, true);
       canvas.removeEventListener('pointerdown', remember); canvas.removeEventListener('pointerup', pick);
-      canvas.removeEventListener('dblclick', focusNode);
+      canvas.removeEventListener('dblclick', inspectNode);
       canvas.removeEventListener('keydown', keyboard);
       clearObjects(); sphere.dispose(); diskGeometry.dispose(); horizonGeometry.dispose(); arrowGeometry.dispose(); renderer.dispose();
     },

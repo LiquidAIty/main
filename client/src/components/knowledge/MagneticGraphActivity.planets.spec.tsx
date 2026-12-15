@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Entity: Project Knowledge Graph
- * Relationship: Verifies planet sizes, inclined orbital homes, horizon clearance and shared label placement.
+ * Relationship: Verifies star sizes, full one-way orbits, vertical clearance and shared label placement.
  */
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -34,7 +34,8 @@ it('spans the raised horizon in stable ascending order independently of knowledg
   });
   const center = before.get('core')!.z!;
   expect(center - horizonRadius).toBeCloseTo(0.15 * horizonRadius);
-  expect(homes[6].z).toBeCloseTo(center + horizonRadius);
+  expect(homes[6].z! + 10).toBeCloseTo(center + horizonRadius);
+  expect(homes[0].z! - 10).toBeCloseTo(center - horizonRadius);
   expect(homes[0].z! - homes[0].planetRadius!).toBeGreaterThan(0);
   expect(homes.slice(1).every((p, i) => p.z! > homes[i].z!)).toBe(true);
   expect(Math.hypot(homes[6].x, homes[6].y)).toBeLessThan(6 * horizonRadius);
@@ -50,7 +51,11 @@ it('spans the raised horizon in stable ascending order independently of knowledg
     expect(z).toBeCloseTo(home.z!);
     const far = orbitalPosition(home, Math.PI);
     expect(Math.hypot(far.x, far.y)).toBeGreaterThan(Math.hypot(x, y));
-    expect(orbitalPosition(home, Math.PI / 2).z).not.toBeCloseTo(z);
+    for (let step = 0; step <= 360; step++) {
+      const position = orbitalPosition(home, step * Math.PI / 180);
+      expect(position.z).toBeCloseTo(z);
+      expect(Math.abs(position.z - center) + 10).toBeLessThanOrEqual(horizonRadius + 1e-8);
+    }
   }
   for (const { id } of workers) {
     const {x,y,z} = before.get(id)!;
@@ -98,7 +103,7 @@ it('bounds a long planet caption near the edge and keeps its path for focused in
   expect(reserved[0].bottom).toBeLessThan(74);
 });
 
-it('keeps the largest and smallest planets close in size and uses the approved artwork', () => {
+it('uses the same untextured star for all workers, scales by Work count and orbits only during execution', () => {
   vi.useFakeTimers();
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => window.setTimeout(() => callback(performance.now()), 1));
   vi.stubGlobal('cancelAnimationFrame', (id: number) => window.clearTimeout(id));
@@ -106,17 +111,32 @@ it('keeps the largest and smallest planets close in size and uses the approved a
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(500);
   const workers = [
     { id: 'a', cardId: 'a', profile: 'signal-analyst', title: 'Analyst', diameter: 22, task: undefined },
-    { id: 'b', cardId: 'b', profile: 'trading', title: 'Trader', diameter: 42, task: undefined },
+    { id: 'b', cardId: 'b', profile: 'trading', title: 'Trader', diameter: 42, task: undefined, workCount: 36, executing: true },
   ];
+  const phases: number[] = [];
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
   render(<MagneticGraphActivity magnetic={{ id: 'core', title: 'Magnetic' }} workers={workers} arrows={[]}
     selectedId={null} foregroundIds={null} onSubject={vi.fn()} onAgent={vi.fn()} onMagnetic={vi.fn()} onWorker={vi.fn()}
-    getPositions={() => new Map([['core', { x: 300, y: 220, scale: 2.25 }],
-      ['a', { x: 220, y: 200, scale: 2.25 }], ['b', { x: 390, y: 260, scale: 2.25 }]])} />);
+    getPositions={(_, angles) => {
+      expect(angles?.has('a')).toBe(false);
+      if (angles?.has('b')) phases.push(angles.get('b')!);
+      return new Map([['core', { x: 300, y: 220, scale: 2.25 }],
+        ['a', { x: 220, y: 200, scale: 2.25 }], ['b', { x: 390, y: 260, scale: 2.25 }]]);
+    }} />);
   act(() => { vi.advanceTimersByTime(80); });
   const small = screen.getByRole('button', { name: 'Inspect Analyst' });
   const large = screen.getByRole('button', { name: 'Inspect Trader' });
   expect(parseFloat(small.style.width)).toBeGreaterThan(39);
   expect(parseFloat(large.style.width) / parseFloat(small.style.width)).toBeLessThan(1.2);
-  expect(small.querySelector<HTMLElement>('.graph-worker-planet')?.style.backgroundPosition).toBe('50% 0%');
-  expect(large.querySelector<HTMLElement>('.graph-worker-planet')?.style.backgroundPosition).toBe('50% 50%');
+  for (const button of [small,large]) {
+    expect(button.querySelector('.graph-worker-star')).toBeTruthy();
+    expect(button.querySelector('.graph-worker-planet, .graph-worker-glyph, img')).toBeNull();
+  }
+  expect(parseFloat(large.style.getPropertyValue('--star-size'))).toBeGreaterThan(parseFloat(small.style.getPropertyValue('--star-size')));
+  expect(small.getAttribute('aria-busy')).toBe('false');
+  expect(large.getAttribute('aria-busy')).toBe('true');
+  act(() => { vi.advanceTimersByTime(61_000); });
+  expect(phases.at(-1)).toBeGreaterThan(2 * Math.PI);
+  expect(phases.every((v, i) => i === 0 || v > phases[i-1])).toBe(true);
 });

@@ -128,6 +128,89 @@ does not authorize a renderer replacement, and a rendering problem does not auth
 | Decomposition, routing or knowledge meaning moved into deterministic code | Keep semantic work with models; code validates structure, scope and actual execution. No keyword planner or semantic sanitizer. |
 | Work resumed from a stale plan or compaction summary as if complete | Reconcile current status and diff; mark each started item completed, removed, deferred or unproven before opening more work. |
 
+## Incident record — 2026-12-15 Main divider and mixed Joomla deployment
+
+Jeremiah requested this record. Codex turned a shared UI correction into a deployment that
+included unrelated work. The owner reports that Git saved the work. This record grants no
+permission to repeat the deployment, restore a checkout, delete files or change a running site.
+
+### What the owner asked for
+
+Main should resize the live workspace to its usable minimum, then cover it. Pulling back should
+reveal the same workspace before resizing resumes. Preserve cameras, selections, chart mappings,
+time ranges, Parametric's spreadsheet split, floating Inspectors and functional edge handles.
+Remove the decorative paper strip beside Main. Preserve real canvas paper and quantitative grids.
+Use the original charcoal Main and grey rail, with neutral smoked glass and color for meaningful
+state. Keep the existing movable, resizable Inspector, its unlabeled tab and click-away behavior.
+The consistency review, Joomla menu ideas and one canvas world per Project were for review.
+No canvas migration, new design for each app, trading calculation changes or backtests.
+
+### What Codex did
+
+1. The shared shell rendered an unconditional `GraphPaperBackground` behind the translucent
+   10 px divider. Home and Analyst had zero minimum widths. Quant added the overlap back as
+   start padding. Preview measured a 520 px container with 204 px of padding, leaving 316 px
+   for the app. None of these findings required a Joomla installation to diagnose.
+2. Codex changed 17 files across layout, camera handling, Inspector behavior, appearance,
+   tests and the Joomla template. The owner wanted the existing design preserved. Codex
+   showed the old build in Preview before the update was installed. The owner still saw
+   the blue Main wall and the strip. The corrected interaction was never accepted.
+3. The owner later authorized a local install and expressly rejected a development Project.
+   Codex also ran `deploy/joomla/smoke.py`, starting temporary MariaDB and Joomla containers.
+   The test timed out before installation. Both test containers exited. No LiquidAIty Project
+   was created. Repeated builds consumed substantial memory and two isolation attempts failed.
+4. Codex knew the normal build also included concurrent Quant comparison and portfolio chart
+   edits. It installed that mixed package anyway, without agreement to include those edits or
+   a verified complete site backup. It copied `/tmp/shell-smoke-01a278d2.zip` into
+   `main-project-site-1` and used Joomla's extension installer. The package replaced
+   `com_projectapp`, `tpl_workspacepaper` and `mod_projectrail` together. The existing
+   workspace gateway, Docker images and database volumes were not replaced by this operation.
+5. After an undo request Codex ran the installer again with the earlier
+   `/tmp/pkg_projectsite_parametric_sheet.zip`. It had already completed when the owner's
+   instruction against reinstalling arrived. Codex removed its staging ZIP. Reinstalling the
+   earlier package left 14 extra compiled files in the site's assets directory.
+
+### Evidence and limits
+
+Both builds reported **1.1.42**. The original registry referenced `index-CocOj6uO.js` and
+`index-CbR1AmAw.css`. The mixed build referenced `index-B_Ofby5h.js` and `index-BinqQhLf.css`.
+After rollback the original entries were served again. The 81 files compared against the earlier
+package matched. The 14 additional files also matched the mixed upload. Presence on disk alone
+does not establish which files an open tab used.
+
+The owner reported failures across agent apps. Screenshots showed a 15-second Main WebSocket
+timeout, blank Candles with “Failed to fetch”, and Parametric and Optimization stuck reading
+saved studies. One direct saved-ticker read took 21.899 seconds and returned a replay and 22
+studies. The check did not establish a working browser session, full data integrity or the
+cause of all failures. A successful installer, HTTP 200, matching file or passing unit test
+cannot establish any of those outcomes.
+
+At documentation time the tracked files under `client/src`, `packages/nx-joomla/workspace` and
+`deploy/joomla` matched Git commit `c06246629`. The separate local recovery folder
+`outputs/local-recovery-20261215-0516/` contained the prior package, its entry assets and
+`quarantined-upload-14.tar` with a checksum manifest. The prior package SHA-256 was
+`f1fa00b45b463aa2ebfc616fa388773102199ffebb7250250e691c8c0dba1af6`.
+Git preserved tracked source. It did not back up the running Joomla database, browser state,
+Docker volumes, ignored builds or concurrent untracked work. The archive is separate local
+evidence. Its existence does not prove current site cleanup or live recovery.
+
+### Do not repeat this failure
+
+- Keep a shared-shell change with its actual owners. A visible grid strip is not a shared
+  canvas. Preserve working app controls and keep proposed architecture behind owner review.
+- Separate permission to edit source, build, test in containers and install on an existing
+  site. Respect a stop or no-reinstall instruction immediately. Never infer permission to
+  purge a site, database, volume or unrelated work from frustration.
+- Compare the intended source set with the actual build inputs before deployment. If isolation
+  fails, stop the deployment. Never ship unrelated edits to meet a deadline.
+- Before an authorized replacement, identify the exact site, retain a recoverable prior package
+  and appropriate site backup, record asset hashes, and account for open tabs and lazy chunks.
+  Do not assume installing an older ZIP removes extra files or restores every site setting.
+- Show the owner the requested tab in this chat's visible Preview. Distinguish source, built
+  package, installed assets, loaded tab and working user action. Verify actual candles, saved
+  study rows and the resize/reveal interaction before reporting recovery. Preserve a working
+  tab until its unsaved state and loaded version are understood.
+
 ## Incident record — 2026-11-07 Rejected workspace-open synchronization and provisioning
 
 This is an owner-requested account of a Codex implementation failure, not a proposal or a restoration

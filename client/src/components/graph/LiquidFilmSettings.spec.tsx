@@ -8,7 +8,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { webcrypto } from 'node:crypto';
 import { LiquidFilmSettings, WorkspaceFilm } from './LiquidFilmSettings';
-import { approvedGlass, filmTokens, filmPreferenceKey, films, templateFilm, validFilm, type Film } from './liquidFilm';
+import { approvedGlass, smokeGlass, filmTokens, filmPreferenceKey, films, templateFilm, validFilm, type Film } from './liquidFilm';
 
 afterEach(() => {
   cleanup();
@@ -22,23 +22,27 @@ it('keeps surface density and blur independent from the selected pigment', () =>
   expect(filmTokens(approvedGlass)).toEqual({});
   const tokens = (Object.keys(films) as Film['preset'][]).filter(key => key !== 'approved')
     .map(preset => filmTokens({ ...approvedGlass, preset }) as Record<string, string>);
-  expect(new Set(tokens.map(value => value['--film-main-fill'])).size).toBe(6);
+  expect(new Set(tokens.map(value => value['--film-main-fill'])).size).toBe(7);
   expect(new Set(tokens.map(value => value['--film-inspector-filter'])).size).toBe(1);
+  for (const material of tokens) {
+    expect(material['--film-inspector-fill']).toBe(material['--film-main-fill']);
+    expect(material['--film-inspector-filter']).toBe(material['--film-main-filter']);
+  }
   expect(new Set(tokens.map(value => value['--film-main-fill'].match(/\/ ([.0-9]+)/)?.[1])).size).toBe(1);
   const dark = filmTokens({ ...approvedGlass, preset: 'black', transmission: 32 });
-  expect(dark).not.toEqual(tokens[1]);
+  expect(dark).not.toEqual(filmTokens({ ...approvedGlass, preset: 'black' }));
   expect(validFilm({ preset: '__proto__', tint: 'url(https://bad.invalid)', blur: Infinity })).toEqual(approvedGlass);
   expect(validFilm({ tint: '#FF00ff', transmission: 999, density: -12, reflection: 900 }))
     .toMatchObject({ tint: '#FF00ff', transmission: 90, density: 0, reflection: 100 });
 });
 
-it('retains the mounted content and current input while switching all six films', () => {
+it('retains the mounted content and current input while switching every film', () => {
   const mounted = vi.fn();
   function Child() { useEffect(() => { mounted(); }, []); return <textarea aria-label="Draft" />; }
   const { container } = render(<WorkspaceFilm projectId="a"><Child /><LiquidFilmSettings /></WorkspaceFilm>);
   const draft = screen.getByLabelText('Draft');
   fireEvent.change(draft, { target: { value: 'unsent' } });
-  for (const preset of ['clear', 'black', 'aqua', 'amethyst', 'solar', 'custom']) {
+  for (const preset of ['approved', 'smoke', 'clear', 'black', 'aqua', 'amethyst', 'solar', 'custom']) {
     fireEvent.change(screen.getByLabelText('Liquid Film'), { target: { value: preset } });
     expect(container.firstElementChild?.getAttribute('data-liquid-film')).toBe(preset);
     expect(screen.getByLabelText('Draft')).toBe(draft);
@@ -60,7 +64,7 @@ it('never writes an unlisted Project and restores each listed Project on reload'
   rerender(surface('a'));
   fireEvent.change(screen.getByLabelText('Liquid Film'), { target: { value: 'solar' } });
   rerender(surface('b'));
-  expect((screen.getByLabelText('Liquid Film') as HTMLSelectElement).value).toBe('approved');
+  expect((screen.getByLabelText('Liquid Film') as HTMLSelectElement).value).toBe('smoke');
   fireEvent.change(screen.getByLabelText('Liquid Film'), { target: { value: 'clear' } });
   unmount();
   render(surface('a'));
@@ -77,7 +81,30 @@ it('resolves Joomla overrides by the matching project digest and handles invalid
   });
   expect(await templateFilm('a', { film:'black', projectFilms })).toMatchObject({preset:'solar',transmission:81});
   expect(await templateFilm('b', { film:'black', projectFilms })).toMatchObject({preset:'black'});
-  expect(await templateFilm('a', { film:'invalid', projectFilms:'{' })).toEqual(approvedGlass);
+  expect(await templateFilm('a', { film:'invalid', projectFilms:'{' })).toEqual(smokeGlass);
+});
+
+it('uses the original charcoal on first paint, after host defaults load and on Reset', async () => {
+  document.body.dataset.film='approved';
+  try {
+    const {container}=render(<WorkspaceFilm projectId="a"><LiquidFilmSettings /></WorkspaceFilm>);
+    const glass=container.firstElementChild as HTMLElement;
+    expect(glass.dataset.liquidFilm).toBe('smoke');
+    expect(glass.style.getPropertyValue('--film-main-filter')).toBe('blur(6.00px)');
+    expect(glass.style.getPropertyValue('--film-main-fill')).toContain('0.6410');
+    expect((await templateFilm('a', document.body.dataset)).preset).toBe('smoke');
+    for(const role of ['main','inspector']) {
+      expect(glass.style.getPropertyValue('--film-'+role+'-fill')).toContain('rgb(31 31 31 /');
+    }
+    expect(screen.getByRole('option',{name:'Darkblue'})).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Liquid Film'),{target:{value:'approved'}});
+    expect(glass.dataset.liquidFilm).toBe('approved');
+    fireEvent.click(screen.getByRole('button',{name:'Reset'}));
+    await waitFor(()=>expect(glass.dataset.liquidFilm).toBe('smoke'));
+    expect(localStorage.getItem(filmPreferenceKey('a'))).toBeNull();
+  } finally {
+    delete document.body.dataset.film;
+  }
 });
 
 it('discloses a session-only change when browser storage fails', () => {

@@ -586,7 +586,7 @@ it('keeps real exposure and exact numeric coordinates across multiple ranges and
   fireEvent.click(screen.getByText('Save selection'));
   expect(api.mock.calls).toHaveLength(2);
   unmount();
-  render(studyView);
+  const {rerender}=render(studyView);
   await waitFor(()=>expect(point()).toBeTruthy(),{timeout:10000});
   fireEvent.click(screen.getByLabelText('Chart settings'));
   fireEvent.keyDown(screen.getByLabelText('Parametric settings'),{key:'Escape'});
@@ -594,6 +594,14 @@ it('keeps real exposure and exact numeric coordinates across multiple ranges and
   fireEvent.click(screen.getByText('1 on graph'));
   expect(document.querySelectorAll('tr[data-receipt]')).toHaveLength(1);
   expect(document.querySelector('tr[data-receipt=b3]')).toBeTruthy();
+  const requests=api.mock.calls.length;
+  rerender(<QuantOptimization parametric={false} projectId="project" deckId="deck" cardId="quant"/>);
+  await screen.findByRole('button',{name:'Results (1)'});
+  expect(document.querySelector('tr[data-receipt=b3]')).toBeTruthy();
+  expect(Array.from((screen.getByLabelText('Bot') as HTMLSelectElement).options).map(o=>o.value))
+    .toEqual(['','bot3/long']);
+  expect(api.mock.calls).toHaveLength(requests);
+  rerender(studyView);
   fireEvent.click(screen.getByText('Deselect all'));
   fireEvent.click(screen.getByText('Select all'));
   fireEvent.click(screen.getByLabelText('Chart settings'));

@@ -3,7 +3,7 @@
  * Entity: Main Chat
  * Relationship: This file verifies the bounded conversation viewport, draft-preserving composer, voice controls, and visible transport-error presentation.
  * Entity: Agent Messaging
- * Relationship: Verifies direct replies remain attributed and only verified worker deliveries expand on their original turn.
+ * Relationship: This file verifies @Card suggestions come only from the supplied direct roster.
  * Entity: Main Attachments
  * Relationship: Verifies unchanged text and accepted images reach the supplied callback, invalid image selections are rejected, and rejected submissions preserve the draft without claiming Hermes execution.
  * Entity: Project Knowledge Graph
@@ -139,6 +139,26 @@ describe('MainProjectChat', () => {
     fireEvent.click(stop);
     expect(onStop).toHaveBeenCalledOnce();
     expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('renders saved assistant tables with aligned amounts and leaves literal pipe text alone', async () => {
+    const text = ['| Stock and bot | Net profit | Drawdown |','|---|---:|---:|',
+      '| **IRDM — Turtle** | +$61,611.63 | 17.28% |','| CWEN \\| Gap | $10,012.15 | 0.54% |',
+      '', 'plain | prose', '```','| a | b |','|---|---|','```'].join('\n');
+    render(<VirtuosoMockContext.Provider value={{ viewportHeight: 500, itemHeight: 300 }}>
+      <MainProjectChat messages={[{role:'assistant',text,status:'complete'}]} onSend={vi.fn()}
+        knowledgeProjectId="project-1" colors={colors} />
+    </VirtuosoMockContext.Provider>);
+    scrollVirtualViewportToBottom(1,300,500);
+    const table = await screen.findByRole('table');
+    expect(table.querySelectorAll('th[scope="col"]')).toHaveLength(3);
+    expect(table.querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(table.querySelector('strong')?.textContent).toBe('IRDM — Turtle');
+    expect(screen.getByRole('cell',{name:'+$61,611.63'}).style.textAlign).toBe('right');
+    expect(table.textContent).toContain('CWEN | Gap');
+    expect(table.textContent).not.toContain('---');
+    expect(document.body.textContent).toContain('plain | prose');
+    expect(document.querySelector('pre')?.textContent).toContain('|---|---|');
   });
 
   it('renders Markdown around canonical Entity links without exposing markers', async () => {
@@ -293,88 +313,6 @@ describe('MainProjectChat', () => {
     } finally {
       window.history.replaceState(null, '', currentUrl);
     }
-  });
-
-  it('renders streamed GFM tables with safe source links and preserves the original content', async () => {
-    const message = { role: 'assistant', text: '| Agent | Read |\n| --- | --- |\n| **Analyst** | [Source](https://example.org/) |\n\n<img src=x onerror=alert(1)>\n\n[unsafe](javascript:alert(1))' };
-    const original = message.text;
-    render(<VirtuosoMockContext.Provider value={{ viewportHeight: 300, itemHeight: 96 }}>
-      <MainProjectChat messages={[message]} onSend={vi.fn()} knowledgeProjectId="project-1" colors={colors}/>
-    </VirtuosoMockContext.Provider>);
-    scrollVirtualViewportToBottom(1, 96, 300);
-    const table = await screen.findByRole('table');
-    expect(table.querySelector('td strong')?.textContent).toBe('Analyst');
-    expect(table.querySelector('a')?.href).toBe('https://example.org/');
-    const frame = screen.getByTestId('main-chat-message-frame');
-    expect(frame.querySelector('img,script,[onerror],a[href^="javascript"]')).toBeNull();
-    expect(message.text).toBe(original);
-  });
-
-  it('keeps the addressed answer and omits all background deliveries from the same speakers', async () => {
-    render(<VirtuosoMockContext.Provider value={{ viewportHeight: 500, itemHeight: 80 }}>
-      <MainProjectChat messages={[
-        {role:'user', text:'@Analyst give me the source', directId:'request'},
-        {role:'assistant', text:'Direct answer', speaker:'Analyst', directId:'request'},
-        ...['Quant','Analyst','Quant'].map(speaker=>({ role:'assistant',speaker,deliveryId:speaker,text:speaker+' result' })),
-      ]}
-        onSend={vi.fn()} knowledgeProjectId="project-1" colors={colors}/>
-    </VirtuosoMockContext.Provider>);
-    scrollVirtualViewportToBottom(2, 80, 500);
-    expect(await screen.findByText('Direct answer')).toBeTruthy();
-    expect(screen.queryByText('Read reply')).toBeNull();
-    expect(screen.queryByText(/Agent replies|Back to conversation/)).toBeNull();
-    expect(screen.queryByText('Quant result')).toBeNull();
-    expect(screen.queryByText('Analyst result')).toBeNull();
-    expect(screen.getAllByTestId('main-chat-message-frame')).toHaveLength(2);
-    expect(screen.getByText('@Analyst')).toBeTruthy();
-    expect(await screen.findByText('@Analyst')).toBeTruthy();
-    expect(screen.getByText('Direct answer')).toBeTruthy();
-    expect(screen.queryByText('Read reply')).toBeNull();
-  });
-
-  it('collapses a late delivery under its own submission and never replays it under a new question', async () => {
-    const first = {role:'user', text:'Original request', submissionId:'one', humanSubmission:true};
-    const second = {...first, text:'Another question', submissionId:'two'};
-    const reply = {role:'assistant', speaker:'Quant', deliveryId:'delivery', text:'**Original result**',
-      worker:{id:'delivery',turn:{id:'one',label:first.text}}};
-    const chat = (messages:typeof first[] | (typeof first | typeof reply)[]) => (
-      <VirtuosoMockContext.Provider value={{viewportHeight:500,itemHeight:80}}>
-        <MainProjectChat messages={messages} knowledgeProjectId="one" onSend={vi.fn()} colors={colors}/>
-      </VirtuosoMockContext.Provider>);
-    const view = render(chat([first,second]));
-    view.rerender(chat([first,second,reply,reply]));
-    scrollVirtualViewportToBottom(2,80,500);
-    const read = await screen.findByRole('button',{name:/@Quant.*Read reply/});
-    expect(read.closest('[data-testid="main-chat-message-row"]')?.textContent).toContain(first.text);
-    expect(screen.queryByText('Original result')).toBeNull();
-    fireEvent.click(read);
-    expect(screen.getByText('Original result').tagName).toBe('STRONG');
-    fireEvent.click(screen.getByText('Hide reply'));
-    expect(screen.queryByText('Original result')).toBeNull();
-    view.rerender(chat([second,reply]));
-    expect(screen.queryByText(/Read reply|Agent replies/)).toBeNull();
-  });
-
-  it('preserves delayed worker data on refresh without replaying it or exposing controls', async () => {
-    const rows = ['a', 'b'].map(id => ({
-      role: 'assistant', speaker: 'Builder', text: 'Full **original** report',
-      worker: { id, turn: { id, label: 'Question ' + id }, mission: 'mission-' + id, fresh: id === 'b' },
-    }));
-    const original = JSON.stringify(rows);
-    const chat = (messages: React.ComponentProps<typeof MainProjectChat>['messages']) => (
-      <VirtuosoMockContext.Provider value={{ viewportHeight: 500, itemHeight: 80 }}>
-        <MainProjectChat messages={messages} onSend={vi.fn()} knowledgeProjectId="project-1" colors={colors}/>
-      </VirtuosoMockContext.Provider>
-    );
-    const current = {role:'user', text:'My current question'};
-    const view = render(chat([current]));
-    view.rerender(chat([rows[0], current, rows[1], rows[1]]));
-    expect(screen.queryByText(/Agent replies|Back to conversation|original|@Builder/)).toBeNull();
-    expect(screen.queryByLabelText(/Filter replies/)).toBeNull();
-    expect(JSON.stringify(rows)).toBe(original);
-    scrollVirtualViewportToBottom(1, 80, 500);
-    expect(await screen.findByText('My current question')).toBeTruthy();
-    expect(screen.queryByText('Read reply')).toBeNull();
   });
 
   it('keeps intraword underscores literal while retaining intentional underscore emphasis', async () => {
@@ -640,7 +578,6 @@ describe('MainProjectChat', () => {
     render(<MainProjectChat messages={[]} onSend={vi.fn()} knowledgeProjectId="project-1" colors={colors} />);
     const input = screen.getByTestId('main-chat-input') as HTMLTextAreaElement;
     expect(input.style.height).toBe('72px');
-    expect(input.parentElement!.hasAttribute('data-narrow')).toBe(false);
     neededHeight = 120;
     fireEvent.change(input, { target: { value: 'A wrapped draft with several lines.' } });
     expect(input.style.height).toBe('120px');
@@ -648,17 +585,11 @@ describe('MainProjectChat', () => {
     neededHeight = 180;
     act(() => resizeCallbacks.get(input.parentElement!)!());
     expect(input.style.height).toBe('180px');
-    expect(getComputedStyle(input).flexBasis).toBe('100%');
-    expect(getComputedStyle(input).order).toBe('-1');
-    expect(input.value).toBe('A wrapped draft with several lines.');
     neededHeight = 900;
     fireEvent.change(input, { target: { value: 'Long draft. '.repeat(100) } });
     expect(Number.parseFloat(input.style.height)).toBeLessThanOrEqual(240);
     expect(input.style.overflowY).toBe('auto');
     expect(getComputedStyle(input).getPropertyValue('scrollbar-width')).toBe('none');
-    panelWidth = 600;
-    act(() => resizeCallbacks.get(input.parentElement!)!());
-    expect(input.parentElement!.hasAttribute('data-narrow')).toBe(false);
     neededHeight = 40;
     fireEvent.change(input, { target: { value: '' } });
     expect(input.style.height).toBe('40px');

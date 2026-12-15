@@ -59,6 +59,20 @@ const move=(x:number,y:number)=>drag('Move panel',x,y);
 const frame=(panel:HTMLElement)=>[panel.style.left,panel.style.top,panel.style.width,panel.style.height];
 
 describe('shared glass Inspector',()=>{
+  it('opens the graph panel tall on the right without shrinking on a short selection',()=>{
+    render(<div data-testid="parent" style={{position:'relative'}}>
+      <RightGlassDrawer isOpen title="Graph" onClose={()=>{}} dataTestId="drawer"
+        top={40} right={5} bottom={5} minWidth={260} defaultWidth={300} fillHeight>
+        Worker
+      </RightGlassDrawer>
+    </div>);
+    const {panel,resize}=setup();
+    expect([panel.style.left,panel.style.top,panel.style.width,panel.style.height])
+      .toEqual(['495px','40px','300px','555px']);
+    resize(240,420);
+    expect([panel.style.left,panel.style.width,panel.style.height]).toEqual(['5px','230px','375px']);
+  });
+
   it('fits short content initially, opens from the grip and keeps settings and children mounted',()=>{
     render(<Harness/>);
     const {parent,panel}=setup();
@@ -192,6 +206,43 @@ describe('shared glass Inspector',()=>{
     fireEvent.click(screen.getByText('External collapse'));
     pointer(h,'pointermove',60,90);
     expect(panel.dataset.open).toBe('false');
+    fireEvent.click(screen.getByRole('button',{name:'Open Chart'}));
+    expect(frame(panel)).toEqual(before);
+  });
+
+  it('restores the last committed position and auto-sizing after interrupted movement or resizing',()=>{
+    render(<Harness/>);
+    const {panel}=setup();
+    move(-80,20);
+    const before=frame(panel),saved=localStorage.getItem('chart.width.bounds');
+    const h=screen.getByLabelText('Move panel');
+    pointer(h,'pointerdown',120,120);
+    pointer(h,'pointermove',60,85);
+    expect(frame(panel)).not.toEqual(before);
+    pointer(h,'pointercancel',60,85);
+    expect(frame(panel)).toEqual(before);
+    const handle=screen.getByLabelText('Resize panel bottom left');
+    pointer(handle,'pointerdown',120,120);
+    pointer(handle,'pointermove',60,185);
+    expect(frame(panel)).not.toEqual(before);
+    pointer(handle,'lostpointercapture',60,185);
+    expect(frame(panel)).toEqual(before);
+    expect(localStorage.getItem('chart.width.bounds')).toBe(saved);
+  });
+
+  it('does not save a transient position when the pointer returns to its origin or Escape closes the panel',()=>{
+    render(<Harness/>);
+    const {panel}=setup();
+    const before=frame(panel),h=screen.getByLabelText('Move panel');
+    pointer(h,'pointerdown',120,120);
+    pointer(h,'pointermove',60,140);
+    pointer(h,'pointermove',120,120);
+    expect(frame(panel)).toEqual(before);
+    pointer(h,'pointerup',120,120);
+    expect(localStorage.getItem('chart.width.bounds')).toBeNull();
+    pointer(h,'pointerdown',120,120);
+    pointer(h,'pointermove',60,140);
+    fireEvent.keyDown(h,{key:'Escape'});
     fireEvent.click(screen.getByRole('button',{name:'Open Chart'}));
     expect(frame(panel)).toEqual(before);
   });

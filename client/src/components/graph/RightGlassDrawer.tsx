@@ -24,6 +24,7 @@ type RightGlassDrawerProps = {
   collapsedLabel?: string | null;
   openAriaLabel?: string;
   compact?: boolean;
+  fillHeight?: boolean;
 };
 
 type Rect = { left: number; top: number; width: number; height: number };
@@ -98,7 +99,7 @@ function handleStyle(edge: Handle): React.CSSProperties {
 export default function RightGlassDrawer({
   isOpen, title, onClose, onOpen, children, dataTestId, defaultWidth = 420,
   minWidth = 320, maxWidth = 720, storageKey, top = 48, right = 12, bottom = 12,
-  zIndex = 30, collapsedLabel, openAriaLabel, compact = false,
+  zIndex = 30, collapsedLabel, openAriaLabel, compact = false, fillHeight = false,
 }: RightGlassDrawerProps): React.ReactElement {
   const panelRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -106,7 +107,13 @@ export default function RightGlassDrawer({
   const [placement, place] = useState(() => readPlacement(storageKey));
   const [room, setRoom] = useState<Room>({left:5,top:5,right:defaultWidth+5,bottom:430});
   const [natural, measure] = useState({width:defaultWidth,height:0});
-  const drag = useRef<{pointer:number; action:Gesture; x:number; y:number; rect:Rect} | null>(null);
+  const drag = useRef<{pointer:number; action:Gesture; x:number; y:number; rect:Rect; before:Partial<Rect>} | null>(null);
+  function cancelDrag(pointerId?:number) {
+    const active=drag.current;
+    if (!active || (pointerId!==undefined && active.pointer!==pointerId)) return;
+    drag.current=null;
+    place(active.before);
+  }
   const focusTab = useRef(false);
   const close = useRef(onClose);
   close.current = onClose;
@@ -124,7 +131,7 @@ export default function RightGlassDrawer({
     const panel = panelRef.current;
     if (!panel) return;
     if (!isOpen) {
-      drag.current = null;
+      cancelDrag();
       if (focusTab.current) {
         const tab = panel.previousElementSibling;
         if (tab instanceof HTMLElement && tab.matches('[data-wall-grip]')) tab.focus({preventScroll:true});
@@ -159,8 +166,12 @@ export default function RightGlassDrawer({
     const outside = (event: MouseEvent) => {
       if (drag.current || event.composedPath().includes(panel) || panel.closest('[hidden]')) return;
       const target = event.target;
+      // The graph picks or clears its own selection on pointer-up. Its following
+      // click must not immediately dismiss the Inspector it just opened.
+      if (target instanceof HTMLCanvasElement && panel.parentElement &&
+          target.closest('[data-inspector-canvas]') === panel.parentElement) return;
       if (target instanceof Element && target.closest(
-        '[data-wall-grip="right"],[role="listbox"],[role="option"],[role="menu"],[popover],[data-radix-popper-content-wrapper]'
+        '[data-wall-grip],[data-testid="workspace-chat-resize-handle"],[role="listbox"],[role="option"],[role="menu"],[popover],[data-radix-popper-content-wrapper]'
       )) return;
       close.current();
     };
@@ -168,7 +179,7 @@ export default function RightGlassDrawer({
       if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || panel.closest('[hidden]')) return;
       event.preventDefault();
       focusTab.current = panel.contains(document.activeElement);
-      drag.current = null;
+      cancelDrag();
       close.current();
     };
     document.addEventListener('click', outside, true);
@@ -182,8 +193,9 @@ export default function RightGlassDrawer({
   const roomWidth = room.right-room.left, roomHeight = room.bottom-room.top;
   const minW = Math.min(minWidth,roomWidth), minH = Math.min(100,roomHeight);
   const maxW = Math.min(maxWidth,roomWidth);
-  const width = clamp(placement.width ?? natural.width,minW,maxW);
-  const height = clamp(placement.height ?? natural.height,minH,roomHeight);
+  const width = clamp(placement.width ?? (fillHeight ? defaultWidth : natural.width),minW,maxW);
+  const availableHeight = Math.max(minH,roomHeight-Math.max(0,top-5)-Math.max(0,bottom-5));
+  const height = clamp(placement.height ?? (fillHeight ? availableHeight : natural.height),minH,roomHeight);
   const rect: Rect = {
     width, height,
     left: clamp(placement.left ?? room.right-width-Math.max(0,right-5),room.left,room.right-width),
@@ -222,15 +234,19 @@ export default function RightGlassDrawer({
     event.stopPropagation();
     event.currentTarget.focus({preventScroll:true});
     event.currentTarget.setPointerCapture?.(event.pointerId);
-    drag.current={pointer:event.pointerId,action,x:event.clientX,y:event.clientY,rect};
+    drag.current={pointer:event.pointerId,action,x:event.clientX,y:event.clientY,rect,before:placement};
   }
   function track(event:React.PointerEvent<HTMLElement>,finished:boolean){
     const d=drag.current;
     if(!d||event.pointerId!==d.pointer)return;
     event.stopPropagation();
     const dx=event.clientX-d.x,dy=event.clientY-d.y;
+    if(!dx&&!dy){
+      place(d.before);
+      if(finished)drag.current=null;
+      return;
+    }
     if(finished)drag.current=null;
-    if(!dx&&!dy&&!finished)return;
     const next=adjust(d.rect,d.action,dx,dy);
     if(finished)commit(next);else place(next);
   }
@@ -254,21 +270,21 @@ export default function RightGlassDrawer({
       <aside ref={panelRef} data-film-instrument="" aria-label={title || openAriaLabel || 'Drawer'}
         aria-hidden={!isOpen} inert={!isOpen} data-testid={dataTestId} data-open={isOpen} data-layout="floating"
         onPointerMove={e=>track(e,false)} onPointerUp={e=>track(e,true)}
-        onPointerCancel={()=>{drag.current=null;}} onLostPointerCapture={()=>{drag.current=null;}}
+        onPointerCancel={e=>cancelDrag(e.pointerId)} onLostPointerCapture={e=>cancelDrag(e.pointerId)}
         onKeyDown={event=>{
           if(event.key!=='Escape'||event.defaultPrevented||event.nativeEvent.isComposing)return;
           event.preventDefault();event.stopPropagation();
           focusTab.current=true;
-          drag.current=null;
+          cancelDrag();
           onClose();
         }}
         style={graphInspectorPanelStyle({
           position:'absolute',left:rect.left,top:rect.top,zIndex,
           // Absolute positioning with one horizontal inset makes auto shrink to content.
-          width:placement.width==null?'auto':width,
+          width:placement.width==null && !fillHeight?'auto':width,
           minWidth:minW,maxWidth:placement.width==null?clamp(defaultWidth,minW,maxW):maxW,
-          height:placement.height==null?'auto':height,
-          maxHeight:placement.height==null?Math.max(minH,roomHeight-Math.max(0,top-5)-Math.max(0,bottom-5)):roomHeight,
+          height:placement.height==null && !fillHeight?'auto':height,
+          maxHeight:placement.height==null?availableHeight:roomHeight,
           display:'flex',flexDirection:'column',boxSizing:'border-box',borderRadius:16,overflow:'hidden',
           pointerEvents:isOpen?'auto':'none',visibility:isOpen?'visible':'hidden',opacity:isOpen?1:0,
           transition:'opacity 120ms ease-out',

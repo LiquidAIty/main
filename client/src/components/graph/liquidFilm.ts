@@ -1,13 +1,14 @@
 /**
  * Entity: Application Shell
- * Relationship: Defines validated Liquid Film preferences and independent optical properties for the existing Main, Inspector and control materials.
+ * Relationship: Validates Liquid Film preferences and gives Main and the shared Inspector the same glass optics.
  * Entity: Projects
  * Relationship: Resolves safe template defaults and derives browser preference keys for owner-verified Project IDs.
  */
 import type { CSSProperties } from 'react';
 
 export const films = {
-  approved: 'Approved glass',
+  smoke: 'Smoke',
+  approved: 'Darkblue',
   clear: 'Clear Film',
   black: 'Black Film',
   aqua: 'Aqua Film',
@@ -30,7 +31,12 @@ export const approvedGlass: Film = {
   preset: 'approved', tint: '#498da6', transmission: 70, density: 10, blur: 3, reflection: 55, reduced: false,
 };
 
+export const smokeGlass: Film = {
+  ...approvedGlass, preset: 'smoke', density: 29, blur: 6,
+};
+
 const swatches = {
+  smoke: '#1f1f1f',
   clear: '#858585', black: '#000000', aqua: '#3399af', amethyst: '#9865cd', solar: '#d99535',
 };
 
@@ -62,15 +68,17 @@ export function readFilm(key: string): Film | null {
   if (key) {
     try {
       const raw = localStorage.getItem(key);
-      if (raw) return validFilm(JSON.parse(raw));
+      if (raw) return validFilm(JSON.parse(raw), smokeGlass);
     } catch { /* Unavailable storage falls back to the template. */ }
   }
   return null;
 }
 
 export async function templateFilm(projectId: string, data: DOMStringMap): Promise<Film> {
-  const site = validFilm({ preset: data.film, tint: data.filmTint,
-    transmission: data.filmTransmission ? Number(data.filmTransmission) : undefined });
+  // The existing host emits "approved" even for sites with no chosen film.
+  // Keep that id selectable for explicit Project choices. Reset starts on Smoke.
+  const site = validFilm({ preset: data.film === 'approved' ? 'smoke' : data.film, tint: data.filmTint,
+    transmission: data.filmTransmission ? Number(data.filmTransmission) : undefined }, smokeGlass);
   if (!projectId || !data.projectFilms || !globalThis.crypto?.subtle) return site;
   try {
     const bytes = new TextEncoder().encode(projectId);
@@ -96,15 +104,18 @@ export function filmTokens(film: Film): CSSProperties {
     '--film-edge-shift': '1px',
     '--film-settle': 'cubic-bezier(.2,.68,.18,1)',
   };
-  // Relative optical density is per unit thickness. These are bounded CSS
-  // appearance controls, not measurements of the display's radiance.
-  for (const [role, thickness] of [['main', 1.35], ['inspector', 1], ['tool', 0.7]] as const) {
-    const transmitted = film.transmission / 100 * 10 ** (-film.density * thickness / 100);
-    const alpha = 1 - transmitted;
-    const tintAt = (factor: number) => `rgb(${pigment.map(c => Math.round(c * factor)).join(' ')} / ${alpha.toFixed(4)})`;
-    variables['--film-' + role + '-fill'] = `linear-gradient(154deg, ${tintAt(0.92)}, ${tintAt(0.51)} 85%)`;
-    variables['--film-' + role + '-filter'] = `blur(${(film.blur * thickness).toFixed(2)}px) saturate(112%)`;
-    if (role !== 'tool') variables['--film-' + role + '-thickness'] = thickness + 'px';
+  // Main and the Inspector share one coating. Keep their existing variables
+  // so adjusting the glass never changes the layout of either component.
+  const alpha = (1 - film.transmission / 100 * 10 ** (-film.density / 100)).toFixed(4);
+  const tintAt = (factor: number) => `rgb(${pigment.map(c => Math.round(c * factor)).join(' ')} / ${alpha})`;
+  const smoke = `rgb(31 31 31 / ${alpha})`;
+  const fill = film.preset === 'smoke'
+    ? `linear-gradient(${smoke}, ${smoke})`
+    : `linear-gradient(154deg, ${tintAt(0.92)}, ${tintAt(0.51)} 85%)`;
+  for (const role of ['main', 'inspector']) {
+    variables['--film-' + role + '-fill'] = fill;
+    variables['--film-' + role + '-filter'] = `blur(${film.blur.toFixed(2)}px)`;
+    variables['--film-' + role + '-thickness'] = '1px';
   }
   return variables as CSSProperties;
 }

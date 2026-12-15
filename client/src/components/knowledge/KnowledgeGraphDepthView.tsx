@@ -11,7 +11,7 @@ import type { GraphActivityHome, GraphActivityPositions } from './MagneticGraphA
 
 export type DepthCamera = Pick<ReturnType<typeof createKnowledgeGraphWebGL>, 'captureCamera' | 'restoreCamera'>;
 
-export default function KnowledgeGraphDepthView({ scene, cameraRef, activityHomes, active, selectedId, selectedEdgeId, labels,
+export default function KnowledgeGraphDepthView({ scene, cameraRef, activityHomes, active, selectedId, selectedEdgeId, subjects, labels,
   font, labelDensity, presentation, activityPositions, range, onNode, onEdge, onClear }: {
   scene: GraphDepthScene;
   cameraRef?: RefObject<DepthCamera | null>;
@@ -19,13 +19,14 @@ export default function KnowledgeGraphDepthView({ scene, cameraRef, activityHome
   active: boolean;
   selectedId: string | null;
   selectedEdgeId: string | null;
+  subjects?: ReadonlySet<string> | null;
   labels: boolean;
   font?: number;
   labelDensity?: number;
   presentation: KnowledgePresentation;
   activityPositions?: RefObject<GraphActivityPositions | null>;
   range?: ReactNode;
-  onNode: (id: string) => void;
+  onNode: (id: string, details: boolean) => void;
   onEdge: (id: string, memberIds?: string[]) => void;
   onClear: () => void;
 }) {
@@ -43,7 +44,8 @@ export default function KnowledgeGraphDepthView({ scene, cameraRef, activityHome
     let renderer: ReturnType<typeof createKnowledgeGraphWebGL>;
     try {
       renderer = createKnowledgeGraphWebGL(surface, overlay, {
-        node: id => callbacks.current.onNode(id), edge: (id, members) => callbacks.current.onEdge(id, members), clear: () => callbacks.current.onClear(),
+        node: (id, details) => callbacks.current.onNode(id, details),
+        edge: (id, members) => callbacks.current.onEdge(id, members), clear: () => callbacks.current.onClear(),
         camera: setPerspective,
       });
     } catch {
@@ -72,8 +74,8 @@ export default function KnowledgeGraphDepthView({ scene, cameraRef, activityHome
     return () => { activityPositions.current = null; };
   }, [active, activityPositions, error]);
   useEffect(() => {
-    view.current?.updateFocus({ node: selectedId, edge: selectedEdgeId, labels, font, labelDensity });
-  }, [selectedId, selectedEdgeId, labels, font, labelDensity]);
+    view.current?.updateFocus({ node: selectedId, edge: selectedEdgeId, subjects, labels, font, labelDensity });
+  }, [selectedId, selectedEdgeId, subjects, labels, font, labelDensity]);
 
   return <div className="knowledge-depth-view" style={{ visibility: active ? 'visible' : 'hidden' }} aria-hidden={!active || undefined}>
     <canvas ref={canvas} aria-label="3D project graph" tabIndex={active ? 0 : -1}

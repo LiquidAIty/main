@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Verifies the project-bound optimizer roster, fixed-settings campaign identity, strategy locks and elapsed-time capital accounting.
+# Relationship: Verifies project-bound Quant discovery and deduplication, campaign identity, strategy locks and elapsed-time capital accounting.
 
 import random
 import sys
@@ -20,6 +20,95 @@ from app.python_models.quant_study_runner import commitment, investment_metrics,
 
 
 class QuantStudyTests(TestCase):
+    def test_single_original_uses_same_pinned_candles_costs_and_engine_as_batch(self):
+        import json
+        from app.python_models.quant_count_studies import StudyDefinition, plan
+        from app.python_models.quant_pine import ENGINE
+        scope=json.loads((DATA/'scope.json').read_bytes())
+        dates=scope['scoredSessions']
+        study=StudyDefinition(name='Original',ticker='SPY',bot='channel_20_10',first=dates[0],
+            last=dates[-1],periodMode='bot_only',budget=1,alternatives={})
+        single=plan(study,scope)
+        batch=plan(study.model_copy(update={'screenBots':['supertrend_long'],'budget':2}),scope)
+        self.assertEqual(single['executionEngine'],ENGINE)
+        self.assertEqual(single['reference'],batch['reference'])
+        self.assertEqual(single['candidates'][0],batch['candidates'][0])
+        self.assertEqual(single['coverage']['newForecasts'],0)
+
+    def test_quant_catalog_and_session_planner_use_one_intraday_inventory(self):
+        import asyncio
+        from app.python_models.quant_count_studies import session_roster, SESSION_ENGINE
+        from app.python_models.trading_tool_operations import workbench_catalog
+        roster=[]
+        with patch('app.python_models.quant_count_studies._attached_study',return_value=(DATA,None)):
+            for family in ('intraday','scalping','opening'):
+                catalog=asyncio.run(workbench_catalog(projectId='project',family=family,compact=True))
+                optimizer=catalog['optimization']
+                self.assertEqual(optimizer['timeframe'],'5Min')
+                self.assertEqual(optimizer['executionEngine'],SESSION_ENGINE)
+                self.assertTrue(optimizer['ids'])
+                roster.extend(optimizer['ids'])
+        self.assertCountEqual(roster,session_roster())
+        self.assertEqual(len(roster),len(set(roster)))
+
+    def test_comparison_distinguishes_supplements_validation_and_day_trading(self):
+        from app.python_models.quant_optimization import _comparison_member
+        d = dict(first='2025-12-15',last='2026-12-11',timeframe='1Day',periodMode='bot_only',
+                 ticker='IRDM',budget=4,bot='a',evolution=dict(generations=1,baseBots=['b','c','d']))
+        self.assertTrue(_comparison_member(d))
+        for change in (dict(periodMode='saved_count'),dict(countWindow={'period':7}),
+                       dict(volatilityArms=[{}]),dict(alternatives={'length':[2,3]}),
+                       dict(first='2026-11-30'),dict(timeframe='5Min'),dict(budget=5)):
+            self.assertFalse(_comparison_member(dict(d,**change)))
+        for change in (dict(validationStart='2026-09-22'),dict(generations=2),dict(entryLengths=[10])):
+            self.assertFalse(_comparison_member(dict(d,evolution=dict(d['evolution'],**change))))
+        self.assertTrue(_comparison_member(dict(d,evolution=None,timeframe='5Min',screenBots=['b','c','d'])))
+
+    def test_comparison_counts_newest_receipt_once_keeps_losses_and_paginates(self):
+        from app.python_models.quant_optimization import _comparison_page
+        studies={s:dict(definition=dict(ticker=t),engine='saved') for s,t in
+                 [('new','IRDM'),('other','GLD'),('old','IRDM')]}
+        def entry(study,bot,pnl):
+            return dict(studyId=study,bot=bot,pnl=pnl,solution=study+bot,trades=0 if pnl==0 else 3,drawdown=.08)
+        rows=[entry('new','A',5),entry('new','B',5),entry('other','A',-1),entry('other','B',0),
+              entry('old','A',999)]
+        def read(offset=0,bot=''):
+            return _comparison_page(studies,rows,'1Day',('2025-12-15','2026-12-11'),offset,2,bot)
+        result=read()
+        self.assertEqual((result['completedPairs'],result['duplicatesExcluded'],result['profitablePairs']),(4,1,2))
+        self.assertEqual(result['byTicker']['IRDM']['best']['solution'],'newA')
+        self.assertEqual(result['byTicker']['GLD']['best']['trades'],0)
+        second=read(result['nextOffset'])
+        self.assertEqual([r['pnl'] for r in second['ranking']],[0,-1])
+        self.assertIsNone(second['nextOffset'])
+        self.assertEqual(read(bot='A')['byTicker']['GLD']['best']['pnl'],-1)
+        self.assertEqual(read(bot='missing')['completedPairs'],0)
+
+    def test_registered_comparison_enforces_saved_quant_grant_without_starting_studies(self):
+        import asyncio
+        from app.application_tool_error import ApplicationToolError
+        from app.python_models.trading_tool_operations import trading_tool_operation_definitions
+        op,=[o for o in trading_tool_operation_definitions() if o.canonical_id=='trading.get_backtest']
+        self.assertEqual(op.access,'read')
+        self.assertEqual(op.grant_profiles,{'quant-analyst'})
+        self.assertFalse(op.parameters_schema['additionalProperties'])
+        self.assertIn('comparison',op.description)
+        scope=dict(projectId='p',deckId='d',_callerCardId='q')
+        with patch('app.python_models.quant_optimization.connect_postgres') as connect, \
+             patch('app.python_models.quant_optimization._require_forecast_card',
+                   return_value={'runtime_profile':'trading'}) as check, \
+             patch('app.python_models.quant_count_studies.study_action') as start:
+            for invalid in [dict(mode='comparison',studyId='bad'),dict(mode='recent',first='2025-10-01'),
+                            dict(mode='comparison',limit=41),dict(mode='recent',bot='x')]:
+                with self.assertRaises(ApplicationToolError):
+                    asyncio.run(op.handler(**scope,**invalid))
+            connect.assert_not_called()
+            with self.assertRaises(ApplicationToolError):
+                asyncio.run(op.handler(**scope))
+            self.assertEqual(check.call_args.args[1:],('p','d','q'))
+            self.assertEqual(check.call_args.kwargs,{'grant':'trading.get_backtest'})
+            start.assert_not_called()
+
     def test_agent_page_projects_the_optimizer_frontier_without_rescoring(self):
         from app.python_models.trading_tool_operations import _optimizer_page
         rows=[dict(id=k,studyId='study-'+k,pnl=v,drawdown=.2,trades=1) for k,v in [('a',5),('b',9),('c',5)]]

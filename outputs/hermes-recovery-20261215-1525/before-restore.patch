@@ -1,0 +1,386 @@
+diff --git a/apps/backend/src/routes/thinkGraph.routes.ts b/apps/backend/src/routes/thinkGraph.routes.ts
+index 5307fcb04..4ebd8dbc6 100644
+--- a/apps/backend/src/routes/thinkGraph.routes.ts
++++ b/apps/backend/src/routes/thinkGraph.routes.ts
+@@ -169,7 +169,7 @@ for (const resource of ['card-work', 'card-missions'] as const) {
+   thinkGraphRoutes.get(`/${resource}`, async (req, res) => {
+     const projectId = String(req.query.projectId || '').trim();
+     if (resource === 'card-work' && typeof req.query.view === 'string'
+-      && ['originals', 'record', 'finding', 'domain', 'subject-publications'].includes(req.query.view)) {
++      && ['originals', 'record', 'finding', 'domain', 'subject-publications', 'external'].includes(req.query.view)) {
+       const scope = await requireOwnedProject(req, res, projectId);
+       if (!scope) return undefined;
+       const query = new URLSearchParams({ projectId: scope.projectId, view: req.query.view });
+@@ -183,7 +183,7 @@ for (const resource of ['card-work', 'card-missions'] as const) {
+       try {
+         return res.json(await requestPythonRailsJson(`/agentgraph/card-work?${query}`, { method: 'GET' }));
+       } catch (error) {
+-        const status = error instanceof PythonRailsHttpError && [400, 404, 422].includes(error.status) ? error.status : 502;
++        const status = error instanceof PythonRailsHttpError && [400, 403, 404, 422, 504].includes(error.status) ? error.status : 502;
+         return res.status(status).json({ error: 'Original Work unavailable.' });
+       }
+     }
+diff --git a/apps/python-models/app/graph_routes.py b/apps/python-models/app/graph_routes.py
+index 850433609..ada7a12a2 100644
+--- a/apps/python-models/app/graph_routes.py
++++ b/apps/python-models/app/graph_routes.py
+@@ -8,7 +8,7 @@
+ # Entity: ThinkGraph
+ # Relationship: Exposes Engraphis reads, authenticated completed-pair intake, preparation, and settlement routes.
+ # Entity: AgentGraph
+-# Relationship: Receives authenticated turn and artifact observations produced by supported Hermes plugin hooks.
++# Relationship: Receives authenticated turn observations and exposes project-scoped Work and external research references.
+ # Entity: Authentication
+ # Relationship: Checks the signed runtime against the installed Project, deck and current database owner before accepting graph observations.
+ # Entity: KnowGraph
+@@ -370,6 +370,12 @@ def agentgraph_card_work(projectId: str, cardId: str | None = None, runId: str |
+     from app.python_models.worker_records import inspect_worker_version, worker_work_page
+ 
+     try:
++        if view == 'external' and not any((cardId, runId, recordId, authority, entityId, offset, page)) and version is None:
++            from app.team_operations import external_questions
++            try:
++                return {"projectId": projectId, **external_questions(projectId, 'deck_builder')}
++            except TimeoutError:
++                raise HTTPException(status_code=504, detail="external_research_timeout") from None
+         if view == 'subject-publications' and authority in {'thinkgraph', 'knowgraph'} and entityId and not any((cardId, runId, recordId, page)) and version is None:
+             from app.python_models.agentgraph_records import read_subject_work
+ 
+diff --git a/apps/python-models/app/hermes_team_client.py b/apps/python-models/app/hermes_team_client.py
+index b787819e1..3cda17b16 100644
+--- a/apps/python-models/app/hermes_team_client.py
++++ b/apps/python-models/app/hermes_team_client.py
+@@ -1,6 +1,6 @@
+ """Use the installed Hermes client for an already-running profile owner."""
+ # Entity: Agent Messaging
+-# Relationship: Rebinds the restricted research tools to the caller's exact Hermes session before submission and reads the original admission receipt.
++# Relationship: Verifies the read-only tool inventory, binds external questions to their Hermes session and recovers the exact admission.
+ # Entity: Creative Canvas
+ # Relationship: Locks the Builder publication session to the editor's frozen, restricted MCP inventory before submission.
+ 
+@@ -13,6 +13,15 @@ from pathlib import Path
+ import re
+ import sys
+ 
++# Both the server grant intersection and the session verifier use this ceiling.
++# A research request never inherits an agent's ability to write or launch work.
++EVIDENCE_READS = frozenset({"engraphis_get_memory", "graphiti.get_know", "project.retrieve"})
++RESEARCH_READS = EVIDENCE_READS | {
++    "trading.get_backtest", "trading.list_bots", "trading.read_evidence", "trading.ticker_status",
++    "agentgraph.read", "agentgraph.search", "graphiti.get_entity_knows", "graphiti.get_entity_edge",
++    "graphiti.search_knows", "engraphis_read_entity",
++}
++
+ 
+ async def _session_info(client, sid: str, profile: str) -> dict:
+     info = await client.rpc("session.info", session_id=sid, profile=profile)
+@@ -23,7 +32,7 @@ async def _session_info(client, sid: str, profile: str) -> dict:
+ 
+ async def _verify_inventory(client, sid: str, server: dict, publication: bool) -> None:
+     """Require a single frozen editor toolset and inspect its actual server with the same headers."""
+-    import httpx
++    import httpx2
+     from mcp import ClientSession
+     from mcp.client.streamable_http import streamable_http_client
+ 
+@@ -32,14 +41,13 @@ async def _verify_inventory(client, sid: str, server: dict, publication: bool) -
+     enabled = info.get("enabled_toolsets", [])
+     if len(enabled) != 1 or not re.fullmatch(r"mcp-editor_project_[0-9a-f]{8}", enabled[0]):
+         raise ValueError("publication_inventory_unverified")
+-    async with httpx.AsyncClient(headers=headers, trust_env=False, follow_redirects=False) as transport:
++    async with httpx2.AsyncClient(headers=headers, trust_env=False, follow_redirects=False, timeout=10) as transport:
+         async with streamable_http_client(server["url"], http_client=transport) as streams:
+             async with ClientSession(streams[0], streams[1]) as session:
+                 await session.initialize()
+                 tools = {tool.name for tool in (await session.list_tools()).tools}
+-    reads = {"engraphis_get_memory", "graphiti.get_know", "project.retrieve"}
+     edits = {"creative_canvas.read", "creative_canvas.edit", "creative_canvas.write_content"}
+-    if not tools or not tools <= (reads | edits if publication else reads) or (publication and not edits <= tools):
++    if not tools or not tools <= (EVIDENCE_READS | edits if publication else RESEARCH_READS) or (publication and not edits <= tools):
+         raise ValueError("publication_inventory_unverified")
+     # Hermes resolves editor schemas inside its session scope only during the turn.
+     # Reject any additional ambient tool that is visible outside that scope.
+@@ -81,14 +89,104 @@ async def _restricted_session(client, request: dict) -> str:
+     return sid
+ 
+ 
++def _external_exchanges(home: Path, profiles: list[dict]) -> dict:
++    """Read only exact, owner-bound external sessions. Never expose tool rows or model reasoning."""
++    from persistence_assembly import open_persistence_reader
++    from persistence.conversation.sessions import SessionQuery, SessionWindow
++
++    output = []
++    partial = False
++    for source in profiles:
++        profile = source["profile"]
++        if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", profile):
++            raise ValueError("invalid_saved_profile")
++        path = (home / "profiles" / profile).resolve()
++        if path.parent != (home / "profiles").resolve() or not (path / "state.db").is_file():
++            continue
++        wanted = set(source["bindings"])
++        with open_persistence_reader(path) as store:
++            query = SessionQuery(sources=("local", "acp"), include_hidden=True, include_children=True,
++                                 project_compression_tips=False)
++            sessions = store.sessions.list_sessions(query, SessionWindow(limit=129))
++            if len(sessions) > 128:
++                partial = True
++            for row in sessions[:128]:
++                sid = row.session.session_id
++                binding = store.bindings.receipt(sid)
++                if not binding or binding.request_id not in wanted or binding.session_id != sid:
++                    continue
++                for segment in binding.lineage:
++                    admissions = store.admissions.list(session_id=segment, pending_only=False)
++                    if not admissions:
++                        continue
++                    times = {(m.display_metadata or {}).get("submission_id"): m.timestamp
++                             for m in store.messages.read_conversation(segment) if m.role == "user"}
++                    for a in admissions[-50:]:
++                        if a.principal_id != binding.principal_id or not re.fullmatch("[a-f0-9]{64}", a.request_id):
++                            continue
++                        pair = _recorded_response(store, a)
++                        author = (a.payload.get("cli_turn_v1") or {}).get("turn_author") or {}
++                        output.append({"agent": source["agent"], "cardId": source["cardId"],
++                            "runId": a.admission_id, "question": a.payload.get("text"),
++                            "askedAt": times.get(a.request_id), "status": pair["status"],
++                            "requestId": author["id"][4:] if str(author.get("id","")).startswith("gpt:") else None,
++                            "outcome": pair.get("outcome"), "answer": pair.get("answer"),
++                            "answeredAt": pair.get("answeredAt")})
++                    partial |= len(admissions)>50
++    output.sort(key=lambda item: (item["askedAt"] is None, item["askedAt"] or 0, item["runId"]))
++    return {"exchanges": output[-50:], "partial": partial or len(output)>50}
++
++
++def _recorded_response(store, admission) -> dict:
++    reply = {"sessionId": admission.target_session_id, "admissionId": admission.admission_id,
++             "status": str(admission.status), "outcome": admission.outcome}
++    if admission.status == "terminal":
++        retained = store.admissions.settled_result(admission_id=admission.admission_id)
++        result = ((retained.result or {}).get("result") or {}) if retained else {}
++        reply["modelCalls"] = result.get("api_calls")
++        reply["answeredAt"] = next((m.get("timestamp") for m in reversed(result.get("messages") or [])
++                                    if m.get("role")=="assistant" and m.get("content") and m.get("timestamp")), None)
++        if admission.outcome == "completed" and not (result.get("failed") or result.get("interrupted")):
++            reply["answer"] = result.get("final_response") or None
++    return reply
++
++
++def _existing_research(home: Path, request: dict) -> dict | None:
++    """Reconcile retries and receipts even if the live gateway no longer has the session open."""
++    from persistence_assembly import open_persistence_reader
++    if not (home / "state.db").is_file():
++        return None
++    with open_persistence_reader(home) as store:
++        matches = store.admissions.match(request_id=request["submissionId"], include_retired=True)
++        if not matches:
++            return None
++        if len(matches) != 1:
++            raise ValueError("receipt_mismatch")
++        a = matches[0]
++        binding = store.bindings.receipt(a.target_session_id)
++        if (not binding or binding.request_id != request["bindingId"] or binding.principal_id != a.principal_id
++                or (request.get("sessionId") and a.target_session_id != request["sessionId"])
++                or (request.get("admissionId") and a.admission_id != request["admissionId"])):
++            raise ValueError("receipt_mismatch")
++        if "text" in request and request["text"] != a.payload.get("text"):
++            raise ValueError("request_id_conflict")
++        return _recorded_response(store, a)
++
++
+ async def exchange(request: dict) -> dict:
+     from hermes_cli.gateway_client import connect_gateway
+     from hermes_cli.gateway_runtime import discover_gateway_endpoint
+ 
++    if request.get("operation") == "external_history":
++        return _external_exchanges(Path(os.environ["HERMES_HOME"]), request["profiles"])
+     profile = request["profile"]
+     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", profile):
+         raise ValueError("invalid_saved_profile")
+     home = Path(os.environ["HERMES_HOME"]) / "profiles" / profile
++    if request.get("purpose") == "reads":
++        recorded = _existing_research(home, request)
++        if recorded is not None:
++            return recorded
+     discovery = discover_gateway_endpoint(home)
+     if discovery.state != "ready" or not discovery.endpoint:
+         raise ValueError("profile_owner_unavailable")
+@@ -99,8 +197,10 @@ async def exchange(request: dict) -> dict:
+             await _session_info(client, sid, profile)
+         else:
+             sid = await _restricted_session(client, request)
++            author = ({"turn_author":{"id":"gpt:" + request["requestId"],"name":"GPT","is_bot":True}}
++                      if request["purpose"] == "reads" else {})
+             status = await client.rpc("prompt.submit", session_id=sid, profile=profile,
+-                                      submission_id=request["submissionId"], text=request["text"], queued=True)
++                                      submission_id=request["submissionId"], text=request["text"], queued=True, **author)
+             if status["ref"]["session_id"] != sid:
+                 raise ValueError("conversation_changed")
+             admission = status["admission_id"]
+@@ -125,8 +225,10 @@ if __name__ == "__main__":
+         result = asyncio.run(exchange(json.load(sys.stdin)))
+     except ValueError as exc:
+         known = {"conversation_changed", "publication_inventory_unverified", "unique_bot_chat_required",
+-                 "invalid_saved_profile", "profile_owner_unavailable", "receipt_mismatch"}
++                 "invalid_saved_profile", "profile_owner_unavailable", "receipt_mismatch", "request_id_conflict"}
+         result = {"error": str(exc) if str(exc) in known else "hermes_request_failed"}
++    except TimeoutError:
++        result = {"error": "hermes_request_timeout"}
+     except Exception as exc:
+         result = {"error": "hermes_request_failed", "reason": type(exc).__name__}
+     print(json.dumps(result, ensure_ascii=True))
+diff --git a/apps/python-models/app/mcp_auth.py b/apps/python-models/app/mcp_auth.py
+index f949828e3..f79d826aa 100644
+--- a/apps/python-models/app/mcp_auth.py
++++ b/apps/python-models/app/mcp_auth.py
+@@ -11,7 +11,7 @@
+ # Entity: Tool Catalog
+ # Relationship: This file validates the exact granted-tool set carried by authenticated external and graph-read principals.
+ # Entity: Public Project Operator
+-# Relationship: This file fixes the delegated public operator to Main's safe read ceiling and prevents caller-selected Card profiles, CodeGraph, trading, or mutations from crossing the OAuth boundary.
++# Relationship: Keeps the public operator separate from the addressed Card’s narrower, grant-checked research session.
+ 
+ from __future__ import annotations
+ 
+@@ -25,6 +25,7 @@ from urllib.error import HTTPError, URLError
+ from urllib.request import Request
+ 
+ from app import mcp_observability
++from app.hermes_team_client import EVIDENCE_READS, RESEARCH_READS
+ from app.backend_operation_transport import (
+     open_backend_request,
+     validated_backend_origin,
+@@ -85,11 +86,10 @@ _MAIN_CONTEXT_TIMEOUT_SECONDS = 30.0
+ PROJECT_CONTEXT_FIELDS = frozenset(
+     {"projectId", "deckId", "conversationId", "callerCardId"}
+ )
+-# Additional restriction for the saved Builder's private ACP connection.
++# Additional restrictions on private research and Builder editor connections.
+ # It never authenticates a caller, grants a tool, or changes a public token.
+ TOOL_RESTRICTION = ContextVar("tool_restriction", default="")
+-RESEARCH_READS = frozenset({"engraphis_get_memory", "graphiti.get_know", "project.retrieve"})
+-PUBLICATION_TOOLS = RESEARCH_READS | {"creative_canvas.read", "creative_canvas.edit", "creative_canvas.write_content"}
++PUBLICATION_TOOLS = EVIDENCE_READS | {"creative_canvas.read", "creative_canvas.edit", "creative_canvas.write_content"}
+ PROJECT_CONTEXT_TOOLS_FIELD = "grantedTools"
+ PROJECT_CONTEXT_MAIN_ENTRY_FIELD = "mainEntryAuthorized"
+ _REQUESTED_HERMES_PROFILE: ContextVar[str] = ContextVar(
+@@ -272,7 +272,9 @@ def authenticated_project_context() -> dict[str, Any] | None:
+     if principal.get("kind") != "card-runtime":
+         return None
+     if restriction == "reads":
+-        allowed = RESEARCH_READS
++        from app.python_models.tool_registry import tool_access
++        allowed = {tool for tool in RESEARCH_READS.intersection(verified[PROJECT_CONTEXT_TOOLS_FIELD])
++                   if tool_access(tool) == "read"}
+     elif restriction == "publication" and principal.get("profile") == verified["callerCardId"] == "builder":
+         allowed = PUBLICATION_TOOLS
+     else:
+diff --git a/apps/python-models/app/team_operations.py b/apps/python-models/app/team_operations.py
+index e0797ed7a..b76fb9d2b 100644
+--- a/apps/python-models/app/team_operations.py
++++ b/apps/python-models/app/team_operations.py
+@@ -2,7 +2,7 @@
+ # Entity: Public Project Operator
+ # Relationship: Exposes the owner's connected roster, text submissions and authenticated native result lookup through the existing MCP catalog.
+ # Entity: Agent Messaging
+-# Relationship: Resolves exact saved addresses and binds one Hermes admission receipt to its Project, actor, Card and conversation.
++# Relationship: Binds each external question and receipt to its OAuth actor, Project and Card and locates those Hermes turns for the owner’s Main view.
+ # Entity: Authentication
+ # Relationship: Resolves the existing signed installation for private agent requests and provides its verified scope to the deck reader.
+ 
+@@ -12,6 +12,7 @@ import asyncio
+ from hashlib import sha256
+ import hmac
+ import json
++import logging
+ import os
+ from pathlib import Path
+ import re
+@@ -106,6 +107,30 @@ def _seal(fields):
+     return hmac.new(mcp_auth.INTERNAL_MCP_SECRET.encode(), payload, sha256).hexdigest()
+ 
+ 
++def external_questions(project: str, deck: str):
++    """Resolve the same opaque research identities as _scope without exposing credentials to the UI."""
++    from app.python_models.postgres import connect_postgres
++    principal, _, home = _managed_runtime()
++    if not principal or (principal["projectId"], principal["deckId"]) != (project, deck):
++        raise ApplicationToolError("active_project_binding_required")
++    with connect_postgres() as conn:
++        actors = conn.execute("""SELECT g.subject FROM ag_catalog.external_identity_main_grant g
++            JOIN ag_catalog.projects p ON p.id=g.project_id AND p.owner_user_id=g.user_id
++            WHERE g.project_id=%s AND g.user_id=%s AND g.issuer=%s""", (
++            project, principal["ownerUserId"], mcp_auth.AUTH0_ISSUER_URL.rstrip("/"))).fetchall()
++    if not actors:
++        return {"exchanges": [], "partial": False}
++    saved = load_deck(project, deck)["deck"]
++    main = next((c["id"] for c in saved["nodes"] if c["runtime"]["mode"] == "main"), None)
++    profiles = []
++    for card in _reachable(saved, main):
++        profile = card["runtime"]["profile"]
++        bindings = [_seal(["research", mcp_auth.AUTH0_ISSUER_URL, actor[0], project, deck, card["id"], profile])
++                    for actor in actors]
++        profiles.append({"cardId":card["id"], "agent":card["title"], "profile":profile, "bindings":bindings})
++    return asyncio.run(_exchange(home, {"operation":"external_history", "profiles":profiles}))
++
++
+ async def _exchange(home, request):
+     python = HERMES / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+     if not python.is_file():
+@@ -128,7 +153,20 @@ async def _exchange(home, request):
+     except ValueError:
+         raise ApplicationToolError("hermes_response_invalid") from None
+     if response.get("error"):
++        if response["error"] == "hermes_request_timeout" or response.get("reason") in {"TimeoutError","ReadTimeout","ConnectTimeout"}:
++            raise TimeoutError("hermes_request_timeout")
+         raise ApplicationToolError(response["error"])
++    if request.get("purpose") == "reads" and ("text" in request or response.get("status") == "terminal"):
++        # The receipt is already durable. A missed view notification must never cause resubmission.
++        from app.backend_operation_transport import request_backend_json
++        scope = installed_project_scope()
++        if scope.get("projectId") == request["projectId"]:
++            try:
++                await asyncio.to_thread(request_backend_json, "POST", "/api/mcp/graph-changed", {
++                    "projectId":scope["projectId"], "ownerUserId":scope["ownerUserId"], "authority":"agentgraph",
++                }, require_internal_secret=True, timeout_seconds=2)
++            except (ApplicationToolError, TimeoutError):
++                logging.getLogger(__name__).warning("External turn retained, Project notification unavailable")
+     return response
+ 
+ 
+@@ -143,7 +181,8 @@ async def _deliver(target, request_id, *, text=None, conversation=None, admissio
+     if not isinstance(request_id, str) or not re.fullmatch(r"[\w-]{8,100}", request_id):
+         raise ApplicationToolError("stable_request_id_required")
+     key = _seal(["submission", *identity, request_id])
+-    request = {"profile": identity[-1], "sessionId": conversation}
++    request = {"profile":identity[-1], "sessionId":conversation, "projectId":identity[2],
++               "requestId":request_id, "submissionId":key, "bindingId":_seal(["research", *identity]), "purpose":"reads"}
+     if text is None:
+         if (not conversation or not admission or not isinstance(proof, str) or not proof.isascii()
+                 or not hmac.compare_digest(proof, _seal(["receipt", key, conversation, admission]))):
+@@ -152,13 +191,15 @@ async def _deliver(target, request_id, *, text=None, conversation=None, admissio
+     else:
+         if not isinstance(text, str) or not text.strip() or len(text) > 8000:
+             raise ApplicationToolError("message_length_invalid")
+-        request.update(text=text, submissionId=key)
++        request.update(text=text, credential=credential)
+         # The public caller can only ask questions in the read-only research session.
+         # No title, profile, editor config, credentials, or tool selection comes from the caller.
+-        request.update(credential=credential, bindingId=_seal(["research", *identity]), purpose="reads")
+     response = await _exchange(home, request)
+     sid, task = response["sessionId"], response["admissionId"]
++    if (conversation and conversation != sid) or (admission and admission != task):
++        raise ApplicationToolError("receipt_mismatch")
+     return {"projectId": identity[2], "cardId": card["id"], "agent": card["title"],
++            "deckId":identity[3], "sender":"GPT", "runId":task,
+             "requestId": request_id, "conversation": sid, "admission": task,
+             "proof": _seal(["receipt", key, sid, task]), "status": response["status"],
+             "outcome": response.get("outcome"), "answer": response.get("answer"),
+@@ -195,6 +236,7 @@ def team_operations():
+                   project_team, {}, []),
+         operation("main.message", "Ask Main or a connected agent",
+                   "Ask a research question of one exact main.team address. The agent can only read authorized Project evidence. "
++                  "Use @Quant for saved Optimizer comparisons and study receipts. "
+                   "Reuse requestId for retries. Supply conversation on follow-up. "
+                   "Queued and started are pending. Read main.receipt for the agent's answer.",
+                   send_message, {**common, "text": {"type":"string", "minLength":1, "maxLength":8000}},

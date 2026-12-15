@@ -1450,7 +1450,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
         onDeleteSelectedCard={() => { void deleteSelectedCard(); }}
         inspectMode={false}
         focusZone={canvasFocusZone}
-        presentationViewportKey={`${chatPanelWidth}:${companionVisibleWidth}`}
+        presentationViewportKey={canvasProjectId}
       />
     ) : persistenceFrozen ? (
       <div

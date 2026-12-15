@@ -1,5 +1,5 @@
 # Entity: Trading
-# Relationship: Projects Quant study results, member progress, Pareto comparisons and scoped Market Memory readings from recorded simulations.
+# Relationship: Projects scoped Quant study receipts, Run All coverage, rankings, Pareto comparisons and Market Memory readings.
 
 import sqlite3
 from collections import deque
@@ -81,6 +81,125 @@ def annual_candle_controls(cursor, project, deck, ticker, root, scope, result_id
             continue
         controls.setdefault(event['bot']+'/long',event)
     return controls
+
+
+def _comparison_member(definition):
+    """Match Quant's two annual Run All views without counting validation or tuned trials."""
+    d = definition
+    if (d.get('periodMode') != 'bot_only' or d.get('countWindow') or d.get('volatilityArms')
+            or d.get('alternatives') or d.get('replayFrom')):
+        return False
+    evolution = d.get('evolution')
+    if d.get('timeframe') == '5Min':
+        return not evolution and d.get('budget') == 1 + len(d.get('screenBots') or [])
+    if d.get('timeframe') != '1Day' or not evolution:
+        return False
+    from datetime import date
+    try:
+        days = (date.fromisoformat(d['last']) - date.fromisoformat(d['first'])).days
+    except (KeyError, ValueError, TypeError):
+        return False
+    return (days >= 350 and evolution.get('generations') == 1 and not evolution.get('validationStart')
+            and d.get('budget', 0) >= 4 and d['budget'] == 1 + len(evolution.get('baseBots') or [])
+            and not any(evolution.get(k) for k in ('entryLengths','exitLengths','allocations',
+                                                   'stopMultiples','entrySources','exitSources')))
+
+
+def _comparison_page(studies, events, timeframe, period, offset, limit, bot):
+    """Project only recorded scalar results. Newest study first, first receipt wins within it."""
+    unique = {}
+    duplicates = 0
+    for event in events:
+        study = studies[event['studyId']]
+        definition = study['definition']
+        name = event['bot'] or definition.get('bot')
+        if not name or (bot and name != bot):
+            continue
+        key = definition['ticker'], name
+        if key in unique:
+            duplicates += 1
+            continue
+        unique[key] = dict(event, ticker=key[0], bot=name, engine=study['engine'])
+    def measured(row):
+        return isinstance(row['pnl'], (float, int)) and isfinite(row['pnl'])
+    ordered = sorted(unique.values(), key=lambda r: (not measured(r), -r['pnl'] if measured(r) else 0,
+                                                      r['ticker'], r['bot']))
+    tickers = sorted({s['definition']['ticker'] for s in studies.values()})
+    names = {name for _, name in unique}
+    by_ticker = {}
+    for ticker in tickers:
+        pairs = [r for r in ordered if r['ticker'] == ticker]
+        best = next((r for r in pairs if measured(r)), None)
+        by_ticker[ticker] = dict(completed=len(pairs), profitable=sum(measured(r) and r['pnl'] > 0 for r in pairs),
+                                 best={k:best[k] for k in ('bot','pnl','drawdown','trades','studyId','solution')} if best else None)
+    page = ordered[offset:offset+limit]
+    return dict(source='Quant Run All', timeframe=timeframe, period=list(period), studies=len(studies),
+                tickers=len(tickers), bots=len(names), completedPairs=len(ordered), duplicatesExcluded=duplicates,
+                profitablePairs=sum(measured(r) and r['pnl'] > 0 for r in ordered),
+                byTicker=by_ticker, ranking=page,
+                nextOffset=offset+len(page) if offset+len(page)<len(ordered) else None,
+                basis='Independent historical simulations. USD pnl is ending marked P&L after costs. '
+                      'Realized P&L is separate. Drawdown is a fraction. Includes losses and zero trades. '
+                      'Highest recorded pnl then alphabetical ties. No portfolio or out-of-sample claim.')
+
+
+def saved_comparison(project, deck, card, mode, *, symbol='', timeframe='', first='', last='',
+                     bot='', offset=0, limit=5):
+    """Read scoped study metadata and completed receipts without loading charts, forecasts or equity paths."""
+    from app.python_models.quant_count_studies import SCOPED
+    if (mode not in ('recent','comparison') or bool(first) != bool(last) or offset < 0 or not 1 <= limit <= 40
+            or timeframe not in ('','1Day','5Min') or (mode == 'recent' and bot)):
+        raise TradingBoundaryError('Choose recent or comparison, an optional pair of dates and a valid page.')
+    scope = (project, deck, card)
+    filters = [SCOPED]
+    params = list(scope)
+    if mode == 'comparison':
+        timeframe = timeframe or '1Day'
+    for key, value in [('timeframe',timeframe),('ticker',symbol.strip().upper()),('first',first),('last',last)]:
+        if value:
+            filters.append("data_provenance->'definition'->>%s=%s")
+            params.extend([key,value])
+    with connect_postgres(autocommit=False) as db, db.cursor(row_factory=dict_row) as cur:
+        cur.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
+        caller = _require_forecast_card(cur, *scope, grant='trading.get_backtest')
+        if caller['runtime_profile'] != 'quant-analyst':
+            raise TradingBoundaryError('Saved studies require the owning Quant Card.')
+        cur.execute(f"""SELECT lifecycle_run_id::text AS id, data_provenance->'definition' AS definition,
+            data_provenance->>'campaignId' AS campaign, data_provenance->>'executionEngine' AS engine,
+            COALESCE(data_provenance->>'control',status) AS state, created_at, finished_at
+            FROM ag_catalog.trading_lifecycle_runs WHERE {' AND '.join(filters)}
+            ORDER BY created_at DESC, lifecycle_run_id DESC""", params)
+        studies = cur.fetchall()
+        if mode == 'recent':
+            page = []
+            for s in studies[offset:offset+limit]:
+                d = s['definition']
+                page.append(dict(studyId=s['id'],campaignId=s['campaign'],engine=s['engine'],status=s['state'],
+                    ticker=d.get('ticker'),timeframe=d.get('timeframe'),first=d.get('first'),last=d.get('last'),
+                    validationStart=(d.get('evolution') or {}).get('validationStart'),
+                    runAllMember=s['state']=='completed' and _comparison_member(d),
+                    submittedAt=s['created_at'].isoformat(),finishedAt=s['finished_at'].isoformat() if s['finished_at'] else None))
+            return dict(source='Quant saved studies, newest submission first',total=len(studies),studies=page,
+                        nextOffset=offset+len(page) if offset+len(page)<len(studies) else None)
+        eligible = [s for s in studies if s['state']=='completed' and _comparison_member(s['definition'])]
+        def dates(s):
+            return s['definition']['first'],s['definition']['last']
+        period = max(map(dates,eligible), key=lambda p:(p[1],p[0]), default=(first or None,last or None))
+        selected = {s['id']:s for s in eligible if dates(s)==period}
+        # One projection for the whole population. Do not return raw account and purchase arrays to MCP.
+        cur.execute(f"""SELECT r.lifecycle_run_id::text AS "studyId",e.id AS solution,
+            e.genome->'genes'->>'baseBot' AS bot, e.metrics->'pnl' AS pnl,
+            e.metrics->'drawdown' AS drawdown, e.metrics->'trades' AS trades,
+            e.metrics->'fees' AS fees, e.metrics->'peak_commitment' AS "peakCapital",
+            e.metrics->'account_history'->(-1)->3 AS "realizedPnl"
+            FROM ag_catalog.trading_lifecycle_runs r
+            CROSS JOIN LATERAL ROWS FROM (jsonb_to_recordset(r.lifecycle_events)
+                AS (id text,status text,phase text,genome jsonb,metrics jsonb)) WITH ORDINALITY AS e
+            WHERE {SCOPED} AND r.lifecycle_run_id=ANY(%s::uuid[]) AND e.status='completed'
+            AND jsonb_typeof(e.metrics)='object' AND e.phase IS DISTINCT FROM 'validation'
+            AND coalesce(e.genome->>'category','original')='original'
+            ORDER BY r.created_at DESC,r.lifecycle_run_id DESC,e.ordinality""", (*scope,list(selected)))
+        return _comparison_page(selected,cur.fetchall(),timeframe,period,offset,limit,bot)
 
 
 def ticker_results(project, deck, card, ticker='', mode='', result_id='', *, include_memory=False):
@@ -465,16 +584,19 @@ def explore(root: Path, query: DesignQuery):
                 frontier=frontier(rows, query.objectives),references=references,detail=detail,generations=generations)
 
 
-def quant_optimization(query: DesignQuery):
+def quant_optimization(query: DesignQuery, *, frontier_only=False):
     from app.python_models.quant_count_studies import StudyRequest, annual_campaign_members, saved_view, study_action
 
-    def read(study_id):
+    frontier_only = bool(frontier_only and query.studyId and not query.solution and not query.limits and
+                         not {'profit_factor','win_rate','mean_trade','sharpe','sortino'}.intersection(query.objectives))
+    def read(study_id, campaign=None):
         return study_action(StudyRequest(action='read',projectId=query.projectId,deckId=query.deckId,
-            cardId=query.cardId,ownerUserId=query.ownerUserId,studyId=study_id))
+            cardId=query.cardId,ownerUserId=query.ownerUserId,studyId=study_id),
+            overview=not query.solution, campaign=campaign, frontier_only=frontier_only)
 
     if query.studyId:
         study=read(query.studyId)
-        view=saved_view(study,query)
+        view=saved_view(study,query,frontier_only=frontier_only)
         d=study['design']['definition']
         def progress(v):
             return dict(status=v['studyStatus'],expected=v['expected'],settled=v['settled'],
@@ -486,7 +608,8 @@ def quant_optimization(query: DesignQuery):
             compatible=[]
             for ticker,identity in view['marketStudies'].items():
                 if str(identity)==str(query.studyId):continue
-                other=saved_view(read(identity),query.model_copy(update={'ticker':ticker}))
+                other=saved_view(read(identity,view['marketStudies']),query.model_copy(update={'ticker':ticker}),
+                                 frontier_only=frontier_only)
                 if other['period']==view['period']:
                     compatible.append(other)
                     view['studyProgress'][ticker]=progress(other)

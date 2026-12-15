@@ -246,8 +246,8 @@ export function ForecastCandles({ forecast, history: inputHistory = NO_ACTUALS, 
     const priceLabels=plainPriceChart ? {priceFormat:{type:'custom' as const,minMove:.01,
       formatter:(price:number)=>price.toFixed(2),tickmarksFormatter:(prices:number[])=>indicators.priceTicks(prices)}} : {};
     const api = createChart(container.current, {
-      autoSize: true, layout: { background: { type: ColorType.Solid, color: '#071519' }, textColor: '#a8b8bd', fontSize: 11, attributionLogo: false },
-      grid: { vertLines: { color: '#14292f' }, horzLines: { color: '#14292f' } }, crosshair: { mode: CrosshairMode.Normal },
+      autoSize: true, layout: { background: { type: ColorType.Solid, color: '#101010' }, textColor: '#a8b8bd', fontSize: 11, attributionLogo: false },
+      grid: { vertLines: { color: '#262626' }, horzLines: { color: '#262626' } }, crosshair: { mode: CrosshairMode.Normal },
       rightPriceScale: { mode: PriceScaleMode.Normal, borderColor: '#3b5157', minimumWidth: 68,
         entireTextOnly: data.layers.liquidity, scaleMargins: { top: margin, bottom: margin } },
       leftPriceScale: { visible: plainPriceChart, minimumWidth:plainPriceChart?42:0, borderColor:'#28434b' },

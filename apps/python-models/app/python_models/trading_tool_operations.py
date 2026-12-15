@@ -1,6 +1,6 @@
 """Trading state and decision Python tool handlers and definitions."""
 # Entity: Trading
-# Relationship: Exposes ticker research, the attached Optimizer roster and fixed-settings studies, scoped qualification and Trader-owned paper execution to saved Cards.
+# Relationship: Exposes ticker research, scoped Quant comparisons and study receipts, qualification and Trader-owned paper execution to saved Cards.
 
 from __future__ import annotations
 
@@ -126,9 +126,9 @@ def _ticker_operations():
 
 async def workbench_catalog(*, projectId=None, family=None, compact=False, bot=None, symbol=None, **scope):
     result=await trading_list_bots(projectId=projectId,family=family,compact=compact,bot=bot,symbol=symbol,**scope)
-    if projectId and family=='swing' and not bot:
+    if projectId and family in ('swing','intraday','opening','scalping') and not bot:
         from app.python_models.quant_count_studies import optimizer_roster
-        result['optimization']=await asyncio.to_thread(optimizer_roster,projectId)
+        result['optimization']=await asyncio.to_thread(optimizer_roster,projectId,family)
     return result
 
 
@@ -151,6 +151,14 @@ def _optimizer_page(view, objectives, offset, limit):
 
 
 async def quant_result(*, projectId, deckId, _callerCardId, mode='', offset=0, limit=5, **selection):
+    if mode in ('comparison','recent') or (not mode and not any(selection.get(k) for k in ('symbol','studyId','solution','backtestId'))):
+        if any(k in selection for k in ('studyId','solution','backtestId')):
+            raise ApplicationToolError('Use an exact ID separately from comparison and recent.')
+        from app.python_models.quant_optimization import saved_comparison
+        return await _evidence_call(saved_comparison, dict(project=projectId,deck=deckId,card=_callerCardId,
+            mode=mode or 'comparison',offset=offset,limit=limit,**selection))
+    if any(k in selection for k in ('first','last','timeframe','bot')):
+        raise ApplicationToolError('Date, timeframe and bot filters require comparison or recent mode.')
     if not selection.get('studyId'):
         if offset:
             raise ApplicationToolError('Use offset with studyId and mode pareto.')
@@ -171,7 +179,7 @@ async def quant_result(*, projectId, deckId, _callerCardId, mode='', offset=0, l
             raise TradingBoundaryError('Study unavailable in this Quant Card.')
         query=DesignQuery(projectId=projectId,deckId=deckId,cardId=_callerCardId,ownerUserId=str(scoped[1]),
                           studyId=selection['studyId'],ticker='*',population='profitable',objectives=scoped[0])
-        view=quant_optimization(query)
+        view=quant_optimization(query,frontier_only=True)
         if selection.get('solution'):
             if selection['solution'] not in view['frontier'] or not any(
                     r['id']==selection['solution'] and str(r['studyId'])==str(selection['studyId']) for r in view['rows']):
@@ -819,7 +827,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
         ),
         OperationDefinition(
             canonical_id="trading.list_bots", title="Discover Workbench trading strategies",
-            description="Use family=swing and compact=true. For fixed-settings campaigns read optimization.ids and optimization.total from the attached Quant Optimizer. The separate groups and total describe individual Workbench definitions only. Specify a bot ID for its single-run rules.",
+            description="Use compact=true with family=swing, intraday, scalping or opening. Read optimization.ids, optimization.total, timeframe and executionEngine from the attached Quant Optimizer. Use study.originals only for Swing. The separate groups and total describe individual Workbench definitions. Specify a bot ID for its single-run rules.",
             parameters_schema={"type": "object", "properties": {
                 "bot":{"type":"string","minLength":1,"maxLength":140},
                 "symbol":symbol,
@@ -882,16 +890,25 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
             annotations=_annotations(read_only=False, destructive=False, idempotent=False, open_world=True),
         ),
         OperationDefinition(
-            canonical_id="trading.get_backtest", title="Read saved backtest or ticker results",
-            description="Supply studyId to read progress and the Optimizer's profitable Pareto front with the study's saved objectives. Use limit and offset for more results. Supply a returned studyId and solution ID for one frontier receipt. Supply symbol for saved study discovery or backtestId for a retained backtest. Read-only.",
+            canonical_id="trading.get_backtest", title="Read saved Quant comparisons, studies and backtests",
+            description="Read only. For annual PineWASM coverage or best bots across all tickers use mode=comparison with no ID. "
+                        "Returns unique completed pairs, best by ticker and paged ranking after costs including losses. "
+                        "Default latest Swing period, timeframe=5Min for Day Trading. Filter by symbol, bot or inclusive first and last. "
+                        "Use mode=recent for submission and finish times, study and campaign IDs. "
+                        "Use studyId for the profitable Pareto front, plus solution for an exact frontier receipt. "
+                        "Use symbol alone for ticker evidence or backtestId alone for a retained simulation. No submission required.",
             parameters_schema={"type": "object", "properties": {
                 "backtestId": {"type": "string", "format": "uuid"},
                 "studyId": {"type": "string", "format": "uuid"},
                 "solution": {"type": "string", "minLength": 1, "description": "Exact configuration receipt ID within studyId."},
                 "symbol": symbol,
                 "limit": {"type":"integer","minimum":1,"maximum":40,"default":5},
-                "mode": {"type":"string","description":"pareto with studyId, or a saved configuration key with symbol."},
-                "offset": {"type":"integer","minimum":0,"description":"Next Optimizer frontier offset returned for mode pareto."},
+                "mode": {"type":"string","description":"comparison, recent, pareto with studyId, or a saved configuration key with symbol."},
+                "timeframe": {"type":"string","enum":["1Day","5Min"]},
+                "first":{"type":"string","format":"date"},
+                "last":{"type":"string","format":"date"},
+                "bot":{"type":"string","minLength":1,"maxLength":140,"description":"Exact bot ID in comparison mode."},
+                "offset": {"type":"integer","minimum":0,"description":"Use the returned nextOffset to read another page."},
             }, "additionalProperties": False},
             output_schema={"type": "object"}, handler=quant_result,
             available=True, publishers=internal, access="read", namespace="trading", grant_eligible=True, grant_profiles=frozenset({"quant-analyst"}),

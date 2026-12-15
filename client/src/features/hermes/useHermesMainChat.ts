@@ -1,6 +1,6 @@
 /**
  * Entity: Main Chat
- * Relationship: Separates addressed turns from verified worker deliveries, maps dispatches to their originating turns and suppresses replay notices in Main's history.
+ * Relationship: Projects Main's native history and the current view's addressed Hermes turns without loading another Bot's transcript.
  * Entity: Project Knowledge Graph
  * Relationship: Requests visual attention for human Main turns and reads and changes their session-scoped automatic Think capture setting.
  */
@@ -24,7 +24,7 @@ import type {
 import type { GatewayEvent } from '../../../../HermesLatest/apps/shared/src/gateway-events';
 import { JsonRpcGatewayError, type ServerRequest } from '../../../../HermesLatest/apps/shared/src/json-rpc-channel';
 import { randomUuid } from '../../../../HermesLatest/apps/shared/src/session-http-mutations';
-import { hermesGateway, hermesWebappHost } from './hermesHost';
+import { hermesGateway } from './hermesHost';
 import { graphMessageMetadata, type GraphMessageTimeline, type VisualAttentionEntity } from './graphMessageMetadata';
 import { applicationFetch } from '../../lib/applicationApi';
 
@@ -40,13 +40,8 @@ export type HermesChatMessage = {
   role: string;
   text: string;
   speaker?: string;
-  deliveryId?: string;
-  deliveryProfile?: string;
-  worker?: WorkerReply;
-  directId?: string;
   linkedEvidenceIds?: string[];
   humanSubmission?: boolean;
-  submissionId?: string;
   status?: 'pending' | 'complete' | 'error';
   rowId?: number;
   timestamp?: number;
@@ -130,8 +125,7 @@ function transcriptMessage(row: TranscriptMessage, ownerName: string): HermesCha
   return {
     role,
     text: body,
-    ...(role === 'user' && typeof metadata.submission_id === 'string' && metadata.submission_id
-      ? { humanSubmission: true, submissionId: metadata.submission_id } : {}),
+    ...(role === 'user' && typeof metadata.submission_id === 'string' && metadata.submission_id ? { humanSubmission: true } : {}),
     speaker: botAuthored
       ? text(author.name || author.id)
       : role === 'assistant' ? ownerName : 'You',
@@ -144,110 +138,11 @@ function transcriptMessage(row: TranscriptMessage, ownerName: string): HermesCha
   };
 }
 
-type ReplyTurn = { id: string; label: string; mission?: string };
-type WorkerReply = { id?: string; turn?: ReplyTurn; mission?: string; fresh?: boolean };
-
-function missionId(record: Record<string, unknown>): string | undefined {
-  const value = record.mission_id ?? record.root_task_id ?? record.rootTaskId;
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-}
-
-// One mounted Main session. Only identifiers and labels survive a compact
-// history refresh. Resume and replay always establish a quiet baseline.
-function replyContext() {
-  return {
-    origins: new Map<string, { target: string; turn?: ReplyTurn; mission?: string }>(),
-    calls: new Set<string>(),
-    seen: new Set<string>(), active: new Set<string>(), lastRow: 0,
-  };
-}
-
-function historyMessages(rows: TranscriptMessage[], ownerName: string,
-  context: ReturnType<typeof replyContext>, liveDelivery = false): HermesChatMessage[] {
-  const deliveries = new Set<string>();
-  const requested = new Set<string>();
-  const previousRow = context.lastRow;
-  if (!liveDelivery) context.active.clear();
-  let turn: ReplyTurn | undefined;
-  const messages = rows.flatMap((row): HermesChatMessage[] => {
-    const metadata = objectRecord(row.display_metadata);
-    const rowId = typeof row.row_id === 'number' ? row.row_id : 0;
-    context.lastRow = Math.max(context.lastRow, rowId);
-    function worker(id?: string, mission?: string): WorkerReply {
-      const origin = id ? context.origins.get(id) : undefined;
-      if (id && liveDelivery && !context.seen.has(id) && rowId > previousRow
-          && (!origin?.turn || origin.turn.id === turn?.id)) context.active.add(id);
-      if (id) context.seen.add(id);
-      return { id, turn: origin?.turn, mission: mission ?? origin?.mission ?? origin?.turn?.mission };
-    }
-    // Associate the dispatch with the human turn that requested it. An
-    // out-of-order completion must never be attached to a later question.
-    if (row.role === 'tool' && row.tool_name === 'message_agent' && typeof row.content === 'string') {
-      try {
-        const ack = objectRecord(JSON.parse(row.content));
-        if (ack.status === 'queued' && typeof ack.to === 'string' && /^[a-f0-9]{64}$/.test(ack.delivery_id)) {
-          if (row.tool_call_id) context.calls.add(row.tool_call_id);
-          if (!context.origins.has(ack.delivery_id)) context.origins.set(ack.delivery_id, {
-            target: ack.to.replace(/^@/, '').toLowerCase(), turn, mission: missionId(ack) ?? missionId(metadata),
-          });
-        }
-      } catch { /* Tool diagnostics are never chat content. */ }
-    }
-    if (row.role === 'tool' && row.name === 'message_agent' && typeof row.args?.target === 'string') {
-      requested.add(row.args.target.replace(/^@/, '').toLowerCase());
-    }
-    if (row.role === 'user' && row.display_kind === 'process_complete'
-        && typeof objectRecord(row.display_metadata).gateway_input_owner === 'string') {
-      // Hermes can batch settled Bot outputs. Never display the command or generic process output.
-      const lines = text(row.text ?? row.content).split(/\r?\n/);
-      const replies: HermesChatMessage[] = [];
-      for (let i = 0; i + 4 < lines.length; i++) {
-        if (!/^\[IMPORTANT: Background process proc_[a-z0-9]+ completed normally \(exit code 0\)\.$/.test(lines[i])
-            || lines[i+2] !== 'Output:' || lines[i+4] !== ']') continue;
-        const target = /^Command: .*[\\/]bot_mode_dm\.py["']? --run-delivery .* -p ([a-z0-9_-]+)$/.exec(lines[i+1])?.[1];
-        if (!target) continue;
-        let receipt: Record<string, unknown>;
-        try { receipt = objectRecord(JSON.parse(lines[i+3])); } catch { continue; }
-        const id = text(receipt.delivery_id);
-        if (context.origins.has(id) ? context.origins.get(id)?.target !== target : !requested.has(target)) continue;
-        if (receipt.status !== 'settled' || receipt.outcome !== '@'+target+' answered.'
-          || typeof receipt.reply !== 'string' || !receipt.reply.trim() || isSilentReply(receipt.reply)
-          || !/^[a-f0-9]{64}$/.test(id) || deliveries.has(id)) continue;
-        deliveries.add(id);
-        replies.push({ role: 'assistant', speaker: target, deliveryId: id, deliveryProfile: target,
-          worker: worker(id, missionId(receipt) ?? missionId(metadata)),
-          text: receipt.reply, status: 'complete', timestamp: row.timestamp ?? undefined });
-      }
-      return replies;
-    }
+function historyMessages(rows: TranscriptMessage[], ownerName: string): HermesChatMessage[] {
+  return rows.flatMap((row) => {
     const mapped = transcriptMessage(row, ownerName);
-    if (!mapped) return [];
-    if (row.display_kind === 'internal_notification' || objectRecord(metadata.turn_author || row.turn_author).is_bot === true) {
-      const id = text(metadata.delivery_id || row.delivery_id) || (rowId ? 'row-' + rowId : text(row.message_uid));
-      if (id && deliveries.has(id)) return [];
-      if (id) deliveries.add(id);
-      mapped.worker = worker(id || undefined, missionId(metadata));
-    } else if (mapped.role === 'user') {
-      turn = mapped.humanSubmission ? {
-        id: metadata.submission_id, label: mapped.text.trim().replace(/\s+/g, ' ').slice(0, 74),
-        mission: missionId(metadata),
-      } : undefined;
-    }
-    return [mapped];
+    return mapped ? [mapped] : [];
   });
-  // Only contributions since the most recent user turn or finished Main
-  // answer can still be awaiting synthesis. Never infer completion from prose.
-  const fresh = new Set<string>();
-  for (let i = messages.length - 1; i >= 0; i--) {
-    const row = messages[i];
-    if (!row.worker && (row.role === 'user' || row.status === 'complete')) break;
-    if (row.worker?.id && context.active.has(row.worker.id)) {
-      row.worker.fresh = true;
-      fresh.add(row.worker.id);
-    }
-  }
-  context.active = fresh;
-  return messages;
 }
 
 function base64(dataUrl: string): string {
@@ -298,13 +193,10 @@ export default function useHermesMainChat(
   projectId: string, profile = 'main', ownerName = 'Main', directTargets?: readonly DirectTarget[],
 ) {
   const generationRef = useRef(0);
-  const historyRevision = useRef(0);
   const boundProfileRef = useRef('');
   const sessionRef = useRef('');
   const streamingIndexRef = useRef<number | null>(null);
   const visibleTurnRef = useRef(true);
-  const replyHistory = useRef(replyContext());
-  const workerTurn = useRef(false);
   const deltaCursorRef = useRef({ turnId: '', segment: -1, offset: 0 });
   const pendingVoiceRef = useRef<{ draft: string; images: ComposerImage[] } | null>(null);
   const resumePromiseRef = useRef<Promise<void> | null>(null);
@@ -322,19 +214,15 @@ export default function useHermesMainChat(
   const [voicePhase, setVoicePhase] = useState<VoicePhase>('idle');
   const [pendingRequests, setPendingRequests] = useState<HermesChatRequest[]>([]);
   const visibleMessages = useMemo(() => {
-    const view = messages.map(row => {
-      if (!row.deliveryProfile) return row;
-      const author=directTargets?.find(card=>card.profile===row.deliveryProfile);
-      return author ? {...row,speaker:author.title} : row;
-    });
+    if (!directExchanges.length) return messages;
+    const view = [...messages];
     for (const exchange of [...directExchanges].reverse()) {
       const nextMain = messages.findIndex((row) => row.timestamp !== undefined && row.timestamp > exchange.submittedAt);
       const index = nextMain === -1 ? Math.min(exchange.mainRowCount, messages.length) : nextMain;
-      view.splice(index, 0, { ...exchange.user, directId: exchange.submissionId },
-        ...(exchange.reply ? [{ ...exchange.reply, directId: exchange.submissionId }] : []));
+      view.splice(index, 0, exchange.user, ...(exchange.reply ? [exchange.reply] : []));
     }
     return view;
-  }, [messages, directExchanges, directTargets]);
+  }, [messages, directExchanges]);
   const [timelineState, setTimelineState] = useState<{ projectId: string; timeline: GraphMessageTimeline } | null>(null);
   const graphSessionId = sessionRef.current;
   const persistedRows = messages.filter(row => row.rowId !== undefined && row.status !== 'pending');
@@ -454,7 +342,7 @@ export default function useHermesMainChat(
     if (!value || isEmptyReply(value)) return;
     setMessages((current) => {
       const index = streamingIndexRef.current;
-      if (index != null && current[index]?.role === 'assistant' && current[index].status === 'pending' && current[index].rowId == null) {
+      if (index != null && current[index]?.role === 'assistant') {
         const next = [...current];
         next[index] = { ...next[index], text: next[index].text + value, status: 'pending' };
         return next;
@@ -478,7 +366,7 @@ export default function useHermesMainChat(
       const opened = await openBotChat(gateway, profile, createIfMissing, false, current);
       if (!opened || !current()) return '';
       sessionRef.current = opened.session_id;
-      setMessages(historyMessages(opened.messages, ownerName, replyHistory.current));
+      setMessages(historyMessages(opened.messages, ownerName));
       if ('running' in opened && opened.running) setBusy(true);
       return opened.session_id;
     })();
@@ -534,8 +422,6 @@ export default function useHermesMainChat(
     const generation = generationRef.current;
     boundProfileRef.current = '';
     sessionRef.current = '';
-    replyHistory.current = replyContext();
-    workerTurn.current = false;
     streamingIndexRef.current = null;
     visibleTurnRef.current = true;
     deltaCursorRef.current = { turnId: '', segment: -1, offset: 0 };
@@ -563,42 +449,21 @@ export default function useHermesMainChat(
       const belongs = (event: GatewayEvent) => (
         Boolean(sessionRef.current) && event.session_id === sessionRef.current
       );
-      const refreshHistory = async (liveDelivery = false): Promise<void> => {
+      const refreshHistory = async (): Promise<void> => {
         const sessionId = sessionRef.current;
         if (!sessionId) return;
-        const revision = ++historyRevision.current;
         const history = await gateway.request<SessionHistoryResult>('session.history', {
           session_id: sessionId,
           profile,
         });
-        // Compact history omits the dispatch receipt. Join the exact native call within this session.
-        let rows = history.messages;
-        const missing = new Set(rows.flatMap(row => row.role === 'tool' && row.name === 'message_agent'
-          && row.tool_call_id && !replyHistory.current.calls.has(row.tool_call_id) ? [row.tool_call_id] : []));
-        if (missing.size && !disposed && generationRef.current === generation && revision === historyRevision.current) {
-          try {
-            const params = new URLSearchParams({ profile, order: 'latest', limit: '500', inline_images: 'false' });
-            const page = await hermesWebappHost().fetchJSON?.<{session_id:string;profile:string;messages:TranscriptMessage[]}>(
-              '/api/sessions/' + encodeURIComponent(sessionId) + '/messages?' + params, {cache:'no-store'});
-            if (page?.session_id === sessionId && page.profile === profile) {
-              const receipts = new Map(page.messages.flatMap(item => item.role === 'tool' && item.tool_name === 'message_agent'
-                && item.tool_call_id && missing.has(item.tool_call_id) ? [[item.tool_call_id, item.content] as const] : []));
-              rows = rows.map(row => row.name === 'message_agent' && row.tool_call_id && receipts.has(row.tool_call_id)
-                ? { ...row, tool_name: 'message_agent', content: receipts.get(row.tool_call_id) } : row);
-            }
-          } catch { /* The next native resume can supply the missing receipt. */ }
-        }
         if (
           disposed
           || generationRef.current !== generation
           || sessionRef.current !== sessionId
-          || revision !== historyRevision.current
         ) return;
-        streamingIndexRef.current = null;
-        setMessages(historyMessages(rows, ownerName, replyHistory.current, liveDelivery));
+        setMessages(historyMessages(history.messages, ownerName));
       };
       const resumeAfterReconnect = (sessionId: string): Promise<void> => {
-        const revision = ++historyRevision.current;
         const pending = gateway.request<SessionResumeResult>('session.resume', {
           session_id: sessionId,
           profile,
@@ -608,13 +473,9 @@ export default function useHermesMainChat(
             disposed
             || generationRef.current !== generation
             || sessionRef.current !== sessionId
-            || revision !== historyRevision.current
           ) return;
           sessionRef.current = opened.session_id;
-          streamingIndexRef.current = null;
-          workerTurn.current = false;
-          visibleTurnRef.current = true;
-          setMessages(historyMessages(opened.messages, ownerName, replyHistory.current));
+          setMessages(historyMessages(opened.messages, ownerName));
           setBusy(opened.running === true);
           setError(null);
         });
@@ -638,11 +499,8 @@ export default function useHermesMainChat(
       )));
       unsubscribers.push(gateway.on('message.start', (event) => {
         if (!belongs(event)) return;
-        // A prior completion read must never replace the stream or a later worker contribution.
-        historyRevision.current += 1;
         const displayKind = text(event.payload?.display_kind).trim().toLowerCase();
-        workerTurn.current = displayKind === 'process_complete' || displayKind === 'internal_notification';
-        visibleTurnRef.current = displayKind !== 'hidden' && !workerTurn.current;
+        visibleTurnRef.current = displayKind !== 'hidden' && displayKind !== 'process_complete';
         if (!visibleTurnRef.current) return;
         streamingIndexRef.current = null;
         deltaCursorRef.current = { turnId: '', segment: -1, offset: 0 };
@@ -682,19 +540,14 @@ export default function useHermesMainChat(
       unsubscribers.push(gateway.on('message.complete', (event) => {
         if (!belongs(event)) return;
         const failed = event.payload?.status === 'error' || event.payload?.status === 'interrupted';
-        const delivery = workerTurn.current && !resumePromiseRef.current;
-        workerTurn.current = false;
-        const persisted = event.payload?.persisted_turn;
-        const replay = persisted?.complete && persisted.row_ids.length > 0 &&
-          persisted.row_ids.every(id => id <= replyHistory.current.lastRow);
-        if (!visibleTurnRef.current || replay) {
+        if (!visibleTurnRef.current) {
           visibleTurnRef.current = true;
           streamingIndexRef.current = null;
           deltaCursorRef.current = { turnId: '', segment: -1, offset: 0 };
           setBusy(false);
           if (failed) setError(text(event.payload?.error || event.payload?.warning || 'Hermes turn did not complete.'));
           else setError(current => current === 'stale_generation' || current === EMPTY_REPLY_ERROR ? null : current);
-          void refreshHistory(delivery && !failed && !replay).catch(() => undefined);
+          void refreshHistory().catch(() => undefined);
           return;
         }
         const returnedText = text(event.payload?.text);
@@ -703,11 +556,11 @@ export default function useHermesMainChat(
         setMessages((current) => {
           const index = streamingIndexRef.current;
           if (!failed && isSilentReply(finalText)) {
-            return index != null && current[index]?.role === 'assistant' && current[index].status === 'pending' && current[index].rowId == null
+            return index != null && current[index]?.role === 'assistant'
               ? current.filter((_, rowIndex) => rowIndex !== index)
               : current;
           }
-          if (index != null && current[index]?.role === 'assistant' && current[index].status === 'pending' && current[index].rowId == null) {
+          if (index != null && current[index]?.role === 'assistant') {
             if (emptyReply && isEmptyReply(current[index].text)) {
               return current.filter((_, rowIndex) => rowIndex !== index);
             }

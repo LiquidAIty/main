@@ -1,0 +1,117 @@
+/**
+ * Entity: Trading
+ * Relationship: Plots saved strategy comparisons and the existing account equity and drawdown series on the same canvas component.
+ * Entity: Portfolio
+ * Relationship: Draws the original account equity series without combining it with research balances.
+ */
+import {useEffect,useRef,type PointerEvent} from 'react';
+import type {TradingState} from './tradingState';
+
+type AccountPoints=TradingState['portfolio']['equityCurve'];
+export type Comparison={dates:string[];series:{label:string;color:string;values:number[]}[];
+  index:number;inspect:(i:number)=>void;bars?:boolean;description?:string;tint?:(value:number)=>string};
+type Props={points:AccountPoints;comparison?:never}|{points?:never;comparison:Comparison};
+const dollars=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:1});
+
+export function EquityChart({points,comparison}:Props){
+  const ref=useRef<HTMLCanvasElement>(null);
+  useEffect(()=>{
+    const canvas=ref.current;
+    if(!canvas||!(points?.length||comparison?.dates.length))return;
+    const draw=()=>{
+      const width=canvas.clientWidth,height=comparison?canvas.clientHeight:200;
+      if(!width||!height)return;
+      const ratio=window.devicePixelRatio||1;
+      canvas.width=Math.round(width*ratio);
+      canvas.height=Math.round(height*ratio);
+      const ctx=canvas.getContext('2d');
+      if(!ctx)return;
+      ctx.scale(ratio,ratio);
+      function line(values:number[],color:string,x:(i:number)=>number,y:(v:number)=>number,step=false){
+        if(!ctx)return;
+        ctx.beginPath();
+        ctx.strokeStyle=color;
+        ctx.lineWidth=2;
+        values.forEach((v,i)=>{
+          if(!i)ctx.moveTo(x(i),y(v));
+          else{
+            if(step)ctx.lineTo(x(i),y(values[i-1]));
+            ctx.lineTo(x(i),y(v));
+          }
+        });
+        ctx.stroke();
+      }
+      if(points){
+        const times=points.map(p=>Date.parse(p.timestamp)),start=Math.min(...times);
+        const span=Math.max(1,Math.max(...times)-start);
+        const plot=(field:'valueUsd'|'drawdownUsd',top:number,size:number,color:string)=>{
+          const values=points.map(p=>p[field]),high=Math.max(...values),low=Math.min(...values);
+          line(values,color,i=>8+(times[i]-start)/span*(width-16),v=>top+(high-v)/Math.max(1,high-low)*size);
+        };
+        plot('valueUsd',8,120,'#34d399');plot('drawdownUsd',152,40,'#fb7185');
+        return;
+      }
+      if(!comparison)return;
+      const {dates,series,index}=comparison;
+      const values=comparison.bars?dates.flatMap((_,i)=>[
+        series.reduce((sum,s)=>sum+Math.max(0,s.values[i]),0),
+        series.reduce((sum,s)=>sum+Math.min(0,s.values[i]),0),
+      ]):series.flatMap(s=>s.values);
+      const lo=Math.min(0,...values),hi=Math.max(0,...values);
+      const step=10**Math.floor(Math.log10(Math.max(1,hi-lo)/4));
+      const interval=[1,2,5,10].map(n=>step*n).find(n=>n*5>=hi-lo)??step*10;
+      const low=Math.floor(lo/interval)*interval,high=Math.max(low+interval,Math.ceil(hi/interval)*interval);
+      const barWidth=(width-88)/dates.length;
+      const x=(i:number)=>66+(comparison.bars?(i+.5)*barWidth:(width-88)*i/Math.max(1,dates.length-1));
+      const y=(v:number)=>14+(height-42)*(high-v)/(high-low);
+      ctx.font='11px system-ui';ctx.fillStyle='#b7cdd7';ctx.textAlign='right';
+      for(let v=low;v<=high+interval/100;v+=interval){
+        line([v,v],v===0?'#86a4b4aa':'#7196ad30',i=>i?width-22:66,y);
+        ctx.fillText(dollars.format(v),58,y(v)+4);
+      }
+      const steps=Math.min(dates.length-1,Math.max(1,Math.min(7,Math.floor((width-80)/98))));
+      for(let j=0;j<=steps;j++){
+        const i=Math.round(j*(dates.length-1)/Math.max(1,steps));
+        ctx.fillStyle='#b7cdd7';ctx.textAlign=j===steps?'right':j===0?'left':'center';
+        const tick=dates[i];
+        ctx.fillText(/^\d{4}-\d\d-\d\d$/.test(tick)?tick.slice(5):tick.slice(0,16),x(i),height-7,94);
+        line([low,high],'#7692a622',()=>x(i),y);
+      }
+      if(comparison.bars){
+        const size=Math.min(64,barWidth*.8);
+        dates.forEach((_,i)=>{
+          let up=0,down=0;
+          for(const s of series){
+            const v=s.values[i],base=v>=0?up:down;
+            if(v>=0)up+=v;else down+=v;
+            if(!v)continue;
+            ctx.fillStyle=s.color;
+            ctx.fillRect(x(i)-size/2,y(base),size,y(base+v)-y(base));
+          }
+          ctx.fillStyle='#eaf9ff';
+          ctx.fillRect(x(i)-size/2-1,y(up+down)-1,size+2,2);
+        });
+        line([low,high],'#dbeaf244',()=>x(index),y);
+        return;
+      }
+      for(const s of series)line(s.values,s.color,x,y,true);
+      line([low,high],'#c0dce487',()=>x(index),y);
+      for(const s of series){
+        ctx.fillStyle=s.label==='Incremental'&&comparison.tint?comparison.tint(s.values[index]):s.color;ctx.beginPath();ctx.arc(x(index),y(s.values[index]),3,0,Math.PI*2);ctx.fill();
+      }
+    };
+    draw();
+    const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(draw):null;
+    observer?.observe(canvas);
+    return ()=>observer?.disconnect();
+  },[points,comparison]);
+  function inspect(e:PointerEvent<HTMLCanvasElement>){
+    if(!comparison)return;
+    const r=e.currentTarget.getBoundingClientRect();
+    const f=(e.clientX-r.left-66)/Math.max(1,r.width-88);
+    const n=comparison.dates.length;
+    comparison.inspect(Math.max(0,Math.min(n-1,comparison.bars?Math.floor(f*n):Math.round(f*(n-1)))));
+  }
+  return <canvas ref={ref} aria-label={comparison?comparison.description??'Simulated cumulative P&L by session':'Equity and drawdown'}
+    onPointerMove={comparison?inspect:undefined} style={{width:'100%',height:comparison?'100%':200,position:'relative'}}/>;
+}

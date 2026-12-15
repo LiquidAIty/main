@@ -48,6 +48,7 @@ def prepare(host,source):
     basis=0.
     for day,closing in equity.items():
         for f in orders[day]:
+            assert isclose(f['price'],prices[day]['open'],abs_tol=.0001),(symbol,day,'non-opening fill')
             n=f['quantity'] if f['side']=='buy' else -f['quantity']
             basis+=n*f['price'] if n>0 else n*basis/qty
             cash-=n*f['price']+f['tradeCost']
@@ -69,6 +70,10 @@ def prepare(host,source):
 
 
 def run(symbol,host,starting,sessions,timing,policy,source):
+    half=policy in ('retained_half','close_half','close_half_trail','retained_half_trail')
+    trail_enabled=policy in ('retained_trail','close_trail','close_half_trail','retained_half_trail')
+    close_daily=policy in ('close_today','protected','close_half','close_trail','close_half_trail')
+    if policy not in POLICIES and not (half or trail_enabled):raise ValueError(policy)
     # Fixed incremental sleeve consumes only uncommitted host funds. The transfer
     # changes management responsibility only. There is no second purchase or cost reset.
     cashflow=0.
@@ -106,6 +111,9 @@ def run(symbol,host,starting,sessions,timing,policy,source):
                         low=op,retained=False,index=index,missing_interval=s['gaps'])
                     traded=True
                     peak_committed=max(peak_committed,units*op)
+                    # An exit within the entry bar still consumed cash and principal.
+                    min_available=min(min_available,s['cash']+cashflow)
+                    max_total=max(max_total,s['basis']+units*op)
             if position:
                 pos=position
                 q=pos['quantity']
@@ -115,16 +123,17 @@ def run(symbol,host,starting,sessions,timing,policy,source):
                     px,reason=op,'host_invalidated' if not s['allowed'] else 'capital_recalled'
                 else:
                     px,reason=target_fill(b,pos['stop'],pos['target'])
+                at_open=px is not None and px==op
                 if px is None:
                     pos['high']=max(pos['high'],b['high'])
                     # A trailing level becomes active only after its bar has closed.
-                    if policy=='retained_trail':
+                    if trail_enabled:
                         floor_price=pos['basis']/(q*(1-FEE))
                         trail=pos['high']-.5*(pos['entry_price']-pos['initial_stop'])
                         if trail>floor_price:pos['stop']=max(pos['stop'],trail)
                     if final:
                         # Scheduled close or a resting limit-on-close at the round-trip cost.
-                        if policy in ('close_today','protected') or index-pos['index']>=4 or b['close']>=pos['basis']/(q*(1-FEE)):
+                        if close_daily or index-pos['index']>=4 or b['close']>=pos['basis']/(q*(1-FEE)):
                             px=b['close']
                             reason='time_limit' if index-pos['index']>=4 else 'close'
                         elif not pos['retained']:
@@ -132,12 +141,14 @@ def run(symbol,host,starting,sessions,timing,policy,source):
                             transfers.append(dict(date=day,entry=pos['entry'],shares=q,basis=pos['basis'],
                                unrealized=q*b['close']-pos['basis'],host_cash_after_reservation=s['cash']+cashflow))
                 # The full exit-bar low is conservative when the two extremes are unordered.
-                pos['low']=min(pos['low'],min(op,px) if px==op else b['low'])
+                pos['low']=min(pos['low'],min(op,px) if at_open else b['low'])
                 if px is not None:
                     if reason=='stop' and px>pos['initial_stop']:reason='trailing'
                     proceeds=q*px*(1-FEE)
                     cashflow+=proceeds
-                    trades.append(dict(**pos,exit=close_time.isoformat(),exit_price=px,reason=reason,
+                    exit_clock='open' if at_open else 'close' if reason in ('time_limit','close') else 'within_bar'
+                    trades.append(dict(**pos,exit=(stamp if at_open else close_time).isoformat(),
+                        exit_clock=exit_clock,exit_bar=stamp.isoformat(),exit_price=px,reason=reason,
                         net=proceeds-pos['basis'],fees=q*(pos['entry_price']+px)*FEE,
                         holding_sessions=1+index-pos['index'],adverse=pos['low']/pos['entry_price']-1))
                     position=None
@@ -152,7 +163,7 @@ def run(symbol,host,starting,sessions,timing,policy,source):
                         armed and (confirmed if timing=='momentum' else elapsed%60==0)))
                 if signal:
                     # Use only the completed bar for the buy limit, sizing and exit target.
-                    goal=(opening+prior)/2 if policy=='retained_half' else opening
+                    goal=(opening+prior)/2 if half else opening
                     limit=min(prior*1.001,goal*(1-FEE)/(1+FEE))
                     distance=limit*(.0075 if policy=='protected' else .02)
                     room=min(host['initial']*.10,s['cash']+cashflow,s['host_shares']*prior*.25)
@@ -162,12 +173,15 @@ def run(symbol,host,starting,sessions,timing,policy,source):
                     else:locked+=1
             min_available=min(min_available,s['cash']+cashflow)
             assert s['cash']+cashflow>=-.005,(symbol,day,policy)
-            max_total=max(max_total,s['basis']+(position['basis'] if position else 0.))
+            max_total=max(max_total,s['basis']+(position['entry_price']*position['quantity'] if position else 0.))
         mark=s['equity']+cashflow+(position['quantity']*tape[-1]['close'] if position else 0.)
         peak=max(peak,mark)
         worst=max(worst,1-mark/peak)
         marks.append(dict(session=day,host_equity=s['equity'],combined=mark,child_cash_change=cashflow,
-            retained_quantity=position['quantity'] if position else 0,available_cash=s['cash']+cashflow))
+            retained_quantity=position['quantity'] if position else 0,available_cash=s['cash']+cashflow,
+            held_basis=position['basis'] if position else 0.,
+            open_mark=position['quantity']*tape[-1]['close']-position['basis'] if position else 0.,
+            host_principal=s['basis']))
     realized=fsum(t['net'] for t in trades)
     unrealized=position['quantity']*sessions[-1]['bars'][-1]['close']-position['basis'] if position else 0.
     incremental=marks[-1]['combined']-marks[-1]['host_equity']
