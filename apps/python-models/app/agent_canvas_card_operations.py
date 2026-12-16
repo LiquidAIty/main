@@ -113,6 +113,7 @@ def canvas_card_operation_definitions(
                 "configuration, revisions and current IDD/catalog choices. Use taskResult with an exact "
                 "taskId to reopen its original assignment and report, optionally selecting commentId and offset. "
                 "A blocked Magnetic report is partial. Follow nextOffset to read the remaining text. "
+                "The first Magnetic page includes graph nodes and edges. Reopen a contributing Work by its taskId. "
                 "Set taskResult.statusOnly=true for current native task and attempt state with verified dependencies. "
                 "Status reads omit result text and do not accept commentId or offset."
             ),

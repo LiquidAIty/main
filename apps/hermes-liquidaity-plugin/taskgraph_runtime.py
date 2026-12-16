@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from typing import Any
 
 
@@ -45,6 +46,10 @@ def taskgraph_schema() -> dict[str, Any]:
                     "minLength": 1,
                     "maxLength": 120,
                     "description": "A short readable title for the mission. Keep the full original assignment in mission.",
+                },
+                "previousRootTaskId": {
+                    "type": "string", "pattern": "^t_[a-f0-9]{8}$",
+                    "description": "For an authorized Magnetic follow-up only, the original Project mission to reference. Never resubmit it.",
                 },
             },
             "required": ["mission"],
@@ -91,6 +96,10 @@ def execute_taskgraph(
     mode = _task_mode(ctx)
     if mode not in TASKGRAPH_MODES:
         raise ValueError("liquidaity_taskgraph_profile_not_configured")
+    prior = arguments.get("previousRootTaskId")
+    if prior is not None and (mode != "magnetic" or not isinstance(prior, str)
+                              or not re.fullmatch(r"t_[a-f0-9]{8}", prior)):
+        raise ValueError("invalid_previous_mission")
     idempotency_key = "liquidaity-taskgraph:" + hashlib.sha256(
         "\x00".join((
             str(ctx.profile_name), source_session, source_turn, source_call,
@@ -120,6 +129,7 @@ def execute_taskgraph(
         "status": "accepted",
         "mode": mode,
         "rootTaskId": root_task_id,
+        **({"previousRootTaskId": prior} if prior else {}),
         "title": mission_title,
         "subscribed": admitted.get("subscribed") is True,
         "message": "Hermes accepted the taskgraph root; do not poll or resubmit.",

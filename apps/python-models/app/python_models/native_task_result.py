@@ -160,7 +160,7 @@ def read_task_status(project_id, deck_id, *, task_id):
                            for p in dependencies[:32]], truncated=len(dependencies) > 32)
 
 
-def read_inspector_task(project_id, deck_id, *, task_id, comment_id=None, offset=0):
+def read_inspector_task(project_id, deck_id, *, task_id, comment_id=None, offset=0, full=False):
     """Expose an admitted Magnetic attempt's input and retained output under the Canvas read grant."""
     if not isinstance(task_id, str) or not re.fullmatch(r"t_[a-f0-9]{8}", task_id):
         raise ApplicationToolError("Invalid Hermes task ID.")
@@ -197,7 +197,7 @@ def read_inspector_task(project_id, deck_id, *, task_id, comment_id=None, offset
                     text = comment["body"] if comment else (row["result"] if row["outcome"] == "completed" else None)
                     kind = "report" if comment else "result" if text else "summary"
                     text = text or row["summary"] or ""
-                    end = min(len(text), offset + 3500)
+                    end = len(text) if full else min(len(text), offset + 3500)
                     return dict(projectId=project_id, deckId=deck_id, taskId=task_id, rootTaskId=root,
                                 status=row["outcome"], nativeStatus=row["status"], attemptId=str(row["id"]),
                                 author=row["assignee"], assignee=row["assignee"], title=row["title"],
@@ -207,7 +207,7 @@ def read_inspector_task(project_id, deck_id, *, task_id, comment_id=None, offset
                                 finishedAt=datetime.fromtimestamp(row["ended_at"], timezone.utc).isoformat())
     except (ValueError, sqlite3.Error) as error:
         raise ApplicationToolError("The recorded Hermes report is unavailable.") from error
-    return read_completed_task(project_id, deck_id, task_id=task_id, comment_id=comment_id, offset=offset)
+    return read_completed_task(project_id, deck_id, task_id=task_id, comment_id=comment_id, offset=offset, full=full)
 
 
 def read_completed_task(project_id, deck_id, *, task_id, comment_id=None, offset=0, full=False):

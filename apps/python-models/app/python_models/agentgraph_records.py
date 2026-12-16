@@ -1,6 +1,6 @@
 """Optional immutable work sharing; Hermes never depends on these publications."""
 # Entity: AgentGraph
-# Relationship: Publishes and reads Project-scoped PostgreSQL work records and separately projects their genuine provenance links into existing AGE without controlling agent execution.
+# Relationship: Publishes and reopens attributed Project Works and resolves their native task, author and report references through AGE.
 
 from __future__ import annotations
 
@@ -83,6 +83,11 @@ def read_original_run_work(project, deck, run_id, *, owner_card=None):
         raise ApplicationToolError('agentgraph_work_run_id_invalid')
     observation = inspect_agentgraph({'projectId': project, 'deckId': deck, 'runId': run_id, 'limit': 1})
     run = next((row for row in observation['runs'] if row['runId'] == run_id and row['state'] == 'completed'), None)
+    if not run and run_id.startswith('hermes-task:'):
+        from .magnetic_deliverable import open_indexed_work
+        original = open_indexed_work(project, deck, run_id, owner_card=owner_card)
+        if original:
+            return original
     if not run:
         raise ApplicationToolError('agentgraph_work_run_not_found')
     if owner_card is not None and run['cardId'] != owner_card:
@@ -142,7 +147,7 @@ def read_subject_work(project, deck, subject, *, offset=0):
     with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute('SET TRANSACTION READ ONLY')
         cursor.execute('''SELECT work.record_id, work.project_id, work.card_id, work.card_revision_id,
-                revision.title AS author, work.content, work.details, work.source_references, work.created_at
+                revision.title AS author, work.content, work.details, work.source_references, work.created_at, work.source_execution
             FROM ag_catalog.agent_records work
             JOIN ag_catalog.agent_card_revisions revision ON revision.revision_id=work.card_revision_id
             WHERE work.project_id=%s AND work.deck_id=%s AND work.record_kind='subject_work'
@@ -150,9 +155,12 @@ def read_subject_work(project, deck, subject, *, offset=0):
             ORDER BY work.created_at DESC, work.record_id LIMIT 9 OFFSET %s''',
             (project, deck, one_subject, part_subject, offset))
         rows = cursor.fetchall()
+        from .magnetic_deliverable import attach_reports
+        attach_reports(cursor, project, deck, rows[:8])
     works = []
     for row in rows[:8]:
         work = _public(row)
+        work.pop("source_execution", None)
         details = work.pop('details')
         owner = details.get('subjectRef')
         if not isinstance(owner, dict) or owner.get('authority') not in ('thinkgraph', 'knowgraph') \
@@ -217,6 +225,11 @@ def read_card_work(project, deck, card, *, page=0):
             ORDER BY run.finished_at DESC, run.run_id DESC LIMIT 101 OFFSET %s''', (project, deck, card, page * 100))
         run_page = cursor.fetchall()
         retained_runs = run_page[:100]
+        from .magnetic_deliverable import attach_reports, indexed_work
+        native_page = indexed_work(cursor, project, deck, card=card, page=page)
+        reports.extend({"run_id":item["id"], "team_report":{"root_id":item["root"],"task_id":item["task"]}}
+                       for item in native_page[:100])
+        attach_reports(cursor, project, deck, works)
         execution_by_work = {
             work['record_id']: (work['source_execution'] or {}).get('sessionId') for work in works
             if isinstance(work.get('source_execution'), dict)
@@ -264,7 +277,7 @@ def read_card_work(project, deck, card, *, page=0):
                                     ('reference', 'symbol', 'expiry', 'underlyingAsOf', 'basis', 'assumptions', 'legs')}
         except (TradingBoundaryError, ValueError, KeyError, TypeError):
             work['original_unavailable'] = True
-    more = len(publications) > 8 or len(report_page) > 6 or len(run_page) > 100
+    more = len(publications) > 8 or len(report_page) > 6 or len(run_page) > 100 or len(native_page) > 100
     return {"works": works, "reports": reports, "retainedRuns": retained_runs, "nextPage": page + 1 if more else None}
 
 
@@ -282,7 +295,18 @@ def read_card_work_counts(project, deck):
               AND run.run_id LIKE 'hermes-task:%%'
         ) work WHERE NULLIF(BTRIM(content), '') IS NOT NULL GROUP BY card_id''',
             (project, deck, project, deck)).fetchall()
-    return dict(rows)
+    counts = dict(rows)
+    with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
+        cursor.execute("SET TRANSACTION READ ONLY")
+        prepare_agentgraph(cursor)
+        indexed = execute_fixed_agentgraph_query(cursor, """
+            MATCH (c:Card {projectId:$project,deckId:$deck})-[:AUTHORED]->
+                (a:Artifact {projectId:$project,deckId:$deck,artifactKind:'magnetic_work',status:'completed'})
+            WHERE c.cardId=a.ownerCardId RETURN c.cardId, count(DISTINCT a.artifactId)""",
+            {"project":project,"deck":deck}, "card agtype, works agtype")
+        for item in indexed:
+            counts[item["card"]] = counts.get(item["card"],0) + item["works"]
+    return counts
 
 
 def record_know_validation(project, deck, card, proposal, know_id, entity_id):

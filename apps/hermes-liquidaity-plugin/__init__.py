@@ -5,7 +5,7 @@
 # Entity: ThinkGraph
 # Relationship: Submits the exact completed User/Main pair with one installation identity across retries and an optional configured Project assertion.
 # Entity: AgentGraph
-# Relationship: Sends turn, accepted taskgraph, exact knowledge read and artifact receipts to AgentGraph through Hermes hooks.
+# Relationship: Sends admission, committed task, turn, evidence and artifact references to the authenticated Project observer.
 # Entity: Project Knowledge Graph
 # Relationship: Registers request-only selection of the displayed graph without altering prompt submission or conversation history.
 """Official Hermes binding for Card Python, taskgraphs, and ThinkGraph."""
@@ -260,7 +260,8 @@ def _register_agentgraph(ctx: Any) -> None:
         def tool_observed(*, tool_name="", args=None, result=None, status="", session_id="", turn_id="", tool_call_id="", **_):
             if status != "ok" or not all((session_id, turn_id, tool_call_id)):
                 return
-            if tool_name not in reads and tool_name not in {TASKGRAPH_TOOL_NAME, "write_file", "patch", "mcp__liquidaity__engraphis_add_thinks", "mcp__liquidaity__graphiti_add_know"}:
+            if tool_name not in reads and tool_name not in {TASKGRAPH_TOOL_NAME, "kanban_complete", "kanban_block",
+                    "write_file", "patch", "mcp__liquidaity__engraphis_add_thinks", "mcp__liquidaity__graphiti_add_know"}:
                 return
             try:
                 receipt = json.loads(result) if isinstance(result, str) else result
@@ -274,7 +275,14 @@ def _register_agentgraph(ctx: Any) -> None:
                 if (receipt.get("ok") is True and receipt.get("status") == "accepted"
                         and taskgraph_available(ctx) and receipt.get("mode") == ctx.get_config("task_mode", "")
                         and receipt.get("rootTaskId")):
-                    schedule({**base, "kind":"turn", "phase":"admitted", "rootTaskId":receipt["rootTaskId"]})
+                    prior = receipt.get("previousRootTaskId")
+                    schedule({**base, "kind":"turn", "phase":"admitted", "rootTaskId":receipt["rootTaskId"],
+                              **({"previousRootTaskId": prior} if prior else {})})
+                return
+            if tool_name in ("kanban_complete", "kanban_block"):
+                task = receipt.get("task_id") or (args or {}).get("task_id")
+                if task and receipt.get("ok") is True:
+                    schedule({**base, "kind":"turn", "phase":"task_output", "taskId":task})
                 return
             if tool_name in {"write_file","patch"}:
                 paths = receipt.get("files_modified")

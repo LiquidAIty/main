@@ -1,5 +1,5 @@
 # Entity: AgentGraph
-# Relationship: Projects Hermes execution and artifact receipts into AgentGraph, keeping verified knowledge reads separate from authorship.
+# Relationship: Projects verified Hermes turns, mission lineage, Work references and separate evidence receipts into AgentGraph.
 # Entity: Authentication
 # Relationship: Verifies and holds the authenticated Project owner through the AgentGraph observation transaction.
 # Entity: CodeGraph
@@ -37,7 +37,8 @@ def observe_turn(payload: dict[str, Any], *, owner_id: str) -> dict[str, Any]:
     files = payload.get("kind") == "files"
     knowledge = payload.get("kind") == "knowledge"
     admitted = payload.get("kind") == "turn" and phase == "admitted"
-    if not files and not knowledge and not admitted and phase not in ("started", "completed", "stopped"):
+    task_output = payload.get("kind") == "turn" and phase == "task_output"
+    if not files and not knowledge and not admitted and not task_output and phase not in ("started", "completed", "stopped"):
         raise CardDomainError("invalid_hermes_turn_phase")
     at = datetime.fromisoformat(payload["at"])
     if at.tzinfo is None:
@@ -58,6 +59,15 @@ def observe_turn(payload: dict[str, Any], *, owner_id: str) -> dict[str, Any]:
         cur.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))", (f"worker-index:{project}:{_DECK}",))
         agentgraph_query.prepare_agentgraph(cur)
         params = {"project":project, "deck":_DECK, "card":card, "session":session, "turn":turn}
+        if task_output:
+            from .magnetic_deliverable import index_outcome
+            from app.application_tool_error import ApplicationToolError
+            task = _ref(payload.get("taskId"), re.compile(r"t_[a-f0-9]{8}"), "task")
+            try:
+                indexed = index_outcome(cur, params, profile, task)
+            except ApplicationToolError as error:
+                raise CardDomainError("hermes_work_not_verified") from error
+            return {"ok": True, "turnId": turn, "state": phase, "indexed": indexed}
         if admitted:
             if (card, profile) not in {("card_magentic", "card_magentic"), ("card_team", "team")}:
                 raise CardDomainError("hermes_observation_taskgraph_card_required")
@@ -70,6 +80,20 @@ def observe_turn(payload: dict[str, Any], *, owner_id: str) -> dict[str, Any]:
                     t.acceptedAt=coalesce(t.acceptedAt,$at)
                 RETURN t.hermesRootId""", {**params, "root":root, "call":call,
                     "at":at.astimezone(timezone.utc).isoformat(timespec="microseconds")}, "id agtype")
+            prior = payload.get("previousRootTaskId")
+            if card == "card_magentic" and prior and prior != root:
+                # A model-supplied ID is never authority. Only an earlier admission in
+                # this same Project and deck can be linked, never a foreign task.
+                agentgraph_query.execute_fixed_agentgraph_query(cur, """
+                    MATCH (m:NativeReference {projectId:$project,deckId:$deck,cardId:$card,
+                        authority:'hermes',hermesRootId:$root,sessionId:$session,turnId:$turn}),
+                          (p:NativeReference {projectId:$project,deckId:$deck,cardId:$card,
+                        authority:'hermes',hermesRootId:$prior})
+                    WHERE p.admissionCallId IS NOT NULL AND p.acceptedAt<m.acceptedAt
+                      AND (m.previousRootId IS NULL OR m.previousRootId=$prior)
+                    SET m.previousRootId=$prior
+                    MERGE (m)-[:REFERENCES {role:'follow_up'}]->(p)
+                    RETURN m.hermesRootId""", {**params,"root":root,"prior":prior}, "id agtype")
             return {"ok":True, "turnId":turn, "state":phase}
         if knowledge:
             role = payload.get("role")

@@ -1,6 +1,6 @@
 /**
  * Entity: AgentGraph
- * Relationship: Resolves retained originals through the Project-scoped reader and lets users search and reopen them in the shared Inspector.
+ * Relationship: Reopens Project-scoped originals and follows verified report links from both Entity and agent Works.
  */
 
 import { useEffect, useState, type ReactNode } from 'react';
@@ -131,12 +131,12 @@ export default function AgentGraphWorkInspector({ projectId, cardId, author, run
       const page: Work[] = data.works.flatMap((work: {
         project_id: string; record_id: string; card_id: string; author: string; title?: string;
         content?: string; created_at: string; source_references?: string[]; parts?: WorkPart[]; verification?: string;
-        referenceOnly?: boolean; ownerSubject?: RecordSubject;
+        referenceOnly?: boolean; ownerSubject?: RecordSubject; team_report?: { root_id: string };
       }) => work?.project_id === projectId && typeof work.record_id === 'string'
         && (typeof work.content === 'string' || (work.referenceOnly === true && typeof work.title === 'string'))
         ? [{ id: work.record_id, cardId: work.card_id, author: work.author, title: workTitle(work.content || '', work.title),
           content: work.referenceOnly ? '' : work.content || '', acquiredAt: work.created_at,
-          sources: work.referenceOnly ? undefined : work.source_references, parts: work.parts,
+          sources: work.referenceOnly ? undefined : work.source_references, parts: work.parts, rootTaskId: work.team_report?.root_id,
           verification: work.verification, referenceOnly: work.referenceOnly, ownerSubject: work.ownerSubject }] : []);
       setSubjectWorks(previous => subjectOffset ? [...previous, ...page] : page);
       setSubjectNext(typeof data.nextOffset === 'number' && data.nextOffset > subjectOffset ? data.nextOffset : null);
