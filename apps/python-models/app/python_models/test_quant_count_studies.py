@@ -84,6 +84,21 @@ class QuantStudyTests(TestCase):
         self.assertEqual(read(bot='A')['byTicker']['GLD']['best']['pnl'],-1)
         self.assertEqual(read(bot='missing')['completedPairs'],0)
 
+    def test_quant_reads_original_study_and_nonfrontier_result_without_running(self):
+        import asyncio
+        from app.python_models.trading_tool_operations import quant_result
+        from app.application_tool_error import ApplicationToolError
+        scope=dict(projectId='p',deckId='d',_callerCardId='q',studyId='saved')
+        with patch('app.python_models.quant_count_studies.read_study_summary',return_value={'status':'completed'}) as read, \
+             patch('app.python_models.quant_count_studies.study_action') as start:
+            asyncio.run(quant_result(**scope,mode='study'))
+            read.assert_called_once_with(project='p',deck='d',card_id='q',study_id='saved')
+            asyncio.run(quant_result(**scope,solution='loss',limit=2,offset=3))
+            read.assert_called_with(project='p',deck='d',card_id='q',study_id='saved',solution='loss',limit=2,offset=3)
+            with self.assertRaises(ApplicationToolError):
+                asyncio.run(quant_result(**scope,mode='study',symbol='TST'))
+            start.assert_not_called()
+
     def test_registered_comparison_enforces_saved_quant_grant_without_starting_studies(self):
         import asyncio
         from app.application_tool_error import ApplicationToolError

@@ -1,5 +1,5 @@
 // Entity: Saved Cards
-// Relationship: Renders a saved Card's compact identity, associated-UI watermark, subtitle, selection state, and truthful active-Run count.
+// Relationship: Renders the saved Card's rail glyph, runtime color, subtitle, selection and active model count.
 // Entity: Card Topology
 // Relationship: This file renders separate blue Magnetic handles and an orange connection handle only when the saved Card has orchestration authority.
 
@@ -9,9 +9,8 @@ import type { AgentCardInstance } from '../../../types/agentgraph';
 import { GRAPH_THEME, graphGlassCardStyle } from '../../graph/graphVisualTokens';
 import { GRAPH_TEXT } from '../../graph/graphWorkspaceContract';
 import { hasAgentOrchestratorAuthority } from '../../../features/agentbuilder/deck/deckPrimitives';
-import { cardWorkspace, professionalIcon } from '../../../features/agentbuilder/rail/railVisibility';
-import { ProfessionalGlyph, WorkspaceIcon } from '../../../features/agentbuilder/core/AgentBuilderRail';
-import { BuilderRailMoonOrb, synodicPhaseFromDate } from '../../../features/agentbuilder/core/BuilderRailMoonOrb';
+import { cardRailWorkspace, cardWorkspace, professionalIcon } from '../../../features/agentbuilder/rail/railVisibility';
+import { KnowledgeTriadIcon, ProfessionalGlyph } from '../../../features/agentbuilder/core/AgentBuilderRail';
 
 type AgentCardNodeData = AgentCardInstance & {
   busX?: number;
@@ -51,8 +50,9 @@ export default function AgentCardNode({
     ? Number(data.activeAgentCount)
     : 0;
   const name = String(data?.title || '').trim() || 'Agent';
-  const workspace = cardWorkspace(data);
-  const icon = professionalIcon(data);
+  const workspace = cardRailWorkspace(data) ?? cardWorkspace(data);
+  const icon = workspace === 'hedger' ? workspace : professionalIcon(data) ?? workspace;
+  const running = data.isRuntimeActive === true;
   const subtext = String(data?.subtitle || '').replace(/\s+/g, ' ').trim() || 'Operational agent';
   const compactSubtext =
     subtext.length > 88 ? `${subtext.slice(0, 88).trimEnd()}…` : subtext;
@@ -209,15 +209,20 @@ export default function AgentCardNode({
           {compactSubtext}
         </div>
       </div>
-      {(icon || workspace) && <div
+      {icon && <div
         aria-hidden="true"
-        data-card-ui-icon={workspace || undefined}
-        style={{ position: 'absolute', right: 9, bottom: 7, width: 28, height: 28,
-          opacity: icon ? 0.85 : 0.18, pointerEvents: 'none', color: data.stellarColorOverride || GRAPH_THEME.surface.text }}
+        data-card-ui-icon={workspace ?? icon}
+        data-running={running}
+        style={{ position: 'absolute', right: 8, bottom: 5, width: 20, height: 20,
+          opacity: running ? 1 : 0.52, pointerEvents: 'none',
+          color: running ? '#22B8C7' : '#d0d0d0',
+          filter: !running ? 'grayscale(1)' : icon === 'worldview'
+            ? 'grayscale(1) sepia(1) saturate(5) hue-rotate(145deg) brightness(1.4) drop-shadow(0 0 3px #22B8C788)'
+            : 'drop-shadow(0 0 3px #22B8C788)',
+          transition: 'color 180ms, opacity 180ms, filter 180ms' }}
       >
-        {icon ? <ProfessionalGlyph icon={icon} size={28} /> : workspace === 'worldview'
-          ? <BuilderRailMoonOrb phase01={synodicPhaseFromDate(new Date())} />
-          : workspace ? <WorkspaceIcon workspace={workspace} size={28} /> : null}
+        {icon === 'knowledge' ? <KnowledgeTriadIcon active={false} size={20} ink="currentColor"/>
+          : <ProfessionalGlyph icon={icon} size={20} inheritColor/>}
       </div>}
     </div>
   );

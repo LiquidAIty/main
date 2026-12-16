@@ -76,10 +76,10 @@ export default function TurboFlowEdge(props: EdgeProps) {
   // Turbo shell motion is the primary visual signal. Edges stay secondary.
   const stroke = isInvalid
     ? "#8A7F78"
-    : isSelected
-      ? GRAPH_THEME.accent.primary
-      : isActive
-        ? GRAPH_THEME.accent.solar
+    : isActive
+      ? isMagenticWorker ? "#22B8C7" : GRAPH_THEME.accent.solar
+      : isSelected
+        ? GRAPH_THEME.accent.primary
         : isMagenticWorker
           ? "#22B8C7"
           : "#E7A18B";

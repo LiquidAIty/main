@@ -75,7 +75,9 @@ def _snapshot(db, project, deck, root):
                 or receipt.get("request_id") != request or not receipt.get("session_id")):
             continue
         completed = row["outcome"] == "completed" and row["status"] in ("done", "archived")
-        partial = task == root and row["outcome"] == row["status"] == "blocked" and row["comment_id"]
+        # An attributed partial handoff belongs to its worker even when a required
+        # dependency prevents synthesis. Never promote it to a completed result.
+        partial = row["outcome"] == row["status"] == "blocked" and row["comment_id"]
         if not completed and not partial:
             continue
         if not row["comment_id"] and not (row["result"] or row["summary"] or "").strip():

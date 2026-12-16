@@ -66,6 +66,17 @@ function render(node: React.ReactElement) {
 }
 
 describe('AgentBuilderRail Add Agent control', () => {
+  it('always has a circular Home mark, including after a custom image fails', () => {
+    const props = {...baseProps, visibleRailItems:baseVisibility, onShowHomeWorkspace:vi.fn()};
+    const host = render(<AgentBuilderRail {...props}/>);
+    const home = host.querySelector('[aria-label="Project Home"]')!;
+    expect(home.querySelector('img')).toBeNull();
+    expect(home.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 32 32');
+    act(() => mountedRoot?.render(<AgentBuilderRail {...props} workspaceView="home" projectSiteLogo="/broken.svg"/>));
+    act(() => { home.querySelector('img')!.dispatchEvent(new Event('error')); });
+    expect(home.querySelector('img')).toBeNull();
+    expect(home.querySelector('circle')?.getAttribute('r')).toBe('14');
+  });
   it('keeps Agent Canvas but hides disconnected optional icons even in an open workspace', () => {
     const host = render(<AgentBuilderRail {...baseProps} workspaceView="knowledge"
       visibleRailItems={{ showKnowledge: false, showWorldview: false, showTrading: false }} />);

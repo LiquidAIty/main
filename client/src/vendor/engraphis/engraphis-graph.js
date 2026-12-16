@@ -1655,29 +1655,15 @@
     function paintVisualAttention(ctx, scale) {
       const attention = knowledgePresentation?.attention;
       if (!attention?.nodes.size) return;
-      const { nodes, links } = fg.graphData();
+      const focus = '#EC4FC4';
+      const { nodes } = fg.graphData();
       ctx.save();
       try {
-        ctx.lineCap = 'round';
-        for (const link of links) {
-          const strength = attention.links.get(link.id);
-          const { source, target } = link;
-          if (!strength || link.ghost || link.suggested || !linkOpacity(link.id)
-              || ![source?.x, source?.y, target?.x, target?.y].every(Number.isFinite)) continue;
-          ctx.strokeStyle = alpha('#9671E8', (0.22 + 0.50 * strength) * linkOpacity(link.id));
-          ctx.lineWidth = (2.6 + 2 * strength) / scale;
-          ctx.beginPath();
-          ctx.moveTo(source.x, source.y);
-          const control = link.__controlPoints;
-          if (control?.length === 2) ctx.quadraticCurveTo(...control, target.x, target.y);
-          else if (control?.length === 4) ctx.bezierCurveTo(...control, target.x, target.y);
-          else ctx.lineTo(target.x, target.y);
-          ctx.stroke();
-        }
         for (const node of nodes) {
           const strength = attention.nodes.get(node.id);
           if (strength && nodeOpacity(node.id) && [node.x, node.y, node.radius].every(Number.isFinite)) {
-            strokeCircle(ctx, node.x, node.y, node.radius + 1.15 / scale, alpha('#9671E8', 0.30 + 0.52 * strength), 1.1 / scale);
+            fillCircle(ctx, node.x, node.y, Math.min(node.radius*.52, 3.2/scale),
+              alpha(focus, (0.60 + 0.4 * strength) * nodeOpacity(node.id)));
           }
         }
       } finally { ctx.restore(); }
@@ -2953,7 +2939,6 @@
     api.setKnowledgePresentation = presentation => {
       knowledgePresentation = presentation;
       updateLabelRanks(fg.graphData().nodes);
-      el.dataset.attentionEdges = String(presentation.attention?.links.size ?? 0);
       el.dataset.attentionEntities = String(presentation.attention?.nodes.size ?? 0);
       invalidate();
     };

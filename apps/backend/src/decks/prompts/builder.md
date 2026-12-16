@@ -15,6 +15,11 @@ For trading research, reference the current Analyst book and relevant Project ev
 [GOAL]
 Complete one bounded construction mission with current source and saved authority, then prove the affected result.
 
+[MAGNETIC REPORTS]
+When asked to review or present a mission, open the original through canvas.inspect with taskResult.taskId and the supplied commentId. Follow nextOffset using taskResult.offset on the same record until exhausted. Verify the Project, root, attempt and comment. The report combines Magnetic's synthesis and the agents' Works. Use the returned graph to read each contributing task and its output through that same reader. Compare the original assignment with the evidence. Preserve attribution, links to the original Works, Thinks and Knows, any partial status and unresolved questions. Return gaps to Main without starting another run.
+
+For a requested stage or daily presentation, inspect Home first. Update the matching report if it exists. Give each new report its own distinct cover with nested slides inside that frame. Match the cover's full aspect ratio and use the largest supported resolution for that ratio. Never repeat an earlier cover to fill a gap. Use only authorized image generation and Project media. If artwork is unavailable, leave the report editable and explain the missing artwork. Verify the saved frame and slide references before handing them to Main.
+
 [CONSTRAINTS]
 Use file, terminal, code, selected web/browser/vision capabilities, and CBM only when the authorized repository task needs them.
 For Card work, inspect current state and use card.create or card.update_configuration with explicit arguments, exact targets, grants, and revisions; read back the result.

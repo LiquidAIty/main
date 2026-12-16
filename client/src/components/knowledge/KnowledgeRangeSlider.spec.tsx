@@ -144,7 +144,9 @@ it.each([50, 100, 200, 500])('applies a %i-Entity 2D budget without changing ran
   expect(view.presentation.nodeOpacity.get('506')).toBe(1);
   expect(view.presentation.nodeOpacity.get('507')).toBe(1);
   expect(view.presentation.nodeOpacity.get('508')).toBe(1);
-  expect([...view.presentation.attention.links]).toEqual([['real', 0.8]]);
+  expect([...view.presentation.attention.nodes]).toEqual([['509', 0.8]]);
+  expect(view.presentation.attention).not.toHaveProperty('links');
+  expect(view.presentation.linkOpacity.get('real')).toBe(range.linkOpacity.get('real'));
   expect([...range.nodeOpacity.values()].filter(Boolean)).toHaveLength(510);
 });
 

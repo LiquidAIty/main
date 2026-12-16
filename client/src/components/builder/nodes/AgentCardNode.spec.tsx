@@ -78,6 +78,9 @@ describe('AgentCardNode shared Card geometry', () => {
 
   it.each([
     ['worldview-card', 'worldview', 'worldview'],
+    ['designer-card', 'agent-gjt2ed', 'designer'],
+    ['quant-card', 'quant-analyst', 'quant'],
+    ['analyst-card', 'signal-analyst', 'analyst'],
     ['card_trading_workbench', 'trading', 'trading'],
     ['think-card', 'thinkgraph', 'knowledge'],
     ['know-card', 'knowgraph', 'knowledge'],
@@ -88,10 +91,26 @@ describe('AgentCardNode shared Card geometry', () => {
     expect(mark.dataset.cardUiIcon).toBe(workspace);
     expect(mark.getAttribute('aria-hidden')).toBe('true');
     expect(mark.style.pointerEvents).toBe('none');
-    expect(mark.style.opacity).toBe('0.18');
-    expect(mark.querySelector('svg')).not.toBeNull();
+    expect(mark.style.opacity).toBe('0.52');
+    expect(mark.style.width).toBe('20px');
+    expect(mark.style.filter).toBe('grayscale(1)');
+    expect(mark.querySelector(workspace==='worldview'?'canvas':'svg')).not.toBeNull();
     expect(screen.getByText('Renamed Card')).toBeTruthy();
     expect((container.firstElementChild as HTMLElement).style.width).toBe('124px');
+  });
+
+  it('lights the actual Hedger glyph on execution only, independently of selection', () => {
+    const data = {...baseCard, runtime:{...baseCard.runtime,profile:'bear'},
+      runtimeOptions:{tools:['trading.pick_stocks']}};
+    const {container, rerender} = render(<AgentCardNode data={data} selected/>);
+    const mark = container.querySelector('[data-card-ui-icon="hedger"]') as HTMLElement;
+    expect(mark.querySelector('[data-professional-icon="hedger"]')).not.toBeNull();
+    expect(mark.dataset.running).toBe('false');
+    rerender(<AgentCardNode data={{...data,isRuntimeActive:true}}/>);
+    expect(mark.dataset.running).toBe('true');
+    expect(mark.style.color).toBe('rgb(34, 184, 199)');
+    rerender(<AgentCardNode data={{...data,isInspecting:true}}/>);
+    expect(mark.style.filter).toBe('grayscale(1)');
   });
 
   it('does not infer an agent UI from a title or add interaction to its mark', () => {

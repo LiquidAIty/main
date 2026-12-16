@@ -56,9 +56,10 @@ export function clearSampledOpening(points: Vector3[], radius: number) {
   }
 }
 
-// 6a93253b5 grouped actual planar headings within about 20 degrees.
-// Keep the December scale and midpoint checks within each direction.
-const SHARED_HEADING = 0.94;
+// b04d65454 accepted compatible fans out to the 0.72 cosine. Keep the
+// later planar scale and midpoint checks so depth can't manufacture a match.
+const SHARED_HEADING = 0.72;
+const COMPATIBLE = 0.5;
 
 // Holten and van Wijk's angle, scale and midpoint compatibility. The signed
 // angle separates opposite flows. A common directed endpoint supplies the
@@ -89,7 +90,7 @@ function planTrunks<T extends RoutedLink>(links: readonly T[], opening: number) 
   // Recover the saved longest-compatible-stretch selection from 00e0d8e1a.
   // Each real relationship can enter only one trunk, at either end.
   const candidates = [...hubs.values()].flatMap(group => group.flatMap(seed => {
-    const peers = group.filter(peer => compatibility(seed, peer) >= 0.6);
+    const peers = group.filter(peer => compatibility(seed, peer) >= COMPATIBLE);
     if (peers.length < 2) return [];
     return [{ peers, score: Math.min(...peers.map(peer => peer.clearance)) * Math.sqrt(peers.length) }];
   })).sort((a, b) => b.score - a.score || a.peers[0].link.id.localeCompare(b.peers[0].link.id));
@@ -97,7 +98,7 @@ function planTrunks<T extends RoutedLink>(links: readonly T[], opening: number) 
   const trunks: RiverTrunk<T>[] = [];
   for (const { peers } of candidates) {
     const compatible: Heading<T>[] = [];
-    for (const peer of peers) if (!used.has(peer.link.id) && compatible.every(other => compatibility(other, peer) >= 0.6)) compatible.push(peer);
+    for (const peer of peers) if (!used.has(peer.link.id) && compatible.every(other => compatibility(other, peer) >= COMPATIBLE)) compatible.push(peer);
     if (new Set(compatible.map(peer => peer.branch.node.id)).size < 2) continue;
     const { hub, incoming } = compatible[0];
     const heading = new Vector3();
@@ -118,8 +119,9 @@ function planTrunks<T extends RoutedLink>(links: readonly T[], opening: number) 
       sum + (peer.branch.mesh.position.z - hub.mesh.position.z) / peer.length, 0) / compatible.length;
     junction.z += reach * slope;
     const bend = members.reduce((sum, link) => sum + (incoming ? -link.planeBend : link.planeBend), 0) / members.length;
+    const outward = Math.sign(inner.y * heading.x - inner.x * heading.y);
     const control = inner.clone().lerp(junction, 0.63).addScaledVector(new Vector3(-heading.y, heading.x, 0),
-      reach * Math.max(-0.38, Math.min(0.38, bend)));
+      reach * (opening && outward ? outward * Math.min(.22, Math.max(.08, Math.abs(bend))) : Math.max(-.38, Math.min(.38, bend))));
     const curve = new CubicBezierCurve3(inner, inner.clone().lerp(junction, 0.28), control, junction);
     const tangent = junction.clone().sub(control).normalize();
     if (entersOpening(curve, opening) || compatible.some(peer => {
@@ -179,7 +181,7 @@ export function selectRiverTrunks<T extends RoutedLink>(links: readonly T[], ope
 export function branchCurve(branch: Vector3, junction: Vector3, tangent: Vector3, incoming: boolean) {
   const a = incoming ? branch : junction, b = incoming ? junction : branch;
   const planar = Math.hypot(a.x - b.x, a.y - b.y);
-  const lead = junction.clone().addScaledVector(tangent, planar * 0.34 / (Math.hypot(tangent.x, tangent.y) || 1));
+  const lead = junction.clone().addScaledVector(tangent, planar * 0.42 / (Math.hypot(tangent.x, tangent.y) || 1));
   return new CubicBezierCurve3(a, incoming ? a.clone().lerp(b, 0.32) : lead,
     incoming ? lead : a.clone().lerp(b, 0.68), b);
 }

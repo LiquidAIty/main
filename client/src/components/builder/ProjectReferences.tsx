@@ -1,5 +1,5 @@
 // Entity: Main Chat
-// Relationship: Presents exact Project record identifiers inline and retains their original values for inspection.
+// Relationship: Keeps exact native task references actionable from Main before the Project graph mounts and verifies their destination.
 // Entity: AgentGraph
 // Relationship: Shares bounded, authenticated Inspector reads between visible references within one mounted Project.
 // Entity: Trading
@@ -14,6 +14,7 @@ import type { Work } from '../knowledge/AgentGraphWorkInspector';
 type Entry = { id: string; title: string; kind: 'work' | 'task' | 'mission' | 'file' | 'forecast' | 'study' | 'backtest' | 'publication' | 'wiki'; cardId?: string; work?: Work; href?: string };
 type Result = Entry | 'Not found' | 'Access restricted' | 'Temporarily unavailable' | 'Unresolved';
 type Scope = {
+  hasMagnetic?: boolean;
   lookup: (id: string, kind: string) => Promise<Result>;
   open: (entry: Entry | null) => void;
   active: Entry | null;
@@ -121,7 +122,8 @@ export function projectRecordReader(projectId: string, cards: readonly Card[], s
   };
 }
 
-export function ProjectReferences({ projectId, cards, showGraph, children, quantCard }: {
+export function ProjectReferences({ projectId, cards, showGraph, children, quantCard, magneticCardId }: {
+  magneticCardId?: string | null;
   quantCard?: string;
   projectId: string; cards: readonly Card[]; showGraph: () => void; children: ReactNode;
 }) {
@@ -141,6 +143,7 @@ export function ProjectReferences({ projectId, cards, showGraph, children, quant
     };
   }, [lookup]);
   return <ReferenceContext.Provider value={projectId ? { tasks, setTasks, active, lookup: lookup.read,
+    hasMagnetic: Boolean(magneticCardId && cards.some(card => card.cardId === magneticCardId)),
     open(entry) { setActive(entry); if (entry) showGraph(); } } : null}>{children}</ReferenceContext.Provider>;
 }
 
@@ -160,7 +163,11 @@ function RecordLink({ id, kind, literal }: { id: string; kind: string; literal: 
     return () => { stopped = true; };
   }, [lookup, id, kind]);
   if (!scope) return <>{literal}</>;
-  if ((kind === 'task' || kind === 'mission') && !task) return <code>{id}</code>;
+  if ((kind === 'task' || kind === 'mission') && !task) {
+    if (!scope.hasMagnetic || !/^t_[a-f0-9]{8}$/.test(id)) return <code>{id}</code>;
+    return <span className="project-reference"><button type="button" title="Open in Magnetic"
+      onClick={() => scope.open({ id, title:id, kind:'mission' })}>{id}</button></span>;
+  }
   const entry: Entry | undefined = task || (file ? { id, title: id.split('/').pop()!, kind: 'file' }
     : result && typeof result !== 'string' ? result : undefined);
   const label = entry?.title || [result || 'Unresolved', kind, 'reference'].filter(Boolean).join(' ');

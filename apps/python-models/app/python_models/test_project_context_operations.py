@@ -130,6 +130,32 @@ def test_subject_reader_preserves_pinned_original_and_authorized_cursor(monkeypa
         asyncio.run(context.retrieve_project_context(reference=reference,projectId="another"))
 
 
+def test_entity_publications_open_without_worker_table_access(monkeypatch):
+    from . import agentgraph_records, worker_records
+    scope = {"projectId":"p", "deckId":"d", "callerCardId":"designer",
+             "grantedTools":["project.retrieve", "agentgraph.read"]}
+    monkeypatch.setattr(context.mcp_auth, "internal_mcp_principal", lambda: {"kind":"card-runtime"})
+    monkeypatch.setattr(context.mcp_auth, "authenticated_project_context", lambda: scope)
+    workers = Mock(side_effect=AssertionError("private worker access"))
+    monkeypatch.setattr(worker_records, "worker_work_page", workers)
+    publications = Mock(return_value={"works":[dict(card_id="owner", record_id=str(i), title="Report",
+                                                   created_at="2026-12-16") for i in range(3)], "nextOffset":None})
+    monkeypatch.setattr(agentgraph_records, "read_subject_work", publications)
+    ref = {"type":"ENTITY_WORKS", "authority":"thinkgraph", "id":"entity"}
+    result = asyncio.run(context.retrieve_project_context(projectId="p", reference=ref, limit=2))
+    publications.assert_called_once_with("p","d",{"authority":"thinkgraph","id":"entity"},reader="designer",offset=0)
+    row, = result["results"]
+    assert row["source"] == "publications" and row["nextReference"] == {**ref,"offset":2}
+    assert row["records"][0]["reference"] == {"type":"PUBLISHED_WORK","id":"0"}
+    assert row["records"][0]["ownerCardId"] == "owner"
+    publications.side_effect = context.ApplicationToolError("agentgraph_saved_card_grant_required")
+    with pytest.raises(context.ApplicationToolError, match="grant_required"):
+        asyncio.run(context.retrieve_project_context(reference=ref,projectId="p"))
+    with pytest.raises(PermissionError):
+        asyncio.run(context.retrieve_project_context(reference=ref,projectId="other"))
+    workers.assert_not_called()
+
+
 def test_exact_know_can_include_existing_directed_neighborhood(monkeypatch):
     know = AsyncMock(return_value={"know": {"uuid": "know", "entity_uuid": "entity", "observation": "Observed."}})
     related = [{"id": "edge", "from": "neighbor", "to": "entity", "relation": "SUPPORTS"}]

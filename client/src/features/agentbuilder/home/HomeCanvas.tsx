@@ -1,6 +1,6 @@
 /**
  * Entity: Creative Canvas
- * Relationship: Owns independent Home editing, publication travel and the selection a reader can discuss in Main.
+ * Relationship: Edits Home frames with a pointer palette, scopes slide navigation to the chosen report and shares the selection with Main.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type DragEvent, type KeyboardEvent } from 'react';
 import { ReactFlow, type ReactFlowInstance, type Viewport } from '@xyflow/react';
@@ -32,7 +32,7 @@ const MAX_ZOOM = 4096;
 const EMPTY: Layout = { frames: [], objects: [], wires: [] };
 const TOOLS: Array<{ wand: Wand; label: string }> = [
   { wand: 'select', label: 'Select' },
-  { wand: 'bracket', label: 'Bracket' },
+  { wand: 'bracket', label: 'Draw slide frame' },
   { wand: 'text', label: 'Text' },
   { wand: 'image', label: 'Image' },
   { wand: 'pdf', label: 'PDF' },
@@ -134,16 +134,18 @@ function safeSvg(source: string): string {
   return new XMLSerializer().serializeToString(doc.documentElement);
 }
 
-export default function HomeCanvas({ projectId, active=true, onDiscuss, bookReader, placement, onPlaced }: {
+export default function HomeCanvas({ projectId, active=true, homeVisit=0, onViewChange, bookReader, placement, onPlaced }: {
+  homeVisit?:number;
   bookReader?:BookReader;
   placement?:{bookId:string;symbol:string;latest:boolean};
   onPlaced?:()=>void;
   projectId: string;
   active?: boolean;
-  onDiscuss?: (context:string)=>void;
+  onViewChange?: (view:Record<string,unknown>|null)=>void;
 }) {
   const endpoint = `/api/projects/${encodeURIComponent(projectId)}/creative-canvas`;
   const cameraKey=`liquidaity.home-canvas.camera.${projectId}`;
+  const reportKey=cameraKey+'.report';
   const [viewport,setViewport]=useState<Camera>(()=>{try{const value=JSON.parse(localStorage.getItem(cameraKey)||'null');if(value&&[value.x,value.y,value.zoom].every(Number.isFinite)&&value.zoom>=MIN_ZOOM&&value.zoom<=MAX_ZOOM)return {...value,angle:Number.isFinite(value.angle)?value.angle:0}}catch{}return{x:0,y:0,zoom:1,angle:0}});
   // Author in screen-sized increments at any magnification. Store unrounded world coordinates.
   const unit=1/Math.max(1,viewport.zoom);
@@ -168,6 +170,17 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
   };
   const returnView=useRef<{camera:Camera;selection:Selection;panel:boolean;tools:boolean;publication?:string}|null>(null);
   const editing=toolsOpen&&!presenting;
+  const [palette,setPalette]=useState<Point|null>(null);
+  const paletteRef=useRef<HTMLDivElement>(null);
+  const openPalette=(x:number,y:number)=>{
+    const bounds=host.current!.getBoundingClientRect();
+    setPalette({x:x-bounds.left,y:y-bounds.top});
+    setInspectorOpen(false);
+  };
+  useLayoutEffect(()=>{
+    if(!active||!editing){setPalette(null);return}
+    if(palette)paletteRef.current?.querySelector('button')?.focus({preventScroll:true});
+  },[active,editing,palette]);
   const [showWires,setShowWires]=useState(true);
   const [editingText,setEditingText]=useState<string|null>(null);
   const [pages,setPages]=useState<Record<string,CanvasPage>>({});
@@ -197,7 +210,7 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
   const host=useRef<HTMLDivElement>(null);
   const flow=useRef<Pick<ReactFlowInstance,'setViewport'|'getViewport'>|null>(null);
   const [ready,setReady]=useState(false);
-  const landed=useRef(false);
+  const landed=useRef<number|null>(null);
   const gesture=useRef<Gesture|null>(null);
   const animation=useRef<number|null>(null);
   const cameraAngle=useRef(viewport.angle);
@@ -320,7 +333,15 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
     if(!host.current)return;
     const object='frameId' in item;
     const pos=object?objectWorld(item,layout.frames):frameWorld(item,layout.frames);
-    const a=area(),angle=-pos.rotation,origin=turn(pos,angle);
+    const cover=!object && !item.parentId && !editing;
+    const {clientWidth:width,clientHeight:height}=host.current;
+    const a=cover ? {width,height,x:width/2,y:height/2} : area();
+    const angle=-pos.rotation,origin=turn(pos,angle);
+    if(!editing&&!instant){
+      const frame=object?framesById.get(item.frameId||''):item;
+      const report=frame&&coverFor(frame);
+      if(report&&covers.includes(report))try{localStorage.setItem(reportKey,report.id)}catch{}
+    }
     const article=!fitWhole&&(object?item.type==='text':layout.objects.some(o=>o.frameId===item.id&&o.type==='text'));
     if(!instant)host.current.querySelectorAll<HTMLElement>('.home-wiki').forEach(el=>{el.scrollTop=0});
     // A reading stop uses the visible paper width. Overview and diagrams fit both axes.
@@ -470,7 +491,10 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
   };
   const finishGesture=()=>{
     const g=gesture.current;if(!g)return;gesture.current=null;
-    if(g.kind==='draw-frame')setWand('select');
+    if(g.kind==='draw-frame'){
+      setWand('select');
+      host.current?.focus({preventScroll:true});
+    }
     if(g.layout!==currentLayout.current)changed(currentLayout.current,g.layout);
   };
   const updateGesture=(event:PointerEvent)=>{
@@ -525,9 +549,8 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
       const at=screenToWorld(event.clientX,event.clientY);
       const frame=layout.frames.find(f=>f.id===frameAtPoint(at,layout.frames));
       const cover = frame && coverFor(frame);
-      const target = !activeCover && covers.length > 1 && cover && covers.includes(cover)
-        ? publicationSlides(cover.id)[0] : frame;
-      if(target&&target.id!==readingId)focusItem(target);
+      if(cover && covers.includes(cover)) { startPresentation(cover.id); return; }
+      if(frame&&frame.id!==readingId)focusItem(frame);
       else if(!frame)select(null);
       return;
     }
@@ -555,24 +578,29 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
     const wire:CanvasWire={id,source,target,color,...(color==='blue'?{order:layout.wires.filter(w=>w.color==='blue').length}:{relationshipPageKey:id})};
     if(color==='orange')updatePage(id,{text:'',html:'',baseRevision:null});changed({...layout,wires:[...layout.wires,wire]});setWireFrom(null);select({type:'wire',id});setWand('select');setSlideList(false);setInspectorOpen(true);
   };
-  const discussArticle=()=>{
-    if(!articleFrame||!onDiscuss)return;
-    const copy=layout.objects
-      .filter(item=>item.frameId===articleFrame.id&&item.type==='text')
-      .sort((a,b)=>a.y-b.y)
-      .map(item=>pages[item.pageKey]?.text.trim()).filter(Boolean).join('\n');
-    const excerpt=copy.length>1800?copy.slice(0,1800)+'…':copy;
-    onDiscuss([`Discuss “${articleFrame.name||'Untitled frame'}” on Home (frame ${articleFrame.id}).`,
-      excerpt&&`Quoted article text:\n${excerpt}`].filter(Boolean).join('\n\n'));
-    setInspectorOpen(false);
-  };
   const navigateWire=(wire:CanvasWire)=>{
     const target=layout.objects.find(o=>o.id===wire.target)??layout.frames.find(f=>f.id===wire.target);
-    if(target)focusItem(target);
+    if(!target)return;
+    if(presenting && returnView.current){
+      const frame='frameId' in target ? framesById.get(target.frameId || '') : target;
+      const cover=frame&&coverFor(frame);
+      if(!cover||!covers.includes(cover))return;
+      returnView.current.publication=cover.id;
+      select({type:'frame',id:frame!.id});
+    }
+    focusItem(target);
   };
   const undoAction=()=>{if(!undo.length)return;const prev=undo[undo.length-1];setRedo(r=>[...r,layout]);setUndo(u=>u.slice(0,-1));setLayout(prev);setDirty(true);setSaveStatus('unsaved')};
   const redoAction=()=>{if(!redo.length)return;const next=redo[redo.length-1];setUndo(u=>[...u,layout]);setRedo(r=>r.slice(0,-1));setLayout(next);setDirty(true);setSaveStatus('unsaved')};
   const keyDown=(e:KeyboardEvent<HTMLDivElement>)=>{
+    if((e.target as HTMLElement).closest('select,input,textarea,[contenteditable=true]')&&e.key!=='Escape')return;
+    if(palette&&e.key==='Escape'){
+      e.preventDefault();setPalette(null);host.current?.focus({preventScroll:true});return;
+    }
+    if(editing&&(e.key==='ContextMenu'||(e.shiftKey&&e.key==='F10'))){
+      e.preventDefault();const box=host.current!.getBoundingClientRect();
+      openPalette(box.left+box.width/2,box.top+box.height/2);return;
+    }
     if(editing&&e.code==='Space'&&!(e.target as HTMLElement).closest('input,textarea,select,button,[contenteditable=true]')){
       e.preventDefault();setPanHeld(true);return;
     }
@@ -624,20 +652,35 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
     cameraTo({x:a.x-(x1+x2)*zoom/2,y:a.y-(y1+y2)*zoom/2,zoom,angle:0},!landing,landing);
   };
   useEffect(()=>{
-    if(!ready||revision===null||landed.current||!host.current?.clientWidth)return;
-    landed.current=true;
+    if(!active){landed.current=null;return}
+    if(!ready||revision===null||landed.current===homeVisit||!host.current?.clientWidth)return;
+    landed.current=homeVisit;
     if(!layout.frames.length&&!layout.objects.length)return;
-    const a=area();
-    const visible=layout.objects.some(o=>{
-      const p=project(objectWorld(o,layout.frames));
-      return p.x<a.x+a.width/2&&p.y<a.y+a.height/2&&p.x+o.width*viewport.zoom>50&&p.y+o.height*viewport.zoom>0;
-    });
-    if(!visible||viewport.zoom<=.12||viewport.zoom===1&&viewport.x===0&&viewport.y===0)cameraFitAll(true);
-  },[ready,revision]);
-  const cameraHome=()=>{select(null);cameraFitAll()};
+    if(editing||presenting||placement)return;
+    let saved:string|null=null;
+    try{saved=localStorage.getItem(reportKey)}catch{}
+    const illustrated=covers.filter(cover=>layout.objects.some(item=>item.type==='image'&&item.frameId===cover.id));
+    const first=illustrated.find(cover=>cover.id===saved)
+      ?? illustrated.at(-1)
+      ?? covers.find(cover=>cover.id===saved)
+      ?? covers.at(-1);
+    if(first) {
+      focusItem(first,true,true);
+      select({type:'frame',id:first.id});
+    } else cameraFitAll(true);
+  },[active,homeVisit,ready,revision,reportKey]);
+  const cameraHome=()=>{
+    const cover=presenting && returnView.current?.publication && framesById.get(returnView.current.publication);
+    if(cover){focusItem(cover,false,true);return}
+    select(null);cameraFitAll();
+  };
   const cameraBack=()=>{stopReading();const prior=panHistory.current.pop();if(prior)cameraTo(prior,false);setHasBack(!!panHistory.current.length)};
   const travelSequence=(direction:number)=>{
     const publication=presenting?returnView.current?.publication:(!editing?selectedTour?.id:undefined);
+    if(!publication&&!editing&&covers.length){
+      const first=direction>0?covers[0]:covers[covers.length-1];
+      focusItem(first,false,true);return;
+    }
     const steps=publication?publicationSlides(publication):slides;
     // The slide path is the saved frame order. Inside an explicitly selected object,
     // the same arrows follow that bracket's blue reading links.
@@ -651,14 +694,18 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
     const index=steps.findIndex(s=>s.id===(selectedObject?.frameId??selection?.id));
     if(presenting&&index===0&&direction<0){cameraHome();return}
     const nextIndex=index<0?(direction>0?0:steps.length-1):index+direction;
-    if(presenting&&nextIndex>=steps.length){endPresentation();return}
+    if(presenting&&nextIndex>=steps.length)return;
     focusItem(steps[Math.min(steps.length-1,Math.max(0,nextIndex))]);
   };
   // The saved top-level frames are the reports. Nested frames remain their pages.
   const framesById=new Map(layout.frames.map(frame=>[frame.id,frame]));
   const coverFor=(frame:Frame)=>{
     let current:Frame|undefined=frame;
-    while(current?.parentId)current=framesById.get(current.parentId);
+    const seen=new Set<string>();
+    while(current?.parentId){
+      if(seen.has(current.id))return undefined;
+      seen.add(current.id);current=framesById.get(current.parentId);
+    }
     return current;
   };
   const publicationSlides=(id:string)=>[
@@ -666,17 +713,31 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
     ...slides.filter(frame=>frame.id!==id&&coverFor(frame)?.id===id),
   ];
   const activeCover=articleFrame&&coverFor(articleFrame);
+  useLayoutEffect(()=>{
+    if(!active||!onViewChange)return;
+    onViewChange(articleFrame ? {
+      reportId:activeCover?.id, report:activeCover?.name, frameId:articleFrame.id, slide:articleFrame.name,
+      objectId:selectedObject?.id,
+      excerpt:layout.objects.filter(o=>o.frameId===articleFrame.id&&o.type==='text'&&!pages[o.pageKey]?.dirty)
+        .sort((a,b)=>a.y-b.y).map(o=>pages[o.pageKey]?.text.trim()).filter(Boolean).join('\n').slice(0,1800)
+    } : null);
+    return ()=>onViewChange(null);
+  },[active,onViewChange,activeCover,articleFrame,selectedObject,layout.objects,pages]);
   const covers=slides.filter(frame=>!frame.parentId);
-  const selectedTour=activeCover&&publicationSlides(activeCover.id).length?activeCover:undefined;
+  const selectedTour=presenting && returnView.current?.publication ? framesById.get(returnView.current.publication)
+    : activeCover&&publicationSlides(activeCover.id).length ? activeCover : undefined;
+  const reportSlides=selectedTour ? publicationSlides(selectedTour.id) : covers;
   const coverLinks=layout.wires.filter(wire=>wire.color==='orange'
     && covers.some(frame=>frame.id===wire.source)&&covers.some(frame=>frame.id===wire.target));
   const startPresentation=(publication?:string)=>{
-    const steps=publication?publicationSlides(publication):slides;
+    const root=publication ?? (covers.length===1?covers[0].id:undefined);
+    if(!root){setSlideList(true);setInspectorOpen(true);return}
+    const steps=publicationSlides(root);
     if(!steps.length)return;
-    returnView.current={camera:viewport,selection,panel:inspectorOpen,tools:toolsOpen,publication};
+    returnView.current={camera:viewport,selection,panel:inspectorOpen,tools:toolsOpen,publication:root};
     setWand('select');setEditingText(null);setWireFrom(null);setInspectorOpen(false);setToolsOpen(false);select(null);setPresenting(true);
     host.current?.focus({preventScroll:true});
-    requestAnimationFrame(()=>focusItem(steps[0]));
+    requestAnimationFrame(()=>focusItem(steps[0],false,true));
   };
   const endPresentation=()=>{
     stopReading();
@@ -772,7 +833,18 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
     onKeyUp={e=>{if(e.code==='Space')setPanHeld(false)}} onBlur={()=>setPanHeld(false)} data-pan-held={panHeld} data-presenting={active&&presenting}
     onDragOver={e=>{e.preventDefault();e.dataTransfer.dropEffect=editing?'copy':'none'}} onDrop={event=>editing?void drop(event):event.preventDefault()}
     onPointerMove={updateGesture} onPointerUp={finishGesture} onPointerCancel={finishGesture} onLostPointerCapture={finishGesture}
-    onPointerDownCapture={()=>cancelCamera()} onWheelCapture={()=>cancelCamera()}
+    onContextMenuCapture={e=>{
+      if(!editing||(e.target as HTMLElement).closest('input,textarea,select,button,a,[contenteditable=true],.home-tools,[data-testid="home-creative-inspector"]'))return;
+      e.preventDefault();e.stopPropagation();
+      const frame=frameAtPoint(screenToWorld(e.clientX,e.clientY),layout.frames);
+      if(frame)select({type:'frame',id:frame});
+      openPalette(e.clientX,e.clientY);
+    }}
+    onPointerDownCapture={e=>{
+      cancelCamera();
+      if(palette&&!(e.target as HTMLElement).closest('.home-tools,[aria-label="Canvas tools"]'))setPalette(null);
+      if(editing&&e.button===2&&!(e.target as HTMLElement).closest('input,textarea,select,[contenteditable=true]'))e.stopPropagation();
+    }} onWheelCapture={()=>{cancelCamera();if(palette)setPalette(null)}}
     style={{width:'100%',height:'100%',position:'relative',overflow:'clip',touchAction:'none',outline:'none'}}>
     <input ref={uploadInput} type="file" hidden accept={wand==='pdf'&&!replaceObjectId?'application/pdf':'image/png,image/jpeg,image/webp,image/gif'}
       onChange={e=>{
@@ -787,7 +859,7 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
       zoomOnPinch zoomOnDoubleClick={false} proOptions={{hideAttribution:true}} style={{background:'transparent'}}
       onPaneClick={onPaperClick}/>
     {!presenting&&<GraphNavigationControls
-      onZoomIn={()=>zoomAtCenter(1.2)} onZoomOut={()=>zoomAtCenter(1/1.2)} onFit={fitSelection}
+      onZoomIn={()=>zoomAtCenter(1.45)} onZoomOut={()=>zoomAtCenter(1/1.45)} onFit={fitSelection}
       onHome={cameraHome} onBack={hasBack?cameraBack:undefined}
       onPrevious={slides.length>0||Boolean(selectedObject?.frameId)?()=>travelSequence(-1):undefined}
       onNext={slides.length>0||Boolean(selectedObject?.frameId)?()=>travelSequence(1):undefined}
@@ -827,6 +899,7 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
           else if(wand==='select')begin(e,'move',{type:'frame',id:frame.id});
           else if(wand!=='bracket'){e.stopPropagation();onPaperClick(e)}
         }} onDoubleClick={()=>focusItem(frame)}
+        className={editing?(chosen?'home-frame current':'home-frame'):undefined}
         style={{position:'absolute',left:p.x,top:p.y,width:frame.width*viewport.zoom,height:frame.height*viewport.zoom,transformOrigin:'0 0',transform:'rotate('+(world.rotation+viewport.angle)+'deg)',zIndex:chosen?3:wand==='select'?1:0,pointerEvents:!editing||wand==='bracket'||wand==='select'?'none':'auto',cursor:wand==='select'?'move':'pointer',boxSizing:'border-box'}}>
         {editing&&wand==='select'&&<button type="button" aria-label={'Select frame '+(frameIndex+1)} title={frame.name||'Select frame'}
           onPointerDown={e=>begin(e,'move',{type:'frame',id:frame.id})}
@@ -901,7 +974,12 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
       .home-actions {left:14px;top:12px}
       .home-wiki .mw-parser-output {white-space:normal}
       .home-wiki .mw-parser-output p:last-child {margin-bottom:0}
-      .home-tools {left:50%;transform:translateX(-50%);bottom:65px;flex-direction:column;max-width:calc(100% - 24px);width:max-content}
+      .home-frame {outline:1px dashed #c4e8ed60}
+      .home-frame.current {outline:1px solid #baf7ffcc}
+      .home-frame.current button:first-of-type {transform:translate(-6px,-6px)}
+      .home-frame.current button[aria-label="Rotate bracket"] {transform:translateX(-50%)}
+      .home-tools {flex-direction:column;max-width:calc(100% - 16px);width:max-content;border-radius:16px;z-index:25}
+      .home-tools button:focus-visible {outline:1px solid #baf7ff}
       .home-save {bottom:64px;right:16px;max-width:65%;font-size:11px;padding:6px 12px;pointer-events:none}
       .home-actions button,.home-tools button {display:inline-flex;gap:8px;align-items:center;justify-content:center;
         color:inherit;width:34px;height:34px;background:none;border:none;border-radius:20px;cursor:pointer}
@@ -909,22 +987,26 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
       .home-actions .home-present {font:600 13px system-ui;width:auto;padding:0 13px 0 10px}
       [data-presenting=true] .home-actions {top:auto;bottom:10px;left:50%;transform:translateX(-50%);opacity:.68}
       [data-presenting=true] .home-actions:hover {opacity:1}
-      @container (max-width:430px){.home-tools {max-width:calc(100% - 70px);left:calc(50% + 22px);border-radius:18px}}
       @media (prefers-reduced-motion:reduce){.home-actions,.home-tools{transition:none}}
     `}</style>
     <div className="home-actions" role="group" aria-label="Presentation controls">
       {!presenting&&<button type="button" className="home-mode" title={editing?'Finish editing and lock the page':'Unlock editing'} aria-label={editing?'Done editing':'Edit canvas'} aria-pressed={editing}
-        onClick={()=>{stopReading();setToolsOpen(!toolsOpen);setWand('select');setWireFrom(null);setEditingText(null);select(null);setInspectorOpen(false)}}>
+        onClick={()=>{stopReading();setToolsOpen(!toolsOpen);setWand('select');setWireFrom(null);setEditingText(null);setSlideList(true);setInspectorOpen(false)}}>
         <svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.6" fill="none" strokeLinecap="round">
           <path d="M3 19 15 7l2 2L5 21zM12 10l2 2M7 3v5M4.5 5.5h5M19 13v5m-2.5-2.5h5M19 2v4m-2-2h4"/>
         </svg>
         {editing?'Done':'Edit'}
       </button>}
+      {editing&&<button type="button" aria-label="Canvas tools" aria-expanded={!!palette}
+        className="home-present" title="Right-click the canvas for tools (Shift+F10)"
+        onClick={e=>{const box=e.currentTarget.getBoundingClientRect();if(palette)setPalette(null);else openPalette(box.left,box.bottom+6)}}>
+        <ToolGlyph wand={wand}/>{wand==='select'?'Tools':TOOLS.find(t=>t.wand===wand)?.label}
+      </button>}
       {!presenting&&slides.length>0&&<button type="button" className="home-present"
         onClick={()=>startPresentation(selectedTour?.id)}
-        title={selectedTour?'Present '+selectedTour.name:'Present every included frame'}>
+        title={selectedTour?'Present '+selectedTour.name:'Select a report'}>
         <svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor"><path d="M1 1 11 7 1 13Z"/></svg>
-        {selectedTour||covers.length<2?'Present':'Present all'}
+        {selectedTour||covers.length<2?'Present':'Reports'}
       </button>}
       {presenting&&<>
         <button aria-label="Previous presentation step" title="Previous" onClick={()=>travelSequence(-1)}>←</button>
@@ -936,16 +1018,27 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
         <svg viewBox="0 0 20 20" width="17" height="17" stroke="currentColor" fill="none" strokeWidth="1.5"><path d="M2 5h16M2 10h16M2 15h16"/><path strokeWidth="4" d="M6 3v4m8 1v4m-6 1v4"/></svg>
       </button>}
     </div>
-    {toolsOpen&&<div className="home-tools">
-        <div role="toolbar" aria-label="Home canvas tools" style={{display:'flex',justifyContent:'center',gap:2,flexWrap:'wrap'}}>
+    {editing&&palette&&<div className="home-tools" ref={paletteRef}
+      style={{left:`clamp(8px,${palette.x}px,100% - 126px)`,top:`clamp(8px,${palette.y}px,100% - 172px)`}}
+      onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget as Node)&&!(e.relatedTarget as Element).closest('[aria-label="Canvas tools"]'))setPalette(null)}}>
+        <div role="toolbar" aria-label="Home canvas tools" style={{display:'grid',gridTemplateColumns:'repeat(3,34px)',gap:2}}>
           {TOOLS.map(item=><button key={item.wand} type="button" aria-label={item.label} title={item.label} aria-pressed={wand===item.wand}
-            onClick={()=>{setWireFrom(null);setWand(item.wand);if((host.current?.clientWidth??0)<540)setInspectorOpen(false);if(item.wand==='image'||item.wand==='pdf'){setReplaceObjectId(null);uploadPoint.current=null;requestAnimationFrame(()=>uploadInput.current?.click())}}}
+            onClick={()=>{
+              setWireFrom(null);setWand(item.wand);
+              if(item.wand==='shape')return;
+              setPalette(null);host.current?.focus({preventScroll:true});
+              if(item.wand==='image'||item.wand==='pdf'){
+                const rect=host.current!.getBoundingClientRect();
+                setReplaceObjectId(null);uploadPoint.current=screenToWorld(rect.left+palette.x,rect.top+palette.y);
+                requestAnimationFrame(()=>uploadInput.current?.click());
+              }
+            }}
             style={{color:item.wand==='blue-wire'?'#70caff':item.wand==='orange-wire'?'#ffb664':'#eefbff'}}>
             <ToolGlyph wand={item.wand}/>
           </button>)}
         </div>
         {wand==='shape'?<div role="group" aria-label="Shape kind" style={{display:'flex',justifyContent:'center',gap:6}}>
-          {(['rectangle','circle','line'] as const).map(kind=><button key={kind} type="button" aria-label={kind} title={kind} aria-pressed={shapeKind===kind} onClick={()=>setShapeKind(kind)} style={{...canvasToolButtonStyle(shapeKind===kind),width:32,height:32}}>
+          {(['rectangle','circle','line'] as const).map(kind=><button key={kind} type="button" aria-label={kind} title={kind} aria-pressed={shapeKind===kind} onClick={()=>{setShapeKind(kind);setPalette(null);host.current?.focus({preventScroll:true})}} style={{...canvasToolButtonStyle(shapeKind===kind),width:32,height:32}}>
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24">{kind==='rectangle'?<rect x="4" y="6" width="16" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="1.7"/>:kind==='circle'?<circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" strokeWidth="1.7"/>:<path d="M4 17 20 7" fill="none" stroke="currentColor" strokeWidth="1.7"/>}</svg>
           </button>)}
         </div>:null}
@@ -972,12 +1065,16 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
     >
       <div style={{display:'grid',alignContent:'start',gap:14,minHeight:'100%'}}>
         {slideList&&<>
-          {!editing && covers.length > 1 && <label style={propertyLabelStyle}>Report
+          {covers.length > 0 && <label style={propertyLabelStyle}>Report
             <select style={propertyInputStyle} value={selectedTour?.id ?? ''} onChange={event=>{
               const id=event.target.value;
-              if (!id) { cameraHome(); return; }
-              const first=publicationSlides(id)[0];
-              if (first) focusItem(first);
+              const cover=covers.find(item=>item.id===id);
+              if(!cover){
+                if(presenting){returnView.current=null;setPresenting(false)}
+                select(null);cameraFitAll();return;
+              }
+              if(presenting&&returnView.current)returnView.current.publication=id;
+              focusItem(cover,false,true);
             }}>
               <option value="">All reports</option>
               {covers.map((cover,i)=><option key={cover.id} value={cover.id}>
@@ -985,24 +1082,15 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
               </option>)}
             </select>
           </label>}
-          {!editing&&articleFrame&&onDiscuss&&<button type="button" style={{...propertyButtonStyle,textAlign:'left'}}
-            onClick={discussArticle}>Discuss “{articleFrame.name||'Untitled frame'}” with Main</button>}
-          {!editing&&articleFrame&&layout.wires.filter(w=>w.color==='orange'&&w.source===articleFrame.id&&!coverLinks.includes(w))
-            .map(w=><button key={w.id} type="button" title={pages[w.id]?.text} style={{...propertyButtonStyle,textAlign:'left'}}
-              onClick={()=>{setInspectorOpen(false);requestAnimationFrame(()=>navigateWire(w))}}>
-              <span aria-hidden="true" style={{color:'#ecac60'}}>↗ </span>{connectionName(w.target)}
-            </button>)}
-          <button type="button" style={{...propertyButtonStyle,textAlign:'left',padding:'8px 10px'}}
-            onClick={()=>{setInspectorOpen(false);requestAnimationFrame(()=>cameraHome())}}>Overview</button>
-          {layout.frames.map((frame,i)=>{
-            if(!editing && selectedTour && covers.length>1 && coverFor(frame)?.id!==selectedTour.id)return null;
+          {(editing?layout.frames:reportSlides).map((frame,i)=>{
+            if(editing&&selectedTour&&coverFor(frame)?.id!==selectedTour.id)return null;
             const members=layout.objects.filter(o=>o.frameId===frame.id);
             const headline=members.filter(o=>o.type==='text').sort((a,b)=>b.fontSize-a.fontSize)[0];
             const image=members.find(o=>o.type==='image');
             const beneath=layout.objects.find(o=>o.type==='image'&&o.frameId===frame.parentId&&frame.x>=o.x&&frame.y>=o.y&&frame.x<o.x+o.width&&frame.y<o.y+o.height);
             const art=image??beneath;
             const name=frame.name||(headline&&pages[headline.pageKey]?.text.split('\n')[0].slice(0,64))||'Untitled frame';
-            const number=slides.indexOf(frame)+1;
+            const number=(editing?slides:reportSlides).indexOf(frame)+1;
             if(!number&&!editing)return null;
             return <div key={frame.id} style={{display:'grid',gap:3}}>
             <div style={{display:'flex',alignItems:'center',gap:3,paddingLeft:frame.parentId?10:0}}>
@@ -1015,7 +1103,10 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
                 const frames=[...layout.frames],from=frames.findIndex(f=>f.id===dragSlide.current);dragSlide.current=null;
                 if(from<0||i===from)return;frames.splice(i,0,...frames.splice(from,1));changed({...layout,frames});
               }}
-              onClick={()=>{setInspectorOpen(false);requestAnimationFrame(()=>focusItem(frame,false,editing))}}>
+              onClick={()=>{
+                if(!editing&&!presenting&&!frame.parentId){startPresentation(frame.id);return}
+                setInspectorOpen(false);requestAnimationFrame(()=>focusItem(frame,false,editing||!frame.parentId))
+              }}>
               <span>{number||'–'}</span>
               <span className="home-slide-thumb">
                 {art?<img draggable={false} alt="" src={mediaUrl(art.id)} style={image?{width:'100%',height:'100%',objectFit:'contain'}:
@@ -1024,9 +1115,6 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
               </span>
               <span style={{lineHeight:1.4,fontWeight:frame.parentId?400:600,overflowWrap:'anywhere'}}>{name}</span>
             </button>
-            {!editing&&!frame.parentId&&slides.some(s=>!s.parentId&&s.id!==frame.id)&&
-              <button type="button" title="Present this publication" aria-label={'Present '+name}
-                style={{...propertyButtonStyle,width:30,padding:5}} onClick={()=>startPresentation(frame.id)}>▶</button>}
             {editing&&<button type="button" title={number?'Skip in presentation':'Include in presentation'}
               aria-label={(number?'Skip in presentation: ':'Include in presentation: ')+name} aria-pressed={!!number}
               style={{...propertyButtonStyle,width:28,padding:5,fontSize:15}}
@@ -1041,6 +1129,12 @@ export default function HomeCanvas({ projectId, active=true, onDiscuss, bookRead
               </button>)}
             </div>
           })}
+          {!editing&&articleFrame&&layout.wires.filter(w=>w.color==='orange'&&w.source===articleFrame.id
+            &&!coverLinks.includes(w)&&!reportSlides.some(frame=>frame.id===w.target))
+            .map(w=><button key={w.id} type="button" title={pages[w.id]?.text} style={{...propertyButtonStyle,textAlign:'left'}}
+              onClick={()=>{setInspectorOpen(false);requestAnimationFrame(()=>navigateWire(w))}}>
+              <span aria-hidden="true" style={{color:'#ecac60'}}>↗ </span>{connectionName(w.target)}
+            </button>)}
           {editing&&<button type="button" style={propertyButtonStyle} onClick={()=>{setWand('bracket');setInspectorOpen(false)}}>＋ Add frame</button>}
         </>}
         {!slideList&&editing&&<>

@@ -32,6 +32,19 @@ def test_calculator_evaluates_arithmetic():
     assert tool_calculator("2 + 3 * 4") == "14.0"
 
 
+def test_calculator_flat_session_windows_and_descriptive_errors():
+    from app.application_tool_error import ApplicationToolError
+    from app.python_models.general_tool_operations import general_tool_operation_definitions
+    calculate = next(item.handler for item in general_tool_operation_definitions() if item.canonical_id=="calculator")
+    assert float(calculate("(" + "+".join(f"{n}*100" for n in range(1,21)) + ")/20")) == 1050
+    assert float(calculate("400/((" + "+".join(["200"]*19) + ")/19)")) == 2
+    assert float(calculate("7-1-2+3-4")) == 3
+    with pytest.raises(ApplicationToolError, match="^calculator_unsupported_expression$"):
+        calculate("sum(1, 2)")
+    with pytest.raises(ApplicationToolError, match="^calculator_expression_invalid$"):
+        calculate("1/0")
+
+
 @pytest.mark.parametrize(
     "expression",
     (
@@ -49,6 +62,21 @@ def test_calculator_evaluates_arithmetic():
 def test_calculator_rejects_non_arithmetic_or_unbounded_work(expression):
     with pytest.raises(ValueError, match="calculator_"):
         tool_calculator(expression)
+
+
+def test_dataframe_calculator_uses_prior_volume_and_previous_close():
+    from app.application_tool_error import ApplicationToolError
+    from app.python_models.general_tool_operations import _calculator_request
+    rows = [dict(timestamp=f"2026-01-{day:02}", high=11, low=9, close=10, volume=100) for day in range(1,22)]
+    rows[-1].update(high=15,low=13,close=14,volume=200)
+    result = json.loads(_calculator_request(bars=rows))
+    assert result["relativeVolume"] == 2
+    assert result["meanDollarVolume20"] == 1090
+    assert result["atr14"] == pytest.approx((2*13+5)/14)
+    assert result["atrPercent"] == pytest.approx(100*result["atr14"]/14)
+    for invalid in (rows[:20], rows[::-1], rows+[rows[-1]]):
+        with pytest.raises(ApplicationToolError):
+            _calculator_request(bars=invalid)
 
 
 def test_calculator_schema_publishes_the_expression_byte_bound():

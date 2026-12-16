@@ -380,6 +380,15 @@ def test_authenticated_streamable_http_is_stateless_across_fresh_official_sdk_cl
                 return
             async with httpx.AsyncClient(timeout=2) as security_client:
                 assert (await security_client.head(endpoint)).status_code == 403
+                with monkeypatch.context() as unavailable:
+                    def outage(_principal):
+                        raise mcp_auth.CardContextUnavailable()
+                    unavailable.setattr(mcp_auth, "_resolve_internal_card_context_sync", outage)
+                    response = await security_client.post(endpoint,headers={
+                        "Authorization": f"Bearer {stack_bearer}", "X-LiquidAIty-Hermes-Profile":"main"})
+                    assert response.status_code == 503
+                    assert response.json() == {"error":"card_context_unavailable"}
+                    assert (await security_client.head(endpoint)).status_code == 403
                 probe = await security_client.head(endpoint, headers={
                     "Authorization": f"Bearer {signed()}", "X-LiquidAIty-Hermes-Profile": "main"})
                 assert probe.status_code == 200
@@ -540,6 +549,28 @@ def test_authenticated_streamable_http_is_stateless_across_fresh_official_sdk_cl
 
     asyncio.run(check())
     assert provider_calls == {"open": 1, "close": 1}
+
+def test_card_context_outage_never_grants_access_or_rejects_valid_credentials(monkeypatch):
+    from urllib.error import HTTPError, URLError
+    import pytest
+    monkeypatch.setattr(mcp_auth, "INTERNAL_MCP_SECRET", TEST_SECRET)
+    verifier = mcp_auth.McpTokenVerifier()
+    profile_token = mcp_auth.set_requested_card_profile("main")
+    try:
+        for error in (TimeoutError(), URLError("offline"), HTTPError("http://localhost",502,"",{},None)):
+            def unavailable(*args, **kwargs):
+                raise error
+            monkeypatch.setattr(mcp_auth, "open_backend_request", unavailable)
+            with pytest.raises(mcp_auth.CardContextUnavailable):
+                verifier._verify_sync(signed())
+            assert verifier._verify_sync(signed(iss="wrong")) is None
+        def denied(*args, **kwargs):
+            raise HTTPError("http://localhost",403,"",{},None)
+        monkeypatch.setattr(mcp_auth, "open_backend_request", denied)
+        assert verifier._verify_sync(signed()) is None
+    finally:
+        mcp_auth.reset_requested_card_profile(profile_token)
+
 
 def test_signed_token_verifier_enforces_identity_grants_clock_and_rotation(monkeypatch):
     monkeypatch.setattr(mcp_auth, "INTERNAL_MCP_SECRET", TEST_SECRET)

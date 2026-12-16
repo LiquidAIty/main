@@ -38,6 +38,15 @@ it('preserves a task ID without inventing a link before the Project verifies it'
   expect(screen.queryByText('Unresolved task reference')).toBeNull();
   expect(get).not.toHaveBeenCalled();
 });
+it('opens the original mission from Home through the Project-bound graph reader', () => {
+  const showGraph = vi.fn();
+  render(<ProjectReferences cards={cards} projectId="p" magneticCardId="a" showGraph={showGraph}>
+    {renderChatMarkdown('Report `t_12345678`', 'assistant', null, undefined)}
+  </ProjectReferences>);
+  fireEvent.click(screen.getByRole('button', {name:'t_12345678'}));
+  expect(showGraph).toHaveBeenCalledTimes(1);
+  expect(get).not.toHaveBeenCalled();
+});
 it('declines an unknown destination and lets the reader expand its exact ID', async () => {
   render(<ProjectReferences cards={cards} projectId="p" showGraph={vi.fn()}>
     {renderChatMarkdown('[Unknown](revision:' + id + ')', 'assistant', null, undefined)}

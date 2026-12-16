@@ -312,8 +312,10 @@ async def project_visual_attention(payload: dict[str, Any]):
 
 @graph_read_router.post("/project/entity-map/read")
 async def project_entity_map_read(payload: dict[str, Any]):
-    from app.python_models.project_entity_map import build_project_entity_map
-    entity_map = build_project_entity_map(str(payload["projectId"]), include_open_node=payload.get("profile") == "main")
+    import asyncio
+    from app.python_models.project_entity_map import open_project_entity_map
+    entity_map = await asyncio.to_thread(open_project_entity_map, str(payload["projectId"]),
+                                         include_open_node=payload.get("profile") == "main")
     open_node = entity_map.pop("openNode", None)
     return {"ok": True, "projectId": entity_map["projectId"],
             "map": entity_map, "openNode": open_node}

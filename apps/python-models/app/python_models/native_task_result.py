@@ -1,7 +1,7 @@
 # Entity: AgentGraph
 # Relationship: Authorizes exact Hermes status and result reads through Project mission admissions, run observations and native session receipts.
 # Entity: TaskGraphs
-# Relationship: Reads native attempt status and scoped Magnetic reports without treating a blocked handoff as completed.
+# Relationship: Reopens scoped reports and the attributed worker's structured Hermes completion on the original attempt.
 
 from contextlib import closing
 from datetime import datetime, timezone
@@ -172,13 +172,13 @@ def read_inspector_task(project_id, deck_id, *, task_id, comment_id=None, offset
             db.row_factory = sqlite3.Row
             db.execute("BEGIN")
             row = db.execute("""
-                SELECT t.title, t.body, t.result, t.status, t.assignee, r.id, r.outcome,
-                       r.summary, r.started_at, r.ended_at, e.payload
+                SELECT t.title, t.body, t.result, t.status, t.assignee, e.payload, r.*
                 FROM tasks t JOIN task_runs r ON r.task_id=t.id AND r.profile=t.assignee
                 JOIN task_events e ON e.task_id=t.id AND e.run_id=r.id AND e.kind='owner_admitted'
                 WHERE t.id=? AND t.current_run_id IS NULL AND r.ended_at IS NOT NULL
                   AND r.id=(SELECT max(id) FROM task_runs WHERE task_id=t.id)
                   AND ((t.status='blocked' AND r.outcome='blocked') OR
+                       (t.status='todo' AND t.assignee='card_magentic' AND r.outcome='blocked') OR
                        (t.status IN ('done','archived') AND r.outcome='completed'))
                   AND t.assignee!='team'
             """, (task_id,)).fetchone()
@@ -189,6 +189,19 @@ def read_inspector_task(project_id, deck_id, *, task_id, comment_id=None, offset
                 receipt = json.loads(row["payload"])
                 request = "kanban:" + json.dumps([_BOARD, task_id, row["id"]], separators=(",", ":"))
                 if magnetic and receipt.get("request_id") == request and receipt.get("session_id"):
+                    if row["status"] == "todo":
+                        waiting = db.execute("""SELECT 1 FROM task_links l JOIN tasks p ON p.id=l.parent_id
+                            JOIN tasks t ON t.id=l.child_id JOIN task_events e ON e.task_id=p.id AND e.kind='created'
+                            WHERE t.id=? AND p.status NOT IN ('done','archived') AND p.session_id=t.session_id
+                              AND p.tenant IS t.tenant AND p.project_id IS t.project_id
+                              AND json_extract(e.payload,'$.creator_task_id')=t.id LIMIT 1""", (root,)).fetchone()
+                        if task_id != root or not waiting or comment_id is not None or offset:
+                            raise ApplicationToolError("No synthesis is available on this waiting attempt.")
+                        return dict(projectId=project_id, deckId=deck_id, taskId=root, rootTaskId=root,
+                                    status="waiting", nativeStatus="todo", attemptId=str(row["id"]),
+                                    author=row["assignee"], assignee=row["assignee"], title=row["title"],
+                                    assignment=row["body"], summary=row["summary"], result="", resultKind="pending",
+                                    commentId=None, offset=0, nextOffset=None, finishedAt=None)
                     comment = db.execute("""SELECT id,body FROM task_comments WHERE task_id=? AND author=?
                         AND created_at BETWEEN ? AND ? AND (? IS NULL OR id=?) ORDER BY id DESC LIMIT 1""",
                         (task_id, row["assignee"], row["started_at"], row["ended_at"], comment_id, comment_id)).fetchone()
@@ -197,6 +210,17 @@ def read_inspector_task(project_id, deck_id, *, task_id, comment_id=None, offset
                     text = comment["body"] if comment else (row["result"] if row["outcome"] == "completed" else None)
                     kind = "report" if comment else "result" if text else "summary"
                     text = text or row["summary"] or ""
+                    # kanban_complete stores the worker's redacted structured handoff on
+                    # the run, even when the separate result field is empty.
+                    if root != task_id and row["outcome"] == "completed" and "metadata" in row.keys():
+                        data = json.loads(row["metadata"] or "{}")
+                        if isinstance(data, dict) and data.pop("worker_session_id", None) == receipt["session_id"]:
+                            for key in ("artifacts", "report_comment_id", "handoff_comment_id"):
+                                data.pop(key, None)
+                            if data:
+                                text = (text + "\n\n" if text else "") + json.dumps(data, ensure_ascii=False, indent=2)
+                                if kind == "summary":
+                                    kind = "result"
                     end = len(text) if full else min(len(text), offset + 3500)
                     return dict(projectId=project_id, deckId=deck_id, taskId=task_id, rootTaskId=root,
                                 status=row["outcome"], nativeStatus=row["status"], attemptId=str(row["id"]),

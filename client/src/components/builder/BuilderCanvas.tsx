@@ -289,6 +289,7 @@ export function toFlowEdges(
         isReturnEdge: false,
       } satisfies FlowEdgeData,
       type: 'turboFlow',
+      animated: isActive,
       className: [
         isActive ? 'edge-active' : null,
         isSelected ? 'edge-selected' : null,
@@ -868,15 +869,21 @@ export default function BuilderCanvas({
         .builder-flow .react-flow__edge.edge-selected {
           filter: none;
         }
-        .builder-flow .react-flow__edge.edge-active {
-          filter: none;
-        }
         .builder-flow .react-flow__edge.edge-loop,
         .builder-flow .react-flow__edge.edge-return {
           filter: none;
         }
         .builder-flow .react-flow__node {
           transition: filter 180ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .builder-flow .react-flow__edge.edge-active .react-flow__edge-path {
+          filter: drop-shadow(0 0 3px #22b8c7a8);
+        }
+        .builder-flow .react-flow__edge.edge-active.edge-flow .react-flow__edge-path {
+          filter: drop-shadow(0 0 3px ${GRAPH_THEME.accent.solar});
+        }
+        @media (prefers-reduced-motion:reduce) {
+          .builder-flow .react-flow__edge.animated .react-flow__edge-path { animation:none;stroke-dasharray:none }
         }
         .builder-flow .react-flow__node.selected {
           filter: drop-shadow(0 0 4px ${GRAPH_THEME.accent.primaryGlow});

@@ -1,11 +1,11 @@
 /**
  * Entity: Agent Builder
- * Relationship: Renders the persistent product rail, shares its workspace glyphs with Card identity marks, and routes destinations to existing workspace owners.
+ * Relationship: Renders the persistent rail, shares its glyphs with the Card canvas and routes destinations to existing workspace owners.
  */
 
 import { WorldcyclerOrb } from './BuilderRailWorldView';
 import type { ProfessionalIcon } from '../rail/railVisibility';
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 
 import {
   GRAPH_THEME,
@@ -84,11 +84,11 @@ const professionalPaths = {
   person: 'M20 21a8 8 0 0 0-16 0m12-13a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',
 };
 
-export function ProfessionalGlyph({ icon, size = 22, active = false }: { icon: ProfessionalIcon; size?: number; active?: boolean }) {
+export function ProfessionalGlyph({ icon, size = 22, active = false, inheritColor = false }: { icon: ProfessionalIcon; size?: number; active?: boolean; inheritColor?: boolean }) {
   if (icon === 'hedger' || icon === 'designer') {
     const selectedColor = icon === 'hedger' ? '#58BDC7' : '#E8AD58';
     return <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none"
-      aria-hidden="true" data-professional-icon={icon} color={active ? selectedColor : '#EEEEEE'}>
+      aria-hidden="true" data-professional-icon={icon} color={inheritColor ? 'inherit' : active ? selectedColor : '#EEEEEE'}>
       {icon === 'hedger'
         ? <path d="M3 6 H11 L21 18 H13 M3 18 H11 L21 6 H13" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
         : <g stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
@@ -105,10 +105,10 @@ export function ProfessionalGlyph({ icon, size = 22, active = false }: { icon: P
   </span>;
 }
 
-function KnowledgeTriadIcon({ active }: { active: boolean }) {
+export function KnowledgeTriadIcon({ active, size=22, ink='#FFF' }: { active: boolean; size?: number; ink?: string }) {
   const id = useId();
   return (
-    <svg width={22} height={22} viewBox="0 0 32 32" aria-hidden="true">
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true">
       {active && <defs>
         <radialGradient id={`${id}-think`} cx="28%" cy="22%" r="78%">
           <stop offset="0" stopColor="#B1EBEA" /><stop offset=".42" stopColor="#57C2CD" /><stop offset="1" stopColor="#318997" />
@@ -120,21 +120,32 @@ function KnowledgeTriadIcon({ active }: { active: boolean }) {
           <stop offset="0" stopColor="#D8F7E5" /><stop offset=".42" stopColor="#99D6B3" /><stop offset="1" stopColor="#568D74" />
         </radialGradient>
       </defs>}
-      <path d="M16 6.5L5.65 25H26.35Z" fill="none" stroke={active ? 'currentColor' : '#FFF'}
+      <path d="M16 6.5L5.65 25H26.35Z" fill="none" stroke={active ? 'currentColor' : ink}
         strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" opacity={active ? .86 : 1} />
       {active && <g>
         <circle cx="16" cy="6.5" r="5.3" fill="#57C2CD" opacity=".11" />
         <circle cx="5.65" cy="25" r="5.3" fill="#F1B44D" opacity=".11" />
         <circle cx="26.35" cy="25" r="5.3" fill="#99D6B3" opacity=".11" />
       </g>}
-      <circle cx="16" cy="6.5" r="3.9" fill={active ? `url(#${id}-think)` : '#FFF'}
+      <circle cx="16" cy="6.5" r="3.9" fill={active ? `url(#${id}-think)` : ink}
         stroke={active ? '#B3E3E4' : undefined} strokeWidth=".45" />
-      <circle cx="5.65" cy="25" r="3.9" fill={active ? `url(#${id}-know)` : '#FFF'}
+      <circle cx="5.65" cy="25" r="3.9" fill={active ? `url(#${id}-know)` : ink}
         stroke={active ? '#FAD69F' : undefined} strokeWidth=".45" />
-      <circle cx="26.35" cy="25" r="3.9" fill={active ? `url(#${id}-code)` : '#FFF'}
+      <circle cx="26.35" cy="25" r="3.9" fill={active ? `url(#${id}-code)` : ink}
         stroke={active ? '#C0E5D0' : undefined} strokeWidth=".45" />
     </svg>
   );
+}
+
+function ProjectMark({ active, src }: { active: boolean; src?: string }) {
+  const [failed, setFailed] = useState<string>();
+  if (src && src !== failed) return <img src={src} width={28} height={28} alt=""
+    style={{ width:28, height:28, objectFit:'contain' }} onError={() => setFailed(src)} />;
+  return <svg aria-hidden="true" viewBox="0 0 32 32" width={28} height={28}
+    style={{ display:'block', width:28, height:28 }} fill="none" strokeWidth={2} strokeLinecap="round">
+    <circle cx={16} cy={16} r={14} fill="#050607" stroke={active ? '#ffbe81' : '#e5e5e5'} />
+    <path d="M9.5 13h13 M9.5 19h13" stroke={active ? '#fff4e9' : '#e5e5e5'} />
+  </svg>;
 }
 
 function HexPlusIcon({ size = 32 }: { size?: number }) {
@@ -190,8 +201,7 @@ export default function AgentBuilderRail({
         <button type="button" className="p-2 rounded" title="Project Home" aria-label="Project Home"
           aria-pressed={workspaceView === 'home'} onClick={onShowHomeWorkspace}
           style={{ color: workspaceView === 'home' ? colors.primary : colors.text }}>
-          <img src={moduleMark || projectSiteLogo || '/project-home-inactive.svg'} alt="" width={28} height={28}
-            style={{height:28,objectFit:'contain'}} />
+          <ProjectMark active={workspaceView === 'home'} src={moduleMark || projectSiteLogo} />
         </button>
       )}
       {visibleRailItems.showWorldview ? (

@@ -1,6 +1,6 @@
 /**
  * Entity: Magnetic Membership
- * Relationship: This file renders Magnetic as one compact canvas bus with a separate direct orange Card target and paired blue worker-membership handles.
+ * Relationship: Renders Magnetic's existing bus and handles with a subtle active outline for native execution.
  * Entity: Card Topology
  * Relationship: This file exposes the distinct connection handles used to author Magnetic's orange addressability and blue worker membership on the saved Card canvas.
  */
@@ -47,7 +47,8 @@ const rightHandleStyle = {
   border: '1px solid rgba(191, 255, 250, 0.5)',
 };
 
-export default function MagenticBusNode() {
+export default function MagenticBusNode({ data }: { data?: { isRuntimeActive?: boolean } } = {}) {
+  const running = data?.isRuntimeActive === true;
   return (
     <div
       style={{
@@ -55,7 +56,9 @@ export default function MagenticBusNode() {
         width: 26,
         height: 456,
         borderRadius: 8,
-        border: '1px solid rgba(84, 221, 214, 0.15)',
+        border: running ? '1px solid #22B8C7' : '1px solid rgba(84, 221, 214, 0.15)',
+        boxShadow: running ? '0 0 10px #22b8c765, inset 0 0 8px #22b8c730' : undefined,
+        transition: 'border-color 180ms, box-shadow 180ms',
         background: 'rgba(5, 7, 10, 0.85)',
         backdropFilter: 'blur(10px)',
       }}

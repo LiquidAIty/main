@@ -248,7 +248,7 @@ async def retrieve_project_context(*, query: str | None = None, reference: dict 
                                    research: bool = False, neighborhood: bool = False,
                                    limit: int = 4, projectId: str) -> dict:
     if sum((bool(query and query.strip()), reference is not None, research is True)) != 1:
-        raise ApplicationToolError("project_retrieval_select_one_mode: query, reference or research=true")
+        raise ApplicationToolError("project_retrieval_select_one_mode: use query alone for search, reference alone for an exact read, or research=true alone for Main's review queue")
     if type(limit) is not int or not 1 <= limit <= 5:
         raise ApplicationToolError("project_retrieval_limit_must_be_between_1_and_5")
     if neighborhood and (not reference or reference.get("type") not in {"THINK", "KNOW"}):
@@ -277,12 +277,28 @@ async def retrieve_project_context(*, query: str | None = None, reference: dict 
                 raise PermissionError("Subject Works require an authenticated Project Card")
             offset = reference.get("offset", 0)
             member = {"authority": reference.get("authority"), "id": identifier}
-            page = await asyncio.to_thread(worker_work_page, projectId, deck, reader=card, subject=member,
-                                          offset=offset, limit=limit)
+            grants = scope.get("grantedTools") or []
+            shared = "agentgraph.read" in grants and "worker.read" not in grants
+            if shared:
+                from .agentgraph_records import read_subject_work
+                publications = await asyncio.to_thread(read_subject_work, projectId, deck, member,
+                                                       reader=card, offset=offset)
+                entries = [{"ownerCardId": work["card_id"], "recordId": work["record_id"],
+                            "title": _short(work.get("title"), 90), "recordedAt": work["created_at"],
+                            "reference": {"type": "PUBLISHED_WORK", "id": work["record_id"]}}
+                           for work in publications["works"]]
+                more = publications["nextOffset"] is not None
+            else:
+                page = await asyncio.to_thread(worker_work_page, projectId, deck, reader=card, subject=member,
+                                              offset=offset, limit=limit)
+                entries = [{key: entry[key] for key in ("ownerCardId", "recordId", "version", "title", "recordedAt")}
+                           for entry in page["records"]]
+                more = page["nextOffset"] is not None
             records = []
-            row = {"type": kind, "id": identifier, "authority": member["authority"], "records": records}
-            for entry in page["records"]:
-                records.append({key: entry[key] for key in ("ownerCardId", "recordId", "version", "title", "recordedAt")})
+            row = {"type": kind, "id": identifier, "authority": member["authority"], "records": records,
+                   "source": "publications" if shared else "worker"}
+            for entry in entries[:limit]:
+                records.append(entry)
                 next_page = offset + len(records)
                 row["nextReference"] = {**reference, "offset": next_page}
                 if len(json.dumps(row, ensure_ascii=False, separators=(",", ":")).encode()) > MAX_RESULT_BYTES:
@@ -290,7 +306,7 @@ async def retrieve_project_context(*, query: str | None = None, reference: dict 
                     if not records:
                         raise ApplicationToolError("project_subject_page_exceeds_budget_use_worker_read")
                     break
-            if len(records) == len(page["records"]) and page["nextOffset"] is None:
+            if len(records) == len(entries) and not more:
                 row.pop("nextReference", None)
             else:
                 row["nextReference"] = {**reference, "offset": offset + len(records)}
@@ -405,14 +421,16 @@ def project_context_operation_definitions() -> list[OperationDefinition]:
     return [OperationDefinition(
         canonical_id=TOOL, title="Retrieve bounded Project context",
         description=(
-            "Search existing Project knowledge or reopen an exact Think, Know, passage or Work. "
+            "Choose exactly one input. Use query for search, reference for an exact Think, Know, passage or Work, "
+            "or research=true alone for Main's open research review. Never combine query and research=true. "
             "Work text is paged with nextOffset. Published Work requires the existing AgentGraph read grant "
             "and returns author, evidence time and verification status. Use agentgraph.read with the same "
             "record to reopen its source references and links. With an exact Think or Know, neighborhood=true "
             "returns supported directed relationships and distinguishes an empty neighborhood from a timed-out, "
             "unavailable or unlinked read. Main can review open research with research=true. No writes or external research."
-            " For worker records use ENTITY_WORKS with a provider Entity ID and authority. It requires worker.read. "
-            "Pass ownerCardId, recordId and version to worker.read to reopen each original, or use nextReference to continue."
+            " Use ENTITY_WORKS with a provider Entity ID and authority. With worker.read, reopen each roster record "
+            "by ownerCardId, recordId and version. Otherwise agentgraph.read lists shared Entity publications. "
+            "Reopen their PUBLISHED_WORK references here. Use nextReference to continue the listing."
         ),
         parameters_schema={"type": "object", "additionalProperties": False, "properties": {
             "query": {"type": "string", "minLength": 1, "maxLength": 800},

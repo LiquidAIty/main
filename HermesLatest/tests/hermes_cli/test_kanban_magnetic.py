@@ -101,13 +101,15 @@ def test_only_verified_main_receives_the_root_completion(magnetic_board, monkeyp
             assert not _origin_still_bound(dict(sub, delivery_metadata={
                 "origin_root": task.id, "origin_project": "beta"}), task)
             for kind in ("blocked", "completed"):
-                ev = SimpleNamespace(kind=kind, payload={"summary": "private long report", "kind": "capability"})
+                ev = SimpleNamespace(kind=kind, payload={"summary": "Seven findings\nprivate long report",
+                    "reason": "Evidence missing\nprivate long report", "kind": "capability"})
                 notification = _KanbanNotification(None, {"task":task, "sub":dict(sub, report_comment=147),
                     "events":[ev]}, platform_cls=None, sub_fail_counts={})
                 notification.build_wake_text()
                 assert notification.session_key == "original"
                 assert kind in notification.synth and task.id in notification.synth
                 assert "147" in notification.synth and "private long report" not in notification.synth
+                assert ("Evidence missing" if kind == "blocked" else "Seven findings") in notification.synth
                 assert not notification.wake_diagnostic
             child = kb.create_task(conn, title="worker", assignee="worker-a", creator_task_id=task.id)
             assert not list_notify_subs(conn, child)

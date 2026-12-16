@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /**
  * Entity: Main Chat
- * Relationship: Verifies Agent Builder keeps literal @Card completion and submission bound to the saved Main profile without switching its visible Bot Chat.
+ * Relationship: Verifies the current workspace context stays separate from literal @Card submission and Main's saved Bot Chat.
  * Entity: Projects
  * Relationship: Checks that a switch never pairs the previous deck's agent identity or draft with the next Project.
  */
@@ -136,7 +136,8 @@ it('keeps saved Main history and submission when completing and sending a connec
   for (const call of vi.mocked(useHermesMainChat).mock.calls) {
     expect(call).toEqual(['project-a', 'owner-main-profile', 'Main', [
       { cardId: 'saved-know', title: 'KnowGraph', address: 'KnowGraph', profile: 'owner-know-profile' },
-    ]]);
+    ], expect.any(Function)]);
+    expect(call[4]?.().workspace).toBe('canvas');
   }
 });
 
@@ -153,7 +154,10 @@ it('keeps a saved but disconnected Project out of the installation Bot Chat', ()
   expect(screen.getByText('This Project has no connected agent workspace.')).toBeTruthy();
   expect(screen.queryByText('Prior Project text')).toBeNull();
   expect((screen.getByTestId('main-chat-input') as HTMLTextAreaElement).disabled).toBe(true);
-  for (const call of vi.mocked(useHermesMainChat).mock.calls) expect(call).toEqual(['', '', 'Main', []]);
+  for (const call of vi.mocked(useHermesMainChat).mock.calls) {
+    expect(call).toEqual(['', '', 'Main', [], expect.any(Function)]);
+    expect(call[4]?.().workspace).toBe('canvas');
+  }
 });
 
 it('isolates two Projects with the same Main Card ID while retaining each unsent draft', () => {

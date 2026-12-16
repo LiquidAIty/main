@@ -4,7 +4,7 @@
  * Entity: Projects
  * Relationship: Mounts a workspace per owned Project and connects its chat, terminals, editor and activity only to the verified agent installation.
  * Entity: Main Chat
- * Relationship: Binds Main, direct Hermes targets, draft text and reference navigation to the mounted Project.
+ * Relationship: Binds Main, direct Hermes targets, drafts, current workspace selection and reference navigation to the mounted Project.
  * Entity: Creative Canvas
  * Relationship: Retains Home during Book visits and exchanges exact chart selections with the Screener and publication context with Main.
  * Entity: Agent Input
@@ -18,7 +18,7 @@
  * Entity: Card Terminals
  * Relationship: This file mounts the selected non-Main Card terminal in its CLI tab and keeps Builder's terminal separate from other Cards.
  * Entity: Magnetic Membership
- * Relationship: Supplies the saved Card identities and exact blue-wire roster to the shared graph's mission Inspector.
+ * Relationship: Supplies the saved blue roster to the mission Inspector and matches executing TaskGraph sessions to React Flow wires.
  * Entity: Project Knowledge Graph
  * Relationship: Mounts the shared graph, routes chat Entity focus and republishes the current display after its Project connection recovers.
  * Entity: CodeGraph
@@ -70,6 +70,7 @@ import MainBuilderSplitPanel from '../features/agentbuilder/console/MainBuilderS
 import useHermesMainChat from '../features/hermes/useHermesMainChat';
 import { bindHermesWorkspace } from '../features/hermes/hermesHost';
 import useHermesCardRuntime from '../features/hermes/useHermesCardRuntime';
+import { useTaskgraphStatus } from '../features/agentbuilder/tasks/MagneticTasksTab';
 import { applicationFetch } from '../lib/applicationApi';
 import useAgentBuilderAutosave, {
   projectDeckForPersistence,
@@ -493,11 +494,20 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
       return next;
     });
   }
+  const homeView = useRef<Record<string,unknown>|null>(null);
+  const graphFocus = useRef<unknown>(null);
+  const onHomeView = useCallback((view:Record<string,unknown>|null)=>{ homeView.current=view; },[]);
+  useEffect(()=>{ if(workspaceView!=='knowledge')graphFocus.current=null; },[workspaceView,canvasProjectId]);
   const mainChat = useHermesMainChat(
     mainChatCard ? canvasProjectId : '',
     mainChatCard?.runtime.kind === 'hermes' ? mainChatCard.runtime.profile : '',
     mainChatCard?.title || 'Main',
     mainChatTargets,
+    () => ({
+      workspace:workspaceView,
+      selection:workspaceView==='home' ? homeView.current : workspaceView==='knowledge' ? graphFocus.current
+        : workspaceView==='canvas' ? {cardId:selectedCardId, wireId:selectedEdgeId} : undefined,
+    }),
   );
   const [worldViewBridge, setWorldViewBridge] = useState<GodsEyeBridge | null>(null);
   const worldViewCard = useMemo(
@@ -522,12 +532,14 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
     projectId: activeProject,
     deckId: BUILDER_DECK_ID,
     conversationId,
+    homeVisible: workspaceView === 'home',
     worldView: workspaceView === 'worldview' && worldViewCard?.enabled !== false && worldViewCard && worldViewBridge
       ? { cardId: worldViewCard.id, bridge: worldViewBridge } : null,
   });
   const graphMapKeyRef = useRef('');
   const onGraphViewContext = useCallback((view: GraphViewContext) => {
     if (view.map.projectId !== canvasProjectId) return;
+    graphFocus.current=view.openNode?.id ?? null;
     const body = JSON.stringify({ projectId: view.map.projectId, map: view.map, openNode: view.openNode, selectionId: view.selectionId });
     const key = knowledgeGraphs.viewRevision + ':' + body;
     if (graphMapKeyRef.current === key) return;
@@ -671,6 +683,42 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
       cardTitlesByProfile: Object.fromEntries(saved.map(card => [card.runtime.profile, card.title])),
     };
   }, [savedGraphBoard, cardRuntimeSnapshots, hermesBound]);
+
+  // Internal Kanban workers can be absent from the chat session list. Use the
+  // Inspector's verified live attempts for the visible canvas and its saved wires.
+  const bus = knowledgeGraphAgents?.cards.find(card=>card.cardId===knowledgeGraphAgents.magneticCardId);
+  const canvasMission = useTaskgraphStatus(
+    workspaceView==='canvas' && hermesBound && canvasProjectId && bus ? bus.profile : '', '',
+    bus ? {projectId:canvasProjectId, cardId:bus.cardId} : undefined);
+  const canvasActivity = useMemo(()=>{
+    const cards = new Set(activeCardIds);
+    const counts = {...activeAgentCounts};
+    const wires: string[] = [];
+    if (workspaceView==='canvas' && hermesBound && savedGraphBoard && knowledgeGraphAgents && bus
+        && canvasMission.run && !canvasMission.error && !canvasMission.loading) {
+      const assigned = new Set<string>();
+      for (const card of knowledgeGraphAgents.cards) {
+        const root = card.cardId===bus.cardId;
+        if (!root && !knowledgeGraphAgents.blueWorkers.includes(card.cardId)) continue;
+        const sessions = new Set(canvasMission.run.tasks.flatMap(task=>
+          task.executing && task.assignee===card.profile && task.activitySessionId
+          && (task.taskId===canvasMission.run?.rootTaskId)===root ? [task.activitySessionId] : []));
+        if (!sessions.size) continue;
+        cards.add(bus.cardId);
+        cards.add(card.cardId);
+        if (!root) assigned.add(card.cardId);
+        for (const id of sessions) if (!card.executingSessions?.includes(id))
+          counts[card.cardId]=(counts[card.cardId]??0)+1;
+      }
+      for (const edge of savedGraphBoard.edges) {
+        if (edge.enabled===false || edge.edgeType!=='magentic_option') continue;
+        if ((edge.source===bus.cardId && assigned.has(edge.target))
+            || (edge.target===bus.cardId && assigned.has(edge.source))) wires.push(edge.id);
+      }
+    }
+    return {cards:[...cards], counts, wires};
+  },[workspaceView,hermesBound,savedGraphBoard,knowledgeGraphAgents,bus,canvasMission.run,
+    canvasMission.loading,canvasMission.error,activeCardIds,activeAgentCounts]);
 
   const evaluateBoardIntegrityForSave = useCallback(
     (nextDeck: DeckDocument, reason: string) => {
@@ -1439,9 +1487,9 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
         document={deck}
         setDocument={setDeck}
         onPersistGraphMutation={recordDeckWriteReason}
-        activeCardIds={activeCardIds}
-        activeAgentCounts={activeAgentCounts}
-        activeEdgeIds={[]}
+        activeCardIds={canvasActivity.cards}
+        activeAgentCounts={canvasActivity.counts}
+        activeEdgeIds={canvasActivity.wires}
         selectedCardId={selectedCardId}
         selectedEdgeId={selectedEdgeId}
         onSelectCard={handleSelectCard}
@@ -1604,7 +1652,9 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
 
   const [bookVisit,setBookVisit]=useState<(BookSelection & {projectId:string})>();
   const [chartPlacement,setChartPlacement]=useState<(BookSelection & {projectId:string; latest:boolean})>();
+  const [homeVisit,setHomeVisit]=useState(0);
   function showHomeWorkspace(){
+    setHomeVisit(current=>current+1);
     setWorkspaceView('home');
     const params = new URLSearchParams(window.location.search);
     params.set('workspace', 'home');
@@ -1673,7 +1723,6 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
       onShowWorldviewWorkspace={showWorldviewWorkspace}
       onShowCanvasWorkspace={showCanvasWorkspace}
       onShowHomeWorkspace={canvasProjectId ? showHomeWorkspace : undefined}
-      projectSiteLogo={import.meta.env.BASE_URL + (workspaceView === 'home' ? 'project-home-active.svg' : 'project-home-inactive.svg')}
       onOpenAddAgent={handleOpenSavedCardChooser}
       onShowKnowledgeWorkspace={showKnowledgeWorkspace}
       onShowTradingWorkspace={showTradingWorkspace}
@@ -1849,7 +1898,7 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
   return (
     <FrontendCrashBoundary scopeLabel="AgentBuilder">
       <ProjectReferences projectId={hermesBound ? canvasProjectId : ''} cards={knowledgeGraphAgents?.cards ?? []} quantCard={quantCard?.id}
-        showGraph={() => setWorkspaceView('knowledge')}>
+        magneticCardId={knowledgeGraphAgents?.magneticCardId} showGraph={() => setWorkspaceView('knowledge')}>
       <WorkspaceFilm
         projectId={builderProjects.some(project => project.id === activeProject) ? activeProject : ''}
         className={`${embedded ? 'h-full' : 'h-screen'} w-full flex overflow-hidden`}
@@ -1865,16 +1914,12 @@ function ProjectWorkspace({ project, embedded, workspaceView, setWorkspaceView, 
           chat={renderChatSurface(activeProject, false, 'large')}
           onToggleChat={toggleChat}
           home={canvasProjectId&&(workspaceView==='home'||visitedHome===canvasProjectId)
-            ? <HomeCanvas key={canvasProjectId} projectId={canvasProjectId} active={workspaceView==='home'}
+            ? <HomeCanvas key={canvasProjectId} projectId={canvasProjectId} active={workspaceView==='home'} homeVisit={homeVisit}
                 bookReader={hedgerCard && visibleRailItems.showHedger ? {projectId:canvasProjectId,
                   deckId:BUILDER_DECK_ID,cardId:hedgerCard.id,open:target=>void showHedgerWorkspace(target)} : undefined}
                 placement={chartPlacement?.projectId===canvasProjectId ? chartPlacement : undefined}
                 onPlaced={()=>setChartPlacement(undefined)}
-                onDiscuss={mainCardId ? context => {
-                  if (chatPanelWidth === 0) toggleChat();
-                  updateDraft(text => text.includes(context) ? text : [text, context].filter(Boolean).join('\n\n'));
-                  requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('textarea.main-chat-composer')?.focus());
-                } : undefined}
+                onViewChange={onHomeView}
               /> : null}
           splitterActive={splitterActive}
           onSplitterPointerEnter={onSplitterPointerEnter}

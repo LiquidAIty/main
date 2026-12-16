@@ -7,7 +7,7 @@
 # Entity: Projects
 # Relationship: This file validates owner-scoped Project bindings from verified tokens and exposes their exact saved Card grants to MCP dispatch.
 # Entity: Card Profiles
-# Relationship: This file carries the validated saved-profile identity requested by a profile-owned MCP connection into the backend context lookup.
+# Relationship: Resolves saved-profile grants and distinguishes an unreachable Card service from a rejected Project identity.
 # Entity: Tool Catalog
 # Relationship: This file validates the exact granted-tool set carried by authenticated external and graph-read principals.
 # Entity: Public Project Operator
@@ -321,6 +321,10 @@ def _resolve_external_project_context_sync(
     return _validated_project_context(context)
 
 
+class CardContextUnavailable(RuntimeError):
+    """The saved grants could not be checked. No request authority is available."""
+
+
 def _resolve_internal_card_context_sync(principal: dict[str, Any]) -> dict[str, Any] | None:
     try:
         request = Request(
@@ -343,7 +347,13 @@ def _resolve_internal_card_context_sync(principal: dict[str, Any]) -> dict[str, 
             timeout_seconds=_MAIN_CONTEXT_TIMEOUT_SECONDS,
         ) as response:
             payload = json.loads(response.read().decode("utf-8"))
-    except (HTTPError, URLError, TypeError, ValueError):
+    except HTTPError as error:
+        if error.code in (408, 429) or 500 <= error.code < 600:
+            raise CardContextUnavailable() from error
+        return None
+    except (URLError, TimeoutError, ConnectionError) as error:
+        raise CardContextUnavailable() from error
+    except (TypeError, ValueError):
         return None
     context = (
         payload.get("context")
@@ -512,6 +522,8 @@ class McpTokenVerifier:
                 verified_claims["project"] = context
             object.__setattr__(access_token, "claims", verified_claims)
             return access_token
+        except CardContextUnavailable:
+            raise
         except Exception:
             return None
 

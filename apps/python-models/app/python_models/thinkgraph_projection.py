@@ -3,7 +3,7 @@
 # Entity: ThinkGraph
 # Relationship: This file projects Engraphis Entities, relationships, bounded Think evidence, Jev semantics, and provider identity without becoming a second graph owner.
 # Entity: Project Knowledge Graph
-# Relationship: This file supplies the shared workspace with the complete ThinkGraph scene or one explicitly bounded Entity neighborhood plus a current cross-authority directory when available.
+# Relationship: Projects the ThinkGraph scene or bounded neighborhood and shares its complete Entity directory with agent map readers.
 # Entity: Jev Decisions
 # Relationship: This file carries persisted Jev labels and probabilities into bounded presentation fields without making a new decision or changing Engraphis data.
 
@@ -68,9 +68,12 @@ def _projection_entity_directory(project: str) -> dict[str, Any] | None:
         build_canonical_entity_directory,
     )
     from app.python_models.graph_read_contract import GraphReadError
+    from .project_entity_map import remember_entity_directory
 
     try:
-        return build_canonical_entity_directory(project)
+        directory = build_canonical_entity_directory(project)
+        remember_entity_directory(project, directory)
+        return directory
     except GraphReadError:
         # ThinkGraph remains independently readable when KnowGraph is unavailable.
         # Cross-authority Entity focus stays unavailable without a complete directory.

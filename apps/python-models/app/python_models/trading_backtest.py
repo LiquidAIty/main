@@ -38,11 +38,11 @@ from app.python_models.indicator_bot_rules import StrategyRules, TEMPLATES, arch
 _RUN_LOCK = Lock()
 _BOTS = {
     'supertrend_long': {
-        'name':'Supertrend · long/flat', 'implementation':'LumiBot historical daily strategy',
+        'name':'Supertrend · long/flat', 'implementation':'PineWASM daily strategy',
         'rules':'Hold long after an up-state on a completed ATR(10), multiplier 3 Supertrend bar; exit after a down-state.',
         'symbols':'One US stock/ETF.'},
     'channel_20_10': {
-        'name':'Turtle', 'implementation':'Local LumiBot strategy',
+        'name':'Turtle', 'implementation':'PineWASM daily strategy',
         'rules':'Long-only daily breakout. System 1 uses 20/10 channels; System 2 uses 55/20. N sizes units, sets the protective stop and spaces additions.',
         'symbols':'One US stock/ETF.'},
     'frogtrader': {
@@ -50,7 +50,7 @@ _BOTS = {
         'rules':'Donchian breakout at unscaled ATR-risk size. Confidence Count targets added exposure and adapts exits alongside the Donchian channel exit.',
         'symbols':'One US stock/ETF.'},
     'buy_and_hold': {
-        'name': 'Buy and hold', 'implementation': 'lumibot.example_strategies.stock_buy_and_hold.BuyAndHold',
+        'name': 'Buy and hold', 'implementation': 'PineWASM daily strategy',
         'rules': 'Buy one chosen stock/ETF and retain the position. Baseline, not an alpha claim.',
         'symbols': 'Exactly one US stock/ETF.',
     },
@@ -89,6 +89,8 @@ def strategy_registry():
                              cardBacktest=executable, status='available' if executable else 'archived',
                              holdingDuration='Measured from completed trade episodes', historical=executable,
                              syntheticForward=executable and key not in (*TWO_SYMBOL_BOTS,'momentum_rotation'))
+        if key in TEMPLATES and executable:
+            registry[key]['implementation']='PineWASM daily indicator strategy'
     for key,(name,group,length,level,description,source) in DAILY_RULES.items():
         if key not in registry:
             registry[key]=dict(id=key,name=name,group=group,rules=description,source=source,family='swing',
@@ -166,7 +168,9 @@ async def trading_list_bots(bot=None, family=None, symbol=None, *, compact=False
                  requiredSymbols=count, ids=ids)
             for (f, tf, status, enabled, count), ids in groups.items()
         ]}
-    return {'engine':'LumiBot','version':version('lumibot'),'mode':'research',
+    from .quant_pine import PACKAGE
+    return {'engine':'PineWASM','version':json.loads((PACKAGE/'package.json').read_text())['version'],'mode':'research',
+            'engineScope':'Supported daily strategies. Specialist execution paths are identified by their saved receipts.',
             'bots':entries,'total':len(entries),'timeframes':sorted({row['timeframe'] for row in entries}),
             'intradayResearchBots':[row for row in entries if row['family'] in ('intraday','opening','scalping')],
             'orderSubmission':'disabled',
@@ -344,19 +348,8 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
     try:
         import pandas as pd
         import pandas_market_calendars as calendars
-        from lumibot.backtesting import PandasDataBacktesting
-        from lumibot.entities import Asset, Data, TradingFee, TradingSlippage
-        from lumibot.example_strategies.stock_buy_and_hold import BuyAndHold
-        from lumibot.example_strategies.stock_momentum import Momentum
-
-        class PandasMomentum(Momentum):
-            # The installed example's Bars.get_last_price uses Series[-1], which
-            # pandas 3 treats as a label. Preserve its rules; read the final row positionally.
-            def get_assets_momentums(self):
-                return [{'symbol': asset.symbol,
-                         'return': bars.get_momentum(num_periods=self.period),
-                         'price': float(bars.df['close'].iloc[-1])}
-                        for asset, bars in self.get_bars(self.symbols, self.period + 2, timestep='day').items()]
+        if not compiled:
+            from lumibot.entities import Asset, Data
 
         started = perf_counter()
         started_at = datetime.now(timezone.utc).isoformat()
@@ -422,6 +415,18 @@ def _run(bot, symbols, start, end, capital, fee_bps, slippage_per_share, *, mark
                 computeSeconds=round(perf_counter()-started,3),
                 limitations=['Projected prices on one saved forecast path.' if synthetic_forward else
                              'Simulated daily fills on historical candles. Corporate actions and dividends are excluded.'])
+        from lumibot.backtesting import PandasDataBacktesting
+        from lumibot.entities import TradingFee, TradingSlippage
+        from lumibot.example_strategies.stock_buy_and_hold import BuyAndHold
+        from lumibot.example_strategies.stock_momentum import Momentum
+
+        class PandasMomentum(Momentum):
+            def get_assets_momentums(self):
+                return [{'symbol': asset.symbol,
+                         'return': bars.get_momentum(num_periods=self.period),
+                         'price': float(bars.df['close'].iloc[-1])}
+                        for asset, bars in self.get_bars(self.symbols, self.period + 2, timestep='day').items()]
+
         strategy_class = BuyAndHold if bot == 'buy_and_hold' else PandasMomentum
         parameters = {'buy_symbol': names[0]} if bot == 'buy_and_hold' else {'symbols': names}
         public_parameters=parameters

@@ -1,6 +1,6 @@
 """Transient navigation context for the Project's existing graph viewport."""
 # Entity: Project Knowledge Graph
-# Relationship: Keeps the displayed Entity identity map and optional open-node detail available without copying visual relationships or writing conversation or graph records.
+# Relationship: Shares Project Entity identities with agents before the first viewport opens and preserves explicit visibility and Inspector selection afterward.
 # Entity: CodeGraph
 # Relationship: Protects transient category selections against stale writes and identifies Project views eligible for source refresh.
 
@@ -151,7 +151,7 @@ def publish_project_entity_map(project: str, snapshot: dict[str, Any], open_node
             return {"ok": True, "projectId": project, "changed": False, "reason": "selection_changed"}
         if selection and (not selection['visible'] or not selection['selectedIds'] or selection_id is None):
             snapshot, detail = _without_code(snapshot, detail, selection['visible'])
-        view.update(map=snapshot, openNode=detail)
+        view.update(map=snapshot, openNode=detail, published=True)
     return {"ok": True, "projectId": project}
 
 
@@ -186,6 +186,37 @@ def _selected_detail(snapshot: dict[str, Any], selected: Any) -> dict[str, Any] 
     if len(encoded) > GRAPH_RECORD_BODY_LIMIT:
         raise GraphReadError("project_entity_map_selected_detail_limit_exceeded")
     return detail
+
+
+def remember_entity_directory(project: str, directory: dict[str, Any]) -> None:
+    """Prime the same transient map from a complete, Project-owned directory."""
+    if directory.get("projectId") != project or directory.get("complete") is not True:
+        raise GraphReadError("project_entity_map_scope_invalid")
+    snapshot = empty_project_entity_map(project)
+    snapshot["sources"].update(thinkgraph=True, knowgraph=True)
+    for item in directory["entities"]:
+        pointers = [{"authority": authority, "id": item[field]} for authority, field in
+                    (("thinkgraph","engraphisEntityId"), ("knowgraph","graphitiEntityId")) if item.get(field)]
+        if not pointers:
+            raise GraphReadError("project_entity_map_pointer_invalid")
+        snapshot["entities"].append({"id":pointers[0]["authority"] + ":" + pointers[0]["id"],
+                                     "name":item["canonicalName"], "providers":pointers})
+    snapshot = _validated_map(project, snapshot)
+    with _VISIBLE_MAP_LOCK:
+        view = _VISIBLE_MAPS.setdefault(project, {})
+        if not view.get("published"):
+            view.update(map=snapshot, openNode=None, directory=True)
+
+
+def open_project_entity_map(project: str, *, include_open_node: bool = False) -> dict[str, Any]:
+    """Agent and Jev openings need no mounted UI. An explicit empty viewport still wins."""
+    with _VISIBLE_MAP_LOCK:
+        view = _VISIBLE_MAPS.get(project, {})
+        opened = view.get("published") or view.get("directory")
+    if not opened:
+        from .thinkgraph_projection import _projection_entity_directory
+        _projection_entity_directory(project)
+    return build_project_entity_map(project, include_open_node=include_open_node)
 
 
 def build_project_entity_map(project: str, *, include_open_node: bool = False) -> dict[str, Any]:

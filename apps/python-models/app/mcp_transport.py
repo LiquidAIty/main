@@ -3,7 +3,7 @@
 # Entity: MCP Host
 # Relationship: This file owns the MCP host's stdio and Streamable HTTP lifecycles, readiness endpoints, request context, transport security, and provider cleanup.
 # Entity: Authentication
-# Relationship: Enforces stack credentials and the established public OAuth resource contract before MCP dispatch.
+# Relationship: Enforces authentication before MCP dispatch and returns a temporary service error when saved Card grants cannot be checked.
 # Entity: Tool Catalog
 # Relationship: This file initializes the canonical tool catalog before accepting requests and exposes catalog health and readiness without rebuilding the catalog per client.
 # Entity: Card Profiles
@@ -284,13 +284,22 @@ async def run_streamable_http(
         AuthContextMiddleware(endpoint),
         backend=BearerAuthBackend(mcp_auth.McpTokenVerifier(public_auth)),
     )
+    async def checked_endpoint(scope, receive, send):
+        try:
+            await credential_endpoint(scope, receive, send)
+        except mcp_auth.CardContextUnavailable:
+            # Hermes parks a server on 401. A temporarily unreachable grant
+            # owner must still deny dispatch without invalidating the login.
+            await JSONResponse({"error":"card_context_unavailable"}, status_code=503,
+                               headers={"Cache-Control":"no-store"})(scope, receive, send)
+
     resource_routes = create_protected_resource_routes(
         resource_url=AnyHttpUrl(public_auth.resource_url),
         authorization_servers=[AnyHttpUrl(public_auth.issuer_url)],
         scopes_supported=list(mcp_auth.OAUTH_SCOPES),
         resource_name=public_name,
     ) if mcp_auth.OAUTH_ENFORCED else []
-    routes = [*health_routes, *resource_routes, Mount("/", app=credential_endpoint)]
+    routes = [*health_routes, *resource_routes, Mount("/", app=checked_endpoint)]
     http_app = _SafeRequestTraceMiddleware(_CardProfileContextMiddleware(
         Starlette(routes=routes, lifespan=lifespan)
     ))

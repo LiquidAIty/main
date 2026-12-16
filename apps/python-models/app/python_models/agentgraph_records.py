@@ -134,8 +134,8 @@ def read_owned_work(project, deck, card, identifier):
                 'resultKind': 'publication', 'sourceReferences': record['source_references']}
 
 
-def read_subject_work(project, deck, subject, *, offset=0):
-    """Read opt-in publications by the Inspector's exact provider identity and owned Project."""
+def read_subject_work(project, deck, subject, *, offset=0, reader=None):
+    """Use the same Project and provider identity for Inspector and authorized Card reads."""
     if type(offset) is not int or not 0 <= offset <= 100_000:
         raise ApplicationToolError('agentgraph_work_page_invalid')
     authority, identifier = subject.get('authority'), subject.get('id')
@@ -146,6 +146,8 @@ def read_subject_work(project, deck, subject, *, offset=0):
     part_subject = json.dumps({'parts': [{'subjects': [member]}]})
     with connect_postgres(autocommit=False) as connection, connection.cursor(row_factory=dict_row) as cursor:
         cursor.execute('SET TRANSACTION READ ONLY')
+        if reader is not None:
+            _scope(cursor, project, deck, reader, 'agentgraph.read')
         cursor.execute('''SELECT work.record_id, work.project_id, work.card_id, work.card_revision_id,
                 revision.title AS author, work.content, work.details, work.source_references, work.created_at, work.source_execution
             FROM ag_catalog.agent_records work
@@ -155,8 +157,9 @@ def read_subject_work(project, deck, subject, *, offset=0):
             ORDER BY work.created_at DESC, work.record_id LIMIT 9 OFFSET %s''',
             (project, deck, one_subject, part_subject, offset))
         rows = cursor.fetchall()
-        from .magnetic_deliverable import attach_reports
-        attach_reports(cursor, project, deck, rows[:8])
+        if reader is None:
+            from .magnetic_deliverable import attach_reports
+            attach_reports(cursor, project, deck, rows[:8])
     works = []
     for row in rows[:8]:
         work = _public(row)

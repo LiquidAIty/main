@@ -99,14 +99,17 @@ describe('projectStore saved Card membership', () => {
     expect(client.query).toHaveBeenCalledWith('COMMIT');
   });
 
-  it('keeps Main and Builder identities separate with one Builder authorization flow', () => {
+  it('keeps Main and Builder separate and connects Team only through Builder', () => {
     expect(DEFAULT_PROJECT_DECK.nodes.find((card) => card.id === 'card_main_chat')?.runtime.profile)
       .toBe('main');
     expect(DEFAULT_PROJECT_DECK.nodes.find((card) => card.id === 'builder')?.runtime.profile)
       .toBe('builder');
     expect(DEFAULT_PROJECT_DECK.edges.filter((edge) => edge.edgeType === 'flow')).toEqual([
       { id: 'edge_main_chat_agent_builder', source: 'card_main_chat', target: 'builder', edgeType: 'flow' },
+      { id: 'edge_builder_team', source: 'builder', sourceHandle: 'card-control', target: 'card_team', edgeType: 'flow' },
     ]);
+    expect(DEFAULT_PROJECT_DECK.edges.filter(edge =>
+      edge.source === 'card_team' || edge.target === 'card_team')).toHaveLength(1);
   });
 
   it('attaches one saved Card by exact revision without creating a Card revision', async () => {

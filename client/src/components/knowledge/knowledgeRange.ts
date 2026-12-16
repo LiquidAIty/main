@@ -15,7 +15,7 @@ export type KnowledgePresentation = {
   linkOpacity: Map<string, number>;
   depth?: ReadonlyMap<string, number>;
   topSurface?: ReadonlySet<string>;
-  attention?: { nodes: ReadonlyMap<string, number>; links: ReadonlyMap<string, number> };
+  attention?: { nodes: ReadonlyMap<string, number> };
 };
 export type KnowledgeWindow = { start: number; end: number };
 
@@ -269,15 +269,10 @@ export function workingKnowledgePresentation(projection: GraphProjectionV1, rang
   const nodeOpacity = new Map(range.nodeOpacity);
   for (const node of eligible) if (!visible.has(node.id)) nodeOpacity.set(node.id, 0);
   const linkOpacity = new Map(range.linkOpacity);
-  const linkHeat = new Map<string, number>();
   for (const { id, source, target } of links) {
     if (!visible.has(source) || !visible.has(target)) linkOpacity.set(id, 0);
-    else {
-      const heat = Math.max(attention.get(source) ?? 0, attention.get(target) ?? 0);
-      if (heat > 0) linkHeat.set(id, heat);
-    }
   }
   const nodeHeat = new Map([...attention].filter(([id]) => visible.has(id)));
-  return { presentation: { nodeOpacity, linkOpacity, attention: { nodes: nodeHeat, links: linkHeat } },
+  return { presentation: { nodeOpacity, linkOpacity, attention: { nodes: nodeHeat } },
     eligible: eligible.length, visible: visible.size };
 }

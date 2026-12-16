@@ -155,12 +155,18 @@ def _optimizer_page(view, objectives, offset, limit):
 
 
 async def quant_result(*, projectId, deckId, _callerCardId, mode='', offset=0, limit=5, **selection):
-    if mode=='receipt':
+    if mode=='receipt' or (not mode and selection.get('solution')):
         if set(selection)!={'studyId','solution'} or not selection['solution']:
             raise ApplicationToolError('Provide the exact studyId and solution for a receipt.')
         from app.python_models.quant_count_studies import read_study_summary
         return await _evidence_call(read_study_summary,dict(project=projectId,deck=deckId,card_id=_callerCardId,
             study_id=selection['studyId'],solution=selection['solution'],offset=offset,limit=limit))
+    if mode=='study':
+        if set(selection)!={'studyId'} or offset:
+            raise ApplicationToolError('For a saved study supply only mode=study and studyId.')
+        from app.python_models.quant_count_studies import read_study_summary
+        return await _evidence_call(read_study_summary,dict(project=projectId,deck=deckId,
+            card_id=_callerCardId,study_id=selection['studyId']))
     if mode in ('comparison','recent') or (not mode and not any(selection.get(k) for k in ('symbol','studyId','solution','backtestId'))):
         if any(k in selection for k in ('studyId','solution','backtestId')):
             raise ApplicationToolError('Use an exact ID separately from comparison and recent.')
@@ -196,7 +202,7 @@ async def quant_result(*, projectId, deckId, _callerCardId, mode='', offset=0, l
                 raise TradingBoundaryError('Choose a solution on the profitable Optimizer frontier of this study.')
             return None
         return _optimizer_page(view,query.objectives,offset,limit)
-    page=await asyncio.to_thread(read)
+    page=await _evidence_call(read,{})
     if page is not None:
         return page
     return await trading_get_backtest(projectId=projectId,deckId=deckId,_callerCardId=_callerCardId,**selection)
@@ -906,7 +912,8 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                         "Default latest Swing period, timeframe=5Min for Day Trading. Filter by symbol, bot or inclusive first and last. "
                         "Use mode=recent for submission and finish times, study and campaign IDs. Use campaignId to restrict comparison or recent to one campaign. "
                         "Use mode=receipt with studyId and solution for the actual parameters, metrics and paged fills including losing or inactive results. "
-                        "Use studyId for the profitable Pareto front, plus solution for an exact frontier receipt. "
+                        "Use mode=study and studyId for saved study status and results. Use mode=pareto for the profitable frontier. "
+                        "A comparison lists recorded coverage, which may differ from an original exclusion list. "
                         "Use symbol alone for ticker evidence or backtestId alone for a retained simulation. No submission required.",
             parameters_schema={"type": "object", "properties": {
                 "backtestId": {"type": "string", "format": "uuid"},
@@ -914,7 +921,7 @@ def trading_tool_operation_definitions() -> list[OperationDefinition]:
                 "solution": {"type": "string", "minLength": 1, "description": "Exact configuration receipt ID within studyId."},
                 "symbol": symbol,
                 "limit": {"type":"integer","minimum":1,"maximum":40,"default":5},
-                 "mode": {"type":"string","description":"comparison, recent, pareto with studyId, receipt with studyId and solution, or a saved configuration key with symbol."},
+                 "mode": {"type":"string","description":"comparison, recent, study or pareto with studyId, receipt with studyId and solution, or a saved configuration key with symbol."},
                  "campaignId":{"type":"string","minLength":1,"maxLength":100,"description":"Exact campaign from recent. Omit for the full Run All population."},
                 "timeframe": {"type":"string","enum":["1Day","5Min"]},
                 "first":{"type":"string","format":"date"},

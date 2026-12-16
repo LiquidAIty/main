@@ -62,6 +62,27 @@ def test_map_retains_displayed_identity_without_visual_relationship_context():
     assert len(maps.build_project_entity_map("project-one")["entities"]) == 2
 
 
+def test_agent_opens_the_project_directory_without_a_view_and_honors_a_later_clear(monkeypatch):
+    from . import canonical_entity_directory
+    directory = {"projectId":"project-one","complete":True,"entities":[
+        {"canonicalName":"Silver","engraphisEntityId":"s","graphitiEntityId":"k"}]}
+    calls = []
+    def read(project):
+        calls.append(project)
+        return directory
+    monkeypatch.setattr(canonical_entity_directory,"build_canonical_entity_directory",read)
+    maps.configure_project_code_selection("project-one", {})
+    result = maps.open_project_entity_map("project-one",include_open_node=True)
+    assert result["openNode"] is None and result["relationships"] == []
+    assert result["entities"][0]["providers"] == [{"authority":"thinkgraph","id":"s"},{"authority":"knowgraph","id":"k"}]
+    assert maps.open_project_entity_map("project-one")["entities"] == result["entities"]
+    assert calls == ["project-one"]
+    maps.publish_project_entity_map("project-one",maps.empty_project_entity_map("project-one"))
+    maps.remember_entity_directory("project-one",directory)
+    assert not maps.open_project_entity_map("project-one")["entities"]
+    assert not maps.build_project_entity_map("other")["entities"]
+
+
 def test_all_off_and_no_view_are_valid_empty_maps():
     empty = maps.empty_project_entity_map("project-one")
     assert maps.publish_project_entity_map("project-one", empty)["ok"]

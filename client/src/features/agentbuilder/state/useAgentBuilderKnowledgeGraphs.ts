@@ -4,7 +4,7 @@
  * Use codebase-memory-mcp cli to search tags, trace structure both ways, check coverage, then read source.
  * Change the smallest existing path; remove what it replaces, never duplicate, and update tags when meaning changes.
  * Entity: Project Knowledge Graph
- * Relationship: Manages independent provider reads and yields this tab’s event stream when a Project mission lookup stalls.
+ * Relationship: Manages provider reads and yields this tab’s passive event stream for Home media or a stalled mission lookup.
  * Entity: ThinkGraph
  * Relationship: Reads Engraphis projections, retries transient Python rails startup failures, and subscribes to graph commits independently of Main chat.
  * Entity: KnowGraph
@@ -193,11 +193,13 @@ export default function useAgentBuilderKnowledgeGraphs({
   projectId,
   deckId,
   conversationId,
+  homeVisible = false,
   worldView,
 }: {
   projectId: string;
   deckId: string;
   conversationId: string;
+  homeVisible?: boolean;
   worldView?: { cardId: string; bridge: Pick<GodsEyeBridge, 'executeAction'> } | null;
 }): KnowledgeGraphState {
   const worldViewRef = useRef(worldView);
@@ -412,7 +414,7 @@ export default function useAgentBuilderKnowledgeGraphs({
     if (!projectId.trim()) return undefined;
     const query = new URLSearchParams({ projectId });
     const mountedWorldView = worldView;
-    if (streamPaused && !mountedWorldView) return;
+    if ((streamPaused || homeVisible) && !mountedWorldView) return;
     if (mountedWorldView) query.set('worldViewCardId', mountedWorldView.cardId);
     const stream = new EventSource(applicationApiUrl(`/api/thinkgraph/events?${query}`), { withCredentials: true });
     const pause = () => setStreamPaused(true);
@@ -497,7 +499,7 @@ export default function useAgentBuilderKnowledgeGraphs({
       if (passiveStreams.get(projectId) === pause) passiveStreams.delete(projectId);
       stream.close();
     };
-  }, [projectId, refreshKnowGraph, refreshThinkGraph, applyCodeSelection, worldView?.cardId, worldView?.bridge, streamPaused]);
+  }, [projectId, refreshKnowGraph, refreshThinkGraph, applyCodeSelection, worldView?.cardId, worldView?.bridge, streamPaused, homeVisible]);
 
   const loadCodeGraph = useCallback(async (background = false, confirmOnly = false): Promise<GraphProjectionV1 | null> => {
     const requestId = ++codeProjectionRequestRef.current;

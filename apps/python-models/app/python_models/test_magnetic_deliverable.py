@@ -84,6 +84,25 @@ def inspect(task, project=PROJECT, **options):
     return asyncio.run(canvas_inspect(dict(projectId=project, deckId=DECK, taskResult=dict(taskId=task, **options))))
 
 
+def test_worker_handoff_uses_only_matching_session_and_pages_full_output(board):
+    with closing(sqlite3.connect(board)) as db:
+        db.execute("ALTER TABLE task_runs ADD COLUMN metadata")
+        for session in ("different", "worker"):
+            data = dict(worker_session_id=session, inventory=["detail"*800], artifacts=["private/path"])
+            db.execute("UPDATE task_runs SET metadata=? WHERE id=7", (json.dumps(data),))
+            db.commit()
+            first = inspect(CHILD)
+            if session != "worker":
+                assert first["resultKind"] == "summary" and first["nextOffset"] is None
+                continue
+            assert first["resultKind"] == "result" and first["nextOffset"] == 3500
+            rest = inspect(CHILD, offset=first["nextOffset"])
+            summary, content = (first["result"] + rest["result"]).split("\n\n", 1)
+            assert summary == "Result with limits"
+            assert json.loads(content) == {"inventory":data["inventory"]}
+            assert rest["nextOffset"] is None
+
+
 def test_graph_links_exact_attempts_without_reexecution(board):
     before = board.read_bytes()
     report = inspect(ROOT)
@@ -107,6 +126,23 @@ def test_graph_links_exact_attempts_without_reexecution(board):
     for options in ({"commentId":2},{"project":"other"}):
         with pytest.raises(ApplicationToolError):
             inspect(ROOT,**options)
+
+
+def test_waiting_root_exposes_partial_work_without_fabricating_synthesis(board):
+    with closing(sqlite3.connect(board)) as db:
+        db.execute("UPDATE tasks SET status='todo' WHERE id=?", (ROOT,))
+        db.execute("UPDATE tasks SET status='blocked' WHERE id=?", (CHILD,))
+        db.execute("UPDATE task_runs SET outcome='blocked' WHERE id=7")
+        db.execute("INSERT INTO task_comments VALUES (4,?,'research',109,'Partial observations')",(CHILD,))
+        db.commit()
+    report = inspect(ROOT)
+    assert report['status'] == 'waiting' and not report['result'] and report['commentId'] is None
+    assert not any(n['kind']=='report' for n in report['graph']['nodes'])
+    work, = [n for n in report['graph']['nodes'] if n['kind']=='work']
+    assert (work['taskId'],work['status'],work['commentId']) == (CHILD,'blocked',4)
+    assert inspect(CHILD,commentId=4)['result']=='Partial observations'
+    with pytest.raises(ApplicationToolError):
+        inspect(ROOT,commentId=1)
 
 
 def test_no_stale_or_foreign_work_projection(board,monkeypatch):

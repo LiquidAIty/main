@@ -1,11 +1,11 @@
 {
     "schema_version": 2,
-    "commit": "7763aaf29f81a2986d3d93dc6541201ec424d07b",
-    "indexed_at": "2026-12-16T11:42:46Z",
+    "commit": "b1abe6702ed1b276d0679f6819d71900c3345f0f",
+    "indexed_at": "2026-12-16T18:15:34Z",
     "project": "C-Projects-LiquidAIty-main",
-    "nodes": 37055,
-    "edges": 179000,
-    "original_size": 161021952,
-    "compressed_size": 26606606,
+    "nodes": 37101,
+    "edges": 179348,
+    "original_size": 161546240,
+    "compressed_size": 26655751,
     "compression_level": 3
 }

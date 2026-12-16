@@ -209,7 +209,9 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
       link.duplicateBranch = false;
       delete link.arrow.userData.choices;
     }
-    const available = links.filter(link => !link.activityTarget && link.directed && link.knowledge
+    const available = links.filter(link => link.directed && link.knowledge
+      && !link.from.node.layout_anchor?.curveRadius && !link.to.node.layout_anchor?.curveRadius
+      && !lights.has(link.from.node.id) && !lights.has(link.to.node.id)
       && (knowledge?.linkOpacity.get(link.id) ?? 1) > 0);
     const groups = selectRiverTrunks(available, chronologyInLayout ? KNOWLEDGE_INNER_RADIUS : 0, riverRouteCache);
     groups.forEach((group, index) => {
@@ -301,6 +303,15 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
         curve.v1.addScaledVector(perpendicular.normalize(), bend);
       }
       const avoidCore = chronologyInLayout && !from.node.layout_anchor?.curveRadius && !to.node.layout_anchor?.curveRadius;
+      if (avoidCore && link.activityTarget && !join) {
+        // Bend agent paths toward the outside of the same opening as the
+        // knowledge rivers, independent of which end is the author.
+        const side = Math.sign(a.y * b.x - a.x * b.y) || 1;
+        curve.v1.copy(a).lerp(b, .5);
+        curve.v1.x -= (b.y - a.y) * side * .22;
+        curve.v1.y += (b.x - a.x) * side * .22;
+        curve.v1.z = from.node.layout_anchor ? a.z * .72 + b.z * .28 : b.z * .72 + a.z * .28;
+      }
       const path = join ? branchCurve(join.incoming ? a : b, join.point, join.tangent, join.incoming)
         : avoidCore ? routeAroundOpening(curve, KNOWLEDGE_INNER_RADIUS) : curve;
       const divisions = path !== curve ? 24 : planeBend || bend ? 16 : 1;
@@ -906,6 +917,7 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     const core = nodes.find(({ node }) => node.layout_anchor?.curveRadius);
     if (core) {
       const horizon = new Mesh(horizonGeometry, knowledgeMaterial({ ...core.node, ...AGENT_GRAPH_MATERIAL }, AGENT_GRAPH_MATERIAL.color));
+      horizon.renderOrder = 2;
       horizon.scale.setScalar(horizonRadius * (horizon.material.userData.knowledgePaint ? KNOWLEDGE_MATERIAL_EXTENT : 1));
       horizon.position.copy(core.mesh.position); content.add(horizon);
       corePaint = { id: core.node.id, horizon };
@@ -1022,10 +1034,12 @@ export function createKnowledgeGraphWebGL(canvas: HTMLCanvasElement, labelCanvas
     const moved = angles.size !== orbitAngles.size || light.size !== lights.size ||
       activityHomes.some(({ id }) => angles.get(id) !== orbitAngles.get(id) || light.get(id) !== lights.get(id));
     if (changed || moved) {
+      const regroup = changed || lights.size !== light.size
+        || activityHomes.some(({ id }) => lights.has(id) !== light.has(id));
       orbitAngles = angles;
       lights = light;
-      moveObjects(true);
-      if (changed) updateFocus(focus);
+      moveObjects(!regroup);
+      if (regroup) updateFocus(focus);
       else {
         for (const {node, mesh} of nodes) if (node.layout_anchor && mesh.material.userData.knowledgePaint)
           mesh.material.color.setScalar(intensity(node.id));
