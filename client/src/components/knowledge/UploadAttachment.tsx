@@ -1,6 +1,8 @@
 /**
  * Entity: KnowGraph
  * Relationship: Submits a Project PDF to source-passage indexing and reports import status without claiming verified Knows or graph relationships were created.
+ * Entity: Main Attachments
+ * Relationship: Routes images selected from the same picker to the conversation's existing image validator.
  */
 
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
@@ -9,6 +11,8 @@ import { applicationFetch } from '../../lib/applicationApi';
 type UploadAttachmentProps = {
   knowledgeProjectId: string;
   disabled?: boolean;
+  imageTypes?: string[];
+  onImages?: (files: File[]) => void;
 };
 
 function buildDocumentId(file: File): string {
@@ -84,6 +88,8 @@ function normalizeIngestErrorMessage(payload: any, status: number): string {
 export default function UploadAttachment({
   knowledgeProjectId,
   disabled = false,
+  imageTypes,
+  onImages,
 }: UploadAttachmentProps) {
   const [uploading, setUploading] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -108,7 +114,19 @@ export default function UploadAttachment({
   };
 
   const handleFileSelected = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+    const files = Array.from(event.target.files ?? []);
+    const documents = onImages ? files.filter(isPdfFile) : files;
+    if (documents.length > 1) {
+      setToastType("error");
+      setToast("Select one PDF at a time.");
+      clearInput();
+      return;
+    }
+    if (onImages && files.length > documents.length) {
+      onImages(files.filter(file => !isPdfFile(file)));
+      clearInput();
+    }
+    const file = documents[0];
     if (!file) return;
 
     if (!isPdfFile(file)) {
@@ -157,8 +175,8 @@ export default function UploadAttachment({
         type="button"
         onClick={openPicker}
         disabled={disabled || uploading}
-        aria-label={uploading ? "Indexing Project PDF" : "Import PDF to Project knowledge"}
-        title={uploading ? "Indexing Project PDF" : "Import PDF to Project knowledge"}
+        aria-label={uploading ? "Indexing Project PDF" : onImages ? "Attach images or import a PDF" : "Import PDF to Project knowledge"}
+        title={uploading ? "Indexing Project PDF" : onImages ? "Attach images to the message or import a PDF to Project knowledge" : "Import PDF to Project knowledge"}
         data-no-surface-promote="true"
         style={{
           width: 36,
@@ -193,7 +211,9 @@ export default function UploadAttachment({
       <input
         ref={inputRef}
         type="file"
-        accept=".pdf,application/pdf"
+        aria-label={onImages ? "Images or PDF" : undefined}
+        multiple={Boolean(onImages)}
+        accept={[".pdf", "application/pdf", ...(imageTypes ?? [])].join(",")}
         style={{ display: "none" }}
         onChange={handleFileSelected}
       />

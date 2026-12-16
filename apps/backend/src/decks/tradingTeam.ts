@@ -4,7 +4,7 @@
  * Entity: Trading
  * Relationship: Assigns the seven specialist profiles their research capabilities and an unapproved, zero-budget paper configuration.
  * Entity: Card Topology
- * Relationship: Positions the Trading Team and creates its five Main flows and seven Magnetic memberships with fresh wire IDs.
+ * Relationship: Preserves the starter flows and adds Main's direct connections and seven Magnetic specialists with fresh wire IDs.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -90,9 +90,10 @@ const paperSettings = {
 export function createTradingTeamDeck(): DeckDocument {
   const deck = createDefaultProjectDeck();
   for (const card of deck.nodes) card.position = { ...corePositions[card.id] };
-  deck.edges = ['builder', 'card_thinkgraph', 'card_knowgraph', 'card_magentic', 'card_team'].map(target => ({
-    id: randomUUID(), source: 'card_main_chat', sourceHandle: 'card-control', target, edgeType: 'flow',
-  }));
+  deck.edges = deck.edges.map(edge => ({ ...edge, id: randomUUID(), sourceHandle: 'card-control' }));
+  for (const target of ['card_thinkgraph', 'card_knowgraph', 'card_magentic']) {
+    deck.edges.push({ id: randomUUID(), source: 'card_main_chat', sourceHandle: 'card-control', target, edgeType: 'flow' });
+  }
   for (const role of specialists) {
     const trader = role.profile === 'trading';
     const prompt = readDefaultCardPrompt(role.title.toLowerCase() + '.md');

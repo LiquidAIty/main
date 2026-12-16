@@ -1,6 +1,6 @@
 /**
  * Entity: Main Chat
- * Relationship: This file renders the Project conversation, Hermes approval/clarify requests, and bounded composer, preserving drafts on rejected submissions and showing transport failures outside assistant speech.
+ * Relationship: Renders native Hermes conversation rows as saved and streaming Markdown with Project references.
  * Entity: Trading Workbench
  * Relationship: Renders assistant-authored analytical view links against the current Project's existing workspace routes.
  * Entity: Agent Messaging
@@ -24,6 +24,9 @@ import {
   type ReactNode,
 } from "react";
 import { Virtuoso, type VirtuosoHandle } from "react-virtuoso";
+import { marked, type Token, type Tokens } from 'marked';
+import { inlineReferences, typedReference } from '../builder/ProjectReferences';
+import type { HermesChatMessage } from '../../features/hermes/useHermesMainChat';
 
 import UploadAttachment from "../knowledge/UploadAttachment";
 import {
@@ -87,13 +90,7 @@ function safeText(value: unknown): string {
   return String(value);
 }
 
-export type MainProjectChatMessage = {
-  role: string;
-  text: string;
-  speaker?: string;
-  linkedEvidenceIds?: string[];
-  status?: "pending" | "complete" | "error";
-};
+export type MainProjectChatMessage = HermesChatMessage;
 
 function shouldRenderMessage(message: MainProjectChatMessage): boolean {
   return Boolean(safeText(message.text).trim());
@@ -285,12 +282,14 @@ function linkedChatText(
       key={`${keyPrefix}:entity:${index}`}
       type="button"
       aria-label={`Open ${segment.text} in graph`}
+      title={segment.referenceId}
       onClick={() => onEntityFocus(segment.target!)}
-      style={CANONICAL_ENTITY_LINK_STYLE}
+      style={{ ...CANONICAL_ENTITY_LINK_STYLE, color: segment.target.view === 'knowgraph' ? '#efbf71'
+        : segment.target.view === 'thinkgraph' ? '#8bdfd9' : CANONICAL_ENTITY_LINK_STYLE.color }}
     >
       {segment.text}
     </button>
-  ) : <Fragment key={`${keyPrefix}:text:${index}`}>{segment.text}</Fragment>);
+  ) : <Fragment key={`${keyPrefix}:text:${index}`}>{inlineReferences(segment.text)}</Fragment>);
 }
 
 function safeMarkdownUrl(value: string): string | null {
@@ -302,230 +301,115 @@ function safeMarkdownUrl(value: string): string | null {
   }
 }
 
-function isMarkdownWordCharacter(value: string | undefined): boolean {
-  return Boolean(value && /[\p{L}\p{N}]/u.test(value));
-}
-
-function isIntrawordUnderscore(text: string, index: number): boolean {
-  return isMarkdownWordCharacter(text[index - 1])
-    && isMarkdownWordCharacter(text[index + 1]);
-}
-
-function findClosingUnderscore(text: string, opening: number): number {
-  for (
-    let candidate = text.indexOf('_', opening + 1);
-    candidate >= 0;
-    candidate = text.indexOf('_', candidate + 1)
-  ) {
-    if (
-      candidate > opening + 1
-      && !isIntrawordUnderscore(text, candidate)
-      && !/\s/u.test(text[candidate - 1])
-    ) return candidate;
-  }
-  return -1;
-}
-
-function inlineChatMarkdown(
-  text: string,
-  role: MainProjectChatMessage["role"],
-  entityMatcher: CanonicalEntityMatcher | null | undefined,
-  onEntityFocus: ((target: CanonicalEntityFocusTarget) => void) | undefined,
-  keyPrefix: string,
-): ReactNode[] {
-  const output: ReactNode[] = [];
-  let cursor = 0;
-  let token = 0;
-  const pushText = (value: string) => {
-    if (!value) return;
-    output.push(...linkedChatText(
-      value, role, entityMatcher, onEntityFocus, `${keyPrefix}:${token++}`,
-    ));
-  };
-  while (cursor < text.length) {
-    if (text[cursor] === '\\' && cursor + 1 < text.length
-      && ['*', '_', '`', '\\'].includes(text[cursor + 1])) {
-      pushText(text[cursor + 1]);
-      cursor += 2;
-      continue;
-    }
-    if (text.startsWith('**', cursor)) {
-      const close = text.indexOf('**', cursor + 2);
-      if (close > cursor + 2) {
-        const current = token++;
-        output.push(<strong key={`${keyPrefix}:strong:${current}`}>
-          {inlineChatMarkdown(
-            text.slice(cursor + 2, close), role, entityMatcher, onEntityFocus,
-            `${keyPrefix}:strong:${current}`,
-          )}
-        </strong>);
-        cursor = close + 2;
-        continue;
-      }
-    }
-    const marker = text[cursor];
-    const underscoreCanOpen = marker === '_'
-      && !isIntrawordUnderscore(text, cursor)
-      && Boolean(text[cursor + 1])
-      && !/\s/u.test(text[cursor + 1]);
-    if (marker === '*' || underscoreCanOpen) {
-      const close = marker === '_'
-        ? findClosingUnderscore(text, cursor)
-        : text.indexOf(marker, cursor + 1);
-      if (close > cursor + 1) {
-        const current = token++;
-        output.push(<em key={`${keyPrefix}:em:${current}`}>
-          {inlineChatMarkdown(
-            text.slice(cursor + 1, close), role, entityMatcher, onEntityFocus,
-            `${keyPrefix}:em:${current}`,
-          )}
-        </em>);
-        cursor = close + 1;
-        continue;
-      }
-    }
-    if (text[cursor] === '`') {
-      const close = text.indexOf('`', cursor + 1);
-      if (close > cursor + 1) {
-        const value = text.slice(cursor + 1, close);
-        const reference = role === 'assistant' ? entityMatcher?.segmentMessage(role, value) : null;
-        if (reference?.length === 1 && reference[0].target && reference[0].text !== value) {
-          pushText(value);
-        } else {
-          output.push(<code key={`${keyPrefix}:code:${token++}`}>{value}</code>);
-        }
-        cursor = close + 1;
-        continue;
-      }
-    }
-    if (text[cursor] === '[') {
-      const labelEnd = text.indexOf('](', cursor + 1);
-      const urlEnd = labelEnd >= 0 ? text.indexOf(')', labelEnd + 2) : -1;
-      if (labelEnd > cursor + 1 && urlEnd > labelEnd + 2) {
-        const destination = text.slice(labelEnd + 2, urlEnd);
-        let workspaceHref: string | null = null;
-        const analystLink = /^(analyst|analyst-entity):(.+)$/.exec(destination);
-        const tradingView = /^trading-view:(analyst|hedger|designer|quant|trading|quant-optimization|quant-backtests|quant-bots)$/.exec(destination)?.[1];
-        if (role === 'assistant' && (analystLink || tradingView) && window.location.pathname === '/agentbuilder') {
-          const projectId = new URLSearchParams(window.location.search).get('projectId');
-          if (projectId) {
-            const params = new URLSearchParams({ projectId });
-            if (analystLink) {
-              try {
-                const topic = decodeURIComponent(analystLink[2]).trim();
-                if (topic.length >= 3 && topic.length <= 150 && !/[\u0000-\u001f]/.test(topic)) {
-                  params.set('workspace', 'analyst');
-                  params.set(analystLink[1] === 'analyst-entity' ? 'analystSubject' : 'analystTopic', topic);
-                }
-              } catch { /* Invalid view references remain plain text. */ }
-            } else if (tradingView) {
-              const [workspace, tab] = tradingView.split('-');
-              params.set('workspace', workspace);
-              if (tab) params.set('quantView', tab);
-            }
-            if (params.has('workspace')) workspaceHref = `/agentbuilder?${params}`;
+function chatLink(destination: string, role: string) {
+  let workspaceHref: string | null = null;
+  const analystLink = /^(analyst|analyst-entity):(.+)$/.exec(destination);
+  const tradingView = /^trading-view:(analyst|hedger|designer|quant|trading|quant-optimization|quant-backtests|quant-bots)$/.exec(destination)?.[1];
+  if (role === 'assistant' && (analystLink || tradingView) && window.location.pathname === '/agentbuilder') {
+    const projectId = new URLSearchParams(window.location.search).get('projectId');
+    if (projectId) {
+      const params = new URLSearchParams({ projectId });
+      if (analystLink) {
+        try {
+          const topic = decodeURIComponent(analystLink[2]).trim();
+          if (topic.length >= 3 && topic.length <= 150 && !/[\u0000-\u001f]/.test(topic)) {
+            params.set('workspace', 'analyst');
+            params.set(analystLink[1] === 'analyst-entity' ? 'analystSubject' : 'analystTopic', topic);
           }
-        }
-        const url = workspaceHref || safeMarkdownUrl(destination);
-        if (url) {
-          output.push(<a key={`${keyPrefix}:link:${token++}`} href={url}
-            target={workspaceHref ? undefined : '_blank'} rel="noreferrer">
-            {inlineChatMarkdown(
-              text.slice(cursor + 1, labelEnd), role, entityMatcher,
-              onEntityFocus, `${keyPrefix}:link-label`,
-            )}
-          </a>);
-          cursor = urlEnd + 1;
-          continue;
-        }
+        } catch { /* Invalid view references remain plain text. */ }
+      } else if (tradingView) {
+        const [workspace, tab] = tradingView.split('-');
+        params.set('workspace', workspace);
+        if (tab) params.set('quantView', tab);
       }
+      if (params.has('workspace')) workspaceHref = `/agentbuilder?${params}`;
     }
-    const next = [
-      text.indexOf('\\', cursor + 1),
-      text.indexOf('*', cursor + 1),
-      text.indexOf('_', cursor + 1),
-      text.indexOf('`', cursor + 1),
-      text.indexOf('[', cursor + 1),
-    ].filter(index => index >= 0).sort((left, right) => left - right)[0] ?? text.length;
-    pushText(text.slice(cursor, next));
-    cursor = next;
   }
-  return output;
+  return workspaceHref || safeMarkdownUrl(destination);
 }
 
-function tableCells(line: string): string[] {
-  const cells = line.trim().split(/(?<!\\)\|/);
-  if (cells.length < 2) return [];
-  if (!cells[0]) cells.shift();
-  if (!cells.at(-1)) cells.pop();
-  return cells.map(cell => cell.trim().replace(/\\\|/g, '|'));
+// Render only supported Markdown tokens as React nodes. Raw HTML remains inert text.
+// Keep the original message for copying, history, streaming updates and graph references.
+// Only reinterpret escaped formatting in prose. Let Marked identify code, HTML and links
+// before the second pass, so an escaped marker in a literal never becomes formatting.
+function chatTokens(text: string) {
+  const options = { gfm: true, breaks: true };
+  const tokens = marked.lexer(text, options);
+  if (!/\\[#*_]/.test(text)) return tokens;
+  return tokens.flatMap((block): Token[] => {
+    if (block.type !== 'paragraph' || !block.tokens?.some((t: Token) => t.type === 'escape')) return [block];
+    const raw = block.tokens.map((t: Token) => t.type === 'escape' && /^[#*_]$/.test(t.text)
+      ? t.text : t.raw).join('');
+    const parsed = marked.lexer(raw, options);
+    // Respect standalone escaped punctuation, hashes in prose and incomplete delimiters.
+    let formatted = false;
+    marked.walkTokens(parsed, t => { if (['heading', 'strong', 'em'].includes(t.type)) formatted = true; });
+    return formatted ? parsed : [block];
+  });
 }
 
-function renderChatMarkdown(
+export function renderChatMarkdown(
   text: string,
   role: MainProjectChatMessage["role"],
   entityMatcher: CanonicalEntityMatcher | null | undefined,
   onEntityFocus: ((target: CanonicalEntityFocusTarget) => void) | undefined,
-): ReactNode[] {
-  const lines = text.split(/\r?\n/);
-  const rendered: ReactNode[] = [];
-  for (let index = 0; index < lines.length; index++) {
-    const rawLine = lines[index];
-    const fence = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(rawLine);
-    if (fence && (fence[1][0] !== '`' || !fence[2].includes('`'))) {
-      const start = index;
-      const closing = new RegExp(`^ {0,3}${fence[1][0]}{${fence[1].length},}[ \\t]*$`);
-      while (++index < lines.length && !closing.test(lines[index])) { /* literal block content */ }
-      rendered.push(<pre key={`code:${start}`} style={{ margin: '4px 0', maxWidth: '100%', overflowX: 'auto' }}>
-        <code>{lines.slice(start + 1, index).join('\n')}</code>
-      </pre>);
-      continue;
-    }
-    if (rawLine.includes('|') && lines[index + 1]?.includes('-')) {
-      const header = tableCells(rawLine);
-      const rules = tableCells(lines[index + 1]);
-      if (header.length && rules.length === header.length && rules.every(cell => /^:?-{3,}:?$/.test(cell))) {
-        const start = index;
-        const rows: string[][] = [];
-        index++;
-        while (index + 1 < lines.length) {
-          const row = tableCells(lines[index + 1]);
-          if (row.length !== header.length) break;
-          rows.push(row);
-          index++;
+): ReactNode {
+  function render(tokens: Token[], prefix: string, inLink = false): ReactNode[] {
+    return tokens.map((token, i) => {
+      const key = prefix + ':' + i;
+      const nested = 'tokens' in token ? token.tokens : undefined;
+      const children = () => render(nested ?? [], key, inLink);
+      const plain = (value: string) => inLink ? value
+        : linkedChatText(value, role, entityMatcher, onEntityFocus, key);
+      switch (token.type) {
+        case 'space': return null;
+        case 'br': return <br key={key}/>;
+        case 'hr': return <hr key={key}/>;
+        case 'heading': return <div key={key} role="heading" aria-level={token.depth}>{children()}</div>;
+        case 'paragraph': return <p key={key}>{children()}</p>;
+        case 'strong': return <strong key={key}>{children()}</strong>;
+        case 'em': return <em key={key}>{children()}</em>;
+        case 'del': return <del key={key}>{children()}</del>;
+        case 'blockquote': return <blockquote key={key}>{children()}</blockquote>;
+        case 'code': return <pre key={key}><code>{token.text}</code></pre>;
+        case 'codespan': {
+          const ref = !inLink && role === 'assistant' ? entityMatcher?.segmentMessage(role, token.text) : null;
+          return ref?.length === 1 && ref[0].target && ref[0].text !== token.text
+            ? <Fragment key={key}>{plain(token.text)}</Fragment>
+            : inLink ? <code key={key}>{token.text}</code>
+            : <Fragment key={key}>{inlineReferences(token.text, tokens[i - 1]?.raw ?? '', true)}</Fragment>;
         }
-        const rowCells = (row: string[], rowIndex: number) => row.map((cell, col) => {
-          const Cell = rowIndex < 0 ? 'th' : 'td';
-          const right = rules[col].endsWith(':');
-          return <Cell key={col} scope={rowIndex < 0 ? 'col' : undefined}
-            style={{ textAlign: right ? (rules[col].startsWith(':') ? 'center' : 'right') : 'left' }}>
-            {inlineChatMarkdown(cell, role, entityMatcher, onEntityFocus, `table:${start}:${rowIndex}:${col}`)}
-          </Cell>;
-        });
-        rendered.push(<div key={`table:${start}`} role="region" aria-label="Message table" tabIndex={0}
-          className="main-chat-table">
-          <table><thead><tr>{rowCells(header, -1)}</tr></thead>
-            <tbody>{rows.map((row, i) => <tr key={i}>{rowCells(row, i)}</tr>)}</tbody>
-          </table>
-        </div>);
-        continue;
+        case 'link': {
+          const record = !inLink && role === 'assistant' && typedReference(token.href);
+          if (record) return <Fragment key={key}>{record}</Fragment>;
+          const href = chatLink(token.href, role);
+          if (!href || inLink) return <Fragment key={key}>{children()}</Fragment>;
+          return <a key={key} href={href} target={href.startsWith('/') ? undefined : '_blank'} rel="noreferrer">
+            {render(nested ?? [], key, true)}
+          </a>;
+        }
+        case 'list': {
+          const list = token as Tokens.List;
+          const items = list.items.map((item, n) => <li key={n}>{render(item.tokens, key + n)}</li>);
+          return list.ordered ? <ol key={key} start={list.start || 1}>{items}</ol> : <ul key={key}>{items}</ul>;
+        }
+        case 'table': {
+          const table = token as Tokens.Table;
+          return <div className="main-table" role="region" aria-label="Message table" tabIndex={0} key={key}>
+            <table><thead><tr>{table.header.map((cell, j) =>
+              <th scope="col" key={j}>{render(cell.tokens, key + 'h' + j)}</th>)}</tr></thead>
+              <tbody>{table.rows.map((row, n) => <tr key={n}>{row.map((cell, j) =>
+                <td key={j} style={{ textAlign: cell.align || undefined }}>{render(cell.tokens, key + n + ':' + j)}</td>)}</tr>)}</tbody>
+            </table>
+          </div>;
+        }
+        case 'text': return <Fragment key={key}>{nested ? children() : plain(token.text)}</Fragment>;
+        case 'escape': return token.text;
+        default: return token.raw;
       }
-    }
-    const heading = /^(#{1,6})\s+(.+)$/.exec(rawLine);
-    const bullet = /^\s*[-*]\s+(.+)$/.exec(rawLine);
-    const content = heading?.[2] ?? bullet?.[1] ?? rawLine;
-    const inline = inlineChatMarkdown(
-      content, role, entityMatcher, onEntityFocus, `line:${index}`,
-    );
-    const line = heading
-      ? <strong key={`line:${index}:heading`}>{inline}</strong>
-      : bullet
-        ? <span key={`line:${index}:bullet`}><span aria-hidden="true">• </span>{inline}</span>
-        : <Fragment key={`line:${index}:plain`}>{inline}</Fragment>;
-    rendered.push(line);
-    if (index < lines.length - 1) rendered.push(<br key={`line:${index}:break`} />);
+    });
   }
-  return rendered;
+  return <div className="main-prose">{render(chatTokens(text), 'body')}</div>;
 }
 
 function MainProjectChatMessageBubble({
@@ -598,22 +482,15 @@ function MainProjectChatMessageBubble({
               ? "16px 16px 5px 16px"
               : "16px 16px 16px 6px",
             background: isUser
-              ? "var(--chat-question, linear-gradient(165deg, rgba(52,56,62,0.98) 0%, rgba(36,40,46,0.99) 55%, rgba(30,34,40,1) 100%))"
-              : "var(--chat-reply, linear-gradient(180deg, rgba(28,30,34,0.55) 0%, rgba(22,24,28,0.72) 100%))",
-            border: isUser
-              ? "1px solid var(--chat-rim, rgba(79,162,173,0.22))"
-              : "1px solid var(--chat-rim, rgba(255,255,255,0.06))",
-            boxShadow: isUser
-              ? "inset 0 1px 0 rgba(255,255,255,0.07), 0 1px 0 rgba(0,0,0,0.35), 0 10px 28px rgba(0,0,0,0.22), 0 0 0 1px rgba(79,162,173,0.06)"
-              : "inset 0 1px 0 rgba(255,255,255,0.04), inset 0 -1px 0 rgba(0,0,0,0.18), 0 4px 18px rgba(0,0,0,0.14)",
+              ? "var(--film-question, linear-gradient(165deg, rgba(52,56,62,.78), rgba(30,34,40,.82)))"
+              : "var(--film-prose, linear-gradient(180deg, rgba(28,30,34,.48), rgba(22,24,28,.64)))",
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,.045)",
           }}
         >
           {!isUser && message.speaker && message.speaker.toLowerCase() !== 'main' ? (
             <div data-testid="main-chat-message-speaker">@{message.speaker}</div>
           ) : null}
-          {isUser
-            ? text
-            : renderChatMarkdown(text, message.role, entityMatcher, onEntityFocus)}
+          {message.status === 'error' ? text : renderChatMarkdown(text, message.role, isUser ? null : entityMatcher, onEntityFocus)}
           {!isUser && message.linkedEvidenceIds?.length && onEvidenceFocus ? (
             <span data-testid="main-chat-evidence-links" style={{
               display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10,
@@ -753,6 +630,8 @@ export default function MainProjectChat({
   const resizeComposer = useCallback(() => {
     const input = inputRef.current;
     if (!input) return;
+    const composer = composerRef.current;
+    if (composer) composer.toggleAttribute('data-narrow', composer.clientWidth <= 420);
     input.style.height = "0px";
     const maximumHeight = Math.max(40, Math.min(240, window.innerHeight * 0.35));
     const height = Math.min(maximumHeight, Math.max(40, input.scrollHeight));
@@ -890,7 +769,29 @@ export default function MainProjectChat({
     <div data-testid="main-chat-panel" className="h-full flex flex-col" style={{ gap: 12 }}>
       <style>
         {`
+          .main-prose {white-space:normal; overflow-wrap:anywhere; min-width:0}
+          .main-prose :is(p,pre,blockquote,ol,ul,[role=heading],.main-table) {margin:.65em 0}
+          .main-prose > :first-child {margin-top:0}
+          .main-prose > :last-child {margin-bottom:0}
+          .main-prose :is(strong,[role=heading]) {font-weight:600}
+          .main-prose [role=heading] {font-size:1.04em; line-height:1.35}
+          .project-reference > button {display:inline; width:auto; max-width:100%; padding:0; margin:0; border:0; background:none;
+            color:#a6dfe8; font:inherit; text-align:inherit; text-decoration:underline dotted; text-underline-offset:3px;
+            overflow-wrap:anywhere; cursor:pointer}
+          .project-reference > code {margin-inline-start:.4em; font-size:.9em; overflow-wrap:anywhere}
+          .main-prose a {color:#a6dfe8;text-decoration:underline;text-underline-offset:2px}
+          .main-prose ul {list-style:disc;padding-left:1.25em}
+          .main-prose ol {list-style:decimal;padding-left:1.5em}
+          .main-prose blockquote {border-left:2px solid #539fad;padding-left:.8em}
+          .main-prose pre,.main-table {max-width:100%;overflow-x:auto;scrollbar-width:thin}
+          .main-prose pre {white-space:pre}
+          .main-table table {border-collapse:collapse;font-size:.94em;width:100%;text-align:left}
+          .main-table :is(td,th) {padding:6px 9px;min-width:7em;border-bottom:1px solid #ffffff24;vertical-align:top}
+          .main-table th {font-weight:600;background:#76bbc115}
+          .main-table td:last-child {min-width:11em}
+          .main-chat-scroll [data-testid="main-chat-message-speaker"] { color:#98e6eb; font-weight:600; margin-bottom:4px; }
           .main-chat-scroll {
+            scrollbar-gutter: stable;
             scrollbar-width: thin;
             scrollbar-color: #4E4E4E transparent;
           }
@@ -906,15 +807,10 @@ export default function MainProjectChat({
           }
           .main-chat-composer { scrollbar-width: none; }
           .main-chat-composer::-webkit-scrollbar { display: none; }
-          .main-chat-table { margin: 6px 0; max-width: 100%; overflow-x: auto; scrollbar-width: thin;
-            scrollbar-color: rgba(126,232,226,.38) transparent; white-space: normal; overflow-wrap: normal; }
-          .main-chat-table table { width: 100%; border-collapse: collapse; font-size: .92em;
-            line-height: 1.4; font-variant-numeric: tabular-nums; }
-          .main-chat-table :is(th,td) { padding: 6px; vertical-align: top; border-bottom: 1px solid #ffffff20; }
-          .main-chat-table th { font-weight: 600; color: #a9dfdc; }
-          .main-chat-table :is(th,td):first-child { padding-left: 0; min-width: 10ch; }
-          .main-chat-table :is(th,td):last-child { padding-right: 0; }
-          .main-chat-table tbody tr:last-child td { border-bottom: none; }
+          .main-chat-input-row[data-narrow] { flex-wrap: wrap; row-gap: 2px; align-items: center; }
+          .main-chat-input-row[data-narrow] > textarea { order: -1; flex: 0 0 100%; }
+          .main-chat-input-row[data-narrow] > [data-testid="main-chat-voice"],
+          .main-chat-input-row[data-narrow]:not(:has([data-testid="main-chat-voice"])) > button:last-child { margin-left: auto; }
         `}
       </style>
       <div
@@ -928,6 +824,7 @@ export default function MainProjectChat({
         }}
       >
         <Virtuoso
+          key={knowledgeProjectId}
           ref={virtuosoRef}
           data={renderableMessages}
           data-testid="main-chat-message-list"
@@ -1026,13 +923,13 @@ export default function MainProjectChat({
         ) : null}
         <div
           ref={composerRef}
-          className="flex items-end gap-2"
+          className="main-chat-input-row flex items-end gap-2"
           style={{
             position: "relative",
             borderRadius: 15,
-            background: `var(--chat-composer, ${colors.panel})`,
-            border: `1px solid ${colors.border}`,
-            boxShadow: "inset 0 1px 0 var(--chat-rim, rgba(255,255,255,0.03))",
+            background: "rgba(22,24,28,.68)",
+            border: "1px solid rgba(255,255,255,.11)",
+            boxShadow: "inset 0 1px 0 rgba(255,255,255,.055)",
             padding: "5px 6px 5px 7px",
           }}
         >

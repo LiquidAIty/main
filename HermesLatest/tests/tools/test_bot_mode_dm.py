@@ -877,45 +877,6 @@ def test_live_dm_runner_retry_never_reexecutes_failed_admission(tmp_path, monkey
     assert dm_file.read_text(encoding="utf-8") == "hello"
 
 
-def test_admitted_notification_uses_existing_receipt_without_a_second_handshake(tmp_path, monkeypatch, capsys):
-    from gateway.owner_identity import host_owner_subject
-    from tools import bot_live_delivery as live
-
-    home = _managed_home(tmp_path)
-    target = (home / "profiles" / "researcher").resolve()
-    authority = _canonical_target(monkeypatch, target)
-    payload = tmp_path / "message.txt"
-    payload.write_text("question", encoding="utf-8")
-    author = {"id": "bot:default", "name": "Main", "is_bot": True}
-    ack = bot_mode_dm._admit_live_dm(target, str(payload), author)
-    key = ack["delivery_id"]
-    authority.settle(key, status="settled", author=author, principal_id=host_owner_subject(), reply="answer")
-    monkeypatch.setattr(live, "authority_delivery", lambda *_: pytest.fail("already admitted"))
-    assert bot_mode_dm._run_delivery([], str(payload), stdin_file=False, profile_home=target, author=author) == 0
-    notice = json.loads(capsys.readouterr().out)
-    assert (notice["delivery_id"], notice["status"], notice["reply"]) == (key, "settled", "answer")
-    assert len(authority.calls) == 1
-
-
-@pytest.mark.parametrize("field", ["message", "session_id", "principal_id", "author", "delivery_id", "profile_home"])
-def test_waiter_never_uses_a_mismatched_local_receipt(tmp_path, monkeypatch, field):
-    from gateway.owner_identity import host_owner_subject
-    from tools import bot_live_delivery as live
-
-    home = _managed_home(tmp_path)
-    target = (home / "profiles" / "researcher").resolve()
-    authority = _canonical_target(monkeypatch, target)
-    payload = tmp_path / "message.txt"
-    payload.write_text("question", encoding="utf-8")
-    ack = bot_mode_dm._admit_live_dm(target, str(payload))
-    key = ack["delivery_id"]
-    record = dict(authority.records[key], status="settled", principal_id=host_owner_subject(), reply="unrelated")
-    record[field] = "different"
-    monkeypatch.setattr(live, "read_delivery_result", lambda *_: record)
-    assert bot_mode_dm._admit_live_dm(target, str(payload), waiting=True)["status"] == "queued"
-    assert len(authority.calls) == 2
-
-
 def _admitted_live_dm(tmp_path, monkeypatch, delivery_id):
     """One DM admitted to a ready (fake) authority, with the wait loop sped up."""
     from tools import bot_live_delivery as live

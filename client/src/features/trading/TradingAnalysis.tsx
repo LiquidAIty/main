@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react';
 
 export type AnalysisRow = { id: string; label: string };
-export type AnalysisColumn<Row> = { label: string; value: (row: Row) => string | number | null | undefined; format?: (row: Row) => ReactNode };
+export type AnalysisColumn<Row> = { label: string; descendingFirst?: boolean; value: (row: Row) => string | number | null | undefined; format?: (row: Row) => ReactNode };
 export type Point = { timestamp: string; value: number };
 export type Line = { label: string; points: Point[] };
 export type ChartMarker = { id: string; label: string; timestamp: string };
@@ -113,7 +113,7 @@ export function TradingAnalysis<Row extends AnalysisRow>({ rows, columns, chart,
     {selected ? <div className="options-table-wrap research-table">
       <table className="options-table" aria-label={label}><thead><tr>{columns.map((column,index)=><th key={column.label}
         aria-sort={sort?.index===index ? sort.desc ? 'descending' : 'ascending' : 'none'}>
-        <button type="button" onClick={()=>setSort({index,desc:sort?.index===index ? !sort.desc : false})}>{column.label}</button></th>)}</tr></thead>
+        <button type="button" onClick={()=>{if(column.descendingFirst)setPinned('');setSort({index,desc:sort?.index===index ? !sort.desc : !!column.descendingFirst});}}>{column.label}</button></th>)}</tr></thead>
         <tbody>{tableRows.map(row=><tr key={row.id} aria-selected={row.id===selected.id} onClick={()=>selectRow(row.id)}>
           {columns.map((column,index)=><td key={column.label}>{index===0 ? <button type="button" onClick={()=>selectRow(row.id)}>
             {column.format?.(row) ?? column.value(row)}</button> : column.format?.(row) ?? column.value(row) ?? '—'}</td>)}</tr>)}</tbody>

@@ -3,7 +3,7 @@
 // Entity: Trading
 // Relationship: Checks the reusable Trading research roster, role grants, zero paper budget and exclusion of execution authority.
 // Entity: Card Topology
-// Relationship: Checks the exact Main flow targets and one blue membership per specialist with independently allocated wires.
+// Relationship: Checks the Main and Builder flows and one blue membership per specialist with independently allocated wires.
 
 import { describe, expect, it } from 'vitest';
 import { createDefaultProjectDeck, isDefaultProjectDeckReadback } from './defaultProjectDeck';
@@ -23,8 +23,9 @@ describe('Trading Team', () => {
     expect(new Set(deck.nodes.map(n=>n.runtime.profile)).size).toBe(13);
     expect(new Set(deck.nodes.map(n=>JSON.stringify(n.position))).size).toBe(13);
     const direct = deck.edges.filter(e=>e.edgeType==='flow');
-    expect(direct.every(e=>e.source==='card_main_chat')).toBe(true);
-    expect(direct.map(e=>e.target)).toEqual(['builder','card_thinkgraph','card_knowgraph','card_magentic','card_team']);
+    expect(direct.filter(e=>e.source==='card_main_chat').map(e=>e.target))
+      .toEqual(['builder','card_thinkgraph','card_knowgraph','card_magentic']);
+    expect(direct.filter(e=>e.source==='builder').map(e=>e.target)).toEqual(['card_team']);
     const members = deck.edges.filter(e=>e.edgeType==='magentic_option');
     expect(members.map(e=>e.source)).toEqual(deck.nodes.slice(6).map(n=>n.id));
     expect(members.every(e=>e.target==='card_magentic')).toBe(true);

@@ -1,6 +1,6 @@
 """Evidence reads for the Analyst workspace."""
 # Entity: Trading
-# Relationship: Retrieves market observations and publisher-linked coverage for Analyst through existing provider boundaries.
+# Relationship: Retrieves source-linked research and calculates volume and true range from completed Analyst market bars.
 
 from datetime import datetime, timedelta, timezone
 from concurrent.futures import ThreadPoolExecutor
@@ -63,8 +63,21 @@ def market_series(symbol: str):
         raise ValueError("Enter an exact listed equity or ETF symbol.")
     end = datetime.now(timezone.utc)
     start = end - timedelta(days=120)
-    return get_historical_bars(AlpacaInstrumentRef(symbol), "1Day", start=start.isoformat(),
+    data = get_historical_bars(AlpacaInstrumentRef(symbol), "1Day", start=start.isoformat(),
                                end=end.isoformat(), sort="asc", limit=100).to_dict()
+    from zoneinfo import ZoneInfo
+    now = end.astimezone(ZoneInfo("America/New_York"))
+    cutoff = (now.date() + timedelta(days=int(now.hour >= 20))).isoformat()
+    bars = [b for b in data['bars'] if b['timestamp'][:10] < cutoff]
+    data.update(sessionVolume=bars[-1]['volume'] if bars else None, through=bars[-1]['timestamp'] if bars else None,
+                atr14=None, atrPercent=None)
+    if len(bars) >= 15 and bars[-1]['close'] > 0:
+        ranges = [max(b['high'], p['close']) - min(b['low'], p['close'])
+                  for p,b in zip(bars[-15:-1], bars[-14:])]
+        if all(isfinite(x) and x >= 0 for x in ranges):
+            data['atr14'] = sum(ranges) / 14
+            data['atrPercent'] = 100 * data['atr14'] / bars[-1]['close']
+    return data
 
 
 def _issuer_name(name: str) -> str:

@@ -4,7 +4,7 @@
  * Entity: Saved Cards
  * Relationship: This file defines the six source-default saved Cards, loading each Card's prompt from its dedicated Markdown asset and retaining model, runtime options, and canvas position here.
  * Entity: Card Topology
- * Relationship: This file defines the initial Main-to-Builder orange flow and Team-to-Magnetic blue membership saved with a new Project.
+ * Relationship: Seeds the Main-to-Builder and Builder-to-Team Bot Mode connections for a new Project.
  * Entity: Main Chat
  * Relationship: This file binds Main's source-default prompt asset to its runtime mode, model, tools, and front-door operating policy.
  * Entity: Agent Messaging
@@ -16,9 +16,9 @@
  * Entity: KnowGraph
  * Relationship: This file grants the saved KnowGraph Card its document, SEC and Graphiti tools and binds its sourced-research prompt, profile and model.
  * Entity: Magnetic
- * Relationship: This file binds Magnetic's prompt asset to its saved Card, model, and initial blue membership without claiming worker execution.
+ * Relationship: Seeds Magnetic with its saved prompt and model and leaves its specialist roster to the Project.
  * Entity: Team
- * Relationship: This file binds the saved Team Card's bounded-assignment prompt asset to its profile, tools, and generalist role.
+ * Relationship: Seeds Team for Builder's real assignments that teach a missing specialty.
  * Entity: Card Profiles
  * Relationship: This file binds every source-default Card to its stable runtime mode, profile, provider, parent model, and subagent model selection.
  * Entity: Tool Catalog
@@ -191,6 +191,7 @@ export const DEFAULT_PROJECT_DECK: DeckDocument = {
       prompt: BUILDER_PROMPT,
       runtime: { kind: 'hermes', mode: 'delegate', profile: 'builder' },
       runtimeOptions: {
+        orchestrator: true,
         subagentType: 'none',
         provider: DEFAULT_CARD_PROVIDER,
         accessMode: 'openrouter-api',
@@ -266,7 +267,7 @@ export const DEFAULT_PROJECT_DECK: DeckDocument = {
       },
       parentGraphId: null,
       title: 'Team',
-      subtitle: 'Wildcard',
+      subtitle: 'Agent development',
       position: { x: 600, y: 340 },
     },
     {
@@ -300,11 +301,11 @@ export const DEFAULT_PROJECT_DECK: DeckDocument = {
       edgeType: 'flow',
     },
     {
-      id: 'edge_team_magentic_bus',
-      source: 'card_team',
-      target: 'card_magentic',
-      targetHandle: 'bus-in-5',
-      edgeType: 'magentic_option',
+      id: 'edge_builder_team',
+      source: 'builder',
+      target: 'card_team',
+      sourceHandle: 'card-control',
+      edgeType: 'flow',
     },
   ],
 };

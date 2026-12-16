@@ -485,16 +485,6 @@ require a second session lookup and would miss other Hermes senders. The recover
 follower runs once. Fork cost and rollback are confined to the status mapping, sender text, and
 test assertions. Queue ownership, retries, and persistence remain Hermes-owned.
 
-The [Hermes Agent v0.23.3](https://github.com/NousResearch/hermes-agent/tree/caafe5389ae585ef77387a962aee05b1bcf17029)
-local Bot Mode notification runner in `HermesLatest/tools/bot_mode_dm.py` uses its existing
-`read_delivery_result` and `_wait_live_dm` on a matching admission. A second WebSocket
-handshake previously obscured accepted deliveries during gateway stalls. Only the waiter
-reuses an exact owner, profile, session, author, category, payload and delivery ID. The
-gateway still admits every new request. The same-file guard and its cases in
-`HermesLatest/tests/tools/test_bot_mode_dm.py` are the sync cost and rollback scope.
-Remove them when upstream waits directly on the pinned admission. An application hook
-cannot repair a failure inside this notification process.
-
 The Hermes Agent v0.23.3 keyless Keenable adapter preserves the provider's explicit truncation flag.
 `plugins/web/keyless_mcp.py::keenable_extract_keyless` passes the flag through existing response
 metadata. `tools/web_tools_truncate.py::_truncate_results` and `_truncate_with_footer` label the

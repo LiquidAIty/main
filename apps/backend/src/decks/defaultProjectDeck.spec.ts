@@ -6,7 +6,7 @@
  * Entity: Card Prompts
  * Relationship: This file verifies the six source-default prompts are loaded from dedicated Markdown assets without changing their exact persisted bytes.
  * Entity: Card Topology
- * Relationship: This file verifies the default deck contains only the intended Main-to-Builder flow and Team-to-Magnetic membership.
+ * Relationship: Verifies that new Projects connect Main to Builder and Builder to Team through Bot Mode.
  * Entity: Main Chat
  * Relationship: This file verifies Main's source-default saved mode, profile, model, and selected capabilities.
  * Entity: Builder Card
@@ -16,7 +16,7 @@
  * Entity: KnowGraph
  * Relationship: This file verifies the source-default KnowGraph Card uses its intended model and Graphiti operations.
  * Entity: Magnetic Membership
- * Relationship: This file verifies Magnetic retains its distinct saved identity and blue Team membership.
+ * Relationship: Verifies that Magnetic starts without Team on its specialist bus.
  * Entity: Team
  * Relationship: This file verifies Team retains its distinct saved identity, model, and bounded research toolset.
  * Entity: Card Profiles
@@ -43,22 +43,22 @@ const EXPECTED_PROMPT_CONTRACTS = [
     asset: 'magnetic.md',
     templateId: 'prompt_magentic',
     cardId: 'card_magentic',
-    bytes: 2738,
-    sha256: '0b9b5818cbd32c47a2a0fde34417cdc6a86b005f51c339e17f131a870c494b94',
+    bytes: 2954,
+    sha256: 'b49c33a4bbc3459bffe5506822b879f19b887dc82b5cacbdc117df57569e9eed',
   },
   {
     asset: 'main.md',
     templateId: 'prompt_main_chat',
     cardId: 'card_main_chat',
-    bytes: 12029,
-    sha256: 'fb7a172e50af69fe9e443986a1d96df31b3135157cef10f24c76cae5691dbbe2',
+    bytes: 11794,
+    sha256: '36d3b9b26ebc276c5674846ac5cb24639855907bfd3f5edd01797313936bb10c',
   },
   {
     asset: 'builder.md',
     templateId: 'prompt_builder',
     cardId: 'builder',
-    bytes: 4069,
-    sha256: '1dba76f5356ed4ea8ff60a4e6ed43944214d3fe87e938ab16d487baa3c7d0c81',
+    bytes: 4663,
+    sha256: '7ec234f6b4e914e8381ece9b37f9d6fd2c0bc30a87b7103513fefbc801cbc879',
   },
   {
     asset: 'thinkgraph.md',
@@ -71,8 +71,8 @@ const EXPECTED_PROMPT_CONTRACTS = [
     asset: 'team.md',
     templateId: 'prompt_team',
     cardId: 'card_team',
-    bytes: 1979,
-    sha256: '5acc8d04f5cbab0b04e7489c124f12a30367a75820a50861011cf4b0a733f43f',
+    bytes: 2344,
+    sha256: '175e766fc7fe2e725dca476862b0aeb378a4411dabc4322061aeb5b3da039886',
   },
   {
     asset: 'knowgraph.md',
@@ -140,7 +140,9 @@ describe('backend-owned default Project deck', () => {
       .toBe(DEFAULT_PROJECT_DECK.nodes.length);
   });
 
-  it('defines only the intended Main-to-Builder flow and Team-to-Magnetic membership', () => {
+  it('enables Builder to reach Team without enrolling Team in Magnetic', () => {
+    const builder = DEFAULT_PROJECT_DECK.nodes.find(card => card.id === 'builder');
+    expect(builder?.runtimeOptions).toMatchObject({ orchestrator: true, subagentType: 'none' });
     expect(DEFAULT_PROJECT_DECK.edges).toEqual([
       {
         id: 'edge_main_chat_agent_builder',
@@ -149,11 +151,11 @@ describe('backend-owned default Project deck', () => {
         edgeType: 'flow',
       },
       {
-        id: 'edge_team_magentic_bus',
-        source: 'card_team',
-        target: 'card_magentic',
-        targetHandle: 'bus-in-5',
-        edgeType: 'magentic_option',
+        id: 'edge_builder_team',
+        source: 'builder',
+        target: 'card_team',
+        sourceHandle: 'card-control',
+        edgeType: 'flow',
       },
     ]);
   });

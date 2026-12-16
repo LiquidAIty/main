@@ -103,7 +103,7 @@ function hermesProfileDescription(
     : runtime.mode === 'magentic_one'
       ? 'Category: team. Fixed saved blue-wire specialist roster.'
       : runtime.profile === 'team'
-        ? 'Category: fallback-team. Automatic decomposition when no specialist matches.'
+        ? 'Category: agent development.'
         : runtime.profile === 'builder'
           ? 'Category: builder. Prompts, saved Cards, UI, and supporting code.'
           : runtime.profile === 'thinkgraph'

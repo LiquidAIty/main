@@ -23,9 +23,7 @@ export function buildBasicHermesCardSkill(input: BasicCardSkillInput): string {
           ? 'Use granted web research, grounded-citations, and Graphiti operations. Persist a Know only after evidence verification and exact Graphiti readback.'
           : profile === 'card_magentic' || input.mode === 'magentic_one'
             ? 'Run the saved fixed blue-wire roster for the bounded PromptSpec. Hermes owns task decomposition, dependencies, worker execution, and synthesis.'
-            : profile === 'team'
-              ? 'Handle a bounded job when no saved specialist matches. Use the saved Team taskgraph and return one final synthesis.'
-              : specialist;
+            : specialist;
   const description = JSON.stringify(`Operational procedure ${title} follows for every run.`);
   return [
     '---',

@@ -164,6 +164,14 @@ Do not document TARGET behavior as CURRENT. Do not preserve an abandoned runtime
 
 ## Working with the owner
 
+### Ask only questions relevant to the active Project
+
+When the owner asks to verify live replies, use an ordinary question that belongs in the
+authenticated Project's conversation. Prefer a relevant question the owner already sent.
+For Trading, ask a trading question, such as which specialist reviews portfolio exposure.
+Keep the question within the requested scope. A reply check grants no authority to start
+research, a mission, a backtest, an order or a scheduled run.
+
 ### Keep development out of the Trading example
 
 Never use the owner's Trading example or its saved agents for platform engineering, product feedback,

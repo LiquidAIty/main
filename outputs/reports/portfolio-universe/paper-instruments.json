@@ -1,0 +1,356 @@
+{
+  "ARRY": {
+    "name": "Array Technologies, Inc. Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "BYDDF": {
+    "name": "BYD Company Ltd H Shares",
+    "tradable": false,
+    "status": "inactive",
+    "exchange": "OTC"
+  },
+  "FLY": {
+    "name": "Firefly Aerospace Inc. Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "SPY": {
+    "name": "State Street SPDR S&P 500 ETF Trust",
+    "tradable": true,
+    "status": "active",
+    "exchange": "ARCA"
+  },
+  "SPCX": {
+    "name": "Space Exploration Technologies Corp. Class A Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "SLG": {
+    "name": "SL Green Realty Corp.",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "UNG": {
+    "name": "United States Natural Gas Fund, LP Unit",
+    "tradable": true,
+    "status": "active",
+    "exchange": "ARCA"
+  },
+  "BABA": {
+    "name": "Alibaba Group Holding Limited American Depositary Shares, each represents eight Ordinary Shares",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "USO": {
+    "name": "United States Oil Fund, LP",
+    "tradable": true,
+    "status": "active",
+    "exchange": "ARCA"
+  },
+  "RTX": {
+    "name": "RTX Corporation",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "RKLB": {
+    "name": "Rocket Lab Corporation Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "RDW": {
+    "name": "Redwire Corporation",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "QQQ": {
+    "name": "Invesco QQQ Trust, Series 1",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "QBTS": {
+    "name": "D-Wave Quantum Inc. Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "PSN": {
+    "name": "Parsons Corporation",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "PL": {
+    "name": "Planet Labs PBC",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "DLR": {
+    "name": "Digital Realty Trust, Inc.",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "XOM": {
+    "name": "ExxonMobil Holdings Corporation",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "OXY": {
+    "name": "Occidental Petroleum Corporation",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "OPTT": {
+    "name": "Ocean Power Technologies, Inc.",
+    "tradable": true,
+    "status": "active",
+    "exchange": "AMEX"
+  },
+  "GSAT": {
+    "name": "Globalstar, Inc. Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "NXT": {
+    "name": "Nextpower Inc. Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "NVO": {
+    "name": "Novo-Nordisk A/S",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "NVDA": {
+    "name": "NVIDIA Corporation Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "DBA": {
+    "name": "Invesco DB Agriculture Fund",
+    "tradable": true,
+    "status": "active",
+    "exchange": "ARCA"
+  },
+  "GLD": {
+    "name": "SPDR Gold Trust, SPDR Gold Shares",
+    "tradable": true,
+    "status": "active",
+    "exchange": "ARCA"
+  },
+  "CWEN": {
+    "name": "Clearway Energy, Inc. Class C Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "NEE": {
+    "name": "NextEra Energy, Inc.",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "ASTS": {
+    "name": "AST SpaceMobile, Inc. Class A Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "GDS": {
+    "name": "GDS Holdings Limited ADS",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "AAPL": {
+    "name": "Apple Inc. Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "AIRJ": {
+    "name": "AirJoule Technologies Corporation Class A Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "CSIQ": {
+    "name": "Canadian Solar Inc. Common Shares (ON)",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "CSCO": {
+    "name": "Cisco Systems, Inc. Common Stock (DE)",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "CRWD": {
+    "name": "CrowdStrike Holdings, Inc. Class A Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "AAON": {
+    "name": "AAON, Inc. Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "MOD": {
+    "name": "Modexus Solutions, Inc.",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "FSLR": {
+    "name": "First Solar, Inc. Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "META": {
+    "name": "Meta Platforms, Inc. Class A Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "LUNR": {
+    "name": "Intuitive Machines, Inc. Class A Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "LMT": {
+    "name": "Lockheed Martin Corp.",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "ZS": {
+    "name": "Zscaler, Inc. Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "BEPC": {
+    "name": "Brookfield Renewable Corporation Class A Exchangeable Subordinate Voting Shares",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "BEP": {
+    "name": "Brookfield Renewable Partners L.P.",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "JPM": {
+    "name": "JPMorgan Chase & Co.",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "JOBY": {
+    "name": "Joby Aviation, Inc.",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "JNJ": {
+    "name": "Johnson & Johnson",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "JKS": {
+    "name": "Jinko Holdings Limited",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "ANT": {
+    "name": "Anthropic, PBC Class A Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "EQIX": {
+    "name": "Equinix, Inc. Common Stock REIT",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "JBGS": {
+    "name": "JBG SMITH Properties Common Shares",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "ENPH": {
+    "name": "Enphase Energy, Inc. Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "CEG": {
+    "name": "Constellation Energy Corporation Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "AMZN": {
+    "name": "Amazon.com, Inc. Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "IRM": {
+    "name": "Iron Mountain Inc.",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NYSE"
+  },
+  "IRDM": {
+    "name": "Iridium Communications Inc Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "TSLA": {
+    "name": "Tesla, Inc. Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  },
+  "TAN": {
+    "name": "Invesco Solar ETF",
+    "tradable": true,
+    "status": "active",
+    "exchange": "ARCA"
+  },
+  "SYM": {
+    "name": "Symbotic Inc. Class A Common Stock",
+    "tradable": true,
+    "status": "active",
+    "exchange": "NASDAQ"
+  }
+}

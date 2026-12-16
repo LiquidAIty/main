@@ -23,7 +23,8 @@ type Market = {
   priceHistory?: {status: string; series: {outcome: string; points: Point[]}[]};
 };
 type EventResult = SourceStatus & { markets: Market[] };
-type Bars = SourceStatus & { symbol: string; feed?: string; bars: {timestamp: string;close: number;volume: number}[] };
+type Activity = { sessionVolume?: number; atr14?: number; atrPercent?: number; through?: string };
+type Bars = SourceStatus & Activity & { symbol: string; feed?: string; bars: {timestamp: string;close: number;volume: number}[] };
 type Instrument = { symbol: string; subject: string; cik?: string };
 type Article = {url: string; title: string; domain?: string; seendate?: string};
 type News = SourceStatus & { articles?: Article[]; series?: Line[]; sources?: Record<string,string> };
@@ -151,7 +152,7 @@ function marketDetails(row: MarketRow) {
   </details>;
 }
 
-type Security = SecurityRow & { bars: Bars['bars']; feed?: string };
+type Security = SecurityRow & Activity & { bars: Bars['bars']; feed?: string };
 function securityRows(prices: Bars[]): Security[] {
   return prices.flatMap(market=>{
     const bars=market.bars.filter(bar=>Number.isFinite(bar.close) && bar.close>0);
@@ -161,16 +162,20 @@ function securityRows(prices: Bars[]): Security[] {
     const vol=Math.sqrt(returns.reduce((sum,value)=>sum+(value-mean)**2,0)/returns.length)*100;
     const price=bars[bars.length-1].close;
     return [{id:market.symbol,label:market.symbol,symbol:market.symbol,bars,feed:market.feed,price,realizedVol:vol,
+      sessionVolume:market.sessionVolume,atr14:market.atr14,atrPercent:market.atrPercent,through:market.through,
       volume:bars.reduce((sum,bar)=>sum+bar.volume,0)/bars.length,returnPct:(price/bars[0].close-1)*100}];
   });
 }
 
 const securityColumns: AnalysisColumn<Security>[] = [
   {label:'Symbol',value:row=>row.symbol},
+  {label:'Volume',descendingFirst:true,value:row=>row.sessionVolume,format:row=>row.sessionVolume?.toLocaleString()??'—'},
+  {label:'ATR (14)',descendingFirst:true,value:row=>row.atr14,format:row=>decimal(row.atr14)},
+  {label:'ATR %',descendingFirst:true,value:row=>row.atrPercent,format:row=>row.atrPercent==null?'—':decimal(row.atrPercent)+'%'},
   {label:'Close',value:row=>row.price,format:row=>decimal(row.price)},
   {label:'Period return',value:row=>row.returnPct,format:row=>decimal(row.returnPct)+'%'},
   {label:'Daily volatility',value:row=>row.realizedVol,format:row=>decimal(row.realizedVol)+'%'},
-  {label:'Avg. daily volume',value:row=>row.volume,format:row=>Math.round(row.volume).toLocaleString()},
+  {label:'Avg. daily volume',descendingFirst:true,value:row=>row.volume,format:row=>Math.round(row.volume).toLocaleString()},
   {label:'Through',value:row=>row.bars.at(-1)?.timestamp,format:row=>dateLabel(row.bars.at(-1)?.timestamp)},
 ];
 

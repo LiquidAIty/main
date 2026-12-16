@@ -570,8 +570,7 @@ def _held_disposition(record: dict | None) -> bool:
     return bool(record) and record.get("refused") is True and record.get("reason") == HELD_NOT_SENT
 
 
-def _admit_live_dm(profile_home: Path | None, dm_file: str, author: Optional[dict] = None,
-                   *, waiting: bool = False) -> dict | None:
+def _admit_live_dm(profile_home: Path | None, dm_file: str, author: Optional[dict] = None) -> dict | None:
     """Pin intent before admission; retries may inspect, never change transport."""
     from tools.bot_live_delivery import (PreDialError, deliver_to_live_owner, find_canonical_live_owner,
                                          read_delivery_result)
@@ -607,21 +606,6 @@ def _admit_live_dm(profile_home: Path | None, dm_file: str, author: Optional[dic
             pinned_now = True
     home = intent["owner"]["profile_home"]
     record = read_delivery_result(home, intent["delivery_id"])
-    # The notification runner follows an already admitted local delivery. Do
-    # not reopen the gateway just to wait for its published receipt. Initial
-    # admissions, refusals and unverified intents still go through the owner.
-    if (waiting and not pinned_now and profile_home is not None and record
-            and intent["owner"].get("canonical") and record.get("admission_id")
-            and record.get("delivery_id") == intent["delivery_id"] == _dm_delivery_id(dm_file)
-            and record.get("profile_home") == home == str(Path(profile_home).resolve())
-            and record.get("session_id") and intent["owner"].get("session_id") in ("", record["session_id"])
-            and record.get("message") == intent["message"] and record.get("author") == intent.get("author") == author
-            and record.get("notification_category", "result") == "result"
-            and record.get("status") in {"queued", "claimed", "settled", "failed", "cancelled"}
-            and record.get("principal_id") and not record.get("refused")):
-        from gateway.owner_identity import host_owner_subject, same_owner
-        if same_owner(record["principal_id"], host_owner_subject()):
-            return record
     if record is None or intent["owner"].get("canonical"):
         from hermes_cli.gateway_client import GatewayRPCError
         from tools.bot_failure_reasons import HELD_NOT_SENT
@@ -762,7 +746,7 @@ def _run_delivery(argv: list[str], dm_file: str, *, stdin_file: bool,
         home = profile_home or _local_delivery_home(argv)
         if home is not None or os.path.exists(_live_intent_file(dm_file)):
             try:
-                record = _admit_live_dm(home, dm_file, author, waiting=True)
+                record = _admit_live_dm(home, dm_file, author)
             except LiveTargetHeldError as exc:
                 print(_settled_no_send(dm_file, exc))  # the owner settled the id: drop the payload too
                 return 1
